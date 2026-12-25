@@ -466,7 +466,7 @@ test('sessions: joined Activity matches apply only to the requested call and kno
   assert.equal(included.hits[0].onDiscussion, false);
   assert.equal(included.hits[0].matchNote, 'Activity details match');
   assert.equal((await ES.sessions(args)).hits.length, 0, 'the included match never enters the ordinary cache');
-  assert.deepEqual(READ_CALLS, ['state/sessions.json', 'state/session-topics.json', 'state/search-reach.json', 'state/sessions-index/2026-08.json'],
+  assert.deepEqual([...READ_CALLS].sort(), ['state/search-reach.json', 'state/session-topics.json', 'state/sessions-index/2026-08.json', 'state/sessions.json'],
     'all three calls share the row, rollup, reach and shard reads, with no full-record fetch');
 });
 

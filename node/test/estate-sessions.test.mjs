@@ -1316,7 +1316,7 @@ test('the row version moved, so one pass re-reads the store and heals it', () =>
   // reads the version for.
   const S = window.RepoSessionsCache;
   const listing = [{ path: 'sessions/2026/08/2026-08-05-b8fae678.json', sha: 'same' }];
-  const prev = { byPath: { 'sessions/2026/08/2026-08-05-b8fae678.json': { sha: 'same', v: 3 } } };
+  const prev = { rows: [{ id: 'b8fae678', day: '2026-08-05', sha: 'same', v: 3 }] };
   assert.deepEqual(S.stalePaths(prev, listing), listing.map(e => e.path),
     'an unchanged blob still has to be re-read when the summarizer gained a field');
 });

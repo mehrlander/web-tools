@@ -618,9 +618,8 @@ test('pathOf round-trips a row back to the store path it came from', () => {
   const cache = S.buildCache(null, { [p]: { record: record(), sha: 'x' } }, null, 'now');
   assert.equal(S.pathOf(cache.rows[0]), p);
   assert.equal(cache.byPath, undefined, 'rows are the record set; the file keeps no second copy keyed by path');
-  // And a file from before the copy was dropped still diffs by sha through it.
-  const older = { byPath: { [p]: { ...cache.rows[0], sha: 'moved' } } };
-  assert.deepEqual(S.stalePaths(older, [{ path: p, sha: 'x' }]), [p]);
+  assert.deepEqual(S.stalePaths(cache, [{ path: p, sha: 'x' }]), []);
+  assert.deepEqual(S.stalePaths(cache, [{ path: p, sha: 'moved' }]), [p]);
 });
 
 // The derived name. It stands in for a title the record cannot carry, so the
@@ -1417,6 +1416,8 @@ test('the ask reaches the phone as one plain line', () => {
   const long = '**Bold** and `code` and [label](https://x.y/z)\nsecond line ' + 'word '.repeat(40);
   const m = S.buildMenuIndex({ generatedAt: '', rows: [menuRow('aaaaaaaa', '2026-09-08T12:00:00Z', long)] });
   const ask = m.recent[0][2];
+  const line = (text) => S.buildMenuIndex({ rows: [menuRow('aaaaaaaa', '2026-09-08T12:00:00Z', text)] }).recent[0][2];
+  assert.equal(line('_Open_ session_01Ug8 in __lists_view__, `A_B`'), 'Open session_01Ug8 in lists_view, A_B');
   assert.doesNotMatch(ask, /[*`\[\]\n]/);
   assert.ok(ask.length <= S.MENU_ASK);
   assert.match(ask, /…$/);

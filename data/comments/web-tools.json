@@ -66079,7 +66079,8 @@
 "that argument taken the rest of the way rather than a new opinion.",
 "",
 "  marks(md)        the keys a passage closes on, in order, dupes and all",
-"  closings(md)     the same, each carrying its own text: {key, glyph, text}",
+"  closings(md)     the same, each carrying its own text and where its marker",
+"                   stands: {key, glyph, text, index}",
 "  MARK, GLYPH      glyph <-> key, both directions",
 "  GLOSS[key]       what the state claims, in the convention's own words",
 "  HUE[key]         the CSS colour a mark for this state is drawn in",
@@ -92699,145 +92700,12 @@
 ],[],[]],
 
 ["comment",[
-"The closing reply is carried WHOLE. It was capped at 600, and the cap was",
-"wrong for the one turn the card is opened for: a reader asking how a",
-"session ended wants the answer, not its first paragraph.",
-"",
-"Whole is safe because the RECORD already bounds it. The recorder caps",
-"prose at 8 KB a turn, and measured over the 233 replies on file",
-"2026-08-27 the longest is 7,453 characters with nine over 5,000 and none",
-"over 10,000. Median 746, which is why the 600 cap was cutting half of them",
-"by a sentence or two and buying almost nothing. Carrying every one whole",
-"costs 231 KB across the store.",
-"The summarizer's own version, carried on every row. A crawl refetches a",
-"record whose row was built by an older summarizer, so adding a field here",
-"heals the cache on the next pass instead of leaving the new field empty for",
-"every record whose blob sha never moves again. Bump it when summarize()",
-"starts reading something it did not read before.",
-"",
-"5, NOT 4, and the reason is worth keeping. Two branches added fields at the",
-"same time (docShell on one, reply on the other) and each bumped 3 to 4, so",
-"the merge produced one summarizer reading both and a version that only says",
-"ONE of them was added. A row is stale against a new field and its record's",
-"sha will never move again to say so, which makes this number the only",
-"signal there is; two independent additions sharing it defeats it silently.",
-"The rule the collision teaches: on a merge, take a number NEITHER side",
-"used, and never assume an identical bump on both sides is agreement.",
-"",
-"6 adds `turns`. It landed before the store had finished healing to 5, so",
-"the two fields arrive together on one pass rather than costing two: a",
-"crawl reads SESSIONS_MAX_FETCH records and a row behind on either version",
-"is refetched by the same check.",
-"",
-"9 is the first bump for a CAP rather than a field: PROMPT_HEAD went from",
-"120 to 240 (see the cap notes below), so an old row's user turns are cut",
-"shorter than a new one's with nothing in the text to say which. That is",
-"exactly what this number is for, and the card already reports it: a row",
-"behind the current version renders its `staleV` note.",
-"",
-"10 adds `state`, and it is the one bump so far that a reader can SEE",
-"waiting: the row draws a glyph for its closing state, so an unhealed row",
-"draws an empty slot beside rows that carry one, and until the pass lands",
-"that reads as \"this session said nothing\" rather than \"not summarised",
-"yet\". One crawl of the store settles it.",
-"",
-"11 adds `states` and `statesCut`, the sequence behind that one glyph. It",
-"rides in the SAME crawl as 10 if the store has not finished healing, which",
-"is why the two are one pass apart rather than one release apart: a row",
-"behind on either version is refetched by the same check.",
-"",
-"12 adds `gap` to each state, the prompts between it and the one before.",
-"Same pass again: nothing has crawled since 10, so a store healing now",
-"picks up all three at once.",
-"",
-"13 widens `startup` from `[path, basis]` to",
-"`[path, basis, via, delivered, sent]`, which is what lets",
-"the startup helpers answer whether session start delivered what it was",
-"built to deliver. The unhealed case is visible and honest rather than",
-"wrong: a row at 12 carries no `via`, so it counts toward the sessions",
-"scanned and contributes no document, and the fold reports both numbers.",
-"",
-"14 adds `startupCut`, from record schema 7, and it is the sharpest of the",
-"set: every field above reports what the injector SUPPLIED, and this reports",
-"whether the session got it. Same pass as 13 for a store healing now.",
-"",
-"15 adds `skillCalls`, the one channel above that is not a file. Every field",
-"to here counts a document being OPENED, and a skill is not opened: the",
-"harness loads its body on invocation, leaving no entry in `files` at all.",
-"Reading a skill's readership out of `files` therefore measures sessions",
-"that EDITED it, which is the wrong number wearing the right label: measured",
-"2026-08-30, html-style's SKILL.md showed one session and zero reads,",
-"while the skill had actually fired in four. Invocation is recorded, just",
-"somewhere else, so this reads it from there. No record is re-instrumented",
-"and nothing is captured that was not already stored.",
-"16: a docs path cut by the pre-schema-5 arg cap is dropped (shellDocsOf).",
-"17 adds `at`, the turn's instant, carried whole by fullTurns below.",
-"18 adds `attached` (record schema 8), the container's repo list beside the",
-"transcript's. Bumped rather than left, per the rule below: a row built by an",
-"older summarizer will never see its record's sha move again, so the version",
-"is the only thing that can heal it. It is 18 and not 17 because two",
-"branches spent 17 at once, on `at` and on `attached`; a row cached by",
-"either one is missing the other's field, and only a number past both",
-"invalidates it.",
-"",
-"19 adds `agents`, the fan-out weight, and is 19 for the reason 18 was 18: a",
-"THIRD branch also spent 17, on this field, so a row cached by any of the",
-"three is missing the other two's. It reads schema 8's `agents_total` where",
-"there is one and falls back to the `tools` tally, which is present from",
-"schema 4: the accurate field answers on 1 of the store's 341 records and",
-"the tally on 30, so the union is the only reading that is both precise and",
-"present. A row that says nothing and a row that says none are the same",
-"pixel, which is the mistake bump 10 was already written about.",
-"",
-"20 adds `agentCalls` and `agentsRefused`, which 19 needed and did not have.",
-"19 shipped only on an unmerged branch, so no row on main carries it, but a",
-"preview link crawls like any other reader and a browser can hold one.",
-"",
-"21 adds `attachments` and CHANGES `ask`, which is why it is a bump rather",
-"than a display fix. See askParts below: an ask that opened with attached",
-"files spent the whole ASK_CHARS budget on machine-written upload paths, so",
-"the rows that need healing are ones whose `ask` is already wrong, and only",
-"a re-summarize can put the question in it.",
-"",
-"22 adds `beats`, the minute offsets of every user turn from the row's own",
-"`started`. It is the first bump made FOR A DRAWING rather than for a fact:",
-"the Activity list draws a rail per session across a shared span, and until",
-"now the row could say only how long a session ran.",
-"",
-"An unhealed row is MARKED rather than left blank. A row at 21 still knows",
-"when it ran, so the list draws its extent and dashes it: an empty rail",
-"among full ones reads as \"this session said nothing\", where a dashed one",
-"says the detail is missing and the note names the refresh that fills it.",
-"Healing is four crawls at SESSIONS_MAX_FETCH records apiece.",
-"",
-"It is ONE field where the draft carried two. A companion `stateBeats` was",
-"written, measured and cut before any of this shipped; beatsOf below records",
-"the measurement, since the argument for it is good and the numbers are what",
-"defeat it.",
-"",
-"23 carries each repo's position against main, `base`, `behind_main` and",
-"`ahead_base` (record schema 13, 2026-09-29), which the scope strip's tip",
-"reads. Records before 13 gain nothing from the refetch; the rows the bump",
-"heals are the ones a summarizer at 22 built from a schema-13 record,",
-"dropping the keys, after which the record's sha may never move again.",
-"",
-"24 reads `pushed` (record schema 15, 2026-10-12) into `branches`, so a row",
-"names every branch its session pushed rather than one per checkout.",
-"",
-"26 adds `launched`, set on a session another Claude session started",
-"(launchedBy). The rows on screen heal first, since a crawl reads the",
-"newest stale records first: four passes for the 400 rows the cache keeps.",
-"",
-"27 CHANGES what `state` and `states` mean rather than adding a field.",
-"kits/closing-state.js reads ⚪ as `standby` and ⚫ as `clean` from",
-"2026-11-25, so a row built at 26 holds `clean` for a ⚪ and `done` for a ⚫.",
-"Left alone, the first would draw ⚫ and the second no state at all.",
-"",
-"28 adds `spawned`, the sessions this one started with create_session (see",
-"spawnedOf), so a reader can walk parent to child without opening records.",
-"",
-"29 carries local capture format, thread relationships and usage coverage.",
-"30 distinguishes packed call evidence from an observed empty call list."
+"The summarizer's own version, carried on every row: a crawl reads a record",
+"again whose row an older summarizer built, since its blob sha may never move",
+"again to say so. Raise it when summarize() reads something it did not read",
+"before, or changes what a field means. Where two branches both raised it,",
+"take a number neither side used: one number for two additions leaves each",
+"side's rows without the other's field."
 ],[],[]],
 
 ["comment",[
@@ -92909,12 +92777,7 @@
 "alike and a reviewer comparing them is comparing like with like."
 ],[],[]],
 
-["comment",[
-"The busiest N entries of a {key: count} map, as [key, count] pairs, ties by",
-"key so the output is stable across runs. Set iteration order is not a sort:",
-"this store's own board generator shipped a nondeterministic artifact by",
-"assuming it was, and the fix was to sort explicitly rather than to hope."
-],[],[]],
+["comment","The busiest N entries of a {key: count} map.",[],[]],
 
 ["comment",[
 "Agent dispatches, from the record's tool tally. `Task` is the dispatch",
@@ -92979,7 +92842,10 @@
 "finished session never gets it, and has no next prompt for it to matter to."
 ],[],[]],
 
-["comment","[path, weight] pairs from a {path: count} map, sorted like filesMatching.",[],[]],
+["comment",[
+"[key, weight] pairs from a {key: count} map, heaviest first, ties by key so",
+"the output is the same on every run."
+],[],[]],
 
 ["comment",[
 "A [path, weight] list plus a {path: count} map, as one sorted list. The",
@@ -92987,6 +92853,8 @@
 "which is what `count` has always meant; `sessions`, the number the column",
 "actually renders, is unaffected either way."
 ],[],[]],
+
+["comment","The paths `re` matches in a record's `files`, by weight.",[],[]],
 
 ["comment",[
 "── How the session ENDED ──────────────────────────────────────────────────",
@@ -93112,6 +92980,8 @@
 "state for it to be a gap from, and prompts before the first state belong",
 "to the run-up rather than to an interval."
 ],[],[]],
+
+["comment","From the reply's last marker to its end.",[],[]],
 
 ["comment",[
 "Prompt times, sorted, so a gap is a count over a half-open interval",
@@ -93362,6 +93232,11 @@
 ],[],[]],
 
 ["comment","work in progress",[],[]],
+
+["comment",[
+"The closing reply is on the card already. Where calls followed it, it was",
+"left out above, and the answer before it stays."
+],[],[]],
 
 ["comment",[
 "A RUN of attachments is one turn. They arrive in runs because a person",
@@ -93793,23 +93668,8 @@
 
 ["comment",[
 "── Fold ───────────────────────────────────────────────────────────────────",
-"`fetched` is { \"<repo path>\": {record, sha} } for the records this crawl",
-"actually read; every other row carries forward from `prev` unchanged. The",
-"scope is the full path list the crawl saw, so a record DELETED from the",
-"store leaves the cache, while a record the crawl simply did not re-read",
-"stays. That distinction is the same one buildCache draws in the activity",
-"cache, and for the same reason: a pass that never looked at something must",
-"not be able to delete it.",
-"`titles` is the second input: { at, path, byId } from the dated export, or",
-"null when the crawl could not read one. Null carries the previous fold's",
-"titles and its `titlesAt` forward untouched, so a missing export never",
-"blanks a title that was already known.",
 "The previous fold's rows keyed by store path. A row carries the blob sha",
-"and the row version, which is all the next crawl diffs on, so the file no",
-"longer stores a second copy of every row under `byPath`: that copy was",
-"byte-identical to `rows` and was 2.9 MB of a 7.4 MB file on 2026-09-02,",
-"read whole by every pane that mounted. A file written before that date",
-"still carries one, and is read through it when it has no rows."
+"and the row version, which is all the next crawl diffs on."
 ],[],[]],
 
 ["comment",[
@@ -93831,6 +93691,20 @@
 "wrapper (kits/session-record.js, requestText), and a carried row's record",
 "is not read again. ASK_CHARS usually cut the closing tag off, so it is put",
 "back for the rule to match."
+],[],[]],
+
+["comment",[
+"`fetched` is { \"<repo path>\": {record, sha} } for the records this crawl",
+"actually read; every other row carries forward from `prev` unchanged. The",
+"scope is the full path list the crawl saw, so a record DELETED from the",
+"store leaves the cache, while a record the crawl simply did not re-read",
+"stays. That distinction is the same one buildCache draws in the activity",
+"cache, and for the same reason: a pass that never looked at something must",
+"not be able to delete it.",
+"`titles` is the second input: { at, path, byId } from the dated export, or",
+"null when the crawl could not read one. Null carries the previous fold's",
+"titles and its `titlesAt` forward untouched, so a missing export never",
+"blanks a title that was already known."
 ],[],[]],
 
 ["comment","gone from the store",[],[]],
@@ -94040,10 +93914,7 @@
 "second owner and a cache commit per follow-up publish, for nothing a reader",
 "could not get by reading the rollup. It also lands without a crawl.",
 "",
-"FOUR FIELDS, PREFIXED, so a row says where each came from: `topics`,",
-"`topicTitle`, `topicSummary`, and `topicAgenda`, the session as stretches",
-"of turns (see topicStretches). From rollup 3, `topicStatus` and",
-"`topicOpen` too (see topicStatuses). A row the rollup does not name loses any it",
+"THE FIELDS are TOPIC_KEYS. A row the rollup does not name loses any it",
 "carried, so a re-join with a newer rollup never leaves a stale summary",
 "standing. New objects only where something changed, as withTitles does.",
 "On the registry's `background` branch, where the daemon writes it, the",
@@ -94107,12 +93978,6 @@
 ],[],["sessions/topics/README.md"]],
 
 ["comment",[
-"The session's topics as a LIST, which is the head of the session page:",
-"each distinct topic once, in the order the session first reached it, with",
-"every stretch it owns, how many turns those cover, and the state its LAST",
-"stretch ended on, which is the honest answer to \"did this get finished\".",
-"`first` is the index of its first stretch, which is what a tap jumps to.",
-"Minor asides are kept and flagged; the page decides whether to show them.",
 "A status as one line to the owner, who is \"you\": '' for done or none,",
 "since a done topic's closing glyph already says it."
 ],[],[]],
@@ -94120,6 +93985,15 @@
 ["comment",[
 "The mark an open topic carries for who moves next, the same in the",
 "Sessions list and on the session page, with the words its tip gives."
+],[],[]],
+
+["comment",[
+"The session's topics as a LIST, which is the head of the session page:",
+"each distinct topic once, in the order the session first reached it, with",
+"every stretch it owns, how many turns those cover, and the state its LAST",
+"stretch ended on, which is the honest answer to \"did this get finished\".",
+"`first` is the index of its first stretch, which is what a tap jumps to.",
+"Minor asides are kept and flagged; the page decides whether to show them."
 ],[],[]],
 
 ["comment",[
@@ -94194,18 +94068,19 @@
 ],[],[]],
 
 ["comment",[
-"The name to SHOW for a session: the exported title where one is known,",
-"Gemini's title where the rollup has one, the branch-derived name",
-"otherwise. The export outranks Gemini because it is the name the owner",
-"gave the session; Gemini's outranks the slug because a slug is a cut",
-"prefix of that name. The fallback is per row rather than per surface, so a",
-"view never goes blank for the 44 records that predate `agent_session`",
-"while showing titles for the ones beside them.",
 "`?showhidden=` lets an address show what the registry's hide list keeps",
 "out of the session views: `showhidden=1` every hidden repo, and",
 "`showhidden=fun,drop` the repos it names, by short or full name. It is",
 "not a view key, so the shell keeps it across view changes, and it changes",
 "no stored list. Takes the hidden names and returns the ones still hidden."
+],[],[]],
+
+["comment",[
+"The name to SHOW for a session: the exported title where one is known,",
+"Gemini's title where the rollup has one, the branch-derived name",
+"otherwise. The export outranks Gemini because it is the name the owner",
+"gave the session; Gemini's outranks the slug because a slug is a cut",
+"prefix of that name."
 ],[],[]],
 
 ["comment",[
@@ -94325,9 +94200,8 @@
 "plus the export's date. Same contract as the other two caches, so a no-op",
 "crawl skips the commit.",
 "",
-"`titlesAt` is the one top-level key inside the comparison, and it is the",
-"deliberate exception to the rule that made `runs` sit outside it. `runs` is",
-"a fact about the crawl and must never be able to cause a commit by itself.",
+"`titlesAt` and `capped` are the top-level keys inside the comparison. `runs`",
+"is a fact about the crawl and must never cause a commit by itself.",
 "`titlesAt` is a claim shown on screen — \"titles as of 2026-08-04\" — so a",
 "fresher export that happens to rename nothing still has to land, or the",
 "surface understates its own currency indefinitely. It moves once per",
@@ -94371,7 +94245,7 @@
 
 ["comment",[
 "An ask is markdown and a menu row is not: fences, link brackets and URLs,",
-"emphasis and heading marks go. Done here rather than on the phone so the",
+"emphasis and heading marks go, but not the underscores inside a name. Done here rather than on the phone so the",
 "op receives a string it can put straight on a row."
 ],[],[]],
 
@@ -152049,8 +151923,6 @@
 "Same content, later crawl, and a blob sha that moved because the file was",
 "rewritten byte-identically. Nothing to commit."
 ],[],[]],
-
-["comment","And a file from before the copy was dropped still diffs by sha through it.",[],[]],
 
 ["comment",[
 "The derived name. It stands in for a title the record cannot carry, so the",

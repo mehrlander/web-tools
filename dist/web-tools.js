@@ -120650,7 +120650,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -120782,12 +120783,12 @@ return (async () => {\n\
       const end = rest.search(/\\n[ \\t]*\\n/);\n\
 \n\
       const text = (end === -1 ? rest : rest.slice(0, end)).trim().replace(/^(\\*\\*[^*]+\\*\\*)\\]\\([^)\\s]*\\)/, '$1');\n\
-      out.push({ key, glyph: GLYPH[key], text });\n\
+      out.push({ key, glyph: GLYPH[key], text, index: m.index });\n\
     }\n\
     return out;\n\
   }\n\
 \n\
-  window.ClosingState = { RE, MARK, GLYPH, GLOSS, HUE, marks, closings };\n\
+  window.ClosingState = { MARK, GLYPH, GLOSS, HUE, marks, closings };\n\
 })();\n\
 ",
   "lib/kits/cm6-merge.js": " \n\
@@ -130467,9 +130468,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   };\n\
 \n\
 \n\
-  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', () => {\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', async () => {\n\
     const S = window.RepoSessionsCache;\n\
-    return jsonOf(new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' }), S?.TOPICS_PATH || 'state/session-topics.json');\n\
+    return S && (await S.readSlimTopics(new window.GH({ token, repo: registry, ref: S.TOPICS_REF }))).doc;\n\
   });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
@@ -179169,144 +179170,11 @@ ${body.outerHTML}\n\
   const TOOLS_KEPT = 6;\n\
   const FILES_KEPT = 8;\n\
   const ASK_CHARS = 240;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
   const ROW_V = 30;\n\
  \n\
@@ -179410,15 +179278,8 @@ ${body.outerHTML}\n\
     return h.toString(36);\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
- \n\
-  function topN(counts, n) {\n\
-    return Object.entries(counts || {})\n\
-      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))\n\
-      .slice(0, n);\n\
-  }\n\
+  const topN = (counts, n) => pairs(counts).slice(0, n);\n\
 \n\
 \n\
 \n\
@@ -179508,6 +179369,7 @@ ${body.outerHTML}\n\
     return at;\n\
   }\n\
 \n\
+\n\
  \n\
   function pairs(counts) {\n\
     return Object.entries(counts || {})\n\
@@ -179525,12 +179387,9 @@ ${body.outerHTML}\n\
     return pairs(by);\n\
   }\n\
 \n\
-  function filesMatching(files, re) {\n\
-    return Object.entries(files || {})\n\
-      .filter(([path]) => re.test(path))\n\
-      .map(([path, kinds]) => [path, fileWeight(kinds)])\n\
-      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]));\n\
-  }\n\
+\n\
+  const filesMatching = (files, re = /^/) => pairs(Object.fromEntries(Object.entries(files || {})\n\
+    .filter(([path]) => re.test(path)).map(([path, kinds]) => [path, fileWeight(kinds)])));\n\
 \n\
 \n\
 \n\
@@ -179665,18 +179524,14 @@ ${body.outerHTML}\n\
   const STATES_KEPT = 12;\n\
   const STATE_CAP = 2000;\n\
   function closingStates(r) {\n\
-    const kept = (r?.replies || []).filter(x => x && x.text)\n\
-      .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));\n\
+    const kept = (r?.replies || []).filter(x => x && x.text).sort(sourceOrder);\n\
     const src = kept.length ? kept\n\
                             : (r?.last_message ? [{ at: '', text: r.last_message }] : []);\n\
     const all = [];\n\
     for (const x of src) {\n\
-      const hits = [...String(x.text).matchAll(CS().RE)];\n\
-      if (!hits.length) continue;\n\
-      const m = hits[hits.length - 1];\n\
-      const key = CS().MARK[m[1]];\n\
-      if (!key) continue;\n\
-      all.push({ key, text: String(x.text).slice(m.index).trim(), at: x.at });\n\
+\n\
+      const last = CS().closings(x.text).at(-1);\n\
+      if (last) all.push({ key: last.key, text: String(x.text).slice(last.index).trim(), at: x.at });\n\
     }\n\
 \n\
  \n\
@@ -179701,7 +179556,7 @@ ${body.outerHTML}\n\
 \n\
   function statesPartial(r) {\n\
     const n = (r?.replies || []).filter(x => x && x.text)\n\
-      .reduce((c, x) => c + ([...String(x.text).matchAll(CS().RE)].length ? 1 : 0), 0);\n\
+      .reduce((c, x) => c + (CS().marks(x.text).length ? 1 : 0), 0);\n\
     return n > STATES_KEPT ? 'cut' : '';\n\
   }\n\
 \n\
@@ -179980,9 +179835,10 @@ ${body.outerHTML}\n\
       if (seq[i + 1]?.role === 'tool') continue;\n\
       out.push({ k: 'a', md: t.md, ts: clock(t.at), at: t.at });\n\
     }\n\
-    for (let i = out.length - 1; i >= 0; i--) {\n\
-      if (out[i].k === 'a') { out.splice(i, 1); break; }\n\
-    }\n\
+ \n\
+\n\
+    const last = out.findLastIndex(e => e.k === 'a');\n\
+    if (last >= 0 && out[last].at === closingAt(r) && out[last].md === closingText(r)) out.splice(last, 1);\n\
  \n\
  \n\
 \n\
@@ -180283,7 +180139,7 @@ ${body.outerHTML}\n\
         base: x.base ?? null, behind_main: x.behind_main ?? null, ahead_base: x.ahead_base ?? null,\n\
       } : {}),\n\
     }));\n\
-    const files = r.files || {};\n\
+    const files = r.files || {}, states = closingStates(r), docShell = shellDocsOf(r), spawned = spawnedOf(r);\n\
     const row = {\n\
       id: r.short || (r.session_id || '').slice(0, 8),\n\
       ...(r.assistant ? { assistant: r.assistant, engine: r.engine || '', venue: r.venue || '',\n\
@@ -180298,7 +180154,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
       ...(launchedBy(r) ? { launched: true } : {}),\n\
-      ...(spawnedOf(r).length ? { spawned: spawnedOf(r) } : {}),\n\
+      ...(spawned.length ? { spawned } : {}),\n\
       day: r.day || (r.started || '').slice(0, 10),\n\
       started: r.started || '',\n\
       ended: r.ended || '',\n\
@@ -180320,11 +180176,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-      state: closingState(r),\n\
+      state: states.at(-1)?.[0] || '',\n\
 \n\
  \n\
 \n\
-      states: closingStates(r),\n\
+      states,\n\
       statesCut: statesPartial(r),\n\
  \n\
 \n\
@@ -180414,16 +180270,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
       filesTotal: r.files_total || Object.keys(files).length || 0,\n\
-      files: Object.entries(files)\n\
-        .sort((a, b) => (fileWeight(b[1]) - fileWeight(a[1])) || a[0].localeCompare(b[0]))\n\
-        .slice(0, FILES_KEPT)\n\
-        .map(([path, kinds]) => [path, fileWeight(kinds)]),\n\
+      files: filesMatching(files).slice(0, FILES_KEPT),\n\
  \n\
 \n\
  \n\
  \n\
-      docFiles: mergeCounts(docFilesOf(files), shellDocsOf(r)),\n\
-      docShell: pairs(shellDocsOf(r)),\n\
+      docFiles: mergeCounts(docFilesOf(files), docShell),\n\
+      docShell: pairs(docShell),\n\
 \n\
  \n\
 \n\
@@ -180515,25 +180368,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  function priorRows(prev) {\n\
-    if (Array.isArray(prev?.rows) && prev.rows.length) return prev.rows.map(r => [pathOf(r), r]);\n\
-    return Object.entries(prev?.byPath || {});\n\
-  }\n\
+  const priorRows = (prev) => (prev?.rows || []).map(r => [pathOf(r), r]);\n\
 \n\
 \n\
  \n\
@@ -180565,6 +180400,17 @@ ${body.outerHTML}\n\
     return window.SessionRecord?.requestText(row, whole) ?? row.ask;\n\
   }\n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
   function buildCache(prev, fetched, paths, nowISO, titles) {\n\
     const priorByPath = new Map(priorRows(prev));\n\
     const scope = paths ? new Set(paths) : null;\n\
@@ -180853,9 +180699,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -180907,7 +180750,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-  async function readSlimTopics(gh, { store = topicsStore() } = {}) {\n\
+  const readSlimTopics = (gh, o) => window.__job ? window.__job('Session topics', () => slimRead(gh, o)) : slimRead(gh, o);\n\
+  async function slimRead(gh, { store = topicsStore() } = {}) {\n\
     let sha = '';\n\
     try {\n\
       const meta = await gh.req('contents/' + TOPICS_PATH + '?ref=' + encodeURIComponent(TOPICS_REF));\n\
@@ -181021,12 +180865,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
   const WAITS_WORDS = { owner: 'Waits on you', session: 'Waits on the session', external: 'Waits on someone outside' };\n\
   function statusNote(st) {\n\
     if (!st || st.status === 'done') return '';\n\
@@ -181045,6 +180883,12 @@ ${body.outerHTML}\n\
     return st && st.status === 'open' ? (WAITS_MARKS[st.waits_on] || { icon: 'ph-hourglass-medium', tip: 'Open' }) : null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
   function topicList(stretches, statuses) {\n\
     const by = new Map();\n\
     const status = new Map(topicStatuses(statuses).map(x => [x.topic.toLowerCase(), x]));\n\
@@ -181294,13 +181138,6 @@ ${body.outerHTML}\n\
       || (row?.topicAgenda || []).some(s => s && s.area === t);\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -181314,6 +181151,11 @@ ${body.outerHTML}\n\
     const shown = new Set(v.split(',').map(x => short(x.trim())).filter(Boolean));\n\
     return new Set([...names].filter(n => !shown.has(short(n))));\n\
   }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
 \n\
   function labelOf(row) {\n\
     return (row && (row.title || row.topicTitle)) || nameOf(row);\n\
@@ -181485,9 +181327,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -181532,11 +181373,11 @@ ${body.outerHTML}\n\
   const MENU_RECENT = 16;\n\
 \n\
  \n\
- \n\
+\n\
  \n\
   function menuAsk(md) {\n\
     const s = String(md || '').replace(/```[\\s\\S]*?```/g, ' ')\n\
-      .replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/[*_`#>]+/g, '')\n\
+      .replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/[*`#>]+|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])/g, '')\n\
       .replace(/\\s+/g, ' ').trim();\n\
     return s.length > MENU_ASK ? s.slice(0, MENU_ASK - 1) + '\\u2026' : s;\n\
   }\n\
@@ -181595,22 +181436,22 @@ ${body.outerHTML}\n\
   function isRecordPath(p) { return RECORD_RE.test(String(p || '')); }\n\
 \n\
   window.RepoSessionsCache = {\n\
-    CACHE_PATH, ROW_CAP, TOOLS_KEPT, FILES_KEPT, ROW_V, ASK_CHARS, STATES_KEPT,\n\
+    CACHE_PATH, ROW_CAP, FILES_KEPT, ROW_V, ASK_CHARS, STATES_KEPT,\n\
     TURN_HEAD, PROMPT_HEAD,\n\
     TITLES_REPO, TITLES_DIR,\n\
-    hash, topN, fileWeight, docFilesOf, shellDocsOf, skillCallsOf, defaultAtOf, guideFilesOf, pairs, mergeCounts,\n\
+    hash, fileWeight, shellDocsOf, skillCallsOf, defaultAtOf, guideFilesOf, pairs,\n\
     startupOf, startupCutOf, startupAttention,\n\
-    summarize, leanRow, PROSE_KEYS, durationMins, lastAt, fileAttention, closingReply, replyPartial,\n\
+    summarize, leanRow, PROSE_KEYS, lastAt, closingReply, replyPartial,\n\
     closingState, closingStates, statesPartial,\n\
-    priorTurns, fullTurns, closingAt, head, IMAGE_ONLY,\n\
-    buildCache, pathOf, nameOf, labelOf, unhide, searchSegs, matches, pointerOf, stalePaths, material,\n\
-    askParts, attachName, ATTACH_KEPT, spawnedOf, recordForCache,\n\
+    priorTurns, fullTurns, closingAt, head,\n\
+    buildCache, pathOf, nameOf, labelOf, unhide, searchSegs, matches, pointerOf, stalePaths,\n\
+    askParts, attachName, recordForCache,\n\
     SEEN_PATH, titlesIn, mergeSeen, joinTitles,\n\
     cacheChanged, isRecordPath,\n\
-    MENU_PATH, MENU_ASK, MENU_RECENT, menuAsk, buildMenuIndex, menuChanged,\n\
+    MENU_PATH, MENU_ASK, MENU_RECENT, buildMenuIndex, menuChanged,\n\
     sessionIdOf, newestExport, parseTitles, withTitles,\n\
     TOPICS_PATH, TOPICS_REF, slimTopics, readSlimTopics, withTopics, topicStretches, topicStatuses, statusSpec, statusNote, statusMark, topicList, areaCounts, carriesTopic,\n\
-    DRS_AREA, DRS_SUB_AREAS, drsSubArea, topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
+    DRS_SUB_AREAS, drsSubArea, topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
   };\n\
 })();\n\
 ",

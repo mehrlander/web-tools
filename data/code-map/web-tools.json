@@ -4022,7 +4022,6 @@
    "reads": [
     "docs/house-policies.md",
     "state/files.json",
-    "state/session-topics.json",
     "state/sessions.json"
    ]
   },

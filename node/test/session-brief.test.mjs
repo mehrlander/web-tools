@@ -470,6 +470,9 @@ test('an unresolved file\'s card draws no link, rather than a dead one', async (
   Alpine.$data(el).fileBody('x/y.js', card);
   assert.ok(card.querySelector('[data-file-note]'), 'the card is still drawn');
   assert.equal(card.querySelector('a'), null, 'no link where nothing resolved');
+  Alpine.$data(el).diffsState = 'read';
+  Alpine.$data(el).fileBody('x/y.js', card);
+  assert.match(card.textContent, /^Read, not changed\./);
 });
 
 test('a resolver that throws costs its link and nothing else', async () => {

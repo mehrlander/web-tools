@@ -30431,9 +30431,9 @@ if (boot) {\n\
   };\n\
 \n\
   // The follow-up's rollup. Without it the rows stand as the cache drew them.\n\
-  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', () => {\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', async () => {\n\
     const S = window.RepoSessionsCache;\n\
-    return jsonOf(new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' }), S?.TOPICS_PATH || 'state/session-topics.json');\n\
+    return S && (await S.readSlimTopics(new window.GH({ token, repo: registry, ref: S.TOPICS_REF }))).doc;\n\
   });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
