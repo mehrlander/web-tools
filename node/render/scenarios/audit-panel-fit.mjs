@@ -14,6 +14,8 @@
 // It taps through the real path (pointer coordinates on a painted span), since
 // the placement reads `selPt` from the click and setting `sel` by hand would
 // exercise the fallback branch instead of the one a reader hits.
+//
+// test:browser: pages/audit-render.html --width 390
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span');
 

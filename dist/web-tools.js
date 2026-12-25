@@ -72671,7 +72671,7 @@ ${storedChips}\n\
         window.mountTemplate(this);\n\
         try {\n\
           ro = new ResizeObserver((entries) => {\n\
-            for (const e of entries) if (e.target !== this.$el) this.cue(e.target);\n\
+            for (const e of entries) if (e.target !== this.$el) this.cue(e.target.closest('[data-scroll-area]'));\n\
             const h = this.$el.clientHeight, w = this.$el.clientWidth;\n\
             this.compact = h < 300;\n\
             this.tall = h >= 480;\n\
@@ -73131,7 +73131,8 @@ ${storedChips}\n\
       cues() {\n\
         requestAnimationFrame(() => {\n\
           for (const el of this.$el.querySelectorAll('[data-scroll-area]')) {\n\
-            if (!el._cueWatched && ro) { el._cueWatched = true; ro.observe(el); }\n\
+\n\
+            if (ro) for (const part of [el, ...el.children]) if (!part._cueWatched) { part._cueWatched = true; ro.observe(part); }\n\
             this.cue(el);\n\
           }\n\
         });\n\

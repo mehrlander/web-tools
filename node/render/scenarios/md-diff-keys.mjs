@@ -19,6 +19,8 @@
 // there are two paths and each needs driving. `quick()` is read when a
 // container is built, so the touch path can only be reached by stubbing
 // matchMedia and rendering again, which is what the second half does.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 1100 --height 600
 export default async function (page) {
   // ── The keys, on the claimed block ────────────────────────────────────────
   const lit = () => page.evaluate(() => {
