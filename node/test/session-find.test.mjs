@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const at = n => '2026-10-01T10:' + String(n).padStart(2, '0') + ':00Z';
 const record = {
@@ -20,6 +21,7 @@ const { window, problems } = makeWindow({ html: '<html><body><div id="reader" x-
 window.history.replaceState(null, '', '/pages/session.html?use=feature%2Ffind&refs=me%2Frepo%40draft#gz=synthetic-payload&find=launch');
 window.claudeMark = { svg: () => '<svg></svg>' };
 window.gh = { load: async () => {} };
+window.GH = fakeGH().GH;
 window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
@@ -203,6 +205,15 @@ test('compact metadata-only results keep honest context and full-session access'
   assert.equal(opens.at(-1).start, 0);
   d.matchNote = ''; await tick(2);
   assert.match(box.querySelector('[role="status"]').textContent, /No matching discussion/);
+  Alpine.destroyTree(box); box.remove();
+});
+
+test('the compact reader steps to a match with its own buttons', async () => {
+  const { box, d } = await compactReader();
+  let went = 0;
+  Object.assign(box.querySelectorAll('[data-session-match]')[1], { scrollIntoView: () => { went++; } });
+  box.querySelector('[aria-label="Next matching exchange"]').click(); await tick();
+  assert.deepEqual([d.findAt, went], [1, 1]);
   Alpine.destroyTree(box); box.remove();
 });
 

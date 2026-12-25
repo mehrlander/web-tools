@@ -182,6 +182,16 @@ test('no session on the branch says so, and says why one might be missing', asyn
   assert.equal(d.record, null);
 });
 
+test('a walk that reaches its cap names the number it read', async () => {
+  const extra = Array.from({ length: 30 }, (_, i) => 'sessions/2026/09/2026-09-01-' + String(i).padStart(8, '0') + '.json');
+  for (const p of extra) RECORDS[p] = { short: p.slice(-13, -5), repos: [] };
+  try {
+    const d = await mount({ branch: 'claude/never-existed' });
+    assert.match(d.err, /in the 25 most recent records/);
+    assert.equal(reads.length, 25);
+  } finally { for (const p of extra) delete RECORDS[p]; }
+});
+
 test('an explicit path still wins, so #gh= is untouched by any of this', async () => {
   const d = await mount({ branch: 'claude/read-aloud-x1',
                           path: 'sessions/2026/08/2026-08-30-dddddddd.json' });

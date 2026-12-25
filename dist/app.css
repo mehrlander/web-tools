@@ -15924,10 +15924,6 @@
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
-  .\[\&_h1\]\:text-2xl h1 {
-    font-size: var(--text-2xl);
-    line-height: var(--tw-leading, var(--text-2xl--line-height));
-  }
   .\[\&_h1\]\:text-lg h1 {
     font-size: var(--text-lg);
     line-height: var(--tw-leading, var(--text-lg--line-height));
@@ -15946,16 +15942,9 @@
   .\[\&_h2\]\:mt-4 h2 {
     margin-top: calc(var(--spacing) * 4);
   }
-  .\[\&_h2\]\:mt-5 h2 {
-    margin-top: calc(var(--spacing) * 5);
-  }
   .\[\&_h2\]\:text-lg h2 {
     font-size: var(--text-lg);
     line-height: var(--tw-leading, var(--text-lg--line-height));
-  }
-  .\[\&_h2\]\:text-xl h2 {
-    font-size: var(--text-xl);
-    line-height: var(--tw-leading, var(--text-xl--line-height));
   }
   .\[\&_h2\]\:font-semibold h2 {
     --tw-font-weight: var(--font-weight-semibold);
@@ -15974,17 +15963,11 @@
   .\[\&_ol\]\:pl-5 ol {
     padding-left: calc(var(--spacing) * 5);
   }
-  .\[\&_ol\]\:pl-6 ol {
-    padding-left: calc(var(--spacing) * 6);
-  }
   .\[\&_p\]\:my-1\.5 p {
     margin-block: calc(var(--spacing) * 1.5);
   }
   .\[\&_p\]\:my-2 p {
     margin-block: calc(var(--spacing) * 2);
-  }
-  .\[\&_p\]\:my-3 p {
-    margin-block: calc(var(--spacing) * 3);
   }
   .\[\&_pre\]\:font-mono pre {
     font-family: var(--font-mono);
@@ -16043,9 +16026,6 @@
   }
   .\[\&_ul\]\:pl-5 ul {
     padding-left: calc(var(--spacing) * 5);
-  }
-  .\[\&_ul\]\:pl-6 ul {
-    padding-left: calc(var(--spacing) * 6);
   }
   .\[\&\.tab-active\]\:font-semibold.tab-active {
     --tw-font-weight: var(--font-weight-semibold);

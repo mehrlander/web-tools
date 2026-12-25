@@ -2692,7 +2692,7 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4200,
+   "lines": 3800,
    "bytes": 260000,
    "tests": 19,
    "bundle": {
@@ -2909,7 +2909,7 @@
    "family": "alpineComponents/user-call-form",
    "lines": 3400,
    "bytes": 250000,
-   "tests": 13,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 190000,
@@ -4833,7 +4833,7 @@
    "family": "shared:both",
    "lines": 120,
    "bytes": 6500,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 2700,
@@ -13507,7 +13507,7 @@
   },
   {
    "from": "lib/alpineComponents/session-brief.js",
-   "to": "lib/gh-store.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -13803,11 +13803,6 @@
   {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/alpineComponents/file-review.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/user-call-form.js",
-   "to": "lib/gh-store.js",
    "kind": "loads"
   },
   {

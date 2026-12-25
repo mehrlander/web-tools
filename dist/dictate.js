@@ -5686,8 +5686,14 @@ return (async () => {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
-    document.addEventListener('keydown', onKey);\n\
+    // Heard before anything under the panel-tip, and spent on it, so that a deck\n\
+    // behind it stays open.\n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name }); onClose();\n\
+    };\n\
+    document.addEventListener('keydown', onKey, true);\n\
 \n\
     // THE POINTER IS DEMONSTRABLY SOMEWHERE ELSE. A pointer that has left the\n\
     // trigger is over something, so the question can be asked positively rather\n\
@@ -5745,7 +5751,7 @@ return (async () => {\n\
       detach() {\n\
         clear();\n\
         document.removeEventListener('pointerdown', onDown, true);\n\
-        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('keydown', onKey, true);\n\
         document.removeEventListener('pointerover', onOver, true);\n\
         document.removeEventListener('scroll', onScroll, true);\n\
         window.removeEventListener('resize', onGone);\n\
@@ -30920,18 +30926,9 @@ if (boot) {\n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
   const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
 \n\
-  // GitHub answers 404 for a private repository the token does not cover, so\n\
-  // that status is about access here, never about the session.\n\
-  function archiveError(lead, e) {\n\
-    const denied = [401, 403, 404].includes(e?.status) && e?.rateRemaining !== 0;\n\
-    const said = e?.status ? 'GitHub answered ' + e.status + (e.detail ? ', ' + e.detail : '') : e?.message || String(e);\n\
-    const err = new Error(lead + ' ' + said + '.'\n\
-      + (denied ? ' The GitHub token saved in this browser may not cover that repository.' : ''));\n\
-    err.archive = true;\n\
-    err.status = e?.status;\n\
-    err.cause = e;\n\
-    return err;\n\
-  }\n\
+  // Thrown whole, with no status of its own: a 404 here is about the archive,\n\
+  // never about the session.\n\
+  const archiveError = (lead, e) => new Error(lead + ' ' + window.GH.why(e), { cause: e });\n\
 \n\
   // Every file on a repository's main. Past its limit GitHub cuts the list\n\
   // short and says so, and a list cut short cannot say a record is not there.\n\

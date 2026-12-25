@@ -162,7 +162,7 @@ test('a row whose files could not be read says so in place of the mark', async (
   data.sessionDefaultStale(failed);
   await settle(); await settle();
   assert.equal(data.sessionDefaultMark(failed), '?');
-  assert.equal(data.sessionDefaultNote(failed), 'Could not read the default skill files: 403: API rate limit exceeded');
+  assert.equal(data.sessionDefaultNote(failed), 'Could not read the default skill files: GitHub refused the read (403)');
   assert.deepEqual(noted.filter(([m]) => /rate limit/.test(m)), [['403: API rate limit exceeded', 'alpineComponents/estate.js']], 'noted once, however often the row asks');
   assert.equal(data.sessionDefaultMark(row('aaaaaaaaaaa1')), '!', 'a read that worked still marks what changed');
   assert.equal(data.sessionDefaultMark(row('bbbbbbbbbbb2')), '', 'and a current session has no mark');

@@ -76,6 +76,23 @@ test('every way out the kit owns reaches the same callback: Escape and a press o
   assert.equal(closed, 2, 'detach removes the document listeners');
 });
 
+test('Escape is spent on the panel-tip that is showing, so a deck listening behind it stays open', () => {
+  const pop = $('#pop'), late = [];
+  // The deck listens first, and skips a key another took (swipe-deck.js).
+  const deck = (e) => { if (!e.defaultPrevented) late.push('deck'); };
+  window.document.addEventListener('keydown', deck);
+  const w = PanelTip.wire(pop, { onClose: () => {} });
+  const esc = () => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  esc();
+  assert.deepEqual(late, []);
+  pop.hidden = true;
+  esc();
+  assert.deepEqual(late, ['deck'], 'with none showing the key is the deck\'s');
+  pop.hidden = false;
+  w.detach();
+  window.document.removeEventListener('keydown', deck);
+});
+
 test('a press outside is not swallowed, which is why it cannot be the only way out', () => {
   // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');

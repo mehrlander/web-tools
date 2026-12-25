@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, deckGeometry } from './bootstrap.mjs';
+import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
 
 class FakeGH {
   // The views call the static GH.ago (gh-fetch.js); it answers with this
@@ -587,7 +587,8 @@ test('of two branches asked for, the last one opens', async () => {
 test('a compare that did not read says why on the commits card too', async () => {
   await withDeck(async () => { throw new Error('GitHub Error 403'); }, async () => {
     data.openRowCard(data.allBranchRows.find(r => r.name === 'feat/a'), 'ahead', { currentTarget: {} });
-    await tick(2);
+    await until(() => data.rowCardMine?.error, 'the reason');
+    await tick();
     assert.equal(data.rowCardSummary.count, 4, 'over the crawl-s count');
     const said = [...window.document.querySelectorAll('[x-text="rowCardMine?.error"]')].filter((n) => n.style.display !== 'none');
     assert.deepEqual(said.map((n) => n.textContent), ['Could not read the compare: GitHub Error 403']);
@@ -771,12 +772,12 @@ test('two opens while the kits load leave one deck, which one close clears', asy
   const before = window.document.querySelectorAll('.sd-header').length;
   data.openBranchDetail(data.openBranches[0]);
   data.openBranchDetail(data.openBranches[1]);
-  await tick(4);
-  assert.equal(window.document.querySelectorAll('.sd-header').length, before + 1);
+  const decks = () => window.document.querySelectorAll('.sd-header').length;
+  await until(() => decks() > before, 'the deck');
+  assert.equal(decks(), before + 1);
   assert.equal(data.detailRow.name, 'feat/b');
   data.closeDetail();
-  await tick(6);
-  assert.equal(window.document.querySelectorAll('.sd-header').length, before);
+  await until(() => decks() === before, 'no deck');
 });
 
 test('a deck whose kit does not load says so and leaves the address', async () => {
@@ -787,7 +788,7 @@ test('a deck whose kit does not load says so and leaves the address', async () =
     data.openBranchDetail(data.openBranches[0]);
     data.sessionDeck = { rows: [{ id: 'aaa11111' }], i: 0 };
     await data.mountSessionDeck();
-    await tick(2);
+    await until(() => toasts.length === 2, 'both toasts');
     assert.equal(data.detail, null);
     assert.equal(data.sessionDeck, null);
     assert.deepEqual(toasts, ['Could not open the branch: kits/swipe-deck.js did not load', 'Could not open the session: kits/swipe-deck.js did not load']);

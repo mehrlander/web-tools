@@ -12,7 +12,8 @@ import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
-const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403 });
+const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403, rateRemaining: 0 });
+const WHY = "GitHub's hourly limit is used up (403)";
 let answer = () => { throw REFUSED; };
 let configs = null;   // the config cache's answer; null is a registry with none
 let wait = 0;
@@ -81,12 +82,12 @@ test('a refused read says so on each pane, and its job ends failed', async () =>
   await load('sessions');
   assert.equal(job('session cache').state, 'failed');
   assert.equal(job('branch cache').state, 'failed');
-  assert.match(job('session cache').result.error, /API rate limit exceeded/);
+  assert.equal(job('session cache').result.error, WHY);
   for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch'], ['writes', 'branch']]) {
     shell.view = view;
     await tick(4);
     await until(() => seen(/^\s*Could not read the/)[0]?.includes(text + ' cache'));
-    assert.deepEqual(seen(/^\s*Could not read the/), [`Could not read the ${text} cache: ${REFUSED.message}`], view);
+    assert.deepEqual(seen(/^\s*Could not read the/), [`Could not read the ${text} cache: ${WHY}`], view);
     assert.deepEqual(seen(EMPTY), [], view + ' does not call the cache empty');
   }
 });
@@ -106,7 +107,7 @@ test('the standing rows do not say a session has no record when none could be re
 test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
   answer = () => { throw Object.assign(new Error('GitHub Error 404: Not Found'), { status: 404 }); };
   await load('sessions');
-  assert.equal(data.sessionsReadError, 'the file is missing, or this token cannot see it (404)');
+  assert.equal(data.sessionsReadError, 'GitHub has no such file, or this token cannot see it (404)');
   assert.equal(job('session cache').state, 'failed');
 });
 
@@ -144,10 +145,10 @@ test('a refused config read keeps the cards, says why and starts neither a scan 
     assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
     configs = () => { throw REFUSED; };
     const said = await data.refreshCache('configs', null, 'c2').then(() => data.configsReadError);
-    assert.equal(said, REFUSED.message);
+    assert.equal(said, WHY);
     assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
     data.confMap_ = null;
-    assert.equal((await data.load()).error, REFUSED.message, 'and the job that ran it ends failed');
+    assert.equal((await data.load()).error, WHY, 'and the job that ran it ends failed');
     assert.deepEqual([scans, crawls], [0, 0]);
     configs = null;
     await data.load();
@@ -181,7 +182,7 @@ test('findings that could not be read keep the ones shown, and are read on the n
   await data.loadNotes(data.regGH());
   fail = true;
   data._loaded.notes = true;
-  assert.equal((await data.loadNotes(data.regGH())).error, REFUSED.message);
+  assert.equal((await data.loadNotes(data.regGH())).error, WHY);
   assert.equal(data.noteItems[0].id, 'n1');
   assert.equal(data._loaded.notes, false);
 });

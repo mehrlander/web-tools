@@ -15526,13 +15526,8 @@
 
 ["comment",[
 "A cache that could not be read, which is not an empty one: the pane's",
-"empty state gives way to this. `field` holds GitHub's own words, and",
+"empty state gives way to this. `field` holds the reason (GH.why), and",
 "stands until a read succeeds, the next attempt included."
-],[],[]],
-
-["comment",[
-"GitHub answers 404 for a private file the token has no access to, as it",
-"does for one that is not there."
 ],[],[]],
 
 ["comment",[
@@ -44046,18 +44041,9 @@
 ["header",[
 "alpineComponents/session-brief.js — one recorded session as a page.",
 "",
-"The sibling of alpineComponents/branch-brief.js, and deliberately the same",
-"shape, because the two answer the same kind of question about two different",
-"objects: what is this thing, and what is inside it. A reader who has learned",
-"where the deck button sits on a branch should find it in the same place on a",
-"session.",
-"",
-"This markup lived inside pages/session.html until 2026-08-27. Moving it here",
-"changes nothing about that page and adds the host it could not have: the app's",
-"Sessions pane mounts one per slide, directly, in the shell's own Alpine, so a",
-"session can be swiped through the way a branch already is. That is the whole",
-"reason for the lift; branch-brief.js took the same step on 2026-08-13 and its",
-"header records why an iframe was the wrong way to do it.",
+"Shaped as alpineComponents/branch-brief.js is, so that a reader who knows a",
+"branch finds the same controls in the same places. pages/session.html mounts",
+"one, and the app's Sessions deck one per slide, in the shell's own Alpine.",
 "",
 "A host passes:",
 "  id        the record's short id: the eight hex characters that END its",
@@ -44117,6 +44103,26 @@
 ["comment","The records' one reader (kits/session-record.js), loaded on first use.",[],[]],
 
 ["comment",[
+"The client for a read the page can do without. It is quiet: a refusal is",
+"said where its part goes, and does not put gh-auth.js's token form in place",
+"of the page."
+],[],[]],
+
+["comment","A value of this page's address, from the fragment, else the query.",[],[]],
+
+["comment",[
+"Another page of the site, on the branch this one runs from, so that a",
+"preview leads to a preview."
+],[],[]],
+
+["comment","The closing states that wait on the reader (kits/closing-state.js).",[],[]],
+
+["comment",[
+"en-US on purpose: the owner asked for the three-letter month first, which",
+"other locales reorder."
+],[],[]],
+
+["comment",[
 "Gemini's topics file for a record (sessions/topics/ in the store, on the",
 "`background` branch the Lenovo daemon writes): the session's title,",
 "summary and agenda, and a summary of every turn. Read here rather than",
@@ -44139,6 +44145,8 @@
 "branch whose session is 25 records back is one nobody is holding on a phone",
 "waiting to hear, and the error names the number it looked at."
 ],[],[]],
+
+["comment","The views the tab dates and draws; it says how many more there are.",[],[]],
 
 ["comment",[
 "WHAT A CLIPBOARD HOLDS, REDUCED TO A BRANCH NAME. The Claude app copies the",
@@ -44169,9 +44177,8 @@
 
 ["comment",[
 "THE TABS, in the row's order, and where an older address's tab went.",
-"`log` and `schema` were two tabs over one explorer until 2026-11-17, and",
-"`cost` a tab of its own; links to all three are out there (the Usage and",
-"Compactions views write pane=cost)."
+"Links to `log`, `schema` and `cost` are out there (the Usage and Compactions",
+"views write pane=cost)."
 ],[],[]],
 
 ["comment",[
@@ -44179,20 +44186,11 @@
 "line on the Overview places every call (callPlace)."
 ],[],[]],
 
-["comment","A value inside a double-quoted attribute selector.",[],[]],
-
-["comment","Outline folded into Turns with step 4 of the rebuild (2026-11-17).",[],[]],
-
 ["comment",[
 "A record's cards (session-render's grouping, one exchange each) and its",
 "outline rows, worked out once per record: both walk every turn, and the",
 "Turns tab reads them on every redraw of its list. Keyed by the record",
 "itself, which is never reactive (inert)."
-],[],[]],
-
-["comment",[
-"A key for each file card's options on window, as kits/file-deck.js keys",
-"its own: a patch in an x-data attribute would break the expression."
 ],[],[]],
 
 ["comment","The prompt each exchange answers, found by its ask's instant.",[],[]],
@@ -44232,8 +44230,7 @@
 ["comment","While an archived record is being read: that it is, and its size.",[],[]],
 
 ["comment",[
-"ONE TAB ROW (owner, 2026-11-17; two regions, each with its own row,",
-"from 2026-11-09). The tab the reader or the address asked for, or ''",
+"The tab the reader or the address asked for, or ''",
 "to let the row choose (see `pane`)."
 ],[],[]],
 
@@ -44280,11 +44277,6 @@
 "the list puts them after a topic's waiting calls (callOrder)."
 ],[],[]],
 
-["comment",[
-"The Overview's topic a topic panel's link opened, lit for a moment so",
-"the eye lands on it (goOverviewTopic)."
-],[],[]],
-
 ["comment","The Turns tab's selection, a card's index as a string.",[],[]],
 
 ["comment",[
@@ -44299,7 +44291,8 @@
 "scope, so every slide of a deck shares it: in the Sessions deck the",
 "second slide read the first's _chromeKey and never handed its facts",
 "to the header (found 2026-11-17). A test with no parent scope cannot",
-"see it, which is why the list is kept by hand."
+"see it, which is why the list is kept by hand.",
+"`_ends` holds what must stop with the view (destroy)."
 ],[],[]],
 
 ["comment",[
@@ -44391,11 +44384,6 @@
 ],[],[]],
 
 ["comment",[
-"The turns the rail below draws, counted where the span",
-"is: how long, and how much happened in it."
-],[],[]],
-
-["comment",[
 "Gemini's reading: turns summarized, where it stands against",
 "the record, and the provenance lines the Turns tab closes on.",
 "The turns themselves are the Turns tab's."
@@ -44443,10 +44431,10 @@
 "row (owner, 2026-11-17), so one thing is selected at a time and",
 "the pane under it takes the whole height. Calls shows only for a",
 "session that filed some, and the row opens on it while one waits",
-"on the owner; Views and Files show once there are some. Turns",
-"took the Outline in (step 4 of the rebuild). The tabs carry no counts (peeve P43) but Calls,",
-"whose count is tinted while one waits. (No backticks in this",
-"markup: it is a JS template literal.)"
+"on the owner; Views and Files show once there are some. The",
+"tabs carry no counts (peeve P43) but Calls, whose count is",
+"tinted while one waits. (No backticks in this markup: it is a",
+"JS template literal.)"
 ],[],[]],
 
 ["comment",[
@@ -44475,7 +44463,7 @@
 
 ["comment",[
 "Who ran it, for a record from the Lenovo's recorder rather than",
-"a Claude Code session; it rode the tab row until 2026-11-17."
+"a Claude Code session."
 ],[],[]],
 
 ["comment",[
@@ -44487,8 +44475,7 @@
 "asks from each branch's PR guide. The branches and what they",
 "changed are read here too (one compare and PR list per branch),",
 "and drawn elsewhere: the checkouts panel on the strip and the",
-"Views tab. User calls are the Calls tab's alone; they were",
-"listed here as well until the owner asked why (2026-10-22)."
+"Views tab. User calls are the Calls tab's alone."
 ],[],[]],
 
 ["comment",[
@@ -44507,17 +44494,6 @@
 "with an optional note; Send appends the answer to the",
 "message's answers file, and where the ask links a PR, also",
 "comments it there, which wakes a session subscribed to it."
-],[],[]],
-
-["comment",[
-"THE BRANCH ROWS ARE GONE (2026-10-22). A row per branch name,",
-"a chip per repository coloured by its PR, each chip opening a",
-"small branch panel: built on the premise that a session works",
-"one branch name, which a long session breaks (bb88ffa7 drew",
-"sixteen rows). The checkouts panel on the strip lists every",
-"branch under its repository with its PR, and the owner judged",
-"it the better presentation; a branch there opens the branch",
-"deck that the rows' panel led to."
 ],[],[]],
 
 ["comment",[
@@ -44651,9 +44627,8 @@
 "apart. A pick shows its card, a swipe picks its row, and the",
 "door in the card's head opens every view full screen at that",
 "one (openViews). The rows are HTML drawn by viewRows, since the",
-"kit marks and steps them; a card is drawn only while it is in",
-"view or beside it, so the frames and the Markdown reads wait for",
-"the tab."
+"kit marks and steps them; a card is drawn, and its document",
+"read, only while it is in view or beside it."
 ],[],[]],
 
 ["comment",[
@@ -44805,8 +44780,6 @@
 "says in its title-tip."
 ],[],[]],
 
-["comment","Tokens as the chart's axis writes them: 612k, 1.2M.",[],[]],
-
 ["comment","The most context any prompt held, a compaction's high point included.",[],[]],
 
 ["comment",[
@@ -44851,51 +44824,15 @@
 ],[],[]],
 
 ["comment",[
-"── WHERE THE CLOSING REPLY WENT ──────────────────────────────────────",
-"A clamped, expandable block sat here and drew the session's last reply",
-"above the tab row, on the argument that a reader scanning sessions is",
-"after what one CONCLUDED. Removed 2026-09-06 for 124px of a 932px phone,",
-"which was a quarter of everything above the first card.",
-"",
-"The argument had already been answered twice over. The estate's",
-"Sessions view draws a proper reply card for exactly that scanning case",
-"(alpineComponents/estate.js, `replyTurns` and `replyLabel`), rendered",
-"through the deck's own turn renderer and carrying the fidelity label",
-"this block copied. And the reply is a turn inside the record's last",
-"card, so the outline's own last row already previews it and the panel",
-"on that row opens it whole. What went is prominence, not text.",
-"",
-"The cache still carries `reply` and `replyCut` and they are still read:",
-"that card is their consumer, so nothing upstream is orphaned by this."
-],[],[]],
-
-["comment",[
 "The strip: what the record IS, as facts. Each carries its own",
 "definition, because two of these are exact about something the plain",
 "word is not: `calls` counts tool calls and not turns, and `repos` names",
 "CHECKOUTS rather than the repositories a session touched through the",
 "API. Source: sessions/README.md in the store.",
 "",
-"FIVE, DOWN FROM NINE (2026-09-06), and four of the cuts are one",
-"argument each rather than a trim to taste. `asks` and `files` are",
-"printed again 44px below as the Outline and Files tab counts, which are",
-"the same numbers within one (a card folds a leading meta note into the",
-"first ask). `schema` is the record FORMAT's version, which decides what",
-"the reader can expect this view to show and is otherwise a fact about",
-"the recorder rather than about the session. `out tokens` is a scale",
-"reading with nothing to do: nothing on this page or in the estate reads",
-"differently for a large one.",
-"",
-"`k` is the fact's NAME and is no longer drawn; `unit` is the word the",
-"strip actually renders after the value, empty wherever the value names",
-"itself. See the template, which carries why.",
-"",
-"GLYPHS SINCE 2026-10-22, on the Sessions row's model: `icon` draws the",
-"count as a glyph and `panel` names the panel-tip a tap opens, so a fact",
-"with a panel carries no unit word, since the panel's header says it.",
-"`failures` is never a fact of its own: it rides the wrench, in its",
-"panel and its label, as on the Sessions row.",
-"`agents` joined on the row's terms, present only when one ran."
+"`k` names the fact, `t` says what it counts, `icon` is its glyph and",
+"`panel` the panel-tip a tap opens. The failures are the wrench's, in its",
+"panel and its label; `agents` shows only where one ran."
 ],[],["sessions/README.md"]],
 
 ["comment",[
@@ -44910,21 +44847,7 @@
 "are the panel's (timeFacts)."
 ],[],[]],
 
-["comment",[
-"THE UNION, not `repos` alone. Record schema 8 added `attached`, the",
-"container's own list, and `repos` is where the shell actually stood: a",
-"checkout worked entirely through absolute paths appears in one and not",
-"the other. Showing the narrower field here while the row below acts on",
-"the wider one put two different answers to one question a line apart,",
-"which a shot caught before this comment existed. An older record",
-"carries no `attached` and reads as it always did."
-],[],[]],
-
-["comment",[
-"\"Oct 11\", in the reader's own zone, with the year only past a year",
-"ago. The month is spelled en-US on purpose: the owner asked for the",
-"three-letter month first, which other locales reorder."
-],[],[]],
+["comment","\"Oct 11\", in the reader's own zone, with the year only past a year ago.",[],[]],
 
 ["comment",[
 "Hours and minutes up to two days, days and hours past it: 224h 33m",
@@ -45081,23 +45004,17 @@
 "sum over the kinds: every access counts one, an edit the same as a",
 "read. Alphabetical would answer a question nobody asks, and using the",
 "kit rather than a rule of this pane's own is what stops this list and",
-"the Sessions row's hover card ordering the same files two ways.",
-"",
-"The limit that follows, and the reason the per-kind badges exist: a",
-"file read nine times outranks one edited six, which is not what \"worked",
-"on\" means to a reader. The badges are where that is visible, so the",
-"ordering is a first cut and the row itself says what happened."
+"the Sessions row's hover card ordering the same files two ways."
 ],[],["sessions/README.md"]],
 
 ["comment",[
-"Sorted so the heaviest kind leads, and zeroes dropped: a file",
-"that was only read should not carry an \"e0\"."
+"The session's branches by branch name, in first-seen order, each",
+"item carrying its index in the flat list the branch deck swipes."
 ],[],[]],
 
 ["comment",[
-"Files grouped by repository checkout and active branch:",
-"The session's branches by branch name, in first-seen order, each",
-"item carrying its index in the flat list the branch deck swipes."
+"The files by checkout, in the record's order, each with its branch; a",
+"path under none of its checkouts comes last."
 ],[],[]],
 
 ["comment",[
@@ -45117,14 +45034,6 @@
 "how a list of working links becomes a list of 404s. The app resolves",
 "it against the estate and passes a function; a cold page has no estate",
 "and the rows are plain text, which is the honest version of not knowing."
-],[],[]],
-
-["comment",[
-"THE STORED FILE'S SIZE, not the length of rawJson. That getter",
-"serializes the whole record, and the tab label read it on every",
-"render: about a second and a second 57 MB string for the largest",
-"record in the store (bb88ffa7, 2026-10-22), to print one number. A",
-"record with no file behind it (#gz=) is measured once and remembered."
 ],[],[]],
 
 ["comment",[
@@ -45148,7 +45057,7 @@
 ["comment",[
 "The magnifier opens the field in place of the title, and turns into",
 "the way to close it, which clears any search it holds; Escape closes",
-"it too. The matches are the Outline tab's (see runFind)."
+"it too. The matches are the Turns tab's (see runFind)."
 ],[],[]],
 
 ["comment",[
@@ -45203,10 +45112,7 @@
 "A short id is what a reader actually has: the eight hex characters",
 "AFTER the date in the filename, which is what search.py --show and the",
 "Sessions pane both print. It is not the filename stem, which carries",
-"the date too (2026-08-05-b8fae678), and calling it one here for three",
-"releases is what sent a hand-built link to the empty-record error on",
-"2026-09-05: the store's own directory listing shows stems, so a stem is",
-"the natural thing to paste. The day narrows the search to one directory",
+"the date too (2026-08-05-b8fae678). The day narrows the search to one directory",
 "where the host knows one; without a day, one recursive tree read names",
 "every record and the match is on the suffix. Either way the listing is",
 "cached per store, so a deck of sessions reads it once."
@@ -45215,9 +45121,7 @@
 ["comment",[
 "BOTH FORMS RESOLVE, because both are on screen somewhere: the bare",
 "short id every surface prints, and the dated stem the store's directory",
-"listing shows. Matching only the first made a link built from the",
-"listing fail on a record that was there, and the error said `filename",
-"stem` while rejecting one. A record's own path resolves too, since a",
+"listing shows. A record's own path resolves too, since a",
 "#gh= link to an archived record names a file main no longer has. The",
 "matching, and the archive behind main, are kits/session-record.js's."
 ],[],[]],
@@ -45248,10 +45152,7 @@
 "branch\" true rather than nearly true."
 ],[],[]],
 
-["comment",[
-"Past the matching day, nothing left can be later. Also the only",
-"exit that is not the cap, which is why the cap is generous."
-],[],[]],
+["comment","Past the matching day, nothing left can be later.",[],[]],
 
 ["comment",[
 "Paths run newest day first, so the first hit fixes the day and only",
@@ -45262,16 +45163,11 @@
 "── Now: the branches, their open asks, and what they render ─────────",
 "A record names each checkout's branch and stops. What the branch",
 "changed, its PR and the PR's open threads are GitHub's to know, so the",
-"standalone page asks: one readBrief per branch (compare plus pulls),",
-"one commit lookup per viewable for the order. The last closing state",
-"comes from the record itself."
+"standalone page asks: one readBrief per branch (compare plus pulls).",
+"The last closing state comes from the record itself."
 ],[],[]],
 
-["comment",[
-"Grouped by repo and branch, the group with the newest view first,",
-"newest first within each: the strip, its contents list and the",
-"full-screen deck then share one order and one n/m."
-],[],[]],
+["comment","The branch that moved last leads; orderViews dates them on a visit.",[],[]],
 
 ["comment",[
 "A thread waiting on the owner (the guide's 🟡) or an ask in a",
@@ -45284,25 +45180,16 @@
 ],[],[]],
 
 ["comment",[
-"The Views tab: its Markdown is read on the first visit, and the strip",
-"lands on the card it was left at."
+"On the first visit to the Views tab: the first of them, each with its",
+"last commit, grouped by repo and branch, the group with the newest view",
+"first and newest first within each. The strip, its contents list and",
+"the full-screen deck share this one order and one n/m."
 ],[],[]],
 
 ["comment",[
-"Markdown views render in place: the raw file at the branch, through",
-"marked once chat-render has fetched it."
+"A document, read when its card is drawn, into every card of it: the",
+"strip's and the full-screen deck's."
 ],[],[]],
-
-["comment",[
-"Only what has not been read. Marked by",
-"`mdRead`, not by an empty `html`: a view is born with html '', so",
-"the test this first shipped with (html undefined) read nothing and",
-"every document rendered blank (owner, 2026-10-22)."
-],[],[]],
-
-["comment","read again on the next visit",[],[]],
-
-["comment","A card drawn before its file arrived holds a placeholder; fill it.",[],[]],
 
 ["comment",[
 "The PR guide's Open threads, one entry per numbered line:",
@@ -45336,11 +45223,10 @@
 "page asks for one session's calls alone."
 ],[],[]],
 
-["comment","The Turns list marks each turn's open calls (turnFlair).",[],[]],
-
 ["comment",[
 "Each call's state is its answers', which arrive after it; the calls",
-"they settle go after a topic's waiting ones from then on."
+"they settle go after a topic's waiting ones from then on, and the",
+"Turns list marks each turn's open calls (turnFlair)."
 ],[],[]],
 
 ["comment",[
@@ -45418,16 +45304,13 @@
 ],[],[]],
 
 ["comment",[
-"What a turn holds, as marks at the row's end: the pages and documents",
-"it changed, the user calls it filed that are still open, a compaction,",
-"and messages between sessions. Nothing for a turn that holds none.",
 "What a turn holds, as marks: the pages and documents it changed, the",
 "user calls it filed that are still open, a compaction, and messages",
 "between sessions. The Turns list draws them at a row's end",
 "(turnFlair), and the deck on its index rows and beside its title."
 ],[],[]],
 
-["comment","Open user calls by the card they came from.",[],[]],
+["comment","The user calls that wait on the owner, by the card they came from.",[],[]],
 
 ["comment",[
 "Gemini's summary over the exchange as session-render draws it. Drawn",
@@ -45492,19 +45375,23 @@
 ],[],[]],
 
 ["comment",[
+"On window only while its card is made: a patch in an x-data",
+"attribute would break the expression."
+],[],[]],
+
+["comment",[
 "Full screen: the changed files of the selected file's branch, as the",
 "branch page reads them (kits/file-deck.js), at that file."
 ],[],[]],
 
 ["comment",[
-"── The Calls tab: a list over a strip of cards ──────────────────────",
+"── The Calls tab: a list, each row opening the Calls view ───────────",
 "GROUPED BY TOPIC (owner, 2026-11-21: the owner cycles through sessions",
 "and often does not remember what one was about, and the topics are at",
 "a level the owner can grasp): the topics in the order the session",
 "reached them, then the calls whose topic is not known yet. Within a",
 "topic, the calls that wait on the owner before the settled ones",
-"(callSettled), then the order the calls were read in, so the list",
-"and the strip agree on one order."
+"(callSettled), then the order the calls were read in."
 ],[],[]],
 
 ["comment",[
@@ -45551,8 +45438,6 @@
 
 ["comment","A topic's mark, as the Overview draws it: how its last stretch ended.",[],[]],
 
-["comment","The Overview, at a topic's line, lit for a moment (rule 16).",[],[]],
-
 ["comment",[
 "Gemini's headline for a prompt (record.prompts[i]), as Turns titles",
 "the exchange that answers it."
@@ -45596,8 +45481,9 @@
 ["comment",[
 "A row is one line: the kind's glyph, the call's name, its kind, and",
 "in a slot every row keeps, a check for a call answered or closed,",
-"whose row is drawn pale (html-style rules 9 and 15). The row opens",
-"the call in the Calls view (callHref), in this tab.",
+"whose row is drawn pale (html-style rules 9 and 15), or a warning for",
+"one whose answers could not be read. The row opens the call in the",
+"Calls view (callHref), in this tab.",
 "A heading for each topic, with the mark the Overview gives it, which",
 "opens the topic's panel (topicPanel); or, for a session Gemini has",
 "not read, one heading over them all."
@@ -45605,13 +45491,14 @@
 
 ["comment","The rows drawn again, as a call's state or the order moves.",[],[]],
 
-["comment","Whether a call still waits on the owner: not closed, and not answered.",[],[]],
-
-["comment","The comment first, so its address rides in the answer that names it.",[],[]],
+["comment",[
+"Whether a call waits on the owner: open, not a request for comment, and",
+"not one whose answers could not be read."
+],[],[]],
 
 ["comment",[
-"Append, as kits/notes.js does: read fresh, add a line, PUT with the",
-"sha, and on a lost race read again."
+"Kept on the form, so an answer sent again after a failed save names",
+"the comment it already posted (postAnswer)."
 ],[],[]],
 
 ["comment",[
@@ -45721,15 +45608,11 @@
 ],[],[]],
 
 ["comment",[
-"Each branch as a branch-brief slide, over this page. The kits are the",
-"ones pages/branch.html loads, fetched on the first tap.",
-"The branches as branch-brief slides over this page; the deck itself",
-"is user-call-form.js's, shared with a call's PR panel."
+"Each branch as a branch-brief slide over this page, in the deck",
+"user-call-form.js shares with a call's PR panel."
 ],[],[]],
 
 ["comment","A view's file on GitHub, for the GitHub mark beside its name.",[],[]],
-
-["comment","The strip's own order, which loadWork groups by repo and branch.",[],[]],
 
 ["comment",[
 "The contents list by repo and branch, newest first within each:",
@@ -45869,6 +45752,8 @@
 
 ["comment","What each turn holds, on the index and beside the title.",[],[]],
 
+["comment","Each in a job of its own, which Traffic names (lib/gh-boot.js, __job).",[],[]],
+
 ["comment",[
 "A repository's mark as the app's estate list declares it (its manifest's",
 "icon, mark, tone and weight, read from the config cache), or null where",
@@ -45892,17 +45777,18 @@
 "already, and defineProperty would throw on one."
 ],[],[]],
 
-["comment","A record's serialized length, for one with no stored size (see rawSize).",[],[]],
+["comment",[
+"A Claude session id (session_01…) to the record's { id, day }, through",
+"the sessions index (state/sessions.json, the RepoSessionsCache's rows,",
+"each with `agent`, the session's claude.ai URL). Read once per page.",
+"Where it does not read, a message between sessions keeps its claude.ai link."
+],[],[]],
 
 ["comment",[
 "The record reading, lent to a page that shows part of a session without",
 "mounting the whole brief (pages/turn.html). The same memoized read and the",
 "same listing, so a reader moving between the two pages reads each once.",
-"`pathOf` takes either form of id resolvePath takes, and a day when known.",
-"A Claude session id (session_01…) to the record's { id, day }, through",
-"the sessions index (state/sessions.json, the RepoSessionsCache's rows,",
-"each with `agent`, the session's claude.ai URL). Read once per page.",
-"Where it does not read, a message between sessions keeps its claude.ai link."
+"`pathOf` takes either form of id resolvePath takes, and a day when known."
 ],[],[]],
 
 ["comment",[
@@ -53239,6 +53125,8 @@
 "A leading YAML block is not prose: marked reads its closing fence as a",
 "heading's underline and draws the fields as one large heading."
 ],[],[]],
+
+["comment","read again when it is next drawn",[],[]],
 
 ["comment",[
 "One typed link ({kind, ref, label?}) to where it goes, its mark, and for a",
@@ -88871,6 +88759,11 @@
 ],[],[]],
 
 ["comment",[
+"Heard before anything under the panel-tip, and spent on it, so that a deck",
+"behind it stays open."
+],[],[]],
+
+["comment",[
 "THE POINTER IS DEMONSTRABLY SOMEWHERE ELSE. A pointer that has left the",
 "trigger is over something, so the question can be asked positively rather",
 "than waiting for a leave that may not come. The grace is the house 220ms",
@@ -98394,8 +98287,8 @@
 ],[],[]],
 
 ["comment",[
-"GitHub answers 404 for a private repository the token does not cover, so",
-"that status is about access here, never about the session."
+"Thrown whole, with no status of its own: a 404 here is about the archive,",
+"never about the session."
 ],[],[]],
 
 ["comment",[
@@ -135464,7 +135357,9 @@
 "alpineComponents/estate.js: the Sessions view's Gemini tab, read from the",
 "registry's background branch. A read that fails asks once and says so; the",
 "badge is green only when every list it is worked out from was read."
-],[],[]]
+],[],[]],
+
+["comment","own way: that no second round follows",[],[]]
 ]],
 ["node/test/estate-hub-lists.test.mjs",[
 ["header",[
@@ -135631,7 +135526,9 @@
 
 ["comment","Long enough for the lists to have drawn, were they going to.",[],[]],
 
-["comment","One pane shows at a time.",[],[]]
+["comment","One pane shows at a time.",[],[]],
+
+["comment","own way: that nothing is built",[],[]]
 ]],
 ["node/test/estate-list-detail.test.mjs",[
 ["header",[
@@ -148696,6 +148593,8 @@
 "column kept for one. closeHTML stays, empty, so callers still run."
 ],[],[]],
 
+["comment","The deck listens first, and skips a key another took (swipe-deck.js).",[],[]],
+
 ["comment","What was pressed still acts: dismissing never costs the press.",[],[]],
 
 ["comment",[
@@ -154574,7 +154473,14 @@
 
 ["comment","What GitHub answers from here on: everything, or all but one address.",[],[]],
 
-["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]]
+["comment","The page over that GitHub, opened new as on a reload, and what it shows.",[],[]],
+
+["comment",[
+"lib/gh-auth.js puts its token form in place of the page at a refusal, unless",
+"the read is quiet."
+],[],[]],
+
+["comment","Escape puts the note away and leaves whatever holds the page alone.",[],[]]
 ]],
 ["node/test/session-brief.test.mjs",[
 ["header",[
@@ -154693,14 +154599,6 @@
 ],[],[]],
 
 ["comment",[
-"`f.k` stays the fact's NAME, which the notes and these tests key on. A date",
-"reads as a date, so it draws bare; 251 does not read as calls, and since",
-"2026-10-22 the glyph says so, as on the Activity view's Sessions row, with",
-"the unit in words in the panel the glyph opens. So no fact draws a unit",
-"word any more."
-],[],[]],
-
-["comment",[
 "\"no failures\" and \"not captured\" are different answers, and the panel is",
 "where the first one is said: its header reads \"none failed\". The strip",
 "follows the Sessions row, where failures ride the tools card and never",
@@ -154788,18 +154686,9 @@
 ["comment",[
 "The sessions cache's fileWeight is a PLAIN SUM: every access counts one, an",
 "edit the same as a read. So nine reads (9) outrank one read and six edits",
-"(7), which is not what \"worked on\" means to a reader and is exactly why the",
-"per-kind badges are on the row. Pinned as the kit's rule rather than as a",
-"rule of this pane's, since a pane that reordered would disagree with the",
-"Sessions row's hover card over the same files."
-],[],[]],
-
-["comment","The path splits so a column of long paths reads by its right-hand end.",[],[]],
-
-["comment",[
-"One badge per kind, heaviest first, and a zero is never drawn.",
-"Joined rather than deep-compared: Alpine hands back reactive proxies, which",
-"are structurally equal to a plain array and never reference-equal."
+"(7). Pinned as the kit's rule rather than as a rule of this pane's, since a",
+"pane that reordered would disagree with the Sessions row's hover card over",
+"the same files."
 ],[],[]],
 
 ["comment",[
@@ -154999,11 +154888,6 @@
 "renderable views, since 2026-10-22)."
 ],[],[]],
 
-["comment",[
-"Views are created with html '', and a fill that waited for html to be",
-"undefined read none of them: every document in the strip rendered blank."
-],[],[]],
-
 ["comment","what it strips is markdown-sanitize.test.mjs's",[],[]],
 
 ["comment",[
@@ -155173,6 +155057,8 @@
 "The row is a link to the call in the Calls view, on its tab, holding the",
 "session's calls, in this tab."
 ],[],[]],
+
+["comment","'early' and 'done' were filed in the first turn, 'mid' in the second.",[],[]],
 
 ["comment",[
 "THE TOPICS (owner, 2026-11-21): a call is placed by the turn it was filed in",
@@ -157247,9 +157133,11 @@
 "out, so the strip is driven through the kit's own API rather than by a swipe."
 ],[],[]],
 
-["comment","The Markdown reads, by path.",[],[]],
+["comment","The Markdown reads, and each file's last commit, by path.",[],[]],
 
-["comment","Opened decks, with their onSlide, so a test can move one.",[],[]]
+["comment","Opened decks, with their onSlide, so a test can move one.",[],[]],
+
+["comment","A document the strip has not drawn yet is read for the deck, without its fields.",[],[]]
 ]],
 ["node/test/sessions-crawl.test.mjs",[
 ["header",[

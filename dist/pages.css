@@ -18631,9 +18631,6 @@
   .\[\&_h2\]\:mt-4 h2 {
     margin-top: calc(var(--spacing) * 4);
   }
-  .\[\&_h2\]\:mt-5 h2 {
-    margin-top: calc(var(--spacing) * 5);
-  }
   .\[\&_h2\]\:mt-7 h2 {
     margin-top: calc(var(--spacing) * 7);
   }
@@ -18727,9 +18724,6 @@
   }
   .\[\&_p\]\:my-2\.5 p {
     margin-block: calc(var(--spacing) * 2.5);
-  }
-  .\[\&_p\]\:my-3 p {
-    margin-block: calc(var(--spacing) * 3);
   }
   .\[\&_p\]\:mb-2 p {
     margin-bottom: calc(var(--spacing) * 2);

@@ -109,7 +109,7 @@ test('an archived record reads whole, gzipped or not, and keeps its blob id only
 test('an unreadable archive says so, and a later try asks again', async () => {
   fresh(404);
   const R = kit();
-  await assert.rejects(R.locate('4ffa8342'), (e) => e.archive === true && /session-histories, could not be read: GitHub answered 404.*token/.test(e.message));
+  await assert.rejects(R.locate('4ffa8342'), /not in mehrlander\/web-tools-private, and .*session-histories, could not be read: .*token.*404/);
   fresh();
   assert.equal((await R.locate('4ffa8342')).archived, true);
 });
@@ -171,7 +171,7 @@ test('the session panel tells an unreadable archive from a session that is nowhe
   // A page that has read the archive keeps its listing, so the failure is the record's.
   fresh(403);
   const { d } = await panel({ id: '2026-08-12-e901e06a' });
-  assert.match(d.err, /session-histories, which could not be read: GitHub answered 403/);
+  assert.match(d.err, /session-histories, which could not be read: GitHub refused the read \(403\)/);
   assert.doesNotMatch(d.err, /No record/);
 });
 

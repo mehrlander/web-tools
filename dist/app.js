@@ -11177,7 +11177,7 @@ document.addEventListener('alpine:init', function () {\n\
                 <span x-text=\"'Show ' + Math.min(LIST_PAGE, ${total} - ${shown}) + ' more · ' + ${shown} + ' of ' + ${total}\"></span></button>`;\n\
 \n\
  \n\
- \n\
+\n\
 \n\
     const readFailure = (field, what) => `\n\
             <div x-show=\"authed && ${field}\" x-cloak role=\"alert\"\n\
@@ -11185,11 +11185,6 @@ document.addEventListener('alpine:init', function () {\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
               <p class=\"text-base min-w-0 break-words\" x-text=\"'Could not read the ${what} cache: ' + ${field}\"></p>\n\
             </div>`;\n\
-\n\
- \n\
-    const readError = (e) => e?.status === 404 ? 'the file is missing, or this token cannot see it (404)'\n\
-      : (e?.message || String(e));\n\
-\n\
 \n\
  \n\
  \n\
@@ -15378,7 +15373,7 @@ ${panel ? '' : `\n\
           try {\n\
             this.applyMembership(this.confMap_ = await this.liveScanConfigs());\n\
             window.__app?.refreshConfigCache?.(true);\n\
-          } catch (e) { this.configsReadError = readError(e); }\n\
+          } catch (e) { this.configsReadError = window.GH.why(e); }\n\
         }\n\
         this.loading = false;\n\
 \n\
@@ -15512,7 +15507,7 @@ ${panel ? '' : `\n\
         } catch (e) {\n\
           this.cacheSha_ = { ...this.cacheSha_, [key]: '' };\n\
           this.cacheSettled(key);\n\
-          return { error: this[key + 'ReadError'] = readError(e), status: e?.status };\n\
+          return { error: this[key + 'ReadError'] = window.GH.why(e), status: e?.status };\n\
         } finally { if (busy) this[busy] = false; }\n\
       },\n\
 \n\
@@ -15573,7 +15568,7 @@ ${panel ? '' : `\n\
           this._topicsSha = read?.sha || '';\n\
           this.sessionTopicsDoc = read?.doc || null;\n\
         } catch (e) {\n\
-          return { error: this.sessionTopicsErr = 'Could not read the session topics: ' + readError(e) };\n\
+          return { error: this.sessionTopicsErr = 'Could not read the session topics: ' + window.GH.why(e) };\n\
         }\n\
         if (!held && !this.sessionTopicsDoc) return;\n\
         this.sessionRows_ = this.joinSessionTopics(this.sessionRows_);\n\
@@ -15649,7 +15644,7 @@ ${panel ? '' : `\n\
                                alive: W.daemonCommit(daemon.got[0]), now });\n\
           g.error = '';\n\
         } catch (e) {\n\
-          return { error: g.error = 'Could not read the topic summaries: ' + (e?.message || e) };\n\
+          return { error: g.error = 'Could not read the topic summaries: ' + window.GH.why(e) };\n\
         } finally { g.at = Date.now(); g.loading = false; }\n\
       },\n\
  \n\
@@ -16105,7 +16100,7 @@ ${panel ? '' : `\n\
         if (!shell?.loadRouteJoin || (shell.routeJoinTried && shell.routeJoinRef === shell.routesRef)) return;\n\
         return viewJob(undefined, 'branch routes', 'arrival', () => shell.loadRouteJoin().then(() => {}, (e) => {\n\
           window.__note?.(e, { where: WHERE, why: 'Branches show no route chips' });\n\
-          return { error: e?.message || String(e) };\n\
+          return { error: window.GH.why(e) };\n\
         }));\n\
       },\n\
 \n\
@@ -18374,7 +18369,7 @@ ${panel ? '' : `\n\
  \n\
  \n\
             if (e?.status === 404) return;\n\
-            defaultFilesErr.set(ref, { at: Date.now(), message: e?.message || String(e) });\n\
+            defaultFilesErr.set(ref, { at: Date.now(), message: window.GH.why(e) });\n\
             this._defaultFilesRev++;\n\
             window.__note?.(e, { where: WHERE,\n\
               why: 'Sessions are not compared with the default skill files at ' + (ref === 'main' ? 'main' : ref.slice(0, 7)) });\n\
@@ -18477,7 +18472,7 @@ ${panel ? '' : `\n\
         let err = '';\n\
         try { await this.ensureProse(row); }\n\
         catch (e) {\n\
-          err = 'The session record could not be read: ' + (e?.message || e);\n\
+          err = 'The session record could not be read: ' + window.GH.why(e);\n\
           window.__note?.(e, { where: WHERE, why: 'A card on session ' + row.id + ' holds its opening ask alone' });\n\
         }\n\
         if (this.rowCard?.key !== key) return;\n\
@@ -18589,7 +18584,7 @@ ${panel ? '' : `\n\
               ...(this.sessionDiscussion ? { find: this.activityQuery.trim() } : {}),\n\
               ...(o.onClose ? { onClose: o.onClose } : {}) });\n\
         } catch(e){\n\
-          this.sessionDetailErr = 'Could not open ' + row.id + ': ' + (e?.message || e);\n\
+          this.sessionDetailErr = 'Could not open ' + row.id + ': ' + window.GH.why(e);\n\
         } finally { this.sessionDetailLoading = false; }\n\
       },\n\
 \n\
@@ -22147,7 +22142,7 @@ ${panel ? '' : `\n\
           if (Array.isArray(doc?.turns)) turns = doc.turns;\n\
           else note = 'Gemini read this session before it wrote a headline for each turn.';\n\
         } catch (e) {\n\
-          note = \"Gemini's headlines for this session could not be read: \" + (e?.message || e);\n\
+          note = \"Gemini's headlines for this session could not be read: \" + window.GH.why(e);\n\
         }\n\
         if (this.rowCard?.key !== key) return;\n\
 \n\
@@ -22277,7 +22272,7 @@ ${panel ? '' : `\n\
               settle();\n\
             };\n\
             this.readRecord(row).then(() => landed(), (e) => {\n\
-              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + (e?.message || e) });\n\
+              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + window.GH.why(e) });\n\
               window.__note?.(e, { where: WHERE, why: 'The ask of session ' + row.id + ' stays cut' });\n\
             });\n\
           }\n\
@@ -22540,7 +22535,7 @@ ${panel ? '' : `\n\
           const out = window.GuideRender.render(md, { knownRefs: [row.name, row.def || 'main', 'main'],\n\
                                                       preferRef: row.name });\n\
           set({ state: 'ready', html: this.linksAway(out.html) });\n\
-        } catch (e) { set({ state: 'failed', html: '', err: e?.message || String(e) }); }\n\
+        } catch (e) { set({ state: 'failed', html: '', err: window.GH.why(e) }); }\n\
       },\n\
       guideSection(body){\n\
         const s = String(body || ''), open = '[//]: # (guide)', shut = '[//]: # (/guide)';\n\
@@ -22615,7 +22610,7 @@ ${panel ? '' : `\n\
         if (this.rowCardRead?.key !== key || this.rowCardRead.error)\n\
           this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
         try { land(await viewJob(undefined, 'compare of ' + row.name, 'tap', () => this.readRowCompare(row))); }\n\
-        catch (e) { land({ error: 'Could not read the compare: ' + (e?.message || e) }); }\n\
+        catch (e) { land({ error: 'Could not read the compare: ' + window.GH.why(e) }); }\n\
       },\n\
 \n\
 \n\
@@ -22815,7 +22810,7 @@ ${panel ? '' : `\n\
             files, start: 0, subtitle: sub, parent,\n\
           });\n\
         } catch (e) {\n\
-          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + (e?.message || e),\n\
+          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + window.GH.why(e),\n\
                   'alert-error', 5000);\n\
         }\n\
       },\n\
@@ -23445,7 +23440,7 @@ ${panel ? '' : `\n\
  \n\
           this._loaded.notes = false;\n\
           window.__note?.(e, { where: WHERE, why: 'Rows may show no findings' });\n\
-          return { error: e?.message || String(e) };\n\
+          return { error: window.GH.why(e) };\n\
         }\n\
       },\n\
 \n\
@@ -75063,16 +75058,7 @@ document.addEventListener('alpine:init', function() {\n\
   "lib/alpineComponents/session-brief.js": "\n\
 \n\
  \n\
- \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -75134,13 +75120,49 @@ document.addEventListener('alpine:init', function() {\n\
   const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
   const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
 \n\
+ \n\
+ \n\
+ \n\
+  const aside = (repo, ref) => {\n\
+    const g = new window.GH({ token: window.TOKEN, repo, ref }), { req } = g;\n\
+    return Object.assign(g, { req: (path, o) => req.call(g, path, { ...o, quiet: true }) });\n\
+  };\n\
+\n\
+\n\
+  const param = (name) => new URLSearchParams((location.hash || '').replace(/^#/, '')).get(name)\n\
+    || new URLSearchParams(location.search).get(name) || '';\n\
+\n\
+\n\
+  const siteUrl = (at) => {\n\
+    const url = new URL(at, 'https://mehrlander.github.io/web-tools/'), code = window.__lib || window.gh?.ref;\n\
+    const use = new URLSearchParams(location.search).get('use') || (code && code !== 'main' ? code : '');\n\
+    if (use) url.searchParams.set('use', use);\n\
+    return url.href;\n\
+  };\n\
+  const branchUrl = (slug, branch) => siteUrl('pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch));\n\
+\n\
+ \n\
+  const ASKS = ['needs', 'look', 'take', 'signoff', 'direction', 'choice', 'attention'];\n\
+\n\
+\n\
+\n\
+  const dayOf = (d, o) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...o });\n\
+  const clockOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });\n\
+\n\
+  const mk = (tag, cls, attrs = {}) => {\n\
+    const e = document.createElement(tag);\n\
+    if (cls) e.className = cls;\n\
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
+    return e;\n\
+  };\n\
+\n\
 \n\
  \n\
 \n\
 \n\
  \n\
-  const readTopics = async (repo, path) => JSON.parse((await new window.GH({ token: window.TOKEN, repo,\n\
-    ref: window.RepoSessionsCache?.TOPICS_REF || 'background' }).get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
+  const readTopics = async (repo, path) => JSON.parse((await aside(repo,\n\
+    window.RepoSessionsCache?.TOPICS_REF || 'background').get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
  \n\
  \n\
  \n\
@@ -75154,6 +75176,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
   const WALK_CAP = 25;\n\
+ \n\
+  const VIEWS_CAP = 24;\n\
 \n\
  \n\
 \n\
@@ -75194,9 +75218,8 @@ document.addEventListener('alpine:init', function() {\n\
   }\n\
 \n\
 \n\
-\n\
-\n\
  \n\
+\n\
   const PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n\
 \n\
  \n\
@@ -75207,9 +75230,6 @@ document.addEventListener('alpine:init', function() {\n\
     if (!t) TURN_TIMES.set(list, (t = list.map((p) => Date.parse(p?.at || ''))));\n\
     return t;\n\
   };\n\
-\n\
-  const attrQuote = (s) => String(s).replace(/[\"\\\\]/g, '\\\\$&');\n\
- \n\
   const PANE_ALIAS = { log: 'record', raw: 'record', schema: 'record', cost: 'overview', outline: 'turns' };\n\
 \n\
  \n\
@@ -75217,9 +75237,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
   const CARDS = new WeakMap();\n\
-\n\
- \n\
-  let FILE_SEQ = 0;\n\
   function cardsOf(rec) {\n\
     const sr = window.sessionRender;\n\
     if (!rec || !sr) return { cards: [], rows: [] };\n\
@@ -75243,7 +75260,7 @@ document.addEventListener('alpine:init', function() {\n\
   Alpine.data('sessionBrief', function (opts) {\n\
     const o = opts || {};\n\
 \n\
-    return {\n\
+    const view = {\n\
       description: 'One captured session as a page: its facts, its outline, and the deck that reads it',\n\
 \n\
       id: o.id || '',\n\
@@ -75284,7 +75301,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       archiving: '',\n\
       err: '',\n\
- \n\
 \n\
 \n\
       asked: o.compact ? '' : (Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : '')),\n\
@@ -75314,7 +75330,7 @@ document.addEventListener('alpine:init', function() {\n\
       findCopyError: '',\n\
  \n\
  \n\
-      work: { loading: false, loaded: false, branches: [], views: [], asks: [], last: null, unread: [] },\n\
+      work: { loading: false, loaded: false, branches: [], views: [], viewsLeft: 0, viewsRead: false, asks: [], last: null, unread: [] },\n\
       get workLeft() { return window.GH?.leftOut(this.work.unread); },\n\
       lastOpen: false,\n\
 \n\
@@ -75330,16 +75346,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       callSettled: {},\n\
-\n\
-\n\
-      topicLit: '', _topicLitT: 0,\n\
  \n\
       tSel: '',\n\
 \n\
  \n\
       fSel: '', diffsState: '',\n\
-      nowRef: o.nowRef || new URLSearchParams((location.hash || '').replace(/^#/, '')).get('now')\n\
-        || new URLSearchParams(location.search).get('now') || 'main',\n\
+      nowRef: o.nowRef || param('now') || 'main',\n\
       viewPeek: null, _peekTimer: null,\n\
 \n\
  \n\
@@ -75348,12 +75360,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-      _head: null, _headFx: null, _chromeKey: '', _findT: 0, _findKey: null,\n\
+ \n\
+      _ends: new window.AbortController(), _head: null, _headFx: null, _chromeKey: '', _findT: 0,\n\
       _recSwitching: false, _rawExplorer: null, _viewSwiper: null, _viewKeys: '',\n\
       _turnSwiper: null, _turnKeys: '', _notes: null,\n\
       _fileSwiper: null, _fileKeys: '', _diffs: null, _diffsLoading: null, _diffsUnread: [],\n\
       _costKey: '', _costHost: null, _costObs: null, _costW: 0,\n\
-      _boxWired: false,\n\
+      _boxWired: false, _viewsOrder: null, _leftFor: '',\n\
 \n\
       template: `\n\
 \n\
@@ -75532,8 +75545,6 @@ document.addEventListener('alpine:init', function() {\n\
                   <i class=\"ph ph-calendar-blank text-base self-center text-base-content/50\"></i>\n\
                   <span class=\"shrink-0 whitespace-nowrap font-mono font-semibold tabular-nums\" x-text=\"timeFacts.span || '–'\"></span>\n\
                   <span class=\"grow\"></span>\n\
-\n\
-\n\
                   <span x-show=\"timeFacts.turns\" class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
                         x-text=\"plural(timeFacts.turns, 'turn')\"></span>\n\
                 </div>\n\
@@ -75766,7 +75777,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <section x-show=\"workLeft || !lent && (work.loading || work.last || now || nowErr || work.asks.length)\"\n\
                    class=\"shrink-0 flex flex-col gap-2.5 mt-1\">\n\
 \n\
@@ -75818,7 +75828,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <div class=\"grid gap-1.5 rounded-lg border border-primary/40 bg-base-100 p-2\">\n\
                     <div class=\"text-sm\"><span class=\"opacity-60\">Answer:</span> <span class=\"font-semibold\" x-text=\"answering?.option\"></span></div>\n\
                     <input type=\"text\" class=\"input input-sm input-bordered w-full\" placeholder=\"Add a note (optional)\"\n\
-                           x-model=\"answering.note\" @keydown.enter=\"sendAnswer(a)\" @keydown.escape=\"answering = null\">\n\
+                           x-model=\"answering.note\" @keydown.enter=\"sendAnswer(a)\" @keydown.escape.stop.prevent=\"answering = null\">\n\
                     <label x-show=\"askPr(a)\" class=\"flex items-center gap-2 text-sm\">\n\
                       <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"answering.comment\">\n\
                       <span x-text=\"'Also comment on ' + (askPr(a)?.label || '') + ', which wakes a subscribed session'\"></span></label>\n\
@@ -75883,14 +75893,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div x-ref=\"viewPeek\" data-view-peek x-show=\"viewPeek\"\n\
                  @mouseenter=\"clearTimeout(_peekTimer)\"\n\
                  @mouseleave=\"leaveViewPeek()\"\n\
@@ -75942,11 +75944,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <ol x-show=\"gist.list.length\" x-ref=\"topics\"\n\
+          <ol x-show=\"gist.list.length\"\n\
               class=\"flex max-h-[45dvh] flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable]\">\n\
             <template x-for=\"t in gist.list\" :key=\"t.topic\">\n\
-              <li class=\"-mx-1 flex items-baseline gap-1 rounded pr-1 transition-colors duration-500\"\n\
-                  :class=\"topicLit === t.topic.toLowerCase() && 'bg-primary/10'\" :data-topic=\"t.topic.toLowerCase()\">\n\
+              <li class=\"-mx-1 flex items-baseline gap-1 rounded pr-1\" :data-topic=\"t.topic.toLowerCase()\">\n\
                 <button type=\"button\" @click=\"goTopic(t)\" :disabled=\"t.first < 0\"\n\
                         :data-title-tip=\"topicTip(t)\"\n\
                         class=\"flex min-w-0 grow items-baseline gap-2 rounded px-1 py-0.5 text-left\n\
@@ -75972,11 +75973,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                <a x-show=\"calls.length\" x-cloak :href=\"callHref(topicCalls(t).first) || null\" data-topic-calls\n\
-                   class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
-                   :class=\"[!topicCalls(t).n && 'invisible', topicCalls(t).open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
-                   :data-title-tip=\"topicCalls(t).tip\" :aria-label=\"topicCalls(t).tip\">\n\
-                  <i class=\"ph\" :class=\"topicCalls(t).open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"topicCalls(t).open || topicCalls(t).n\"></span></a>\n\
+                <template x-for=\"c in calls.length ? [topicCalls(t)] : []\" :key=\"t.topic\">\n\
+                  <a :href=\"callHref(c.first) || null\" data-topic-calls\n\
+                     class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
+                     :class=\"[!c.n && 'invisible', c.open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
+                     :data-title-tip=\"c.tip\" :aria-label=\"c.tip\">\n\
+                    <i class=\"ph\" :class=\"c.open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"c.open || c.n\"></span></a>\n\
+                </template>\n\
               </li>\n\
             </template>\n\
           </ol>\n\
@@ -76082,13 +76085,10 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
                class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
             <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + plural(findResult.total, 'passage') + ' · ' + plural(findResult.hits.length, 'exchange') : compact ? matchNote || 'No matching discussion' : 'No matching captured exchanges'\"></span>\n\
+              <span x-text=\"findResult.hits.length ? plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + plural(findResult.total, 'passage') + ' · ' + plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
               <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
                     x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
             </div>\n\
-            <template x-if=\"!compact && !findResult.hits.length\">\n\
-              <p class=\"text-base text-base-content/65 py-2\">The search may have matched session details or recorded notifications.</p>\n\
-            </template>\n\
             <p x-show=\"findCopyError\" x-text=\"findCopyError\" class=\"text-sm text-error\" role=\"alert\"></p>\n\
             <template x-for=\"(hit, hitIndex) in findResult.hits\" :key=\"hit.card\">\n\
               <article :data-session-match=\"hit.card\" class=\"border-b border-base-300 py-3 min-w-0\"\n\
@@ -76191,9 +76191,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'views' && work.views.length\" x-cloak data-session-views class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <div x-show=\"!work.viewsRead\" class=\"py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
+            <p x-show=\"work.viewsLeft\" class=\"shrink-0 pb-2 text-sm text-base-content/60\" data-views-left\n\
+               x-text=\"work.viewsLeft + ' more on the branch pages'\"></p>\n\
             <div x-ref=\"viewRoot\" class=\"min-h-0 grow\">\n\
               <div x-ref=\"viewList\" role=\"listbox\" aria-label=\"Pages and documents this session changed\" data-view-list></div>\n\
               <div x-ref=\"viewCard\" data-views></div>\n\
@@ -76231,10 +76233,7 @@ document.addEventListener('alpine:init', function() {\n\
           this.fitBox();\n\
           if (!this.compact) this.wireHead();\n\
         });\n\
-        if (!this.compact) {\n\
-          this._findKey = (e) => this.findKey(e);\n\
-          window.addEventListener('keydown', this._findKey);\n\
-        }\n\
+        if (!this.compact) window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
  \n\
 \n\
         this.loadMarks(false);\n\
@@ -76258,10 +76257,10 @@ document.addEventListener('alpine:init', function() {\n\
         return (c.find((t) => t.role === 'user') || c[0] || {}).at || '';\n\
       },\n\
       destroy() {\n\
+        this._ends.abort();\n\
         for (const fx of this._headFx || []) window.Alpine?.release?.(fx);\n\
         this._headFx = null;\n\
         clearTimeout(this._findT);\n\
-        if (this._findKey) { window.removeEventListener('keydown', this._findKey); this._findKey = null; }\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
@@ -76291,12 +76290,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       buildHead() {\n\
         if (this._head) return this._head;\n\
-        const mk = (tag, cls, attrs = {}) => {\n\
-          const e = document.createElement(tag);\n\
-          if (cls) e.className = cls;\n\
-          for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
-          return e;\n\
-        };\n\
 \n\
 \n\
         const size = this.hosted ? 'h-4 text-xs leading-4' : 'h-5 text-[13px] leading-5';\n\
@@ -76351,12 +76344,6 @@ document.addEventListener('alpine:init', function() {\n\
         const p = this._head;\n\
         if (!p) return;\n\
         p.title.textContent = this.head.title || '';\n\
-        const mk = (tag, cls, attrs = {}) => {\n\
-          const e = document.createElement(tag);\n\
-          if (cls) e.className = cls;\n\
-          for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
-          return e;\n\
-        };\n\
         const span = (text, cls = '') => { const e = mk('span', cls); e.textContent = text; return e; };\n\
         const glyph = (cls) => mk('i', 'ph ' + cls + ' text-[1.2em] leading-none opacity-70', { 'aria-hidden': 'true' });\n\
         const text = (k, v, tip) => {\n\
@@ -76430,7 +76417,6 @@ document.addEventListener('alpine:init', function() {\n\
         if (box && (box.children.length !== want.length || want.some((e, i) => box.children[i] !== e))) box.replaceChildren(...want);\n\
         if (act && act.firstChild !== p.findBtn) act.replaceChildren(p.findBtn);\n\
       },\n\
-      outlineJump: null,\n\
 \n\
  \n\
 \n\
@@ -76446,7 +76432,7 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
         set();\n\
         requestAnimationFrame(set);\n\
-        if (!this._boxWired) { this._boxWired = true; window.addEventListener('resize', set); }\n\
+        if (!this._boxWired) { this._boxWired = true; window.addEventListener('resize', set, { signal: this._ends.signal }); }\n\
       },\n\
 \n\
  \n\
@@ -76568,15 +76554,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-      money(v) {\n\
-        if (!Number.isFinite(v)) return '';\n\
-        return v >= 100 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + v.toFixed(2);\n\
-      },\n\
- \n\
-      tok(n) {\n\
-        if (!Number.isFinite(n)) return '';\n\
-        return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : Math.round(n / 1000) + 'k';\n\
-      },\n\
+      money(v) { return window.UsageChart?.money(v) || ''; },\n\
+      tok(v) { return window.UsageChart?.tok(v) || ''; },\n\
 \n\
       get costPeak() {\n\
         const u = this.usage;\n\
@@ -76687,46 +76666,12 @@ document.addEventListener('alpine:init', function() {\n\
         return { title: this.facts?.title || this.facts?.name || this.shortId, subtitle: '' };\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -76743,37 +76688,27 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
         return [\n\
-          ['day', this.friendlyDay(r), '', 'session start', '', 'time'],\n\
-          ['calls', r.calls_total, '', r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
-          ['agents', agents || null, '', agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
+          ['day', this.friendlyDay(r), 'session start', '', 'time'],\n\
+          ['calls', r.calls_total, r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
+          ['agents', agents || null, agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
            'ph-tree-structure', 'tools', r.agents_unaccounted ? 'text-warning' : ''],\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          ['repos', this.scopeNames, '', 'Checked out', '', 'scope'],\n\
+          ['repos', this.scopeNames, 'Checked out', '', 'scope'],\n\
         ].filter(([, v]) => v || v === 0)\n\
-         .map(([k, v, unit, t, icon, panel, tone]) => ({ k, v, unit, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
+         .map(([k, v, t, icon, panel, tone]) => ({ k, v, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
       },\n\
 \n\
 \n\
-\n\
- \n\
       friendlyDay(r) {\n\
         const t = Date.parse(r.started || '') || Date.parse((r.day || '') + 'T12:00:00Z');\n\
         if (!t) return r.day || '';\n\
         const far = Math.abs(Date.now() - t) > 365 * 864e5;\n\
-        return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });\n\
+        return dayOf(t, far ? { year: 'numeric' } : {});\n\
       },\n\
  \n\
       get timeFacts() {\n\
         const r = this.rec;\n\
         const a = Date.parse(r.started || ''), b = Date.parse(r.ended || '');\n\
-        const when = (t) => new Date(t).toLocaleString('en-US',\n\
-          { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
+        const when = (t) => dayOf(t, { weekday: 'short' }) + ', ' + clockOf(t);\n\
 \n\
 \n\
         const m = a && b && b >= a ? Math.round((b - a) / 60000) : -1;\n\
@@ -76852,25 +76787,24 @@ document.addEventListener('alpine:init', function() {\n\
         const head = perTurn || !found ? { count: done + '/' + asked, unit: 'turns summarized' }\n\
                                        : { count: covered + '/' + asked, unit: 'turns read' };\n\
         const look = {\n\
-          reading: { tone: 'text-base-content/35 animate-pulse', label: '', icon: '', word: 'reading',\n\
+          reading: { tone: 'text-base-content/35 animate-pulse', icon: '', word: 'reading',\n\
                      tip: \"Reading Gemini's summaries\" },\n\
-          none:    { tone: 'text-base-content/40', label: asked ? '0/' + asked : '', icon: '', word: 'not yet',\n\
+          none:    { tone: 'text-base-content/40', icon: '', word: 'not yet',\n\
                      tip: 'Gemini has not summarized this session' },\n\
-          unread:  { tone: 'text-base-content/40', label: '?', icon: '', word: 'could not read',\n\
+          unread:  { tone: 'text-base-content/40', icon: '', word: 'could not read',\n\
                      tip: \"Gemini's summaries for this session could not be read\" },\n\
-          topics:  { tone: 'text-base-content/50', label: '', icon: '', word: 'topics only',\n\
+          topics:  { tone: 'text-base-content/50', icon: '', word: 'topics only',\n\
                      tip: \"Gemini's reading of this session predates per-turn summaries: it has the summary and the topics, not a summary of each turn\" },\n\
-          current: { tone: 'text-success', label: '', icon: 'ph-check', word: 'current',\n\
+          current: { tone: 'text-success', icon: 'ph-check', word: 'current',\n\
                      tip: 'Gemini has summarized all ' + n(asked) + ', from this version of the record' },\n\
-          gaps:    { tone: 'text-warning', label: done + '/' + asked, icon: '', word: (asked - done) + ' skipped',\n\
+          gaps:    { tone: 'text-warning', icon: '', word: (asked - done) + ' skipped',\n\
                      tip: 'Gemini summarized ' + done + ' of ' + n(asked) + '; it skipped the rest on both tries' },\n\
-          behind:  { tone: 'text-warning', label: covered < asked ? covered + '/' + asked : '',\n\
+          behind:  { tone: 'text-warning',\n\
                      icon: covered < asked ? '' : 'ph-arrows-clockwise', word: 'behind the record',\n\
                      tip: covered < asked ? 'Gemini has read ' + covered + ' of ' + n(asked) + '; the session went on after'\n\
                                           : 'The record has changed since Gemini read it' },\n\
         }[state];\n\
-        const badge = { current: 'badge-success', gaps: 'badge-warning', behind: 'badge-warning' }[state] || 'badge-ghost';\n\
-        return { state, asked, covered, done, perTurn, aligned, moved, head, badge, ...look };\n\
+        return { state, asked, covered, done, perTurn, aligned, moved, head, ...look };\n\
       },\n\
 \n\
  \n\
@@ -76890,9 +76824,7 @@ document.addEventListener('alpine:init', function() {\n\
         const stretch = (i) => {\n\
           const t0 = at(i);\n\
           if (Number.isNaN(t0) || (i > 0 && !(t0 - at(i - 1) > 2 * 3600e3))) return '';\n\
-          const d = new Date(t0);\n\
-          return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' · '\n\
-            + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+          return dayOf(t0) + ' · ' + clockOf(t0);\n\
         };\n\
         const rows = !g.perTurn ? [] : Array.from({ length: Math.max(g.asked, g.covered) }, (_, i) => {\n\
           const x = byTurn.get(i) || null;\n\
@@ -76906,8 +76838,8 @@ document.addEventListener('alpine:init', function() {\n\
           const d = new Date(iso);\n\
           if (!iso || Number.isNaN(d.getTime())) return '';\n\
           const day = d.toDateString() === new Date(r.started || r.ended || iso).toDateString()\n\
-            ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ';\n\
-          return day + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+            ? '' : dayOf(d) + ', ';\n\
+          return day + clockOf(d);\n\
         };\n\
         const drawn = { headline: 'the headlines', clipped: 'clipped headlines',\n\
                         elided: 'the summaries, middle turns dropped', raw: 'the raw turns' }[t?.topic_input];\n\
@@ -76996,8 +76928,7 @@ document.addEventListener('alpine:init', function() {\n\
             const n = this.workOrder.find((x) => x.repoShort === name && x.branch === branch)?.n;\n\
             return look && { branch, short: window.AssistantMark?.shortBranch?.(branch) || branch,\n\
                              slug: owner + '/' + name, pushed, n: Number.isInteger(n) ? n : -1,\n\
-                             url: b?.url || 'https://mehrlander.github.io/web-tools/pages/branch.html#gh='\n\
-                                  + owner + '/' + name + '@' + encodeURIComponent(branch),\n\
+                             url: b?.url || branchUrl(owner + '/' + name, branch),\n\
                              pr: b?.pr || 0, prState: b?.prState || '', prUrl: b?.prUrl || '',\n\
                              files: Number.isInteger(b?.files) ? b.files : 0, ...look };\n\
           }).filter(Boolean);\n\
@@ -77052,36 +76983,13 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
       get fileRows() {\n\
-        const files = this.record?.files || {};\n\
         const weigh = window.RepoSessionsCache?.fileWeight\n\
           || (k => Object.values(k || {}).reduce((n, v) => n + (+v || 0), 0));\n\
-        return Object.entries(files)\n\
-          .map(([path, kinds]) => {\n\
-            const i = path.lastIndexOf('/');\n\
-            return {\n\
-              path,\n\
-              dir: i < 0 ? '' : path.slice(0, i + 1),\n\
-              name: i < 0 ? path : path.slice(i + 1),\n\
-              weight: weigh(kinds),\n\
- \n\
-\n\
-              kinds: Object.entries(kinds || {})\n\
-                .filter(([, n]) => +n > 0)\n\
-                .map(([label, n]) => ({ label, n: +n }))\n\
-                .sort((a, b) => b.n - a.n),\n\
-              href: this.fileHref(path),\n\
-            };\n\
-          })\n\
+        return Object.entries(this.record?.files || {}).map(([path, kinds]) => ({ path, weight: weigh(kinds) }))\n\
           .sort((a, b) => (b.weight - a.weight) || a.path.localeCompare(b.path));\n\
       },\n\
 \n\
- \n\
 \n\
 \n\
       get workOrder() {\n\
@@ -77089,75 +76997,14 @@ document.addEventListener('alpine:init', function() {\n\
         return names.flatMap((n) => this.work.branches.filter((b) => b.branch === n))\n\
           .map((b, n) => ({ ...b, n }));\n\
       },\n\
+\n\
+ \n\
       get branchGroups() {\n\
-        const rows = this.fileRows;\n\
-        if (!rows.length) return [];\n\
-        const repos = this.record?.repos || [];\n\
-        const repoMap = new Map();\n\
-        for (const r of repos) {\n\
-          if (r?.name) repoMap.set(r.name, r);\n\
-        }\n\
-\n\
-        const groups = [];\n\
-        const byRepo = new Map();\n\
-        const unassigned = [];\n\
-\n\
-        for (const f of rows) {\n\
-          const slash = f.path.indexOf('/');\n\
-          const repoName = slash >= 0 ? f.path.slice(0, slash) : '';\n\
-          const relPath = slash >= 0 ? f.path.slice(slash + 1) : f.path;\n\
-          const relDirIdx = relPath.lastIndexOf('/');\n\
-          const relDir = relDirIdx >= 0 ? relPath.slice(0, relDirIdx + 1) : '';\n\
-          const relName = relDirIdx >= 0 ? relPath.slice(relDirIdx + 1) : relPath;\n\
-\n\
-          const fileItem = {\n\
-            ...f,\n\
-            relPath,\n\
-            relDir,\n\
-            relName,\n\
-          };\n\
-\n\
-          if (repoName && repoMap.has(repoName)) {\n\
-            if (!byRepo.has(repoName)) byRepo.set(repoName, []);\n\
-            byRepo.get(repoName).push(fileItem);\n\
-          } else {\n\
-            unassigned.push(fileItem);\n\
-          }\n\
-        }\n\
-\n\
-        for (const r of repos) {\n\
-          const files = byRepo.get(r.name) || [];\n\
-          if (files.length > 0) {\n\
-            groups.push({\n\
-              repo: r.name,\n\
-              branch: r.branch || '',\n\
-              files,\n\
-              branchUrl: r.branch ? `https://mehrlander.github.io/web-tools/pages/branch.html#gh=${String(this.repo || STORE).split('/')[0]}/${encodeURIComponent(r.name)}@${encodeURIComponent(r.branch)}` : '',\n\
-            });\n\
-          }\n\
-        }\n\
-\n\
-        for (const [repoName, files] of byRepo.entries()) {\n\
-          if (!repos.some(r => r.name === repoName)) {\n\
-            groups.push({\n\
-              repo: repoName,\n\
-              branch: '',\n\
-              files,\n\
-              branchUrl: '',\n\
-            });\n\
-          }\n\
-        }\n\
-\n\
-        if (unassigned.length > 0) {\n\
-          groups.push({\n\
-            repo: 'other',\n\
-            branch: '',\n\
-            files: unassigned,\n\
-            branchUrl: '',\n\
-          });\n\
-        }\n\
-\n\
-        return groups;\n\
+        const repos = (this.record?.repos || []).filter((r) => r?.name);\n\
+        const groups = new Map([...repos.map((r) => [r.name, { repo: r.name, branch: r.branch || '', files: [] }]),\n\
+                                ['', { repo: 'other', branch: '', files: [] }]]);\n\
+        for (const f of this.fileRows) (groups.get(f.path.split('/')[0]) || groups.get('')).files.push(f);\n\
+        return [...groups.values()].filter((g) => g.files.length);\n\
       },\n\
  \n\
  \n\
@@ -77186,22 +77033,8 @@ document.addEventListener('alpine:init', function() {\n\
         catch (e) { window.__note?.(e, { where: WHERE, why: 'The file ' + path + ' has no link' }); return ''; }\n\
       },\n\
 \n\
-      get cards() {\n\
-        if (!this.record || !window.sessionRender) return 0;\n\
-        const sr = window.sessionRender;\n\
-        return sr.groups(sr.turns(this.record)).length;\n\
-      },\n\
+      get cards() { return this.turnInfo.cards.length; },\n\
       get rawJson() { return this.record ? JSON.stringify(this.record, null, 2) : ''; },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      get rawSize() {\n\
-        const r = this.record;\n\
-        const n = !r ? 0 : r._size || sizeOf(r);\n\
-        return n ? window.Traffic.fmtBytes(n, '') : '';\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -77253,7 +77086,7 @@ document.addEventListener('alpine:init', function() {\n\
       get findShown() { return this.findOpen || !!this.findText || !!this.findQuery; },\n\
 \n\
  \n\
-\n\
+ \n\
       toggleFind() {\n\
         if (this.findShown) return this.clearFind();\n\
         this.openFind();\n\
@@ -77296,7 +77129,7 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.findAt = (this.findAt + delta + n) % n;\n\
         this.$nextTick(() => {\n\
-          this.$el.querySelectorAll('[data-session-match]')[this.findAt]\n\
+          this.$root.querySelectorAll('[data-session-match]')[this.findAt]\n\
             ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
       },\n\
@@ -77310,27 +77143,20 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       exchangeUrl(card) {\n\
         if (!Number.isInteger(card) || card < 0) return '';\n\
-        const url = new URL('https://mehrlander.github.io/web-tools/pages/session.html');\n\
-        const query = new URLSearchParams(location.search);\n\
-        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));\n\
  \n\
 \n\
  \n\
-        const identity = !this.framed && ['gz', 'gh', 'id'].find(k => hash.get(k) || query.get(k));\n\
+        const identity = !this.framed && ['gz', 'gh', 'id'].find(param);\n\
         const at = new URLSearchParams();\n\
-        if (identity === 'gz') at.set(identity, hash.get(identity) || query.get(identity));\n\
-        else if (this.path) at.set('gh', this.repo + ':' + this.path);\n\
-        else if (identity) at.set(identity, hash.get(identity) || query.get(identity));\n\
+        if (identity !== 'gz' && this.path) at.set('gh', this.repo + ':' + this.path);\n\
+        else if (identity) at.set(identity, param(identity));\n\
         else if (this.shortId && this.repo === STORE) at.set('id', this.shortId);\n\
         else return '';\n\
         at.set('card', String(card));\n\
         if (this.findQuery) at.set('find', this.findQuery);\n\
-        const now = hash.get('now') || query.get('now');\n\
-        if (now) at.set('now', now);\n\
-        const loadedRef = window.__lib || window.gh?.ref;\n\
-        const use = query.get('use') || (loadedRef && loadedRef !== 'main' ? loadedRef : '');\n\
-        if (use) url.searchParams.set('use', use);\n\
-        for (const ref of query.getAll('refs')) url.searchParams.append('refs', ref);\n\
+        if (param('now')) at.set('now', param('now'));\n\
+        const url = new URL(siteUrl('pages/session.html'));\n\
+        for (const ref of new URLSearchParams(location.search).getAll('refs')) url.searchParams.append('refs', ref);\n\
         url.hash = at.toString();\n\
         return url.href;\n\
       },\n\
@@ -77380,7 +77206,7 @@ document.addEventListener('alpine:init', function() {\n\
           }\n\
           this.settle();\n\
         } catch (e) {\n\
-          this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + (e?.message || e);\n\
+          this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
         } finally { this.loading = false; this.archiving = ''; }\n\
       },\n\
 \n\
@@ -77403,10 +77229,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
-\n\
- \n\
  \n\
  \n\
  \n\
@@ -77415,8 +77238,6 @@ document.addEventListener('alpine:init', function() {\n\
         return window.RepoSessionsCache?.pathOf?.({ id: this.id, day: this.day }) || '';\n\
       },\n\
  \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -77454,19 +77275,17 @@ document.addEventListener('alpine:init', function() {\n\
         const want = branchOf(this.branch);\n\
         if (!want) return '';\n\
         const tree = await (await kit()).listing(this.repo);\n\
-        const paths = [...tree].sort().reverse();\n\
+        const paths = [...tree].sort().reverse().slice(0, WALK_CAP);\n\
         const day = (p) => (p.match(/(\\d{4}-\\d{2}-\\d{2})-[0-9a-f]+\\.json$/) || [])[1] || '';\n\
 \n\
-        let best = null, bestDay = '', read = 0;\n\
+        let best = null, bestDay = '';\n\
         const unread = [];\n\
         for (const path of paths) {\n\
 \n\
-\n\
           if (best && day(path) < bestDay) break;\n\
-          if (++read > WALK_CAP) break;\n\
           let rec;\n\
           try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
-          catch (e) { unread.push({ id: path, error: e?.message || String(e) }); continue; }\n\
+          catch (e) { unread.push({ id: path, error: window.GH.why(e) }); continue; }\n\
           if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
 \n\
  \n\
@@ -77474,7 +77293,7 @@ document.addEventListener('alpine:init', function() {\n\
           else if ((rec.started || '') > (best.started || '')) { best = rec; this.path = path; }\n\
         }\n\
         if (!best) {\n\
-          throw new Error(`No session on ${want} in the ${read} most recent records.`\n\
+          throw new Error(`No session on ${want} in the ${paths.length} most recent records.`\n\
             + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
             + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
@@ -77487,8 +77306,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
+\n\
       async loadWork() {\n\
         const w = this.work;\n\
         if (w.loaded || w.loading || !this.record) return;\n\
@@ -77507,17 +77325,8 @@ document.addEventListener('alpine:init', function() {\n\
         w.unread.push(...unread, ...got.flatMap((g) => g.unread));\n\
         w.branches = got.map((g) => g.branch);\n\
         w.asks = got.flatMap((g) => g.asks);\n\
-        const views = got.flatMap((g) => g.views);\n\
  \n\
- \n\
-\n\
-        const keyOf = (v) => v.slug + '@' + v.branch;\n\
-        const newest = new Map();\n\
-        for (const v of views) if ((v.at || '') > (newest.get(keyOf(v)) || '')) newest.set(keyOf(v), v.at || '');\n\
-        views.sort((a, b) => (newest.get(keyOf(b)) || '').localeCompare(newest.get(keyOf(a)) || '')\n\
-                             || keyOf(a).localeCompare(keyOf(b))\n\
-                             || (b.at || '').localeCompare(a.at || ''));\n\
-        w.views = views.slice(0, 24);\n\
+        w.views = got.sort((a, b) => b.updated.localeCompare(a.updated)).flatMap((g) => g.views);\n\
         if (this.pane === 'views') this.$nextTick(() => this.mountViews());\n\
         w.loading = false; w.loaded = true;\n\
       },\n\
@@ -77525,9 +77334,8 @@ document.addEventListener('alpine:init', function() {\n\
       async readBranch(slug, branch) {\n\
         const repoShort = slug.split('/').pop();\n\
         const short = window.AssistantMark.shortBranch(branch);\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: branch });\n\
-        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', views: 0,\n\
-                    url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch) };\n\
+        const gh = aside(slug, branch);\n\
+        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', url: branchUrl(slug, branch) };\n\
         const out = { branch: b, asks: [], views: [], unread: [] };\n\
         const { got: [conf], unread } = await window.GH.readEach(['.web-tools.json'],\n\
           (p) => window.GH.found(gh.get(p).then((r) => JSON.parse(r.text))), { where: WHERE, id: (p) => slug + ':' + p });\n\
@@ -77537,21 +77345,21 @@ document.addEventListener('alpine:init', function() {\n\
         b.prUnread = !!r.unread?.length;\n\
         const cmp = r.compare || {};\n\
         this.keepDiffs(slug, branch, cmp);\n\
-        b.ahead = cmp.ahead_by ?? '?'; b.behind = cmp.behind_by ?? '?';\n\
+        b.ahead = cmp.ahead_by ?? '?';\n\
         b.files = (cmp.files || []).length;\n\
-        b.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
+        out.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
         const pr = (r.pulls || [])[0];\n\
         if (pr) {\n\
           b.pr = pr.number;\n\
-          b.prTitle = pr.title || '';\n\
           b.prUrl = pr.html_url || window.RepoAddress.github.pull(slug, pr.number);\n\
           b.prState = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
           b.url += '&pr=' + pr.number;\n\
           if (!pr.merged_at && pr.state !== 'closed') {\n\
  \n\
  \n\
+            const asks = ['pending', ...ASKS];\n\
             for (const t of this.openThreads(pr.body)) {\n\
-              if (!/^(🟡|🛵|✴|👁|✍|🪧|⚖|🆚|🟠)/u.test(t.glyph)) continue;\n\
+              if (!asks.includes(window.ClosingState?.MARK?.[t.glyph])) continue;\n\
               out.asks.push({ ...t, key: slug + '#' + pr.number + ':' + t.title, pr: pr.number,\n\
                               repoShort, prUrl: pr.html_url || window.RepoAddress.github.pull(slug, pr.number) });\n\
             }\n\
@@ -77563,55 +77371,46 @@ document.addEventListener('alpine:init', function() {\n\
         const paths = (r.compare?.files || [])\n\
           .filter((f) => f.status !== 'removed' && /\\.(html?|md|markdown)$/i.test(f.filename))\n\
           .filter((f) => !f.sha || (!seenSha.has(f.sha) && seenSha.add(f.sha)))\n\
-          .map((f) => f.filename).slice(0, 24);\n\
-        const showing = conf?.showing || null, date = {};\n\
-        const dates = await window.GH.readEach(paths, async (path) => {\n\
-          const c = await gh.req('commits?sha=' + encodeURIComponent(branch) + '&path=' + encodeURIComponent(path) + '&per_page=1');\n\
-          date[path] = c?.[0]?.commit?.committer?.date;\n\
-        }, { where: WHERE, id: (path) => path + ' date' });\n\
-        out.unread.push(...dates.unread);\n\
+          .map((f) => f.filename);\n\
         for (const path of paths) {\n\
-          const at = date[path] || '', md = /\\.(md|markdown)$/i.test(path);\n\
-          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], showing) || [])[0];\n\
+          const md = /\\.(md|markdown)$/i.test(path);\n\
+          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], conf?.showing || null) || [])[0];\n\
           out.views.push({\n\
-            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at,\n\
+            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at: '', ago: '',\n\
             name: path.split('/').pop(), dir: path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '',\n\
-            repoShort, short, icon: b.icon, slug, branch, html: '',\n\
+            repoShort, short, icon: b.icon, slug, branch, repo: slug, ref: branch, html: '', _asked: false,\n\
             url: t ? t.url : window.RepoAddress.github.blob(slug, branch, path),\n\
-            ago: at ? this.ago(at) : '',\n\
           });\n\
         }\n\
-        b.views = out.views.length;\n\
         return out;\n\
       },\n\
 \n\
 \n\
- \n\
-      openViewsPane() { this.show('views'); },\n\
- \n\
-\n\
-      async fillMarkdown(list = this.work.views) {\n\
 \n\
 \n\
- \n\
 \n\
-        const md = list.filter((v) => v.kind === 'md' && !v.mdRead);\n\
-        if (!md.length) return;\n\
-        for (const v of md) v.mdRead = true;\n\
-        await window.chatRender?.ready?.().catch((e) => window.__note?.(e, { where: WHERE, why: 'The documents are shown as plain text' }));\n\
-        for (const v of md) {\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: v.slug, ref: v.branch });\n\
-            v.html = window.markdownHtml((await gh.get(v.path)).text);\n\
-          } catch (e) {\n\
-            v.mdRead = false;\n\
-            v.html = '<p class=\"text-sm text-error break-words\">' + window.esc('This document could not be read: ' + (e?.message || e)) + '</p>';\n\
-          }\n\
+      async orderViews() {\n\
+        const w = this.work, views = w.views.slice(0, VIEWS_CAP);\n\
+        const { unread } = await window.GH.readEach(views, async (v) => {\n\
+          const c = await aside(v.slug, v.branch).req('commits?sha=' + encodeURIComponent(v.branch) + '&path=' + encodeURIComponent(v.path) + '&per_page=1');\n\
+          v.at = c?.[0]?.commit?.committer?.date || '';\n\
+          v.ago = this.ago(v.at);\n\
+        }, { where: WHERE, id: (v) => v.path + ' date' });\n\
+        w.unread.push(...unread);\n\
+        const group = (v) => v.slug + '@' + v.branch, newest = {};\n\
+        for (const v of views) if (v.at > (newest[group(v)] || '')) newest[group(v)] = v.at;\n\
+        views.sort((a, b) => (newest[group(b)] || '').localeCompare(newest[group(a)] || '')\n\
+          || group(a).localeCompare(group(b)) || b.at.localeCompare(a.at));\n\
+        w.viewsLeft = w.views.length - views.length;\n\
+        w.views = views;\n\
+        w.viewsRead = true;\n\
+      },\n\
  \n\
-          for (const el of this.$refs.viewCard?.querySelectorAll('[data-md]') || []) {\n\
-            if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html || '';\n\
-          }\n\
-        }\n\
+ \n\
+      async fillView(v) {\n\
+        if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
+        await window.UserCallForm.fillPeek(v);\n\
+        for (const el of v.html ? document.querySelectorAll('[data-md]') : []) if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html;\n\
       },\n\
 \n\
 \n\
@@ -77663,23 +77462,23 @@ document.addEventListener('alpine:init', function() {\n\
       async loadNow() {\n\
         if (this.lent || !this.path || !window.GH) return;\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.path.replace(/\\.json$/, '.now.json')));\n\
           this.now = file && JSON.parse(file.text);\n\
 \n\
  \n\
           this.nowErr = file || this.nowRef === 'main' ? '' : 'No action message on ' + this.nowRef;\n\
           if (file) this.loadAnswers();\n\
-        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + (e?.message || e); }\n\
+        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + window.GH.why(e); }\n\
       },\n\
  \n\
       answersPath() { return this.path.replace(/\\.json$/, '.now.answers.jsonl'); },\n\
       async loadAnswers() {\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
           this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
-        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + (e?.message || e); }\n\
+        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + window.GH.why(e); }\n\
       },\n\
 \n\
       answerFor(a) {\n\
@@ -77706,12 +77505,12 @@ document.addEventListener('alpine:init', function() {\n\
         this.callsLoading = true;\n\
         const owner = String(this.repo || STORE).split('/')[0];\n\
         const places = [{ repo: this.repo || STORE, ref: this.nowRef }];\n\
-        for (const r of this.record?.repos || []) {\n\
-          const slug = owner + '/' + r.name;\n\
-          if (r.name && !places.some((p) => p.repo === slug)) places.push({ repo: slug, ref: 'main' });\n\
+        for (const name of this.scopeRepos) {\n\
+          const slug = owner + '/' + name;\n\
+          if (slug !== places[0].repo) places.push({ repo: slug, ref: 'main' });\n\
         }\n\
         const stores = await window.GH.readEach(places, async ({ repo, ref }) => {\n\
-          const g = new window.GH({ token: window.TOKEN, repo, ref });\n\
+          const g = aside(repo, ref);\n\
           const ls = (dir) => window.GH.found(g.req('contents/' + dir + '?ref=' + encodeURIComponent(ref)), []);\n\
           const mine = (await Promise.all([ls('user-calls'), ls('user-calls/closed')])).flat()\n\
             .filter((f) => new RegExp('^' + sid + '-[a-z0-9-]+\\\\.json$').test(f.name));\n\
@@ -77726,12 +77525,12 @@ document.addEventListener('alpine:init', function() {\n\
         this.callsLoading = false;\n\
         if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
  \n\
-        if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
  \n\
-\n\
+ \n\
         Promise.all(answering).then(() => {\n\
           this.callSettled = Object.fromEntries(found.filter((c) => !this.callWaits(c)).map((c) => [c.id, true]));\n\
           this.relistCalls();\n\
+          if (this.pane === 'turns') this.mountTurns();\n\
         });\n\
  \n\
  \n\
@@ -77741,8 +77540,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
         if (this.lent || this.compact) return;\n\
-        const h = new URLSearchParams((location.hash || '').replace(/^#/, '')), s = new URLSearchParams(location.search);\n\
-        const want = h.get('user-call') || h.get('call') || s.get('user-call') || s.get('call');\n\
+        const want = param('user-call') || param('call');\n\
         if (!want) return;\n\
         const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
         const c = found.find((x) => x.slug === want || x.id === want || x.id === id);\n\
@@ -77761,7 +77559,7 @@ document.addEventListener('alpine:init', function() {\n\
         const sid = this.shortId || c.session || id.split('-')[0];\n\
         const at = '&item=' + encodeURIComponent(id) + '&session=' + encodeURIComponent(sid);\n\
         const tab = c.purpose === 'consultation' ? 'comment' : !c.kind ? '' : c.kind === 'merge' ? 'merge' : c.kind === 'decision' ? 'decision' : 'other';\n\
-        return '../app/?view=calls' + (tab ? '&tab=' + tab : '') + at;\n\
+        return siteUrl('app/?view=calls' + (tab ? '&tab=' + tab : '') + at);\n\
       },\n\
  \n\
       callKindIcon(c) { return c.purpose === 'consultation' ? 'ph-chats' : { merge: 'ph-git-merge' }[c.kind] || 'ph-scales'; },\n\
@@ -77771,15 +77569,15 @@ document.addEventListener('alpine:init', function() {\n\
       get openCallCount() { return this.calls.filter((c) => this.callWaits(c)).length; },\n\
       async loadCallAnswers(c) {\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: c._repo, ref: c._ref });\n\
+          const g = aside(c._repo, c._ref);\n\
           if (!window.UserCalls) await window.gh.load('kits/user-calls.js');\n\
  \n\
 \n\
           const lines = await window.UserCalls.answersAt(g, c._path, window.GH.FRESH);\n\
           this.callAnswers = { ...this.callAnswers, [c.id]: lines };\n\
         } catch (e) {\n\
-          this.callUnread = { ...this.callUnread, [c.id]: e?.message || String(e) };\n\
-          window.__note?.(e, { where: 'alpineComponents/session-brief.js', why: 'The answers to the call ' + c.id + ' are not shown' });\n\
+          this.callUnread = { ...this.callUnread, [c.id]: window.GH.why(e) };\n\
+          window.__note?.(e, { where: WHERE, why: 'The answers to the call ' + c.id + ' are not shown' });\n\
         }\n\
       },\n\
  \n\
@@ -77835,7 +77633,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!ids.length) return;\n\
 \n\
         if (this.findQuery && !ids.includes(this.tSel)) this.tSel = ids[0];\n\
-        const keys = ids.join(',') + '|' + this.findQuery + '|' + this.topicsState + '|' + (this.calls?.length || 0);\n\
+        const keys = ids.join(',') + '|' + this.findQuery + '|' + this.topicsState + '|' + this.openCallCount;\n\
         if (this._turnSwiper && keys === this._turnKeys) return;\n\
         this._turnKeys = keys;\n\
         this._notes = null;\n\
@@ -77876,7 +77674,7 @@ document.addEventListener('alpine:init', function() {\n\
         const u = tv?.usage;\n\
         const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
         const closing = tv?.closing;\n\
-        const full = this.path && tv ? 'https://mehrlander.github.io/web-tools/pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1) : '';\n\
+        const full = this.path && tv ? siteUrl('pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
         return window.linkedSwiper.head({ when: tight ? '' : at.slice(0, 5), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
           + (full ? '<a href=\"' + esc(full) + '\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\" data-turn-full'\n\
             + ' aria-label=\"This turn full screen\" data-title-tip=\"This turn full screen\"><i class=\"ph ph-arrows-out text-base\"></i></a>' : '');\n\
@@ -77912,9 +77710,6 @@ document.addEventListener('alpine:init', function() {\n\
         return out;\n\
       },\n\
  \n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -77930,11 +77725,11 @@ document.addEventListener('alpine:init', function() {\n\
           tv.peers || tv.spawn ? { icon: 'ph-arrows-left-right', n: (tv.peers || 0) + (tv.spawn ? 1 : 0), tone: 'text-secondary', tip: 'Messages between sessions' } : null,\n\
         ].filter(Boolean);\n\
       },\n\
-\n\
+ \n\
       openCallsByTurn() {\n\
         const calls = new Map();\n\
         for (const c of this.calls || []) {\n\
-          if (c?.status && c.status !== 'open') continue;\n\
+          if (!this.callWaits(c)) continue;\n\
           const o = this.callPlace(c), k = o.place === 'launch' ? this.launchCard : this.cardOfPrompt(o.turn);\n\
           if (k >= 0) calls.set(k, (calls.get(k) || 0) + 1);\n\
         }\n\
@@ -77977,10 +77772,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          const tv = window.TurnViews?.of(this.record, k + 1);\n\
-          const inbound = tv ? window.TurnViews.peers(this.record).filter((p) => p.at >= tv.from && (!tv.to || p.at < tv.to)) : [];\n\
-          const list = inbound.length ? [...card, ...inbound].sort((x, y) => String(x.at).localeCompare(String(y.at))) : card;\n\
-          window.sessionRender.card?.(list, host, { lump: true, spawn: tv?.spawn || null, ...(footer ? { footer } : {}),\n\
+          const T = window.TurnViews, list = T?.discussion(this.record, k + 1) || card;\n\
+          window.sessionRender.card?.(list, host, { lump: true, spawn: T?.of(this.record, k + 1)?.spawn || null, ...(footer ? { footer } : {}),\n\
                                                     ...(this.findQuery ? { find: this.findQuery } : {}) })?.catch?.((e) => {\n\
             host.className = 'text-sm text-error break-words';\n\
             host.textContent = 'This turn could not be drawn: ' + (e?.message || e);\n\
@@ -78038,7 +77831,7 @@ document.addEventListener('alpine:init', function() {\n\
             const { unread } = await window.GH.readEach(sessionBranches(this.record), async (r) => {\n\
               const slug = owner + '/' + r.name;\n\
               if (read.has(slug + '@' + r.branch)) return;\n\
-              const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: r.branch });\n\
+              const gh = aside(slug, r.branch);\n\
               const got = await window.BranchBrief.readBrief(gh, { repo: slug, branch: r.branch, base: 'main' });\n\
               this.keepDiffs(slug, r.branch, got.compare || {});\n\
             }, { where: WHERE, what: 'change of', id: (r) => r.name + '@' + r.branch });\n\
@@ -78054,8 +77847,7 @@ document.addEventListener('alpine:init', function() {\n\
         const slash = path.indexOf('/'), checkout = slash > 0 ? path.slice(0, slash) : '';\n\
         const rel = slash > 0 ? path.slice(slash + 1) : path;\n\
         const kinds = (this.record?.files || {})[path] || {};\n\
-        const wrote = ['edit', 'write', 'notebookedit'].some((k) => +kinds[k] > 0 || +kinds[k[0].toUpperCase() + k.slice(1)] > 0)\n\
-          || Object.entries(kinds).some(([k, n]) => /edit|write/i.test(k) && +n > 0);\n\
+        const wrote = Object.entries(kinds).some(([k, n]) => /edit|write/i.test(k) && +n > 0);\n\
         const scratch = /(^|\\/)scratchpad\\//.test(path);\n\
         return { path, checkout, rel, wrote, scratch, diff: this._diffs?.get(path) || null };\n\
       },\n\
@@ -78123,14 +77915,16 @@ document.addEventListener('alpine:init', function() {\n\
       fileBody(path, el) {\n\
         const f = this.fileInfo(path), d = f.diff;\n\
         if (d) {\n\
-          const key = '__sessionFile_' + (FILE_SEQ++);\n\
-          window[key] = { repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', path: d.path, prevPath: d.previousPath,\n\
+\n\
+\n\
+          window.__sessionFile = { repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', path: d.path, prevPath: d.previousPath,\n\
                           status: d.status, additions: d.additions, deletions: d.deletions, patch: d.patch, open: true, bare: true };\n\
           const w = document.createElement('div');\n\
-          w.setAttribute('x-data', 'fileReview(window.' + key + ')');\n\
+          w.setAttribute('x-data', 'fileReview(window.__sessionFile)');\n\
           w.setAttribute('data-file-review', '');\n\
           el.replaceChildren(w);\n\
           window.Alpine.initTree(w);\n\
+          delete window.__sessionFile;\n\
           return;\n\
         }\n\
         const kinds = Object.entries((this.record?.files || {})[path] || {}).filter(([, n]) => +n > 0)\n\
@@ -78169,7 +77963,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
  \n\
       get callOrder() {\n\
         const agenda = this.gist.agenda;\n\
@@ -78243,15 +78036,6 @@ document.addEventListener('alpine:init', function() {\n\
         return t?.state?.glyph || '·';\n\
       },\n\
 \n\
-      goOverviewTopic(k) {\n\
-        if (!k) return;\n\
-        this.show('overview');\n\
-        this.topicLit = k;\n\
-        clearTimeout(this._topicLitT);\n\
-        this._topicLitT = setTimeout(() => { if (this.topicLit === k) this.topicLit = ''; }, 2600);\n\
-        this.$nextTick(() => this.$refs.topics?.querySelector('[data-topic=\"' + attrQuote(k) + '\"]')?.scrollIntoView({ block: 'nearest' }));\n\
-      },\n\
-\n\
 \n\
       promptHeadline(i) {\n\
         const k = i >= 0 ? this.cardOfPrompt(i) : -1;\n\
@@ -78298,7 +78082,7 @@ document.addEventListener('alpine:init', function() {\n\
         const who = by === 'owner' ? 'you' : by === 'tend' ? 'a tend pass'\n\
           : by === 'claude:' + this.shortId ? 'this session' : by.startsWith('claude:') ? 'session ' + by.slice(7) : by;\n\
         const d = new Date(m?.[2] || '');\n\
-        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));\n\
+        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + dayOf(d));\n\
       },\n\
 \n\
 \n\
@@ -78333,12 +78117,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       topicCalls(t) {\n\
         const k = t.topic.toLowerCase(), agenda = this.gist.agenda;\n\
-        const mine = this.callOrder.filter((c) => this.callOrigin(c, agenda).key === k);\n\
-        const open = mine.filter((c) => this.callWaits(c)).length;\n\
+        const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
+        const waiting = mine.filter((c) => this.callWaits(c)), open = waiting.length;\n\
         const tip = !mine.length ? '' : open\n\
           ? this.plural(open, 'call') + ' waiting on you, of ' + mine.length + ' filed in this topic'\n\
-          : this.plural(mine.length, 'call') + ' filed in this topic, none waiting';\n\
-        return { n: mine.length, open, first: mine.find((c) => this.callWaits(c)) || mine[0] || null, tip };\n\
+          : this.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
+        return { n: mine.length, open, first: waiting[0] || mine[0] || null, tip };\n\
       },\n\
       callById(id) { return this.calls.find((c) => c.id === id) || null; },\n\
  \n\
@@ -78353,8 +78137,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
 \n\
+ \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -78362,7 +78147,7 @@ document.addEventListener('alpine:init', function() {\n\
         const esc = window.esc, agenda = this.gist.agenda;\n\
         let group = null, out = '';\n\
         for (const c of this.callOrder) {\n\
-          const waits = c.status !== 'closed' && !this.callDone(c);\n\
+          const open = this.callOpen(c), unread = open && this.callUnread[c.id];\n\
           const o = this.callsPlaced ? this.callOrigin(c, agenda) : null;\n\
           const g = !o ? 'other' : o.key;\n\
           if (g !== group) {\n\
@@ -78382,56 +78167,39 @@ document.addEventListener('alpine:init', function() {\n\
               : '<div class=\"' + head + ' text-base-content/55\" data-call-group=\"' + esc(g) + '\">'\n\
                 + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span></div>';\n\
           }\n\
-          const pale = waits ? '' : ' opacity-50';\n\
+          const pale = open ? '' : ' opacity-50';\n\
           out += '<a href=\"' + esc(this.callHref(c)) + '\" data-call=\"' + esc(c.id) + '\"'\n\
             + ' class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 hover:text-primary\">'\n\
             + '<i class=\"ph ' + this.callKindIcon(c) + pale + ' shrink-0 text-base text-base-content/50\" aria-hidden=\"true\"></i>'\n\
             + '<span class=\"min-w-0 flex-1 truncate text-sm' + pale + '\">' + esc(this.callTitle(c)) + '</span>'\n\
             + '<span class=\"shrink-0 text-xs text-base-content/50' + pale + '\" data-call-kind>' + esc(this.callKindLabel(c)) + '</span>'\n\
-            + (waits ? '<span class=\"w-4 shrink-0\"></span>'\n\
+            + (open && !unread ? '<span class=\"w-4 shrink-0\"></span>'\n\
               : '<span class=\"flex w-4 shrink-0 justify-center\" role=\"img\" aria-label=\"' + esc(this.callState(c)) + '\" data-call-state'\n\
                 + ' data-title-tip=\"' + esc(this.callState(c)) + '\">'\n\
-                + '<i class=\"ph ph-check text-base text-base-content/60\"></i></span>')\n\
+                + '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' text-base\"></i></span>')\n\
             + '</a>';\n\
         }\n\
         return out;\n\
       },\n\
  \n\
       relistCalls() { if (this.$refs.callList?.childElementCount) this.mountCalls(); },\n\
+      callOpen(c) { return c.status !== 'closed' && !this.callDone(c); },\n\
 \n\
-      callWaits(c) { return c.purpose !== 'consultation' && c.status !== 'closed' && !this.callDone(c); },\n\
+ \n\
+      callWaits(c) { return c.purpose !== 'consultation' && this.callOpen(c) && !this.callUnread[c.id]; },\n\
       async sendAnswer(a) {\n\
         const ans = this.answering;\n\
         if (!ans || ans.busy) return;\n\
         ans.busy = true; ans.err = '';\n\
+ \n\
+ \n\
+        const entry = ans.entry = { ...ans.entry, ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString() };\n\
         try {\n\
-          if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const repo = this.repo || STORE, path = this.answersPath();\n\
-          const g = new window.GH({ token: window.TOKEN, repo, ref: this.nowRef });\n\
-          const by = (await g.req('/user').catch((e) => window.__note?.(e, { where: WHERE, why: 'The answer is sent without a name' })))?.login || '';\n\
-          const entry = { ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString(), by };\n\
-\n\
-          const pr = ans.comment ? this.askPr(a) : null;\n\
-          if (pr) {\n\
-            const body = '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
-              + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q\n\
-              + '\\n\\n_Sent from the session page._';\n\
-            const c = await new window.GH({ token: window.TOKEN, repo: pr.slug })\n\
-              .req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body }) });\n\
-            entry.comment = c?.html_url || '';\n\
-          }\n\
- \n\
- \n\
-          for (let tries = 1; ; tries++) {\n\
-            let cur = { text: '', sha: null };\n\
-            try { const f = await g.get(path, window.GH.FRESH); cur = { text: f.text, sha: f.sha }; }\n\
-            catch (e) { if (e?.status !== 404) throw e; }\n\
-            const text = (cur.text && !cur.text.endsWith('\\n') ? cur.text + '\\n' : cur.text) + JSON.stringify(entry) + '\\n';\n\
-            const put = { message: 'now: answer ' + a.id + ' = ' + ans.option, content: window.GH.toBase64(text), branch: this.nowRef };\n\
-            if (cur.sha) put.sha = cur.sha;\n\
-            try { await g.req('contents/' + path, { method: 'PUT', body: JSON.stringify(put) }); break; }\n\
-            catch (e) { if ((e?.status !== 409 && e?.status !== 422) || tries >= 3) throw e; }\n\
-          }\n\
+          if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
+          await window.UserCallForm.postAnswer({ repo: this.repo || STORE, ref: this.nowRef, path: this.answersPath(), entry,\n\
+            pr: ans.comment ? this.askPr(a) : null,\n\
+            comment: '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
+              + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q + '\\n\\n_Sent from the session page._' });\n\
           this.answers = [...this.answers, entry];\n\
           this.answering = null;\n\
         } catch (e) {\n\
@@ -78442,16 +78210,14 @@ document.addEventListener('alpine:init', function() {\n\
       nowGlyph(k) { return window.ClosingState?.GLYPH?.[k] || ''; },\n\
       nowLabel(k) { return String(window.ClosingState?.GLOSS?.[k] || k || '').split(':')[0]; },\n\
       nowTone(k) {\n\
-        return ({ needs: 'bg-warning/10 border-warning/40', look: 'bg-warning/10 border-warning/40', signoff: 'bg-warning/10 border-warning/40', choice: 'bg-warning/10 border-warning/40', direction: 'bg-warning/10 border-warning/40',\n\
-                  attention: 'bg-error/10 border-error/40', ready: 'bg-success/10 border-success/40',\n\
-                  merged: 'bg-secondary/10 border-secondary/40' })[k] || 'bg-base-200/60 border-base-300';\n\
+        return k === 'attention' ? 'bg-error/10 border-error/40' : ASKS.includes(k) ? 'bg-warning/10 border-warning/40'\n\
+          : { ready: 'bg-success/10 border-success/40', merged: 'bg-secondary/10 border-secondary/40' }[k] || 'bg-base-200/60 border-base-300';\n\
       },\n\
 \n\
  \n\
       get nowStale() {\n\
         const l = this.work.last;\n\
-        return !!(this.now && l && ['needs', 'look', 'signoff', 'direction', 'choice', 'attention'].includes(l.key)\n\
-                  && l.at && this.now.updated && Date.parse(l.at) > Date.parse(this.now.updated) + 60000);\n\
+        return !!(this.now && l && ASKS.includes(l.key) && l.at && this.now.updated && Date.parse(l.at) > Date.parse(this.now.updated) + 60000);\n\
       },\n\
  \n\
  \n\
@@ -78481,10 +78247,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       async mountViews() {\n\
         const root = this.$refs.viewRoot, list = this.$refs.viewList, card = this.$refs.viewCard;\n\
-        const views = this.work.views;\n\
-        if (!root || !list || !card || !views.length) return;\n\
+        if (!root || !list || !card || !this.work.views.length) return;\n\
         if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
         if (!window.linkedSwiper) return;\n\
+        await (this._viewsOrder ||= this.orderViews());\n\
+        const views = this.work.views;\n\
         const keys = views.map((v) => v.key).join('\\n');\n\
         if (this._viewSwiper && keys === this._viewKeys) return;\n\
         this._viewKeys = keys;\n\
@@ -78505,7 +78272,6 @@ document.addEventListener('alpine:init', function() {\n\
           },\n\
           deck: () => this.openViews(this.vAt),\n\
         });\n\
-        this.fillMarkdown();\n\
       },\n\
  \n\
  \n\
@@ -78544,7 +78310,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       viewBody(id, el) {\n\
         const v = this.work.views.find((x) => x.key === id);\n\
-        if (!v) return '';\n\
+        if (!v) return;\n\
         if (v.kind === 'html') {\n\
           const f = document.createElement('iframe');\n\
           f.src = v.url;\n\
@@ -78561,6 +78327,7 @@ document.addEventListener('alpine:init', function() {\n\
         d.setAttribute('data-md', v.key);\n\
         d.innerHTML = v.html || '<span class=\"loading loading-dots loading-sm opacity-40\"></span>';\n\
         el.replaceChildren(d);\n\
+        this.fillView(v);\n\
       },\n\
  \n\
       goView(i) {\n\
@@ -78579,11 +78346,13 @@ document.addEventListener('alpine:init', function() {\n\
         this._factWired = true;\n\
         await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
         if (!window.PanelTip || !this.$refs.factTip) return;\n\
-        window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
-                                                   except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
-        const gone = () => { if (this.factTip) this.closeFactTip(); };\n\
-        window.addEventListener('scroll', gone, { passive: true });\n\
-        window.addEventListener('resize', gone);\n\
+        const { signal } = this._ends;\n\
+        if (signal.aborted) return;\n\
+        const tip = window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
+                                                               except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
+        signal.addEventListener('abort', () => tip.detach());\n\
+        window.addEventListener('scroll', () => this.closeFactTip(), { passive: true, signal });\n\
+        window.addEventListener('resize', () => this.closeFactTip(), { signal });\n\
       },\n\
  \n\
       showFactTip(kind, el, pinned, o = {}) {\n\
@@ -78711,10 +78480,8 @@ document.addEventListener('alpine:init', function() {\n\
         if (this.viewPeek) this.viewPeek = null;\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
- \n\
       openBranches(start = 0, opts = {}) {\n\
         return window.UserCallForm?.openBranchDeck(this.workOrder, start, opts);\n\
       },\n\
@@ -78722,11 +78489,9 @@ document.addEventListener('alpine:init', function() {\n\
       viewGh(v) {\n\
         return v ? window.RepoAddress.github.blob(v.slug, v.branch, v.path) : '#';\n\
       },\n\
-      openViews(start = 0, list = this.work.views) {\n\
-        const views = list;\n\
-        if (!window.swipeDeck || !views.length) return;\n\
- \n\
-        const order = views, host = this;\n\
+      openViews(start = 0) {\n\
+        const order = this.work.views, host = this;\n\
+        if (!window.swipeDeck || !order.length) return;\n\
         let h = null;\n\
         h = window.swipeDeck.open({\n\
           count: order.length, start,\n\
@@ -78744,22 +78509,9 @@ document.addEventListener('alpine:init', function() {\n\
             const v = order[i];\n\
             h.setTitle?.(host.viewTail(v.path)); h.setSubtitle?.(v.repoShort + ' · ' + v.short); h.setIcon?.(v.icon);\n\
  \n\
-            if (list === host.work.views) host.goView(i);\n\
+            host.goView(i);\n\
           },\n\
-          render: (i, slide) => {\n\
-            const v = order[i];\n\
-            if (v.kind === 'html') {\n\
-              const f = document.createElement('iframe');\n\
-              f.src = v.url; f.className = 'w-full h-full border-0 bg-base-100';\n\
-              f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');\n\
-              slide.append(f);\n\
-            } else {\n\
-              const d = document.createElement('div');\n\
-              d.className = 'h-full overflow-y-auto overflow-x-hidden [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap px-5 py-4 text-base leading-7 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-5 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:link [&_code]:font-mono';\n\
-              d.innerHTML = v.html || '';\n\
-              slide.append(d);\n\
-            }\n\
-          },\n\
+          render: (i, slide) => host.viewBody(order[i].key, slide),\n\
         });\n\
       },\n\
 \n\
@@ -78844,7 +78596,6 @@ document.addEventListener('alpine:init', function() {\n\
               agenda: this.gist.agenda.map(x => ({ ...x, state: x.state ? { ...x.state } : null })),\n\
               notes: this.turnNotes() });\n\
           this.outlineOff = built.destroy || null;\n\
-          this.outlineJump = built.jumpTo || null;\n\
           box.replaceChildren(built.el);\n\
           this.outlineBuilt = true;\n\
         } catch (e) { this.err = e?.message || String(e); }\n\
@@ -78993,6 +78744,13 @@ document.addEventListener('alpine:init', function() {\n\
         } finally { this.deckOpening = false; }\n\
       },\n\
     };\n\
+ \n\
+    for (const [name, what] of Object.entries({ load: 'open', loadTopics: 'topics', loadNow: 'action message', loadCalls: 'user calls',\n\
+      loadWork: 'branches', orderViews: 'dates of the views', fillView: 'a document', loadDiffs: 'changed files', sendAnswer: 'send an answer' })) {\n\
+      const run = view[name];\n\
+      view[name] = function (...a) { return window.__job ? window.__job('Session: ' + what, () => run.apply(this, a)) : run.apply(this, a); };\n\
+    }\n\
+    return view;\n\
   });\n\
   };\n\
 \n\
@@ -79023,18 +78781,6 @@ document.addEventListener('alpine:init', function() {\n\
     return rec;\n\
   }\n\
 \n\
-\n\
-  const SIZES = new WeakMap();\n\
-  function sizeOf(r) {\n\
-    const raw = window.Alpine?.raw?.(r) || r;\n\
-    if (!SIZES.has(raw)) SIZES.set(raw, JSON.stringify(raw, null, 2).length);\n\
-    return SIZES.get(raw);\n\
-  }\n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -79043,7 +78789,7 @@ document.addEventListener('alpine:init', function() {\n\
   const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
     const map = new Map();\n\
     const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
-      const doc = JSON.parse((await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path)).text);\n\
+      const doc = JSON.parse((await aside(repo, 'main').get(path)).text);\n\
       for (const r of doc?.rows || []) {\n\
         const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
         if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
@@ -79052,6 +78798,10 @@ document.addEventListener('alpine:init', function() {\n\
     return Object.assign(map, { unread });\n\
   });\n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
   window.SessionRecords = {\n\
     STORE,\n\
     read: readRecord,\n\
@@ -94670,17 +94420,20 @@ window.__trafficViewRegistered = true;\n\
     return v;\n\
   }\n\
   async function fillPeek(v) {\n\
-    if (!v || v.kind === 'html' || v._asked || v.html) return;\n\
+    if (!v || v.kind === 'html' || v._asked) return;\n\
     v._asked = true;\n\
     try {\n\
-      const text = (await new window.GH({ token: window.TOKEN, repo: v.repo, ref: v.ref }).get(v.path)).text;\n\
+      const text = (await new window.GH({ token: window.TOKEN, repo: v.repo, ref: v.ref }).get(v.path, { quiet: true })).text;\n\
       if (v.kind === 'text') { v.html = '<pre>' + window.esc(text) + '</pre>'; return; }\n\
       if (window.gh?.load && !window.chatRender) await window.gh.load('kits/chat-render.js').catch(() => {});\n\
       await window.chatRender?.ready?.().catch(() => {});\n\
 \n\
 \n\
       v.html = window.markdownHtml(text.replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, ''));\n\
-    } catch { v.html = ''; }\n\
+    } catch (e) {\n\
+      v._asked = false;\n\
+      v.html = '<p class=\"text-sm text-error break-words\">' + window.esc('This document could not be read: ' + window.GH.why(e)) + '</p>';\n\
+    }\n\
   }\n\
 \n\
   const BRANCH_PAGE = 'https://mehrlander.github.io/web-tools/pages/branch.html';\n\
@@ -94926,7 +94679,6 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
   async function postAnswer({ repo, ref, path, entry, entries, pr, comment, token, remake = null }) {\n\
-    if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     const tk = token || window.TOKEN;\n\
     const g = new window.GH({ token: tk, repo, ref });\n\
@@ -94934,7 +94686,7 @@ window.__trafficViewRegistered = true;\n\
     entry = lines[0];\n\
     const by = entry.by || (await g.req('/user').catch(() => ({})))?.login || '';\n\
     for (const e of lines) e.by = e.by || by;\n\
-    if (pr && comment) {\n\
+    if (pr && comment && !entry.comment) {\n\
       const c = await new window.GH({ token: tk, repo: pr.slug })\n\
         .req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body: comment }) });\n\
       entry.comment = c?.html_url || '';\n\
@@ -157697,8 +157449,14 @@ window.PageStorage = {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
-    document.addEventListener('keydown', onKey);\n\
+ \n\
+ \n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name }); onClose();\n\
+    };\n\
+    document.addEventListener('keydown', onKey, true);\n\
 \n\
 \n\
  \n\
@@ -157756,7 +157514,7 @@ window.PageStorage = {\n\
       detach() {\n\
         clear();\n\
         document.removeEventListener('pointerdown', onDown, true);\n\
-        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('keydown', onKey, true);\n\
         document.removeEventListener('pointerover', onOver, true);\n\
         document.removeEventListener('scroll', onScroll, true);\n\
         window.removeEventListener('resize', onGone);\n\
@@ -171962,16 +171720,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-  function archiveError(lead, e) {\n\
-    const denied = [401, 403, 404].includes(e?.status) && e?.rateRemaining !== 0;\n\
-    const said = e?.status ? 'GitHub answered ' + e.status + (e.detail ? ', ' + e.detail : '') : e?.message || String(e);\n\
-    const err = new Error(lead + ' ' + said + '.'\n\
-      + (denied ? ' The GitHub token saved in this browser may not cover that repository.' : ''));\n\
-    err.archive = true;\n\
-    err.status = e?.status;\n\
-    err.cause = e;\n\
-    return err;\n\
-  }\n\
+  const archiveError = (lead, e) => new Error(lead + ' ' + window.GH.why(e), { cause: e });\n\
 \n\
 \n\
  \n\

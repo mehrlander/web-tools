@@ -21,7 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, repoRoot, captureAlpineErrors, runLib } from './bootstrap.mjs';
 
 const STORE = 'me/private';
 const PATH = 'sessions/2026/08/2026-08-05-b8fae678.json';
@@ -193,14 +193,7 @@ test('the strip carries three facts and no more, and names which', () => {
 });
 
 test('a count is a glyph that opens its panel; only the self-naming values are text', () => {
-  // `f.k` stays the fact's NAME, which the notes and these tests key on. A date
-  // reads as a date, so it draws bare; 251 does not read as calls, and since
-  // 2026-10-22 the glyph says so, as on the Activity view's Sessions row, with
-  // the unit in words in the panel the glyph opens. So no fact draws a unit
-  // word any more.
   const f = Object.fromEntries(lent().strip.map(x => [x.k, x]));
-  assert.deepEqual(Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.unit])),
-    { day: '', calls: '', repos: '' });
   assert.equal(f.calls.icon, 'ph-wrench');
   assert.equal(f.calls.panel, 'tools', 'the list where a failing tool is named');
   assert.equal(f.day.panel, 'time', 'the date opens when it ran');
@@ -390,7 +383,7 @@ test('an open deck becomes the parent, so the cards drill rather than stack', as
 // record holds the whole map, so the list costs no read; what it cannot hold is
 // the OWNER of each checkout, which is why the link is the host's to supply.
 
-test('files are listed by the cache\'s own weight, and the badges carry the rest', async () => {
+test('files are listed by the cache\'s own weight', async () => {
   window.__files = {
     repo: STORE,
     record: {
@@ -410,22 +403,12 @@ test('files are listed by the cache\'s own weight, and the badges carry the rest
   const rows = Alpine.$data(el).fileRows;
   // The sessions cache's fileWeight is a PLAIN SUM: every access counts one, an
   // edit the same as a read. So nine reads (9) outrank one read and six edits
-  // (7), which is not what "worked on" means to a reader and is exactly why the
-  // per-kind badges are on the row. Pinned as the kit's rule rather than as a
-  // rule of this pane's, since a pane that reordered would disagree with the
-  // Sessions row's hover card over the same files.
+  // (7). Pinned as the kit's rule rather than as a rule of this pane's, since a
+  // pane that reordered would disagree with the Sessions row's hover card over
+  // the same files.
   assert.equal(rows[0].path, 'web-tools/docs/read-a-lot.md');
   assert.equal(rows[1].path, 'web-tools/lib/edited.js');
   assert.equal(rows.at(-1).path, 'home/untouched.md');
-  // The path splits so a column of long paths reads by its right-hand end.
-  assert.equal(rows[1].dir, 'web-tools/lib/');
-  assert.equal(rows[1].name, 'edited.js');
-  // One badge per kind, heaviest first, and a zero is never drawn.
-  // Joined rather than deep-compared: Alpine hands back reactive proxies, which
-  // are structurally equal to a plain array and never reference-equal.
-  assert.equal(rows[1].kinds.map(k => k.label + k.n).join(','), 'edit6,read1');
-  assert.equal(rows[2].kinds.map(k => k.label + k.n).join(','), 'read1');
-  assert.equal(rows[0].href, '', 'no host resolver means no link, not a guessed one');
 });
 
 test('an empty list says which kind of empty it is', async () => {
@@ -461,7 +444,6 @@ test('a host resolver gives a file\'s card a real link to the file', async () =>
   Alpine.initTree(el);
   await tick(4);
   const d = Alpine.$data(el);
-  assert.equal(d.fileRows[0].href, 'https://example.test/web-tools/lib/a.js');
   // THE RENDER, not just the getter: a file with no branch change to show
   // draws a card that says so and links the file (the Files tab is a list
   // over cards since 2026-11-17; session-files.test.mjs drives it).
@@ -503,9 +485,8 @@ test('a resolver that throws costs its link and nothing else', async () => {
   window.document.body.append(el);
   Alpine.initTree(el);
   await tick(2);
-  const rows = Alpine.$data(el).fileRows;
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].href, '');
+  assert.equal(Alpine.$data(el).fileRows.length, 1);
+  assert.equal(Alpine.$data(el).fileHref('x/y.js'), '');
 });
 
 // ── Landing where the address said ──────────────────────────────────────────
@@ -839,21 +820,20 @@ test('the checkouts panel lists every branch with work on it, under its reposito
   } finally { d.record = was; }
 });
 
-test('a Markdown view born with an empty html is read, once', async () => {
-  // Views are created with html '', and a fill that waited for html to be
-  // undefined read none of them: every document in the strip rendered blank.
+test('a document is read when its card asks, once', async () => {
   const d = lent();
   const was = window.marked, wasPurify = window.DOMPurify;
   window.marked = { parse: (t) => '<p>' + t.length + '</p>' };
   window.DOMPurify = { sanitize: (h) => h };   // what it strips is markdown-sanitize.test.mjs's
+  runLib(window, 'lib/alpineComponents/user-call-form.js');
   try {
-    const views = [{ kind: 'md', slug: STORE, branch: 'main', path: PATH, html: '' },
-                   { kind: 'html', slug: STORE, branch: 'main', path: 'x.html', html: '' }];
+    const views = [{ kind: 'md', repo: STORE, ref: 'main', path: PATH, html: '' },
+                   { kind: 'html', repo: STORE, ref: 'main', path: 'x.html', html: '' }];
     const before = gets().length;
-    await d.fillMarkdown(views);
+    for (const v of views) await d.fillView(v);
     assert.match(views[0].html, /^<p>\d+<\/p>$/, 'the document is read and rendered');
     assert.equal(views[1].html, '', 'a page is left to its frame');
-    await d.fillMarkdown(views);
+    await d.fillView(views[0]);
     assert.equal(gets().length, before + 1, 'and a second ask reads nothing again');
   } finally { window.marked = was; window.DOMPurify = wasPurify; }
 });
@@ -1031,7 +1011,6 @@ test('branchGroups groups session fileRows by repository and branch', async () =
   assert.equal(groups[0].repo, 'web-tools');
   assert.equal(groups[0].branch, 'feat/json-explorer');
   assert.equal(groups[0].files.length, 2);
-  assert.match(groups[0].branchUrl, /branch\.html#gh=me\/web-tools@feat%2Fjson-explorer/);
 
   assert.equal(groups[1].repo, 'other-repo');
   assert.equal(groups[1].branch, 'main');
@@ -1205,7 +1184,7 @@ test('a session that went on after Gemini read it is behind, by the turns it mis
   const d0 = await mountRead(doc, 'me/gemini-b', { prompts: TWO, ended: '2026-08-05T15:30:00Z' }, 'bbb');
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'behind');
-  assert.equal(g.label, '1/2', 'the strip shows how far it got');
+  assert.equal(g.head.count, '1/2', 'the strip shows how far it got');
   assert.deepEqual(Array.from(g.rows, r => r.mark), ['done', 'after']);
   // TWO's turns are exactly two hours apart, which is not more than two: one
   // stretch, headed at its first turn.
@@ -1252,7 +1231,7 @@ test('a turn step 1 skipped is a gap, named as skipped', async () => {
   const d0 = await mountRead(doc, 'me/gemini-e', { prompts: TWO });
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'gaps');
-  assert.equal(g.label, '1/2');
+  assert.equal(g.head.count, '1/2');
   assert.deepEqual(Array.from(g.rows, r => r.mark), ['done', 'skipped']);
 });
 
