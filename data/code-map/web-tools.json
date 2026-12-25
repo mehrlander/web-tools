@@ -2104,17 +2104,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1399,
-   "bytes": 95315,
+   "lines": 1400,
+   "bytes": 95382,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 76392,
-     "gz": 19333
+     "raw": 76460,
+     "gz": 19353
     },
     "lib": {
-     "raw": 76392,
-     "gz": 19333
+     "raw": 76460,
+     "gz": 19353
     }
    },
    "reads": [
