@@ -19,6 +19,7 @@ import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { repoRoot as root } from '../repo-root.mjs';
+import { withMarkdown } from './bootstrap.mjs';
 
 const SRC = readFileSync(path.join(root, 'pages/skill-lab.html'), 'utf8');
 const start = SRC.indexOf("document.addEventListener('alpine:init'");
@@ -153,6 +154,7 @@ function harness(search = '') {
   const gh = { load: async name => { loads.push(name); } };
   // DOMPurify because guide-render's render() refuses to run without one.
   const window = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]), marked, DOMPurify: createDOMPurify(dom.window) };
+  withMarkdown(window);
   window.self = window; window.top = window; window.TOKEN = '';
   kit(window, 'guide-render.js');
   kit(window, 'standoff.js');

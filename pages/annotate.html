@@ -54,6 +54,13 @@
   // so the render declared itself, the address worked, and the Section chip
   // stayed hidden on the one page built to offer it (measured 2026-08-29).
   window.marked = marked;
+  // window.markdownHtml sanitizes through DOMPurify, and shows the text without it.
+  if (!window.DOMPurify) await new Promise((res) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js';
+    s.onload = s.onerror = res;
+    document.head.appendChild(s);
+  });
 
   const DEFAULT_DOC = 'docs/CONVENTIONS.md';
 
@@ -122,7 +129,7 @@
       const el = document.getElementById('doc');
       const isMd = /\.(md|markdown)$/i.test(name) || name === 'pasted text' && /^#{1,6}\s/m.test(text);
       if (isMd) {
-        el.innerHTML = marked.parse(text);
+        el.innerHTML = window.markdownHtml(text);
         el.className = 'max-w-none leading-relaxed';
         // DECLARE the render, which is what turns this page from a viewer into
         // the thing the annotator was built against: every heading gets a menu

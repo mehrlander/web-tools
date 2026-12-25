@@ -83,6 +83,64 @@ test('workflow facts come from YAML at the selected public revision', () => {
   assert.ok(asked.filter(a => a.file === declaration.workflow).every(a => a.ref === group.ref));
 });
 
+test("a run's limits open from its card, in the tab's panel-tip, and Escape gives focus back", async () => {
+  const card = el.querySelector('[data-test-run]'), info = card.querySelector('[data-test-tip-trigger]');
+  assert.doesNotMatch(card.textContent, /Only the named checks/);
+  assert.match(info.getAttribute('aria-label'), /^What .* does not show$/);
+  info.click(); await tick(3);
+  const panel = el.querySelector('[data-test-tip-panel]');
+  assert.equal(panel.querySelector('[data-test-run-limits]').textContent, 'Only the named checks.');
+  assert.equal(info.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.getAttribute('aria-label'), info.getAttribute('aria-label'));
+  panel.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(3);
+  assert.equal(data.testTip, null);
+  assert.ok(window.document.activeElement === info, 'focus is back on the control');
+});
+
+test('two runs of one workflow keep their pop-ups apart', async () => {
+  const [run] = data.testExecutionGroups[0].runs, other = { ...run };
+  await data.showTestTip('run', run, el.querySelector('[data-test-run] [data-test-tip-trigger]'), true);
+  assert.equal(data.testTipIs('run', run), true);
+  assert.equal(data.testTipIs('run', other), false);
+  data.closeTestTip(); await tick();
+});
+
+test('the chart, the filters and the list come before what runs the checks, and the toolbar leads there', async () => {
+  const at = sel => el.querySelector(sel), order = ['[data-diagram="map-tests-kinds"]', '[data-test-filters]', '[data-test-row]',
+    '[data-test-execution]', '[data-test-observations]'];
+  for (let i = 1; i < order.length; i++)
+    assert.ok(at(order[i - 1]).compareDocumentPosition(at(order[i])) & window.Node.DOCUMENT_POSITION_FOLLOWING, order[i] + ' follows ' + order[i - 1]);
+  for (const [ref, sel] of [['testRuns', order[3]], ['testReachHead', order[4]]]) {
+    at(`[data-test-jump="${ref}"]`).click(); await tick();
+    assert.ok(window.document.activeElement === at(sel + ' h3'), sel + ' has the focus');
+    at(sel + ' [data-test-top]').click(); await tick();
+    assert.ok(window.document.activeElement === at(`[data-test-jump="${ref}"]`), 'Top goes back to the link that led there');
+  }
+});
+
+test('the chart reads the same before and after the workflow files land', () => {
+  const groups = data.testExecutionGroups, drawn = data.testsKindsHtml;
+  assert.ok(groups.length);
+  try { data.testExecutionGroups = []; assert.equal(data.testsKindsHtml, drawn); } finally { data.testExecutionGroups = groups; }
+});
+
+test('a picked chip dims the bars outside it', async () => {
+  const bars = () => { const box = window.document.createElement('div'); box.innerHTML = data.testsKindsHtml;
+    return [...box.querySelectorAll('[data-node]')].flatMap(cell => [...cell.firstElementChild.children]
+      .map(bar => ({ cell: cell.dataset.node, gate: bar.classList.contains(data.kindDot('gate')), dim: bar.classList.contains('opacity-25') }))); };
+  try {
+    assert.ok(bars().length && bars().every(b => !b.dim));
+    data.toggleDim('kind', 'gate'); assert.ok(bars().every(b => b.dim === !b.gate));
+    data.clearDims(); const method = bars()[0].cell.split('|')[0];
+    data.toggleDim('method', method); assert.ok(bars().every(b => b.dim === !b.cell.startsWith(method + '|')));
+  } finally { data.clearDims(); await tick(); }
+});
+
+test('a kind wears no verdict colour', () => {
+  for (const kind of ['gate', 'behavior']) assert.doesNotMatch(data.kindDot(kind), /success|error|warning/, kind);
+  assert.notEqual(data.kindDot('gate'), data.kindDot('behavior'));
+});
+
 test('runner expressions and self-hosted labels are not presented as GitHub machines', () => {
   const doc = yaml.load(workflow);
   doc.jobs.verify['runs-on'] = ['self-hosted', 'windows'];

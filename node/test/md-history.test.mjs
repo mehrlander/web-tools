@@ -121,6 +121,15 @@ test('plan keeps the blocks with a predecessor, in document order; compose puts 
   assert.equal(K.compose(DOC, p), `# Reading fund 600\n\n${BEFORE}\n\n${UNTOUCHED}\n\n${LATER}\n`);
 });
 
+test('compose on a CRLF document replaces the block it planned and keeps the line endings', async () => {
+  const cur = '# T\r\n\r\nAlpha one\r\non two lines.\r\n\r\nBeta two.\r\n\r\nEnd.\r\n';
+  const old = '# T\r\n\r\nAlpha one\r\non two lines.\r\n\r\nBeta two,\r\nbefore.\r\n\r\nEnd.\r\n';
+  const src = { async commits() { return [C1, C2]; }, async read(p, at) { return at === C2.sha ? old : cur; } };
+  const p = K.plan(cur, await K.walk(cur, { source: src, path: 'docs/fund.md', ref: 'main' }));
+  assert.equal(p.count, 1);
+  assert.equal(K.compose(cur, p), old);
+});
+
 test('compose puts back two changed blocks when the earlier one\'s predecessor is longer than its current text', async () => {
   const cur = '# T\n\nAlpha one.\n\nBeta two.\n';
   const old = '# T\n\nAlpha one, in a much longer earlier wording.\n\nBeta two, before.\n';

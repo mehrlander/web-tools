@@ -27,6 +27,7 @@ import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 import { MAP_FILES } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
@@ -51,6 +52,7 @@ window.__app = Alpine.reactive({
 window.history.replaceState({}, '', '?view=program&program=surfacing&use=codex/program-preview');
 window.TOKEN = 'fixture-token';
 window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
 // Every program is declared in web-tools-private (Programs.HOME); the site's
 // own manifest declares none.
 const hub = 'mehrlander/web-tools-private', site = 'mehrlander/web-tools', home = 'mehrlander/home';
@@ -262,7 +264,7 @@ test('Programs reads every named declaration in web-tools-private alone, as the 
   assert.equal(p.charter, 'programs/surfacing/README.md');
   assert.equal(p.path, 'programs/surfacing');
   assert.equal(p.icon, 'ph-megaphone');
-  assert.equal(p.root.tracker, 'tracker/board.md');
+  assert.ok(!('root' in p), 'a leftover tracker key reaches no program');
   assert.equal(window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', icon: 'programs/x/icon.svg', path: '../up' }] } }])[0].charter, '',
     'a path that climbs names no charter');
   assert.equal(window.Programs.measureName(p.measures[0]), 'closings.json');
