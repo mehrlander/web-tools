@@ -149,7 +149,7 @@ test('a matter opened from the docked Matters page shows, and closes with the do
     assert.equal(shows(), false);
     Alpine.$data(over).floorMatter = 'aaaa1111-one'; await tick(2);
     assert.equal(shows(), true, 'the row tapped is in the dock, and the matter is over the view');
-    d.floorDockSet(''); await tick(2);
+    d.floorUndock(); await tick(2);
     assert.equal(shows(), false, 'nothing in view opened it');
   } finally { host.remove(); window.localStorage.clear(); await tick(2); }
 });
