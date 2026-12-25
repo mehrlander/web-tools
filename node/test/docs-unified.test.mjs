@@ -93,14 +93,18 @@ test('the list draws a page at a time, rows by name and word count', async () =>
 });
 
 test('a document an address selects opens its repo\'s documents and is drawn', async () => {
+  data.setPick('repo', 'mehrlander/web-tools');
   data.setPick('author', 'codex');
   await tick();
   selected = 'doc:mehrlander/home:notes/n249.md';
   data.reveal();
   await tick();
-  assert.equal(data.picks.repo, '', 'no pick hid it, so none is set');
+  assert.equal(data.picks.repo, 'mehrlander/home', 'the pick moves to its repo');
   assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
   assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
+  data.setPick('repo', '');
+  data.reveal();
+  assert.equal(data.picks.repo, '', 'where no pick hides it, none is set');
 });
 
 test('Author is independent of holders, counts overlapping membership once, and combines with the other filters', async () => {

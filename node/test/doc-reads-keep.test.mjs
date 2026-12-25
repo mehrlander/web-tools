@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const REPO = 'mehrlander/fixture', BG = 'refs/heads/background';
 const LEDGER = 'state/measure-sessions/doc-reads.json';
@@ -19,33 +19,22 @@ const record = (id, day, files, shell = []) => ({
   startup_context: [{ path: 'fixture/a.md', basis: 'receipt' }],
 });
 
-function store(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'doc-reads-keep-')), out = path.join(dir, 'out/state/doc-reads.json');
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
-  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'python/doc-reads.py'), dir, '-o', out, ...a], { encoding: 'utf8' });
-  git('init', '-q', '-b', 'main');
-  for (const f of ['a.md', 'b.md']) writeFileSync(path.join(dir, f), f);
-  mkdirSync(path.dirname(out), { recursive: true });
-  writeFileSync(path.join(dir, '.gitignore'), 'out/\n');
-  git('add', '-A'); git('commit', '-q', '-m', 'docs');
+function store() {
+  const repo = scratchRepo({ files: { 'a.md': 'a.md', 'b.md': 'b.md', '.gitignore': 'out/\n', 'out/state/.keep': '' } });
+  const { dir, git } = repo, out = path.join(dir, 'out/state/doc-reads.json');
+  const run = (...a) => spawnSync('python3', [path.join(repoRoot, 'python/doc-reads.py'), dir, '-o', out, ...a], { encoding: 'utf8', env: GIT_ENV });
   const read = p => JSON.parse(readFileSync(path.join(dir, 'out', p), 'utf8'));
   return {
     dir, git, run, read,
     // Replace the records main holds.
     records(...recs) {
-      rmSync(path.join(dir, 'sessions'), { recursive: true, force: true });
-      for (const r of recs) {
-        const at = path.join(dir, 'sessions', r.day.slice(0, 4), r.day.slice(5, 7));
-        mkdirSync(at, { recursive: true });
-        writeFileSync(path.join(at, `${r.day}-${r.session_id}.json`), JSON.stringify(r));
-      }
-      git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', 'records');
+      repo.put({ sessions: null });
+      repo.commit('records', Object.fromEntries(recs.map(r => [`sessions/${r.day.slice(0, 4)}/${r.day.slice(5, 7)}/${r.day}-${r.session_id}.json`, r])));
     },
     // Put files on the background branch, as the daemon does; returns the commit.
     publish(docs) {
       const tree = Object.entries(docs).reduce((base, [p, doc]) => {
-        const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, '.git/bg-index') };
+        const env = { ...GIT_ENV, GIT_INDEX_FILE: path.join(dir, '.git/bg-index') };
         const g = (args, input) => execFileSync('git', ['-C', dir, ...args], { env, input, encoding: 'utf8' }).trim();
         g(['read-tree', ...(base ? [base] : ['--empty'])]);
         g(['update-index', '--add', '--cacheinfo', `100644,${g(['hash-object', '-w', '--stdin'], JSON.stringify(doc))},${p}`]);
@@ -66,8 +55,8 @@ function store(t) {
 const A = record('a', '2026-10-01', ['a.md', 'b.md']), B = record('b', '2026-10-01', ['a.md'], ['b.md']), C = record('c', '2026-10-03', ['a.md']);
 const bare = doc => ({ ...doc, generated: 0, kept: 0 });
 
-test('a session whose record left the store keeps what it opened, once', t => {
-  const s = store(t);
+test('a session whose record left the store keeps what it opened, once', () => {
+  const s = store();
   s.publish({ 'x.json': {} });
   s.records(A, B);
   const full = s.count();
@@ -85,8 +74,8 @@ test('a session whose record left the store keeps what it opened, once', t => {
   assert.deepEqual(back.repos[REPO]['a.md'], { opened: [0, 0, 2], context: [0, 0, 2], via: { tool: 3 }, basis: { receipt: 3 } });
 });
 
-test('an output from before the sessions were kept is a floor, never a sum', t => {
-  const s = store(t);
+test('an output from before the sessions were kept is a floor, never a sum', () => {
+  const s = store();
   s.publish({ 'x.json': {} });
   s.records(A, B);
   const old = { ...s.count(), generated: '2026-10-02' };
@@ -105,8 +94,8 @@ test('an output from before the sessions were kept is a floor, never a sum', t =
   assert.deepEqual(bare(s.count()), bare(doc));
 });
 
-test('--restore brings back an earlier output without reading records', t => {
-  const s = store(t);
+test('--restore brings back an earlier output without reading records', () => {
+  const s = store();
   s.publish({ 'x.json': {} });
   s.records(A, B);
   const old = { ...s.count(), generated: '2026-10-02' };
@@ -129,8 +118,8 @@ test('--restore brings back an earlier output without reading records', t => {
   assert.equal(next.sessions, 3);
 });
 
-test('a run that cannot read its past, or finds no records, writes nothing', t => {
-  const s = store(t);
+test('a run that cannot read its past, or finds no records, writes nothing', () => {
+  const s = store();
   s.records(A);
   let r = s.run('--ref', 'main', '--repo', `${REPO}=${s.dir}`, '--keep', 'refs/heads/missing');
   assert.notEqual(r.status, 0);

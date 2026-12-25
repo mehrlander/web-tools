@@ -191,7 +191,9 @@ test('by repo then folder, the folder heads leaving the repo to the head above',
   await tick();
 });
 
-test('by folder alone, until the reader picks branch', () => {
+test('by folder alone, until the reader picks branch', async () => {
+  data.setGroup('folder');
+  await tick();
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
@@ -217,8 +219,8 @@ test('a call off its folder branch, or on two branches, carries no flag or branc
   const row = (id) => data.rows.find((r) => r.id === id);
   assert.equal(row('c2').off, true, 'off its folder branch, kept for the folder head');
   assert.equal(row('c4').off, true);
-  for (const r of data.rows) assert.ok(!r.flags.some((f) => f.key === 'offbranch' || f.key === 'double'), r.id + ' has no offbranch or double flag');
-  assert.equal(el.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no such flag drawn');
+  for (const r of data.rows) assert.deepEqual(Array.from(r.flags), [], r.id + ' has no flag');
+  assert.equal(el.querySelector('[data-docs-flag]'), null, 'none drawn');
   for (const a of el.querySelectorAll('[data-part="title"]')) assert.equal(a.textContent.trim(), a.querySelector('[data-docs-name]').textContent.trim(), 'the name alone, no branch beside it');
   assert.equal(el.querySelector('[data-docs-controls] .ph-flag'), null, 'flags show on rows, with no Flagged filter');
 });
@@ -484,14 +486,18 @@ test('direction, size and critic group the held rows from facts each row already
 });
 
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
+  CALLS[0].review = { runs: [{ verdict: 'fail' }, { verdict: 'fail' }] };
+  await data.load(true);
   data.setGroup('folder');
   await tick();
+  assert.equal(data.rows.find((r) => r.id === 'c1').verdict.text, '×2', 'the count the row leaves out');
   const row = el.querySelector('[data-docs-program]');
   assert.ok(row, 'a held row draws the program slot');
   assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
-  assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
+  for (const r of el.querySelectorAll('[data-docs-row]')) assert.doesNotMatch(r.textContent, /\b\d+\s?(d|w|mo|days?|weeks?)\b|2026-/, 'the filing age leaves the row');
   for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
   assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  delete CALLS[0].review;
   data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
   assert.match(data.programMark('content'), /data-title-tip="Content"/);
@@ -543,18 +549,21 @@ test('readLanded() flushes landed and spots in batches while keeping results and
   window.GH = class {
     static FRESH = {};
     async get(p) {
+      if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
       if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
       throw Object.assign(new Error('no'), { status: 404 });
     }
     async req() { throw new Error('no'); }
   };
-  let landedUpdates = 0, spotsUpdates = 0;
+  let INDEX, landedUpdates = 0, spotsUpdates = 0;
   const stopLanded = Alpine.watch(() => data.landed, () => { landedUpdates++; });
   const stopSpots = Alpine.watch(() => data.spots, () => { spotsUpdates++; });
   try {
     data.calls = extra;
     data.landed = {};
     data.spots = {};
+    INDEX = { repos: { 'mehrlander/web-tools': { dirs: { docs: Object.fromEntries(extra.map((_, i) => [`batch-${i}.md`, [3, 'sha' + i]])) } } } };
+    await data.readDocIndex(true);
     window.localStorage.removeItem('web-tools:docs-held:landed');
     // Reset update counters after clearing.
     await tick(1);
@@ -582,6 +591,9 @@ test('readLanded() flushes landed and spots in batches while keeping results and
     for (let i = 0; i < 6; i++) {
       assert.deepEqual(Array.from(data.landed[`batch-${i}`]), [0], `landed index kept for batch-${i}`);
     }
+    const kept = JSON.parse(window.localStorage.getItem('web-tools:docs-held:landed'));
+    assert.deepEqual(kept['mehrlander/web-tools:docs/batch-5.md'], { sha: 'sha5', calls: { 'batch-5': [0] }, spots: { 'batch-5': [] } });
+    assert.equal(Object.keys(kept).length, 6);
   } finally {
     stopLanded();
     stopSpots();
