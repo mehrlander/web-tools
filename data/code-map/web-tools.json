@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13504,
-   "bytes": 873214,
+   "lines": 13547,
+   "bytes": 876312,
    "tests": 55,
    "bundle": {
     "app": {
@@ -1368,17 +1368,17 @@
    "path": "lib/alpineComponents/floor-standing.js",
    "layer": "component",
    "family": "alpineComponents/floor-standing",
-   "lines": 175,
-   "bytes": 11342,
+   "lines": 173,
+   "bytes": 11184,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7003,
-     "gz": 2508
+     "raw": 6840,
+     "gz": 2438
     },
     "lib": {
-     "raw": 7003,
-     "gz": 2508
+     "raw": 6840,
+     "gz": 2438
     }
    },
    "reads": [
@@ -3432,7 +3432,7 @@
    "family": "shared:both",
    "lines": 157,
    "bytes": 8765,
-   "tests": 30,
+   "tests": 32,
    "bundle": {
     "app": {
      "raw": 54,
@@ -6759,17 +6759,17 @@
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 213,
-   "bytes": 12142,
+   "lines": 234,
+   "bytes": 13529,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 7639,
-     "gz": 2685
+     "raw": 8457,
+     "gz": 3006
     },
     "lib": {
-     "raw": 7639,
-     "gz": 2685
+     "raw": 8457,
+     "gz": 3006
     }
    }
   },
