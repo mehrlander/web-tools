@@ -7932,7 +7932,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 304,
+   "tests": 305,
    "invocation": "imported"
   },
   {
@@ -8389,8 +8389,8 @@
    "path": "python/look-link.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 781,
-   "bytes": 36446,
+   "lines": 784,
+   "bytes": 36671,
    "tests": 6,
    "invocation": "imported"
   },
