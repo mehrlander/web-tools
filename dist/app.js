@@ -21471,9 +21471,8 @@ ${panel ? '' : `\n\
         if (key === 'copyName') return this.copyText(r.name, 'Branch name copied');\n\
       },\n\
       async copyText(text, msg){\n\
-        const toast = window.Alpine.store('toast');\n\
-        try { await navigator.clipboard.writeText(text); toast?.('check', msg, 'alert-success', 2400); }\n\
-        catch { toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800); }\n\
+        const ok = await window.copy.text(text), toast = window.Alpine.store('toast');\n\
+        if (ok) toast?.('check', msg, 'alert-success', 2400); else toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800);\n\
       },\n\
 \n\
 \n\
@@ -31077,7 +31076,7 @@ function registerFloorMatters() {\n\
             </template>\n\
             <span x-show=\"mattersItems.length &amp;&amp; !mattersLive &amp;&amp; mattersLoading\" class=\"loading loading-spinner loading-xs text-base-content/40\" data-fab-matters-live\n\
                   data-title-tip=\"Counts from the Words audit until the holds are read\"></span>\n\
-            <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + _ago(mattersAsOf) : ''\"></span>\n\
+            <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + window.GH.ago(mattersAsOf) : ''\"></span>\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
@@ -31831,7 +31830,7 @@ function registerFloorStanding() {\n\
                 </span>\n\
                 <span x-show=\"p.rest || p.pending\" class=\"text-sm text-base-content/70 line-clamp-2\" :class=\"p.pending ? 'min-h-10' : ''\" x-text=\"p.rest\"></span>\n\
               </span>\n\
-              <span class=\"font-mono text-xs text-base-content/60 shrink-0 mt-0.5\" x-text=\"_ago(p.ended)\" :data-title-tip=\"'Last stop ' + p.ended\"></span>\n\
+              <span class=\"font-mono text-xs text-base-content/60 shrink-0 mt-0.5\" x-text=\"window.GH.ago(p.ended)\" :data-title-tip=\"'Last stop ' + p.ended\"></span>\n\
             </a>\n\
             <div x-show=\"p.prs.length\" class=\"flex flex-wrap gap-1 pl-8 pb-1 min-w-0\">\n\
               <template x-for=\"pr in p.prs.slice(0, 3)\" :key=\"pr.repo + '#' + pr.number\">\n\
@@ -73555,12 +73554,8 @@ document.addEventListener('alpine:init', function() {\n\
         const url = this.exchangeUrl(card);\n\
         if (!url) return;\n\
         this.findCopyError = '';\n\
-        try {\n\
-          await navigator.clipboard.writeText(url);\n\
-          this.findCopied = card;\n\
-        } catch {\n\
-          this.findCopyError = 'The exchange link could not be copied. Try again with clipboard access enabled.';\n\
-        }\n\
+        if (await window.copy.text(url)) this.findCopied = card;\n\
+        else this.findCopyError = 'The exchange link could not be copied. Try again with clipboard access enabled.';\n\
       },\n\
 \n\
 \n\
@@ -83144,8 +83139,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       copyPeek() { return this.copy(this.peekText, 'peekCopied'); },\n\
  \n\
       async copy(text, field) {\n\
-        if (!window.io) await window.gh.load('kits/io.js');\n\
-        if (!await window.io.copy(text)) return Alpine.store('toast')?.('warning-circle', 'Copy failed', 'alert-warning', 3800);\n\
+        if (!await window.copy.text(text)) return Alpine.store('toast')?.('warning-circle', 'Copy failed', 'alert-warning', 3800);\n\
         this[field] = true;\n\
         setTimeout(() => { this[field] = false; }, 1600);\n\
       },\n\
@@ -117324,7 +117318,7 @@ window.FabInspect = {\n\
         const url = direct && window.__tossDataLink ? window.__tossDataLink({ show: at })\n\
           : look ? look.linkTo(at, '', el.ownerDocument !== document) : '';\n\
         if (!url) { this._say('No link reaches this one'); return; }\n\
-        try { await navigator.clipboard.writeText(url); } catch (e) { this._say('Copy failed: ' + (e?.message || e)); return; }\n\
+        if (!await window.copy.text(url)) { this._say('Copy failed'); return; }\n\
         this.linkCopied = id;\n\
         setTimeout(() => { if (this.linkCopied === id) this.linkCopied = null; }, 1500);\n\
       },\n\
@@ -119301,11 +119295,9 @@ window.FabNotes = {\n\
       },\n\
 \n\
       async noteCopyAll() {\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.notesList.map(n =>\n\
-            (n.anchor?.exact ? '> ' + n.anchor.exact + '\\n\\n' : '') + n.text + '\\n\\n' + n.author + ' · ' + n.at).join('\\n\\n'));\n\
-          this.noteError = false; this.noteMsg = 'Copied as Markdown';\n\
-        } catch (e) { this.noteError = true; this.noteMsg = 'Copy failed'; }\n\
+        const ok = await window.copy.text(this.notesList.map(n =>\n\
+          (n.anchor?.exact ? '> ' + n.anchor.exact + '\\n\\n' : '') + n.text + '\\n\\n' + n.author + ' · ' + n.at).join('\\n\\n'));\n\
+        this.noteError = !ok; this.noteMsg = ok ? 'Copied as Markdown' : 'Copy failed';\n\
         setTimeout(() => { if (/^Cop/.test(this.noteMsg)) this.noteMsg = ''; }, 1600);\n\
       },\n\
 \n\
@@ -120295,12 +120287,11 @@ window.FabProbe = {\n\
 \n\
           if (e && e.name === 'AbortError') { this.outMsg = 'Share cancelled'; said('share cancelled'); return; }\n\
         }\n\
-        try {\n\
-          await navigator.clipboard.writeText(text);\n\
+        if (await window.copy.text(text)) {\n\
           const kb = Math.round(text.length / 1024);\n\
           this.outMsg = 'Capture copied to the clipboard (' + kb + 'KB)';\n\
           said('copied to the clipboard, ' + kb + 'KB');\n\
-        } catch (e) {\n\
+        } else {\n\
           this.outMsg = 'Could not send the capture: no token, no share sheet, no clipboard';\n\
           said('nowhere to send it: no token, no share sheet, no clipboard');\n\
         }\n\
@@ -120329,9 +120320,7 @@ window.FabProbe = {\n\
         catch (e) { this._probeSnapFailed(P, 'probe:copy', e); return; }\n\
         if (!s) { this.outMsg = 'No probe on this view'; return; }\n\
         const kb = Math.round(s.text.length / 1024);\n\
-        const old = () => !!window.copy?.legacy?.(s.text);\n\
-        const wrote = navigator.clipboard?.writeText ? navigator.clipboard.writeText(s.text).then(() => true, old) : Promise.resolve(old());\n\
-        return wrote.then((ok) => {\n\
+        return window.copy.text(s.text).then((ok) => {\n\
           if (!ok) { this._probeSnapFailed(P, 'probe:copy', new Error('the clipboard refused it'), 'copy'); return; }\n\
           this.outMsg = 'Snapshot copied (' + kb + 'KB)';\n\
           try { P.log('probe:copy', 'snapshot copied, ' + kb + 'KB'); } catch (e) {}\n\
@@ -123833,9 +123822,9 @@ window.FabStage = {\n\
         catch (e) { if (this.stageOpen === r.key) this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
       },\n\
       async _stageClip(text, msg) {\n\
-        const toast = Alpine.store('toast');\n\
-        try { await navigator.clipboard.writeText(text); toast?.('copy', msg, 'alert-success', 2500); return true; }\n\
-        catch (e) { toast?.('warning', 'Copy failed: ' + (e?.message || e), 'alert-error', 5000); return false; }\n\
+        const ok = await window.copy.text(text), toast = Alpine.store('toast');\n\
+        if (ok) toast?.('copy', msg, 'alert-success', 2500); else toast?.('warning', 'Copy failed', 'alert-error', 5000);\n\
+        return ok;\n\
       },\n\
       async stageCopy(r) {\n\
         let text;\n\
@@ -139244,7 +139233,7 @@ window.FabTraffic = {\n\
         async deckCopy(text, said){\n\
           const toast = window.Alpine?.store?.('toast');\n\
           try {\n\
-            await navigator.clipboard.writeText(typeof text === 'function' ? await text() : text);\n\
+            if (!await window.copy.text(typeof text === 'function' ? await text() : text)) throw new Error('the browser refused it');\n\
             toast?.('check', said, 'alert-success', 2000);\n\
           } catch (e) {\n\
             toast?.('warning', 'Could not copy: ' + window.GH.why(e), 'alert-error', 4000);\n\

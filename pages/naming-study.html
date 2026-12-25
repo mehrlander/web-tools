@@ -688,7 +688,7 @@
         await window.markdownHtml.load();
         const body = this.md.replace(/^---\n[\s\S]*?\n---\n/, '');
         this.docHtml = window.markdownHtml(body);
-      } catch (e) { this.src = 'md'; }
+      } catch (e) { this.src = 'md'; window.__note?.(e, { where: 'pages/naming-study.html', why: 'The study is shown as its source' }); }
     },
     open(id) {
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;

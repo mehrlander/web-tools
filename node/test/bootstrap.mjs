@@ -283,6 +283,10 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
     if (typeof new window.Blob(['x']).stream !== 'function') window.Blob = globalThis.Blob;
   } catch { window.Blob = globalThis.Blob; }
 
+  // The reader is on the page and it is served over https, as a copy needs.
+  window.document.hasFocus = () => true;
+  window.isSecureContext ??= true;
+
   // matchMedia polyfill with settable matches + change events.
   const mqls = [];
   window.matchMedia = (query) => {

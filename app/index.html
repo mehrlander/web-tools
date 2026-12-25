@@ -4402,8 +4402,7 @@ function app(){ searchViewRedirect(); return {
     if (key === 'config' && repo !== Alpine.store('browser').repo) return this.openRepoDialog(repo);
     if (key === 'copy'){
       const url = location.origin + location.pathname + '?repo=' + encodeURIComponent(repo);
-      try { await navigator.clipboard.writeText(url); notify('Browse link copied', 'alert-success', 'check'); }
-      catch { notify('Could not copy the link'); }
+      if (await window.copy.text(url)) notify('Browse link copied', 'alert-success', 'check'); else notify('Could not copy the link');
       return;
     }
     // What is left acts INSIDE a repo, so make it the open one first.
