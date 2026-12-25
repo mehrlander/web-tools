@@ -32330,8 +32330,9 @@ else document.addEventListener('alpine:init', registerMapComments);\n\
 function registerMapComponents() {\n\
   Alpine.data('mapComponents', function () {\n\
     const {\n\
-      COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff,\n\
+      COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo,\n\
     } = window.MapUi;\n\
+    const ofKind = memo(), rowsOf = memo();\n\
 \n\
     const COMPONENTS_BUILDER = 'node/build/components-index.mjs';\n\
     const CODE_LAYERS = 'docs/code-layers.md';\n\
@@ -32509,8 +32510,8 @@ function registerMapComponents() {\n\
         return this.COMPONENT_KINDS.map(d => ({ ...d, n: rows.filter(d.hit).length }));\n\
       },\n\
       get componentOfKind(){\n\
-        const k = this.COMPONENT_KINDS.find(x => x.key === this.componentKind);\n\
-        return (this.componentsReg || []).filter(c => !k || k.hit(c));\n\
+        const all = this.componentsReg, key = this.componentKind;\n\
+        return ofKind([all, key], () => { const k = this.COMPONENT_KINDS.find(x => x.key === key); return (all || []).filter(c => !k || k.hit(c)); });\n\
       },\n\
 \n\
 \n\
@@ -32527,8 +32528,8 @@ function registerMapComponents() {\n\
         return defs.map(d => ({ ...d, n: rows.filter(d.hit).length })).filter(d => d.n);\n\
       },\n\
       get componentRows(){\n\
-        const d = this.componentFilterCounts.find(x => x.key === this.componentFilter);\n\
-        return this.componentOfKind.filter(c => !d || d.hit(c));\n\
+        const rows = this.componentOfKind, key = this.componentFilter;\n\
+        return rowsOf([rows, key], () => { const d = key && this.componentFilterCounts.find(x => x.key === key); return rows.filter(c => !d || d.hit(c)); });\n\
       },\n\
       get componentMaxLines(){ return Math.max(1, ...(this.componentsReg || []).map(c => c.lines)); },\n\
  \n\
@@ -34868,7 +34869,10 @@ function registerMapHarness() {\n\
         if (this.mapTab === 'scheduled') return { notes: [\"Each task's timing is set in the registry's schedule column, except a Claude scheduled task's, which the account sets and the column copies. scheduled-tasks.yml runs hourly and starts each GitHub Actions task within the hour its schedule names; the Lenovo starts its own. The registry's times are UTC; this tab's are local.\"] };\n\
       },\n\
 \n\
+\n\
+      autoSeen: {},\n\
       tabReads(tab) {\n\
+        this.autoSeen[tab] = true;\n\
         const P = [];\n\
         switch (tab) {\n\
           case 'scheduled':\n\
@@ -34913,7 +34917,7 @@ function registerMapHarness() {\n\
             <div x-show=\"hookErr || toolsErr\" class=\"text-base text-error font-mono\" x-text=\"[hookErr, toolsErr].filter(Boolean).join(' ')\"></div>\n\
             <div data-at=\"diagram-map-events-chain\" x-init=\"figMeasure('events', $el)\">${treeOpener('map-events-chain', 'eventsChainSvg', 'eventsChainTap')}</div>\n\
             ${hookInspector}\n\
-            <template x-if=\"eventKinds\">\n\
+            <template x-if=\"autoSeen.events && eventKinds\">\n\
               <div class=\"flex flex-col gap-10\" data-pattern=\"list\" data-part=\"list\" data-event-board>\n\
                 <template x-for=\"kind in eventKinds\" :key=\"kind.key\">\n\
                   <div class=\"min-w-0\" :data-event-kind=\"kind.key\">\n\
@@ -35075,7 +35079,7 @@ function registerMapHarness() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"toolsErr\" class=\"text-base text-error font-mono\" x-text=\"toolsErr\"></div>\n\
-            <template x-if=\"toolsReg\">\n\
+            <template x-if=\"autoSeen.harness && toolsReg\">\n\
               <div class=\"flex flex-col gap-4\">\n\
 \n\
                 <div class=\"flex flex-col @3xl:flex-row gap-4\">\n\
@@ -35134,7 +35138,7 @@ function registerMapHarness() {\n\
                     <div class=\"grid grid-cols-1 @4xl:grid-cols-2 gap-x-8 gap-y-1\"\n\
                          data-pattern=\"list\" data-part=\"list\">\n\
                       <template x-for=\"t in g.files\" :key=\"t.path\">\n\
-                        <div class=\"flex items-start gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200/60 group\" data-part=\"item\"\n\
+                        <div class=\"flex items-start gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200/60 group [content-visibility:auto] [contain-intrinsic-size:auto_9rem]\" data-part=\"item\"\n\
                              :data-map-item=\"t.path\" :aria-current=\"t.path === toolPick ? 'true' : null\"\n\
                              :class=\"t.path === toolPick && 'ring-1 ring-primary'\">\n\
 \n\
@@ -35325,7 +35329,9 @@ function registerMapHarness() {\n\
         if (row) this.harnessDir = row.layer;\n\
         this.$nextTick(() => requestAnimationFrame(() => {\n\
           const el = this.$root.querySelector('[data-map-item=\"' + CSS.escape(key) + '\"]');\n\
-          el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });\n\
+\n\
+\n\
+          el?.scrollIntoView?.({ block: 'center', behavior: 'instant' });\n\
         }));\n\
       },\n\
 \n\
@@ -35594,7 +35600,7 @@ function registerMapHarness() {\n\
             }));\n\
             if (!tools.length) throw new Error('no tools block');\n\
             window.SourcePeek?.seed(this.peek(TOOLS_MANIFEST), raw);\n\
-            return { tools };\n\
+            return Object.freeze({ tools });\n\
           }),\n\
           this.readOnce('hookRules', 'hookRules', 'Commit rules', async gh => {\n\
             const raw = (await gh.get(HOOK_RULES)).text;\n\
@@ -35657,7 +35663,7 @@ function registerMapHarness() {\n\
  \n\
       get harnessCallees(){\n\
         const out = new Map();\n\
-        for (const t of this.toolsReg?.tools || []) for (const c of t.callers) out.set(c, [...(out.get(c) || []), t]);\n\
+        for (const t of this.toolsReg?.tools || []) for (const c of t.callers) (out.get(c) || out.set(c, []).get(c)).push(t);\n\
         return out;\n\
       },\n\
       get automationTriggers(){\n\
@@ -35753,7 +35759,7 @@ function registerMapHarness() {\n\
  \n\
 \n\
 \n\
-        const runsOf = p => p === HOOK_PATH ? [] : (this.harnessCallees.get(p) || []).map(x => ({ path: x.path, role: x.role }));\n\
+        const callees = this.harnessCallees, runsOf = p => p === HOOK_PATH ? [] : (callees.get(p) || []).map(x => ({ path: x.path, role: x.role }));\n\
         const item = t => ({ key: t.path, path: t.path, name: /^(env|git):/.test(t.invocation) ? t.path : t.path.split('/').pop(), role: t.role, matcher: '',\n\
           runs: runsOf(t.path), rules: t.path === HOOK_PATH ? (this.hookRules || []) : [] });\n\
         const filesOn = evs => new Set(evs.flatMap(e => e.hooks.map(h => h.path || h.name))).size;\n\
@@ -37468,7 +37474,10 @@ function registerMapOverview() {\n\
             </template>`;\n\
 \n\
     return {\n\
+\n\
+      overSeen: {},\n\
       tabReads(tab) {\n\
+        this.overSeen[tab] = true;\n\
         if (tab === 'overview') return this.loadMapKit();\n\
         if (tab === 'structure') return Promise.all([this.loadStructure(), this.loadWorkDeclarations(), this.loadPatterns(), this.loadComponentsReg(), this.loadFiguresReg(), this.loadPropsReg()]);\n\
         return Promise.all([this.loadMapKit(), this.loadDiagramShots(), this.openDiagramAt()]);\n\
@@ -37503,14 +37512,14 @@ function registerMapOverview() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='structure'\" data-map-structure x-effect=\"structureOpen()\">\n\
+          <section x-show=\"mapTab==='structure'\" data-map-structure x-effect=\"structureDraw()\">\n\
             <div x-show=\"structureLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"structureErr\" class=\"text-base text-error font-mono\" x-text=\"structureErr\"></div>\n\
-            <template x-if=\"structureFig\">\n\
+            <template x-if=\"structureTree\">\n\
               ${figureFrame({ id: 'structure', rows: 'structureRows', title: \"structureDetail?.title || ''\", detail: STRUCTURE_DETAIL,\n\
-                figures: '<div data-structure=\"wide\" data-diagram=\"map-structure-org\" x-html=\"structureFig.wide\"></div>' })}\n\
+                figures: '<div data-structure=\"wide\" data-diagram=\"map-structure-org\" x-html=\"structureFig?.wide\" x-effect=\"structureOpen()\"></div>' })}\n\
             </template>\n\
           </section>\n\
 \n\
@@ -37527,7 +37536,7 @@ function registerMapOverview() {\n\
               ${tally('tab', 'overviewHits', '', true)}`)}\n\
             <div data-at=\"diagram-map-contents-tree\">${treeOpener('map-contents-tree', 'overviewTreeHtml')}</div>\n\
             <div class=\"@3xl:columns-2 @3xl:gap-12\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"g in overviewGroups\" :key=\"g.k\">\n\
+              <template x-for=\"g in overSeen.overview ? overviewGroups : []\" :key=\"g.k\">\n\
                 <div class=\"break-inside-avoid mb-8 min-w-0\">\n\
                   <h3 class=\"flex items-center gap-2 font-semibold pb-1 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
                     <span x-show=\"mapMark(g.m || g.k)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
@@ -37584,7 +37593,7 @@ function registerMapOverview() {\n\
             <div x-show=\"figuresErr\" class=\"text-base text-error font-mono\" x-text=\"figuresErr\"></div>\n\
             <div data-at=\"diagram-map-diagrams-tree\">${treeOpener('map-diagrams-tree', 'diagramsTreeHtml', 'diagramsTreeTap')}</div>\n\
             <p x-show=\"diagramShotsErr\" class=\"text-sm text-error\" x-text=\"diagramShotsErr\"></p>\n\
-            <template x-if=\"figuresReg\">\n\
+            <template x-if=\"overSeen.diagrams && figuresReg\">\n\
               <div class=\"flex flex-col gap-6\" data-pattern=\"card-grid\" data-map-figures>\n\
                 <template x-for=\"g in diagramGroups\" :key=\"g.key\">\n\
                   <section class=\"min-w-0\" :data-diagram-group=\"g.key\">\n\
@@ -37771,6 +37780,15 @@ function registerMapOverview() {\n\
         });\n\
       },\n\
  \n\
+\n\
+\n\
+      structureTree: null, structureDetail: null,\n\
+      structureDraw(){\n\
+        const tree = this.structureEvery(), detail = this.structureSays(tree);\n\
+        this.structureTree = tree && Object.freeze(tree);\n\
+        this.structureDetail = detail && Object.freeze(detail);\n\
+      },\n\
+ \n\
  \n\
 \n\
  \n\
@@ -37780,7 +37798,7 @@ function registerMapOverview() {\n\
 \n\
  \n\
  \n\
-      get structureTree(){\n\
+      structureEvery(){\n\
         const reg = this.structureReg;\n\
         if (!reg) return null;\n\
         const { list } = window.Csv;\n\
@@ -37850,7 +37868,7 @@ function registerMapOverview() {\n\
  \n\
       _structureOpened: false,\n\
       structureOpen(){\n\
-        if (this._structureOpened || this.mapTab !== 'structure' || !this.structureFig || !this.figW.structure) return;\n\
+        if (this._structureOpened || this.mapTab !== 'structure' || !this.structureTree || !this.figW.structure) return;\n\
         this._structureOpened = true;\n\
         if (!this.figSel('structure')) this.$nextTick(() => window.__app?.setMapCtx?.({ node: 'map' }, { push: false }));\n\
       },\n\
@@ -37884,8 +37902,8 @@ function registerMapOverview() {\n\
 \n\
  \n\
 \n\
-      get structureDetail(){\n\
-        const tree = this.structureTree, D = window.Diagram;\n\
+      structureSays(tree){\n\
+        const D = window.Diagram;\n\
         const hit = D && tree && D.find(tree, this.figSel('structure'));\n\
         if (!hit) return null;\n\
         const n = hit.node, { list } = window.Csv;\n\
@@ -38172,8 +38190,9 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 function registerMapPeeves() {\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
-      useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars,\n\
+      useRef, tally, treeOpener, mapToolbar, PEEVES_LIST, segBars, memo,\n\
     } = window.MapUi;\n\
+    const rowsOf = memo();\n\
 \n\
     const PEEVES_SOURCE = 'lists/peeves.json';\n\
     const PEEVES_EVIDENCE = 'sessions/peeves/evidence.csv';\n\
@@ -38279,10 +38298,13 @@ function registerMapPeeves() {\n\
         return [...new Set(this.peeveSources(p).map(r => r.owner).filter(Boolean))].join('; ');\n\
       },\n\
       get peeveRows(){\n\
-        const hit = window.hasWords(this.peeveQ);\n\
-        return (this.peevesReg || []).filter(p => !p.merged_into && p.status === 'active'\n\
-          && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
-          .sort((a, b) => this.peeveAreas.indexOf(a.area) - this.peeveAreas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
+        const all = this.peevesReg, q = this.peeveQ;\n\
+        return rowsOf([all, q], () => {\n\
+          const hit = window.hasWords(q), areas = this.peeveAreas;\n\
+          return (all || []).filter(p => !p.merged_into && p.status === 'active'\n\
+            && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
+            .sort((a, b) => areas.indexOf(a.area) - areas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -39763,7 +39785,7 @@ function registerMapRegistries() {\n\
     const {\n\
       REGISTRY_GLYPH, useRef, DOCS_MANIFEST, tally, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip,\n\
       mapStickGroup, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS, PAGES_CATALOG, mapChip, mapChipOn,\n\
-      mapChipOff, mapChipNone, repoStrip, tipOn, tipPanel,\n\
+      mapChipOff, mapChipNone, repoStrip, tipOn, tipPanel, memo,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -39784,6 +39806,7 @@ function registerMapRegistries() {\n\
  \n\
     const primMemo = { r: undefined, e: undefined, all: [] };\n\
     const tableMemo = { census: undefined, r: undefined, e: undefined, all: [] };\n\
+    const scopedOf = memo(), shownOf = memo();\n\
 \n\
  \n\
 \n\
@@ -39826,11 +39849,14 @@ function registerMapRegistries() {\n\
         ] };\n\
       },\n\
 \n\
+\n\
+      tablesRead: false,\n\
       tabReads(tab) {\n\
         const P = [];\n\
         switch (tab) {\n\
           case 'data': case 'registries':\n\
-            P.push(this.loadDataCensus()); P.push(this.loadPropsReg()); P.push(this.loadEstateColumns()); P.push(this.loadRegFig()); break;\n\
+            P.push(Promise.allSettled([this.loadDataCensus(), this.loadPropsReg(), this.loadEstateColumns()]).then(() => { this.tablesRead = true; }));\n\
+            P.push(this.loadRegFig()); break;\n\
         }\n\
         return Promise.all(P);\n\
       },\n\
@@ -39889,7 +39915,7 @@ function registerMapRegistries() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"regCard && regOpen\" class=\"mb-4 rounded-box border border-base-300 bg-base-100 p-3 min-w-0\" data-pattern=\"figure\" data-at=\"registry-figure\" data-diagram=\"map-registry-card\">\n\
+            <template x-if=\"regOpen && regCard\"><div class=\"mb-4 rounded-box border border-base-300 bg-base-100 p-3 min-w-0\" data-pattern=\"figure\" data-at=\"registry-figure\" data-diagram=\"map-registry-card\">\n\
               <div class=\"${mapPillStrip} items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 mb-3 w-fit\" role=\"tablist\" aria-label=\"What a registry is\">\n\
                 <template x-for=\"v in [{ k: 'anatomy', n: 'Anatomy', i: 'ph-list-numbers' }, { k: 'owner', n: 'Owner', i: 'ph-crown-simple' }, { k: 'stream', n: 'Stream', i: 'ph-clock-counter-clockwise' }]\" :key=\"v.k\">\n\
                   <button type=\"button\" role=\"tab\" :aria-selected=\"String(regTab === v.k)\" @click=\"regTab = v.k\" :data-at=\"'registry-figure-' + v.k\"\n\
@@ -40080,9 +40106,9 @@ function registerMapRegistries() {\n\
                 </div>\n\
               </template>\n\
               </div>\n\
-            </div>\n\
+            </div></template>\n\
 \n\
-            <div x-show=\"(propsLoading || dataLoading) && !tableAll.length\" class=\"flex justify-center py-10\">\n\
+            <div x-show=\"!tablesRead || (propsLoading || dataLoading) && !tableAll.length\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"propsErr\" class=\"text-base text-error font-mono\" x-text=\"propsErr\"></div>\n\
@@ -40094,7 +40120,7 @@ function registerMapRegistries() {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"tableAll.length\" class=\"min-w-0\">\n\
+            <div x-show=\"tablesRead && tableAll.length\" class=\"min-w-0\">\n\
               <div class=\"${mapPillStrip} items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Column primitive\" data-at=\"prim-pick\" data-slot=\"frame:count-chips\">\n\
                 <template x-for=\"c in primCounts\" :key=\"c.k\">\n\
                   <button type=\"button\" role=\"radio\" :aria-checked=\"String(primPick === c.k)\" @click=\"primPick = c.k\"\n\
@@ -40105,7 +40131,7 @@ function registerMapRegistries() {\n\
                 </template>\n\
               </div>\n\
               <div data-pattern=\"list\" data-part=\"list\">\n\
-                <template x-for=\"g in tableGroups\" :key=\"g.key\">\n\
+                <template x-for=\"g in tablesRead ? tableGroups : []\" :key=\"g.key\">\n\
                   <div class=\"mb-4 min-w-0\" :data-table-group=\"g.key\">\n\
                     <div class=\"flex items-center gap-2 text-sm font-medium border-b border-base-300 pb-1 mb-1 min-w-0 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
                       ${primMarkEl('g.mark', 'size-4')}\n\
@@ -40542,17 +40568,24 @@ function registerMapRegistries() {\n\
 \n\
         const names = all.filter(t => t.reg).map(t => t.name);\n\
         for (const t of all) t.twin = !!t.reg && names.indexOf(t.name) !== names.lastIndexOf(t.name);\n\
+        all.forEach(Object.freeze);\n\
         Object.assign(tableMemo, { census, r, e, all });\n\
         return all;\n\
       },\n\
 \n\
  \n\
       get tableScoped(){\n\
-        const hit = window.hasWords(this.dataQ), reg = this.mapTab === 'registries';\n\
-        return this.tableAll.filter(t => (reg ? t.reg && (!this.regGap || this.regGapIs(t.reg, this.regGap)) : !this.dataScope || t.repo === this.dataScope)\n\
-          && hit(t.repo, t.path, t.reg?.title, t.reg?.gloss, t.cols.flatMap(c => [c.name, c.decl?.gloss, c.decl?.origin])));\n\
+        const all = this.tableAll, q = this.dataQ, reg = this.mapTab === 'registries', gap = this.regGap, scope = this.dataScope;\n\
+        return scopedOf([all, q, reg, gap, scope], () => {\n\
+          const hit = window.hasWords(q);\n\
+          return all.filter(t => (reg ? t.reg && (!gap || this.regGapIs(t.reg, gap)) : !scope || t.repo === scope)\n\
+            && hit(t.repo, t.path, t.reg?.title, t.reg?.gloss, t.cols.flatMap(c => [c.name, c.decl?.gloss, c.decl?.origin])));\n\
+        });\n\
       },\n\
-      get tableShown(){ return this.primPick ? this.tableScoped.filter(t => t.cols.some(c => this.primIs(c, this.primPick) || c.joint?.primitive === this.primPick)) : this.tableScoped; },\n\
+      get tableShown(){\n\
+        const all = this.tableScoped, p = this.primPick;\n\
+        return shownOf([all, p], () => p ? all.filter(t => t.cols.some(c => this.primIs(c, p) || c.joint?.primitive === p)) : all);\n\
+      },\n\
       get primCounts(){\n\
         const cols = this.tableScoped.flatMap(t => t.cols);\n\
         const none = cols.filter(c => !this.PRIM_ORDER.includes(c.primitive)).length;\n\
@@ -41811,8 +41844,9 @@ function registerMapSkills() {\n\
     const {\n\
       useRef, SET_MANIFEST, AGENTS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, esc, renderDoc, tally,\n\
       mapPillStrip, treeOpener, mapToolbar, PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
-      squareRows, swatch, weekOf, weekRange, weekParts, weekLabel,\n\
+      squareRows, swatch, weekOf, weekRange, weekParts, weekLabel, memo,\n\
     } = window.MapUi;\n\
+    const rowsOf = memo(), itemsOf = memo();\n\
 \n\
 \n\
  \n\
@@ -42454,7 +42488,12 @@ function registerMapSkills() {\n\
         const m = String(r.upstream || '').match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
         return m ? (window.SourcePeek?.addr(m[1], r.pinned || '', m[2] + '/SKILL.md') || null) : null;\n\
       },\n\
+\n\
+\n\
       get skillRowsAll(){\n\
+        return rowsOf([this.manifest, this.harnessRoles, this.agentRoles, this.skillsReg, this.estateSkills, this.upstreams, this.propsReg], () => this.skillsNow());\n\
+      },\n\
+      skillsNow(){\n\
         const rows = this.yoursAll.map(r => ({\n\
           set: 'yours', key: 'yours:' + r.name, name: r.name, group: r.group || '',\n\
           summary: this.skillRole(r), peek: this.peek('skills/' + r.name + '/SKILL.md'),\n\
@@ -42603,6 +42642,9 @@ function registerMapSkills() {\n\
               row?.click(); row?.closest('[data-harness-root]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
       },\n\
       get skillItems(){\n\
+        return itemsOf([this.skillRowsAll, this.skillSet, this.skillGroup, this.skillQ, this.skillUses, this.docReadsSessions, this.skillExtras, this.propsReg], () => this.skillItemsNow());\n\
+      },\n\
+      skillItemsNow(){\n\
         const out = [];\n\
         for (const sec of this.skillSections) {\n\
           out.push({ id: 'g:' + sec.key, label: sec.label, n: sec.rows.length, gloss: sec.gloss });\n\
@@ -43108,8 +43150,9 @@ function registerMapTests() {\n\
   Alpine.data('mapTests', function () {\n\
     const {\n\
       useRef, TESTS_MANIFEST, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip, mapStickGroup,\n\
-      treeOpener, mapToolbar, MAP_PANE, ctxPrivRef, SCHED_TASKS, readSchedTasks, schedWhen, tipOn, tipPanel,\n\
+      treeOpener, mapToolbar, MAP_PANE, ctxPrivRef, SCHED_TASKS, readSchedTasks, schedWhen, tipOn, tipPanel, memo,\n\
     } = window.MapUi;\n\
+    const observedOf = memo();\n\
 \n\
 \n\
 \n\
@@ -43428,6 +43471,8 @@ function registerMapTests() {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
                 <div class=\"grid grid-cols-1 gap-x-8 gap-y-6 @3xl:grid-cols-2\"\n\
                      data-pattern=\"list\" data-part=\"list\">\n\
                   <template x-for=\"grp in testGroups\" :key=\"grp.method\">\n\
@@ -43437,36 +43482,9 @@ function registerMapTests() {\n\
                         <span x-text=\"grp.method\"></span>\n\
                         <span class=\"font-normal normal-case text-base-content/75\" data-part=\"summary\" x-text=\"'· ' + grp.hint\"></span>\n\
                       </h3>\n\
-                      <div class=\"flex flex-col gap-1\">\n\
-                        <template x-for=\"t in grp.tests\" :key=\"t.path\">\n\
-                          <div class=\"flex items-start gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200/60 group\" data-part=\"item\"\n\
-                               :data-test-row=\"t.path\">\n\
-                            <div class=\"min-w-0 flex-1\">\n\
-                              <div class=\"flex items-start gap-1\">\n\
-                                <div class=\"flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0 grow py-1\">\n\
-                                <button type=\"button\" class=\"text-base font-medium hover:text-primary text-left break-words min-w-0\"\n\
-                                        :data-title-tip=\"'Read ' + t.path + ' here'\" data-part=\"title\"\n\
-                                        @click=\"openTestDeck(t)\" x-text=\"testTitle(t)\"></button>\n\
-                                <span class=\"badge badge-sm badge-ghost gap-1.5\" data-part=\"meta\"><span class=\"size-2 rounded-full\" :class=\"kindDot(t.kind)\"></span><span x-text=\"t.kind\"></span></span>\n\
-                                <span x-show=\"t.boot_smoke?.length\" class=\"badge badge-sm badge-warning tabular-nums\" data-part=\"meta\"\n\
-                                      :data-title-tip=\"'Tests that only check the component mounts; open the count to see which'\"\n\
-                                      x-text=\"t.boot_smoke?.length + ' smoke'\"></span>\n\
-                                </div>\n\
-                                <button type=\"button\" :data-test-count=\"t.path\" ${testTipTrigger(\"'file'\", 't')}\n\
-                                        :aria-label=\"testCountLabel(t) + ' in ' + testTitle(t) + ': view details'\"\n\
-                                        class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary\"\n\
-                                        :class=\"testTipIs('file', t) && 'bg-primary/10 text-primary'\">\n\
-                                  <i class=\"ph text-base\" :class=\"t.test_count === null ? 'ph-browser' : 'ph-flask'\" aria-hidden=\"true\"></i>\n\
-                                  <span x-text=\"t.test_count === null ? '—' : t.test_count.toLocaleString()\"></span>\n\
-                                </button>\n\
-                              </div>\n\
-                              <p class=\"text-base text-base-content/75 break-words\" data-part=\"summary\" x-text=\"t.protects\"></p>\n\
-                              <p x-show=\"t.runner !== 'suite'\" class=\"text-sm text-base-content/75\" data-part=\"meta\">\n\
-                                <code x-text=\"t.runner\"></code></p>\n\
-                            </div>\n\
-                          </div>\n\
-                        </template>\n\
-                      </div>\n\
+                      <div class=\"flex flex-col gap-1\" x-html=\"grp.tests.map(t => testRowHtml(t)).join('')\" @click=\"testRowTap($event)\"\n\
+                           @mouseover=\"testRowPoint($event)\" @mouseout=\"testRowPoint($event)\" @focusin=\"testRowPoint($event)\" @focusout=\"testRowPoint($event)\"\n\
+                           x-effect=\"testRowLit($el)\"></div>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
@@ -44016,6 +44034,9 @@ function registerMapTests() {\n\
           .filter(g => g.paths.length);\n\
       },\n\
       get testObservationRows(){\n\
+        return observedOf([this.testsReg, this.testReach, this.testObservedRun, this.testObservationPath, this.hasToken()], () => this.testsObserved());\n\
+      },\n\
+      testsObserved(){\n\
         const observed = new Map((this.testReach?.tests || []).map(row => [row.path, row]));\n\
         const costs = new Map((this.hasToken() ? this.testObservedRun?.tests || [] : []).map(row => [row.path, row]));\n\
         const query = this.testObservationPath.trim();\n\
@@ -44073,7 +44094,7 @@ function registerMapTests() {\n\
           if (!tests.length) throw new Error('no tests block');\n\
           window.SourcePeek?.seed(this.peek(TESTS_MANIFEST), raw);\n\
           window.SourcePeek?.seed(this.peek(TESTS_AUTHORED), rawAuthored);\n\
-          return { tests, kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) };\n\
+          return Object.freeze({ tests, kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) });\n\
         });\n\
       },\n\
 \n\
@@ -44362,7 +44383,45 @@ function registerMapTests() {\n\
           groups.get(t.method).push(t);\n\
         }\n\
         return METHOD_ORDER.filter(m => groups.has(m))\n\
-          .map(method => ({ method, hint: METHOD_HINT[method] || '', tests: groups.get(method) }));\n\
+          .map(method => Object.freeze({ method, hint: METHOD_HINT[method] || '', tests: groups.get(method) }));\n\
+      },\n\
+\n\
+\n\
+      testRowHtml(t){\n\
+        const esc = window.esc, path = esc(t.path), smoke = t.boot_smoke?.length;\n\
+        return `<div class=\"flex items-start gap-x-1 flex-wrap px-2 py-1.5 rounded-lg hover:bg-base-200/60 [content-visibility:auto] [contain-intrinsic-size:auto_9rem]\" data-part=\"item\" data-test-row=\"${path}\">`\n\
+          + `<div class=\"flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0 flex-1 py-1\">`\n\
+          + `<button type=\"button\" class=\"text-base font-medium hover:text-primary text-left break-words min-w-0\" data-title-tip=\"Read ${path} here\" data-part=\"title\">${esc(this.testTitle(t))}</button>`\n\
+          + `<span class=\"badge badge-sm badge-ghost gap-1.5\" data-part=\"meta\"><span class=\"size-2 rounded-full ${this.kindDot(t.kind)}\"></span><span>${esc(t.kind)}</span></span>`\n\
+          + (smoke ? `<span class=\"badge badge-sm badge-warning tabular-nums\" data-part=\"meta\" data-title-tip=\"Tests that only check the component mounts; open the count to see which\">${smoke} smoke</span>` : '')\n\
+          + `</div>`\n\
+          + `<button type=\"button\" data-test-count=\"${path}\" data-test-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" aria-expanded=\"false\" aria-label=\"${esc(this.testCountLabel(t) + ' in ' + this.testTitle(t) + ': view details')}\"`\n\
+          + ` class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary\">`\n\
+          + `<i class=\"ph text-base ${t.test_count === null ? 'ph-browser' : 'ph-flask'}\" aria-hidden=\"true\"></i><span>${t.test_count === null ? '—' : t.test_count.toLocaleString()}</span></button>`\n\
+          + `<p class=\"basis-full text-base text-base-content/75 break-words\" data-part=\"summary\">${esc(t.protects)}</p>`\n\
+          + (t.runner !== 'suite' ? `<p class=\"basis-full text-sm text-base-content/75\" data-part=\"meta\"><code>${esc(t.runner)}</code></p>` : '') + `</div>`;\n\
+      },\n\
+      testOf(el){\n\
+        const path = el.closest('[data-test-row]')?.getAttribute('data-test-row');\n\
+        return this.testsReg.tests.find(t => t.path === path);\n\
+      },\n\
+      testRowTap({ target }){\n\
+        const count = target.closest('[data-test-count]');\n\
+        if (count) this.tipToggle('testTip', { kind: 'file', file: this.testOf(count) }, count);\n\
+        else if (target.closest('[data-part=\"title\"]')) this.openTestDeck(this.testOf(target));\n\
+      },\n\
+ \n\
+      testRowPoint({ type, target, relatedTarget }){\n\
+        const count = target.closest('[data-test-count]');\n\
+        if (!count || count.contains(relatedTarget)) return;\n\
+        if (type === 'mouseout' || type === 'focusout') return this.tipLeave('testTip');\n\
+        if (type === 'mouseover' || count.matches(':focus-visible')) this.tipHover('testTip', { kind: 'file', file: this.testOf(count) }, count, type === 'focusin');\n\
+      },\n\
+ \n\
+      testRowLit(list){\n\
+        const path = this.testTip?.kind === 'file' ? this.testTip.file.path : '';\n\
+        list.querySelector('[data-test-count][aria-expanded=\"true\"]')?.setAttribute('aria-expanded', 'false');\n\
+        if (path) [...list.querySelectorAll('[data-test-count]')].find(b => b.dataset.testCount === path)?.setAttribute('aria-expanded', 'true');\n\
       },\n\
       testTitle(t){ return t.path.replace('node/test/', '').replace(/\\.(test\\.)?mjs$/, ''); },\n\
  \n\
@@ -45376,7 +45435,8 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
+    const { mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff, memo } = window.MapUi;\n\
+    const hitsOf = memo(), tallyOf = memo();\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
@@ -45620,12 +45680,18 @@ function registerMapTypes() {\n\
       get dtPicked(){\n\
         return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
       },\n\
+\n\
       dtHits(type){\n\
-        const docs = this.placed?.types[type]?.docs || [], hit = window.hasWords(this.dtQ);\n\
-        return docs.filter(d => hit(d.text));\n\
+        const types = this.placed?.types, q = this.dtQ;\n\
+        return hitsOf([types, q], () => {\n\
+          const hit = window.hasWords(q);\n\
+          return Object.fromEntries(Object.entries(types || {}).map(([t, b]) => [t, b.docs.filter(d => hit(d.text))]));\n\
+        })[type] || [];\n\
       },\n\
  \n\
-      get dtTally(){\n\
+\n\
+      get dtTally(){ return tallyOf([this.placed, this.dtQ], () => this.dtCounted()); },\n\
+      dtCounted(){\n\
         const out = {};\n\
         for (const type of Object.keys(this.placed?.types || {})) {\n\
           const at = out[type] = { live: 0, old: 0, repo: {} };\n\
@@ -45718,8 +45784,9 @@ function registerMapUnits() {\n\
     const {\n\
       useRef, SUBJECTS, esc, sheetMarked, inlineMd, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
       UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, selRef, mapPillStrip,\n\
-      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk, openDetail, closeDetail,\n\
+      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk, openDetail, closeDetail, memo,\n\
     } = window.MapUi;\n\
+    const patRowsOf = memo();\n\
 \n\
 \n\
 \n\
@@ -45834,7 +45901,10 @@ function registerMapUnits() {\n\
         this.formsMount(this.$root.querySelector('[data-form-root]'));\n\
       },\n\
 \n\
+\n\
+      patSeen: {},\n\
       tabReads(tab) {\n\
+        this.patSeen[tab] = true;\n\
         const P = [];\n\
         switch (tab) {\n\
           case 'units': case 'patterns': case 'dimensions':\n\
@@ -45883,7 +45953,7 @@ function registerMapUnits() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></div>\n\
-            <template x-if=\"patReg\">\n\
+            <template x-if=\"patSeen.patterns && patReg\">\n\
               <div class=\"flex flex-col gap-3\">\n\
                 <p x-show=\"patNote\" class=\"flex items-baseline gap-1.5 text-sm\"><i class=\"ph ph-warning text-warning\"></i><span x-text=\"patNote\"></span></p>\n\
                 <div class=\"flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-base-content/70\">\n\
@@ -45938,7 +46008,7 @@ function registerMapUnits() {\n\
             <div x-show=\"formsReg && patReg\" class=\"${mapPillStrip} items-center gap-2 mb-3 text-sm\" data-slot=\"frame:count-chips\" data-at=\"form-jobs\">\n\
                   <button type=\"button\" @click=\"formJob = ''\" :aria-pressed=\"!formJob\"\n\
                           class=\"${mapChip}\" :class=\"!formJob ? '${mapChipOn}' : '${mapChipOff}'\"><span>Every job</span></button>\n\
-                  <template x-for=\"j in formJobs\" :key=\"'fj-' + j.code\">\n\
+                  <template x-for=\"j in patSeen.forms ? formJobs : []\" :key=\"'fj-' + j.code\">\n\
                     <button type=\"button\" :disabled=\"!j.n\" @click=\"formJob = formJob === j.code ? '' : j.code\" :aria-pressed=\"formJob === j.code\" :data-title-tip=\"j.tip\"\n\
                             class=\"${mapChip}\" :class=\"formJob === j.code ? '${mapChipOn}' : '${mapChipOff}'\">\n\
                       <span x-text=\"j.name\"></span><span class=\"opacity-60 tabular-nums\" x-text=\"j.n\"></span></button>\n\
@@ -45951,9 +46021,9 @@ function registerMapUnits() {\n\
             <div x-show=\"formsErr || patErr\" class=\"text-base text-error font-mono\" x-text=\"formsErr || patErr\"></div>\n\
             <p x-show=\"patNote\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
             <div x-show=\"formRows.length\" data-form-root data-pattern=\"linked-swiper\" data-at=\"form-strip\"\n\
-                 x-effect=\"mapTab === 'forms' && formIds && (patThumbs, patShot, patMarks, $nextTick(() => formsMount($el)))\">\n\
+                 x-effect=\"mapTab === 'forms' && patSeen.forms && formIds && (patThumbs, patShot, patMarks, $nextTick(() => formsMount($el)))\">\n\
               <div data-form-list role=\"listbox\" aria-label=\"Forms\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"g in formGroups\" :key=\"g.key\">\n\
+                <template x-for=\"g in patSeen.forms ? formGroups : []\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
                     <h3 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\">\n\
                       <span class=\"min-w-0 flex-1\" x-text=\"g.label\"></span>\n\
@@ -46005,7 +46075,7 @@ function registerMapUnits() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></div>\n\
-            <template x-if=\"patReg\">\n\
+            <template x-if=\"patSeen.dimensions && patReg\">\n\
               <div class=\"flex flex-col gap-6\">\n\
 \n\
                 <p x-show=\"patNote\" class=\"text-sm text-warning/80\" x-text=\"patNote\"></p>\n\
@@ -46108,7 +46178,7 @@ function registerMapUnits() {\n\
                         </template>\n\
                       </tr>\n\
                     </thead>\n\
-                    <template x-for=\"g in dimTable\" :key=\"'tg-' + g.code\">\n\
+                    <template x-for=\"g in dimView === 'table' ? dimTable : []\" :key=\"'tg-' + g.code\">\n\
                       <tbody>\n\
                         <tr x-show=\"g.name\" class=\"bg-base-200/70\">\n\
                           <td :colspan=\"patDims.length + 1\" class=\"py-1.5\">\n\
@@ -46171,7 +46241,7 @@ function registerMapUnits() {\n\
 \n\
 \n\
             <div x-show=\"patReg\" class=\"flex flex-col gap-1.5 mb-3 text-sm\">\n\
-              <template x-for=\"axis in patRowsDrawn\" :key=\"'row-' + axis\">\n\
+              <template x-for=\"axis in patSeen.units ? patRowsDrawn : []\" :key=\"'row-' + axis\">\n\
                 <div class=\"${mapPillStrip} items-center gap-1\" :class=\"axis === 'answer' ? 'pl-3' : ''\" data-slot=\"frame:count-chips\" :data-at=\"'row-' + axis\">\n\
                   <i x-show=\"axis === 'answer'\" class=\"ph ph-arrow-elbow-down-right text-base text-base-content/40 shrink-0\" aria-hidden=\"true\"></i>\n\
                   <button type=\"button\" @click=\"patAxis = axis\" :aria-pressed=\"patAxis === axis\"\n\
@@ -46199,7 +46269,7 @@ function registerMapUnits() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></div>\n\
-            <template x-if=\"patReg\">\n\
+            <template x-if=\"patSeen.units && patReg\">\n\
               <div class=\"flex flex-col gap-4\">\n\
 \n\
                 <p x-show=\"patNote\" class=\"text-sm text-warning/80\" x-text=\"patNote\"></p>\n\
@@ -46633,8 +46703,11 @@ function registerMapUnits() {\n\
           && (!gallery || this.patMatch(u))).length;\n\
       },\n\
       get patRows(){\n\
-        const d = this.patScopes.find(x => x.key === this.patScope);\n\
-        return (this.patReg?.rows || []).filter(u => (!d || d.hit(u)) && (!this.patOnly.hand || u.hand_evidence));\n\
+        const reg = this.patReg, scope = this.patScope, { hand } = this.patOnly;\n\
+        return patRowsOf([reg, scope, hand], () => {\n\
+          const d = this.patScopes.find(x => x.key === scope);\n\
+          return (reg?.rows || []).filter(u => (!d || d.hit(u)) && (!hand || u.hand_evidence));\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -49134,6 +49207,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         const strip = el?.parentElement;\n\
         if (!strip) return;\n\
         const a = el.getBoundingClientRect(), b = strip.getBoundingClientRect();\n\
+\n\
+\n\
+        if (!b.width && window.ResizeObserver) return void new ResizeObserver((_, shown) => {\n\
+          if (!strip.clientWidth) return;\n\
+          shown.disconnect();\n\
+          if (el.getAttribute('aria-selected') === 'true') this.revealTab(el);\n\
+        }).observe(strip);\n\
         if (a.left < b.left) strip.scrollLeft += a.left - b.left - 8;\n\
         else if (a.right > b.right) strip.scrollLeft += a.right - b.right + 8;\n\
       },\n\
@@ -49686,8 +49766,8 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           const kinds = new Map();\n\
           for (const t of prose) for (const name of [t.field, ...String(t.instead_of || '').split(',').map(a => a.trim())])\n\
             if (name && !kinds.has(name)) kinds.set(name, { kind: t.field, gloss: t.gloss });\n\
-          return { vocab, kinds, properties: prop.map(p => ({ ...p, values: p.values ? window.Csv.list(p.values) : null })),\n\
-            registries: reg.map(r => ({ ...r, file: r.path, renders_in: window.Csv.list(r.renders_in) })) };\n\
+          return Object.freeze({ vocab, kinds, properties: prop.map(p => ({ ...p, values: p.values ? window.Csv.list(p.values) : null })),\n\
+            registries: reg.map(r => ({ ...r, file: r.path, renders_in: window.Csv.list(r.renders_in) })) });\n\
         });\n\
       },\n\
  \n\

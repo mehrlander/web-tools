@@ -330,6 +330,7 @@ test('the Table filter searches what a cell shows, and long tables and trees say
   assert.equal(more(), undefined);
   explorer.updateSearch('w449');
   assert.equal(rows(), 1, 'an object cell is found by its own words');
+  assert.match(container.querySelector('tbody').textContent, /449/);
   explorer.updateSearch('object');
   assert.match(container.textContent, /No matches/);
 

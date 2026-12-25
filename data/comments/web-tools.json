@@ -1064,7 +1064,15 @@
 "GitHub, it would otherwise resolve against this page."
 ],[],[]],
 
-["comment","The views that draw rows of their own from this device (kits/kept-files.js).",[],[]],
+["comment",[
+"The crawl files the addressed view draws from, asked for while the library is",
+"still loading, so that what this device keeps of them (kits/state-files.js) is at",
+"hand as the page is built. Whoever reads them next is given the same read."
+],[],[]],
+
+["comment","A moment in which what has arrived is handled.",[],[]],
+
+["comment","The views whose rows a reader waits for (rowsUp).",[],[]],
 
 ["comment","A config -> what it declares, by Programs' name for it (declaredIn).",[],[]],
 
@@ -1355,7 +1363,13 @@
 "the count follows the FAB's state."
 ],[],[]],
 
-["comment","Behind the view's own rows, since this device may hold the files of both.",[],[]],
+["comment",[
+"Settled once the open view has drawn its first rows, or is one with none, or has",
+"taken five seconds. What the reader did not come for waits for it, since this",
+"device may hold the files of both and would work out both at once."
+],[],[]],
+
+["comment","twice, so that a frame has drawn them",[],[]],
 
 ["comment",[
 "Read before anything paints, so the shell never flashes its full self on",
@@ -1583,9 +1597,8 @@
 ],[],[]],
 
 ["comment",[
-"A view whose own rows this device also keeps shows them first: they owe",
-"nothing to the sidebar, and working both out at once holds the rows back.",
-"Seen twice, so a frame has drawn them."
+"Whether the sidebar's lists, some 600 elements, are on the page: at once where it",
+"starts open, else from its first opening or once the view has drawn its first rows."
 ],[],[]],
 
 ["comment","No cache yet (404) is an estate nothing has crawled.",[],[]],
@@ -3517,7 +3530,11 @@
 "and up alone."
 ],[],[]],
 
-["comment","Measured too: a sidebar that is closed, or below lg, is 0.",[],[]],
+["comment",[
+"A sidebar that is closed, or below lg, is 0. Both are measured before either",
+"is written, and only one that differs is: a property of the root restyles",
+"every element on the page."
+],[],[]],
 
 ["comment",[
 "The deck's dock toggle calls this with what it wants, 'dock' or 'pane'; which",
@@ -11278,6 +11295,8 @@
 "holds about 15,000 documents across the estate."
 ],[],[]],
 
+["comment","one object, as `queried` asks whether it is the same",[],[]],
+
 ["comment",[
 "The landed mark: the merged pull request's icon and tone (prHead), since",
 "it says the same thing about an edit."
@@ -11342,6 +11361,8 @@
 ["comment","A folder's staging branch, as doc-route.py names it: '' is the root.",[],[]],
 
 ["comment","Words out and in by one edit, kept: a matter's head asks on every redraw.",[],[]],
+
+["comment","Whether two values built apart say the same, down to what each was built from.",[],[]],
 
 ["comment","A link target in an edit's new text, as a path in the document's repo.",[],[]],
 
@@ -11485,6 +11506,13 @@
 ],[],[]],
 
 ["comment",[
+"The groups as last drawn, by key. One that comes out the same is given back as",
+"it was, and so is a row (queried): a new object has everything it shows drawn over."
+],[],[]],
+
+["comment","What a matter's edits say of a call, kept while the matters stand.",[],[]],
+
+["comment",[
 "The programs that watch each repository, { repo: [{ name, watches }] }, and",
 "the matters by id and by release: outside Alpine, since a list asks for",
 "each row's."
@@ -11494,7 +11522,8 @@
 
 ["comment",[
 "repo, program, author",
-"the rows drawn; Show more adds a page",
+"the rows drawn: a screenful, then the page (growRows); Show more adds another",
+"settles once the matters are read, or given as last read",
 "the grouping in force, outer level first (ListFacets)",
 "the pill drags' scope (kits/pill-drag.js)"
 ],[],[]],
@@ -11585,9 +11614,12 @@
 
 ["comment","A JSON file of the registry, {} where there is none.",[],[]],
 
+["comment","the list as last read, once it is drawn",[],[]],
+
 ["comment",[
 "wordDelta",
-"The held list shows at once as this device last read it."
+"The held list shows at once as this device last read it.",
+"The groups it is drawn in are the matters, kept beside it."
 ],[],[]],
 
 ["comment","The holds as read (DocReleases.list), where they are not those on screen.",[],[]],
@@ -11604,6 +11636,8 @@
 "`leftOut` says so."
 ],[],[]],
 
+["comment","The page's rows after the first screenful, twice as many at each step.",[],[]],
+
 ["comment","When the list was last known current, while it may not be.",[],[]],
 
 ["comment",[
@@ -11616,6 +11650,8 @@
 "A part is \"n of m\" (owner, 2026-12-16: \"the layout should be more",
 "just the facts\")."
 ],[],[]],
+
+["comment","worked out when the edits are opened",[],[]],
 
 ["comment",[
 "A matter's words added less its words removed, over the edits it covers",
@@ -12253,7 +12289,8 @@
 ["comment",[
 "A getter's last answer, kept while each of its inputs is the same value",
 "or the same object. The inputs are read on every call, so Alpine still",
-"knows what the getter depends on."
+"knows what the getter depends on.",
+"a phone's screenful and more (growRows)"
 ],[],[]],
 
 ["comment",[
@@ -14778,6 +14815,8 @@
 "the lists back to their first page."
 ],[],[]],
 
+["comment","The first page is drawn a screenful at a time, once its pane has rows.",[],[]],
+
 ["comment",[
 "The token that load ran with: the auth watcher below reloads only",
 "when a token ARRIVED, since a stored one is all the read needs and",
@@ -15049,6 +15088,11 @@
 ],[],[]],
 
 ["comment","Gives { error } where the read failed, so its job ends failed.",[],[]],
+
+["comment",[
+"The shell's programs and hidden repositories decide which rows a list",
+"has, so one drawn ahead of them would be drawn twice."
+],[],[]],
 
 ["comment",[
 "What a pane says of a cache that did not read: over rows it goes on",
@@ -20457,6 +20501,11 @@
 "floorWhen's formatter",
 "`was` brought up to `now` in place, a list by position: only a value that",
 "differs is written, so only what reads it is drawn again."
+],[],[]],
+
+["comment",[
+"The window's width, read as this file runs and again after a resize. Read while",
+"the page is being built, innerWidth has it all laid out on the spot."
 ],[],[]],
 
 ["comment",[
@@ -29197,6 +29246,8 @@
 "a public read without a token."
 ],[],[]],
 
+["comment","A tab's lists are drawn from its first opening, not while another is read.",[],[]],
+
 ["comment",[
 "── Events: what runs when something happens ─────────────────",
 "One section per kind of event, in the order a change meets them:",
@@ -29311,6 +29362,11 @@
 ],[],[]],
 
 ["comment",[
+"At once: rows out of view are not laid out until they are near, so a",
+"smooth scroll past them stops short."
+],[],[]],
+
+["comment",[
 "── Scheduled: the estate's scheduled tasks ─────────────────────────────",
 "One row per task in the registry repo's data/design/scheduled-tasks.csv,",
 "grouped by the machine that runs it. A task the registry schedules",
@@ -29380,6 +29436,8 @@
 ],[],[]],
 
 ["comment","docs/commit-rules.csv rows, read beside the harness registry",["docs/commit-rules.csv"],[]],
+
+["comment","so Alpine reads its hundreds of rows as they are",[],[]],
 
 ["comment",[
 "The rail: every folder that holds a registry row, counts rolled up to",
@@ -30019,6 +30077,8 @@
 "its code spans drawn as code (structureWhat)."
 ],[],[]],
 
+["comment","A tab's list is drawn from its first opening, not while another is read.",[],[]],
+
 ["comment",[
 "── Structure ─────────────────────────────────────────────────",
 "The app as an org chart (inquiry app-structure-089kht): its",
@@ -30107,6 +30167,12 @@
 ["comment",[
 "The FAB registers its parts when it loads, which can trail the",
 "Map; wait a moment for it, then draw without it."
+],[],[]],
+
+["comment",[
+"The tree and the picked node's detail. The section's x-effect makes them",
+"again when anything they read changes, so all that is on the page shares",
+"one of each. Frozen, so Alpine reads them as they are."
 ],[],[]],
 
 ["comment",[
@@ -30730,6 +30796,8 @@
 "property chip record, each value of a closed domain with its gloss."
 ],[],[]],
 
+["comment","The list waits for its three reads, since each of them changes every row.",[],[]],
+
 ["comment",[
 "What a registry is, drawn from the toolbar's Parts of a registry: the list's",
 "own table object for docs/docs.csv, drawn with the list's marks",
@@ -30885,6 +30953,8 @@
 ],[],[]],
 
 ["comment","Registries whose file name another registry's repeats.",[],[]],
+
+["comment","so Alpine reads their two thousand columns as they are",[],[]],
 
 ["comment",[
 "Narrowed by the Registries chip, the repository and the query, not by",
@@ -31569,6 +31639,11 @@
 ],[],[]],
 
 ["comment",[
+"Every skill, and the strip's items: built once for each change in what",
+"they read, since the strip asks for its items at every step."
+],[],[]],
+
+["comment",[
 "── Retired skills, and the demos ─────────────────────────────────────",
 "Four small reads the list draws without: the archive, the pages",
 "catalog's skill pages, the default skill, whose links are the skills it",
@@ -31822,8 +31897,10 @@
 "Declared a List with named parts (data/ui-units/codebook.md,",
 "\"Declaring a pattern in markup\"); nothing at runtime reads the",
 "attributes. The chip rows above are the frame's filters.",
-"Each item's count opens its test names and comparison",
-"explanations in the shared panel. In the estate below is a separate list."
+"A group's items are one string (testRowHtml), as Inquiries",
+"draws its rows: 800 rows bound one by one took half of the",
+"tab's opening. Each item's count opens its test names and",
+"comparison explanations in the shared panel. In the estate below is a separate list."
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
@@ -31889,6 +31966,8 @@
 ],[],[]],
 
 ["comment","A blank count is a browser check's, whose unit is not test().",[],[]],
+
+["comment","so Alpine reads its hundreds of rows as they are",[],[]],
 
 ["comment",[
 "What each check compares, a detail under its row: the list stands",
@@ -31977,6 +32056,15 @@
 "Which of a row's assertions are boot checks, as a Set for the list to",
 "mark. Indices, because that is the level the property lives at."
 ],[],[]],
+
+["comment",[
+"One test file: its name, which reads it, its kind, its count, which",
+"opens the panel, and what it protects."
+],[],[]],
+
+["comment","A count's panel follows the pointer and the focus as tipOn's does.",[],[]],
+
+["comment","The count whose panel is open wears it.",[],[]],
 
 ["comment","The checks the filters leave, in the order on screen: what the deck pages.",[],[]],
 
@@ -32378,7 +32466,12 @@
 
 ["comment","The types whose documents are listed, in the grid's order.",[],[]],
 
-["comment","Per type, its documents by repository, the archived apart.",[],[]],
+["comment","A type's documents the search leaves, found once a search for them all.",[],[]],
+
+["comment",[
+"Per type, its documents by repository, the archived apart. Counted once",
+"a search, since each cell of the grid asks it."
+],[],[]],
 
 ["comment",[
 "The documents listed, by type: those with a summary first, so a type",
@@ -32436,6 +32529,8 @@
 ],[],[]],
 
 ["comment","A form link, or Back and Forward to one; none named is the first.",[],[]],
+
+["comment","A tab's lists are drawn from its first opening, not while another is read.",[],[]],
 
 ["comment",[
 "── UI / Patterns: the arrangements a unit's main region takes ──",
@@ -33863,6 +33958,11 @@
 
 ["comment","A subview strip can unmount before its nextTick runs.",[],[]],
 
+["comment",[
+"A tab drawn before its view is shown has no place yet, so it is",
+"revealed once the strip has a width."
+],[],[]],
+
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
 
 ["comment",[
@@ -34139,6 +34239,8 @@
 ],[],[]],
 
 ["comment","A prose column's kind, under each name the vocabulary gives it.",[],[]],
+
+["comment","a row asks it a value at a time",[],[]],
 
 ["comment","paneFit now, and as the window changes size while the Map is up.",[],[]],
 
@@ -53677,6 +53779,11 @@
 ],[],[]],
 
 ["comment",[
+"In the time the browser has to spare, and the rest at its next: on a page",
+"still being drawn a whole pass would hold up what the reader is waiting for."
+],[],[]],
+
+["comment",[
 "One read, however many passes wait for it, and one more try where it",
 "failed."
 ],[],[]],
@@ -66894,6 +67001,11 @@
 ["comment",[
 "Does a finding concern this branch row? By the branch itself, or by a pull",
 "request it heads (the open one or the last one in the index)."
+],[],[]],
+
+["comment",[
+"The same question for many rows over one list of findings: each is looked up by",
+"what it names. Gives (repo, branch, prNumbers) => the findings, in the list's order."
 ],[],[]],
 
 ["comment",[
@@ -121544,6 +121656,14 @@
 
 ["comment","⌨️ Take this joined on 2026-11-24; its lead links the content handed over.",[],[]]
 ]],
+["node/test/cm-editor.test.mjs",[
+["header",[
+"alpineComponents/cm-editor.js: the plain editor a page mounts, over a",
+"stand-in for kits/cm6.js that answers when a case says so."
+],[],[]],
+
+["comment","The options each editor was made with, what it was told since, and its answer.",[],[]]
+]],
 ["node/test/cm6-load.test.mjs",[
 ["header","kits/cm6.js: the module loader the editor and the diff share.",[],[]],
 
@@ -125485,6 +125605,8 @@
 "independently of the open call and its filing session."
 ],[],[]],
 
+["comment","A screenful first, the rest of the page after it (growRows).",[],[]],
+
 ["comment","past the largest group, so every group is drawn",[],[]],
 
 ["comment","what is drawn is not this case's, and 250 rows take jsdom seconds",[],[]]
@@ -127441,7 +127563,9 @@
 
 ["comment","── One query across the Activity view ──────────────────────────────────────",[],[]],
 
-["comment","The chips say where the rest are, which is the reader's cue to widen.",[],[]]
+["comment","The chips say where the rest are, which is the reader's cue to widen.",[],[]],
+
+["comment","The bar names the other panes' matches, each a tap away, and not its own.",[],[]]
 ]],
 ["node/test/estate-ping.test.mjs",[
 ["header",[
@@ -133381,7 +133505,9 @@
 "The Map's drawing of what each floor panel tab reads (floor-anatomy.js), on",
 "the registry itself: a column per tab, a dot where a tab reads a source, a",
 "tap that opens a tab's flow, and a registry that could not be read."
-],[],[]]
+],[],[]],
+
+["comment","A file of one path opens on GitHub; one named by a {placeholder} is many files.",[],[]]
 ]],
 ["node/test/floor-anatomy.test.mjs",[
 ["header",[
@@ -135527,6 +135653,8 @@
 "store of what the device keeps left as it is."
 ],[],[]],
 
+["comment","The rows any element of which is built again.",[],[]],
+
 ["comment","The Inquiries component's object, without mounting its view.",[],[]]
 ]],
 ["node/test/kits-register.test.mjs",[
@@ -135836,6 +135964,10 @@
 "The same series as a wide pane reads it: headings, a step fed by another than",
 "the one before it, and a part whose title is its heading's own."
 ],[],[]],
+
+["comment","Of two columns and three on a pane too short, three scroll less.",[],[]],
+
+["comment","A long title takes its room from its drawing, so both still fit the pane.",[],[]],
 
 ["comment","The set is read once per page, so this component starts from its own copy.",[],[]]
 ]],
@@ -137278,6 +137410,26 @@
 "\"this is the tab's opener\", so the registry row must agree."
 ],[],[]]
 ]],
+["node/test/map-opens-once.test.mjs",[
+["header",[
+"A Map tab opens in time for a reader on a slow phone only while it builds its",
+"lists for a drawing and not for a row, and draws no tab but the one opened.",
+"Types built its count of 6,700 documents 680 times to fill a grid, two",
+"seconds of work; Units drew Dimensions, Forms and Patterns out of sight."
+],[],[]],
+
+["comment",[
+"Forms draws the README's words, and marked is on the network",
+"Structure waits three seconds for fab.js"
+],[],[]],
+
+["comment",[
+"Every getter of the Map's parts, watched: `built` counts, for one that gives a",
+"list or a table of 20 or more, or a tree, how often it gave a new one."
+],[],[]],
+
+["comment","Two documents of every type, in two repositories, one of each archived.",[],[]]
+]],
 ["node/test/map-page.mjs",[
 ["header",[
 "A page holding the Map over the shared fake GitHub, for a test of one tab.",
@@ -137413,6 +137565,10 @@
 ["comment","seven hours behind UTC all year",[],[]],
 
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
+
+["comment","The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.",[],[]],
+
+["comment","── What a tab leaves behind ───────────────────────────────────────────────",[],[]],
 
 ["comment",[
 "Overview lists the strip's own names, so it is whole with nothing read. The",
@@ -142014,6 +142170,8 @@
 
 ["comment","No copy yet: the file opens on its changes, read-only, one card each, diffs open.",[],[]],
 
+["comment","Left steps the strip once focus is on the panel, and not from elsewhere.",[],[]],
+
 ["comment","The earlier version with one local edit, pasted: read block by block.",[],[]],
 
 ["comment","The copy is now the base: every card is choosable, and the strip steps.",[],[]],
@@ -146102,6 +146260,8 @@
 
 ["comment","pages/turn.html's own script, its component taken from the registration.",[],[]],
 
+["comment","Each line the page shows while it reads.",[],[]],
+
 ["comment","seven hours behind UTC all year",[],[]],
 
 ["comment","In the words of whatever language the machine is set to.",[],[]],
@@ -149067,6 +149227,8 @@
 
 ["comment","main's manifest promotes the same page; the address names another ref.",[],[]],
 
+["comment","The sidebar's lists are in a template of their own.",[],[]],
+
 ["comment",[
 "A stand-in for the headless repo component (lib/alpineComponents/repo.js),",
 "recording what the shell asks of it. Its pick() points the shared client at",
@@ -149554,7 +149716,11 @@
 ["comment",[
 "The pane draws session rows AND a branch tile under each, so arriving on it",
 "with a cold branch cache would draw current sessions over stale branches."
-],[],[]]
+],[],[]],
+
+["comment","── What the page does ahead of the view, and after it ───────────────────",[],[]],
+
+["comment","own way: that nothing happens, over the real wait",[],[]]
 ]],
 ["node/test/shell-powershell-intake.test.mjs",[
 ["header",[
@@ -156774,6 +156940,8 @@
 
 ["comment","Kept in the menu, and taken out of it.",[],[]],
 
+["comment","A tag column names each row's batch, in one batch as in all of them.",[],[]],
+
 ["comment","A file let go over the pane is read as a paste is.",[],[]]
 ]],
 ["node/test/treemap.test.mjs",[
@@ -159737,6 +159905,8 @@
 ],[],[]],
 
 ["comment","Every case starts with both calls open and unanswered.",[],[]],
+
+["comment","A review after the call counts too, beside the old one that does not.",[],[]],
 
 ["comment","The real link builder, in a window of its own: this file stubs it above.",[],[]],
 

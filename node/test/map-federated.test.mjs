@@ -214,6 +214,15 @@ test('the three sets are one population, and All counts each skill once', async 
   data.skillSet = 'all';
 });
 
+test('an outside skill says how it stands with ours, in the vocabulary\'s words', async () => {
+  await loadSkills();
+  await data.loadPropsReg();
+  const said = data.skillRowsAll.filter(r => r.set === 'outside').map(r => [r.name, ...r.badges.flatMap(b => [b.label, b.tip])]);
+  const words = window.Csv.rows(gh.files['mehrlander/web-tools:docs/vocabularies.csv']).filter(v => v.registry === 'upstream-skills' && v.property === 'status');
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(said), plain(outsiders().map(o => { const v = words.find(w => w.value === o.status); return [o.id, v.label, v.gloss]; })));
+});
+
 test('a query re-weights every set, so a miss in one is visibly not a gap', async () => {
   await loadSkills();
   data.skillQ = 'tasks';

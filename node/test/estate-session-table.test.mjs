@@ -870,6 +870,7 @@ test('each table draws its rows in words, and a tap on a row, a count or a badge
     assert.equal(cell(await drawn('Lattice'), 'failures'), '3');
     row.click();
     row.querySelector('[data-branch-count]').click();
+    assert.equal(row.querySelector('[data-reviews]').dataset.titleTip, '1 Guardian review: commands Codex checked before running them');
     row.querySelector('[data-reviews]').click();
     // One session's every column, with none of them switched off.
     for (const c of data.tableColumns) if (!data.tableCols.includes(c.field)) data.toggleCol(c.field);

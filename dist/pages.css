@@ -13690,6 +13690,9 @@
   .\[contain-intrinsic-size\:auto_6rem\] {
     contain-intrinsic-size: auto 6rem;
   }
+  .\[contain-intrinsic-size\:auto_9rem\] {
+    contain-intrinsic-size: auto 9rem;
+  }
   .\[contain-intrinsic-size\:auto_var\(--tall\)\] {
     contain-intrinsic-size: auto var(--tall);
   }
@@ -15151,6 +15154,12 @@
   }
   .aria-expanded\:border-primary\![aria-expanded="true"] {
     border-color: var(--color-primary) !important;
+  }
+  .aria-expanded\:bg-primary\/10[aria-expanded="true"] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
   }
   .aria-expanded\:text-primary[aria-expanded="true"] {
     color: var(--color-primary);
