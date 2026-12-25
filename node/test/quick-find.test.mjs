@@ -25,6 +25,7 @@ let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } }
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
   async get(name) {
+    if (this.repo === REGISTRY && FILES[name] instanceof Error) throw FILES[name];
     if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
     if (TEXTS[this.repo + ':' + name]) return { text: TEXTS[this.repo + ':' + name] };
     throw Object.assign(new Error('404'), { status: 404 });
@@ -1003,9 +1004,9 @@ test('session: lists matching sessions in place, above the row that opens Sessio
 });
 
 test('a session search that cannot read its index says it failed, not that no session holds the words', async () => {
-  const { get } = FakeGH.prototype;
+  const index = 'state/sessions.json', held = FILES[index];
   window.EstateSearch.reset(); forgetFiles(window);
-  FakeGH.prototype.get = async () => { throw Object.assign(new Error('GitHub refused the read'), { status: 403 }); };
+  FILES[index] = Object.assign(new Error('GitHub refused the read'), { status: 403 });
   try {
     await until(() => !data.sess_?.loading, 'the last search to end');
     for (const q of ['archive prefix', 'session:archive prefix']) {
@@ -1014,7 +1015,7 @@ test('a session search that cannot read its index says it failed, not that no se
       const row = data.rows.find(r => r.label === 'Session search failed');
       assert.match(row?.note || '', /refused/, q);
     }
-  } finally { FakeGH.prototype.get = get; window.EstateSearch.reset(); }
+  } finally { FILES[index] = held; window.EstateSearch.reset(); }
 });
 
 test('an "All" row of a kind lane seeds its tab with the words typed', () => {

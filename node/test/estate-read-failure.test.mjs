@@ -47,6 +47,9 @@ const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
 data.authed = true;
 
+// The frame after a change, since jsdom would run a hide and a show due in one
+// frame out of order.
+const drawn = () => new Promise((r) => window.requestAnimationFrame(() => setTimeout(r)));
 // The text of the open view a reader can see: no x-show has put it away.
 const seen = (re) => {
   const out = [];
@@ -139,13 +142,14 @@ test('a failed read is tried again by the next check, though the file has not mo
 test('a failed refresh leaves the copy on screen, and says how old it is', async () => {
   holds({ [SESSIONS]: { rows: [{ id: 'kept' }] }, [ACTIVITY]: { repos: { 'me/a': {} } } });
   await load('sessions');
+  await drawn();
   gh.answers['git/trees/*'] = REFUSED;
   await Promise.all(['sessions', 'activity'].map((k) => window.StateFiles.read(data.regGH(), 'state/' + k + '.json', { fresh: true }).catch(() => {})));
   assert.equal(data.sessionRows_[0]?.id, 'kept');
   assert.deepEqual(Object.keys(data.activity), ['me/a']);
   for (const [view, text] of [['sessions', 'sessions'], ['branches', 'branch']]) {
     shell.view = view;
-    await tick(4);
+    await drawn();
     await until(() => seen(/^\s*Could not/)[0]?.includes(text + ' cache'));
     assert.deepEqual(seen(/^\s*Could not/), [`Could not refresh the ${text} cache, shown as of just now: ${WHY}`]);
   }
