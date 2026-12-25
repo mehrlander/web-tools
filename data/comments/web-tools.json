@@ -105299,7 +105299,8 @@
 ["comment",[
 "A ref is read where it is newest. A session works on its own branch and never",
 "moves the checkout's local `main`, which can sit days behind `origin/main`, so",
-"a read at `main` takes origin's copy whenever origin's contains the local one."
+"a read at `main` takes origin's copy unless the local one contains it. Where git",
+"cannot tell, as in a shallow checkout whose history of main is cut short, origin's."
 ],[],[]],
 
 ["comment",[
@@ -108077,6 +108078,18 @@
 "test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
+["comment",[
+"The first letter of a word in one of the spans, brought on screen where a finger reaches",
+"it. A boundary lands between words, so one asked for inside a word would move."
+],[],[]],
+
+["comment","The pin and the words are tapped by position, which a late font moves.",[],[]],
+
+["comment",[
+"The pin is read once it has stopped moving, and only where a finger",
+"would reach it: nothing else may lie on top."
+],[],[]],
+
 ["comment","One step of undo puts the shift back and leaves the merges standing.",[],[]],
 
 ["comment",[
@@ -108085,6 +108098,13 @@
 "subject, so the assertion is that the subject SURVIVES and grows leftward.",
 "The merge's keep:'right' is what makes that true; the default would join",
 "each pair into the earlier unit and the subject would be the casualty."
+],[],[]],
+
+["comment","The pin and the words are tapped by position, which a late font moves.",[],[]],
+
+["comment",[
+"The pin is read once it has stopped moving, and only where a finger",
+"would reach it: nothing else may lie on top."
 ],[],[]],
 
 ["comment",[
@@ -111151,7 +111171,7 @@
 "The script throws where the page shows no find, no find shows a hit, or the",
 "newest find shows no index (F<n>).",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-floor-page-cost.mjs",[
@@ -111417,7 +111437,7 @@
 "panel-tip open on the first prompt that has a find near it, else one that",
 "yielded a question.",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment","a scroll closes the panel-tip, so let it settle first",[],[]]
@@ -111435,7 +111455,7 @@
 "The script throws where the page shows no question. It ends with the",
 "panel-tip open on the first question asked more than once.",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -111603,7 +111623,7 @@
 "",
 "The script throws where the page shows no hit.",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-search-session-scope.mjs",[
@@ -111624,7 +111644,7 @@
 "",
 "The script throws where the scoped list is not the scope's sessions.",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-stage-page.mjs",[
@@ -111660,7 +111680,7 @@
 "",
 "The script throws where the page shows no row.",
 "",
-"test:browser: app/index.html --width 1280 --height 800"
+"test:browser: needs=web-tools-private app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -112186,7 +112206,7 @@
 "The registry is private, so a fake token opens the gate and GH.get answers",
 "state/local-work.json from `git show origin/background:` in the checkout.",
 "",
-"test:browser: app/index.html --query view=map&tab=checkouts --width 390 --height 844"
+"test:browser: needs=web-tools-private app/index.html --query view=map&tab=checkouts --width 390 --height 844"
 ],[],[]],
 
 ["comment","The Sessions view draws its tabs only signed in, so the token comes first.",[],[]]
@@ -114952,7 +114972,10 @@
 
 ["comment","Locators, since the document and the card each sit in a shadow root.",[],[]],
 
-["comment","the card opens with an animation",[],[]],
+["comment",[
+"Next reloads the page, so a card seen once may belong to the page that is",
+"leaving: both have to be there on two looks, 600 ms apart."
+],[],[]],
 
 ["comment",[
 "A changed fragment makes the renderer reload itself, so start from a blank",
@@ -117359,6 +117382,8 @@
 ],[],["inquiries/full-app-address-q2zvuy.md"]],
 
 ["comment","Open an address the way a tap does: push it and route, after the stubs.",[],[]],
+
+["comment","The same once it is as wanted, or as it stands after 10 s for the check to fail on.",[],[]],
 
 ["comment",[
 "The shell is the body's Alpine component; nothing in the app names it on",
@@ -160848,6 +160873,11 @@
 "page, in the words `npm run shot` takes, after any variable it reads:",
 "",
 "  // test:browser: pages/data-view.html --width 390",
+"",
+"One that reads another repository's files starts with needs=<repository>, and",
+"is not run where no checkout of it is found:",
+"",
+"  // test:browser: needs=web-tools-private app/index.html --width 390",
 "",
 "A script that is not a check here says so in its own header:",
 "",

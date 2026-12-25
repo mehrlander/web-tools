@@ -7884,6 +7884,15 @@
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
   {
+   "path": ".github/workflows/browser-checks.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 82,
+   "bytes": 2644,
+   "tests": 0,
+   "invocation": "ci:workflow_dispatch+pull_request"
+  },
+  {
    "path": ".github/workflows/connected-web.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
@@ -8634,8 +8643,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 999,
-   "bytes": 56459,
+   "lines": 1000,
+   "bytes": 56549,
    "tests": 10,
    "invocation": "imported"
   },
@@ -8895,8 +8904,8 @@
    "path": "node/testing/browser.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 185,
-   "bytes": 9677,
+   "lines": 193,
+   "bytes": 10146,
    "tests": 12,
    "invocation": "npm:test:browser"
   },
@@ -11719,6 +11728,7 @@
    "head": "",
    "files": [
     ".github/workflows/activity-cache.yml",
+    ".github/workflows/browser-checks.yml",
     ".github/workflows/connected-web.yml",
     ".github/workflows/desktop.yml",
     ".github/workflows/doc-route.yml",
@@ -17766,6 +17776,11 @@
    "kind": "calls"
   },
   {
+   "from": ".github/workflows/browser-checks.yml",
+   "to": "node/testing/browser.mjs",
+   "kind": "calls"
+  },
+  {
    "from": ".github/workflows/connected-web.yml",
    "to": "python/connected-web.py",
    "kind": "calls"
@@ -18683,6 +18698,11 @@
   {
    "from": "node/testing/browser.mjs",
    "to": "node/build/tests-index.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/browser.mjs",
+   "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
