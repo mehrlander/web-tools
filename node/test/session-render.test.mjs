@@ -29,10 +29,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { repoRoot, withTraffic } from './bootstrap.mjs';
+import { repoRoot, withMarkdown, withTraffic } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/session-render.js'), 'utf8');
-const window = withTraffic({});
+const window = withMarkdown(withTraffic({}));
 const document = { createElement: () => ({ style: {}, append() {}, setAttribute() {} }) };
 new Function('window', 'document', src)(window, document);
 const { turns, groups, blocks, outline, find, describe, launchOf } = window.sessionRender;
@@ -525,7 +525,7 @@ test('a card before the first ask is exchange 0 rather than joining the ask afte
 // is what lets a pure-function harness assert the wiring: the options object
 // swipe-deck receives is the whole contract between them.
 const load = (rel, w, doc) =>
-  new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(withTraffic(w), doc);
+  new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(withMarkdown(withTraffic(w)), doc);
 
 const deckOpts = async (record) => {
   const w = {};

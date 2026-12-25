@@ -285,7 +285,6 @@
       },
       turnUrl(n) { return '#id=' + this.short + '&turn=' + n; },
       get otherCount() { return (this.turn?.other || []).length; },
-      plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); },
       // The discussion, the files, their cards and the note bar are the
       // shared view's. The discussion is drawn as the Turns tab's card draws
       // it: lumped, with compactions and messages between sessions as rows

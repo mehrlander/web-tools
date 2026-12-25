@@ -2172,6 +2172,12 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
+window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
+\n\
 \n\
 \n\
 \n\
@@ -11250,7 +11256,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const hasReset = filterable && c.defaultPick && c.pick !== c.defaultPick;\n\
     const head = `<div class=\"flex flex-none items-center gap-1.5 px-3 pb-1 font-medium\">`\n\
       + (c.icon ? `<i class=\"ph ${escH(c.icon)} text-base-content/60\" aria-hidden=\"true\"></i>` : '')\n\
-      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${items.length} ${items.length === 1 ? 'value' : 'values'} · ${total}</span>`\n\
+      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${window.plural(items.length, 'value')} · ${total}</span>`\n\
       + `</div>`;\n\
     const actions = filterable\n\
       ? `<div class=\"flex flex-none items-center gap-2.5 px-3 pb-1 text-xs\">`\n\

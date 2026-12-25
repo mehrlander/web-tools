@@ -872,7 +872,7 @@ window.__audit = {
     noteText(k) {
       const us = this.units.filter(u => this.keyOf(u) === k);
       const w = Math.round(100 * us.reduce((n, u) => n + u.words, 0) / (this.words || 1));
-      const lines = [this.gloss(k), `${us.length} unit${us.length === 1 ? '' : 's'}, ${w}% of words`];
+      const lines = [this.gloss(k), `${window.plural(us.length, 'unit')}, ${w}% of words`];
       const sd = this.side(k);
       // A side holding only this label would repeat the line above.
       if (sd && this.vocab.filter(v => v.side === sd).length > 1) {
@@ -1257,7 +1257,7 @@ window.__audit = {
         // The patch rides in the commit message rather than in a file of its
         // own: the judgment belongs to the change that carries it, and each
         // unit already records its own `from`.
-        const head = `standoff: ${this.at} operation${this.at === 1 ? '' : 's'} `
+        const head = `standoff: ${window.plural(this.at, 'operation')} `
                    + `on ${this.so.target.path}`;
         await gh.save(this.so.self.path, Standoff.serialize(Standoff.emit(this.so, this.a.text)),
                       `${head}\n\n`

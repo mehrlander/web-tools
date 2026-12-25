@@ -925,7 +925,7 @@
           items: () => this.padItems(),
           go: (i, item) => item.go(),
           scope: () => [this.exemplarSel, this.padKind].join('|'),
-          idle: n => this.padKind === 'citations' ? `${n} citations` : `${n} ${n === 1 ? 'mark' : 'marks'}`,
+          idle: n => this.padKind === 'citations' ? `${n} citations` : window.plural(n, 'mark'),
           kinds: () => (this.exemplarOf(this.exemplarSel)?.citationSpans || []).length
             ? [{ key: 'marks', label: 'the marked passages', icon: 'ph-bookmark-simple' },
                { key: 'citations', label: 'the citations', icon: 'ph-paperclip' }] : [],

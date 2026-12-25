@@ -796,7 +796,7 @@ function diffApp() {
       const c = this.slots[id].content;
       if (!c) return 'empty';
       const n = c.split('\n').length;
-      return n.toLocaleString() + (n === 1 ? ' line' : ' lines');
+      return window.plural(n, 'line');
     },
 
     resetSlot(id) {

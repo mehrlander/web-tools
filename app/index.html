@@ -3258,17 +3258,17 @@ function app(){ searchViewRedirect(); return {
   reportRefresh({ activity: a, sessions: s }){
     const toast = Alpine.store('toast');
     if (!toast || (!a && !s)) return;
-    const name = a ? 'Activity' : 'Sessions', both = !!(a && s), n = (k, word) => k + ' ' + word + (k === 1 ? '' : 's');
+    const name = a ? 'Activity' : 'Sessions', both = !!(a && s);
     const sep = both ? ' · ' : ': ', of = (field) => [['branches', a], ['sessions', s]].filter(([, r]) => r?.[field])
       .map(([half, r]) => [both && half, field === 'error' ? r.error : r.reason].filter(Boolean).join(': ')).join(' · ');
-    const tail = (a?.failed?.length ? ' · ' + n(a.failed.length, 'repo') + ' failed, see console' : '')
-      + (s?.deferred ? ' · ' + n(s.deferred, 'record') + ' deferred to the next pass' : '');
+    const tail = (a?.failed?.length ? ' · ' + window.plural(a.failed.length, 'repo') + ' failed, see console' : '')
+      + (s?.deferred ? ' · ' + window.plural(s.deferred, 'record') + ' deferred to the next pass' : '');
     const warn = a?.failed?.length ? 'alert-warning' : '';
     if (a?.error || s?.error) return toast('warning', name + ' refresh failed' + sep + of('error'), 'alert-error', 6000);
-    const did = [a?.changed?.length && n(a.changed.length, 'repo') + ' changed', s?.committed && n(s.read || 0, 'record') + ' read'].filter(Boolean);
+    const did = [a?.changed?.length && window.plural(a.changed.length, 'repo') + ' changed', s?.committed && window.plural(s.read || 0, 'record') + ' read'].filter(Boolean);
     if (did.length) return toast('arrows-clockwise', name + ' refreshed · ' + did.join(' · ') + tail, warn || 'alert-success', 4000);
     if (a?.skipped || s?.skipped) { if (of('skipped')) toast('warning', name + ' refresh skipped' + sep + of('skipped'), 'alert-warning', 4000); return; }
-    const looked = [a && n(a.total || 0, 'repo') + ' checked', s && n(s.total || 0, 'record') + (both ? ' checked' : ' on file')].filter(Boolean);
+    const looked = [a && window.plural(a.total || 0, 'repo') + ' checked', s && window.plural(s.total || 0, 'record') + (both ? ' checked' : ' on file')].filter(Boolean);
     toast('check', 'No ' + (a ? 'activity changes' : 'new sessions') + ' · ' + looked.join(', ') + tail, warn || 'alert-info', 3000);
   },
 
@@ -8558,8 +8558,7 @@ function findPill(){
     // "1 session", "46 sessions"; a noun declared as "branch|branches" names
     // its own plural.
     phrase(n, noun = 'match|matches'){
-      const [one, many] = noun.includes('|') ? noun.split('|') : [noun, noun + 's'];
-      return n + ' ' + (n === 1 ? one : many);
+      return window.plural(n, ...noun.split('|'));
     },
     // Enter closes the bar, as it always has. Where the view's box names a
     // results page for its term (data-find-submit, a method of the view's own

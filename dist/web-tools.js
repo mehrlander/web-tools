@@ -1693,7 +1693,7 @@ document.addEventListener('alpine:init', function () {\n\
                         @click=\"openFileDeck(0)\" :disabled=\"deckOpening\"\n\
                         class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
                         :data-title-tip=\"brief?.pending ? 'Read files one at a time'\n\
-                                               : 'Read ' + plural(swipeFiles.length, 'file') + ' one at a time'\">\n\
+                                               : 'Read ' + window.plural(swipeFiles.length, 'file') + ' one at a time'\">\n\
                   <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
                   <i x-show=\"!deckOpening\" class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
 \n\
@@ -3018,7 +3018,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
 \n\
-      plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
 \n\
  \n\
 \n\
@@ -4103,7 +4102,7 @@ document.addEventListener('alpine:init', () => {\n\
     page: ['var(--color-accent)', 30, 'bg-[color-mix(in_oklab,var(--color-accent)_30%,var(--color-base-100))]'],\n\
   };\n\
   const fmtPct = (n, d) => d ? (100 * n / d).toFixed(n / d < 0.01 ? 2 : 1) + '%' : '';\n\
-  const groupCount = n => { const k = n.children.length, g = n.children.some(c => c.children); return k + (g ? (k === 1 ? ' group' : ' groups') : (k === 1 ? ' file' : ' files')); };\n\
+  const groupCount = n => window.plural(n.children.length, n.children.some(c => c.children) ? 'group' : 'file');\n\
 \n\
   const fmt = n => window.Traffic?.fmtBytes ? window.Traffic.fmtBytes(n, '') : String(n);\n\
 \n\
@@ -4463,7 +4462,7 @@ document.addEventListener('alpine:init', () => {\n\
         .sort((a, b) => b.n - a.n || a.title.localeCompare(b.title));\n\
       return {\n\
         title: F.title, icon: KIND_ICON[F.kind] || 'ph-circle',\n\
-        sub: [L?.label, F.files.length + (F.files.length === 1 ? ' file' : ' files'), total.toLocaleString() + ' lines', bun && (F.layer === 'page' ? 'reach ' : '') + fmt(bun) + (F.layer === 'page' ? '' : ' in dist/app.js')].filter(Boolean).join(' · '),\n\
+        sub: [L?.label, window.plural(F.files.length, 'file'), total.toLocaleString() + ' lines', bun && (F.layer === 'page' ? 'reach ' : '') + fmt(bun) + (F.layer === 'page' ? '' : ' in dist/app.js')].filter(Boolean).join(' · '),\n\
         files: F.files.map(p => this.fileRow(p)),\n\
         rel: [\n\
           { name: 'Uses', icon: 'ph-arrow-down-right', cls: 'text-accent', items: rel('out') },\n\
@@ -4948,7 +4947,7 @@ document.addEventListener('alpine:init', () => {\n\
         }\n\
         const H = Math.max(1, Math.ceil(Math.max(...colY) - gap));\n\
         main.push({ key: L.key, label: L.label,\n\
-          note: fams.length + (fams.length === 1 ? ' family' : ' families') + ' · ' + lines.toLocaleString() + ' ln' + (bytes ? ' · ' + fmt(bytes) : '') + ' · ' + L.note,\n\
+          note: window.plural(fams.length, 'family', 'families') + ' · ' + lines.toLocaleString() + ' ln' + (bytes ? ' · ' + fmt(bytes) : '') + ' · ' + L.note,\n\
           svg: `<svg viewBox=\"0 0 ${W} ${H}\" class=\"block w-full h-auto\" font-family=\"inherit\" role=\"img\" aria-label=\"${D.esc(L.label)}: families by layer\">${svg}</svg>` });\n\
       }\n\
       return main;\n\
@@ -5774,7 +5773,7 @@ document.addEventListener('alpine:init', () => {\n\
         const c = document.createElement('span');\n\
         c.dataset.secCount = '';\n\
         c.className = 'ml-1.5 font-normal tabular-nums text-base-content/60';\n\
-        c.setAttribute('aria-label', count + (count === 1 ? ' item' : ' items'));\n\
+        c.setAttribute('aria-label', window.plural(count, 'item'));\n\
         c.textContent = '(' + count + ')';\n\
         h.append(c);\n\
       }\n\
@@ -7973,7 +7972,7 @@ document.addEventListener('alpine:init', () => {\n\
             </div>\n\
 \n\
             <div x-show=\"truncated\" class=\"shrink-0 px-2 py-0.5 text-[10px] italic text-base-content/40 border-b border-base-300/40\"\n\
-                 x-text=\"'… ' + truncated + ' earlier entr' + (truncated === 1 ? 'y' : 'ies') + ' dropped'\"></div>\n\
+                 x-text=\"'… ' + window.plural(truncated, 'earlier entry', 'earlier entries') + ' dropped'\"></div>\n\
 \n\
             <div x-ref=\"scroll\" class=\"flex-1 min-h-0 overflow-y-auto p-1 flex flex-col gap-0.5\">\n\
               <div x-show=\"!filtered.length\" class=\"text-sm text-base-content/50 italic px-3 py-6 text-center\">\n\
@@ -8258,7 +8257,7 @@ document.addEventListener('alpine:init', () => {\n\
             <i class=\"ph ph-magnifying-glass opacity-50\"></i>\n\
             <input type=\"search\" x-model=\"q\" class=\"grow\" :placeholder=\"mode === 'sources' ? 'Filter sources' : 'Filter invocations'\" :aria-label=\"mode === 'sources' ? 'Filter sources' : 'Filter invocations'\">\n\
           </label>\n\
-          <span class=\"text-sm text-base-content/60\" x-show=\"loaded\" x-text=\"shown.length + (shown.length === 1 ? ' row' : ' rows')\"></span>\n\
+          <span class=\"text-sm text-base-content/60\" x-show=\"loaded\" x-text=\"window.plural(shown.length, 'row')\"></span>\n\
           <span class=\"loading loading-spinner loading-sm\" x-show=\"busy\"></span>\n\
           <div class=\"ml-auto flex items-center gap-1\">\n\
             <template x-if=\"mode === 'sources'\">\n\
@@ -9555,7 +9554,7 @@ document.addEventListener('alpine:init', () => {\n\
                       <template x-if=\"rel[${v}.key]?.ask && !rel[${v}.key]?.busy\">\n\
                         <span class=\"inline-flex items-center gap-1\">\n\
                           <button type=\"button\" class=\"btn btn-primary btn-sm\" @click=\"releaseGroup(${v})\" data-docs-release-confirm\n\
-                                  x-text=\"'Release ' + ${v}.rows.length + (${v}.rows.length === 1 ? ' call' : ' calls')\"></button>\n\
+                                  x-text=\"'Release ' + window.plural(${v}.rows.length, 'call')\"></button>\n\
                           <button type=\"button\" class=\"btn btn-ghost btn-sm\" @click=\"rel[${v}.key] = { ...rel[${v}.key], ask: false }\">Cancel</button>\n\
                         </span>\n\
                       </template>\n\
@@ -10515,9 +10514,9 @@ ${ROWS('h')}\n\
       const f = parse(c.file), runs = c.review?.runs || [], last = runs[runs.length - 1];\n\
       const verdict = !last ? { icon: 'ph-circle-dashed', tone: 'text-base-content/40', text: '', tip: 'No critic run recorded' }\n\
         : last.verdict === 'pass' ? { icon: 'ph-check-circle', tone: 'text-success', pass: true, text: runs.length > 1 ? '×' + runs.length : '',\n\
-                                      tip: 'The critic passed it, after ' + runs.length + (runs.length === 1 ? ' run' : ' runs') }\n\
+                                      tip: 'The critic passed it, after ' + window.plural(runs.length, 'run') }\n\
         : { icon: 'ph-x-circle', tone: 'text-warning', text: runs.length > 1 ? '×' + runs.length : '',\n\
-            tip: 'The critic\\'s last of ' + runs.length + (runs.length === 1 ? ' run' : ' runs') + ' was ' + (last.verdict || 'unrecorded') + '; the session answered its trips' };\n\
+            tip: 'The critic\\'s last of ' + window.plural(runs.length, 'run') + ' was ' + (last.verdict || 'unrecorded') + '; the session answered its trips' };\n\
       let prNote = '';\n\
       if (f.ref && !folderPrefix(f.ref)) {\n\
         const p = this.prOf(f.repo, f.ref);\n\
@@ -12545,7 +12544,7 @@ ${panel ? '' : `\n\
                           <i class=\"ph ph-tree-structure text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
                         <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
                                 class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
-                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + countOf((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
+                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + window.plural((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
 \n\
                           <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
                             <i x-show=\"!r.onOwner\" class=\"ph text-base text-base-content/40\" :class=\"r.threads ? 'ph-list-checks' : 'ph-tag'\"></i>\n\
@@ -12572,7 +12571,7 @@ ${panel ? '' : `\n\
                                    :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
                                    class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
                                   <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
-                                  <span x-text=\"countOf(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
+                                  <span x-text=\"window.plural(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
                               </span>\n\
                             </template>\n\
                             <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
@@ -12604,7 +12603,7 @@ ${panel ? '' : `\n\
                           </template>\n\
                           <button x-show=\"r.threads && r.open.length\" type=\"button\" @click=\"topics = !topics\" :aria-expanded=\"String(topics)\"\n\
                                   class=\"self-start inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" data-standing-topics>\n\
-                            <span x-text=\"countOf(r.open.length, 'open topic')\"></span>\n\
+                            <span x-text=\"window.plural(r.open.length, 'open topic')\"></span>\n\
                             <i class=\"ph text-xs text-base-content/40\" :class=\"topics ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
                           <template x-for=\"t in ((!r.threads || topics) ? r.open : [])\" :key=\"t.topic\">\n\
                             <div class=\"flex items-baseline gap-2 min-w-0\">\n\
@@ -12959,7 +12958,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
               <span x-show=\"activityQuery.trim() && activityCounts?.sessions\">\n\
-                <span x-text=\"' ' + activityCounts?.sessions + (activityCounts?.sessions === 1 ? ' session matches' : ' sessions match') + ' outside this view.'\"></span>\n\
+                <span x-text=\"' ' + window.plural(activityCounts?.sessions, 'session matches', 'sessions match') + ' outside this view.'\"></span>\n\
                 <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('sessions')\">Show all</button></span>\n\
               <span x-show=\"!allSessionRows.length\"> The sessions cache is empty. Tap “checked” above to read the store now.</span>\n\
             </div>\n\
@@ -13289,7 +13288,7 @@ ${panel ? '' : `\n\
                             @mouseenter=\"hoverSessionCard(row, 'turns', $event)\"\n\
                             @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
                             class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"countOf(row.exchanges, 'user turn') + ', ' + countOf(row.messages, 'assistant message')\">\n\
+                            :aria-label=\"window.plural(row.exchanges, 'user turn') + ', ' + window.plural(row.messages, 'assistant message')\">\n\
                       <i class=\"ph ph-chats-circle text-lg opacity-60\"></i><span x-text=\"row.exchanges\"></span></button>\n\
                     <button @click.stop=\"openSessionCard(row, 'tools', $event)\"\n\
                             @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
@@ -13481,7 +13480,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
                       <button @click.stop=\"openSession(row)\"\n\
-                              :data-title-tip=\"row.exchanges ? 'Read ' + countOf(row.exchanges, 'card') + ' one at a time'\n\
+                              :data-title-tip=\"row.exchanges ? 'Read ' + window.plural(row.exchanges, 'card') + ' one at a time'\n\
                                                     : 'Read this session as a conversation'\"\n\
                               class=\"cursor-pointer flex items-center text-primary/70 hover:text-primary transition-colors shrink-0\">\n\
                         <i class=\"ph text-xl\" :class=\"sessionDetailLoading && openSessionId === row.id\n\
@@ -13739,7 +13738,7 @@ ${panel ? '' : `\n\
                         data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
                   <i class=\"ph ph-caret-left\"></i><span>All sessions</span></button>\n\
                 <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"sessionStripRows.length + (sessionStripRows.length === 1 ? ' session' : ' sessions')\"></span>\n\
+                      x-text=\"window.plural(sessionStripRows.length, 'session')\"></span>\n\
               </div>\n\
               <div x-ref=\"sStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"sStripList\" role=\"listbox\" aria-label=\"Sessions\" class=\"max-sm:px-4\">\n\
@@ -13907,7 +13906,7 @@ ${panel ? '' : `\n\
                       <span class=\"text-base font-semibold truncate\" x-text=\"a.area\"\n\
                             :data-title-tip=\"a.area + ' · ' + areaTip().text\" :data-title-tip-lead=\"areaTip().lead\" :data-title-tip-lead-icon=\"areaTip().icon\"></span>\n\
                       <span class=\"font-mono text-base text-base-content/50 tabular-nums shrink-0\"\n\
-                            x-text=\"a.sessions + (a.sessions === 1 ? ' session' : ' sessions')\"></span>\n\
+                            x-text=\"window.plural(a.sessions, 'session')\"></span>\n\
                       <span class=\"ml-auto font-mono text-sm text-base-content/40 tabular-nums shrink-0\" x-text=\"a.last\"></span>\n\
                     </span>\n\
                     <span class=\"text-sm text-base-content/50\" x-text=\"areaKinds(a)\"></span>\n\
@@ -14015,7 +14014,7 @@ ${panel ? '' : `\n\
                         <span class=\"flex items-baseline gap-2 min-w-0\">\n\
                           <a :href=\"topicInquiryHref(g.id)\" target=\"_blank\" rel=\"noopener\" class=\"font-medium truncate hover:text-primary cursor-pointer\">\n\
                             <i class=\"ph ph-seal-question\"></i> <span x-text=\"g.id\"></span></a>\n\
-                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"g.sessions + (g.sessions === 1 ? ' session' : ' sessions')\"></span>\n\
+                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"window.plural(g.sessions, 'session')\"></span>\n\
                         </span>\n\
                       </template>\n\
                     </div>\n\
@@ -14137,7 +14136,7 @@ ${panel ? '' : `\n\
                       class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
                 <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                 <i class=\"ph ph-chart-bar text-lg opacity-60\"></i>\n\
-                <span x-text=\"'File attention across ' + countOf(allSessionRows.length, 'session')\"></span>\n\
+                <span x-text=\"'File attention across ' + window.plural(allSessionRows.length, 'session')\"></span>\n\
               </button>\n\
               <template x-if=\"showAttention\">\n\
                 <div>\n\
@@ -14325,7 +14324,7 @@ ${panel ? '' : `\n\
               <span x-show=\"allBranchRows.length && activityQuery.trim() && !queriedBranchRows.length\"\n\
                     x-text=\"' No branch matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
               <span x-show=\"activityQuery.trim() && queriedBranchRows.length\">\n\
-                <span x-text=\"' ' + queriedBranchRows.length + (queriedBranchRows.length === 1 ? ' branch matches' : ' branches match') + ' outside this view.'\"></span>\n\
+                <span x-text=\"' ' + window.plural(queriedBranchRows.length, 'branch matches', 'branches match') + ' outside this view.'\"></span>\n\
                 <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('branches')\">Show all</button></span>\n\
             </div>\n\
 \n\
@@ -14372,7 +14371,7 @@ ${panel ? '' : `\n\
                         data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
                   <i class=\"ph ph-caret-left\"></i><span>All branches</span></button>\n\
                 <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"branchStripRows.length + (branchStripRows.length === 1 ? ' branch' : ' branches')\"></span>\n\
+                      x-text=\"window.plural(branchStripRows.length, 'branch', 'branches')\"></span>\n\
               </div>\n\
               <div x-ref=\"bStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
                 <div x-ref=\"bStripList\" role=\"listbox\" aria-label=\"Branches\" class=\"max-sm:px-4\">\n\
@@ -14498,7 +14497,7 @@ ${panel ? '' : `\n\
                  class=\"text-base text-base-content/60\">\n\
                 <span x-show=\"!queriedWriteRows.length\" x-text=\"'No cached commit matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
                 <span x-show=\"queriedWriteRows.length\">\n\
-                  <span x-text=\"queriedWriteRows.length + (queriedWriteRows.length === 1 ? ' commit matches' : ' commits match') + ' under another kind.'\"></span>\n\
+                  <span x-text=\"window.plural(queriedWriteRows.length, 'commit matches', 'commits match') + ' under another kind.'\"></span>\n\
                   <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('writes')\">Show all</button></span></p>\n\
 \n\
 \n\
@@ -16485,7 +16484,7 @@ ${panel ? '' : `\n\
         const words = { new: 'new', improve: 'improved', fix: 'fixed', explore: 'explored' };\n\
         const parts = ['new', 'improve', 'fix', 'explore']\n\
           .filter(k => a.kinds[k]).map(k => a.kinds[k] + ' ' + words[k]);\n\
-        return a.topics + (a.topics === 1 ? ' topic' : ' topics') + (parts.length ? ': ' + parts.join(', ') : '');\n\
+        return window.plural(a.topics, 'topic') + (parts.length ? ': ' + parts.join(', ') : '');\n\
       },\n\
 \n\
  \n\
@@ -17313,7 +17312,7 @@ ${panel ? '' : `\n\
             n: b.n,\n\
             key: by[0][0],\n\
             when: this.railWhen(b.at, sp),\n\
-            note: b.n + (b.n === 1 ? ' user turn' : ' user turns') + ' here, from '\n\
+            note: window.plural(b.n, 'user turn') + ' here, from '\n\
                 + shown.join(', ') + (rest ? ' and ' + rest + ' more' : '')\n\
                 + '. Tap to scroll to ' + (name.get(by[0][0]) || by[0][0]) + '.',\n\
           };\n\
@@ -17331,8 +17330,7 @@ ${panel ? '' : `\n\
         const n = this.sessionRailAll.reduce((a, m) => a + m.n, 0);\n\
         return n + ' user turns from ' + rows.length + ' sessions, across '\n\
              + this.sessionRailWord + '. Tap a mark to reach its session.'\n\
-             + (behind ? ' ' + behind + (behind === 1 ? ' row predates turn times and adds'\n\
-                                                     : ' rows predate turn times and add')\n\
+             + (behind ? ' ' + window.plural(behind, 'row predates turn times and adds', 'rows predate turn times and add')\n\
                        + ' nothing here.' : '');\n\
       },\n\
  \n\
@@ -18180,7 +18178,7 @@ ${panel ? '' : `\n\
         const s = this.sessionOutcome(n);\n\
         const base = this.SESSION_OUTCOME_NOTE[s] || '';\n\
         const f = n?.row?.failures;\n\
-        return f ? base + '. ' + f + ' tool ' + (f === 1 ? 'call' : 'calls') + ' failed in this session'\n\
+        return f ? base + '. ' + window.plural(f, 'tool call') + ' failed in this session'\n\
                  : base;\n\
       },\n\
 \n\
@@ -18797,7 +18795,7 @@ ${panel ? '' : `\n\
         };\n\
         const lab = document.createElement('span');\n\
         lab.className = 'shrink-0 font-mono text-[9.5px] uppercase tracking-widest text-base-content/50';\n\
-        lab.textContent = n + (n === 1 ? ' prompt' : ' prompts');\n\
+        lab.textContent = window.plural(n, 'prompt');\n\
         lab.dataset.titleTip = n === 1 ? 'One user turn between these two.'\n\
                             : n + ' user turns between these two.';\n\
         el.append(line(), lab, line());\n\
@@ -18945,7 +18943,7 @@ ${panel ? '' : `\n\
       },\n\
       topToolsLabel(row){\n\
         const t = (row.tools || []).map(([n, c]) => n + ' ' + c).join(', ');\n\
-        return this.countOf(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
+        return window.plural(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
       },\n\
  \n\
  \n\
@@ -18957,7 +18955,7 @@ ${panel ? '' : `\n\
  \n\
  \n\
 \n\
-        const bits = [row.agents + (row.agents === 1 ? ' subagent ran' : ' subagents ran')];\n\
+        const bits = [window.plural(row.agents, 'subagent ran', 'subagents ran')];\n\
         if (row.agentsRefused)\n\
           bits.push(row.agentsRefused + ' more refused at the concurrency cap');\n\
         const out = row.agentTokens && row.agentTokens.output;\n\
@@ -18981,7 +18979,7 @@ ${panel ? '' : `\n\
  \n\
       filesLabel(row){\n\
         const f = (row.files || []).map(([p, n]) => n + '× ' + p).join('\\n');\n\
-        return this.countOf(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
+        return window.plural(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
           + ' (a file read through a shell command is not counted)'\n\
           + (f ? ':\\n' + f : '');\n\
       },\n\
@@ -20559,7 +20557,6 @@ ${panel ? '' : `\n\
         return unread.map(u => 'use:' + u.id);\n\
       },\n\
       prHref(b){ return window.RepoAddress?.github?.pull(b.repo, b.pr.number) || ''; },\n\
-      countOf(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
 \n\
 \n\
  \n\
@@ -20622,10 +20619,10 @@ ${panel ? '' : `\n\
  \n\
       get sessionJoinNote(){\n\
         const st = this.sessionTree.stats;\n\
-        return st.viaAgent + (st.viaAgent === 1 ? ' branch reaches' : ' branches reach') + ' a session record through the record\\'s own session URL, '\n\
+        return window.plural(st.viaAgent, 'branch reaches', 'branches reach') + ' a session record through the record\\'s own session URL, '\n\
              + st.viaName + ' through the branch name alone, '\n\
              + st.stub + ' through a commit trailer with no record behind it, and '\n\
-             + st.orphan + (st.orphan === 1 ? ' reaches' : ' reach') + ' no session at all. A branch nothing places is unattributed, not sessionless.';\n\
+             + window.plural(st.orphan, 'reaches', 'reach') + ' no session at all. A branch nothing places is unattributed, not sessionless.';\n\
       },\n\
 \n\
  \n\
@@ -21419,7 +21416,7 @@ ${panel ? '' : `\n\
       },\n\
 \n\
  \n\
-      reviewsTip(n){ return n + (n === 1 ? ' Guardian review' : ' Guardian reviews') + ': commands Codex checked before running them'; },\n\
+      reviewsTip(n){ return window.plural(n, 'Guardian review') + ': commands Codex checked before running them'; },\n\
       openReviews(n){ if (n?.reviews?.length) this.openSessionDetail(n.reviews[0], n.reviews); },\n\
  \n\
       stateWords(key){ return ((this.SESSION_STATE[key] || [])[1] || '').split(':')[0] || key; },\n\
@@ -21710,7 +21707,7 @@ ${panel ? '' : `\n\
         const total = this.grainRows.length;\n\
         const n = this.tabulator ? this.tableShown : total;\n\
         const g = this.grainMeta;\n\
-        return n === total ? n + ' ' + (n === 1 ? g.unit : g.units)\n\
+        return n === total ? window.plural(n, g.unit, g.units)\n\
                            : n + ' of ' + total + ' ' + g.units;\n\
       },\n\
  \n\
@@ -21773,7 +21770,7 @@ ${panel ? '' : `\n\
       get countsNestNote(){\n\
         const n = this.countsSessionsPerBranch.reduce((s, r) => s + (r.k > 1 ? r.n : 0), 0);\n\
         return 'A session can hold many branches, so the list nests branches under sessions. '\n\
-             + (n ? n + (n === 1 ? ' branch was' : ' branches were') + ' worked by more than one session; '\n\
+             + (n ? window.plural(n, 'branch was', 'branches were') + ' worked by more than one session; '\n\
                   + (n === 1 ? 'it is' : 'each is') + ' listed once, under one of them.'\n\
                   : 'No branch here was worked by more than one.');\n\
       },\n\
@@ -22055,7 +22052,7 @@ ${panel ? '' : `\n\
           s.stage = [...existing, ...fresh];\n\
           window.__app.goStage();\n\
           const added = fresh.length, dup = paths.length - added;\n\
-          toast?.('stack', 'Staged ' + added + ' file' + (added === 1 ? '' : 's') + ' from ' + name +\n\
+          toast?.('stack', 'Staged ' + window.plural(added, 'file') + ' from ' + name +\n\
                   (dup ? ' (' + dup + ' already staged)' : ''), 'alert-success', 3000);\n\
         } catch(e){\n\
           toast?.('warning-circle', 'Compare failed: ' + (e?.message || e), 'alert-warning', 3800);\n\
@@ -22380,7 +22377,7 @@ ${panel ? '' : `\n\
         const out = [];\n\
         if (f) {\n\
           const num = (v) => v.toLocaleString();\n\
-          out.push(num(f.n) + (f.n === 1 ? ' file' : ' files') + ' changed against ' + (row.def || 'the default branch'));\n\
+          out.push(window.plural(f.n, 'file') + ' changed against ' + (row.def || 'the default branch'));\n\
           if (f.split !== false) {\n\
             const parts = [];\n\
             if (f.changed) parts.push(num(f.changed) + ' changed'\n\
@@ -22418,7 +22415,7 @@ ${panel ? '' : `\n\
         if (!v) return '';\n\
         const def = row.def || 'the default branch';\n\
         const parts = [v.nLanded + ' landed on ' + def, v.nDiffers + ' differ', v.nMissing + ' missing'];\n\
-        return 'Of ' + v.nUnique + (v.nUnique === 1 ? ' path' : ' paths') + ' this branch touched: '\n\
+        return 'Of ' + window.plural(v.nUnique, 'path') + ' this branch touched: '\n\
              + parts.join(', ') + '.'\n\
              + (v.noBase ? ' No shared ancestor, so this spans more than the branch.' : '')\n\
              + (part === 'missing'\n\
@@ -24168,7 +24165,7 @@ const FLOOR_EXTRA = {\n\
   stage: `<span x-show=\"stagedCount\" class=\"font-mono opacity-80 tabular-nums\" x-text=\"stagedCount\" data-fab-stage-count></span>`,\n\
   console: `<span x-show=\"errorCount\" x-text=\"errorCount\" class=\"badge badge-error badge-xs tabular-nums\"></span><span x-show=\"consoleLogs.length &amp;&amp; !errorCount\" class=\"font-mono opacity-80 tabular-nums\" x-text=\"consoleLogs.length\"></span>`,\n\
   notes: `<span x-show=\"noteLoaded &amp;&amp; notesList.length\" x-text=\"notesList.length\" class=\"font-mono opacity-80 tabular-nums\" data-fab-notes-count></span>`,\n\
-  notesAttrs: `:data-title-tip=\"noteLoaded ? notesList.length + (notesList.length === 1 ? ' note' : ' notes') + ' on this page' : ''\" data-fab-bottom-notes`,\n\
+  notesAttrs: `:data-title-tip=\"noteLoaded ? window.plural(notesList.length, 'note') + ' on this page' : ''\" data-fab-bottom-notes`,\n\
 };\n\
  \n\
  \n\
@@ -28662,7 +28659,7 @@ const registerFab = function() {\n\
  \n\
       get newerCount() {\n\
         const n = (this.newer && this.newer.ahead) || 0;\n\
-        return n + (n === 1 ? ' newer version' : ' newer versions');\n\
+        return window.plural(n, 'newer version');\n\
       },\n\
 \n\
 \n\
@@ -29074,7 +29071,7 @@ const registerFileBrowser = function() {\n\
 \n\
               <button x-show=\"folderFiles.length\" data-deck-door @click=\"openDeck()\" :disabled=\"deckOpening\"\n\
                       class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
-                      :data-title-tip=\"'Read ' + plural(folderFiles.length, 'file') + ' one at a time'\">\n\
+                      :data-title-tip=\"'Read ' + window.plural(folderFiles.length, 'file') + ' one at a time'\">\n\
                 <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
                 <i x-show=\"!deckOpening\" class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
             </div>\n\
@@ -29138,7 +29135,6 @@ const registerFileBrowser = function() {\n\
       destroy() { if (keyHandler) window.removeEventListener('keydown', keyHandler, true); offKeys?.(); sd?.destroy(); sd = null; },\n\
 \n\
       short, dirOf,\n\
-      plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
       ghUrl(path) { return path ? window.RepoAddress.github.blob(this.fbRepo, this.fbRef || 'HEAD', path) : ''; },\n\
  \n\
       get folderFiles() {\n\
@@ -30864,7 +30860,7 @@ document.addEventListener('alpine:init', function () {\n\
           const room = Math.max(160, (canvas.parentElement?.clientWidth || 320) - 24);\n\
           await look.draw(1, canvas, { width: room });\n\
           this.pdfPages = look.pages;\n\
-          this.pdfNote = `${look.pages} page${look.pages === 1 ? '' : 's'} · ${KB(this.size)}`\n\
+          this.pdfNote = `${window.plural(look.pages, 'page')} · ${KB(this.size)}`\n\
             + (look.pages > 1 ? ' · page 1 shown' : '');\n\
         } catch (e) {\n\
           this.pdfNote = 'Could not read the PDF: ' + ((e && e.message) || String(e));\n\
@@ -31854,7 +31850,7 @@ function registerFloorMatters() {\n\
 \n\
 \n\
     mattersTipRows(kind, x) {\n\
-      if (kind === 'docs') return { head: x.documents.length + (x.documents.length === 1 ? ' document' : ' documents') + ' its edits touch',\n\
+      if (kind === 'docs') return { head: window.plural(x.documents.length, 'document') + ' its edits touch',\n\
         rows: x.documents.map(d => ({ key: d.repo + ':' + d.path, label: d.path, repo: d.repo, href: d.href, mono: true, path: true })) };\n\
       if (kind === 'doc') return { head: x.items.length ? this.mattersAtLeast(x.items.length) + (x.items.length === 1 ? ' open matter has' : ' open matters have') + ' edits on it' : this.mattersUnread.length ? 'No matter that was read has edits on it' : 'No open matter has edits on it',\n\
         rows: [{ key: x.path, label: x.path, repo: x.repo, href: x.href, mono: true, path: true },\n\
@@ -31933,7 +31929,7 @@ function registerFloorMatters() {\n\
                     <div x-show=\"g.items.length > 1\" class=\"flex items-center px-1 pt-1\">\n\
                       <button type=\"button\" data-fab-matters-tipper data-fab-matter-holds @click=\"mattersTipToggle('holds', g, $el)\"\n\
                               class=\"inline-flex items-center gap-1 rounded cursor-pointer text-sm tabular-nums text-base-content/70 hover:text-primary\"\n\
-                              :aria-label=\"g.shared.length + (g.shared.length === 1 ? ' shared hold' : ' shared holds')\" :data-title-tip=\"mattersGroupTip(g)\">\n\
+                              :aria-label=\"window.plural(g.shared.length, 'shared hold')\" :data-title-tip=\"mattersGroupTip(g)\">\n\
                         <i class=\"ph ph-link-simple text-base\"></i><span x-text=\"g.shared.length\"></span>\n\
                       </button>\n\
                     </div>\n\
@@ -31966,7 +31962,7 @@ function registerFloorMatters() {\n\
                                role=\"img\" :aria-label=\"mattersMark(it.state).tip\" :data-title-tip=\"mattersMark(it.state).tip\"></i>\n\
                             <button type=\"button\" data-fab-matters-tipper data-fab-matter-docs-list @click=\"mattersTipToggle('docs', it, $el)\"\n\
                                     class=\"shrink-0 inline-flex items-center gap-0.5 cursor-pointer hover:text-primary\" :aria-label=\"it.documents.length + ' documents'\"\n\
-                                    :data-title-tip=\"it.documents.length + (it.documents.length === 1 ? ' document; tap to list it' : ' documents; tap to list them')\">\n\
+                                    :data-title-tip=\"window.plural(it.documents.length, 'document') + '; tap to list ' + (it.documents.length === 1 ? 'it' : 'them')\">\n\
                               <i class=\"ph ph-file-text text-base\"></i><span x-text=\"it.documents.length\"></span>\n\
                             </button>\n\
                             <span class=\"shrink-0 inline-flex items-center gap-0.5\" :class=\"it.live ? '' : 'opacity-60'\" data-fab-matter-count\n\
@@ -32316,14 +32312,14 @@ function registerFloorPrompts() {\n\
                   <button type=\"button\" x-show=\"p.questions.length\" data-fab-prompts-tipper data-fab-prompt-questions\n\
                           @click=\"promptsTipToggle('questions', p, $el)\"\n\
                           class=\"btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-1.5 font-normal\"\n\
-                          :aria-label=\"p.questions.length + (p.questions.length === 1 ? ' question' : ' questions')\"\n\
+                          :aria-label=\"window.plural(p.questions.length, 'question')\"\n\
                           :data-title-tip=\"(p.questions.length === 1 ? 'A question' : p.questions.length + ' questions') + ' this prompt yielded'\">\n\
                     <i class=\"ph ph-seal-question text-[17px]\"></i><span class=\"font-mono text-sm tabular-nums\" x-text=\"p.questions.length\"></span>\n\
                   </button>\n\
                   <button type=\"button\" x-show=\"p.finds.length\" data-fab-prompts-tipper data-fab-prompt-finds\n\
                           @click=\"promptsTipToggle('finds', p, $el)\"\n\
                           class=\"btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-1.5 font-normal text-base-content/50\"\n\
-                          :aria-label=\"p.finds.length + (p.finds.length === 1 ? ' find' : ' finds') + ' near, approximate'\"\n\
+                          :aria-label=\"window.plural(p.finds.length, 'find') + ' near, approximate'\"\n\
                           :data-title-tip=\"(p.finds.length === 1 ? 'A find' : p.finds.length + ' finds') + ' near this prompt (approximate: placed by time)'\">\n\
                     <i class=\"ph ph-binoculars text-[17px]\"></i><span class=\"font-mono text-sm tabular-nums\" x-text=\"'~' + p.finds.length\"></span>\n\
                   </button>\n\
@@ -32846,7 +32842,7 @@ function registerFloorThreads() {\n\
                   <span x-show=\"t.waitsOn\" class=\"inline-flex items-center gap-1 shrink-0\" :data-title-tip=\"'Waits on ' + t.waitsOn + (t.waiting ? ': ' + t.waiting : '')\" data-fab-thread-waits>\n\
                     <i class=\"ph text-sm\" :class=\"{ owner: 'ph-user', session: 'ph-robot', external: 'ph-globe-simple' }[t.waitsOn] || 'ph-hourglass'\" aria-hidden=\"true\"></i><span x-text=\"t.waitsOn\"></span>\n\
                   </span>\n\
-                  <span x-show=\"t.milestones\" class=\"inline-flex items-center gap-1 shrink-0 tabular-nums\" :data-title-tip=\"t.milestones + (t.milestones === 1 ? ' milestone' : ' milestones')\" data-fab-thread-milestones>\n\
+                  <span x-show=\"t.milestones\" class=\"inline-flex items-center gap-1 shrink-0 tabular-nums\" :data-title-tip=\"window.plural(t.milestones, 'milestone')\" data-fab-thread-milestones>\n\
                     <i class=\"ph ph-flag-pennant text-sm\" aria-hidden=\"true\"></i><span x-text=\"t.milestones\"></span>\n\
                   </span>\n\
                   <span x-show=\"t.prs &amp;&amp; t.prs.length\" class=\"inline-flex items-center gap-1.5 min-w-0 overflow-hidden\" data-fab-thread-prs>\n\
@@ -33527,7 +33523,7 @@ document.addEventListener('alpine:init', function () {\n\
                     <div class=\"flex items-start justify-between gap-3 px-2\">\n\
                       <span class=\"font-mono break-all\" x-text=\"d.name\"></span>\n\
                       <span class=\"shrink-0 text-sm tabular-nums text-base-content/60\"\n\
-                            x-text=\"d.records + (d.records === 1 ? ' record' : ' records')\"></span>\n\
+                            x-text=\"window.plural(d.records, 'record')\"></span>\n\
                     </div>\n\
                     <div class=\"text-sm text-base-content/60 px-2\" x-show=\"d.owner\"\n\
                          x-text=\"d.owner ? d.owner.label + (d.owner.src ? ' · ' + d.owner.src : '') : ''\"></div>\n\
@@ -33811,14 +33807,14 @@ document.addEventListener('alpine:init', function () {\n\
       get lsSummary() {\n\
         if (!this.lsRows.length) return this.lsErr ? '' : 'none';\n\
         const bytes = this.lsRows.reduce((n, r) => n + r.bytes, 0);\n\
-        return this.lsRows.length + (this.lsRows.length === 1 ? ' key' : ' keys') + ' · ' + fmtBytes(bytes);\n\
+        return window.plural(this.lsRows.length, 'key') + ' · ' + fmtBytes(bytes);\n\
       },\n\
       get dbSummary() {\n\
         if (this.dbState === 'loading') return 'reading…';\n\
         if (this.dbState === 'unlisted') return 'not listed by this browser';\n\
         if (this.dbState !== 'ok') return '';\n\
         if (!this.dbs.length) return 'none';\n\
-        return this.dbs.length + (this.dbs.length === 1 ? ' database' : ' databases');\n\
+        return window.plural(this.dbs.length, 'database');\n\
       },\n\
 \n\
  \n\
@@ -33878,7 +33874,7 @@ document.addEventListener('alpine:init', function () {\n\
           ...ls.map(r => ({ id: 'ls:' + r.key, title: r.key, meta: lsSub(r) })),\n\
           ...dbs.flatMap(d => d.stores.map(st => ({\n\
             id: 'idb:' + d.name + '/' + st.name, title: d.name + ' · ' + st.name,\n\
-            meta: this.plural(st.count, 'record') + (source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
+            meta: window.plural(st.count, 'record') + (source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
             db: d.name, store: st.name, keyPath: st.keyPath,\n\
           }))),\n\
         ];\n\
@@ -33887,7 +33883,6 @@ document.addEventListener('alpine:init', function () {\n\
       get items() { return this.listed().list; },\n\
       get at() { return this.listed().at.get(this.shownId) ?? 0; },\n\
       get cur() { return this.items[this.at] || null; },\n\
-      plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
  \n\
  \n\
 \n\
@@ -34442,7 +34437,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.importing = false;\n\
         const unwritten = plain.length - imported, left = this.unrecognized.length;\n\
         this.failed = unwritten > 0;\n\
-        this.result = [`Imported ${imported} record${imported === 1 ? '' : 's'}`, left && `skipped ${left}`,\n\
+        this.result = [`Imported ${window.plural(imported, 'record')}`, left && `skipped ${left}`,\n\
           unwritten && `${unwritten} could not be written: ${said(why)}`].filter(Boolean).join(', ') + '.';\n\
         if (unwritten) note(why, unwritten + ' records were not imported');\n\
         if (imported) Alpine.store('toast')?.('check-circle', `Imported ${imported}`, 'alert-success', 2000);\n\
@@ -35480,7 +35475,7 @@ document.addEventListener('alpine:init', function () {\n\
       const n = r.waiting?.length || 0, u = r.callsUnread || 0;\n\
       if (!n && !u) return null;\n\
       const tip = [n === 1 ? 'An open user call waits for the owner' : n ? n + ' open user calls wait for the owner' : '',\n\
-        u ? u + (u === 1 ? ' linked call' : ' linked calls') + ' could not be read' : ''].filter(Boolean).join('. ');\n\
+        u ? window.plural(u, 'linked call') + ' could not be read' : ''].filter(Boolean).join('. ');\n\
       return { count: window.GH.atLeast(n, u), tip };\n\
     },\n\
 \n\
@@ -35522,7 +35517,7 @@ document.addEventListener('alpine:init', function () {\n\
       if (!states.length) return '';\n\
       const n = {};\n\
       for (const s of states) if (s) n[s] = (n[s] || 0) + 1;\n\
-      const label = states.length + (states.length === 1 ? ' question' : ' questions')\n\
+      const label = window.plural(states.length, 'question')\n\
         + (rec ? ': ' + Object.keys(R.QSTATE).filter((s) => n[s]).map((s) => n[s] + ' ' + R.QSTATE[s].label).join(', ') : '');\n\
       return `<button type=\"button\" data-row-card=\"questions\" aria-label=\"${esc(label)}\" class=\"flex h-6 flex-none cursor-pointer items-center gap-1 rounded px-1 -ml-1 hover:bg-base-200\">`\n\
         + states.map((s) => `<span class=\"size-2.5 flex-none rounded-full border-[1.5px] ${(R.QSTATE[s] || R.QSTATE.open).mark}\"></span>`).join('') + `</button>`;\n\
@@ -36750,7 +36745,7 @@ document.addEventListener('alpine:init', function () {\n\
         </template>\n\
 \n\
             <section x-show=\"pane === 'timeline'\" data-part=\"timeline\">\n\
-              <p x-show=\"prsUnread\" class=\"pt-2 text-sm text-error\" x-text=\"prsUnread + (prsUnread === 1 ? ' pull request' : ' pull requests') + ' could not be read, so what happened to ' + (prsUnread === 1 ? 'it' : 'them') + ' is not here'\"></p>\n\
+              <p x-show=\"prsUnread\" class=\"pt-2 text-sm text-error\" x-text=\"window.plural(prsUnread, 'pull request') + ' could not be read, so what happened to ' + (prsUnread === 1 ? 'it' : 'them') + ' is not here'\"></p>\n\
               <div x-show=\"moved().items.length || seen\" class=\"flex flex-wrap items-center gap-x-3 pt-2 text-sm text-base-content/80\" data-part=\"moved\" x-html=\"movedHtml()\"></div>\n\
               <ol class=\"relative flex flex-col\">\n\
                 <template x-for=\"(g, gi) in eventDays()\" :key=\"g.date\">\n\
@@ -41059,7 +41054,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
   const marks = v => `\n\
     <i x-show=\"stateOf(${v}).key !== 'behind' || !behindBy(${v})\" class=\"ph text-lg flex-none\" :class=\"stateOf(${v}).icon\" :data-title-tip=\"stateOf(${v}).note\" :aria-label=\"stateOf(${v}).label\" role=\"img\"></i>\n\
-    <span x-show=\"behindBy(${v})\" class=\"flex-none inline-flex items-center text-sm tabular-nums\" data-part=\"behind\" :data-title-tip=\"behindBy(${v}) + (behindBy(${v}) === 1 ? ' commit' : ' commits') + ' behind the default branch' + (${v}.main?.state === 'diverged' ? ', and diverged from it' : '')\"><i class=\"ph ph-arrow-down\"></i><span x-text=\"behindBy(${v})\"></span></span>\n\
+    <span x-show=\"behindBy(${v})\" class=\"flex-none inline-flex items-center text-sm tabular-nums\" data-part=\"behind\" :data-title-tip=\"window.plural(behindBy(${v}), 'commit') + ' behind the default branch' + (${v}.main?.state === 'diverged' ? ', and diverged from it' : '')\"><i class=\"ph ph-arrow-down\"></i><span x-text=\"behindBy(${v})\"></span></span>\n\
     <i x-show=\"rowSync(${v})\" class=\"ph text-lg flex-none\" data-part=\"update-held\" role=\"img\" :class=\"rowSync(${v})?.state === 'failed' ? 'ph-warning text-error' : 'ph-pause text-base-content/70'\" :data-title-tip=\"rowSync(${v})?.text\" :aria-label=\"rowSync(${v})?.text\"></i>`;\n\
   const ends = v => `\n\
     <button type=\"button\" x-show=\"(${v}.sessions || []).length\" @click=\"openSessions(${v}, $el)\" data-checkout-sessions class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-sm flex-none\"\n\
@@ -41127,7 +41122,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <a x-show=\"group.primary.repo\" class=\"link font-medium truncate\" :href=\"repoUrl(group.primary)\" x-text=\"group.name\" target=\"_blank\"></a>\n\
                         <span x-show=\"!group.primary.repo\" class=\"font-medium truncate\" x-text=\"group.name\"></span>\n\
                         <button x-show=\"group.others.length && !filtered\" @click=\"toggleGroup(group.key)\" :aria-expanded=\"isExpanded(group)\"\n\
-                                :data-title-tip=\"group.others.length + (group.others.length === 1 ? ' secondary worktree' : ' secondary worktrees') + (groupAttention(group) ? ' (' + groupAttention(group) + ' needing attention)' : '')\"\n\
+                                :data-title-tip=\"window.plural(group.others.length, 'secondary worktree') + (groupAttention(group) ? ' (' + groupAttention(group) + ' needing attention)' : '')\"\n\
                                 class=\"btn btn-xs btn-ghost gap-1 px-1.5 font-mono text-xs\"\n\
                                 :class=\"groupAttention(group) ? 'text-warning' : 'text-base-content/70'\">\n\
                           <i class=\"ph ph-git-fork\"></i><span x-text=\"group.others.length\"></span>\n\
@@ -41221,7 +41216,7 @@ document.addEventListener('alpine:init', function() {\n\
     behindBy(row) { return Number.isInteger(row.main?.behind) ? row.main.behind : 0; },\n\
     changes(row) {\n\
       return [[row.changed, 'uncommitted change'], [row.untracked, 'untracked file']].filter(([n]) => n !== 0)\n\
-        .map(([n, word]) => this.count(n) + ' ' + word + (n === 1 ? '' : 's')).join(' · ');\n\
+        .map(([n, word]) => Number.isInteger(n) ? window.plural(n, word) : '? ' + word + 's').join(' · ');\n\
     },\n\
     exceptions(row) {\n\
       const kit = window.LocalWork;\n\
@@ -41306,7 +41301,6 @@ document.addEventListener('alpine:init', function() {\n\
       const stores = new Set(window.LocalWork ? window.LocalWork.rows(this.snapshot).map(row => row.store) : []);\n\
       return (this.snapshot?.stores || []).filter(store => store.id && stores.has(store.id)).reduce((n, store) => n + (store.stashes || 0), 0);\n\
     },\n\
-    count(n) { return Number.isInteger(n) ? n : '?'; },\n\
     sessionHref(session) {\n\
       const captured = this.snapshot?.sessions?.find(s => s.id === session.id);\n\
       return window.LocalWork.sessionUrl(session.id, captured?.path);\n\
@@ -41541,7 +41535,7 @@ document.addEventListener('alpine:init', function() {\n\
                 <span class=\"flex min-w-0 items-center gap-2 text-xs text-base-content/60\" data-part=\"meta\">\n\
                   <span class=\"font-mono tabular-nums\" x-text=\"r.day\"></span>\n\
                   <span class=\"truncate font-mono\" x-text=\"r.page\"></span>\n\
-                  <span class=\"flex-none\" x-text=\"r.steps + (r.steps === 1 ? ' step' : ' steps')\"></span>\n\
+                  <span class=\"flex-none\" x-text=\"window.plural(r.steps, 'step')\"></span>\n\
                 </span>\n\
               </a>\n\
               <a x-show=\"r.session\" :href=\"r.session\" target=\"_blank\" rel=\"noopener\"\n\
@@ -41966,7 +41960,7 @@ function registerMapAttributes() {\n\
                 <div class=\"flex items-center gap-2 pb-2 border-b border-base-300 min-w-0\">\n\
                   <button type=\"button\" class=\"btn btn-ghost btn-sm @4xl:hidden\" @click=\"attrOpen = ''; closeDetail($el)\"><i class=\"ph ph-arrow-left text-base\" aria-hidden=\"true\"></i>Back</button>\n\
                   <span class=\"text-lg font-semibold min-w-0 truncate\" x-text=\"attrPick.label\"></span>\n\
-                  <span class=\"ml-auto shrink-0 tabular-nums text-sm text-base-content/60\" x-text=\"attrPick.count.toLocaleString() + (attrPick.count === 1 ? ' file' : ' files')\"></span>\n\
+                  <span class=\"ml-auto shrink-0 tabular-nums text-sm text-base-content/60\" x-text=\"window.plural(attrPick.count, 'file')\"></span>\n\
                 </div>\n\
                 <p x-show=\"attrBrief(attrPick.definition) !== attrPick.definition\" class=\"py-2 text-base-content/75\" x-text=\"attrPick.definition\"></p>\n\
 \n\
@@ -43700,7 +43694,7 @@ function registerMapContext() {\n\
       },\n\
       ctxUsageLabel(u){\n\
         return u.sessions === null ? (u.kind ? 'Not loaded' : '')\n\
-          : u.sessions + (u.sessions === 1 ? ' session' : ' sessions');\n\
+          : window.plural(u.sessions, 'session');\n\
       },\n\
 \n\
 \n\
@@ -47382,7 +47376,7 @@ function registerMapModel() {\n\
                   </div>\n\
                   <div x-show=\"modelTerm.axis\" class=\"flex flex-col gap-1.5\">\n\
                     <div class=\"flex items-center gap-2\">\n\
-                      <span class=\"text-sm text-base-content/60\" x-text=\"modelTerm.units.length + (modelTerm.units.length === 1 ? ' page or tab coded with it' : ' pages and tabs coded with it')\"></span>\n\
+                      <span class=\"text-sm text-base-content/60\" x-text=\"window.plural(modelTerm.units.length, 'page or tab coded with it', 'pages and tabs coded with it')\"></span>\n\
                       <button x-show=\"modelTerm.units.length && (modelTerm.axis in patPick)\" type=\"button\" class=\"btn btn-ghost btn-xs\" @click=\"modelShowUnits()\">Show on the Pages tab <i class=\"ph ph-arrow-right\"></i></button>\n\
                     </div>\n\
                     <div class=\"flex flex-wrap gap-1.5\">\n\
@@ -48996,15 +48990,14 @@ function registerMapProjects() {\n\
 \n\
       workParts(row){\n\
         const at = tab => this.workAppUrl(row, row.kind === 'project' ? 'project' : 'landing', tab);\n\
-        const some = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');\n\
         return [\n\
-          row.projects && { k: 'projects', n: some(row.projects, 'project'), icon: 'ph-folder-simple' },\n\
+          row.projects && { k: 'projects', n: window.plural(row.projects, 'project'), icon: 'ph-folder-simple' },\n\
           row.landing && { k: 'app', n: 'App', icon: 'ph-app-window', href: at('app') },\n\
           row.inbox && { k: 'inbox', n: 'Inbox', icon: 'ph-tray', out: true,\n\
             href: window.RepoAddress.github.tree(row.repo, row.ref || 'main', row.inbox) },\n\
           row.outpost && { k: 'outpost', n: 'PowerShell outpost', icon: 'ph-terminal-window', href: at('outpost') },\n\
-          row.probes && { k: 'probes', n: some(row.probes, 'probe'), icon: 'ph-magnifying-glass', kind: 'probe' },\n\
-          row.explorations && { k: 'explorations', n: some(row.explorations, 'exploration'), icon: 'ph-compass', kind: 'exploration' },\n\
+          row.probes && { k: 'probes', n: window.plural(row.probes, 'probe'), icon: 'ph-magnifying-glass', kind: 'probe' },\n\
+          row.explorations && { k: 'explorations', n: window.plural(row.explorations, 'exploration'), icon: 'ph-compass', kind: 'exploration' },\n\
         ].filter(Boolean);\n\
       },\n\
       workIconSrc(row){\n\
@@ -50789,11 +50782,11 @@ function registerMapRegistries() {\n\
       },\n\
       registryFacts(reg){\n\
         const n = reg.decls.length;\n\
-        return [n + (n === 1 ? ' property' : ' properties'),\n\
+        return [window.plural(n, 'property', 'properties'),\n\
           reg.nValue && reg.nValue + ' required', reg.nCounted && reg.nCounted + ' counted',\n\
           reg.nClosed && reg.nClosed + ' closed domain', reg.nComputed && reg.nComputed + ' computed'].filter(Boolean).join(' · ');\n\
       },\n\
-      rowCount(n){ return n.toLocaleString() + (n === 1 ? ' row' : ' rows'); },\n\
+      rowCount(n){ return window.plural(n, 'row'); },\n\
       tablePeek(t){ return window.SourcePeek?.addr(t.repo, t.ref, t.path) || null; },\n\
 \n\
  \n\
@@ -52498,7 +52491,7 @@ function registerMapSkills() {\n\
           + ' recorded sessions. Counts the Skill tool call, so a skill whose file was '\n\
           + 'merely opened does not appear here and one that fired does.';\n\
         return 'Invoked in ' + u.sessions + ' of the latest ' + this.docReadsSessions\n\
-          + ' recorded sessions (' + u.count + (u.count === 1 ? ' call' : ' calls')\n\
+          + ' recorded sessions (' + window.plural(u.count, 'call')\n\
           + '), last ' + (u.last || '').slice(0, 10)\n\
           + '. Counts the Skill tool call, not a read of the file: a skill is loaded by the '\n\
           + 'harness on invocation and never passes through a file tool. A plugin skill and '\n\
@@ -53002,7 +52995,7 @@ function registerMapSkills() {\n\
       },\n\
       get skillStep(){ return String(window.__app?.mapCtx?.step || ''); },\n\
       skillProcessSvg(flow, width, sel){\n\
-        const files = n => n + (n === 1 ? ' file' : ' files') + ' linked from this step';\n\
+        const files = n => window.plural(n, 'file') + ' linked from this step';\n\
         const nodes = flow.steps.map((st, i) => ({ key: st.id, title: (i + 1) + ' ' + st.label, tone: 'plain', tip: st.gloss || st.label,\n\
           mark: st.artifacts?.length ? { n: st.artifacts.length, tip: files(st.artifacts.length) } : null }));\n\
         const c = window.Diagram.chain(nodes, { width, sel });\n\
@@ -54788,7 +54781,7 @@ function registerMapThemes() {\n\
     const THEME_RUN = 'fill-[color-mix(in_oklab,var(--color-primary)_70%,var(--color-base-100))]', THEME_SIM = 'fill-[color-mix(in_oklab,var(--color-base-content)_30%,var(--color-base-100))]';\n\
     const THEME_RUN_BAND = 'fill-[color-mix(in_oklab,var(--color-primary)_25%,var(--color-base-100))]', THEME_SIM_BAND = 'fill-[color-mix(in_oklab,var(--color-base-content)_12%,var(--color-base-100))]';\n\
     const themeKind = (tone, icon, text) => `<span class=\"inline-flex items-center gap-1\"><span class=\"inline-block size-3 rounded-sm ${tone}\"></span><i class=\"ph ${icon}\" aria-hidden=\"true\"></i>${text}</span>`;\n\
-    const themeWords = w => w.toLocaleString() + (w === 1 ? ' word' : ' words');\n\
+    const themeWords = w => window.plural(w, 'word');\n\
     const themeBars = (L, ribbons) => {\n\
       const max = Math.max(...L.files.map(f => L.len[f])), barH = 20, gap = ribbons ? 28 : 8;\n\
       const H = L.files.length * barH + (L.files.length - 1) * gap;\n\
@@ -56212,7 +56205,7 @@ function registerMapUnits() {\n\
           <section x-show=\"mapTab==='forms'\">\n\
             ${mapToolbar(`<div x-show=\"formRows.length\" class=\"flex items-center gap-3 min-w-0 w-full\">\n\
                     <span class=\"inline-flex items-baseline gap-1.5 min-w-0 truncate\">${tally('form', 'formTally.forms', 'formRowsAll.length').replace('max-sm:sr-only', '')}<span class=\"text-sm text-base-content/50 tabular-nums truncate\"\n\
-                          x-text=\"'· ' + formTally.pages + (formTally.pages === 1 ? ' page' : ' pages')\"></span></span>\n\
+                          x-text=\"'· ' + window.plural(formTally.pages, 'page')\"></span></span>\n\
                     <div class=\"ml-auto\">${shotSwitch}\n\
                     </div>\n\
                   </div>`)}\n\
@@ -58392,7 +58385,7 @@ function registerMapZoning() {\n\
                         <div class=\"flex flex-col py-1 min-w-0\">\n\
                           <template x-for=\"k in d.kinds\" :key=\"k.key\">\n\
                             <button type=\"button\" :data-zone-kind=\"k.key\" @click=\"zoneOpen(z, k)\"\n\
-                                    :aria-label=\"k.label + ', ' + k.n + ' file' + (k.n === 1 ? '' : 's') + (k.of !== k.n ? ' of ' + k.of : '')\"\n\
+                                    :aria-label=\"k.label + ', ' + window.plural(k.n, 'file') + (k.of !== k.n ? ' of ' + k.of : '')\"\n\
                                     class=\"flex items-center gap-2 px-2 py-0.5 text-left cursor-pointer hover:text-primary min-w-0\">\n\
                               <i class=\"ph shrink-0\" :class=\"[k.icon, k.hue]\" aria-hidden=\"true\"></i>\n\
                               <span class=\"min-w-0 truncate\" x-text=\"k.label\"></span>\n\
@@ -58536,7 +58529,7 @@ function registerMapZoning() {\n\
         const esc = window.esc, zones = this.zoneLots, HD = 40, GAP = 8, at = k => zones.find(z => z.key === k);\n\
         const left = at('stream'), right = ['garden', 'generated'].map(at).filter(Boolean), rest = zones.filter(z => z !== left && !right.includes(z));\n\
         if (!left || !right.length) return '';\n\
-        const num = n => n.toLocaleString(), files = n => num(n) + (n === 1 ? ' file' : ' files');\n\
+        const num = n => n.toLocaleString(), files = n => window.plural(n, 'file');\n\
         const shown = this.zoneShown, marks = {};\n\
         const mark = repo => marks[repo] ??= this.zoneRepoMark(repo);\n\
         const draw = ({ w: W, h: H, cls }) => {\n\
@@ -58581,7 +58574,7 @@ function registerMapZoning() {\n\
         if (!l) return;\n\
         this.zonePick = z.key;\n\
         this.showNodeTip(el, { key, title: l.label, icon: z.icon, go: 'Open its files',\n\
-          lines: [l.repo + ' · ' + l.weight.toLocaleString() + (l.weight === 1 ? ' file' : ' files'), z.label + ': ' + z.rule, l.reason].filter(Boolean),\n\
+          lines: [l.repo + ' · ' + window.plural(l.weight, 'file'), z.label + ': ' + z.rule, l.reason].filter(Boolean),\n\
           run: () => this.zoneOpen(z, l) });\n\
       },\n\
  \n\
@@ -59983,7 +59976,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       skillUses: null,\n\
 \n\
 \n\
-      plural(n, noun, many = noun + 's'){ return n + ' ' + (n === 1 ? noun : many); },\n\
+      plural(n, noun, many){ return window.plural(n, noun, many); },\n\
 \n\
 \n\
 \n\
@@ -60333,9 +60326,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           <section data-part=\"edits\" data-at=\"edits\">\n\
             <div class=\"mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-base-content/60\">\n\
               <span class=\"font-semibold uppercase tracking-wide\">Edits</span>\n\
-              <span class=\"inline-flex items-center gap-0.5 tabular-nums\" data-part=\"docs-count\" :data-title-tip=\"held.length + (held.length === 1 ? ' document' : ' documents')\">\n\
+              <span class=\"inline-flex items-center gap-0.5 tabular-nums\" data-part=\"docs-count\" :data-title-tip=\"window.plural(held.length, 'document')\">\n\
                 <i class=\"ph ph-file-text text-base\" role=\"img\" aria-label=\"Documents\"></i><span x-text=\"held.length\"></span></span>\n\
-              <span class=\"inline-flex items-center gap-0.5 tabular-nums\" data-part=\"edits-count\" :data-title-tip=\"totals.n + (totals.n === 1 ? ' held edit' : ' held edits') + ' in this matter'\">\n\
+              <span class=\"inline-flex items-center gap-0.5 tabular-nums\" data-part=\"edits-count\" :data-title-tip=\"window.plural(totals.n, 'held edit') + ' in this matter'\">\n\
                 <i class=\"ph ph-git-diff text-base\" role=\"img\" aria-label=\"Edits\"></i><span x-text=\"totals.n\"></span></span>\n\
               <span class=\"font-mono text-sm font-semibold tabular-nums\" data-part=\"totals\" data-title-tip=\"Words removed, added and net across the matter's edits\">\n\
                 <span class=\"text-error\" x-text=\"'−' + totals.removed\"></span>\n\
@@ -60360,7 +60353,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
                       <span x-text=\"signed(d.net)\"></span>\n\
                     </span>\n\
                   </div>\n\
-                  <div x-show=\"d.others\" class=\"text-xs text-base-content/50 break-words\" x-text=\"d.others + ' more ' + (d.others === 1 ? 'edit' : 'edits') + ' of this release under other matters'\"></div>\n\
+                  <div x-show=\"d.others\" class=\"text-xs text-base-content/50 break-words\" x-text=\"window.plural(d.others, 'more edit') + ' of this release under other matters'\"></div>\n\
                   <ol class=\"mt-2 flex flex-col gap-2\">\n\
                     <template x-for=\"e in d.edits\" :key=\"e.edit\">\n\
                       <li class=\"border-l-2 border-base-300 pl-3\" data-part=\"edit\">\n\
@@ -60414,7 +60407,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
               <template x-if=\"approvable.length\">\n\
                 <button type=\"button\" class=\"btn btn-sm\" :class=\"armed ? 'btn-warning' : 'btn-primary'\" :disabled=\"busy || !token\" @click=\"approve()\" data-matter-approve>\n\
                   <i class=\"ph\" :class=\"busy ? 'ph-circle-notch animate-spin' : armed ? 'ph-warning' : 'ph-check'\"></i>\n\
-                  <span x-text=\"busy ? 'Approving ' + (at + 1) + '/' + approvable.length : armed ? 'Confirm' : 'Approve ' + approvable.reduce((n, d) => n + pending(d).length, 0) + (approvable.reduce((n, d) => n + pending(d).length, 0) === 1 ? ' edit' : ' edits')\"></span>\n\
+                  <span x-text=\"busy ? 'Approving ' + (at + 1) + '/' + approvable.length : armed ? 'Confirm' : 'Approve ' + window.plural(approvable.reduce((n, d) => n + pending(d).length, 0), 'edit')\"></span>\n\
                 </button>\n\
               </template>\n\
               <span x-show=\"approvable.length && !token\" class=\"text-sm text-base-content/60\">Save a GitHub token to approve.</span>\n\
@@ -60679,7 +60672,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             ...(decisions ? { decisions } : {}), note: 'Approved ' + this.noun + ' ' + this.m.id });\n\
           done.push(d.r.id);\n\
         }\n\
-        this.sent = 'Approved in ' + done.length + (this.n ? (done.length === 1 ? ' document' : ' documents') : done.length === 1 ? ' release' : ' releases');\n\
+        this.sent = 'Approved in ' + window.plural(done.length, this.n ? 'document' : 'release');\n\
       } catch (e) {\n\
         this.sendErr = 'Not approved' + (done.length ? ' past ' + done.join(', ') : '') + ': ' + (e?.message || e);\n\
       }\n\
@@ -61715,7 +61708,7 @@ document.addEventListener('alpine:init', () => {\n\
               <i class=\"ph ph-file-code text-lg text-base-content/60 shrink-0\"></i>\n\
               <span class=\"min-w-0 flex flex-col leading-tight\">\n\
                 <span class=\"font-mono text-sm truncate\" x-text=\"item?.name || ''\"></span>\n\
-                <span class=\"text-xs text-base-content/60 truncate\" x-text=\"[saveState, lineCount ? lineCount + (lineCount === 1 ? ' line' : ' lines') : ''].filter(Boolean).join(' · ')\"></span>\n\
+                <span class=\"text-xs text-base-content/60 truncate\" x-text=\"[saveState, lineCount ? window.plural(lineCount, 'line') : ''].filter(Boolean).join(' · ')\"></span>\n\
               </span>\n\
             </div>\n\
             <div x-show=\"!outerTabs\" class=\"min-w-0 overflow-x-auto shrink\">\n\
@@ -62310,7 +62303,7 @@ document.addEventListener('alpine:init', function () {\n\
           <div x-show=\"draftList.length || published\" x-cloak class=\"rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 flex flex-col gap-2\" data-publish>\n\
             <div class=\"flex flex-wrap items-center gap-2 text-base\">\n\
               <i class=\"ph ph-pencil-simple-line text-warning\"></i>\n\
-              <span x-text=\"draftList.length + (draftList.length === 1 ? ' browser draft' : ' browser drafts')\"></span>\n\
+              <span x-text=\"window.plural(draftList.length, 'browser draft')\"></span>\n\
               <template x-for=\"d in draftList\" :key=\"d.path\">\n\
                 <button @click=\"openFileDeck(d.path)\" class=\"link link-hover font-mono text-sm\" x-text=\"d.path.split('/').pop()\"></button>\n\
               </template>\n\
@@ -62388,7 +62381,7 @@ document.addEventListener('alpine:init', function () {\n\
                   </template>\n\
                   <p x-show=\"match?.files.length > 6\" class=\"px-3 py-2 text-sm text-base-content/70\" x-text=\"'+' + (match?.files.length - 6) + ' more'\"></p>\n\
                   <p x-show=\"match?.unread\" class=\"px-3 py-2 text-sm\" data-match-unread><i class=\"ph ph-warning text-warning mr-1\"></i><span\n\
-                     x-text=\"match?.unread + (match?.unread === 1 ? ' file' : ' files') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></span></p>\n\
+                     x-text=\"window.plural(match?.unread, 'file') + ' could not be read, so a match in ' + (match?.unread === 1 ? 'it' : 'them') + ' would not show'\"></span></p>\n\
                   <div x-show=\"matchNew.length\" class=\"px-3 py-2 text-sm text-base-content/70 break-words\" data-match-new\n\
                        x-text=\"'Not found in any file: ' + matchNew.map(u => u.name).join(', ')\"></div>\n\
                   <p x-show=\"match && !match.files.length\" class=\"px-3 py-2 text-base\">No file holds code like this.</p>\n\
@@ -62771,7 +62764,7 @@ ${DIFF_ROWS}\n\
                         <i class=\"ph ph-file-code text-lg text-base-content/60 shrink-0\"></i>\n\
                         <span class=\"min-w-0 flex flex-col leading-tight\">\n\
                           <span class=\"font-mono text-sm truncate\" x-text=\"item.name\"></span>\n\
-                          <span class=\"text-xs text-base-content/60 truncate\" x-text=\"(earlier?.label || '') + ' · ' + adoptedLines.length + (adoptedLines.length === 1 ? ' line' : ' lines')\"></span></span>\n\
+                          <span class=\"text-xs text-base-content/60 truncate\" x-text=\"(earlier?.label || '') + ' · ' + window.plural(adoptedLines.length, 'line')\"></span></span>\n\
                       </div>\n\
                       <div class=\"h-[min(36rem,70vh)] @3xl:h-auto @3xl:grow overflow-auto font-mono text-sm leading-6 py-1\" data-adopted-text>\n\
                         <template x-for=\"(l, i) in adoptedLines\" :key=\"i\">\n\
@@ -62909,7 +62902,7 @@ ${DIFF_ROWS}\n\
                         <span x-show=\"resBusy\" class=\"inline-flex items-center gap-1.5 text-xs font-normal\">\n\
                           <span class=\"loading loading-dots loading-xs\"></span>\n\
                           <span class=\"tabular-nums\" x-text=\"'reading callers ' + resProgress.done + '/' + resProgress.total\"></span></span>\n\
-                        <span x-show=\"!resBusy && resUnread\" class=\"text-xs font-normal text-warning\" x-text=\"resUnread + (resUnread === 1 ? ' file' : ' files') + ' unread; their calls are not counted'\"></span>\n\
+                        <span x-show=\"!resBusy && resUnread\" class=\"text-xs font-normal text-warning\" x-text=\"window.plural(resUnread, 'file') + ' unread; their calls are not counted'\"></span>\n\
                       </div>\n\
                       <template x-for=\"g in resReachGroups\" :key=\"g.key\">\n\
                         <div class=\"flex flex-col\" :data-reach=\"g.key\">\n\
@@ -63160,19 +63153,19 @@ ${DIFF_ROWS}\n\
  \n\
  \n\
       get resFigure() {\n\
-        const r = this.res, n = (k, one, many) => k + ' ' + (k === 1 ? one : many);\n\
+        const r = this.res;\n\
         if (!r) return '';\n\
-        const parts = [n(r.files.length, 'file', 'files')];\n\
-        if (r.area === 'Modules' && this.resFunctionCount) parts.push(n(this.resFunctionCount, 'function', 'functions'));\n\
+        const parts = [window.plural(r.files.length, 'file', 'files')];\n\
+        if (r.area === 'Modules' && this.resFunctionCount) parts.push(window.plural(this.resFunctionCount, 'function', 'functions'));\n\
         if (r.area === 'Forms' && this.resForms.length) {\n\
-          parts.push(n(this.resForms.reduce((k, p) => k + p.wiring.controls.length, 0), 'control', 'controls'));\n\
-          if (this.resForms.some(p => p.controller)) parts.push(n(this.resForms.reduce((k, p) => k + p.wiring.handlers.length, 0), 'handler', 'handlers'));\n\
+          parts.push(window.plural(this.resForms.reduce((k, p) => k + p.wiring.controls.length, 0), 'control', 'controls'));\n\
+          if (this.resForms.some(p => p.controller)) parts.push(window.plural(this.resForms.reduce((k, p) => k + p.wiring.handlers.length, 0), 'handler', 'handlers'));\n\
         }\n\
         const shipped = r.files.filter(it => this.statusOf(it.path).short === STAGE.shipped.short);\n\
         if (shipped.length) {\n\
           const counted = shipped.every(it => this.adoption[it.path]);\n\
           const k = counted ? shipped.reduce((sum, it) => sum + this.adoption[it.path].pending, 0) : shipped.length;\n\
-          parts.push(n(k, counted ? 'change' : 'file', counted ? 'changes' : 'files') + ' to adopt');\n\
+          parts.push(window.plural(k, counted ? 'change' : 'file', counted ? 'changes' : 'files') + ' to adopt');\n\
         }\n\
         return parts.join(' · ');\n\
       },\n\
@@ -63280,7 +63273,7 @@ ${DIFF_ROWS}\n\
       get matchHead() {\n\
         const m = this.match;\n\
         if (!m) return '';\n\
-        return (m.name ? m.name + ': ' : 'Pasted code: ') + m.units.length + (m.units.length === 1 ? ' part' : ' parts');\n\
+        return (m.name ? m.name + ': ' : 'Pasted code: ') + window.plural(m.units.length, 'part');\n\
       },\n\
       get matchNew() { return (this.match?.units || []).filter(u => u.verdict === 'new'); },\n\
  \n\
@@ -63301,7 +63294,7 @@ ${DIFF_ROWS}\n\
       statusOf(path) {\n\
         const s = this.stateOf(path), base = STATUS[s.state] || STATUS.unknown, a = this.adoption[path];\n\
         if (!a || ['repo-only', 'differs', 'differs-changed'].includes(s.state)) return base;\n\
-        if (a.pending) return { ...STAGE.shipped, label: 'Shipped, ' + a.pending + (a.pending === 1 ? ' change' : ' changes') + ' pending' };\n\
+        if (a.pending) return { ...STAGE.shipped, label: 'Shipped, ' + window.plural(a.pending, 'change') + ' pending' };\n\
         if (a.adopted) return { ...STAGE.adopted, label: 'Adopted, every change recorded' };\n\
         return s.latest ? STATUS[s.latest.kind === 'verified' ? 'verified' : 'reported'] : STATUS.unknown;\n\
       },\n\
@@ -63738,7 +63731,7 @@ ${DIFF_ROWS}\n\
       },\n\
  \n\
       fileTip(path) { const it = this.itemAt(path); return it ? this.statusOf(path).label + ' · ' + this.destinationOfItem(it) : 'not in the repository'; },\n\
-      resourceTip(r) { return r ? r.files.length + (r.files.length === 1 ? ' file' : ' files') + (typeof r.installs === 'string' ? ' · ' + this.root + '\\\\' + r.installs.replace(/\\//g, '\\\\') : '') : ''; },\n\
+      resourceTip(r) { return r ? window.plural(r.files.length, 'file') + (typeof r.installs === 'string' ? ' · ' + this.root + '\\\\' + r.installs.replace(/\\//g, '\\\\') : '') : ''; },\n\
       paramsTip(f) { return f.params?.length ? f.params.join(', ') : 'no parameters'; },\n\
       callLead(o) { const c = o.calls[0]; return this.baseName(c.path) + ', line ' + c.line + (o.calls.length > 1 ? ', and ' + (o.calls.length - 1) + ' more' : ''); },\n\
       neighbourLead(n) { return n.resource ? n.label + (n.area === 'Forms' ? ' form' : ' module') : this.itemAt(n.files[0])?.rel || n.files[0]; },\n\
@@ -63916,8 +63909,8 @@ ${DIFF_ROWS}\n\
  \n\
         if (bomless) {\n\
           const n = (text.match(/[^\\x00-\\x7f]/g) || []).length;\n\
-          notes.push('Saved without a byte order mark: Windows PowerShell 5.1 will read its ' + n\n\
-            + (n === 1 ? ' non-ASCII character' : ' non-ASCII characters') + ' as Windows-1252. Save it from the ISE, or as UTF-8 with BOM.');\n\
+          notes.push('Saved without a byte order mark: Windows PowerShell 5.1 will read its '\n\
+            + window.plural(n, 'non-ASCII character') + ' as Windows-1252. Save it from the ISE, or as UTF-8 with BOM.');\n\
         }\n\
         if (!same && st?.kind === 'xaml') {\n\
           if (st.controls.added.length) notes.push('Named controls only in this copy: ' + names(st.controls.added));\n\
@@ -63941,13 +63934,13 @@ ${DIFF_ROWS}\n\
             if (known) against = 'Earlier: ' + this.earlier.label + ' · update (' + short(this.revision) + ')';\n\
             const count = (...keys) => list.filter(r => keys.includes(r.status)).length;\n\
             const changes = count('updated', 'behind', 'removed', 'new'), has = count('updated'), own = count('local', 'extra', 'missing', 'differs');\n\
-            const own_ = n => n + (n === 1 ? ' change' : ' changes');\n\
-            if (fragment) title = lead + 'holds ' + v.present + ' of the ' + v.total + (v.total === 1 ? ' part' : ' parts') + ' of ' + item.name + '. Only those are compared.';\n\
+            const own_ = n => window.plural(n, 'change');\n\
+            if (fragment) title = lead + 'holds ' + v.present + ' of the ' + window.plural(v.total, 'part') + ' of ' + item.name + '. Only those are compared.';\n\
             else if (known && changes) {\n\
               if (!has && !own) title = lead + 'is the earlier version: none of GitHub\\'s ' + (changes === 1 ? 'change is' : changes + ' changes are') + ' in it.';\n\
-              else title = lead + 'has ' + has + ' of GitHub\\'s ' + changes + (changes === 1 ? ' change' : ' changes')\n\
+              else title = lead + 'has ' + has + ' of GitHub\\'s ' + window.plural(changes, 'change')\n\
                 + (own ? ', and ' + own_(own) + ' of its own.' : '.');\n\
-            } else if (own) title = lead + 'differs from GitHub in ' + own + (own === 1 ? ' part.' : ' parts.');\n\
+            } else if (own) title = lead + 'differs from GitHub in ' + window.plural(own, 'part') + '.';\n\
           } else {\n\
 \n\
             rows = this.copyRows([\n\
@@ -63956,7 +63949,7 @@ ${DIFF_ROWS}\n\
               ...st.added.map(f => ({ key: 'f:' + f.name, name: f.name, status: 'extra' })),\n\
               ...(st.outsideChanged ? [{ key: 'outside', name: 'Lines outside functions', status: 'differs' }] : []),\n\
             ]);\n\
-            if (st.unchanged) notes.push(st.unchanged + (st.unchanged === 1 ? ' other function is' : ' other functions are') + ' the same as GitHub.');\n\
+            if (st.unchanged) notes.push(window.plural(st.unchanged, 'other function is', 'other functions are') + ' the same as GitHub.');\n\
           }\n\
           for (const d of st.newProblems.slice(0, 3)) notes.push('New 5.1 problem at line ' + d.line + ': ' + d.message);\n\
           if (st.newProblems.length > 3) notes.push('+' + (st.newProblems.length - 3) + ' more new 5.1 problems');\n\
@@ -64599,7 +64592,7 @@ ${DIFF_ROWS}\n\
 \n\
             <section x-show=\"doc.findings\" class=\"min-w-0\" data-at=\"findings\">\n\
               <h2 class=\"text-lg font-semibold mb-2 flex items-baseline gap-2\">\n\
-                Findings<span x-show=\"doc.steps.length\" class=\"text-sm font-normal text-base-content/60 tabular-nums\" x-text=\"doc.steps.length + (doc.steps.length === 1 ? ' step' : ' steps')\"></span>\n\
+                Findings<span x-show=\"doc.steps.length\" class=\"text-sm font-normal text-base-content/60 tabular-nums\" x-text=\"window.plural(doc.steps.length, 'step')\"></span>\n\
               </h2>\n\
               <div x-show=\"doc.findingsLead && doc.steps.length\" :class=\"mdClass\" class=\"mb-4\" x-html=\"md(doc.findingsLead)\"></div>\n\
               <ol x-show=\"doc.steps.length\" class=\"flex flex-col\">\n\
@@ -65872,7 +65865,7 @@ document.addEventListener('alpine:init', function() {\n\
                                       </template>\n\
                                     </ul>\n\
                                     <p x-show=\"breakdownOf(p, pn).rest.groups\" class=\"text-xs tabular-nums text-base-content/50\"\n\
-                                       x-text=\"'and ' + breakdownOf(p, pn).rest.n.toLocaleString() + ' in ' + plural(breakdownOf(p, pn).rest.groups, 'more group')\"></p>\n\
+                                       x-text=\"'and ' + breakdownOf(p, pn).rest.n.toLocaleString() + ' in ' + window.plural(breakdownOf(p, pn).rest.groups, 'more group')\"></p>\n\
                                   </div>\n\
                                 </template>\n\
 \n\
@@ -66240,7 +66233,7 @@ document.addEventListener('alpine:init', function() {\n\
                             <div class=\"flex flex-wrap items-center gap-x-2 text-xs leading-4 text-base-content/50\">\n\
                               <span x-show=\"sectionOf(p, n)\" x-text=\"'§ ' + sectionOf(p, n)\"></span>\n\
                               <span x-text=\"n.author\"></span><span class=\"tabular-nums\" x-text=\"n.day\"></span>\n\
-                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"n.count + (n.count === 1 ? ' reply' : ' replies')\"></span>\n\
+                              <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"window.plural(n.count, 'reply', 'replies')\"></span>\n\
                             </div>\n\
                           </li>\n\
                         </template>\n\
@@ -66719,7 +66712,7 @@ ${sessionSearchResults}\n\
                         <span class=\"text-xs tabular-nums text-base-content/50 pt-1\" x-text=\"n.day.slice(5)\"></span>\n\
                         <div class=\"min-w-0\">\n\
                           <div class=\"flex items-center gap-1 text-xs text-base-content/50\"><i class=\"ph\" :class=\"voiceOf(n.author)\"></i><span class=\"font-mono\" x-text=\"n.author\"></span>\n\
-                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + n.count + (n.count === 1 ? ' reply' : ' replies')\"></span>\n\
+                            <span x-show=\"n.count\" class=\"tabular-nums\" x-text=\"'· ' + window.plural(n.count, 'reply', 'replies')\"></span>\n\
                             <button type=\"button\" @click=\"opened[n.id] = !opened[n.id]\" :aria-expanded=\"String(!!opened[n.id])\" aria-label=\"Whole note\"\n\
                                     class=\"ml-auto size-6 grid place-items-center rounded-md text-sm hover:text-primary hover:bg-base-200\" data-talk-run-open>\n\
                               <i class=\"ph\" :class=\"opened[n.id] ? 'ph-caret-up' : 'ph-caret-down'\"></i></button></div>\n\
@@ -66900,7 +66893,6 @@ ${sessionSearchResults}\n\
         void window.__app?._authState;\n\
         return !!window.__app?.hasToken?.();\n\
       },\n\
-      plural(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
       agoOf(iso){ return window.GH?.ago?.(iso) || ''; },\n\
       ghAt(repo, ref){ return new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo, ref }); },\n\
 \n\
@@ -67120,8 +67112,8 @@ ${sessionSearchResults}\n\
         if (!this.sf.ran || !this.hasToken()) return '';\n\
         const { named, finds, hits } = this.sf;\n\
         if (!named.length && !finds.length && !hits.length) return this.sf.err ? 'Nothing found in what was read' : 'Nothing found';\n\
-        return [hits.length && this.plural(hits.length, 'session'), finds.length && this.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
-          || this.plural(named.length, 'session');\n\
+        return [hits.length && window.plural(hits.length, 'session'), finds.length && window.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
+          || window.plural(named.length, 'session');\n\
       },\n\
 \n\
       sfMark(text){\n\
@@ -67481,7 +67473,7 @@ ${sessionSearchResults}\n\
         const span = dayWords(first) + ' → ' + (t.getMonth() === first.getMonth() ? t.getDate() : dayWords(t));\n\
         const days = g ? g.days : Array.from({ length: 7 * PROGRAM_HEAT_WEEKS }, (_, i) => ({ day: 'x' + i, n: 0, commits: [] }));\n\
         return { state, days, count: g ? g.count : null,\n\
-          tip: span + ' · ' + (g ? this.plural(g.count, 'commit') : state === 'loading' ? 'reading' : 'not read') };\n\
+          tip: span + ' · ' + (g ? window.plural(g.count, 'commit') : state === 'loading' ? 'reading' : 'not read') };\n\
       },\n\
 \n\
 \n\
@@ -67498,7 +67490,7 @@ ${sessionSearchResults}\n\
         this.toggleChartTip('d:' + a.key + ':' + d.day, el, this.dayTip(d));\n\
       },\n\
       dayTip(d){\n\
-        return { title: this.dayLabel(d.day), sub: this.plural(d.n, 'commit'), rows: d.commits.map(c => ({ label: c.subject, n: c.short })) };\n\
+        return { title: this.dayLabel(d.day), sub: window.plural(d.n, 'commit'), rows: d.commits.map(c => ({ label: c.subject, n: c.short })) };\n\
       },\n\
 \n\
  \n\
@@ -67841,7 +67833,7 @@ ${sessionSearchResults}\n\
 \n\
       railTip(p){\n\
         const t = new Date(), first = window.Programs.heatStart(t.getTime(), PROGRAM_HEAT_WEEKS);\n\
-        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + this.plural(this.railOf(p).count, 'commit');\n\
+        return dayWords(first) + ' → ' + dayWords(t) + ' · ' + window.plural(this.railOf(p).count, 'commit');\n\
       },\n\
       dayLabel(day){ return dayWords(day, { weekday: 'short' }); },\n\
       pathName(path){ return path ? docName(path) : ''; },\n\
@@ -69519,7 +69511,7 @@ document.addEventListener('alpine:init', function () {\n\
           items.sort((a, b) => a.rank - b.rank);\n\
           const listRow = (l) => ({\n\
             key: 'l:' + l.repo + ':' + l.path, icon: 'ph-' + l.icon, label: l.title,\n\
-            sub: l.items.length.toLocaleString() + (l.items.length === 1 ? ' item' : ' items'),\n\
+            sub: window.plural(l.items.length, 'item'),\n\
             kind: 'list', tab: listTab(l),\n\
           });\n\
           const itemRow = ({ l, it, text }) => ({\n\
@@ -69767,7 +69759,7 @@ document.addEventListener('alpine:init', function () {\n\
           } else {\n\
             sec('sessions', 'Sessions', [\n\
               { key: 'sess:head', icon: 'ph-x-circle', kind: 'clear',\n\
-                label: slot.hits.length + ' session ' + (slot.hits.length === 1 ? 'hit' : 'hits'),\n\
+                label: window.plural(slot.hits.length, 'session hit'),\n\
                 sub: 'clear' },\n\
               ...slot.hits.map(h => sessionRow(h, slot.q)),\n\
               ...this.leftRow('sess:left', slot.note, slot.noteTip),\n\
@@ -72406,7 +72398,7 @@ document.addEventListener('alpine:init', function() {\n\
                                   class=\"badge badge-sm gap-1 cursor-pointer transition-colors\"\n\
                                   :class=\"skillsForked(e).length ? 'badge-warning' : 'badge-outline hover:bg-sky-100 hover:text-primary'\"\n\
                                   :data-title-tip=\"skillsTitle(e)\" data-part=\"actions\">\n\
-                            <i class=\"ph ph-sparkle text-xs\"></i><span x-text=\"skillsOf(e).length + (skillsOf(e).length === 1 ? ' skill' : ' skills')\"></span>\n\
+                            <i class=\"ph ph-sparkle text-xs\"></i><span x-text=\"window.plural(skillsOf(e).length, 'skill')\"></span>\n\
                           </button>\n\
                           <button x-show=\"scopeOf(e)\" @click.stop=\"toggleScope(e, $el)\" data-scope-tip :aria-expanded=\"scopeTip?.repo === e.repo\"\n\
                                   class=\"badge badge-sm badge-ghost gap-1 cursor-pointer hover:bg-sky-100 hover:text-primary transition-colors\"\n\
@@ -72468,7 +72460,7 @@ document.addEventListener('alpine:init', function() {\n\
                                   @click=\"openRepoFindings(e.repo)\"\n\
                                   class=\"badge badge-sm badge-primary badge-soft gap-1 cursor-pointer\"\n\
                                   :data-title-tip=\"cardFindings(e.repo) + ' open tending findings touch this repo'\" data-part=\"links\">\n\
-                            <i class=\"ph ph-plant text-base\"></i><span x-text=\"cardFindings(e.repo) + (cardFindings(e.repo) === 1 ? ' finding' : ' findings')\"></span>\n\
+                            <i class=\"ph ph-plant text-base\"></i><span x-text=\"window.plural(cardFindings(e.repo), 'finding')\"></span>\n\
                           </button>\n\
 \n\
 \n\
@@ -72493,7 +72485,7 @@ document.addEventListener('alpine:init', function() {\n\
                           <a x-show=\"cardActivity(e.repo)?.counts?.openPRs\" :href=\"window.RepoAddress.github.repo(e.repo, 'pulls')\" target=\"_blank\" rel=\"noopener\"\n\
                                 class=\"badge badge-sm badge-ghost gap-1 text-primary hover:bg-sky-100 transition-colors\"\n\
                                 data-title-tip=\"Open pull requests on GitHub\" data-part=\"links\">\n\
-                            <i class=\"ph ph-git-pull-request text-base\"></i><span x-text=\"cardActivity(e.repo)?.counts?.openPRs + (cardActivity(e.repo)?.counts?.openPRs === 1 ? ' open PR' : ' open PRs')\"></span><i class=\"ph ph-arrow-square-out\"></i>\n\
+                            <i class=\"ph ph-git-pull-request text-base\"></i><span x-text=\"window.plural(cardActivity(e.repo)?.counts?.openPRs, 'open PR')\"></span><i class=\"ph ph-arrow-square-out\"></i>\n\
                           </a>\n\
 \n\
 \n\
@@ -73107,7 +73099,7 @@ document.addEventListener('alpine:init', function() {\n\
       skillsTitle(e){\n\
         const all = this.skillsOf(e), forked = this.skillsForked(e);\n\
         if (!all.length) return '';\n\
-        const head = all.length + (all.length === 1 ? ' skill' : ' skills') +\n\
+        const head = window.plural(all.length, 'skill') +\n\
           ' committed in this repo, which the plugin does not ship';\n\
         const names = all.map(s => s.origin === 'forked' ? s.name + ' (forked)' : s.name).join(', ');\n\
         return head + (forked.length ? '; ' + forked.length + ' a fork of a hub skill' : '') + '. ' + names;\n\
@@ -73849,7 +73841,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <span class=\"font-mono font-semibold tabular-nums\" x-text=\"scopeRows.length\"></span>\n\
                   <span class=\"text-sm text-base-content/70\">checked out</span>\n\
                   <span x-show=\"scopePushed\" class=\"text-sm text-base-content/45\"\n\
-                        x-text=\"scopePushed + (scopePushed === 1 ? ' branch pushed' : ' branches pushed')\"></span>\n\
+                        x-text=\"window.plural(scopePushed, 'branch pushed', 'branches pushed')\"></span>\n\
                 </div>\n\
                 <div class=\"flex flex-col py-1\">\n\
                   <template x-for=\"g in scopeRows\" :key=\"g.name\">\n\
@@ -73876,7 +73868,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                           <button type=\"button\" x-show=\"b.files\" @click=\"openBranchAt(b, 'files')\" data-branch-files\n\
                                   class=\"shrink-0 inline-flex items-center gap-1 rounded px-1 font-mono text-base-content/60 hover:bg-base-200 hover:text-primary\"\n\
-                                  :aria-label=\"b.files + (b.files === 1 ? ' file changed' : ' files changed')\">\n\
+                                  :aria-label=\"window.plural(b.files, 'file changed', 'files changed')\">\n\
                             <i class=\"ph ph-file\"></i><span x-text=\"b.files\"></span></button>\n\
                           <a x-show=\"b.pr\" :href=\"b.prUrl\" target=\"_blank\" rel=\"noopener\"\n\
                              class=\"shrink-0 rounded-full border px-2 font-mono leading-5 hover:underline\"\n\
@@ -73905,7 +73897,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <span class=\"shrink-0 whitespace-nowrap font-mono font-semibold tabular-nums\" x-text=\"timeFacts.span || '–'\"></span>\n\
                   <span class=\"grow\"></span>\n\
                   <span x-show=\"timeFacts.turns\" class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
-                        x-text=\"plural(timeFacts.turns, 'turn')\"></span>\n\
+                        x-text=\"window.plural(timeFacts.turns, 'turn')\"></span>\n\
                 </div>\n\
                 <dl class=\"grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
                   <dt class=\"text-base-content/50\">Started</dt>\n\
@@ -73914,7 +73906,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <dd x-show=\"timeFacts.ended\"><span x-text=\"timeFacts.ended\"></span>\n\
                     <span x-show=\"timeFacts.endedAgo\" class=\"text-base-content/45\" x-text=\"'· ' + timeFacts.endedAgo\"></span></dd>\n\
                   <dt x-show=\"timeFacts.days\" class=\"text-base-content/50\">Active on</dt>\n\
-                  <dd x-show=\"timeFacts.days\" x-text=\"plural(timeFacts.days, 'day')\"></dd>\n\
+                  <dd x-show=\"timeFacts.days\" x-text=\"window.plural(timeFacts.days, 'day')\"></dd>\n\
                 </dl>\n\
               </div>\n\
             </template>\n\
@@ -73959,7 +73951,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                   <div x-show=\"usage.totals.reloads\" class=\"flex items-baseline gap-2 px-3 py-1\"\n\
                        data-title-tip=\"A step after more than an hour idle writes the whole context to the cache again\">\n\
-                    <span class=\"min-w-0 flex-1 text-base-content/85\" x-text=\"plural(usage.totals.reloads, 'idle re-load')\"></span>\n\
+                    <span class=\"min-w-0 flex-1 text-base-content/85\" x-text=\"window.plural(usage.totals.reloads, 'idle re-load')\"></span>\n\
                     <span class=\"shrink-0 font-mono tabular-nums text-base-content/55\" x-text=\"money(usage.totals.reload)\"></span>\n\
                   </div>\n\
                   <div x-show=\"usage.totals.unpriced.length\" class=\"px-3 py-1 text-warning\"\n\
@@ -74063,7 +74055,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
               <button @click=\"openDeck()\" :disabled=\"deckOpening || !record\" data-at=\"cards\"\n\
                       class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
-                      :data-title-tip=\"cards ? 'Read ' + plural(cards, 'card') + ' one at a time'\n\
+                      :data-title-tip=\"cards ? 'Read ' + window.plural(cards, 'card') + ' one at a time'\n\
                                     : 'Read cards one at a time'\">\n\
                 <span x-show=\"deckOpening || (loading && !record)\" class=\"loading loading-spinner loading-xs\"></span>\n\
                 <i x-show=\"!deckOpening && !(loading && !record)\"\n\
@@ -74359,9 +74351,9 @@ document.addEventListener('alpine:init', function() {\n\
                       class=\"-my-0.5 inline-flex items-center gap-1 rounded px-0.5 transition-colors hover:text-primary\"\n\
                       :aria-label=\"money(usage.totals.modelled) + ' main conversation: cost per prompt'\">\n\
                 <i class=\"ph ph-coins text-base leading-none opacity-70\"></i><span x-text=\"money(usage.totals.modelled)\"></span></button>\n\
-              <span x-text=\"plural(usage.prompts.length, 'prompt')\"></span>\n\
+              <span x-text=\"window.plural(usage.prompts.length, 'prompt')\"></span>\n\
               <span x-text=\"'context peak ' + tok(costPeak)\"></span>\n\
-              <span x-show=\"usage.compactions.length\" x-text=\"plural(usage.compactions.length, 'compaction')\"></span>\n\
+              <span x-show=\"usage.compactions.length\" x-text=\"window.plural(usage.compactions.length, 'compaction')\"></span>\n\
             </div>\n\
             </template>\n\
             <div data-cost-chart data-diagram=\"brief-cost-sparkline\" class=\"w-full min-w-0 text-base-content\"\n\
@@ -74444,7 +74436,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
                class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
             <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + plural(findResult.total, 'passage') + ' · ' + plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
+              <span x-text=\"findResult.hits.length ? window.plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + window.plural(findResult.total, 'passage') + ' · ' + window.plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
               <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
                     x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
             </div>\n\
@@ -74482,7 +74474,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                 </template>\n\
                 <button type=\"button\" x-show=\"hit.total > hit.passages.length\" @click=\"findAt = hitIndex; openDeck(hit.card)\"\n\
-                        class=\"btn btn-sm btn-ghost mx-2 mt-1\" x-text=\"'Read ' + plural(hit.total, 'matching passage')\"></button>\n\
+                        class=\"btn btn-sm btn-ghost mx-2 mt-1\" x-text=\"'Read ' + window.plural(hit.total, 'matching passage')\"></button>\n\
               </article>\n\
             </template>\n\
           </div>\n\
@@ -74756,7 +74748,7 @@ document.addEventListener('alpine:init', function() {\n\
         p.findBtn.setAttribute('data-title-tip', tip);\n\
         p.findBtn.disabled = !this.record;\n\
         p.findIcon.className = 'ph ' + (finding ? 'ph-x' : 'ph-magnifying-glass') + (this.hosted ? ' text-base' : ' text-lg max-sm:text-xl');\n\
-        p.count.textContent = this.findQuery ? this.plural(this.findResult.hits.length, 'turn') : '';\n\
+        p.count.textContent = this.findQuery ? window.plural(this.findResult.hits.length, 'turn') : '';\n\
         if (document.activeElement !== p.input && p.input.value !== this.findText) p.input.value = this.findText;\n\
         p.input.disabled = !this.record;\n\
         if (this.hosted) {\n\
@@ -74845,7 +74837,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
       topicMeta(t) {\n\
-        return [t.turns ? this.plural(t.turns, 'turn') : '',\n\
+        return [t.turns ? window.plural(t.turns, 'turn') : '',\n\
                 t.spans.length > 1 ? t.spans.length + '\\u00d7' : ''].filter(Boolean).join(' \\u00b7 ');\n\
       },\n\
       topicMark(t) {\n\
@@ -75137,7 +75129,7 @@ document.addEventListener('alpine:init', function() {\n\
         const moved = found && (r._blob && t.source_blob ? r._blob !== t.source_blob\n\
                                 : !!(t.source_ended && r.ended && t.source_ended !== r.ended));\n\
         const state = !found ? st : moved ? 'behind' : !perTurn ? 'topics' : done < asked ? 'gaps' : 'current';\n\
-        const n = (k) => k + (k === 1 ? ' turn' : ' turns');\n\
+        const n = (k) => window.plural(k, 'turn');\n\
  \n\
  \n\
         const head = perTurn || !found ? { count: done + '/' + asked, unit: 'turns summarized' }\n\
@@ -75278,7 +75270,7 @@ document.addEventListener('alpine:init', function() {\n\
             const ahead = at.branch === branch ? at.ahead_base : 0;\n\
             const look = b?.prUnread ? { word: 'pull requests not read', mark: 'ph-warning', tone: 'text-error' }\n\
               : pushed ? { word: 'pushed', mark: 'ph-arrow-up', tone: 'text-success' }\n\
-              : ahead > 0 ? { word: ahead + (ahead === 1 ? ' commit' : ' commits') + ', not pushed',\n\
+              : ahead > 0 ? { word: window.plural(ahead, 'commit') + ', not pushed',\n\
                               mark: 'ph-warning', tone: 'text-warning' }\n\
               : null;\n\
             const n = this.workOrder.find((x) => x.repoShort === name && x.branch === branch)?.n;\n\
@@ -75327,7 +75319,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-      plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
 \n\
  \n\
 \n\
@@ -76075,8 +76066,8 @@ document.addEventListener('alpine:init', function() {\n\
         const pages = tv.files.length;\n\
         return [\n\
           pages ? { icon: tv.files.some((f) => f.kind === 'page') ? 'ph-browser' : 'ph-file-text', n: pages, tone: 'text-primary',\n\
-                    tip: pages + (pages === 1 ? ' page or document' : ' pages and documents') } : null,\n\
-          open ? { icon: 'ph-tray', n: open, tone: 'text-warning', tip: open + (open === 1 ? ' open user call' : ' open user calls') } : null,\n\
+                    tip: window.plural(pages, 'page or document', 'pages and documents') } : null,\n\
+          open ? { icon: 'ph-tray', n: open, tone: 'text-warning', tip: window.plural(open, 'open user call') } : null,\n\
           tv.compactions ? { icon: 'ph-arrows-in-line-vertical', n: tv.compactions, tone: 'text-warning', tip: 'Context compacted' } : null,\n\
           tv.peers || tv.spawn ? { icon: 'ph-arrows-left-right', n: (tv.peers || 0) + (tv.spawn ? 1 : 0), tone: 'text-secondary', tip: 'Messages between sessions' } : null,\n\
         ].filter(Boolean);\n\
@@ -76284,7 +76275,7 @@ document.addEventListener('alpine:init', function() {\n\
           return;\n\
         }\n\
         const kinds = Object.entries((this.record?.files || {})[path] || {}).filter(([, n]) => +n > 0)\n\
-          .map(([k, n]) => this.plural(+n, k.toLowerCase())).join(', ');\n\
+          .map(([k, n]) => window.plural(+n, k.toLowerCase())).join(', ');\n\
         const unread = this._diffsUnread.find((u) => u.id.startsWith(f.checkout + '@'))?.error;\n\
         const why = f.scratch ? 'Kept in a scratchpad, which no branch holds.'\n\
           : this.diffsState !== 'read' ? 'Reading its branch\\'s change.'\n\
@@ -76465,7 +76456,7 @@ document.addEventListener('alpine:init', function() {\n\
         return {\n\
           t, key: k, topic: t.topic, glyph: t.state?.glyph || '\\u00b7', dropped: st?.status === 'dropped',\n\
           status, mark: this.topicMark(t), owner: st?.waits_on === 'owner', basis: status ? this.statusBasis(st) : '',\n\
-          meta: [kind, t.area, this.plural(t.turns, 'turn') + (spans ? ': ' + spans : '')].filter(Boolean).join(' \\u00b7 '),\n\
+          meta: [kind, t.area, window.plural(t.turns, 'turn') + (spans ? ': ' + spans : '')].filter(Boolean).join(' \\u00b7 '),\n\
           rows,\n\
         };\n\
       },\n\
@@ -76476,8 +76467,8 @@ document.addEventListener('alpine:init', function() {\n\
         const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
         const waiting = mine.filter((c) => this.callWaits(c)), open = waiting.length;\n\
         const tip = !mine.length ? '' : open\n\
-          ? this.plural(open, 'call') + ' waiting on you, of ' + mine.length + ' filed in this topic'\n\
-          : this.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
+          ? window.plural(open, 'call') + ' waiting on you, of ' + mine.length + ' filed in this topic'\n\
+          : window.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
         return { n: mine.length, open, first: waiting[0] || mine[0] || null, tip };\n\
       },\n\
       callById(id) { return this.calls.find((c) => c.id === id) || null; },\n\
@@ -77517,12 +77508,11 @@ document.addEventListener('alpine:init', function() {\n\
       const e = this.entry(id);\n\
       el.dataset.srCard = id;\n\
       if (!e) { el.innerHTML = ''; return; }\n\
-      const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);\n\
 \n\
 \n\
       const md = (d) => e.first.slice(0, 4) === e.last.slice(0, 4) ? d.slice(5) : d;\n\
       const span = e.first && e.last ? (e.first === e.last ? md(e.first) : md(e.first) + ' → ' + md(e.last)) : '';\n\
-      const facts = [plural(e.sessions, 'session', 'sessions') + (id === ALL ? '' : ' run here'), plural(e.branches, 'branch', 'branches'),\n\
+      const facts = [window.plural(e.sessions, 'session', 'sessions') + (id === ALL ? '' : ' run here'), window.plural(e.branches, 'branch', 'branches'),\n\
                      id !== ALL && e.alone ? e.alone + ' alone' : '', span].filter(Boolean)\n\
         .map(t => `<span class=\"whitespace-nowrap\">${esc(t)}</span>`).join('<span class=\"text-base-content/30\">·</span>');\n\
       el.innerHTML = `<div class=\"@container\">`\n\
@@ -77597,12 +77587,12 @@ document.addEventListener('alpine:init', function() {\n\
       }).join('');\n\
       const open = this.cfg.openSessions ? days.map((d, i) => e.days[d] ? `<button type=\"button\" data-sr-day=\"${d}\" data-sr-of=\"${esc(id)}\"`\n\
         + ` class=\"absolute inset-y-0 cursor-pointer hover:bg-primary/10\" style=\"left:${f1(i / n * 100)}%;width:${f1(100 / n)}%\"`\n\
-        + ` data-title-tip=\"${e.days[d]} ${e.days[d] === 1 ? 'session' : 'sessions'}, tap to list\" data-title-tip-lead=\"${d.slice(5)}\" aria-label=\"${d.slice(5)}: ${e.days[d]} sessions\"></button>` : '').join('') : '';\n\
+        + ` data-title-tip=\"${window.plural(e.days[d], 'session')}, tap to list\" data-title-tip-lead=\"${d.slice(5)}\" aria-label=\"${d.slice(5)}: ${e.days[d]} sessions\"></button>` : '').join('') : '';\n\
       const busiest = days.reduce((b, d) => (e.days[d] || 0) > (e.days[b] || 0) ? d : b, days[0]);\n\
       const peak = e.days[busiest] || 0;\n\
       const md = (d) => d.slice(5);\n\
       const lead = `<p class=\"mb-1.5 flex flex-wrap items-baseline gap-x-2\"><span class=\"text-sm font-medium text-base-content/60\">By day</span>`\n\
-        + (peak ? `<span class=\"text-sm text-base-content/50\">busiest ${esc(md(busiest))}, ${peak} ${peak === 1 ? 'session' : 'sessions'}`\n\
+        + (peak ? `<span class=\"text-sm text-base-content/50\">busiest ${esc(md(busiest))}, ${window.plural(peak, 'session')}`\n\
           + (hub ? '' : ` of ${all.days[busiest]}`) + `</span>` : '') + `</p>`;\n\
       return `<div class=\"min-w-0 text-base-content\" data-sr-when data-diagram=\"sessions-repos-by-day\">${lead}`\n\
         + `<div class=\"relative\"><svg class=\"block h-28 w-full\" viewBox=\"0 0 ${n} 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\">${bars}`\n\
@@ -81408,7 +81398,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         await wb.loadBatches(full.map(t => ({ name: t.name, rows: t.rows })), { label: it.name });\n\
         const hidden = full.filter(t => t.hidden).map(t => t.name);\n\
         const empty = tables.length - full.length;\n\
-        const bits = [full.length + ' sheet' + (full.length === 1 ? '' : 's')];\n\
+        const bits = [window.plural(full.length, 'sheet')];\n\
         if (hidden.length) bits.push('hidden: ' + hidden.join(', '));\n\
         if (empty) bits.push(empty + ' empty left out');\n\
         Alpine.store('toast')('info', 'Workbench: ' + bits.join('; '), 'alert-info', 5000);\n\
@@ -83624,7 +83614,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             : 'Could not make the link: ' + (e?.message || e), 'alert-error', 6000);\n\
         }\n\
         const note = binaries.length\n\
-          ? ' (' + binaries.length + ' local binar' + (binaries.length === 1 ? 'y' : 'ies') + ' excluded)'\n\
+          ? ' (' + window.plural(binaries.length, 'local binary', 'local binaries') + ' excluded)'\n\
           : '';\n\
         await this.copied(url, 'Stage link copied' + note, 'linkCopied', 'link');\n\
       },\n\
@@ -83662,7 +83652,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         if (this.unreadItems.length) await this.ensureBundle();\n\
         const left = window.GH.leftOut(this.unreadItems.map(it => ({ id: this.itemKey(it), error: this._unread[this.itemKey(it)] })), 'file');\n\
         const n = this.items.length - this.unreadItems.length;\n\
-        const done = await out(n + ' file' + (n === 1 ? '' : 's'));\n\
+        const done = await out(window.plural(n, 'file'));\n\
         if (done && left) Alpine.store('toast')('warning', left.text, 'alert-error', 6000);\n\
       },\n\
       copyBundle() {\n\
@@ -83913,7 +83903,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-        const subject = 'Add ' + n + ' file' + (n === 1 ? '' : 's') + ' to ' + where + ' via Web Tools';\n\
+        const subject = 'Add ' + window.plural(n, 'file') + ' to ' + where + ' via Web Tools';\n\
         const CAP = 20;\n\
         const lines = files.slice(0, CAP).map(f => '- ' + f.path);\n\
         if (n > CAP) lines.push('- …and ' + (n - CAP) + ' more');\n\
@@ -83959,7 +83949,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const selfCopies = this.refItems.filter(it =>\n\
           it.repo === dest.repo && !dest.dir && (dest.ref || '') === (it.ref || ''));\n\
         if (selfCopies.length) {\n\
-          return toast('warning', selfCopies.length + ' staged file' + (selfCopies.length === 1 ? '' : 's') + ' would copy onto themselves — add a :dir or @ref', 'alert-error', 5000);\n\
+          return toast('warning', window.plural(selfCopies.length, 'staged file') + ' would copy onto themselves — add a :dir or @ref', 'alert-error', 5000);\n\
         }\n\
         if (!this.sendArmed) {\n\
           this.sendArmed = true;\n\
@@ -84002,14 +83992,14 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
             }\n\
             let sha = '';\n\
             if (files.length) {\n\
-              this.sendStatus = 'committing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…';\n\
+              this.sendStatus = 'committing ' + window.plural(files.length, 'file') + '…';\n\
               sha = ((await destGh.commitFiles(files, { message: this.depositMessage(files, dest) })).sha || '').slice(0, 7);\n\
             }\n\
             const ok = files.length;\n\
             this.sendStatus = ok + '/' + items.length + ' copied to ' + dest.repo + (dest.dir ? ':' + dest.dir : '') + (sha ? ' in ' + sha : '')\n\
               + (failures.length ? '; not read: ' + failures.map(f => f.path).join(', ') : '');\n\
             if (failures.length) toast('warning', failures.map(f => f.path + ' was not sent: ' + f.error).join('\\n'), 'alert-error', 8000);\n\
-            else toast('paper-plane-tilt', 'Copied ' + ok + ' file' + (ok === 1 ? '' : 's') + ' to ' + dest.repo, 'alert-success', 4000);\n\
+            else toast('paper-plane-tilt', 'Copied ' + window.plural(ok, 'file') + ' to ' + dest.repo, 'alert-success', 4000);\n\
             return { ok, failures };\n\
           });\n\
         } catch (e) {\n\
@@ -84654,7 +84644,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                   data-at=\"state-strip-close\" data-title-tip=\"Back to all state (Esc)\">\n\
             <i class=\"ph ph-caret-left\"></i><span>All state</span></button>\n\
           <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                x-text=\"stripIds.length + (stripIds.length === 1 ? ' file' : ' files')\"></span>\n\
+                x-text=\"window.plural(stripIds.length, 'file')\"></span>\n\
         </div>\n\
         <div x-ref=\"stStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
           <div x-ref=\"stStripList\" role=\"listbox\" aria-label=\"State files\" class=\"max-sm:px-4\">\n\
@@ -85375,7 +85365,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const took = mid(this.histRows.map(h => h.run?.ms));\n\
         const span = n > 1 ? +new Date(this.histRows[0].date) - +new Date(this.histRows[n - 1].date) : 0;\n\
         return [\n\
-          n + ' change' + (n === 1 ? '' : 's') + (n === HIST_DEPTH ? ' (the window)' : ''),\n\
+          window.plural(n, 'change') + (n === HIST_DEPTH ? ' (the window)' : ''),\n\
           span ? 'over ' + this.humanMs(span) : '',\n\
           med ? 'typically ' + this.humanMs(med) + ' apart' : '',\n\
           took ? this.humanSecs(took) + ' a run' : '',\n\
@@ -85797,7 +85787,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         const noun = commits ? 'commit' : 'session';\n\
         const verb = commits ? '' : ' active';\n\
         const when = ' in the last ' + spanLabel(span);\n\
-        const head = p.n ? p.n + ' ' + noun + (p.n === 1 ? '' : 's') + verb + when\n\
+        const head = p.n ? window.plural(p.n, noun) + verb + when\n\
                          : 'No ' + noun + verb + when;\n\
         const frame = ' Shaded ' + this.hourLabel(WORK_FROM) + ' to ' + this.hourLabel(WORK_TO)\n\
                     + ', every day, in your timezone rather than the one the work ran in.';\n\
@@ -86011,7 +86001,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       searchStats() { void this.now; return window.EstateSearch?.stats() || { trees: 0, rows: 0, clearedAt: 0 }; },\n\
       searchLine() {\n\
         const s = this.searchStats();\n\
-        return s.trees + ' tree' + (s.trees === 1 ? '' : 's') + ' · ' + s.rows + ' record' + (s.rows === 1 ? '' : 's');\n\
+        return window.plural(s.trees, 'tree') + ' · ' + window.plural(s.rows, 'record');\n\
       },\n\
       searchClearedAgo() {\n\
         const t = this.searchStats().clearedAt;\n\
@@ -86555,7 +86545,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     }\n\
     const dot = (x) => {\n\
       const cx = f(X(x.before)), cy = f(Y(x.calls));\n\
-      const tip = [dayOf(x.at), C.tok(x.before) + ' → ' + (x.after != null ? C.tok(x.after) : '?'), C.plural(x.calls, 'call'),\n\
+      const tip = [dayOf(x.at), C.tok(x.before) + ' → ' + (x.after != null ? C.tok(x.after) : '?'), window.plural(x.calls, 'call'),\n\
                    x.cost != null ? 'cost ≈ ' + C.money(x.cost) : '', x.saved != null ? 'saved ' + C.money(x.saved) : ''].filter(Boolean).join(' · ');\n\
       const who = brief(String((o.name ? o.name(x) : '') || x.ask || x.short || ''));\n\
       return `<g data-usage-dot=\"${esc(x.name)}\" data-title-tip=\"${esc(tip)}\" data-title-tip-lead=\"${esc(who)}\" class=\"cursor-pointer outline-none\">`\n\
@@ -86903,7 +86893,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     count,\n\
 \n\
     tally(n) { return n >= 1e5 ? Math.round(n / 1000) + 'k' : count(n); },\n\
-    plural(n, noun) { return window.UsageChart.plural(n, noun); },\n\
     day: dayOf,\n\
     pct(v) { const x = v * 100; return (x >= 9.95 || x === 0 ? Math.round(x) : x.toFixed(1)) + '%'; },\n\
     width(v, max) { return max > 0 ? Math.max(0, Math.min(100, (100 * v) / max)).toFixed(2) : 0; },\n\
@@ -86928,7 +86917,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
     spendTip(s) {\n\
       return [...PARTS.map((p) => p.label + ' ' + this.money(s.parts[p.key])),\n\
-              this.plural(this.prompts(s), 'prompt'), this.plural(this.reloads(s), 're-load')].join(' · ');\n\
+              window.plural(this.prompts(s), 'prompt'), window.plural(this.reloads(s), 're-load')].join(' · ');\n\
     },\n\
     get tone() {\n\
       const h = window.UsageChart.HUES;\n\
@@ -86945,7 +86934,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     get span() {\n\
       const s = this.r?.spend;\n\
       if (!s) return '';\n\
-      return window.UsageChart.plural(s.sessions, 'session') + (s.from ? ' · ' + dayOf(s.from) + ' → ' + dayOf(s.to) : '');\n\
+      return window.plural(s.sessions, 'session') + (s.from ? ' · ' + dayOf(s.from) + ' → ' + dayOf(s.to) : '');\n\
     },\n\
 \n\
     get sourceHref() { return window.RepoAddress.github.tree(this.store, 'main', ROOT); },\n\
@@ -86960,11 +86949,11 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
     },\n\
     get unreadNote() {\n\
-      const files = (n) => window.UsageChart.plural(n, 'file') + ' unread, ';\n\
+      const files = (n) => window.plural(n, 'file') + ' unread, ';\n\
       return [this.missed && files(this.missed) + 'left out', this.old && files(this.old) + 'shown as last read'].filter(Boolean).join('; ');\n\
     },\n\
     get unpricedNote() {\n\
-      return 'No price: ' + this.r.spend.unpriced.map((u) => u.model + ' (' + window.UsageChart.plural(u.sessions, 'session') + ')').join(', ');\n\
+      return 'No price: ' + this.r.spend.unpriced.map((u) => u.model + ' (' + window.plural(u.sessions, 'session') + ')').join(', ');\n\
     },\n\
     get callsNote() {\n\
       const c = this.r.calls;\n\
@@ -86974,12 +86963,12 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
     get evenNote() {\n\
       const c = this.r.compactions;\n\
       if (c.even == null) return '';\n\
-      return c.paid + ' / ' + c.judged + ' paid back · break-even ≈ ' + window.UsageChart.plural(Math.round(c.even), 'call');\n\
+      return c.paid + ' / ' + c.judged + ' paid back · break-even ≈ ' + window.plural(Math.round(c.even), 'call');\n\
     },\n\
     evenTip(c) {\n\
       if (c.cost == null) return 'No price for ' + (c.model || 'its model');\n\
       return '≈ ' + this.money(c.summary) + ' summary + ' + this.money(c.first) + ' new context'\n\
-        + (c.even != null ? ' · paid back after ≈ ' + window.UsageChart.plural(Math.ceil(c.even), 'call') : '');\n\
+        + (c.even != null ? ' · paid back after ≈ ' + window.plural(Math.ceil(c.even), 'call') : '');\n\
     },\n\
     get scopes() {\n\
       const c = this.r.continue;\n\
@@ -87007,7 +86996,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       const { rows, max } = this.r.spend;\n\
       return rows.map((s) => rowOf('session', s.id, SPEND, s.id === row,\n\
         [span(WHEN, dayOf(s.day)), this.who(s, this.costHref(s), \"Open the session's Cost tab\"),\n\
-          span(FACT, this.plural(this.prompts(s), 'prompt')), span(FACT, this.plural(this.reloads(s), 're-load')),\n\
+          span(FACT, window.plural(this.prompts(s), 'prompt')), span(FACT, window.plural(this.reloads(s), 're-load')),\n\
           `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, max)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
     },\n\
     get continueHtml() {\n\
@@ -87869,7 +87858,7 @@ function registerTrafficView() {\n\
                 <div class=\"grid gap-0.5\" data-now-callers>\n\
                   <div class=\"flex items-baseline gap-2\">\n\
                     <span class=\"${HEAD}\" data-title-tip=\"GitHub API ${NAMES_ALT ? 'requests' : 'calls'} every app tab in this browser made in the last hour, by the file whose code asked\">Callers, last hour</span>\n\
-                    <span class=\"${DIM} ml-auto tabular-nums\" x-show=\"hourCallers.length\" x-text=\"hourCallers.length + (hourCallers.length === 1 ? ' caller' : ' callers')\"></span>\n\
+                    <span class=\"${DIM} ml-auto tabular-nums\" x-show=\"hourCallers.length\" x-text=\"window.plural(hourCallers.length, 'caller')\"></span>\n\
                   </div>\n\
                   <template x-if=\"!hourCallers.length\"><span class=\"${DIM}\">No calls in the last hour</span></template>\n\
                   <template x-for=\"c in hourCallers.slice(0, nowCallerLimit)\" :key=\"c.who\">\n\
@@ -87906,7 +87895,7 @@ function registerTrafficView() {\n\
                         @click=\"toggleFlags()\" data-flags-toggle\n\
                         :data-title-tip=\"flags.length ? flags.length + ' tripwire flags in the last day' : 'Tripwire thresholds and flags (last 24h)'\">\n\
                   <i class=\"ph ph-flag\"></i>\n\
-                  <span x-text=\"flags.length ? flags.length + (flags.length === 1 ? ' flag' : ' flags') : '0 flags'\"></span>\n\
+                  <span x-text=\"flags.length ? window.plural(flags.length, 'flag') : '0 flags'\"></span>\n\
                 </button>\n\
                 <div x-show=\"canStore()\" class=\"ml-auto flex items-center gap-x-2 gap-y-0.5 font-mono text-[11px]\" data-store>\n\
                   <span class=\"hidden @xl:inline text-base-content/60 truncate max-w-[14rem]\" :data-title-tip=\"'Last stored: ' + storedFig()\" x-text=\"unstoredShort()\"></span>\n\
@@ -88118,7 +88107,7 @@ ${storedChips}\n\
                        data-tripwires>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-2 px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Tripwires</span>\n\
-                      <span class=\"${FIG}\" x-text=\"flags.length ? flags.length + (flags.length === 1 ? ' flag' : ' flags') + ' in 24h' : 'none in 24h'\"></span>\n\
+                      <span class=\"${FIG}\" x-text=\"flags.length ? window.plural(flags.length, 'flag') + ' in 24h' : 'none in 24h'\"></span>\n\
                       <button type=\"button\" x-show=\"!split\" class=\"btn btn-xs btn-ghost btn-square ml-auto cursor-pointer\" aria-label=\"Close tripwires\" @click=\"showFlags = false\"><i class=\"ph ph-x\"></i></button>\n\
                     </div>\n\
                     <div class=\"flex flex-wrap gap-x-3 gap-y-0.5 px-1.5\">\n\
@@ -88312,7 +88301,7 @@ ${storedChips}\n\
             <div class=\"flex-1 min-h-0 min-w-0 flex flex-col gap-1\" data-traffic-page=\"routes\">\n\
               <div class=\"shrink-0 flex items-center gap-2 min-w-0\">\n\
                 <span class=\"${HEAD}\" data-title-tip=\"Recent views and pages opened in this browser (localStorage wt:navHistory)\">Route history</span>\n\
-                <span class=\"${FIG}\" x-text=\"navRows.length + (navRows.length === 1 ? ' stop' : ' stops')\"></span>\n\
+                <span class=\"${FIG}\" x-text=\"window.plural(navRows.length, 'stop')\"></span>\n\
                 <kbd class=\"kbd kbd-xs font-mono text-[10px]\">Alt+H</kbd>\n\
                 <button type=\"button\" x-show=\"navRows.length\" @click=\"clearRoutes()\" class=\"btn btn-xs btn-ghost ml-auto cursor-pointer\" data-routes-clear>Clear</button>\n\
               </div>\n\
@@ -88329,7 +88318,7 @@ ${storedChips}\n\
                         <span class=\"font-medium truncate min-w-0\" x-text=\"r.label || r.view || 'Web Tools'\"></span>\n\
                         <span class=\"${DIM} truncate min-w-0 flex-1\" x-text=\"shortHref(r.href)\" :data-title-tip=\"r.href\"></span>\n\
                         <span x-show=\"routeCalls(r.view) > 0\" class=\"badge badge-ghost badge-xs font-mono tabular-nums shrink-0\"\n\
-                              x-text=\"routeCalls(r.view) + (routeCalls(r.view) === 1 ? ' call' : ' calls')\"\n\
+                              x-text=\"window.plural(routeCalls(r.view), 'call')\"\n\
                               data-title-tip=\"Calls recorded under this view in the current tab\"></span>\n\
                       </button>\n\
                     </li>\n\
@@ -88599,7 +88588,7 @@ ${storedChips}\n\
         const n = s.files.length;\n\
         if (!n) return 'none yet';\n\
         const b = new Set(s.files.map(f => f.browser)).size;\n\
-        return n + (n === 1 ? ' file' : ' files') + ' · ' + b + (b === 1 ? ' browser' : ' browsers');\n\
+        return window.plural(n, 'file') + ' · ' + window.plural(b, 'browser');\n\
       },\n\
       async openStoredFile(f) {\n\
         const key = 'file:' + f.name;\n\
@@ -88686,7 +88675,7 @@ ${storedChips}\n\
       },\n\
       callersFig() {\n\
         const n = this.callers.reduce((m, c) => m + c.calls, 0);\n\
-        return n.toLocaleString() + (n === 1 ? ' call' : ' calls') + ' · ' + this.callers.length + (this.callers.length === 1 ? ' caller' : ' callers');\n\
+        return window.plural(n, 'call') + ' · ' + window.plural(this.callers.length, 'caller');\n\
       },\n\
       readFlags() {\n\
         this.flags = (window.TrafficLog?.flags() || []).sort((a, b) => b.t - a.t);\n\
@@ -88749,7 +88738,7 @@ ${storedChips}\n\
         if (!T()) return '';\n\
         if (!this.selected) {\n\
           const t = this.tt;\n\
-          const bits = [t.calls + (t.calls === 1 ? ' call' : ' calls'), T().fmtBytes(t.wire), (t.hidden || 'none') + ' hidden'];\n\
+          const bits = [window.plural(t.calls, 'call'), T().fmtBytes(t.wire), (t.hidden || 'none') + ' hidden'];\n\
           if (t.trimmed) bits.push('newest ' + t.held + ' listed');\n\
           return bits.join(' · ');\n\
         }\n\
@@ -88766,7 +88755,7 @@ ${storedChips}\n\
       },\n\
       barTip(r, key) {\n\
         if (!r) return '';\n\
-        const fmt = key === 'wire' ? (v) => T().fmtBytes(v) : (v) => v + (v === 1 ? ' call' : ' calls');\n\
+        const fmt = key === 'wire' ? (v) => T().fmtBytes(v) : (v) => window.plural(v, 'call');\n\
         const h = (key === 'wire' ? r.hiddenWire : r.hiddenCalls) || 0;\n\
         const unsized = key === 'wire' && r.unknown ? ', ' + r.unknown + ' without size' : '';\n\
         return fmt(r[key] || 0) + (h ? ', ' + fmt(h) + ' while hidden' : ', all in view') + unsized;\n\
@@ -88774,7 +88763,7 @@ ${storedChips}\n\
       callBar(e) { return this.callMax && e.wire ? Math.max(4, e.wire / this.callMax * 100) : 0; },\n\
       rangeFig() {\n\
         const n = this.bins.reduce((m, b) => m + b.calls, 0);\n\
-        const fig = n.toLocaleString() + (n === 1 ? ' call' : ' calls');\n\
+        const fig = window.plural(n, 'call');\n\
         if (!this.start || !this.bins.length || this.start <= this.bins[0].t0) return fig;\n\
         const day = this.range === 'day' ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' };\n\
         return fig + ' since ' + new Date(this.start).toLocaleString([], day);\n\
@@ -88969,7 +88958,7 @@ ${storedChips}\n\
       },\n\
       historyTip() {\n\
         const base = this.baseline\n\
-          ? '7-day browser log: last 24h against the mean of the ' + this.baseline.days + (this.baseline.days === 1 ? ' day' : ' days') + ' before (' + Math.round(this.baseline.mean).toLocaleString() + ' calls)'\n\
+          ? '7-day browser log: last 24h against the mean of the ' + window.plural(this.baseline.days, 'day') + ' before (' + Math.round(this.baseline.mean).toLocaleString() + ' calls)'\n\
           : '7-day browser log: last 24h, callers, tripwires, and stored traffic files';\n\
         const last = this.held?.history?.[this.held.history.length - 1];\n\
         return last ? base + ' · stored ' + window.GH.ago(last.to) : base;\n\
@@ -89018,7 +89007,7 @@ ${storedChips}\n\
         if (!b.calls) return 'no calls';\n\
         const seen = b.hidden === 0 ? 'all in view' : b.hidden === b.calls ? 'all hidden'\n\
           : (b.calls - b.hidden) + ' in view · ' + b.hidden + ' hidden';\n\
-        const bits = [b.calls + (b.calls === 1 ? ' call' : ' calls'), seen, T().fmtBytes(b.wire)];\n\
+        const bits = [window.plural(b.calls, 'call'), seen, T().fmtBytes(b.wire)];\n\
         if (b.errors) bits.push(b.errors + ' failed');\n\
         return bits.join(' · ');\n\
       },\n\
@@ -89035,7 +89024,7 @@ ${storedChips}\n\
       loadEnded() {\n\
         const l = this.load;\n\
         if (!l) return '';\n\
-        return l.files + (l.files === 1 ? ' file' : ' files') + (l.cached ? ', ' + l.cached + ' cached' : '');\n\
+        return window.plural(l.files, 'file') + (l.cached ? ', ' + l.cached + ' cached' : '');\n\
       },\n\
       armedRows() {\n\
         return Object.entries(this.armed).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.at - b.at);\n\
@@ -91929,7 +91918,6 @@ window.__trafficViewRegistered = true;\n\
   };\n\
 \n\
   const md = (text) => window.markdownHtml(text || '', { inline: true });\n\
-  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');\n\
  \n\
 \n\
   const tipText = (text) => window.esc(text)\n\
@@ -93465,7 +93453,7 @@ window.__trafficViewRegistered = true;\n\
         },\n\
         docTotalTip() {\n\
           const k = (this.c?.edits || []).length, t = this.docTotal();\n\
-          return t.add + ' words added, ' + t.del + ' removed, across ' + count(k, 'edit');\n\
+          return t.add + ' words added, ' + t.del + ' removed, across ' + window.plural(k, 'edit');\n\
         },\n\
  \n\
 \n\
@@ -93487,7 +93475,7 @@ window.__trafficViewRegistered = true;\n\
         },\n\
         docWordsTip(e) {\n\
           const { add, del } = this.docWords(e);\n\
-          return !add && !del ? 'No words change' : [add && count(add, 'word') + ' added', del && count(del, 'word') + ' removed'].filter(Boolean).join(', ');\n\
+          return !add && !del ? 'No words change' : [add && window.plural(add, 'word') + ' added', del && window.plural(del, 'word') + ' removed'].filter(Boolean).join(', ');\n\
         },\n\
  \n\
 \n\
@@ -93583,7 +93571,7 @@ window.__trafficViewRegistered = true;\n\
         talkCount() { return this.criticRuns().length + this.talkNotes().length; },\n\
         talkTip() {\n\
           const r = this.criticRuns().length, n = this.talkNotes().length;\n\
-          return this.criticFlag() || ('Talk: ' + [r && count(r, 'critic run'), count(n, 'comment')].filter(Boolean).join(', '));\n\
+          return this.criticFlag() || ('Talk: ' + [r && window.plural(r, 'critic run'), window.plural(n, 'comment')].filter(Boolean).join(', '));\n\
         },\n\
         async talkSend() {\n\
           const t = this.talkDraft.trim();\n\
@@ -93625,13 +93613,13 @@ window.__trafficViewRegistered = true;\n\
           host.innerHTML = runs.map((r, i) => {\n\
             const v = VERDICT[r.verdict] || VERDICT.unknown, trips = r.trips || [], run = 'run ' + (i + 1);\n\
             const verdict = r.verdict === 'pass' ? pill('<i class=\"ph ph-seal-check\"></i>Pass', '', 'gap-1 badge-success badge-soft')\n\
-              : r.verdict === 'fail' ? pill(count(trips.filter((t) => t.edit !== 0).length, 'trip'), '', 'badge-ghost')\n\
+              : r.verdict === 'fail' ? pill(window.plural(trips.filter((t) => t.edit !== 0).length, 'trip'), '', 'badge-ghost')\n\
               : pill('No verdict', 'The run returned no verdict; its report is all there is', 'badge-warning badge-soft');\n\
             const changes = r.changes || [], cands = r.candidates || [];\n\
             const facts = [\n\
-              changes.length ? pill('<i class=\"ph ph-swap\"></i>' + count(changes.length, 'change'), 'Before run ' + (i + 2) + ':\\n'\n\
-                + changes.map((c) => '• ' + plain(c.from).slice(0, 60) + ' → ' + plain(c.to).slice(0, 60)).join('\\n') + (r.reflow ? '\\n' + count(r.reflow, 'block') + ' rewrapped' : ''), 'gap-1 badge-ghost') : '',\n\
-              cands.length ? pill('<i class=\"ph ph-lightbulb\"></i>' + count(cands.length, 'candidate'), cands.map((x) => '• ' + plain(x)).join('\\n'), 'gap-1 badge-ghost') : '',\n\
+              changes.length ? pill('<i class=\"ph ph-swap\"></i>' + window.plural(changes.length, 'change'), 'Before run ' + (i + 2) + ':\\n'\n\
+                + changes.map((c) => '• ' + plain(c.from).slice(0, 60) + ' → ' + plain(c.to).slice(0, 60)).join('\\n') + (r.reflow ? '\\n' + window.plural(r.reflow, 'block') + ' rewrapped' : ''), 'gap-1 badge-ghost') : '',\n\
+              cands.length ? pill('<i class=\"ph ph-lightbulb\"></i>' + window.plural(cands.length, 'candidate'), cands.map((x) => '• ' + plain(x)).join('\\n'), 'gap-1 badge-ghost') : '',\n\
               r.report ? '<button type=\"button\" class=\"badge badge-sm shrink-0 gap-1 badge-ghost cursor-pointer\" data-talk-report=\"' + i + '\"><i class=\"ph ph-file-text\"></i>Report</button>' : '',\n\
             ].join('');\n\
             const finding = (t, j) => {\n\
@@ -93683,13 +93671,13 @@ window.__trafficViewRegistered = true;\n\
           const runs = this.criticRuns();\n\
           if (!runs.length) return '';\n\
           const trips = runs.flatMap((r) => r.trips || []), kept = trips.filter((t) => t.answer === 'kept').length, mis = trips.filter((t) => t.misquoted).length;\n\
-          return [kept ? count(kept, 'finding') + ' kept as written' : '',\n\
-                  mis ? count(mis, 'quote') + ' not in the text the run read' : '',\n\
+          return [kept ? window.plural(kept, 'finding') + ' kept as written' : '',\n\
+                  mis ? window.plural(mis, 'quote') + ' not in the text the run read' : '',\n\
                   runs.at(-1).verdict !== 'pass' ? 'the last run did not pass' : ''].filter(Boolean).join('; ');\n\
         },\n\
         criticTitle(r) {\n\
           const n = (r?.trips || []).filter((t) => t.edit !== 0).length;\n\
-          return r?.verdict === 'fail' ? count(n, 'trip') : VERDICT[r?.verdict]?.word || '';\n\
+          return r?.verdict === 'fail' ? window.plural(n, 'trip') : VERDICT[r?.verdict]?.word || '';\n\
         },\n\
         async criticPeeves() {\n\
           PEEVES.p ||= (async () => {\n\
@@ -93770,7 +93758,7 @@ window.__trafficViewRegistered = true;\n\
               + '<span class=\"shrink-0 font-mono text-xs tabular-nums text-base-content/60\">' + (i + 1) + '</span>'\n\
               + '<span class=\"min-w-0 flex-1 flex flex-wrap items-center gap-1 text-sm\">' + what + '</span>'\n\
               + (ch ? '<span class=\"shrink-0 flex items-center gap-0.5 text-xs tabular-nums text-base-content/60\" data-title-tip=\"'\n\
-                + ch + (ch === 1 ? ' change' : ' changes') + ' before run ' + (i + 2) + '\"><i class=\"ph ph-swap\"></i>' + ch + '</span>' : '')\n\
+                + window.plural(ch, 'change') + ' before run ' + (i + 2) + '\"><i class=\"ph ph-swap\"></i>' + ch + '</span>' : '')\n\
               + '</div>';\n\
           }).join('');\n\
         },\n\
@@ -93835,7 +93823,7 @@ window.__trafficViewRegistered = true;\n\
           const sec = (t, icon, body) => body ? '<section class=\"flex flex-col gap-2\">' + head(t, icon) + body + '</section>' : '';\n\
           const trips = (r.trips || []).map((t, j) => this.criticTrip(t, j, { after: i + 2 })).join('');\n\
           const reflow = r.reflow ? '<p class=\"flex items-center gap-1.5 text-base-content/60\" data-run-reflow><i class=\"ph ph-text-align-left\"></i>'\n\
-            + r.reflow + (r.reflow === 1 ? ' block' : ' blocks') + ' rewrapped</p>' : '';\n\
+            + window.plural(r.reflow, 'block') + ' rewrapped</p>' : '';\n\
           const changes = (r.changes || []).map((_, k) => this.criticChange(i, k)).join('') + reflow;\n\
           const cands = (r.candidates || []).length ? '<ul class=\"list-disc pl-5\">' + r.candidates.map((x) => '<li>' + md(x) + '</li>').join('') + '</ul>' : '';\n\
           const outside = (r.preexisting || []).map((x) => '<p class=\"text-base-content/70\"><span class=\"badge badge-sm font-mono badge-ghost mr-1.5\">' + esc(x.peeve) + '</span>' + md(x.text) + '</p>').join('');\n\
@@ -96604,8 +96592,8 @@ const ViewRegistry = {\n\
  \n\
             const tabular = built.env.items.some(i => i.rows != null);\n\
             const bits = [\n\
-              `${built.env.items.length} item${built.env.items.length === 1 ? '' : 's'}`,\n\
-              tabular ? `${rows} row${rows === 1 ? '' : 's'}` : null,\n\
+              window.plural(built.env.items.length, 'item'),\n\
+              tabular ? window.plural(rows, 'row') : null,\n\
               kb(new TextEncoder().encode(built.json).length),\n\
             ];\n\
 \n\
@@ -96907,15 +96895,14 @@ const ViewRegistry = {\n\
               n.type !== 'sheet' ? `<span class=\"opacity-60\"> on ${esc(n.sheet)}</span>` : ''}`\n\
             : `<span class=\"font-medium break-all\">${esc(nodeLabel(n))}</span>`;\n\
 \n\
-          const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many || one + 's'}`;\n\
           const linkWhat = (l, side) => {\n\
             const cells = l.cells.length ? `: ${l.cells.join(', ')}${l.count > l.cells.length ? ', …' : ''}` : '';\n\
             switch (l.kind) {\n\
-              case 'formula': return `formulas in ${plural(l.count, 'cell')}${cells}`;\n\
+              case 'formula': return `formulas in ${window.plural(l.count, 'cell')}${cells}`;\n\
               case 'validation': return `dropdown list${l.cells.length ? ` at ${l.cells.join(', ')}` : ''}`;\n\
               case 'chart': return side === 'reads' ? `drawn in ${nodeLabel(l.to)}` : 'draws its ranges';\n\
               case 'pivot': return (side === 'reads' ? `source of ${nodeLabel(l.to)}` : `built from ${l.detail}`)\n\
-                + (l.count != null ? ` · ${plural(l.count, 'record')}` : '');\n\
+                + (l.count != null ? ` · ${window.plural(l.count, 'record')}` : '');\n\
               case 'load': return `loads ${nodeLabel(l.to)}`;\n\
               case 'source': return side === 'feeds' ? `reads ${nodeLabel(l.from)}` : `feeds ${nodeLabel(l.to)}`;\n\
               default: return l.kind;\n\
@@ -96952,10 +96939,10 @@ const ViewRegistry = {\n\
             const s = sheets.find(x => (x.s.name || x.key) === name)?.s;\n\
             const hidden = sh.visibility && sh.visibility !== 'visible';\n\
             const facts = g ? [\n\
-              g.formulas && plural(g.formulas, 'formula'),\n\
-              g.comments && plural(g.comments, 'comment'),\n\
-              g.validations && plural(g.validations, 'input rule'),\n\
-              g.merges && plural(g.merges, 'merged range'),\n\
+              g.formulas && window.plural(g.formulas, 'formula'),\n\
+              g.comments && window.plural(g.comments, 'comment'),\n\
+              g.validations && window.plural(g.validations, 'input rule'),\n\
+              g.merges && window.plural(g.merges, 'merged range'),\n\
               ...g.tables.map(t => `table ${t}`),\n\
               ...g.pivots.map(p => `pivot ${p}`),\n\
               ...g.charts.map(c => `chart ${c}`),\n\
@@ -96972,7 +96959,7 @@ const ViewRegistry = {\n\
               found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
                   f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
-                  f.kind === 'column' ? ` · in ${plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
+                  f.kind === 'column' ? ` · in ${window.plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
                 ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
  \n\
             const cells = hiddenCells(g);\n\
@@ -96987,7 +96974,7 @@ const ViewRegistry = {\n\
             return `<div class=\"flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3\">\n\
                 <h3 class=\"font-semibold\">${esc(name)}</h3>\n\
                 ${hidden ? `<span class=\"font-mono text-xs opacity-60\">${esc(sh.visibility)}</span>` : ''}\n\
-                ${g?.rows ? `<span class=\"font-mono text-xs opacity-60\">${esc(g.shape)} · ${plural(g.rows, 'row')} × ${plural(g.cols, 'column')}</span>` : ''}\n\
+                ${g?.rows ? `<span class=\"font-mono text-xs opacity-60\">${esc(g.shape)} · ${window.plural(g.rows, 'row')} × ${window.plural(g.cols, 'column')}</span>` : ''}\n\
               </div>\n\
               <dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5\">\n\
                 ${dlRow(g?.shape === 'table' ? 'Columns' : 'Labels', heads)}\n\
@@ -97696,8 +97683,8 @@ const ViewRegistry = {\n\
           const survey = prepared.report.survey;\n\
           const controls = survey?.controls?.length || 0;\n\
           host?.report([\n\
-            `${pages} page${pages === 1 ? '' : 's'}`,\n\
-            controls ? `${controls} control${controls === 1 ? '' : 's'}` : null,\n\
+            window.plural(pages, 'page'),\n\
+            controls ? window.plural(controls, 'control') : null,\n\
             `${window.Traffic.fmtBytes(size)}`,\n\
           ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
@@ -97918,7 +97905,7 @@ const ViewRegistry = {\n\
           msg.remove();\n\
           const slides = viewer.slideCount;\n\
           host?.report([\n\
-            `${slides} slide${slides === 1 ? '' : 's'}`,\n\
+            window.plural(slides, 'slide'),\n\
             `${window.Traffic.fmtBytes(size)}`,\n\
           ].join(' · '));\n\
           host.root.__deck = { slides, goTo: (i) => viewer.goToSlide(i), viewer };\n\
@@ -98181,7 +98168,7 @@ const ViewRegistry = {\n\
 \n\
     const queries = xl.powerQuery?.sections?.length || 0;\n\
     host?.report([\n\
-      queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
+      queries ? window.plural(queries, 'query', 'queries') : null,\n\
       `${window.Traffic.fmtBytes(size)}`,\n\
       xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
     ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
@@ -98363,7 +98350,7 @@ const ViewRegistry = {\n\
         '[&.tab-active]:decoration-[#107c41] [&.tab-active]:underline-offset-4';\n\
       b.textContent = s.name || key;\n\
       b.dataset.sheetName = s.name || key;\n\
-      b.dataset.titleTip = `${s.cellCount} cell${s.cellCount === 1 ? '' : 's'}`;\n\
+      b.dataset.titleTip = window.plural(s.cellCount, 'cell');\n\
       b.addEventListener('click', () => show(i));\n\
       return b;\n\
     });\n\
@@ -99470,7 +99457,7 @@ const ViewRegistry = {\n\
           b.append(tag);\n\
         }\n\
         tag.textContent = String(n);\n\
-        tag.setAttribute('aria-label', `${n} range note${n === 1 ? '' : 's'}`);\n\
+        tag.setAttribute('aria-label', window.plural(n, 'range note'));\n\
       }\n\
     };\n\
 \n\
@@ -102728,14 +102715,13 @@ ${CARD}\n\
       sinceLine(c) {\n\
         const s = this.since[c.id];\n\
         if (!s?.at) return '';\n\
-        const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');\n\
         const of = (k, verb1, verbN) => (k === s.known ? (s.known === 1 ? 'its PR ' + verb1 : 'its ' + s.known + ' PRs ' + verbN)\n\
                                                        : k + ' of its ' + s.known + ' PRs ' + (k === 1 ? verb1 : verbN));\n\
         const parts = [];\n\
-        const moved = [s.commits && n(s.commits, 'commit'), s.comments && n(s.comments, 'comment'), s.reviews && n(s.reviews, 'review')].filter(Boolean);\n\
+        const moved = [s.commits && window.plural(s.commits, 'commit'), s.comments && window.plural(s.comments, 'comment'), s.reviews && window.plural(s.reviews, 'review')].filter(Boolean);\n\
         if (moved.length) parts.push(moved.join(', ') + ' on ' + this.prLabel(c));\n\
         if (s.shut) parts.push(of(s.shut, 'was closed or merged', 'were closed or merged'));\n\
-        if (s.changed) parts.push(s.changed + ' of ' + n(s.files, 'file') + ' changed');\n\
+        if (s.changed) parts.push(s.changed + ' of ' + window.plural(s.files, 'file') + ' changed');\n\
         const standing = s.open ? of(s.open, 'is still open', 'are still open') : '', cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);\n\
         return [parts.length && 'Since it was filed ' + this.ago(c.created) + ': ' + parts.join('; ') + '.', standing && cap(standing) + '.',\n\
                 s.left && 'Not all of what changed since could be checked. ' + (s.left.tip || s.left.text)].filter(Boolean).join(' ');\n\
@@ -102786,7 +102772,7 @@ ${CARD}\n\
 \n\
  \n\
  \n\
-      prsLine(c) { const s = this.since[c?.id]; return s && s.known && (s.open || s.shut) ? (s.open === s.known ? '' : s.open + ' of ') + s.known + (s.known === 1 ? ' PR open' : ' PRs open') : ''; },\n\
+      prsLine(c) { const s = this.since[c?.id]; return s && s.known && (s.open || s.shut) ? (s.open === s.known ? '' : s.open + ' of ') + window.plural(s.known, 'PR open', 'PRs open') : ''; },\n\
       prsTip(c) {\n\
         const s = this.since[c?.id];\n\
         return !s ? '' : 'Of the PRs this call names, ' + s.open + ' of ' + s.known + ' open' + (s.shut ? '; ' + s.shut + ' closed or merged since it was filed' : '');\n\
@@ -102817,7 +102803,7 @@ ${CARD}\n\
         const f = this.facts[c.id];\n\
         if (!f) return 'reading the PR';\n\
         if (f.err) return 'it could not be read: ' + f.err;\n\
-        const size = f.files != null ? f.files + (f.files === 1 ? ' file' : ' files') + ' · +' + (f.add || 0) + ' −' + (f.del || 0) : '';\n\
+        const size = f.files != null ? window.plural(f.files, 'file') + ' · +' + (f.add || 0) + ' −' + (f.del || 0) : '';\n\
         return [f.state, f.ci ? 'CI ' + f.ci : '', f.mergeable === 'clean' ? 'merges cleanly' : '', size].filter(Boolean).join(' · ');\n\
       },\n\
       href(c) { return U()?.href(c) || '#'; },\n\
@@ -102855,7 +102841,7 @@ ${CARD}\n\
       callLine(c) {\n\
         const n = (c.edits || []).length, asks = !['merge', 'documentation'].includes(c.kind) && c.recommend;\n\
         return [c.consultation ? 'RfC' : '', [c.session && 'Filed by session ' + c.session, asks && 'recommends ' + asks].filter(Boolean).join(' '), this.settledAs(c).toLowerCase().replace('github', 'GitHub'),\n\
-          c.kind === 'documentation' && n ? n + (n === 1 ? ' edit' : ' edits') : '', this.ago(c.created), ...this.votedOn(c)].filter(Boolean).join(' · ');\n\
+          c.kind === 'documentation' && n ? window.plural(n, 'edit') : '', this.ago(c.created), ...this.votedOn(c)].filter(Boolean).join(' · ');\n\
       },\n\
       settledAs(c) { return !this.settled(c) ? '' : this.facts[c.id].state === 'merged' ? 'Merged on GitHub' : 'Closed on GitHub'; },\n\
       votedOn(c) { return this.votesOf(c).map((x) => this.whoOf(x.author) + ' ' + this.VOTE[x.vote][1] + ' ' + this.ago(x.at)); },\n\
@@ -103038,7 +103024,7 @@ ${CARD}\n\
       get droppedCount() { return this.plan?.dropped?.length ?? 0; },\n\
       get droppedLine() {\n\
         const n = this.droppedCount;\n\
-        return `${n} sheet${n === 1 ? '' : 's'} dropped`;\n\
+        return `${window.plural(n, 'sheet')} dropped`;\n\
       },\n\
       get cellLoss() { return this.manifest?.cellLoss ?? null; },\n\
       get log() { return this.manifest?.log ?? []; },\n\
@@ -108074,7 +108060,7 @@ return (async () => {\n\
   const today = () => new Date().toLocaleDateString('en-CA');\n\
 \n\
   const toMarkdown = () => {\n\
-    const L = mdHead(`${S.items.length} note${S.items.length === 1 ? '' : 's'} · ${today()}`);\n\
+    const L = mdHead(`${window.plural(S.items.length, 'note')} · ${today()}`);\n\
     S.items.forEach((it, i) => L.push(...itemMarkdown(it, i + 1)));\n\
     return L.join('\\n');\n\
   };\n\
@@ -113545,7 +113531,7 @@ return (async () => {\n\
       lines = entries || [make ? make(log) : entry];\n\
       for (const e of lines) e.by ||= by;\n\
       return (log && !log.endsWith('\\n') ? log + '\\n' : log) + lines.map((e) => JSON.stringify(e) + '\\n').join('');\n\
-    }, () => 'answer: ' + path.split('/').pop() + ' = ' + (entries ? lines.length + (lines.length === 1 ? ' line' : ' lines') : lines[0].answer));\n\
+    }, () => 'answer: ' + path.split('/').pop() + ' = ' + (entries ? window.plural(lines.length, 'line') : lines[0].answer));\n\
     if (pr && comment) {\n\
       try {\n\
         const c = await new window.GH({ token, repo: pr.slug }).req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body: typeof comment === 'function' ? comment() : comment }) });\n\
@@ -119623,7 +119609,6 @@ return (async () => {\n\
     return out.map((l) => l.trimEnd());\n\
   };\n\
   const noteLines = (n) => ['**Note:** ' + n.text, ''];\n\
-  const plural = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');\n\
 \n\
   const markdown = (rec) => {\n\
     const t = rec.target || {}, L = [];\n\
@@ -119631,8 +119616,8 @@ return (async () => {\n\
     L.push('# ' + String(t.path || '').split('/').pop());\n\
     L.push('`' + t.repository + (t.ref ? '@' + t.ref : '') + ':' + t.path + '`'\n\
       + (t.blob ? ' · blob ' + t.blob.slice(0, 7) : '') + ' · ' + String(rec.at || '').slice(0, 10));\n\
-    L.push((rec.changes.length ? plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
-      + ' · ' + (rec.notes.length ? plural(rec.notes.length, 'note') : 'no notes'), '');\n\
+    L.push((rec.changes.length ? window.plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
+      + ' · ' + (rec.notes.length ? window.plural(rec.notes.length, 'note') : 'no notes'), '');\n\
     const pos = (r) => (r.lines ? r.lines.start : r.after != null ? r.after + 0.5 : Infinity);\n\
     const items = [\n\
       ...rec.changes.map((c) => ({ c, at: pos(c) })),\n\
@@ -123146,9 +123131,9 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
     const images = crossOriginImages(node);\n\
     const frames = all(node, 'iframe,frame').length;\n\
     const canvases = all(node, 'canvas').length;\n\
-    if (images) warnings.push(images + ' cross-origin image' + (images === 1 ? '' : 's') + ' may be blank');\n\
-    if (frames) warnings.push(frames + ' embedded frame' + (frames === 1 ? '' : 's') + ' cannot be read');\n\
-    if (canvases) warnings.push(canvases + ' canvas' + (canvases === 1 ? '' : 'es') + ' may be unreadable');\n\
+    if (images) warnings.push(window.plural(images, 'cross-origin image') + ' may be blank');\n\
+    if (frames) warnings.push(window.plural(frames, 'embedded frame') + ' cannot be read');\n\
+    if (canvases) warnings.push(window.plural(canvases, 'canvas', 'canvases') + ' may be unreadable');\n\
     return warnings;\n\
   };\n\
 \n\
@@ -123801,7 +123786,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const g = (text) => ({ level: 'green', text });\n\
   const a = (text) => ({ level: 'amber', text });\n\
   const r = (text) => ({ level: 'red', text });\n\
-  const n = (k, one, many) => k + ' ' + (k === 1 ? one : (many || one + 's'));\n\
 \n\
 \n\
   const globRe = (p) => new RegExp('^' + String(p).split('*')\n\
@@ -123817,25 +123801,25 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (e.action === 'tree') {\n\
         const k = (d.entries || []).length;\n\
         if (!k) return a('The listing is empty');\n\
-        if (d.truncated) return a(n(k, 'entry', 'entries') + ', but GitHub truncated the listing');\n\
-        return g(n(k, 'entry', 'entries') + ' listed');\n\
+        if (d.truncated) return a(window.plural(k, 'entry', 'entries') + ', but GitHub truncated the listing');\n\
+        return g(window.plural(k, 'entry', 'entries') + ' listed');\n\
       }\n\
       if (e.action === 'branches') {\n\
         const k = (d.branches || []).length;\n\
-        return k ? g(n(k, 'branch', 'branches') + ' listed') : a('No branches returned');\n\
+        return k ? g(window.plural(k, 'branch', 'branches') + ' listed') : a('No branches returned');\n\
       }\n\
       const files = d.files || [];\n\
       const got = files.filter(f => f.ok).length;\n\
-      if (!got) return r('None of the ' + n(files.length, 'file') + ' could be read');\n\
+      if (!got) return r('None of the ' + window.plural(files.length, 'file') + ' could be read');\n\
       if (got < files.length) return a(got + ' of ' + files.length + ' read; missing ' + files.filter(f => !f.ok).map(f => f.path).join(', '));\n\
-      return g('All ' + n(got, 'file') + ' read');\n\
+      return g('All ' + window.plural(got, 'file') + ' read');\n\
     }\n\
     const files = (outcome && outcome.files) || [];\n\
     if (!files.length) return r(e.run?.method === 'courier-bookmark' ? 'Nothing from the page yet' : 'Nothing staged yet');\n\
     const x = e.expect || {};\n\
     const unmet = [];\n\
     const min = Number.isFinite(x.files) ? x.files : 1;\n\
-    if (files.length < min) unmet.push('wanted ' + n(min, 'file') + ', have ' + files.length);\n\
+    if (files.length < min) unmet.push('wanted ' + window.plural(min, 'file') + ', have ' + files.length);\n\
     for (const pat of Array.isArray(x.names) ? x.names : []) {\n\
       if (!files.some(f => globRe(pat).test(f.name))) unmet.push('no file matching ' + pat);\n\
     }\n\
@@ -123845,11 +123829,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       if (re) {\n\
         const hits = files.reduce((k, f) => k + (String(f.text || '').match(re) || []).length, 0);\n\
         const want = Number.isFinite(x.min) ? x.min : 1;\n\
-        if (hits < want) unmet.push(n(hits, 'match', 'matches') + ' for the expected pattern, wanted ' + want);\n\
+        if (hits < want) unmet.push(window.plural(hits, 'match', 'matches') + ' for the expected pattern, wanted ' + want);\n\
       }\n\
     }\n\
     if (unmet.length) return a(unmet.join('; '));\n\
-    return g('Got what we came for: ' + n(files.length, 'file'));\n\
+    return g('Got what we came for: ' + window.plural(files.length, 'file'));\n\
   }\n\
 \n\
 \n\
@@ -123874,7 +123858,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     if (!all.length) return r('No steps');\n\
     const off = all.filter(id => answers[id]?.matched === 'no');\n\
     const blank = all.filter(id => !answers[id]?.matched);\n\
-    if (!off.length && !blank.length) return g('All ' + n(all.length, 'step') + ' as expected');\n\
+    if (!off.length && !blank.length) return g('All ' + window.plural(all.length, 'step') + ' as expected');\n\
     const parts = [];\n\
     if (off.length) parts.push('not as expected: ' + off.join(', '));\n\
     if (blank.length) parts.push('unmarked: ' + blank.join(', '));\n\
@@ -126393,7 +126377,7 @@ const FIND_TIP = `\n\
                           <span class=\"min-w-0 truncate\" x-text=\"findTipMark ? findTipMark.word : ''\"></span>\n\
                         </a>\n\
                         <div x-show=\"!findTipMark\" class=\"text-xs font-medium text-base-content/60\" data-part=\"asks-head\"\n\
-                             x-text=\"findTipRow.times > 1 ? 'Asked ' + findTipRow.times + ' times in ' + findTipRow.marks.length + (findTipRow.marks.length === 1 ? ' session' : ' sessions') : 'Asked once'\"></div>\n\
+                             x-text=\"findTipRow.times > 1 ? 'Asked ' + findTipRow.times + ' times in ' + window.plural(findTipRow.marks.length, 'session') : 'Asked once'\"></div>\n\
                         <template x-for=\"q in (findTipMark ? findTipMark.asks : findTipRow.asks)\" :key=\"q.id\">\n\
                           <div class=\"flex flex-col min-w-0\">\n\
                             <a :href=\"q.href\" @click=\"floorLink($event, q.href)\" data-part=\"ask\"\n\
@@ -126925,7 +126909,7 @@ window.FabGuide = {\n\
                               <span x-show=\"ver && ver.pr && ver.ago\" class=\"opacity-40 truncate ml-auto\" x-text=\"ver && ver.ago\"></span>\n\
                             </div>\n\
                             <div class=\"pl-5 text-[11px] opacity-60\">\n\
-                              <span x-text=\"ver && (ver.pr && ver.since > 0 ? ver.since + ' commit' + (ver.since === 1 ? '' : 's') + ' since, up to ' : 'up to ')\"></span>\n\
+                              <span x-text=\"ver && (ver.pr && ver.since > 0 ? window.plural(ver.since, 'commit') + ' since, up to ' : 'up to ')\"></span>\n\
                               <a :href=\"ver && ver.tipUrl\" target=\"_blank\" rel=\"noopener\"\n\
                                  class=\"link link-hover font-mono\" x-text=\"'@' + (ver && ver.sha)\"></a>\n\
                             </div>\n\
@@ -126951,7 +126935,7 @@ window.FabGuide = {\n\
                           <button x-show=\"pageBranchesLoaded && otherVersions.length\" @click=\"toggleRefMenu()\"\n\
                                   class=\"self-start inline-flex items-center gap-1.5 px-2 py-1 rounded border border-base-300 hover:border-primary hover:text-primary transition-colors text-[12px]\">\n\
                             <i class=\"ph ph-git-branch\"></i>\n\
-                            <span x-text=\"otherVersions.length + (otherVersions.length === 1 ? ' branch carries' : ' branches carry') + ' another version'\"></span>\n\
+                            <span x-text=\"window.plural(otherVersions.length, 'branch carries', 'branches carry') + ' another version'\"></span>\n\
                           </button>\n\
                           <div x-show=\"verLoading\" class=\"text-[12px] opacity-50\">checking version…</div>\n\
                           <div x-show=\"verError\" class=\"text-[12px] text-error/70 break-all\" x-text=\"verError\"></div>\n\
@@ -127140,7 +127124,7 @@ window.FabGuide = {\n\
                         </template>\n\
                         <div class=\"border-t border-base-300 pt-2\" data-fab-note-list>\n\
                           <div class=\"flex items-center justify-between gap-2\">\n\
-                            <span class=\"text-[13px] font-semibold text-base-content/70\" x-text=\"noteLoaded ? notesList.length + (notesList.length === 1 ? ' note' : ' notes') : 'Notes'\"></span>\n\
+                            <span class=\"text-[13px] font-semibold text-base-content/70\" x-text=\"noteLoaded ? window.plural(notesList.length, 'note') : 'Notes'\"></span>\n\
                             <div class=\"flex items-center gap-1\">\n\
                               <span x-show=\"noteMsg\" x-text=\"noteMsg\" class=\"text-[13px]\" :class=\"noteError ? 'text-error' : 'text-success'\" role=\"status\" data-fab-note-said></span>\n\
                               <button x-show=\"notesList.length\" @click=\"noteCopyAll()\" class=\"btn btn-ghost btn-xs gap-1\" aria-label=\"Copy notes\">\n\
@@ -128177,8 +128161,8 @@ window.FabInspect = {\n\
         const total = held.length + holding.length;\n\
         if (!total) return null;\n\
         const parts = [];\n\
-        if (held.length) parts.push('Holds ' + held.length + ' ' + (held.length === 1 ? 'page' : 'pages'));\n\
-        if (holding.length) parts.push('Held by ' + holding.length + ' ' + (holding.length === 1 ? 'page' : 'pages'));\n\
+        if (held.length) parts.push('Holds ' + window.plural(held.length, 'page'));\n\
+        if (holding.length) parts.push('Held by ' + window.plural(holding.length, 'page'));\n\
         return { total, held: held.length, holding: holding.length, tip: parts.join(' · ') };\n\
       },\n\
 \n\
@@ -128929,7 +128913,7 @@ const PAGES_BODY = `\n\
                   <template x-if=\"r.walk &amp;&amp; walkShapeOf(r)\">\n\
                     <span class=\"flex items-center gap-2 min-w-0\" data-fab-walk-kinds :aria-label=\"walkWords(r)\">\n\
                       <span class=\"font-mono tabular-nums\" data-fab-walk-steps\n\
-                            x-text=\"walkShapeOf(r).steps + (walkShapeOf(r).steps === 1 ? ' step' : ' steps')\"></span>\n\
+                            x-text=\"window.plural(walkShapeOf(r).steps, 'step')\"></span>\n\
                       <template x-for=\"k in walkShapeOf(r).kinds\" :key=\"k.id\">\n\
                         <span class=\"inline-flex items-center gap-0.5 rounded-full bg-base-200 px-1.5 py-px\" :data-fab-walk-kind=\"k.id\"\n\
                               :data-title-tip=\"walkKindWords(k)\"><i class=\"ph text-sm\" :class=\"k.icon\"></i><span class=\"font-mono tabular-nums\" x-text=\"k.n\"></span></span>\n\
@@ -130403,7 +130387,7 @@ window.FabPage = {\n\
         if (this.floorScanError) return 'Could not compare the branches with ' + base + ': ' + this.floorScanError;\n\
         if (this.floorScanFor !== this._pageKey() || this.floorScanBusy) return 'Older branches that differ from ' + base + ' here';\n\
         const n = this.floorOlder.length;\n\
-        return n ? n + (n === 1 ? ' older branch differs' : ' older branches differ') + ' from ' + base + ' here' : 'No older branch differs from ' + base + ' here';\n\
+        return n ? window.plural(n, 'older branch differs', 'older branches differ') + ' from ' + base + ' here' : 'No older branch differs from ' + base + ' here';\n\
       },\n\
 \n\
 \n\
@@ -133404,7 +133388,7 @@ window.FabSearch = {\n\
       get floorSearchScoped() { return this.floorSearchGroup === 'sessions' && Array.isArray(this.floorSearchSessionIds); },\n\
       get floorSearchScopeCount() {\n\
         const n = (this.floorSearchSessionIds || []).length;\n\
-        return 'Only these ' + n + (n === 1 ? ' session' : ' sessions');\n\
+        return 'Only these ' + window.plural(n, 'session');\n\
       },\n\
 \n\
 \n\
@@ -133724,7 +133708,7 @@ window.FabSearch = {\n\
         if (!current()) return { rows: [], total: 0 };\n\
         const up = under ? [{ key: 'up', kind: 'dir', path: under.split('/').slice(0, -1).join('/'), label: '..', icon: 'ph-arrow-bend-left-up', tint: 'text-base-content/60', mono: true, tip: 'Up a folder' }] : [];\n\
         const dirs = res.dirs.map(d => ({ key: 'dir:' + d.path, kind: 'dir', path: d.path, label: d.name + '/', icon: 'ph-folder', tint: 'text-warning', mono: true,\n\
-                                          sub: d.n.toLocaleString() + (d.n === 1 ? ' file' : ' files'), tip: 'Open ' + d.path + '/' }));\n\
+                                          sub: window.plural(d.n, 'file'), tip: 'Open ' + d.path + '/' }));\n\
         const fmt = window.Traffic?.fmtBytes;\n\
 \n\
  \n\
@@ -133733,8 +133717,8 @@ window.FabSearch = {\n\
         const short = String(repo).split('/').pop(), nd = dirs.length, nf = res.files.length;\n\
         return { rows: [...up, ...dirs, ...files], total: up.length + dirs.length + res.files.length,\n\
                  note: res.truncated ? 'GitHub truncated this tree; deep paths may be missing.' : '',\n\
-                 cover: short + (ref ? '@' + ref : '') + ':' + (under ? under + '/' : '/') + ' · ' + nd.toLocaleString() + (nd === 1 ? ' folder, ' : ' folders, ')\n\
-                   + nf.toLocaleString() + (nf === 1 ? ' file' : ' files') + ', read live. Type to search it.' };\n\
+                 cover: short + (ref ? '@' + ref : '') + ':' + (under ? under + '/' : '/') + ' · ' + window.plural(nd, 'folder') + ', '\n\
+                   + window.plural(nf, 'file') + ', read live. Type to search it.' };\n\
       },\n\
  \n\
 \n\
@@ -134133,7 +134117,7 @@ window.FabStage = {\n\
                   </button>\n\
                   <div class=\"flex items-center gap-0.5 min-w-0\" data-fab-stage-bar>\n\
                     <span class=\"mr-auto flex items-baseline gap-1.5 px-1 min-w-0 font-mono text-xs text-base-content/60 tabular-nums\" data-fab-stage-stat>\n\
-                      <span x-show=\"floorStaged.length\" x-text=\"floorStaged.length + (floorStaged.length === 1 ? ' file' : ' files')\" data-fab-stage-count-text></span>\n\
+                      <span x-show=\"floorStaged.length\" x-text=\"window.plural(floorStaged.length, 'file')\" data-fab-stage-count-text></span>\n\
                       <span x-show=\"floorStageLocalSize\" class=\"truncate\" x-text=\"'· ' + floorStageLocalSize + ' local'\"></span>\n\
                     </span>\n\
                     <button type=\"button\" @click=\"stageCopyAll()\" :disabled=\"!floorStaged.length || !!stageBusy\" class=\"btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary\" data-fab-stage-do=\"copy\" aria-label=\"Copy the set as one block\" data-title-tip=\"Copy the set as one block, each file under its own header\">\n\
@@ -134324,7 +134308,7 @@ window.FabStage = {\n\
       },\n\
       stageSendTip(p) {\n\
         const n = this.floorStaged.length;\n\
-        if (this.stageArmed === p.spec) return 'Tap again to send ' + n + (n === 1 ? ' file' : ' files') + ' to ' + p.spec + ' in one commit';\n\
+        if (this.stageArmed === p.spec) return 'Tap again to send ' + window.plural(n, 'file') + ' to ' + p.spec + ' in one commit';\n\
         return 'Send the set to ' + p.spec + ': tap, then tap again';\n\
       },\n\
 \n\
@@ -134391,7 +134375,7 @@ window.FabStage = {\n\
         const n = files.length, where = dest.repo + (dest.dir ? ':' + dest.dir : '');\n\
         const lines = files.slice(0, 20).map(f => '- ' + f.path);\n\
         if (n > 20) lines.push('- …and ' + (n - 20) + ' more');\n\
-        return 'Add ' + n + ' file' + (n === 1 ? '' : 's') + ' to ' + where + ' via Web Tools\\n\\n' + lines.join('\\n') + '\\n';\n\
+        return 'Add ' + window.plural(n, 'file') + ' to ' + where + ' via Web Tools\\n\\n' + lines.join('\\n') + '\\n';\n\
       },\n\
  \n\
  \n\
@@ -134482,7 +134466,7 @@ window.FabStage = {\n\
               return '// Could not read ' + r.label + ': ' + (e?.message || e);\n\
             }))));\n\
           const n = rows.length - unread.length;\n\
-          if (n && await this._stageClip(parts.join('\\n\\n'), 'Copied ' + n + (n === 1 ? ' file' : ' files') + ' as text')) this._stageMark('copy');\n\
+          if (n && await this._stageClip(parts.join('\\n\\n'), 'Copied ' + window.plural(n, 'file') + ' as text')) this._stageMark('copy');\n\
           if (unread.length) Alpine.store('toast')?.('warning', window.GH.leftOut(unread).text, 'alert-error', 5000);\n\
         } finally { this.stageBusy = false; }\n\
       },\n\
@@ -134495,7 +134479,7 @@ window.FabStage = {\n\
         let url;\n\
         try { url = await window.StageLink.mintWithLocals(carried, location.origin + location.pathname); }\n\
         catch (e) { return toast?.('warning', 'Link too long: ' + (e?.message || e), 'alert-error', 6000); }\n\
-        if (await this._stageClip(url, 'Stage link copied' + (left ? ' (' + left + (left === 1 ? ' binary' : ' binaries') + ' left out)' : ''))) this._stageMark('link');\n\
+        if (await this._stageClip(url, 'Stage link copied' + (left ? ' (' + window.plural(left, 'binary', 'binaries') + ' left out)' : ''))) this._stageMark('link');\n\
       },\n\
       stageOpenView() {\n\
         if (typeof window.__app?.goStage === 'function') window.__app.goStage();\n\
@@ -134683,7 +134667,7 @@ window.FabTake = {\n\
         const p = this.takePlan;\n\
         if (!p) return base;\n\
         const bits = [];\n\
-        if (p.own.length) bits.push(p.own.length + ' module' + (p.own.length === 1 ? '' : 's'));\n\
+        if (p.own.length) bits.push(window.plural(p.own.length, 'module'));\n\
         if (p.reads.length) bits.push(p.reads.length + ' data');\n\
         return bits.length ? base + ' + ' + bits.join(' + ') : base;\n\
       },\n\
@@ -134693,7 +134677,7 @@ window.FabTake = {\n\
       get takeDetail() {\n\
         const p = this.takePlan;\n\
         if (!p) return 'Page source, its modules, and the data it reads.';\n\
-        const bits = [(p.own.length || 0) + ' own module' + (p.own.length === 1 ? '' : 's')];\n\
+        const bits = [window.plural(p.own.length, 'own module')];\n\
         if (p.floor.length) bits.push(p.floor.length + ' boot');\n\
         if (p.reads.length) bits.push(p.reads.length + ' data');\n\
         if (p.vendor.length) bits.push(p.vendor.length + ' vendor');\n\
@@ -134707,7 +134691,7 @@ window.FabTake = {\n\
       get takeGroups() {\n\
         const p = this.takePlan;\n\
         const own = p ? p.own.length : 0;\n\
-        const mods = own + ' module' + (own === 1 ? '' : 's');\n\
+        const mods = window.plural(own, 'module');\n\
         const whole = p && p.wholeLib;\n\
         const files = p ? 1 + p.own.length : 0;\n\
         const base = (this.takePath || '').split('/').pop() || 'this page';\n\
@@ -134741,7 +134725,7 @@ window.FabTake = {\n\
               desc: 'This view’s state as JSON: scripts, components, console, and reads (sizes, not payloads).' },\n\
           ] },\n\
           { kind: 'Open', items: [\n\
-            { key: 'stage', icon: 'ph-stack', label: files ? 'Stage (' + files + ' file' + (files === 1 ? '' : 's') + ')' : 'Stage',\n\
+            { key: 'stage', icon: 'ph-stack', label: files ? 'Stage (' + window.plural(files, 'file') + ')' : 'Stage',\n\
               desc: list + ' at ' + this.takeRef + ', in the app.' + caveat },\n\
 \n\
 \n\
@@ -135036,7 +135020,7 @@ window.FabTake = {\n\
  \n\
  \n\
       _renderNotes(r) {\n\
-        const some = (n, one, many = one + 's') => n ? [n + ' ' + (n === 1 ? one : many)] : [];\n\
+        const some = (n, one, many) => n ? [window.plural(n, one, many)] : [];\n\
         return [...some(r.dropped?.length, 'read could not be included', 'reads could not be included'),\n\
           ...some(r.missed?.length, 'file could not be read, so the copy fetches it', 'files could not be read, so the copy fetches them'),\n\
           ...some(r.cdnRefs, 'file is still fetched from the site', 'files are still fetched from the site'),\n\
@@ -136192,7 +136176,7 @@ window.FabToken = {\n\
         if (!texts.length) return 'Nothing on the clipboard to read';\n\
         const longest = texts.reduce((n, f) => Math.max(n, String(f.text || '').trim().length), 0);\n\
         return 'Nothing on the clipboard looks like a GitHub token ('\n\
-          + texts.length + ' text flavor' + (texts.length === 1 ? '' : 's')\n\
+          + window.plural(texts.length, 'text flavor')\n\
           + ', longest ' + longest + ' characters)';\n\
       },\n\
     };\n\
@@ -136382,7 +136366,7 @@ window.FabTraffic = {\n\
 \n\
                       <div class=\"text-[12px] mt-0.5 flex items-center gap-1 text-warning font-semibold\" x-show=\"trafTotals.writes\">\n\
                         <i class=\"ph ph-pencil-simple text-[13px]\"></i>\n\
-                        <span x-text=\"trafTotals.writes + (trafTotals.writes === 1 ? ' write' : ' writes')\"></span>\n\
+                        <span x-text=\"window.plural(trafTotals.writes, 'write')\"></span>\n\
                         <span class=\"font-normal text-base-content/50\">to the repository</span>\n\
                       </div>\n\
                       <div class=\"text-[11px] text-base-content/50 mt-0.5\" x-show=\"trafTotals.unknown || trafTotals.errors || trafTrimmed\">\n\
@@ -136468,7 +136452,7 @@ window.FabTraffic = {\n\
                     <template x-for=\"s in trafStores\" :key=\"s.name\">\n\
                       <div class=\"flex items-baseline gap-2\">\n\
                         <span class=\"flex-1 truncate\" x-text=\"s.name\"></span>\n\
-                        <span class=\"font-mono text-[11px] text-base-content/50 tabular-nums\" x-text=\"s.keys + (s.keys === 1 ? ' key' : ' keys')\"></span>\n\
+                        <span class=\"font-mono text-[11px] text-base-content/50 tabular-nums\" x-text=\"window.plural(s.keys, 'key')\"></span>\n\
                         <span class=\"font-mono tabular-nums shrink-0\" x-text=\"fmtB(s.bytes)\"></span>\n\
                       </div>\n\
                     </template>\n\
@@ -136641,8 +136625,8 @@ window.FabTraffic = {\n\
         const keys = this.trafStores.reduce((n, s) => n + s.keys, 0);\n\
         const bytes = this.trafStores.reduce((n, s) => n + s.bytes, 0);\n\
         const bits = [];\n\
-        if (keys) bits.push(this.fmtB(bytes) + ' in ' + keys + (keys === 1 ? ' key' : ' keys'));\n\
-        if (this.trafEstimate) bits.push(this.fmtB(this.trafEstimate) + ' in ' + (this.trafDbs.length ? this.trafDbs.length + ' database' + (this.trafDbs.length === 1 ? '' : 's') : 'quota storage'));\n\
+        if (keys) bits.push(this.fmtB(bytes) + ' in ' + window.plural(keys, 'key'));\n\
+        if (this.trafEstimate) bits.push(this.fmtB(this.trafEstimate) + ' in ' + (this.trafDbs.length ? window.plural(this.trafDbs.length, 'database') : 'quota storage'));\n\
         return bits.length ? bits.join(' · ') : this.trafStoreUnread ? 'could not be read' : 'nothing stored';\n\
       },\n\
     };\n\
@@ -140151,12 +140135,12 @@ window.FabTraffic = {\n\
       const prop = r.call?.proposition;\n\
       const isHold = isRel && (!!prop || /^doc-holds\\//.test(r.call?._path || ''));\n\
       const link = window.DocReleases?.href?.(r.call) || '';\n\
-      const count = n + ' held edit' + (n === 1 ? '' : 's') + (where ? ' on ' + where : prop ? ' in Proposition ' + prop.n + ', ' + prop.title : isRel ? ' in ' + (isHold ? 'doc-holds/' : 'doc-releases/') : '');\n\
+      const count = window.plural(n, 'held edit') + (where ? ' on ' + where : prop ? ' in Proposition ' + prop.n + ', ' + prop.title : isRel ? ' in ' + (isHold ? 'doc-holds/' : 'doc-releases/') : '');\n\
  \n\
 \n\
       const open = isHold ? 'Show this hold in Documents' : isRel ? 'Show this release in Documents' : 'Open the call';\n\
       const go = showing && r.drawn, tag = go ? 'button type=\"button\" data-act=\"first\"' : 'span';\n\
-      const missed = away + (away === 1 ? ' edit is' : ' edits are') + ' not shown: the text to change was not found on this page';\n\
+      const missed = window.plural(away, 'edit is', 'edits are') + ' not shown: the text to change was not found on this page';\n\
       return '<span class=\"inline-flex items-center gap-1.5' + (k ? ' border-l border-orange-500/30 pl-1.5' : '') + '\" data-held-call=\"' + esc(r.call.id) + '\">'\n\
         + '<' + tag + ' data-held-count aria-label=\"' + esc(count) + '\" data-title-tip=\"' + esc(count + (go ? '; go to the first' : ''))\n\
         + '\" class=\"inline-flex items-center gap-1 font-medium tabular-nums text-orange-700' + (go ? ' cursor-pointer hover:opacity-75' : '') + '\">'\n\
@@ -141610,7 +141594,6 @@ window.FabTraffic = {\n\
         if (memo) sizes.set(v, n);\n\
         return n;\n\
       };\n\
-      const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;\n\
 \n\
  \n\
       const getChunkData = (path) => {\n\
@@ -141632,7 +141615,7 @@ window.FabTraffic = {\n\
         if (!isColl(v)) return '';\n\
         const n = countOf(v);\n\
         if (!n) return Array.isArray(v) ? 'no items' : 'no fields';\n\
-        return plural(n, Array.isArray(v) ? 'item' : 'field');\n\
+        return window.plural(n, Array.isArray(v) ? 'item' : 'field');\n\
       };\n\
 \n\
 \n\
@@ -141926,7 +141909,7 @@ window.FabTraffic = {\n\
           const size = bytesOf(v);\n\
           return [Array.isArray(v) ? 'list' : 'object', describe(v), size >= 1024 ? fmtBytes(size) : ''].filter(Boolean).join(' · ');\n\
         }\n\
-        if (typeof v === 'string') return v === '' ? 'text · empty' : `text · ${plural(v.length, 'character')}`;\n\
+        if (typeof v === 'string') return v === '' ? 'text · empty' : `text · ${window.plural(v.length, 'character')}`;\n\
         return typeof v === 'boolean' ? 'true or false' : typeof v;\n\
       };\n\
 \n\
@@ -141937,7 +141920,7 @@ window.FabTraffic = {\n\
           const step = typeof seg === 'number' || /^\\d+$/.test(seg) ? `[${seg}]` : String(seg);\n\
           return `${step} · ${whatOf(getChunkData(path.slice(0, i + 1)))}`;\n\
         });\n\
-        return lines.length <= 5 ? lines : [...lines.slice(0, 2), `⋯ ${plural(lines.length - 4, 'step')}`, ...lines.slice(-2)];\n\
+        return lines.length <= 5 ? lines : [...lines.slice(0, 2), `⋯ ${window.plural(lines.length - 4, 'step')}`, ...lines.slice(-2)];\n\
       };\n\
       const valueView = (v) => {\n\
         if (typeof v === 'string' && /^https?:\\/\\/\\S+$/i.test(v)) {\n\
@@ -141972,7 +141955,7 @@ window.FabTraffic = {\n\
         inPath.textContent = copyPathOf(t.path) || name;\n\
         inLabel.textContent = t.path.length ? 'path' : 'file';\n\
         if (t.path.length) {\n\
-          inLabel.setAttribute('data-title-tip-lead', `${plural(t.path.length, 'step')} from the top of ${name}`);\n\
+          inLabel.setAttribute('data-title-tip-lead', `${window.plural(t.path.length, 'step')} from the top of ${name}`);\n\
           inLabel.setAttribute('data-title-tip', pathSteps(t.path).join('\\n'));\n\
         } else {\n\
           inLabel.removeAttribute('data-title-tip-lead');\n\
@@ -142181,7 +142164,7 @@ window.FabTraffic = {\n\
             h('div', { class: 'flex items-center gap-2 px-1' },\n\
               h('span', { class: 'font-mono text-sm font-medium' }, coll.key),\n\
               h('span', { class: 'text-xs text-base-content/55' },\n\
-                `${plural(coll.length, 'record')} · ${plural(coll.columns.length, 'field')}`),\n\
+                `${window.plural(coll.length, 'record')} · ${window.plural(coll.columns.length, 'field')}`),\n\
               h('span', { class: 'grow' }),\n\
               iconBtn('ph-table', `Open ${coll.key} as a table`, () => { focusChunk(at(coll.key)); setView('table'); }),\n\
               iconBtn('ph-tree-structure', `Open ${coll.key} in the tree`, () => { focusChunk(at(coll.key)); setView('tree'); })),\n\
@@ -142267,8 +142250,8 @@ window.FabTraffic = {\n\
         cardsBtn.classList.toggle('hidden', !records);\n\
         if (records) {\n\
           const n = getChunkData(focusedPath).length;\n\
-          cardsBtn.setAttribute('data-title-tip', `Browse ${plural(n, 'record')} as cards`);\n\
-          cardsBtn.setAttribute('aria-label', `Browse ${plural(n, 'record')} as cards`);\n\
+          cardsBtn.setAttribute('data-title-tip', `Browse ${window.plural(n, 'record')} as cards`);\n\
+          cardsBtn.setAttribute('aria-label', `Browse ${window.plural(n, 'record')} as cards`);\n\
         }\n\
         const what = focusedPath.length ? String(focusedPath[focusedPath.length - 1]) : name;\n\
         copyBtn.setAttribute('data-title-tip', `Copy ${what} as JSON`);\n\
@@ -143293,7 +143276,7 @@ window.FabTraffic = {\n\
     const pr = rec?.pr ? (String(rec.repo || HUB).split('/').pop() + '#' + rec.pr) : '';\n\
     return { ...base, noun: 'Walkthrough', icon: 'ph-footprints',\n\
       title: clip(rec?.intro || rec?.title || base.title, 140),\n\
-      sub: [steps.length + (steps.length === 1 ? ' step' : ' steps'), base.sub].filter(Boolean).join(' · '),\n\
+      sub: [window.plural(steps.length, 'step'), base.sub].filter(Boolean).join(' · '),\n\
       note: clip(first, 220),\n\
       chips: [...(base.chips || []), ...(pr ? [{ icon: 'ph-git-pull-request', label: pr }] : [])] };\n\
   }\n\
@@ -143311,7 +143294,7 @@ window.FabTraffic = {\n\
     const lines = String(text || '').replace(/\\r\\n/g, '\\n').replace(/^---\\n[\\s\\S]*?\\n---\\n/, '').split('\\n');\n\
     const head = lines.filter(l => l.trim()).slice(0, 6).map(l => l.length > 120 ? l.slice(0, 119) + '…' : l).join('\\n');\n\
     const n = String(text || '').replace(/\\r\\n/g, '\\n').replace(/\\n$/, '').split('\\n').length;\n\
-    return { ...base, preview: head, sub: [base.sub, n + (n === 1 ? ' line' : ' lines')].filter(Boolean).join(' · ') };\n\
+    return { ...base, preview: head, sub: [base.sub, window.plural(n, 'line')].filter(Boolean).join(' · ') };\n\
   }\n\
 \n\
   function fromView(row, base = {}) {\n\
@@ -145211,7 +145194,7 @@ window.FabTraffic = {\n\
     const hasReset = filterable && c.defaultPick && c.pick !== c.defaultPick;\n\
     const head = `<div class=\"flex flex-none items-center gap-1.5 px-3 pb-1 font-medium\">`\n\
       + (c.icon ? `<i class=\"ph ${escH(c.icon)} text-base-content/60\" aria-hidden=\"true\"></i>` : '')\n\
-      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${items.length} ${items.length === 1 ? 'value' : 'values'} · ${total}</span>`\n\
+      + `<span>${escH(c.title || key)}</span><span class=\"font-mono text-xs font-normal tabular-nums text-base-content/50\">${window.plural(items.length, 'value')} · ${total}</span>`\n\
       + `</div>`;\n\
     const actions = filterable\n\
       ? `<div class=\"flex flex-none items-center gap-2.5 px-3 pb-1 text-xs\">`\n\
@@ -146249,7 +146232,7 @@ window.FabTraffic = {\n\
     const omitted = checkouts.filter(row => !isRepositoryCheckout(row)).length;\n\
     const olderCoverage = Array.isArray(snapshot.coverage?.roots) && snapshot.coverage.roots.some(root => root !== 'repositories');\n\
     if (!omitted && !olderCoverage) return '';\n\
-    return 'Showing gh checkouts only. ' + (omitted ? omitted + (omitted === 1 ? ' saved entry' : ' saved entries') + ' omitted. ' : '')\n\
+    return 'Showing gh checkouts only. ' + (omitted ? window.plural(omitted, 'saved entry', 'saved entries') + ' omitted. ' : '')\n\
       + 'A fresh companion observation is needed to update coverage.';\n\
   }\n\
   function rows(snapshot, query = '') {\n\
@@ -149594,20 +149577,19 @@ window.FabTraffic = {\n\
             grid.append(dt, dd);\n\
           };\n\
           const tally = (o) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' ' + n).join(' · ');\n\
-          const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);\n\
           row('Proposed by', e.author);\n\
           row('Purpose', e.purpose || e.kind);\n\
           if (b?.kind === 'run') row('Run date', b.date);\n\
           if (b?.kind === 'pr' || b?.kind === 'commit') row('Repository', b.repo);\n\
           if (stats) {\n\
-            row('Filed', [plural(stats.proposals, 'proposal', 'proposals'), plural(stats.files.length, 'document', 'documents'),\n\
-                          plural(stats.repos.length, 'repo', 'repos')].join(' · '));\n\
+            row('Filed', [window.plural(stats.proposals, 'proposal', 'proposals'), window.plural(stats.files.length, 'document', 'documents'),\n\
+                          window.plural(stats.repos.length, 'repo', 'repos')].join(' · '));\n\
             row('Purposes', tally(stats.by_purpose));\n\
             if (Object.keys(stats.by_author).length > 1) row('Proposers', tally(stats.by_author));\n\
             const here = stats.files.find(f => f.repo === this.hub() && f.path === e.path)?.proposals || 0;\n\
             const pending = (this.docPending?.get(e.path)?.items || []).filter(x => x.basis === e.basis).length;\n\
             row('This document', here + ' filed · ' + pending + ' pending');\n\
-            row('Reviews', stats.rejected + ' rejected · ' + plural(stats.notes, 'comment', 'comments'));\n\
+            row('Reviews', stats.rejected + ' rejected · ' + window.plural(stats.notes, 'comment', 'comments'));\n\
           }\n\
           box.append(grid);\n\
           if (stats === undefined) {\n\
@@ -149945,7 +149927,7 @@ window.FabTraffic = {\n\
           }\n\
           const proposed = this.deckReading(path) === 'rendered' ? this.deckEdits(path).length : 0;\n\
           if (proposed) actions.push({ icon: 'ph-pencil-simple',\n\
-            title: this.plural(proposed, 'proposed edit') + ' on this document: go to the next',\n\
+            title: window.plural(proposed, 'proposed edit') + ' on this document: go to the next',\n\
             onClick: () => this.nextDeckProposal() });\n\
           actions.push({ icon: 'ph-dots-three-vertical', title: 'Reference and actions',\n\
             onClick: (_deck, btn) => this.openDeckMenu(btn) });\n\
@@ -155346,7 +155328,7 @@ window.FabTraffic = {\n\
       chipIcon.className = 'ph text-lg ' + (n ? 'ph-warning text-warning' : 'ph-check-circle text-base-content/50');\n\
       chipN.textContent = String(n);\n\
       chipN.hidden = !n;\n\
-      chip.setAttribute('aria-label', n ? 'Checks: ' + n + (n === 1 ? ' warning' : ' warnings') : 'Checks');\n\
+      chip.setAttribute('aria-label', n ? 'Checks: ' + window.plural(n, 'warning') : 'Checks');\n\
       publish.disabled = !d.any;\n\
       paintSub();\n\
       if (checksOpen) paintChecks();\n\
@@ -155390,7 +155372,7 @@ window.FabTraffic = {\n\
     const pendingRows = (text) => {\n\
       const out = [];\n\
       const n = window.mdEdit && window.mdEdit.newLinks ? window.mdEdit.newLinks(api.original, text).length : 0;\n\
-      if (n) out.push({ level: 'wait', text: 'Checking ' + n + (n === 1 ? ' new link' : ' new links') });\n\
+      if (n) out.push({ level: 'wait', text: 'Checking ' + window.plural(n, 'new link') });\n\
       const a = found.find(r => r.id === 'anchor');\n\
       if (a) out.push({ level: 'wait', text: 'Looking for links to #' + a.slug + ' in other files' });\n\
       return out;\n\
@@ -156338,7 +156320,7 @@ window.FabTraffic = {\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
         if (n) out.push({ id: 'anchor-here', level: 'warn',\n\
-                          text: n + (n === 1 ? ' link in this file points at #' : ' links in this file point at #') + from });\n\
+                          text: window.plural(n, 'link in this file points at #', 'links in this file point at #') + from });\n\
       }\n\
     }\n\
     const base = o.line || 1;\n\
@@ -156927,7 +156909,7 @@ window.FabTraffic = {\n\
     const jobs = [];\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
-      const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
+      const row = { id: 'links', level: 'wait', text: 'Checking ' + window.plural(links.length, 'new link') };\n\
       jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
         const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
@@ -157386,8 +157368,8 @@ window.FabTraffic = {\n\
     const n = walked.read + 1;\n\
     const open = walked.chains.filter(c => !c.done).length;\n\
     line.append(el('span', '', !walked.commits.length ? `Git lists no commit for this file on ${walked.ref}.` : walked.truncated\n\
-      ? `Read ${n} commit${n === 1 ? '' : 's'} back; ${open} block${open === 1 ? '' : 's'} older than that.`\n\
-      : `Read ${n} commit${n === 1 ? '' : 's'} back, to where every block was first written.`));\n\
+      ? `Read ${window.plural(n, 'commit')} back; ${window.plural(open, 'block')} older than that.`\n\
+      : `Read ${window.plural(n, 'commit')} back, to where every block was first written.`));\n\
     if (walked.truncated && walked.commits.length < MOST && typeof onMore === 'function') {\n\
       const more = el('button', 'btn btn-xs btn-ghost', `Read ${LIMIT} more`);\n\
       more.type = 'button';\n\
@@ -158954,7 +158936,7 @@ window.FabTraffic = {\n\
       if (!st.tracked) return;\n\
       if (!st.bar) buildBar();\n\
       const n = st.rl ? st.rl.count : 0;\n\
-      st.bar.__count.textContent = !n ? 'no changes' : st.rl.at >= 0 ? (st.rl.at + 1) + ' of ' + n : n + (n === 1 ? ' change' : ' changes');\n\
+      st.bar.__count.textContent = !n ? 'no changes' : st.rl.at >= 0 ? (st.rl.at + 1) + ' of ' + n : window.plural(n, 'change');\n\
       st.bar.__undo.disabled = !st.undo.length;\n\
       st.bar.__mode.replaceChildren(el('i', 'ph ' + (st.editing ? 'ph-check' : 'ph-pencil-simple') + ' text-base'));\n\
       st.bar.__mode.dataset.titleTip = st.editing ? 'Done typing (Esc): the changes stay' : 'Keep typing, at the current change';\n\
@@ -160101,7 +160083,7 @@ window.FabTraffic = {\n\
 \n\
   const publish = (gh, text) => {\n\
     const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
-    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
+    if (lost) window.__note?.(new Error(window.plural(lost, 'line is', 'lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
@@ -163547,7 +163529,7 @@ window.PageStorage = {\n\
       keep('gap', cs.gap, 'normal', '0px');\n\
     } else if (/grid/.test(cs.display)) {\n\
       const cols = (cs.gridTemplateColumns || '').split(' ').filter(Boolean).length;\n\
-      if (cols) out.cols = cols + ' column' + (cols === 1 ? '' : 's');\n\
+      if (cols) out.cols = window.plural(cols, 'column');\n\
       keep('gap', cs.gap, 'normal', '0px');\n\
     }\n\
 \n\
@@ -163989,8 +163971,8 @@ ${body.outerHTML}\n\
  \n\
   const renderFrame = (el) => {\n\
     const w = wrapInfo(el);\n\
-    const line = `${w.nodes} node${w.nodes === 1 ? '' : 's'} · ${(w.bytes / 1024).toFixed(1)}K · `\n\
-      + `${w.tags} vendor tag${w.tags === 1 ? '' : 's'}${w.theme ? ' · theme ' + esc(w.theme) : ''}`\n\
+    const line = `${window.plural(w.nodes, 'node')} · ${(w.bytes / 1024).toFixed(1)}K · `\n\
+      + `${window.plural(w.tags, 'vendor tag')}${w.theme ? ' · theme ' + esc(w.theme) : ''}`\n\
       + (w.skipped.length ? ` · left behind: ${esc(w.skipped.join(', '))}` : '');\n\
     return `<div style=\"height:100%;display:flex;flex-direction:column;gap:6px\">`\n\
       + `<div style=\"flex:none;color:${DIM};font-size:11px\">${line}</div>`\n\
@@ -166875,7 +166857,7 @@ ${body.outerHTML}\n\
       const gs = groups(list);\n\
       const out = [];\n\
       gs.forEach((g) => {\n\
-        out.push('tap at ' + g[0].at + ' \\u00b7 ' + g.length + ' load' + (g.length === 1 ? '' : 's'));\n\
+        out.push('tap at ' + g[0].at + ' \\u00b7 ' + window.plural(g.length, 'load'));\n\
         g.forEach((e, i) => out.push(...lines(e, i)));\n\
       });\n\
       return out.join('\\n');\n\
@@ -167194,7 +167176,7 @@ ${body.outerHTML}\n\
     f.appendChild(row(span('wt-p-head', 'snapshot '), span(memo ? '' : 'wt-p-dim', memo || '(no note)')));\n\
     f.appendChild(row(span('wt-p-dim', 'traffic '), span('', t)));\n\
     f.appendChild(row(span('wt-p-dim', 'chain '),\n\
-      span('', g.length + ' load' + (g.length === 1 ? '' : 's') + ' in this tap'),\n\
+      span('', window.plural(g.length, 'load') + ' in this tap'),\n\
       span('wt-p-dim', gs.length > 1 ? '  (' + (gs.length - 1) + ' earlier in this tab)' : '')));\n\
     g.forEach((e, i) => {\n\
       const u = String(e.url || ''), cut = u.search(/[?#]/);\n\
@@ -167565,7 +167547,7 @@ ${body.outerHTML}\n\
       for (const k of Object.keys(decl)) {\n\
         if (typeof decl[k] === 'function') { watchers.set(k, decl[k]); n++; }\n\
       }\n\
-      log('probe:adopt', n + ' watcher' + (n === 1 ? '' : 's'));\n\
+      log('probe:adopt', window.plural(n, 'watcher'));\n\
     } catch (e) { log('probe:adopt', 'threw: ' + (e && e.message)); }\n\
   }\n\
 \n\
@@ -170175,7 +170157,7 @@ ${body.outerHTML}\n\
         const c = this.out.checks.filter(c => !c.cropped);\n\
         if (!c.length) return 'No boxes in the result';\n\
         const bytes = c.reduce((s, x) => s + x.bytes, 0), diff = c.reduce((s, x) => s + x.diff, 0);\n\
-        return `${c.length} box${c.length === 1 ? '' : 'es'} verified · ${diff.toLocaleString()} of ${bytes.toLocaleString()} bytes differ`;\n\
+        return `${window.plural(c.length, 'box', 'boxes')} verified · ${diff.toLocaleString()} of ${bytes.toLocaleString()} bytes differ`;\n\
       },\n\
       get verified() { return this.out.checks.every(c => c.diff === 0); },\n\
  \n\
@@ -176660,7 +176642,7 @@ ${body.outerHTML}\n\
       const last = replies[replies.length - 1];\n\
       const answer = last && (window.readAloud?.speechText?.(last.md) || last.md || '')\n\
         .replace(/\\s+/g, ' ').trim();\n\
-      const turnsWord = card.turns + (card.turns === 1 ? ' turn' : ' turns');\n\
+      const turnsWord = window.plural(card.turns, 'turn');\n\
 \n\
 \n\
       const expand = h('span', {\n\
@@ -178191,7 +178173,7 @@ ${body.outerHTML}\n\
     const text = p.text || '';\n\
     if (!isLocal(r) || String(text).trim()) return text;\n\
     const attached = Array.isArray(p.attachments) ? p.attachments.length : 0;\n\
-    return attached ? '*' + count(attached, 'attachment') + '*'\n\
+    return attached ? '*' + window.plural(attached, 'attachment') + '*'\n\
       : p.has_attachments ? '*Attachment input*' : text;\n\
   };\n\
 \n\
@@ -178212,9 +178194,6 @@ ${body.outerHTML}\n\
     const d = new Date(at || NaN);\n\
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
   };\n\
-\n\
-\n\
-  const count = (n, noun) => num(n) + ' ' + noun + (Number(n) === 1 ? '' : 's');\n\
 \n\
 \n\
   function tally(names, limit) {\n\
@@ -178303,7 +178282,7 @@ ${body.outerHTML}\n\
     const meta = [a.model, a.type && a.type !== 'general-purpose' ? a.type : '',\n\
                   spanOf(a.started, a.ended),\n\
                   a.tokens?.output ? num(a.tokens.output) + ' out' : '',\n\
-                  calls.length ? count(calls.length, 'call') : '',\n\
+                  calls.length ? window.plural(calls.length, 'call') : '',\n\
  \n\
                   dense && authored ? bytes(authored) + ' authored' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -178715,14 +178694,14 @@ ${body.outerHTML}\n\
 \n\
 \n\
       return [\n\
-        count(ran, 'agent'),\n\
+        window.plural(ran, 'agent'),\n\
  \n\
         tally(list.map(t => t.agent?.model)),\n\
         dispatches > ran ? (dispatches - ran) + ' refused' : '',\n\
       ].filter(Boolean).join('  ·  ');\n\
     }\n\
     return [\n\
-      count(list.length, 'call'),\n\
+      window.plural(list.length, 'call'),\n\
       ranSummary(list),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -178814,7 +178793,7 @@ ${body.outerHTML}\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
     return [\n\
       steps.length + ' steps',\n\
-      count(calls.length, 'call'),\n\
+      window.plural(calls.length, 'call'),\n\
       ranSummary(calls, SEQ_TOOLS),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -179134,9 +179113,9 @@ ${body.outerHTML}\n\
       subtitle: [r.day, r.short, isLocal(r) && providerName(r),\n\
         isLocal(r) && ({ subagent: 'Subagent', guardian_review: 'Approval review', unknown: 'Unclassified thread' })[r.kind],\n\
         repos, mins,\n\
-        r.exchanges && count(r.exchanges, 'ask'),\n\
-        r.calls_total && count(r.calls_total, 'call'),\n\
-        r.agents_total && count(r.agents_total, 'agent'),\n\
+        r.exchanges && window.plural(r.exchanges, 'ask'),\n\
+        r.calls_total && window.plural(r.calls_total, 'call'),\n\
+        r.agents_total && window.plural(r.agents_total, 'agent'),\n\
       ].filter(Boolean).join('  ·  '),\n\
     };\n\
   }\n\
@@ -179387,8 +179366,8 @@ ${body.outerHTML}\n\
     const calls = list.filter(t => t.role === 'tool');\n\
     const notes = list.filter(t => t.role === 'assistant');\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
-    const label = [calls.length ? count(calls.length, 'tool call') : '',\n\
-                   notes.length ? count(notes.length, 'note') : '',\n\
+    const label = [calls.length ? window.plural(calls.length, 'tool call') : '',\n\
+                   notes.length ? window.plural(notes.length, 'note') : '',\n\
                    ranSummary(calls, SEQ_TOOLS), failed ? failed + ' failed' : ''].filter(Boolean).join('  ·  ')\n\
       || list[0]?.label || '';\n\
     const d = lazyFold('border-l-2 border-info/40 pl-3.5 py-0.5', 'items-center gap-1.5',\n\
@@ -185703,7 +185682,7 @@ ${body.outerHTML}\n\
             }\n\
           },\n\
         }, h('i', { class: 'ph ph-cards-three text-sm' }),\n\
-           h('span', { class: 'tabular-nums max-sm:hidden', text: `${profile.rowCount.toLocaleString()} ${profile.rowCount === 1 ? 'row' : 'rows'}` }));\n\
+           h('span', { class: 'tabular-nums max-sm:hidden', text: window.plural(profile.rowCount, 'row') }));\n\
         actionGroup.append(btnRecords);\n\
 \n\
  \n\
@@ -186261,7 +186240,7 @@ ${body.outerHTML}\n\
             )\n\
           ));\n\
         }\n\
-        const note = res.skipped ? `${res.skipped.toLocaleString()} row${res.skipped === 1 ? '' : 's'} skipped: no number in ${columnTitle(cfg.measure)}` : `${leaves.length} groups`;\n\
+        const note = res.skipped ? `${window.plural(res.skipped, 'row')} skipped: no number in ${columnTitle(cfg.measure)}` : `${leaves.length} groups`;\n\
         table.append(tbody, h('tfoot', {},\n\
           h('tr', { class: 'bg-base-200/80 font-bold border-t-2 border-base-300 text-xs' },\n\
             h('td', { text: 'Grand Total' }),\n\
@@ -190662,7 +190641,7 @@ ${body.outerHTML}\n\
         const ids = new Set(notes.map((n) => n.id));\n\
         sent = [...sent, ...all.filter((n) => ids.has(n.id))];\n\
         gone = out.map((d) => d.id);\n\
-        said = 'Sent ' + out.length + ' note' + (out.length === 1 ? '' : 's') + '.';\n\
+        said = 'Sent ' + window.plural(out.length, 'note') + '.';\n\
         window.GH.once(SENT, 'notes', async () => all, { fresh: true });\n\
       } catch (e) {\n\
         said = 'Not sent: ' + (e?.message || String(e));\n\
@@ -191374,7 +191353,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (function () {\n\
-  const plural = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');\n\
   const money = (v) => {\n\
     if (!Number.isFinite(v)) return '';\n\
     return v >= 100 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + v.toFixed(2);\n\
@@ -191524,7 +191502,7 @@ ${body.outerHTML}\n\
         + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
     };\n\
     rows.forEach((r, k) => {\n\
-      const tip = [when(r.at), plural(r.steps, 'model step'),\n\
+      const tip = [when(r.at), window.plural(r.steps, 'model step'),\n\
                    r.context != null ? tok(r.context) + ' context' : '',\n\
                    r.unpriced && !r.cost ? 'no price for its model' : money(r.cost) + (r.reload ? ', ' + money(r.reload) + ' of it idle re-load' : '')\n\
                      + (r.unpriced ? ' (partly unpriced)' : ''),\n\
@@ -191579,7 +191557,7 @@ ${body.outerHTML}\n\
     return el ? +el.getAttribute('data-k') : -1;\n\
   };\n\
 \n\
-  window.UsageChart = { svg, mark, at, HUES, money, plural, tok };\n\
+  window.UsageChart = { svg, mark, at, HUES, money, tok };\n\
 })();\n\
 ",
   "lib/kits/usage-readings.js": "\n\
@@ -198083,7 +198061,7 @@ return (async () => {\n\
         return {\n\
           available: true,\n\
           parts: [...main, ...sigs, ...partNames.filter(p => p === 'xl/_rels/vbaProject.bin.rels')],\n\
-          detail: sigs.length ? `${main.length} project + ${sigs.length} signature part${sigs.length === 1 ? '' : 's'}`\n\
+          detail: sigs.length ? `${main.length} project + ${window.plural(sigs.length, 'signature part')}`\n\
                               : 'unsigned project',\n\
           macroEnabled: true,\n\
         };\n\
@@ -198101,9 +198079,9 @@ return (async () => {\n\
         return {\n\
           available: true,\n\
           parts: [...items, ...props, ...relFiles],\n\
-          detail: `${items.length} item${items.length === 1 ? '' : 's'}`\n\
+          detail: window.plural(items.length, 'item')\n\
                 + (props.length ? ` + ${props.length} itemProps` : '')\n\
-                + (xl.powerQuery ? `, one carrying Power Query (${xl.powerQuery.sections?.length || 0} M section${xl.powerQuery.sections?.length === 1 ? '' : 's'})` : ''),\n\
+                + (xl.powerQuery ? `, one carrying Power Query (${window.plural(xl.powerQuery.sections?.length, 'M section')})` : ''),\n\
         };\n\
       },\n\
       linkFrom: 'xl/workbook.xml',\n\
@@ -198116,7 +198094,7 @@ return (async () => {\n\
         return {\n\
           available: true,\n\
           parts: ['xl/connections.xml'],\n\
-          detail: `${(xl.connections || []).length} connection${(xl.connections || []).length === 1 ? '' : 's'}`,\n\
+          detail: window.plural((xl.connections || []).length, 'connection'),\n\
         };\n\
       },\n\
       linkFrom: 'xl/workbook.xml',\n\
@@ -198172,7 +198150,7 @@ return (async () => {\n\
         return {\n\
           available: live.length > 0,\n\
           parts, tables: live,\n\
-          detail: `${live.length} table${live.length === 1 ? '' : 's'}`\n\
+          detail: window.plural(live.length, 'table')\n\
                 + (parts.some(p => /queryTables/.test(p)) ? ' with their query definitions' : ''),\n\
           blocked: orphan.map(t => `${t}: its sheet is not kept`),\n\
         };\n\
@@ -198200,7 +198178,7 @@ return (async () => {\n\
           parts,\n\
           pivots: live,\n\
           detail: live.length\n\
-            ? `${live.length} pivot${live.length === 1 ? '' : 's'} with ${new Set(live.map(p => p.cachePart)).size} cache${new Set(live.map(p => p.cachePart)).size === 1 ? '' : 's'}`\n\
+            ? `${window.plural(live.length, 'pivot')} with ${window.plural(new Set(live.map(p => p.cachePart)).size, 'cache')}`\n\
             : null,\n\
           blocked: blocked.map(p => `${p.name}: cache reads ${p.source}, which is not kept`),\n\
         };\n\
@@ -198452,7 +198430,7 @@ return (async () => {\n\
         }\n\
         if (found.macroEnabled) macroEnabled = true;\n\
         carried.push({ id: g.id, label: g.label, detail: found.detail });\n\
-        note(g.id, true, `${found.parts.length} part${found.parts.length === 1 ? '' : 's'}: ${found.detail || ''}`.trim());\n\
+        note(g.id, true, `${window.plural(found.parts.length, 'part')}: ${found.detail || ''}`.trim());\n\
       } catch (e) {\n\
         note(g.id, false, `graft threw: ${e.message}`);\n\
       }\n\
@@ -203173,6 +203151,12 @@ window.grab = (root = document) => Object.fromEntries(\n\
 \n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
 \n\
 \n\
 \n\

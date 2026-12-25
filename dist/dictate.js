@@ -12378,7 +12378,6 @@ return (async () => {\n\
     return out.map((l) => l.trimEnd());\n\
   };\n\
   const noteLines = (n) => ['**Note:** ' + n.text, ''];\n\
-  const plural = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');\n\
 \n\
   const markdown = (rec) => {\n\
     const t = rec.target || {}, L = [];\n\
@@ -12386,8 +12385,8 @@ return (async () => {\n\
     L.push('# ' + String(t.path || '').split('/').pop());\n\
     L.push('`' + t.repository + (t.ref ? '@' + t.ref : '') + ':' + t.path + '`'\n\
       + (t.blob ? ' · blob ' + t.blob.slice(0, 7) : '') + ' · ' + String(rec.at || '').slice(0, 10));\n\
-    L.push((rec.changes.length ? plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
-      + ' · ' + (rec.notes.length ? plural(rec.notes.length, 'note') : 'no notes'), '');\n\
+    L.push((rec.changes.length ? window.plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
+      + ' · ' + (rec.notes.length ? window.plural(rec.notes.length, 'note') : 'no notes'), '');\n\
     const pos = (r) => (r.lines ? r.lines.start : r.after != null ? r.after + 0.5 : Infinity);\n\
     const items = [\n\
       ...rec.changes.map((c) => ({ c, at: pos(c) })),\n\
@@ -14010,6 +14009,12 @@ window.grab = (root = document) => Object.fromEntries(\n\
 // here needs it today.\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
+\n\
+// ── plural: a count and its noun ──\n\
+//   plural(1, 'file')                1 file\n\
+//   plural(1200, 'file')             1,200 files\n\
+//   plural(3, 'branch', 'branches')  3 branches\n\
+window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
 \n\
 // ── h: one element, its attributes and its children ──\n\
 //   h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')\n\
@@ -23432,7 +23437,7 @@ if (boot) {\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
         if (n) out.push({ id: 'anchor-here', level: 'warn',\n\
-                          text: n + (n === 1 ? ' link in this file points at #' : ' links in this file point at #') + from });\n\
+                          text: window.plural(n, 'link in this file points at #', 'links in this file point at #') + from });\n\
       }\n\
     }\n\
     const base = o.line || 1;\n\
@@ -24021,7 +24026,7 @@ if (boot) {\n\
     const jobs = [];\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
-      const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
+      const row = { id: 'links', level: 'wait', text: 'Checking ' + window.plural(links.length, 'new link') };\n\
       jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
         const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
@@ -26614,7 +26619,7 @@ if (boot) {\n\
   // store's notes (Lists, Activity, Tending) shows the same ones.\n\
   const publish = (gh, text) => {\n\
     const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
-    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
+    if (lost) window.__note?.(new Error(window.plural(lost, 'line is', 'lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
@@ -27065,7 +27070,7 @@ if (boot) {\n\
       chipIcon.className = 'ph text-lg ' + (n ? 'ph-warning text-warning' : 'ph-check-circle text-base-content/50');\n\
       chipN.textContent = String(n);\n\
       chipN.hidden = !n;\n\
-      chip.setAttribute('aria-label', n ? 'Checks: ' + n + (n === 1 ? ' warning' : ' warnings') : 'Checks');\n\
+      chip.setAttribute('aria-label', n ? 'Checks: ' + window.plural(n, 'warning') : 'Checks');\n\
       publish.disabled = !d.any;\n\
       paintSub();\n\
       if (checksOpen) paintChecks();\n\
@@ -27109,7 +27114,7 @@ if (boot) {\n\
     const pendingRows = (text) => {\n\
       const out = [];\n\
       const n = window.mdEdit && window.mdEdit.newLinks ? window.mdEdit.newLinks(api.original, text).length : 0;\n\
-      if (n) out.push({ level: 'wait', text: 'Checking ' + n + (n === 1 ? ' new link' : ' new links') });\n\
+      if (n) out.push({ level: 'wait', text: 'Checking ' + window.plural(n, 'new link') });\n\
       const a = found.find(r => r.id === 'anchor');\n\
       if (a) out.push({ level: 'wait', text: 'Looking for links to #' + a.slug + ' in other files' });\n\
       return out;\n\

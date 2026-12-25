@@ -264,7 +264,7 @@
              search result is something to carry off, not just browse. -->
         <div class="flex items-center gap-1">
           <button class="btn btn-sm btn-ghost gap-1.5" @click="doCopy()" :disabled="!results.length"
-                  :data-title-tip="`Copy ${results.length} chat${results.length === 1 ? '' : 's'} as markdown`">
+                  :data-title-tip="`Copy ${window.plural(results.length, 'chat')} as markdown`">
             <i class="ph text-[15px]" :class="copied ? 'ph-check text-success' : 'ph-copy'"></i>
             <span x-text="copied ? 'Copied' : 'Copy'"></span>
           </button>

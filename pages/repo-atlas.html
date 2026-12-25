@@ -334,7 +334,7 @@ function dirByPath(path) {
 }
 
 // A node's figure in the measure the tiles are sized by.
-const weightText = n => S.weightMode === 'files' ? nodeWeight(n).toLocaleString() + (nodeWeight(n) === 1 ? ' file' : ' files') : fmtBytes(n.size);
+const weightText = n => S.weightMode === 'files' ? window.plural(nodeWeight(n), 'file') : fmtBytes(n.size);
 
 // The folders holding the most files of their own: the list that answers
 // "largest" when a tile's area is a file count, since every file counts one.
@@ -708,7 +708,7 @@ function renderMatchChip() {
   const chip = $('matchChip');
   if (S.search || S.catFilter) {
     chip.classList.remove('hidden');
-    chip.textContent = `${S.matchCount.toLocaleString()} match${S.matchCount === 1 ? '' : 'es'}`;
+    chip.textContent = window.plural(S.matchCount, 'match', 'matches');
     if (S.root && !S.matchCount) {
       overlay(`<i class="ph ph-binoculars text-2xl"></i><div>No matches in this view — Esc clears the filter.</div>`);
     } else overlay('');

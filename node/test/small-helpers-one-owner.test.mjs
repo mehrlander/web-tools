@@ -16,6 +16,16 @@ const HELPERS = [
     seen: ['const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();'], not: ["return window.__job('Tending: findings', { cause }, () => this.read());"],
     others: { 'lib/kits/app-css-probe.js': 'a page loads it by a script tag, ahead of GH', 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no GH',
       'lib/kits/kept-files.js': 'being changed elsewhere; call GH.job', 'lib/kits/repo-sessions-cache.js': 'being changed elsewhere; call GH.job' } },
+  { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
+    seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],
+    not: ["label: n === 1 ? 'turn' : 'turns'"],
+    others: { 'lib/gh-api.js': 'loads ahead of it', 'lib/gh-transfer.js': 'the branch crawl runs it in Node with no page',
+      'lib/kits/content-index.js': 'as gh-transfer.js', 'lib/kits/repo-checks.js': 'as gh-transfer.js', 'lib/kits/recent-renders.js': 'node/walkthrough-check.mjs runs it alone',
+      'lib/kits/traffic.js': 'node/render/scenarios and tests read it alone', 'lib/kits/table-stats.js': 'pages/pivot-concepts.html loads it by a script tag',
+      'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no bundle', 'pages/word-select.html': 'a page with no library',
+      'lib/kits/annotate.js': 'words between the count and the noun', 'pages/cat-map.html': 'the count is spelled out',
+      'lib/alpineComponents/estate.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone',
+      'lib/alpineComponents/map-reach.js': 'being changed elsewhere; call plural', 'lib/alpineComponents/map-relations.js': 'being changed elsewhere; call plural' } },
 ];
 
 for (const { call, home, shape, seen, not = [], others = {} } of HELPERS) {
