@@ -34371,12 +34371,16 @@ document.addEventListener('alpine:init', function () {\n\
 document.addEventListener('alpine:init', function () {\n\
   Alpine.data('idbImporter', function (opts) {\n\
     opts = opts || {};\n\
+    const said = (e) => (e && e.message) || String(e);\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/idb-importer.js', why });\n\
+\n\
+    const trouble = `<div :class=\"!loading && err ? '' : 'hidden'\" data-import-err role=\"alert\" class=\"alert alert-warning py-2 text-sm\"><i class=\"ph ph-warning\"></i><span x-text=\"err\"></span></div>`;\n\
 \n\
     return {\n\
       description: 'Modal that pulls records from any IndexedDB store into the data shelf collection',\n\
 \n\
       template: `\n\
-        <dialog x-ref=\"modal\" class=\"modal modal-bottom sm:modal-middle backdrop-blur-md\" @close=\"onClose()\" @open-importer.window=\"open()\">\n\
+        <dialog x-ref=\"modal\" class=\"modal modal-bottom sm:modal-middle backdrop-blur-md\" @open-importer.window=\"open()\">\n\
           <div class=\"modal-box w-11/12 max-w-2xl flex flex-col p-0 overflow-hidden border border-base-300 bg-base-100 shadow-2xl\">\n\
             <div class=\"navbar bg-base-200/50 border-b border-base-300 px-4 min-h-12 shrink-0 gap-2\">\n\
               <div class=\"flex-none text-primary\"><i class=\"ph-fill ph-tray-arrow-down text-2xl\"></i></div>\n\
@@ -34407,7 +34411,8 @@ document.addEventListener('alpine:init', function () {\n\
                     <span class=\"text-xs opacity-50 font-mono shrink-0\" x-text=\"'v' + db.version\"></span>\n\
                   </button>\n\
                 </template>\n\
-                <div x-show=\"!loading && !databases.length\" class=\"text-center text-sm opacity-50 italic py-8\">\n\
+                ${trouble}\n\
+                <div x-show=\"!loading && !err && !databases.length\" class=\"text-center text-sm opacity-50 italic py-8\">\n\
                   No databases found. Your browser may not support <code class=\"font-mono\">indexedDB.databases()</code> (older Firefox).\n\
                 </div>\n\
               </div>\n\
@@ -34425,19 +34430,20 @@ document.addEventListener('alpine:init', function () {\n\
                 <div x-show=\"loading\" class=\"flex justify-center py-12\">\n\
                   <span class=\"loading loading-spinner loading-md text-primary\"></span>\n\
                 </div>\n\
-                <template x-for=\"s in stores\" :key=\"s\">\n\
-                  <button @click=\"preview(s)\"\n\
+                <template x-for=\"s in stores\" :key=\"s.name\">\n\
+                  <button @click=\"preview(s.name)\"\n\
                           class=\"w-full flex items-center justify-between px-3 py-2 rounded-lg border border-base-300 hover:bg-base-200 hover:border-primary/50 transition-colors text-left\">\n\
                     <div class=\"flex items-center gap-2 min-w-0\">\n\
                       <i class=\"ph ph-table text-secondary shrink-0\"></i>\n\
-                      <span class=\"font-mono text-sm truncate\" x-text=\"s\"></span>\n\
+                      <span class=\"font-mono text-sm truncate\" x-text=\"s.name\"></span>\n\
                     </div>\n\
                     <span class=\"text-xs opacity-50 shrink-0\">\n\
-                      <span x-text=\"storeCounts[s] ?? '?'\"></span> records\n\
+                      <span x-text=\"s.count\"></span> records\n\
                     </span>\n\
                   </button>\n\
                 </template>\n\
-                <div x-show=\"!loading && !stores.length\" class=\"text-center text-sm opacity-50 italic py-8\">\n\
+                ${trouble}\n\
+                <div x-show=\"!loading && !err && !stores.length\" class=\"text-center text-sm opacity-50 italic py-8\">\n\
                   No object stores in this database.\n\
                 </div>\n\
               </div>\n\
@@ -34454,7 +34460,8 @@ document.addEventListener('alpine:init', function () {\n\
                 </span>\n\
               </div>\n\
               <div class=\"flex-1 overflow-y-auto px-4 py-3 space-y-3\">\n\
-                <div class=\"text-sm\">\n\
+                ${trouble}\n\
+                <div x-show=\"!err\" class=\"text-sm\">\n\
                   Found <span class=\"font-bold\" x-text=\"records.length\"></span>\n\
                   record<span x-show=\"records.length !== 1\">s</span>:\n\
                   <span class=\"font-bold text-success\" x-text=\"recognized.length\"></span> recognized,\n\
@@ -34474,12 +34481,12 @@ document.addEventListener('alpine:init', function () {\n\
                   <div class=\"text-[11px] opacity-50 mt-1\">These records will be skipped. Use idb-nav to browse arbitrary IDB content.</div>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!records.length && !loading\" class=\"text-sm opacity-50 italic\">\n\
+                <div x-show=\"!records.length && !loading && !err\" class=\"text-sm opacity-50 italic\">\n\
                   This store is empty.\n\
                 </div>\n\
 \n\
-                <div x-show=\"result\" class=\"alert alert-success py-2 text-sm\">\n\
-                  <i class=\"ph ph-check-circle\"></i>\n\
+                <div x-show=\"result\" data-import-result class=\"alert py-2 text-sm\" :class=\"failed ? 'alert-warning' : 'alert-success'\">\n\
+                  <i class=\"ph\" :class=\"failed ? 'ph-warning' : 'ph-check-circle'\"></i>\n\
                   <span x-text=\"result\"></span>\n\
                 </div>\n\
               </div>\n\
@@ -34502,7 +34509,6 @@ document.addEventListener('alpine:init', function () {\n\
       step: 'pick',\n\
       databases: [],\n\
       stores: [],\n\
-      storeCounts: {},\n\
       records: [],\n\
       recognized: [],\n\
       unrecognized: [],\n\
@@ -34513,6 +34519,8 @@ document.addEventListener('alpine:init', function () {\n\
       loading: false,\n\
       importing: false,\n\
       result: '',\n\
+      failed: false,\n\
+      err: '',\n\
 \n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
@@ -34521,7 +34529,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async open() {\n\
         this.step = 'pick';\n\
-        this.result = '';\n\
+        this.result = this.err = '';\n\
         this.records = [];\n\
         this.recognized = [];\n\
         this.unrecognized = [];\n\
@@ -34539,13 +34547,14 @@ document.addEventListener('alpine:init', function () {\n\
             return al - bl || a.name.localeCompare(b.name);\n\
           });\n\
         } catch (e) {\n\
-          console.error('importer: databases()', e);\n\
+          this.databases = [];\n\
+          this.err = 'The databases could not be listed: ' + said(e);\n\
+          note(e, 'no database is offered to import from');\n\
         }\n\
         this.loading = false;\n\
       },\n\
 \n\
       close() { this.$refs.modal.close(); },\n\
-      onClose() {   },\n\
 \n\
       legacyHint(name) {\n\
         if (name === 'DataJarDB') return 'legacy';\n\
@@ -34556,15 +34565,12 @@ document.addEventListener('alpine:init', function () {\n\
       async loadStores(dbName) {\n\
         this.picked.db = dbName;\n\
         this.loading = true;\n\
-        this.storeCounts = {};\n\
-        try {\n\
-          this.stores = await persistence.idb.stores(dbName);\n\
-          for (const s of this.stores) {\n\
-            this.storeCounts[s] = await persistence.idb.count(dbName, s).catch(() => '?');\n\
-          }\n\
-        } catch (e) {\n\
-          console.error('importer: stores()', e);\n\
+        this.err = '';\n\
+        try { this.stores = await persistence.idb.storesDetail(dbName); }\n\
+        catch (e) {\n\
           this.stores = [];\n\
+          this.err = dbName + ' could not be opened: ' + said(e);\n\
+          note(e, 'the stores of ' + dbName + ' are not listed');\n\
         }\n\
         this.loading = false;\n\
         this.step = 'stores';\n\
@@ -34573,7 +34579,7 @@ document.addEventListener('alpine:init', function () {\n\
       async preview(storeName) {\n\
         this.picked.store = storeName;\n\
         this.loading = true;\n\
-        this.result = '';\n\
+        this.result = this.err = '';\n\
         this.recognized = [];\n\
         this.unrecognized = [];\n\
         this.recognizedSample = '';\n\
@@ -34583,9 +34589,9 @@ document.addEventListener('alpine:init', function () {\n\
           this.records = await persistence.idb.readAll(this.picked.db, storeName);\n\
           this.classify();\n\
         } catch (e) {\n\
-          console.error('importer: readAll()', e);\n\
           this.records = [];\n\
-          this.unrecognizedSample = String(e?.message || e);\n\
+          this.err = storeName + ' could not be read: ' + said(e);\n\
+          note(e, 'the records of ' + this.picked.db + '/' + storeName + ' are not shown');\n\
         }\n\
         this.loading = false;\n\
         this.step = 'preview';\n\
@@ -34633,16 +34639,17 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
         const plain = JSON.parse(JSON.stringify(this.recognized));\n\
-        let imported = 0, skipped = 0;\n\
+        let imported = 0, why = null;\n\
         for (const r of plain) {\n\
-          try { await col.put(r); imported++; }\n\
-          catch (e) { skipped++; console.error('importer: put', e); }\n\
+          try { await col.put(r); imported++; } catch (e) { why ||= e; }\n\
         }\n\
         this.importing = false;\n\
-        const skippedTotal = skipped + this.unrecognized.length;\n\
-        this.result = `Imported ${imported} record${imported === 1 ? '' : 's'}` +\n\
-                      (skippedTotal ? `, skipped ${skippedTotal}.` : '.');\n\
-        Alpine.store('toast')?.('check-circle', `Imported ${imported}`, 'alert-success', 2000);\n\
+        const unwritten = plain.length - imported, left = this.unrecognized.length;\n\
+        this.failed = unwritten > 0;\n\
+        this.result = [`Imported ${imported} record${imported === 1 ? '' : 's'}`, left && `skipped ${left}`,\n\
+          unwritten && `${unwritten} could not be written: ${said(why)}`].filter(Boolean).join(', ') + '.';\n\
+        if (unwritten) note(why, unwritten + ' records were not imported');\n\
+        if (imported) Alpine.store('toast')?.('check-circle', `Imported ${imported}`, 'alert-success', 2000);\n\
         this.onImported?.(imported);\n\
       }\n\
     };\n\
@@ -34666,6 +34673,8 @@ document.addEventListener('alpine:init', function () {\n\
 document.addEventListener('alpine:init', function () {\n\
   Alpine.data('idbTree', function (opts) {\n\
     opts = opts || {};\n\
+    const said = (e) => (e && e.message) || String(e);\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/idb-tree.js', why });\n\
 \n\
     return {\n\
       description: 'Sidebar tree of IndexedDB databases on this origin with store counts and filter',\n\
@@ -34686,6 +34695,8 @@ document.addEventListener('alpine:init', function () {\n\
                   <h2 class=\"font-bold truncate\" x-text=\"db.name\"></h2>\n\
                   <span class=\"badge badge-sm opacity-60 shrink-0\" x-text=\"'v' + db.version\"></span>\n\
                 </div>\n\
+                <div x-show=\"db.error\" class=\"px-2 text-sm text-warning\" x-text=\"db.error\"></div>\n\
+                <div x-show=\"!db.error && !db.stores.length\" class=\"px-2 text-sm opacity-50 italic\">No stores.</div>\n\
                 <div class=\"space-y-0.5\">\n\
                   <template x-for=\"s in db.stores\" :key=\"s.name\">\n\
                     <button class=\"w-full text-left px-2 py-1 rounded hover:bg-base-200 transition-colors\"\n\
@@ -34701,7 +34712,8 @@ document.addEventListener('alpine:init', function () {\n\
                 </div>\n\
               </div>\n\
             </template>\n\
-            <div x-show=\"!loading && !databases.length\"\n\
+            <div :class=\"!loading && err ? '' : 'hidden'\" role=\"alert\" class=\"text-sm text-warning\" x-text=\"err\"></div>\n\
+            <div x-show=\"!loading && !err && !databases.length\"\n\
                  class=\"text-center text-sm opacity-50 italic py-8\">\n\
               No databases on this origin.\n\
             </div>\n\
@@ -34713,6 +34725,7 @@ document.addEventListener('alpine:init', function () {\n\
         </div>`,\n\
 \n\
       databases: [],\n\
+      err: '',\n\
       filter: '',\n\
       loading: false,\n\
       onSelect: opts.onSelect || (() => {}),\n\
@@ -34723,19 +34736,17 @@ document.addEventListener('alpine:init', function () {\n\
         this.$root.__idbTree = this;\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(async () => {\n\
+          if (!this.$el.isConnected) return;\n\
           Alpine.initTree(this.$el);\n\
           await this.refresh();\n\
         });\n\
       },\n\
 \n\
       get visibleDBs() {\n\
-        const f = this.filter.toLowerCase();\n\
-        return this.databases.flatMap((db) => {\n\
-          const stores = f\n\
-            ? db.stores.filter(s => db.name.toLowerCase().includes(f) || s.name.toLowerCase().includes(f))\n\
-            : db.stores;\n\
-          return stores.length ? [{ name: db.name, version: db.version, stores }] : [];\n\
-        });\n\
+        const f = this.filter.trim().toLowerCase();\n\
+        if (!f) return this.databases;\n\
+        return this.databases.map((db) => db.name.toLowerCase().includes(f) ? db : { ...db, stores: db.stores.filter(s => s.name.toLowerCase().includes(f)) })\n\
+          .filter((db) => db.stores.length || db.name.toLowerCase().includes(f));\n\
       },\n\
 \n\
       keyDesc(s) {\n\
@@ -34755,18 +34766,22 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async refresh() {\n\
         this.loading = true;\n\
+        this.err = '';\n\
         try {\n\
           const dbs = await persistence.idb.databases();\n\
           const out = [];\n\
           for (const { name, version } of dbs) {\n\
             if (!name) continue;\n\
-            const stores = await persistence.idb.storesDetail(name).catch(() => []);\n\
-            out.push({ name, version, stores });\n\
+            const row = { name, version, stores: [], error: '' };\n\
+            try { row.stores = await persistence.idb.storesDetail(name); }\n\
+            catch (e) { row.error = 'Not opened: ' + said(e); note(e, 'the stores of ' + name + ' are not listed'); }\n\
+            out.push(row);\n\
           }\n\
           this.databases = out.sort((a, b) => a.name.localeCompare(b.name));\n\
         } catch (e) {\n\
-          console.error('idb-tree: refresh', e);\n\
           this.databases = [];\n\
+          this.err = 'The databases could not be listed: ' + said(e);\n\
+          note(e, 'no database is listed');\n\
         }\n\
         this.loading = false;\n\
       }\n\
