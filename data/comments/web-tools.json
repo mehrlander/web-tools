@@ -114101,6 +114101,8 @@
 
 ["comment","* merge-gate.py's reason to refuse this merge, or ''.",[],[]],
 
+["comment","* The runs that count. Opening a pull request and then editing its body starts a check twice, and GitHub cancels the first.",[],[]],
+
 ["comment","* Wait, and merge when `merge`. Resolves to {outcome, text, calls}.",[],[]],
 
 ["comment","One read of the wait: after `first` minutes, then a minute apart.",[],[]],
