@@ -34,7 +34,7 @@
 //              A component that leads a view draws that view whole; one a
 //              route names without leading is a piece inside it
 //   loads      how many other files under lib/, pages/ and app/ name its load
-//              path (alpineComponents/<name>.js), about (counts.mjs)
+//              path (alpineComponents/<name>.js)
 //   mounts     how many files there mount it: one of its names opens an x-data
 //              value, or a parts table's row names it (mountTest). A component
 //              that draws its own root is loaded and never mounted by name, so
@@ -75,8 +75,8 @@
 //   seen_label    that block's data-seen: a few words on what the address shows
 //   tested     its basename or inline name appears in a file under node/test/
 //
-// Run `npm run components-index` to restamp; `--check` compares instead of
-// writing.
+// docs/commit-rules.csv has it written on main; `npm run components-index`
+// writes it here.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -85,7 +85,6 @@ import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
-import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -418,25 +417,20 @@ export function deriveComponents(root) {
   return rows.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-// ── CLI: restamp (or --check) docs/components.csv ──────────────────────────
+// ── CLI: write docs/components.csv, or with --print write it to stdout ─────
+//
+// --print answers for the tree as it stands, which a branch's committed copy
+// does not: docs/components.csv is written on main (docs/commit-rules.csv).
+// python/look-link.py reads it that way.
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const file = path.join(repoRoot, 'docs', 'components.csv');
-  const checkOnly = process.argv.includes('--check');
-  let current = '';
-  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-  const rows = keepCounts(deriveComponents(repoRoot), parseCsv(current), ['lines', 'loads'], checkOnly ? QUARTER : TENTH);
-  const bytes = writeCsv(rows, COMPONENTS_COLS);
-  if (checkOnly) {
-    if (current !== bytes) {
-      console.error('docs/components.csv is behind its sources; run: npm run components-index');
-      process.exit(1);
-    }
-    process.exit(0);
+  const rows = deriveComponents(repoRoot), bytes = writeCsv(rows, COMPONENTS_COLS);
+  if (process.argv.includes('--print')) process.stdout.write(bytes);
+  else {
+    writeFileSync(path.join(repoRoot, 'docs', 'components.csv'), bytes);
+    console.log(`components-index: ${rows.length} components; ${rows.filter(r => r.leads).length} lead an app view, ${rows.filter(r => r.setups).length} have a setup, ${rows.filter(r => r.seen_at).length} name where the app shows them, `
+      + `${rows.filter(r => r.patterns).length} declare a pattern, ${rows.filter(r => r.tested === 'yes').length} tested`);
+    for (const r of rows.filter(r => !r.gloss)) console.log('  no gloss  ' + r.path);
+    for (const r of rows.filter(r => !r.names)) console.log('  no Alpine.data name  ' + r.path);
   }
-  writeFileSync(file, bytes);
-  console.log(`components-index: ${rows.length} components; ${rows.filter(r => r.leads).length} lead an app view, ${rows.filter(r => r.setups).length} have a setup, ${rows.filter(r => r.seen_at).length} name where the app shows them, `
-    + `${rows.filter(r => r.patterns).length} declare a pattern, ${rows.filter(r => r.tested === 'yes').length} tested`);
-  for (const r of rows.filter(r => !r.gloss)) console.log('  no gloss  ' + r.path);
-  for (const r of rows.filter(r => !r.names)) console.log('  no Alpine.data name  ' + r.path);
 }

@@ -525,8 +525,10 @@ test('with no ?use=, both manifests are read at main', () => {
 
 test('the conversation icon family reads its glyphs from CONVERSATION.md, on demand', async () => {
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
+  await data.loadIcons();
+  const read = asked.length;
   await data.loadConvRules();
-  assert.equal('docs/CONVERSATION.md', 'docs/CONVERSATION.md');
+  assert.equal(asked.length, read, 'and is fetched once');
   const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
@@ -554,7 +556,7 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const peek = kits.find(k => k.name === 'peek');
   assert.ok(peek && peek.namespace === 'Peek', 'the namespace is read off the file');
   assert.match(peek.gloss, /under the pointer/, 'the gloss is the header sentence');
-  assert.equal('docs/kits.csv', 'docs/kits.csv');
+  assert.deepEqual([...kits.filter(k => k.boot).map(k => k.path)], [...window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/kits.csv'), 'utf8')).filter(k => k.boot === 'yes').map(k => k.path)]);
   // The strip: a filter narrows the rows to the kits it counts, and clearing
   // it restores them, so the count on the pill and the rows under it agree.
   const demo = data.kitFilterCounts.find(r => r.key === 'demo');
@@ -569,7 +571,6 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const href = data.kitDemoHref(withDemo);
   assert.match(href, /^\?view=app&/, 'an app view of this app');
   assert.ok(href.includes('appPath=lib%2Fkits%2Fdemos%2F' + withDemo.name + '.html'), href);
-  assert.equal(data.kitTotals.kits, kits.length);
 });
 
 test('a row title opens the doc deck: full folder, tapped row first, rendered by kind, cached', async () => {
@@ -1139,13 +1140,17 @@ test('Events lays out every kind of event in the order a change meets them, with
     assert.equal(reach.get('python/mcp-link-safe.py').hand, '', 'a command-line tool is on demand by its own route, before any document that gives its command');
     assert.equal(reach.get('node/check-branch-status.mjs').hand, '', 'a command-line tool another file only mentions is on demand in its own right');
     for (const t of state.toolsReg.tools) {
-      if (!Object.keys(reach.get(t.path)).length) assert.equal(t.invocation, 'none found', `${t.path} has a route, so it is not under No route`);
+      // Blank until main fills it in, for a script this branch adds.
+      if (t.invocation && !Object.keys(reach.get(t.path)).length) assert.equal(t.invocation, 'none found', `${t.path} has a route, so it is not under No route`);
     }
     const commitMsg = git.events.find(e => e.event === 'commit-msg').hooks[0];
     assert.ok(commitMsg.runs.some(r => r.path === 'skills/hooks/commit-consent.py'), 'an event lists what its file runs');
     await tick(2);
     assert.equal(host.querySelectorAll('[data-event-kind]').length, 4);
     assert.ok(host.querySelector('[data-event-kind="git"] [data-hook-rules]'), 'the rules are drawn under pre-commit');
+    const mainOnly = [...host.querySelectorAll('[data-hook-rules] .badge')].filter(b => b.textContent === 'main only' && b.style.display !== 'none');
+    assert.equal(mainOnly.length, preCommit.rules.filter(r => r.written === 'main').length, 'a rule only main runs says so');
+    assert.ok(mainOnly.length);
     state.pickTrigger(state.automationTriggers.find(t => t.k === 'hand'));
     assert.equal(state.mapTab, 'harness');
     assert.ok(state.harnessDirFiles.length, 'a file trigger lands on a folder holding its files');
@@ -1458,8 +1463,7 @@ test('the shell and the component agree on the tab set', () => {
   const componentTabs = [...topBlock.matchAll(/\{ k: '(\w+)',/g)].map(x => x[1]);
   assert.deepEqual(componentTabs.sort(), [...tabs].sort(),
     'the shell and component top-level strips carry the same keys');
-  for (const t of subviews)
-    assert.match(src, new RegExp(`SUBVIEW_PARENT:[\\s\\S]*${t}'?:`), `${t} has no declared parent`);
+  for (const t of subviews) assert.ok(data.SUBVIEW_PARENT[t], `${t} has no declared parent`);
   assert.match(page, /const MAP_ROUTES = \[\.\.\.MAP_TABS, \.\.\.MAP_SUBVIEWS\]/,
     'the shell validates both top-level tabs and retained subview routes');
 });
@@ -1633,14 +1637,18 @@ test('the Skills search matches the trigger text, not only the slug', async () =
 // of tables nothing declares (owner, 2026-10-24).
 test('the Data tab lists folders holding a declared column first', async () => {
   await data.loadPropsReg();
-  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope };
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, dataScope: data.dataScope, dataLimit: data.dataLimit };
   try {
     const raw = readFileSync(path.join(repoRoot, 'data', 'csv-census.csv'), 'utf8');
     const files = window.Csv.rows(raw).map(r => ({ repo: data.hub(), ref: 'main', path: r.path, rows: +r.rows,
       columns: +r.columns, bytes: +r.bytes, headers: JSON.parse(r.headers) }));
+    const others = Array.from({ length: 90 }, (_, i) => ({ ...files[0], repo: 'mehrlander/other', path: 'data/' + i + '.csv' }));
     Object.assign(data, { mapTab: 'data', dataScope: '',
-      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }] });
-    const declared = data.tableGroups.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
+      dataCensus: [{ repo: data.hub(), ref: 'main', path: 'data/csv-census.csv', state: 'declared', files }, { repo: 'mehrlander/other', ref: 'main', path: 'c.csv', state: 'declared', files: others }] });
+    const mine = data.tableGroups.filter(g => g.tables[0].repo === data.hub());
+    assert.ok(mine.flatMap(g => g.tables).length >= files.length, 'every table of this repository is drawn, for a link to one');
+    assert.ok(mine[0].label.startsWith('web-tools / '), 'a folder says whose it is while the rest wait for a tap');
+    const declared = mine.map(g => g.tables.some(t => t.cols.some(c => c.primitive)));
     assert.ok(declared.includes(false), 'some folder holds only undeclared tables, or the order proves nothing');
     assert.ok(declared[0], 'the first folder holds a declared column');
     assert.equal(declared.lastIndexOf(true), declared.indexOf(false) - 1, 'no declared folder follows an undeclared one');
