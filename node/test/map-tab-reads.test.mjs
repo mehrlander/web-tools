@@ -264,7 +264,7 @@ test('Patterns names a private table it could not read, one that is missing incl
   const m = await open('patterns', { host: '', token: true, files: { ...committed(...UI), [HOME + ':data/ui-units/units.csv']: 502, [HOME + ':data/ui-units/coded.csv']: 404, [HOME + ':data/ui-units/instances.csv']: 404,
     [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 404, [REGISTRY + ':thumbs/' + HOME + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-shots.json']: {} } });
   await until(() => m.part.patReg && /thumbs/.test(m.part.patNote), 'the coding and its shots');
-  assert.match(m.sees(), /2 files could not be read: units\.csv, coded\.csv/);
+  assert.match(m.sees(), /2 budget-drs files could not be read: units\.csv, coded\.csv/);
   assert.match(m.sees(), /1 file could not be read: thumbs\.csv/);
   m.done();
 });
