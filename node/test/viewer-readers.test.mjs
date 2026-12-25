@@ -19,7 +19,8 @@ const answers = { '': { default_branch: 'main' } };   // each case says what Git
 const gh = fakeGH({ answers, files: { 'o/r:docs/plan.pdf': 'pdf bytes', 'o/r:a.docx': 'word bytes', 'o/r:a.pptx': 'deck bytes', 'o/r:a.png': 'png' } });
 window.GH = gh.GH;
 window.gh = new gh.GH({ repo: 'me/page' });
-window.gh.load = async (p) => { runLib(window, 'lib/' + p); };
+// The library kits are each case's stand-ins, and the viewer asks for them ahead.
+window.gh.load = async (p) => { if (!/^kits\/(pdf|docx|pptx)\.js$/.test(p)) runLib(window, 'lib/' + p); };
 window.marked = marked;
 window.Diff = Diff;
 window.DOMPurify = globalThis.DOMPurify = createDOMPurify(window);
