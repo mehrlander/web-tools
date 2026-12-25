@@ -1660,17 +1660,17 @@
    "path": "lib/alpineComponents/map-comments.js",
    "layer": "component",
    "family": "alpineComponents/map-comments",
-   "lines": 293,
-   "bytes": 19483,
+   "lines": 297,
+   "bytes": 19921,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 17881,
-     "gz": 5702
+     "raw": 18030,
+     "gz": 5739
     },
     "lib": {
-     "raw": 17881,
-     "gz": 5702
+     "raw": 18030,
+     "gz": 5739
     }
    },
    "reads": [
@@ -2289,17 +2289,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 1514,
-   "bytes": 93549,
+   "lines": 1543,
+   "bytes": 95435,
    "tests": 38,
    "bundle": {
     "app": {
-     "raw": 65795,
-     "gz": 17870
+     "raw": 66966,
+     "gz": 18236
     },
     "lib": {
-     "raw": 65795,
-     "gz": 17870
+     "raw": 66966,
+     "gz": 18236
     }
    },
    "reads": [
@@ -3473,17 +3473,17 @@
    "path": "lib/kits/comment-view.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 481,
-   "bytes": 25155,
+   "lines": 494,
+   "bytes": 26105,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 22595,
-     "gz": 6882
+     "raw": 23254,
+     "gz": 7126
     },
     "lib": {
-     "raw": 22595,
-     "gz": 6882
+     "raw": 23254,
+     "gz": 7126
     }
    }
   },
@@ -3683,17 +3683,17 @@
    "path": "lib/kits/deck-find.js",
    "layer": "kit",
    "family": "kits/deck-*",
-   "lines": 186,
-   "bytes": 8439,
+   "lines": 190,
+   "bytes": 8757,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6535,
-     "gz": 2362
+     "raw": 6650,
+     "gz": 2405
     },
     "lib": {
-     "raw": 6535,
-     "gz": 2362
+     "raw": 6650,
+     "gz": 2405
     }
    }
   },

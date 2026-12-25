@@ -28546,9 +28546,14 @@
 "The query rides in the address as ?about= while the tab is open."
 ],[],[]],
 
+["comment","rows drawn, of cmtRows: the strip adds as many again (map.js, strip's upTo)",[],[]],
+
 ["comment","The repositories that offer a payload.",[],[]],
 
-["comment","The payload as files, blocks, and the blocks naming each document.",[],[]],
+["comment",[
+"The payload as files, blocks, and the blocks naming each document. What",
+"asks every block, about 28,000 of them, reads them past Alpine's proxies."
+],[],[]],
 
 ["comment",[
 "An older payload, which another repository may still hold, puts",
@@ -28559,12 +28564,15 @@
 
 ["comment",[
 "Typed words find the blocks holding them as a phrase, or failing that",
-"every one of them; a quoted phrase is one word. Kept per payload and query."
+"every one of them; a quoted phrase is one word. Kept per payload and",
+"query, and the text they are matched against made at the first of them."
 ],[],[]],
 
 ["comment","Cites is the lookup itself, set to a document, so its pick rides in ?about=.",[],[]],
 
 ["comment","A header's first sentence, less the file's own name where it opens with it.",[],[]],
+
+["comment","Whether a block passes the facets, all but `skip`.",[],[]],
 
 ["comment","Each facet's values, counted under the query and the other facet.",[],[]],
 
@@ -33995,8 +34003,20 @@
 "  deck             { title, icon } for the cards full screen, or a function",
 "                   that opens them its own way; none, and there is no door",
 "  noun, splitter, listMax, head, floor   as kits/linked-swiper.js has them;",
-"                   `splitter` is dragSplitter, `floor` the least height"
+"                   `splitter` is dragSplitter, `floor` the least height",
+"  upTo             for a long list, the member that holds how many rows are",
+"                   drawn: the tab sets the number to start with and draws",
+"                   rows().slice(0, it), so rows() keeps every count, key and",
+"                   card. The strip adds as many again once the list is",
+"                   scrolled to within its own height of the last one drawn,",
+"                   draws as far as a row that is picked, and starts over",
+"                   when rows() gives another list. A browser that cannot",
+"                   say what is in view gets every row."
 ],[],[]],
+
+["comment","Draws row i and the one after it, which an arrow key goes to next.",[],[]],
+
+["comment","Afresh after each step, since an end that is still near is not reported again.",[],[]],
 
 ["comment",[
 "A deck of a tab's own (kits/swipe-deck.js), one at a time under a",
@@ -58612,11 +58632,20 @@
 "cells that each cover the same number of lines."
 ],[],[]],
 
+["comment","comments and bars in a pane",[],[]],
+
 ["comment",[
 "A two-column grid: the line number in a gutter, then the comment as a",
 "comment (a rule down its side, its marker under the number)",
 "or the code it folds as one faint line. With o.kind, the comments of",
 "other kinds are dimmed."
+],[],[]],
+
+["comment",[
+"In panes, each skipped by the browser until it nears the screen, as",
+"chat-render.js draws a long text: the whole file is on the page, so find,",
+"copy and a mark further down reach it. A pane's height until then is",
+"counted from its lines at this width, 24 px each and a gap of 4."
 ],[],[]]
 ]],
 ["lib/kits/compression.js",[
@@ -59374,6 +59403,12 @@
 ["comment",[
 "The slide under the track's centre line. Read off the layout rather than",
 "the core's active(), which counts places, not slides, on a deck of cards."
+],[],[]],
+
+["comment",[
+"At once to a match screens away. A long text leaves what is off screen",
+"unmeasured (content-visibility), and a smooth scroll through it stops short",
+"of the match as the text it passes takes its real height."
 ],[],[]],
 
 ["comment","The deck answers the arrows and Escape itself; typing here is not for it.",[],[]],
@@ -137146,7 +137181,15 @@
 ["comment",[
 "A preview (?use=) runs this page over another ref's bundle. A file that ref",
 "lacks stops the page's load chain, and with it every kit listed after it."
-],[],[]]
+],[],[]],
+
+["comment","The list's end, in view or out of it as the test says.",[],[]],
+
+["comment","200 files, a.js first, since each holds a comment more than the next.",[],[]],
+
+["comment","The cards full screen reach any file, and the list follows.",[],[]],
+
+["comment","Without the browser's word on what is in view, every row is drawn.",[],[]]
 ]],
 ["node/test/map-parts.test.mjs",[
 ["header",[
