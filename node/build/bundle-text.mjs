@@ -3,7 +3,8 @@
 // before anything runs, and about a third of lib/ is comments.
 //
 // LINES HOLD. Every newline stays, so a line in a stack trace is the line in
-// the file, and code that a comment follows stays in its column.
+// the file, and code that a comment follows stays in its column. A line that
+// held only a comment is empty or one space (blankFor in view-models.mjs).
 //
 // acorn finds the comments, since a regular expression cannot tell one from
 // the same characters in a string, a template literal or a regex literal. It
@@ -25,7 +26,7 @@
 // Comments tab or an editor.
 import { parse } from 'acorn';
 import { readFileSync } from 'node:fs';
-import { stripModels } from './view-models.mjs';
+import { stripModels, blankFor } from './view-models.mjs';
 
 // A lib file is a function body (docs/loader.md, "The load mechanism"), except
 // gh-api.js and entry.js, which are modules. onComment and onToken, where
@@ -38,7 +39,6 @@ export function parseLib(src, opts = {}) {
   }
 }
 
-const newlines = (s) => '\n'.repeat(s.split('\n').length - 1);
 const MARKUP = /<!--[\s\S]*?-->/g;
 
 // The markup comments of a parsed file that can go, as { start, end }.
@@ -73,12 +73,14 @@ export function stripComments(src, name = 'the file') {
     // the line break that ends a statement. The blanks before one that ends
     // its line go with it. In markup a blank can be the space between two
     // words, so only the indent of a comment on lines of its own goes.
-    const lines = newlines(src.slice(c.start, c.end));
+    const held = src.slice(c.start, c.end).split('\n');
     const last = c.end === src.length || src[c.end] === '\n';
     let end = c.start;
-    if (lines || last) while (end > at && (src[end - 1] === ' ' || src[end - 1] === '\t')) end--;
+    if (held.length > 1 || last) while (end > at && (src[end - 1] === ' ' || src[end - 1] === '\t')) end--;
     if (c.markup && !(last && src[end - 1] === '\n')) end = c.start;
-    out += src.slice(at, end) + (lines || (last || c.markup ? '' : ' '));
+    const alone = !c.markup && (end === 0 || src[end - 1] === '\n');
+    const kept = held.map((line, i) => (c.markup || (i === 0 && !alone) || (i === held.length - 1 && !last) ? '' : blankFor(line)));
+    out += src.slice(at, end) + (held.length > 1 ? kept.join('\n') : last ? kept[0] : c.markup ? '' : ' ');
     at = c.end;
   }
   return out + src.slice(at);

@@ -60,6 +60,16 @@ test('two edits far apart in one lib file merge cleanly in a bundle, into the bu
   assert.equal(merged.text, build(edit(a, b)));
 });
 
+test('two branches that each add lines to one long comment merge in the bundle as in the file', (t) => {
+  const said = (n) => `// line ${n} of a comment that opens a file and says what it is for`;
+  const src = (extra) => Array.from({ length: 60 }, (_, n) => [said(n), ...(extra[n] || [])]).flat().join('\n') + '\nlet a = 1;\n';
+  const build = (extra) => emit({ 'lib/a.js': stripComments(src(extra)) });
+  const left = { 8: ['// added by one branch', '// in two lines'] }, right = { 47: ['// added by the other'] };
+  const merged = merge(box(t), build({}), build(left), build(right));
+  assert.equal(merged.conflicts, 0);
+  assert.equal(merged.text, build({ ...left, ...right }));
+});
+
 test('a bundled text is the file\'s, whatever characters it holds', () => {
   const cache = {
     'lib/marks.js': 'const s = `a ${b} \\` $ $$ ${`c`}`;\nconst re = /\\\\\\/$/;\n',

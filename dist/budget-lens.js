@@ -23,7 +23,7 @@ if (typeof window !== 'undefined' && !window.__consoleLogs) {
     window.__consoleLogs.push(entry);
     window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
   });
-
+ 
 
   window.addEventListener('unhandledrejection', e => {
     const r = e.reason;
@@ -34,24 +34,24 @@ if (typeof window !== 'undefined' && !window.__consoleLogs) {
 }
 
 
+ 
+
+ 
+ 
+ 
+
+ 
 
 
 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 if (typeof window !== 'undefined' && !window.__refFor) {
   if (!window.__refs) {
@@ -84,13 +84,13 @@ if (typeof window !== 'undefined' && !window.__refFor) {
   };
 }
 
-
-
+ 
+ 
 const sourceName = (p) => String(p || '').replace(/[\s?#][\s\S]*$/, '');
 
-
-
-
+ 
+ 
+ 
 const authScopes = new Map();
 let nextAuthScope = 1;
 const authScope = (authorization) => {
@@ -99,10 +99,10 @@ const authScope = (authorization) => {
   return authScopes.get(authorization);
 };
 const memoHeaderIdentity = (base, override) => {
-
-
-
-
+ 
+ 
+ 
+ 
   const source = override || base || {};
   const entries = [];
   const HeaderBag = globalThis.Headers;
@@ -161,12 +161,12 @@ class GH {
 
 
 
+ 
 
 
 
 
-
-
+ 
 
 
   static FRESH = { cache: 'no-store' };
@@ -175,33 +175,33 @@ class GH {
     this.token = conf.token || '';
     this.repo = conf.repo || '';
 
+ 
+ 
+ 
 
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
     this._ref = conf.ref || 'main';
     this._pinned = conf.ref != null && !conf.follow;
     this._pathsOnly = conf.ref != null && !!conf.follow;
 
 
-
+ 
     this.loadBase = conf.loadBase || '';
   }
 
   async load(path) {
+ 
 
 
 
-
-
+ 
 
 
     const C = this.constructor;
@@ -233,15 +233,15 @@ class GH {
     }
   }
 
-
+ 
 
 
   run(path, text) {
+ 
+ 
+ 
 
-
-
-
-
+ 
 
     const scopedGh = new Proxy(this, {
       get: (target, prop) => {
@@ -252,40 +252,40 @@ class GH {
       }
     });
 
+ 
 
-
-
+ 
     return new Function('gh', text + '\n//# sourceURL=' + sourceName(path.startsWith('http') ? path : this.loadBase + path))(scopedGh);
   }
 
 
+ 
 
 
 
+ 
+
+ 
+ 
+ 
+ 
+ 
+
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
   async read(path) {
     const local = await this._local(path);
     if (local !== undefined) return local;
 
     const text = (await this.get(path)).text;
-
+ 
     return await new Function('gh', text + '\n//# sourceURL=' + sourceName(path))(this);
   }
 
@@ -319,11 +319,11 @@ class GH {
       ? path
       : `${base}/${path.replace(/^\//, '')}`;
 
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
 
 
     const method0 = String(opts.method || 'GET').toUpperCase();
@@ -331,25 +331,25 @@ class GH {
 
 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
+ 
+ 
 
 
     const method = String(opts.method || 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
 
 
 
@@ -396,11 +396,11 @@ class GH {
   static BLOB_CACHE_CAP = 32;
   static BLOB_CACHE_MAX_BYTES = 4 * 1024 * 1024;
   static MEMO_MS = 60_000;
-
+ 
   static ETAG_CAP = 200;
 
 
-
+ 
   static _immutable(path) {
     const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
     if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
@@ -425,7 +425,7 @@ class GH {
     }
   }
 
-
+ 
   static exportEtags() {
     const out = {};
     for (const [k, v] of GH._etags) {
@@ -466,22 +466,22 @@ class GH {
     }
 
 
+ 
+ 
+ 
+ 
 
 
 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
     const bypassed = opts.cache === 'reload' || opts.cache === 'no-store';
     if (res.ok && idempotent && !bypassed && GH._otherShape(res)) {
       res = await this._send(url, path, method, { ...opts, cache: 'reload' }, idempotent);
@@ -495,17 +495,17 @@ class GH {
 
       let detail = '';
       try { detail = (await res.json())?.message || ''; } catch {}
+ 
 
+ 
+ 
 
-
-
-
-
+ 
       try { window.__noteApiError?.(url, res.status, detail); } catch {}
       const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
       err.status = res.status;
 
-
+ 
       err.detail = detail;
       err.rateRemaining = limit == null ? null : Number(limit);
       throw err;
@@ -514,7 +514,7 @@ class GH {
 
     const shape = GH._otherShape(res);
     if (shape) throw new Error(`GitHub answered ${method} ${path} as ${shape}, not JSON`);
-
+ 
     const bodyText = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json());
     if (etagAllowed) {
       const etag = res.headers?.get?.('etag');
@@ -556,31 +556,31 @@ class GH {
   }
 
 
+ 
 
-
-
+ 
   static _otherShape(res) {
     const type = String(res.headers?.get?.('content-type') || '').split(';')[0].trim();
     return /^application\/vnd\.github\.(v3\.)?(raw|html)\b/i.test(type) ? type : '';
   }
 
+ 
 
+ 
+ 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
+ 
 
   get ref() { return this._ref; }
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }
 
 
 
-
+ 
 
 
   readRef(path) {
@@ -601,16 +601,16 @@ class GH {
     const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
+ 
+ 
 
 
 
+ 
+ 
 
 
-
-
-
-
-
+ 
     const { cache, ...blobOpts } = opts;
     const bytes = data.content
       ? GH.decodeBytes(data.content)
@@ -623,28 +623,28 @@ class GH {
     };
   }
 
+ 
+ 
 
 
 
 
+ 
+ 
+
+
+ 
+ 
+ 
+
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 
@@ -688,16 +688,16 @@ class GH {
     return bytes;
   }
 
+ 
+
+ 
+ 
+ 
 
 
 
 
-
-
-
-
-
-
+ 
 
   async rawText(path, opts = {}) {
     const { ref: at, ...rest } = opts;
@@ -728,13 +728,13 @@ class GH {
 
 
 
+ 
 
+ 
 
-
-
-
+ 
   async recentFiles(n = 8) {
-
+ 
 
     const at = `/repos/${this.repo}/`;
     const commits = await this.req(`${at}commits?sha=${encodeURIComponent(this.readRef())}&per_page=${n * 2}`);
@@ -757,8 +757,8 @@ class GH {
   }
 
 
-
-
+ 
+ 
 
 
 
@@ -780,22 +780,22 @@ class GH {
 
 
 
+ 
+ 
+ 
+ 
 
 
+ 
 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   static decodeBytes(str) {
     const s = String(str == null ? '' : str);
     if (typeof Uint8Array.fromBase64 === 'function') {
@@ -810,7 +810,7 @@ class GH {
   static decode(str) { return new TextDecoder().decode(GH.decodeBytes(str)); }
   decode(str) { return GH.decode(str); }
 
-
+ 
   static toBase64(input) {
     const bytes = typeof input === 'string' ? new TextEncoder().encode(input)
       : input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -818,7 +818,7 @@ class GH {
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-
+ 
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
@@ -832,24 +832,24 @@ const __DEFAULT_REF = "main";
 const __CACHE = {
   "lib/gh-boot.js": `
 
+ 
+ 
+ 
+
+ 
+ 
 
 
 
+ 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 
@@ -858,69 +858,69 @@ const BOOT = [
 
 
 
+ 
 
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
   { path: 'vanilla-bundle.js' },
-
+ 
   { path: 'gh-auth.js' },
   { path: 'gh-fetch.js' },
-
-
+ 
+ 
 
 
   { path: 'kits/repo-address.js' },
 
-
+ 
   { path: 'kits/doc-kinds.js' },
-
-
+ 
+ 
   { path: 'kits/link-route.js' },
 
+ 
+ 
 
 
-
-
-
+ 
   { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },
 
 
-
+ 
   { path: 'kits/traffic.js' },
 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
 
   { path: 'kits/claude-mark.js' },
 
-
-
+ 
+ 
   { path: 'kits/session-marks.js' },
 
   { path: 'kits/assistant-mark.js' },
 
 
-
+ 
 
   { path: 'kits/repo-mark.js' },
-
+ 
 
   { path: 'kits/console.js' },
 
-
-
+ 
+ 
   { path: 'kits/view-declarations.js' },
 ];
 const FAB_BOOT = {
@@ -928,11 +928,11 @@ const FAB_BOOT = {
   picker: 'alpineComponents/path-picker.js',
   alpine: 'alpine-bundle.js',
 };
+ 
+ 
 
 
-
-
-
+ 
 
 
 function wantsFab(win) {
@@ -945,18 +945,18 @@ function wantsFab(win) {
 
 
 
+ 
 
 
-
-
-
+ 
+ 
 const LOOK_BOOT = [{ path: 'kits/land.js' }, { path: 'kits/look.js' }];
 
+ 
 
 
 
-
-
+ 
 
 function pageLoads(doc) {
   const out = [];
@@ -971,26 +971,26 @@ function pageLoads(doc) {
 }
 
 
+ 
+ 
+ 
+
+
+
+ 
+ 
 
 
 
 
+ 
+ 
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };
 function pageChain(win) {
   const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;
@@ -1069,13 +1069,13 @@ function pageChain(win) {
   };
 }
 
+ 
 
 
 
+ 
 
-
-
-
+ 
 
 function lookOnDemand(gh, win) {
   const asked = () => {
@@ -1092,9 +1092,9 @@ function lookOnDemand(gh, win) {
       for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) {   } }
     } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }
   };
+ 
 
-
-
+ 
   const soon = () => { if (!done) { clearTimeout(later); later = setTimeout(bring, 0); } };
   const h = win.history;
   for (const m of ['pushState', 'replaceState']) {
@@ -1107,17 +1107,17 @@ function lookOnDemand(gh, win) {
   bring();
 }
 
+ 
 
 
 
 
+ 
 
 
-
-
-
-
-
+ 
+ 
+ 
 function prebuiltCss(gh, win) {
   const doc = win.document;
   const el = doc && doc.querySelector('[data-app-css]');
@@ -1149,7 +1149,7 @@ function prebuiltCss(gh, win) {
 return (async () => {
   if (!window.gh) throw new Error('gh-boot.js requires window.gh');
 
-
+ 
   try { window.__pageChain = pageChain(window); } catch (e) {}
 
   const now = Date.now();
@@ -1176,18 +1176,18 @@ return (async () => {
   };
   const hiddenNow = () => { try { return typeof document !== 'undefined' && !!document && !!document.hidden; } catch (e) { return false; } };
 
+ 
+ 
+
+ 
+ 
 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
+ 
 
 
   const ledgerHost = () => {
@@ -1218,34 +1218,34 @@ return (async () => {
     try { host[kind] && host[kind](row, frameName()); } catch (e) {}
   };
 
+ 
+ 
+ 
+ 
 
 
+ 
+ 
+
+ 
+ 
+
+ 
+
+ 
+ 
 
 
+ 
 
 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   if (!window.__loadTiming) {
     const LOAD_CAP = 200;
     const LT = window.__loadTiming = { paint: {}, views: [], asked: {}, hidden: null, lastHidden: null, n: 0 };
@@ -1287,7 +1287,7 @@ return (async () => {
       upTo('__adoptTiming', { ...row, t: Math.round(origin() + at) });
       return row;
     };
-
+ 
 
     window.__adoptTiming = (row, from) => {
       if (!row) return;
@@ -1296,29 +1296,29 @@ return (async () => {
     };
   }
 
+ 
+ 
+ 
 
 
 
 
 
+ 
+ 
+ 
+
+ 
 
 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
   if (!window.__job) {
     const JOBS_CAP = 200;
@@ -1407,27 +1407,27 @@ return (async () => {
     };
   }
 
+ 
+
+ 
 
 
 
 
 
+ 
 
 
+ 
 
 
-
-
-
-
-
-
+ 
   if (!window.__note) {
     const NOTES_CAP = 60;
     window.__notes = window.__notes || [];
     let noted = 0;
 
-
+ 
     const plain = (e) => {
       let s = String((e && e.message) || e || 'no reason given');
       if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?"[\\s\\S]*"(?:\\.\\.\\.)?/, 'the file');
@@ -1453,44 +1453,44 @@ return (async () => {
     };
   }
 
+ 
 
 
 
+ 
+
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+
+
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
   if (!window.__trafficWrapped && typeof window.fetch === 'function') {
     window.__trafficWrapped = true;
     window.__traffic = window.__traffic || [];
+ 
 
-
-
+ 
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };
     const CAP = 400;
     let rate = null;
     let rateAt = 0;
 
-
+ 
 
 
 
@@ -1502,16 +1502,16 @@ return (async () => {
       }
     };
 
+ 
+ 
+ 
+
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
+ 
 
 
     const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;
@@ -1541,8 +1541,8 @@ return (async () => {
     };
     window.__trafficCallerOf = callerOf;
 
-
-
+ 
+ 
 
 
 
@@ -1568,12 +1568,12 @@ return (async () => {
 
 
 
-
-
+ 
+ 
       try { method = (init && init.method) || (input && input.method) || 'GET'; } catch (e) {}
+ 
 
-
-
+ 
 
 
 
@@ -1627,8 +1627,8 @@ return (async () => {
         entry.ms = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);
         totals.ms += entry.ms;
         fireTraffic();
-
-
+ 
+ 
         upTo('__adoptTraffic', { ...entry, jobName: job ? job.name : null });
       };
 
@@ -1649,23 +1649,23 @@ return (async () => {
             if (job) { job.wire += entry.wire; if (entry.hidden) job.hiddenWire += entry.wire; }
           }
           else { totals.unknown++; if (job) job.unknown++; }
+ 
 
-
-
+ 
           const rem = r.headers && r.headers.get('x-ratelimit-remaining');
           const used = r.headers && r.headers.get('x-ratelimit-used');
           const resName = r.headers && r.headers.get('x-ratelimit-resource');
           const reset = r.headers && r.headers.get('x-ratelimit-reset');
 
 
-
+ 
           if (rem != null && rem !== '') entry.rate = Number(rem);
           if (used != null && used !== '') entry.rateUsed = Number(used);
           if (resName) entry.rateResource = resName;
 
+ 
 
-
-
+ 
           if (entry.rate !== undefined) {
             const k = resName || 'core';
             const rates = (window.__trafficRates ||= {});
@@ -1695,7 +1695,7 @@ return (async () => {
 
 
 
-
+ 
     window.__adoptTraffic = (e, from) => {
       if (!e) return;
       const frame = String(from || 'frame');
@@ -1714,8 +1714,8 @@ return (async () => {
     };
 
 
-
-
+ 
+ 
     for (const e of (window.__preTraffic || []).splice(0)) {
       const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };
       const T = window.__traffic, totals = window.__trafficTotals;
@@ -1729,39 +1729,39 @@ return (async () => {
 
 
 
-
+ 
     try { performance.setResourceTimingBufferSize(600); } catch (e) {}
   }
 
 
 
+ 
+ 
+ 
+
+ 
+ 
+
+
+
+ 
+ 
+
+
+
+ 
 
 
 
 
+ 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
   try {
     if (typeof document !== 'undefined' && document.head &&
         !document.getElementById('gh-daisy-theme')) {
@@ -1781,7 +1781,7 @@ return (async () => {
     }
   } catch (e) {   }
 
-
+ 
 
   try {
     if (typeof document !== 'undefined' && document.head &&
@@ -1804,17 +1804,17 @@ return (async () => {
 
 
 
-
-
+ 
+ 
   const STALL_MS = 15000;
   const proto = window.gh.constructor.prototype;
   const origLoad = proto.load;
   proto.load = async function(path, opts) {
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
 
     const requester = opts?.by || '(direct)';
     let cached = loadCache.get(path);
@@ -1865,10 +1865,10 @@ return (async () => {
   };
 
 
+ 
 
 
-
-
+ 
   if (!proto.__readWrapped) {
     proto.__readWrapped = true;
     window.__reads = window.__reads || [];
@@ -1885,16 +1885,16 @@ return (async () => {
   }
 
 
+ 
+ 
 
 
 
+ 
 
 
-
-
-
-
-
+ 
+ 
 
   if (!proto.__getWrapped) {
     proto.__getWrapped = true;
@@ -1905,30 +1905,30 @@ return (async () => {
 
 
 
+ 
+
+ 
+ 
+ 
+ 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
+ 
       let pending;
       window.__ghGetPath = p;
 
 
-
+ 
 
       try { pending = origGet.call(this, p, opts); }
       finally { window.__ghGetPath = null; }
       const res = await pending;
       try {
         const sha = String((res && res.sha) || '');
-
-
+ 
+ 
         if (window.__ghFiles[p]?.inlined && !(opts && opts.run) && !sha.startsWith('build:')) return res;
         window.__ghFiles[p] = {
           path: p,
@@ -1943,17 +1943,17 @@ return (async () => {
     };
   }
 
+ 
+ 
+
+
+ 
 
 
 
 
 
-
-
-
-
-
-
+ 
 
   try {
     if (typeof document !== 'undefined' && wantsFab(window)) {
@@ -1962,29 +1962,29 @@ return (async () => {
       let alpineStarted = false;
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });
 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
       (async () => {
         const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (document.readyState === 'loading')
           await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
         await sleep(1500);
+ 
 
 
 
+ 
+
+ 
 
 
 
-
-
-
-
-
+ 
 
         try { if (window.__pageBoot) await window.__pageBoot; } catch (e) {}
         const GHC = window.GH;
@@ -1994,7 +1994,7 @@ return (async () => {
         }
         if (document.querySelector('[x-data^="fab"]')) return;
 
-
+ 
         try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }
         try { await gh.load(FAB_BOOT.picker); } catch (e) {}
 
@@ -2012,19 +2012,19 @@ return (async () => {
 
 
 
+ 
 
 
+ 
 
 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
 
   for (const step of BOOT) {
     await gh.load(step.path);
@@ -2041,7 +2041,7 @@ return (async () => {
   try { prebuiltCss(gh, window); } catch (e) { console.warn('gh-boot: prebuilt css failed:', e); }
 })();
 `,
-  "lib/vanilla-bundle.js": `
+  "lib/vanilla-bundle.js": ` 
 
 if (!window.__vanilla_bundle_loaded) {
   window.__vanilla_bundle_loaded = true
@@ -2057,7 +2057,7 @@ const dash  = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
 const camel = s => s.replace(/-+(.)/g, (_, c) => c.toUpperCase())
 
 
-
+ 
 window.ids = new Proxy({}, {
   get: (_, k) => typeof k === 'string' && k !== 'then'
     ? document.getElementById(dash(k))
@@ -2065,7 +2065,7 @@ window.ids = new Proxy({}, {
 })
 
 
-
+ 
 window.ui = (root = document) => new Proxy({}, {
   get: (_, k) => typeof k === 'string' && k !== 'then'
     ? root.querySelector(\`[data-ui="\${CSS.escape(dash(k))}"]\`)
@@ -2076,33 +2076,33 @@ window.ui = (root = document) => new Proxy({}, {
 window.grab = (root = document) => Object.fromEntries(
   [...root.querySelectorAll('[id]')].map(el => [camel(el.id), el]))
 
+ 
+
+ 
+ 
 
 
+ 
+
+ 
+
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESCAPES[c])
 
+ 
 
-
-
-
+ 
+ 
 
 
 const HTML = Symbol('webtools.html')
@@ -2112,15 +2112,15 @@ window.html = markup => {
   return h
 }
 
+ 
+
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
+ 
 const sz  = mods => ['xs', 'sm', 'md', 'lg', 'xl'].find(s => mods.includes(s))
 const pos = mods => ['top', 'bottom', 'left', 'right'].find(p => mods.includes(p)) || 'bottom'
 const gap = mods => ['gap-0', 'gap-1', 'gap-2', 'gap-3', 'gap-4'].find(g => mods.includes(g)) || 'gap-0'
@@ -2144,13 +2144,13 @@ window.html.btn = (mods, label) => {
   return window.html(\`<button class="\${classes}">\${label}</button>\`)
 }
 
+ 
 
 
 
+ 
 
-
-
-
+ 
 
 
 window.html.lines = (mods, arr) => {
@@ -2158,11 +2158,11 @@ window.html.lines = (mods, arr) => {
   return window.html(\`<div class="\${cls}">\${arr.map(s => \`<div>\${s}</div>\`).join('')}</div>\`)
 }
 
-
+ 
 window.html.toolbar = (mods, ...items) =>
   window.html(\`<div class="flex gap-2 items-center justify-between mb-2">\${items.join('')}</div>\`)
 
-
+ 
 window.html.modal = (inner) => window.html(\`
   <dialog class="modal">
     <div class="modal-box w-full max-w-[95%] h-[80vh] p-0 shadow-lg flex flex-col overflow-hidden rounded-lg">
@@ -2171,9 +2171,9 @@ window.html.modal = (inner) => window.html(\`
     <form method="dialog" class="modal-backdrop"><button>close</button></form>
   </dialog>\`)
 
-
-
-
+ 
+ 
+ 
 window.fill = (root, spec) =>
   Object.entries(spec).forEach(([sel, v]) =>
     root.querySelectorAll(sel).forEach(
@@ -2191,9 +2191,9 @@ window.data   = obj     => el => (Object.assign(el.dataset, obj), el)
 
 
 
+ 
 
-
-
+ 
 
 
 const node = h => {
@@ -2210,7 +2210,7 @@ window.tpl = verb('replaceChildren')
 window.tpl.append  = verb('append')
 window.tpl.prepend = verb('prepend')
 
-
+ 
 window.on = (root, type, fn) =>
   (root.addEventListener(type, fn), root)
 
@@ -2224,11 +2224,11 @@ window.route = (root, type, routes) =>
 
 
 
+ 
+ 
 
-
-
-
-
+ 
+ 
 const copyLegacy = (text) => {
   const t = document.createElement('textarea')
   t.value = text
@@ -2241,7 +2241,7 @@ const copyLegacy = (text) => {
   return ok
 }
 
-
+ 
 
 
 window.copy = (v) => {
@@ -2267,57 +2267,57 @@ window.copy = (v) => {
 window.copy.legacy = copyLegacy
 }
 `,
-  "lib/gh-auth.js": `
+  "lib/gh-auth.js": ` 
+
+ 
+
+ 
+
+
+
+ 
+ 
+
+ 
+
+
+ 
+ 
+ 
+
+ 
+
+
+ 
+
+
+ 
+
+
+
+ 
+ 
+
+
+
+ 
 
 
 
 
 
 
+ 
+
+ 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 (() => {
@@ -2336,7 +2336,7 @@ window.copy.legacy = copyLegacy
     try { return localStorage.getItem('ghToken') || ''; } catch { return ''; }
   };
 
-
+ 
 
   const announceToken = (token) => {
     window.TOKEN = token;
@@ -2344,8 +2344,8 @@ window.copy.legacy = copyLegacy
     window.TextCollection?.clear?.();
     window.dispatchEvent(new CustomEvent('web-tools:token-changed'));
   };
-
-
+ 
+ 
 
   const META_KEY = 'wt:tokenMeta';
   const tailOf = (t) => String(t || '').slice(-4);
@@ -2402,11 +2402,11 @@ window.copy.legacy = copyLegacy
     promptShown = true;
 
 
+ 
 
 
 
-
-
+ 
     const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
     document.body.innerHTML = \`
       <form id="__ghAuthForm" class="max-w-md mx-auto mt-10 p-4">
@@ -2436,13 +2436,13 @@ window.copy.legacy = copyLegacy
     };
   };
 
+ 
+ 
+ 
 
-
-
-
-
-
-
+ 
+ 
+ 
   const origReq = proto.req;
   proto.req = async function (path, opts = {}) {
     try {
@@ -2469,7 +2469,7 @@ window.copy.legacy = copyLegacy
     bootFailedShown = true;
     const msg = reason && reason.message ? reason.message : String(reason || '');
 
-
+ 
     const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
     document.body.innerHTML = \`
       <div class="mx-auto p-4 font-mono text-sm">
@@ -2487,11 +2487,11 @@ window.copy.legacy = copyLegacy
     showBootFailed(ev.reason);
   });
 
+ 
 
+ 
 
-
-
-
+ 
 
   window.addEventListener('storage', (e) => {
     if (e.key !== null && e.key !== 'ghToken') return;
@@ -2513,13 +2513,13 @@ window.copy.legacy = copyLegacy
 
     onFail(fn)  { failHandler = typeof fn === 'function' ? fn : null; },
     get lastFail() { return lastFail; },
-
+ 
 
     meta()      { return readMeta(); },
 
 
 
-
+ 
     noteAccepted(login, auth) {
       const token = readSaved();
       if (!token || (auth != null && auth !== \`Bearer \${token.trim()}\`)) return;
@@ -2536,20 +2536,20 @@ window.copy.legacy = copyLegacy
   const proto = window.GH.prototype;
 
 
+ 
 
-
-
-
-
+ 
+ 
+ 
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;
   const sessionIn = text => (String(text || '').match(SESSION_RE) || [''])[0];
   window.GH.sessionIn = sessionIn;
 
+ 
 
+ 
 
-
-
-
+ 
 
 
 
@@ -2567,43 +2567,43 @@ window.copy.legacy = copyLegacy
     return '';
   };
 
+ 
 
 
 
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
   const QUERIES = {
+ 
+ 
+
+ 
+ 
+
+
+ 
+ 
+ 
+
+ 
+
+
+ 
 
 
 
 
 
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     branchesDated: \`query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {
           repository(owner:$owner, name:$name) {
             refs(refPrefix:"refs/heads/", first:$per, after:$cursor, orderBy:$order) {
@@ -2623,13 +2623,13 @@ window.copy.legacy = copyLegacy
           }
         }\`,
 
+ 
+ 
 
 
 
-
-
-
-
+ 
+ 
 
     branchesDatedSessions: \`query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {
           repository(owner:$owner, name:$name) {
@@ -2680,9 +2680,9 @@ window.copy.legacy = copyLegacy
     return paths;
   };
 
+ 
 
-
-
+ 
 
 
 
@@ -2706,7 +2706,7 @@ window.copy.legacy = copyLegacy
   };
 
 
-
+ 
   proto.ls = async function(path = '', opts = {}) {
     const { ref: at, ...rest } = opts;
     const data = await this.req(\`contents/\${path}?ref=\${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}\`, rest);
@@ -2722,20 +2722,20 @@ window.copy.legacy = copyLegacy
   };
 
 
-
-
+ 
+ 
   const opOf = q => (String(q).match(/query\\s+(\\w+)/) || [])[1] || 'unnamed query';
 
+ 
 
 
 
 
 
 
+ 
 
-
-
-
+ 
 
 
 
@@ -2747,17 +2747,17 @@ window.copy.legacy = copyLegacy
   };
   window.GH.expectedErrors = EXPECTED;
 
+ 
 
 
-
-
+ 
   proto.graphql = async function(query, variables = {}, opts = {}) {
     try {
 
+ 
+ 
 
-
-
-
+ 
       let res;
       for (let attempt = 1; ; attempt++) {
         try {
@@ -2785,14 +2785,14 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
 
 
 
 
-
-
-
+ 
+ 
       if (json.errors && json.data != null) {
         const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;
         if (unexpected.length) {
@@ -2832,10 +2832,10 @@ window.copy.legacy = copyLegacy
 
 
 
-
-
-
-
+ 
+ 
+ 
+ 
       try { console.warn(\`gh-fetch: GraphQL \${opOf(query)} rejected: \${e?.message || e}\`); } catch {}
       try {
         if (typeof window !== 'undefined') {
@@ -2856,26 +2856,26 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
+
+
+
+ 
 
 
 
 
+ 
+
+ 
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
   const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };
   proto.orderedRefs = async function(query, vars) {
@@ -2889,7 +2889,7 @@ window.copy.legacy = copyLegacy
       return { data, ordered: true };
     } catch (e) {
 
-
+ 
       if (GHc._refOrder) throw e;
       GHc._refOrder = null;
       return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };
@@ -2919,13 +2919,13 @@ window.copy.legacy = copyLegacy
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   };
 
+ 
 
 
-
-
-
-
-
+ 
+ 
+ 
+ 
 
 
 
@@ -2962,9 +2962,9 @@ window.copy.legacy = copyLegacy
       })
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
+ 
 
-
-
+ 
     const res = { branches, sessions, ordered, capped: out.length >= max };
     try {
       if (typeof window !== 'undefined') {
@@ -2993,8 +2993,8 @@ window.copy.legacy = copyLegacy
   };
 
 
-
-
+ 
+ 
 
 
 
@@ -3010,7 +3010,7 @@ window.copy.legacy = copyLegacy
       const data = await this.graphql(
         QUERIES.branchesForPath,
         { owner, name, path, per: Math.min(per, max - out.length), cursor },
-
+ 
         { expected: EXPECTED.missingFile }
       );
       const repo = (data && data.repository) || {};
@@ -3050,7 +3050,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   proto.commits = async function(limit = 20, sha) {
     const q = sha
       ? \`commits?sha=\${encodeURIComponent(sha)}&per_page=\${limit}\`
@@ -3064,7 +3064,7 @@ window.copy.legacy = copyLegacy
     }));
   };
 
-
+ 
 
   proto.pulls = async function(state = 'open', per = 30) {
     const data = await this.req(\`pulls?state=\${state}&per_page=\${per}\`);
@@ -3077,14 +3077,14 @@ window.copy.legacy = copyLegacy
       headSha: p.head?.sha || '',
       draft: !!p.draft,
       updatedAt: p.updated_at || '',
+ 
 
 
-
-
+ 
       session: sessionIn(p.body),
 
 
-
+ 
 
       body: p.body || '',
     }));
@@ -3095,24 +3095,24 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
+ 
+
+
+ 
+ 
+
+
+ 
 
 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
   proto.branchPulls = async function(per = 100) {
@@ -3127,15 +3127,15 @@ window.copy.legacy = copyLegacy
         head,
         number: p.number,
         title: p.title || '',
-
-
-
+ 
+ 
+ 
         state: p.merged_at ? 'merged' : (p.state === 'open' ? 'open' : 'closed'),
         draft: !!p.draft,
         updatedAt: p.updated_at || '',
         count: (prev?.count || 0) + 1,
       };
-
+ 
 
       byHead.set(head, (prev && prev.number > row.number) ? { ...prev, count: row.count } : row);
     }
@@ -3144,24 +3144,24 @@ window.copy.legacy = copyLegacy
   };
 
 
+ 
+ 
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
   proto.prWatermark = async function(){
@@ -3177,35 +3177,35 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
 
+ 
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
 
 
+ 
 
 
+ 
+ 
 
 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
   proto.branchSessions = async function(per = 100, max = 500, depth = 8) {
     const [owner, name] = (this.repo || '').split('/');
     const out = {};
@@ -3238,12 +3238,12 @@ window.copy.legacy = copyLegacy
     }));
   };
 
+ 
+ 
+ 
 
 
-
-
-
-
+ 
   window.GH.ago = function(date) {
     const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);
     if (date == null || date === '' || !Number.isFinite(t)) return '';
@@ -3260,7 +3260,7 @@ window.copy.legacy = copyLegacy
     if (!m) return null;
     return {
       repo: \`\${m[1]}/\${m[2]}\`,
-
+ 
 
       ref: m[3] || '',
       path: (m[4] || '').replace(/\\/$/, '')
@@ -3270,6 +3270,19 @@ window.copy.legacy = copyLegacy
 `,
   "lib/kits/repo-address.js": `
 
+ 
+
+ 
+ 
+
+
+
+ 
+ 
+ 
+
+ 
+ 
 
 
 
@@ -3277,63 +3290,50 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+
+ 
+
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 (() => {
-
-
-
+ 
+ 
+ 
   const ADDR_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?:(.+)$/;
 
 
-
-
+ 
+ 
   function parse(spec) {
     const m = String(spec == null ? '' : spec).trim().match(ADDR_RE);
     return m ? { repo: m[1], ...splitPin(m[2]), path: m[3] } : null;
   }
 
-
-
-
+ 
+ 
+ 
   const PIN_RE = /^(.+)@([0-9a-f]{7,40})$/;
   function splitPin(ref) {
     const m = PIN_RE.exec(ref || '');
     return m ? { ref: m[2], branch: m[1] } : { ref: ref || '' };
   }
 
-
-
+ 
+ 
 
 
   const REPO_RE = /^([\\w.-]+\\/[\\w.-]+?)(?:@([^:]+))?$/;
@@ -3343,19 +3343,19 @@ window.copy.legacy = copyLegacy
   }
 
 
+ 
 
 
 
+ 
+ 
+ 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
 
   function watchEntries(decl) {
     const raw = decl && typeof decl === 'object' ? ('watches' in decl ? decl.watches : decl.governs) : null;
@@ -3379,7 +3379,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
 
   function ref(addr, fallback) {
     return (addr && addr.ref) || fallback || '';
@@ -3391,37 +3391,37 @@ window.copy.legacy = copyLegacy
     return addr.repo + at + ':' + addr.path;
   }
 
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+
+
+
+ 
 
 
 
 
 
 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
   function fromPaste(text) {
     const s = String(text == null ? '' : text).trim();
 
-
+ 
     if (!s || /[\\r\\n]/.test(s)) return null;
     let addr = parse(s);
     if (!addr && /^https?:\\/\\//i.test(s)) {
@@ -3444,6 +3444,19 @@ window.copy.legacy = copyLegacy
     };
   }
 
+ 
+ 
+
+ 
+
+
+
+
+ 
+
+
+
+ 
 
 
 
@@ -3451,23 +3464,10 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   function parseBox(spec, selfRepo) {
     const s = String(spec == null ? '' : spec).trim();
     if (!s) return null;
@@ -3481,27 +3481,27 @@ window.copy.legacy = copyLegacy
   const trimDir = (d) => String(d || '').replace(/^\\/+|\\/+$/g, '');
 
 
-
-
+ 
+ 
   function box(config, which, selfRepo) {
     return parseBox(config && config[which], selfRepo);
   }
 
 
 
+ 
 
 
+ 
 
+ 
 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
   const GITHUB = 'https://github.com/';
   const enc = (s) => String(s == null ? '' : s).split('/').map(encodeURIComponent).join('/');
   const at = (ref) => (ref ? enc(ref) : 'HEAD');
@@ -3518,7 +3518,7 @@ window.copy.legacy = copyLegacy
 
     blob: (repo, ref, path, line) => GITHUB + repo + '/blob/' + at(ref) + tail(path)
       + (line ? '#L' + String(line).replace(/^#?L?/, '').replace(/-L?/, '-L') : ''),
-
+ 
     tree: (repo, ref, path) => GITHUB + repo + '/tree/' + at(ref) + tail(path),
 
     commits: (repo, ref, path) => GITHUB + repo + '/commits/' + at(ref) + tail(path),
@@ -3526,14 +3526,14 @@ window.copy.legacy = copyLegacy
     compare: (repo, base, head) => GITHUB + repo + '/compare/' + enc(base) + '...' + enc(head),
     pull: (repo, n) => GITHUB + repo + '/pull/' + n,
     issue: (repo, n) => GITHUB + repo + '/issues/' + n,
-
+ 
     newFile: (repo, ref, path) => {
       const p = String(path == null ? '' : path).replace(/^\\/+/, '');
       const cut = p.lastIndexOf('/');
       return GITHUB + repo + '/new/' + at(ref) + (cut > 0 ? '/' + enc(p.slice(0, cut)) : '')
         + '?filename=' + encodeURIComponent(p.slice(cut + 1));
     },
-
+ 
     of: (addr, line) => (addr && addr.repo ? github.blob(addr.repo, addr.ref, addr.path, line) : ''),
   };
 
@@ -3545,28 +3545,28 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
+
+
+ 
+
+
+ 
 
 
 
 
 
+ 
+
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 (() => {
@@ -3596,8 +3596,8 @@ window.copy.legacy = copyLegacy
   ];
 
 
-
-
+ 
+ 
   const CLS = {
     primary: { ink: 'text-primary' },
     secondary: { ink: 'text-secondary' },
@@ -3621,16 +3621,16 @@ window.copy.legacy = copyLegacy
   }
 
 
-
-
-
+ 
+ 
+ 
 
   function label(path) {
     const k = of(path), base = String(path || '').split('/').pop();
     return k && k.kind.word ? k.name + ' ' + k.kind.word : base;
   }
 
-
+ 
   const cls = tone => CLS[tone] || CLS.neutral;
 
   window.DocKinds = { KINDS, byId, of, label, cls };
@@ -3638,6 +3638,34 @@ window.copy.legacy = copyLegacy
 `,
   "lib/kits/link-route.js": `
 
+ 
+
+ 
+
+
+
+
+ 
+
+
+
+ 
+
+
+ 
+ 
+
+ 
+ 
+
+
+ 
+
+
+ 
+
+
+ 
 
 
 
@@ -3648,45 +3676,17 @@ window.copy.legacy = copyLegacy
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
 
 
 (() => {
 
 
-
-
+ 
+ 
 
 
   const RULES = [
@@ -3701,18 +3701,18 @@ window.copy.legacy = copyLegacy
     { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },
   ];
 
-
+ 
   function firstUri(list) {
     return String(list || '').split(/\\r?\\n/).map(l => l.trim()).find(l => l && !l.startsWith('#')) || '';
   }
 
   const pin = (q) => new URLSearchParams(q).get('use') || '';
-
+ 
 
   const bare = (p) => p.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%40/gi, '@');
 
 
-
+ 
   function dirs(loc) {
     const appDir = String(loc.pathname || '').replace(/[^/]*$/, '');
     const pagesDir = /\\/app\\/$/.test(appDir) ? appDir.replace(/app\\/$/, 'pages/') : '';
@@ -3728,16 +3728,16 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
+
+ 
 
 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
   const SCRIPT_DIR = /^(?:python|node|\\.githooks|\\.github\\/workflows|\\.claude\\/hooks)\\//;
   const SCRIPT_FILE = /(?:^|\\/)[^./]+$|\\.(?:py|mjs|cjs|js|sh|ya?ml|ps1)$/;
   const PLACES = [
@@ -3757,8 +3757,8 @@ window.copy.legacy = copyLegacy
     }
     return null;
   }
-
-
+ 
+ 
 
 
   function mapSearch(repo, path, hub = 'mehrlander/web-tools') {
@@ -3796,7 +3796,7 @@ window.copy.legacy = copyLegacy
     if (!src) return null;
     return addrOf(src) || { repo: hub, ref: '', path: src.replace(/^\\//, '') };
   }
-
+ 
   function pageDoc(page, u, hub) {
     if (page === 'pages/toss-render.html') return tossDoc(u.hash);
     if (page === 'pages/data-view.html') return srcDoc(u, hub);
@@ -3831,22 +3831,22 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
+
+ 
+
+ 
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
 
   const OWNER = 'mehrlander';
 
-
+ 
 
 
   function splitRef(segs, names) {
@@ -3861,7 +3861,7 @@ window.copy.legacy = copyLegacy
     const ref = dec(segs.slice(0, n).join('/'));
     return { ref: ref === 'main' ? '' : ref, path: dec(segs.slice(n).join('/')), known: n > 0 && known.has(ref) };
   }
-
+ 
   function githubFile(u, ctx = {}) {
     const segs = u.pathname.split('/').filter(Boolean);
     const names = (ctx.branches || {})[segs[0] + '/' + segs[1]];
@@ -3888,9 +3888,9 @@ window.copy.legacy = copyLegacy
     const [, , kind, ...rest] = segs;
     if (!kind) return appHref({ repo });
 
-
-
-
+ 
+ 
+ 
     if (kind === 'tree' && rest.length > 1) {
       const at = splitRef(rest, (ctx.branches || {})[repo]);
       const guessed = !at.known && window.AssistantMark?.PREFIX_RE?.test(rest[0] + '/');
@@ -3915,7 +3915,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
 
 
 
@@ -3935,11 +3935,11 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
 
 
-
-
+ 
   const PAGE_FORWARDS = {
     'pages/session.html': (p) => {
       const sid = String(p.get('id') || '').toLowerCase();
@@ -3957,17 +3957,17 @@ window.copy.legacy = copyLegacy
     return { kind: 'app', href: dirs(loc).appDir + search, here: pin(search) === pin(loc.search) };
   }
 
+ 
+ 
 
 
 
 
 
-
-
-
-
-
-
+ 
+ 
+ 
+ 
   function framedPage(u, loc, ctx, page) {
     const { appDir } = dirs(loc);
     const q = new URLSearchParams(u.search), use = q.get('use') || '';
@@ -3983,11 +3983,11 @@ window.copy.legacy = copyLegacy
     if (!pagesDir || !u.pathname.startsWith(pagesDir) || !/\\.html$/.test(u.pathname)) return '';
     return 'pages/' + u.pathname.slice(pagesDir.length);
   }
+ 
 
 
 
-
-
+ 
   const SESSION_PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];
   function sessionsAt(loc, id, tab, at) {
     const q = new URLSearchParams({ view: 'sessions', item: id.toLowerCase() });
@@ -4016,6 +4016,14 @@ window.copy.legacy = copyLegacy
   }
 
 
+ 
+
+
+
+
+ 
+
+ 
 
 
 
@@ -4023,15 +4031,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
-
-
-
-
-
-
-
-
+ 
   function namedPage(u, loc, ctx) {
     const m = u.hash.match(/^#gh=([\\s\\S]+)$/);
     const RA = window.RepoAddress;
@@ -4061,8 +4061,8 @@ window.copy.legacy = copyLegacy
     return addr ? { kind: 'address', addr } : null;
   }
 
-
-
+ 
+ 
   function repoAddress(text) {
     if (/^https?:\\/\\//i.test(text)) return null;
     const addr = window.RepoAddress?.fromPaste(text);
@@ -4070,11 +4070,11 @@ window.copy.legacy = copyLegacy
   }
 
 
+ 
 
+ 
 
-
-
-
+ 
   function session(text) {
     const sm = text.match(/^(?:https?:\\/\\/claude\\.ai\\/code\\/)?(session_[A-Za-z0-9]+)(?:[?#].*)?$/i);
     if (sm) return { kind: 'session', agent: sm[1] };
@@ -4084,8 +4084,8 @@ window.copy.legacy = copyLegacy
     return tag ? { kind: 'session-short', id: tag[1].toLowerCase(), report: true } : null;
   }
 
-
-
+ 
+ 
 
 
   function branch(text) {
@@ -4103,17 +4103,17 @@ window.copy.legacy = copyLegacy
     return null;
   }
 
+ 
 
 
-
-
+ 
   function shortId(text) {
     return /^[0-9a-f]{8}$/i.test(text) ? { kind: 'session-short', id: text.toLowerCase(), report: false } : null;
   }
 
   function resolve(raw, ctx = {}) {
     const text = String(raw == null ? '' : raw).trim();
-
+ 
     if (!text || /[\\r\\n]/.test(text)) return null;
     const loc = ctx.loc || { href: '', pathname: '', search: '' };
     const c = { hub: 'mehrlander/web-tools', appViews: [], gesture: 'paste', ...ctx };
@@ -4139,23 +4139,23 @@ window.copy.legacy = copyLegacy
     return null;
   }
 
+ 
+ 
+ 
+ 
+ 
+ 
 
+ 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };
 
   const VIEW_NAMES = {
@@ -4166,9 +4166,9 @@ window.copy.legacy = copyLegacy
     here: 'This browser', public: 'Public', files: 'Files',
   };
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());
-
-
-
+ 
+ 
+ 
 
   function whereOf(href, loc, hub) {
     const h = urlOf(href, loc);
@@ -4206,7 +4206,7 @@ window.copy.legacy = copyLegacy
     const u = /^https?:\\/\\//i.test(text) ? urlOf(text, loc) : null;
     const out = { kind: 'other', repo: '', ref: '', path: '', pr: '', opens: 'the Stage', where: '', view: '' };
     const set = (o) => Object.assign(out, Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => k in out && v != null && v !== '')));
-
+ 
     const segs = u && /^(github\\.com|raw\\.githubusercontent\\.com)$/.test(u.host) ? u.pathname.split('/').filter(Boolean) : [];
     if (segs.length >= 2) {
       const file = githubFile(u, c);
@@ -4242,7 +4242,7 @@ window.copy.legacy = copyLegacy
     if (r.rule === 'github') return out;
     if (KIND_OF_RULE[r.rule]) out.kind = KIND_OF_RULE[r.rule];
     if (r.rule === 'document') { if (u) set(docOf(u, loc, c)); return out; }
-
+ 
     const h = urlOf(r.href, loc);
     const q = h ? h.searchParams : new URLSearchParams();
     if (q.get('view') === 'sessions' && q.get('item')) out.kind = 'session';
@@ -4261,7 +4261,19 @@ window.copy.legacy = copyLegacy
   window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };
 })();
 `,
-  "lib/kits/source-peek.js": `
+  "lib/kits/source-peek.js": ` 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+
+
+ 
 
 
 
@@ -4271,62 +4283,50 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+
+
+
+
+ 
+
+
+ 
+ 
+ 
+ 
 
 
 
 
 
 
+ 
+
+ 
+ 
 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
 
 
-
+ 
   const LINES = 28;
   const OPEN_MS = 320;
   const CLOSE_MS = 140;
 
 
 
-
-
-
-
+ 
+ 
+ 
+ 
   const BIG_JSON = 512 * 1024;
 
 
@@ -4336,10 +4336,10 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
-
-
-
+ 
+ 
   function kindOf(path) {
     const ext = (String(path || '').match(/\\.([A-Za-z0-9]+)$/) || ['', ''])[1].toLowerCase();
     if (ext === 'md' || ext === 'markdown') return 'markdown';
@@ -4348,8 +4348,8 @@ window.copy.legacy = copyLegacy
     return 'source';
   }
 
-
-
+ 
+ 
   function cellsOf(path, text) {
     const tsv = /\\.tsv$/i.test(String(path || ''));
     if (!tsv && !window.Csv?.parseLine) return null;
@@ -4357,7 +4357,7 @@ window.copy.legacy = copyLegacy
       .map(l => tsv ? l.split('\\t') : window.Csv.parseLine(l));
   }
 
-
+ 
 
 
 
@@ -4380,7 +4380,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
 
   function colsHtml(columns) {
     return '<div data-peek-cols class="flex flex-wrap items-center gap-1 px-3 py-1 border-b border-base-200 max-h-20 overflow-y-auto scrollbar-thin">'
@@ -4389,8 +4389,8 @@ window.copy.legacy = copyLegacy
       + '</div>';
   }
 
-
-
+ 
+ 
   function excerpt(text, lines = LINES) {
     const all = String(text == null ? '' : text).replace(/\\r\\n?/g, '\\n').split('\\n');
     while (all.length && all[all.length - 1] === '') all.pop();
@@ -4399,8 +4399,8 @@ window.copy.legacy = copyLegacy
              truncated: all.length > shown.length };
   }
 
-
-
+ 
+ 
   function shape(text) {
     let v;
     try { v = JSON.parse(text); } catch { return 'not valid JSON'; }
@@ -4412,8 +4412,8 @@ window.copy.legacy = copyLegacy
     return typeof v;
   }
 
-
-
+ 
+ 
   function jsonText(text) {
     const s = String(text == null ? '' : text);
     if (s.length > BIG_JSON) return s;
@@ -4423,10 +4423,10 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+ 
 
-
-
-
+ 
 
 
 
@@ -4435,6 +4435,7 @@ window.copy.legacy = copyLegacy
       .replace(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/, (m, y) => '\`\`\`\\n' + y + '\\n\`\`\`\\n');
   }
 
+ 
 
 
 
@@ -4445,9 +4446,8 @@ window.copy.legacy = copyLegacy
 
 
 
-
-
-
+ 
+ 
   function splitFrontmatter(text) {
     const s = String(text == null ? '' : text);
     const m = /^---\\r?\\n([\\s\\S]*?)\\r?\\n---[ \\t]*\\r?\\n?/.exec(s);
@@ -4461,7 +4461,7 @@ window.copy.legacy = copyLegacy
       if (!top) continue;
       const key = top[1];
       let val = top[2].trim();
-
+ 
       if (/^[>|][-+]?$/.test(val)) {
         const parts = [];
         while (i + 1 < lines.length && /^(\\s+\\S|\\s*$)/.test(lines[i + 1])) {
@@ -4469,7 +4469,7 @@ window.copy.legacy = copyLegacy
         }
         val = parts.join(' ').replace(/\\s+/g, ' ').trim();
       } else if (!val) {
-
+ 
         const keys = [];
         while (i + 1 < lines.length && /^\\s+\\S/.test(lines[i + 1])) {
           const sub = /^\\s+-?\\s*([A-Za-z0-9_.-]+):/.exec(lines[++i]);
@@ -4482,13 +4482,13 @@ window.copy.legacy = copyLegacy
     return { raw, fields, body };
   }
 
+ 
 
+ 
+ 
+ 
 
-
-
-
-
-
+ 
   function metaHtml(fields, { clamp = 0 } = {}) {
     const rows = (fields || []).map((f) =>
       '<dt class="font-mono text-xs opacity-60 pt-1">' + esc(f.key) + '</dt>' +
@@ -4500,7 +4500,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
 
 
 
@@ -4515,8 +4515,8 @@ window.copy.legacy = copyLegacy
       src = fields.length ? fm.body : fenceFrontmatter(text);
     } else src = String(text == null ? '' : text);
     const ex = excerpt(src);
-
-
+ 
+ 
 
 
     const rows = kind === 'table' ? cellsOf(path, ex.text) : null;
@@ -4528,10 +4528,10 @@ window.copy.legacy = copyLegacy
              note: notes.join(' · '), truncated: ex.truncated };
   }
 
-
+ 
   const esc = s => window.esc(s);
 
-
+ 
 
 
 
@@ -4548,8 +4548,8 @@ window.copy.legacy = copyLegacy
     const hit = cache.get(addr);
     return hit && typeof hit.text === 'string' ? hit.text : null;
   }
-
-
+ 
+ 
   function addrOf(repo, ref, path) {
     if (!repo || !path) return '';
     return repo + (ref ? '@' + ref : '') + ':' + path;
@@ -4575,8 +4575,8 @@ window.copy.legacy = copyLegacy
     return p;
   }
 
-
-
+ 
+ 
 
 
 
@@ -4587,7 +4587,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   let markedP = null;
   const script = (src) => new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -4623,68 +4623,68 @@ window.copy.legacy = copyLegacy
 
   let card = null, target = null, openTimer = 0, closeTimer = 0, token = 0, grid = null;
 
+ 
+ 
+ 
+ 
+ 
 
 
+ 
+ 
+ 
 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
   const CARD_CLS = 'fixed z-[85] w-[30rem] max-w-[92vw] rounded-lg border border-base-300 ' +
                    'bg-base-100 text-base-content shadow-lg overflow-hidden';
 
 
-
+ 
   const HEAD_CLS = 'px-3 py-1.5 bg-base-200/60 border-b border-base-300 font-mono text-xs';
 
-
-
-
+ 
+ 
+ 
   const HEAD_LINK_CLS = 'shrink-0 text-base-content/40 hover:text-primary';
 
 
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
   const BODY_CODE = 'm-0 px-3 py-2 font-mono text-xs leading-snug max-h-[24rem] ' +
                     'overflow-auto scrollbar-thin whitespace-pre';
 
+ 
+ 
+ 
 
 
 
+ 
+
+ 
+
+
+ 
 
 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
   const BODY_SCROLL = 'max-h-[24rem] overflow-auto scrollbar-thin';
 
 
 
 
-
+ 
   const BODY_MD = 'px-3 py-2 prose prose-sm !text-[0.8rem] leading-snug !max-w-none';
   const BODY_NOTE = 'px-3 py-2 text-sm italic';
 
@@ -4708,26 +4708,26 @@ window.copy.legacy = copyLegacy
     card.className = CARD_CLS;
     card.setAttribute('role', 'tooltip');
     card.style.display = 'none';
-
-
+ 
+ 
     card.addEventListener('pointerenter', () => clearTimeout(closeTimer));
     card.addEventListener('pointerleave', () => hide(CLOSE_MS));
     document.body.appendChild(card);
     return card;
   }
 
+ 
+
+ 
 
 
 
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
 
 
   function paint(el, html) {
@@ -4757,8 +4757,8 @@ window.copy.legacy = copyLegacy
     const below = r.bottom + pad + c.height <= innerHeight;
     const top = below ? r.bottom + pad : Math.max(pad, r.top - pad - c.height);
 
-
-
+ 
+ 
 
     let left = r.left;
     left = Math.min(Math.max(pad, left), Math.max(pad, innerWidth - c.width - pad));
@@ -4766,15 +4766,15 @@ window.copy.legacy = copyLegacy
     card.style.left = Math.round(left) + 'px';
   }
 
+ 
 
 
 
 
-
-
-
-
-
+ 
+ 
+ 
+ 
   function blobUrl(parsed) {
     if (!parsed || !parsed.repo || !parsed.path) return '';
     return window.RepoAddress.github.blob(parsed.repo,
@@ -4785,13 +4785,13 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
 
+ 
 
 
-
-
-
+ 
 
   function frame(addr, inner, meta = '') {
     const parsed = window.RepoAddress?.parse(addr) || { repo: '', ref: '', path: addr };
@@ -4810,11 +4810,11 @@ window.copy.legacy = copyLegacy
            '</div>' + inner;
   }
 
+ 
 
 
-
-
-
+ 
+ 
   function imagesBeside(html, addr) {
     const at = window.RepoAddress?.parse(addr);
     if (!at?.repo || !window.GH || !/<img\\b/i.test(html)) return html;
@@ -4830,7 +4830,7 @@ window.copy.legacy = copyLegacy
     return t.innerHTML;
   }
 
-
+ 
 
   const BODY_IMG = 'p-2 bg-base-200/40';
   const IMG = 'block mx-auto max-w-full max-h-[24rem]';
@@ -4845,7 +4845,7 @@ window.copy.legacy = copyLegacy
     ensureCard();
     target = el;
     el.setAttribute('aria-describedby', CARD_ID);
-
+ 
     if (!cached(addr))
       paint(el, frame(addr, '<div class="' + BODY_NOTE + ' text-base-content/50">Loading…</div>'));
     const out = await read(addr);
@@ -4856,7 +4856,7 @@ window.copy.legacy = copyLegacy
     }
     if (out.kind === 'image') {
       paint(el, frame(addr, imageHtml(out.text)));
-
+ 
 
       card.querySelector('img')?.addEventListener('load', () => { if (target === el) place(el); }, { once: true });
       return;
@@ -4877,8 +4877,8 @@ window.copy.legacy = copyLegacy
         html = '<pre class="' + BODY_CODE + '">' + esc(b.text) + '</pre>';
       }
     } else if (b.kind === 'table') {
-
-
+ 
+ 
       try {
         if (!window.Tabulator) paint(el, frame(addr, '<div class="' + BODY_NOTE + ' text-base-content/50">Loading…</div>'));
         await needGrid();
@@ -4889,7 +4889,7 @@ window.copy.legacy = copyLegacy
         const box = card.querySelector('[data-peek-grid]');
         const g = grid = window.rowMenu?.grid ? window.rowMenu.grid(box, config, { noun: 'row' }) : new window.Tabulator(box, config);
 
-
+ 
 
 
 
@@ -4897,8 +4897,8 @@ window.copy.legacy = copyLegacy
           const field = e.target.closest('[data-peek-col]')?.dataset.peekCol;
           if (field == null) return;
 
-
-
+ 
+ 
 
 
           const col0 = g.getColumn?.(field), holder = box.querySelector('.tabulator-tableholder');
@@ -4914,10 +4914,10 @@ window.copy.legacy = copyLegacy
             const cells = (g.getRows?.('visible') || []).map(r => r.getCell?.(field)?.getElement?.());
 
 
-
+ 
             const head = col.getElement();
             const top = head?.querySelector?.('.tabulator-col-content') || head;
-
+ 
 
             for (const el of [top, ...cells]) if (el?.isConnected) window.Land.mark(el, { scroll: false, dwell: 2000 });
           });
@@ -4930,11 +4930,11 @@ window.copy.legacy = copyLegacy
     } else {
       html = '<pre class="' + BODY_CODE + '">' + esc(b.text) + '</pre>';
     }
+ 
 
+ 
 
-
-
-
+ 
     paint(el, frame(addr, html));
   }
 
@@ -4953,7 +4953,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
   const canHover = () => {
     try { return matchMedia('(hover:hover) and (pointer:fine)').matches; }
     catch { return false; }
@@ -4979,10 +4979,10 @@ window.copy.legacy = copyLegacy
       hide(CLOSE_MS);
     });
 
+ 
 
 
-
-
+ 
 
 
     document.addEventListener('focusin', e => {
@@ -5010,10 +5010,10 @@ window.copy.legacy = copyLegacy
     _cache: cache,
   };
 
+ 
 
 
-
-
+ 
 })();
 `,
   "lib/kits/traffic.js": `
@@ -5023,42 +5023,42 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+
+ 
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+ 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
 
 
 (function () {
   const KB = 1024;
 
 
+ 
 
 
+ 
 
 
-
-
-
+ 
   function fmtBytes(n, missing = '?') {
     if (n == null || !isFinite(n) || n < 0) return missing;
     if (n < KB) return n + ' B';
@@ -5083,29 +5083,29 @@ window.copy.legacy = copyLegacy
   }
 
 
+ 
+
+
+ 
 
 
 
 
 
+ 
+
+ 
 
 
 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   const API_SHAPES = [
     [/\\/graphql\\b/, 'graphql', 'GraphQL'],
     [/\\/repos\\/[^/]+\\/[^/]+\\/(contents|readme)\\b/, 'contents', 'file contents'],
@@ -5134,13 +5134,13 @@ window.copy.legacy = copyLegacy
     return m ? m[1].toLowerCase() : '';
   }
 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
+ 
 
   function repoOf(url) {
     const s = String(url || '');
@@ -5154,11 +5154,11 @@ window.copy.legacy = copyLegacy
   }
 
   function classify(url, entry) {
+ 
 
 
 
-
-
+ 
     if (entry && entry.via) return { host: 'api.github.com', group: 'load', label: 'code & data loads' };
     const s = String(url || '');
     const host = hostOf(s);
@@ -5172,8 +5172,8 @@ window.copy.legacy = copyLegacy
   }
 
 
-
-
+ 
+ 
   function label(url) {
     const s = String(url || '');
     try {
@@ -5187,22 +5187,22 @@ window.copy.legacy = copyLegacy
       if (!segs.length) return u.hostname || s;
       const last = segs[segs.length - 1];
 
-
-
-
+ 
+ 
+ 
       if (segs.length > 1 && /^(index|main|style|styles|bundle)\\.[a-z]+$/i.test(last)) return segs.slice(-2).join('/');
       return last;
     } catch (e) { return s; }
   }
 
 
+ 
+ 
+ 
 
+ 
 
-
-
-
-
-
+ 
   function bootRow(e) {
     const wire = num(e.transferSize);
     const enc = num(e.encodedBodySize);
@@ -5245,8 +5245,8 @@ window.copy.legacy = copyLegacy
 
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
 
-
-
+ 
+ 
 
   function boot(entries, navEntry) {
     const src = [];
@@ -5280,14 +5280,14 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
 
+ 
 
+ 
 
-
-
-
-
-
+ 
+ 
   function isWrite(e) {
     const m = String((e && e.method) || 'GET').toUpperCase();
     return m !== 'GET' && m !== 'HEAD';
@@ -5309,9 +5309,9 @@ window.copy.legacy = copyLegacy
     return [...by.values()].sort((a, b) => b.calls - a.calls);
   }
 
+ 
 
-
-
+ 
 
   function repoGroups(entries) {
     const by = new Map();
@@ -5345,13 +5345,13 @@ window.copy.legacy = copyLegacy
     };
   }
 
-
-
-
+ 
+ 
+ 
 
   function summary({ boot: b, api: a, rate }) {
     const bits = [];
-
+ 
 
 
     if (b && b.count && b.undisclosed === b.count) bits.push('size undisclosed');
@@ -5362,9 +5362,9 @@ window.copy.legacy = copyLegacy
   }
 
 
-
-
-
+ 
+ 
+ 
   function storageRows(storage, name) {
     if (!storage) return null;
     let bytes = 0, keys = 0;
@@ -5382,10 +5382,10 @@ window.copy.legacy = copyLegacy
     return { name, keys, bytes, top: top.slice(0, 6) };
   }
 
+ 
 
 
-
-
+ 
 
 
 
@@ -5413,20 +5413,20 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   function pageFiles(entries, navEntry) {
     const own = (entries || []).filter(e => e.initiatorType !== 'fetch' && e.initiatorType !== 'xmlhttprequest');
     return boot(own, navEntry);
   }
 
+ 
+ 
+
+ 
 
 
 
-
-
-
-
-
+ 
   function jobRows(jobs, entries, now) {
     const at = now || Date.now();
     const list = (jobs || []).map(j => ({
@@ -5453,11 +5453,11 @@ window.copy.legacy = copyLegacy
     return { jobs: list, free: [...by.values()].sort((a, b) => b.t - a.t) };
   }
 
+ 
+ 
 
-
-
-
-
+ 
+ 
 
 
   function fileCalls(files, origin) {
@@ -5481,17 +5481,17 @@ window.copy.legacy = copyLegacy
     return g;
   }
 
+ 
 
 
+ 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
 
 
 
@@ -5500,7 +5500,7 @@ window.copy.legacy = copyLegacy
     { key: 'day', label: '24 hours', store: 'quarters', step: 15, span: 15, n: 96 },
     { key: 'week', label: '7 days', store: 'hours', step: 60, span: 120, n: 84 },
   ];
-
+ 
   const keepFor = (store) => RANGES.filter(r => r.store === store)
     .reduce((m, r) => Math.max(m, (r.n + 1) * r.span * MIN), 0);
   const floorTo = (t, mins, offset = 0) => {
@@ -5509,13 +5509,13 @@ window.copy.legacy = copyLegacy
   };
   const binKey = (t, step = 60, offset = 0) =>
     new Date(floorTo(t, step, offset) - offset * MIN).toISOString().slice(0, step < 60 ? 16 : 13);
-
+ 
   const binStart = (key, offset = 0) => Date.parse(key + (key.length > 13 ? 'Z' : ':00Z')) + offset * MIN;
   const emptyBin = () => ({ calls: 0, hidden: 0, wire: 0, errors: 0, by: {} });
 
 
 
-
+ 
   const CALLER_CAP = 16;
   const isApi = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e && e.url || ''));
 
@@ -5546,7 +5546,7 @@ window.copy.legacy = copyLegacy
     return bins;
   }
 
-
+ 
 
   function pruneBins(bins, now, o = {}) {
     const oldest = binKey(now - o.keep, o.step, o.offset);
@@ -5557,7 +5557,7 @@ window.copy.legacy = copyLegacy
     }
     return bins;
   }
-
+ 
 
 
   const CALLER_RANGES = [
@@ -5581,12 +5581,12 @@ window.copy.legacy = copyLegacy
     return Object.values(sum).sort((a, b) => b.calls - a.calls || a.who.localeCompare(b.who));
   }
 
+ 
 
 
 
-
-
-
+ 
+ 
 
   const TRIPWIRES = {
     repeat: { n: 10, ms: MIN, label: 'same URL 10+ times in a minute' },
@@ -5629,7 +5629,7 @@ window.copy.legacy = copyLegacy
     }
     return out;
   }
-
+ 
 
   function counterBaseline(store, now) {
     const from = counterKey(now - 61 * MIN), to = counterKey(now - MIN);
@@ -5637,7 +5637,7 @@ window.copy.legacy = copyLegacy
     for (const [k, v] of Object.entries(store || {})) if (k >= from && k < to) n += v.mine || 0;
     return n / 60;
   }
-
+ 
 
 
   function lastBins(bins, now, range, offset = 0) {
@@ -5657,7 +5657,7 @@ window.copy.legacy = copyLegacy
     });
   }
 
-
+ 
 
 
   function dayBaseline(hours, now, offset = 0) {
@@ -5682,10 +5682,10 @@ window.copy.legacy = copyLegacy
     const p = Math.pow(10, Math.floor(Math.log10(v)));
     return [1, 2, 5, 10].map(m => m * p).find(m => m >= v);
   }
+ 
 
-
-
-
+ 
+ 
   function axisMarks(bars, range, every = 3) {
     const marks = [];
     bars.forEach((b, i) => {
@@ -5717,7 +5717,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   function isNotFound(e) { return !e.error && e.status === 404; }
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }
   function tabTotals(totals, entries, jobs) {
@@ -5737,7 +5737,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
 
   function readLive(fold) {
     try {
@@ -5753,19 +5753,19 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+
+
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
+ 
   const counterKey = (t) => new Date(Math.floor(t / MIN) * MIN).toISOString().slice(0, 16);
   const isCoreCall = (e) => /^https:\\/\\/api\\.github\\.com\\//.test(String(e.url || ''))
     && !/\\/(graphql|rate_limit)(?:$|[/?])/.test(e.url) && e.status !== 304;
@@ -5798,7 +5798,7 @@ window.copy.legacy = copyLegacy
     const k = Object.keys(store || {}).filter(k => typeof store[k].used === 'number').sort().pop();
     return k ? { key: k, ...store[k] } : null;
   }
-
+ 
 
 
   const COUNTER_RANGES = [
@@ -5856,7 +5856,7 @@ window.copy.legacy = copyLegacy
     TRIPWIRES, tripwires, counterBaseline,
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,
 
-
+ 
     readBoot() { return readLive(boot); },
     readFiles() { return readLive(pageFiles); },
   };
@@ -5864,37 +5864,37 @@ window.copy.legacy = copyLegacy
 `,
   "lib/kits/claude-mark.js": `
 
+ 
 
 
 
 
 
+ 
+ 
+ 
+ 
+ 
+
+ 
+
+
+ 
+
+ 
+
+ 
+
+
+ 
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
   const CLAY = '#d97757';
@@ -5908,7 +5908,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   const svg = ({ cls = 'w-6 h-6 shrink-0', color = CLAY } = {}) =>
     \`<svg viewBox="0 0 24 24" class="\${cls}" style="stroke:\${color}" stroke-width="2.2"\`
     + \` stroke-linecap="round" fill="none" aria-hidden="true"><path d="\${PATH}"/></svg>\`;
@@ -5924,43 +5924,43 @@ window.copy.legacy = copyLegacy
   window.claudeMark = { CLAY, PATH, svg, el };
 })();
 `,
-  "lib/kits/session-marks.js": `
+  "lib/kits/session-marks.js": ` 
+
+
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+
+ 
+
+
+ 
+
+
+ 
+
+
+
+
+ 
+ 
 
 
 
 
 
 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 (() => {
@@ -6024,14 +6024,14 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
   document.addEventListener('click', (e) => {
     for (const d of document.querySelectorAll('details[data-session-marks][open]')) {
       if (!d.contains(e.target)) d.open = false;
     }
   });
-
-
+ 
+ 
 
   document.addEventListener('toggle', (e) => {
     const d = e.target;
@@ -6047,23 +6047,23 @@ window.copy.legacy = copyLegacy
   window.sessionMarks = { entries, html, el };
 })();
 `,
-  "lib/kits/assistant-mark.js": `
+  "lib/kits/assistant-mark.js": ` 
+
+
+ 
+ 
 
 
 
+ 
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 (() => {
@@ -6088,11 +6088,11 @@ window.copy.legacy = copyLegacy
     copilot: 'Copilot',
   };
 
+ 
 
+ 
 
-
-
-
+ 
   function codexBlossomPath({
     h = 3.146,
     d = 6.523,
@@ -6150,7 +6150,7 @@ window.copy.legacy = copyLegacy
   }
 
 
-
+ 
   const PATH = {
 
     gemini: 'M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z',
@@ -6160,15 +6160,15 @@ window.copy.legacy = copyLegacy
     codex: codexBlossomPath(),
 
     grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',
-
+ 
     human: 'M12,11 A3.5,3.5 0 1,0 12,4 A3.5,3.5 0 1,0 12,11 Z M6,20 C6,16.5 8.7,14.5 12,14.5 C15.3,14.5 18,16.5 18,20',
-
+ 
     unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',
   };
 
 
-
-
+ 
+ 
 
   const DECLARED = new Map();
   function declare(rows) {
@@ -6190,7 +6190,7 @@ window.copy.legacy = copyLegacy
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;
 
 
-
+ 
   function contributors(item) {
     const text = typeof item === 'string' ? item : [item?.trailer, item?.message].filter(Boolean).join('\\n');
     const found = new Set();
@@ -6204,9 +6204,9 @@ window.copy.legacy = copyLegacy
     return [...found].sort();
   }
 
+ 
 
-
-
+ 
   function classify(item) {
     if (!item) return 'unknown';
     const name = typeof item === 'string' ? item : (item.name || item.head || '');
@@ -6215,12 +6215,12 @@ window.copy.legacy = copyLegacy
     const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';
     const trailer = typeof item === 'object' ? (item.trailer || '') : '';
 
-
+ 
     const row = declared(name, repo);
     if (row) return row;
 
 
-
+ 
 
     if (name.startsWith('gemini/') || name.startsWith('antigravity/')
         || trailer.includes('Co-Authored-By: Gemini')
@@ -6267,11 +6267,11 @@ window.copy.legacy = copyLegacy
     return box.firstElementChild;
   }
 
+ 
 
-
-
-
-
+ 
+ 
+ 
 
   const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;
   function shortBranch(name) {
@@ -6300,82 +6300,82 @@ window.copy.legacy = copyLegacy
   window.AssistantMark = api;
 })();
 `,
-  "lib/kits/repo-mark.js": `
+  "lib/kits/repo-mark.js": ` 
+ 
 
 
 
 
+ 
+ 
+ 
+ 
+ 
 
 
 
+ 
+ 
+ 
 
+ 
 
+ 
 
 
 
+ 
+ 
 
+ 
 
 
+ 
+ 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
 
 
+ 
+ 
+ 
 
+ 
 
+ 
 
+ 
+ 
 
 
 
 
+ 
 
 
 
 
+ 
 
+ 
 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 (() => {
@@ -6389,16 +6389,16 @@ window.copy.legacy = copyLegacy
   };
   const WEIGHTS = { regular: 'ph', bold: 'ph-bold', fill: 'ph-fill', duotone: 'ph-duotone' };
   const NEUTRAL = 'ph-bookmark-simple';
-
-
+ 
+ 
   const hub = () => window.__app?.DEFAULT_REPO || 'mehrlander/web-tools';
   const GLYPH_RE = /^ph-[a-z0-9-]+$/;
-
-
+ 
+ 
   const MAX_BYTES = 64 * 1024;
 
 
-
+ 
 
   function markRef(v, repo) {
     if (typeof v !== 'string' || !/\\.svg$/i.test(v.trim())) return null;
@@ -6411,7 +6411,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
   function drawnRef(repo) {
     const [owner, name] = String(repo || '').split('/');
     const h = hub();
@@ -6419,8 +6419,8 @@ window.copy.legacy = copyLegacy
     return { repo: h, ref: '', path: repo === h ? 'lib/favicon.svg' : 'docs/favicons/repos/' + name + '.svg', drawn: true };
   }
 
-
-
+ 
+ 
   function spec(cfg, repo = '') {
     const c = cfg && typeof cfg === 'object' ? cfg : {};
     const glyph = typeof c.icon === 'string' && GLYPH_RE.test(c.icon.trim()) ? c.icon.trim() : '';
@@ -6430,8 +6430,8 @@ window.copy.legacy = copyLegacy
     return { repo, glyph: glyph || NEUTRAL, declared: !!(glyph || own), weight, tone, mark: own || drawnRef(repo) };
   }
 
-
-
+ 
+ 
   const FILES = new Map();
   function readSvg(ref) {
     const key = ref.repo + '@' + ref.ref + ':' + ref.path;
@@ -6450,7 +6450,7 @@ window.copy.legacy = copyLegacy
     return FILES.get(key);
   }
 
-
+ 
   function drawable(text) {
     const t = String(text || '');
     if (!t || t.length > MAX_BYTES || typeof window.DOMParser !== 'function') return null;
@@ -6466,10 +6466,10 @@ window.copy.legacy = copyLegacy
   }
 
 
-
-
-
-
+ 
+ 
+ 
+ 
   const MANIFESTS = new Map(), CONFIGS = new Map();
 
   function manifest(repo) {
@@ -6505,7 +6505,7 @@ window.copy.legacy = copyLegacy
     if (sp.mark && sp.svg === undefined && o.pending !== 'glyph') {
       return \`<span class="inline-block size-[1em] shrink-0 \${esc(cls)}" aria-hidden="true"></span>\`;
     }
-
+ 
 
     if (sp.svg && (sp.svg.ink || o.tint)) {
       return \`<span class="inline-block size-[1em] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] \${esc(cls + ' ' + ink)}"\`
@@ -6529,27 +6529,27 @@ window.copy.legacy = copyLegacy
 
 
 
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+
+ 
+ 
 
 
 
 
 
 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
   if (window.consoleKit) return;
@@ -6599,7 +6599,7 @@ window.copy.legacy = copyLegacy
 
 
 
-
+ 
 
   window.addEventListener('error', e => {
     const m = e.message || String(e);
@@ -6644,87 +6644,87 @@ window.copy.legacy = copyLegacy
 })();
 `,
   "lib/kits/view-declarations.js": `
+ 
 
+ 
+ 
+ 
+ 
 
 
 
+ 
 
 
 
+ 
 
 
 
 
+ 
 
+ 
+ 
+ 
+ 
 
 
+ 
 
+ 
 
 
 
+ 
 
+ 
 
 
 
 
+ 
+ 
+ 
 
 
+ 
 
 
+ 
+ 
 
 
 
+ 
 
 
+ 
+ 
+ 
+ 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
 
 
 (function () {
-
-
+ 
+ 
   if (window.ViewDeclarations) return;
   const KINDS = ['re-read', 'crawl', 'reload', 'recompute', 'retry'];
   const SEARCH_KINDS = ['filter', 'find', 'query', 'none'];
@@ -6734,8 +6734,8 @@ window.copy.legacy = copyLegacy
   const MODELS = 'dist/view-models.json';
   const RELOAD_MS = 1500;
   const views = new Map(), fills = new Map();
-
-
+ 
+ 
   let built = null, loading = null, failed = false;
   let order = 0;
   let lastPress = 0;
@@ -6768,12 +6768,12 @@ window.copy.legacy = copyLegacy
   const normRefresh = (r) => ({ ...r, busy: false, kind: KINDS.includes(r.kind) ? r.kind : 're-read' });
 
 
+ 
+ 
+ 
 
 
-
-
-
-
+ 
 
 
 
@@ -6795,18 +6795,18 @@ window.copy.legacy = copyLegacy
     return out;
   };
   const rx = (s) => s.replace(/[.+?^$()|[\\]\\\\]/g, '\\\\$&').replace(/\\{[^}]*\\}/g, '[^?#]+').replace(/\\*/g, '[^?#]*');
+ 
+
+ 
+
+ 
 
 
 
 
+ 
 
-
-
-
-
-
-
-
+ 
 
   const endpointOf = (src) => {
     const m = String(src).match(/^([A-Z]+)\\s+(.*?)(?:\\s+\\(([^{}()]+)\\))?$/) || [];
@@ -6840,13 +6840,13 @@ window.copy.legacy = copyLegacy
       && (re.test(f.path) || !!(reDir && reDir.test(f.path.replace(/\\/?$/, '/'))));
   };
 
+ 
+ 
+ 
+ 
 
 
-
-
-
-
-
+ 
 
   const SLOT = /\\{([^{}]+)\\}/g;
   const filledIn = (src, fill) => {
@@ -6906,7 +6906,7 @@ window.copy.legacy = copyLegacy
       emit();
       return held;
     },
-
+ 
     forget(id, label) {
       const held = views.get(String(id));
       if (!held) return;
@@ -6925,7 +6925,7 @@ window.copy.legacy = copyLegacy
     },
 
 
-
+ 
     current: null,
     currentId() {
       if (typeof api.current === 'function') { try { return api.current(); } catch { return null; } }
@@ -6947,9 +6947,9 @@ window.copy.legacy = copyLegacy
 
 
 
-
-
-
+ 
+ 
+ 
 
     model(id = api.modelId()) { return held(id)?.tabs || []; },
     modelFor(id = api.modelId(), tab = '') {
@@ -6967,21 +6967,21 @@ window.copy.legacy = copyLegacy
       fills.set(String(id), { ...at, ...Object.fromEntries(Object.entries(values || {}).filter(([, v]) => v !== undefined)) });
       emit();
     },
-
-
+ 
+ 
     modelFile(id = api.modelId()) {
       const page = String(id || '').match(/^page\\/(.+)$/);
       return page ? 'pages/' + page[1] + '.html' : (built?.[String(id)]?.file || '');
     },
+ 
 
 
 
+ 
 
+ 
 
-
-
-
-
+ 
 
     modelsLoaded() { return !!built; },
     modelsFailed() { return failed; },
@@ -6999,12 +6999,12 @@ window.copy.legacy = copyLegacy
     },
     fetchOf, sourceTest, told,
 
-
+ 
     fetched(entry, records, id = api.modelId()) {
       return fetched(entry, records || { traffic: window.__traffic || [], files: window.__ghFiles || {} }, fills.get(String(id)));
     },
 
-
+ 
     lastAt(r) {
       try { const v = typeof r.last === 'function' ? r.last() : r.last; if (v) return +new Date(v) || 0; } catch {}
       return r.lastRun || 0;
@@ -7028,7 +7028,7 @@ window.copy.legacy = copyLegacy
       api.run(r);
       return true;
     },
-
+ 
 
 
     skip() {
@@ -7044,12 +7044,12 @@ window.copy.legacy = copyLegacy
       api.declare(d.id, d.entry || {});
     });
   } catch {}
+ 
+ 
 
-
-
-
-
-
+ 
+ 
+ 
   try {
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('keydown', (e) => {
@@ -7064,11 +7064,11 @@ window.copy.legacy = copyLegacy
   if (Array.isArray(queued)) for (const [id, entry] of queued.splice(0)) api.declare(id, entry);
 })();
 `,
-  "lib/kits/dock-split.js": `
+  "lib/kits/dock-split.js": ` 
+ 
 
 
-
-
+ 
 return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js'))
   .then(() => {
     window.dockSplit = window.dragSplitter;
@@ -7076,49 +7076,49 @@ return (window.dragSplitter ? Promise.resolve() : gh.load('kits/drag-splitter.js
 `,
   "lib/kits/drag-splitter.js": `
 
+ 
+
+ 
+
+ 
+
+ 
+ 
 
 
 
 
 
+ 
+ 
+ 
+
+ 
+
+
+
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
   const CSS = \`
@@ -7209,14 +7209,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     ensureCss();
     const axis = o.axis === 'row' ? 'row' : 'col';
     const vert = axis === 'col';
+ 
 
 
+ 
 
 
-
-
-
-
+ 
+ 
 
 
     const bound = (v, dflt) => {
@@ -7238,8 +7238,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     readout.className = 'drag-splitter-readout' + (o.readout === 'after' ? ' at-after' : '');
     handle.appendChild(readout);
 
-
-
+ 
+ 
 
     const show = (pct) => {
       readout.textContent = Math.round(pct) + '%';
@@ -7249,10 +7249,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
     show(read());
 
+ 
 
-
-
-
+ 
+ 
     let raf = 0;
     const apply = (pct) => {
       show(pct);
@@ -7266,11 +7266,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     function onPointerDown(ev) {
       if (ev.button != null && ev.button !== 0) return;
 
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
       try { handle.setPointerCapture(ev.pointerId); } catch {}
       ev.preventDefault();
       handle.classList.add('is-dragging');
@@ -7301,7 +7301,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
     function onKeyDown(ev) {
       const grow = from === 'end' ? -1 : 1;
       let next = null;
@@ -7322,8 +7322,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     handle.addEventListener('pointerdown', onPointerDown);
     handle.addEventListener('keydown', onKeyDown);
 
-
-
+ 
+ 
     const swallow = (e) => e.preventDefault();
     handle.addEventListener('touchstart', swallow, { passive: false });
     handle.addEventListener('touchmove', swallow, { passive: false });
@@ -7344,202 +7344,202 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   window.dragSplitter = { attach, CSS };
 })();
 `,
-  "lib/kits/swipe-deck.js": `
+  "lib/kits/swipe-deck.js": ` 
 
+ 
 
 
 
 
+ 
+ 
 
 
 
+ 
+ 
+ 
 
+ 
+ 
 
 
+ 
 
+ 
 
+ 
+ 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
 
+ 
 
 
 
 
+ 
+ 
 
 
+ 
 
+ 
+ 
 
+ 
 
 
+ 
 
+ 
 
 
 
 
 
+ 
 
+ 
+ 
 
 
 
 
 
+ 
+ 
+ 
+ 
+ 
 
 
+ 
 
+ 
+ 
+ 
 
 
+ 
 
+ 
 
+ 
 
 
 
+ 
 
+ 
+ 
 
+ 
+ 
 
 
+ 
+ 
 
 
 
 
+ 
+ 
 
+ 
 
 
+ 
+ 
 
+ 
+ 
 
 
 
 
+ 
 
 
 
 
+ 
+ 
+ 
+ 
 
 
 
 
+ 
+ 
 
 
+ 
+ 
+ 
 
 
+ 
 
 
+ 
+ 
+ 
 
+ 
 
 
 
 
+ 
+ 
 
+ 
 
+ 
 
 
+ 
+ 
+ 
 
 
 
 
 
+ 
+ 
 
 
 
+ 
 
 
 
 
 
+ 
 
+ 
 
 
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 (() => {
 
 
@@ -7577,36 +7577,36 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
 
 
+ 
+ 
+
+
+ 
 
 
 
+ 
+
+ 
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     s.textContent = '.sd-track::-webkit-scrollbar{display:none}'
       + '.sd-slide{scrollbar-width:thin}'
       + '@media (min-width:640px){.sd-slide.overflow-y-auto{scrollbar-gutter:stable both-edges}}'
 
       + '.sd-track[data-sd-steps],.sd-track[data-sd-steps] *{touch-action:pan-y}'
+ 
 
-
-
+ 
 
       + '@keyframes sd-placed{from{--sd-placed:0}to{--sd-placed:1}}.sd-track{animation:sd-placed 1ms}';
     document.head.append(s);
@@ -7615,39 +7615,39 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
+ 
 
 
 
 
 
+ 
+ 
+ 
+ 
 
 
 
+ 
+ 
+ 
+
+
+ 
 
 
 
+ 
+ 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 
@@ -7673,7 +7673,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (!hit || hit.host.contains(host)) hit = { host, step: k.step };
     }
     if (!hit) return;
-
+ 
 
 
 
@@ -7698,39 +7698,39 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+ 
+ 
 
 
 
 
+ 
+ 
+
+ 
+
+ 
+ 
+ 
+ 
+
+ 
+
+
+ 
+
+ 
+ 
+ 
+ 
+
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
   function strip(o = {}) {
     const el = typeof o.el === 'function' ? o.el : () => o.el;
     const slides = o.slides || (s => [...s.querySelectorAll(':scope > [data-slide]')]);
@@ -7767,7 +7767,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const land = () => { aim = -1; clearTimeout(aimT); };
     const read = () => {
       if (gone) return;
-
+ 
       watch(el());
       const best = nearest();
       if (best < 0) return;
@@ -7790,7 +7790,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       set at(i) { mine = i; },
       go(i, instant = false) {
         mine = i;
-
+ 
 
         const s = el();
         if (!s) return false;
@@ -7822,7 +7822,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
 
   function core(count, render, o = {}) {
     if (o.card) return places(count, render, o);
@@ -7830,10 +7830,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
-
-
-
+ 
+ 
     const track = h('div', {
       class: 'sd-track flex h-full w-full min-w-0 min-h-0 snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain',
       style: 'scrollbar-width:none',
@@ -7841,30 +7841,30 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const slides = [];
     const built = new Array(count).fill(false);
     let gone = false;
+ 
+
+ 
+
+ 
+
+ 
+ 
+
+
+ 
+
+ 
+ 
+ 
+
+ 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
     const scrolls = o.slideScroll !== false;
     for (let i = 0; i < count; i++) {
       const inner = h('div', {
@@ -7878,19 +7878,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
                      : 'overflow-hidden ')
           + (o.slideClass || ''),
       }, inner);
+ 
+ 
+ 
 
 
+ 
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
       if (o.snapStop) section.style.scrollSnapStop = 'always';
@@ -7901,18 +7901,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       built[i] = true;
       render(i, slides[i]);
     };
+ 
+
+ 
 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
+ 
+ 
     const KEEP = Number.isFinite(o.keep) ? o.keep : 2;
     const PRELOAD = Number.isFinite(o.preload) ? Math.max(0, Math.floor(o.preload)) : 1;
     const buildAround = c => {
@@ -7928,32 +7928,32 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const prune = a => { for (let i = 0; i < count; i++) if (Math.abs(i - a) > KEEP) drop(i); };
     const width = () => track.clientWidth || 1;
     const active = () => Math.round(track.scrollLeft / width());
+ 
+ 
+ 
 
 
+ 
+ 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
+ 
     let aim = null, quiet = 0;
 
+ 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
     let want = Math.max(0, Math.min(count - 1, o.start || 0)), seenW = -1, ro = null;
     const go = (i, b) => {
       if (gone) return;
@@ -7980,38 +7980,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       });
       ro.observe(track);
     }
+ 
+ 
+ 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
 
     const onMoved = (e) => { if (!gone && e.target === track) place(); };
     track.addEventListener('animationstart', onMoved);
+ 
+
+
+ 
+
+
+ 
 
 
 
 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
     const listeners = [];
     let raf = 0;
@@ -8061,9 +8061,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   }
 
 
+ 
 
-
-
+ 
   function places(count, render, o) {
     const of = [], first = [], last = [];
     for (let i = 0; i < count; i++) {
@@ -8081,7 +8081,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     });
     const track = inner.track;
     const host = o.keys && o.keys !== true ? o.keys : track;
-
+ 
     const redraw = k => {
       if (gone) return;
       const i = want(k), el = track.children[k] && track.children[k].firstElementChild;
@@ -8123,7 +8123,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       inner.go(k, b);
       if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }
     };
-
+ 
     let x0 = null, y0 = 0;
     const onTouchStart = e => {
       if (gone) return;
@@ -8134,11 +8134,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
     track.addEventListener('touchstart', onTouchStart, { passive: true });
 
+ 
 
-
-
-
-
+ 
+ 
+ 
 
 
 
@@ -8183,40 +8183,40 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   }
 
 
-
-
+ 
+ 
   const STACK = [];
+ 
+ 
+ 
 
 
-
-
-
-
+ 
   const syncDeckOpen = () => {
     const root = document.documentElement;
     if (STACK.length) root.dataset.deckOpen = '';
     else delete root.dataset.deckOpen;
   };
 
+ 
+
+ 
+ 
 
 
 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
 
   function headerMenu(under, btn, rows, o2 = {}) {
     document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());
     if (!rows || !rows.length) return;
-
-
+ 
+ 
 
     const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '
                                + (o2.width || 'w-52')
@@ -8239,11 +8239,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });
       box.append(h('li', {}, a));
     }
+ 
+ 
 
-
-
-
-
+ 
+ 
     let host = btn.parentElement, dx = 0;
     if (host && getComputedStyle(host).display === 'contents' && host.parentElement) {
       host = host.parentElement;
@@ -8256,42 +8256,42 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
+ 
+
+ 
+
+ 
+
+
+ 
+ 
+
+
+ 
 
 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
     const place = () => {
       if (!box.isConnected) return;
       const anchor = (host || btn).getBoundingClientRect();
+ 
+ 
 
 
-
-
-
+ 
       box.style.top = (under.getBoundingClientRect().bottom + 4 - anchor.top) + 'px';
       box.style.left = dx + 'px';
       const r = box.getBoundingClientRect();
       const over = r.right - (window.innerWidth - 8);
       if (over > 0) {
-
+ 
 
 
         box.style.left = Math.max(8 - anchor.left, dx - over) + 'px';
@@ -8308,12 +8308,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     }, 0);
   }
 
-
+ 
 
   function open(o = {}) {
     const total = o.count || 0;
 
-
+ 
 
     const chrome = [];
     let paintChrome = () => {};
@@ -8324,11 +8324,26 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       chrome[i] = null; paintChrome();
       if (o.release) o.release(i, slide);
     };
-
+ 
     const deck = core(total, render, { ...o, release, keys: null });
     let handle;
 
 
+ 
+
+ 
+
+ 
+ 
+
+
+ 
+
+
+ 
+
+ 
+ 
 
 
 
@@ -8336,36 +8351,21 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     const prevOverflow = document.documentElement.style.overflow;
     const paneOf = () => document.documentElement.dataset.deckPane || 'full';
+ 
+ 
 
 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
 
     const claimHolds = (fn) => {
       if (typeof fn !== 'function') return false;
@@ -8380,62 +8380,80 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';
     };
 
+ 
+ 
+ 
+
+ 
+
+ 
+
+
+ 
+ 
 
 
 
 
 
+ 
+
+ 
 
 
 
 
 
+ 
+
+ 
+ 
+ 
 
 
 
 
+ 
+ 
+
+ 
 
 
 
+ 
+
+ 
+ 
+ 
+ 
+
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     const overlay = h('div', { class: 'sd-overlay fixed right-0 bottom-[var(--deck-bottom,0px)] top-[var(--deck-top,0px)] left-[var(--deck-left,0px)] z-[70] overflow-hidden' });
 
 
+ 
+
+
+
+
+ 
+
+
+
+ 
+ 
+
+ 
+
+
+ 
+ 
+ 
 
 
 
@@ -8445,53 +8463,35 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     const panel = h('div', { class: 'relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto] overflow-hidden bg-base-100 border-base-300 [border-left-width:var(--deck-border,0px)]' });
 
 
-
+ 
     const closeBtn = h('button', {
       class: 'btn btn-ghost btn-sm btn-circle shrink-0',
       'aria-label': o.back ? 'Back' : 'Close',
       'data-title-tip': o.back ? 'Back' : 'Close',
     }, h('i', { class: o.back ? 'ph ph-caret-left text-xl' : 'ph ph-x text-lg' }));
     const curEl = h('span', {}, '1');
+ 
+ 
+ 
+ 
 
-
-
-
-
-
+ 
 
 
     const pill = h('div', { 'data-sd-count': '1', class: (total > 1 ? 'block' : 'hidden')
       + ' shrink-0 rounded-full border border-base-300 bg-base-200 px-3 py-1 font-mono text-xs tabular-nums text-base-content/60' },
       curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total)));
+ 
 
 
-
-
+ 
     const linkIcon = h('i', { class: 'ph ph-arrow-square-out text-base' });
     const linkBtn = h('a', {
       class: 'btn btn-ghost btn-sm btn-circle shrink-0', target: '_blank', rel: 'noopener',
@@ -8502,7 +8502,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         linkBtn.dataset.titleTip = l.title || 'Open';
         linkBtn.setAttribute('aria-label', l.title || 'Open');
 
-
+ 
 
         if (l.svg) linkBtn.innerHTML = l.svg;
         else {
@@ -8513,25 +8513,25 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       } else linkBtn.style.display = 'none';
     };
     setLink(o.link);
+ 
+
+
+
+ 
+ 
+
+ 
+
+
+ 
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
     let dlSrc = null, dlBusy = false;
     const dlIcon = h('i', { class: 'ph ph-download-simple text-base' });
     const dlBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, dlIcon);
@@ -8577,8 +8577,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         }
         dlIcon.className = 'ph ph-download-simple text-base';
       } catch (e) {
-
-
+ 
+ 
         dlIcon.className = 'ph ph-warning-circle text-base text-error';
         dlBtn.dataset.titleTip = \`Download failed: \${(e && e.message) || e}\`;
         setTimeout(() => {
@@ -8596,8 +8596,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       b.addEventListener('click', () => a.onClick(deck, b));
       return b;
     };
-
-
+ 
+ 
 
 
 
@@ -8605,18 +8605,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const buildActions = (list) =>
       (list || []).filter(a => a instanceof Element || (a && typeof a.onClick === 'function'))
                   .map(a => a instanceof Element ? a : actionBtn(a));
+ 
 
+ 
+ 
 
-
-
-
-
+ 
     const actionWrap = h('span', { class: 'contents' }, ...buildActions(o.actions));
     const slideActs = h('span', { class: 'contents' });
 
+ 
 
-
-
+ 
 
     const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });
     const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);
@@ -8636,23 +8636,23 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       syncSplitter();
     });
     syncPane();
+ 
+
+
+ 
+ 
 
 
 
 
 
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
+ 
     const dockWatch = [];
     const onWidth = () => { syncPane(); applyLock(); syncSplitter(); };
     for (const w of new Set([window.__deckPane, window.__deckWidth].map(fn => fn && fn.when))) {
@@ -8668,37 +8668,37 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       }
     }
 
-
+ 
     const subText = h('span', {}, o.subtitle || '');
     const slideNote = h('span', { class: 'contents' });
     const subEl = h('p', { class: 'truncate text-xs text-base-content/50' }, slideNote, subText);
+ 
+
+ 
+
+
+ 
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
+ 
     const titleText = h('span', { class: 'truncate min-w-0' }, o.title || '');
     const titleSlot = h('span', { class: 'shrink-0 empty:hidden leading-none' });
     const titleEl = h('h1', { class: 'flex items-center gap-1.5 min-w-0 text-sm font-semibold sm:text-base' },
       titleText, titleSlot);
     const iconEl = h('i', {});
 
+ 
+
+ 
 
 
 
-
-
-
-
+ 
 
 
 
@@ -8709,20 +8709,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       ? h('button', { class: MARK + ' transition-colors hover:bg-primary/20',
                       'aria-haspopup': 'true' }, iconEl)
       : h('div', { class: MARK }, iconEl);
+ 
+
+ 
+
+ 
+
+ 
 
 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
+ 
+ 
     const headSlot = h('div', { class: 'min-w-0', style: 'display:none' });
     const header = h('div', { class: 'sd-header row-start-1 relative z-10 flex items-center gap-3 border-b border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur sm:px-6' },
       closeBtn, mark,
@@ -8752,7 +8752,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
     const menu = (btn, rows, o2) => headerMenu(header, btn, rows, o2);
 
-
+ 
     deck.menu = menu;
 
     const circle = (icon, onClick) => {
@@ -8768,10 +8768,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const dots = [];
     let barFill = null;
     if (useDots) {
+ 
+ 
 
-
-
-
+ 
 
 
 
@@ -8798,13 +8798,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+ 
 
 
-
-
-
-
-
+ 
+ 
 
     if (total <= 1) footer.classList.add('hidden');
 
@@ -8812,6 +8812,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
+
+ 
+ 
 
 
 
@@ -8819,18 +8824,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
+ 
 
 
     const subWrap = h('div', { class: 'sd-subheader row-start-2 empty:hidden flex shrink-0 flex-wrap items-center gap-1 border-b border-base-300 bg-base-100 px-4 py-1.5 sm:px-6' });
-
+ 
 
     const fillSub = (v) => {
       const el = typeof v === 'function' ? v(deck) : v;
@@ -8839,50 +8839,50 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     fillSub(o.subheader);
 
 
-
+ 
 
     deck.track.classList.add('row-start-3');
     panel.append(header, subWrap, deck.track, footer);
     overlay.append(panel);
 
+ 
+
+ 
 
 
+ 
+ 
+
+ 
+ 
+
+ 
+
+ 
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
     if (o.immersive) {
       const hidden0 = new WeakMap();
       let hidden = false;
+ 
+
+ 
+ 
+ 
 
 
 
 
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
+ 
       const pager = total > 1 ? [footer] : [];
       const chromeNow = () => [header, ...pager, ...panel.querySelectorAll('[data-sd-chrome]')];
       const setHidden = (v) => {
@@ -8890,21 +8890,21 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         hidden = v;
 
 
-
-
-
+ 
+ 
+ 
         for (const el of chromeNow()) el.classList.toggle('hidden', v);
       };
+ 
+
+ 
+ 
 
 
 
 
 
-
-
-
-
-
+ 
       const SURFACE = '[data-sd-surface]';
       const OWN_TAPS = '[data-sd-surface],[data-sd-taps]';
       const onScroll = (e) => {
@@ -8915,15 +8915,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
         if (el.scrollHeight <= el.clientHeight + 4) return;
         const y = el.scrollTop;
+ 
 
-
-
-
-
-
+ 
+ 
+ 
+ 
         const was = hidden0.get(el) ?? 0;
         hidden0.set(el, y);
-
+ 
 
         if (y < 4) return setHidden(false);
         const d = y - was;
@@ -8931,6 +8931,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         setHidden(d > 0);
       };
       panel.addEventListener('scroll', onScroll, true);
+ 
+
+ 
 
 
 
@@ -8939,13 +8942,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
 
-
-
-
-
-
-
+ 
       const CONTROL = 'a,button,summary,details,input,select,textarea,label,[role="button"]';
       panel.addEventListener('click', (e) => {
         const t = e.target;
@@ -8959,29 +8959,29 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
       deck.onSlide(() => setHidden(false));
+ 
 
+ 
 
-
-
-
+ 
       const dressSlides = new MutationObserver(() => {
         if (!hidden) return;
         for (const el of panel.querySelectorAll('[data-sd-chrome]:not(.hidden)')) el.classList.add('hidden');
       });
       dressSlides.observe(deck.track, { childList: true, subtree: true });
-
+ 
 
       dockWatch.push(() => dressSlides.disconnect());
     }
 
+ 
 
+ 
+ 
+ 
+ 
 
-
-
-
-
-
-
+ 
 
 
 
@@ -8991,12 +8991,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
     let indexOpen = false, indexPop = 0;
     let restIcon = o.icon || ENTRY_ICON;
+ 
+ 
+ 
+ 
 
-
-
-
-
-
+ 
     const paintMark = () => {
       iconEl.className = 'ph ' + (indexOpen ? 'ph-caret-up' : restIcon) + ' text-xl';
       if (!indexOf) return;
@@ -9006,10 +9006,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
     paintMark();
 
+ 
 
 
-
-
+ 
 
 
 
@@ -9017,7 +9017,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       + 'max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain scrollbar-thin '
       + 'rounded-xl border border-base-300 bg-base-100 shadow-xl' });
 
-
+ 
 
     let rowEls = [];
     const buildIndex = () => {
@@ -9027,8 +9027,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       let lastSection;
       for (let i = 0; i < total; i++) {
         let label;
-
-
+ 
+ 
         try { label = indexOf(i); } catch { label = null; }
         if (typeof label === 'string') label = { title: label };
         label = label || {};
@@ -9039,10 +9039,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
+ 
+ 
+ 
+ 
         const bare = !label.title && !label.subtitle && !label.icon;
         const row = h('button', {
           class: 'flex w-full items-start gap-2.5 border-b border-base-200 px-3 py-2.5 text-left transition-colors last:border-b-0 '
@@ -9073,7 +9073,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       return cur;
     };
 
-
+ 
     const awayFromIndex = (e) => {
       if (!indexOpen || sheet.contains(e.target) || mark.contains(e.target)) return;
       closeIndex();
@@ -9083,16 +9083,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       indexOpen = true;
       const cur = buildIndex();
       panel.append(sheet);
+ 
 
 
-
-
+ 
       const box = overlay.getBoundingClientRect();
       const r = mark.getBoundingClientRect();
       sheet.style.top = (r.bottom - box.top + 6) + 'px';
       sheet.style.left = Math.max(8, r.left - box.left) + 'px';
 
-
+ 
       try { rowEls[cur]?.scrollIntoView({ block: 'center' }); } catch {}
       paintMark();
       history.pushState({ __sdIndex: 1 }, '', location.href);
@@ -9109,13 +9109,26 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       indexPop++;
       const mine = indexPop;
       history.back();
+ 
 
-
-
+ 
       setTimeout(() => { if (indexPop === mine) indexPop = 0; }, 500);
     };
     if (indexOf) mark.addEventListener('click', () => indexOpen ? closeIndex() : openIndex());
 
+ 
+
+ 
+ 
+ 
+
+
+ 
+ 
+
+ 
+ 
+ 
 
 
 
@@ -9124,38 +9137,25 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
     const canSize = () => !!window.dragSplitter && claimHolds(window.__deckWidth);
     let splitter = null;
 
+ 
+
+
+ 
+ 
 
 
 
 
 
+ 
 
 
-
-
-
-
-
-
-
+ 
     const splitEl = h('div');
     Object.assign(splitEl.style, {
       position: 'fixed', left: 'var(--deck-left,0px)',
@@ -9180,8 +9180,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
           min: window.__deckWidth.min, max: window.__deckWidth.max,
         });
 
-
-
+ 
+ 
 
         requestAnimationFrame(() => splitter && splitter.refresh());
       } else if (!want && splitter) {
@@ -9191,11 +9191,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
+ 
 
-
-
-
+ 
     const paneWatch = new MutationObserver(() => { applyLock(); syncPane(); syncSplitter(); });
     paneWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-deck-pane'] });
 
@@ -9211,20 +9211,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     deck.onSlide(sync);
     sync(0);
 
+ 
+
+ 
+ 
+ 
+
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 
@@ -9246,8 +9246,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (splitter) { splitter.destroy(); splitter = null; }
       deck.destroy();
 
-
-
+ 
+ 
       if (o.back && overlay.isConnected) {
         overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';
         overlay.style.transform = 'translateX(100%)';
@@ -9256,20 +9256,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       dockWatch.splice(0).forEach(off => { try { off(); } catch {} });
       if (o.onClose) o.onClose();
     };
+ 
 
 
+ 
 
-
-
-
+ 
 
     const dismiss = () => {
       if (closed) return;
       const at = STACK.indexOf(handle);
       if (at < 0) return;
       const above = STACK.length - 1 - at;
-
-
+ 
+ 
 
       let extra = 0;
       for (let i = STACK.length - 1; i >= at; i--) extra += STACK[i].extraEntries || 0;
@@ -9289,13 +9289,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (e.defaultPrevented || !onTop()) return;
 
 
-
+ 
       if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }
       if (e.key === 'Escape') { dismiss(); return; }
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
 
 
-
+ 
 
       if (!d || typingIn(e.target)) return;
       e.preventDefault();
@@ -9307,23 +9307,23 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
     overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });
     addEventListener('popstate', onPop);
     addEventListener('keydown', onKey);
 
+ 
 
-
-
+ 
 
     history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);
     applyLock();
     document.body.append(overlay);
+ 
 
+ 
 
-
-
-
+ 
 
 
 
@@ -9335,8 +9335,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         setTimeout(() => { overlay.style.transition = ''; overlay.style.transform = ''; }, 280);
       });
     }
-
-
+ 
+ 
 
     if (o.start) requestAnimationFrame(() => deck.go(o.start, 'instant'));
     handle = {
@@ -9345,30 +9345,30 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       setSubtitle: t => { subText.textContent = t; paintChrome(); },
       setTitle: t => { titleText.textContent = t; },
 
-
-
+ 
+ 
       setTitleMark: el => { if (el) titleSlot.replaceChildren(el); else titleSlot.replaceChildren(); },
       setIcon: c => { restIcon = c || ENTRY_ICON; paintMark(); },
-
+ 
 
       get extraEntries(){ return indexOpen ? 1 : 0; },
 
 
-
+ 
       setActions: list => { actionWrap.replaceChildren(...buildActions(list)); },
       menu,
 
 
 
 
-
+ 
       setSubheader: fillSub,
       setLink,
       setDownload,
       get depth(){ return STACK.indexOf(handle); },
       get onTop(){ return onTop(); },
 
-
+ 
       drop: cleanup,
     };
     STACK.push(handle);
@@ -9382,6 +9382,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
+ 
+
+
+
+ 
+ 
 
 
 
@@ -9392,35 +9400,27 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+
+ 
 
 
 
+ 
+
+
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
   const ENTRY_ICON = 'ph-cards-three';
 
+ 
 
-
-
-
+ 
+ 
 
   const entryCls = (tone = 'primary', size = 'sm') =>
     'btn btn-square '
@@ -9428,7 +9428,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     + (tone === 'ghost' ? 'btn-ghost hover:text-primary' : 'btn-ghost text-primary');
   const entryTitle = (count, noun = 'item') => {
 
-
+ 
     const plural = /s$/.test(noun) ? noun : /[^aeiou]y$/.test(noun) ? noun.slice(0, -1) + 'ies'
       : /(x|z|ch|sh)$/.test(noun) ? noun + 'es' : noun + 's';
     return count ? \`Read \${count.toLocaleString()} \${count === 1 ? noun : plural} one at a time\`
@@ -9448,7 +9448,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   entry.cls = entryCls;
   entry.title = entryTitle;
 
-
+ 
   function drill(parent, o = {}) {
     const crumb = [parent && parent.title, o.subtitle].filter(Boolean).join(' · ');
     return open({ ...o, back: true, subtitle: crumb });
@@ -9458,21 +9458,34 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
                        top: () => STACK[STACK.length - 1] || null };
 })();
 `,
-  "lib/kits/linked-swiper.js": `
+  "lib/kits/linked-swiper.js": ` 
 
 
 
 
+ 
 
+ 
+ 
+ 
+ 
 
+ 
 
 
+ 
 
 
+ 
 
+ 
 
+ 
+ 
+ 
 
 
+ 
 
 
 
@@ -9481,103 +9494,90 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
 
 
 
 
+ 
+ 
 
+ 
+ 
+ 
 
+ 
+ 
 
 
+ 
 
+ 
 
 
+ 
+ 
 
 
+ 
+ 
 
+ 
 
+ 
 
+ 
+ 
 
+ 
 
 
+ 
 
 
 
 
 
 
+ 
 
 
 
+ 
 
+ 
 
 
 
 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
 
+ 
 
 
+ 
 
 
+ 
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
-
+ 
 
   const esc = s => window.esc(s);
   const cls = (el, list, on) => { if (el && list) for (const c of list.split(/\\s+/)) if (c) el.classList.toggle(c, on); };
@@ -9591,7 +9591,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     wideSplit: 'grid-cols-[minmax(0,min(var(--ls-list,340px),calc(100%_-_394px)))_14px_minmax(0,1fr)] gap-x-0',
     stacked: 'grid-cols-1 grid-rows-[auto_minmax(0,1fr)]',
     stackedSplit: 'grid-cols-1 grid-rows-[auto_14px_minmax(0,1fr)] gap-y-0',
-
+ 
 
     box: 'rounded-lg border border-base-300',
     list: 'min-h-0 overflow-y-auto bg-base-100',
@@ -9600,7 +9600,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     body: 'min-h-0 flex-auto overflow-y-auto px-3.5 py-3',
     bodySwiping: 'min-h-0 flex-auto overflow-hidden',
     pad: 'px-3.5 py-3',
-
+ 
 
     tabs: 'tabs tabs-box tabs-xs max-w-[7.5rem] flex-none flex-nowrap overflow-x-auto p-0.5 [scrollbar-width:none]',
     tab: 'tab min-w-5 flex-none px-1 font-mono text-[0.8125rem] font-medium tabular-nums text-base-content/80 aria-selected:bg-primary aria-selected:text-primary-content',
@@ -9636,8 +9636,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       + door;
   }
 
-
-
+ 
+ 
 
   function mark(list, key, id, sub) {
     let on = null, tab = null;
@@ -9656,7 +9656,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
       r.style.outlineOffset = '-2px';
       if (hit) hits.push({ r, t });
     }
@@ -9685,8 +9685,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const listMax = o.listMax ?? 'max-h-[38vh]';
 
     const headEl = document.createElement('div'), bodyEl = document.createElement('div');
-
-
+ 
+ 
     headEl.className = C.head + (o.slim ? ' relative z-10' : ''); headEl.dataset.ls = 'head';
     bodyEl.dataset.ls = 'body';
     detail.replaceChildren(headEl, bodyEl);
@@ -9705,8 +9705,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     });
     const tabOf = c => ({ label: c.j + 1, aria: \`\${cap(subNoun)} \${c.j + 1} of \${c.n}\`, ...(o.tab && o.tab(c.id, c.sub, c.j, c.n)) });
 
-
-
+ 
+ 
 
     const chrome = new Map();
     const draw = (c, el) => {
@@ -9723,7 +9723,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       headEl.innerHTML = o.head ? o.head({ i: at, n, tight, id: c && c.id, sub: c && c.sub })
         : head(name, at, n, noun, { deck: !!o.deck, tight, slim: !!o.slim });
 
-
+ 
       cls(headEl, 'flex-wrap', tight);
       dress(c && chrome.get(keyOf(c)));
     };
@@ -9751,9 +9751,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       const top = el('head'), note = el('sub') || el('note');
       if (top && title) title.replaceWith(top);
       const at0 = top || title;
+ 
 
-
-
+ 
       if (note && !top) {
         const box = document.createElement('span');
         box.dataset.lsNote = '';
@@ -9780,7 +9780,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
     const markAt = () => { if (list && key && cards[at]) mark(list, key, cards[at].id, cards[at].sub); };
 
-
+ 
 
     function drawTabs(only) {
       if (!list || !key || !o.subs) return;
@@ -9806,8 +9806,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     }
 
 
-
-
+ 
+ 
     let jumps = 0;
     const jump = () => {
       jumps++;
@@ -9821,8 +9821,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
 
 
-
-
+ 
+ 
     const indexOf = (id, sub) => {
       let first = -1;
       for (let i = 0; i < cards.length; i++) {
@@ -9845,13 +9845,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (core) jump(); else still();
     }
 
+ 
+ 
+ 
+ 
 
 
-
-
-
-
-
+ 
     const keyOf = c => String(c.id) + '\\u0000' + String(c.sub);
     function harvest() {
       const m = new Map();
@@ -9885,21 +9885,21 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         slideScroll: o.slideScroll,
 
 
-
-
+ 
+ 
         start: at,
         preload,
         ...(o.places && o.subs ? { card: i => String(cards[i].id) } : {}),
       });
-
+ 
 
       core.onSlide(i => {
         if (i === at || jumps) return;
         if (w && bodyEl.clientWidth !== w) { jump(); return; }
         pick(cards[i].id, 'swipe', cards[i].sub);
       });
-
-
+ 
+ 
       if (prev) {
         for (let d = -preload; d <= preload; d++) {
           const i = at + d;
@@ -9909,7 +9909,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       bodyEl.className = C.bodySwiping;
       bodyEl.replaceChildren(core.track);
 
-
+ 
       if (prev) {
         for (const [k, { slide, i }] of prev) { chrome.delete(k); try { if (o.release) o.release(i, slide); } catch {} slide.replaceChildren(); }
         prev.clear();
@@ -9917,7 +9917,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       jump();
     }
 
-
+ 
 
     function show(id, sub) {
       const i = indexOf(id, sub);
@@ -9948,7 +9948,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       }
       if (list) cls(list, listMax, s);
 
-
+ 
       if (splitEl && turned) {
         if (s) { setW(0); setH(kept(store + ':h')); } else { setH(0); setW(kept(store)); }
         splitAt(s ? 'row' : 'col');
@@ -9957,10 +9957,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
 
 
-
-
-
-
+ 
+ 
+ 
+ 
     const setW = px => px ? root.style.setProperty('--ls-list', px + 'px') : root.style.removeProperty('--ls-list');
     const setH = px => { list.style.maxHeight = px ? px + 'px' : ''; };
     const kept = k => { try { const v = +localStorage.getItem(k); return v > 0 ? v : 0; } catch (e) { return 0; } };
@@ -9970,7 +9970,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (split) split.destroy();
       const col = axis === 'col';
 
-
+ 
       const span = () => {
         const r = rect(), l = list.getBoundingClientRect();
         return col ? r : { top: l.top, bottom: r.bottom, height: Math.max(1, r.bottom - l.top), left: r.left, right: r.right, width: r.width };
@@ -10024,15 +10024,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
     if (list && key) {
       const rowOf = e => { const r = e.target.closest && e.target.closest(\`[data-\${key}]\`); return r && list.contains(r) ? r : null; };
-
-
+ 
+ 
       const focusable = el => !!el && (el.tabIndex >= 0 || /^(A|BUTTON)$/.test(el.tagName));
       const first = list.querySelector(\`[data-\${key}]\`);
       if (!list.hasAttribute('tabindex') && !(first && (first.hasAttribute('tabindex') || /^(A|BUTTON)$/.test(first.tagName)))) list.tabIndex = 0;
       list.style.outlineOffset = '-2px';
       const rowFor = id => [...list.querySelectorAll(\`[data-\${key}]\`)].find(r => r.getAttribute('data-' + key) === String(id));
-
-
+ 
+ 
 
       const take = r => {
         const el = (r && r.querySelector('[data-ls-sub][aria-selected="true"]')) || r;
@@ -10080,8 +10080,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
     mount();
     layout();
-
-
+ 
+ 
 
     if (list && key && document.fonts) document.fonts.ready.then(markAt);
 
@@ -10104,39 +10104,85 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   window.linkedSwiper = { attach, head, mark };
 })();
 `,
-  "lib/kits/title-tip.js": `
+  "lib/kits/title-tip.js": ` 
+ 
+ 
+ 
 
+ 
+ 
 
 
 
+ 
 
 
 
+ 
+ 
+ 
 
+ 
 
 
 
+ 
+ 
+ 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
+ 
+ 
 
+ 
 
 
 
+ 
 
+ 
+ 
 
+ 
+ 
 
+ 
+ 
 
 
+ 
 
 
+ 
+ 
 
 
 
+ 
 
+ 
 
+ 
+ 
+ 
+ 
 
 
 
@@ -10145,60 +10191,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
 
 (function titleTipKit() {
 
-
+ 
   if (window.TitleTip) return;
   const OPEN_MS  = 140;
   const CLOSE_MS = 220;
@@ -10206,7 +10206,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   const LINES    = 6;
 
   const CONTROL = 'a[href],button,summary,label,select,input,textarea,[role="button"],[role="tab"],[role="menuitem"]';
-
+ 
 
   const dead = (ctl) => !!ctl && (ctl.disabled || ctl.getAttribute('aria-disabled') === 'true'
     || (ctl.tagName === 'LABEL' && !!ctl.control && ctl.control.disabled));
@@ -10269,7 +10269,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 \`;
 
 
-
+ 
 
   const FINE = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
   const NO_TAP = '[data-title-tip-tap="none"]';
@@ -10298,11 +10298,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
+ 
+ 
   const isOpen = (el) => !!panel && panel.hasAttribute('data-open') && current === el;
 
-
+ 
   let px = null, py = null;
 
   function place(el) {
@@ -10310,11 +10310,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     const p = panel.getBoundingClientRect();
     let top = r.top - p.height - GAP;
     if (top < 4) top = r.bottom + GAP;
+ 
 
-
-
-
-
+ 
+ 
+ 
 
     const on = px != null && px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
     const at = on && r.width > p.width ? px : r.left + r.width / 2;
@@ -10332,11 +10332,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     ensure();
     if (current && current !== el) current.removeAttribute('aria-describedby');
     current = el;
+ 
 
 
 
-
-
+ 
     const lead = attr(el, 'data-title-tip-lead');
     panel.textContent = '';
     if (lead) {
@@ -10360,7 +10360,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     } else body.textContent = t;
     panel.append(body);
     const repo = attr(el, 'data-title-tip-repo');
-
+ 
     const mark = repo && window.TitleTip.repoMark ? window.TitleTip.repoMark(repo) : '';
     if (mark) {
       const m = document.createElement('span');
@@ -10370,18 +10370,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       panel.firstChild.prepend(m);
     }
 
-
-
+ 
+ 
     const look = lookOf(el);
     if (look) panel.setAttribute('data-look', look);
     else panel.removeAttribute('data-look');
-
+ 
 
     panel.style.top = '-9999px'; panel.style.left = '0px';
     panel.setAttribute('data-open', '');
     place(el);
     el.setAttribute('aria-describedby', 'wt-title-tip');
-
+ 
 
     if (!fits(el) && !warned.has(el)) {
       warned.add(el);
@@ -10395,12 +10395,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     return host ? host.getAttribute('data-title-tip-look') || '' : '';
   };
   const warned = new WeakSet();
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
+ 
   const fits = (el) => !(panel && current === el && panel.scrollHeight - panel.clientHeight > 6);
 
   function close() {
@@ -10410,8 +10410,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     if (panel) panel.removeAttribute('data-open');
   }
 
-
-
+ 
+ 
 
 
   document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }, { passive: true });
@@ -10437,16 +10437,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
   document.addEventListener('pointerdown', (e) => {
-
-
+ 
+ 
     if (panel && current && panel.contains(e.target)) {
       close(); e.preventDefault(); e.stopPropagation(); return;
     }
     const el = trigger(e.target);
 
-
+ 
     const ctl = e.target instanceof Element ? e.target.closest(CONTROL) : null;
     if (el && ctl && e.pointerType && e.pointerType !== 'mouse' && !dead(ctl)) {
       if (current) close();
@@ -10468,15 +10468,15 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
   document.addEventListener('focusin', (e) => {
     const el = trigger(e.target);
+ 
 
-
-
+ 
 
     if (el && (el.closest(CONTROL) || el.closest(NO_TAP)) && !focusVisible(e.target)) { if (current) close(); return; }
     if (el) open(el); else if (current) close();
   });
-
-
+ 
+ 
 
   document.addEventListener('focusout', (e) => {
     if (trigger(e.target) === current && current) close();
@@ -10485,11 +10485,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); });
 
 
+ 
 
 
 
-
-
+ 
   addEventListener('scroll', () => { if (current) close(); }, true);
   addEventListener('resize', () => { if (current) close(); });
   addEventListener('blur', () => { if (current) close(); });
@@ -10497,14 +10497,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
 
-
-
-
-
+ 
+ 
   const named = new WeakSet();
-
-
+ 
+ 
   const hasText = (el) => {
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\\S/.test(n.data)) return true;
@@ -10531,13 +10531,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
+ 
   const checked = new WeakSet();
   function refresh(root = document) {
     root.querySelectorAll('[data-title-tip]').forEach((el) => {
@@ -10556,16 +10556,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+ 
 
 
 
 
 
-
-
-
-
-
+ 
+ 
   let pending = 0;
   const observer = new MutationObserver((records) => {
     for (const r of records) {
@@ -10597,8 +10597,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
+ 
+ 
   const into = (win) => {
     if (!win || win === window) return;
     try {
@@ -10624,6 +10624,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+
+ 
+
+
+ 
+ 
+ 
+ 
 
 
 
@@ -10631,60 +10641,50 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+ 
+ 
+
+ 
+
+
+
+ 
+
+
+ 
+ 
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 (() => {
-
+ 
 
   const GRACE_MS = 220;
 
 
 
+ 
+
+ 
+ 
+ 
+ 
 
 
+ 
+
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
   const tell = (tag, el, detail) => {
@@ -10694,24 +10694,24 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   };
 
 
-
+ 
 
   const coarse = () => !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
 
-
-
-
+ 
+ 
+ 
   function closeHTML() { return ''; }
 
 
+ 
 
 
 
 
 
-
-
-
+ 
+ 
   function shown(el) {
     if (el.hidden || el.classList.contains('hidden')) return false;
     if (el.style && el.style.display === 'none') return false;
@@ -10721,6 +10721,34 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   }
 
 
+ 
+
+
+ 
+
+
+
+ 
+
+ 
+
+
+ 
+ 
+ 
+
+
+ 
+
+
+
+
+
+ 
+
+ 
+
+ 
 
 
 
@@ -10728,49 +10756,21 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
   function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {
     if (!el || typeof onClose !== 'function') return { detach() {} };
+ 
 
-
-
+ 
     const name = label || el.id || (el.className && String(el.className).split(/\\s+/)[0]) || el.tagName;
     tell('wire:on', el, { name, stale, except: except.join(',') });
 
+ 
 
 
-
-
+ 
     const onDown = (ev) => {
       if (!ev.target.closest) return;
       if (el.contains(ev.target)) return tell('press:in', el, { name });
@@ -10784,17 +10784,17 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     document.addEventListener('keydown', onKey);
 
 
+ 
 
 
-
-
-
+ 
+ 
     let fade = null;
 
+ 
 
 
-
-
+ 
     let saidOff = false;
     const clear = () => { clearTimeout(fade); fade = null; };
     const near = (t) => el.contains(t)
@@ -10815,9 +10815,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
+ 
+ 
+ 
     const onScroll = (ev) => {
       if (!stale) return tell('scroll:off', el, { name });
       if (!shown(el)) return;
@@ -10848,47 +10848,47 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     };
   }
 
+ 
+
+
+ 
+
+ 
+
+ 
+
+
+
+
+ 
+ 
+
+
+
+
+ 
+ 
+ 
+
+ 
+ 
 
 
 
 
 
+ 
+ 
 
+ 
 
+ 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   const rectOf = (x) => {
     if (!x) return null;
     if (typeof x.getBoundingClientRect === 'function') return x.getBoundingClientRect();
@@ -10936,50 +10936,102 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 `,
   "lib/kits/list-facets.js": `
 
+ 
 
 
 
 
 
+ 
+ 
 
+ 
+ 
+ 
+ 
 
+ 
 
 
 
+ 
 
+ 
+ 
+ 
+ 
+ 
 
 
 
+ 
 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
+ 
+ 
+ 
 
+ 
+ 
 
+ 
+ 
 
+ 
+ 
 
+ 
 
 
+ 
 
 
+ 
 
 
 
 
+ 
 
 
 
+ 
 
 
+ 
+ 
 
 
 
 
+ 
+ 
+ 
 
 
 
+ 
 
+ 
+ 
+ 
 
+ 
 
 
+ 
+ 
+ 
+ 
 
 
 
@@ -10987,60 +11039,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 (() => {
   const NONE = '-';
   const DEPTH = 2;
@@ -11226,7 +11226,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     });
   }
 
-
+ 
   function values(rows, f) {
     const by = new Map();
     for (const r of rows) for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);
@@ -11234,7 +11234,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   }
 
 
-
+ 
   function place(keys, key, at) {
     const i0 = keys.indexOf(key), rest = keys.filter((k) => k !== key);
     const i = Math.max(0, Math.min(at - (i0 >= 0 && i0 < at ? 1 : 0), rest.length));
@@ -11269,7 +11269,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
   const IN = new Set(['list', 'group']);
 
-
+ 
   const ADD = new Set(['row', 'add']);
   function drop(keys, d) {
     if (!d?.key) return keys;
@@ -11292,37 +11292,37 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   }
 
 
-
+ 
   const LABEL = 'data-pill-from="row" :data-pill-scope="dragScope"';
   const PILL = 'select-none [-webkit-touch-callout:none]';
 
+ 
+ 
 
 
 
+ 
 
-
-
-
-
+ 
   const HEAD = [
     'sticky top-0 z-[2] flex h-8 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-primary bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-base-200))] pl-2 pr-3 text-sm font-semibold text-base-content',
     'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',
   ];
 
-
+ 
   const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';
   const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';
 
-
+ 
   const FILTERABLE_EXPR = "(typeof facetFilterable === 'function' && facetFilterable(k))";
   const BADGE_EXPR = "(typeof facetBadge === 'function' ? facetBadge(k) : '')";
   const FILTER_TIP_EXPR = "(typeof facetFilterTip === 'function' && facetFilterTip(k) ? facetFilterTip(k) : 'Filter by ' + facetLabel(k).toLowerCase())";
   const UNGROUPED_EXPR = "(typeof filteredUngrouped === 'function' ? filteredUngrouped() : [])";
 
+ 
 
-
-
-
+ 
+ 
 
 
 
@@ -11371,7 +11371,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
-
+ 
 
   const MENU = 'menu menu-sm absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg';
   const crumbs = (o = {}) => \`
@@ -11437,9 +11437,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         </div>\`;
 
 
-
-
-
+ 
+ 
+ 
 
   const peekers = new Map();
   let pk = null, pkWire = null, pkTimer = 0, pkLeave = 0, pkFor = null, pkScope = '', pkKey = '', pkPinned = false;
@@ -11598,7 +11598,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
         pkLeave = setTimeout(() => { if (!pkPinned) unpeek(); }, 200);
       }
     });
-
+ 
     document.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('[data-facet-filter]');
       if (!btn) return;
@@ -11608,7 +11608,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
       if (pk && !pk.hidden && pkPinned && pkScope === scope && pkKey === key) return unpeek();
       peek(scope, key, btn, { pinned: true });
     }, true);
-
+ 
     document.addEventListener('contextmenu', (e) => {
       if (lastPointerType === 'touch') return;
       const el = e.target?.closest?.('[data-facet-peek]');
@@ -11626,41 +11626,41 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
   };
 })();
 `,
-  "lib/kits/pill-drag.js": `
+  "lib/kits/pill-drag.js": ` 
+
+ 
+ 
+
+
+
+ 
+ 
+ 
+
+
+
+ 
+ 
+
+ 
+ 
+ 
 
 
 
 
 
 
+ 
+
+
+ 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 (() => {
   if (window.PillDrag) return;
   const MOUSE_LIFT = 4, TOUCH_SLIP = 8, HOLD = 200;
@@ -11692,7 +11692,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     if (at !== undefined) d.at = at;
     return d;
   };
-
+ 
   function showBar(z, at) {
     const slots = slotsOf(z);
     if (!slots?.length || at === undefined) { if (bar) bar.hidden = true; return; }
@@ -11764,9 +11764,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
     return was;
   }
 
+ 
 
-
-
+ 
   document.addEventListener('pointerdown', (e) => {
     quiet = false;
     const el = e.target?.closest?.('[data-pill-drag]');
@@ -11818,6 +11818,17 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 })();
 `,
   "lib/alpineComponents/app-switch.js": `
+ 
+
+
+
+ 
+
+
+ 
+
+
+ 
 
 
 
@@ -11830,28 +11841,17 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}
 
 
 
+ 
+
+ 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
 
 
 document.addEventListener('alpine:init', function () {
@@ -11872,13 +11872,13 @@ document.addEventListener('alpine:init', function () {
     });
   };
 
-
+ 
   const libRef = () => {
     try { return (window.GH?.refFor?.(REPO, PATH)) || window.__wtLib || 'main'; } catch (e) { return 'main'; }
   };
-
-
-
+ 
+ 
+ 
   const readText = async (path) => {
     const res = await fetch('https://raw.githubusercontent.com/' + REPO + '/' + libRef() + '/' + path).catch(() => null);
     if (res?.ok) return res.text();
@@ -11886,7 +11886,7 @@ document.addEventListener('alpine:init', function () {
     throw new Error(path + ': HTTP ' + (res?.status || 'unreachable'));
   };
 
-
+ 
 
 
   const readApps = () => rowsOnce ||= (async () => {
@@ -11899,7 +11899,7 @@ document.addEventListener('alpine:init', function () {
     return rows;
   })();
 
-
+ 
 
   const outermost = () => {
     let w = window;
@@ -11913,7 +11913,7 @@ document.addEventListener('alpine:init', function () {
       description: "The app's mark at the left of its header, opening a switcher between the owner's apps (docs/apps.csv)",
 
 
-
+ 
 
       template: \`
         <div class="relative shrink-0" @click.outside="open = false" @keydown.escape.window="open = false">
@@ -11946,15 +11946,15 @@ document.addEventListener('alpine:init', function () {
 
       get selfRow() { return this.rows.find(r => r.app === this.self) || {}; },
       get selfMark() { return cfg.mark || (this.selfRow.mark ? this.markSrc(this.selfRow) : ''); },
-
-
+ 
+ 
       get apps() {
         return this.rows.length ? this.rows
           : [{ app: this.self, name: cfg.name || 'This app', mark: '', address: '' }];
       },
       markSrc(a) {
-
-
+ 
+ 
         if (a.app === this.self && cfg.mark) return cfg.mark;
         return a.src || '';
       },
@@ -11993,39 +11993,39 @@ document.addEventListener('alpine:init', function () {
             activeFile: null, repo: '', repoObj: null, gh: null, path: '', ref: '', defaultRef: '',
 
 
-
+ 
             config: null,
 
 
-
+ 
 
             configName: null,
+ 
 
 
 
-
-
+ 
             stage: [],
 
 
 
-
-
-
-
+ 
+ 
+ 
+ 
             stageOrigin: null,
 
+ 
 
+ 
 
-
-
-
+ 
             stageFocus: '',
+ 
+ 
 
-
-
-
-
+ 
+ 
             stageOffers: [],
             branches: [], branchesLoading: false, branchesLoaded: false,
 
@@ -12044,7 +12044,7 @@ document.addEventListener('alpine:init', function () {
                 this.branchesLoading = true
                 try {
 
-
+ 
                     const list = await this.gh.branches()
                     this.branches = list.map(b => ({ name: b.name, sha: b.commit?.sha }))
                     this.branchesLoaded = true
@@ -12064,16 +12064,16 @@ document.addEventListener('alpine:init', function () {
         Alpine.store('toasts', toasts)
 
 
+ 
 
 
+ 
 
+ 
 
+ 
 
-
-
-
-
-
+ 
         const dropToast = (id) => {
             const i = toasts.findIndex(t => t.id === id)
             if (i > -1) toasts.splice(i, 1)
@@ -12090,7 +12090,7 @@ document.addEventListener('alpine:init', function () {
         Alpine.magic('toast', () => toast)
 
 
-
+ 
 
 
         Alpine.magic('attrs', (el) => {
@@ -12113,7 +12113,7 @@ document.addEventListener('alpine:init', function () {
         })
 
 
-
+ 
 
 
         Alpine.magic('paste', (el) => async (cb) => {
@@ -12132,9 +12132,9 @@ document.addEventListener('alpine:init', function () {
         })
 
 
-
-
-
+ 
+ 
+ 
         document.addEventListener('click', (e) => {
             document.querySelectorAll('details.dropdown[open]').forEach(d => {
                 if (!d.contains(e.target)) { d.open = false; return }
@@ -12145,15 +12145,15 @@ document.addEventListener('alpine:init', function () {
         })
     }
 
+ 
+
+
+ 
 
 
 
-
-
-
-
-
-
+ 
+ 
     const registerDirectives = () => {
 
         const BTN_VARIANTS = new Set([
@@ -12165,10 +12165,10 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
 
-
-
-
+ 
 
 
 
@@ -12178,8 +12178,8 @@ document.addEventListener('alpine:init', function () {
         })
 
 
-
-
+ 
+ 
         Alpine.directive('btn', (el, { expression, modifiers }, { evaluateLater }) => {
             el.classList.add('btn')
             modifiers.forEach(m => el.classList.add(BTN_VARIANTS.has(m) ? \`btn-\${m}\` : m))
@@ -12189,6 +12189,14 @@ document.addEventListener('alpine:init', function () {
             }
         })
 
+ 
+
+ 
+ 
+
+ 
+
+ 
 
 
 
@@ -12198,21 +12206,13 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
         Alpine.directive('blob', (el, { expression }, { evaluateLater, effect }) => {
             const read = evaluateLater(expression)
             effect(() => read(addr => {
@@ -12265,15 +12265,15 @@ document.addEventListener('alpine:init', function () {
         })
 
 
+ 
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
 
 
         const defineFromTemplate = (el, expression) => {
@@ -12310,7 +12310,7 @@ document.addEventListener('alpine:init', function () {
 
         Alpine.directive('define', (el, { expression }) => defineFromTemplate(el, expression))
 
-
+ 
 
 
 
@@ -12318,8 +12318,8 @@ document.addEventListener('alpine:init', function () {
             defineFromTemplate(el, el.getAttribute('x-define'))
         })
 
-
-
+ 
+ 
 
         Alpine.directive('action', (el, { expression, modifiers }, { evaluateLater }) => {
             const exec = evaluateLater(expression)
@@ -12356,8 +12356,8 @@ document.addEventListener('alpine:init', function () {
         catch (e) { console.warn('alpine-bundle: registerDirectives failed:', e) }
     }
 
-
-
+ 
+ 
 
     if (window.Alpine?.directive) {
         initBundle()
@@ -12366,15 +12366,15 @@ document.addEventListener('alpine:init', function () {
     }
 
 
-
+ 
 
     if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js')
 
 
 
 
-
-
+ 
+ 
     const ALPINE = [
         'https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js',
         'https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js',
@@ -12390,57 +12390,57 @@ document.addEventListener('alpine:init', function () {
     }
 })()
 `,
-  "lib/kits/pdf.js": `
+  "lib/kits/pdf.js": ` 
+
+
+ 
+ 
+ 
+
+ 
+
+
+ 
+
+
+
+ 
+
+ 
+ 
+
+
+
+ 
+
+
+
+ 
+
+
+ 
+
+
+ 
+
+ 
+
+
+ 
 
 
 
 
+ 
+ 
+ 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 (() => {
 
@@ -12451,9 +12451,9 @@ document.addEventListener('alpine:init', function () {
   };
 
 
-
-
-
+ 
+ 
+ 
   const config = {
     snap: 1.5,
     join: 3.0,
@@ -12471,15 +12471,15 @@ document.addEventListener('alpine:init', function () {
   const sum = a => a.reduce((s, v) => s + v, 0);
   const uniq = a => [...new Set(a)];
 
+ 
+ 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
+ 
 
   const snapRound = (values, tol = config.snap, decimals = 0) => {
     const vals = [...values].filter(v => Number.isFinite(v));
@@ -12499,16 +12499,16 @@ document.addEventListener('alpine:init', function () {
     return v => map.get(v) ?? Math.round(v * factor) / factor;
   };
 
-
-
+ 
+ 
   const anchors = (values, tol = config.snap) => {
     const snap = snapRound(values, tol, 2);
     return uniq([...values].map(snap)).toSorted((a, b) => a - b);
   };
 
 
-
-
+ 
+ 
   const dedupe = (lines, axis, tol = 0.5) => {
     const kept = [];
     const near = (a, b) => Math.abs(a - b) < tol;
@@ -12521,9 +12521,9 @@ document.addEventListener('alpine:init', function () {
     return kept;
   };
 
-
-
-
+ 
+ 
+ 
 
   const joinCollinear = (lines, axis, opts = {}) => {
     const join = opts.join ?? config.join;
@@ -12554,9 +12554,9 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
 
-
-
+ 
   const usable = (lines, axis, opts = {}) => {
     const bg = (opts.background ?? config.background).toLowerCase();
     const minEdge = opts.minEdge ?? config.minEdge;
@@ -12587,29 +12587,29 @@ document.addEventListener('alpine:init', function () {
     box, overlapArea, area, centroid, contains, grow, lengthOf,
   };
 
+ 
+
+ 
+
+ 
+ 
 
 
 
+ 
 
 
+ 
 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
+ 
   const textOnly = (items, opts = {}) =>
     opts.blanks ? items : items.filter(i => i.str && i.str.trim());
 
 
-
+ 
 
   const rows = (items, opts = {}) => {
     items = textOnly(items, opts);
@@ -12632,26 +12632,26 @@ document.addEventListener('alpine:init', function () {
       .toSorted((a, b) => a.page - b.page || b.base - a.base);
   };
 
-
-
+ 
+ 
   const columnAt = (bounds, x) => {
     let idx = 0;
     for (let i = 0; i < bounds.length; i++) if (x >= bounds[i] - 0.5) idx = i;
     return idx;
   };
 
+ 
+ 
 
 
 
 
 
+ 
 
+ 
 
-
-
-
-
-
+ 
   const chunks = (items, opts = {}) => {
     const factor = opts.gapTol ?? config.gapTol;
     const splitStyle = opts.splitStyle ?? true;
@@ -12683,23 +12683,23 @@ document.addEventListener('alpine:init', function () {
     });
   };
 
+ 
 
 
+ 
 
 
+ 
 
 
+ 
 
+ 
+ 
 
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
   const columns = (items, opts = {}) => {
     items = textOnly(items, opts);
     const minCount = opts.minCount ?? 2;
@@ -12778,10 +12778,10 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
 
-
-
-
+ 
 
 
   const split = (items, boundaries, opts = {}) => {
@@ -12802,18 +12802,18 @@ document.addEventListener('alpine:init', function () {
       .toSorted((a, b) => a.page - b.page || b.base - a.base);
   };
 
+ 
 
 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
+ 
 
   const recurring = (items, opts = {}) => {
     const tol = opts.tol ?? 3;
@@ -12844,16 +12844,16 @@ document.addEventListener('alpine:init', function () {
       .toSorted((a, b) => b.ratio - a.ratio || b.base - a.base);
   };
 
+ 
+
+ 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
-
+ 
 
   const trim = (items, region = {}) => {
     const { x1 = -Infinity, y1 = -Infinity, x2 = Infinity, y2 = Infinity,
@@ -12870,13 +12870,13 @@ document.addEventListener('alpine:init', function () {
 
   const stream = { rows, chunks, columns, gutters, split, recurring, trim };
 
+ 
+
+ 
 
 
 
-
-
-
-
+ 
 
   const junctions = (h, v, opts = {}) => {
     const tol = opts.intersect ?? config.intersect;
@@ -12905,10 +12905,10 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
 
-
-
-
+ 
+ 
 
 
 
@@ -12940,8 +12940,8 @@ document.addEventListener('alpine:init', function () {
     return out;
   };
 
-
-
+ 
+ 
 
   const cluster = (cellList, opts = {}) => {
     const tol = opts.snap ?? config.snap;
@@ -12970,15 +12970,15 @@ document.addEventListener('alpine:init', function () {
       .toSorted((a, b) => b.y2 - a.y2 || a.x1 - b.x1);
   };
 
+ 
+
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
+ 
 
   const anchorGrid = (table, opts = {}) => {
     const tol = opts.snap ?? config.snap;
@@ -13010,7 +13010,7 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
 
   const assign = (grid, textItems, opts = {}) => {
@@ -13058,22 +13058,22 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
+
+ 
+
+ 
 
 
+ 
 
+ 
 
+ 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   const covered = (segs, a, b, tol) => {
     let reach = a;
     for (const [s, e] of segs.toSorted((p, q) => p[0] - q[0])) {
@@ -13085,22 +13085,22 @@ document.addEventListener('alpine:init', function () {
   };
 
 
+ 
+ 
+
+ 
+ 
+ 
+
+ 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
   const close = (h, v, textItems = [], opts = {}) => {
     const tol = opts.intersect ?? config.intersect;
     const snapTol = opts.snap ?? config.snap;
@@ -13143,8 +13143,8 @@ document.addEventListener('alpine:init', function () {
       const at = { ...frontier };
 
 
-
-
+ 
+ 
       for (let pass = 0, moved = true; moved && pass < 4; pass++) {
         moved = false;
         const inY = t => (t.y1 + t.y2) / 2 >= at.bottom - tol && (t.y1 + t.y2) / 2 <= at.top + tol;
@@ -13172,7 +13172,7 @@ document.addEventListener('alpine:init', function () {
       for (const side of ['left', 'right', 'top', 'bottom']) {
         if (drawn[side]) continue;
         const basis = near(at[side], frontier[side]) ? 'rules' : 'text';
-
+ 
         if (side === 'left') H.forEach(([l, i]) => { if (near(l.x1, frontier.left)) outH[i].x1 = at.left; });
         if (side === 'right') H.forEach(([l, i]) => { if (near(l.x2, frontier.right)) outH[i].x2 = at.right; });
         if (side === 'top') V.forEach(([l, i]) => { if (near(l.y2, frontier.top)) outV[i].y2 = at.top; });
@@ -13190,9 +13190,9 @@ document.addEventListener('alpine:init', function () {
   };
 
 
+ 
 
-
-
+ 
   const mark = (cellList, h, v, opts = {}) => {
     const tol = (opts.snap ?? config.snap);
     const track = (lines, along, s, e) => lines.map(l => [l[along], [l[s], l[e]]]);
@@ -13210,15 +13210,15 @@ document.addEventListener('alpine:init', function () {
   };
 
 
+ 
 
 
 
+ 
+ 
 
 
-
-
-
-
+ 
 
 
   const project = (grid, v, opts = {}) => {
@@ -13253,10 +13253,10 @@ document.addEventListener('alpine:init', function () {
     return { ...grid, cells: cells.toSorted((a, b) => a.row - b.row || a.col - b.col), splits };
   };
 
+ 
 
-
-
-
+ 
+ 
   const grids = (paths, textItems = [], opts = {}) => {
     const o = { ...config, ...opts };
     let h = geom.usable(paths.h ?? [], 'h', o);
@@ -13265,12 +13265,12 @@ document.addEventListener('alpine:init', function () {
     v = geom.joinCollinear(geom.dedupe(v, 'v'), 'v', o);
 
 
-
+ 
     const closed = o.infer ? close(h, v, textItems, o) : { h, v, edges: [] };
     const js = junctions(closed.h, closed.v, o);
     const cs = o.infer ? mark(cells(js, o), h, v, o) : cells(js, o);
     const near = (a, b) => Math.abs(a - b) <= o.snap;
-
+ 
 
 
     const along = (e, t) => {
@@ -13292,21 +13292,21 @@ document.addEventListener('alpine:init', function () {
 
   const lattice = { junctions, cells, cluster, anchorGrid, assign, toMatrix, close, mark, project, grids };
 
+ 
+ 
+ 
 
 
 
 
+ 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
+ 
 
 
   const view = (viewport) => {
@@ -13322,8 +13322,8 @@ document.addEventListener('alpine:init', function () {
     const from = (px, py) => [inv[0] * px + inv[2] * py + inv[4],
                               inv[1] * px + inv[3] * py + inv[5]];
 
-
-
+ 
+ 
     const projectBox = bx => {
       const [x1, ya] = to(bx.x1, bx.y1);
       const [x2, yb] = to(bx.x2, bx.y2);
@@ -13359,7 +13359,7 @@ document.addEventListener('alpine:init', function () {
       unpoint: (px, py) => { const [x, y] = from(px, py); return { x: num(x), y: num(y) }; },
       box: projectBox,
 
-
+ 
       unbox: r => {
         const [x1, ya] = from(r.left ?? r.x, r.top ?? r.y);
         const [x2, yb] = from((r.right ?? r.x + r.w), (r.bottom ?? r.y + r.h));
@@ -13375,8 +13375,8 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
-
+ 
+ 
       at(px, py, projected, { pad = 0 } = {}) {
         return projected.find(b =>
           px >= b.left + pad && px <= b.right - pad &&
@@ -13384,9 +13384,9 @@ document.addEventListener('alpine:init', function () {
       },
 
 
+ 
 
-
-
+ 
       select(rect, projected, { mode = 'intersect' } = {}) {
         const r = {
           left: Math.min(rect.left ?? rect.x, rect.right ?? rect.x + rect.w),
@@ -13400,33 +13400,33 @@ document.addEventListener('alpine:init', function () {
     };
   };
 
+ 
+
+ 
+
+
+
+ 
+ 
+ 
+ 
 
 
 
 
 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
   const FIND_FOLD = { '’': "'", '‘': "'", '“': '"', '”': '"',
                       '–': '-', '—': '-', '−': '-', ' ': ' ' };
   const foldChar = (c) => FIND_FOLD[c] || c;
 
-
-
-
+ 
+ 
+ 
   const normalizeQuery = (text, caseSensitive) => {
     let out = '', prevSpace = true;
     for (const raw of String(text)) {
@@ -13439,11 +13439,11 @@ document.addEventListener('alpine:init', function () {
   };
 
 
+ 
 
-
-
-
-
+ 
+ 
+ 
 
   const flattenItems = (items, caseSensitive) => {
     let s = '', prevSpace = true;
@@ -13465,13 +13465,13 @@ document.addEventListener('alpine:init', function () {
         gi++;
       }
 
-
+ 
       if (ii < items.length - 1 && s.slice(-1) !== '-') push(' ', ii, -1);
     });
     return { text: s, map };
   };
 
-
+ 
 
 
 
@@ -13483,9 +13483,9 @@ document.addEventListener('alpine:init', function () {
     return { x1: it.x1, x2: it.x2 };
   };
 
+ 
 
-
-
+ 
   const mergeBoxesByLine = (boxes, tol = 2) => {
     const lines = [];
     boxes.forEach((b) => {
@@ -13499,9 +13499,9 @@ document.addEventListener('alpine:init', function () {
     return lines.sort((a, b) => b.y - a.y);
   };
 
+ 
 
-
-
+ 
   const rectsForRange = (items, map, from, to) => {
     const perItem = new Map();
     for (let i = from; i < to; i++) {
@@ -13520,7 +13520,7 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
 
   const search = (items, query, opts = {}) => {
@@ -13552,39 +13552,39 @@ document.addEventListener('alpine:init', function () {
     return finish(hits, needle);
   };
   const finish = (hits, needle) => {
-
-
-
+ 
+ 
+ 
     hits.forEach((h, i) => { h.ordinal = i; });
     return { query: needle, count: hits.length, hits };
   };
 
   const find = { search, normalizeQuery, flattenItems, rectsForRange, foldChar };
 
+ 
 
-
-
+ 
 
   const script = (src) => new Promise((res, rej) => {
     Object.assign(document.head.appendChild(document.createElement('script')),
       { src, onload: res, onerror: rej });
   });
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
   let pdfjsReady = null;
   const loadPdfjs = async () => pdfjsReady ??= (async () => {
     if (!window.pdfjsLib) await script(CDN.pdfjs);
 
-
-
-
+ 
+ 
+ 
     const opts = window.pdfjsLib.GlobalWorkerOptions;
     if (!opts.workerSrc) opts.workerSrc = CDN.worker;
   })();
@@ -13598,7 +13598,7 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
 
 
@@ -13619,9 +13619,9 @@ document.addEventListener('alpine:init', function () {
     return total > 0 ? raw.map(w => (w / total) * width) : chars.map(() => width / chars.length);
   };
 
+ 
 
-
-
+ 
 
 
   const toHex = rgb => '#' + Array.from(rgb)
@@ -13632,14 +13632,14 @@ document.addEventListener('alpine:init', function () {
 
   const apply = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];
 
+ 
+ 
+
+ 
 
 
 
-
-
-
-
-
+ 
   const extractPaths = (opList, pageNum, opsReverse) => {
     const h = [], v = [];
     const stack = [[1, 0, 0, 1, 0, 0]];
@@ -13702,10 +13702,10 @@ document.addEventListener('alpine:init', function () {
     return { h, v };
   };
 
-
-
-
-
+ 
+ 
+ 
+ 
   const decorate = (item, pageH) => {
     const { base, fontSize } = item;
     for (const g of item.glyphs) {
@@ -13733,10 +13733,10 @@ document.addEventListener('alpine:init', function () {
 
   class PdfDocument {
     constructor(opts = {}) {
+ 
 
 
-
-
+ 
       this.opts = { measure: 'canvas', ...opts };
       this.pdfDoc = null;
       this.pages = [];
@@ -13753,7 +13753,7 @@ document.addEventListener('alpine:init', function () {
     async loadBytes(buf) {
       await loadPdfjs();
 
-
+ 
       this.bytes = new Uint8Array(buf.slice(0));
       this.pdfDoc = await window.pdfjsLib.getDocument({ data: this.bytes.slice(0) }).promise;
       this.pages = await Promise.all(Array.from({ length: this.pdfDoc.numPages },
@@ -13835,8 +13835,8 @@ document.addEventListener('alpine:init', function () {
 
     async loadFile(file) { return this.loadBytes(await file.arrayBuffer()); }
 
-
-
+ 
+ 
     page(n) { return this.items.filter(i => i.page === n); }
     rows(n, o) { return stream.rows(n ? this.page(n) : this.items, o); }
     chunks(n, o) { return stream.chunks(n ? this.page(n) : this.items, o); }
@@ -13844,7 +13844,7 @@ document.addEventListener('alpine:init', function () {
     gutters(n, o) { return stream.gutters(n ? this.page(n) : this.items, o); }
 
 
-
+ 
 
     viewOf(n = 1, { scale = 1, rotation } = {}) {
       const page = this.pages[n - 1];
@@ -13865,10 +13865,10 @@ document.addEventListener('alpine:init', function () {
       return this.rows().map(r => r.str).join(delim);
     }
 
+ 
 
-
-
-
+ 
+ 
     search(query, o) {
       return find.search(this.items, query, o);
     }
@@ -13890,30 +13890,30 @@ document.addEventListener('alpine:init', function () {
     }
   }
 
+ 
+ 
+
+ 
 
 
 
+ 
 
 
 
+ 
+
+ 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 
 
   const lookAt = (doc) => {
-
+ 
 
 
 
@@ -13924,22 +13924,22 @@ document.addEventListener('alpine:init', function () {
         const vp = (await doc.getPage(n)).getViewport({ scale: 1 });
         return { width: vp.width, height: vp.height, ratio: vp.height / vp.width };
       },
-
-
+ 
+ 
 
       async viewport(n, scale = 1) {
         return (await doc.getPage(n)).getViewport({ scale });
       },
+ 
+
+
+ 
 
 
 
+ 
 
-
-
-
-
-
-
+ 
       async items(n) {
         if (textCache.has(n)) return textCache.get(n);
         const content = await (await doc.getPage(n)).getTextContent();
@@ -13993,40 +13993,40 @@ document.addEventListener('alpine:init', function () {
     return lookAt(doc);
   };
 
+ 
+ 
+ 
+
+
+ 
+
+
+ 
+
+ 
 
 
 
 
+ 
 
 
+ 
+ 
+ 
+ 
 
 
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
   const flow = async (look, host, opts = {}) => {
     const pages = look.pages;
     const alive = opts.alive || (() => true);
 
-
+ 
 
     const dead = () => !alive();
     const announce = opts.onPage || (() => {});
@@ -14034,20 +14034,20 @@ document.addEventListener('alpine:init', function () {
     const onPaint = opts.onPaint || (() => {});
     const onZoom = opts.onZoom || (() => {});
 
+ 
+
+
+ 
+ 
+
+ 
+
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
+ 
 
     const MAX_SCALE = 2;
     const first = await look.size(1);
@@ -14056,41 +14056,41 @@ document.addEventListener('alpine:init', function () {
     const units = new Array(pages).fill(first.width);
 
 
-
+ 
 
     let mount = null, at = 0;
 
 
     const buildScroll = (start) => {
       const box = document.createElement('div');
+ 
 
 
 
+ 
+ 
+ 
 
 
 
-
-
-
-
-
+ 
       box.className = 'viewer-pdf-flow absolute inset-0 overflow-y-auto overflow-x-hidden '
                     + 'overscroll-y-contain';
+ 
+ 
+ 
+ 
+ 
 
-
-
-
-
-
-
+ 
       box.style.touchAction = 'pan-x pan-y';
       const slots = [], offsets = new Array(pages).fill(0);
       for (let i = 0; i < pages; i++) {
         const slot = document.createElement('div');
 
-
-
-
+ 
+ 
+ 
 
 
 
@@ -14105,43 +14105,43 @@ document.addEventListener('alpine:init', function () {
 
       const gap = 8;
       let pane = 0;
+ 
+ 
 
+ 
+ 
 
-
-
-
-
-
+ 
       let z = 1;
       const MINZ = 0.5, MAXZ = 4;
 
+ 
 
+ 
+ 
+ 
 
-
-
-
-
-
+ 
       const PT = 96 / 72;
       let fixed = null;
       const pctAt = (zz, i) => 100 * zz * baseW(i) / ((units[i] || 1) * PT);
+ 
+ 
 
-
-
-
+ 
       const lo = () => Math.min(MINZ, 50 / pctAt(1, at));
       const hi = () => Math.max(MAXZ, 200 / pctAt(1, at));
       const zFor = (p) => Math.max(lo(), Math.min(hi(), p / pctAt(1, at)));
 
+ 
 
+ 
+ 
+ 
 
-
-
-
-
-
-
-
+ 
+ 
+ 
 
       let pinching = false;
       const ownX = () => {
@@ -14157,14 +14157,14 @@ document.addEventListener('alpine:init', function () {
 
       const baseW = (i) => Math.min(pane, units[i] * MAX_SCALE);
       const drawnW = (i) => Math.round(z * baseW(i));
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
       const layout = () => {
         pane = Math.max(160, box.clientWidth);
-
+ 
 
 
 
@@ -14184,7 +14184,7 @@ document.addEventListener('alpine:init', function () {
       };
 
 
-
+ 
 
 
       const activeAt = () => {
@@ -14196,12 +14196,12 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
       const token = new Array(pages).fill(0);
       const paint = (i) => {
         const slot = slots[i];
-
+ 
 
 
         const w = drawnW(i);
@@ -14215,24 +14215,24 @@ document.addEventListener('alpine:init', function () {
         (async () => {
           try {
             if (dead() || !canvas.isConnected || token[i] !== mine) return;
-
-
+ 
+ 
 
 
             const css = await look.draw(i + 1, canvas, { width: w, max: MAX_SCALE * z });
             if (dead() || !canvas.isConnected || token[i] !== mine) return;
 
+ 
 
+ 
 
-
-
-
+ 
 
 
             onPaint(i + 1, slot, { css: css || w, unit: units[i], scale: (css || w) / units[i], zoom: z });
 
-
-
+ 
+ 
             if (findHits.length) drawFind(i);
           } catch (e) {   }
         })();
@@ -14247,25 +14247,25 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
 
-
-
-
-
-
+ 
+ 
+ 
       let findHits = [], findActive = -1;
       const scaleOf = (i) => drawnW(i) / (units[i] || 1);
+ 
+
+ 
+ 
 
 
 
-
-
-
-
-
-
-
-
+ 
+ 
+ 
+ 
       const HL = 'position:absolute;pointer-events:none;border-radius:2px;mix-blend-mode:multiply;';
       const tint = (pct) => \`color-mix(in oklab, var(--color-warning) \${pct}%, transparent)\`;
       const drawFind = async (i) => {
@@ -14281,8 +14281,8 @@ document.addEventListener('alpine:init', function () {
         const scale = scaleOf(i);
         let vp;
         try { vp = await look.viewport(i + 1, scale); } catch { return; }
-
-
+ 
+ 
         if (dead() || !slot.isConnected || Math.abs(scaleOf(i) - scale) > 0.001) return;
         slot.querySelectorAll('.viewer-pdf-find').forEach(el => el.remove());
         for (const hit of onPage) {
@@ -14292,14 +14292,14 @@ document.addEventListener('alpine:init', function () {
             const b = vp.convertToViewportPoint(r.x + r.w, r.y + r.h);
             const mark = document.createElement('div');
             mark.className = 'viewer-pdf-find';
+ 
 
-
-
+ 
             mark.style.cssText = HL + (active
               ? \`background:\${tint(45)};box-shadow:0 0 0 1px \${tint(80)};\`
               : \`background:\${tint(25)};\`);
-
-
+ 
+ 
 
             mark.style.left = (Math.min(a[0], b[0]) - 1) + 'px';
             mark.style.top = (Math.min(a[1], b[1]) - 1) + 'px';
@@ -14314,13 +14314,13 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
 
-
-
-
+ 
+ 
       const ensure = () => {
-
-
+ 
+ 
         const h = box.clientHeight;
         if (!h || !box.clientWidth) { last = 0; return; }
         const top = box.scrollTop;
@@ -14342,38 +14342,38 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
 
       let seek = null, seekAt = 0;
       const arrive = () => { seek = null; };
+ 
+
+ 
+ 
+
+ 
+
+
+ 
+
+ 
 
 
 
+ 
+
+ 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
+ 
+ 
       let pending = start;
       const takeOver = () => { arrive(); pending = null; };
 
 
-
+ 
 
       let wrote = 0;
       const place = (y) => { wrote = y; box.scrollTop = y; };
@@ -14384,9 +14384,9 @@ document.addEventListener('alpine:init', function () {
         requestAnimationFrame(() => {
           queued = false;
           if (dead() || !box.isConnected) return;
-
-
-
+ 
+ 
+ 
 
           if (seek !== null && (Math.abs(box.scrollTop - offsets[seek]) <= 4
                                 || performance.now() - seekAt > 1200)) arrive();
@@ -14395,9 +14395,9 @@ document.addEventListener('alpine:init', function () {
             const a = activeAt();
             if (a !== at) { at = a; announce(at); }
           }
-
-
-
+ 
+ 
+ 
           wake();
           ensure();
         });
@@ -14407,8 +14407,8 @@ document.addEventListener('alpine:init', function () {
         box.addEventListener(ev, takeOver, { passive: true });
       }
 
-
-
+ 
+ 
 
       const showZoom = () => {
         const s = { fit: fixed === null, percent: Math.round(pctAt(z, at)) };
@@ -14416,14 +14416,14 @@ document.addEventListener('alpine:init', function () {
         box.dispatchEvent(new CustomEvent('pdfzoom', { detail: { z, ...s } }));
       };
 
+ 
+ 
 
 
-
-
-
-
-
-
+ 
+ 
+ 
+ 
 
       const applyZoom = (nz, ax, ay, fit = false) => {
         const want = Math.max(lo(), Math.min(hi(), nz));
@@ -14437,9 +14437,9 @@ document.addEventListener('alpine:init', function () {
         z = want;
         ownX();
 
-
-
-
+ 
+ 
+ 
         for (let i = 0; i < pages; i++) drop(i);
         layout();
         box.scrollLeft = Math.max(0, cx * z - px);
@@ -14450,12 +14450,12 @@ document.addEventListener('alpine:init', function () {
         ensure();
       };
 
+ 
+ 
+ 
+ 
 
-
-
-
-
-
+ 
 
       const onWheel = (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
@@ -14468,12 +14468,12 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
 
 
 
-
-
-
+ 
 
 
       const pts = new Map();
@@ -14513,11 +14513,11 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
 
+ 
 
-
-
-
+ 
 
 
       const hold = () => {
@@ -14533,7 +14533,7 @@ document.addEventListener('alpine:init', function () {
       const ro = new ResizeObserver(() => {
         if (dead() || !box.isConnected) return;
 
-
+ 
         if (!box.clientHeight || !box.clientWidth) { last = 0; return; }
         const w = Math.max(160, box.clientWidth);
         if (w === last) return;
@@ -14564,7 +14564,7 @@ document.addEventListener('alpine:init', function () {
         active: () => at,
         go: (n) => {
           const i = Math.max(0, Math.min(n, pages - 1));
-
+ 
 
           at = i; announce(at); ensure();
           pending = null;
@@ -14573,14 +14573,14 @@ document.addEventListener('alpine:init', function () {
         },
         built: () => slots.filter(s => s.firstChild).length,
 
+ 
+ 
 
-
-
-
+ 
         repaint: (i) => { if (i >= 0 && i < pages) { drop(i); ensure(); } },
-
-
-
+ 
+ 
+ 
 
         find: (hits, active = 0) => {
           findHits = Array.isArray(hits) ? hits : [];
@@ -14588,18 +14588,18 @@ document.addEventListener('alpine:init', function () {
           redrawFind();
           return findActive;
         },
+ 
+
+ 
 
 
 
 
 
 
+ 
 
-
-
-
-
-
+ 
         findGo: (k) => {
           if (!findHits.length) return null;
           const n = findHits.length;
@@ -14635,7 +14635,7 @@ document.addEventListener('alpine:init', function () {
         setPercent: (p, ax, ay) => applyZoom(zFor(+p), ax, ay),
         fit: () => applyZoom(1, null, null, true),
         fitted: () => fixed === null,
-
+ 
 
 
         relayout: () => {
@@ -14668,7 +14668,7 @@ document.addEventListener('alpine:init', function () {
 
 
 
-
+ 
 
     if (pages > 1) {
       (async () => {
@@ -14692,12 +14692,12 @@ document.addEventListener('alpine:init', function () {
 
 
 
+ 
+ 
+ 
 
 
-
-
-
-
+ 
   const zoomControl = (mount, o = {}) => {
     const presets = o.presets || [50, 75, 100, 125, 150, 200];
     const wrap = document.createElement('div');
@@ -14740,15 +14740,15 @@ document.addEventListener('alpine:init', function () {
       if (p > 0) { mount.setPercent(p); input.value = ''; close(); }
     });
     mount.scroller.addEventListener('pdfzoom', (e) => show(e.detail.fit, e.detail.percent));
-
+ 
     mount.scroller.addEventListener('pointerdown', close, { passive: true });
     show(mount.fitted(), mount.percent());
     return wrap;
   };
 
+ 
 
-
-
+ 
 
   const asBytes = src =>
     src instanceof Uint8Array ? src :
@@ -14756,8 +14756,8 @@ document.addEventListener('alpine:init', function () {
     src?.bytes instanceof Uint8Array ? src.bytes : null;
 
   const docOps = {
-
-
+ 
+ 
     async slice(src, start = 1, end = start) {
       await loadPdfLib();
       const bytes = asBytes(src);
@@ -14797,7 +14797,7 @@ document.addEventListener('alpine:init', function () {
     },
   };
 
-
+ 
 
   const open = async (src, opts = {}) => {
     const d = new PdfDocument(opts);

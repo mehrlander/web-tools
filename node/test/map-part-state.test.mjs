@@ -51,11 +51,11 @@ test('a link to Comments or to Growth keeps what it names, though the part mount
 
 test('Comments reads a payload of one block a line, and an older one that puts the line number first', async () => {
   const c = await mount("{ host: 'docs' }", { docsTab: 'comments' });
-  const of = rows => c.part('comments').cmtIndex({ files: [['lib/x.js', rows]] }, 'o/r', 'main');
+  const of = rows => { const d = c.part('comments').cmtIndex({ files: [['lib/x.js', rows]] }, 'o/r', 'main'); return JSON.parse(JSON.stringify({ blocks: d.blocks, docs: [...d.docs.keys()] })); };
   const now = of([['header', 'Read docs/x.md first', ['docs/x.md'], []], ['comment', 'then this', [], []]]);
   assert.deepEqual(now.blocks.map(b => [b.kind, b.text, b.refs]), [['header', 'Read docs/x.md first', ['docs/x.md']], ['comment', 'then this', []]]);
-  assert.deepEqual([...now.docs.keys()], ['docs/x.md']);
-  assert.deepEqual(of([[1, 'header', 'Read docs/x.md first', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]).blocks, now.blocks);
+  assert.deepEqual(now.docs, ['docs/x.md']);
+  assert.deepEqual(of([[1, 'header', 'Read docs/x.md first', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]), now);
   c.close();
 });
 
