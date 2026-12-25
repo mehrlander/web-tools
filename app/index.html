@@ -2045,7 +2045,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           </div>
         </div>
       </template>
-      <template x-if="docsSeen">
+      <template x-if="docsListSeen">
         <div x-show="!docsTab" class="flex-1 min-h-0 px-4 pt-2 pb-3 lg:px-6 lg:pb-6" data-docs-held>
           <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
         </div>
@@ -2595,6 +2595,20 @@ const fragmentFor = query => {
   return body && '#' + body;
 };
 
+// Whether an address names an app this browser last saw flagged as a full app. The
+// flag comes from the estate crawl, which a cold ?app= link waits for; a stale
+// answer costs one frame of hidden chrome.
+const FULL_APPS = 'wt:fullApps';
+const namesFullApp = ({ app, appRepo, appPath }) => {
+  const at = app && window.RepoAddress?.parse(app);
+  const key = app ? (at ? at.repo + ':' + at.path : app.split('@')[0]) : appRepo && appPath ? appRepo + ':' + appPath : '';
+  try { return !!key && JSON.parse(localStorage.getItem(FULL_APPS) || '[]').includes(key); } catch { return false; }
+};
+// A field the reader types in, whose keys and paste are its own.
+const isEditable = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '') || !!el.isContentEditable);
+// A Phosphor icon by its class, whether a manifest wrote the ph- or not.
+const phIcon = name => name.startsWith('ph-') ? name : 'ph-' + name;
+
 // A page of a repository drawn by toss-render, which reads it with the saved token.
 const tossAddress = ({ repo, ref, path }, query = '') =>
   '../pages/toss-render.html#gh=' + repo + (ref ? '@' + ref : '') + ':' + path + (query ? '?' + query.replace(/^\?/, '') : '');
@@ -2898,7 +2912,7 @@ function app(){ searchViewRedirect(); return {
   // grouping (the Docs list's, in kits/list-facets.js's form: folder,
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
-  docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS, docsLead: DOCS_LEAD,
+  docsSeen: false, docsListSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS, docsLead: DOCS_LEAD,
   docsSectionTab(k){ return window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' }; },
   docsDefaultSeen: false, docsDefaultItem: '',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', ''),
@@ -3176,7 +3190,7 @@ function app(){ searchViewRedirect(); return {
     // A view this browser has resolved before is seated at once too
     // (seatAppView), so its frame starts loading beside the boot's reads
     // rather than after them.
-    if (url && url.view === 'app') { this.view = 'app'; this.fullAppPending = this.fullAppHinted(url); this.seatAppView(url); }
+    if (url && url.view === 'app') { this.view = 'app'; this.fullAppPending = namesFullApp(url); this.seatAppView(url); }
     try {
       if (url && url.window) this.branchWindow = url.window;
       await this.ensureBrowser(url?.repo, url?.ref);
@@ -4933,10 +4947,10 @@ function app(){ searchViewRedirect(); return {
     const s = Alpine.store('browser');
     const r = repo || s.repo;
     const item = (this.estateRepos || []).find(x => x.repo === r);
-    if (item?.icon) return item.icon.startsWith('ph-') ? item.icon : 'ph-' + item.icon;
+    if (item?.icon) return phIcon(item.icon);
     const cfg = s.config || this.estateConfigs?.[r];
     const icon = cfg?.icon;
-    if (icon) return icon.startsWith('ph-') ? icon : 'ph-' + icon;
+    if (icon) return phIcon(icon);
     if (this.satelliteParent(r)) return 'ph-planet';
     return 'ph-folder-simple';
   },
@@ -6795,6 +6809,7 @@ function app(){ searchViewRedirect(); return {
     const item = opts.item || (doc ? 'doc:' + doc : '');
     if (item) this.docsCall = item;
     if (opts.group !== undefined) this.setListGroup('docs', opts.group);
+    if (!this.docsTab) this.docsListSeen = true;   // read when it is opened, not behind another tab
     this.docsSeen = true; this.view = 'docs'; this.syncUrl();
     if (item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: item } }));
   },
@@ -7606,8 +7621,7 @@ function app(){ searchViewRedirect(); return {
   wireAppDrop(){
     const worthy = (dt) => !!dt && Array.from(dt.types || [])
       .some(t => t === 'Files' || /^text\//.test(t) || t === 'application/json');
-    const editable = (t) => !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable);
-    const mine = (e) => worthy(e.dataTransfer) && !editable(e.target);
+    const mine = (e) => worthy(e.dataTransfer) && !isEditable(e.target);
     window.addEventListener('dragenter', (e) => {
       if (!mine(e)) return;
       e.preventDefault();
@@ -7865,7 +7879,7 @@ function app(){ searchViewRedirect(); return {
   dropClaimed(e){
     const t = e.target;
     if (!t?.closest) return false;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)
+    if (isEditable(t))
       return !Array.from(e.dataTransfer?.types || []).includes('Files');
     const zone = t.closest('[data-own-drop]');
     return !!zone && this.dropTakes(zone.getAttribute?.('data-own-drop'), e.dataTransfer);
@@ -8151,13 +8165,11 @@ function app(){ searchViewRedirect(); return {
     window.addEventListener('paste', async (e) => {
       const cd = e.clipboardData;
       if (!cd || !window.StageIntake) return;
-      const t = e.target;
-      const editable = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable);
       const onStage = this.view === 'stage';
       // A FIELD KEEPS ITS PASTE. Nothing is preventDefault'ed on this path, so
       // the field pastes natively; what it cannot hold goes to the bar when
       // the bar is on screen to receive it.
-      if (editable) {
+      if (isEditable(e.target)) {
         if (onStage) await window.StageIntake.takePaste(cd, { editable: true });
         return;
       }
@@ -8380,8 +8392,7 @@ function app(){ searchViewRedirect(); return {
       // query opens with one.
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
       if (e.key.length !== 1 || e.key === ' ') return;
-      const t = e.target;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)) return;
+      if (isEditable(e.target)) return;
       // A deck or a modal is a screen of its own, and pulling focus to a box
       // behind it would type into something the reader cannot see. Those are
       // the app's two overlays that own the screen; the fab's drawer is
@@ -8689,28 +8700,12 @@ function app(){ searchViewRedirect(); return {
     const v = this.view === 'app' && this.appView;
     return !!v && this.isFullApp(v.repo, v.path);
   },
-  // WHICH APP LINKS NAME A FULL APP, REMEMBERED. The flag comes from the
-  // estate crawl, which a cold `?app=` link must wait for, so this browser
-  // keeps the slugs and keys of the full apps it last saw and the boot reads
-  // them before any request. A stale hint costs one frame of hidden chrome,
-  // corrected when the route resolves.
-  // Read from the address as the component is created, not in init(), whose
-  // first awaits come after Alpine's first render.
-  fullAppPending: (() => {
-    try {
-      const p = new URLSearchParams(location.search);
-      const names = JSON.parse(localStorage.getItem('wt:fullApps') || '[]');
-      const app = p.get('app') || '';
-      const addr = app && window.RepoAddress && window.RepoAddress.parse(app);
-      const key = app ? (addr ? addr.repo + ':' + addr.path : app.slice(0, (app + '@').indexOf('@')))
-        : (p.get('appRepo') && p.get('appPath') ? p.get('appRepo') + ':' + p.get('appPath') : '');
-      return !!key && Array.isArray(names) && names.includes(key);
-    } catch { return false; }
-  })(),
-  FULL_APP_HINT: 'wt:fullApps',
+  // Read as the component is created, not in init(), whose first awaits come after
+  // Alpine's first render.
+  fullAppPending: namesFullApp(Object.fromEntries(new URLSearchParams(location.search))),
   saveFullAppHint(views){
-    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path].concat(v.slug ? [v.slug] : []));
-    try { localStorage.setItem(this.FULL_APP_HINT, JSON.stringify(names)); } catch {}
+    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path, ...(v.slug ? [v.slug] : [])]);
+    try { localStorage.setItem(FULL_APPS, JSON.stringify(names)); } catch {}
   },
   // WHERE AN APP LINK POINTS, REMEMBERED. A slug resolves only after the
   // estate crawl, and every app link routes only after ensureBrowser, so the
@@ -8733,16 +8728,6 @@ function app(){ searchViewRedirect(); return {
     if (!v) return;
     if (!v.query) v.query = this.subjectParamsFor(url);
     this.appView = v;
-  },
-  fullAppHinted(url){
-    let names = [];
-    try { names = JSON.parse(localStorage.getItem(this.FULL_APP_HINT) || '[]'); } catch {}
-    if (!Array.isArray(names) || !names.length) return false;
-    if (url.app) {
-      const addr = window.RepoAddress && window.RepoAddress.parse(url.app);
-      return names.includes(addr ? addr.repo + ':' + addr.path : url.app.slice(0, (url.app + '@').indexOf('@')));
-    }
-    return !!(url.appRepo && url.appPath) && names.includes(url.appRepo + ':' + url.appPath);
   },
   // AN APP VIEW'S OWN ROUTE, BACK OUT. The address going in already works: the
   // fragment rides to the page as its ?query (subjectParamsFor). Coming back

@@ -170,3 +170,15 @@ test('a component in <main> is mounted on the first visit to its view, not at th
   assert.deepEqual([...doc.querySelectorAll('main [x-data]')].map((el) => el.getAttribute('x-data')), [],
     'put it in <template x-if="...Seen">: it runs and draws on every start otherwise');
 });
+
+test('a Context tab opened by its address leaves the Documents list unread until it is opened', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  for (const tab of ['glossary', 'sources', 'default']) {
+    shell.goDocs(tab);
+    assert.deepEqual([shell.docsSeen, shell.docsListSeen], [true, false], tab);
+  }
+  shell.goDocs();
+  assert.equal(shell.docsListSeen, false, 'the header button keeps the tab in view');
+  shell.goDocs('list');
+  assert.equal(shell.docsListSeen, true);
+});
