@@ -39,7 +39,7 @@ node/build/diagram-shots.mjs,,node/build,185,npm:diagram-shots,,yes,yes,yes
 node/build/doc-versions.mjs,,node/build,106,npm:doc-versions,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
-node/build/dropped-reads.mjs,,node/build,136,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,yes,no,yes
+node/build/dropped-reads.mjs,"finds each catch in lib/, app/ and pages/ that drops a failed read, from the syntax tree, and lowers docs/dropped-reads.csv to what is left; imported by its test",node/build,136,npm:dropped-reads,node/build/commit-rules.mjs;node/test/,yes,no,yes
 node/build/floor-anatomy.mjs,,node/build,102,npm:floor-anatomy,node/build/commit-rules.mjs;node/build/view-models.mjs;node/test/,yes,no,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,116,imported,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,230,npm:graphql-schema,node/test/,yes,no,no

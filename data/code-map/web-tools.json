@@ -778,7 +778,7 @@
    "layer": "component",
    "family": "alpineComponents/branch-brief",
    "lines": 2225,
-   "bytes": 139733,
+   "bytes": 139786,
    "tests": 15,
    "bundle": {
     "app": {
@@ -2690,8 +2690,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4130,
-   "bytes": 256225,
+   "lines": 4132,
+   "bytes": 256350,
    "tests": 20,
    "bundle": {
     "app": {
@@ -5788,16 +5788,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 502,
-   "bytes": 29282,
+   "bytes": 29296,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 16927,
-     "gz": 5195
+     "raw": 16941,
+     "gz": 5205
     },
     "lib": {
-     "raw": 16927,
-     "gz": 5195
+     "raw": 16941,
+     "gz": 5205
     }
    }
   },

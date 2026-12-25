@@ -35,7 +35,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, readerSees, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
@@ -299,6 +299,7 @@ test('a part that did not read is named, and read again on the next visit', asyn
     FakeGH.prototype.req = async function (p) { if (/^pulls/.test(p)) throw refused; return req.call(this, p); };
     assert.match(await visit(), /^Could not be read: (?=.*pull requests)(?=.*content\.csv)/);
     assert.equal(data.error, '', 'the rest of the page stands');
+    assert.doesNotMatch(readerSees(window.document.body), /no pull request describes it/);
   } finally { Object.assign(FakeGH.prototype, { get, req }); }
   window.BranchBrief.forget(); data.forgetRegistry();
   await mount('feat/a');

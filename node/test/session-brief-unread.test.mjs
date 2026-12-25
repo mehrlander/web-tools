@@ -123,6 +123,10 @@ test('a file whose branch did not read is not called unchanged', async () => {
   await until(() => d.diffsState === 'read' && note() && !/Reading/.test(note()), 'the note');
   assert.match(note(), /could not be read/);
   assert.doesNotMatch(note(), /not in its branch/);
+  refuse = () => false;
+  window.BranchBrief.forget();
+  d.show('files');
+  await until(() => d.diffsState === 'read' && d._diffs?.has('widget/lib/a.js'), 'the change, on the next visit');
 });
 
 test('a refused record is said as refused, without a walk of the store', async () => {
