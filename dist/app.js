@@ -55790,14 +55790,15 @@ function registerMapTests() {\n\
  \n\
           const [raw, rawAuthored, vocab] = await Promise.all([gh.get(TESTS_MANIFEST).then(r => r.text), gh.get(TESTS_AUTHORED).then(r => r.text),\n\
             gh.get(PROPS_VOCAB).then(r => window.Csv.rows(r.text)).catch(() => [])]);\n\
-          const purpose = new Map(window.Csv.rows(rawAuthored).map(a => [a.path, a]));\n\
+          const derived = new Map(window.Csv.rows(raw).map(t => [t.path, t]));\n\
  \n\
  \n\
 \n\
-          const parsed = { tests: window.Csv.rows(raw).map(t => ({\n\
+\n\
+ \n\
+ \n\
+          const parsed = { tests: window.Csv.rows(rawAuthored).map(a => ({ test_count: '', method: '', runner: '', ...derived.get(a.path), ...a })).map(t => ({\n\
             ...t,\n\
-            kind: purpose.get(t.path)?.kind || '',\n\
-            protects: purpose.get(t.path)?.protects || '',\n\
             test_count: t.test_count === '' ? null : +t.test_count,\n\
             boot_smoke: t.test_count === '' ? null : window.Csv.list(t.boot_smoke).map(Number),\n\
             test_names: t.test_count === '' ? null : window.Csv.list(t.test_names),\n\

@@ -112,18 +112,20 @@ export function direct(command, root = repoRoot) {
 export const mainOnly = (rule) => rule.written === 'main';
 
 // Main-only files this commit changes. A merge is compared with the side it
-// takes in. A file with authored columns (edit=in-place in .gitattributes) is a
-// branch's to change.
+// takes in: MERGE_HEAD, or, in the pre-merge-commit hook, which runs before git
+// writes that, the GITHEAD_<commit> variable git sets. A file with authored
+// columns (edit=in-place in .gitattributes) is a branch's to change.
 function strays(rules) {
   if (!rules.length) return [];
-  const from = git('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0 ? 'MERGE_HEAD' : 'HEAD';
+  const from = git('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0 ? 'MERGE_HEAD'
+    : Object.keys(process.env).map(k => (k.match(/^GITHEAD_([0-9a-f]{40,64})$/) || [])[1]).find(Boolean) || 'HEAD';
   const names = (r) => r.stdout.split('\0').filter(Boolean);
   const changed = names(git('diff', '--cached', '--name-only', '-z', from, '--', ...rules.flatMap(r => r.outputs)));
   if (!changed.length) return [];
   const edit = names(git('check-attr', '-z', 'edit', '--', ...changed));
   const files = changed.filter((_, i) => edit[i * 3 + 2] === 'regenerated');
-  return files.length ? [`${files.join(', ')}: written on main only, and a second copy here will conflict with it. `
-    + `Unless this branch needs a new column in it, put the first back: git restore --source=${from} --staged --worktree -- ${files.join(' ')}`] : [];
+  return files.length ? [`${files.join(', ')}: written on main only, and a copy of this branch's own will conflict with main's. `
+    + `Unless this branch needs a new column there, put main's back: git restore --source=${from} --staged --worktree -- ${files.join(' ')}`] : [];
 }
 
 // A missing output is reported rather than skipped: `git add X || true` cannot
