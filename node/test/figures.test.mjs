@@ -1,6 +1,6 @@
 // docs/figures.csv: the figures the Web Tools app draws, one row each
 // (inquiry diagram-kit-o08dnw, question 3, option A). The gate holds each row
-// to the code it names: the file exists and still contains the function, so a
+// to the code it names: the file exists and still defines the function, so a
 // renamed or deleted figure fails here rather than leaving a stale row. The
 // completeness check (question 3, option C) runs the other way: every
 // function, getter or method under lib/ whose name ends in Svg has a row
@@ -22,12 +22,15 @@ import { parseCsv } from '../build/registries-load.mjs';
 
 const ROWS = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'figures.csv'), 'utf8'));
 
-test('every figure row names a file that holds its function', () => {
+// A definition of `name`: a function, a variable, a getter, a method, or a property holding a function.
+const defines = (src, name) => new RegExp(String.raw`\b(?:function|const|let|get)\s+${name}\b|(?:^|[\s,{])${name}\s*\([^\n]*\)\s*\{|\b${name}\s*[:=]\s*(?:async\s*)?(?:function|\(|\w+\s*=>)`, 'm').test(src);
+
+test('every figure row names a file that defines its function', () => {
   assert.ok(ROWS.length >= 20, 'figures.csv parsed short: ' + ROWS.length);
   for (const r of ROWS) {
     const file = path.join(repoRoot, r.file);
     assert.ok(existsSync(file), `${r.id}: ${r.file} does not exist`);
-    assert.ok(readFileSync(file, 'utf8').includes(r.function), `${r.id}: ${r.function} is not in ${r.file}`);
+    assert.ok(defines(readFileSync(file, 'utf8'), r.function.split('.').at(-1)), `${r.id}: ${r.file} does not define ${r.function}`);
   }
 });
 
@@ -35,7 +38,7 @@ test('every figure row names a file that holds its function', () => {
 test('every figure row gives an address and what its marks stand for', () => {
   for (const r of ROWS) {
     assert.match(r.view, /^(\?(view|file)=|pages\/[\w-]+\.html#)/, `${r.id}: view is an address of the app or of a page`);
-    assert.ok(r.gloss.trim().endsWith('.'), `${r.id}: gloss is one sentence`);
+    assert.ok(r.gloss.trim().endsWith('.'), `${r.id}: gloss ends in a period`);
   }
 });
 
@@ -97,11 +100,12 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
     for (const m of src.matchAll(/\b(?:opener|treeOpener)\('([a-z0-9-]+)'/g)) if (ids.has(m[1])) tagged.add(m[1]);
     if (!src.includes('data-diagram')) continue;
     // A literal value, in markup or in a setAttribute call.
-    for (const m of src.matchAll(/(?<!:)data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
+    for (const m of src.matchAll(/(?<![:[])data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
       if (ids.has(m[1])) tagged.add(m[1]); else unknown.push(f + ': ' + m[1]);
     }
-    // A value chosen in code: the id, quoted, in a file that sets the attribute.
-    for (const id of ids) if (src.includes(`'${id}'`)) tagged.add(id);
+    // A value chosen in code: the id, quoted, on the line that sets the attribute.
+    const setting = src.split('\n').filter(l => /(?<!\[)data-diagram\b/.test(l)).join('\n');
+    for (const id of ids) if (setting.includes(`'${id}'`)) tagged.add(id);
   }
   assert.deepEqual(unknown, [], 'data-diagram names an id docs/figures.csv does not hold; docs/diagrams.md says how a diagram is registered and drawn');
   const untagged = ROWS.filter(r => r.drawn === 'yes' && !tagged.has(r.id)).map(r => r.id);

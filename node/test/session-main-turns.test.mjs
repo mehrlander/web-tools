@@ -118,6 +118,7 @@ test('the card never keeps a turn the deck folds', () => {
               { at: at(7), text: 'closing' }],
     calls: [{ at: at(2), name: 'Read', ok: true }, { at: at(4), name: 'Bash', ok: true }],
   }];
+  assert.ok(cardKeeps(recs[1]).includes(S.head(long(900), S.TURN_HEAD).text), 'the card keeps the answer, so there is something to compare');
   for (const r of recs) {
     const deck = new Set(asHeads(deckExpanded(r)));
     for (const kept of cardKeeps(r)) assert.ok(deck.has(kept), 'not in the deck: ' + kept);
@@ -448,6 +449,10 @@ test('the row carries the turns, and the version moved for them', () => {
     started: at(0), ended: at(5), opening_ask: 'do the thing', repos: [],
   }, 'sha');
   assert.deepEqual(row.turns, [], 'one exchange: the ask and the reply, both already on the row');
+  const two = { ...TYPICAL, prompts: [...TYPICAL.prompts, { at: at(6), text: 'and again' }],
+    replies: [...TYPICAL.replies, { at: at(7), text: 'closing' }] };
+  assert.deepEqual(S.summarize({ ...two, session_id: 'abc12345-x', repos: [] }, 'sha').turns.map(([k]) => k), ['a', 'u'],
+    'two exchanges: the first answer and the second ask');
   assert.ok(!('turnsCut' in row), 'and no cut field beside it: there is no cap left to report');
-  assert.ok(row.v >= 6, 'a row built before `turns` existed must be refetched, and v is the only signal');
+  assert.equal(row.v, S.ROW_V, 'a row built before `turns` existed must be refetched, and v is the only signal');
 });

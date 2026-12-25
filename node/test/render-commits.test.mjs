@@ -30,10 +30,15 @@ test('a path filter returns that file\'s last commit', () => {
 });
 
 test('one commit carries its files and stats', () => {
-  const c = JSON.parse(R(API + '/' + head).body);
-  assert.equal(c.sha, head);
-  assert.ok(Array.isArray(c.files) && Array.isArray(c.parents));
+  const git = (...a) => spawnSync('git', ['-C', repoRoot, ...a], { encoding: 'utf8' }).stdout;
+  // Not a merge, whose files git names differently in each of its formats.
+  const sha = git('rev-list', '--no-merges', '-n', '1', 'HEAD').trim();
+  const c = JSON.parse(R(API + '/' + sha).body);
+  assert.equal(c.sha, sha);
+  assert.deepEqual(c.files.map(f => f.filename), git('show', '--name-only', '-z', '--format=', sha).split('\0').filter(Boolean));
+  assert.deepEqual(c.parents.map(p => p.sha), git('log', '-1', '--format=%P', sha).split(/\s+/).filter(Boolean));
   assert.equal(c.stats.total, c.stats.additions + c.stats.deletions);
+  assert.equal(c.stats.additions, c.files.reduce((n, f) => n + f.additions, 0));
 });
 
 test('an absent commit is a 404, not a pass-through', () => {

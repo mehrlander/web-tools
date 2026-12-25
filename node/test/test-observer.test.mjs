@@ -1,8 +1,9 @@
 // Exercise the optional preload with isolated processes and real filesystem work.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import * as nodeModule from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
@@ -26,6 +27,13 @@ function run(f, body, options = {}) {
   delete env.NODE_TEST_CONTEXT;
   const args = [...(options.before || []), '--require', observer, ...(options.testRunner ? ['--test', '--test-concurrency=1'] : []), file];
   return spawnSync(process.execPath, args, { cwd: f.root, env, encoding: 'utf8', timeout: 45000, windowsHide: true });
+}
+
+// Whether the row holds module lookups, which it must where Node has the hooks.
+function lookups(row) {
+  if (typeof nodeModule.registerHooks !== 'function') return false;
+  assert.ok(!row.opaque.includes('module-resolution-unavailable'), 'Node has registerHooks, so the observer uses it');
+  return true;
 }
 
 function rows(f) {
@@ -139,7 +147,7 @@ test('module resolution observes an imported repository module when hooks are av
   const r = run(f, `import { answer } from './dependency.mjs'; if (answer !== 42) throw new Error('wrong import');`);
   assert.equal(r.status, 0, r.stderr);
   const row = rows(f)[0];
-  if (!row.opaque.includes('module-resolution-unavailable')) assert.ok(row.files.includes('dependency.mjs'));
+  if (lookups(row)) assert.ok(row.files.includes('dependency.mjs'));
 });
 
 test('missing CommonJS dependencies retain guarded lookup evidence without blanket opacity', t => {
@@ -150,7 +158,7 @@ test('missing CommonJS dependencies retain guarded lookup evidence without blank
   const r = run(f, "import value from 'optional-host'; if (value !== 42) throw new Error('wrong export');");
   assert.equal(r.status, 0, r.stderr);
   const row = rows(f)[0];
-  if (!row.opaque.includes('module-resolution-unavailable')) {
+  if (lookups(row)) {
     assert.deepEqual(row.module_misses, [{ specifier: 'absent-optional-canvas', parent: 'node_modules/optional-host/index.cjs' }]);
     assert.equal(row.opaque.includes('module-resolution-failed'), false);
   }
@@ -164,7 +172,7 @@ test('failed dependency ESM imports and project CommonJS lookups remain opaque',
   const r = run(f, "import value from 'esm-host'; import { createRequire } from 'node:module'; try { createRequire(import.meta.url)('absent-project-peer'); } catch {} if (value !== 42) throw new Error('wrong export');");
   assert.equal(r.status, 0, r.stderr);
   const row = rows(f)[0];
-  if (!row.opaque.includes('module-resolution-unavailable')) {
+  if (lookups(row)) {
     assert.ok(row.opaque.includes('module-resolution-failed'));
     assert.equal(row.module_misses, undefined);
   }
@@ -175,7 +183,7 @@ test('failed optional module resolution cannot look like complete empty reach', 
   const r = run(f, `try { await import('./optional-module.mjs'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }`);
   assert.equal(r.status, 0, r.stderr);
   const row = rows(f)[0];
-  if (!row.opaque.includes('module-resolution-unavailable')) {
+  if (lookups(row)) {
     assert.ok(row.opaque.includes('module-resolution-failed'));
     assert.ok(row.missing.includes('optional-module.mjs'));
   }
@@ -249,6 +257,7 @@ test('observer is inactive without an absolute destination or outside a test wor
     assert.equal(r.status, 0, r.stderr);
   }
   assert.deepEqual(rows(f), []);
+  assert.ok(!existsSync(path.join(f.root, 'relative-output')), 'nothing is written at a relative destination');
 });
 
 test('observation destination failures preserve the test exit status', t => {

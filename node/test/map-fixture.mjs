@@ -9,7 +9,7 @@
 // #map component (null where the page has none), `asked` records every GH read,
 // and setting `docReads` serves state/doc-reads.json from then on.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tick, repoRoot } from './bootstrap.mjs';
 import { loadMap, mapScope } from './map-source.mjs';
@@ -32,44 +32,13 @@ export async function mountMap(window, Alpine) {
       { kind: 'script', path: 'python/sunset-scan.py', title: 'sunset-scan.py', role: 'sunset markers', use: 'on-demand' },
     ],
   };
-  // The Showing and Docs tabs read the real docs/routes.json and docs/docs.csv,
-  // so the stub serves by path: the set gets the fixture above, the other two
-  // tabs get the committed manifests (routes-manifest.test.mjs and
-  // docs-registry.test.mjs are what hold those files to their own shapes).
-  const routesJson = readFileSync(path.join(repoRoot, 'docs', 'routes.json'), 'utf8');
-  // The Showing tab assembles one object from four files, so all four are
-  // served; a stub that answered only routes.json would leave the tables empty
-  // and every row assertion below would pass on nothing.
-  const routesModesCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-modes.csv'), 'utf8');
-  const routesRoutesCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-routes.csv'), 'utf8');
-  const routesKindsCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-kinds.csv'), 'utf8');
-  const mechanismsCsv = readFileSync(path.join(repoRoot, 'docs', 'showing-mechanisms.csv'), 'utf8');
-  const routesPasteCsv = readFileSync(path.join(repoRoot, 'docs', 'routes-paste.csv'), 'utf8');
-  const fabSignalsCsv = readFileSync(path.join(repoRoot, 'docs', 'fab-signals.csv'), 'utf8');
-  const docsCsv = readFileSync(path.join(repoRoot, 'docs', 'docs.csv'), 'utf8');
-  const aimsJson = readFileSync(path.join(repoRoot, 'docs', 'aims.json'), 'utf8');
-  const aimsGoalsCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-goals.csv'), 'utf8');
-  const aimsInitiativesCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-initiatives.csv'), 'utf8');
-  const aimsReadingCsv = readFileSync(path.join(repoRoot, 'docs', 'aims-reading.csv'), 'utf8');
-  const surfDoc = readFileSync(path.join(repoRoot, 'docs', 'CONVERSATION.md'), 'utf8');
-  // The Overview and every Sources panel read the real sentences.
-  const mapTabsCsv = readFileSync(path.join(repoRoot, 'docs', 'map-tabs.csv'), 'utf8');
-  const propsRegCsv = readFileSync(path.join(repoRoot, 'docs', 'registries.csv'), 'utf8');
-  const propsDeclCsv = readFileSync(path.join(repoRoot, 'docs', 'properties.csv'), 'utf8');
-  const propsVocabCsv = readFileSync(path.join(repoRoot, 'docs', 'vocabularies.csv'), 'utf8');
-  const skillsCsv = readFileSync(path.join(repoRoot, 'skills', 'manifest.csv'), 'utf8');
-  const textFieldsCsv = readFileSync(path.join(repoRoot, 'docs', 'text-fields.csv'), 'utf8');
-  const testsCsv = readFileSync(path.join(repoRoot, 'docs', 'tests.csv'), 'utf8');
-  const testsAuthoredCsv = readFileSync(path.join(repoRoot, 'docs', 'tests-authored.csv'), 'utf8');
-  const kitsCsv = readFileSync(path.join(repoRoot, 'docs', 'kits.csv'), 'utf8');
-  const ctxCsv = readFileSync(path.join(repoRoot, 'docs', 'context-sources.csv'), 'utf8');
-  const ctxTopicsCsv = readFileSync(path.join(repoRoot, 'docs', 'context-topics.csv'), 'utf8');
-  const ctxLinksCsv = readFileSync(path.join(repoRoot, 'docs', 'context-links.csv'), 'utf8');
-  const ctxHooksJson = readFileSync(path.join(repoRoot, 'skills', 'hooks', 'hooks.json'), 'utf8');
-  const explainCsv = readFileSync(path.join(repoRoot, 'data', 'checks-reading', 'explanations.csv'), 'utf8');
-  // The Events view's three files, read from the working tree like the rest.
-  const automationFiles = Object.fromEntries(['docs/harness.csv', 'docs/commit-rules.csv', 'docs/hook-events.csv']
-    .map(p => [p, readFileSync(path.join(repoRoot, p), 'utf8')]));
+  // Every other registry is the committed file, read from the working tree by
+  // the path the view asks for. A path the tree does not hold is a 404.
+  const read = p => readFileSync(path.join(repoRoot, p), 'utf8');
+  const [explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv] = [
+    'data/checks-reading/explanations.csv', 'docs/aims.json', 'docs/aims-goals.csv', 'docs/aims-initiatives.csv',
+    'docs/aims-reading.csv', 'docs/CONVERSATION.md', 'docs/map-tabs.csv'].map(read);
+  const automationFiles = Object.fromEntries(['docs/harness.csv', 'docs/commit-rules.csv', 'docs/hook-events.csv'].map(p => [p, read(p)]));
   // The private registry's sessions cache, trimmed to the rollup the Docs tab
   // reads. Paths are repo-qualified there and hub-relative in the registry, which
   // is the join the readership column has to get right.
@@ -90,42 +59,11 @@ export async function mountMap(window, Alpine) {
     constructor(opts) { this.opts = opts; }
     async get(p) {
       asked.push({ ref: this.opts.ref, path: p });
-      if (p === 'docs/routes.json') return { text: routesJson };
-      if (p === 'docs/routes-modes.csv') return { text: routesModesCsv };
-      if (p === 'docs/routes-routes.csv') return { text: routesRoutesCsv };
-      if (p === 'docs/routes-kinds.csv') return { text: routesKindsCsv };
-      if (p === 'docs/showing-mechanisms.csv') return { text: mechanismsCsv };
-      if (p === 'docs/routes-paste.csv') return { text: routesPasteCsv };
-      if (p === 'docs/fab-signals.csv') return { text: fabSignalsCsv };
-      if (p === 'docs/favicons/fab/frisbee.svg') return { text: '<svg fill="currentColor"></svg>' };
-      if (p === 'docs/docs.csv') return { text: docsCsv };
-      if (p === 'docs/aims.json') return { text: aimsJson };
-      if (p === 'docs/aims-goals.csv') return { text: aimsGoalsCsv };
-      if (p === 'docs/aims-initiatives.csv') return { text: aimsInitiativesCsv };
-      if (p === 'docs/aims-reading.csv') return { text: aimsReadingCsv };
-      if (p === 'docs/CONVERSATION.md') return { text: surfDoc };
-      if (p === 'docs/map-tabs.csv') return { text: mapTabsCsv };
-      if (p === 'docs/registries.csv') return { text: propsRegCsv };
-      if (p === 'docs/properties.csv') return { text: propsDeclCsv };
-      if (p === 'docs/vocabularies.csv') return { text: propsVocabCsv };
-      if (p === 'skills/manifest.csv') return { text: skillsCsv };
-      if (p === 'skills/peeves/peeves.csv') return { text: readFileSync(path.join(repoRoot, p), 'utf8') };
-      if (p === 'docs/text-fields.csv') return { text: textFieldsCsv };
-      if (p === 'docs/tests.csv') return { text: testsCsv };
-      if (p === 'docs/tests-authored.csv') return { text: testsAuthoredCsv };
-      if (p === 'docs/kits.csv') return { text: kitsCsv };
-      if (p === 'docs/context-sources.csv') return { text: ctxCsv };
-      if (p === 'docs/context-topics.csv') return { text: ctxTopicsCsv };
-      if (p === 'docs/context-links.csv') return { text: ctxLinksCsv };
-      if (p === 'skills/hooks/hooks.json') return { text: ctxHooksJson };
-      if (Object.hasOwn(automationFiles, p)) return { text: automationFiles[p] };
-      if (p === 'data/checks-reading/explanations.csv') return { text: explainCsv };
+      if (p === 'docs/portable.csv') return { text: toCsv(manifest.items) };
       if (p === 'state/sessions.json') return { text: JSON.stringify(sessions) };
-      if (p === 'state/doc-reads.json') {
-        if (fixture.docReads) return { text: JSON.stringify(fixture.docReads) };
-        throw Object.assign(new Error('404'), { status: 404 });
-      }
-      return { text: toCsv(manifest.items) };
+      if (p === 'state/doc-reads.json' && fixture.docReads) return { text: JSON.stringify(fixture.docReads) };
+      if (existsSync(path.join(repoRoot, p))) return { text: read(p) };
+      throw Object.assign(new Error('404'), { status: 404 });
     }
   };
   // No window.__app in the test, so hasToken() is falsy and the token-gated

@@ -14,8 +14,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-import { loadMap, mapScope } from './map-source.mjs';
+import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const BRANCH = 'claude/some-branch';
 
@@ -23,10 +23,6 @@ const { window } = makeWindow({
   html: '<!doctype html><html><body><div id="map" x-data="map()"></div></body></html>',
   url: `https://localhost/app/index.html?use=${encodeURIComponent(BRANCH)}&view=map`,
 });
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 
 // Record every (repo, ref, path) the view asks for, and answer from disk so the
 // component gets real manifests regardless of the ref it names.
@@ -43,11 +39,7 @@ window.GH = class {
 
 // The registries are CSV now, so the parse kit has to be in the window the same
 // way the pre-build puts it there.
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-loadMap(window);
-Alpine.start();
-await tick(3);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
 await data.loadRoutes();
