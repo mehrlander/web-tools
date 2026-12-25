@@ -10658,6 +10658,8 @@
 "repository leaves unresolved; the same segment again lets it go."
 ],[],[]],
 
+["comment","read now: the control tapped may be gone by then, and with it the way to the root",[],[]],
+
 ["comment","Program and Most linked are lists of records. The others split the linked items into groups.",[],[]],
 
 ["comment",[
@@ -10678,6 +10680,8 @@
 "The reader may have tapped far down the list, so bring the item's name",
 "into view. Look the root up first: the redraw can remove the tapped row."
 ],[],[]],
+
+["comment","missing targets have a list of their own",[],[]],
 
 ["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]],
 
@@ -24683,7 +24687,9 @@
 "registry calls that count an order of magnitude, so the picture is",
 "for which areas draw the most correction, not for close comparison.",
 "The list below runs in the same order, so a segment is its row."
-],[],[]]
+],[],[]],
+
+["comment","A row the search hides has no card to go to until the strip is drawn again, on the peeve named here.",[],[]]
 ]],
 ["lib/alpineComponents/map-policy.js",[
 ["header",[
@@ -26013,6 +26019,8 @@
 
 ["comment","Not a count of calls: read by the default skill, and no session loads it.",[],[]],
 
+["comment","A subject picked hides the rest of the rows. The strip is then drawn again, on the skill named here.",[],[]],
+
 ["comment",[
 "The counter counts what the headline counts: the retired skills, last in",
 "the list, are numbered as a set of their own."
@@ -26026,6 +26034,8 @@
 ["comment","A group heading inside a card, in the tab's group-label style.",[],[]],
 
 ["comment","A link to a skill's own card in the Skills tab.",[],[]],
+
+["comment","The card is drawn once, often before the program's own icon is read, so the picture is bound.",[],[]],
 
 ["comment",[
 "── A skill's process ─────────────────────────────────────────────────",
@@ -119238,6 +119248,11 @@
 ],[],[]],
 
 ["comment",[
+"A look can be slow, a whole tab's text on a busy machine. The page then gets",
+"as long as the look took, to draw in, and time alone does not end the wait."
+],[],[]],
+
+["comment",[
 "Taps the newest toast that offers an undo, and waits for the save it makes:",
 "`saves` is the test's own list of them."
 ],[],[]],
@@ -137036,6 +137051,15 @@
 
 ["comment","How many reads of the config cache `act` sends.",[],[]]
 ]],
+["node/test/map-connections.test.mjs",[
+["header","The Map's Connections tab over a small index: its Graph, Links and Gaps, read and tapped as a reader does.",[],[]],
+
+["comment","What an element says, its hidden parts left out, a space between one part and the next.",[],[]],
+
+["comment","The row tapped goes with the list, and what the two share comes into view all the same.",[],[]],
+
+["comment","Its list stands under the screen, so the pick brings it up.",[],[]]
+]],
 ["node/test/map-context.test.mjs",[
 ["header",[
 "The Map view's Context tab (Harness > Context): the source table, the questions",
@@ -137300,6 +137324,8 @@
 
 ["comment","own way: what is waited for is that the tab asks for nothing more.",[],[]],
 
+["comment","A tab that reads what the Map around it does not names a file it read. Model names the document behind its tables, and Peeves the source its table is built from, whose note names the table.",[],[]],
+
 ["comment",[
 "Of a folder's drawings or documents, one stands for all, and a file many",
 "tabs read is tried on two of them: this is slow enough."
@@ -137377,6 +137403,21 @@
 ["comment","Two documents of every type, in two repositories, one of each archived.",[],[]],
 
 ["comment","A scan of the public repository: 300 files in 30 folders, 200 addresses at 40 domains.",[],[]]
+]],
+["node/test/map-overview.test.mjs",[
+["header","The Map's Structure, Contents and Diagrams tabs: what a box, a tile and a picture say, and where each leads.",[],[]],
+
+["comment","What a reader reads of an element, without the names of its icons.",[],[]],
+
+["comment","What the detail of a box says, a line for each of its sections.",[],[]],
+
+["comment","The wide chart writes the same on its boxes.",[],[]],
+
+["comment","An item with a box of its own picks it; one with an address goes there.",[],[]],
+
+["comment","The head of a tab's tiles, a tile under it, and the one the search keeps.",[],[]],
+
+["comment","An address the app could not reach in place is loaded outright.",[],[]]
 ]],
 ["node/test/map-page.mjs",[
 ["header",[
@@ -137484,6 +137525,25 @@
 "are read as committed, so a writer or a question the page cannot draw fails here."
 ],["docs/writers.csv","docs/intents.csv"],[]]
 ]],
+["node/test/map-shows.test.mjs",[
+["header","What a reader sees on each tab of the Map, over small made-up registries whose order, counts and labels are not the committed files': the rows and their order, each count, what a search or a filter leaves, one row's detail and what About says.",[],[]],
+
+["comment","An element's words on one line, a tip that repeats its label once.",[],[]],
+
+["comment","A CSV written with | between its cells.",[],[]],
+
+["comment","An open tab. `reads` waits until each part of the text it is given, split at ' ... ', stands in the page after the part before it.",[],[]],
+
+["comment","What a tap left for the next tick runs before the tab goes.",[],[]],
+
+["comment","The deck on top: its head, then the words of the card it shows.",[],[]],
+
+["comment","The chart holds every peeve, so a tap reaches one the search hides.",[],[]],
+
+["comment","The lanes in the order given, and only a link past the seed one stands between two of them.",[],[]],
+
+["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]]
+]],
 ["node/test/map-skills.test.mjs",[
 ["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],
 
@@ -137495,9 +137555,13 @@
 
 ["comment","A strip still taking its place scrolls, and a scroll closes the panel.",[],[]],
 
+["comment","The squares of the other subjects are dimmed, and their cards still open.",[],[]],
+
 ["comment","A skill's line, from its name to its total, and the names in the order drawn.",[],[]],
 
 ["comment","A cell takes the shade the key above gives its share of the week's sessions.",[],[]],
+
+["comment","The card stands as it was drawn, and the program's own icon takes the stock one's place once read.",[],[]],
 
 ["comment","Held down, Ctrl leaves the link to the browser, which would open it in a tab.",[],[]]
 ]],
@@ -158247,6 +158311,21 @@
 ["comment","The shell's view changes, and the bundle holds no model for this one.",[],[]],
 
 ["comment","Alpine runs timers of its own, so a run cannot tell these.",[],[]]
+]],
+["node/test/view-parts.test.mjs",[
+["header",[
+"window.viewParts (lib/vanilla-bundle.js) on a small component of its own: what a",
+"part's file adds, when its place draws, and what a part that does not load leaves",
+"behind. The Stage, Program and Estate parts tests hold what those views do with it."
+],[],[]],
+
+["comment","One component, with a line that reads the part's `note` from the start.",[],[]],
+
+["comment","Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.",[],[]],
+
+["comment","as a browser does once the event is over",[],[]],
+
+["comment","While the file is on its way the last tap alone counts, and leaving drops it.",[],[]]
 ]],
 ["node/test/view-search-contract.test.mjs",[
 ["header",[

@@ -79,8 +79,8 @@ test('FAB stands when a file of Showing does not read', async () => {
   m.done();
 });
 
-test('a tab names each file it could not read, and why', async () => {
-  const silent = [], tried = {}, shared = new Set();
+test('a tab names the files it reads as its sources, and each one it could not read, and why', async () => {
+  const silent = [], unsourced = [], absent = [], tried = {}, shared = new Set();
   // Overview reads only what the Map itself does, whatever the tab, so those
   // files are tried there and on a tab whose sentence is about them.
   for (const { tab, refs } of [...rows].sort((a, b) => (b.tab === 'overview') - (a.tab === 'overview'))) {
@@ -88,12 +88,17 @@ test('a tab names each file it could not read, and why', async () => {
     const m = await show(tab);
     // own way: what is waited for is that the tab asks for nothing more.
     for (let was = -1; was !== gh.requests.length;) { was = gh.requests.length; await tick(12); }
+    // A tab that reads what the Map around it does not names a file it read. Model names the document behind its tables, and Peeves the source its table is built from, whose note names the table.
+    const sources = m.frame.mapSources.map(s => ({ at: (s.repo || HUB) + ':' + s.path, note: s.note || '' })), isTable = f => /\.(csv|json)$/.test(f);
+    const read = [...new Set(gh.requests.filter(r => r.path.startsWith('contents/')).map(nameOf))];
+    const named = read.some(f => sources.some(s => s.at === f || s.note.includes(path.basename(f)))) || sources.length && !sources.some(s => isTable(s.at));
+    if (read.some(f => !shared.has(f)) && !named) unsourced.push(tab + ': ' + read);
+    absent.push(...sources.filter(s => s.at.startsWith(HUB + ':') && !files[s.at]).map(s => tab + ': ' + s.at));
     m.done();
     // Of a folder's drawings or documents, one stands for all, and a file many
     // tabs read is tried on two of them: this is slow enough.
     const kinds = new Set(), alike = f => /\.(csv|json|jsonl)$/.test(f) ? f : f.replace(/[^/]*(?=\.\w+$)/, '');
-    const reads = [...new Set(gh.requests.filter(r => r.path.startsWith('contents/')).map(nameOf))]
-      .filter(f => (!shared.has(f) || refs.includes(f.split(':')[1])) && !kinds.has(alike(f)) && kinds.add(alike(f)) && (tried[f] = (tried[f] || 0) + 1) < 3);
+    const reads = read.filter(f => (!shared.has(f) || refs.includes(f.split(':')[1])) && !kinds.has(alike(f)) && kinds.add(alike(f)) && (tried[f] = (tried[f] || 0) + 1) < 3);
     if (tab === 'overview') reads.forEach(f => shared.add(f));
     for (failing of reads) {
       const f = await show(tab);
@@ -104,5 +109,6 @@ test('a tab names each file it could not read, and why', async () => {
       f.done();
     }
   }
+  assert.deepEqual([unsourced, absent], [[], []], 'a tab that names none of its files, and a source that is not there');
   assert.deepEqual(silent, []);
 });
