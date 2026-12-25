@@ -60864,7 +60864,7 @@ function registerMapWatch() {\n\
             </div>\n\
           </section>\n\
 \n\
-          <section x-show=\"mapTab==='public'\">\n\
+          <section x-show=\"mapTab==='public'\" data-at=\"public-files\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\">\n\
                     <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
                     <input type=\"search\" class=\"grow\" placeholder=\"Files by path or marked text\" data-find-input x-model=\"watchQ\" data-find-noun=\"file\" :data-find-count=\"watchFiles.length\">\n\
@@ -60951,7 +60951,7 @@ function registerMapWatch() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
-            <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\"\n\
+            <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\" data-at=\"email-strip\"\n\
                  x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
               <div data-names-list role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
