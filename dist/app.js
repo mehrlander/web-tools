@@ -75602,11 +75602,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-ref=\"splitFrame\" class=\"stage-panes items-start\" data-pattern=\"tool\">\n\
 \n\
 \n\
@@ -76741,8 +76736,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
- \n\
- \n\
       startRename(it) {\n\
         if (!it || !it.local) return;\n\
         this.renameId = it.id;\n\
@@ -76961,10 +76954,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -77261,10 +77250,9 @@ document.addEventListener('alpine:init', function() {\n\
         return roots;\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
       async copyLink() {\n\
         const toast = Alpine.store('toast');\n\
         const binaries = this.localItems.filter(it => !it.isText);\n\
@@ -77355,17 +77343,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
       depositMessage(files, dest) {\n\
         const n = files.length;\n\
         const where = dest.repo + (dest.dir ? ':' + dest.dir : '');\n\
 \n\
- \n\
 \n\
- \n\
  \n\
         const subject = 'Add ' + window.plural(n, 'file') + ' to ' + where + ' via Web Tools';\n\
         const CAP = 20;\n\
@@ -77374,6 +77356,8 @@ document.addEventListener('alpine:init', function() {\n\
         return subject + '\\n\\n' + lines.join('\\n') + '\\n';\n\
       },\n\
 \n\
+\n\
+ \n\
       async send() {\n\
         if (this.sending || !this.items.length) return;\n\
         const toast = Alpine.store('toast');\n\
@@ -158399,7 +158383,6 @@ window.StageDictate = {\n\
 \n\
 \n\
 \n\
-\n\
                     <div class=\"flex-1 min-w-0 min-h-[3.5rem] max-h-[10.5rem] overflow-y-auto text-lg leading-[1.75rem] px-1\"\n\
                          @scroll=\"dictPaint()\">\n\
                       <div class=\"whitespace-pre-wrap\" x-ref=\"dictBody\"\n\
@@ -158511,8 +158494,6 @@ window.StageDictate = {\n\
   }),\n\
   members() {\n\
     return {\n\
- \n\
-\n\
       dictOn: false,\n\
       dictText: '',\n\
       dictInterim: '',\n\
@@ -158871,7 +158852,6 @@ window.StageErrands = {\n\
                     <i class=\"ph ph-database\"></i><span x-text=\"'What ' + (courier?.host || 'the page') + ' stores in this browser'\"></span></button>\n\
                 </div>`,\n\
     errands: `\n\
-\n\
 \n\
 \n\
 \n\
@@ -159507,15 +159487,9 @@ window.StageErrands = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
 window.StageIntake = (() => {\n\
@@ -159527,10 +159501,8 @@ window.StageIntake = (() => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
  \n\
 \n\
@@ -159967,8 +159939,6 @@ window.StageIntake = (() => {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -160287,10 +160257,10 @@ window.StageLink = (() => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
   const parseItem = (s) => {\n\
-    if (!window.RepoAddress) throw new Error('stage.js requires window.RepoAddress (load repo-address.js first)');\n\
+    if (!window.RepoAddress) throw new Error('stage-link.js requires window.RepoAddress (load repo-address.js first)');\n\
     return window.RepoAddress.parse(s);\n\
   };\n\
 \n\
@@ -160328,7 +160298,6 @@ window.StageLink = (() => {\n\
  \n\
 \n\
 \n\
- \n\
  \n\
  \n\
  \n\
@@ -160703,8 +160672,7 @@ window.StagePaste = {\n\
 \n\
       async runAction(fl, a) {\n\
         const IN = window.StageIntake;\n\
-\n\
-\n\
+ \n\
 \n\
         try {\n\
           if (a.id === 'copy') return await this.copyFlavor(fl);\n\
@@ -160825,10 +160793,8 @@ window.StagePaste = {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -160907,7 +160873,8 @@ window.StagePaste = {\n\
   "lib/kits/stage-reader.js": "\n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -161179,7 +161146,6 @@ window.StageReader = {\n\
 \n\
 \n\
  \n\
-\n\
       _rShortName(i) {\n\
         const p = this._rName(i);\n\
         const cut = p.lastIndexOf('/');\n\
@@ -161398,15 +161364,11 @@ window.StageReader = {\n\
             }))),\n\
           });\n\
         }\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
+\n\
+ \n\
+\n\
         const slideEl = document.querySelector(`[data-reader-slide=\"${n}\"]`);\n\
         const copyText = v?.binaryMode ? null : slideEl?.__copyText;\n\
         if (typeof copyText === 'string' && copyText) out.push({\n\
