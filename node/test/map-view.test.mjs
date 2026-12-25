@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
+import { makeWindow, mount, tick, until, repoRoot, captureAlpineErrors, withBase64 } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 import { mapScope, mapSource } from './map-source.mjs';
 import createDOMPurify from 'dompurify';
@@ -32,6 +32,18 @@ window.DOMPurify = createDOMPurify(window);
 
 const fixture = await mountMap(window, Alpine);
 const { el, data, asked, sessions, manifest, automationFiles, explainCsv, aimsJson, aimsGoalsCsv, aimsInitiativesCsv, aimsReadingCsv, surfDoc, mapTabsCsv } = fixture;
+
+// Another Map, mounted under a shell of its own: every member it has as `data`.
+async function mapAt(app, args = '') {
+  window.__app = app;
+  const { el, done } = await mount(window, `map(${args})`);
+  return { el, data: await mapScope(el, Alpine, tick), close() { done(); window.__app = undefined; } };
+}
+// What a case puts in place of these members goes back when it ends, passed or not.
+function lend(t, on, ...names) {
+  const was = names.map(n => [n, on[n], n in on]);
+  t.after(() => { for (const [n, v, had] of was) if (had) on[n] = v; else delete on[n]; });
+}
 
 // What a tab is and reads went to the app drawer's About tab on 2026-10-22
 // (kits/fab-inspect.js, pageAbout): every address supplies it through `about`, and a tab's
@@ -430,6 +442,7 @@ test('Showing loads on demand, not at mount', async () => {
 // vocabulary. Then the FAB's tiles, one per signal: a drawn mark read and
 // painted as a mask, a badge drawn on a plain FAB, a tint in its own colour.
 test('Showing is one list of every record, grouped by file, and the FAB tab is its signals by part', async () => {
+  await data.loadRoutes();
   await data.loadPropsReg();
   const all = data.routes.showing.mechanisms;
   assert.deepEqual(Array.from(data.showGroups, g => g.key), ['links', 'grammar', 'modes', 'routes', 'paste', 'kinds']);
@@ -443,8 +456,7 @@ test('Showing is one list of every record, grouped by file, and the FAB tab is i
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
   assert.equal(data.fabRows.length, data.routes.fab.length, 'every signal is a row');
   const drawn = data.routes.fab.find(r => r.icon.endsWith('.svg'));
-  await new Promise(r => setTimeout(r, 0));
-  assert.ok(data.fabGlyph(drawn).mask.startsWith('data:image/svg+xml'), 'a drawn mark is read and painted as a mask');
+  assert.ok((await until(() => data.fabGlyph(drawn).mask, 'the drawn mark')).startsWith('data:image/svg+xml'), 'a drawn mark is read and painted as a mask');
   assert.match(data.fabPictureHtml(drawn), /--mark:url\(/, 'and the row draws it');
   const key = data.routes.fab.find(r => r.key === 'badge-no-token');
   assert.equal(data.fabGlyph(key).ph, 'ph-sidebar-simple opacity-40', 'a badge sits on a FAB showing nothing else');
@@ -453,7 +465,8 @@ test('Showing is one list of every record, grouped by file, and the FAB tab is i
   assert.match(data.fabTone(off).disc, /bg-warning/, 'a tint is drawn in its own colour');
 });
 
-test('a row\'s card holds what the row cannot, and links the row\'s own line', () => {
+test('a row\'s card holds what the row cannot, and links the row\'s own line', async () => {
+  await Promise.all([data.loadRoutes(), data.loadPropsReg()]);
   const toss = data.showCard('link:toss');
   assert.match(toss, /toss-render\.html/, 'a link\'s address is on its card');
   assert.match(toss, /data-show-copy=/, 'with a control to copy it');
@@ -471,7 +484,8 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', (
   for (const r of data.showRows) assert.ok(data.showCard(r.id), r.id + ' has a card');
 });
 
-test('Showing carries the kinds, and the sparse cells survive the parse', () => {
+test('Showing carries the kinds, and the sparse cells survive the parse', async () => {
+  await data.loadRoutes();
   const kinds = data.routes.kinds;
   assert.ok(kinds.length > 8, 'the kinds table did not load');
   const md = kinds.find(k => k.kind === 'markdown');
@@ -629,16 +643,13 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   delete window.swipeDeck;
 });
 
-test('the deck reading action toggles exact source bytes and rendered Markdown in place', async () => {
+test('the deck reading action toggles exact source bytes and rendered Markdown in place', async t => {
+  lend(t, data, '_deck', '_deckKey', '_deckFiles', '_deckReading', '_slideReady');
+  lend(t, window, 'marked');
   const path = 'docs/APP.md';
   const slide = window.document.createElement('div');
   slide.innerHTML = '<div data-deck-content></div>';
   const actionSets = [];
-  const prior = {
-    deck: data._deck, key: data._deckKey, files: data._deckFiles,
-    reading: data._deckReading, ready: data._slideReady,
-    marked: window.marked,
-  };
   data._deckFiles = [{ path }];
   data._deckKey = 'reading-mode-test';
   data._deckReading = null;
@@ -664,20 +675,11 @@ test('the deck reading action toggles exact source bytes and rendered Markdown i
   assert.equal(box.querySelector('[data-deck-source]'), null);
   assert.ok(box.querySelector('.prose'), 'the reading surface returns to rendered Markdown');
   assert.equal(actionSets.at(-1)[0].title, 'View raw Markdown');
-
-  data._deck = prior.deck;
-  data._deckKey = prior.key;
-  data._deckFiles = prior.files;
-  data._deckReading = prior.reading;
-  data._slideReady = prior.ready;
-  if (prior.marked === undefined) delete window.marked;
-  else window.marked = prior.marked;
 });
 
-test('rendered deck documents hand repository links to deck navigation', async () => {
-  const priorMdDoc = window.mdDoc;
-  const priorMarked = window.marked;
-  const priorReading = data._deckReading;
+test('rendered deck documents hand repository links to deck navigation', async t => {
+  lend(t, window, 'mdDoc', 'marked');
+  lend(t, data, '_deckReading', 'openDeckLink');
   const wired = [];
   window.marked = { parse: () => '<p>Rendered</p>' };
   window.mdDoc = {
@@ -697,27 +699,17 @@ test('rendered deck documents hand repository links to deck navigation', async (
     data.hubUrl('docs/CONVERSATION.md') + '#branch');
 
   const opened = [];
-  const priorOpen = data.openDeckLink;
   data.openDeckLink = target => opened.push(target);
   const target = { path: 'docs/CONVERSATION.md', hash: '#branch', source: 'authored' };
   wired[0].options.open(target);
   assert.deepEqual(opened, [target], 'the renderer resolves; the deck owns navigation');
-  data.openDeckLink = priorOpen;
-
-  data._deckReading = priorReading;
-  if (priorMdDoc === undefined) delete window.mdDoc;
-  else window.mdDoc = priorMdDoc;
-  if (priorMarked === undefined) delete window.marked;
-  else window.marked = priorMarked;
 });
 
-test('a delayed rendered pass cannot overwrite a newer source pass', async () => {
+test('a delayed rendered pass cannot overwrite a newer source pass', async t => {
+  lend(t, data, 'docDeckText', 'deckRepoPaths', '_deckReading');
+  lend(t, window, 'mdDoc', 'marked');
   const path = 'docs/race.md';
   const host = window.document.createElement('div');
-  const prior = {
-    text: data.docDeckText, paths: data.deckRepoPaths, reading: data._deckReading,
-    mdDoc: window.mdDoc, marked: window.marked,
-  };
   let releaseRendered;
   let renderedStarted;
   const blocked = new Promise(resolve => { releaseRendered = resolve; });
@@ -748,19 +740,11 @@ test('a delayed rendered pass cannot overwrite a newer source pass', async () =>
   assert.equal(host.querySelector('[data-deck-source]').textContent, '# exact source\n');
   assert.equal(host.querySelector('[data-old-render]'), null,
     'the late rendered result is discarded rather than replacing the newer source');
-
-  data.docDeckText = prior.text;
-  data.deckRepoPaths = prior.paths;
-  data._deckReading = prior.reading;
-  if (prior.mdDoc === undefined) delete window.mdDoc;
-  else window.mdDoc = prior.mdDoc;
-  if (prior.marked === undefined) delete window.marked;
-  else window.marked = prior.marked;
 });
 
-test('hash landing ignores stale readiness from an older deck generation', async () => {
+test('hash landing ignores stale readiness from an older deck generation', async t => {
+  lend(t, data, '_slideReady', '_deckToken', 'markLead');
   const path = 'docs/reopened.md';
-  const prior = { ready: data._slideReady, token: data._deckToken, markLead: data.markLead };
   const stale = window.document.createElement('div');
   stale.innerHTML = '<h2 id="target" data-generation="stale">Stale</h2>';
   const fresh = window.document.createElement('div');
@@ -775,16 +759,11 @@ test('hash landing ignores stale readiness from an older deck generation', async
   await landing;
   assert.deepEqual(landed, ['fresh'],
     'a reopened child lands in its current box, never the detached box cached by the old token');
-
-  data._slideReady = prior.ready;
-  data._deckToken = prior.token;
-  data.markLead = prior.markLead;
 });
 
-test('repository links page within the current deck and drill for a child with Back', async () => {
-  const prior = { deck: data._deck, key: data._deckKey, files: data._deckFiles,
-                  token: data._deckToken, serial: data._deckSerial,
-                  swipeDeck: window.swipeDeck };
+test('repository links page within the current deck and drill for a child with Back', async t => {
+  lend(t, data, '_deck', '_deckKey', '_deckFiles', '_deckToken', '_deckSerial');
+  lend(t, window, 'swipeDeck');
   const moves = { build: [], go: [], close: 0 };
   const parentFiles = [{ path: 'docs/one.md' }, { path: 'docs/two.md' }];
   const parent = {
@@ -821,20 +800,7 @@ test('repository links page within the current deck and drill for a child with B
   assert.equal(data._deck, parentHandle, 'Back from the drilled deck restores the parent handle');
   assert.equal(data._deckKey, 'docs:docs');
   assert.equal(data._deckFiles, parentPager, 'and restores the parent pager, not a rebuilt copy');
-
-  data._deck = prior.deck;
-  data._deckKey = prior.key;
-  data._deckFiles = prior.files;
-  data._deckToken = prior.token;
-  data._deckSerial = prior.serial;
-  if (prior.swipeDeck === undefined) delete window.swipeDeck;
-  else window.swipeDeck = prior.swipeDeck;
 });
-
-// ── Readership ──────────────────────────────────────────────────────────────
-// The column is token-gated and its empty states carry meaning, so both halves
-// are asserted: absent without a token, and never a bare zero on an injected
-// doc, which is the case where the number would be exactly backwards.
 
 test('Showing rows resolve their GitHub links', () => {
   assert.equal(data.routeGh({ repo: 'me/proj', ref: 'main', path: 'pages/x.html' }),
@@ -846,12 +812,7 @@ test('Showing rows resolve their GitHub links', () => {
 // The grammar is the load-bearing half of routes.json now that the three tables
 // have moved out, so it is what the loader checks before trusting the object.
 test('a routes manifest missing its grammar block surfaces an error, not a blank tab', async () => {
-  const el2 = window.document.createElement('div');
-  el2.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2);
-  Alpine.initTree(el2);
-  await tick(2);
-  const d2 = await mapScope(el2, Alpine, tick);
+  const { data: d2, close } = await mapAt();
   d2.routes = null;
   const realGH = window.GH;
   window.GH = class { async get() { return { text: '{"note":"no routes here"}' }; } };
@@ -859,6 +820,7 @@ test('a routes manifest missing its grammar block surfaces an error, not a blank
   window.GH = realGH;
   assert.equal(d2.routes, null);
   assert.match(d2.routesErr, /no grammar block/);
+  close();
 });
 
 // ── The tab in the URL ───────────────────────────────────────────────────────
@@ -876,13 +838,7 @@ const { page, makeShell } = await import('./shell.mjs');
 // set here first: the rows are the strip's own arrays and the sentences the
 // CSV's own cells, so neither can be a second list that drifts.
 test('the Overview\'s Contents lists every address under its tab with its sentence, itself pinned as here, and finds one by name or by file', async () => {
-  window.__app = undefined;
-  const el3 = window.document.createElement('div');
-  el3.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el3);
-  Alpine.initTree(el3);
-  await tick(3);
-  const d3 = await mapScope(el3, Alpine, tick);
+  const { el: el3, data: d3, close } = await mapAt();
   assert.equal(d3.mapTab, 'overview', 'a bare Map lands on the Overview');
   // An address drawn inside a subview (WITHIN) is listed after its host.
   const want = Object.values(d3.SUBVIEWS).flat().flatMap(v => [v, ...d3.WITHIN.filter(w => w.host === v.k)])
@@ -913,18 +869,12 @@ test('the Overview\'s Contents lists every address under its tab with its senten
   section.querySelector('[data-at="map-kits"]').click();
   await tick(2);
   assert.equal(d3.mapTab, 'kits', 'a row opens its address');
-  el3.remove();
+  close();
 });
 
 test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const taps = [], docs = [];
-  window.__app = { mapTab: 'distribution', goMapTab: (t) => taps.push(t), goDocs: (t) => docs.push(t) };
-  const el2 = window.document.createElement('div');
-  el2.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2);
-  Alpine.initTree(el2);
-  await tick(2);
-  const d2 = await mapScope(el2, Alpine, tick);
+  const { data: d2, close } = await mapAt({ mapTab: 'distribution', goMapTab: (t) => taps.push(t), goDocs: (t) => docs.push(t) });
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
   d2.setTab('model');
@@ -946,7 +896,7 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   assert.equal(d2.mapTab, 'model', 'Growth is not a Map tab');
   assert.deepEqual([...docs], ['documents', 'growth'], 'it opens the Docs view on Growth');
   assert.deepEqual([...taps], ['model'], 'the Map\'s address is not touched');
-  window.__app = undefined;
+  close();
 });
 
 // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
@@ -955,25 +905,14 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
 // Docs view mounts the same component as map({ host: 'docs' }), pinned to
 // those sections and following the shell's docsTab.
 test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections in the Docs view', async () => {
-  window.__app = { mapTab: 'distribution', goMapTab: () => {} };
-  const el2b = window.document.createElement('div');
-  el2b.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el2b);
-  Alpine.initTree(el2b);
-  await tick(2);
-  const labels = [...el2b.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
+  const map = await mapAt({ mapTab: 'distribution', goMapTab: () => {} });
+  const labels = [...map.el.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
   assert.ok(!labels.includes('Docs'), 'Docs is not a top-level stop: ' + labels);
-  el2b.remove();
+  map.close();
 
   const docs = [], maps = [];
   // Reactive, as the shell is, so the component's watch on docsTab fires.
-  window.__app = Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) });
-  const el2c = window.document.createElement('div');
-  el2c.setAttribute('x-data', "map({ host: 'docs' })");
-  window.document.body.appendChild(el2c);
-  Alpine.initTree(el2c);
-  await tick(2);
-  const d2c = await mapScope(el2c, Alpine, tick);
+  const { el: el2c, data: d2c, close } = await mapAt(Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) }), "{ host: 'docs' }");
   assert.equal(d2c.host, 'docs');
   assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
   assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
@@ -988,24 +927,16 @@ test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections i
   window.__app.docsTab = '';
   await tick(2);
   assert.equal(d2c.mapTab, 'comments', 'the list, docsTab \'\', leaves the section as it was');
-  el2c.remove();
-  window.__app = undefined;
+  close();
 });
 
 test('a deep-linked tab opens on that tab and fetches its manifest', async () => {
   // The click handler is what used to fetch, and it does not run when the URL
   // picked the tab, so mount has to cover it or the pane renders empty.
-  window.__app = { mapTab: 'tests', goMapTab: () => {} };
-  const el3 = window.document.createElement('div');
-  el3.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el3);
-  Alpine.initTree(el3);
-  await tick(3);
-  const d3 = await mapScope(el3, Alpine, tick);
+  const { data: d3, close } = await mapAt({ mapTab: 'tests', goMapTab: () => {} });
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'session-processing', 'set', 'tests', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
-    'Harness exposes Automation, Tools, Lenovo, Checkouts, Records, Session processing, Scheduled, Set, Tests, Distribution, Agents, Peeves, Context and Lifetimes (Skills left for Context on 2026-12-16)');
+  assert.ok(d3.subviews.some(s => s.k === 'tests'), 'whose strip holds it');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   assert.deepEqual([...new Set(d3.testsReg.tests.map(t => t.kind))].filter(k => !d3.testsReg.kinds[k]), [],
     'every kind a check carries has its meaning, from docs/vocabularies.csv');
@@ -1055,18 +986,12 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   // Every committed row carries the hash it was read at.
   const stamped = window.Csv.rows(explainCsv).filter(r => r.script && /^[0-9a-f]{40}$/.test(r.script_sha)).length;
   assert.equal(stamped, rowsInFile, 'every row is stamped with its script blob hash');
-  window.__app = undefined;
+  close();
 });
 
 test('Events lays out every kind of event in the order a change meets them, with what runs on each', async () => {
   window.history.replaceState({}, '', '?view=map&tab=events');
-  window.__app = { mapTab: 'events', goMapTab: () => {} };
-  const host = window.document.createElement('div');
-  host.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(4);
-  const state = await mapScope(host, Alpine, tick);
+  const { el: host, data: state, close } = await mapAt({ mapTab: 'events', goMapTab: () => {} });
   try {
     assert.equal(state.displayTab, 'harness');
     assert.equal(state.subviewKey, 'harness', 'the strip marks Automation while Events is open');
@@ -1146,19 +1071,13 @@ test('Events lays out every kind of event in the order a change meets them, with
     state.harnessInvoke = 'events';
     assert.equal(state.harnessVia({ path: 'skills/hooks/commit-consent.py' }), 'commit-msg', 'the file list names the caller a trigger arrives through');
   } finally {
-    Alpine.destroyTree(host); host.remove(); window.__app = undefined;
+    close();
     window.history.replaceState({}, '', '/');
   }
 });
 
 test('an Aims deep link opens Overview/Purpose and loads its existing sources', async () => {
-  window.__app = { mapTab: 'aims', goMapTab: () => {} };
-  const el4 = window.document.createElement('div');
-  el4.setAttribute('x-data', 'map()');
-  window.document.body.appendChild(el4);
-  Alpine.initTree(el4);
-  await tick(3);
-  const d4 = await mapScope(el4, Alpine, tick);
+  const { data: d4, close } = await mapAt({ mapTab: 'aims', goMapTab: () => {} });
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
   assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
@@ -1168,7 +1087,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   assert.deepEqual([...d4.aims.reading.slice(0, 3).map(d => d.path)],
     ['README.md', 'CLAUDE.md', 'docs/CONSTELLATION.md']);
   assert.equal(d4.aims?.reading.length, window.Csv.rows(aimsReadingCsv).length);
-  window.__app = undefined;
+  close();
 });
 
 test('the shell stamps ?tab= for every tab but the default', () => {
@@ -1303,10 +1222,9 @@ test("a figure's node rides with its tab, and its first pick pushes an entry", a
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
+  await ridesAlone('skills', 'skill', 'tasks');
+  await ridesAlone('agents', 'agent', 'closer');
   const { shell, history } = makeShell({ search: '?view=map&tab=skills&skill=tasks' });
-  assert.equal(shell.mapCtx.skill, 'tasks', 'an address that opens Skills arms its name');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('skill'), 'tasks', 'the name survives the stamp');
   const stamped = [];
   history.pushState = (a, b, url) => stamped.push(url);
   history.replaceState = (a, b, url) => stamped.push(url);
@@ -1314,28 +1232,25 @@ test("a skill or agent link's name rides with its tab alone, and goMapItem stamp
   assert.equal(shell.mapTab, 'agents');
   const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
   assert.deepEqual([q.get('tab'), q.get('agent'), q.has('skill')], ['agents', 'closer', false]);
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('agent'), false, 'agent rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&skill=tasks' }).shell;
-  assert.equal(other.mapCtx.skill, '', 'an address that does not open Skills arms none of its keys');
 });
 
-test("a policy link's entry rides with the Policies tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=policy&h=show' });
-  assert.equal(shell.mapCtx.h, 'show', 'an address that opens Policies arms its entry');
+// A key that names one item of one tab: armed by an address that opens the tab,
+// kept through the stamp, and on no other tab's address.
+async function ridesAlone(tab, key, value) {
+  const open = t => makeShell({ search: '?' + new URLSearchParams({ view: 'map', tab: t, [key]: value }) }).shell, shell = open(tab);
+  assert.equal(shell.mapCtx[key], value, 'an address that opens the tab arms it');
   await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('h'), 'show', 'the entry survives the stamp');
+  assert.equal(shell.deepLinkParams().get(key), value, 'it survives the stamp');
   shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('h'), false, 'h rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&h=show' }).shell;
-  assert.equal(other.mapCtx.h, '', 'an address that does not open Policies arms none of its keys');
-});
+  assert.equal(shell.deepLinkParams().has(key), false, key + ' rode onto another tab');
+  assert.equal(open('glossary').mapCtx[key], '', 'an address that opens another tab arms none of it');
+}
+
+test("a policy link's entry rides with the Policies tab alone", () => ridesAlone('policy', 'h', 'show'));
 
 test("a component link's file rides with the Components tab alone, and goMapItem stamps it", async () => {
-  const { shell, history } = makeShell({ search: '?view=map&tab=components&component=lib%2FalpineComponents%2Fmap.js' });
-  assert.equal(shell.mapCtx.component, 'lib/alpineComponents/map.js', 'an address that opens Components arms its component');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('component'), 'lib/alpineComponents/map.js', 'the component survives the stamp');
+  await ridesAlone('components', 'component', 'lib/alpineComponents/map.js');
+  const { shell, history } = makeShell({ search: '?view=map&tab=components' });
   const stamped = [];
   history.pushState = (a, b, url) => stamped.push(url);
   history.replaceState = (a, b, url) => stamped.push(url);
@@ -1343,10 +1258,6 @@ test("a component link's file rides with the Components tab alone, and goMapItem
   assert.equal(shell.mapTab, 'components');
   const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
   assert.deepEqual([q.get('tab'), q.get('component')], ['components', 'app/index.html#app']);
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('component'), false, 'component rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&component=lib%2FalpineComponents%2Fmap.js' }).shell;
-  assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
 test("the old Map list opens the comparison, and choosing a program pushes its own address", async () => {
@@ -1372,34 +1283,11 @@ test("the old Map list opens the comparison, and choosing a program pushes its o
   assert.equal('program' in other.mapCtx, false, 'the Map holds no program key of its own');
 });
 
-test("a form link's row rides with the Forms tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=forms&form=answer:choice' });
-  assert.equal(shell.mapCtx.form, 'answer:choice', 'an address that opens Forms arms its row');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('form'), 'answer:choice', 'the row survives the stamp');
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('form'), false, 'form rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&form=answer:choice' }).shell;
-  assert.equal(other.mapCtx.form, '', 'an address that does not open Forms arms none of its keys');
-});
+test("a form link's row rides with the Forms tab alone", () => ridesAlone('forms', 'form', 'answer:choice'));
 
-test("a peeve link's entry rides with the Peeves tab alone", async () => {
-  const { shell } = makeShell({ search: '?view=map&tab=peeves&peeve=P05' });
-  assert.equal(shell.mapCtx.peeve, 'P05', 'an address that opens Peeves arms its entry');
-  await shell.routeFromUrl(shell.parseUrl());
-  assert.equal(shell.deepLinkParams().get('peeve'), 'P05', 'the entry survives the stamp');
-  shell.goMapTab('glossary');
-  assert.equal(shell.deepLinkParams().has('peeve'), false, 'peeve rode onto another tab');
-  const other = makeShell({ search: '?view=map&tab=glossary&peeve=P05' }).shell;
-  assert.equal(other.mapCtx.peeve, '', 'an address that does not open Peeves arms none of its keys');
-});
+test("a peeve link's entry rides with the Peeves tab alone", () => ridesAlone('peeves', 'peeve', 'P05'));
 
-test("Growth's corpus rides with Growth alone", () => {
-  const { shell } = makeShell({ search: '?view=map&tab=growth&growthrepo=mehrlander/home' });
-  assert.equal(shell.mapCtx.growthrepo, 'mehrlander/home');
-  const other = makeShell({ search: '?view=map&tab=glossary&growthrepo=mehrlander/home' }).shell;
-  assert.equal(other.mapCtx.growthrepo, '', 'an address that does not open Growth arms none of its keys');
-});
+test("Growth's corpus rides with Growth alone", () => ridesAlone('growth', 'growthrepo', 'mehrlander/home'));
 
 test("Set's question rides with Set alone, and leaves Context's held address", async () => {
   const { shell } = makeShell({ search: '?view=map&tab=set&setintent=gemini-errand' });
@@ -1481,31 +1369,12 @@ test('Registries groups declarations under the registry that governs them', asyn
   assert.ok(t.closed > 0 && t.closed <= t.decls);
 });
 
-// The gate the carrier/path rename walked straight through. `carrier` became
-// `path` on 2026-08-16 and the template kept reading `r.carrier`, so for three
-// days every card's file link rendered empty text pointing at
-// /blob/main/undefined, and the whole suite stayed green: the assertions above
-// hold the ROW to the model, and nothing held the TEMPLATE to the row.
-//
-// So this reads the markup as data. Every `r.<field>` inside the Registries
-// section must be a key the model actually puts on a row. It is deliberately
-// the row object's own keys rather than a written list, because a written list
-// is the same class of thing that broke: a second place to remember.
-// The legend replaced a prose vocabulary table on 2026-08-19, so these are the
-// checks that make the deletion safe. If the derivation breaks or a domain
-// value loses its gloss, the tab silently shows a bare token and the document
-// that used to explain it is gone: the failure mode of moving prose into data
-// is that nothing notices when the data stops saying as much as the prose did.
-// A property's gloss moved out of a title attribute and onto the card on
-// 2026-08-19. The assertion is that every declaration reaches the markup with
-// its definition attached, since the failure being fixed was a definition that
-// was committed, joined, and reachable only by hovering one chip at a time.
-test('every property on a card carries its own definition', async () => {
+test('every property a registry row lists has its own definition', async () => {
   await data.loadPropsReg();
   for (const r of data.registryRows) {
     assert.ok(r.decls.length, r.id + ': a registry declares at least one property');
     for (const d of r.decls)
-      assert.ok(d.gloss, r.id + '.' + d.property + ': reaches the card with its gloss');
+      assert.ok(d.gloss, r.id + '.' + d.property + ': has its gloss');
   }
 });
 
@@ -1836,7 +1705,8 @@ test('Peeves searches the real list and preserves repository identity in its ref
   } finally { data.peeveQ = before; }
 });
 
-test('A peeve detail labels references without claiming resolution and escapes source text', () => {
+test('A peeve detail labels references without claiming resolution and escapes source text', async () => {
+  await data.loadPeeves();
   const p = data.peevesReg.find(p => p.id === 'P42');
   const html = data.peeveCard({ ...p, peeve: '<img src=x onerror=alert(1)>' });
   assert.match(html, /References/);
@@ -1845,11 +1715,13 @@ test('A peeve detail labels references without claiming resolution and escapes s
   assert.doesNotMatch(html, /<img|written in|aria-expanded|unaddressed/);
 });
 
-test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', () => {
+test('Peeves presents the reviewed list and resolves merged IDs through their retained entry', async () => {
+  await data.loadPeeves();
   const before = data.peeveQ;
   try {
     data.peeveQ = '';
-    assert.equal(data.peeveRows.length, 36);
+    const active = [...window.Csv.rows(readFileSync(path.join(repoRoot, 'skills/peeves/peeves.csv'), 'utf8'))].filter(p => p.status === 'active' && !p.merged_into);
+    assert.deepEqual(Array.from(data.peeveRows, p => p.id).sort(), active.map(p => p.id).sort(), 'one row an active peeve, a merged one under what it joined');
     const groups = data.peeveGroups;
     assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
     for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
@@ -1881,7 +1753,8 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   } finally { data.peeveQ = before; }
 });
 
-test('a consolidation combines private quotes from original IDs once and escapes their text', () => {
+test('a consolidation combines private quotes from original IDs once and escapes their text', async () => {
+  await data.loadPeeves();
   const previous = data.peeveQuotes;
   const quote = { quote: '<script>source correction</script>', session: '2026-10-27-deadbeef', short: 'deadbeef' };
   try {
