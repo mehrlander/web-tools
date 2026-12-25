@@ -21,23 +21,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, deckGeometry, repoRoot } from './bootstrap.mjs';
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago() { return 'just now'; }
-  async get() { throw new Error('404'); }
-  async ls() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
+import { makeWindow, startAlpine, deckGeometry, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 window.open = () => null;
 window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
@@ -46,7 +37,8 @@ window.__app = {
   menuStyle: () => 'left:-9999px;top:-9999px',
 };
 deckGeometry(window);
-window.gh = { load: async () => {} };
+const loaded = [];
+window.gh = { load: async (k) => { loaded.push(k); } };
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -67,7 +59,8 @@ Alpine.data('branchBrief', (opts) => ({
 }));
 
 const data = Alpine.$data(window.document.getElementById('es'));
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+// The history entry the deck took is handed back before it is gone.
+const close = () => { data.closeDetail(); return until(() => !data._deck && !data._bChan, 'the deck closes'); };
 
 const entry = (branches, prs, def = 'main') => ({ defaultBranch: def, openPRs: prs, scan: { branches } });
 const seed = () => {
@@ -93,15 +86,10 @@ const sub = (path, branch = 'feat/a') => ({ repo: 'me/tools', ref: branch, path,
 const said = () => window.__tossSubject || null;
 const optsFor = (branch) => slideOpts.find(o => o.branch === branch);
 
-// POLLED, NOT COUNTED IN TICKS. The deck builds its slides and each slide's
-// Alpine tree inits after it, and a fixed tick count that passes on this file
-// alone fails under the whole suite, where the workers are sharing a machine.
-// Waiting on the thing itself is the only version that does not rot.
 async function openAt(i) {
   seed();
   data.openBranchDetail(data.openBranches[i]);
-  for (let n = 0; n < 200 && !(data._deck && slideOpts.length >= 2); n++) await tick(1);
-  assert.ok(data._deck, 'the deck opened');
+  await until(() => data._deck && slideOpts.length >= 2, 'the deck opens');
   assert.deepEqual(slideOpts.map(o => o.branch), ['feat/a', 'feat/b'], 'both slides mounted');
   return data._deck;
 }
@@ -115,7 +103,7 @@ test('a slide reports and the deck announces, so the drawer names the document',
   assert.equal(s.path, 'docs/SNAGS.md');
   assert.equal(s.base, 'main', 'the base is what the sidebar gates its compare bar on');
   assert.equal(s.route, 'deck', 'an in-document subject, so no deployed twin is offered');
-  data.closeDetail(); await tick(4);
+  await close();
 });
 
 test('a neighbour settling while the reader is elsewhere is stored, not announced', async () => {
@@ -139,7 +127,7 @@ test('a neighbour settling while the reader is elsewhere is stored, not announce
   } finally { window.removeEventListener('toss-subject', on); }
   assert.equal(said().path, 'docs/loader.md');
   assert.equal(said().ref, 'feat/b');
-  data.closeDetail(); await tick(4);
+  await close();
 });
 
 test('a deck drilled OVER this one owns the subject, so the branch deck stays quiet', async () => {
@@ -158,7 +146,7 @@ test('a deck drilled OVER this one owns the subject, so the branch deck stays qu
   assert.equal(deck.onTop, true, 'and the branch deck is on top again');
   optsFor('feat/a').onSubject(sub('docs/other.md'));
   assert.equal(said().path, 'docs/other.md', 'which resumes rather than staying stuck');
-  data.closeDetail(); await tick(4);
+  await close();
 });
 
 test('a slide with nothing readable hands the drawer back rather than keeping the last document', async () => {
@@ -172,16 +160,18 @@ test('a slide with nothing readable hands the drawer back rather than keeping th
   assert.equal(said(), null, 'and the drawer names nothing off screen');
   optsFor('feat/a').onSubject(sub('docs/SNAGS.md'));
   assert.equal(said().path, 'docs/SNAGS.md', 'and claimed again when one arrives');
-  data.closeDetail(); await tick(4);
+  await close();
 });
 
 test('closing the deck puts back whatever the drawer was pointed at', async () => {
+  const page = window.subjectChannel.open();
+  page.announce(sub('docs/before.md', 'main'));
   await openAt(0);
   optsFor('feat/a').onSubject(sub('docs/SNAGS.md'));
-  assert.ok(said());
-  data.closeDetail();
-  await tick(4);
-  assert.equal(said(), null, 'the shell owns the drawer again');
+  assert.equal(said().path, 'docs/SNAGS.md');
+  await close();
+  assert.equal(said()?.path, 'docs/before.md', 'the shell owns the drawer again');
+  page.release();
   assert.deepEqual(Object.keys(data._slideSubject), [], 'and no slide report outlives the deck');
 });
 
@@ -192,19 +182,17 @@ test('a report from a slide the deck has released is dropped', async () => {
   deck.deck.drop(1);
   assert.equal(data._slideSubject[1], undefined,
     'a stale report would name a document no slide is showing');
-  data.closeDetail(); await tick(4);
+  await close();
 });
 
-// The chain, read from the source: this fixture hands the kit to the window
-// directly, so nothing here would notice the deck no longer asking for it. In
-// the app that is a silent failure rather than an error, since the pre-build
-// inlines only what something reaches: announceDeckSubject would find no
-// subjectChannel and return, and the drawer would quietly go back to naming
-// app/index.html.
-test('the branch deck asks for the subject-channel kit it now owns', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
-  const chain = src.slice(src.indexOf('async mountDeck('));
-  const line = chain.slice(0, chain.indexOf('await gh.load(k)'));
-  assert.match(line, /kits\/subject-channel\.js/,
-    'the branch deck loads it, in the chain that is readable in one place');
+// This fixture hands the kit to the window directly, so the other cases would
+// not notice the deck no longer asking for it. In the app that is a silent
+// failure rather than an error, since the pre-build inlines only what something
+// reaches: announceDeckSubject would find no subjectChannel and return, and the
+// drawer would quietly go back to naming app/index.html.
+test('the branch deck asks for the subject-channel kit it now owns', async () => {
+  loaded.length = 0;
+  await openAt(0);
+  assert.ok(loaded.includes('kits/subject-channel.js'), loaded.join(', '));
+  await close();
 });

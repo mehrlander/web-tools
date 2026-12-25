@@ -1,45 +1,35 @@
 // alpineComponents/estate.js — the Activity query, one box above the pane
 // pills, as each pane applies it.
 //
-// The two panes browse two venues by facet (scope, repo and closing state on
-// one; provider, tag and hand-layer on the other) and neither had a way to
-// type a word until 2026-09-10. Both boxes are the CHEAP pass over what is
-// already in hand, and each has an exhaustive counterpart one hop away, so what
-// is worth holding here is the reach and the recount:
+// The box is the CHEAP pass over what is already in hand, and each pane has an
+// exhaustive counterpart one hop away, so what is worth holding here is the
+// reach and the recount:
 //
 //   - the query is the OUTERMOST filter, so the chip counts under it say how
 //     many WOULD be left, which is what makes "Day 0, Week 4" a usable answer;
-//   - one query narrows both row tabs, since the Table tab carried a box of
-//     its own that matched only the visible columns;
+//   - one query narrows both row tabs, the List and the Table;
 //   - a stub session (named by a branch's commit trailer, carrying no record)
 //     stays findable by that branch name rather than dropping out entirely;
 //   - the Chats box narrows the LOADED months and does not reach for shards;
-//   - since 2026-09-24 the box is ONE, shared by Sessions, Branches, Writes and
+//   - the box is ONE, shared by Sessions, Branches, Writes and
 //     Chats: it narrows inside the lit scope and never moves it, each pill
 //     counts its pane's matches, and Branches and Writes match on their own
 //     fields.
 //
-// Driven over a stub GH, like the sibling estate tests; no network, no pixels.
+// Driven over a fake GitHub, like the sibling estate tests; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return { default_branch: 'main' }; }
-  async save() { return {}; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 // The two hand-offs the boxes make. Recorded rather than executed: what is
 // under test is that each names the right lane, not what the Files view then
@@ -146,12 +136,18 @@ test('the scope chips recount UNDER the query, so an empty scope says widen', ()
   assert.equal(count('all'), 2, 'the second pass is 40 days old and still findable');
 });
 
-test('one query narrows both row tabs, which is why the table lost its own box', () => {
+test('one query narrows both row tabs, which is why the table lost its own box', async () => {
   seedSessions();
   data.activityQuery = 'session search';
   data.sessionGrain = 'session';
   assert.deepEqual([...data.grainRows.map(r => r.id)], ['aaaaaaaa', 'cccccccc']);
   assert.deepEqual([...data.sessionNodes.map(n => n.id)], ['aaaaaaaa', 'cccccccc']);
+  // What the Table is built from.
+  const built = [], { tableHostEl } = data;
+  data.tableHostEl = () => window.document.createElement('div');
+  window.Tabulator = class { constructor(host, o) { built.push(o); } on() {} destroy() {} getDataCount() { return 0; } setHeight() {} };
+  try { await data.mountTable(); } finally { delete window.Tabulator; data.tableHostEl = tableHostEl; data.tabulator = null; }
+  assert.deepEqual(Array.from(built[0].data, r => r.id), ['aaaaaaaa', 'cccccccc']);
   // The removed box is not merely hidden: nothing calls it any more.
   assert.equal(typeof data.applyTableQuery, 'undefined');
   assert.equal(typeof data.tableQuery, 'undefined');
@@ -226,10 +222,10 @@ test('Discussion stays in Activity; Enter is the explicit query handoff', async 
   SEARCHES.length = 0;
   data.activityQuery = '  merge guide  ';
   data.discussionReach = true;
-  assert.equal(SEARCHES.length, 0);
   window.EstateSearch = { sessions: async () => ({ hits: [], indexed: true, missing: [] }) };
   window.SessionIndex = {};
   await data.refreshSessionDiscussion(true);
+  assert.equal(SEARCHES.length, 0, 'reading what was said opens no search');
   data.openSessionResults();
   // Field by field: the object crosses the vm boundary, so it is structurally
   // equal to a literal here and never reference-equal to one.
@@ -422,11 +418,11 @@ test('the long lists draw a page at a time, and a new question starts at the top
   data.sessionShowN += data.LIST_PAGE;
   assert.equal(data.sessionNodesShown.length, 120);
   data.activityQuery = 'paged row';
-  await new Promise(r => setTimeout(r, 0));
+  await tick();
   assert.equal(data.sessionShowN, data.LIST_PAGE, 'the query reset the page');
   assert.equal(data.sessionNodes.length, 130, 'counts and rails still read the whole list');
   data.activityQuery = '';
-  await new Promise(r => setTimeout(r, 0));
+  await tick();
 });
 
 test('the memoised lists still move when their inputs do', () => {

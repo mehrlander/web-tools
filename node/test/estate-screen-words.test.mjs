@@ -9,25 +9,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  static ago() { return 'just now'; }
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async commits() { return []; }
-  async req() { return {}; }
-  async get(name) {
-    if (name === 'state/sessions.json') return { text: '{"rows":[]}', sha: 's' };
-    if (name === 'state/activity.json') return { text: '{"repos":{}}', sha: 'a' };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
+const gh = fakeGH({
+  files: { 'state/sessions.json': { rows: [] }, 'state/activity.json': { repos: {} } },
+  answers: { '/user/repos': [], commits: [] },
+});
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'sessions',
                  refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {} };
@@ -37,7 +28,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/branch-status.js', 'lib/kits/write-kinds.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const text = () => window.document.getElementById('es').textContent.replace(/\s+/g, ' ');
+const text = () => readerSees(window.document.getElementById('es')).replace(/\s+/g, ' ');
 
 test('an empty list names a control the pane has', async () => {
   for (const [view, line] of [['sessions', /The sessions cache is empty\. Tap “checked” above/],
@@ -56,7 +47,7 @@ test('an empty list names a control the pane has', async () => {
 test('no line in the component tells the reader to press Refresh on a pane', () => {
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
   const code = src.replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-  assert.deepEqual(code.match(/.*(?:Press Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
+  assert.deepEqual(code.match(/.*(?:(?:[Pp]ress|[Tt]ap|[Cc]lick|[Hh]it|[Uu]se) Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
 });
 
 test('the nesting note counts what the histogram shows', async () => {
