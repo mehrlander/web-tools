@@ -6837,7 +6837,9 @@ return (async () => {\n\
       pre.style.position = 'relative';\n\
       pre.classList.add('md-fence');\n\
       const tag = document.createElement('span');\n\
-      tag.className = 'md-fence-lang';\n\
+      // The utilities place it in a box that is not a .guide-body, whose own\n\
+      // rules (guide-render.js) outrank them where they reach.\n\
+      tag.className = 'md-fence-lang absolute bottom-1 right-2 text-xs leading-none opacity-50 select-none pointer-events-none';\n\
       // SPELLED OUT WHERE THE ABBREVIATION IS OPAQUE. A reader asked what `sh`\n\
       // meant, which is a fair question about a two-letter label on a code\n\
       // block. The map is deliberately short: only the cases where the token a\n\
@@ -23266,7 +23268,7 @@ if (boot) {\n\
   await window.gh.load('gh-boot.js');\n\
 }\n\
 ",
-  "lib/kits/last-write.js": "// ── last-write: the copy this page just committed, for the next fold ───────\n\
+  "lib/kits/last-write.js": "// ── last-write: the copy this page just committed, kept for the next read of that file.\n\
 //\n\
 // A crawl reads a committed JSON file, folds new facts into it, and writes it\n\
 // back. That is safe exactly as long as the read answers with the current file.\n\

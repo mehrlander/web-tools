@@ -111,6 +111,7 @@ test('the chips show every check, including the failing ones', () => {
   assert.equal(chips.find(c => c.label === 'config').on, true);
   assert.equal(chips.find(c => c.label === 'marketplace').on, false);
   assert.equal(chips.find(c => c.label === 'conventions').on, false);
+  assert.equal(repos.adoptMissing({ repo: 'me/bare' }), 'marketplace, plugins, conventions', 'the card names the missing parts');
 });
 
 test('the hub carries a role, not a grade', () => {

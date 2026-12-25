@@ -5,7 +5,7 @@
 // space, no pdf.js and no DOM. Hand-built items keep a failure unambiguous
 // between the extractor and the search. The pdf.js-lazy path (lookAt().find)
 // and the flow's highlight drawing need a browser and are covered by
-// node/test/viewer-pdf.mjs.
+// node/test/viewer-find.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ const item = (str, x1, base, w, opts = {}) => {
 };
 
 test('a line rectangle is as tall as its tallest item', () => {
-  const r = pdf.find.search([item('ab', 0, 680, 20, { h: 20 }), item('cd', 20, 680, 20)], 'ab cd');
+  const r = pdf.find.search([item('ab', 0, 680, 20), item('cd', 20, 680, 20, { h: 20 })], 'ab cd');
   assert.equal(r.hits[0].rects.length, 1);
   assert.equal(r.hits[0].rects[0].h, 20, 'a line rectangle is as tall as its tallest item');
 });
@@ -79,9 +79,9 @@ test('a hyphen at a line end joins rather than spaces', () => {
 
 test('every occurrence is returned, ordinaled in reading order', () => {
   const items = [
+    item('cost', 100, 700, 30, { page: 2 }),
     item('cost', 100, 680, 30, { page: 1 }),
     item('the cost of cost', 100, 660, 110, { page: 1 }),
-    item('cost', 100, 700, 30, { page: 2 }),
   ];
   const r = pdf.find.search(items, 'cost');
   assert.equal(r.count, 4);

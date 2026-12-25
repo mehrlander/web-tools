@@ -271,7 +271,7 @@ test('Distribution groups by delivery mode while every row keeps its artifact ty
   assert.equal(secs[0].items[0].title, 'in-flight');
   assert.equal(data.kindLabel(manifest.items[0]), 'Skill');
   assert.equal(data.kindLabel(manifest.items[1]), 'Document');
-  assert.equal(data.kindLabel(manifest.items[2]), 'Standalone tool');
+  assert.equal(data.kindLabel(manifest.items[2]), 'Script');
   assert.equal(data.setOwner(manifest.items[0]).tab, 'skills');
   assert.equal(data.setOwner(manifest.items[1]).tab, 'docs');
   assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
@@ -362,6 +362,31 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
   }
 });
 
+test('a Distribution bar filters by route from its name, and by route and type from a segment', () => {
+  const tap = node => data.setRoutesTap({ target: { closest: () => ({ getAttribute: () => node }) } });
+  const shown = () => [...data.setSections.flatMap(s => [...s.items])];
+  const first = manifest.items[0];
+  tap(first.use + '|');
+  assert.deepEqual([data.setUse, data.setKind], [first.use, '']);
+  assert.ok(shown().length && shown().every(i => i.use === first.use));
+  tap(first.use + '|' + first.kind);
+  assert.ok(shown().length && shown().every(i => i.use === first.use && i.kind === first.kind));
+  tap(first.use + '|' + first.kind);
+  assert.equal(shown().length, manifest.items.length, 'the same mark again clears both');
+});
+
+test('an outpost says when it was last read, and draws one path once', () => {
+  const keep = { accountObs: data.accountObs, outpostsReg: data.outpostsReg };
+  const row = { id: 'x', record: 'a/b:c/', observed: 'a/b:c/', declared: 'a/b:d.json', check: 'a/b:e.py', outpost_protocol: 'by hand: pasted in' };
+  assert.deepEqual([...data.outpostParts(row).map(p => p.k)], ['declared', 'observed', 'check']);
+  assert.equal(data.outpostArrival(row).lead, 'by hand');
+  assert.match(data.outpostState({ id: 'y', record: '' }).read, /no reading is kept/);
+  data.accountObs = [{ name: 'a', attention: '', observed: '2026-10-15' }, { name: 'b', attention: 'yes', observed: '2026-10-15' }];
+  const st = data.outpostState({ id: 'account-skills', record: 'a/b:c.csv' });
+  assert.match(st.words, /^1 need/); assert.equal(st.on, '2026-10-15');
+  Object.assign(data, keep);
+});
+
 test('Distribution search spans the row name, path, command, and inherited role', () => {
   const all = data.setSections.flatMap(s => [...s.items]);
   assert.equal(all.length, manifest.items.length);
@@ -414,7 +439,7 @@ test('Showing is one list of every record, grouped by file, and the FAB tab is i
   const hosted = all.find(m => m.key === 'hosted');
   assert.ok(!data.opensHas(hosted, 'branch') && data.opensHas(hosted, 'tokenless'), 'a cell lists the marks a row has');
   // The FAB tab: the live signals by part, then the ones not built yet.
-  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph', 'Badge', 'Planned']);
+  assert.deepEqual(Array.from(data.fabGroups, g => g.label), ['Colour', 'Glyph, the first that applies', 'Badge', 'Planned']);
   assert.ok(data.fabGroups.at(-1).rows.every(r => r.s.status !== 'live'), 'only unbuilt signals are planned');
   assert.equal(data.fabRows.length, data.routes.fab.length, 'every signal is a row');
   const drawn = data.routes.fab.find(r => r.icon.endsWith('.svg'));
@@ -1066,7 +1091,23 @@ test('Events lays out every kind of event in the order a change meets them, with
     assert.equal(state.automationTriggers.find(t => t.k === 'events').count, state.eventFileCount);
     const unrouted = state.toolsReg.tools.some(t => !Object.keys(state.harnessTriggers.get(t.path)).length);
     assert.deepEqual([...state.automationTriggers.map(t => t.k)].filter(k => k !== 'scheduled'),
-      ['all', 'events', 'hand', ...(unrouted ? ['none'] : [])], 'one Event pill for every kind of event, On demand, and No route while a file has none');
+      ['all', 'hand', ...(unrouted ? ['none'] : []), 'events'], 'the file filters, No route while a file has none, then the Event view');
+    // The strip counts files, and registrations that differ only in a flag are
+    // one row in parts.
+    assert.equal(new Set(start.hooks.map(h => h.key)).size, start.hooks.length, 'no two rows of an event share a key');
+    assert.ok(start.hooks.some(h => h.parts > 1), 'a script registered in parts says so');
+    assert.match(claude.count, /^\d+ files on \d+ events$/);
+    // A file with several callers has a line for its own events and one per
+    // caller, each with that caller's events alone.
+    const part = window.Alpine.$data(host.querySelector('[data-map-part=harness]'));
+    part.hookTip = { path: 'skills/hooks/doc-route.py' };
+    const chains = part.hookTipRow.chains.map(c => c.stages.map(st => st.map(x => x.text)));
+    assert.ok(chains[0][0].some(x => x.startsWith('SessionStart')), 'its own registrations come first');
+    const held = chains.find(c => c[1]?.[0] === 'held-edits.py');
+    assert.deepEqual([...held[0]], ['PreToolUse (Read)']);
+    assert.ok(chains.find(c => c[1]?.[0] === 'merge-gate.py')[0].every(x => /Bash/.test(x)));
+    part.hookTip = null;
+    assert.ok(state.eventListedCount < state.eventFileCount);
     // A file counts under the triggers of what runs it.
     const reach = state.harnessTriggers;
     assert.equal(reach.get('skills/hooks/commit-consent.py').events, '.githooks/commit-msg', 'the consent engine runs when commit-msg does');
@@ -1086,6 +1127,17 @@ test('Events lays out every kind of event in the order a change meets them, with
     assert.equal(state.mapTab, 'harness');
     assert.ok(state.harnessDirFiles.length, 'a file trigger lands on a folder holding its files');
     assert.ok(state.harnessDirFiles.every(t => 'hand' in (state.harnessTriggers.get(t.path) || {})));
+    // A folder lists the files its number counts, its subfolders' included,
+    // and No route shows its few files together.
+    state.harnessInvoke = '';
+    for (const f of state.harnessFolders) { state.harnessDir = f.dir; assert.equal(state.harnessDirFiles.length, f.n, (f.dir || 'all') + ' lists what it counts'); }
+    if (unrouted) {
+      state.pickTrigger(state.automationTriggers.find(t => t.k === 'none'));
+      assert.equal(state.harnessDirFiles.length, state.automationTriggers.find(t => t.k === 'none').count);
+    }
+    state.setTab('events');
+    state.eventFilesByFolder();
+    assert.equal(state.harnessDirFiles.length, state.eventFileCount, 'the files behind the Event count are one tap away');
     state.harnessInvoke = 'events';
     assert.equal(state.harnessVia({ path: 'skills/hooks/commit-consent.py' }), 'commit-msg', 'the file list names the caller a trigger arrives through');
   } finally {
@@ -1572,6 +1624,39 @@ test('the Data tab lists folders holding a declared column first', async () => {
   } finally { Object.assign(data, old); }
 });
 
+// A key made of several columns is drawn as its parts, each a key; the joined
+// name is no column of any file, so it is neither drawn nor counted.
+test('a compound key is drawn as its parts, and a gap chip narrows the registries', async () => {
+  await data.loadPropsReg();
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, regGap: data.regGap };
+  try {
+    Object.assign(data, { mapTab: 'registries', dataCensus: null, regGap: '' });
+    const compound = data.propsReg.registries.filter(r => r.key.includes('+'));
+    assert.ok(compound.length, 'some registry has a compound key, or this proves nothing');
+    for (const r of compound) {
+      const t = data.tableAll.find(x => x.reg?.id === r.id);
+      const keys = t.cols.filter(c => c.key).map(c => c.name);
+      assert.ok(!t.cols.some(c => c.name === r.key), r.id + ': the joined name is drawn as a column');
+      assert.deepEqual([...keys].sort(), r.key.split('+').sort(), r.id + ': its key parts are not all drawn as keys');
+    }
+    for (const g of data.regGaps) {
+      data.regGap = g.k;
+      assert.equal(data.tableShown.length, g.count, g.n + ': the chip shows what it counts');
+    }
+  } finally { Object.assign(data, old); }
+});
+
+// The checker writes "is not a code with parts" as a stray where nothing was
+// checked, and a page's own seal is a warning only where a check failed.
+test('a declared pattern with nothing to check is not a failed one', () => {
+  const at = (inst, body = 'figure') => data.patDeclared({ body, inst: { declared: 'figure', contract: 'no promise checked for this code', missing: '', stray: '', ...inst } })?.state;
+  assert.equal(at({ stray: 'figure is not a code with parts' }), 'declared');
+  assert.equal(at({ stray: 'figure is not a code with parts; item outside a list' }), 'fails');
+  assert.equal(at({ missing: 'item' }), 'fails');
+  assert.equal(data.patOwnPhone({ phoneCode: 'stack' }), true);
+  for (const code of ['same', 'wrap-cost', 'squeeze', '']) assert.equal(data.patOwnPhone({ phoneCode: code }), false, code + ' is no layout of its own');
+});
+
 test('every field the Data tab reads off a registry exists on a registry row', async () => {
   await data.loadPropsReg();
   const row = data.registryRows[0];
@@ -1757,8 +1842,9 @@ test('Peeves presents the reviewed list and resolves merged IDs through their re
   try {
     data.peeveQ = '';
     assert.equal(data.peeveRows.length, 36);
-    const names = Array.from(data.peeveRows, p => p.name);
-    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'all active entries share one alphabetical list');
+    const groups = data.peeveGroups;
+    assert.deepEqual(Array.from(groups.flatMap(g => g.rows), p => p.id), Array.from(data.peeveRows, p => p.id), 'the areas hold every row once, in the list\'s order');
+    for (const g of groups) assert.deepEqual(Array.from(g.rows, p => p.n), Array.from(g.rows, p => p.n).sort((a, b) => b - a), 'most sessions first in ' + g.area);
     assert.equal(data.peeveRows.find(p => p.id === 'P10').name, 'Term loading');
     assert.equal(data.peeveRows.find(p => p.id === 'P23').name, 'Missing links');
     assert.equal(data.peeveRows.find(p => p.id === 'P22').name, 'Raw options');
@@ -1846,6 +1932,24 @@ test('a scheduled task reads in local time, with a Lenovo job\'s last run', () =
     data.schedDaemon = old;
     if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
   }
+});
+
+// A task is late when a start that came due more than two hours ago left no
+// run, and a task with no record is not called anything.
+test('a scheduled task that missed its last due start is late', () => {
+  const old = data.schedDaemon, at = (iso) => Date.parse(iso);
+  const row = (id, schedule, status = 'on') => ({ id, runner: 'daemon', status, schedule });
+  try {
+    data.schedDaemon = { a: { fired: '2026-12-22T11:50Z' }, b: { fired: '2026-12-23T11:50Z' }, w: { fired: '2026-12-18T11:50Z' } };
+    const now = at('2026-12-23T15:00Z'), daily = '50 11 * * *';
+    assert.equal(data.schedPrev(data.schedCron(daily), new Date(now)).toISOString(), '2026-12-23T11:50:00.000Z');
+    assert.equal(data.schedLate(row('a', daily), now), true);
+    assert.equal(data.schedLate(row('a', daily), at('2026-12-23T12:30Z')), false, 'two hours are allowed');
+    assert.equal(data.schedLate(row('b', daily), now), false);
+    assert.equal(data.schedLate(row('a', daily, 'off'), now), false);
+    assert.equal(data.schedLate(row('none', daily), now), false, 'no record, no claim');
+    assert.equal(data.schedLate(row('w', '50 11 * * 5'), now), false, 'a weekly task is not due every day');
+  } finally { data.schedDaemon = old; }
 });
 
 // A local hour has two UTC readings across a clock change. The editor read the

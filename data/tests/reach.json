@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "56c5bf98782de33c5952595267458e73f351fa36",
-    "head_sha": "56c5bf98782de33c5952595267458e73f351fa36",
+    "checkout_sha": "5e7d74e6807dfd5cd13860d725f148b4d90dbe7e",
+    "head_sha": "5e7d74e6807dfd5cd13860d725f148b4d90dbe7e",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-25T04:43:57.644Z",
+  "finished_at": "2026-12-25T04:54:07.435Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -2513,11 +2513,13 @@
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/link-route.js",
         "lib/kits/repo-address.js",
         "lib/kits/search-groups.js",
         "lib/kits/traffic.js",
         "lib/kits/url-params.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/app-view-address.test.mjs",
         "node/test/bootstrap.mjs",
@@ -24644,6 +24646,7 @@
       "files": [
         "docs/harness-limits.csv",
         "docs/harness-tools.csv",
+        "lib/alpineComponents/map-tools.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -25445,7 +25448,7 @@
         "node/repo-root.mjs",
         "node/test/invocation.test.mjs",
         "skills/hooks/hooks.json",
-        "skills/writing-sprint/SKILL.md"
+        "skills/hooks/invocation.py"
       ],
       "directories": [],
       "missing": [],
@@ -26797,13 +26800,52 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/fab.js",
+        "lib/gh-api.js",
+        "lib/kits/assistant-mark.js",
+        "lib/kits/claude-mark.js",
+        "lib/kits/doc-kinds.js",
+        "lib/kits/fab-crash.js",
+        "lib/kits/fab-data.js",
+        "lib/kits/fab-dock.js",
+        "lib/kits/fab-drawer.js",
+        "lib/kits/fab-drop.js",
+        "lib/kits/fab-finds.js",
+        "lib/kits/fab-guide.js",
+        "lib/kits/fab-inspect.js",
+        "lib/kits/fab-links.js",
+        "lib/kits/fab-new.js",
+        "lib/kits/fab-notes.js",
+        "lib/kits/fab-pad.js",
+        "lib/kits/fab-page.js",
+        "lib/kits/fab-peek.js",
+        "lib/kits/fab-probe.js",
+        "lib/kits/fab-refs.js",
+        "lib/kits/fab-ring.js",
+        "lib/kits/fab-search.js",
+        "lib/kits/fab-stage.js",
+        "lib/kits/fab-take.js",
+        "lib/kits/fab-text.js",
+        "lib/kits/fab-token.js",
+        "lib/kits/fab-traffic.js",
         "lib/kits/look.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/repo-mark.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/look-dock-floor.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/look-framed.test.mjs",
@@ -27310,18 +27352,37 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "docs/credentials.csv",
+        "docs/direct-to-main.csv",
+        "docs/intents.csv",
         "docs/machines.csv",
         "docs/machines.md",
         "docs/run-methods.csv",
+        "docs/writers.csv",
+        "lib/alpineComponents/fab.js",
         "lib/alpineComponents/map-set.js",
+        "lib/gh-api.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/errands.js",
+        "lib/kits/map-ui.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/machines.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/manifest-registry.test.mjs",
@@ -51613,8 +51674,10 @@
         "lib/alpineComponents/data-view.js",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/viewer.js",
+        "lib/gh-api.js",
         "lib/kits/authored-tip.js",
         "lib/kits/code-doc.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/docx.js",
         "lib/kits/fab-crash.js",
         "lib/kits/fab-data.js",
@@ -51640,8 +51703,12 @@
         "lib/kits/fab-token.js",
         "lib/kits/fab-traffic.js",
         "lib/kits/md-doc.js",
+        "lib/kits/repo-address.js",
         "lib/kits/src-doc.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
         "node/test/fab-source.mjs",
         "node/test/routes-manifest.test.mjs",
         "pages/audit-render.html",
@@ -51655,7 +51722,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/row-menu.test.mjs",
@@ -53299,18 +53372,23 @@
         "app/index.html",
         "lib/kits/csv.js",
         "node/build/component-shots.mjs",
+        "node/build/diagram-shots.mjs",
         "node/build/kit-shim.mjs",
         "node/build/pages-shots.mjs",
         "node/build/registries-load.mjs",
+        "node/build/repo-pages-shots.mjs",
         "node/build/shot-store.mjs",
         "node/build/ui-recipes.mjs",
+        "node/build/ui-shots.mjs",
         "node/render/api-tally.mjs",
         "node/repo-root.mjs",
         "node/test/shot-store.test.mjs",
         "node/workspace-paths.mjs",
         "pages/pages.csv"
       ],
-      "directories": [],
+      "directories": [
+        "node/build"
+      ],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync",
@@ -58601,7 +58679,9 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/tending-lifecycle.test.mjs",
@@ -59622,14 +59702,26 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/alpineComponents/fab.js",
+        "lib/gh-api.js",
         "lib/gh-boot.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/theme-registration.test.mjs",
         "python/dead-opacity.py"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/title-tip-kit.test.mjs",
@@ -67341,6 +67433,12 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
+      ],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
       ]
     },
     {

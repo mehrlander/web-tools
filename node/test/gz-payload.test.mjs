@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { loadKit, repoRoot } from './bootstrap.mjs';
@@ -40,7 +41,7 @@ test('a payload any of the old encoders minted still opens', async () => {
 });
 
 test('a large payload encodes without overflowing the argument limit', async () => {
-  const big = Array.from({ length: 300000 }, (_, i) => String.fromCharCode(33 + (i * 7919) % 90)).join('');
+  const big = randomBytes(300000).toString('base64');  // random, so gzip leaves it large
   assert.equal(await G.decode(await G.encode(big)), big);
 });
 
