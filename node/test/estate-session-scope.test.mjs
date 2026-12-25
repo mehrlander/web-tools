@@ -38,7 +38,7 @@ window.GH = FakeGH;
 window.gh = { load: async () => {} };
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
-  hasToken: () => true, _authState: 'auth', view: 'activity',
+  hasToken: () => true, _authState: 'auth', view: 'branches',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
   anchorMenu: () => ({}),
 };

@@ -10,36 +10,36 @@
 // commit hook whenever lib/ or app/index.html changes).
 
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
+ 
+
+  const text = window.__logText = (args) => args.map((a) => {
+    if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
+      const says = `${a.name || 'Error'}: ${a.message}`;
+      return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
+    }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    catch (e) { return String(a); }
+  }).join(' ');
+  const keep = (level, msg, uncaught) => {
+    const entry = { level, msg, time: Date.now(), ...(uncaught && { uncaught }) }, all = window.__consoleLogs;
+    all.push(entry);
+    if (all.length > 1000) all.shift();
+    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+  };
   window.__consoleLogs = [];
   ['log', 'warn', 'error', 'info'].forEach(level => {
     const orig = console[level];
-    console[level] = (...args) => {
-      const entry = {
-        level,
-        msg: args.map(a => {
-          try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
-          catch (e) { return String(a); }
-        }).join(' '),
-        time: Date.now()
-      };
-      window.__consoleLogs.push(entry);
-      window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
-      orig.apply(console, args);
-    };
+    console[level] = (...args) => { keep(level, text(args)); orig.apply(console, args); };
   });
   window.addEventListener('error', e => {
     const msg = e.message || String(e);
-    const entry = { level: /^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep(/^ResizeObserver loop /.test(msg) ? 'warn' : 'error', msg, true);
   });
  
 
   window.addEventListener('unhandledrejection', e => {
     const r = e.reason;
-    const entry = { level: 'error', msg: 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), time: Date.now() };
-    window.__consoleLogs.push(entry);
-    window.dispatchEvent(new CustomEvent('consolelog', { detail: entry }));
+    keep('error', 'Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r)), true);
   });
 }
 
@@ -368,12 +368,14 @@ class GH {
 
 
 
+ 
+ 
 
     const fresh = opts.cache === 'no-store';
     const headerIdentity = memoHeaderIdentity(this.headers, opts.headers);
     const memoKey = `${authScope(headerIdentity.authorization)} ${headerIdentity.signature} ${url}`;
     const freshKey = `${method} ${memoKey}`;
-    if (!idempotent) GH._invalidateOnWrite(url);
+    if (!idempotent) GH._forgetRepo(url);
     else if (fresh) {
       GH._memo.delete(memoKey);
       const live = GH._freshLive.get(freshKey);
@@ -395,6 +397,7 @@ class GH {
         for (const [k, v] of GH._memo) if (now - v.t >= GH.MEMO_MS) GH._memo.delete(k);
       }
     }
+    if (!idempotent) return text.finally(() => GH._forgetRepo(url)).then(GH._parse);
     return text.then(GH._parse);
   }
   static _freshUntil = 0;
@@ -417,8 +420,11 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
+ 
+ 
+  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
-  static _invalidateOnWrite(url) {
+  static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
     if (match) {
       const marker = `/repos/${match[1]}/`;
@@ -427,11 +433,6 @@ class GH {
     } else {
       GH._memo.clear();
       GH._freshLive.clear();
-    }
-    const pathOnly = String(url || '').split('?')[0];
-    const exact = ` ${url}`, bare = ` ${pathOnly}`, withQuery = ` ${pathOnly}?`;
-    for (const k of GH._etags.keys()) {
-      if (k.endsWith(exact) || k.endsWith(bare) || k.includes(withQuery)) GH._etags.delete(k);
     }
   }
 
@@ -498,27 +499,7 @@ class GH {
     }
 
     if (!res.ok) {
-      const limit = res.headers.get('x-ratelimit-remaining');
-
-
-
-
-      let detail = '';
-      try { detail = (await res.json())?.message || ''; } catch {}
- 
-
- 
- 
-
- 
-      try { window.__noteApiError?.(url, res.status, detail); } catch {}
-      const err = new Error(`GitHub Error ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`);
-      err.status = res.status;
-
- 
-      err.detail = detail;
-      err.rateRemaining = limit == null ? null : Number(limit);
-      throw err;
+      throw await GH.failure(res, url);
     }
 
 
@@ -537,6 +518,23 @@ class GH {
       }
     }
     return bodyText;
+  }
+
+ 
+
+
+
+  static async failure(res, url, name = 'GitHub Error') {
+    const limit = res.headers?.get?.('x-ratelimit-remaining');
+    let detail = '';
+    try {
+ 
+      const { message, errors } = await res.json();
+      detail = [message, ...(errors || []).map((x) => x.message || [x.field, x.code].join(' '))].filter(Boolean).join(': ');
+    } catch {}
+    try { window.__noteApiError?.(url, res.status, detail); } catch {}
+    return Object.assign(new Error(`${name} ${res.status}${detail ? ': ' + detail : ''} (Rate Rem: ${limit})`),
+      { status: res.status, detail, rateRemaining: limit == null ? null : Number(limit) });
   }
 
 
@@ -574,17 +572,6 @@ class GH {
     return /^application\/vnd\.github\.(v3\.)?(raw|html)\b/i.test(type) ? type : '';
   }
 
- 
-
- 
- 
- 
- 
-
- 
-
- 
-
   get ref() { return this._ref; }
   set ref(v) { this._ref = v; this._pinned = true; this._pathsOnly = false; }
 
@@ -605,10 +592,18 @@ class GH {
     catch (e) { return ''; }
   }
 
+
+ 
+  static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
+
+ 
+ 
+ 
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    const ref = at || this.readRef(path);
+    const data = await this.req(`contents/${GH.path(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  
@@ -622,9 +617,15 @@ class GH {
 
  
     const { cache, ...blobOpts } = opts;
-    const bytes = data.content
-      ? GH.decodeBytes(data.content)
-      : await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+    let bytes = GH.decodeBytes(data.content);
+    if (!bytes.length && data.size !== 0) {
+      const size = data.size + ' bytes';
+      if (!data.sha) throw new Error(`File too large for the Contents API (${size}), and no blob sha to read it by`);
+      bytes = await this._blobBytes(data.sha, cache === 'no-store' ? blobOpts : opts);
+ 
+
+      if (!bytes.length && data.size) throw new Error(`File too large to read through the API (${size})`);
+    }
     return {
       bytes,
       sha: data.sha,
@@ -687,7 +688,11 @@ class GH {
     const path = `git/blobs/${sha}`;
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);
-    if (!res.ok || typeof res.arrayBuffer !== 'function') return GH.decodeBytes((await this.req(path, opts)).content);
+    if (!res.ok || typeof res.arrayBuffer !== 'function') {
+      const blob = await this.req(path, opts);
+      if (blob.content && blob.encoding && blob.encoding !== 'base64') throw new Error(`Blob came back as ${blob.encoding}, not base64`);
+      return GH.decodeBytes(blob.content);
+    }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (/^application\/json\b/i.test(String(res.headers?.get?.('content-type') || ''))) {
       try {
@@ -711,7 +716,7 @@ class GH {
 
   async rawText(path, opts = {}) {
     const { ref: at, ...rest } = opts;
-    const url = `https://api.github.com/repos/${this.repo}/contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
+    const url = `https://api.github.com/repos/${this.repo}/contents/${GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path))}&media=raw`;
     let res = null;
     try {
       res = await this._send(url, `contents/${path}`, 'GET',
@@ -780,7 +785,7 @@ class GH {
       try { return await read(x); }
       catch (e) {
         unread[i] = { id: id(x), error: GH.why(e) };
-        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        if (where && typeof window !== 'undefined') window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -828,7 +833,8 @@ class GH {
  
 
  
-  async recentFiles(n = 8) {
+ 
+  async recentFiles(n = 8, keep = () => true) {
  
 
     const at = `/repos/${this.repo}/`;
@@ -836,16 +842,10 @@ class GH {
     const seen = new Map();
     const BATCH = 6;
     for (let i = 0; i < commits.length && seen.size < n; i += BATCH) {
-      const batch = commits.slice(i, i + BATCH);
-      const details = await Promise.all(
-        batch.map(c => this.req(`${at}commits/${c.sha}`).catch(() => null))
-      );
-      for (let j = 0; j < batch.length && seen.size < n; j++) {
-        for (const f of (details[j]?.files || [])) {
-          if (seen.has(f.filename)) continue;
-          seen.set(f.filename, { path: f.filename, date: batch[j].commit.author.date, sha: batch[j].sha });
-          if (seen.size >= n) break;
-        }
+      const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),
+        { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });
+      for (const { c, files } of got) for (const f of files) {
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
       }
     }
     return [...seen.values()];
@@ -857,6 +857,7 @@ class GH {
 
 
 
+ 
   static async flatTree(repo, ref) {
     ref = ref || GH.refFor(repo) || 'main';
     const res = await fetch('https://api.github.com/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1');
@@ -866,11 +867,11 @@ class GH {
       throw err;
     }
     const j = await res.json();
-    return (j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 }));
+    return Object.assign((j.tree || []).filter(f => f.type === 'blob').map(f => ({ path: f.path, size: f.size || 0 })), { truncated: !!j.truncated });
   }
   flatTree(ref) { return GH.flatTree(this.repo, ref || this.readRef()); }
   rawUrl(path, ref) {
-    return 'https://raw.githubusercontent.com/' + this.repo + '/' + (ref || this.readRef(path)) + '/' + String(path).replace(/^\//, '');
+    return 'https://raw.githubusercontent.com/' + this.repo + '/' + GH.path(ref || this.readRef(path)) + '/' + GH.path(path);
   }
 
 
@@ -968,14 +969,13 @@ const __CACHE = {
             branches: [], branchesLoading: false, branchesLoaded: false,\n\
 \n\
 \n\
-\n\
+ \n\
             setRef(ref) {\n\
                 if (!ref || ref === this.ref) return\n\
                 this.ref = ref\n\
                 if (this.gh) this.gh.ref = ref\n\
                 const toast = Alpine.store('toast')\n\
                 if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n\
             },\n\
             async ensureBranches() {\n\
                 if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
@@ -1045,9 +1045,10 @@ const __CACHE = {
         }\n\
 \n\
 \n\
-        Alpine.magic('clip', (el) => (text) => {\n\
-            window.copy(text)\n\
-            toast('clipboard', 'Copied', 'alert-success')\n\
+        Alpine.magic('clip', (el) => async (text) => {\n\
+            const ok = await window.copy.text(text)\n\
+            if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
+            else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
         })\n\
 \n\
 \n\
@@ -1083,7 +1084,7 @@ const __CACHE = {
         })\n\
     }\n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -1099,15 +1100,6 @@ const __CACHE = {
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
@@ -1323,6 +1315,13 @@ const __CACHE = {
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+            s.onerror = () => {\n\
+                const e = new Error(src + ' did not load')\n\
+                window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
+ \n\
+ \n\
+                if (src === ALPINE[1] && document.querySelector('[x-data]')) window.ghAuth?.bootFailed?.(e)\n\
+            }\n\
             document.head.appendChild(s)\n\
         }\n\
     }\n\
@@ -33372,7 +33371,7 @@ document.addEventListener('alpine:init', function () {\n\
           this.tokenMsg = 'Not a token shape: ' + t.length + ' characters; expected ghp_, github_pat_ or 40 hex';\n\
           return;\n\
         }\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
         try { sessionStorage.setItem(SAVED_KEY, t.slice(-4)); } catch (e) {}\n\
         this.tokenDraft = '';\n\
         location.reload();\n\
@@ -67203,7 +67202,7 @@ document.addEventListener('alpine:init', function() {\n\
             <div>\n\
               <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
                 <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"repo + '@' + ref\"></span>\n\
-                <span x-text=\"files.length + ' files'\"></span>\n\
+                <span x-text=\"files.length + (files.truncated ? '+' : '') + ' files'\" :data-title-tip=\"files.truncated ? 'GitHub sent only part of the list' : null\" data-public-count></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
                    class=\"ml-auto link link-hover flex items-center gap-1\">\n\
@@ -70780,6 +70779,7 @@ document.addEventListener('alpine:init', function () {\n\
           target = { full_name: fullName, name, owner: { login },\n\
                      default_branch: opts.ref || 'main', private: false };\n\
         }\n\
+        if (opts.still && !opts.still()) return null;\n\
         await this.pick(target, opts);\n\
         return target;\n\
       },\n\
@@ -70787,7 +70787,7 @@ document.addEventListener('alpine:init', function () {\n\
       async saveToken() {\n\
         const t = this.tokenInput.trim();\n\
         if (!t) return;\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { Alpine.store('toast')?.('warning', window.ghAuth.NOT_SAVED, 'alert-error', 6000); return; }\n\
         this.tokenInput = '';\n\
         location.reload();\n\
       },\n\
@@ -83641,7 +83641,7 @@ git checkout ${branch}`;\n\
                   <span>Branches: <span class=\"text-base-content font-semibold\" x-text=\"currentGraphQL?.branches?.length ?? currentGraphQL?.branchesCount ?? 0\"></span></span>\n\
                   <span>Sessions linked: <span class=\"text-primary font-semibold\" x-text=\"currentGraphQL?.sessions ? Object.keys(currentGraphQL.sessions).length : (currentGraphQL?.sessionsCount ?? 0)\"></span></span>\n\
                   <span x-show=\"currentGraphQL?.isAll\">Scope: <span class=\"text-primary font-semibold\" x-text=\"(currentGraphQL?.repoCount ?? 0) + ' repos'\"></span></span>\n\
-                  <span>Order: <span :class=\"currentGraphQL?.ordered ? 'text-success' : 'text-warning'\" x-text=\"currentGraphQL?.ordered ? 'TAG_COMMIT_DATE' : 'fallback'\"></span></span>\n\
+                  <span>Order: <span class=\"text-success\">TAG_COMMIT_DATE</span></span>\n\
                 </div>\n\
 \n\
 \n\
@@ -84210,7 +84210,6 @@ git checkout ${branch}`;\n\
           branchesCount: totalBranches.length,\n\
           sessions: totalSessions,\n\
           sessionsCount: Object.keys(totalSessions).length,\n\
-          ordered: true,\n\
           raw: rawAll,\n\
           query: (typeof window !== 'undefined' && window.GH?.queries?.branchesDatedSessions) || 'query BranchesDatedSessions...',\n\
         };\n\
@@ -84223,9 +84222,7 @@ git checkout ${branch}`;\n\
         }\n\
         const r = this.graphQLRepo;\n\
         if (typeof window !== 'undefined') {\n\
-          return window.__graphQLByRepo?.[r] ||\n\
-            (window.__lastActivityGraphQL?.repo === r ? window.__lastActivityGraphQL : null) ||\n\
-            null;\n\
+          return window.__graphQLByRepo?.[r] || null;\n\
         }\n\
         return null;\n\
       },\n\
@@ -101855,9 +101852,10 @@ ${CARD}\n\
  \n\
 \n\
 \n\
+\n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -101931,13 +101929,13 @@ ${CARD}\n\
   };\n\
 \n\
  \n\
+\n\
  \n\
  \n\
  \n\
  \n\
- \n\
-  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -101969,12 +101967,14 @@ ${CARD}\n\
     } catch {}\n\
   };\n\
 \n\
+ \n\
+ \n\
   const writeSaved = (value) => {\n\
     const token = String(value || '').trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
-    } catch {}\n\
+    } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
@@ -101991,6 +101991,15 @@ ${CARD}\n\
     }\n\
   });\n\
 \n\
+ \n\
+\n\
+\n\
+ \n\
+  const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+\n\
+\n\
+  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
+\n\
   let promptShown = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
@@ -102003,20 +102012,14 @@ ${CARD}\n\
       catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
+    if (info && info.status !== 401 && info.hadToken) return;\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(msg);\n\
+    takeOver(`\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n\
+        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
@@ -102030,13 +102033,13 @@ ${CARD}\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `;\n\
+    `);\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
       const clear = e.submitter?.name === 'clear';\n\
       const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      writeSaved(t);\n\
+      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
       location.reload();\n\
     };\n\
   };\n\
@@ -102067,21 +102070,19 @@ ${CARD}\n\
     }\n\
   };\n\
 \n\
+  const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
   let bootFailedShown = false;\n\
   let bootDoneCalled  = false;\n\
   const showBootFailed = (reason) => {\n\
     if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
     bootFailedShown = true;\n\
-    const msg = reason && reason.message ? reason.message : String(reason || '');\n\
-\n\
- \n\
-    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(reason?.message || reason);\n\
+    takeOver(`\n\
       <div class=\"mx-auto p-4 font-mono text-sm\">\n\
         <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
         <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
       </div>\n\
-    `;\n\
+    `);\n\
   };\n\
 \n\
   window.addEventListener('unhandledrejection', (ev) => {\n\
@@ -102107,9 +102108,11 @@ ${CARD}\n\
   window.ghAuth = {\n\
     resolve()   { return readSaved(); },\n\
     save(t)     { return writeSaved(t); },\n\
+    NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
     bootDone()  { bootDoneCalled = true; },\n\
+    bootFailed: showBootFailed,\n\
 \n\
 \n\
     looksLikeToken(t) {\n\
@@ -102190,9 +102193,8 @@ const BOOT = [\n\
 \n\
  \n\
   { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\
-\n\
-\n\
  \n\
+\n\
   { path: 'kits/traffic.js' },\n\
 \n\
 \n\
@@ -102295,9 +102297,10 @@ function pageLoads(doc) {\n\
 \n\
  \n\
 const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\n\
+ \n\
+const redact = (s) => s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)');\n\
 function pageChain(win) {\n\
   const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n\
-  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n\
   const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n\
   const tidy = (s) => s.split('&').map((kv) => {\n\
     const i = kv.indexOf('=');\n\
@@ -102312,7 +102315,7 @@ function pageChain(win) {\n\
     const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n\
     const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n\
     const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n\
-    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n\
+    return redact(base + q + h);\n\
   }\n\
   const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n\
   function read() {\n\
@@ -102392,7 +102395,11 @@ function lookOnDemand(gh, win) {\n\
       done = true;\n\
       win.removeEventListener('hashchange', bring);\n\
       win.removeEventListener('popstate', soon);\n\
-      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) {   } }\n\
+      for (const step of LOOK_BOOT) await gh.load(step.path, { retry: true }).catch(e => {\n\
+        done = false;\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'A look link is shown without ' + step.path });\n\
+      });\n\
+      if (!done) { win.addEventListener('hashchange', bring); win.addEventListener('popstate', soon); }\n\
     } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
   };\n\
  \n\
@@ -102430,7 +102437,7 @@ function prebuiltCss(gh, win) {\n\
     let sheet = el, vocabUrl = vocab;\n\
     const ref = (win.__refs || {})['mehrlander/web-tools'];\n\
     const file = el.tagName === 'LINK' && ((el.getAttribute('href') || '').match(/(?:^|\\/)dist\\/([\\w-]+\\.css)$/) || [])[1];\n\
-    if (ref && file) {\n\
+    if (ref && file && !/\\.\\.|%/.test(ref)) {\n\
       const raw = `https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/`;\n\
       try {\n\
         const r = await fetch(raw + file, { cache: 'no-store' });\n\
@@ -102611,7 +102618,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -102735,8 +102741,7 @@ return (async () => {\n\
       let s = String((e && e.message) || e || 'no reason given');\n\
       if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
       if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n\
-        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
         .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
         .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
     };\n\
@@ -102793,8 +102798,24 @@ return (async () => {\n\
 \n\
 \n\
     const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
-    let rate = null;\n\
-    let rateAt = 0;\n\
+ \n\
+\n\
+    const file = (row) => {\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
+      row.n = ++totals.calls;\n\
+      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
+      if (typeof row.sent === 'number') totals.sent += row.sent;\n\
+    };\n\
+ \n\
+    const addRow = (row) => {\n\
+      const totals = window.__trafficTotals;\n\
+      file(row);\n\
+      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
+      if (isFailed(row)) totals.errors++;\n\
+      totals.ms += row.ms || 0;\n\
+    };\n\
 \n\
  \n\
 \n\
@@ -102822,7 +102843,7 @@ return (async () => {\n\
 \n\
     const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
-    const frameName = (line) => {\n\
+    const fileOfLine = (line) => {\n\
       let v = frameMemo.get(line);\n\
       if (v !== undefined) return v;\n\
       v = '';\n\
@@ -102842,7 +102863,7 @@ return (async () => {\n\
     };\n\
     const callerOf = (stack) => {\n\
       const lines = String(stack || '').split('\\n');\n\
-      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n\
+      for (let i = 0; i < lines.length; i++) { const v = fileOfLine(lines[i]); if (v) return v; }\n\
       return '';\n\
     };\n\
     window.__trafficCallerOf = callerOf;\n\
@@ -102912,17 +102933,9 @@ return (async () => {\n\
           entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n\
         }\n\
       } catch (e) {}\n\
-      const job = owner && owner.job;\n\
+      const job = owner && owner.job, totals = window.__trafficTotals;\n\
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-      const T = window.__traffic;\n\
-      T.push(entry);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n\
-      const totals = window.__trafficTotals;\n\
-      totals.calls++;\n\
-\n\
-      entry.n = totals.calls;\n\
-      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n\
-      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n\
+      file(entry);\n\
       if (job) {\n\
         job.calls++;\n\
         if (entry.hidden) job.hiddenCalls++;\n\
@@ -102970,7 +102983,7 @@ return (async () => {\n\
           if (resName) entry.rateResource = resName;\n\
 \n\
  \n\
-\n\
+ \n\
  \n\
           if (entry.rate !== undefined) {\n\
             const k = resName || 'core';\n\
@@ -102978,16 +102991,12 @@ return (async () => {\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
                          reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n\
             if (k === 'core') {\n\
-              rate = entry.rate; rateAt = rates[k].at;\n\
-              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n\
-              window.__trafficRateResource = k;\n\
+              window.__trafficRate = entry.rate;\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
           if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
-        window.__trafficRate = rate;\n\
-        window.__trafficRateAt = rateAt;\n\
         settle();\n\
         return r;\n\
       }, e => {\n\
@@ -103005,17 +103014,7 @@ return (async () => {\n\
     window.__adoptTraffic = (e, from) => {\n\
       if (!e) return;\n\
       const frame = String(from || 'frame');\n\
-      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
-      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
-      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (isFailed(row)) totals.errors++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ ...e, job: null, jobBy: null, where: 'frame ' + frame, frame });\n\
       fireTraffic();\n\
     };\n\
 \n\
@@ -103023,14 +103022,7 @@ return (async () => {\n\
  \n\
  \n\
     for (const e of (window.__preTraffic || []).splice(0)) {\n\
-      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (isFailed(row)) totals.errors++;\n\
-      if (row.wire == null && !row.error) totals.unknown++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e });\n\
     }\n\
 \n\
 \n\
@@ -103039,10 +103031,6 @@ return (async () => {\n\
     try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n\
   }\n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -103087,6 +103075,10 @@ return (async () => {\n\
     }\n\
   } catch (e) {   }\n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
   try {\n\
@@ -103120,8 +103112,6 @@ return (async () => {\n\
  \n\
  \n\
  \n\
- \n\
-\n\
     const requester = opts?.by || '(direct)';\n\
     let cached = loadCache.get(path);\n\
 \n\
@@ -103253,10 +103243,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -103268,13 +103254,10 @@ return (async () => {\n\
       let alpineStarted = false;\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
 \n\
- \n\
+\n\
+      const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
         const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
         if (document.readyState === 'loading')\n\
@@ -103301,11 +103284,11 @@ return (async () => {\n\
         if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
 \n\
  \n\
-        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n\
-        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\
+        if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
 \n\
 \n\
-        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n\
+        if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
         for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n\
         if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n\
         const mount = document.createElement('div');\n\
@@ -103314,7 +103297,7 @@ return (async () => {\n\
         if (alpineStarted) window.Alpine.initTree(mount);\n\
       })();\n\
     }\n\
-  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\
+  } catch (e) { console.warn('gh-boot: FAB mount failed:', e); }\n\
 \n\
 \n\
 \n\
@@ -103365,13 +103348,13 @@ return (async () => {\n\
   window.GH.sessionIn = sessionIn;\n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
   const lineSession = target => {\n\
     const nodes = (target && target.history && target.history.nodes) || [];\n\
     const byOid = new Map(nodes.filter(c => c && c.oid).map(c => [c.oid, c]));\n\
@@ -103399,34 +103382,11 @@ return (async () => {\n\
   const QUERIES = {\n\
  \n\
  \n\
-\n\
- \n\
  \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String, $order:RefOrder) {\n\
+    branchesDated: `query BranchesDated($owner:String!, $name:String!, $per:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit { oid committedDate messageHeadline } } }\n\
             }\n\
@@ -103442,30 +103402,14 @@ return (async () => {\n\
             }\n\
           }\n\
         }`,\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String, $order:RefOrder) {\n\
+    branchesDatedSessions: `query BranchesDatedSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
           repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:$order) {\n\
+            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor, orderBy:{field:TAG_COMMIT_DATE, direction:DESC}) {\n\
               pageInfo { hasNextPage endCursor }\n\
               nodes { name target { ... on Commit {\n\
                 oid committedDate messageHeadline\n\
-                history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
-            }\n\
-          }\n\
-        }`,\n\
-    branchSessions: `query BranchSessions($owner:String!, $name:String!, $per:Int!, $depth:Int!, $cursor:String) {\n\
-          repository(owner:$owner, name:$name) {\n\
-            refs(refPrefix:\"refs/heads/\", first:$per, after:$cursor) {\n\
-              pageInfo { hasNextPage endCursor }\n\
-              nodes { name target { ... on Commit {\n\
                 history(first:$depth) { nodes { oid messageBody parents(first:1) { nodes { oid } } } } } } }\n\
             }\n\
           }\n\
@@ -103546,20 +103490,28 @@ return (async () => {\n\
       const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: ref + ':' + dir });\n\
       for (const e of data?.repository?.object?.entries || [])\n\
         if (want.has(e.oid) && typeof e.object?.text === 'string' && !e.object.isTruncated) texts.set(e.oid, e.object.text);\n\
-    } catch (e) { folderRefused = true; }\n\
+    } catch (e) {\n\
+ \n\
+      folderRefused = !!e?.status;\n\
+      window.__note?.(e, { where: 'gh-fetch.js', why: 'The files of ' + dir + ' are read one at a time' });\n\
+    }\n\
     return texts;\n\
   };\n\
 \n\
   proto.repos = async function(user = 'anthropics', opts = {}) {\n\
-    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`;\n\
-    return this.req(`${endpoint}?sort=updated&per_page=100`, opts);\n\
+    const endpoint = this.headers.Authorization ? '/user/repos' : `/users/${user}/repos`, out = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const rows = await this.req(`${endpoint}?sort=updated&per_page=100${page > 1 ? '&page=' + page : ''}`, opts) || [];\n\
+      out.push(...rows);\n\
+      if (rows.length < 100) return out;\n\
+    }\n\
   };\n\
 \n\
 \n\
  \n\
   proto.ls = async function(path = '', opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
+    const data = await this.req(`contents/${window.GH.path(path)}?ref=${encodeURIComponent(at || this.readRef(path ? path.replace(/\\/?$/, '/') : ''))}`, rest);\n\
     if (!Array.isArray(data)) throw new Error('Path is not a directory');\n\
     return data.sort((a, b) => {\n\
       if (a.type === b.type) return a.name.localeCompare(b.name);\n\
@@ -103600,7 +103552,7 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
   proto.graphql = async function(query, variables = {}, opts = {}) {\n\
     try {\n\
 \n\
@@ -103626,11 +103578,7 @@ return (async () => {\n\
           throw err;\n\
         }\n\
       }\n\
-      if (!res.ok) {\n\
-        const err = new Error(`GitHub GraphQL Error ${res.status}`);\n\
-        err.status = res.status;\n\
-        throw err;\n\
-      }\n\
+      if (!res.ok) throw await window.GH.failure(res, 'https://api.github.com/graphql', 'GitHub GraphQL Error');\n\
       const json = await res.json();\n\
 \n\
 \n\
@@ -103643,40 +103591,15 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+      opts.errors?.push(...(json.errors || []));\n\
       if (json.errors && json.data != null) {\n\
         const unexpected = opts.expected ? json.errors.filter(e => !opts.expected(e)) : json.errors;\n\
         if (unexpected.length) {\n\
           try { console.warn(`gh-fetch: GraphQL ${opOf(query)} returned partial data (${unexpected.length} unexpected field error(s); first: ${unexpected[0]?.message})`); } catch {}\n\
         }\n\
-        try {\n\
-          if (typeof window !== 'undefined') {\n\
-            window.__lastGraphQLCall = {\n\
-              query,\n\
-              variables,\n\
-              operation: opOf(query),\n\
-              at: new Date().toISOString(),\n\
-              status: res.status,\n\
-              data: json.data,\n\
-              errors: json.errors || null,\n\
-            };\n\
-          }\n\
-        } catch {}\n\
         return json.data;\n\
       }\n\
       if (json.errors) throw new Error(json.errors.map(e => e.message).join('; '));\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: res.status,\n\
-            data: json.data,\n\
-            errors: null,\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       return json.data;\n\
     } catch (e) {\n\
 \n\
@@ -103687,212 +103610,69 @@ return (async () => {\n\
  \n\
  \n\
       try { console.warn(`gh-fetch: GraphQL ${opOf(query)} rejected: ${e?.message || e}`); } catch {}\n\
-      try {\n\
-        if (typeof window !== 'undefined') {\n\
-          window.__lastGraphQLCall = {\n\
-            query,\n\
-            variables,\n\
-            operation: opOf(query),\n\
-            at: new Date().toISOString(),\n\
-            status: e?.status || 0,\n\
-            error: e?.message || String(e),\n\
-          };\n\
-        }\n\
-      } catch {}\n\
       throw e;\n\
     }\n\
   };\n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
  \n\
 \n\
-  const REF_ORDER = { field: 'TAG_COMMIT_DATE', direction: 'DESC' };\n\
-  proto.orderedRefs = async function(query, vars) {\n\
-    const GHc = this.constructor;\n\
-    if (GHc._refOrder === null) {\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
+ \n\
+  const walkRefs = async (gh, query, vars, { per, max, expected }) => {\n\
+    const [owner, name] = (gh.repo || '').split('/');\n\
+    const nodes = [], errors = [];\n\
+    let repo, cursor = null, more = true;\n\
+    while (more && nodes.length < max) {\n\
+      const data = await gh.graphql(query, { owner, name, ...vars, per: Math.min(per, max - nodes.length), cursor }, { expected, errors });\n\
+      repo = data?.repository;\n\
+      if (!repo) throw Object.assign(new Error(errors[0]?.message || 'GitHub sent no repository ' + gh.repo), { status: 404 });\n\
+      nodes.push(...(repo.refs?.nodes || []));\n\
+      more = !!repo.refs?.pageInfo?.hasNextPage;\n\
+      cursor = repo.refs?.pageInfo?.endCursor;\n\
     }\n\
-    try {\n\
-      const data = await this.graphql(query, { ...vars, order: REF_ORDER });\n\
-      GHc._refOrder = REF_ORDER;\n\
-      return { data, ordered: true };\n\
-    } catch (e) {\n\
-\n\
- \n\
-      if (GHc._refOrder) throw e;\n\
-      GHc._refOrder = null;\n\
-      return { data: await this.graphql(query, { ...vars, order: null }), ordered: false };\n\
-    }\n\
+    return { nodes, repo, errors, capped: more };\n\
   };\n\
+ \n\
+  const branchRow = ({ name, target }) => ({ name, date: target?.committedDate || '', ago: window.GH.ago(target?.committedDate),\n\
+    sha: target?.oid || '', subject: target?.messageHeadline || '' });\n\
 \n\
+  const newestFirst = (rows) => rows.sort((a, b) => b.date.localeCompare(a.date));\n\
+\n\
+ \n\
   proto.branchesDated = async function(per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let cursor = null;\n\
-    while (out.length < max) {\n\
-      const { data } = await this.orderedRefs(\n\
-        QUERIES.branchesDated,\n\
-        { owner, name, per: Math.min(per, max - out.length), cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
+    return newestFirst((await walkRefs(this, QUERIES.branchesDated, {}, { per, max })).nodes.map(branchRow));\n\
   };\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
 \n\
   proto.branchesDatedSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null, more = false;\n\
-    while (out.length < max) {\n\
-      const page = await this.orderedRefs(\n\
-        QUERIES.branchesDatedSessions,\n\
-        { owner, name, per: Math.min(per, max - out.length), depth, cursor }\n\
-      );\n\
-      const data = page.data;\n\
-      lastData = data;\n\
-      ordered = page.ordered;\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        out.push(n);\n\
-        const s = lineSession(n.target);\n\
-        if (s) sessions[n.name] = s;\n\
-      }\n\
-      more = !!refs.pageInfo?.hasNextPage;\n\
-      if (!more) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '' };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-\n\
- \n\
-\n\
- \n\
-    const res = { branches, sessions, ordered, capped: more };\n\
-    try {\n\
-      if (typeof window !== 'undefined') {\n\
-        const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
-        window.__graphQLByRepo = window.__graphQLByRepo || {};\n\
-        const lastErrors = (window.__lastGraphQLCall?.operation === 'BranchesDatedSessions') ? window.__lastGraphQLCall.errors : null;\n\
-        const rawPayload = lastErrors && lastData ? { ...lastData, _errors: lastErrors } : lastData;\n\
-        const snapshot = {\n\
-          repo: this.repo || (owner + '/' + name),\n\
-          at: new Date().toISOString(),\n\
-          duration,\n\
-          query: QUERIES.branchesDatedSessions,\n\
-          variables: { owner, name, per: Math.min(per, max), depth, order: ordered ? REF_ORDER : null },\n\
-          raw: rawPayload,\n\
-          errors: lastErrors || null,\n\
-          branches,\n\
-          sessions,\n\
-          ordered,\n\
-          capped: res.capped,\n\
-        };\n\
-        window.__graphQLByRepo[snapshot.repo] = snapshot;\n\
-        window.__lastActivityGraphQL = snapshot;\n\
-      }\n\
-    } catch {}\n\
-    return res;\n\
+    const query = QUERIES.branchesDatedSessions, t0 = Date.now();\n\
+    const { nodes, repo, errors, capped } = await walkRefs(this, query, { depth }, { per, max });\n\
+    const branches = newestFirst(nodes.map(branchRow));\n\
+    const sessions = Object.fromEntries(nodes.map(n => [n.name, lineSession(n.target)]).filter(([, s]) => s));\n\
+    const [owner, name] = this.repo.split('/');\n\
+    (window.__graphQLByRepo ||= {})[this.repo] = {\n\
+      repo: this.repo, at: new Date().toISOString(), duration: Date.now() - t0, query, variables: { owner, name, per: Math.min(per, max), depth },\n\
+      raw: { repository: repo, ...(errors.length && { _errors: errors }) }, branches, sessions, capped,\n\
+    };\n\
+    return { branches, sessions, capped };\n\
   };\n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
   proto.branchesForPath = async function(path, per = 100, max = 500) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = [];\n\
-    let defaultBranch = '', defaultOid = null, cursor = null;\n\
-    while (out.length < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchesForPath,\n\
-        { owner, name, path, per: Math.min(per, max - out.length), cursor },\n\
+    const { nodes, repo } = await walkRefs(this, QUERIES.branchesForPath, { path }, { per, max, expected: EXPECTED.missingFile });\n\
+    return { defaultBranch: repo.defaultBranchRef?.name || '', defaultOid: repo.defaultBranchRef?.target?.file?.oid || null,\n\
+      branches: newestFirst(nodes.map(n => ({ ...branchRow(n), fileOid: n.target?.file?.oid || null }))) };\n\
+  };\n\
+\n\
  \n\
-        { expected: EXPECTED.missingFile }\n\
-      );\n\
-      const repo = (data && data.repository) || {};\n\
-      const dbr = repo.defaultBranchRef;\n\
-      if (dbr) {\n\
-        defaultBranch = dbr.name || '';\n\
-        defaultOid = (dbr.target && dbr.target.file && dbr.target.file.oid) || null;\n\
-      }\n\
-      const refs = repo.refs || {};\n\
-      out.push(...(refs.nodes || []));\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    const branches = out\n\
-      .map(n => {\n\
-        const t = n.target || {};\n\
-        return { name: n.name, date: t.committedDate || '', ago: t.committedDate ? this.ago(t.committedDate) : '',\n\
-                 sha: t.oid || '', subject: t.messageHeadline || '',\n\
-                 fileOid: (t.file && t.file.oid) || null };\n\
-      })\n\
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
-    return { defaultBranch, defaultOid, branches };\n\
-  };\n\
-\n\
-  proto.tags = async function(per = 100) {\n\
-    return this.req(`tags?per_page=${per}`);\n\
-  };\n\
-\n\
-  proto.commit = async function(sha) {\n\
-    return this.req(`commits/${sha}`);\n\
-  };\n\
+  proto.tags = async function(per = 100) { return this.req(`tags?per_page=${per}`); };\n\
+  proto.commit = async function(sha) { return this.req(`commits/${sha}`); };\n\
 \n\
   proto.compare = async function(base, head) {\n\
     return this.req(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);\n\
@@ -104021,63 +103801,6 @@ return (async () => {\n\
     return { updatedAt: p?.updated_at || '', number: p?.number || 0 };\n\
   };\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-  proto.branchSessions = async function(per = 100, max = 500, depth = 8) {\n\
-    const [owner, name] = (this.repo || '').split('/');\n\
-    const out = {};\n\
-    let cursor = null, seen = 0;\n\
-    while (seen < max) {\n\
-      const data = await this.graphql(\n\
-        QUERIES.branchSessions,\n\
-        { owner, name, per: Math.min(per, max - seen), depth, cursor }\n\
-      );\n\
-      const refs = (data && data.repository && data.repository.refs) || {};\n\
-      for (const n of (refs.nodes || [])) {\n\
-        seen++;\n\
-        const s = lineSession(n.target);\n\
-        if (s) out[n.name] = s;\n\
-      }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
-      cursor = refs.pageInfo.endCursor;\n\
-    }\n\
-    return out;\n\
-  };\n\
-\n\
   proto.history = async function(path, limit = 20) {\n\
     const data = await this.req(`commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(this.readRef(path))}&per_page=${limit}`);\n\
     return data.map(c => ({\n\
@@ -104193,14 +103916,17 @@ return (async () => {\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
 \n\
 \n\
 \n\
     if (!opts.strict && window.KeptFiles?.shows(gh.repo, path)) throw new Error('Not saved: ' + path + ' is drawn here from a kept copy. Read it with GH.FRESH and save with { sha, strict: true }.');\n\
-    gh._shas ||= {};\n\
+\n\
+    const at = gh.repo + '@' + (gh.ref || '');\n\
+    if (gh._shasAt && gh._shasAt !== at) gh._shas = {};\n\
+    gh._shasAt = at; gh._shas ||= {};\n\
  \n\
  \n\
 \n\
@@ -104210,7 +103936,7 @@ return (async () => {\n\
       const body = { message: msg, content };\n\
       if (was = gh._shas[path] || null) body.sha = was;\n\
       if (gh.ref) body.branch = gh.ref;\n\
-      return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
+      return gh.req('contents/' + window.GH.path(path), { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
     const saved = (res) => {\n\
       gh._shas[path] = res.content.sha;\n\
@@ -104301,7 +104027,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message, opts = {}) {\n\
     let sha = opts.sha || null;\n\
     if (!sha) try {\n\
-      const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -104313,7 +104039,7 @@ return (async () => {\n\
 \n\
     const body = { message: message || 'delete ' + path, sha };\n\
     if (this.ref) body.branch = this.ref;\n\
-    await this.req('contents/' + path, { method: 'DELETE', body: JSON.stringify(body) });\n\
+    await this.req('contents/' + window.GH.path(path), { method: 'DELETE', body: JSON.stringify(body) });\n\
     if (this._shas) delete this._shas[path];\n\
     window.LastWrite?.wrote(this.repo, path, { was: sha }, this.ref);\n\
     return { deleted: true };\n\
@@ -104328,57 +104054,22 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  const proto = window.GH.prototype;\n\
-  const encodePath = (value) => String(value).split('/').map(encodeURIComponent).join('/');\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
  \n\
  \n\
+\n\
+\n\
+ \n\
+\n\
+  const proto = window.GH.prototype, { GH } = window, encodePath = GH.path;\n\
+\n\
 \n\
   proto.getRaw = async function(path, opts = {}) {\n\
-    const q = this.ref ? `?ref=${encodeURIComponent(this.ref)}` : '';\n\
-    const data = await this.req(`contents/${encodePath(path)}${q}`, opts);\n\
-    if (Array.isArray(data)) throw new Error('Path is a directory');\n\
-    const content = (data.content || '').replace(/\\s/g, '');\n\
-    if (content || !data.size) return { content, sha: data.sha, size: data.size };\n\
-    if (!data.sha) {\n\
-      throw new Error(`File too large for the Contents API (${window.Traffic.fmtBytes(data.size)}), and no blob sha to read it by`);\n\
-    }\n\
-    const blob = await this.req(`git/blobs/${data.sha}`);\n\
-    const big = (blob && blob.content || '').replace(/\\s/g, '');\n\
-    if (!big) {\n\
-      throw new Error(`File too large to read through the API (${window.Traffic.fmtBytes(data.size)})`);\n\
-    }\n\
-    if (blob.encoding && blob.encoding !== 'base64') {\n\
-      throw new Error(`Blob came back as ${blob.encoding}, not base64`);\n\
-    }\n\
-    return { content: big, sha: data.sha, size: data.size };\n\
+    const f = await this.bytes(path, { ...opts, ref: this.ref });\n\
+    return { content: GH.toBase64(f.bytes), sha: f.sha, size: f.size };\n\
   };\n\
 \n\
 \n\
@@ -104403,7 +104094,7 @@ return (async () => {\n\
       let sha;\n\
       try {\n\
         if (branch) this.ref = branch;\n\
-        sha = (await this.getRaw(path, GH_FRESH())).sha;\n\
+        sha = (await this.getRaw(path, GH.FRESH)).sha;\n\
       } finally {\n\
         this._ref = prevRef; this._pinned = prevPinned; this._pathsOnly = prevPaths;\n\
       }\n\
@@ -104509,13 +104200,10 @@ return (async () => {\n\
       opts.onProgress?.(i + 1, files.length, f.path, 'ok');\n\
     }\n\
 \n\
+\n\
  \n\
-    let tip = null;\n\
-    try {\n\
-      tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
-    } catch (e) {\n\
-      if (!opts.createBranchIfAbsent) throw e;\n\
-    }\n\
+    const readTip = () => this.req('git/ref/heads/' + branchPath, GH.FRESH);\n\
+    let tip = opts.createBranchIfAbsent ? await GH.found(readTip()) : await readTip();\n\
 \n\
 \n\
  \n\
@@ -104546,7 +104234,7 @@ return (async () => {\n\
       }\n\
 \n\
       const head = await this.req('git/commits/' + parent);\n\
-      const baseTree = opts.baseTree || (head && head.tree && head.tree.sha);\n\
+      const baseTree = head?.tree?.sha;\n\
       if (!baseTree) throw new Error(`commit ${parent} carries no tree`);\n\
 \n\
  \n\
@@ -104569,7 +104257,7 @@ return (async () => {\n\
         body: JSON.stringify({\n\
           message: opts.message || `Add ${files.length} file${files.length === 1 ? '' : 's'}`,\n\
           tree: built.sha,\n\
-          parents: opts.parents || [parent],\n\
+          parents: [parent],\n\
         }),\n\
       });\n\
 \n\
@@ -104588,16 +104276,10 @@ return (async () => {\n\
  \n\
 \n\
         if (e.status !== 422 || attempt >= TRIES || opts.requireBaseCommit) throw e;\n\
-        tip = await this.req('git/ref/heads/' + branchPath, GH_FRESH());\n\
+        tip = await readTip();\n\
       }\n\
     }\n\
   };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-  const GH_FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
 \n\
  \n\
 \n\
@@ -104631,8 +104313,8 @@ return (async () => {\n\
       });\n\
       return { branch, sha, created: true };\n\
     } catch (e) {\n\
-\n\
-      if (e.status !== 422) throw e;\n\
+ \n\
+      if (e.status !== 422 || !/already exists/i.test(e.message)) throw e;\n\
       return { branch, sha, created: false };\n\
     }\n\
   };\n\
@@ -104648,17 +104330,13 @@ return (async () => {\n\
         body: JSON.stringify({ title, head, base: target, body: body || '', draft }),\n\
       });\n\
     } catch (e) {\n\
-      if (e.status === 422) {\n\
 \n\
-        try {\n\
-          const owner = (this.repo || '').split('/')[0];\n\
-          const query = owner ? `pulls?head=${encodeURIComponent(owner + ':' + head)}&state=all` : 'pulls?state=all';\n\
-          const list = await this.req(query);\n\
-          if (Array.isArray(list)) {\n\
-            const found = list.find(p => p.head && p.head.ref === head) || list[0];\n\
-            if (found) return { ...found, created: false, alreadyExists: true };\n\
-          }\n\
-        } catch {}\n\
+\n\
+      if (e.status === 422 && /already exists/i.test(e.message)) {\n\
+        const open = await this.req(`pulls?state=open&head=${encodeURIComponent(this.repo.split('/')[0] + ':' + head)}`, GH.FRESH)\n\
+          .catch(x => window.__note?.(x, { where: 'gh-transfer.js', why: 'The open pull request of ' + head + ' is not named' }));\n\
+        const found = open?.find(p => p.head?.ref === head);\n\
+        if (found) return { ...found, created: false, alreadyExists: true };\n\
       }\n\
       throw e;\n\
     }\n\
@@ -104683,8 +104361,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -104700,14 +104376,22 @@ return (async () => {\n\
 \n\
 (() => {\n\
  \n\
+  const CAPS = {\n\
 \n\
  \n\
-  const CAPS = {\n\
     recentCommits: 40,\n\
+ \n\
+ \n\
     prReach: 100,\n\
+ \n\
+\n\
     scanCap: 30,\n\
     scanKeep: 500,\n\
+ \n\
+\n\
     errorRetry: 3,\n\
+\n\
+\n\
     pathsCap: 60,\n\
   };\n\
 \n\
@@ -105000,14 +104684,12 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
       ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
                              pending: scanned.pending || 0,\n\
                              beyondHorizon: scanned.beyondHorizon || 0,\n\
-                             listOrdered: branchWalk ? !!branchWalk.ordered : null,\n\
                              listCapped: branchWalk ? !!branchWalk.capped : null,\n\
                              branches } } : {}),\n\
 \n\
@@ -110384,7 +110066,8 @@ return (async () => {\n\
   if (window.consoleKit) return;\n\
 \n\
   const CAP = 1000;\n\
-  const history = [];\n\
+\n\
+  const history = [...(window.__consoleLogs || [])];\n\
   const subs = new Set();\n\
   let truncated = 0;\n\
 \n\
@@ -110396,20 +110079,14 @@ return (async () => {\n\
     }\n\
   };\n\
 \n\
-  const stringify = args => args.map(a => {\n\
-    try { return (a !== null && typeof a === 'object') ? JSON.stringify(a) : String(a); }\n\
-    catch (e) { return String(a); }\n\
-  }).join(' ');\n\
-\n\
   const emit = entry => { for (const fn of [...subs]) { try { fn(entry); } catch (e) {} } };\n\
 \n\
-  const record = (level, args, extra) => {\n\
-    const entry = { level, args: snapshot(args), msg: stringify(args), time: Date.now(), ...extra };\n\
+  const add = entry => {\n\
     history.push(entry);\n\
     if (history.length > CAP) { history.shift(); truncated++; }\n\
     emit(entry);\n\
-    return entry;\n\
   };\n\
+  const record = (level, args, extra) => add({ level, args: snapshot(args), msg: window.__logText(args), time: Date.now(), ...extra });\n\
 \n\
 \n\
 \n\
@@ -110428,16 +110105,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-  window.addEventListener('error', e => {\n\
-    const m = e.message || String(e);\n\
-    record(/^ResizeObserver loop /.test(m) ? 'warn' : 'error', [m], { uncaught: true });\n\
-  });\n\
-  window.addEventListener('unhandledrejection', e => {\n\
-    const r = e.reason;\n\
-    record('error', ['Unhandled rejection: ' + ((r && (r.message || r.stack)) || String(r))], { uncaught: true });\n\
-  });\n\
+  window.addEventListener('consolelog', e => { if (e.detail.uncaught) add(e.detail); });\n\
 \n\
   const origClear = console.clear ? console.clear.bind(console) : null;\n\
   console.clear = () => {\n\
@@ -110968,7 +110636,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
   function push(prev, entry, cap = CAP) {\n\
@@ -115939,13 +115607,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const bakeHtml = async (gh, html, opts = {}) => {\n\
     await need('build.js', () => window.buildKit);\n\
     if (!window.buildKit.bakeable(html)) return { html, codeFiles: 0, chainless: true };\n\
-    const { ghApiSrc, cache, bare } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
+    const { ghApiSrc, cache, bare, missed } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
     const buildJs = window.buildKit.emit({\n\
       ghApiSrc, cache, bare, data: opts.data || null,\n\
       repo: gh.repo || 'mehrlander/web-tools',\n\
       defaultRef: gh.ref || window.__bundleRef || 'main',\n\
     });\n\
-    return { html: window.buildKit.bake(html, buildJs), codeFiles: Object.keys(cache).length, chainless: false };\n\
+    return { html: window.buildKit.bake(html, buildJs), codeFiles: Object.keys(cache).length, missed, chainless: false };\n\
   };\n\
 \n\
  \n\
@@ -116004,7 +115672,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       return {\n\
         html: baked.html, path, base,\n\
         codeFiles: baked.codeFiles, chainless: !!baked.chainless,\n\
-        reads: Object.keys(data), dropped, bytes: baked.html.length,\n\
+        reads: Object.keys(data), dropped, missed: baked.missed, bytes: baked.html.length,\n\
         cdnRefs: cdnRefs(baked.html),\n\
  \n\
 \n\
@@ -122812,9 +122480,9 @@ window.FabRefs = {\n\
         return (w && w.repo === this.repo && w.walk[name]) || '';\n\
       },\n\
       async loadBranchSessions(gh) {\n\
-        if (typeof gh?.branchSessions !== 'function') return;\n\
+        if (typeof gh?.branchesDatedSessions !== 'function') return;\n\
         const repo = this.repo;\n\
-        try { this._sessWalk = { repo, walk: await this._scanRead('walk|' + repo, () => gh.branchSessions()) || {} }; }\n\
+        try { this._sessWalk = { repo, walk: await this._scanRead('walk|' + repo, () => gh.branchesDatedSessions().then(r => r.sessions)) || {} }; }\n\
         catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches with no open pull request name no session' }); return; }\n\
         for (const row of this.pageBranches) row.session = this._sessWalkFor(row.name) || row.pr?.session || '';\n\
       },\n\
@@ -125967,6 +125635,7 @@ window.FabTake = {\n\
       _renderNotes(r) {\n\
         const some = (n, one, many = one + 's') => n ? [n + ' ' + (n === 1 ? one : many)] : [];\n\
         return [...some(r.dropped?.length, 'read could not be included', 'reads could not be included'),\n\
+          ...some(r.missed?.length, 'file could not be read, so the copy fetches it', 'files could not be read, so the copy fetches them'),\n\
           ...some(r.cdnRefs, 'file is still fetched from the site', 'files are still fetched from the site'),\n\
           ...some(r.relRefs, 'script address is relative, so it renders only beside this repository', 'script addresses are relative, so it renders only beside this repository')].join('; ');\n\
       },\n\
@@ -127083,7 +126752,7 @@ window.FabToken = {\n\
             + 'GitHub token (ghp_, github_pat_, or 40 hex characters)';\n\
           return;\n\
         }\n\
-        window.ghAuth.save(t);\n\
+        if (!window.ghAuth.save(t)) { this.tokenMsg = window.ghAuth.NOT_SAVED; return; }\n\
         this.tokenDraft = '';\n\
         this.tokenCard = false;\n\
         location.reload();\n\
@@ -166712,7 +166381,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -166721,8 +166389,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -166906,7 +166572,7 @@ ${body.outerHTML}\n\
 \n\
   async function fold(o) {\n\
     const { reg, S, listing, readFold, saveFold, readTitles: titlesOf, loadIndex,\n\
-            tick = () => {}, onBuilt = () => {}, onFailure = () => {}, runs = null, via = '',\n\
+            tick = () => {}, onFailure = () => {}, runs = null, via = '',\n\
             maxFetch = BUDGET.maxFetch, pool = BUDGET.pool, checkpointProgress = false,\n\
             readChats = null, warn = console.warn } = o;\n\
     const t0 = Date.now();\n\
@@ -167006,9 +166672,7 @@ ${body.outerHTML}\n\
     const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
 \n\
 \n\
- \n\
     const complete = readAll && !again.size;\n\
-    onBuilt({ complete });\n\
 \n\
     const changed = S.cacheChanged(prev, next);\n\
  \n\
@@ -181921,14 +181585,6 @@ window.html.btn = (mods, label) => {\n\
   return window.html(`<button class=\"${classes}\">${label}</button>`)\n\
 }\n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
 \n\
 window.html.lines = (mods, arr) => {\n\
   const cls = ['flex flex-col', gap(mods), txt(mods)].filter(Boolean).join(' ')\n\
@@ -182015,26 +181671,10 @@ const copyLegacy = (text) => {\n\
   return ok\n\
 }\n\
 \n\
- \n\
-\n\
 \n\
 window.copy = (v) => {\n\
   const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n\
-  const fallback = () => copyLegacy(text)\n\
-  if (navigator.clipboard?.writeText) {\n\
-    navigator.clipboard.writeText(text)\n\
-      .then(() => { console.log(text); return text })\n\
-      .catch(e => {\n\
-        if (e.name === 'NotAllowedError') {\n\
-          window.addEventListener('focus', () => {\n\
-            navigator.clipboard.writeText(text).catch(() => {})\n\
-          }, { once: true })\n\
-        }\n\
-        fallback()\n\
-      })\n\
-  } else {\n\
-    fallback()\n\
-  }\n\
+  window.copy.text(text)\n\
   console.log(text)\n\
   return text\n\
 }\n\

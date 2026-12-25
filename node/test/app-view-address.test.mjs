@@ -209,10 +209,8 @@ test('?on= is read and never written, so the address self-heals', () => {
 //
 // The query has TWO classes of claimant, and that is the finding. VIEW_KEYS is
 // the route table's set, which someone adding a route would plausibly check.
-// The other class is any component that writes its own state onto the same
-// query string (the pages gallery writes ?q= and ?filter= from its own
-// syncUrl), which nobody adding a route would think to check, and which is
-// where `q` comes from. A reserved-name convention would have to be honored by
+// The other class is what the shell writes beside every view, such as ?dock=,
+// which nobody adding a route would think to check. A reserved-name convention would have to be honored by
 // both, in this repo and in every repo that promotes a page, forever.
 //
 // Under a shared namespace each collision is a deep link that opens the wrong
@@ -233,16 +231,16 @@ test('the shell and a framed app already collide in the query, two ways', () => 
   const byOther = framed.filter(k => !routeKeys.has(k) && written.has(k)).sort();
 
   // col is the Files view's row landing; find carries a session's conversation
-  // query. Neither collides under the split: shell state rides in the query,
+  // query, and q the Pages view's search. None collides under the split: shell state rides in the query,
   // while a framed page's state rides in the fragment.
-  assert.deepEqual(byRoute, ['col', 'find', 'tab', 'view'],
+  assert.deepEqual(byRoute, ['col', 'find', 'q', 'tab', 'view'],
     'the route table\'s own collisions moved; re-read the rule in url-params.js ' +
     'before concluding that non-conflicting names would have been fine');
   // Since 2026-12-04 the shell writes ?dock= (the dock beside the view)
   // outside the route table, as it writes ?header=. A framed budget-drs reads
   // its own dock key from the fragment. Under the split namespaces the two
   // keys do not conflict; under one namespace they would.
-  assert.deepEqual(byOther, ['dock', 'q'],
+  assert.deepEqual(byOther, ['dock'],
     'a component outside the route table claims a different key now; this is the ' +
     'class a reserved-name convention cannot see, which is why the namespaces are split');
 });
