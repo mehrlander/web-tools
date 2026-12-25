@@ -392,7 +392,7 @@ test('a read that is overtaken does not land on top of the newer one', async () 
   await slow;
   await settled(d);
   assert.equal(d.brief.files[0].path, 'feat/c.js');
-  assert.deepEqual(d.brief.prs, [], 'and not the pull request of the branch it left');
+  assert.equal(d.brief.prs.length, 0, 'and not the pull request of the branch it left');
 });
 
 // The deck is the primary route to the files, which means it cannot require

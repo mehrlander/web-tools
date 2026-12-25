@@ -110,6 +110,8 @@ test('the kits name what they left out, a decided hold is never read as open, an
   const seven = { ...PROPS, 'propositions/7.decisions.jsonl': decided };
   over(seven, {});
   assert.equal((await window.DocReleases.list()).find((r) => r.id === '7-1').open, false);
+  over({ ...seven, 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md').replace(T0, '2026-12-11T00:00:00Z') }, {});
+  assert.deepEqual(Array.from(await window.DocReleases.list(), (r) => r.id), ['aaaa1111-one', '7-1'], 'newest first, a proposition among the holds');
   over(seven, { 'propositions/7.decisions.jsonl': LIMIT() });
   assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
   assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
