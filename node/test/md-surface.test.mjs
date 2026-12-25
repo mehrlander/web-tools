@@ -145,11 +145,13 @@ test('a point resolves by whichever call the browser has', () => {
   host.innerHTML = '<p><span data-src="3">words</span></p>';
   const node = host.querySelector('span').firstChild;
   const boxes = window.Range.prototype.getClientRects;
+  // own way: one line box for the words, which the hit test reads
   window.Range.prototype.getClientRects = () => [{ left: 0, right: 50, top: 0, bottom: 10, height: 10 }];
   doc.caretPositionFromPoint = () => ({ offsetNode: node, offset: 2 });
   try {
     assert.equal(M().offsetAt(host, 5, 5), 5);
     assert.equal(M().hitsText(host, 5, 5), true);
+  // own way: put back
   } finally { delete doc.caretPositionFromPoint; window.Range.prototype.getClientRects = boxes; host.remove(); }
 });
 

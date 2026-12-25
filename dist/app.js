@@ -1588,6 +1588,7 @@ document.addEventListener('alpine:init', function () {\n\
     let sd = null;\n\
 \n\
     return {\n\
+      _chromeFx: null, _offKeys: null,\n\
       description: 'One branch as a page: derived state from the API, plus an optional authored layer',\n\
 \n\
       repo: o.repo || '', branch: o.branch || '', base: o.base || '',\n\
@@ -92952,6 +92953,7 @@ const ViewRegistry = {\n\
  \n\
 \n\
   _assets: new Map(),\n\
+  _jseMod: null, _deckPainter: null, _measure: undefined,\n\
   loadAsset(url) {\n\
     const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader\n\
       : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.markdownHtml?.ready() : null;\n\
