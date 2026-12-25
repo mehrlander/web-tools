@@ -257,7 +257,7 @@ RECAP_TEXT = "\n".join((
     "4. Close with the caption and one closing state. When several items wait on the owner, close on "
     "the one best suited to be resolved next. Give the question enough context to be judged without "
     "the bullets: what the item is, what the recommended answer would do, and why. Link the thing in "
-    "question, such as a report, a page or a change, so that the owner can look at it before "
+    "question, such as a report, a page or a pull request, so that the owner can look at it before "
     "answering. Where there is nothing to open, say so.",
 ))
 RECAP_NEXT = ("Arm the next idle prod: call send_later with delay_minutes {delay} and exactly this message: "
