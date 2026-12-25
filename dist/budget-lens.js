@@ -2250,10 +2250,14 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -2300,9 +2304,14 @@ window.viewParts = (own, where, table, shared) => {\n\
     }))\n\
     return asks.get(key)\n\
   }\n\
-  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+  for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
+    let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
-    for (const name of rests) own[name] = () => {}\n\
+    for (const name of taps) own[name] = async function (...args) {\n\
+      const mine = last = {}, given = args.map(a => a?.currentTarget ? { currentTarget: a.currentTarget, target: a.target, type: a.type } : a)\n\
+      if (await own.openPart(key) && last === mine) return this[name](...given)\n\
+    }\n\
+    for (const name of rests) own[name] = () => { last = null }\n\
   }\n\
   return own\n\
 }\n\

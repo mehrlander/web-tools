@@ -14,7 +14,7 @@
 //   - a branch WITH a guide opens on it, and the strip is Guide | Files;
 //   - a branch WITHOUT one opens on Files, and its Guide pane holds the
 //     commits, fetched by the tap rather than up front.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);

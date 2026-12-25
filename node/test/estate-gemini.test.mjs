@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
@@ -22,8 +23,9 @@ window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLi
                  sessionTab: 'gemini', refreshConfigCache() {}, HOVER_OPEN_MS: 0, HOVER_CLOSE_MS: 0 };
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js',
-  'lib/kits/watch-feed.js', 'lib/kits/closing-state.js', 'lib/kits/surface.js', 'lib/kits/panel-tip.js', 'lib/alpineComponents/estate.js']);
+  'lib/kits/watch-feed.js', 'lib/kits/closing-state.js', 'lib/kits/surface.js', 'lib/kits/panel-tip.js', ...ESTATE_FILES]);
 const doc = window.document, data = Alpine.$data(doc.getElementById('es'));
+await openEstateParts(data);
 const lists = { topics: [commit('topics: ' + NAME + ' via Gemini daemon', 5)], daemon: [commit('topics: ' + NAME + ' via Gemini daemon', 5)], main: [] };
 gh.answers.commits = (r) => { const v = r.ref === 'main' && r.query.sha === 'main' ? lists.main : r.query.path ? lists.topics : lists.daemon; return v; };
 const asked = () => gh.requests.filter((r) => r.path === 'commits').length;

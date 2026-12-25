@@ -64,8 +64,8 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 8633,
-   "bytes": 501167,
-   "tests": 123,
+   "bytes": 501184,
+   "tests": 125,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -292,7 +292,7 @@
    "family": "pages:prebuild",
    "lines": 875,
    "bytes": 54216,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild"
   },
   {
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 123,
+   "tests": 125,
    "boot": "loader"
   },
   {
@@ -661,7 +661,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 62,
+   "tests": 63,
    "boot": "loader",
    "routes": [
     "app"
@@ -735,7 +735,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21103,
-   "tests": 133,
+   "tests": 134,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -773,8 +773,8 @@
    "layer": "component",
    "family": "alpineComponents/branch-brief",
    "lines": 2028,
-   "bytes": 127919,
-   "tests": 14,
+   "bytes": 127930,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 75647,
@@ -1141,22 +1141,21 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12662,
-   "bytes": 822433,
-   "tests": 60,
+   "lines": 3935,
+   "bytes": 241436,
+   "tests": 46,
    "bundle": {
     "app": {
-     "raw": 462399,
-     "gz": 102413
+     "raw": 126645,
+     "gz": 31630
     },
     "lib": {
-     "raw": 462399,
-     "gz": 102413
+     "raw": 126645,
+     "gz": 31630
     }
    },
    "reads": [
     "docs/assistant-branches.csv",
-    "sessions/tools/topic-areas.csv",
     "state/activity.json",
     "state/configs.json",
     "state/sessions.json"
@@ -1418,16 +1417,16 @@
    "layer": "component",
    "family": "alpineComponents/here-view",
    "lines": 999,
-   "bytes": 59405,
+   "bytes": 59402,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48468,
-     "gz": 12235
+     "raw": 48465,
+     "gz": 12237
     },
     "lib": {
-     "raw": 48468,
-     "gz": 12235
+     "raw": 48465,
+     "gz": 12237
     }
    }
   },
@@ -1488,7 +1487,7 @@
    "layer": "component",
    "family": "alpineComponents/inquiries",
    "lines": 1124,
-   "bytes": 71734,
+   "bytes": 71748,
    "tests": 8,
    "bundle": {
     "app": {
@@ -2290,7 +2289,7 @@
    "family": "alpineComponents/map",
    "lines": 1585,
    "bytes": 98330,
-   "tests": 39,
+   "tests": 40,
    "bundle": {
     "app": {
      "raw": 69400,
@@ -2670,7 +2669,7 @@
    "layer": "component",
    "family": "alpineComponents/session-brief",
    "lines": 3760,
-   "bytes": 235563,
+   "bytes": 235584,
    "tests": 20,
    "bundle": {
     "app": {
@@ -3197,7 +3196,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 99,
    "bytes": 5975,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -3218,7 +3217,7 @@
    "family": "kits/branch-*",
    "lines": 333,
    "bytes": 18489,
-   "tests": 14,
+   "tests": 15,
    "bundle": {
     "app": {
      "raw": 8567,
@@ -3236,7 +3235,7 @@
    "family": "kits/branch-*",
    "lines": 629,
    "bytes": 34223,
-   "tests": 39,
+   "tests": 40,
    "bundle": {
     "app": {
      "raw": 15456,
@@ -3254,7 +3253,7 @@
    "family": "alpineComponents/fab",
    "lines": 224,
    "bytes": 11860,
-   "tests": 41,
+   "tests": 42,
    "bundle": {
     "app": {
      "raw": 7564,
@@ -3362,7 +3361,7 @@
    "family": "kits/chat-*",
    "lines": 1002,
    "bytes": 55540,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 29444,
@@ -3398,7 +3397,7 @@
    "family": "shared:both",
    "lines": 129,
    "bytes": 7599,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 4014,
@@ -3872,7 +3871,7 @@
    "family": "kits/doc-*",
    "lines": 92,
    "bytes": 5104,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 3261,
@@ -3989,12 +3988,141 @@
    }
   },
   {
+   "path": "lib/kits/estate-branch-row.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 901,
+   "bytes": 60390,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 34247,
+     "gz": 7869
+    },
+    "lib": {
+     "raw": 34247,
+     "gz": 7869
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-branches.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 342,
+   "bytes": 24393,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 16575,
+     "gz": 4344
+    },
+    "lib": {
+     "raw": 16575,
+     "gz": 4344
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-card.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 1829,
+   "bytes": 114152,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 64130,
+     "gz": 14489
+    },
+    "lib": {
+     "raw": 64130,
+     "gz": 14489
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-counts.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 179,
+   "bytes": 11196,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 8591,
+     "gz": 2242
+    },
+    "lib": {
+     "raw": 8591,
+     "gz": 2242
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-decks.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 682,
+   "bytes": 37990,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 22408,
+     "gz": 5299
+    },
+    "lib": {
+     "raw": 22408,
+     "gz": 5299
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-gemini.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 577,
+   "bytes": 41716,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 35839,
+     "gz": 9080
+    },
+    "lib": {
+     "raw": 35839,
+     "gz": 9080
+    }
+   },
+   "reads": [
+    "sessions/tools/topic-areas.csv"
+   ]
+  },
+  {
+   "path": "lib/kits/estate-rail.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 773,
+   "bytes": 46453,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 18093,
+     "gz": 4879
+    },
+    "lib": {
+     "raw": 18093,
+     "gz": 4879
+    }
+   }
+  },
+  {
    "path": "lib/kits/estate-search.js",
    "layer": "kit",
    "family": "shared:both",
    "lines": 820,
    "bytes": 47274,
-   "tests": 13,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 29498,
@@ -4012,12 +4140,84 @@
    ]
   },
   {
+   "path": "lib/kits/estate-sessions.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 1712,
+   "bytes": 121830,
+   "tests": 2,
+   "bundle": {
+    "app": {
+     "raw": 73538,
+     "gz": 16115
+    },
+    "lib": {
+     "raw": 73538,
+     "gz": 16115
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-standing.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 327,
+   "bytes": 26653,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 22661,
+     "gz": 5900
+    },
+    "lib": {
+     "raw": 22661,
+     "gz": 5900
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-table.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 1099,
+   "bytes": 68948,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 37603,
+     "gz": 8984
+    },
+    "lib": {
+     "raw": 37603,
+     "gz": 8984
+    }
+   }
+  },
+  {
+   "path": "lib/kits/estate-writes.js",
+   "layer": "kit",
+   "family": "alpineComponents/estate",
+   "lines": 141,
+   "bytes": 9018,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 6727,
+     "gz": 2050
+    },
+    "lib": {
+     "raw": 6727,
+     "gz": 2050
+    }
+   }
+  },
+  {
    "path": "lib/kits/export.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 192,
    "bytes": 10967,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 4680,
@@ -4989,17 +5189,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2975,
-   "bytes": 160079,
+   "lines": 3013,
+   "bytes": 162243,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     },
     "lib": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     }
    },
    "reads": [
@@ -5190,7 +5390,7 @@
    "family": "kits/md-*",
    "lines": 1032,
    "bytes": 56216,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 26841,
@@ -5383,7 +5583,7 @@
    "family": "shared:both",
    "lines": 251,
    "bytes": 13447,
-   "tests": 40,
+   "tests": 41,
    "bundle": {
     "app": {
      "raw": 9411,
@@ -5455,7 +5655,7 @@
    "family": "shared:both",
    "lines": 329,
    "bytes": 18754,
-   "tests": 20,
+   "tests": 21,
    "bundle": {
     "app": {
      "raw": 7337,
@@ -5849,7 +6049,7 @@
    "family": "shared:app",
    "lines": 585,
    "bytes": 38464,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 24509,
@@ -6148,15 +6348,15 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 2322,
-   "bytes": 131566,
-   "tests": 45,
+   "bytes": 131571,
+   "tests": 46,
    "bundle": {
     "app": {
-     "raw": 56741,
+     "raw": 56742,
      "gz": 16148
     },
     "lib": {
-     "raw": 56741,
+     "raw": 56742,
      "gz": 16148
     }
    },
@@ -6335,7 +6535,7 @@
    "family": "kits/session-*",
    "lines": 942,
    "bytes": 49052,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 32339,
@@ -6393,7 +6593,7 @@
    "family": "kits/session-*",
    "lines": 300,
    "bytes": 15918,
-   "tests": 16,
+   "tests": 17,
    "bundle": {
     "app": {
      "raw": 10819,
@@ -6411,7 +6611,7 @@
    "family": "kits/session-*",
    "lines": 1516,
    "bytes": 78901,
-   "tests": 17,
+   "tests": 18,
    "bundle": {
     "app": {
      "raw": 52101,
@@ -6497,7 +6697,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 137,
    "bytes": 5056,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 4977,
@@ -6749,7 +6949,7 @@
    "family": "shared:both",
    "lines": 89,
    "bytes": 4629,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 2554,
@@ -6785,7 +6985,7 @@
    "family": "shared:none",
    "lines": 201,
    "bytes": 9491,
-   "tests": 51,
+   "tests": 52,
    "bundle": {
     "lib": {
      "raw": 5823,
@@ -6799,7 +6999,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 83,
+   "tests": 84,
    "bundle": {
     "app": {
      "raw": 52647,
@@ -6925,7 +7125,7 @@
    "family": "shared:both",
    "lines": 498,
    "bytes": 26760,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 13775,
@@ -7388,7 +7588,7 @@
    "family": "shared:app",
    "lines": 128,
    "bytes": 7694,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3767,
@@ -7550,17 +7750,17 @@
    "path": "lib/vanilla-bundle.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 422,
-   "bytes": 20671,
-   "tests": 140,
+   "lines": 431,
+   "bytes": 21369,
+   "tests": 141,
    "bundle": {
     "app": {
-     "raw": 12854,
-     "gz": 4682
+     "raw": 13229,
+     "gz": 4786
     },
     "lib": {
-     "raw": 12854,
-     "gz": 4682
+     "raw": 13229,
+     "gz": 4786
     }
    }
   },
@@ -8108,8 +8308,8 @@
    "path": "node/build/tests-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 239,
-   "bytes": 12477,
+   "lines": 240,
+   "bytes": 12500,
    "tests": 1,
    "invocation": "npm:tests-index"
   },
@@ -8393,6 +8593,15 @@
    "invocation": "imported"
   },
   {
+   "path": "node/render/estate-parts.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 8,
+   "bytes": 578,
+   "tests": 0,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/fab-parts.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -8568,7 +8777,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 556,
-   "bytes": 30897,
+   "bytes": 30898,
    "tests": 1,
    "invocation": "imported"
   },
@@ -9909,7 +10118,18 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/estate.js"
+    "lib/alpineComponents/estate.js",
+    "lib/kits/estate-branch-row.js",
+    "lib/kits/estate-branches.js",
+    "lib/kits/estate-card.js",
+    "lib/kits/estate-counts.js",
+    "lib/kits/estate-decks.js",
+    "lib/kits/estate-gemini.js",
+    "lib/kits/estate-rail.js",
+    "lib/kits/estate-sessions.js",
+    "lib/kits/estate-standing.js",
+    "lib/kits/estate-table.js",
+    "lib/kits/estate-writes.js"
    ],
    "head": "lib/alpineComponents/estate.js"
   },
@@ -11557,6 +11777,7 @@
     "node/render/boot-timing.mjs",
     "node/render/cdn.mjs",
     "node/render/chromium.mjs",
+    "node/render/estate-parts.mjs",
     "node/render/fab-parts.mjs",
     "node/render/fab-surfaces.mjs",
     "node/render/floor-timing.mjs",
@@ -12467,17 +12688,7 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/branch-brief.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/chats-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/compactions.js",
    "kind": "mounts"
   },
   {
@@ -12492,27 +12703,12 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/local-work.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/looks.js",
    "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/research.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/session-brief.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/session-repos.js",
    "kind": "mounts"
   },
   {
@@ -12532,17 +12728,7 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/branch-brief.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/chat-render.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/cm6-merge.js",
    "kind": "loads"
   },
   {
@@ -12552,22 +12738,62 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-branch-row.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-branches.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-card.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-counts.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-decks.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-gemini.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-rail.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/estate-search.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/file-deck.js",
+   "to": "lib/kits/estate-sessions.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/guide-render.js",
+   "to": "lib/kits/estate-standing.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/inquiry-records.js",
+   "to": "lib/kits/estate-table.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/estate-writes.js",
    "kind": "loads"
   },
   {
@@ -12612,22 +12838,12 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/subject-channel.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/title-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/watch-feed.js",
    "kind": "loads"
   },
   {
@@ -14896,6 +15112,91 @@
    "kind": "loads"
   },
   {
+   "from": "lib/kits/estate-branch-row.js",
+   "to": "lib/kits/branch-brief.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-branch-row.js",
+   "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/branch-brief.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/chat-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/cm6-merge.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/file-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/subject-channel.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-card.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/alpineComponents/branch-brief.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/alpineComponents/session-brief.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/branch-brief.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/cm6-merge.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/linked-swiper.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/subject-channel.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-decks.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-gemini.js",
+   "to": "lib/kits/watch-feed.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/kits/estate-search.js",
    "to": "lib/kits/session-record.js",
    "kind": "loads"
@@ -14903,6 +15204,31 @@
   {
    "from": "lib/kits/estate-search.js",
    "to": "lib/kits/state-files.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-sessions.js",
+   "to": "lib/alpineComponents/compactions.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/estate-sessions.js",
+   "to": "lib/alpineComponents/local-work.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/estate-sessions.js",
+   "to": "lib/alpineComponents/session-repos.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/kits/estate-standing.js",
+   "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/estate-standing.js",
+   "to": "lib/kits/watch-feed.js",
    "kind": "loads"
   },
   {
@@ -18872,6 +19198,10 @@
    "files": [
     "lib/alpineComponents/branch-brief.js",
     "lib/alpineComponents/estate.js",
+    "lib/kits/estate-branches.js",
+    "lib/kits/estate-branch-row.js",
+    "lib/kits/estate-card.js",
+    "lib/kits/estate-decks.js",
     "lib/kits/branch-brief.js",
     "lib/kits/branch-status.js",
     "lib/kits/repo-activity-cache.js"
@@ -18881,6 +19211,15 @@
    "key": "sessions",
    "files": [
     "lib/alpineComponents/estate.js",
+    "lib/kits/estate-sessions.js",
+    "lib/kits/estate-branch-row.js",
+    "lib/kits/estate-rail.js",
+    "lib/kits/estate-standing.js",
+    "lib/kits/estate-table.js",
+    "lib/kits/estate-gemini.js",
+    "lib/kits/estate-counts.js",
+    "lib/kits/estate-card.js",
+    "lib/kits/estate-decks.js",
     "lib/alpineComponents/session-brief.js",
     "lib/kits/branch-status.js",
     "lib/kits/repo-activity-cache.js",
@@ -18900,6 +19239,7 @@
   {
    "key": "writes",
    "files": [
+    "lib/kits/estate-writes.js",
     "lib/kits/write-kinds.js"
    ]
   },

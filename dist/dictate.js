@@ -14078,10 +14078,14 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 //   ${partSeat(table, 'reader', 'reader', 'readerAt(0)')}\n\
 // which also says there why a part did not load, with a button that makes that\n\
 // call again. Without a part's key and its call, a place says nothing.\n\
+// The component's own markup has an x-ref too: one asked for its $refs before it has\n\
+// any is given none from then on, and a part's come with the part.\n\
 // In the table:\n\
 //   needs  the parts whose members this one uses, opened with it\n\
 //   doors  its methods another file calls first: the call opens the part, then runs\n\
-//   rests  its methods with nothing to do until then\n\
+//   taps   doors a pointer opens: an event is handed on with the element it was heard on,\n\
+//          which it forgets before the part is open, and the last tap alone runs\n\
+//   rests  its methods with nothing to do until then, but to drop a tap that waits\n\
 //   ahead  library files it will ask for itself, started beside its own\n\
 // A part that did not load is said in a toast, partErr[key] keeps why, and the next\n\
 // ask tries again. A member another file sets, or reads before the part is open,\n\
@@ -14128,9 +14132,14 @@ window.viewParts = (own, where, table, shared) => {\n\
     }))\n\
     return asks.get(key)\n\
   }\n\
-  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+  for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
+    let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
-    for (const name of rests) own[name] = () => {}\n\
+    for (const name of taps) own[name] = async function (...args) {\n\
+      const mine = last = {}, given = args.map(a => a?.currentTarget ? { currentTarget: a.currentTarget, target: a.target, type: a.type } : a)\n\
+      if (await own.openPart(key) && last === mine) return this[name](...given)\n\
+    }\n\
+    for (const name of rests) own[name] = () => { last = null }\n\
   }\n\
   return own\n\
 }\n\
@@ -19790,16 +19799,46 @@ window.copy.text = (text) => {\n\
     if (at.startsWith('component:')) return `the ${at.slice(10)} component`;\n\
     return `the ${at.replace(/[-_]+/g, ' ')}`;\n\
   }\n\
-  // The session the Report button opens: the one that saved the walkthrough\n\
+  // The session the report's mark opens: the one that saved the walkthrough\n\
   // (sourceOf, its claude.ai id resolved by enrichSource where the record\n\
   // holds only the local one), or none.\n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
 \n\
+  // THE BRANCH A WALKTHROUGH SHOWS, WHEN THIS PAGE IS NOT RUNNING IT. A record\n\
+  // names the branch it was saved for, and a link without that ?use= pin runs\n\
+  // main, where the branch's elements may not exist yet (2026-12-25: a tap\n\
+  // step on a draft page failed that way and the dock did not say so).\n\
+  // `running` is the ref the page's library came from. Nothing is claimed for\n\
+  // another repository's branch, which ?use= does not pin; for a page pinned\n\
+  // to a commit, which may be on the branch; or for a tossed page, whose ref is\n\
+  // in its address. The two refs are facts, and the wording leaves it there: a\n\
+  // merged branch's walkthrough also runs on main, and may fail otherwise.\n\
+  const TOOLS = 'mehrlander/web-tools';\n\
+  function offBranch(r) {\n\
+    const src = r.source;\n\
+    if (!src || !src.branch || src.branch === 'main' || src.repo !== TOOLS || !located()) return null;\n\
+    if (location.pathname === siteRoot() + 'pages/toss-render.html') return null;\n\
+    const running = (window.__refFor && window.__refFor(TOOLS)) || new URLSearchParams(location.search).get('use') || 'main';\n\
+    if (running === src.branch || /^[0-9a-f]{7,40}$/i.test(running)) return null;\n\
+    const u = new URL(location.href);\n\
+    u.searchParams.set('use', src.branch);\n\
+    return { branch: src.branch, running, href: walkthroughUrl('', r.steps, r.i, u) };\n\
+  }\n\
+\n\
+  // What failed, and why where the kit can tell: the dock's sentence, and the\n\
+  // report's.\n\
+  function missOf(r) {\n\
+    const what = nameOf(r.steps[r.i]), off = offBranch(r);\n\
+    return (r.hidden ? `the walkthrough found ${what}, but it is hidden` : `the walkthrough couldn't find ${what}`)\n\
+      + (off ? `; it was made on the branch ${off.branch}, and this page is running ${off.running}.` : '.');\n\
+  }\n\
+\n\
   // THE FAILURE REPORT (the owner, 2026-12-10: a button \"to copy a message\n\
   // and then go back to the session ... to paste the fail message so it can\n\
   // fix it\"). Plain text a session can act on: which walkthrough and step,\n\
-  // what it looked for, where, in which documents, for how long, on what\n\
-  // screen. Read when the button is pressed, so it says what is true then.\n\
+  // why it failed, what it looked for, where, in which documents, for how\n\
+  // long, on what screen. Read when Copy is pressed, so it says what is true\n\
+  // then.\n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
     const where = docs().map((d, k) => {\n\
@@ -19812,12 +19851,14 @@ window.copy.text = (text) => {\n\
     const since = r.missed ? ((Date.now() - r.missed) / 1000).toFixed(1) : '0';\n\
     return [\n\
       'A walkthrough step failed and needs fixing: the walkthrough could not show its target.',\n\
+      `Why: ${missOf(r)}`,\n\
       `Walkthrough: ${r.look ? 'look=' + r.look : 'steps carried in the link'}`,\n\
       `Step: ${r.i + 1} of ${n}`,\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
       `Address: ${siteAt().href}`,\n\
+      `Branch it was made on: ${(r.source && r.source.branch) || 'none named'}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -19825,28 +19866,35 @@ window.copy.text = (text) => {\n\
       `Session that made it: ${sessionUrl(r) || 'unknown'}`,\n\
     ].join('\\n');\n\
   }\n\
-  // REPORT SHOWS, IT DOES NOT ACT BLIND (the owner, 2026-12-10: \"it then\n\
-  // says I copied it but it already took me to the session ... better to show\n\
-  // the message ... with copy button and then go to the session with a claude\n\
-  // icon button\"). Report toggles the report open in the dock, read at that\n\
-  // moment; Copy and the Claude mark beside it do the rest.\n\
-  function report(r) {\n\
-    r.reportText = r.reportText ? '' : reportOf(r);\n\
-    log(`step ${r.i + 1}: report ${r.reportText ? 'shown' : 'hidden'}`);\n\
-    redraw(r);\n\
-  }\n\
-  // The report as copyable content: the text, Copy, and, where the session\n\
-  // that made the walkthrough is known, the Claude mark linking it. The mark\n\
-  // is claude-mark.js's (gh-boot's BOOT carries it); a page that runs look.js\n\
-  // without it (the kit's demo, a bare script tag) gets an open-in-new arrow.\n\
+  // THE DETAILS SHOW AT ONCE (the owner, 2026-12-25: \"once there's an error,\n\
+  // that's kind of what you're ready to see is why ... I just want to take a\n\
+  // screenshot of it anyway\"). They stood behind a Report button before. The\n\
+  // area holds what the rest of the dock does not already say, unscrolled, so\n\
+  // one screenshot takes it all: the step's number is in the row above, the\n\
+  // cause in the sentence, and the address is without the walkthrough's own\n\
+  // keys, which can carry every step. Copy takes the whole of reportOf. Copy\n\
+  // and the Claude mark beside it are the owner's of 2026-12-10, the mark\n\
+  // where the session that made the walkthrough is known: claude-mark.js's\n\
+  // (gh-boot's BOOT carries it), or an open-in-new arrow on a page that runs\n\
+  // look.js without it (the kit's demo, a bare script tag).\n\
   function reportArea(r) {\n\
+    const s = r.steps[r.i], at = siteAt();\n\
     const area = node('div', '', 'display:flex;align-items:flex-start;gap:4px;margin-top:8px;padding:8px 4px 8px 10px;' +\n\
       'border-radius:8px;background:var(--color-base-200,#f4f4f5);color:var(--color-base-content,#1f2937);');\n\
     area.dataset.lookReport = '';\n\
-    const pre = node('pre', '', 'flex:1;min-width:0;margin:0;max-height:10.5em;overflow:auto;' +\n\
-      'font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;' +\n\
-      'user-select:text;-webkit-user-select:text;');\n\
-    pre.textContent = r.reportText;\n\
+    const list = node('dl', '', 'flex:1;min-width:0;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;' +\n\
+      'font-size:13px;line-height:1.4;user-select:text;-webkit-user-select:text;');\n\
+    const row = (name, value) => {\n\
+      const dt = node('dt', '', 'margin:0;opacity:.7;'), dd = node('dd', '', 'margin:0;overflow-wrap:anywhere;');\n\
+      dt.textContent = name;\n\
+      dd.textContent = value;\n\
+      list.append(dt, dd);\n\
+      return dd;\n\
+    };\n\
+    row('Walkthrough', r.look || 'carried in the link');\n\
+    row('Anchor', s.at).dataset.lookAnchor = '';\n\
+    row('Says', s.say ? clip(s.say, 300) : '(nothing)');\n\
+    row('Page', clip(at.origin + at.pathname + at.search + rekey(at.hash, []), 300));\n\
     const acts = node('div', '', 'display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;');\n\
     const copy = node('button', '', GHOST + 'font-size:16px;padding:6px;opacity:.8;');\n\
     copy.type = 'button';\n\
@@ -19867,7 +19915,7 @@ window.copy.text = (text) => {\n\
       go.append(mark);\n\
       acts.append(go);\n\
     }\n\
-    area.append(pre, acts);\n\
+    area.append(list, acts);\n\
     return area;\n\
   }\n\
 \n\
@@ -19895,17 +19943,13 @@ window.copy.text = (text) => {\n\
     else if (el) say.textContent = s.say || (s.tap ? 'Tap the ringed control.' : '');\n\
     else if (nav.need >= 0) say.textContent = `This step needs step ${nav.need + 1} first.`;\n\
     else {\n\
-      // A MISS READS AS A FAILURE, WITH ONE THING TO DO (the owner,\n\
-      // 2026-12-10: \"it still looks basically normal but you read it and it's\n\
-      // like oh this doesn't exist la di da\"). While the watch is still\n\
-      // searching (r.searching, SEARCH_FOR) it says so, so the failure is not\n\
-      // a false alarm; then the dock turns the error colour, says the step did\n\
-      // not work and why, and leads with Report (report()). The anchor's raw\n\
-      // name stays below in small type, for the session that reads it.\n\
-      const what = nameOf(s);\n\
-      if (r && r.searching) say.textContent = `Looking for ${what}\\u2026`;\n\
-      else say.textContent = hidden ? `This step didn't work: the walkthrough found ${what}, but it is hidden.`\n\
-        : `This step didn't work: the walkthrough couldn't find ${what}.`;\n\
+      // A MISS READS AS A FAILURE (the owner, 2026-12-10: \"it still looks\n\
+      // basically normal but you read it and it's like oh this doesn't exist\n\
+      // la di da\"). While the watch is still searching (r.searching,\n\
+      // SEARCH_FOR) it says so, so the failure is not a false alarm; then the\n\
+      // dock turns the error colour, says the step did not work and why\n\
+      // (missOf), and shows the details under it (reportArea).\n\
+      say.textContent = r && !r.searching ? `This step didn't work: ${missOf(r)}` : `Looking for ${nameOf(s)}\\u2026`;\n\
       lost = true;\n\
     }\n\
     let hand = null, skip = null;\n\
@@ -19991,37 +20035,34 @@ window.copy.text = (text) => {\n\
       say.style.marginTop = '2px';\n\
       head.append(say);\n\
     }\n\
-    // The miss's instruction, its anchor, and its actions: Report first, the\n\
-    // one obvious thing to do, then Look again; the console where a page has\n\
-    // a FAB. Skip stays the forward arrow in the row above.\n\
+    // The miss's details, then its actions: the branch the walkthrough was\n\
+    // made on, where the page is not running it, then Look again, and the\n\
+    // console where a page has a FAB. Skip stays the forward arrow in the row\n\
+    // above. While still searching, the anchor alone.\n\
     const failed = lost && !!r && !r.searching;\n\
-    if (lost) {\n\
-      // The line goes once the report is open: the report is its answer.\n\
-      if (failed && !r.reportText) {\n\
-        const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
-        next.dataset.lookNext = '';\n\
-        next.textContent = 'Tap Report to see what went wrong.';\n\
-        head.append(next);\n\
-      }\n\
+    if (lost && !failed) {\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
       anchor.dataset.lookAnchor = '';\n\
       anchor.textContent = s.at;\n\
       head.append(anchor);\n\
     }\n\
     if (failed) {\n\
+      head.append(reportArea(r));\n\
       const acts = node('div', '', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;');\n\
-      const report = node('button', '', BTN + `background:${ERR};color:var(--color-error-content,#fff);display:inline-flex;align-items:center;gap:6px;`);\n\
-      report.type = 'button';\n\
-      report.dataset.report = '';\n\
-      report.title = 'Show what went wrong';\n\
-      report.setAttribute('aria-expanded', String(!!r.reportText));\n\
-      report.append(css(icon('ph-clipboard-text'), 'font-size:16px;'), 'Report');\n\
+      const off = offBranch(r);\n\
+      if (off) {\n\
+        const open = node('a', '', PRIMARY + 'text-decoration:none;display:inline-flex;align-items:center;gap:6px;');\n\
+        open.href = off.href;\n\
+        open.dataset.lookBranch = '';\n\
+        open.append(css(icon('ph-git-branch'), 'font-size:16px;'), 'Open on the branch');\n\
+        acts.append(open);\n\
+      }\n\
       const again = node('button', '', GHOST + OUTLINE + 'display:inline-flex;align-items:center;gap:6px;');\n\
       again.type = 'button';\n\
       again.dataset.again = '';\n\
       again.setAttribute('aria-label', 'Look again');\n\
       again.append(css(icon('ph-arrows-clockwise'), 'font-size:15px;'), 'Look again');\n\
-      acts.append(report, again);\n\
+      acts.append(again);\n\
       if (fabWindow()) {\n\
         const con = node('button', '', GHOST + 'font-size:18px;padding:6px;opacity:.6;');\n\
         con.type = 'button';\n\
@@ -20031,7 +20072,6 @@ window.copy.text = (text) => {\n\
         acts.append(con);\n\
       }\n\
       head.append(acts);\n\
-      if (r.reportText) head.append(reportArea(r));\n\
     }\n\
     if (r) {\n\
       // The line place() fills when something covers the target (coverOf).\n\
@@ -20715,7 +20755,7 @@ window.copy.text = (text) => {\n\
       const was = r.dock.querySelector('[data-look-source]');\n\
       if (was) was.replaceWith(sourceLine(src));\n\
       // A report shown before the session was known links it now.\n\
-      const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
+      const area = r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
     job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
@@ -20885,7 +20925,6 @@ window.copy.text = (text) => {\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
     if (!r.sending) r.status = '';\n\
-    r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
     if (r.raised) { css(r.dock, 'top:auto;' + DOCK_BOTTOM); r.raised = false; }\n\
@@ -21191,7 +21230,6 @@ window.copy.text = (text) => {\n\
       else if (e.target.closest('[data-add]')) addDraft(r);\n\
       else if (drop) dropDraft(r, drop.dataset.drop);\n\
       else if (e.target.closest('[data-send]')) send(r);\n\
-      else if (e.target.closest('[data-report]')) report(r);\n\
       else if (e.target.closest('[data-again]')) {\n\
         log(`step ${r.i + 1}: asked to look again`);\n\
         step(r.i);\n\
@@ -21259,14 +21297,23 @@ window.copy.text = (text) => {\n\
 \n\
   // Copy the walkthrough's JSON or the failure report, whichever box holds\n\
   // the button. Where the clipboard is refused, the text is selected\n\
-  // instead, so the reader's own Copy still works.\n\
+  // instead, so the reader's own Copy still works; the report's whole text\n\
+  // takes the place of its details for that.\n\
   async function copySpec(r, btn) {\n\
-    const pre = btn.closest('[data-look=\"spec\"],[data-look-report]')?.querySelector('pre');\n\
-    if (!pre) return;\n\
-    if (await window.copy.text(pre.textContent)) {\n\
+    const area = btn.closest('[data-look-report]');\n\
+    let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
+    if (!area && !pre) return;\n\
+    const text = area ? reportOf(r) : pre.textContent;\n\
+    if (await window.copy.text(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
+      if (area) {\n\
+        pre = node('pre', '', 'flex:1;min-width:0;margin:0;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;' +\n\
+          'white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;');\n\
+        pre.textContent = text;\n\
+        area.querySelector('dl,pre')?.replaceWith(pre);\n\
+      }\n\
       const range = document.createRange();\n\
       range.selectNodeContents(pre);\n\
       const sel = getSelection();\n\

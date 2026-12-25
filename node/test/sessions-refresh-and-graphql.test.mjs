@@ -6,17 +6,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, mount, runLib, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 Object.assign(window, { TOKEN: 'tok', GH: fakeGH({ answers: { '/user/repos': [] } }).GH, gh: { load: async () => {} } });
-await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js', 'lib/alpineComponents/state-view.js']);
+await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js', ...ESTATE_FILES, 'lib/alpineComponents/state-view.js']);
 
 // The estate over a shell of the case's own.
 async function estate(t, shell) {
   window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, ...shell };
   const m = await mount(window, 'estate()');
   t.after(m.done);
+  await openEstateParts(m.data);
   return m;
 }
 
