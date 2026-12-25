@@ -46,6 +46,9 @@ Usage:
     look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--branch B] [--pr N] [--dry-run]
                                            store a walkthrough once and print its
                                            short link, then the long one
+    look-link.py test ID|LINK [--out DIR] [--wait SECONDS]
+                                           open a walkthrough in a headless phone
+                                           and report every stop; exit 1 when one fails
 
 `save` reads the steps as JSON from a file, or from stdin when STEPS is '-' or
 left out, and commits them to the registry (REGISTRY, below) on main as
@@ -60,6 +63,16 @@ record keeps it as `agent`, and keeps the local id as `session` when the id
 given is this session's own. --dry-run prints both links and commits nothing.
 A failed save prints no success link on stdout; stderr labels the embedded
 fallback as not stored.
+
+`test` is the rendered check the others leave open. It opens the link as its
+reader would, on the published site with this session's GitHub access, goes
+through the stops by the card's own arrow or Go button, and says of each whether
+its page loaded and its target was found and marked. It saves a picture of each
+stop and a contact sheet of them all (node/.preview/walkthrough-<id>/, or --out).
+A bare id is opened on the page it was saved for, as main serves it. Any other
+link is opened as given, so a branch's page is tested by the toss link
+python/showing.py prints for it with --at "look=<id>".
+The browser half is node/render/walkthrough-run.mjs.
 
 `make` prints the fragment without its '#', ready for `npm run showing -- --at`,
 and names any anchor the page does not declare on stderr, exiting 1.
@@ -595,6 +608,12 @@ def validate_steps(steps):
                 raise ValueError(f"step {i}: {key} must be text")
         if not (step.get("at", "").strip() or step.get("say", "").strip()):
             raise ValueError(f"step {i} needs an `at` or a `say`")
+        page, inside = address(step.get("page"))
+        if page:
+            fixed = {**step, "page": page, "at": step.get("at", "").strip() or inside}
+            raise ValueError(f"step {i}: `page` takes a page alone; `<page>!<anchor>` is read only in `at`, and in "
+                             f"`page` it opens an address that does not exist. Write "
+                             + json.dumps({k: fixed[k] for k in ("page", "at", *step) if fixed[k]}, ensure_ascii=False))
         if len(" ".join(step.get("say", "").split())) > 500:
             raise ValueError(f"step {i}: say exceeds the runtime's 500-character limit")
         if "tap" in step and not isinstance(step["tap"], (bool, str)):
@@ -683,6 +702,53 @@ def save(o):
     return 0
 
 
+LOOK_KEY = re.compile(r"(?:[#&]|%23|%26)(?:show|tap|walkthrough|steps|intro|look)=", re.I)
+
+
+def stored(look_id):
+    """A saved walkthrough's record, from the registry's main."""
+    path = store_path(look_id)
+    try:
+        r = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw+json",
+                            f"repos/{REGISTRY}/contents/{path}?ref=main"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"gh api timed out while reading {path}") from None
+    if r.returncode:
+        raise RuntimeError(f"no walkthrough {look_id}: {REGISTRY} has no {path}" if "HTTP 404" in r.stderr
+                           else (r.stderr or r.stdout).strip() or f"gh api exited {r.returncode}")
+    return json.loads(r.stdout)
+
+
+def test_link(target, read=stored):
+    """The link a test opens: a stored id on the page it was saved for, else the
+    link itself, whole or from the site root."""
+    t = target.strip()
+    t = re.sub(r"^#?look=", "", t)
+    if re.fullmatch(r"\d{6}-[a-z0-9]{6}", t):
+        return page_link(read(t)["page"], "look=" + t)
+    if not re.match(r"https?://", t):
+        t = SITE + t.lstrip("/")
+    if not t.startswith(SITE):
+        raise ValueError(f"a look link opens a page under {SITE}")
+    if not LOOK_KEY.search(t):
+        raise ValueError("that link asks for no walkthrough: its fragment has no look=, steps=, show= or the like")
+    return t
+
+
+def test(o):
+    runner = ROOT / "node/render/walkthrough-run.mjs"
+    try:
+        link = test_link(o.target)
+        if not runner.is_file() or not (ROOT / "node_modules/playwright").is_dir():
+            raise RuntimeError(f"the browser half is not installed; run `npm run setup` in {ROOT}")
+        cmd = ["node", str(runner), link, "--wait", str(o.wait)] + (["--out", str(Path(o.out).resolve())] if o.out else [])
+        return subprocess.run(cmd).returncode
+    except (OSError, ValueError, KeyError, RuntimeError) as e:
+        print(f"! {e}", file=sys.stderr)
+        return 2
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make a look link for a page and check its anchors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -711,7 +777,16 @@ def main(argv=None):
     v.add_argument("--branch", help="the branch the walkthrough shows; default this checkout's, unless main")
     v.add_argument("--pr", type=int, help="the pull request the walkthrough shows")
     v.add_argument("--dry-run", action="store_true", help="print both links and commit nothing")
+    t = sub.add_parser("test", help="open a walkthrough in a headless phone and report every stop",
+                       description="Open a walkthrough as its reader would and report every stop. Exits 0 when all "
+                       "pass, 1 when one fails, 2 when nothing could be tested.")
+    t.add_argument("target", help="a saved walkthrough's id, or a look link in quotes, a toss of a branch's page included")
+    t.add_argument("--out", help="the folder for the pictures and report.json; default node/.preview/walkthrough-<id>")
+    t.add_argument("--wait", type=float, default=40, help="the most seconds a stop's page may take to load (40)")
     o = ap.parse_args(argv)
+
+    if o.cmd == "test":
+        return test(o)
 
     if o.cmd == "save":
         return save(o)
