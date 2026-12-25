@@ -1,13 +1,13 @@
-// The floor panel's Threads page (inquiry workthreads-15tb14): the open
-// workthreads, a workthread being an open inquiry record. One row a record,
-// newest progress first: its title linking to pages/inquiry.html, its
+// The floor panel's Threads page (inquiry workthreads-15tb14): the workthreads
+// of the list on the background branch, or, where there is no list, the open
+// inquiry records. One row a record, newest progress first: its title linking to pages/inquiry.html, its
 // program, the age of its last Progress log entry and that entry's Next:
 // clause. Read through InquiryRecords.readAll once each time the panel opens,
 // again on a tap of the ring, never on the clock's tick, and not without a token.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount as mountIn } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
@@ -31,12 +31,8 @@ class NoList {
   async get() { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); }
 }
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountIn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 // The tab's own state lives in its component (floor-threads.js), mounted in
 // the page box once the tab is shown.
@@ -84,6 +80,27 @@ test('the Threads tab replaces Topics and lists the open records, read once per 
     d.closeFloor(); await tick(2); d.openFloor('threads'); await tick(3); await new Promise(r => setTimeout(r, 10));
     assert.equal(reads.length, 3, 'the panel opened again reads again');
   } finally { R.readAll = readAll0; host.remove(); await tick(2); }
+});
+
+test('the background branch\'s workthreads list, where there is one, is what the tab shows', async () => {
+  const { host, d } = await mount();
+  const R = window.InquiryRecords, readAll0 = R.readAll, GH0 = window.GH, asked = [];
+  try {
+    let read = 0;
+    d._savedToken = () => 'token';
+    R.readAll = async () => { read++; return { dir: 'inquiries', records: RECORDS }; };
+    window.GH = class { constructor(o) { this.o = o; } async get(p) { asked.push(this.o.ref + ':' + p); return { text: JSON.stringify({ generated_at: '2026-12-16T00:00:00Z', workthreads: [
+      { id: 'w1', title: 'Quieter thread', state: 'active', last_activity: '2026-12-14T00:00:00Z' },
+      { id: 'w2', title: 'Latest thread', state: 'waiting', last_activity: '2026-12-15T00:00:00Z' },
+    ] }) }; } };
+    d.openFloor('threads'); await tick(3);
+    const page = host.querySelector('[data-fab-floor-page="threads"]');
+    await until(() => page.querySelectorAll('[data-fab-thread]').length, 'the threads');
+    assert.deepEqual([...page.querySelectorAll('[data-fab-thread-link]')].map(e => e.textContent), ['Latest thread', 'Quieter thread']);
+    assert.match(page.querySelector('[data-fab-threads-head]').textContent, /2 workthreads/);
+    assert.deepEqual(asked.filter(a => a.startsWith('background:')), ['background:' + R.WORKTHREADS]);
+    assert.equal(read, 0, 'the inquiry records are not read');
+  } finally { R.readAll = readAll0; window.GH = GH0; host.remove(); await tick(2); }
 });
 
 test('a workthreads read that fails is said, not replaced by the inquiry records', async () => {

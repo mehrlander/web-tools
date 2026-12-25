@@ -7,11 +7,12 @@
 //
 // The test reads every .js and .html file under lib/, app/ and pages/ and
 // fails on three signs of such room:
-//   1. a padding, margin or scroll-margin class computed from --fab-bottom;
+//   1. a padding, margin or scroll-margin class or style computed from --fab-bottom;
 //   2. a constant or function named for the launcher's room (FAB_ROOM, fabRoom);
 //   3. a comment line that names the launcher (FAB, launcher, floater,
 //      floating panel button) and, on the same line, padding, margin or a
 //      gutter, or a spacing class (pb-20, pr-16, mr-16 and the like).
+// Room that says nothing of what it is for, such as a bare pb-24, is not seen.
 // Setting --fab-bottom itself moves the launcher, not the page, and passes.
 
 import { test } from 'node:test';
@@ -33,11 +34,12 @@ function* files(dir) {
 }
 
 const SPACING_FROM_FAB = /\b(?:[\w-]+:)*-?(?:scroll-)?[pm][trblxyse]?-\[[^\]\s]*--fab-bottom/;
+const RULE_FROM_FAB = /\b(?:scroll-?)?(?:padding|margin)[\w-]*['"]?\s*[:=][^;}]*--fab-bottom/i;
 const ROOM_NAME = /\b(?:FAB_ROOM|fabRoom|LAUNCHER_ROOM|launcherRoom)\b/;
 const NAMES_LAUNCHER = /\b(?:FAB|fab|launcher|floater|floating (?:panel )?button)\b/i;
 const NAMES_ROOM = /\b(?:padding|margin|gutter)\b|\b(?:p|m)[trblxyse]-(?:\d+|\[[^\]]+\])/;
 
-test('no page keeps padding, margin or a gutter for the launcher (owner, 2026-12-07)', () => {
+test('no page names or computes padding, margin or a gutter it keeps for the launcher (owner, 2026-12-07)', () => {
   const hits = [];
   for (const d of DIRS) {
     for (const f of files(path.join(ROOT, d))) {
@@ -45,7 +47,7 @@ test('no page keeps padding, margin or a gutter for the launcher (owner, 2026-12
       let inHtmlComment = false;
       fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
         const at = rel + ':' + (i + 1);
-        if (SPACING_FROM_FAB.test(line)) hits.push(at + ' spacing from --fab-bottom: ' + line.trim().slice(0, 120));
+        if (SPACING_FROM_FAB.test(line) || RULE_FROM_FAB.test(line)) hits.push(at + ' spacing from --fab-bottom: ' + line.trim().slice(0, 120));
         if (ROOM_NAME.test(line)) hits.push(at + ' a name for the launcher\'s room: ' + line.trim().slice(0, 120));
         const opens = line.includes('<!--'), closes = line.includes('-->');
         const comment = inHtmlComment || opens || /^\s*(?:\/\/|\/?\*)/.test(line) || /\/\/ /.test(line);

@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -17,13 +17,8 @@ const Alpine = await startAlpine(window, [
   ...['threads', 'matters', 'standing', 'prompts', 'finds', 'questions'].map(k => `lib/alpineComponents/floor-${k}.js`),
 ]);
 
-const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+const mountFab = async () => {
+  const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   // No network: every subject's reader is a no-op here.
   for (const k of ['loadPages', 'loadFloorThreads', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches']) d[k] = async () => {};
   return { host, d };
@@ -36,7 +31,7 @@ const pointer = (type, y, x = 100) => {
 const keysOn = (el) => [...el.querySelectorAll(':scope > [data-fab-floor-page]')].map(k => k.dataset.fabFloorPage);
 
 test('a pill pulled down into the body docks its page beside the track, and the undock puts it back in order', async () => {
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
     d.openFloor('new'); await tick(4);
@@ -46,7 +41,6 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     const dockHost = host.querySelector('[data-fab-floor-dock-host]');
     const branches = head.querySelector('[data-floor-key="branches"]');
     const branchesPage = host.querySelector('[data-fab-floor-page="branches"]');
-    branchesPage.dataset.marker = 'same-element';
     // Pulled down but released on the header: no dock, and the cue goes.
     branches.dispatchEvent(pointer('pointerdown', 510));
     branches.dispatchEvent(pointer('pointermove', 518));
@@ -69,7 +63,7 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     assert.equal(d.floorDock, 'branches');
     assert.equal(window.localStorage.getItem('fab-floor-dock'), 'branches', 'kept in this browser');
     assert.deepEqual(keysOn(dockHost), ['branches'], 'the page moved into the column');
-    assert.equal(dockHost.firstElementChild.dataset.marker, 'same-element', 'the same element, not a copy');
+    assert.ok(dockHost.firstElementChild === branchesPage, 'the same element, not a copy');
     assert.ok(!keysOn(track).includes('branches'), 'and off the track');
     assert.deepEqual([...d._floorKeys()], keysOn(track), 'the strip reads the track it has');
     assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'index.html', 'the docked page pill\'s column is named for the page, as its pill is');
@@ -94,7 +88,7 @@ test('a pill pulled down into the body docks its page beside the track, and the 
 });
 
 test('a pill tap lands the track at once, and the ring is the refresh', async () => {
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   try {
     d.openFloor('new'); await tick(4);
     const track = host.querySelector('[data-fab-floor-track]');
@@ -121,7 +115,7 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
 for (const key of ['matters', 'threads', 'standing', 'prompts']) {
   test(`${key}: docked, the page reads as the panel opens, and as it is docked`, async () => {
     window.localStorage.setItem('fab-floor-dock', key);
-    const { host, d } = await mount();
+    const { host, d } = await mountFab();
     d._savedToken = () => '';
     const dock = () => host.querySelector('[data-fab-floor-dock-host]'), says = () => /Save a GitHub token to read the/.test(dock()?.textContent || '');
     try {
@@ -130,7 +124,7 @@ for (const key of ['matters', 'threads', 'standing', 'prompts']) {
       assert.deepEqual(keysOn(dock()), [key]);
       assert.equal(d.bottom, 'branches');
     } finally { host.remove(); window.localStorage.clear(); await tick(2); }
-    const live = await mount();
+    const live = await mountFab();
     live.d._savedToken = () => '';
     try {
       live.d.openFloor('branches'); await tick(4);
@@ -142,7 +136,7 @@ for (const key of ['matters', 'threads', 'standing', 'prompts']) {
 
 test('a matter opened from the docked Matters page shows, and goes with the dock', async () => {
   window.localStorage.setItem('fab-floor-dock', 'matters');
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   d._savedToken = () => '';
   try {
     d.openFloor('branches');
