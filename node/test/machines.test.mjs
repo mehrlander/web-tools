@@ -1,9 +1,9 @@
 // docs/machines.csv: one row per computer work runs on, rendered as the Map
-// view Set tab's machine boxes. writers.csv's `machine`, run-methods.csv's
+// view Writers tab's machine boxes. writers.csv's `machine`, run-methods.csv's
 // `machines` and credentials.csv's `held_at` declare that they reference it,
 // and properties-registry.test.mjs holds every declared reference. What is
 // left here is what a declaration cannot reach: errands.js's MACHINES literal,
-// which an errand's run.venue must be one of, the Set tab's reading of the
+// which an errand's run.venue must be one of, the Writers tab's reading of the
 // registry, and the document that shares its subject.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ test('MACHINES is exactly the machines run-methods.csv allows', () => {
     'errands.js MACHINES differs from the machines run-methods.csv allows');
 });
 
-test('the Set tab takes its machine boxes from the registry, not a list of its own', async () => {
+test('the Writers tab takes its machine boxes from the registry, not a list of its own', async () => {
   const { window } = makeWindow();
   loadKit('csv', { window });
   loadKit('map-ui', { window });

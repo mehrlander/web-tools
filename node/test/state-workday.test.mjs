@@ -115,6 +115,7 @@ test('a label on the edge is anchored rather than hung outside the lane', () => 
   const edges = data.railLabels(24);
   assert.ok(edges.some(l => l.pct < 1) && edges.some(l => l.pct > 99),
     'the boundary hour puts a label at each end');
+  assert.deepEqual([edges.find(l => l.pct < 1).anchor, edges.find(l => l.pct > 99).anchor], ['start', 'end']);
   assert.equal(data.anchorFor(0), 'start');
   assert.equal(data.anchorFor(100), 'end');
   assert.equal(data.anchorFor(50), 'middle', 'everything away from an edge is untouched');
@@ -138,9 +139,11 @@ test('the calendar is drawn in channels a mark never uses', () => {
   // FILL behind the marks, the days are CAPSULES in a lane below, the clock is
   // TEXT below that, and none of the three is a line inside the rail.
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
-  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('// THE CARD for the tick'));
+  const rail = src.slice(src.indexOf('const TICKS ='), src.indexOf('const PROGRESS ='));
   const work = rail.slice(rail.indexOf('workSpans(s)'), rail.indexOf('</template>', rail.indexOf('workSpans(s)')));
   assert.match(work, /absolute inset-y-0/, 'the workday is a full-height fill');
+  // own way: read beside the class it goes with
+  assert.match(work, /width:' \+ \(w\.b - w\.a\) \+ '%'/, 'as wide as the hours it covers');
   assert.doesNotMatch(work, /w-px|h-px/, 'never a rule, which is what a tick looks like');
   // It has to be behind the marks, which in a box of absolutes is DOM order.
   assert.ok(rail.indexOf('workSpans(s)') < rail.indexOf('pulse[${r}.key]?.[s]?.ticks'),

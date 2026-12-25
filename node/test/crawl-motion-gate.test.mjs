@@ -319,13 +319,13 @@ function stateListener() {
   let make = null;
   const document = new EventTarget(), shown = new EventTarget();
   document.addEventListener('alpine:init', () => {}, { once: true });
-  const win = { addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) };
+  const win = { AbortController, addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) };
   // own way: a bare document and Alpine, since the case reads the listeners the view adds
   new Function('window', 'document', 'Alpine', viewSrc)(win, document, { data: (name, f) => { if (name === 'stateView') make = f; } });
   document.dispatchEvent(new Event('alpine:init'));
   const view = make();
   let loads = 0;
-  Object.assign(view, { $el: {}, $nextTick() {}, load: async () => { loads++; }, loadRouteReads: async () => {}, aim: () => {} });
+  Object.assign(view, { $el: {}, $refs: {}, $nextTick() {}, load: async () => { loads++; }, loadRouteReads: async () => {}, aim: () => {} });
   view.init();
   loads = 0;
   return { view, send: (type, detail) => { document.dispatchEvent(new CustomEvent('web-tools:' + type, { detail })); return loads; } };
@@ -333,12 +333,11 @@ function stateListener() {
 
 test('the view listens for it, and cleans the listener up', () => {
   const { view, send } = stateListener();
-  view.rows = [{ key: 'configs', checkedKey: 'k', checkedAgo: '' }];
-  view.checkedAgo = (k) => 'just now by ' + k;
   // The cheap pass reads localStorage only. Calling load() on every kick would
   // put three five-call reads on every visit to the view.
+  view.now = 0;
   assert.equal(send('cache-checked', { key: 'configs' }), 0);
-  assert.equal(view.rows[0].checkedAgo, 'just now by k');
+  assert.ok(view.now > 0, 'the ages, which are read with the clock, are drawn again');
   assert.equal(send('cache-checked', { settled: true }), 1, 'the settled pass reads everything once');
   view.destroy();
   assert.equal(send('cache-checked', { settled: true }), 1, 'nothing is heard after the view goes');

@@ -3771,15 +3771,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
   const CHATS_REPO = 'mehrlander/chat-histories';\n\
-\n\
+ \n\
 \n\
  \n\
- \n\
+\n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   const IN_JOB = Symbol('in a job');\n\
  \n\
 \n\
   const estatePill = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium';\n\
+\n\
+  const ROWS = 60;\n\
 \n\
   Alpine.data('chatsView', function() {\n\
  \n\
@@ -3788,7 +3790,7 @@ document.addEventListener('alpine:init', function() {\n\
     let host = null;\n\
 \n\
     return {\n\
-      description: 'The Chats view: the chat archive read one month at a time, with a frontier banner, provider and hand chips, and a hop to the Files view\\'s Chats lane for the whole archive',\n\
+      description: 'The Chats view: the chat archive read one month at a time, with a frontier banner, provider and hand chips, and a hop to the search panel for the whole archive',\n\
 \n\
       template: `\n\
         <div x-effect=\"tab === 'chats' && authed && loadChats()\">\n\
@@ -3924,7 +3926,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
           <div x-show=\"authed && chatRows.length\" class=\"flex flex-col gap-2\"\n\
                data-pattern=\"list\" data-part=\"list\">\n\
-            <template x-for=\"row in visibleChatRows\" :key=\"row.url\">\n\
+            <template x-for=\"row in visibleChatRows.slice(0, chatShown)\" :key=\"row.url\">\n\
               <div class=\"rounded-lg border border-base-300 bg-base-100 px-3 py-2\" data-part=\"item\">\n\
                 <div class=\"flex items-center gap-x-2 min-w-0 max-sm:flex-wrap\">\n\
                   <span class=\"flex shrink-0\" role=\"img\" :aria-label=\"chatLabel(row.provider)\" :data-title-tip=\"chatLabel(row.provider)\"\n\
@@ -3962,6 +3964,8 @@ document.addEventListener('alpine:init', function() {\n\
             </template>\n\
           </div>\n\
 \n\
+          <div x-ref=\"chatEnd\" data-chat-end></div>\n\
+\n\
 \n\
 \n\
 \n\
@@ -3991,7 +3995,15 @@ document.addEventListener('alpine:init', function() {\n\
         host = Alpine.$data(this.$el.parentElement);\n\
         host?.attachChats?.(this);\n\
         this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        this.$nextTick(() => {\n\
+          if (!this.$el.isConnected) return;\n\
+          Alpine.initTree(this.$el);\n\
+          if (!window.IntersectionObserver) { this.chatShown = Infinity; return; }\n\
+          this._end = new window.IntersectionObserver((es) => {\n\
+            if (es.some((e) => e.isIntersecting) && this.chatShown < this.visibleChatRows.length) this.chatShown += ROWS;\n\
+          }, { rootMargin: '800px' });\n\
+          this._end.observe(this.$refs.chatEnd);\n\
+        });\n\
 \n\
 \n\
 \n\
@@ -4008,17 +4020,16 @@ document.addEventListener('alpine:init', function() {\n\
         window.ViewDeclarations?.declare?.('chats', { refresh: [{\n\
           label: 'Read the archive again', kind: 're-read', run: () => this.retryChats() }] });\n\
       },\n\
-      destroy(){ window.ViewDeclarations?.forget('chats', 'Read the archive again'); },\n\
+      destroy(){ this._end?.disconnect(); window.ViewDeclarations?.forget('chats', 'Read the archive again'); },\n\
 \n\
  \n\
  \n\
       clearChatChips(){ this.chatProvider = ''; this.chatTag = ''; this.chatHandOnly = false; },\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+      chatShown: ROWS,\n\
+      _end: null,\n\
       chatFrontier: null,\n\
       chatLoadedMonths: [],\n\
       chatRowsByMonth: {},\n\
@@ -4029,25 +4040,9 @@ document.addEventListener('alpine:init', function() {\n\
       chatsErr: '',\n\
       chatsFailedMonth: '',\n\
  \n\
- \n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
       chatsTried: false,\n\
 \n\
       chatsRepo(){ return window.__app?.CHATS_REPO || CHATS_REPO; },\n\
@@ -4148,7 +4143,10 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           if (!window.chatArchive) await window.gh.load('kits/chat-archive.js');\n\
           const repo = this.chatsRepo(), token = window.TOKEN;\n\
+          const had = this.chatFrontier && JSON.stringify(this.chatFrontier);\n\
           this.chatFrontier = await window.chatArchive.loadFrontier({ repo, token });\n\
+ \n\
+          if (had && had !== JSON.stringify(this.chatFrontier)) { this.chatLoadedMonths = []; this.chatRowsByMonth = {}; }\n\
           await this._loadChatMonth(this.chatsFailedMonth || this.chatMonths[0]);\n\
         } catch(e){\n\
           this.chatsErr = e?.message || String(e);\n\
@@ -4156,16 +4154,16 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
  \n\
- \n\
 \n\
       async retryChats(){\n\
         this.chatsTried = false;\n\
         this.chatsErr = '';\n\
-        window.chatArchive?.forget?.();\n\
+        window.chatArchive?.forget?.(this.chatsRepo());\n\
         await this.loadChats('tap');\n\
       },\n\
-      async loadMoreChats(){\n\
+      async loadMoreChats(job){\n\
         if (this.chatsBusy || !this.chatMoreAvailable) return;\n\
+        if (job !== IN_JOB) return asJob('Chats: earlier month', 'tap', () => this.loadMoreChats(IN_JOB));\n\
         this.chatsBusy = true;\n\
         this.chatsErr = '';\n\
         window.chatArchive?.forget?.();\n\
@@ -6784,29 +6782,24 @@ document.addEventListener('alpine:init', () => {\n\
   const path = 'state/connected-web/explore.json';\n\
   const number = n => n.toLocaleString('en-US');\n\
   const { mapChip, mapChipOn, mapChipOff, mapPillStrip } = window.MapUi;\n\
-  const point = (i, count) => {\n\
+  const LENSES = ['program','items','subject','type','project','repo','role'];\n\
+  const DONE = ['closed','dropped'];\n\
+ \n\
+  const COLUMNS = ['Markdown','Scripts','Inquiries','Tables','Notes','Registry rows','Pull requests','Web links','HTML','Sessions'];\n\
+ \n\
 \n\
-    if (count >= 6) {\n\
-      const lanes = [[50,12],[81,20],[84,50],[81,80],[50,88],[19,80],[16,50],[19,20]];\n\
-      return lanes[Math.round(i*8/count)];\n\
-    }\n\
-    const angle = 2 * Math.PI * i / count - Math.PI / 2;\n\
-    return [50 + Math.cos(angle) * 34, 50 + Math.sin(angle) * 36];\n\
-  };\n\
+  const shade = share => share ? 'background:color-mix(in oklab,var(--color-primary) '+Math.round(8+Math.sqrt(share)*47)+'%,transparent)' : '';\n\
+\n\
  \n\
- \n\
-  function diagram(items, chords, local) {\n\
-    const pts = items.map((_, i) => point(i, items.length));\n\
-    const paths = chords.map(({from, to, count}) => {\n\
-      const [x,y] = pts[from], [u,v] = local ? [50,50] : pts[to];\n\
-      const d = local ? 'L' + u + ' ' + v : from === to\n\
-        ? 'c -12 -12 12 -12 0 0' : 'Q50 50 ' + u + ' ' + v;\n\
-      return '<path d=\"M' + x + ' ' + y + d + '\" stroke=\"' + items[from].color +\n\
-        '\" opacity=\".46\" stroke-width=\"' + (.23 + Math.log2(count+1)*.13) + '\"><title>' +\n\
-        number(count) + ' references</title></path>';\n\
-    });\n\
-    return '<svg aria-hidden=\"true\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" fill=\"none\" class=\"absolute inset-0 size-full\">' +\n\
-      '<ellipse cx=\"50\" cy=\"50\" rx=\"34\" ry=\"36\" stroke=\"currentColor\" stroke-opacity=\".15\" stroke-dasharray=\"1 1\" stroke-width=\".23\"/>' + paths.join('') + '</svg>';\n\
+  function called(nodes) {\n\
+    const plain = n => n.kind === 'session' ? 'Session '+n.key.slice(-6) :\n\
+      /:programs\\/[\\w-]+\\/README\\.md$/.test(n.key) ? n.name+' charter' : n.name;\n\
+    const seen = {};\n\
+    for (const n of nodes) seen[plain(n)] = (seen[plain(n)] || 0) + 1;\n\
+    return n => {\n\
+      const folder = seen[plain(n)] > 1 && n.key.match(/([^/:]+)\\/[^/]+$/)?.[1];\n\
+      return folder ? folder+'/'+plain(n) : plain(n);\n\
+    };\n\
   }\n\
 \n\
  \n\
@@ -6865,7 +6858,9 @@ document.addEventListener('alpine:init', () => {\n\
     <p x-show=\"!signed\" class=\"py-5 text-base-content/70\">Sign in to explore connections in the private index.</p>\n\
     <div x-show=\"busy\" class=\"py-8 text-center\" role=\"status\"><span class=\"loading loading-spinner loading-sm\"></span> Reading connections…</div>\n\
     <div x-show=\"error\" class=\"py-4\" role=\"alert\">\n\
-      <span x-text=\"error\"></span> <button type=\"button\" class=\"btn btn-sm\" @click=\"load()\">Retry</button>\n\
+      <span x-text=\"error\"></span>\n\
+      <button type=\"button\" x-show=\"denied\" class=\"btn btn-sm btn-primary\" @click=\"window.__app.goHere()\">Change the token</button>\n\
+      <button type=\"button\" class=\"btn btn-sm\" @click=\"load()\">Retry</button>\n\
     </div>\n\
     <template x-if=\"ready\">\n\
       <div class=\"min-w-0 py-1\" data-connections :class=\"mode==='coverage' && 'grid gap-x-8 gap-y-4 grid-cols-1 @4xl:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]'\">\n\
@@ -6875,10 +6870,10 @@ document.addEventListener('alpine:init', () => {\n\
         <div class=\"min-w-0\">\n\
         <div x-show=\"mode==='connections' && !selected\" class=\"flex flex-wrap items-center gap-2 mb-2\">\n\
           <label class=\"flex gap-2 items-center text-sm\">\n\
-            <span>Group by</span>\n\
-            <select class=\"select select-sm select-bordered w-32\" aria-label=\"Group by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
-              <option value=\"role\">Role</option><option value=\"subject\">Subject</option>\n\
-              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option>\n\
+            <span>View by</span>\n\
+            <select class=\"select select-sm select-bordered w-32\" aria-label=\"View by\" :value=\"lens\" @change=\"changeLens($event.target.value)\">\n\
+              <option value=\"program\">Program</option><option value=\"items\">Most linked</option><option value=\"subject\">Subject</option>\n\
+              <option value=\"type\">Type</option><option value=\"project\">Project</option><option value=\"repo\">Repository</option><option value=\"role\">Role</option>\n\
             </select>\n\
           </label>\n\
           <select aria-label=\"Choose a subject\" class=\"select select-sm select-bordered min-w-0 flex-1 max-w-sm\" @change=\"lens==='subject' ? compare($event.target.value) : chooseSubject($event.target.value)\">\n\
@@ -6886,8 +6881,7 @@ document.addEventListener('alpine:init', () => {\n\
             <template x-if=\"term\"><option value=\"match\" selected x-text=\"term\"></option></template>\n\
             <template x-for=\"t in subjects\" :key=\"t.key\"><option :value=\"t.key\" :selected=\"subjectKey===t.key\" x-text=\"t.name\"></option></template>\n\
           </select>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-soft btn-primary\" x-show=\"lens!=='subject'\" @click=\"compare(subjectKey)\"><i aria-hidden=\"true\" class=\"ph ph-intersect\"></i>Shared items</button>\n\
-          <select x-show=\"lens!=='subject' && options.length>8 && !scopeName\" aria-label=\"Choose a group\" class=\"select select-sm select-bordered min-w-0 max-w-full w-48\" @change=\"chooseGroup($event.target.value)\">\n\
+          <select x-show=\"grouped && options.length>10 && !scopeName\" aria-label=\"Choose a group\" class=\"select select-sm select-bordered min-w-0 max-w-full w-48\" @change=\"chooseGroup($event.target.value)\">\n\
             <option value=\"\" :selected=\"!groupName\">All groups</option>\n\
             <template x-for=\"o in options\" :key=\"o.name\"><option :value=\"o.name\" :selected=\"groupName===o.name\" x-text=\"o.name+' ('+number(o.count)+')'\"></option></template>\n\
           </select>\n\
@@ -6903,7 +6897,7 @@ document.addEventListener('alpine:init', () => {\n\
             <span class=\"text-base-content/70\" x-text=\"scopeDetail\"></span>\n\
             <label class=\"inline-flex items-center gap-2 cursor-pointer\"><input type=\"checkbox\" class=\"checkbox checkbox-xs\" :checked=\"expanded\" @change=\"navigate({nearby:expanded?'':'1',bucket:''})\">Include one step away</label>\n\
           </div>\n\
-          <div x-show=\"mode==='connections'\" class=\"flex items-center gap-1 mt-2 overflow-x-auto pb-1\">\n\
+          <div x-show=\"mode==='connections' && grouped\" class=\"flex items-center gap-1 mt-2 overflow-x-auto pb-1\">\n\
             <template x-for=\"o in options\" :key=\"o.name\">\n\
               <button type=\"button\" @click=\"chooseGroup(o.name)\" :aria-pressed=\"groupName===o.name\"\n\
                 class=\"btn btn-xs shrink-0\" :class=\"groupName===o.name ? 'btn-primary' : 'btn-soft'\">\n\
@@ -6921,7 +6915,7 @@ document.addEventListener('alpine:init', () => {\n\
           <select class=\"select select-sm select-bordered w-auto max-w-[45%]\" x-show=\"mode==='links'\" x-model=\"filter\" aria-label=\"Filter references\">\n\
             <template x-for=\"f in filters\" :key=\"f[0]\"><option :value=\"f[0]\" x-text=\"f[1]\"></option></template>\n\
           </select>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
+          <button type=\"button\" class=\"btn btn-sm btn-ghost shrink-0\" x-show=\"mode!=='coverage' && ((groupName && !selected && !showOverlaps && !showWall) || query || filter || record)\" @click=\"resetAll()\"><i class=\"ph ph-arrow-counter-clockwise\"></i>All</button>\n\
           <div x-show=\"mode==='coverage'\" class=\"flex flex-wrap gap-1.5 max-sm:order-first max-sm:w-full\" data-slot=\"toolbar:filter\">\n\
             <template x-for=\"f in covFilters\" :key=\"f.k\">\n\
               <button type=\"button\" :data-cov-filter=\"f.k || 'missing'\" class=\"${mapChip}\" :class=\"filter===f.k ? '${mapChipOn}' : '${mapChipOff}'\" :aria-pressed=\"String(filter===f.k)\" @click=\"filter=f.k\">\n\
@@ -6937,15 +6931,14 @@ document.addEventListener('alpine:init', () => {\n\
         </div>\n\
         <p class=\"text-warning mb-3\" x-show=\"mode==='coverage' && skipped\" x-text=\"skipped\"></p>\n\
         <p x-show=\"absent\" class=\"text-warning mb-3\">The requested item is absent from the current index.</p>\n\
-        <div x-show=\"selected && mode !== 'coverage'\" class=\"mb-3 flex gap-2 items-start min-w-0\">\n\
+        <div x-show=\"selected && mode === 'links'\" class=\"mb-3 flex gap-2 items-start min-w-0\">\n\
           <div class=\"grow min-w-0\">\n\
-            <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\" x-text=\"selected?.name\"></h2>\n\
+            <h2 class=\"font-semibold text-lg leading-tight break-words\" x-text=\"selected?.name\"></h2>\n\
             <p class=\"text-xs text-base-content/60 break-all\" x-text=\"selected?.key\"></p>\n\
-            <p class=\"text-sm mt-1\" x-text=\"selected ? selected.type+' · '+selected.role : ''\"></p>\n\
+            <p class=\"text-sm mt-1\" x-text=\"selected?.type\"></p>\n\
             <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs mt-1 mr-1\" @click=\"chooseSubject(t.key)\" x-text=\"t.name\"></button></template>\n\
           </div>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"navigate({focus:''})\" x-text=\"mode==='links' ? 'All links' : 'Overview'\"></button>\n\
-          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i class=\"ph ph-arrow-up-right\"></i></a>\n\
+          <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-outline shrink-0\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-up-right\"></i></a>\n\
         </div>\n\
         <template x-if=\"showOverlaps\">\n\
           <section data-at=\"subject-overlap\" class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\">\n\
@@ -6982,7 +6975,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"min-w-0 scroll-mt-4\" :class=\"secondSubject && 'order-first @4xl:order-last'\" data-overlap-results>\n\
               <div x-show=\"firstSubject\" class=\"pb-2 mb-2 border-b border-base-300\">\n\
                 <button type=\"button\" class=\"btn btn-xs btn-ghost mb-1\" @click=\"compare(secondSubject ? subjectKey : '')\">\n\
-                  <i class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
+                  <i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i><span x-text=\"secondSubject ? 'Related subjects' : 'All subjects'\"></span>\n\
                 </button>\n\
                 <h3 class=\"text-lg font-semibold leading-tight break-words\" x-text=\"pairTitle\"></h3>\n\
                 <div class=\"flex flex-wrap gap-2 mt-2\">\n\
@@ -7007,7 +7000,7 @@ document.addEventListener('alpine:init', () => {\n\
                         <span class=\"block rounded-full bg-primary/60 h-1 mt-1.5\" :style=\"{width:r.percent+'%'}\"></span>\n\
                       </span>\n\
                       <strong class=\"text-primary tabular-nums\" x-text=\"r.count\"></strong>\n\
-                      <i class=\"ph ph-caret-right text-base-content/60\"></i>\n\
+                      <i aria-hidden=\"true\" class=\"ph ph-caret-right text-base-content/60\"></i>\n\
                     </button>\n\
                   </template>\n\
                   <template x-if=\"r.node\">\n\
@@ -7030,48 +7023,153 @@ document.addEventListener('alpine:init', () => {\n\
             </div>\n\
           </section>\n\
         </template>\n\
-        <template x-if=\"mode==='connections' && !showOverlaps\">\n\
-          <div class=\"grid gap-4 min-w-0 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)]\" data-at=\"connection-graph\">\n\
-            <div class=\"min-w-0\">\n\
-              <div class=\"relative rounded-xl border border-base-300 bg-base-200/30 w-full overflow-hidden h-[clamp(360px,52vh,590px)]\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
-                <div x-html=\"svg\"></div>\n\
-                <template x-for=\"p in dots\" :key=\"p.id\">\n\
-                  <button type=\"button\" @click=\"choose(p)\" :aria-label=\"p.name\" :title=\"p.name\" :aria-pressed=\"p.key ? null : String(groupName === p.name)\"\n\
-                     class=\"absolute flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 hover:bg-base-200 focus-visible:outline-2 bg-base-100/90 shadow-sm\"\n\
-                     :style=\"p.style\" :class=\"groupName === p.name && 'ring-2 ring-[var(--color-primary)]'\">\n\
-                    <span class=\"rounded-full\" :style=\"'background:'+p.color+';width:'+p.size+'px;height:'+p.size+'px'\"></span>\n\
-                    <span class=\"text-xs @lg:text-sm leading-tight font-semibold line-clamp-2 break-words w-full\" x-text=\"p.short\"></span>\n\
-                    <span class=\"block max-w-full truncate text-xs tabular-nums text-base-content/70\" x-text=\"p.caption\"></span>\n\
+        <template x-if=\"mode==='connections' && selected\">\n\
+          <section class=\"grid gap-x-6 gap-y-4 min-w-0 items-start @5xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_minmax(0,1fr)]\" data-at=\"connection-item\">\n\
+            <div class=\"min-w-0 @5xl:order-2 rounded-xl border-2 border-base-300 bg-base-200/40 p-3\">\n\
+              <button type=\"button\" class=\"btn btn-xs btn-ghost -ml-1 mb-1\" @click=\"navigate({focus:''})\"><i aria-hidden=\"true\" class=\"ph ph-arrow-left\"></i>Back</button>\n\
+              <h2 data-picked class=\"font-semibold text-lg leading-tight break-words\"><i class=\"ph mr-1.5 align-[-0.1em] text-base-content/60\" :class=\"icon(selected.type)\" :aria-label=\"selected.type\" :data-title-tip=\"selected.type\"></i><span x-text=\"selected.name\"></span></h2>\n\
+              <p class=\"text-xs text-base-content/60 break-all mt-1\" x-text=\"selected.key\"></p>\n\
+              <div class=\"flex flex-wrap gap-1 mt-2\" x-show=\"program || memberships.length\">\n\
+                <button type=\"button\" x-show=\"program\" class=\"btn btn-xs\" @click=\"navigate({focus:'',groupby:'',bucket:program?.name,subjectkey:'',matchwords:'',nearby:''})\"><img x-show=\"program?.img\" :src=\"program?.img\" alt=\"\" class=\"size-3.5\"><span x-text=\"program?.label\"></span></button>\n\
+                <template x-for=\"t in memberships\" :key=\"t.key\"><button type=\"button\" class=\"btn btn-xs h-auto py-1\" @click=\"chooseSubject(t.key)\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Threads')\"></i><span x-text=\"t.name\"></span></button></template>\n\
+              </div>\n\
+              <div class=\"flex flex-wrap gap-2 mt-3\">\n\
+                <a x-show=\"address\" :href=\"address\" class=\"btn btn-sm btn-primary\">Open <i aria-hidden=\"true\" class=\"ph ph-arrow-square-out\"></i></a>\n\
+                <button type=\"button\" @click=\"openLinks()\" class=\"btn btn-sm\" x-text=\"'All '+number(selected.count)+' references'\"></button>\n\
+              </div>\n\
+              <p class=\"flex flex-wrap items-center gap-x-3 text-sm mt-3 pt-3 border-t border-base-300\"><strong class=\"font-semibold\" x-text=\"number(selected.linked)+(selected.linked===1 ? ' linked item' : ' linked items')\"></strong>\n\
+                <span x-show=\"bothWays\" class=\"inline-flex items-center gap-1\"><i aria-hidden=\"true\" class=\"ph ph-arrows-left-right\"></i><span x-text=\"number(bothWays)+' both ways'\"></span></span></p>\n\
+              <div class=\"flex flex-wrap gap-1 mt-2\">\n\
+                <template x-for=\"t in itemTypes\" :key=\"t.name\">\n\
+                  <button type=\"button\" class=\"btn btn-xs\" :class=\"itemType===t.name ? 'btn-primary' : 'btn-soft'\" :aria-pressed=\"String(itemType===t.name)\" @click=\"itemType = itemType===t.name ? '' : t.name; refresh()\">\n\
+                    <i aria-hidden=\"true\" class=\"ph\" :class=\"icon(t.name)\"></i><span x-text=\"t.name\"></span><span class=\"tabular-nums\" x-text=\"number(t.count)\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+            <template x-for=\"side in sides\" :key=\"side.id\">\n\
+              <div class=\"min-w-0\" :class=\"side.id==='in' ? '@5xl:order-1' : '@5xl:order-3'\" :data-side=\"side.id\">\n\
+                <h3 class=\"flex items-center gap-2 pb-2 border-b border-base-300 font-semibold text-sm\">\n\
+                  <i aria-hidden=\"true\" class=\"ph\" :class=\"side.id==='in' ? 'ph-sign-in' : 'ph-sign-out'\"></i><span class=\"grow\" x-text=\"side.label\"></span><span class=\"tabular-nums\" x-text=\"number(side.total)\"></span></h3>\n\
+                <p x-show=\"!side.total\" class=\"py-3 text-base-content/60\">None</p>\n\
+                <template x-for=\"r in side.rows\" :key=\"r.node.id\">\n\
+                  <button type=\"button\" data-neighbor @click=\"pick(r.node.key)\" @mouseenter=\"lit={[r.node.key]:true}\" @mouseleave=\"lit={}\" class=\"w-full flex gap-2 items-start py-2 px-1 text-left border-b border-base-200 hover:bg-base-200 cursor-pointer\" :class=\"lit[r.node.key] && 'bg-primary/15'\">\n\
+                    <i aria-hidden=\"true\" class=\"ph text-base mt-0.5 shrink-0 text-base-content/60\" :class=\"icon(r.node.type)\"></i>\n\
+                    <span class=\"min-w-0 grow\">\n\
+                      <span class=\"block text-sm font-medium leading-snug break-words\" x-text=\"r.title\"></span>\n\
+                      <span class=\"block text-sm text-base-content/75 break-words line-clamp-2\" x-show=\"r.why\" x-text=\"r.why\"></span>\n\
+                      <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\"></span>\n\
+                    </span>\n\
+                    <i x-show=\"r.both\" class=\"ph ph-arrows-left-right mt-0.5 shrink-0 text-base-content/60\" aria-label=\"Links both ways\" data-title-tip=\"Links both ways\"></i>\n\
+                    <img x-show=\"r.program?.img\" :src=\"r.program?.img\" :alt=\"r.program?.label\" :data-title-tip=\"r.program?.label\" class=\"size-4 mt-0.5 shrink-0\">\n\
                   </button>\n\
                 </template>\n\
-                <div class=\"absolute text-center rounded-full bg-base-100 border border-base-300 flex flex-col items-center justify-center shadow-sm left-[36%] w-[28%] top-[38%] h-[24%]\">\n\
-                  <strong class=\"px-1 text-center leading-tight line-clamp-3 break-words\" :class=\"scopeName && !selected ? 'text-xs @lg:text-sm' : 'text-lg @lg:text-2xl tabular-nums'\" x-text=\"hub\"></strong>\n\
-                  <span class=\"text-xs text-base-content/65\" x-text=\"unit\"></span>\n\
+                <button type=\"button\" x-show=\"side.rows.length < side.total\" class=\"btn btn-sm btn-ghost mt-1\" @click=\"more = {...more,[side.id]:true}; refresh()\"><i aria-hidden=\"true\" class=\"ph ph-caret-down\"></i><span x-text=\"'All '+number(side.total)\"></span></button>\n\
+              </div>\n\
+            </template>\n\
+          </section>\n\
+        </template>\n\
+        <template x-if=\"mode==='connections' && !selected && !showOverlaps\">\n\
+          <div class=\"grid gap-x-8 gap-y-5 min-w-0 items-start\" :class=\"(showWall || grouped) && '@4xl:grid-cols-[minmax(22rem,33rem)_minmax(0,1fr)]'\" data-at=\"connection-groups\">\n\
+            <div class=\"min-w-0\" x-show=\"showWall || grouped\" data-pattern=\"figure\" data-diagram=\"map-connections\">\n\
+              <table class=\"w-full table-fixed text-sm border-separate border-spacing-0.5\">\n\
+                <colgroup><col class=\"w-[7.25rem] @lg:w-40\"><col class=\"w-9 @lg:w-16\"><template x-for=\"c in grid.cols\" :key=\"c.key\"><col></template></colgroup>\n\
+                <thead><tr><td colspan=\"2\"></td><th :colspan=\"grid.cols.length\" scope=\"colgroup\" class=\"font-normal text-xs @lg:text-sm text-base-content/70 text-center pb-0.5\" x-text=\"grid.of\"></th></tr>\n\
+                <tr class=\"align-bottom text-left\">\n\
+                  <th scope=\"col\" class=\"font-semibold pb-1\" x-text=\"grid.what\"></th>\n\
+                  <th scope=\"col\" class=\"font-normal text-right pr-1 pb-1 text-base-content/70\"><span class=\"flex justify-end whitespace-nowrap text-xs @lg:text-sm\" x-text=\"grid.unit\"></span></th>\n\
+                  <template x-for=\"c in grid.cols\" :key=\"c.key\"><th scope=\"col\" class=\"font-normal pb-1\" :aria-label=\"c.label\" :data-title-tip=\"c.label\">\n\
+                    <img x-show=\"c.img\" :src=\"c.img\" alt=\"\" class=\"size-4 mx-auto\">\n\
+                    <i aria-hidden=\"true\" x-show=\"!c.img && c.icon\" class=\"ph text-base block text-center\" :class=\"c.icon\"></i>\n\
+                    <span x-show=\"!c.img && !c.icon\" class=\"block mx-auto text-xs max-h-28 overflow-hidden [writing-mode:vertical-rl] rotate-180\" x-text=\"c.label\"></span></th></template>\n\
+                </tr></thead>\n\
+                <tbody><template x-for=\"r in grid.rows\" :key=\"r.key\"><tr>\n\
+                  <th scope=\"row\" class=\"font-normal text-left p-0\">\n\
+                    <button type=\"button\" :data-group=\"r.key\" :aria-pressed=\"String(r.on)\" @click=\"chooseGroup(r.key)\" class=\"flex items-center gap-1.5 w-full min-h-8 text-left rounded px-1 cursor-pointer hover:text-primary\" :class=\"r.on && 'bg-primary/10 text-primary font-semibold'\">\n\
+                      <img x-show=\"r.img\" :src=\"r.img\" alt=\"\" class=\"size-4 shrink-0\"><i aria-hidden=\"true\" x-show=\"!r.img && r.icon\" class=\"ph shrink-0\" :class=\"r.icon\"></i>\n\
+                      <span class=\"truncate\" x-text=\"r.label\"></span></button>\n\
+                    <span x-show=\"r.holds.length\" class=\"flex gap-1 px-1 text-base-content/55\"><template x-for=\"t in r.holds\" :key=\"t\"><i class=\"ph\" :class=\"icon(t)\" :data-title-tip=\"t\" :aria-label=\"t\"></i></template></span></th>\n\
+                  <td class=\"text-right tabular-nums pr-1 text-base-content/70\" x-text=\"number(r.count)\"></td>\n\
+                  <template x-for=\"c in r.cells\" :key=\"c.key\"><td class=\"p-0 h-8\">\n\
+                    <button type=\"button\" :disabled=\"!c.count\" :data-cell=\"c.pair\" :aria-pressed=\"String(c.on)\" :aria-label=\"c.say\" @click=\"chooseGroup(grid.pairs ? c.pair : r.key)\" :style=\"c.style\"\n\
+                      class=\"w-full h-8 rounded text-xs @lg:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)]\" :class=\"[c.on && 'ring-2 ring-[var(--color-primary)]', !c.count && 'bg-base-200/40']\" x-text=\"c.count ? c.short : ''\"></button></td></template>\n\
+                </tr></template></tbody>\n\
+              </table>\n\
+              <p class=\"mt-2 text-sm text-base-content/70\" x-show=\"grid.foot\" x-text=\"grid.foot\"></p>\n\
+            </div>\n\
+            <template x-if=\"showWall\">\n\
+              <div class=\"min-w-0 scroll-mt-4\" data-results>\n\
+                <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 min-h-8\">\n\
+                  <template x-for=\"p in wall.picked\" :key=\"p.name\"><span class=\"flex items-center gap-1.5 font-semibold text-base\"><img x-show=\"p.img\" :src=\"p.img\" alt=\"\" class=\"size-4\"><span x-text=\"p.label\"></span></span></template>\n\
+                  <strong class=\"text-sm\" x-text=\"heading\"></strong>\n\
+                  <button type=\"button\" x-show=\"groupName\" class=\"btn btn-xs btn-ghost\" @click=\"chooseGroup('')\"><i aria-hidden=\"true\" class=\"ph ph-x\"></i>All programs</button>\n\
+                  <a x-show=\"wall.page\" :href=\"wall.page\" class=\"btn btn-xs\">Program page <i aria-hidden=\"true\" class=\"ph ph-arrow-right\"></i></a>\n\
+                  <label class=\"ml-auto inline-flex items-center gap-2 text-sm cursor-pointer\"><input type=\"checkbox\" class=\"toggle toggle-xs\" :checked=\"closed\" @change=\"closed=$event.target.checked; refresh()\">Closed too</label>\n\
                 </div>\n\
+                <div class=\"min-w-0 gap-6\" :class=\"groupName ? '' : '@7xl:columns-3 @5xl:columns-2'\" @mouseleave=\"lit={}\">\n\
+                  <template x-for=\"b in wall.blocks\" :key=\"b.name\">\n\
+                    <section class=\"mb-4 break-inside-avoid-column\" :data-block=\"b.name\">\n\
+                      <h3 class=\"flex items-center gap-1.5 border-b border-base-300 pb-1 text-sm\">\n\
+                        <img x-show=\"b.img\" :src=\"b.img\" alt=\"\" class=\"size-4\"><button type=\"button\" x-show=\"!groupName\" class=\"font-semibold cursor-pointer hover:text-primary\" @click=\"chooseGroup(b.name)\" x-text=\"b.label\"></button>\n\
+                        <span x-show=\"groupName\" class=\"font-semibold\">Inquiries</span>\n\
+                        <span class=\"tabular-nums text-base-content/60\" x-text=\"b.rows.length\"></span>\n\
+                        <button type=\"button\" x-show=\"b.charter\" @click=\"pick(b.charter?.key)\" class=\"btn btn-xs btn-ghost\"><i aria-hidden=\"true\" class=\"ph\" :class=\"icon('Programs')\"></i>Charter</button>\n\
+                        <span class=\"ml-auto pr-1 text-xs text-base-content/70\">Related in</span>\n\
+                      </h3>\n\
+                      <template x-for=\"r in b.rows\" :key=\"r.key\">\n\
+                        <a :href=\"r.href\" :data-inquiry=\"r.key\" @click=\"if (r.known) { $event.preventDefault(); pick(r.key); }\" @mouseenter=\"lit=r.lit\"\n\
+                          class=\"flex items-center gap-2 py-1 px-1 rounded text-sm leading-snug hover:bg-base-200\" :class=\"lit[r.key] && 'bg-primary/15'\">\n\
+                          <span class=\"grow min-w-0 break-words\" :class=\"r.done && 'text-base-content/60'\" x-text=\"r.title\"></span>\n\
+                          <span x-show=\"r.status!=='open'\" class=\"text-xs text-base-content/60\" x-text=\"r.status\"></span>\n\
+                          <span class=\"flex shrink-0 gap-0.5\"><template x-for=\"m in r.marks\" :key=\"m.name\"><img :src=\"m.img\" :alt=\"m.label\" :data-title-tip=\"m.label\" class=\"size-4\"></template></span>\n\
+                        </a>\n\
+                      </template>\n\
+                    </section>\n\
+                  </template>\n\
+                </div>\n\
+                <section x-show=\"wall.pairs.length\" class=\"min-w-0\" data-pairs>\n\
+                  <h3 x-show=\"wall.blocks.length\" class=\"border-b border-base-300 pb-1 text-sm font-semibold\">Related in other programs <span class=\"tabular-nums font-normal text-base-content/60\" x-text=\"wall.pairs.length\"></span></h3>\n\
+                  <template x-for=\"p in wall.pairs\" :key=\"p.id\">\n\
+                    <div class=\"grid gap-x-6 gap-y-1 @2xl:grid-cols-2 py-2 border-b border-base-200\" data-pair>\n\
+                      <template x-for=\"e in p.ends\" :key=\"e.key\">\n\
+                        <button type=\"button\" @click=\"pick(e.key)\" class=\"min-w-0 text-left flex gap-2 items-start cursor-pointer hover:text-primary\">\n\
+                          <img x-show=\"e.img\" :src=\"e.img\" :alt=\"e.label\" class=\"size-4 mt-0.5 shrink-0\">\n\
+                          <span class=\"min-w-0\"><span class=\"block text-sm font-medium leading-snug break-words\" x-text=\"e.title\"></span>\n\
+                          <span x-show=\"e.why\" class=\"flex gap-1.5 items-start text-sm text-base-content/75\"><i aria-hidden=\"true\" class=\"ph ph-arrow-bend-down-right mt-0.5 shrink-0\"></i><img x-show=\"e.to.img\" :src=\"e.to.img\" :alt=\"'On the '+e.to.label+' inquiry'\" :data-title-tip=\"'On the '+e.to.label+' inquiry'\" class=\"size-4 mt-0.5 shrink-0\"><span class=\"min-w-0 break-words\" x-text=\"'“'+e.why+'”'\"></span></span></span></button>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </section>\n\
               </div>\n\
-              <p class=\"mt-2 text-sm text-base-content/65\" x-text=\"legend\"></p>\n\
-            </div>\n\
-            <div class=\"min-w-0\" :class=\"query.trim() && 'order-first @4xl:order-last'\" data-results>\n\
-              <div class=\"flex items-center gap-2 pb-2 border-b border-base-300\">\n\
-                <strong class=\"grow text-sm\" x-text=\"heading\"></strong>\n\
-                <button x-show=\"selected\" type=\"button\" @click=\"openLinks()\" class=\"btn btn-xs btn-ghost text-primary\">View links <i class=\"ph ph-arrow-right\"></i></button>\n\
+            </template>\n\
+            <template x-if=\"!showWall\">\n\
+              <div class=\"@container min-w-0\" data-results>\n\
+                <div class=\"flex gap-1 overflow-x-auto pb-2\" x-show=\"lens==='items' && !scopeName\" role=\"group\" aria-label=\"Type of item\">\n\
+                  <template x-for=\"o in options\" :key=\"o.name\"><button type=\"button\" class=\"btn btn-xs shrink-0\" :class=\"groupName===o.name ? 'btn-primary' : 'btn-soft'\" :aria-pressed=\"String(groupName===o.name)\" @click=\"chooseGroup(o.name)\">\n\
+                    <i aria-hidden=\"true\" class=\"ph\" :class=\"icon(o.name)\"></i><span x-text=\"o.name\"></span><span class=\"tabular-nums\" x-text=\"number(o.count)\"></span></button></template>\n\
+                </div>\n\
+                <div class=\"border-b border-base-300 pb-1 grid items-end gap-2 grid-cols-[minmax(0,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_4rem_repeat(11,3.9rem)] @6xl:gap-0.5\">\n\
+                  <strong class=\"text-sm\" x-text=\"heading\"></strong>\n\
+                  <span class=\"text-right text-sm pr-1 leading-tight\">Linked with</span>\n\
+                  <template x-for=\"c in columns\" :key=\"c\"><span class=\"hidden @6xl:block text-center text-xs leading-tight text-base-content/70\"><i aria-hidden=\"true\" class=\"ph text-base block\" :class=\"c==='Other' ? 'ph-dots-three' : icon(c)\"></i><span x-text=\"c\"></span></span></template>\n\
+                </div>\n\
+                <p x-show=\"!neighbors.length\" class=\"py-4 text-base-content/60\">No matching items.</p>\n\
+                <template x-for=\"r in neighbors\" :key=\"r.node.id\">\n\
+                  <div data-neighbor class=\"border-b border-base-200 py-1.5 grid items-center gap-x-2 gap-y-1 grid-cols-[minmax(0,1fr)_auto] @6xl:grid-cols-[minmax(0,1fr)_4rem_repeat(11,3.9rem)] @6xl:gap-0.5\">\n\
+                    <button type=\"button\" @click=\"pick(r.node.key)\" class=\"min-w-0 flex gap-2 items-start text-left cursor-pointer hover:text-primary\">\n\
+                      <i aria-hidden=\"true\" class=\"ph text-base mt-0.5 shrink-0 text-base-content/60\" :class=\"icon(r.node.type)\" :data-title-tip=\"r.node.type\"></i>\n\
+                      <span class=\"min-w-0\"><span class=\"block font-medium text-sm leading-snug break-words line-clamp-2\" x-text=\"r.title\"></span>\n\
+                      <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\"></span>\n\
+                      <span class=\"block text-xs truncate\" x-show=\"r.reason\" x-text=\"r.reason\"></span></span></button>\n\
+                    <span class=\"text-right text-sm font-semibold tabular-nums pr-1\" x-text=\"number(r.node.linked)\"></span>\n\
+                    <div class=\"flex flex-wrap gap-1 col-span-2 pl-6 @6xl:contents\">\n\
+                      <template x-for=\"c in r.cells\" :key=\"c.type\"><button type=\"button\" :disabled=\"!c.count\" @click=\"pick(r.node.key,c.type)\" :style=\"c.style\" :aria-label=\"c.count+' '+c.type\"\n\
+                        class=\"@6xl:h-8 px-1.5 rounded text-xs @6xl:text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-[var(--color-primary)] items-center justify-center gap-1\" :class=\"c.count ? 'inline-flex' : 'hidden @6xl:block bg-base-200/40'\">\n\
+                        <i aria-hidden=\"true\" class=\"ph @6xl:hidden\" :class=\"c.type==='Other' ? 'ph-dots-three' : icon(c.type)\"></i><span x-text=\"c.count || ''\"></span></button></template>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
               </div>\n\
-              <p x-show=\"!neighbors.length\" class=\"py-4 text-base-content/60\">No matching items.</p>\n\
-              <template x-for=\"r in neighbors\" :key=\"r.node.id\">\n\
-                <button type=\"button\" @click=\"pick(r.node.key)\" class=\"w-full flex gap-2 items-start py-2.5 text-left border-b border-base-200 hover:bg-base-200\" data-neighbor>\n\
-                  <span class=\"size-2.5 mt-1.5 rounded-full shrink-0\" :style=\"'background:'+(r.color || r.node.color)\"></span>\n\
-                  <span class=\"min-w-0 grow\">\n\
-                    <span class=\"block font-medium text-sm leading-snug break-words line-clamp-2\" x-text=\"r.node.name\"></span>\n\
-                    <span class=\"block text-xs text-base-content/60 truncate\" x-text=\"r.node.key\" :title=\"r.node.key\"></span>\n\
-                    <span class=\"block text-xs mt-1 font-medium\" x-text=\"r.node.type+' · '+r.node.role\"></span>\n\
-                    <span class=\"block text-xs mt-1 break-words line-clamp-2\" x-show=\"r.reason\" x-text=\"r.reason\"></span>\n\
-                    <span class=\"block text-xs text-base-content/80 mt-1\" x-show=\"r.first\" x-text=\"direction(r)\"></span>\n\
-                    <span class=\"block text-sm mt-1 break-words\" x-show=\"r.first?.why\" x-text=\"whyWords(r.first?.why)\"></span>\n\
-                  </span>\n\
-                  <span class=\"font-mono text-xs text-base-content/60\" x-text=\"number(r.node.count)\" x-show=\"!r.first\"></span>\n\
-                </button>\n\
-              </template>\n\
-            </div>\n\
+            </template>\n\
           </div>\n\
         </template>\n\
         <template x-if=\"mode!=='connections'\">\n\
@@ -7186,15 +7284,18 @@ document.addEventListener('alpine:init', () => {\n\
     return head === 'Markdown' ? field : capital(words(head))+': '+words(rest.join(' ')); };\n\
   const STATES = { missing:'Unresolved', moved:'Moved', elsewhere:'Found in another repo' };\n\
   Alpine.data('connectionsMap', () => {\n\
-    let index, layout, scope, scopeId, lastScope, lastLens, partition;\n\
+    let index, layout, scope, scopeId, lastScope, lastLens, partition, records = null, left = null;\n\
+    const scroller = el => { while (el && el.scrollHeight <= el.clientHeight+1 || el && getComputedStyle(el).overflowY === 'visible') el = el.parentElement; return el || document.scrollingElement; };\n\
     return {\n\
       signed: !!window.__app?.hasToken?.(), ready:false, busy:false, error:'',\n\
       query:'', filter:'', record:'', records:[], targets:[], openTarget:null, covFilters:[], stateWords:STATES, fieldWords, whyWords,\n\
  \n\
       sources(t){ const by=new Map(); for (const e of t.refs) { const k=[e.a.key,e.field,e.why].join('|'); by.has(k) ? by.get(k).n++ : by.set(k,{...e,n:1}); } return [...by.values()]; },\n\
       subjects:[], options:[], memberships:[], scopeName:'', scopeDetail:'', summary:'', threadUrl:'', selected:null, address:'', absent:false,\n\
-      page:0, pages:0, svg:'', dots:[], neighbors:[], rows:[], heading:'', hub:'', unit:'', legend:'',\n\
-      refs:[], skipped:'', number,\n\
+      page:0, pages:0, neighbors:[], rows:[], heading:'', denied:false, columns:[...COLUMNS,'Other'],\n\
+      grid:{what:'',of:'',unit:'',cols:[],rows:[],pairs:false,foot:''}, wall:{picked:[],blocks:[],pairs:[],page:''},\n\
+      closed:false, lit:{}, program:null, sides:[], bothWays:0, itemTypes:[], itemType:'', more:{},\n\
+      stats:[], refs:[], skipped:'', number,\n\
       covData:null, covPick:'',\n\
       get mode() { return window.__app.mapTab; },\n\
       get focusKey() { return window.__app.mapCtx.focus || ''; },\n\
@@ -7247,7 +7348,7 @@ document.addEventListener('alpine:init', () => {\n\
       },\n\
       showResults() {\n\
         this.$nextTick(() => {\n\
-          const panel = this.$el.querySelector('[data-overlap-results]');\n\
+          const panel = this.$root.querySelector('[data-overlap-results]');\n\
           if (panel && (panel.getBoundingClientRect().top > window.innerHeight*.6 || panel.getBoundingClientRect().top < 0))\n\
             panel.scrollIntoView({block:'center'});\n\
         });\n\
@@ -7293,24 +7394,37 @@ document.addEventListener('alpine:init', () => {\n\
         });\n\
       },\n\
       get ctx() { return window.__app.mapCtx; },\n\
-      get lens() { return ['role','subject','type','project','repo'].includes(this.ctx.groupby) ? this.ctx.groupby : 'role'; },\n\
+      get lens() { return LENSES.includes(this.ctx.groupby) ? this.ctx.groupby : 'program'; },\n\
+\n\
+      get grouped() { return ['type','project','repo','role'].includes(this.lens); },\n\
+ \n\
+\n\
+      get showWall() { return this.mode === 'connections' && this.lens === 'program' && !this.selected && !this.scopeName && !this.query.trim() && this.hasRecords; },\n\
+      hasRecords:false,\n\
+      icon(type) { return window.ConnectionIndex.icon(type); },\n\
+      get declared() { return (window.__app.sidebarPrograms || []).map(p => p.name+(window.__app.programIconSrc(p) ? '+' : '')).join(); },\n\
+      programOf(name) {\n\
+        const p = (window.__app.sidebarPrograms || []).find(x => x.name === name);\n\
+        return {name, label:p?.label || name || 'No program', img:p ? window.__app.programIconSrc(p) : '', icon:'ph-flag-banner'};\n\
+      },\n\
       get groupName() { return this.ctx.bucket || ''; },\n\
       get term() { return this.ctx.matchwords || ''; },\n\
       get subjectKey() { return this.ctx.subjectkey || ''; },\n\
       get expanded() { return this.ctx.nearby === '1'; },\n\
       get hint() {\n\
         if (this.mode !== 'connections') return 'Search references, paths and reasons';\n\
-        if (this.selected) return 'Filter neighbors';\n\
+        if (this.selected) return 'Filter linked items';\n\
         if (this.lens === 'subject') return 'Search subjects or shared items';\n\
         return 'Find a record or file';\n\
       },\n\
-      get context() { return JSON.stringify([this.mode,this.lens,this.focusKey,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
+      get place() { return JSON.stringify([this.mode,this.lens,this.subjectKey,this.term,this.expanded,this.groupName]); },\n\
+      get context() { return this.place+this.focusKey; },\n\
       navigate(params) {\n\
         this.query = this.filter = this.record = '';\n\
         window.__app.setMapCtx(params, {push:true});\n\
       },\n\
       changeLens(value) {\n\
-        this.navigate({groupby:value==='role'?'':value,bucket:'',focus:'',\n\
+        this.navigate({groupby:value==='program'?'':value,bucket:'',focus:'',\n\
           ...(value === 'subject' ? {subjectkey:'',matchwords:'',nearby:''} : {})});\n\
       },\n\
       chooseSubject(key, term='') {\n\
@@ -7318,7 +7432,14 @@ document.addEventListener('alpine:init', () => {\n\
         this.navigate({subjectkey:key,matchwords:term,focus:'',nearby:'',bucket:'',\n\
           groupby:this.lens==='subject' ? '' : this.ctx.groupby});\n\
       },\n\
-      chooseGroup(name) { this.navigate({bucket:name===this.groupName ? '' : name}); },\n\
+      chooseGroup(name) {\n\
+        const root = this.$root;\n\
+        this.navigate({bucket:name===this.groupName ? '' : name});\n\
+        this.$nextTick(() => {\n\
+          const panel = root.querySelector('[data-results]');\n\
+          if (this.groupName && panel && panel.getBoundingClientRect().top > window.innerHeight*.6) panel.scrollIntoView({block:'start'});\n\
+        });\n\
+      },\n\
       mapTerm() {\n\
         const term = this.query.trim();\n\
         if (term) this.chooseSubject('',term);\n\
@@ -7329,18 +7450,30 @@ document.addEventListener('alpine:init', () => {\n\
       init() {\n\
         this.$el.innerHTML = tpl;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        this.$watch('context', () => { this.filter = this.query = this.record = ''; this.refresh(); });\n\
+        this.$watch('context', () => {\n\
+          this.filter = this.query = this.record = ''; this.lit = {}; this.refresh();\n\
+          if (!this.focusKey) this.goBack();\n\
+        });\n\
+        this.$watch('declared', () => this.refresh());\n\
         for (const k of ['query','filter']) this.$watch(k, () => this.refresh());\n\
         if (this.signed) this.load();\n\
       },\n\
-      async load() {\n\
-        this.busy = true; this.error = '';\n\
+ \n\
+      goBack() {\n\
+        const was = left; left = null;\n\
+        if (was?.place !== this.place) return;\n\
+        this.query = was.query;\n\
+        this.$nextTick(() => { this.refresh(was.page); this.$nextTick(() => { scroller(this.$el).scrollTop = was.top; }); });\n\
+      },\n\
+      load() { return window.__job ? window.__job('Map: connections index', { cause: 'arrival' }, () => this.readIndex()) : this.readIndex(); },\n\
+      async readIndex() {\n\
+        this.busy = true; this.error = ''; this.denied = false;\n\
         let step = 'read';\n\
         try {\n\
           if (!window.ConnectionIndex) await window.gh.load('kits/connection-index.js');\n\
           const repo = window.__app.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
           const gh = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-          const text = await gh.rawText(path);\n\
+          const [text] = await Promise.all([gh.rawText(path), this.loadRecords(gh)]);\n\
           step = 'parse';\n\
           index = window.ConnectionIndex.read(JSON.parse(text));\n\
           step = 'draw';\n\
@@ -7353,36 +7486,44 @@ document.addEventListener('alpine:init', () => {\n\
           this.ready = true; this.refresh();\n\
         } catch (e) {\n\
           console.error(e);\n\
-          const why = [401,403,404].includes(e?.status) ? 'GitHub refused the saved token ('+e.status+'). Check its access to web-tools-private.' : e?.message || String(e);\n\
-          this.error = { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + why;\n\
+          this.denied = [401,403,404].includes(e?.status);\n\
+          this.error = this.denied ? 'This token cannot read web-tools-private.' : { read:'The connections index could not be read. ', parse:'The connections index was read, and it could not be understood. ', draw:'The connections index was read, and the view could not draw it. ' }[step] + (e?.message || String(e));\n\
         }\n\
         finally { this.busy = false; }\n\
       },\n\
-      choose(p) {\n\
-        if (p.key) return this.pick(p.key);\n\
-        this.chooseGroup(p.name);\n\
+ \n\
+ \n\
+      async loadRecords(gh) {\n\
+        try {\n\
+          if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+          if (!window.UserCalls) await window.gh.load('kits/user-calls.js').catch(() => {});\n\
+          const R = window.InquiryRecords, {dir, records:files} = await R.readAll(gh);\n\
+          const rows = R.byAction(files.map(f => R.parse(f.name,f.text,dir)).filter(Boolean));\n\
+          records = new Map(rows.map(r => ['web-tools-private:'+r.file,{...r,title:r.title.replace(/^\"(.*)\"$/,'$1')}]));\n\
+          this.hasRecords = true;\n\
+        } catch (e) { window.__note?.(e, {where:'alpineComponents/connections-map.js', why:'Connections opens without programs'}); }\n\
       },\n\
-      pick(key) {\n\
+      pick(key, type='') {\n\
  \n\
  \n\
-        const picked = this.$root.querySelector('[data-picked]');\n\
-        this.query = this.filter = '';\n\
+        if (!this.focusKey) left = {place:this.place,query:this.query,page:this.page,top:scroller(this.$root).scrollTop};\n\
+        this.query = this.filter = ''; this.itemType = type; this.more = {};\n\
+        const root = this.$root;\n\
         if (this.mode !== 'connections') {\n\
           window.__app.goMapTab('connections');\n\
           window.__app.setMapCtx({focus:key});\n\
         } else window.__app.setMapCtx({focus:key}, {push:true});\n\
-        this.$nextTick(() => picked?.scrollIntoView({block:'center'}));\n\
+        this.$nextTick(() => {\n\
+          const name = root.querySelector('[data-picked]'), top = name?.getBoundingClientRect().top;\n\
+          if (top < 0 || top > window.innerHeight*.6) name.scrollIntoView({block:'center'});\n\
+        });\n\
       },\n\
       resetAll() {\n\
         this.query = this.filter = '';\n\
         this.navigate({focus:'',bucket:'',subjectkey:'',matchwords:'',nearby:''});\n\
       },\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
-      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$el.scrollIntoView({block:'nearest'}); },\n\
-      direction(r) {\n\
-        if (!r.first) return '';\n\
-        return [r.incoming && number(r.incoming)+' in',r.outgoing && number(r.outgoing)+' out',r.first.field.replace('## ', '')].filter(Boolean).join(' · ');\n\
-      },\n\
+      turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
       ends(r) {\n\
         if (this.unlinked) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
@@ -7405,6 +7546,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.memberships = (index.membership.get(focus) || []).map(({name,key}) => ({name,key}));\n\
         this.absent = !!this.focusKey && !focus && this.mode !== 'coverage';\n\
         this.selected = focus || null;\n\
+        this.program = focus && records?.get(focus.key)?.program ? this.programOf(records.get(focus.key).program) : null;\n\
         this.address = focus ? window.ConnectionIndex.url(focus.key,focus.kind) : '';\n\
         if (this.showOverlaps) return this.refreshOverlaps(q,page);\n\
         const take = (list,size,label) => {\n\
@@ -7461,59 +7603,115 @@ document.addEventListener('alpine:init', () => {\n\
           take(list,25,list.length===1 ? 'link' : 'links');\n\
           return;\n\
         }\n\
-        let dots, chords;\n\
-        if (focus) {\n\
-          const neighbors = index.neighbors(focus).filter(r => r.node.text.includes(q));\n\
-          const part = take(neighbors,8,'neighbors');\n\
-          dots = part.map(r => ({...r.node, count:r.incoming+r.outgoing}));\n\
-          chords = dots.map((n,from) => ({from,count:n.count}));\n\
-          this.hub = number(neighbors.length); this.unit = 'neighbors';\n\
-          this.legend = 'Each dot is a neighbor. Counts include links in both directions. Select a neighbor to follow its connections.';\n\
-        } else {\n\
-          if (lastScope !== scope || lastLens !== this.lens) {\n\
-            partition = index.partition(scope.items,this.lens);\n\
-            lastScope = scope; lastLens = this.lens;\n\
-            this.options = partition.groups.filter(g => g.count).map(({name,count}) => ({name,count,color:partition.colors.get(name)}));\n\
-          }\n\
-          const {groups,buckets,covered,colors,pairs} = partition;\n\
-          const picked = this.groupName;\n\
-          const start = Math.max(0,Math.floor(groups.findIndex(g => g.name===picked)/8)*8);\n\
-          dots = groups.slice(start,start+8).map(({name,count}) => ({name,count,color:colors.get(name)}));\n\
-          const at = new Map(dots.map((d,i) => [d.name,i]));\n\
-          chords = pairs.filter(c => at.has(c.from) && at.has(c.to) && (!picked || c.from===picked || c.to===picked))\n\
-            .map(c => ({from:at.get(c.from),to:at.get(c.to),count:c.count}));\n\
-          const choices = picked ? (buckets.get(picked) || []) : covered;\n\
-          const items = choices.filter(n => n.text.includes(q));\n\
-          const descriptions = {\n\
-            role:'Roles are estimates based on item type. Select a role to see what belongs there.',\n\
-            type:'Types come from the index. Registry rows share one type.',\n\
-            project:'Projects come from paths under projects/. Only items in a project folder appear.',\n\
-            repo:'Only addresses that identify one of the indexed repositories appear.',\n\
-          };\n\
-          const current = groups.find(g => g.name===picked);\n\
-          const note = current?.description || descriptions[this.lens];\n\
-          const range = groups.length>8 ? ' Showing groups '+(start+1)+' to '+(start+dots.length)+' of '+groups.length+'. Use the group menu for more.' : '';\n\
-          const caption = (this.lens==='project'||this.lens==='repo') ? ' '+number(covered.length)+' of '+number(scope.items.length)+' items have a matching address.' : '';\n\
-          this.legend = note + caption + range + ' Thicker lines mean more references between the groups shown.';\n\
-          const part = take(items,8,picked || 'items by reference count');\n\
-          this.neighbors = part.map(node => ({node,reason:scope.members.get(node),color:colors.get(node[this.lens])}));\n\
-          this.hub = number(items.length); this.unit = q ? 'matches' : 'items';\n\
-          if (scope.active) {\n\
-            dots = this.neighbors.map(({node,color}) => ({...node,color,label:node[this.lens]}));\n\
-            chords = dots.map((n,from) => ({from,count:1}));\n\
-            this.hub = this.scopeName;\n\
-            this.unit = number(items.length)+' items';\n\
-            this.legend = 'Spokes show membership on this page. Select an item to see its actual links. ' + note + caption;\n\
-          }\n\
+        if (focus) return this.refreshItem(focus,q);\n\
+        if (this.showWall) return this.refreshWall();\n\
+        const by = this.grouped ? this.lens : 'type';\n\
+        if (lastScope !== scope || lastLens !== by) {\n\
+          partition = index.partition(scope.items,by);\n\
+          lastScope = scope; lastLens = by;\n\
+          this.options = partition.groups.filter(g => g.count).map(({name,count}) => ({name,count,color:partition.colors.get(name)}));\n\
         }\n\
-        this.svg = diagram(dots,chords,!!focus || scope.active);\n\
-        this.dots = dots.map((d,i) => {\n\
-          const [x,y] = point(i,dots.length);\n\
-          return { ...d, id:i, short:d.kind === 'inquiry' ? d.key.split('/').pop().replace(/-[a-z0-9]{6}\\.md$/, '').replaceAll('-', ' ') :\n\
-              d.kind === 'session' ? 'Session ' + d.key.slice(-6) : d.name,\n\
-            caption:d.label || number(d.count), size:Math.round(8+Math.log2(1+d.count)*1.3),\n\
-            style:'left:'+x+'%;top:'+y+'%;width:28%;max-width:155px;transform:translate(-50%,-50%)' };\n\
+        const group = this.lens==='program' ? '' : this.groupName;\n\
+        if (this.grouped) this.refreshGrid(group);\n\
+        const pool = group ? partition.buckets.get(group) || [] : this.grouped ? partition.covered : scope.items;\n\
+        const list = pool.filter(n => n.text.includes(q)).sort((a,b) => b.linked-a.linked || a.key.localeCompare(b.key));\n\
+        const part = take(list,this.grouped ? 12 : 20,group ? 'in '+group : 'items with a link');\n\
+        const name = called(part);\n\
+        this.neighbors = part.map(node => {\n\
+          const rest = node.linked - COLUMNS.reduce((n,t) => n+(node.kinds[t] || 0),0);\n\
+          return {node,title:name(node),reason:scope.members.get(node) || '',\n\
+            cells:this.columns.map(type => { const count = type==='Other' ? rest : node.kinds[type] || 0;\n\
+              return {type,count,style:shade(count/node.linked)}; })};\n\
         });\n\
+      },\n\
+ \n\
+\n\
+      refreshItem(focus, q) {\n\
+        const near = index.neighbors(focus);\n\
+        const types = {};\n\
+        for (const r of near) types[r.node.type] = (types[r.node.type] || 0) + 1;\n\
+        this.bothWays = near.filter(r => r.incoming && r.outgoing).length;\n\
+        this.itemTypes = Object.entries(types).map(([name,count]) => ({name,count})).sort((a,b) => b.count-a.count);\n\
+ \n\
+        const other = this.itemType === 'Other';\n\
+        const kept = near.filter(r => r.node.text.includes(q) && (!this.itemType || (other ? !COLUMNS.includes(r.node.type) : r.node.type===this.itemType)));\n\
+        this.pages = this.page = 0;\n\
+        const side = (id,label,rows) => {\n\
+          const shown = this.more[id] ? rows : rows.slice(0,12), name = called(shown.map(r => r.node));\n\
+          return {id,label,total:rows.length,rows:shown.map(r => {\n\
+\n\
+            const link = index.edges.find(e => e.resolution!=='missing' && e.why && (id==='in' ? e.a===r.node && e.b===focus : e.a===focus && e.b===r.node));\n\
+            const program = records?.get(r.node.key)?.program;\n\
+            return {node:r.node,title:name(r.node),both:r.incoming && r.outgoing,program:program ? this.programOf(program) : null,why:!link ? '' : id==='in' ? '“'+this.plain(link.why)+'”' : this.plain(link.why)};\n\
+          })};\n\
+        };\n\
+        this.sides = [side('in','Links here',kept.filter(r => r.incoming)),side('out','It links to',kept.filter(r => r.outgoing))];\n\
+      },\n\
+      plain(text) { return window.InquiryRecords?.plain ? window.InquiryRecords.plain(text) : text; },\n\
+\n\
+      refreshGrid(picked) {\n\
+        const {groups,buckets,pairs,covered} = partition, size = 10;\n\
+        const start = Math.max(0,Math.floor(groups.findIndex(g => g.name===picked)/size)*size);\n\
+        const shown = groups.filter(g => g.count).slice(start,start+size);\n\
+        const count = new Map(pairs.map(p => [[p.from,p.to].sort().join('+'),p.count]));\n\
+        const most = Math.max(1,...shown.flatMap(a => shown.map(b => count.get([a.name,b.name].sort().join('+')) || 0)));\n\
+        const mark = name => this.lens==='type' ? this.icon(name) : '';\n\
+        const short = n => n<1000 ? String(n) : (n/1000).toFixed(n<9950 ? 1 : 0)+'k';\n\
+        const holds = g => {\n\
+          const t = {};\n\
+          for (const n of buckets.get(g.name) || []) t[n.type] = (t[n.type] || 0) + 1;\n\
+          return Object.keys(t).sort((a,b) => t[b]-t[a]).slice(0,5);\n\
+        };\n\
+        this.grid = {what:{type:'Type',project:'Project',repo:'Repository',role:'Role'}[this.lens],of:'References between them',unit:'Items',pairs:false,\n\
+          foot:[groups.length>size && (start+1)+' to '+(start+shown.length)+' of '+groups.length+' groups',\n\
+            covered.length<scope.items.length && number(covered.length)+' of '+number(scope.items.length)+' linked items are in one'].filter(Boolean).join(' · '),\n\
+          cols:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:''})),\n\
+          rows:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:'',count:g.count,on:g.name===picked,holds:this.lens==='role' ? holds(g) : [],\n\
+            cells:shown.map(o => { const n = count.get([g.name,o.name].sort().join('+')) || 0;\n\
+              return {key:o.name,pair:'',count:n,short:short(n),on:false,style:shade(n/most),say:number(n)+' references between '+g.name+' and '+o.name}; })}))};\n\
+      },\n\
+\n\
+ \n\
+      refreshWall() {\n\
+        const live = r => this.closed || !DONE.includes(r.status);\n\
+        const shown = new Map([...records].filter(([,r]) => live(r)));\n\
+        const pairs = index.related(shown).map(p => ({...p,of:[records.get(p.a.key).program,records.get(p.b.key).program]}));\n\
+        const declared = (window.__app.sidebarPrograms || []).map(p => p.name), named = [...new Set([...shown.values()].map(r => r.program))];\n\
+        const names = [...declared,...named.filter(n => n && !declared.includes(n)).sort()];\n\
+        const about = new Map([...names,''].map(n => [n,this.programOf(n)]));\n\
+        const count = new Map(), key = (a,b) => [a,b].sort().join('+');\n\
+        for (const p of pairs) count.set(key(...p.of),(count.get(key(...p.of)) || 0)+1);\n\
+        const most = Math.max(1,...count.values());\n\
+        const [one,two] = this.groupName.split('+'), rowsOf = name => [...shown].filter(([,r]) => r.program===name);\n\
+        this.grid = {what:'Program',of:'Related pairs between them',unit:'Inquiries',pairs:true,foot:'',cols:names.map(n => ({key:n,...about.get(n)})),\n\
+          rows:names.map(n => ({key:n,...about.get(n),count:rowsOf(n).length,on:n===this.groupName,holds:[],\n\
+            cells:names.map(o => { const c = count.get(key(n,o)) || 0;\n\
+              return {key:o,pair:key(n,o),count:c,short:String(c),on:key(n,o)===this.groupName,style:shade(c/most),\n\
+                say:c+' related pairs'+(n===o ? ' within '+about.get(n).label : ' between '+about.get(n).label+' and '+about.get(o).label)}; })}))};\n\
+        const near = new Map();\n\
+        for (const p of pairs) for (const [x,y] of [[p.a,p.b],[p.b,p.a]]) {\n\
+          if (!near.has(x.key)) near.set(x.key,[]);\n\
+          near.get(x.key).push(y.key);\n\
+        }\n\
+        const block = name => ({...about.get(name),charter:index.byKey.get('web-tools-private:programs/'+name+'/README.md') || null,\n\
+          rows:rowsOf(name).map(([k,r]) => {\n\
+            const met = near.get(k) || [], others = new Set(met.map(x => records.get(x).program));\n\
+            return {key:k,title:r.title,status:r.status,done:DONE.includes(r.status),known:index.byKey.has(k),href:window.ConnectionIndex.url(k,'inquiry'),\n\
+              lit:Object.fromEntries(met.map(x => [x,true])),marks:names.filter(n => others.has(n) && about.get(n).img).map(n => about.get(n))};\n\
+          })});\n\
+        const own = two === undefined ? pairs.filter(p => one && p.of[0]!==p.of[1] && p.of.includes(one)) : pairs.filter(p => key(...p.of)===this.groupName);\n\
+        this.wall = {picked:[one,two].filter((n,i,all) => n && all.indexOf(n)===i).map(n => this.programOf(n)),\n\
+          page:one && two===undefined ? '?view=program&program='+encodeURIComponent(one) : '',\n\
+          blocks:two !== undefined ? [] : one ? [block(one)] : [...names,''].map(block).filter(b => b.rows.length),\n\
+          pairs:own.map(p => {\n\
+\n\
+ \n\
+            const ends = p.of[0]===one ? [p.a,p.b] : [p.b,p.a];\n\
+            return {id:p.id,ends:ends.map((n,i) => ({key:n.key,title:records.get(n.key).title,why:this.plain(p.why[n.key] || ''),to:this.programOf(records.get(ends[1-i].key).program),...this.programOf(records.get(n.key).program),name:undefined}))};\n\
+          })};\n\
+        this.pages = this.page = 0;\n\
+        const loose = rowsOf('').length;\n\
+        this.heading = two !== undefined ? own.length+' related pairs' : one ? '' : number(shown.size)+' inquiries'+(loose ? ', '+loose+' without a program' : '')+' · '+pairs.length+' related pairs';\n\
       },\n\
     };\n\
   });\n\
@@ -10697,11 +10895,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
- \n\
-  const reposTab = p => (p.get('tab') || p.get('lens')) === 'repos';\n\
+\n\
+\n\
   const addressRecord = (view, legacy) => {\n\
     const p = new URLSearchParams(location.search);\n\
-    const own = p.get('view') === view && !(view === 'sessions' && reposTab(p));\n\
+    const own = p.get('view') === view && !(view === 'sessions' && ['repos', 'compactions'].includes(p.get('tab') || p.get('lens')));\n\
     return (own && p.get('item')) || p.get(legacy) || '';\n\
   };\n\
 \n\
@@ -10789,19 +10987,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
   const RAIL_BINS = 1000;\n\
 \n\
 \n\
@@ -10809,6 +10994,14 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
   let railAll = null;\n\
+ \n\
+\n\
+  const ROWS_REV = new WeakMap();\n\
+  let rowsSeen = 0;\n\
+  const rowsRev = (a) => { if (!a) return 0; if (!ROWS_REV.has(a)) ROWS_REV.set(a, ++rowsSeen); return ROWS_REV.get(a); };\n\
+ \n\
+  const clockAt = (at, day) => new Date(at).toLocaleString([], { ...(day ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });\n\
+  const otherDay = (a, b) => new Date(a).toDateString() !== new Date(b).toDateString();\n\
 \n\
 \n\
   let flashT = 0;\n\
@@ -10867,20 +11060,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -10925,6 +11105,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
   const COMPANIONS = new Map();\n\
 \n\
+  const SLIDE_META = new Map();\n\
+\n\
+  const PROSE_READS = new Map();\n\
+\n\
   Alpine.data('estate', function() {\n\
  \n\
  \n\
@@ -10950,70 +11134,34 @@ document.addEventListener('alpine:init', function () {\n\
     let treeMemo = null, hitMemo = null, rowHitMemo = null, nodesMemo = null, scopeMemo = null, reposMemo = null, shownMemo = null, topicWebMemo = null;\n\
     let parentMemo = null, groupsMemo = null;\n\
 \n\
+\n\
+\n\
+    const MEMO = new Map();\n\
+    const memo = (name, inputs, make) => {\n\
+      const had = MEMO.get(name);\n\
+      if (had && had.inputs.every((x, i) => Object.is(x, inputs[i]))) return had.v;\n\
+      const v = make();\n\
+      MEMO.set(name, { inputs, v });\n\
+      return v;\n\
+    };\n\
+ \n\
  \n\
 \n\
-    const standingRead = new Map();\n\
+    const standingRead = new Map(), STANDING_MS = 5 * 60000;\n\
     let discussionSeq = 0, discussionKey = '', discussionRowsMemo = null;\n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
 \n\
  \n\
  \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
     const estatePill = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium';\n\
+ \n\
+    const chipLit = (on) => `${on} ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'`;\n\
 \n\
  \n\
  \n\
@@ -11027,48 +11175,47 @@ document.addEventListener('alpine:init', function () {\n\
           <template x-for=\"p in i.prs.slice(0, 3)\" :key=\"p\">\n\
             <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
           </template>\n\
+          <span x-show=\"i.prs.length > 3\" class=\"font-mono text-xs text-base-content/40\" x-text=\"'+' + (i.prs.length - 3)\"></span>\n\
           <span class=\"text-xs text-base-content/40 max-sm:hidden\" x-text=\"i.sub || i.area || ''\"></span>\n\
           <span class=\"font-mono text-xs text-base-content/40 tabular-nums\" x-text=\"i.day\"></span>\n\
         </span>\n\
       </div>`;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
+    const TALL = 'class=\"flex-1 min-h-0 flex flex-col\"';\n\
+    const PANES = [\n\
+      { key: 'inquiries', label: 'Inquiries', icon: 'ph-seal-question', go: 'goInquiries', fill: true, seen: 'window.__app?.inquiriesSeen', mount: `x-data=\"inquiries()\" ${TALL}` },\n\
+      { key: 'props', label: 'Props', icon: 'ph-target', go: 'goProps', n: 'window.__app?.propsCount', fill: true, seen: 'window.__app?.propsSeen', mount: `x-data=\"waiting({ mode: 'props' })\" class=\"flex-1 min-h-0\"` },\n\
+      { key: 'calls', label: 'Calls', icon: 'ph-tray', go: 'goWaiting', args: [undefined, undefined, ''], n: 'window.__app?.waitingCount', fill: true, seen: 'window.__app?.waitingSeen', mount: 'x-data=\"waiting()\" class=\"flex-1 min-h-0\"' },\n\
+      { key: 'research', label: 'Research', icon: 'ph-flask', go: 'goResearch', fill: true, seen: 'window.__app?.researchSeen', mount: `x-data=\"research()\" ${TALL}` },\n\
+      { key: 'sessions', label: 'Sessions', icon: 'ph-terminal-window', go: 'goSessions', noun: 'session', hint: 'Sessions by ask, branch or file', needs: ['activity', 'sessions', 'notes'] },\n\
+      { key: 'branches', label: 'Branches', icon: 'ph-git-branch', go: 'goBranches', noun: 'branch|branches', hint: 'Branches by name, commit or PR', needs: ['activity', 'sessions', 'notes'] },\n\
+      { key: 'writes', label: 'Writes', icon: 'ph-pen-nib', go: 'goWrites', noun: 'commit', hint: 'Commits by message, repo or SHA', needs: ['activity'] },\n\
+      { key: 'chats', label: 'Chats', icon: 'ph-chats', go: 'goChats', noun: 'chat', hint: 'Chats by title, summary or tag', seen: 'openedPanes.chats', mount: 'x-data=\"chatsView()\"' },\n\
+      { key: 'rendered', label: 'Rendered', icon: 'ph-browsers', go: 'goRendered', seen: 'window.__app?.renderedSeen', mount: `x-data=\"looks()\" ${TALL}` },\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-    const ACTIVITY_TABS = ['inquiries', 'props', 'calls', 'research', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'token-usage'];\n\
+      { key: 'token-usage', label: 'Token usage', icon: 'ph-gauge', go: 'goTokenUsage', apart: true, needs: ['sessions'], seen: 'window.__app?.tokenUsageSeen', mount: 'x-data=\"tokenUsage(tokenUsageCfg)\"' },\n\
+    ];\n\
+    const paneOf = (key) => PANES.find(p => p.key === key);\n\
+    const paneTab = (p) => `\n\
+              <button role=\"tab\" @click=\"goSub('${p.key}')\" :aria-selected=\"tab === '${p.key}'\" aria-label=\"${p.label}\"\n\
+                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                      :class=\"tab === '${p.key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                <i class=\"ph ${p.icon} text-lg\"></i><span>${p.label}</span>${p.n\n\
+                  ? `<span x-show=\"${p.n}\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"${p.n}\"></span>` : p.noun\n\
+                  ? `<span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\" x-text=\"activityCounts?.${p.key}\"></span>` : ''}</button>`;\n\
+    const paneMount = (p) => `\n\
+          <div class=\"${p.mount.includes('min-h-0') ? 'flex-1 min-h-0 min-w-0 flex flex-col' : 'flex-1 min-w-0'}\" :class=\"tab==='${p.key}' ? '' : 'hidden'\">\n\
+            <template x-if=\"${p.seen}\"><div ${p.mount}></div></template>\n\
+          </div>`;\n\
  \n\
  \n\
     const SESSION_TABS = ['list', 'table', 'repos', 'counts', 'gemini', 'compactions', 'local'];\n\
@@ -11085,21 +11232,33 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
     const IN_JOB = Symbol('in a job');\n\
+    const WHERE = 'alpineComponents/estate.js';\n\
+    const SITE = 'https://mehrlander.github.io/web-tools/';\n\
+\n\
+\n\
+    const panelTip = async () => {\n\
+      try { if (!window.PanelTip) await window.gh.load('kits/panel-tip.js'); }\n\
+      catch (e) { window.__note?.(e, { where: WHERE, why: 'No panel opens on this view' }); }\n\
+      return window.PanelTip || null;\n\
+    };\n\
+\n\
+\n\
+\n\
+    const CACHES = {\n\
+      configs:  { path: 'state/configs.json', take: 'takeConfigs' },\n\
+      activity: { path: 'state/activity.json', take: 'takeActivity', busy: 'activityLoading', open: 'openDetailFromUrl' },\n\
+      sessions: { path: 'state/sessions.json', take: 'takeSessions', busy: 'sessionsLoading', open: 'openSessionFromUrl' },\n\
+    };\n\
 \n\
 \n\
 \n\
  \n\
     const ROUTES_REPO = 'mehrlander/web-tools';\n\
  \n\
- \n\
-    const SURFACE_TEMPLATE = {\n\
-      manifest: { name: '', description: '', category: 'showcase',\n\
-                  schema: { name: 'surface', version: 2 } },\n\
-      items: [],\n\
+    const deckFailed = (e, what) => {\n\
+      window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
+      Alpine.store('toast')?.('warning-circle', 'Could not open the ' + what + ': ' + (e?.message || e), 'alert-error', 5000);\n\
     };\n\
-\n\
- \n\
-    const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
 \n\
  \n\
  \n\
@@ -11160,8 +11319,67 @@ document.addEventListener('alpine:init', function () {\n\
         <i class=\"ph ph-arrow-right text-base\"></i>` : ''}\n\
       </button>`;\n\
 \n\
+\n\
+    const signedOut = (line) => `\n\
+            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">${line}\n\
+              <button type=\"button\" @click=\"document.getElementById('repo')?.__repo?.openDialog(null, { estate: true })\"\n\
+                      class=\"link link-primary\">Add a token</button></p>`;\n\
  \n\
  \n\
+    const lifespan = (start, last, title, when, more = '') => `\n\
+                    <span x-show=\"${when}\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\"${more}\n\
+                          :data-title-tip=\"${title}\">\n\
+                      <template x-if=\"${start}\">\n\
+                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
+                          <span x-text=\"${start}\"></span>\n\
+                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
+                        </span>\n\
+                      </template>\n\
+                      <span class=\"text-base-content/50\" x-text=\"agoShort(${last})\"></span>\n\
+                    </span>`;\n\
+    const branchLifespan = lifespan('branchStart(row)', 'row.date', 'branchSpanTitle(row)', 'row.date');\n\
+ \n\
+ \n\
+    const findingLines = (list) => `\n\
+                  <template x-for=\"f in ${list}\" :key=\"f.id\">\n\
+                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
+                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
+                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
+                      <span x-text=\"f.title\"></span></button>\n\
+                  </template>`;\n\
+\n\
+\n\
+ \n\
+    const columnMenu = `\n\
+                <div class=\"dropdown dropdown-end ml-auto\">\n\
+                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
+                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
+                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
+                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
+                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
+                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
+                        <span x-text=\"c.title\"></span></button></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </div>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>`;\n\
+    const tableError = `\n\
+              <div x-show=\"tabulatorErr\"\n\
+                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
+                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
+                <span>The table library did not load.</span>\n\
+                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
+              </div>`;\n\
+\n\
+\n\
+    const moreButton = (shown, total, act, when = '') => `\n\
+              <button x-show=\"${when}${shown} < ${total}\" type=\"button\" @click=\"${act}\"\n\
+                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
+                <i class=\"ph ph-caret-down\"></i>\n\
+                <span x-text=\"'Show ' + Math.min(LIST_PAGE, ${total} - ${shown}) + ' more · ' + ${shown} + ' of ' + ${total}\"></span></button>`;\n\
+\n\
+ \n\
+\n\
 \n\
     const readFailure = (field, what) => `\n\
             <div x-show=\"authed && ${field}\" x-cloak role=\"alert\"\n\
@@ -11169,11 +11387,6 @@ document.addEventListener('alpine:init', function () {\n\
               <i class=\"ph ph-warning-circle text-lg text-warning shrink-0 mt-0.5\"></i>\n\
               <p class=\"text-base min-w-0 break-words\" x-text=\"'Could not read the ${what} cache: ' + ${field}\"></p>\n\
             </div>`;\n\
-\n\
- \n\
-    const readError = (e) => e?.status === 404 ? 'the file is missing, or this token cannot see it (404)'\n\
-      : (e?.message || String(e));\n\
-\n\
 \n\
  \n\
  \n\
@@ -11217,16 +11430,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
-    const branchRowBody = (opts = {}) => `\n\
+\n\
+    const branchRowBody = (panel = false) => `\n\
                   <div class=\"flex items-center gap-2 min-w-0\" data-part=\"title\">\n\
 \n\
 \n\
@@ -11245,8 +11452,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                       <span class=\"max-sm:hidden\" x-text=\"repoShort(row.repo)\"></span></button>\n\
                     <span class=\"max-sm:hidden text-base-content/30 shrink-0\">/</span>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -11330,37 +11535,16 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-                    ${opts.nested ? '' : `\n\
-                    <span x-show=\"row.date\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\"\n\
-                          :data-title-tip=\"branchSpanTitle(row)\">\n\
-                      <template x-if=\"branchStart(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"branchStart(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(row.date)\"></span>\n\
-                    </span>\n\
-                    `}\n\
+                    ${panel ? '' : branchLifespan}\n\
                   </div>\n\
                   <p x-show=\"branchLine(row)\" data-part=\"summary\"\n\
-                     class=\"${opts.panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
+                     class=\"${panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
                      :class=\"branchLine(row)?.pr\n\
                                ? 'text-base text-base-content/60'\n\
                                : 'font-mono text-sm text-base-content/60'\"\n\
                      :data-title-tip=\"branchLineTitle(row)\"\n\
                      x-text=\"branchLine(row)?.text\"></p>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-for=\"f in rowFindings(row)\" :key=\"f.id\">\n\
-                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
-                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
-                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
-                      <span x-text=\"f.title\"></span></button>\n\
-                  </template>\n\
+                  ${findingLines('rowFindings(row)')}\n\
 \n\
 \n\
 \n\
@@ -11378,25 +11562,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                   <div class=\"flex items-start gap-x-3 mt-2 text-base\" data-part=\"actions\">\n\
                     <div class=\"min-w-0 flex-1 flex items-center flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5\">\n\
-                    ${opts.nested ? `\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"row.date\" class=\"flex items-center gap-1 shrink-0 tabular-nums\"\n\
-                          :data-title-tip=\"branchSpanTitle(row)\">\n\
-                      <template x-if=\"branchStart(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"branchStart(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(row.date)\"></span>\n\
-                    </span>\n\
-                    ` : ''}\n\
+                    ${panel ? branchLifespan : ''}\n\
 \n\
 \n\
 \n\
@@ -11444,7 +11612,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-${opts.nested ? '' : `\n\
+${panel ? '' : `\n\
 \n\
 \n\
 \n\
@@ -11703,20 +11871,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
           <div x-effect=\"tab; $nextTick(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
@@ -11739,88 +11893,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('inquiries')\" :aria-selected=\"tab === 'inquiries'\" aria-label=\"Inquiries\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'inquiries' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-seal-question text-lg\"></i><span>Inquiries</span></button>\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('props')\" :aria-selected=\"tab === 'props'\" aria-label=\"Props\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'props' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-target text-lg\"></i><span>Props</span><span x-show=\"propsN\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"propsN\"></span></button>\n\
-              <button role=\"tab\" @click=\"goSub('calls')\" :aria-selected=\"tab === 'calls'\" aria-label=\"Calls\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'calls' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-tray text-lg\"></i><span>Calls</span><span x-show=\"callsN\" class=\"font-mono text-sm opacity-60 tabular-nums\" x-text=\"callsN\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('research')\" :aria-selected=\"tab === 'research'\" aria-label=\"Research\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'research' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-flask text-lg\"></i><span>Research</span></button>\n\
-              <button role=\"tab\" @click=\"goSub('sessions')\" :aria-selected=\"tab === 'sessions'\" aria-label=\"Sessions\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'sessions' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-terminal-window text-lg\"></i><span>Sessions</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.sessions\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('branches')\" :aria-selected=\"tab === 'branches'\" aria-label=\"Branches\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'branches' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-git-branch text-lg\"></i><span>Branches</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.branches\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('writes')\" :aria-selected=\"tab === 'writes'\" aria-label=\"Writes\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'writes' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-pen-nib text-lg\"></i><span>Writes</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.writes\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('chats')\" :aria-selected=\"tab === 'chats'\" aria-label=\"Chats\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'chats' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-chats text-lg\"></i><span>Chats</span><span x-show=\"activityCounts\" class=\"font-mono text-sm opacity-60\"\n\
-                      x-text=\"activityCounts?.chats\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button role=\"tab\" @click=\"goSub('rendered')\" :aria-selected=\"tab === 'rendered'\" aria-label=\"Rendered\"\n\
-                      class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                      :class=\"tab === 'rendered' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                <i class=\"ph ph-browsers text-lg\"></i><span>Rendered</span></button>\n\
+              ${PANES.filter(p => !p.apart).map(paneTab).join('')}\n\
             </div>\n\
 \n\
 \n\
@@ -11854,9 +11927,8 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-              <label class=\"input input-sm px-2 flex items-center gap-1.5 grow basis-0 min-w-0 max-w-md\" :data-slot=\"tab !== 'rendered' && !['inquiries', 'props', 'calls', 'research'].includes(tab) && tab !== 'token-usage' && 'frame:search'\">\n\
-                <i class=\"ph ph-magnifying-glass text-base-content/40\"\n\
-                   data-title-tip=\"Sessions: title, ask, repos, branches, files. Branches: repo, name, PR number and title. Writes: commit message, repo, SHA. Chats: title, tags and summary, in the loaded months.\"></i>\n\
+              <label class=\"input input-sm px-2 flex items-center gap-1.5 grow basis-0 min-w-0 max-w-md\" :data-slot=\"!!activityNoun && 'frame:search'\">\n\
+                <i class=\"ph ph-magnifying-glass text-base-content/40\"></i>\n\
                 <input type=\"search\" x-model.debounce.150ms=\"activityQuery\" data-find-input\n\
                        :placeholder=\"activityPlaceholder\"\n\
                        :data-find-count=\"tab === 'sessions' && sessionSearchPending ? '' : (activityCounts?.[tab] ?? '')\"\n\
@@ -11870,29 +11942,11 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\" data-at=\"activity-apart\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <button role=\"tab\" @click=\"goSub('token-usage')\" :aria-selected=\"tab === 'token-usage'\" aria-label=\"Token usage\"\n\
-                        class=\"flex-none flex items-center gap-1.5 px-2 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                        :class=\"tab === 'token-usage' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                  <i class=\"ph ph-gauge text-lg\"></i><span>Token usage</span></button>\n\
+                ${PANES.filter(p => p.apart).map(paneTab).join('')}\n\
               </div>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           </div>\n\
           </div>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -11920,15 +11974,13 @@ ${opts.nested ? '' : `\n\
           <template x-if=\"openedPanes.sessions\">\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='sessions' ? (sessionsFill ? 'min-h-0 flex flex-col' : '') : 'hidden'\"\n\
                :style=\"'--scope-gutter:' + scopeGutter + 'px'\"\n\
-               x-effect=\"tab === 'sessions' && authed && loadRouteJoin().catch(() => {})\">\n\
+               x-effect=\"tab === 'sessions' && authed && loadRouteJoin()\">\n\
 \n\
 \n\
 \n\
 \n\
             ${crawlBar('sessions', 'sessionsBusy')}\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              Session records live in the private registry. Add a token on Repos to see them.\n\
-            </p>\n\
+            ${signedOut('Session records live in the private registry.')}\n\
 \n\
 \n\
 \n\
@@ -12037,18 +12089,7 @@ ${opts.nested ? '' : `\n\
                 </div>\n\
 \n\
 \n\
-                <div class=\"dropdown dropdown-end ml-auto\">\n\
-                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
-                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
-                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
-                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
-                        <span x-text=\"c.title\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </div>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>\n\
+                ${columnMenu}\n\
               </div>\n\
 \n\
 \n\
@@ -12105,7 +12146,7 @@ ${opts.nested ? '' : `\n\
 \n\
             <div x-show=\"authed && sessionTab === 'list' && !sessionsReadError && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && (loadStandingLast(), loadStandingUsage(), loadStandingThreads())\">\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
               <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
                 <section class=\"flex flex-col min-w-0\" data-pattern=\"list\" data-part=\"list\" :data-standing-group=\"grp.key\">\n\
                   <h3 class=\"px-2 pb-1 text-sm font-semibold uppercase tracking-wide text-base-content/50\" x-text=\"grp.label\"></h3>\n\
@@ -12122,7 +12163,7 @@ ${opts.nested ? '' : `\n\
                               :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
                               :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
                           <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
-                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + r.at\" x-text=\"agoShort(r.at)\"></span>\n\
+                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"agoShort(r.at)\"></span>\n\
                         <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
                            class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                       </div>\n\
@@ -12138,7 +12179,7 @@ ${opts.nested ? '' : `\n\
                           <i class=\"ph ph-tree-structure text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
                         <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
                                 class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
-                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + standingCount((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
+                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + countOf((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
 \n\
                           <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
                             <i x-show=\"!r.onOwner\" class=\"ph text-base text-base-content/40\" :class=\"r.threads ? 'ph-list-checks' : 'ph-tag'\"></i>\n\
@@ -12165,7 +12206,7 @@ ${opts.nested ? '' : `\n\
                                    :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
                                    class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
                                   <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
-                                  <span x-text=\"standingCount(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
+                                  <span x-text=\"countOf(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
                               </span>\n\
                             </template>\n\
                             <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
@@ -12197,7 +12238,7 @@ ${opts.nested ? '' : `\n\
                           </template>\n\
                           <button x-show=\"r.threads && r.open.length\" type=\"button\" @click=\"topics = !topics\" :aria-expanded=\"String(topics)\"\n\
                                   class=\"self-start inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" data-standing-topics>\n\
-                            <span x-text=\"standingCount(r.open.length, 'open topic')\"></span>\n\
+                            <span x-text=\"countOf(r.open.length, 'open topic')\"></span>\n\
                             <i class=\"ph text-xs text-base-content/40\" :class=\"topics ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
                           <template x-for=\"t in ((!r.threads || topics) ? r.open : [])\" :key=\"t.topic\">\n\
                             <div class=\"flex items-baseline gap-2 min-w-0\">\n\
@@ -12232,20 +12273,20 @@ ${opts.nested ? '' : `\n\
               <button @click=\"sessionLaunched = ''\"\n\
                       data-title-tip=\"Every session, whoever started it\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!sessionLaunched ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!sessionLaunched\")}\">\n\
                 All<span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.all\"></span></button>\n\
               <button @click=\"sessionLaunched = (sessionLaunched === 'only' ? '' : 'only')\" data-launched=\"only\"\n\
                       data-title-tip=\"Only the sessions another Claude session launched\" data-title-tip-lead=\"Launched\"\n\
                       aria-label=\"Launched by another session\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"sessionLaunched === 'only' ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'only'\")}\">\n\
                 <i class=\"ph ph-robot text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
                 <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.launched\"></span></button>\n\
               <button @click=\"sessionLaunched = (sessionLaunched === 'hide' ? '' : 'hide')\" data-launched=\"hide\"\n\
                       data-title-tip=\"Leave out the sessions another Claude session launched\" data-title-tip-lead=\"Not launched\"\n\
                       aria-label=\"Not launched by another session\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"sessionLaunched === 'hide' ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'hide'\")}\">\n\
                 <i class=\"ph ph-user text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
                 <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.rest\"></span></button>\n\
             </div>\n\
@@ -12278,14 +12319,14 @@ ${opts.nested ? '' : `\n\
                  class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
               <button @click=\"sessionRepoFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeSessionRepo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeSessionRepo\")}\">\n\
                 All<span class=\"font-mono opacity-60\" x-text=\"scopedNodes().length\"></span></button>\n\
               <template x-for=\"r in sessionRepos\" :key=\"r.repo\">\n\
                 <button @click=\"sessionRepoFilter = (activeSessionRepo === r.repo ? '' : r.repo)\"\n\
                         :data-title-tip=\"r.count + ' of these sessions worked in it or left a branch there'\" :data-title-tip-lead=\"r.repo\"\n\
                         :aria-label=\"r.repo + ', ' + r.count\" :data-repo=\"r.repo\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeSessionRepo === r.repo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeSessionRepo === r.repo\")}\">\n\
                   <span class=\"inline-flex leading-none\" x-html=\"repoMarkHtml(r.repo, { cls: 'text-[17px]' })\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
               </template>\n\
@@ -12308,25 +12349,18 @@ ${opts.nested ? '' : `\n\
               <button @click=\"sessionStateFilter = ''\"\n\
                       data-title-tip=\"Every session in this scope, whatever it closed in, including those that closed in no state at all\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeSessionState ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeSessionState\")}\">\n\
                 All<span class=\"font-mono opacity-60\" x-text=\"repoScopedNodes.length\"></span></button>\n\
               <template x-for=\"s in sessionStates\" :key=\"s.key\">\n\
                 <button @click=\"sessionStateFilter = (activeSessionState === s.key ? '' : s.key)\"\n\
                         :data-title-tip=\"s.note\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeSessionState === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeSessionState === s.key\")}\">\n\
                   <span class=\"text-[13px] leading-none\" x-text=\"s.mark\"></span>\n\
                   <span class=\"hidden xl:inline\" x-text=\"stateWords(s.key)\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
               </template>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -12408,18 +12442,18 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-              <div class=\"relative shrink-0\" x-data=\"{ menu: false }\" @click.outside=\"menu = false\" @keydown.escape=\"menu = false\"\n\
+              <div class=\"relative shrink-0\" @click.outside=\"timeMenu = false\" @keydown.escape=\"timeMenu = false\"\n\
                    role=\"group\" aria-label=\"Time scope\" data-slot=\"frame:count-chips\">\n\
-                <button type=\"button\" @click=\"menu = !menu\" aria-haspopup=\"menu\" :aria-expanded=\"menu ? 'true' : 'false'\"\n\
+                <button type=\"button\" @click=\"timeMenu = !timeMenu\" aria-haspopup=\"menu\" :aria-expanded=\"timeMenu ? 'true' : 'false'\"\n\
                         :aria-label=\"'Time scope: ' + sessionScopeMeta.label\"\n\
-                        :data-title-tip=\"menu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
+                        :data-title-tip=\"timeMenu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
                         class=\"relative grid place-items-center justify-items-start h-7 w-[34px] rounded-lg text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary\">\n\
                   <span class=\"grid place-items-center\" x-html=\"scopeIcon(sessionScopeMeta)\"></span>\n\
                   <span class=\"absolute -top-0.5 right-0 min-w-[15px] h-3.5 px-[3px] rounded-full ring-[1.5px] ring-base-100 bg-primary text-primary-content\n\
                                font-mono text-[9px] leading-[14px] font-semibold tabular-nums text-center\"\n\
                         x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
                 </button>\n\
-                <template x-if=\"menu\">\n\
+                <template x-if=\"timeMenu\">\n\
                   <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
                     <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
 \n\
@@ -12427,7 +12461,7 @@ ${opts.nested ? '' : `\n\
 \n\
                       <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(activeSessionScope === s.key)\" :data-scope=\"s.key\"\n\
                                   :class=\"activeSessionScope === s.key && 'text-primary font-semibold'\"\n\
-                                  @click=\"sessionScope = s.key; railNow = Date.now(); menu = false\">\n\
+                                  @click=\"sessionScope = s.key; railNow = Date.now(); timeMenu = false\">\n\
                         <span class=\"inline-flex\" x-html=\"scopeIcon(s, 20)\"></span>\n\
                         <span class=\"grow\" x-text=\"s.menu || s.label\"></span>\n\
                         <span class=\"font-mono text-sm tabular-nums opacity-60\" x-text=\"s.count\"></span></button></li>\n\
@@ -12535,6 +12569,9 @@ ${opts.nested ? '' : `\n\
               </div>\n\
              </div>\n\
             </div>\n\
+\n\
+\n\
+\n\
             <p x-show=\"authed && sessionTab === 'list' && !sessionsLoading && sessionsBehindState\"\n\
                class=\"text-sm text-base-content/40 mb-3\"\n\
                x-text=\"sessionsBehindState === 1\n\
@@ -12564,10 +12601,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
             <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
                  x-ref=\"sessionCards\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
@@ -12593,14 +12626,11 @@ ${opts.nested ? '' : `\n\
                     <i x-show=\"!n.head.p\" class=\"ph ph-dots-three-circle w-5 shrink-0 text-center text-lg text-base-content/40\"></i>\n\
                     <span class=\"min-w-0 truncate font-medium\" x-text=\"sessionGroupLabel(n.head)\"></span>\n\
                     <span class=\"shrink-0 text-sm tabular-nums text-base-content/50\"><span class=\"font-mono\" x-text=\"n.head.nodes.length\"></span><span x-show=\"n.head.p\" class=\"hidden sm:inline\"> started</span></span>\n\
-                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + n.head.at\" x-text=\"agoShort(n.head.at)\"></span>\n\
+                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"agoShort(n.head.at)\"></span>\n\
                   </button>\n\
                 </template>\n\
                 <template x-if=\"n.more\">\n\
-                  <button type=\"button\" @click=\"showMoreInGroup(n.more)\"\n\
-                          class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                    <i class=\"ph ph-caret-down\"></i>\n\
-                    <span x-text=\"'Show ' + Math.min(LIST_PAGE, n.more.nodes.length - n.shown) + ' more · ' + n.shown + ' of ' + n.more.nodes.length\"></span></button>\n\
+                  ${moreButton('n.shown', 'n.more.nodes.length', 'showMoreInGroup(n.more)')}\n\
                 </template>\n\
                 <template x-if=\"!n.head && !n.more\">\n\
 \n\
@@ -12825,16 +12855,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-                    <span x-show=\"row.started\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\" data-part=\"meta\"\n\
-                          :data-title-tip=\"sessionSpanTitle(row)\">\n\
-                      <template x-if=\"sessionStartAgo(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"sessionStartAgo(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(sessionLastAt(row))\"></span>\n\
-                    </span>\n\
+                    ${lifespan('sessionStartAgo(row)', 'sessionLastAt(row)', 'sessionSpanTitle(row)', 'row.started', ' data-part=\"meta\"')}\n\
                   </div>\n\
 \n\
 \n\
@@ -12855,12 +12876,7 @@ ${opts.nested ? '' : `\n\
                           x-text=\"sessionAsk(row)\"></button>\n\
 \n\
 \n\
-                  <template x-for=\"f in sessionFindings(row)\" :key=\"f.id\">\n\
-                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
-                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
-                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
-                      <span x-text=\"f.title\"></span></button>\n\
-                  </template>\n\
+                  ${findingLines('sessionFindings(row)')}\n\
                   <div x-show=\"sessionDetailErr && openSessionId === row.id\"\n\
                        class=\"text-base text-error font-mono mt-1\" x-text=\"sessionDetailErr\"></div>\n\
 \n\
@@ -12907,7 +12923,7 @@ ${opts.nested ? '' : `\n\
                             @mouseenter=\"hoverSessionCard(row, 'turns', $event)\"\n\
                             @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
                             class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"row.exchanges + ' user turns, ' + row.messages + ' assistant messages'\">\n\
+                            :aria-label=\"countOf(row.exchanges, 'user turn') + ', ' + countOf(row.messages, 'assistant message')\">\n\
                       <i class=\"ph ph-chats-circle text-lg opacity-60\"></i><span x-text=\"row.exchanges\"></span></button>\n\
                     <button @click.stop=\"openSessionCard(row, 'tools', $event)\"\n\
                             @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
@@ -12945,7 +12961,7 @@ ${opts.nested ? '' : `\n\
                             class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
                             :aria-label=\"filesLabel(row)\">\n\
                       <i class=\"ph ph-files text-lg opacity-60\"></i><span x-text=\"row.filesTotal\"></span></button>\n\
-                    <span x-show=\"!row.filesTotal && row.schema < 3\" data-part=\"meta\"\n\
+                    <span x-show=\"!row.filesTotal && row.schema < 3 && !row.assistant\" data-part=\"meta\"\n\
                           class=\"flex items-center gap-1 text-base-content/30 font-mono tabular-nums\"\n\
                           data-title-tip=\"This record predates file-attention capture (schema 3); its files were never recorded.\">\n\
                       <i class=\"ph ph-files text-lg\"></i><span>&mdash;</span></span>\n\
@@ -12983,6 +12999,7 @@ ${opts.nested ? '' : `\n\
                          class=\"flex items-center gap-1 text-primary/80 hover:text-primary transition-colors\">\n\
                         <i class=\"ph ph-book-open-text text-lg\"></i></a>\n\
                     </template>\n\
+                    <span x-show=\"(row.guides || []).length > 3\" class=\"font-mono text-sm text-base-content/50\" x-text=\"'+' + ((row.guides || []).length - 3)\"></span>\n\
 \n\
 \n\
 \n\
@@ -13098,25 +13115,11 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
                       <button @click.stop=\"openSession(row)\"\n\
-                              :data-title-tip=\"row.exchanges ? 'Read ' + row.exchanges + ' cards one at a time'\n\
+                              :data-title-tip=\"row.exchanges ? 'Read ' + countOf(row.exchanges, 'card') + ' one at a time'\n\
                                                     : 'Read this session as a conversation'\"\n\
                               class=\"cursor-pointer flex items-center text-primary/70 hover:text-primary transition-colors shrink-0\">\n\
                         <i class=\"ph text-xl\" :class=\"sessionDetailLoading && openSessionId === row.id\n\
                                                         ? 'ph-circle-notch animate-spin' : 'ph-cards-three'\"></i></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <button @click.stop=\"copySessionPointer(row)\"\n\
                               data-title-tip=\"Copy a pointer to this session: id, name, opening ask, store path, page link, and the search.py command a later session can run\"\n\
                               class=\"cursor-pointer flex items-center text-base-content/30 hover:text-primary transition-colors shrink-0\">\n\
@@ -13302,10 +13305,7 @@ ${opts.nested ? '' : `\n\
                 </template>\n\
                </div>\n\
               </template>\n\
-              <button x-show=\"!sessionGroups && sessionNodesShown.length < sessionNodes.length\" type=\"button\" @click=\"sessionShowN += LIST_PAGE\"\n\
-                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                <i class=\"ph ph-caret-down\"></i>\n\
-                <span x-text=\"'Show ' + Math.min(LIST_PAGE, sessionNodes.length - sessionNodesShown.length) + ' more · ' + sessionNodesShown.length + ' of ' + sessionNodes.length\"></span></button>\n\
+              ${moreButton('sessionNodesShown.length', 'sessionNodes.length', 'sessionShowN += LIST_PAGE', '!sessionGroups && ')}\n\
 \n\
 \n\
 \n\
@@ -13367,7 +13367,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"session-strip\" @keydown.escape.window=\"sessionStrip && !window.swipeDeck?.top?.() && closeStrip('sessions')\">\n\
+                 data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('sessions')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
@@ -13416,15 +13416,10 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionTab === 'table' && !sessionStrip\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain && sessionScope\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
                            && $nextTick(() => mountTable())\">\n\
 \n\
-              <div x-show=\"tabulatorErr\"\n\
-                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
-                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
-                <span>The table library did not load.</span>\n\
-                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
-              </div>\n\
+              ${tableError}\n\
 \n\
 \n\
 \n\
@@ -13497,7 +13492,8 @@ ${opts.nested ? '' : `\n\
             <div x-show=\"authed && sessionTab === 'gemini'\" class=\"flex flex-col gap-3 min-w-0 mb-3\" data-pattern=\"list\" data-at=\"gemini\"\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'gemini' && authed && loadGemini()\">\n\
               <div x-show=\"geminiOrder === 'latest'\" class=\"flex flex-col min-w-0\" data-at=\"gemini-latest\">\n\
-                <p x-show=\"gemini.error\" class=\"text-base text-base-content/60\" x-text=\"gemini.error\"></p>\n\
+                <p x-show=\"gemini.error\" class=\"text-base text-error\" x-text=\"gemini.error\"></p>\n\
+                <p x-show=\"gemini.left\" class=\"text-sm text-error\" x-text=\"gemini.left?.text\" :data-title-tip=\"gemini.left?.tip || null\"></p>\n\
                 <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
                 <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
                   <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
@@ -13515,7 +13511,7 @@ ${opts.nested ? '' : `\n\
                         <span class=\"flex shrink-0 items-center gap-2\">\n\
                           <span class=\"hidden sm:flex items-center gap-1\" data-at=\"gemini-repos\">\n\
                             <template x-for=\"r in geminiRepos(s)\" :key=\"r\"><span class=\"inline-flex text-base leading-none\" :data-title-tip=\"r\" x-html=\"repoMarkHtml(r)\"></span></template></span>\n\
-                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + geminiWhen(geminiAt(s)) + '. Summarized ' + geminiWhen(s.at)\"></span>\n\
+                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
                         </span>\n\
                       </a>\n\
                     </li>\n\
@@ -13535,7 +13531,8 @@ ${opts.nested ? '' : `\n\
             <div x-show=\"authed && sessionPane === 'topics'\" class=\"flex flex-col gap-2\" data-pattern=\"figure\">\n\
               <p class=\"text-base text-base-content/50\"\n\
                  x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
-              <p x-show=\"!sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
+              <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
               <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
                 <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
                   <button @click=\"openSessionTopic(a.area)\"\n\
@@ -13565,7 +13562,8 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
-              <p x-show=\"!topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
+              <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
               <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
                   <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
@@ -13593,12 +13591,12 @@ ${opts.nested ? '' : `\n\
                               :class=\"topicWebArea === r.area ? 'text-primary' : (topicRowDim(r) ? 'text-base-content/40' : '')\">\n\
                             <td class=\"py-0.5 pr-2 truncate max-w-0 w-full group-hover:text-primary\" :class=\"r.sub ? 'pl-4 text-base-content/70' : 'font-medium'\">\n\
                               <span x-text=\"r.sub ? r.area.replace(/^DRS /, '') : r.area\"\n\
-                                    :data-title-tip=\"r.sub ? 'A draft sub-area of Budget DRS, from user call 8873f981-topics-drs-split, applied here only until the owner answers it' : (r.area + ' · ' + areaTip().text)\"\n\
-                                    :data-title-tip-lead=\"r.sub ? 'Draft' : areaTip().lead\"></span>\n\
+                                    :data-title-tip=\"r.sub ? 'A sub-area of Budget DRS, from user call 8873f981-topics-drs-split: accepted, and not yet applied to the records' : (r.area + ' · ' + areaTip().text)\"\n\
+                                    :data-title-tip-lead=\"r.sub ? 'Sub-area' : areaTip().lead\"></span>\n\
                               <a x-show=\"r.kin.length && !r.sub\" href=\"https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-topics-drs-split.json\"\n\
                                  target=\"_blank\" rel=\"noopener\" @click.stop\n\
                                  class=\"ml-1 text-xs text-warning hover:text-primary cursor-pointer\"\n\
-                                 data-title-tip=\"The sub-areas below are a draft split the owner has not ruled on; this opens the call\" data-title-tip-lead=\"Draft split\">draft</a>\n\
+                                 data-title-tip=\"The sub-areas below are accepted, and not yet applied to the records; this opens the call\" data-title-tip-lead=\"Accepted split\">split</a>\n\
                             </td>\n\
                             <template x-for=\"(n, k) in r.cells\" :key=\"k\">\n\
                               <td class=\"p-0.5\"><div class=\"h-6 rounded-sm text-center text-xs leading-6 tabular-nums\"\n\
@@ -13724,7 +13722,7 @@ ${opts.nested ? '' : `\n\
 \n\
                 <div class=\"mt-2 pt-2 border-t border-base-300 flex flex-col gap-0.5\">\n\
                   <div x-show=\"countsClosingStates.none.n\" class=\"flex items-center gap-2 text-base\"\n\
-                       data-title-tip=\"No closing state: the reply did not end in the convention's shape. Every record before 2026-08 is here, and no refresh will change it.\">\n\
+                       data-title-tip=\"No closing state: a conversation captured on the Lenovo, or a reply that ended in none. No refresh will change it.\">\n\
                     <span class=\"w-6 text-right text-base-content/30 leading-none\">–</span>\n\
                     <div class=\"h-4 rounded-sm bg-base-content/20\" :style=\"'width:' + countsClosingStates.none.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.none.n\"></span>\n\
@@ -13773,12 +13771,13 @@ ${opts.nested ? '' : `\n\
                       class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
                 <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                 <i class=\"ph ph-chart-bar text-lg opacity-60\"></i>\n\
-                <span x-text=\"'File attention across ' + sessionRows.length + ' sessions'\"></span>\n\
+                <span x-text=\"'File attention across ' + countOf(allSessionRows.length, 'session')\"></span>\n\
               </button>\n\
               <template x-if=\"showAttention\">\n\
                 <div>\n\
                   <p class=\"text-sm text-base-content/40 mb-2\">\n\
-                    Distinct sessions that opened each file, busiest first. Counts Read, Edit,\n\
+                    Distinct sessions that opened each file, busiest first, among the files each\n\
+                    session opened most<span x-show=\"sessionAttention.length > 40\" x-text=\"': 40 of ' + sessionAttention.length\"></span>. Counts Read, Edit,\n\
                     Write and NotebookEdit only: a file opened through a shell command, or a doc\n\
                     injected at session start, does not appear here at all.\n\
                   </p>\n\
@@ -13816,15 +13815,13 @@ ${opts.nested ? '' : `\n\
 \n\
           <template x-if=\"openedPanes.branches\">\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='branches' ? '' : 'hidden'\"\n\
-               x-effect=\"tab === 'branches' && authed && loadRouteJoin().catch(() => {})\">\n\
+               x-effect=\"tab === 'branches' && authed && loadRouteJoin()\">\n\
 \n\
 \n\
 \n\
 \n\
             ${crawlBar('activity', 'activityBusy')}\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              Open branches live in the private registry. Add a token on Repos to see them.\n\
-            </p>\n\
+            ${signedOut('Open branches live in the private registry.')}\n\
 \n\
 \n\
 \n\
@@ -13863,7 +13860,7 @@ ${opts.nested ? '' : `\n\
                     <template x-for=\"s in g.scopes\" :key=\"s.key\">\n\
                       <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
                               class=\"${estatePill} transition-colors\"\n\
-                              :class=\"branchScope === s.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                              :class=\"${chipLit(\"branchScope === s.key\")}\">\n\
                         <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
                         <span x-text=\"s.label\"></span>\n\
                         <span class=\"font-mono opacity-60\" x-text=\"s.count ?? '…'\"></span></button>\n\
@@ -13922,12 +13919,12 @@ ${opts.nested ? '' : `\n\
               <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">assistant</span>\n\
               <button @click=\"openAssistantFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeAssistantFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeAssistantFilter\")}\">\n\
                 All</button>\n\
               <template x-for=\"a in openAssistants\" :key=\"a.key\">\n\
                 <button @click=\"openAssistantFilter = (activeAssistantFilter === a.key ? '' : a.key)\" :data-title-tip=\"a.label\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeAssistantFilter === a.key ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeAssistantFilter === a.key\")}\">\n\
                   <span class=\"flex shrink-0\" x-html=\"window.assistantMark?.svg(a.key, { cls: 'w-3.5 h-3.5 shrink-0', showHuman: true })\"></span>\n\
                   <span x-text=\"a.label\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"a.count\"></span></button>\n\
@@ -13938,12 +13935,12 @@ ${opts.nested ? '' : `\n\
               <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">repo</span>\n\
               <button @click=\"openRepoFilter = ''\"\n\
                       class=\"${estatePill} transition-colors\"\n\
-                      :class=\"!activeRepoFilter ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                      :class=\"${chipLit(\"!activeRepoFilter\")}\">\n\
                 All</button>\n\
               <template x-for=\"r in openRepos\" :key=\"r.repo\">\n\
                 <button @click=\"openRepoFilter = (activeRepoFilter === r.repo ? '' : r.repo)\" :data-title-tip=\"r.repo\"\n\
                         class=\"${estatePill} transition-colors\"\n\
-                        :class=\"activeRepoFilter === r.repo ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'\">\n\
+                        :class=\"${chipLit(\"activeRepoFilter === r.repo\")}\">\n\
                   <span class=\"font-mono\" x-text=\"r.short\"></span>\n\
                   <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
               </template>\n\
@@ -13972,14 +13969,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div x-show=\"authed && openBranches.length && branchTab !== 'table' && !branchStrip\" class=\"flex flex-col gap-2\"\n\
                  x-ref=\"branchCards\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
@@ -13994,10 +13983,7 @@ ${opts.nested ? '' : `\n\
                   ${branchRowBody()}\n\
                 </div>\n\
               </template>\n\
-              <button x-show=\"openRowsShown.length < openRows.length\" type=\"button\" @click=\"branchShowN += LIST_PAGE\"\n\
-                      class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
-                <i class=\"ph ph-caret-down\"></i>\n\
-                <span x-text=\"'Show ' + Math.min(LIST_PAGE, openRows.length - openRowsShown.length) + ' more · ' + openRowsShown.length + ' of ' + openRows.length\"></span></button>\n\
+              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE')}\n\
             </div>\n\
 \n\
 \n\
@@ -14014,7 +14000,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             <div x-show=\"authed && branchStrip\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"branch-strip\" @keydown.escape.window=\"branchStrip && !window.swipeDeck?.top?.() && closeStrip('branches')\">\n\
+                 data-at=\"branch-strip\" @keydown.escape.window.capture=\"escapeStrip('branches')\">\n\
               <div class=\"flex items-center gap-2\">\n\
                 <button type=\"button\" @click=\"closeStrip('branches')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                         data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
@@ -14057,26 +14043,9 @@ ${opts.nested ? '' : `\n\
             <div x-show=\"authed && branchTab === 'table' && !branchStrip\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
                  x-effect=\"tab === 'branches' && branchTab === 'table' && authed && $nextTick(() => mountTable())\">\n\
               <div class=\"flex items-center gap-2 mb-2\">\n\
-                <div class=\"grow\"></div>\n\
-                <div class=\"dropdown dropdown-end\">\n\
-                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
-                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
-                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
-                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
-                        <span x-text=\"c.title\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </div>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>\n\
+                ${columnMenu}\n\
               </div>\n\
-              <div x-show=\"tabulatorErr\"\n\
-                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
-                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
-                <span>The table library did not load.</span>\n\
-                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
-              </div>\n\
+              ${tableError}\n\
 \n\
 \n\
               <div x-ref=\"branchTableHost\" x-effect=\"syncTableData('branches')\" class=\"min-w-0\"></div>\n\
@@ -14085,78 +14054,7 @@ ${opts.nested ? '' : `\n\
           </template>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='rendered' ? '' : 'hidden'\">\n\
-            <template x-if=\"renderedSeen\">\n\
-              <div x-data=\"looks()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='inquiries' ? '' : 'hidden'\">\n\
-            <template x-if=\"inquiriesSeen\">\n\
-              <div x-data=\"inquiries()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='props' ? '' : 'hidden'\">\n\
-            <template x-if=\"propsSeen\">\n\
-              <div x-data=\"waiting({ mode: 'props' })\" class=\"flex-1 min-h-0\"></div>\n\
-            </template>\n\
-          </div>\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='calls' ? '' : 'hidden'\">\n\
-            <template x-if=\"callsSeen\">\n\
-              <div x-data=\"waiting()\" class=\"flex-1 min-h-0\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-h-0 min-w-0 flex flex-col\" :class=\"tab==='research' ? '' : 'hidden'\">\n\
-            <template x-if=\"researchSeen\">\n\
-              <div x-data=\"research()\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-w-0\" :class=\"tab==='token-usage' ? '' : 'hidden'\">\n\
-            <template x-if=\"tokenUsageSeen\">\n\
-              <div x-data=\"tokenUsage(tokenUsageCfg)\"></div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex-1 min-w-0\" :class=\"tab==='chats' ? '' : 'hidden'\"\n\
-               x-effect=\"tab === 'chats' && (chatsSeen = true)\">\n\
-            <template x-if=\"chatsSeen\">\n\
-              <div x-data=\"chatsView()\"></div>\n\
-            </template>\n\
-          </div>\n\
+          ${PANES.filter(p => p.mount).map(paneMount).join('')}\n\
 \n\
 \n\
 \n\
@@ -14180,9 +14078,7 @@ ${opts.nested ? '' : `\n\
 \n\
           <template x-if=\"openedPanes.writes\">\n\
           <div class=\"flex-1 min-w-0\" data-pane=\"writes\" :class=\"tab==='writes' ? '' : 'hidden'\">\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              The commit stream comes from the private activity cache. Add a token on Repos to read it.\n\
-            </p>\n\
+            ${signedOut('The commit stream comes from the private registry.')}\n\
 \n\
             <div x-show=\"authed\">\n\
 \n\
@@ -14225,7 +14121,7 @@ ${opts.nested ? '' : `\n\
                   <i class=\"ph text-base\" :class=\"writesDeepBusy ? 'ph-circle-notch animate-spin' : 'ph-clock-counter-clockwise'\"></i>\n\
                   <span x-text=\"writesDeepBusy ? 'Reading…' : 'Read 100 per repo'\"></span>\n\
                 </button>\n\
-                <span x-show=\"writesDeepErr\" class=\"text-xs text-warning font-mono\" x-text=\"writesDeepErr\"></span>\n\
+                <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
               </div>\n\
 \n\
               ${readFailure('activityReadError', 'branch')}\n\
@@ -14256,7 +14152,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
               <div data-pattern=\"list\" data-part=\"list\">\n\
-                <template x-for=\"(w, i) in writeList\" :key=\"w.repo + w.sha\">\n\
+                <template x-for=\"(w, i) in writeList.slice(0, writeShowN)\" :key=\"w.repo + w.sha\">\n\
                   <div class=\"flex items-baseline gap-2 py-1.5\"\n\
                        :class=\"i && 'border-t border-base-200'\" data-part=\"item\">\n\
                     <i class=\"ph shrink-0 text-base translate-y-0.5\" data-part=\"meta\"\n\
@@ -14271,6 +14167,7 @@ ${opts.nested ? '' : `\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
+              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE')}\n\
             </div>\n\
           </div>\n\
           </template>\n\
@@ -14323,17 +14220,17 @@ ${opts.nested ? '' : `\n\
             <template x-if=\"gemini.health\">\n\
               <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
                 <span class=\"text-base-content/60\">Last topic write</span>\n\
-                <span class=\"tabular-nums\" x-text=\"geminiWhen(gemini.health.last)\"></span>\n\
+                <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.last)\"></span>\n\
                 <span class=\"text-base-content/60\">Record commits since</span>\n\
                 <span class=\"tabular-nums\" x-text=\"gemini.health.waiting\"></span>\n\
                 <template x-if=\"gemini.health.waiting\">\n\
                   <span class=\"contents\">\n\
                     <span class=\"text-base-content/60\">Oldest waiting</span>\n\
-                    <span class=\"tabular-nums\" x-text=\"geminiWhen(gemini.health.waitingSince)\"></span>\n\
+                    <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.waitingSince)\"></span>\n\
                   </span>\n\
                 </template>\n\
                 <span class=\"text-base-content/60\">Daemon's last commit</span>\n\
-                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? geminiWhen(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
+                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? whenAgo(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
                 <template x-if=\"gemini.health.behind\">\n\
                   <span class=\"contents\">\n\
                     <span class=\"flex items-center gap-1.5 text-base-content/60\"><span class=\"size-2 shrink-0 rounded-full bg-warning\"></span>Behind</span>\n\
@@ -14360,10 +14257,9 @@ ${opts.nested ? '' : `\n\
                class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
                :style=\"branchTip ? 'left:' + branchTip.x + 'px;top:' + branchTip.y + 'px;width:' + branchTip.w\n\
                                    + 'px;max-height:' + branchTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
-            <div x-html=\"branchTipClose\"></div>\n\
             <template x-for=\"bt in (branchTip?.kind === 'tile' ? [branchTip] : [])\" :key=\"bt.key\">\n\
               <div x-data=\"{ row: bt.row, siblings: bt.siblings }\" class=\"px-3 py-2.5\">\n\
-                ${branchRowBody({ nested: true, panel: true })}\n\
+                ${branchRowBody(true)}\n\
 \n\
 \n\
                 <div x-show=\"(row.sessions || []).length > 1\" class=\"mt-1.5\">\n\
@@ -14737,10 +14633,17 @@ ${opts.nested ? '' : `\n\
                       </a>\n\
                     </template>\n\
                     <p x-show=\"rowCardCommitGap\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
-                      <span x-text=\"rowCardCommitGap\"></span> more, past what the crawl keeps.\n\
+                      <span x-text=\"rowCardCommitGap\"></span> more, past what <span x-text=\"rowCard.cls === 'ahead' ? 'GitHub lists' : 'the crawl keeps'\"></span>.\n\
                     </p>\n\
                   </div>\n\
                 </template>\n\
+\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.noBase\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\">\n\
+                  No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
+                  so there is no diff to list here.</div>\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.error\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\" x-text=\"rowCardMine?.error\"></div>\n\
 \n\
 \n\
 \n\
@@ -14778,12 +14681,6 @@ ${opts.nested ? '' : `\n\
                   <div x-show=\"rowCardMine?.loading\"\n\
                        class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
                     <span class=\"loading loading-spinner loading-xs\"></span>reading the diff…</div>\n\
-                  <div x-show=\"rowCardMine && !rowCardMine.loading && rowCardMine.noBase\"\n\
-                       class=\"px-3 py-2 text-xs text-warning\">\n\
-                    No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
-                    so there is no diff to list here.</div>\n\
-                  <div x-show=\"rowCardMine?.error\" class=\"px-3 py-2 text-xs text-warning\"\n\
-                       x-text=\"rowCardMine?.error\"></div>\n\
 \n\
 \n\
 \n\
@@ -14870,7 +14767,7 @@ ${opts.nested ? '' : `\n\
                   </button>\n\
                 </div>\n\
                 <a x-show=\"rowCard.kind === 'commits'\" target=\"_blank\" rel=\"noopener\"\n\
-                   :href=\"branchCommitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
+                   :href=\"commitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
                    class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
                           text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
                   <i class=\"ph ph-git-commit text-sm shrink-0\"></i><span class=\"shrink-0\">All commits on</span>\n\
@@ -14882,41 +14779,17 @@ ${opts.nested ? '' : `\n\
             </template>\n\
           </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         </div>`,\n\
 \n\
       loading: true,\n\
       authed: false,\n\
       entries: [],\n\
       adoptRows: {},\n\
+      configsReadError: '',\n\
 \n\
-\n\
-\n\
+ \n\
 \n\
       activity: {},\n\
-      activityGeneratedAt: '',\n\
       activityLoading: false,\n\
       activityReadError: '',\n\
       stagingBranch: '',\n\
@@ -14945,7 +14818,7 @@ ${opts.nested ? '' : `\n\
         return {\n\
           item: () => window.__app?.compactionsItem || '',\n\
           setItem: (id) => window.__app?.setCompactionsItem?.(id),\n\
-          labels: () => (self.sessionRows_ || []).length + ':' + (self.sessionTopicsDoc ? 1 : 0),\n\
+          labels: () => rowsRev(self.sessionRows_),\n\
           label: (short) => {\n\
             const r = rowOf(short);\n\
             return r ? (r.title || r.topicTitle || self.sessionAsk(r) || '') : '';\n\
@@ -14981,14 +14854,11 @@ ${opts.nested ? '' : `\n\
 \n\
       sessionReposCfg: null,\n\
       sessionReposConfig(){\n\
-        const self = this, seen = new WeakMap();\n\
-        let n = 0;\n\
-\n\
- \n\
-        const rev = (a) => { if (!a) return 0; if (!seen.has(a)) seen.set(a, ++n); return seen.get(a); };\n\
+        const self = this;\n\
         return {\n\
           rows: () => self.sessionLaunched ? self.allSessionRows.filter(r => self.passesLaunched(r)) : self.allSessionRows,\n\
-          key: () => [rev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
+          state: () => self.sessionsLoading || !('sessions' in self.cacheSha_) ? 'reading' : self.sessionsReadError ? 'failed' : 'read',\n\
+          key: () => [rowsRev(self.sessionRows_), Object.keys(self.markSvgs).length, (self.entries || []).length,\n\
                       (window.__app?.estateRepos || []).length, self.sessionLaunched].join(':'),\n\
           mark: (repo, o) => self.repoMarkHtml(repo, o),\n\
           item: () => window.__app?.sessionReposItem || '',\n\
@@ -14997,7 +14867,6 @@ ${opts.nested ? '' : `\n\
           openSessions: (ids) => { window.__app?.setSessionList?.(ids.join(',')); self.sessionRepoFilter = ''; self.sessionStateFilter = ''; self.sessionScope = 'list'; self.setSessionTab('list'); },\n\
         };\n\
       },\n\
-      sessionsGeneratedAt: '',\n\
 \n\
 \n\
 \n\
@@ -15016,6 +14885,7 @@ ${opts.nested ? '' : `\n\
 \n\
       topicWebArea: '', topicWebKind: '', topicWebMode: 'topics', topicWebShown: 40,\n\
       sessionScope: 'day',\n\
+      timeMenu: false,\n\
       sessionRepoFilter: '',\n\
       sessionStateFilter: '',\n\
  \n\
@@ -15027,7 +14897,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
-      sessionTopicsDoc: null,\n\
+      sessionTopicsDoc: null, _topicsSha: '',\n\
       _topicSizeMode: '',\n\
  \n\
  \n\
@@ -15054,7 +14924,7 @@ ${opts.nested ? '' : `\n\
       discussionSearched: 0,\n\
       discussionRevision: 0,\n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -15062,6 +14932,7 @@ ${opts.nested ? '' : `\n\
       LIST_PAGE: 60,\n\
       sessionShowN: 60,\n\
       branchShowN: 60,\n\
+      writeShowN: 60,\n\
 \n\
  \n\
  \n\
@@ -15080,8 +14951,6 @@ ${opts.nested ? '' : `\n\
  \n\
       OPEN_ROW: ' border-y-2 border-r-2 -my-0.5 pr-2.5 shadow-md',\n\
       SHUT_ROW: ' pr-3',\n\
-      OPEN_TILE: ' border-2 -m-px shadow-md',\n\
-      SHUT_TILE: ' border',\n\
       branchIsOpen(row){\n\
         const d = this.detailRow;\n\
         return !!d && !!row && d.repo === row.repo && d.name === row.name;\n\
@@ -15152,9 +15021,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
       get activityPlaceholder(){\n\
-        return { sessions: 'Sessions by ask, branch or file', branches: 'Branches by name, commit or PR',\n\
-                 writes: 'Commits by message, repo or SHA', chats: 'Chats by title, summary or tag' }[this.tab]\n\
-          || 'Search activity';\n\
+        return paneOf(this.tab)?.hint || 'Search activity';\n\
       },\n\
 \n\
  \n\
@@ -15162,19 +15029,19 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       get activityNoun(){\n\
-        return { sessions: 'session', branches: 'branch|branches', writes: 'commit', chats: 'chat' }[this.tab] || '';\n\
+        return paneOf(this.tab)?.noun || '';\n\
       },\n\
       get activityAlso(){\n\
         const c = this.activityCounts;\n\
         if (!c) return '[]';\n\
-        const panes = [['sessions', 'session'], ['branches', 'branch|branches'], ['writes', 'commit'], ['chats', 'chat']];\n\
-        return JSON.stringify(panes.filter(([k]) => k !== this.tab)\n\
-          .map(([k, noun]) => ({ n: c[k], noun, go: 'showQueryIn', arg: k })));\n\
+        return JSON.stringify(PANES.filter(p => p.noun && p.key !== this.tab)\n\
+          .map(({ key, noun }) => ({ n: c[key], noun, go: 'showQueryIn', arg: key })));\n\
       },\n\
       get activityCounts(){\n\
         if (!this.activityQuery.trim()) return null;\n\
+        const hidden = this.hiddenSessionRepos();\n\
         return {\n\
-          sessions: this.sessionTree.nodes.filter(n => this.nodeMatchesQuery(n)).length,\n\
+          sessions: this.sessionTree.nodes.filter(n => this.nodeMatchesQuery(n) && !this.sessionTouchesHidden(n.row, hidden)).length,\n\
           branches: this.queriedBranchRows.length,\n\
           writes: this.queriedWriteRows.length,\n\
           chats: this.chatsAttached && chatsPane ? chatsPane.queriedChatRows.length : 0,\n\
@@ -15369,11 +15236,11 @@ ${opts.nested ? '' : `\n\
  \n\
         this.railNow = Date.now();\n\
 \n\
-\n\
+ \n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope, this.sessionRepoFilter,\n\
                            this.sessionStateFilter, this.sessionLaunched, this.sessionTopic, this.branchScope,\n\
-                           this.openRepoFilter, this.openAssistantFilter].join('|'),\n\
-                    () => { this.sessionShowN = this.LIST_PAGE; this.branchShowN = this.LIST_PAGE; });\n\
+                           this.openRepoFilter, this.openAssistantFilter, this.writeKind].join('|'),\n\
+                    () => { this.sessionShowN = this.branchShowN = this.writeShowN = this.LIST_PAGE; });\n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope,\n\
                            this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched].join('|'),\n\
                     () => this.stampSessionSearch());\n\
@@ -15414,7 +15281,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
-        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.load()));\n\
+        document.addEventListener('web-tools:configs-refreshed', () => viewJob(undefined, 'repo configs', 'arrival', () => this.refreshCache('configs')));\n\
  \n\
 \n\
 \n\
@@ -15426,20 +15293,12 @@ ${opts.nested ? '' : `\n\
           reposPane?.enrichMeta();\n\
         });\n\
 \n\
- \n\
 \n\
- \n\
 \n\
- \n\
-        document.addEventListener('web-tools:activity-refreshed', (e) => this.reloadActivity(e?.detail?.cache, e?.detail?.sha));\n\
- \n\
- \n\
- \n\
+        document.addEventListener('web-tools:activity-refreshed', (e) => this.refreshCache('activity', e?.detail?.cache, e?.detail?.sha));\n\
         document.addEventListener('web-tools:sessions-refreshed',\n\
-          (e) => { this.railNow = Date.now(); this.reloadSessions(e?.detail?.cache, e?.detail?.sha); });\n\
-\n\
-\n\
-        document.addEventListener('web-tools:cache-confirm', (e) => this.confirmCache(e?.detail));\n\
+          (e) => { this.railNow = Date.now(); this.refreshCache('sessions', e?.detail?.cache, e?.detail?.sha); });\n\
+        document.addEventListener('web-tools:cache-confirm', (e) => { if (e?.detail?.sha) this.refreshCache(e.detail.key, null, e.detail.sha); });\n\
 \n\
  \n\
  \n\
@@ -15471,16 +15330,6 @@ ${opts.nested ? '' : `\n\
           const row = (this.sessionRows_ || []).find(r => r.id === id) || { id, day };\n\
           this._openCard = { find: String(find || '').trim(), ...(SESSION_PANES.includes(pane) ? { pane } : {}), ...(at ? { at } : {}) };\n\
           this.openSessionDetail(row, undefined, { replace: moved });\n\
-        });\n\
- \n\
- \n\
-        document.addEventListener('web-tools:open-session-detail', (e) => {\n\
-          const { id } = e.detail || {};\n\
-          if (!id) return;\n\
-          window.__app?.goSessions?.();\n\
-          const inList = this.sessionDeckRows.find(r => r.id === id);\n\
-          const row = inList || this.allSessionRows.find(r => r.id === id) || { id };\n\
-          this.openSessionDetail(row);\n\
         });\n\
         document.addEventListener('web-tools:restore-session', (e) => this.restoreSession(e.detail || {}));\n\
  \n\
@@ -15522,13 +15371,10 @@ ${opts.nested ? '' : `\n\
       },\n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
       stageSeen: false,\n\
 \n\
-      openedPanes: { sessions: false, branches: false, writes: false },\n\
+      openedPanes: { sessions: false, branches: false, writes: false, chats: false },\n\
 \n\
 \n\
 \n\
@@ -15537,7 +15383,7 @@ ${opts.nested ? '' : `\n\
       writeKind: '',\n\
       writesDeep: [],\n\
       writesDeepBusy: false,\n\
-      writesDeepErr: '',\n\
+      writesDeepLeft: null,\n\
 \n\
  \n\
 \n\
@@ -15545,6 +15391,9 @@ ${opts.nested ? '' : `\n\
       get writeRows(){\n\
         const K = window.WriteKinds;\n\
         if (!K) return [];\n\
+        return memo('writeRows', [Alpine.raw(this.activity), Alpine.raw(this.writesDeep), Math.floor(Date.now() / 60000)], () => this.buildWriteRows(K));\n\
+      },\n\
+      buildWriteRows(K){\n\
         const repos = this.activity || {};\n\
         const seen = new Set(), out = [];\n\
         const take = (c, repo) => {\n\
@@ -15607,24 +15456,12 @@ ${opts.nested ? '' : `\n\
         if (this.writesDeepBusy) return;\n\
         if (job !== IN_JOB) return asJob('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
         this.writesDeepBusy = true;\n\
-        this.writesDeepErr = '';\n\
         try {\n\
-          const repos = Object.keys(this.activity || {});\n\
-          const got = [];\n\
-          let failed = 0;\n\
-          for (const repo of repos) {\n\
-            try {\n\
-              const gh = new window.GH({ token: window.TOKEN, repo });\n\
-              const rows = await gh.commits(100);\n\
-              for (const c of rows) got.push({ ...c, repo });\n\
-            } catch { failed++; }\n\
-          }\n\
-          this.writesDeep = got;\n\
-          if (failed) this.writesDeepErr = failed + ' repo(s) could not be read';\n\
-        } catch (e) {\n\
-          this.writesDeepErr = e?.message || String(e);\n\
-        }\n\
-        this.writesDeepBusy = false;\n\
+          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
+            (await new window.GH({ token: window.TOKEN, repo }).commits(100)).map(c => ({ ...c, repo })), { where: WHERE, what: 'commits of' });\n\
+          this.writesDeep = got.flat();\n\
+          this.writesDeepLeft = window.GH.leftOut(unread, 'repo');\n\
+        } finally { this.writesDeepBusy = false; }\n\
       },\n\
 \n\
 \n\
@@ -15637,36 +15474,14 @@ ${opts.nested ? '' : `\n\
         if (v === 'stage') return 'stage';\n\
         if (v === 'lists') return 'lists';\n\
         if (v === 'activity') return 'branches';\n\
-        return ACTIVITY_TABS.includes(v) ? v : 'repos';\n\
+        return paneOf(v) ? v : 'repos';\n\
       },\n\
-\n\
  \n\
-\n\
- \n\
-      get paneFill(){ return ['inquiries', 'props', 'calls', 'research'].includes(this.tab) || this.sessionsFill; },\n\
-      get callsSeen(){ return !!window.__app?.waitingSeen; },\n\
-      get propsSeen(){ return !!window.__app?.propsSeen; },\n\
-      get callsN(){ return window.__app?.waitingCount || 0; },\n\
-      get propsN(){ return window.__app?.propsCount || 0; },\n\
-      get isActivityTab(){ return ACTIVITY_TABS.includes(this.tab); },\n\
+      get paneFill(){ return !!paneOf(this.tab)?.fill || this.sessionsFill; },\n\
+      get isActivityTab(){ return !!paneOf(this.tab); },\n\
       get compactionsSeen(){ return !!window.__app?.compactionsSeen; },\n\
-      get tokenUsageSeen(){ return !!window.__app?.tokenUsageSeen; },\n\
-      get renderedSeen(){ return !!window.__app?.renderedSeen; },\n\
-      get inquiriesSeen(){ return !!window.__app?.inquiriesSeen; },\n\
-      get researchSeen(){ return !!window.__app?.researchSeen; },\n\
       get listsSeen(){ return !!window.__app?.listsSeen; },\n\
       get stagedCount(){ return (Alpine.store('browser')?.stage || []).length; },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -15674,59 +15489,25 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       showQueryIn(pane){\n\
-        if (pane === 'sessions') { this.sessionScope = 'all'; this.sessionRepoFilter = ''; this.sessionStateFilter = ''; }\n\
+        if (pane === 'sessions') { this.sessionScope = 'all'; this.sessionRepoFilter = ''; this.sessionStateFilter = ''; this.sessionLaunched = ''; this.sessionTopic = ''; }\n\
         else if (pane === 'branches') { this.branchScope = 'all'; this.openRepoFilter = ''; this.openAssistantFilter = ''; }\n\
         else if (pane === 'writes') this.writeKind = '';\n\
         else if (pane === 'chats') chatsPane?.clearChatChips();\n\
         if (pane !== this.tab) this.goSub(pane);\n\
       },\n\
       goSub(key){\n\
-        const s = window.__app;\n\
-        if (!s) return;\n\
-        if (key === 'branches') s.goBranches();\n\
-        else if (key === 'activity') s.goActivity();\n\
-        else if (key === 'sessions') s.goSessions();\n\
-        else if (key === 'writes') s.goWrites();\n\
-        else if (key === 'chats') s.goChats();\n\
-        else if (key === 'token-usage') s.goTokenUsage();\n\
-        else if (key === 'rendered') s.goRendered();\n\
-        else if (key === 'research') s.goResearch();\n\
-        else if (key === 'inquiries') s.goInquiries();\n\
-        else if (key === 'props') s.goProps();\n\
-        else if (key === 'calls') s.goWaiting(undefined, undefined, '');\n\
-        else if (key === 'lists') s.goLists();\n\
-        else if (key === 'stage') s.goStage();\n\
+        const s = window.__app, p = paneOf(key);\n\
+        if (s && p) s[p.go](...(p.args || []));\n\
       },\n\
 \n\
       registry(){ return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
       regGH(ref = 'main'){\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
         const key = this.registry() + '\\u0000' + (window.TOKEN || '');\n\
         if (this._regKey !== key) {\n\
@@ -15739,43 +15520,27 @@ ${opts.nested ? '' : `\n\
       defaultRepo(){ return window.__app?.DEFAULT_REPO || 'mehrlander/web-tools'; },\n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
 \n\
- \n\
- \n\
+\n\
+\n\
  \n\
  \n\
 \n\
-      async readConfigCache(reg){\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const read = await reg.get(path);\n\
-          this.cacheSha_ = { ...this.cacheSha_, configs: read.sha || '' };\n\
-          const cache = JSON.parse(read.text);\n\
+      takeConfigs(cache){\n\
  \n\
- \n\
- \n\
-\n\
-          this.configsGeneratedAt = cache.generatedAt || '';\n\
- \n\
-\n\
-          this.readAdoption(cache);\n\
-          const out = {};\n\
-          for (const [name, e] of Object.entries(cache.repos || {})) out[name] = e?.config || null;\n\
-          return out;\n\
-        } catch { return {}; }\n\
+        this.readAdoption(cache);\n\
+        this.applyMembership(this.confMap_ = Object.fromEntries(\n\
+          Object.entries(cache.repos || {}).map(([name, e]) => [name, e?.config || null])));\n\
       },\n\
       async liveScanConfigs(){\n\
-        const gh = new window.GH({ token: window.TOKEN });\n\
-        let acct = [];\n\
-        try { acct = await gh.repos(); } catch { acct = []; }\n\
-        const out = {};\n\
-        await Promise.all(acct.map(async (r) => {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
-          try {\n\
-            const c = JSON.parse((await g.get('.web-tools.json')).text);\n\
-            if (c && typeof c === 'object' && !Array.isArray(c)) out[r.full_name] = c;\n\
-          } catch {}\n\
-        }));\n\
-        return out;\n\
+        const GH = window.GH, at = (r) => new GH({ token: window.TOKEN, repo: r.full_name, ref: r.default_branch || 'main' });\n\
+        const repos = await new GH({ token: window.TOKEN }).repos();\n\
+        const { got, unread } = await GH.readEach(repos, async (r) => {\n\
+          const file = await GH.found(at(r).get('.web-tools.json'));\n\
+          const c = file && JSON.parse(file.text);\n\
+          return c && typeof c === 'object' && !Array.isArray(c) ? [r.full_name, c] : null;\n\
+        }, { where: WHERE, what: 'config of', id: (r) => r.full_name });\n\
+        if (unread.length) this.configsReadError = unread.length + ' of ' + repos.length + ' repos, the first ' + unread[0].id + ': ' + unread[0].error;\n\
+        return Object.fromEntries(got);\n\
       },\n\
 \n\
       async load(){\n\
@@ -15783,8 +15548,8 @@ ${opts.nested ? '' : `\n\
         if (!this.authed){\n\
  \n\
 \n\
-          this.activity = {}; this.activityGeneratedAt = '';\n\
-          this.sessionRows_ = []; this.sessionsGeneratedAt = ''; this.sessionAttention = [];\n\
+          this.activity = {};\n\
+          this.sessionRows_ = []; this.sessionAttention = [];\n\
           const def = this.defaultRepo();\n\
           this.entries = [{ repo: def, icon: 'ph-toolbox', note: '', group: '', order: 0,\n\
                             meta: null, err: false, hasLanding: false, child: null }];\n\
@@ -15794,56 +15559,41 @@ ${opts.nested ? '' : `\n\
           this.loading = false;\n\
           return;\n\
         }\n\
-\n\
-        const reg = this.regGH();\n\
-\n\
  \n\
- \n\
+\n\
 \n\
         this._loaded = { activity: false, sessions: false, notes: false };\n\
         this.loadFor();\n\
+        return this.loadConfigs();\n\
+      },\n\
+      async loadConfigs(opts){\n\
+        const failed = await this.readCache('configs', opts);\n\
+        const none = !Object.values(this.confMap_ || {}).some(c => c?.estate === true);\n\
+ \n\
 \n\
-        let confMap = await this.readConfigCache(reg);\n\
-        let members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-        if (!members.length){\n\
-\n\
-\n\
-          confMap = await this.liveScanConfigs();\n\
-          members = Object.keys(confMap).filter(n => confMap[n]?.estate === true);\n\
-          window.__app?.refreshConfigCache?.(true);\n\
+        if (none && (!failed || failed.status === 404)){\n\
+          this.configsReadError = '';\n\
+          try {\n\
+            this.applyMembership(this.confMap_ = await this.liveScanConfigs());\n\
+            window.__app?.refreshConfigCache?.(true);\n\
+          } catch (e) { this.configsReadError = window.GH.why(e); }\n\
         }\n\
-\n\
-        this.confMap_ = confMap;\n\
-        this.applyMembership(confMap);\n\
         this.loading = false;\n\
 \n\
 \n\
 \n\
-        await reposPane?.afterLoad(confMap);\n\
+        await reposPane?.afterLoad(this.confMap_);\n\
+        if (this.configsReadError) return { error: this.configsReadError };\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
       _loaded: { activity: false, sessions: false, notes: false },\n\
+\n\
       paneNeeds(tab){\n\
-        return {\n\
-          activity: tab === 'repos' || tab === 'branches' || tab === 'activity' || tab === 'sessions' || tab === 'writes',\n\
-\n\
-\n\
-          sessions: tab === 'branches' || tab === 'activity' || tab === 'sessions' || tab === 'token-usage',\n\
- \n\
- \n\
-          notes: tab === 'repos' || tab === 'branches' || tab === 'activity' || tab === 'sessions',\n\
-        };\n\
+        const needs = tab === 'repos' ? ['activity', 'notes'] : paneOf(tab)?.needs || [];\n\
+        return { activity: needs.includes('activity'), sessions: needs.includes('sessions'), notes: needs.includes('notes') };\n\
       },\n\
       loadFor(tab = this.tab){\n\
         if (!this.authed) return;\n\
@@ -15852,8 +15602,8 @@ ${opts.nested ? '' : `\n\
           this._loaded.notes = true;\n\
           viewJob(tab, 'notes', 'arrival', () => this.loadNotes(reg));\n\
         }\n\
-        if (need.activity && !this._loaded.activity) viewJob(tab, 'branch cache', 'arrival', () => this.loadActivity(reg));\n\
-        if (need.sessions && !this._loaded.sessions) viewJob(tab, 'session cache', 'arrival', () => this.loadSessions(reg));\n\
+        if (need.activity && !this._loaded.activity) viewJob(tab, 'branch cache', 'arrival', () => this.readCache('activity'));\n\
+        if (need.sessions && !this._loaded.sessions) viewJob(tab, 'session cache', 'arrival', () => this.readCache('sessions'));\n\
       },\n\
 \n\
  \n\
@@ -15923,85 +15673,65 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
+\n\
+ \n\
  \n\
       cacheSha_: { configs: '', activity: '', sessions: '' },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      async readCacheFile(reg, path, opts){\n\
-        const r = await reg.get(path, opts);\n\
-        const read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
-        const mine = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
-        return { doc: mine.doc, sha: mine.sha || '' };\n\
+      landCache(key, doc, sha = ''){\n\
+        this._loaded[key] = true;\n\
+        this[key + 'ReadError'] = '';\n\
+        this.cacheSha_ = { ...this.cacheSha_, [key]: sha };\n\
+        this[CACHES[key].take](doc);\n\
+        this.cacheSettled(key);\n\
       },\n\
 \n\
  \n\
+\n\
  \n\
- \n\
-      async confirmCache({ key, sha } = {}){\n\
-        if (!sha || !this.hasToken() || sha === this.cacheSha_[key]) return;\n\
-        if (key === 'configs') return this.load();\n\
-        const reg = this.regGH();\n\
-        if (key === 'activity' && this._loaded.activity) return this.loadActivity(reg, window.GH.FRESH);\n\
-        if (key === 'sessions' && this._loaded.sessions) return this.reloadSessions(undefined, sha, window.GH.FRESH);\n\
+      cacheSettled(key){\n\
+        const open = CACHES[key].open;\n\
+        if (open) this.$nextTick(() => this[open]());\n\
       },\n\
+ \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-      async loadActivity(reg, opts){\n\
-        this._loaded.activity = true;\n\
-        this.activityLoading = true;\n\
+      async readCache(key, opts){\n\
+        const { path, busy } = CACHES[key];\n\
+        this._loaded[key] = true;\n\
+        if (busy) this[busy] = true;\n\
         try {\n\
-          const A = window.RepoActivityCache;\n\
-          const path = A?.CACHE_PATH || 'state/activity.json';\n\
-          const { doc: cache, sha } = await this.readCacheFile(reg, path, opts);\n\
-          this.activity = cache.repos || {};\n\
-          this.activityGeneratedAt = cache.generatedAt || '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, activity: sha };\n\
-          this.activityReadError = '';\n\
-          this.publishBranchNames();\n\
+          const r = await this.regGH().get(path, opts), read = { doc: JSON.parse(r.text), sha: r.sha || '' };\n\
+ \n\
+\n\
+          const { doc, sha } = window.LastWrite?.reconcile?.(this.registry(), path, read) || read;\n\
+          this.landCache(key, doc, sha);\n\
         } catch (e) {\n\
-\n\
- \n\
-          this.activity = {}; this.activityGeneratedAt = '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, activity: '' };\n\
-          return { error: this.activityReadError = readError(e) };\n\
-        } finally {\n\
-          this.activityLoading = false;\n\
-\n\
-\n\
-\n\
+          this.cacheSha_ = { ...this.cacheSha_, [key]: '' };\n\
+          this.cacheSettled(key);\n\
+          return { error: this[key + 'ReadError'] = window.GH.why(e), status: e?.status };\n\
+        } finally { if (busy) this[busy] = false; }\n\
+      },\n\
 \n\
  \n\
  \n\
- \n\
-          this.$nextTick(() => this.openDetailFromUrl());\n\
+      async refreshCache(key, doc, sha){\n\
+        if (!this.hasToken() || (!doc && !this._loaded[key]) || (sha && sha === this.cacheSha_[key] && this._loaded[key])) return;\n\
+        const was = this.cacheSha_[key];\n\
+        if (doc) this.landCache(key, doc, sha);\n\
+        else if (key === 'configs') await this.loadConfigs(window.GH.FRESH);\n\
+        else await this.readCache(key, window.GH.FRESH);\n\
+\n\
+        if (key === 'sessions' && (!sha || this.cacheSha_.sessions !== was)) {\n\
+          window.EstateSearch?.reset?.();\n\
+          this.refreshSessionDiscussion(true);\n\
         }\n\
       },\n\
-      async reloadActivity(cache, sha){\n\
-        if (!this.hasToken()) return;\n\
 \n\
- \n\
- \n\
-        if (cache && sha && sha === this.cacheSha_.activity && this._loaded.activity) return;\n\
-        if (cache) return this.takeActivity(cache, sha);\n\
-        const reg = this.regGH();\n\
-        await this.loadActivity(reg);\n\
-      },\n\
-\n\
-      takeActivity(cache, sha = ''){\n\
-        this._loaded.activity = true;\n\
-        this.activityReadError = '';\n\
+      takeActivity(cache){\n\
         this.activity = cache.repos || {};\n\
-        this.activityGeneratedAt = cache.generatedAt || '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, activity: sha };\n\
         this.publishBranchNames();\n\
-        this.$nextTick(() => this.openDetailFromUrl());\n\
       },\n\
 \n\
 \n\
@@ -16017,48 +15747,10 @@ ${opts.nested ? '' : `\n\
       refreshActivity(){ window.__app?.refreshActivity?.(); },\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-      async loadSessions(reg, opts){\n\
-        this._loaded.sessions = true;\n\
-        this.sessionsLoading = true;\n\
-        try {\n\
-          const S = window.RepoSessionsCache;\n\
-          const path = S?.CACHE_PATH || 'state/sessions.json';\n\
-          const { doc, sha } = await this.readCacheFile(reg, path, opts);\n\
-          this.takeSessions(doc, sha);\n\
-          viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
-        } catch (e) {\n\
-          this.sessionRows_ = []; this.sessionAttention = []; this.sessionsGeneratedAt = '';\n\
-          this.cacheSha_ = { ...this.cacheSha_, sessions: '' };\n\
-          return { error: this.sessionsReadError = readError(e) };\n\
-        } finally {\n\
-          this.sessionsLoading = false;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-          this.$nextTick(() => this.openSessionFromUrl());\n\
-        }\n\
-      },\n\
-\n\
-\n\
-\n\
-      takeSessions(cache, sha = ''){\n\
-        this._loaded.sessions = true;\n\
-        this.sessionsReadError = '';\n\
-        this.cacheSha_ = { ...this.cacheSha_, sessions: sha };\n\
-        this.sessionRows_ = this.joinSessionTopics(cache?.rows || []);\n\
-        this.sessionAttention = cache?.attention || [];\n\
-        this.sessionsGeneratedAt = cache?.generatedAt || '';\n\
- \n\
-\n\
- \n\
- \n\
-        this.$nextTick(() => this.openSessionFromUrl());\n\
+      takeSessions(cache){\n\
+        this.sessionRows_ = this.joinSessionTopics(cache.rows || []);\n\
+        this.sessionAttention = cache.attention || [];\n\
+        viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
       },\n\
 \n\
 \n\
@@ -16066,24 +15758,28 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
 \n\
+      sessionTopicsErr: '',\n\
       async loadSessionTopics(){\n\
-        const S = window.RepoSessionsCache;\n\
+        const S = window.RepoSessionsCache, held = this.sessionTopicsDoc;\n\
         try {\n\
-          const reg = this.regGH(S?.TOPICS_REF || 'background');\n\
-          this.sessionTopicsDoc = S?.readSlimTopics\n\
-            ? (await S.readSlimTopics(reg)).doc\n\
-            : JSON.parse((await reg.get(S?.TOPICS_PATH || 'state/session-topics.json')).text);\n\
-        } catch {\n\
-          this.sessionTopicsDoc = null;\n\
+          const read = await window.GH.found(S.readSlimTopics(this.regGH(S.TOPICS_REF)));\n\
+          this.sessionTopicsErr = '';\n\
+          if (held && read?.sha && read.sha === this._topicsSha) return;\n\
+          this._topicsSha = read?.sha || '';\n\
+          this.sessionTopicsDoc = read?.doc || null;\n\
+        } catch (e) {\n\
+          return { error: this.sessionTopicsErr = 'Could not read the session topics: ' + window.GH.why(e) };\n\
         }\n\
+        if (!held && !this.sessionTopicsDoc) return;\n\
         this.sessionRows_ = this.joinSessionTopics(this.sessionRows_);\n\
  \n\
-\n\
-\n\
  \n\
 \n\
+ \n\
+ \n\
         const deck = this.sessionDeck;\n\
         if (deck && Array.isArray(deck.rows)) {\n\
           const by = new Map(this.sessionRows_.map(r => [r.id, r]));\n\
@@ -16110,49 +15806,49 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       GEMINI_ROWS: 20,\n\
-      gemini: { rows: [], loading: false, error: '', at: 0, health: null },\n\
-      async loadGemini(force){\n\
+      gemini: { rows: [], left: null, loading: false, error: '', at: 0, health: null },\n\
+      async loadGemini(force, job){\n\
         const g = this.gemini;\n\
         if (g.loading || (!force && g.at && Date.now() - g.at < 60000)) return;\n\
-        g.loading = true; g.error = '';\n\
+        if (job !== IN_JOB) return viewJob(undefined, 'topic summaries', force ? 'tap' : 'arrival', () => this.loadGemini(force, IN_JOB));\n\
+        g.loading = true;\n\
         try {\n\
-          if (!window.WatchFeed) await window.gh?.load?.('kits/watch-feed.js');\n\
-          const W = window.WatchFeed;\n\
-          if (!W) throw new Error('kits/watch-feed.js did not load');\n\
-          const bg = this.regGH('background'), opts = force ? window.GH.FRESH : {};\n\
+          if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+          const W = window.WatchFeed, GH = window.GH, opts = force ? GH.FRESH : {};\n\
+          const bg = this.regGH('background'), main = this.regGH('main');\n\
           const [topicCommits, daemon] = await Promise.all([\n\
             bg.req('commits?sha=background&path=sessions/topics&per_page=50', opts),\n\
-            bg.req('commits?sha=background&per_page=30', opts).catch(() => []),\n\
+            GH.readEach(['daemon commits'], () => bg.req('commits?sha=background&per_page=30', opts), { where: WHERE, what: 'list of' }),\n\
           ]);\n\
           const { names, partial } = W.topicNames(topicCommits, { cap: this.GEMINI_ROWS });\n\
  \n\
           const floor = names[names.length - 1]?.at || '';\n\
-          await Promise.all(partial.filter(p => p.at >= floor).slice(0, 3).map(async p => {\n\
-            try {\n\
-              for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
-                const name = path.split('/').pop().replace(/\\.json$/, '');\n\
-                if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
-              }\n\
-            } catch {}\n\
-          }));\n\
+          const more = await GH.readEach(partial.filter(p => p.at >= floor).slice(0, 3), async p => {\n\
+            for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
+              const name = path.split('/').pop().replace(/\\.json$/, '');\n\
+              if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
+            }\n\
+          }, { where: WHERE, what: 'topic commit', id: p => p.sha.slice(0, 7) });\n\
           names.sort((a, b) => (b.at || '').localeCompare(a.at || ''));\n\
-          const docs = await Promise.all(names.slice(0, this.GEMINI_ROWS).map(n =>\n\
-            bg.get(n.path).then(f => W.session(JSON.parse(f.text), { at: n.at })).catch(() => null)));\n\
+          const docs = await GH.readEach(names.slice(0, this.GEMINI_ROWS), async n =>\n\
+            W.session(JSON.parse((await bg.get(n.path)).text), { at: n.at }), { where: WHERE, what: 'topic summary', id: n => n.name });\n\
 \n\
 \n\
-          g.rows = docs.filter(Boolean).sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
+          g.rows = docs.got.sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
+          g.left = GH.leftOut([...more.unread, ...docs.unread], 'topic file');\n\
           const topics = W.lastTopicWrite(topicCommits);\n\
           const now = Date.now(), years = [...new Set([now, now - 2 * 864e5].map(t => new Date(t).getUTCFullYear()))];\n\
           const since = topics ? '&since=' + encodeURIComponent(topics) : '&since=' + new Date(now - 2 * 864e5).toISOString();\n\
-          const main = this.regGH('main');\n\
-          const records = (await Promise.all(years.map(y =>\n\
-            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts).catch(() => []))))\n\
-            .flat().map(c => c?.commit?.committer?.date || '').filter(Boolean);\n\
-          g.health = W.geminiHealth({ topics, records, alive: W.daemonCommit(daemon), now });\n\
-          g.at = Date.now();\n\
+          const records = await GH.readEach(years, y =>\n\
+            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts), { where: WHERE, what: 'list of session commits of' });\n\
+\n\
+          g.health = daemon.unread.length || records.unread.length ? null\n\
+            : W.geminiHealth({ topics, records: records.got.flat().map(c => c?.commit?.committer?.date || '').filter(Boolean),\n\
+                               alive: W.daemonCommit(daemon.got[0]), now });\n\
+          g.error = '';\n\
         } catch (e) {\n\
-          g.error = 'Could not read the topic summaries: ' + (e?.message || e);\n\
-        } finally { g.loading = false; }\n\
+          return { error: g.error = 'Could not read the topic summaries: ' + window.GH.why(e) };\n\
+        } finally { g.at = Date.now(); g.loading = false; }\n\
       },\n\
  \n\
       get geminiBadge(){\n\
@@ -16163,24 +15859,19 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
-      geminiTip: null, _geminiTipT: 0,\n\
-      async wireGeminiTip(){\n\
-        if (this._geminiTipWired) return;\n\
-        this._geminiTipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.geminiTip) return;\n\
-        window.PanelTip.wire(this.$refs.geminiTip, { onClose: () => this.closeGeminiTip(),\n\
-          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
-      },\n\
+ \n\
+      geminiTip: null, _geminiTipT: 0, _geminiWire: null,\n\
       async openGeminiTip(el, pinned){\n\
-        await this.wireGeminiTip();\n\
+        const P = await panelTip(), tip = this.$refs.geminiTip;\n\
+        if (!P || !tip) return;\n\
+        this._geminiWire ||= P.wire(tip, { onClose: () => this.closeGeminiTip(), stale: 'geometry',\n\
+          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
         geminiTipEl = el;\n\
         this.geminiTip = { pinned, x: -9999, y: -9999, w: 0, mh: 0 };\n\
         this.$nextTick(() => {\n\
-          const p = window.PanelTip && geminiTipEl?.isConnected\n\
-            ? window.PanelTip.place(geminiTipEl, this.$refs.geminiTip || null, { width: 340, gutter: 8, edge: 10, gap: 4 }) : null;\n\
-          if (p && this.geminiTip) Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
+          if (!this.geminiTip || !geminiTipEl?.isConnected) return;\n\
+          const p = P.place(geminiTipEl, tip, { width: 340, gutter: 8, edge: 10, gap: 4 });\n\
+          Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
         });\n\
       },\n\
       toggleGeminiTip(el){\n\
@@ -16189,26 +15880,25 @@ ${opts.nested ? '' : `\n\
         this.openGeminiTip(el, true);\n\
       },\n\
       hoverGeminiTip(el){\n\
-        if (!window.__app?.finePointer || this.geminiTip) return;\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer || this.geminiTip) return;\n\
         clearTimeout(this._geminiTipT);\n\
-        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), 150);\n\
+        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), shell.HOVER_OPEN_MS);\n\
       },\n\
       leaveGeminiTip(ev){\n\
         clearTimeout(this._geminiTipT);\n\
         if (!this.geminiTip || this.geminiTip.pinned) return;\n\
         if (ev?.relatedTarget?.closest?.('[data-gemini-tip], [data-at=\"gemini-health\"]')) return;\n\
-        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), 220);\n\
+        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), window.__app.HOVER_CLOSE_MS);\n\
       },\n\
       closeGeminiTip(){ clearTimeout(this._geminiTipT); this.geminiTip = null; geminiTipEl = null; },\n\
 \n\
  \n\
-      geminiWhen(iso){\n\
-        const d = iso ? new Date(iso) : null;\n\
-        if (!d || isNaN(d)) return 'an unknown time';\n\
-        const clock = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();\n\
-        const day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ';\n\
-        const ago = this.agoShort(d.toISOString());\n\
-        return day + clock + (ago ? ' (' + ago + ')' : '');\n\
+      whenAgo(iso){\n\
+        const at = Date.parse(iso || '');\n\
+        if (!Number.isFinite(at)) return 'an unknown time';\n\
+        const ago = this.agoShort(iso);\n\
+        return clockAt(at, otherDay(at, Date.now())) + (ago ? ' (' + ago + ')' : '');\n\
       },\n\
       geminiAt(s){ return s.headlines[0]?.at || s.at || ''; },\n\
  \n\
@@ -16242,7 +15932,7 @@ ${opts.nested ? '' : `\n\
 \n\
       geminiHref(s){\n\
         const rel = window.WatchFeed?.turnPage(s.short, s.headlines[0]?.turn) || '';\n\
-        return rel ? 'https://mehrlander.github.io/web-tools/' + rel : '';\n\
+        return rel ? SITE + rel : '';\n\
       },\n\
       geminiGo(ev, s){\n\
         if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return;\n\
@@ -16291,7 +15981,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
-      TOPIC_WAITS: { owner: 'you', session: 'session', external: 'outside' },\n\
+      TOPIC_WAITS: { owner: 'you', session: 'the session', external: 'someone outside' },\n\
       topicMark(t){\n\
         return window.RepoSessionsCache?.statusMark?.(t?.status) || null;\n\
       },\n\
@@ -16304,7 +15994,7 @@ ${opts.nested ? '' : `\n\
       sessionTopicChip(){\n\
         const want = window.RepoSessionsCache?.statusSpec?.(this.sessionTopic);\n\
         if (!want) return { label: this.sessionTopic, tip: 'Showing only sessions Gemini tagged ' + this.sessionTopic + '. Clear to show all.' };\n\
-        const who = want.waits_on ? ', waiting on ' + ({ owner: 'you', session: 'the session', external: 'someone outside' }[want.waits_on]) : '';\n\
+        const who = want.waits_on ? ', waiting on ' + this.TOPIC_WAITS[want.waits_on] : '';\n\
         return { label: want.status + (want.waits_on ? ' \\u00b7 ' + this.TOPIC_WAITS[want.waits_on] : ''),\n\
                  tip: 'Showing only sessions with a ' + want.status + ' topic' + who + '. Clear to show all.' };\n\
       },\n\
@@ -16594,47 +16284,8 @@ ${opts.nested ? '' : `\n\
         const full = repo.includes('/') ? repo : 'mehrlander/' + repo;\n\
         return window.RepoAddress?.github.pull(full, n) || '';\n\
       },\n\
-      topicInquiryHref(id){ return 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      async reloadSessions(cache, sha, opts){\n\
-        if (!this.hasToken()) return;\n\
-\n\
-        if (sha && sha === this.cacheSha_.sessions && this._loaded.sessions) return;\n\
-        const previous = this.cacheSha_.sessions;\n\
-        if (cache) this.takeSessions(cache, sha);\n\
-        else await this.loadSessions(this.regGH(), opts);\n\
- \n\
-\n\
-\n\
-        if (!sha || this.cacheSha_.sessions !== previous) {\n\
-          window.EstateSearch?.reset?.();\n\
-          this.refreshSessionDiscussion(true);\n\
-        }\n\
-      },\n\
+      topicInquiryHref(id){ return SITE + 'pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
       refreshSessions(){ window.__app?.refreshSessions?.(); },\n\
-\n\
-      configsGeneratedAt: '',\n\
 \n\
 \n\
  \n\
@@ -16647,27 +16298,21 @@ ${opts.nested ? '' : `\n\
  \n\
       get routeManifest(){ return window.__app?.routeManifest || null; },\n\
       get routeBranchFiles(){ return window.__app?.routeBranchFiles || []; },\n\
-      loadRouteJoin(force){ return window.__app?.loadRouteJoin?.(force) ?? Promise.resolve(); },\n\
+      loadRouteJoin(){\n\
+        const shell = window.__app;\n\
+        if (!shell?.loadRouteJoin || (shell.routeJoinTried && shell.routeJoinRef === shell.routesRef)) return;\n\
+        return viewJob(undefined, 'branch routes', 'arrival', () => shell.loadRouteJoin().then(() => {}, (e) => {\n\
+          window.__note?.(e, { where: WHERE, why: 'Branches show no route chips' });\n\
+          return { error: window.GH.why(e) };\n\
+        }));\n\
+      },\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
       branchPageFor(repo, branch){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/branch.html'\n\
+        return SITE + 'pages/branch.html'\n\
              + '#gh=' + repo + '@' + branch;\n\
       },\n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -16678,27 +16323,32 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
+ \n\
+      estateRepoFor(name){ return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || ''; },\n\
+\n\
+ \n\
+      rowCheckout(row, name){\n\
+        const own = this.sessionRepoName({ name });\n\
+        return { repo: this.estateRepoFor(own), branch: (row.repos || []).find(x => this.sessionRepoName(x) === own)?.branch || '' };\n\
+      },\n\
       sessionFileUrl(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
         if (slash < 0) return '';\n\
         const name = path.slice(0, slash), rel = path.slice(slash + 1);\n\
-        const full = this.entries.find(e => e.repo.endsWith('/' + name));\n\
-        if (!full || !rel) return '';\n\
-        const entry = (row.repos || []).find(x => x.name === name);\n\
-        const ref = entry && entry.branch ? entry.branch : this.defOf(full.repo);\n\
-        return window.RepoAddress.github.blob(full.repo, ref, rel);\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        return repo && rel ? window.RepoAddress.github.blob(repo, branch || this.defOf(repo), rel) : '';\n\
       },\n\
+\n\
+\n\
 \n\
       guideRenderFor(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
         const name = slash < 0 ? '' : path.slice(0, slash);\n\
         const rel = slash < 0 ? path : path.slice(slash + 1);\n\
-        const entry = (row.repos || []).find(x => x.name === name);\n\
-        const full = this.entries.find(e => e.repo.endsWith('/' + name));\n\
-        if (!full) return '';\n\
-        const at = entry && entry.branch && entry.branch !== 'main' ? '@' + entry.branch : '';\n\
-        return 'https://mehrlander.github.io/web-tools/pages/toss-render.html'\n\
-             + '#gh=' + full.repo + at + ':' + rel;\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        if (!repo) return '';\n\
+        return SITE + 'pages/toss-render.html'\n\
+             + '#gh=' + repo + (branch && branch !== 'main' ? '@' + branch : '') + ':' + rel;\n\
       },\n\
 \n\
  \n\
@@ -16744,14 +16394,13 @@ ${opts.nested ? '' : `\n\
         const names = [...new Set([...attached, ...worked.keys()])].sort();\n\
         return names.map((name) => {\n\
           const x = worked.get(name);\n\
-          const full = this.entries.find((e) => e.repo.endsWith('/' + name));\n\
           return {\n\
             name,\n\
             branch: x ? (x.branch || '') : '',\n\
             lines: x ? (x.lines || 0) : 0,\n\
 \n\
             idle: attached.length > 0 && !x,\n\
-            slug: full ? full.repo : '',\n\
+            slug: this.estateRepoFor(name),\n\
  \n\
 \n\
             ...(x && 'base' in x ? {\n\
@@ -16764,17 +16413,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
-      sessionRepoNote(r){\n\
-        const bits = [r.name];\n\
-        if (r.branch) bits.push('on ' + r.branch);\n\
-        if (r.lines) bits.push(r.lines + ' transcript lines ran here');\n\
-        const pos = this.sessionRepoPosition(r);\n\
-        if (pos) bits.push(pos);\n\
- \n\
-        if (r.idle) bits.push('attached, but never the working directory');\n\
-        if (!r.slug) bits.push('no repository of that name in the estate');\n\
-        return bits.join(' · ');\n\
-      },\n\
+      sessionRepoNote(r){ return r.name + ' · ' + this.sessionRepoTip(r); },\n\
 \n\
 \n\
 \n\
@@ -16808,7 +16447,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
-      chatsSeen: false,\n\
       chatsAttached: false,\n\
       attachChats(pane){ chatsPane = pane; this.chatsAttached = true; },\n\
       attachRepos(pane){ reposPane = pane; },\n\
@@ -16958,7 +16596,7 @@ ${opts.nested ? '' : `\n\
 \n\
       scopeGutter: 34,\n\
 \n\
-      scopeCount(n){ return n > 999 ? (n / 1000).toFixed(1) + 'k' : String(n); },\n\
+      scopeCount(n){ return this.shortNum(n); },\n\
 \n\
 \n\
       SCOPE_DAYS: { day: 1, three: 3, week: 7, month: 30 },\n\
@@ -16981,7 +16619,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
         { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
-          note: 'Every session record the crawl has folded in.' },\n\
+          note: 'The newest sessions, as many as the cache keeps.' },\n\
       ],\n\
 \n\
 \n\
@@ -17047,10 +16685,8 @@ ${opts.nested ? '' : `\n\
         const b = this.railNow || Date.now();\n\
         const s = this.activeSessionScope;\n\
         const days = this.SCOPE_DAYS[s] || 0;\n\
-        const nodes = days ? null : this.sessionNodes;\n\
-        const key = s + '|' + b + '|' + this.sessionDiscussion + '|' + this.discussionRevision + '|'\n\
-                  + (nodes ? nodes.length + '|' + (nodes[0]?.id || '') : '');\n\
-        if (railSpan && railSpan.k === key) return railSpan.v;\n\
+        const nodes = days ? null : Alpine.raw(this.sessionNodes);\n\
+        if (railSpan && railSpan.b === b && railSpan.days === days && railSpan.nodes === nodes) return railSpan.v;\n\
         let a = b - (days || 1) * 864e5;\n\
         if (!days) {\n\
           let oldest = 0;\n\
@@ -17061,7 +16697,7 @@ ${opts.nested ? '' : `\n\
           if (oldest && oldest < b) a = oldest;\n\
         }\n\
         const v = { a, b, ms: Math.max(b - a, 1), days };\n\
-        railSpan = { k: key, v };\n\
+        railSpan = { b, days, nodes, v };\n\
         return v;\n\
       },\n\
 \n\
@@ -17206,48 +16842,30 @@ ${opts.nested ? '' : `\n\
               + (clipped ? '\\n(earlier turns out of range)' : ''),\n\
         };\n\
       },\n\
+ \n\
+\n\
 \n\
 \n\
  \n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
       railTurnHead(row, t){\n\
         const said = this.replyTurns(row).filter(x => x.role === 'user');\n\
-        if (!said.length) return '';\n\
-        const d = new Date(t.at);\n\
-        const want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
-        const off = (x) => {\n\
-          const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
-          if (!m) return Infinity;\n\
-          const gap = Math.abs((+m[1] * 60 + +m[2]) - want);\n\
-          return Math.min(gap, 1440 - gap);\n\
-        };\n\
-        const exact = said.filter(x => off(x) === 0);\n\
-        const hit = exact.length === 1 ? exact[0]\n\
-                  : exact.length ? null\n\
-                  : (said.filter(x => off(x) <= 1).length === 1\n\
-                      ? said.find(x => off(x) <= 1) : null);\n\
+        const own = (x) => x.at?.[0] === 'ask';\n\
+        let hit = null;\n\
+        if (t.i === 0) hit = said.find(own);\n\
+        else if (row.beats[row.beats.length - 1] < 1440 - 1) {\n\
+          const d = new Date(t.at), want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
+          const off = (x) => {\n\
+            const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
+            const gap = m ? Math.abs((+m[1] * 60 + +m[2]) - want) : Infinity;\n\
+            return Math.min(gap, 1440 - gap);\n\
+          };\n\
+          const later = said.filter(x => !own(x)), exact = later.filter(x => off(x) === 0);\n\
+          const near = exact.length ? exact : later.filter(x => off(x) <= 1);\n\
+          if (near.length === 1) hit = near[0];\n\
+        }\n\
 \n\
  \n\
  \n\
@@ -17278,8 +16896,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -17288,27 +16905,12 @@ ${opts.nested ? '' : `\n\
       get sessionRailAll(){\n\
         const sp = this.sessionRailSpan;\n\
         if (!sp.ms) return [];\n\
-\n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-        const key = [sp.a, sp.b, this.allSessionRows.length, this.sessionsGeneratedAt,\n\
-                     this.activityQuery, this.sessionDiscussion, this.discussionRevision,\n\
-                     this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched,\n\
-                     this.sessionScope, window.__app?.sessionListSpec || '', this.sessionTopic].join('|');\n\
-        if (railAll && railAll.k === key) return railAll.v;\n\
+        const nodes = Alpine.raw(this.sessionNodes);\n\
+        if (railAll && railAll.nodes === nodes && railAll.a === sp.a && railAll.b === sp.b) return railAll.v;\n\
         const bins = new Map();\n\
-        for (const n of this.sessionNodes){\n\
+        for (const n of nodes){\n\
           const r = n.kind === 'record' ? n.row : null;\n\
           const t0 = Date.parse(r?.started || '');\n\
 \n\
@@ -17328,7 +16930,7 @@ ${opts.nested ? '' : `\n\
             b.by.set(n.key, (b.by.get(n.key) || 0) + 1);\n\
           }\n\
         }\n\
-        const name = new Map(this.sessionNodes.map(n =>\n\
+        const name = new Map(nodes.map(n =>\n\
           [n.key, (n.row ? this.sessionLabel(n.row) : '') || n.id]));\n\
         const v = [...bins.values()].sort((a, b) => a.k - b.k).map(b => {\n\
 \n\
@@ -17351,7 +16953,7 @@ ${opts.nested ? '' : `\n\
                 + '. Tap to scroll to ' + (name.get(by[0][0]) || by[0][0]) + '.',\n\
           };\n\
         });\n\
-        railAll = { k: key, v, by: new Map(v.map(m => [m.k, m])) };\n\
+        railAll = { nodes, a: sp.a, b: sp.b, v, by: new Map(v.map(m => [m.k, m])) };\n\
         return v;\n\
       },\n\
 \n\
@@ -17379,10 +16981,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
       railWhen(at, sp = this.sessionRailSpan){\n\
-        const d = new Date(at);\n\
-        const clock = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-        return sp.days === 1 ? clock\n\
-          : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + clock;\n\
+        return clockAt(at, sp.days !== 1);\n\
       },\n\
  \n\
 \n\
@@ -17488,11 +17087,6 @@ ${opts.nested ? '' : `\n\
       },\n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
       railAt(m, note = true){\n\
         this.railHover = m;\n\
         railHot(m?.k);\n\
@@ -17550,10 +17144,6 @@ ${opts.nested ? '' : `\n\
       sessionFirstAt(r){\n\
         return String(r?.started || r?.ended || '');\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -17609,11 +17199,12 @@ ${opts.nested ? '' : `\n\
         const s = this.sessionScope;\n\
         return (s === 'list' && !this.sessionListActive) ? this.SESSION_SCOPES[0].key : s;\n\
       },\n\
+\n\
+ \n\
       inSessionScope(r, scope){\n\
         if (scope === 'list') return this.sessionListIds.includes(r.id);\n\
         if (scope === 'all') return true;\n\
-        const days = this.SCOPE_DAYS[scope] || 30;\n\
-        return Date.parse(this.sessionLastAt(r)) >= Date.now() - days * 864e5;\n\
+        return this.withinSessionWindow(this.sessionLastAt(r), scope);\n\
       },\n\
       get allSessionRows(){ return this.sessionRows_; },\n\
 \n\
@@ -17791,9 +17382,7 @@ ${opts.nested ? '' : `\n\
           this.discussionHits = result.hits.map(h => h.id);\n\
           this.discussionRows_ = result.lightRows || [];\n\
           this.discussionSearched = result.searched || 0;\n\
-          this.discussionError = !result.indexed ? 'No discussion index. Session details only.'\n\
-            : result.missing?.length ? result.missing.length + ' unindexed month'\n\
-              + (result.missing.length === 1 ? '.' : 's.') : '';\n\
+          this.discussionError = result.note;\n\
         } catch (e) {\n\
           if (!current()) return;\n\
           this.discussionError = (e?.message || 'Discussion search failed.') + ' Session details only.';\n\
@@ -17953,15 +17542,17 @@ ${opts.nested ? '' : `\n\
         this.sessionScope = this.SESSION_SCOPES[0].key;\n\
       },\n\
 \n\
-\n\
-\n\
       sessionListLink(){\n\
-        if (!this.sessionListActive) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'sessions');\n\
-        p.set('list', this.sessionListIds.join(','));\n\
-        p.delete('session'); p.delete('card'); p.delete('pane'); p.delete('find');\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+        return this.sessionListActive ? this.viewLink('sessions', { list: this.sessionListIds.join(',') }) : '';\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      viewLink(view, keys){\n\
+        const here = new URLSearchParams(location.search), p = new URLSearchParams({ view });\n\
+        for (const [k, v] of Object.entries(keys)) if (v) p.set(k, v);\n\
+        for (const k of ['use', 'header', 'footer', 'sidebar']) if (here.has(k)) p.set(k, here.get(k));\n\
+        return location.origin + location.pathname + '?' + p;\n\
       },\n\
       async copySessionListLink(){\n\
         const url = this.sessionListLink();\n\
@@ -18053,9 +17644,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       get sessionsBehindState(){\n\
-        const V = window.RepoSessionsCache?.ROW_V;\n\
-        if (!V) return 0;\n\
-        return this.repoScopedSessions.filter(r => r.v && r.v !== V).length;\n\
+        return this.repoScopedSessions.filter(r => !r.state && this.sessionRowBehind(r)).length;\n\
       },\n\
 \n\
  \n\
@@ -18530,7 +18119,12 @@ ${opts.nested ? '' : `\n\
         try {\n\
           if (!window.chatRender) await window.gh?.load('kits/chat-render.js');\n\
           await window.chatRender.ready();\n\
-        } catch { replyMounted = null; return; }\n\
+        } catch (e) {\n\
+          replyMounted = null;\n\
+          window.__note?.(e, { where: WHERE, why: 'A session card draws no transcript' });\n\
+          if (seq === mountSeq && host.isConnected) host.replaceChildren(this._replyFoot('The transcript could not be drawn: ' + (e?.message || e)));\n\
+          return;\n\
+        }\n\
  \n\
         if (seq !== mountSeq || this.rowCard?.key !== card.key || !host.isConnected) return;\n\
         host.replaceChildren();\n\
@@ -18553,6 +18147,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
         if (card.priorCut && card.priorNote) host.append(this._replyFoot(card.priorNote));\n\
+        if (card.cutNote) host.append(this._replyFoot(card.cutNote));\n\
  \n\
  \n\
 \n\
@@ -18643,7 +18238,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       async openTurnDeck(t){\n\
-        if (!cardRow) return;\n\
+        if (!cardRow || this.sessionDetailLoading) return;\n\
 \n\
 \n\
  \n\
@@ -18749,11 +18344,8 @@ ${opts.nested ? '' : `\n\
 \n\
       localClock(atMs, fallback){\n\
         if (!atMs) return fallback ? fallback + ' UTC' : '';\n\
-        const d = new Date(atMs);\n\
-        const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
         const a = this.rowCard?.span?.a;\n\
-        const sameDay = !a || new Date(a).toDateString() === d.toDateString();\n\
-        return sameDay ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;\n\
+        return clockAt(atMs, a && otherDay(a, atMs));\n\
       },\n\
  \n\
 \n\
@@ -18761,9 +18353,8 @@ ${opts.nested ? '' : `\n\
       spanLabel(which){\n\
         const sp = this.rowCard?.span;\n\
         if (!sp?.ms) return '';\n\
-        const at = which === 'a' ? sp.a : sp.b;\n\
-        const d = new Date(at);\n\
-        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+ \n\
+        return clockAt(which === 'a' ? sp.a : sp.b, otherDay(sp.a, sp.b));\n\
       },\n\
 \n\
  \n\
@@ -18859,7 +18450,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
       sessionPageUrl(row){\n\
-        return 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + (row?.id || '');\n\
+        return SITE + 'pages/session.html#id=' + (row?.id || '');\n\
       },\n\
  \n\
  \n\
@@ -18874,7 +18465,9 @@ ${opts.nested ? '' : `\n\
       },\n\
       durLabel(mins){\n\
         if (!mins) return '';\n\
-        return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + (mins % 60 ? (mins % 60) + 'm' : '');\n\
+        const h = Math.floor(mins / 60);\n\
+        return mins < 60 ? mins + 'm' : h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')\n\
+          : Math.floor(h / 24) + 'd' + (h % 24 ? (h % 24) + 'h' : '');\n\
       },\n\
 \n\
  \n\
@@ -18885,13 +18478,11 @@ ${opts.nested ? '' : `\n\
         return window.BranchStatus.lifespanStart(row.started, this.sessionLastAt(row),\n\
                                                  iso => this.agoShort(iso));\n\
       },\n\
-\n\
  \n\
-\n\
  \n\
       sessionSpanTitle(row){\n\
-        const dur = this.durLabel(row.mins);\n\
-        return row.started + ' → ' + row.ended\n\
+        const dur = this.durLabel(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
+        return clockAt(a, true) + ' → ' + clockAt(b, otherDay(a, b))\n\
              + (dur ? ' · ' + dur : '') + ' (as of the last recorded turn)';\n\
       },\n\
  \n\
@@ -18932,7 +18523,7 @@ ${opts.nested ? '' : `\n\
 \n\
       sessionDefaultUnread(row){\n\
         const at = this.sessionDefaultAt(row);\n\
-        return at ? defaultFilesErr.get(at) || defaultFilesErr.get('main') || '' : '';\n\
+        return at ? (defaultFilesErr.get(at) || defaultFilesErr.get('main'))?.message || '' : '';\n\
       },\n\
       sessionDefaultMark(row){\n\
         return this.sessionDefaultStale(row) ? '!' : this.sessionDefaultUnread(row) ? '?' : '';\n\
@@ -18946,13 +18537,15 @@ ${opts.nested ? '' : `\n\
              + String(row?.defaultAt || '').slice(0, 7) + '. Its next prompt tells it to load them again.';\n\
       },\n\
       defaultFilesAt(ref){\n\
-\n\
  \n\
 \n\
         const KEY = 'wt:defaultFilesAt:4';\n\
         if (!defaultFiles.size) {\n\
           try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))) defaultFiles.set(k, v); } catch {}\n\
         }\n\
+ \n\
+        const failed = defaultFilesErr.get(ref);\n\
+        if (failed && Date.now() - failed.at > 60000) { defaultFilesErr.delete(ref); defaultFiles.delete(ref); }\n\
         if (defaultFiles.has(ref)) return defaultFiles.get(ref);\n\
         defaultFiles.set(ref, null);\n\
         (async () => {\n\
@@ -18968,7 +18561,7 @@ ${opts.nested ? '' : `\n\
             defaultFiles.set(ref, files);\n\
             if (ref !== 'main') {\n\
               try {\n\
-                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v));\n\
+                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v).slice(-100));\n\
                 localStorage.setItem(KEY, JSON.stringify(kept));\n\
               } catch {}\n\
             }\n\
@@ -18977,9 +18570,9 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
             if (e?.status === 404) return;\n\
-            defaultFilesErr.set(ref, e?.message || String(e));\n\
+            defaultFilesErr.set(ref, { at: Date.now(), message: window.GH.why(e) });\n\
             this._defaultFilesRev++;\n\
-            window.__note?.(e, { where: 'alpineComponents/estate.js',\n\
+            window.__note?.(e, { where: WHERE,\n\
               why: 'Sessions are not compared with the default skill files at ' + (ref === 'main' ? 'main' : ref.slice(0, 7)) });\n\
           }\n\
         })();\n\
@@ -18987,7 +18580,7 @@ ${opts.nested ? '' : `\n\
       },\n\
       topToolsLabel(row){\n\
         const t = (row.tools || []).map(([n, c]) => n + ' ' + c).join(', ');\n\
-        return row.calls + ' tool calls' + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
+        return this.countOf(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
       },\n\
  \n\
  \n\
@@ -19023,7 +18616,7 @@ ${opts.nested ? '' : `\n\
  \n\
       filesLabel(row){\n\
         const f = (row.files || []).map(([p, n]) => n + '× ' + p).join('\\n');\n\
-        return row.filesTotal + ' files opened by Read, Edit, Write or NotebookEdit'\n\
+        return this.countOf(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
           + ' (a file read through a shell command is not counted)'\n\
           + (f ? ':\\n' + f : '');\n\
       },\n\
@@ -19040,61 +18633,13 @@ ${opts.nested ? '' : `\n\
              + ' · cache read ' + (t.cache_read || 0) + ' · cache write ' + (t.cache_write || 0);\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
       _records: {},\n\
  \n\
  \n\
       async readRecord(row){\n\
-        if (!this._records[row.id]){\n\
-          const reg = this.regGH();\n\
-          const path = window.RepoSessionsCache.pathOf(row);\n\
-          let record;\n\
-          try { record = JSON.parse((await reg.get(path)).text); }\n\
-          catch (e) {\n\
-\n\
-            if (e?.status !== 404) throw e;\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            const place = await window.SessionRecord.locate(path, { repo: this.registry() });\n\
-            if (!place) throw e;\n\
-            record = place.archived ? await window.SessionRecord.readArchived(place)\n\
-              : JSON.parse((await reg.get(place.path)).text);\n\
-          }\n\
- \n\
-          if (record?.format === 'sharded/1') {\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            record = await window.SessionRecord.assemble(record, window.SessionRecord.fromClient(reg));\n\
-          }\n\
-          if (record && Object.hasOwn(record, 'evidence_encoding')) {\n\
-            if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
-            record = await window.SessionEvidence.decode(record, {\n\
-              load_chunk: window.SessionEvidence.chunkLoader(record._archive\n\
-                ? new window.GH({ token: window.TOKEN, repo: record._archive.repo, ref: 'main' }) : reg),\n\
-            });\n\
-          }\n\
-\n\
-          if (record?.engine === 'antigravity') {\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            record = window.SessionRecord.ownerText(record);\n\
-          }\n\
-          this._records[row.id] = record;\n\
-        }\n\
-        return this._records[row.id];\n\
+        if (!window.SessionRecord) await gh.load('kits/session-record.js');\n\
+        return this._records[row.id] ||= await window.SessionRecord.read(this.registry(),\n\
+          window.RepoSessionsCache.pathOf(row), { archive: true });\n\
       },\n\
 \n\
  \n\
@@ -19107,35 +18652,36 @@ ${opts.nested ? '' : `\n\
       needsProse(row){\n\
         return !!row && !('turns' in row) && !('reply' in row) && !('states' in row);\n\
       },\n\
-      async ensureProse(row){\n\
-        if (!this.needsProse(row) || row._prose) return;\n\
-        row._prose = 'loading';\n\
-        try {\n\
+\n\
+ \n\
+      ensureProse(row){\n\
+        if (!this.needsProse(row)) return Promise.resolve();\n\
+        if (!PROSE_READS.has(row.id)) PROSE_READS.set(row.id, (async () => {\n\
           const S = window.RepoSessionsCache;\n\
           const full = S.summarize(await this.readRecord(row), row.sha);\n\
           for (const k of S.PROSE_KEYS) row[k] = full[k];\n\
-          row._prose = 'ready';\n\
-        } catch { row._prose = 'failed'; }\n\
+          row._prose = true;\n\
+        })().finally(() => PROSE_READS.delete(row.id)));\n\
+        return PROSE_READS.get(row.id);\n\
       },\n\
  \n\
  \n\
  \n\
-      fillProse(row, cls){\n\
-        if (!this.needsProse(row) || row._prose === 'failed') return;\n\
+      async fillProse(row, cls){\n\
+        if (!this.needsProse(row)) return;\n\
         const key = 'session:' + row.id + ':' + cls;\n\
-        this.ensureProse(row).then(() => {\n\
-          if (this.rowCard?.key !== key) return;\n\
+        let err = '';\n\
+        try { await this.ensureProse(row); }\n\
+        catch (e) {\n\
+          err = 'The session record could not be read: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'A card on session ' + row.id + ' holds its opening ask alone' });\n\
+        }\n\
+        if (this.rowCard?.key !== key) return;\n\
+\n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-          replyMounted = null;\n\
-          this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls) };\n\
-        });\n\
+        replyMounted = null;\n\
+        this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls, err) };\n\
       },\n\
 \n\
 \n\
@@ -19160,11 +18706,9 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
-      proseCardFields(row, cls){\n\
+      proseCardFields(row, cls, err = ''){\n\
         const stale = this.staleProse(row);\n\
-        const reading = row._prose === 'failed' ? 'The session record could not be read.'\n\
-                      : (row._prose === 'loading' || (this.needsProse(row) && !row._prose))\n\
-                        ? 'Reading the session record…' : '';\n\
+        const reading = err || (this.needsProse(row) ? 'Reading the session record…' : '');\n\
 \n\
  \n\
 \n\
@@ -19209,6 +18753,10 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
       async openSession(row, o = {}){\n\
         if (this.sessionDetailLoading) return;\n\
         this.sessionDetailLoading = true;\n\
@@ -19237,31 +18785,13 @@ ${opts.nested ? '' : `\n\
               ...(this.sessionDiscussion ? { find: this.activityQuery.trim() } : {}),\n\
               ...(o.onClose ? { onClose: o.onClose } : {}) });\n\
         } catch(e){\n\
-          this.sessionDetailErr = 'Could not open ' + row.id + ': ' + (e?.message || e);\n\
+          this.sessionDetailErr = 'Could not open ' + row.id + ': ' + window.GH.why(e);\n\
         } finally { this.sessionDetailLoading = false; }\n\
       },\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       sessionDeck: null,\n\
       _sDeck: null,\n\
@@ -19324,23 +18854,14 @@ ${opts.nested ? '' : `\n\
       async mountSessionDeck(replace, door = false){\n\
         const rows = this.sessionDeck?.rows || [];\n\
         if (!rows.length) return;\n\
-\n\
  \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-        try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/proof.js', 'kits/chat-render.js',\n\
-                           'kits/session-render.js', 'kits/session-export.js']) {\n\
-            await gh.load(k);\n\
-          }\n\
-        } catch (e) { console.warn('session deck:', e?.message || e); return; }\n\
-        if (!this.sessionDeck || this.sessionDeck.rows !== rows) return;\n\
+        try { await gh.load('kits/swipe-deck.js'); }\n\
+        catch (e) {\n\
+          deckFailed(e, 'session');\n\
+          if (this.sessionDeck?.rows === rows) { this.sessionDeck = null; this.stampSession(); }\n\
+          return;\n\
+        }\n\
+        if (this.sessionDeck?.rows !== rows) return;\n\
 \n\
         const store = this.registry();\n\
 \n\
@@ -19477,7 +18998,7 @@ ${opts.nested ? '' : `\n\
         const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
         if (!x) return '';\n\
         const name = this.sessionRepoName(x);\n\
-        return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || name;\n\
+        return this.estateRepoFor(name) || name;\n\
       },\n\
  \n\
  \n\
@@ -19551,48 +19072,41 @@ ${opts.nested ? '' : `\n\
         this.stampSession();\n\
         this.followOpenRow('session');\n\
         if (row) this._sStrip?.show(row.id);\n\
+        this.dressSessionDeck(i);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      sessionChrome(i){\n\
+        const r = (this.sessionDeck?.rows || [])[i];\n\
+        if (!r) return {};\n\
+        const m = SLIDE_META.get(r.id), agent = r.agent || m?.agent;\n\
+        return {\n\
+\n\
+ \n\
+\n\
+          title: this.sessionLabel(r) || m?.title || r.id,\n\
+          subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
+          icon: 'ph-terminal-window',\n\
+\n\
+ \n\
+          link: agent ? { href: agent, title: 'Open this session in Claude Code', icon: 'ph-terminal-window',\n\
+                          svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
+        };\n\
+      },\n\
+      dressSessionDeck(i){\n\
         const c = this.sessionChrome(i);\n\
         this._sDeck?.setTitle?.(c.title);\n\
         this._sDeck?.setSubtitle?.(c.subtitle);\n\
         this._sDeck?.setLink?.(c.link || null);\n\
       },\n\
-\n\
-\n\
  \n\
 \n\
-\n\
-      sessionChrome(i){\n\
-        const r = (this.sessionDeck?.rows || [])[i];\n\
-        if (!r) return {};\n\
-        return {\n\
-          title: this.sessionLabel(r) || r.id,\n\
-          subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
-          icon: 'ph-terminal-window',\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-          link: r.agent ? { href: r.agent, title: 'Open this session in Claude Code',\n\
-                            svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
-        };\n\
-      },\n\
       onSessionSlideMeta(i, m){\n\
-        if (!this._sDeck || !this.sessionDeck || i !== this.sessionDeck.i || !m) return;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        const r = (this.sessionDeck.rows || [])[i];\n\
-        if (m.title && !this.sessionLabel(r)) this._sDeck.setTitle(m.title);\n\
-        if (m.agent) this._sDeck.setLink({ href: m.agent, icon: 'ph-terminal-window',\n\
-                                           title: 'Open this session in Claude Code',\n\
-                                           svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) });\n\
+        const r = this.sessionDeck?.rows[i];\n\
+        if (!r || !m) return;\n\
+        SLIDE_META.set(r.id, m);\n\
+        if (i === this.sessionDeck.i) this.dressSessionDeck(i);\n\
       },\n\
 \n\
       closeSessionDetail(){\n\
@@ -19645,17 +19159,9 @@ ${opts.nested ? '' : `\n\
       sessionDeckLink(){\n\
         const r = this.sessionDeckRow;\n\
         if (!r) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'sessions');\n\
-        if (reposTab(p)) p.set('session', r.id);\n\
-        else { p.set('item', r.id); p.delete('session'); }\n\
-        if (this.sessionDeck.find) p.set('find', this.sessionDeck.find); else p.delete('find');\n\
  \n\
-        const place = this.sessionDeck.places?.[r.id] || {};\n\
-        p.delete('pane'); p.delete('itemtab'); p.delete('at');\n\
-        if (place.tab) p.set('itemtab', place.tab);\n\
-        if (place.tab === 'turns' && place.at) p.set('at', place.at);\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+        const { tab = '', at = '' } = this.sessionDeck.places?.[r.id] || {};\n\
+        return this.viewLink('sessions', { item: r.id, find: this.sessionDeck.find, itemtab: tab, at: tab === 'turns' ? at : '' });\n\
       },\n\
       async copySessionDeckLink(){\n\
         const url = this.sessionDeckLink();\n\
@@ -19720,10 +19226,6 @@ ${opts.nested ? '' : `\n\
         this.openSessionDetail(row, undefined, { replace: true });\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
       get activityBusy(){ return !!window.__app?.activityRefreshing; },\n\
 \n\
  \n\
@@ -19760,8 +19262,6 @@ ${opts.nested ? '' : `\n\
       crawlActive(key){\n\
         return (this.crawl(key)?.active || []).map(r => r.split('/').pop().replace(/\\.json$/, '')).join(', ');\n\
       },\n\
- \n\
- \n\
 \n\
       crawlPct(key){\n\
         const p = this.crawl(key);\n\
@@ -19799,11 +19299,6 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -19989,7 +19484,7 @@ ${opts.nested ? '' : `\n\
         for (const r of this.allSessionRows){\n\
           if (r.agent) agents.set(r.agent, r);\n\
           for (const x of r.repos || []){\n\
-            const k = x.name + ' ' + x.branch;\n\
+            const k = this.sessionRepoName(x) + ' ' + x.branch;\n\
             if (x.branch && x.branch !== 'main' && !branches.has(k)) branches.set(k, r);\n\
           }\n\
         }\n\
@@ -20023,10 +19518,6 @@ ${opts.nested ? '' : `\n\
         if (scope === 'active') return r.group === 'active' && this.inWindow(r);\n\
         return r.group === scope;\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -20092,6 +19583,10 @@ ${opts.nested ? '' : `\n\
         if (!q) return this.allBranchRows;\n\
         return this.allBranchRows.filter(r => this.branchMatches(r, q));\n\
       },\n\
+\n\
+\n\
+\n\
+\n\
       get branchScopes(){\n\
         const all = this.queriedBranchRows, reach = this.sessionReach;\n\
  \n\
@@ -20113,9 +19608,14 @@ ${opts.nested ? '' : `\n\
       get scopeMeta(){ return this.BRANCH_SCOPES.find(s => s.key === this.branchScope) || this.BRANCH_SCOPES[0]; },\n\
 \n\
  \n\
+ \n\
       get openBranches(){\n\
-        const reach = this.sessionReach;\n\
-        return this.queriedBranchRows.filter(r => this.inScope(r, this.branchScope, reach));\n\
+        const scope = this.branchScope, unrecorded = scope === 'unrecorded';\n\
+        return memo('openBranches', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), scope, this.branchWindow,\n\
+          unrecorded && Alpine.raw(this.sessionRows_), scope === 'found' && Alpine.raw(this.openFindings), Math.floor(Date.now() / 60000)], () => {\n\
+          const reach = unrecorded ? this.sessionReach : null;\n\
+          return this.queriedBranchRows.filter(r => this.inScope(r, scope, reach));\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -20202,12 +19702,6 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -20503,32 +19997,44 @@ ${opts.nested ? '' : `\n\
                  owner: ['answer', 'look', 'merge'].includes(ask), mark: s ? s[0] : '',\n\
                  note: s ? s[1] + (cur.at ? '. Said ' + this.agoOf(cur.at) : '') : 'No closing state recorded' };\n\
       },\n\
-\n\
-\n\
       standingKits: !!window.WatchFeed,\n\
-      async loadStandingKits(){\n\
-        if (this.standingKits) return;\n\
-        try { if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js'); } catch {}\n\
-        this.standingKits = !!window.WatchFeed;\n\
+\n\
+\n\
+\n\
+\n\
+      loadStanding(){\n\
+        const now = Date.now(), due = (k) => now - (standingRead.get(k) || 0) >= STANDING_MS;\n\
+        const rows = this.standingRows.map(r => r.row).filter(r => r?.id && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.day || ''));\n\
+        const last = rows.filter(r => due('last:' + r.id)), use = rows.filter(r => due('use:' + r.id)), threads = due('threads');\n\
+        if (!last.length && !use.length && !threads) return;\n\
+        const keys = [...last.map(r => 'last:' + r.id), ...use.map(r => 'use:' + r.id), ...(threads ? ['threads'] : [])];\n\
+        for (const k of keys) standingRead.set(k, now);\n\
+        return viewJob(undefined, 'standing sessions', 'arrival', async () => {\n\
+          const unread = (await Promise.all([this.loadStandingLast(last), this.loadStandingUsage(use), threads && this.loadStandingThreads()]))\n\
+            .flatMap(u => u || []);\n\
+          for (const k of unread) standingRead.set(k, now - STANDING_MS + 60000);\n\
+          if (unread.length) return { error: unread.length + ' of ' + keys.length + ' reads failed' };\n\
+        });\n\
       },\n\
 \n\
  \n\
  \n\
       standingLast: {},\n\
-      async loadStandingLast(){\n\
-        const now = Date.now(), rows = this.standingRows.map(r => r.row).filter(r => r?.id);\n\
-        const due = rows.filter(r => now - (standingRead.get('last:' + r.id) || 0) >= 300000);\n\
-        for (const r of due) standingRead.set('last:' + r.id, now);\n\
-        await this.loadStandingKits();\n\
+      async loadStandingLast(due){\n\
+ \n\
+ \n\
+        if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+        this.standingKits = !!window.WatchFeed;\n\
         const W = window.WatchFeed;\n\
         if (!W || !due.length) return;\n\
         const read = {};\n\
  \n\
-        await window.GH.readEach(due, async (r) => {\n\
+        const { unread } = await window.GH.readEach(due, async (r) => {\n\
           const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
           if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
-        }, { where: 'alpineComponents/estate.js', what: 'last line of session', id: (r) => r.id });\n\
+        }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
         this.standingLast = { ...this.standingLast, ...read };\n\
+        return unread.map(u => 'last:' + u.id);\n\
       },\n\
 \n\
  \n\
@@ -20641,20 +20147,19 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
       standingThreads: null,\n\
       async loadStandingThreads(){\n\
-        if (Date.now() - (standingRead.get('\\u0000threads') || 0) < 300000) return;\n\
-        standingRead.set('\\u0000threads', Date.now());\n\
         try {\n\
           if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-          const R = window.InquiryRecords;\n\
-          const doc = JSON.parse((await this.regGH('background').get(R.WORKTHREADS)).text);\n\
-          const rows = R.workthreads(doc);\n\
+          const R = window.InquiryRecords, file = await window.GH.found(this.regGH('background').get(R.WORKTHREADS));\n\
+          const doc = file && JSON.parse(file.text);\n\
           this.standingThreads = Array.isArray(doc?.workthreads)\n\
-            ? rows.filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
-        } catch { this.standingThreads = null; }\n\
+            ? R.workthreads(doc).filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The standing rows show the workthreads they had' });\n\
+          return ['threads'];\n\
+        }\n\
       },\n\
  \n\
  \n\
@@ -20666,42 +20171,31 @@ ${opts.nested ? '' : `\n\
         return window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: t.waitsOn }) || null;\n\
       },\n\
       threadHref(t){\n\
-        return !t.href ? '' : t.href.startsWith('pages/') ? 'https://mehrlander.github.io/web-tools/' + t.href : t.href;\n\
+        return !t.href ? '' : t.href.startsWith('pages/') ? SITE + t.href : t.href;\n\
       },\n\
 \n\
  \n\
- \n\
 \n\
- \n\
       standingUsage: {},\n\
       standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
-      async loadStandingUsage(){\n\
-        const now = Date.now();\n\
-        await Promise.all(this.standingRows.map(async (r) => {\n\
-          const id = r.row?.id, day = r.row?.day;\n\
-          if (!id || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day || '') || now - (standingRead.get(id) || 0) < 300000) return;\n\
-          standingRead.set(id, now);\n\
-          try {\n\
-            const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
-            const u = JSON.parse((await this.regGH().get(path)).text);\n\
-            const cs = Array.isArray(u.compactions) ? u.compactions : [];\n\
-            const c = cs[cs.length - 1];\n\
+      async loadStandingUsage(due){\n\
+        const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
+          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
+          const file = await window.GH.found(this.regGH().get(path));\n\
+          if (!file) return;\n\
+          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
 \n\
  \n\
-            const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
-            this.standingUsage = { ...this.standingUsage, [id]: {\n\
-              context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
-              count: cs.length,\n\
-              last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
-          } catch {   }\n\
-        }));\n\
-      },\n\
-      standingState(r){\n\
-        const s = r.row?.state && this.SESSION_STATE[r.row.state];\n\
-        return s ? { mark: s[0], note: s[1] } : null;\n\
+          const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
+          this.standingUsage = { ...this.standingUsage, [id]: {\n\
+            context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
+            count: cs.length,\n\
+            last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
+        }, { where: WHERE, what: 'usage extract of session', id: (r) => r.id });\n\
+        return unread.map(u => 'use:' + u.id);\n\
       },\n\
       prHref(b){ return window.RepoAddress?.github?.pull(b.repo, b.pr.number) || ''; },\n\
-      standingCount(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
+      countOf(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
 \n\
 \n\
  \n\
@@ -20731,8 +20225,6 @@ ${opts.nested ? '' : `\n\
         return [...nodes].sort((a, b) =>\n\
           (at.has(a.id) ? at.get(a.id) : nodes.length) - (at.has(b.id) ? at.get(b.id) : nodes.length));\n\
       },\n\
- \n\
- \n\
       get sessionOrphans(){\n\
         const f = this.activeSessionRepo;\n\
         const scope = this.activeSessionScope;\n\
@@ -20763,11 +20255,6 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       orphansOpen: false,\n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
       get sessionJoinNote(){\n\
         const st = this.sessionTree.stats;\n\
@@ -20841,16 +20328,9 @@ ${opts.nested ? '' : `\n\
       TABULATOR_CSS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_simple.min.css',\n\
       async ensureTabulator(){\n\
         if (window.Tabulator) return true;\n\
-        const load = window.ViewRegistry?.loadAsset?.bind(window.ViewRegistry) || ((url) => new Promise((ok, no) => {\n\
-          const css = url.endsWith('.css');\n\
-          const el = document.createElement(css ? 'link' : 'script');\n\
-          if (css) Object.assign(el, { rel: 'stylesheet', href: url });\n\
-          else Object.assign(el, { src: url, async: true });\n\
-          el.onload = ok; el.onerror = () => no(new Error('load failed: ' + url));\n\
-          document.head.appendChild(el);\n\
-        }));\n\
+        this.tabulatorErr = '';\n\
         try {\n\
-          await Promise.all([load(this.TABULATOR_CSS), load(this.TABULATOR_JS)]);\n\
+          await Promise.all([this.TABULATOR_CSS, this.TABULATOR_JS].map(url => window.ViewRegistry.loadAsset(url)));\n\
           return !!window.Tabulator;\n\
         } catch (e) { this.tabulatorErr = e?.message || String(e); return false; }\n\
       },\n\
@@ -21026,28 +20506,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -21109,6 +20567,10 @@ ${opts.nested ? '' : `\n\
         closed: 'its pull request closed without merging', nopr: 'no pull request was ever opened',\n\
         unknown: 'older than the PR index reaches, so this is not known', nobranch: 'no branch recorded',\n\
       },\n\
+ \n\
+ \n\
+\n\
+ \n\
       repoIconCell(text, row){\n\
         const parts = String(text || '').split(' ').filter(Boolean);\n\
         if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
@@ -21490,10 +20952,6 @@ ${opts.nested ? '' : `\n\
             } }),\n\
           num('Lines', 'lines', { dflt: false }),\n\
           num('Turns', 'exchanges', { dflt: false }),\n\
-\n\
- \n\
- \n\
-\n\
           num('Calls', 'calls', { dflt: true }),\n\
 \n\
           num('Failed', 'failures', { dflt: true, width: 78,\n\
@@ -21771,11 +21229,12 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
           height: this.tableHeight() + 'px',\n\
-          placeholder: this.tableGrain === 'branch' ? 'No branches here.'\n\
+ \n\
+          placeholder: () => this.tableGrain === 'branch' ? 'No branches here.'\n\
             : 'Nothing at this grain in ' + this.sessionScopeMeta.label + '.',\n\
           columnDefaults: { headerFilterLiveFilter: true, resizable: 'header' },\n\
           initialSort: [{ column: 'at', dir: 'desc' }],\n\
-          columns: cols.map(c => ({ ...c, visible: on.includes(c.field) })),\n\
+          columns: cols.map(({ dflt, ...c }) => ({ ...c, visible: on.includes(c.field) })),\n\
         });\n\
         this.tabulator.on('rowClick', (e, row) => {\n\
  \n\
@@ -21834,7 +21293,10 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
+      get tableOpen(){ return (this.tab === 'branches' ? this.branchTab : this.sessionTab) === 'table'; },\n\
       syncTableData(where){\n\
+ \n\
+        if (!this.tableOpen) return;\n\
 \n\
 \n\
  \n\
@@ -21856,14 +21318,6 @@ ${opts.nested ? '' : `\n\
  \n\
       _tableGrain: '',\n\
       tableShown: 0,\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -21878,14 +21332,16 @@ ${opts.nested ? '' : `\n\
         return this.openSessionDetail(d._row);\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
       tableActiveRows(){\n\
         try { return (this.tabulator?.getData('active') || []).map(d => d._row).filter(Boolean); }\n\
         catch { return []; }\n\
       },\n\
+\n\
+ \n\
+\n\
+ \n\
       get tableCount(){\n\
+        if (!this.tableOpen) return '';\n\
         if (this.sessionSearchPending && this.tableGrain !== 'branch') return 'Searching…';\n\
         const total = this.grainRows.length;\n\
         const n = this.tabulator ? this.tableShown : total;\n\
@@ -21942,8 +21398,7 @@ ${opts.nested ? '' : `\n\
         return rows.map(r => ({ ...r, pct: Math.max(2, Math.round(r.n / max * 100)) }));\n\
       },\n\
       get countsBranchesPerSession(){\n\
-        return this.tally(this.allSessionRows.filter(r => this.passesLaunched(r)).map(r =>\n\
-\n\
+        return this.tally(this.shownSessionRows.map(r =>\n\
           (r.repos || []).filter(x => x.branch && x.branch !== 'main').length));\n\
       },\n\
       get countsSessionsPerBranch(){\n\
@@ -21977,8 +21432,6 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
- \n\
-\n\
 \n\
       async loadDeclaredAuthors(){\n\
         if (!window.assistantMark?.declare || !window.Csv?.rows) return;\n\
@@ -21987,7 +21440,7 @@ ${opts.nested ? '' : `\n\
           const raw = (await gh.get('docs/assistant-branches.csv')).text;\n\
           const n = window.assistantMark.declare(window.Csv.rows(raw));\n\
           if (n) this._activityRev++;\n\
-        } catch {}\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'A branch known only by the declared table shows no assistant' }); }\n\
       },\n\
       branchAssistantMark(row){\n\
         const a = this.branchAssistant(row);\n\
@@ -22017,9 +21470,6 @@ ${opts.nested ? '' : `\n\
 \n\
         return a === 'claude' ? (row?.session || '') : '';\n\
       },\n\
- \n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -22102,14 +21552,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -22653,7 +22096,7 @@ ${opts.nested ? '' : `\n\
       REPLY_CARD_W: 560,\n\
 \n\
 \n\
-      branchTip: null, branchTipClose: '', _branchTipT: null, _branchTipWired: false,\n\
+      branchTip: null, _branchTipT: null, _branchTipWired: false,\n\
       rowCard: null,\n\
       rowCardAt: null,\n\
       rowCardRead: null,\n\
@@ -22661,11 +22104,6 @@ ${opts.nested ? '' : `\n\
 \n\
       rowCardKey(repo, name, base){ return repo + '@' + name + '...' + (base || ''); },\n\
 \n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -22693,19 +22131,12 @@ ${opts.nested ? '' : `\n\
 \n\
           + (fit ? '' : ';width:' + w + 'px');\n\
       },\n\
-\n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
       branchCardKey(row, cls){ return 'branch:' + row.repo + '/' + row.name + ':' + cls; },\n\
+\n\
+ \n\
+\n\
       openRowCard(row, cls, ev){\n\
         if (this.rowCardToggled(this.branchCardKey(row, cls))) return;\n\
  \n\
@@ -22715,22 +22146,25 @@ ${opts.nested ? '' : `\n\
         return cls === 'ahead' || cls === 'behind'\n\
           ? this.openCommitCard(row, cls, ev) : this.openFileCard(row, cls, ev);\n\
       },\n\
-      openRenderCard(row, ev){\n\
+ \n\
+ \n\
+ \n\
+      showRowCard(card, ev, { rows = 9, width = this.ROW_CARD_W, height } = {}){\n\
         window.__app?.closeRepoMenu?.();\n\
         this.branchMenuAt = null;\n\
+        this.rowCardOpen = '';\n\
+        this.rowCard = { shape: { exts: [], dirs: [] }, ...card };\n\
+        this.rowCardAt = window.__app?.anchorMenu?.(ev, rows, { width, align: 'left', ...(height ? { height } : {}) }) || null;\n\
+      },\n\
+      openRenderCard(row, ev){\n\
         const pages = this.branchPages(row);\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'renders', key: this.branchCardKey(row, 'renders'),\n\
           repo: row.repo, name: row.name, base: row.def || '',\n\
           pages, count: pages.length,\n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, Math.min(pages.length + 2, 9), { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev, { rows: Math.min(pages.length + 2, 9) });\n\
       },\n\
       openFileCard(row, cls, ev){\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.branchMenuAt = null;\n\
         const f = this.fileStats(row) || {};\n\
 \n\
 \n\
@@ -22738,16 +22172,14 @@ ${opts.nested ? '' : `\n\
  \n\
         const missing = cls === 'missing';\n\
         const paths = missing ? (row.missingPaths || []) : null;\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'files', key: this.branchCardKey(row, cls),\n\
           repo: row.repo, name: row.name, base: row.def || '', cls, paths,\n\
           count: missing ? (row.nMissing || 0)\n\
                : cls === 'added' ? (f.added || 0) : (f.changed || 0),\n\
-          shape: missing ? this.shapeOfPaths(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
+          shape: missing ? window.BranchStatus.shapeOf(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
           split: f.split !== false,\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev);\n\
         this.loadRowCard(row);\n\
       },\n\
  \n\
@@ -22762,19 +22194,11 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       openCommitCard(row, dir, ev){\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.branchMenuAt = null;\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'commits', key: this.branchCardKey(row, dir),\n\
           repo: row.repo, name: row.name, base: row.def || '', cls: dir,\n\
           count: (dir === 'ahead' ? row.ahead : row.behind) ?? null,\n\
-\n\
- \n\
- \n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardOpen = '';\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        }, ev);\n\
         this.loadRowCard(row);\n\
       },\n\
  \n\
@@ -22803,41 +22227,13 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
- \n\
- \n\
       get rowCardCommitGap(){\n\
         const c = this.rowCard, list = this.rowCardCommits;\n\
-        if (!c || c.kind !== 'commits' || c.cls !== 'behind' || list === null) return 0;\n\
+        if (!c || c.kind !== 'commits' || list === null || (c.cls === 'ahead' && this.rowCardMine?.aheadBy == null)) return 0;\n\
         return Math.max(0, (this.rowCardSummary?.count || 0) - list.length);\n\
       },\n\
       commitUrl(repo, sha){ return window.RepoAddress.github.commit(repo, sha); },\n\
-      branchCommitsUrl(repo, ref){\n\
-        return window.RepoAddress.github.commits(repo, ref);\n\
-      },\n\
 \n\
- \n\
- \n\
-\n\
-      shapeOfPaths(paths){\n\
-        const K = window.BranchStatus?.fileKind || ((p) => {\n\
-          const slash = p.lastIndexOf('/');\n\
-          const dot = p.lastIndexOf('.');\n\
-          return {\n\
-            ext: dot > slash + 1 ? p.slice(dot) : '(none)',\n\
-            dir: slash < 0 ? '(root)' : p.slice(0, p.indexOf('/')),\n\
-          };\n\
-        });\n\
-        if (!paths?.length) return { exts: [], dirs: [] };\n\
-        const ext = new Map(), dir = new Map();\n\
-        for (const path of paths) {\n\
-          const k = K(path);\n\
-          ext.set(k.ext, (ext.get(k.ext) || 0) + 1);\n\
-          dir.set(k.dir, (dir.get(k.dir) || 0) + 1);\n\
-        }\n\
-        const top = (m) => [...m.entries()]\n\
-          .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 6);\n\
-        return { exts: top(ext), dirs: top(dir) };\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -22916,7 +22312,6 @@ ${opts.nested ? '' : `\n\
 \n\
         const key = 'session:' + row.id + ':topic:' + item.topic;\n\
         if (this.rowCardToggled(key)) return;\n\
-        window.__app?.closeRepoMenu?.();\n\
         this.resetCardTurns();\n\
         cardRow = row;\n\
 \n\
@@ -22925,7 +22320,7 @@ ${opts.nested ? '' : `\n\
  \n\
         const kind = item.minor ? 'Asides' : this.TOPIC_KIND[item.kind] || '';\n\
         const meta = [kind, item.area, this.topicStatusLine(item.status)].filter(Boolean).join(' · ');\n\
-        this.rowCard = {\n\
+        this.showRowCard({\n\
           kind: 'headlines', key, cls: 'topic', icon: this.SESSION_CARD.topic.icon,\n\
           topic: item.topic, topicGlyph: item.state?.glyph || '',\n\
           topicTip: this.topicTip(row.id, item.minor ? '' : item.topic),\n\
@@ -22937,9 +22332,7 @@ ${opts.nested ? '' : `\n\
  \n\
           openTopic: item.minor ? (item.asideTopics?.[0]?.topic || '') : item.topic,\n\
           rows: [], note: '', loading: true,\n\
-          shape: { exts: [], dirs: [] },\n\
-        };\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.REPLY_CARD_W, align: 'left' }) || null;\n\
+        }, ev, { width: this.REPLY_CARD_W });\n\
         return this.fillTopicHeadlines(row, item, key);\n\
       },\n\
       async fillTopicHeadlines(row, item, key){\n\
@@ -22949,8 +22342,8 @@ ${opts.nested ? '' : `\n\
           const doc = entry?.path ? await this.readTopicCompanion(entry) : null;\n\
           if (Array.isArray(doc?.turns)) turns = doc.turns;\n\
           else note = 'Gemini read this session before it wrote a headline for each turn.';\n\
-        } catch {\n\
-          note = \"Gemini's headlines for this session could not be read.\";\n\
+        } catch (e) {\n\
+          note = \"Gemini's headlines for this session could not be read: \" + window.GH.why(e);\n\
         }\n\
         if (this.rowCard?.key !== key) return;\n\
 \n\
@@ -22969,13 +22362,8 @@ ${opts.nested ? '' : `\n\
  \n\
       readTopicCompanion(entry){\n\
         const k = entry.path + '@' + (entry.analyzed_at || '');\n\
-        if (!COMPANIONS.has(k)) {\n\
-          const ref = window.RepoSessionsCache?.TOPICS_REF || 'background';\n\
-          const p = this.regGH(ref).get(entry.path).then(f => JSON.parse(f.text));\n\
-          p.catch(() => { if (COMPANIONS.get(k) === p) COMPANIONS.delete(k); });\n\
-          COMPANIONS.set(k, p);\n\
-        }\n\
-        return COMPANIONS.get(k);\n\
+        return window.GH.once(COMPANIONS, k, async () =>\n\
+          JSON.parse((await this.regGH(window.RepoSessionsCache?.TOPICS_REF || 'background').get(entry.path)).text));\n\
       },\n\
 \n\
  \n\
@@ -22988,7 +22376,6 @@ ${opts.nested ? '' : `\n\
         const spec = this.SESSION_CARD[cls];\n\
         if (!spec) return;\n\
         if (this.rowCardToggled('session:' + row.id + ':' + cls)) return;\n\
-        window.__app?.closeRepoMenu?.();\n\
 \n\
  \n\
 \n\
@@ -23029,7 +22416,7 @@ ${opts.nested ? '' : `\n\
         } else if (cls === 'state') {\n\
           const S = window.RepoSessionsCache;\n\
           replyMounted = null;\n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key: 'session:' + row.id + ':state',\n\
             cls, icon: spec.icon, unit: ['state', 'states'],\n\
             label: spec.label,\n\
@@ -23045,11 +22432,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
             ...this.proseCardFields(row, cls),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
-          this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, {\n\
-            width: this.REPLY_CARD_W, align: 'left', height: this.rowCardMaxH(),\n\
-          }) || null;\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
           this.$nextTick(() => this.pinRowCard(true));\n\
           this.fillProse(row, cls);\n\
           return;\n\
@@ -23057,7 +22440,6 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
-          const S = window.RepoSessionsCache;\n\
           const key = 'session:' + row.id + ':ask';\n\
  \n\
 \n\
@@ -23075,22 +22457,25 @@ ${opts.nested ? '' : `\n\
           };\n\
           const settle = () => this.$nextTick(() => { place(); setTimeout(place, 80); });\n\
           replyMounted = null;\n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key, cls, icon: spec.icon, label: spec.label,\n\
             count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
             ...this.proseCardFields(row, cls),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
+          }, ev);\n\
           this.rowCardAt = null;\n\
           this.$nextTick(() => { const box = this.$refs.rowCardBox; if (box) box.scrollTop = 0; });\n\
           settle();\n\
-          if (!this._records[row.id] && String(row.ask || '').length >= (S?.ASK_CHARS || 240)) {\n\
-            this.readRecord(row).then(() => {\n\
+          if (!this._records[row.id] && String(row.ask || '').length >= window.RepoSessionsCache.ASK_CHARS) {\n\
+            const landed = (more) => {\n\
               if (this.rowCard?.key !== key) return;\n\
               replyMounted = null;\n\
-              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls) };\n\
+              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls), ...more };\n\
               settle();\n\
-            }).catch(() => {});\n\
+            };\n\
+            this.readRecord(row).then(() => landed(), (e) => {\n\
+              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + window.GH.why(e) });\n\
+              window.__note?.(e, { where: WHERE, why: 'The ask of session ' + row.id + ' stays cut' });\n\
+            });\n\
           }\n\
           return;\n\
         } else if (cls === 'turns') {\n\
@@ -23108,7 +22493,7 @@ ${opts.nested ? '' : `\n\
  \n\
           replyMounted = null;\n\
 \n\
-          this.rowCard = {\n\
+          this.showRowCard({\n\
             kind: 'prose', key: 'session:' + row.id + ':turns',\n\
             cls, icon: spec.icon,\n\
 \n\
@@ -23136,16 +22521,10 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             staleV: this.staleProse(row),\n\
-            shape: { exts: [], dirs: [] },\n\
-          };\n\
+ \n\
+\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
           this.fillProse(row, cls);\n\
-\n\
- \n\
- \n\
-\n\
-          this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, {\n\
-            width: this.REPLY_CARD_W, align: 'left', height: this.rowCardMaxH(),\n\
-          }) || null;\n\
 \n\
  \n\
  \n\
@@ -23162,29 +22541,13 @@ ${opts.nested ? '' : `\n\
  \n\
           note = 'Output leads: cache reads dwarf it and measure the harness, not the work.';\n\
         }\n\
- \n\
- \n\
- \n\
-        this.rowCard = { kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
-                         icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
-                         aside, asideCls, asideTitle,\n\
-                         shape: { exts: [], dirs: [] } };\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, 9, { width: this.ROW_CARD_W, align: 'left' }) || null;\n\
+        this.showRowCard({ kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
+                           icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
+                           aside, asideCls, asideTitle }, ev);\n\
       },\n\
       hoverSessionCard(row, cls, ev){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
         const el = ev?.currentTarget;\n\
-        this.cancelRowCardClose();\n\
-        const key = 'session:' + row.id + ':' + cls;\n\
-        if (this.rowCard?.key === key) return;\n\
-\n\
-\n\
- \n\
- \n\
-        this._fcOpenT = setTimeout(() => {\n\
-          if (this.rowCard?.key !== key) this.openSessionCard(row, cls, el);\n\
-        }, shell.HOVER_OPEN_MS);\n\
+        this.hoverCard('session:' + row.id + ':' + cls, () => this.openSessionCard(row, cls, el));\n\
       },\n\
  \n\
 \n\
@@ -23244,15 +22607,18 @@ ${opts.nested ? '' : `\n\
       },\n\
       _fcOpenT: null, _fcCloseT: null,\n\
       hoverRowCard(row, cls, ev){\n\
+        const el = ev?.currentTarget;\n\
+        this.hoverCard(this.branchCardKey(row, cls), () => this.openRowCard(row, cls, el));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      hoverCard(key, open){\n\
         const shell = window.__app;\n\
         if (!shell?.finePointer) return;\n\
-        const el = ev?.currentTarget;\n\
         this.cancelRowCardClose();\n\
-        const key = this.branchCardKey(row, cls);\n\
         if (this.rowCard?.key === key) return;\n\
-        this._fcOpenT = setTimeout(() => {\n\
-          if (this.rowCard?.key !== key) this.openRowCard(row, cls, el);\n\
-        }, shell.HOVER_OPEN_MS);\n\
+        this._fcOpenT = setTimeout(() => { if (this.rowCard?.key !== key) open(); }, shell.HOVER_OPEN_MS);\n\
       },\n\
       hoverLeaveRowCard(){\n\
         const shell = window.__app;\n\
@@ -23271,9 +22637,9 @@ ${opts.nested ? '' : `\n\
       BRANCH_TIP_NEAR: '[data-branch-tip], [data-branch-line], [x-ref=\"rowCardBox\"], '\n\
                      + '[data-branch-menu], [data-at-open=\"repo-menu-open\"]',\n\
       async wireBranchTip(){\n\
-        if (this._branchTipWired) return;\n\
+        const P = await panelTip();\n\
+        if (!P || !this.$refs.branchTip || this._branchTipWired) return P;\n\
         this._branchTipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
  \n\
         this.$watch('detail', (v) => { if (v) this.closeBranchTip(); });\n\
 \n\
@@ -23284,9 +22650,9 @@ ${opts.nested ? '' : `\n\
           if (this.branchTip && !ev.target?.closest?.(this.BRANCH_TIP_NEAR)) this.closeBranchTip();\n\
         }, true);\n\
         window.addEventListener('resize', () => { if (this.branchTip) this.closeBranchTip(); });\n\
-        if (!window.PanelTip || !this.$refs.branchTip) return;\n\
-        window.PanelTip.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
+        P.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
           except: [this.BRANCH_TIP_NEAR], stale: false, label: 'branch panel' });\n\
+        return P;\n\
       },\n\
  \n\
 \n\
@@ -23298,7 +22664,6 @@ ${opts.nested ? '' : `\n\
       showBranchTip(row, siblings, el, pinned, kind = 'tile'){\n\
         const key = kind + ':' + row.repo + '/' + row.name;\n\
         branchTipEl = el;\n\
-        this.branchTipClose = window.PanelTip ? window.PanelTip.closeHTML(pinned) : '';\n\
         this.branchTip = { key, kind, row, siblings, pinned, ...this._branchTipAt(null, kind),\n\
                            guide: { state: 'loading', html: '' } };\n\
         this.$nextTick(() => this.fitBranchTip());\n\
@@ -23308,8 +22673,8 @@ ${opts.nested ? '' : `\n\
       _branchTipAt(t, kind = this.branchTip?.kind || 'tile'){\n\
         const o = { width: this.REPLY_CARD_W, gutter: 8, edge: 10, gap: 4 };\n\
         if (kind === 'guide') o.shift = -12; else if (window.__app?.finePointer) o.align = 'end';\n\
-        const p = window.PanelTip ? window.PanelTip.place(branchTipEl, t, o) : null;\n\
-        return p ? { w: p.width, x: p.left, y: p.top, mh: p.maxHeight } : { w: 0, x: -9999, y: -9999, mh: 0 };\n\
+        const p = window.PanelTip.place(branchTipEl, t, o);\n\
+        return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight };\n\
       },\n\
       fitBranchTip(){\n\
         if (!this.branchTip || !branchTipEl?.isConnected) return;\n\
@@ -23317,7 +22682,7 @@ ${opts.nested ? '' : `\n\
       },\n\
       async toggleBranchTip(row, siblings, el, kind = 'tile'){\n\
         clearTimeout(this._branchTipT);\n\
-        await this.wireBranchTip();\n\
+        if (!await this.wireBranchTip()) return;\n\
         if (this.branchTip?.pinned && branchTipEl === el) return this.closeBranchTip();\n\
         this.showBranchTip(row, siblings, el, true, kind);\n\
       },\n\
@@ -23327,8 +22692,8 @@ ${opts.nested ? '' : `\n\
         clearTimeout(this._branchTipT);\n\
         if (this.branchTip && branchTipEl === el) return;\n\
         this._branchTipT = setTimeout(async () => {\n\
-          await this.wireBranchTip();\n\
-          if (!this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
+          const wired = await this.wireBranchTip();\n\
+          if (wired && !this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
         }, shell.HOVER_OPEN_MS);\n\
       },\n\
 \n\
@@ -23371,7 +22736,7 @@ ${opts.nested ? '' : `\n\
           const out = window.GuideRender.render(md, { knownRefs: [row.name, row.def || 'main', 'main'],\n\
                                                       preferRef: row.name });\n\
           set({ state: 'ready', html: this.linksAway(out.html) });\n\
-        } catch (e) { set({ state: 'failed', html: '', err: e?.message || String(e) }); }\n\
+        } catch (e) { set({ state: 'failed', html: '', err: window.GH.why(e) }); }\n\
       },\n\
       guideSection(body){\n\
         const s = String(body || ''), open = '[//]: # (guide)', shut = '[//]: # (/guide)';\n\
@@ -23398,7 +22763,6 @@ ${opts.nested ? '' : `\n\
         if (to && (to.closest?.('[data-branch-tip]') || branchTipEl?.contains(to))) return;\n\
         if (to?.closest?.(this.BRANCH_TIP_NEAR) && !to.closest('[data-branch-line]')) {\n\
           this.branchTip.pinned = true;\n\
-          this.branchTipClose = window.PanelTip ? window.PanelTip.closeHTML(true) : '';\n\
           return;\n\
         }\n\
         this._branchTipT = setTimeout(() => this.closeBranchTip(), window.__app?.HOVER_CLOSE_MS || 220);\n\
@@ -23409,50 +22773,45 @@ ${opts.nested ? '' : `\n\
         branchTipEl = null;\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
-      async loadRowCard(row){\n\
-        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
-        if (this.rowCardRead?.key === key && !this.rowCardRead.error) return;\n\
-        this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
-        try {\n\
-          if (!window.BranchBrief && window.gh?.load) await window.gh.load('kits/branch-brief.js');\n\
-          if (!window.BranchBrief) throw new Error('the branch-brief kit did not load');\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
-          const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
-            { repo: row.repo, branch: row.name, base: row.def || '' });\n\
-          if (this.rowCardRead?.key !== key) return;\n\
-          const files = (compare?.files || []).map(f => ({\n\
+ \n\
+ \n\
+      async readRowCompare(row){\n\
+        if (!window.BranchBrief) await window.gh.load('kits/branch-brief.js');\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
+        const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
+          { repo: row.repo, branch: row.name, base: row.def || '' });\n\
+        this.absorbCompare(row, compare);\n\
+        return {\n\
+          noBase: !!noBase,\n\
+          files: (compare?.files || []).map(f => ({\n\
             path: f.filename, prev: f.previous_filename || '',\n\
             cls: window.BranchStatus.fileClass(f),\n\
             additions: f.additions || 0, deletions: f.deletions || 0,\n\
 \n\
- \n\
 \n\
             patch: f.patch || '',\n\
-          })).sort((a, b) => a.path.localeCompare(b.path));\n\
-          this.rowCardRead = {\n\
-            key, loading: false, error: '', noBase: !!noBase, files,\n\
+          })).sort((a, b) => a.path.localeCompare(b.path)),\n\
+\n\
  \n\
-\n\
-            commits: (compare?.commits || []).map(x => ({\n\
-              sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
-              date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
-            })),\n\
-            mergeBase: compare?.merge_base_commit?.sha || '',\n\
  \n\
-\n\
-\n\
-\n\
-            behindBy: compare?.behind_by ?? null,\n\
-          };\n\
-          this.absorbCompare(row, compare);\n\
-        } catch (e) {\n\
-          if (this.rowCardRead?.key === key)\n\
-            this.rowCardRead = { key, loading: false, error: e?.message || String(e),\n\
-                                  noBase: false, files: [] };\n\
-        }\n\
+ \n\
+          commits: (compare?.commits || []).map(x => ({\n\
+            sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
+            date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
+          })),\n\
+          mergeBase: compare?.merge_base_commit?.sha || '',\n\
+          aheadBy: compare?.ahead_by ?? null, behindBy: compare?.behind_by ?? null,\n\
+        };\n\
+      },\n\
+      async loadRowCard(row){\n\
+        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
+        const land = (read) => { if (this.rowCardRead?.key === key) this.rowCardRead = { key, loading: false, error: '', noBase: false, files: [], ...read }; };\n\
+        if (this.rowCardRead?.key !== key || this.rowCardRead.error)\n\
+          this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
+        try { land(await viewJob(undefined, 'compare of ' + row.name, 'tap', () => this.readRowCompare(row))); }\n\
+        catch (e) { land({ error: 'Could not read the compare: ' + window.GH.why(e) }); }\n\
       },\n\
 \n\
 \n\
@@ -23524,7 +22883,7 @@ ${opts.nested ? '' : `\n\
         const r = this.rowCardMine;\n\
         if (r && !r.loading && r.files?.length && c.cls !== 'missing') {\n\
           const paths = r.files.filter(f => f.cls === c.cls).map(f => f.path);\n\
-          return this.shapeOfPaths(paths);\n\
+          return window.BranchStatus.shapeOf(paths);\n\
         }\n\
         return c.shape || { exts: [], dirs: [] };\n\
       },\n\
@@ -23554,12 +22913,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-          const done = r && !r.loading;\n\
-          const live = !done ? null\n\
-                     : c.cls === 'ahead' ? (r.commits || []).length : r.behindBy;\n\
-          return { count: live ?? c.count, lines: '' };\n\
+          return { count: (c.cls === 'ahead' ? r?.aheadBy : r?.behindBy) ?? c.count, lines: '' };\n\
         }\n\
         if (!r || r.loading || !r.files.length) return { count: c.count, lines: '' };\n\
         const add = list.reduce((n, f) => n + f.additions, 0);\n\
@@ -23606,7 +22960,7 @@ ${opts.nested ? '' : `\n\
       openFileCardBranch(){\n\
         const c = this.rowCard;\n\
         if (!c) return;\n\
-        const row = this.openRows.find(r => r.repo === c.repo && r.name === c.name);\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
         this.closeRowCard();\n\
         if (row) this.openBranchFiles(row, '');\n\
       },\n\
@@ -23614,29 +22968,26 @@ ${opts.nested ? '' : `\n\
       async openCardFileDeck(){\n\
         const c = this.rowCard;\n\
         if (!c) return;\n\
-        const row = this.openRows.find(r => r.repo === c.repo && r.name === c.name);\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
         this.closeRowCard();\n\
         if (row) await this.openBranchFileDeck(row, c.cls);\n\
       },\n\
 \n\
  \n\
-      deckOpeningFor: '',\n\
+ \n\
       async openBranchFileDeck(row, cls){\n\
-        if (this.deckOpeningFor) return;\n\
         const toast = window.Alpine.store('toast');\n\
-        this.deckOpeningFor = row.repo + '/' + row.name;\n\
+        const asked = this._fileDeckFor = this.branchCardKey(row, cls);\n\
+        const noun = { added: 'new files', changed: 'changed files', missing: 'missing files' }[cls] || '';\n\
         try {\n\
-          await this.loadRowCard(row);\n\
-          const read = this.rowCardRead;\n\
-          if (read?.error) throw new Error(read.error);\n\
-          let files = read?.files || [];\n\
-          if (cls && cls !== 'missing') {\n\
-            files = files.filter(f => f.cls === cls);\n\
-          }\n\
+          const read = await this.readRowCompare(row);\n\
+          if (this._fileDeckFor !== asked) return;\n\
+          const missing = new Set(row.missingPaths || []);\n\
+          const files = !cls ? read.files : read.files.filter(f => cls === 'missing' ? missing.has(f.path) : f.cls === cls);\n\
           if (!files.length) {\n\
-            const label = cls === 'added' ? 'new files' : cls === 'changed' ? 'changed files' : 'files';\n\
-            return toast?.('files', 'No ' + label + ' against ' + (row.def || 'the default branch'),\n\
-                           'alert-info', 3000);\n\
+            const base = row.def || 'the default branch';\n\
+            return toast?.('files', read.noBase ? 'No merge base with ' + base + ', so there is no diff to open'\n\
+              : 'No ' + (noun || 'files') + ' against ' + base, 'alert-info', 3000);\n\
           }\n\
  \n\
  \n\
@@ -23654,16 +23005,15 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
           const parent = window.swipeDeck?.top?.() || null;\n\
-          const sub = (cls === 'added' ? 'new files' : cls === 'changed' ? 'changed files' : '')\n\
-            || (parent ? '' : row.name);\n\
+          const sub = noun || (parent ? '' : row.name);\n\
           window.fileDeck.open({\n\
             repo: row.repo, ref: row.name, base, baseName: base,\n\
             files, start: 0, subtitle: sub, parent,\n\
           });\n\
         } catch (e) {\n\
-          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + (e?.message || e),\n\
+          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + window.GH.why(e),\n\
                   'alert-error', 5000);\n\
-        } finally { this.deckOpeningFor = ''; }\n\
+        }\n\
       },\n\
 \n\
  \n\
@@ -23731,31 +23081,18 @@ ${opts.nested ? '' : `\n\
         const rows = this.detail?.rows || [];\n\
         if (!rows.length) return;\n\
 \n\
-\n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
         try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-status.js',\n\
-                           'kits/guide-render.js', 'kits/content-registry.js',\n\
-                           'kits/branch-brief.js', 'kits/cm6-merge.js']) {\n\
+          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'])\n\
             await gh.load(k);\n\
-          }\n\
-        } catch (e) { console.warn('branch deck:', e?.message || e); return; }\n\
-        if (!this.detail) return;\n\
+        } catch (e) {\n\
+          deckFailed(e, 'branch');\n\
+          if (this.detail?.rows === rows) { this.detail = null; this.stampDetail(); }\n\
+          return;\n\
+        }\n\
+        if (this.detail?.rows !== rows) return;\n\
 \n\
  \n\
 \n\
@@ -24061,13 +23398,13 @@ ${opts.nested ? '' : `\n\
         this._bChan.announce(sub);\n\
       },\n\
 \n\
- \n\
 \n\
+ \n\
  \n\
       deckChrome(i){\n\
         const r = (this.detail?.rows || [])[i];\n\
         if (!r) return {};\n\
-        const n = r.pr?.number || 0;\n\
+        const m = SLIDE_META.get(r.repo + '@' + r.name), n = m?.pr || this.rowPR(r)?.number || 0;\n\
         return {\n\
 \n\
 \n\
@@ -24075,7 +23412,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
           title: this.branchShort(r.name),\n\
-          subtitle: [this.repoShort(r.repo), n ? '#' + n : ''].filter(Boolean).join(' · '),\n\
+          subtitle: [this.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
           icon: this.repoIcon(r.repo) || 'ph-git-branch',\n\
           link: n ? { href: this.prUrl(r.repo, n), icon: 'ph-git-pull-request',\n\
                       title: 'Pull request #' + n } : null,\n\
@@ -24089,27 +23426,16 @@ ${opts.nested ? '' : `\n\
         this._deck.setIcon(c.icon);\n\
         this._deck.setLink(c.link);\n\
       },\n\
- \n\
 \n\
  \n\
  \n\
- \n\
-\n\
       onSlideMeta(i, m){\n\
-        if (!this.detail || i !== this.detail.i || !(this._deck || this._strip)) return;\n\
-        const r = this.detail.rows[i];\n\
+        const r = this.detail?.rows[i];\n\
         if (!r || r.repo !== m?.repo || r.name !== m?.branch) return;\n\
- \n\
-\n\
-\n\
- \n\
+        if (m.pr) SLIDE_META.set(r.repo + '@' + r.name, m);\n\
+        if (i !== this.detail.i || !(this._deck || this._strip)) return;\n\
         this.detail.pane = m.pane || '';\n\
-        if (!m.pr || !this._deck) return;\n\
-        this._deck.setSubtitle([this.repoShort(r.repo), '#' + m.pr,\n\
-                                m.prState && m.prState !== 'open' ? m.prState : '']\n\
-          .filter(Boolean).join(' · '));\n\
-        this._deck.setLink({ href: this.prUrl(r.repo, m.pr), icon: 'ph-git-pull-request',\n\
-                             title: 'Pull request #' + m.pr });\n\
+        if (m.pr) this.dressDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -24135,6 +23461,13 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+      escapeStrip(kind){\n\
+        const open = this.tab === kind && (kind === 'branches' ? this.branchStrip : this.sessionStrip);\n\
+        if (open && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
+      },\n\
       closeStrip(kind){\n\
         if (window.history.state?.wtStrip === kind) { window.history.back(); return; }\n\
         if (kind === 'branches') this.closeDetail(); else this.closeSessionDetail();\n\
@@ -24154,28 +23487,14 @@ ${opts.nested ? '' : `\n\
       detailLink(){\n\
         const r = this.detailRow;\n\
         if (!r) return '';\n\
-        const p = new URLSearchParams(location.search);\n\
-        p.set('view', 'branches');\n\
-        p.set('item', r.repo + '@' + r.name); p.delete('detail');\n\
-\n\
-\n\
-\n\
 \n\
  \n\
-        const pane = this.detail?.pane;\n\
-        if (pane === 'files') p.set('pane', 'files'); else p.delete('pane');\n\
-\n\
-\n\
-\n\
-        p.delete('file');\n\
-        return location.origin + location.pathname + '?' + p.toString();\n\
+ \n\
+        return this.viewLink('branches', { item: r.repo + '@' + r.name, pane: this.detail.pane === 'files' ? 'files' : '' });\n\
       },\n\
-      async copyDetailLink(){\n\
+      copyDetailLink(){\n\
         const url = this.detailLink();\n\
-        if (!url) return;\n\
-        const toast = window.Alpine.store('toast');\n\
-        try { await navigator.clipboard.writeText(url); toast?.('link', 'Link to this branch copied', 'alert-success', 2400); }\n\
-        catch { toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800); }\n\
+        return url && this.copyText(url, 'Link to this branch copied');\n\
       },\n\
  \n\
  \n\
@@ -24314,16 +23633,16 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
       async loadNotes(reg){\n\
-        this.noteLoading = true;\n\
-        this.noteErr = '';\n\
         try {\n\
-          if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
+          if (!window.Notes) await window.gh.load('kits/notes.js');\n\
           this.noteItems = await window.Notes.load(reg);\n\
           this.notesRead = true;\n\
         } catch (e) {\n\
-          this.noteItems = [];\n\
-          this.noteErr = 'Load failed: ' + (e?.message || e);\n\
-        } finally { this.noteLoading = false; }\n\
+ \n\
+          this._loaded.notes = false;\n\
+          window.__note?.(e, { where: WHERE, why: 'Rows may show no findings' });\n\
+          return { error: window.GH.why(e) };\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -49969,9 +49288,6 @@ function registerMapReach() {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
     const KIND = {\n\
       skill:  { icon: 'ph-lightning',  label: 'Skill' },\n\
       doc:    { icon: 'ph-book-open',  label: 'Document' },\n\
@@ -49979,6 +49295,25 @@ function registerMapReach() {\n\
       script: { icon: 'ph-file-code',  label: 'Script' },\n\
       agent:  { icon: 'ph-robot',      label: 'Agent' },\n\
     };\n\
+\n\
+ \n\
+\n\
+    const ROUTE_CARD = `<button type=\"button\" :data-reach-route=\"rt.use\" @click=\"pickReach(rt.use)\" :aria-pressed=\"reachUse === rt.use ? 'true' : 'false'\" data-part=\"route\"\n\
+        class=\"relative flex flex-row flex-wrap items-baseline justify-between @3xl:flex-col @3xl:flex-nowrap @3xl:items-stretch gap-x-3 @3xl:gap-y-1 min-w-0 w-full rounded-box border-2 bg-base-100 px-3 py-1.5 @3xl:py-2 text-left text-base cursor-pointer hover:border-primary\"\n\
+        :class=\"reachUse === rt.use ? 'border-primary bg-primary/10' : 'border-base-300'\">\n\
+        <span class=\"font-semibold\" x-text=\"rt.label\"></span>\n\
+        <span class=\"flex flex-wrap gap-x-3 @3xl:gap-y-0.5\" :class=\"rt.takers && 'order-last w-full @3xl:order-none'\"><template x-for=\"k in rt.kinds\" :key=\"k.kind\">\n\
+          <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
+        <span :class=\"!rt.takers && 'hidden @3xl:block text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
+      </button>`;\n\
+    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+        @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
+        class=\"flex items-center gap-2 min-w-0 w-full text-left text-base cursor-pointer hover:text-primary @3xl:hover:text-inherit @3xl:rounded-box @3xl:border @3xl:border-base-300 @3xl:bg-base-100 @3xl:px-3 @3xl:py-1.5 @3xl:hover:border-primary\">\n\
+        <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
+        <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+        <span class=\"truncate font-medium\" x-text=\"r.name\"></span>\n\
+        <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/50\" aria-label=\"Private\" data-title-tip=\"Private\"></i>\n\
+      </button>`;\n\
     const ACCOUNT_OBSERVED = 'environment/account-skills.csv';\n\
 \n\
 \n\
@@ -50025,84 +49360,41 @@ function registerMapReach() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && $nextTick(() => reachMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-base-content/40\"></span>public</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dashed border-base-content/40\"></span>private</span>\n\
-              <span class=\"flex items-center gap-1.5\"><span class=\"inline-block w-4 h-3 rounded border-2 border-dotted border-base-content/30\"></span>unknown</span>`)}\n\
-\n\
+          <section x-show=\"mapTab==='reach'\" x-effect=\"mapTab === 'reach' && reachUse && reachRepos && $nextTick(() => reachMeasure())\">\n\
+            ${mapToolbar('')}\n\
             <div x-show=\"reachLoading && !reachRepos\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
+            <div x-show=\"reachRepos\" class=\"@container\" data-at=\"diagram-map-reach-routes\">\n\
 \n\
-\n\
-\n\
-            <div x-show=\"reachRepos\" class=\"min-w-0 mb-6 overflow-x-auto\" data-pattern=\"figure\" data-at=\"diagram-map-reach-compact\"\n\
-                 x-html=\"reachCompactHtml\" @click=\"reachCompactClick($event)\"></div>\n\
-            <div x-ref=\"reach\" x-show=\"reachRepos\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
-                 x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-5 @3xl:gap-y-0 @3xl:items-center @3xl:grid-cols-[minmax(9rem,auto)_minmax(7rem,1fr)_minmax(13rem,auto)_minmax(3rem,0.7fr)_minmax(12rem,auto)]\">\n\
-\n\
-\n\
-\n\
-              <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\"\n\
-                   x-html=\"reachSvg\" @click=\"$event.target.dataset?.route && reachEdgeClick($event.target.dataset.route)\"\n\
-                   @mouseover=\"reachHot = $event.target.dataset?.route || ''\" @mouseout=\"reachHot = ''\"></svg>\n\
-\n\
-              <div class=\"relative @3xl:col-start-1 justify-self-start\" data-reach-node=\"hub\">\n\
-                <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-2 rounded-box bg-base-100 border-2 hover:border-primary\"\n\
-                          data-reach-hub data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
-                    <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-2 flex flex-row flex-wrap gap-2 @3xl:flex-col @3xl:items-center @3xl:gap-3 @3xl:py-4\">\n\
-                <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">\n\
-                  <button type=\"button\" :data-reach-route=\"rt.use\" data-reach-tip :aria-expanded=\"reachTipIs('route', rt.use)\"\n\
-                          @click=\"toggleReachTip('route', rt.use, $el)\"\n\
-                          @mouseenter=\"reachHot = rt.use; hoverReachTip('route', rt.use, $el)\" @mouseleave=\"reachHot = ''; leaveReachTip()\"\n\
-                          class=\"flex items-baseline gap-2 px-2.5 py-1 rounded-full border bg-base-100 transition-colors\"\n\
-                          :class=\"reachHot === rt.use ? 'border-primary text-primary' : 'border-base-300 text-base-content/70 hover:border-primary hover:text-primary'\">\n\
-                    <span class=\"font-mono text-sm\" x-text=\"rt.use\"></span>\n\
-                    <span class=\"text-base font-semibold tabular-nums\" x-text=\"rt.n\"></span>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-3 rounded-box border border-base-300 bg-base-200/40 p-3 flex flex-col gap-2\" data-reach-set>\n\
-                <template x-for=\"r in reachRepos?.filter(r => !r.hub) || []\" :key=\"r.repo\">\n\
-                  <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left hover:border-primary\"\n\
-                          :data-reach-repo=\"r.repo\" data-reach-tip :class=\"reachVisClass(r)\" :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                          @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
-                    <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :class=\"r.read ? 'text-base-content/70' : 'text-base-content/30'\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg\" :class=\"(r.icon || 'ph-git-branch') + (r.read ? ' text-base-content/70' : ' text-base-content/30')\"></i>\n\
-                    <span class=\"text-base\" :class=\"r.read ? 'font-medium' : 'text-base-content/50'\" x-text=\"r.name\"></span>\n\
-                    <i x-show=\"r.vis === 'private'\" class=\"ph ph-lock-simple text-base-content/40\"></i>\n\
-                  </button>\n\
-                </template>\n\
-                <span x-show=\"reachRepos && !reachRepos.some(r => !r.hub)\" class=\"text-sm text-base-content/40 px-1\">0</span>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-5 flex flex-col gap-2\">\n\
-                <template x-for=\"o in reachOutposts\" :key=\"o.id\">\n\
-                  <button type=\"button\" :data-reach-outpost=\"o.id\" data-reach-tip :aria-expanded=\"reachTipIs('outpost', o.id)\"\n\
-                          @click=\"toggleReachTip('outpost', o.id, $el)\" @mouseenter=\"hoverReachTip('outpost', o.id, $el)\" @mouseleave=\"leaveReachTip()\"\n\
-                          class=\"flex items-center gap-2 px-3 py-1.5 rounded-box border border-dashed border-base-content/25 text-left hover:border-primary hover:text-primary\">\n\
-                    <span x-show=\"outpostMark(o)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/50 [mask:var(--mark)_center/contain_no-repeat]\"\n\
-                          :style=\"markStyle(outpostMark(o))\" aria-hidden=\"true\"></span>\n\
-                    <i x-show=\"!outpostMark(o)\" class=\"ph ph-flag-pennant text-lg text-base-content/50\"></i>\n\
-                    <span class=\"text-base\" x-text=\"o.title\"></span>\n\
-                    <span class=\"font-mono text-sm text-base-content/40 @3xl:hidden\" x-text=\"o.from.split('/')[1]\"></span>\n\
-                  </button>\n\
-                </template>\n\
+              <div class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
+                <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
+                     x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
+                     class=\"relative grid grid-cols-1 gap-3 @3xl:gap-0 @3xl:items-center @3xl:grid-cols-[auto_minmax(2rem,1fr)_minmax(14rem,19rem)_minmax(3rem,2fr)_minmax(12rem,17rem)]\">\n\
+                  <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"reachSvg\"></svg>\n\
+                  <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
+                    <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
+                      <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1 @3xl:py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
+                              data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
+                              @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
+                        <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
+                        <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-3 flex flex-col gap-1.5 @3xl:gap-3\" data-part=\"list\">\n\
+                    <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">${ROUTE_CARD}</template>\n\
+                  </div>\n\
+                  <div class=\"relative @3xl:col-start-5 flex flex-col gap-2 @3xl:gap-4\">\n\
+                    <template x-for=\"g in reachTakes\" :key=\"g.k\">\n\
+                      <div class=\"grid grid-cols-2 gap-x-3 gap-y-0.5 @3xl:grid-cols-1 @3xl:gap-y-1.5\">\n\
+                        <h3 class=\"col-span-full text-base font-semibold\" x-text=\"g.label + ' · ' + g.rows.length\"></h3>\n\
+                        <template x-for=\"r in g.rows\" :key=\"r.repo\">${REPO_BOX}</template>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+                <div class=\"min-w-0 rounded-box border border-primary p-4 scroll-mt-16\" data-part=\"detail\" x-html=\"reachFilesHtml\" @click=\"reachFilesTap($event)\"></div>\n\
               </div>\n\
             </div>\n\
 \n\
@@ -50117,7 +49409,6 @@ function registerMapReach() {\n\
                  @mouseenter=\"clearTimeout(_reachTipT)\" @mouseleave=\"leaveReachTip()\"\n\
                  class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 max-h-[min(70vh,32rem)] overflow-y-auto\"\n\
                  :style=\"reachTip ? 'left:' + reachTip.x + 'px;top:' + reachTip.y + 'px;width:' + reachTip.w + 'px' + (reachTip.maxH ? ';max-height:' + reachTip.maxH + 'px' : '') : ''\">\n\
-              <div x-html=\"reachTipClose\"></div>\n\
               <template x-if=\"reachTipBody\">\n\
                 <div class=\"flex flex-col gap-3\">\n\
 \n\
@@ -50157,55 +49448,10 @@ function registerMapReach() {\n\
                     </div>\n\
                   </template>\n\
 \n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'route'\">\n\
-                    <div class=\"flex flex-col gap-2.5 max-h-72 overflow-y-auto -mx-1 px-1\">\n\
-                      <template x-for=\"g in reachTipBody.groups\" :key=\"g.kind\">\n\
-                        <div class=\"flex flex-col gap-1\">\n\
-                          <div class=\"flex items-center gap-1.5 font-mono text-xs text-base-content/50\">\n\
-                            <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.kind\"></span><span x-text=\"g.rows.length\"></span>\n\
-                          </div>\n\
-                          <div class=\"flex flex-wrap gap-1\">\n\
-                            <template x-for=\"it in g.rows\" :key=\"it.path\">\n\
-                              <button type=\"button\" class=\"px-2 py-0.5 rounded-md bg-base-200/70 hover:bg-primary/10 hover:text-primary\"\n\
-                                      @click=\"openReachRow(it)\" x-text=\"it.title || it.path\"></button>\n\
-                            </template>\n\
-                          </div>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'outpost'\">\n\
-                    <div class=\"flex flex-col gap-2.5\">\n\
-                      <p class=\"text-base text-base-content/80\" x-text=\"reachTipBody.where\"></p>\n\
-                      <div class=\"grid grid-cols-2 gap-1.5\">\n\
-                        <template x-for=\"b in [['declared', 'ph-file-text', reachTipBody.declared], ['observed', 'ph-eye', reachTipBody.observed]]\" :key=\"b[0]\">\n\
-                          <div class=\"rounded-lg border border-base-300 px-2.5 py-1.5 min-w-0\">\n\
-                            <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph\" :class=\"b[1]\"></i><span x-text=\"b[0]\"></span></div>\n\
-                            <div class=\"text-sm break-words\" :class=\"b[2].loc && 'font-mono text-xs mt-0.5'\" x-text=\"b[2].text\"></div>\n\
-                          </div>\n\
-                        </template>\n\
-                        <div class=\"col-span-2 flex justify-center text-base-content/30 -my-1\"><i class=\"ph ph-arrows-in-line-vertical\"></i></div>\n\
-                        <div class=\"col-span-2 rounded-lg border border-base-300 bg-base-200/40 px-2.5 py-1.5\">\n\
-                          <div class=\"flex items-center gap-1 font-mono text-xs text-base-content/50\"><i class=\"ph ph-check-circle\"></i><span>check</span>\n\
-                            <span class=\"ml-auto font-sans\" x-text=\"reachTipBody.cadence\"></span></div>\n\
-                          <div class=\"font-mono text-xs mt-0.5 break-words\" x-text=\"reachTipBody.check\"></div>\n\
-                        </div>\n\
-                        <div x-show=\"reachTipBody.record\" class=\"col-span-2 flex items-start gap-1.5 px-1 text-sm text-base-content/60\">\n\
-                          <i class=\"ph ph-notebook mt-0.5\"></i><span class=\"font-mono text-xs break-words\" x-text=\"reachTipBody.record\"></span>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
-            <div x-show=\"reachErr\" class=\"mt-4 text-base text-error font-mono\" x-text=\"reachErr\"></div>\n\
+            <div x-show=\"reachErr || setErr || outpostsErr\" class=\"mt-4 text-base text-error font-mono\" x-text=\"[reachErr, setErr, outpostsErr].filter(Boolean).join(' ')\"></div>\n\
           </section>\n\
 \n\
           <section x-show=\"mapTab==='distribution'\">\n\
@@ -50388,9 +49634,9 @@ function registerMapReach() {\n\
       setUse: '',\n\
       setKind: '',\n\
       reachRepos: null, reachLoading: false, reachErr: '',\n\
-      reachPaths: [], reachHot: '',\n\
-      reachPick: null,\n\
-      reachTip: null, reachTipClose: '', _reachTipT: null, _reachTipWired: false,\n\
+      reachPaths: [],\n\
+      reachUse: 'plugin',\n\
+      reachTip: null, _reachTipT: null, _reachTipWired: false,\n\
       setHit(it){\n\
         if (this.setUse && it.use !== this.setUse) return false;\n\
         if (this.setKind && it.kind !== this.setKind) return false;\n\
@@ -50431,22 +49677,60 @@ function registerMapReach() {\n\
       },\n\
 \n\
  \n\
+\n\
  \n\
- \n\
+\n\
       get reachRoutes(){\n\
-        const n = {};\n\
-        for (const it of this.manifest?.items || []) if (it.use) n[it.use] = (n[it.use] || 0) + 1;\n\
-        return Object.entries(n).map(([use, c]) => ({ use, n: c })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+        const by = {};\n\
+        for (const it of this.manifest?.items || []) if (it.use) (by[it.use] ||= []).push(it);\n\
+        const took = (this.reachRepos || []).filter(r => this.reachTook(r)).length;\n\
+        return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
+          label: this.setRouteDefs.find(d => d.key === use)?.label || use,\n\
+          takers: use === 'plugin' ? took : 0,\n\
+          kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
+        })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
+      },\n\
+      reachKinds(rows){\n\
+        const by = {};\n\
+        for (const it of rows) (by[it.kind] ||= { kind: this.kindLabel(it).toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
+        return Object.values(by).sort((a, b) => b.rows.length - a.rows.length);\n\
+      },\n\
+      reachTook(r){ return !r.hub && !!(r.align?.plugins || []).length; },\n\
+      get reachTakes(){\n\
+        const set = (this.reachRepos || []).filter(r => !r.hub);\n\
+        return [\n\
+          { k: 'yes', label: 'Plugin enabled', rows: set.filter(r => this.reachTook(r)) },\n\
+          { k: 'no', label: 'Plugin not enabled', rows: set.filter(r => r.align && !this.reachTook(r)) },\n\
+          { k: 'none', label: 'No record', rows: set.filter(r => !r.align) },\n\
+        ].filter(g => g.rows.length);\n\
+      },\n\
+\n\
+\n\
+      pickReach(use){\n\
+        this.reachUse = use;\n\
+        this.$nextTick(() => {\n\
+          const d = [...this.$root.querySelectorAll('[data-at=\"diagram-map-reach-routes\"] [data-part=\"detail\"]')].find(e => e.offsetWidth);\n\
+          if (d && d.getBoundingClientRect().top > innerHeight * 0.8) d.scrollIntoView({ behavior: 'smooth', block: 'start' });\n\
+        });\n\
+      },\n\
+      get reachFilesHtml(){\n\
+        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.setRouteDefs.find(d => d.key === this.reachUse);\n\
+        if (!rt) return '';\n\
+        return `<div class=\"flex flex-col gap-4 text-base\"><div class=\"flex items-start gap-3\"><div class=\"grow min-w-0\"><h3 class=\"text-xl font-semibold\">${esc(rt.label)}</h3><p>${esc(def?.gloss || '')}</p></div>`\n\
+          + `<button type=\"button\" class=\"btn btn-sm shrink-0\" data-reach-dist>Open in Distribution</button></div>`\n\
+          + rt.kinds.map(g => `<div class=\"flex flex-col gap-1.5\"><div class=\"flex items-center gap-1.5 font-semibold\"><i class=\"ph text-lg ${g.icon}\" aria-hidden=\"true\"></i>${esc(g.text)}</div>`\n\
+            + `<div class=\"flex flex-wrap gap-1.5\">${g.rows.map(it => `<button type=\"button\" class=\"btn btn-sm btn-soft font-normal text-base h-auto py-0.5\" data-reach-file=\"${esc(it.path)}\">${esc(it.title || it.path)}</button>`).join('')}</div></div>`).join('') + '</div>';\n\
+      },\n\
+      reachFilesTap(e){\n\
+        if (e.target.closest('[data-reach-dist]')) return this.openRoute(this.reachUse);\n\
+        const f = e.target.closest('[data-reach-file]');\n\
+        const it = f && (this.manifest?.items || []).find(x => x.use === this.reachUse && x.path === f.dataset.reachFile);\n\
+        if (it) this.openReachRow(it);\n\
       },\n\
  \n\
       get reachOutposts(){\n\
         return (this.outpostsReg?.outposts || []).map(o => ({\n\
           id: o.id, title: o.title, from: String(o.declared || '').split(':')[0], declared: o.declared }));\n\
-      },\n\
-      reachVisClass(r){\n\
-        return r.vis === 'public' ? 'border-base-content/40'\n\
-          : r.vis === 'private' ? 'border-dashed border-base-content/40'\n\
-          : 'border-dotted border-base-content/25';\n\
       },\n\
       openRoute(use){\n\
         this.setUse = use;\n\
@@ -50461,16 +49745,17 @@ function registerMapReach() {\n\
 \n\
       async loadReach(){\n\
         if (!this.manifest) this.loadManifest();\n\
-        if (this.reachRepos || this.reachLoading) return;\n\
+\n\
+        if ((this.reachRepos && !this.reachErr) || this.reachLoading) return;\n\
         this.reachLoading = true;\n\
-        this.reachErr = '';\n\
+        const lost = [];\n\
         const token = window.TOKEN, hubRepo = this.hub();\n\
         const configs = new Map(), aligns = new Map();\n\
         try {\n\
           try {\n\
             const hub = new window.GH({ token, repo: hubRepo, ref: useRef() });\n\
             configs.set(hubRepo, JSON.parse((await hub.get('.web-tools.json')).text));\n\
-          } catch (e) { configs.set(hubRepo, null); this.reachErr = 'Hub declaration unavailable: ' + (e?.message || e); }\n\
+          } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + (e?.message || e)); }\n\
           if (this.hasToken()) {\n\
             try {\n\
               const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
@@ -50481,21 +49766,19 @@ function registerMapReach() {\n\
                   configs.set(repo, entry.config);\n\
                   if (entry.align) aligns.set(repo, entry.align);\n\
                 }\n\
-            } catch (e) { this.reachErr = 'Estate declarations unavailable: ' + (e?.message || e); }\n\
+            } catch (e) { lost.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
           }\n\
           const repos = [...configs].map(([repo, c]) => ({\n\
             repo, name: repo.split('/')[1], hub: repo === hubRepo, read: !!c,\n\
             icon: /^ph-/.test(c?.icon || '') ? c.icon : '', order: c?.order ?? 999, vis: 'unknown',\n\
             conf: c || null, align: aligns.get(repo) || null, pushed: '' }));\n\
- \n\
-\n\
           await this.loadOutposts();\n\
-          for (let i = 0; this.outpostsLoading && i < 100; i++) await new Promise(r => setTimeout(r, 50));\n\
           for (const o of this.reachOutposts)\n\
             if (o.from && !repos.some(r => r.repo === o.from))\n\
               repos.push({ repo: o.from, name: o.from.split('/')[1], hub: false, read: false,\n\
                            icon: '', order: 1000, vis: 'unknown', conf: null, align: null, pushed: '' });\n\
           this.reachRepos = repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
+          this.reachErr = lost.join(' ');\n\
 \n\
           this.reachVisibility().catch(() => {});\n\
         } catch (e) {\n\
@@ -50510,10 +49793,10 @@ function registerMapReach() {\n\
       reachTipIs(kind, key){ return !!(this.reachTip && this.reachTip.kind === kind && this.reachTip.key === key); },\n\
       async wireReachTip(){\n\
         if (this._reachTipWired) return;\n\
-        this._reachTipWired = true;\n\
         await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.reachTip) return;\n\
-        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', 'svg path[data-route]', '.sd-overlay'], stale: false });\n\
+        if (this._reachTipWired || !window.PanelTip || !this.$refs.reachTip) return;\n\
+        this._reachTipWired = true;\n\
+        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', '.sd-overlay'], stale: false });\n\
         const gone = () => { if (this.reachTip && !this.reachTip.pinned) this.closeReachTip(); };\n\
         window.addEventListener('scroll', gone, { passive: true });\n\
         window.addEventListener('resize', () => this.reachTip && this.closeReachTip());\n\
@@ -50524,7 +49807,6 @@ function registerMapReach() {\n\
       showReachTip(kind, key, el, pinned, under = false){\n\
         const r = el.getBoundingClientRect();\n\
         const w = Math.min(innerWidth >= 768 ? 440 : 360, innerWidth - 16);\n\
-        this.reachTipClose = window.PanelTip ? window.PanelTip.closeHTML(pinned) : '';\n\
         this.reachTip = { kind, key, pinned, w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6,\n\
                           maxH: under ? Math.max(160, innerHeight - 8 - (r.bottom + 6)) : 0 };\n\
         this.$nextTick(() => {\n\
@@ -50553,160 +49835,11 @@ function registerMapReach() {\n\
       },\n\
       closeReachTip(){ clearTimeout(this._reachTipT); this.reachTip = null; },\n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      get reachCompact(){\n\
-        const repos = this.reachRepos;\n\
-        if (!repos) return null;\n\
-        const T = { tile: 36, gap: 8, col: 18, pad: 4, icon: 28, lane: 6, pill: 28, pillW: 126, rail: 10 };\n\
-        const hub = repos.find(r => r.hub), set = repos.filter(r => !r.hub), routes = this.reachRoutes, outs = this.reachOutposts;\n\
-        const step = T.tile + T.gap, top = T.icon + T.pad;\n\
-        const cols = Math.max(1, Math.ceil(set.length / 6)), rows = Math.max(1, Math.ceil(set.length / cols), outs.length, Math.ceil(routes.length * (T.pill + T.gap) / step));\n\
-        const laneH = top + rows * step - T.gap + T.pad;\n\
-        const xRoute = T.tile + T.col, xSet = xRoute + T.pillW + T.col, setW = T.pad * 2 + cols * step - T.gap;\n\
-        const xOut = xSet + setW + T.col, outW = T.pad * 2 + T.tile, w = xOut + outW;\n\
-        const tiles = [], byKey = new Map();\n\
-        const put = (t) => { tiles.push(t); byKey.set(t.kind + ':' + t.key, t); return t; };\n\
-        const pills = routes.map((rt, i) => ({ ...rt, x: xRoute, y: top + i * (T.pill + T.gap), w: T.pillW, h: T.pill }));\n\
-        const mid = pills.length ? (pills[0].y + pills[pills.length - 1].y + T.pill) / 2 : top + T.tile / 2;\n\
-        if (hub) put({ kind: 'repo', key: hub.repo, row: hub, x: 0, y: Math.round(mid - T.tile / 2), size: T.tile, hub: true });\n\
-        set.forEach((r, i) => put({ kind: 'repo', key: r.repo, row: r, col: i % cols, last: i % cols === cols - 1,\n\
-          x: xSet + T.pad + (i % cols) * step, y: top + Math.floor(i / cols) * step, size: T.tile }));\n\
-        outs.forEach((o, i) => put({ kind: 'outpost', key: o.id, row: o, x: xOut + T.pad, y: top + i * step, size: T.tile }));\n\
-        const lanes = [\n\
-          { key: 'set', label: 'Repositories', icon: 'ph-git-branch', n: set.length, x: xSet, y: 0, w: setW, h: laneH },\n\
-          { key: 'outposts', label: 'Outposts', icon: 'ph-flag-pennant', n: outs.length, x: xOut, y: 0, w: outW, h: laneH },\n\
-        ];\n\
-        const edges = [], H = byKey.get('repo:' + hub?.repo), chan = xSet + setW + T.col / 2;\n\
-        for (const p of pills) {\n\
-          const cy = p.y + p.h / 2, sw = +(1 + Math.sqrt(p.n) * 0.3).toFixed(2);\n\
-          if (H) edges.push({ kind: 'route', route: p.use, w: sw, d: `M${H.x + H.size} ${H.y + H.size / 2}C${p.x - 4} ${H.y + H.size / 2} ${H.x + H.size + 4} ${cy} ${p.x} ${cy}` });\n\
-          edges.push({ kind: 'route', route: p.use, w: sw, d: `M${p.x + p.w} ${cy}H${xSet}` });\n\
-        }\n\
-\n\
-\n\
- \n\
-        for (const o of outs) {\n\
-          const to = byKey.get('outpost:' + o.id), from = byKey.get('repo:' + o.from);\n\
-          if (!to || !from) continue;\n\
-          const ty = to.y + to.size / 2, fx = from.x + from.size / 2, fb = from.y + from.size;\n\
-          const d = from.hub ? `M${fx} ${fb}V${laneH + T.rail / 2}H${chan}V${ty}H${to.x}`\n\
-            : from.last && from.y === to.y ? `M${from.x + from.size} ${ty}H${to.x}`\n\
-            : from.last ? `M${from.x + from.size} ${from.y + from.size / 2}H${chan}V${ty}H${to.x}`\n\
-            : `M${fx} ${fb}V${fb + T.gap / 2}H${chan}V${ty}H${to.x}`;\n\
-          edges.push({ kind: 'outpost', from: o.from, to: o.id, w: 1.5, d });\n\
-        }\n\
-        return { w, h: laneH + (outs.some(o => o.from === hub?.repo) ? T.rail : 0), T, tiles, pills, lanes, edges, byKey };\n\
-      },\n\
-      get reachCompactHtml(){\n\
-        const c = this.reachCompact;\n\
-        if (!c) return '';\n\
-        const pick = this.reachPick, is = (kind, key) => !!pick && pick.kind === kind && pick.key === key;\n\
-        const ic = (name, cls) => `<i class=\"ph ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const mark = (src, cls) => `<span class=\"inline-block size-5 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat] ${cls}\" style=\"--mark:url(&quot;${esc(src)}&quot;)\" aria-hidden=\"true\"></span>`;\n\
-        const takes = r => !r.hub && !!(r.align?.plugins || []).length;\n\
-        const face = t => {\n\
-          if (t.kind === 'outpost') { const m = this.outpostMark(t.row); return m ? mark(m, 'text-base-content/60') : ic('ph-flag-pennant', 'text-xl text-base-content/60'); }\n\
-          const r = t.row, m = r.hub ? '' : this.repoMark(r.repo), tone = r.hub ? 'text-primary' : r.read ? 'text-base-content/70' : 'text-base-content/30';\n\
-          return (m ? mark(m, tone) : ic(r.icon || 'ph-git-branch', 'text-xl ' + tone))\n\
-            + (takes(r) ? `<span class=\"absolute -top-1.5 -right-1.5 inline-flex rounded-full bg-base-100\" data-part=\"plugin\">${ic('ph-plug', 'text-sm text-primary')}</span>` : '');\n\
-        };\n\
-        const name = t => t.kind === 'outpost' ? t.row.title : t.row.name;\n\
-        const edge = t => t.kind === 'outpost' ? 'border border-dashed border-base-content/25' : 'border-2 ' + this.reachVisClass(t.row);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.kind + ':' + t.key)}\" data-part=\"tile\" data-reach-tip aria-pressed=\"${is(t.kind, t.key)}\" aria-label=\"${esc(name(t))}\" data-title-tip=\"${esc(name(t))}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg ${edge(t)} bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${face(t)}</button>`;\n\
-        const pill = p => `<button type=\"button\" data-route-pick=\"${esc(p.use)}\" data-part=\"route\" data-reach-tip aria-pressed=\"${is('route', p.use)}\"`\n\
-          + ` class=\"absolute inline-flex items-baseline justify-between gap-2 px-2.5 rounded-full border border-base-300 bg-base-100 text-base-content/70 cursor-pointer transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:text-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;line-height:${p.h - 2}px\"><span class=\"font-mono text-sm whitespace-nowrap\">${esc(p.use)}</span><span class=\"text-base font-semibold tabular-nums\">${p.n}</span></button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${l.key}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${l.key}\" aria-pressed=\"${is('lane', l.key)}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:0;width:${c.T.tile}px;height:${c.T.icon}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const hot = e => e.kind === 'route' ? is('route', e.route) : is('outpost', e.to) || is('repo', e.from);\n\
-        const path = e => `<path d=\"${e.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"${e.w}\"`\n\
-          + (e.kind === 'route' ? ` data-route=\"${esc(e.route)}\"` : ` data-from=\"${esc(e.from)}\" data-to=\"${esc(e.to)}\" stroke-dasharray=\"2 4\"`)\n\
-          + ` data-kind=\"${e.kind}\" class=\"${hot(e) ? 'text-primary' : e.kind === 'route' ? 'text-base-content/25' : 'text-base-content/50'}\"/>`;\n\
-        const two = (icon, first, second) => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + '</span>';\n\
-        const box = html => `<span class=\"shrink-0 inline-flex items-center h-6\">${html}</span>`;\n\
-        const t = pick && c.byKey.get(pick.kind + ':' + pick.key), rt = pick?.kind === 'route' && c.pills.find(p => p.use === pick.key);\n\
-        const ln = pick?.kind === 'lane' && c.lanes.find(l => l.key === pick.key);\n\
-        const def = rt && this.setRouteDefs.find(d => d.key === rt.use);\n\
-        const short = repo => String(repo || '').split('/')[1] || repo;\n\
-        const repoLine = r => [r.hub ? 'the hub' : '', r.vis, r.read ? '' : 'not read', takes(r) ? 'enables ' + r.align.plugins.join(', ') : ''].filter(Boolean).join(' · ');\n\
-        const caption = rt ? two(box(ic('ph-arrow-right', 'text-xl text-primary')), (def?.label || rt.use) + ' · ' + rt.n, def?.gloss || '')\n\
-          : ln ? two(box(ic(ln.icon, 'text-xl text-primary')), ln.label + ' · ' + ln.n, ln.key === 'set' ? 'A plug marks one that enables a hub plugin.' : 'A line runs from the repository that declares each.')\n\
-          : t && t.kind === 'outpost' ? two(box(face(t)), t.row.title, 'Outpost · declared in ' + short(t.row.from))\n\
-          : t ? two(box(face({ ...t, row: { ...t.row, align: null } })), t.row.name, repoLine(t.row))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile or a route</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-reach-compact\">`\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">` + c.edges.map(path).join('') + '</svg>'\n\
-          + c.pills.map(pill).join('') + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      reachCompactClick(e){\n\
-        const tile = e.target.closest?.('[data-node]'), route = e.target.closest?.('[data-route-pick]'), lane = e.target.closest?.('[data-lane-pick]');\n\
-        if (!tile && !route && !lane) return;\n\
-        const i = tile ? tile.getAttribute('data-node').indexOf(':') : 0;\n\
-        const next = tile ? { kind: tile.getAttribute('data-node').slice(0, i), key: tile.getAttribute('data-node').slice(i + 1) }\n\
-          : route ? { kind: 'route', key: route.getAttribute('data-route-pick') } : { kind: 'lane', key: lane.getAttribute('data-lane-pick') };\n\
-        const same = this.reachPick && this.reachPick.kind === next.kind && this.reachPick.key === next.key;\n\
-        this.reachPick = same ? null : next;\n\
-        this.closeReachTip();\n\
-        if (same || next.kind === 'lane') return;\n\
-        const root = e.currentTarget;\n\
-        this.$nextTick(() => { const at = root.querySelector('[data-part=\"compact-caption\"]'); if (at) this.toggleReachTip(next.kind, next.key, at, true); });\n\
-      },\n\
-      reachEdgeClick(use){\n\
-        const el = this.$refs.reach?.querySelector('[data-reach-route=\"' + String(use).replace(/[^\\w-]/g, '') + '\"]');\n\
-        if (el) this.toggleReachTip('route', use, el);\n\
-      },\n\
-\n\
- \n\
- \n\
       get reachTipBody(){\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
         const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
-\n\
-        const loc = (v) => { const m = String(v || '').match(/^[\\w.-]+\\/([\\w.-]+):(.+)$/);\n\
-          return m ? { loc: true, text: m[1] + ' · ' + m[2].replace(/\\//g, '/\\u200b') } : { loc: false, text: v || '' }; };\n\
-        if (t.kind === 'route') {\n\
-          const rows = items.filter(it => it.use === t.key);\n\
-          const def = this.setRouteDefs.find(d => d.key === t.key);\n\
-          const groups = Object.values(rows.reduce((a, it) => {\n\
-            const k = this.kindLabel(it);\n\
-            (a[k] ||= { kind: k.toLowerCase(), icon: this.kindIcon(it), rows: [] }).rows.push(it);\n\
-            return a;\n\
-          }, {})).sort((a, b) => b.rows.length - a.rows.length);\n\
-          return { kind: 'route', icon: 'ph-arrow-right', title: def?.label || t.key, badge: t.key, groups,\n\
-                   links: [{ label: 'Open in Distribution', icon: 'ph-package', text: 'Distribution', go: () => this.openRoute(t.key) }] };\n\
-        }\n\
-        if (t.kind === 'outpost') {\n\
-          const o = (this.outpostsReg?.outposts || []).find(x => x.id === t.key) || {};\n\
-          return { kind: 'outpost', icon: 'ph-flag-pennant', title: o.title || t.key, badge: '',\n\
-                   where: o.gloss || '', declared: loc(o.declared), observed: loc(o.observed),\n\
-                   check: loc(o.check).text, cadence: o.cadence || '', record: loc(o.record).text,\n\
-                   links: [{ label: 'Open in Outposts', icon: 'ph-flag-pennant', text: 'Outposts', go: () => this.setTab('outposts') }] };\n\
-        }\n\
         const r = (this.reachRepos || []).find(x => x.repo === t.key) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
@@ -50751,8 +49884,6 @@ function registerMapReach() {\n\
           if (r) { n.vis = r.private ? 'private' : 'public'; n.pushed = r.pushed_at || ''; }\n\
         }));\n\
       },\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -50761,61 +49892,23 @@ function registerMapReach() {\n\
         if (!root || this.mapTab !== 'reach' || !root.offsetWidth) return;\n\
         const b = root.getBoundingClientRect();\n\
         const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();\n\
-          return { l: r.left - b.left, r: r.right - b.left, t: r.top - b.top, bt: r.bottom - b.top,\n\
-                   cx: (r.left + r.right) / 2 - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
-        const hub = box(root.querySelector('[data-reach-hub]'));\n\
-        const set = box(root.querySelector('[data-reach-set]'));\n\
-        if (!hub || !set) { this.reachPaths = []; return; }\n\
-        const side = set.l > hub.r + 8;\n\
-        const curve = (x1, y1, x2, y2) => side\n\
-          ? 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' ' + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2\n\
-          : 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + (y1 + y2) / 2 + ' ' + x2 + ' ' + y2;\n\
-        const paths = [];\n\
+          return { l: r.left - b.left, r: r.right - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
+        const hub = box(root.querySelector('[data-reach-hub]')), paths = [];\n\
+        const curve = (a, z) => { const m = (a.r + z.l) / 2; return `M${a.r} ${a.cy}C${m} ${a.cy} ${m} ${z.cy} ${z.l} ${z.cy}`; };\n\
         for (const rt of this.reachRoutes) {\n\
           const lab = box(root.querySelector('[data-reach-route=\"' + rt.use + '\"]'));\n\
-          if (!lab) continue;\n\
+          if (!hub || !lab || lab.l < hub.r) continue;\n\
           const w = 1.5 + Math.sqrt(rt.n) * 0.6;\n\
-          const ty = Math.min(Math.max(lab.cy, set.t + 16), set.bt - 16);\n\
-          paths.push(side\n\
-            ? { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.r, hub.cy, lab.l, lab.cy) }\n\
-            : { key: 'a:' + rt.use, kind: 'route', route: rt.use, w, d: curve(hub.cx, hub.bt, lab.cx, lab.t) });\n\
-\n\
- \n\
-\n\
- \n\
-          const takers = side && rt.use === 'plugin'\n\
-            ? (this.reachRepos || []).filter(r => !r.hub && r.align && (r.align.plugins || []).length) : [];\n\
-          const graded = side && rt.use === 'plugin' && (this.reachRepos || []).some(r => !r.hub && r.align);\n\
-          if (graded) {\n\
-            for (const r of takers) {\n\
-              const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
-              if (to) paths.push({ key: 'b:plugin:' + r.repo, kind: 'route', route: rt.use, w: Math.max(2, w * 0.6),\n\
-                                   d: curve(lab.r, lab.cy, to.l, to.cy) });\n\
-            }\n\
-          } else paths.push(side\n\
-            ? { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.r, lab.cy, set.l, ty) }\n\
-            : { key: 'b:' + rt.use, kind: 'route', route: rt.use, w, d: curve(lab.cx, lab.bt, lab.cx, set.t) });\n\
-        }\n\
-        if (side) for (const o of this.reachOutposts) {\n\
-          const from = box(root.querySelector('[data-reach-repo=\"' + o.from + '\"]'))\n\
-                    || (o.from === this.hub() ? hub : null);\n\
-          const to = box(root.querySelector('[data-reach-outpost=\"' + o.id + '\"]'));\n\
-          if (!from || !to) continue;\n\
-\n\
-\n\
-          const low = Math.max(set.bt, to.cy) + 28;\n\
-          paths.push({ key: 'o:' + o.id, kind: 'outpost', w: 1.5, d: o.from === this.hub()\n\
-            ? 'M' + hub.cx + ' ' + hub.bt + ' C' + hub.cx + ' ' + low + ' ' + (to.l - 90) + ' ' + low + ' ' + to.l + ' ' + to.cy\n\
-            : curve(from.r, from.cy, to.l, to.cy) });\n\
+          paths.push({ route: rt.use, w, d: curve(hub, lab) });\n\
+          if (rt.takers) for (const r of this.reachRepos.filter(x => this.reachTook(x))) {\n\
+            const to = box(root.querySelector('[data-reach-repo=\"' + r.repo + '\"]'));\n\
+            if (to) paths.push({ route: rt.use, w: Math.max(2, w * 0.6), d: curve(lab, to) });\n\
+          }\n\
         }\n\
         this.reachPaths = paths;\n\
       },\n\
       get reachSvg(){\n\
-        return this.reachPaths.map(p => '<path d=\"' + p.d + '\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"' + p.w + '\"'\n\
-          + (p.kind === 'route'\n\
-            ? ' data-route=\"' + String(p.route).replace(/[^\\w-]/g, '') + '\" class=\"cursor-pointer [pointer-events:visibleStroke] '\n\
-              + (this.reachHot === p.route ? 'stroke-current text-primary' : 'stroke-current text-base-content/20') + '\"'\n\
-            : ' stroke-dasharray=\"2 5\" class=\"stroke-current text-base-content/25\"') + '></path>').join('');\n\
+        return this.reachPaths.map(p => `<path d=\"${p.d}\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"${p.w}\" class=\"${p.route === this.reachUse ? 'text-primary' : 'text-base-content/25'}\"/>`).join('');\n\
       },\n\
       kindIcon(it){ return (KIND[it.kind] || KIND.doc).icon; },\n\
       kindLabel(it){ return (KIND[it.kind] || KIND.doc).label; },\n\
@@ -50854,9 +49947,7 @@ function registerMapReach() {\n\
           return this.setTab('skills');\n\
         }\n\
         if (owner.tab === 'agents') {\n\
-          this.agentSet = (this.agentsReg || []).find(a => a.path === it.path)?.team || 'critic';\n\
-          this.agentQ = String(it.path || '').split('/').pop().replace(/\\.md$/, '');\n\
-          return this.setTab('agents');\n\
+          return window.__app?.goMapItem?.('agents', String(it.path || '').split('/').pop().replace(/\\.md$/, ''));\n\
         }\n\
         if (owner.tab === 'docs') return window.__app?.goMapItem?.('docs', it.kind === 'doc' ? it.path : '');\n\
  \n\
@@ -50906,17 +49997,17 @@ function registerMapReach() {\n\
       outpostOwner(o){\n\
         const repo = String(o.declared || '').split(':')[0];\n\
         const p = this.outpostProject(o);\n\
-        if (p) return { name: p.label, img: window.__app?.projectIconSrc?.(repo, p) || '', mark: '',\n\
+        if (p) return { name: p.label, img: window.__app?.projectIconSrc?.(repo, p) || '',\n\
           outpost: !!p.powershellOutpost,\n\
           href: this.workAppUrl({ repo, path: p.path }, 'project', p.powershellOutpost ? 'outpost' : ''),\n\
           tip: 'The ' + p.label + ' project' + (p.powershellOutpost ? ', at its Outpost tab' : '') };\n\
         if (!repo || repo === window.__app?.DEFAULT_REPO) return null;\n\
         const name = repo.split('/').pop();\n\
-        return { name, img: this.repoMark(repo), mark: '', href: this.workAppUrl({ repo }, 'landing'),\n\
+        return { name, img: this.repoMark(repo), href: this.workAppUrl({ repo }, 'landing'),\n\
           tip: 'The ' + name + ' repository' };\n\
       },\n\
       outpostsReg: null,\n\
-      outpostsLoading: false,\n\
+      outpostsLoading: false, _outpostsRead: null,\n\
       outpostsErr: '',\n\
       accountObs: null,\n\
       outpostRead: {},\n\
@@ -50947,9 +50038,9 @@ function registerMapReach() {\n\
         this.setUse = same ? '' : use; this.setKind = same ? '' : kind;\n\
       },\n\
  \n\
- \n\
-      async loadOutposts(){\n\
-        if (this.outpostsReg || this.outpostsLoading) return;\n\
+      loadOutposts(){ return this._outpostsRead ||= this.readOutposts().finally(() => { this._outpostsRead = null; }); },\n\
+      async readOutposts(){\n\
+        if (this.outpostsReg) return;\n\
         this.outpostsLoading = true;\n\
         this.outpostsErr = '';\n\
         try {\n\
@@ -52281,7 +51372,7 @@ if (window.Alpine?.data) registerMapRelations();\n\
 else document.addEventListener('alpine:init', registerMapRelations);\n\
 (window.__mapParts = window.__mapParts || {}).relations = true;\n\
 ",
-  "lib/alpineComponents/map-set.js": " \n\
+  "lib/alpineComponents/map-set.js": "\n\
 \n\
  \n\
 \n\
@@ -52293,8 +51384,7 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 function registerMapSet() {\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
-      useRef, esc, PROPS_VOCAB, mapToolbar, MAP_PANE, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
-      mapQuestionOn, mapQuestionOff,\n\
+      useRef, PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -52303,12 +51393,14 @@ function registerMapSet() {\n\
     const INTENTS_CSV = 'docs/intents.csv';\n\
     const DIRECT_TO_MAIN = 'docs/direct-to-main.csv';\n\
     const CREDENTIALS_CSV = 'docs/credentials.csv';\n\
+    const CAVEAT = key => `<p x-show=\"writersCaveat(${key})\" class=\"flex items-start gap-1.5 text-base font-medium\"><i class=\"ph ph-warning-circle mt-1 shrink-0\"></i><span x-text=\"writersCaveat(${key})\"></span></p>`;\n\
 \n\
+    const MACHINE_LINKS = `<span class=\"ml-auto flex gap-3 text-sm font-normal\"><template x-for=\"t in writersMachineTabs(g.machine)\" :key=\"t.tab\"><a :href=\"'?view=map&tab=' + t.tab\" :data-set-tab=\"t.tab\" @click.prevent=\"goAddr('?view=map&tab=' + t.tab)\" class=\"link link-primary\" x-text=\"t.name\"></a></template></span>`;\n\
+    const ROWS = 'grid grid-cols-1 @3xl:grid-cols-[4rem_4.5rem_4rem_minmax(0,1fr)_7rem_9.5rem_4rem]';\n\
  \n\
-\n\
     const writersCard = `\n\
               <template x-if=\"writersPicked\">\n\
-                <div class=\"rounded-box border border-base-300 p-4 flex flex-col gap-3\">\n\
+                <div class=\"rounded-box border border-primary p-4 flex flex-col gap-3 scroll-mt-28\" data-part=\"detail\">\n\
                   <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                     <h3 class=\"text-lg font-semibold\" x-text=\"writersPicked.name\"></h3>\n\
                     <span class=\"badge badge-sm badge-ghost\" x-text=\"writersVocab('kind', writersPicked.kind, 'label')\"\n\
@@ -52317,22 +51409,22 @@ function registerMapSet() {\n\
                        class=\"sm:ml-auto font-mono text-xs text-base-content/50 hover:text-primary break-all\" x-text=\"writersPicked.defined_in\"></a>\n\
                   </div>\n\
                   <p class=\"text-base\" x-text=\"writersPicked.gloss\"></p>\n\
-                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm\">\n\
+                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base\">\n\
                     <template x-for=\"f in writersFacts(writersPicked)\" :key=\"f.k\">\n\
                       <div class=\"contents\">\n\
-                        <dt class=\"text-base-content/50\" x-text=\"f.k\"></dt>\n\
+                        <dt class=\"text-base-content/60\" x-text=\"f.k\"></dt>\n\
                         <dd :class=\"f.warn && 'text-warning'\">\n\
                           <span x-text=\"f.text\"></span>\n\
                           <template x-for=\"(o, i) in f.writers || []\" :key=\"o.writer\">\n\
-                            <span><button type=\"button\" class=\"link link-hover\" @click=\"writersTap(o.writer)\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
+                            <span><button type=\"button\" class=\"link link-primary cursor-pointer\" @click=\"writersPick = o.writer\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
                           </template>\n\
                           <span x-show=\"f.after\" class=\"text-base-content/60\" x-text=\"f.after\"></span>\n\
                         </dd>\n\
                       </div>\n\
                     </template>\n\
                   </dl>\n\
-                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-sm\">\n\
-                    <div class=\"text-base-content/50 mb-1\">Sets on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
+                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-base\">\n\
+                    <div class=\"text-base-content/60 mb-1\">Changes on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
                     <template x-for=\"d in writersMainPaths(writersPicked)\" :key=\"d.process\">\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap min-w-0\">\n\
                         <span class=\"font-medium\" x-text=\"d.process\"></span>\n\
@@ -52363,14 +51455,8 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='set'\" x-effect=\"writersIntent; mapTab === 'set' && writersReg && propsReg && $nextTick(() => writersMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>starts it, or receives what it sets</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"2 4\"/></svg>one writer starts another</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"7 4\"/></svg>found by polling</span>`)}\n\
-\n\
+          <section x-show=\"mapTab==='set'\">\n\
+            ${mapToolbar('')}\n\
             <div x-show=\"writersLoading && !writersReg\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
@@ -52380,110 +51466,64 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"min-w-0 mb-6 flex flex-col gap-3\" data-pattern=\"figure\" data-at=\"diagram-map-set-machines\"\n\
-                 @click=\"writersCompactClick($event)\">\n\
-              <div class=\"min-w-0 overflow-x-auto\" x-html=\"writersCompactHtml\"></div>\n\
-              <div x-show=\"writersFrom === 'compact'\">${writersCard}</div>\n\
-            </div>\n\
-            <div x-ref=\"writersFit\" class=\"min-w-0\" data-pattern=\"figure\" :class=\"writersStacked && 'flex flex-col'\"\n\
-                 :style=\"writersStacked && writersFitH ? 'height:' + writersFitH + 'px' : ''\">\n\
-            <div x-ref=\"writersBody\" class=\"min-w-0\" data-at=\"diagram-map-set-writers\" :class=\"writersStacked && 'flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4'\">\n\
-            <div x-ref=\"writers\" x-show=\"writersReg\" data-part=\"list\" data-diagram=\"map-set-writers\" @click.capture=\"writersFrom = ''\"\n\
-                 x-init=\"window.ResizeObserver && new ResizeObserver(() => writersMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-6 @3xl:gap-y-0 @3xl:grid-cols-[minmax(8rem,auto)_minmax(4rem,1fr)_minmax(17rem,auto)_minmax(4rem,1fr)_minmax(10rem,auto)]\">\n\
-\n\
-              <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"writersSvg\"></svg>\n\
-\n\
-              <div class=\"relative @3xl:col-start-1 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What starts it</h3>\n\
-                <div class=\"flex flex-row flex-wrap gap-2 @3xl:flex-col\">\n\
-                  <template x-for=\"s in WRITERS_STARTS\" :key=\"s\">\n\
-                    <div class=\"contents\">\n\
-                    <button type=\"button\" :data-set-start=\"s\" @click=\"writersTap('start:' + s)\"\n\
-                            @mouseenter=\"writersHot = 'start:' + s\" @mouseleave=\"writersHot = ''\"\n\
-                            :aria-pressed=\"writersPick === 'start:' + s\" :data-title-tip=\"writersVocab('starts', s, 'gloss')\"\n\
-                            class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                            :class=\"[writersLit('start:' + s) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('start:' + s) && 'opacity-40']\">\n\
-                      <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[s]\"></i>\n\
-                      <span class=\"text-base\" x-text=\"writersVocab('starts', s, 'label')\"></span>\n\
-                    </button>\n\
-                    <p x-show=\"writersCaveat('start:' + s)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('start:' + s)\"></span></p>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-3 flex flex-col gap-3\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What sets, by the machine it runs on</h3>\n\
-                <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
-                  <div class=\"rounded-box border border-base-300 bg-base-200/40 p-2 flex flex-col gap-1.5\" data-part=\"item\">\n\
-                    <div class=\"flex items-center gap-1.5 px-1 text-sm text-base-content/60\" :data-title-tip=\"writersVocab('machine', g.machine, 'gloss')\">\n\
-                      <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>\n\
-                    </div>\n\
-                    <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
-                      <div class=\"contents\">\n\
-                      <button type=\"button\" :data-writer=\"r.writer\" @click=\"writersTap(r.writer)\"\n\
-                              @mouseenter=\"writersHot = r.writer\" @mouseleave=\"writersHot = ''\" :aria-pressed=\"writersPick === r.writer\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersPick === r.writer ? 'border-primary bg-primary/10' : writersLit(r.writer) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim(r.writer) && 'opacity-40']\">\n\
-                        <i class=\"ph text-base text-base-content/50\" :class=\"WRITERS_ICON[r.kind]\"\n\
-                           :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
-                        <span class=\"text-base\" x-text=\"r.name\"></span>\n\
-                        <span x-show=\"r.model\" class=\"badge badge-sm badge-ghost ml-auto\" x-text=\"writersVocab('model', r.model, 'label')\"></span>\n\
-                      </button>\n\
-                      <p x-show=\"writersCaveat(r.writer)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat(r.writer)\"></span></p>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
+            <div x-show=\"writersReg\" class=\"@container/set\"><div class=\"grid grid-cols-1 @5xl/set:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)] gap-x-8 gap-y-4 items-start\">\n\
+            <label class=\"@5xl/set:hidden flex items-center gap-2\" x-show=\"writersIntents.length\">\n\
+              <i class=\"ph ph-question text-xl text-primary\" aria-hidden=\"true\"></i>\n\
+              <select class=\"select w-full min-w-0 flex-1 text-base truncate pr-9\" aria-label=\"How do I\" @change=\"writersWant($event.target.value)\">\n\
+                <option value=\"\" :selected=\"!writersIntent\">How do I…</option>\n\
+                <template x-for=\"i in writersIntents\" :key=\"i.intent\"><option :value=\"i.intent\" :selected=\"writersIntent === i.intent\" x-text=\"writersAsk(i)\"></option></template>\n\
+              </select>\n\
+            </label>\n\
+            <div class=\"min-w-0\" data-at=\"set-writers\">\n\
+            <div class=\"@container min-w-0\" data-part=\"list\">\n\
+              <div class=\"hidden @3xl:grid ${ROWS} sticky top-0 z-10 bg-base-100 border-b border-base-300 py-1.5 items-end text-base\">\n\
+                <span class=\"col-span-3 px-1 text-sm text-base-content/60\">What starts it</span><span class=\"px-2 text-sm text-base-content/60\">What changes a repository, by the machine it runs on</span><span class=\"col-span-3 px-1 text-sm text-base-content/60\">Where its changes go</span>\n\
+                <template x-for=\"k in WRITERS_ENDS\" :key=\"k\">\n\
+                  <button type=\"button\" @click=\"writersTap(k)\" :aria-pressed=\"writersPick === k ? 'true' : 'false'\" :data-title-tip=\"writersEnd(k).gloss\"\n\
+                          class=\"flex flex-col items-center gap-0.5 rounded-lg px-1 py-1 cursor-pointer hover:text-primary\" :class=\"[writersLit(k) && 'bg-primary/10 text-primary', k === 'dest:local' && 'col-start-5']\">\n\
+                    <i class=\"ph text-xl\" :class=\"writersEnd(k).icon\"></i><span x-text=\"writersEnd(k).label\"></span></button>\n\
                 </template>\n\
               </div>\n\
-\n\
-              <div class=\"relative @3xl:col-start-5 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">Where it sets</h3>\n\
-                <div class=\"flex flex-row flex-wrap items-center gap-2 @3xl:flex-col @3xl:items-stretch\">\n\
-                  <template x-for=\"d in WRITERS_DESTS\" :key=\"d\">\n\
-                    <div class=\"contents\">\n\
-                      <button type=\"button\" :data-set-dest=\"d\" @click=\"writersTap('dest:' + d)\"\n\
-                              @mouseenter=\"writersHot = 'dest:' + d\" @mouseleave=\"writersHot = ''\"\n\
-                              :aria-pressed=\"writersPick === 'dest:' + d\" :data-title-tip=\"writersVocab('sets_on', d, 'gloss')\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersLit('dest:' + d) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('dest:' + d) && 'opacity-40']\">\n\
-                        <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[d]\"></i>\n\
-                        <span class=\"text-base\" :class=\"d === 'main' && 'font-mono'\" x-text=\"writersVocab('sets_on', d, 'label')\"></span>\n\
-                      </button>\n\
-                      <span x-show=\"d === 'branch'\" class=\"flex items-center gap-1 px-2 text-xs text-base-content/50\">\n\
-                        <i class=\"ph ph-arrow-down\"></i>merged by a pull request</span>\n\
-                      <p x-show=\"writersCaveat('dest:' + d)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('dest:' + d)\"></span></p>\n\
+              <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
+                <div :class=\"!g.writers.some(r => writersLit(r.writer)) && writersIntent && '@max-3xl:hidden'\">\n\
+                  <h3 class=\"flex items-center gap-2 px-1 pt-4 pb-1 text-base font-semibold border-b border-base-300/70\"><i class=\"ph text-xl text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>${MACHINE_LINKS}</h3>\n\
+                  <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
+                    <div class=\"${ROWS} items-center border-b border-base-300/70 py-2 @3xl:py-1.5 px-1 @3xl:px-0 text-base cursor-pointer hover:bg-base-200/60\" data-part=\"item\" :data-writer-row=\"r.writer\"\n\
+                         @click=\"writersTap(r.writer)\" :class=\"[writersPick === r.writer ? 'bg-primary/10' : '', writersDim(r.writer) && 'opacity-35 @max-3xl:hidden']\">\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(0, 3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <div class=\"min-w-0 @3xl:px-2\">\n\
+                        <button type=\"button\" class=\"flex items-center gap-2 text-left font-medium cursor-pointer\" :aria-pressed=\"writersPick === r.writer ? 'true' : 'false'\" data-part=\"title\">\n\
+                          <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[r.kind]\" :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
+                          <span :class=\"writersPick && writersPick !== r.writer && !writersPick.includes(':') && writersLit(r.writer) && 'text-primary'\" x-text=\"r.name\"></span><span x-show=\"r.model\" class=\"badge badge-ghost\" x-text=\"writersVocab('model', r.model, 'label')\"></span></button>\n\
+                        <div x-show=\"r.started_by_writer.length\" class=\"hidden @3xl:block pl-6.5\" :class=\"writersIntent && writersLit(r.writer) && r.started_by_writer.some(id => writersLit(id)) ? 'text-primary' : 'text-base-content/60'\" x-text=\"writersAfter(r)\"></div>\n\
+                        <div class=\"@3xl:hidden flex flex-wrap items-center gap-x-1.5 pl-6.5 text-base-content/70\">\n\
+                          <span x-text=\"[...r.starts.map(x => writersVocab('starts', x, 'label')), ...r.started_by_writer.map(x => writersName(x))].join(', ')\"></span>\n\
+                          <i class=\"ph ph-arrow-right text-primary\" aria-hidden=\"true\"></i>\n\
+                          <span x-text=\"r.sets_on.map(x => writersEnd('dest:' + x).label).join(', ')\"></span></div>\n\
+                        ${CAVEAT('r.writer')}\n\
+                        <template x-for=\"k in WRITERS_ENDS\" :key=\"k\"><div x-show=\"writersIntent && writersOn(r, k)\">${CAVEAT('k')}</div></template>\n\
+                      </div>\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <template x-if=\"writersPick === r.writer\"><div class=\"@5xl/set:hidden col-span-full pt-2 cursor-auto\" @click.stop>${writersCard}</div></template>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"mt-6\">\n\
-              <p x-show=\"!writersPicked\" class=\"text-sm text-base-content/50\">Pick one to see what starts it, what it starts, and where it sets.</p>\n\
-              <div x-show=\"writersFrom !== 'compact'\">${writersCard}</div>\n\
+              </template>\n\
             </div>\n\
             </div>\n\
-            <div x-show=\"writersReg && writersIntents.length\" class=\"min-w-0\" data-at=\"set-intents\"\n\
-                 :class=\"writersStacked ? 'shrink-0 max-h-[40%] overflow-y-auto overscroll-contain border-t border-base-300 pt-1' : 'mt-8'\">\n\
-              <div class=\"${mapQuestionGrid}\">\n\
+            <div class=\"hidden @5xl/set:flex flex-col gap-6 min-w-0 sticky top-28 max-h-[calc(100dvh-10rem)] overflow-y-auto\" data-set-side>\n\
+              <div x-show=\"writersIntents.length\" class=\"flex flex-col gap-0.5\" data-at=\"set-intents\">\n\
+                <h3 class=\"px-3 pb-1 text-base font-semibold\">How do I…</h3>\n\
                 <template x-for=\"i in writersIntents\" :key=\"i.intent\">\n\
                   <button type=\"button\" @click=\"writersWant(i.intent)\" :data-intent=\"i.intent\" :aria-pressed=\"writersIntent === i.intent\"\n\
-                          class=\"${mapQuestionRow}\" :class=\"writersIntent === i.intent ? '${mapQuestionOn}' : '${mapQuestionOff}'\" x-text=\"i.label\"></button>\n\
+                          class=\"rounded-lg px-3 py-1.5 text-left text-base cursor-pointer\" :class=\"writersIntent === i.intent ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-base-200'\" x-text=\"writersAsk(i)\"></button>\n\
                 </template>\n\
               </div>\n\
+              ${writersCard}\n\
             </div>\n\
-            </div>\n\
+            </div></div>\n\
           </section>\n\
       `,\n\
 \n\
@@ -52499,22 +51539,19 @@ function registerMapSet() {\n\
       writersReg: null,\n\
       writersLoading: false,\n\
       writersErr: '',\n\
-      writersHot: '',\n\
       writersPick: '',\n\
-      writersPaths: [],\n\
       writersIntents: [],\n\
+\n\
+      writersAsk(i){ return i.label.replace(/^How do I /, ''); },\n\
 \n\
 \n\
       writersIntent: (q => q.get('view') === 'map' && q.get('tab') === 'set' && q.get('setintent') || '')(new URLSearchParams(location.search)),\n\
-      writersStacked: false,\n\
-      writersFitH: 0,\n\
+      WRITERS_ENDS: ['start:you', 'start:event', 'start:time', 'dest:local', 'dest:branch', 'dest:main'],\n\
       DIRECT_TO_MAIN,\n\
       writersMain: [],\n\
  \n\
       writersMachines: [],\n\
       writersCredentials: [],\n\
-      WRITERS_STARTS: ['you', 'event', 'time'],\n\
-      WRITERS_DESTS: ['local', 'branch', 'main'],\n\
       WRITERS_ICON: {\n\
         you: 'ph-user', event: 'ph-lightning', time: 'ph-clock',\n\
         local: 'ph-hard-drives', branch: 'ph-git-branch', main: 'ph-git-commit',\n\
@@ -52526,9 +51563,10 @@ function registerMapSet() {\n\
         this.writersErr = '';\n\
         try {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
+\n\
+          const lost = [], maybe = p => gh.get(p).catch(e => { if (e?.status !== 404) { lost.push(p); window.__note?.(e, { where: 'Map: Writers', why: p }); } return null; });\n\
           const [f, dtm, wants, ven, cred] = await Promise.all([gh.get(WRITERS_CSV), gh.get(DIRECT_TO_MAIN),\n\
-                                                                gh.get(INTENTS_CSV).catch(() => null), gh.get(MACHINES_CSV).catch(() => null),\n\
-                                                                gh.get(CREDENTIALS_CSV).catch(() => null)]);\n\
+                                                                maybe(INTENTS_CSV), maybe(MACHINES_CSV), maybe(CREDENTIALS_CSV)]);\n\
           const rows = window.Csv.rows(f.text).map(r => ({\n\
             ...r,\n\
             starts: window.Csv.list(r.starts),\n\
@@ -52552,7 +51590,10 @@ function registerMapSet() {\n\
 \n\
           this.writersIntents = wants ? window.Csv.rows(wants.text).map(r => ({ ...r, steps: window.Csv.list(r.path) })) : [];\n\
           if (wants) window.SourcePeek?.seed(this.peek(INTENTS_CSV), wants.text);\n\
+\n\
+          if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
           this.writersReg = rows;\n\
+          if (lost.length) this.writersErr = 'Could not be read: ' + lost.join(', ');\n\
         } catch (e) {\n\
           this.writersErr = 'Writers load failed: ' + (e?.message || e);\n\
         } finally { this.writersLoading = false; }\n\
@@ -52577,183 +51618,61 @@ function registerMapSet() {\n\
                 { machine: '', icon: 'ph-browser', writers: rows.filter(r => !r.machine) }]\n\
           .filter(g => g.writers.length);\n\
       },\n\
+      writersMachineTabs(key){\n\
+        const m = this.writersMachines.find(v => v.machine === key);\n\
+        return [this.tabLedes?.[key] && { tab: key, name: 'Its own tab' }, m?.runners?.length && { tab: 'scheduled', name: 'Scheduled tasks' }].filter(Boolean);\n\
+      },\n\
       get writersPicked(){ return (this.writersReg || []).find(r => r.writer === this.writersPick) || null; },\n\
-      writersTap(key){ this.writersIntent = ''; this.writersPick = this.writersPick === key ? '' : key; },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      writersFrom: '',\n\
-      writersLane: null,\n\
-      get writersCompact(){\n\
-        const rows = this.writersReg;\n\
-        if (!rows) return null;\n\
-        const T = { tile: 36, gap: 18, pad: 4, icon: 28, top: 10, foot: 6, lane: 6 };\n\
-        const page = rows.some(r => !r.machine);\n\
-        const lanes = [...this.writersMachines.map(v => ({ key: v.machine, label: v.label || v.machine, icon: v.icon || 'ph-desktop', note: v.gloss || '', runners: window.Csv.list(v.runners || '') })),\n\
-          ...(page ? [{ key: '', label: this.writersVocab('machine', '', 'label'), icon: 'ph-browser', note: this.writersVocab('machine', '', 'gloss') }] : [])];\n\
-        const startsOf = id => rows.filter(o => o.started_by_writer.includes(id)).map(o => o.writer);\n\
-        const at = new Map();\n\
-        lanes.forEach((l, li) => {\n\
-          const mine = rows.filter(r => (r.machine || '') === l.key), taken = new Set();\n\
-          const place = (r, c) => { taken.add(c); at.set(r.writer, { li, col: c }); };\n\
-          const free = () => { let c = 0; while (taken.has(c)) c++; return c; };\n\
- \n\
- \n\
-          const rest = [];\n\
-          for (const r of mine) {\n\
-            const c = [...r.started_by_writer, ...startsOf(r.writer)].map(id => at.get(id)).find(p => p && p.li !== li)?.col;\n\
-            if (c != null && !taken.has(c)) place(r, c); else rest.push(r);\n\
-          }\n\
- \n\
-          const leads = r => startsOf(r.writer).some(id => mine.some(m => m.writer === id));\n\
-          for (const r of [...rest.filter(leads), ...rest.filter(r => !leads(r))]) place(r, free());\n\
-          l.n = mine.length;\n\
-        });\n\
-        const cols = Math.max(1, ...[...at.values()].map(p => p.col + 1));\n\
-        const x0 = T.pad + T.icon + T.pad, w = x0 + cols * T.tile + (cols - 1) * T.gap + T.pad, laneH = T.top + T.tile + T.foot;\n\
-        lanes.forEach((l, i) => Object.assign(l, { x: 0, y: i * (laneH + T.lane), w, h: laneH }));\n\
-        const tiles = rows.map(r => { const p = at.get(r.writer), l = lanes[p.li];\n\
-          return { id: r.writer, row: r, li: p.li, col: p.col, x: x0 + p.col * (T.tile + T.gap), y: l.y + T.top, size: T.tile }; });\n\
-        const byId = new Map(tiles.map(t => [t.id, t]));\n\
-        const arrows = [];\n\
-        for (const b of tiles) for (const id of b.row.started_by_writer) {\n\
-          const a = byId.get(id);\n\
-          if (!a) continue;\n\
-          const A = { cx: a.x + T.tile / 2, cy: a.y + T.tile / 2, r: a.x + T.tile, b: a.y + T.tile }, B = { cx: b.x + T.tile / 2, cy: b.y + T.tile / 2, r: b.x + T.tile, b: b.y + T.tile };\n\
-          const s = Math.sign(b.col - a.col), bl = lanes[b.li];\n\
-          let d;\n\
-          if (a.li === b.li) d = Math.abs(b.col - a.col) === 1\n\
-            ? `M${s > 0 ? A.r + 1 : a.x - 1} ${A.cy}H${s > 0 ? b.x - 3 : B.r + 3}`\n\
-            : `M${A.cx + s * 8} ${a.y - 1}V${bl.y + 3}H${B.cx - s * 8}V${b.y - 3}`;\n\
-          else if (a.li < b.li) d = a.col === b.col ? `M${A.cx} ${A.b + 1}V${b.y - 3}` : `M${A.cx} ${A.b + 1}V${bl.y - 3}H${B.cx}V${b.y - 3}`;\n\
-          else d = a.col === b.col ? `M${A.cx} ${a.y - 1}V${B.b + 3}` : `M${A.cx} ${a.y - 1}V${bl.y + bl.h + 3}H${B.cx}V${B.b + 3}`;\n\
-          arrows.push({ from: a.id, to: b.id, style: b.row.polls ? 'poll' : 'starts', d });\n\
-        }\n\
-        return { w, h: lanes.length * (laneH + T.lane) - T.lane, lanes, tiles, arrows, T };\n\
-      },\n\
-      get writersCompactHtml(){\n\
-        const c = this.writersCompact;\n\
-        if (!c) return '';\n\
-        const lane = this.writersLane, sel = lane == null && this.writersFrom === 'compact' ? this.writersPick : '';\n\
-        const ic = (name, cls, fill) => `<i class=\"${fill ? 'ph-fill' : 'ph'} ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const v = (p, x) => this.writersVocab(p, x, 'label');\n\
- \n\
-        const MARKS = { you: ['-top-1.5 -right-1.5', 'text-base-content/70', false], event: ['-top-1.5 -left-1.5', 'text-warning', true], time: ['-bottom-1.5 -right-1.5', 'text-info', true] };\n\
-        const face = (k, cls) => ic(this.WRITERS_ICON[k] || 'ph-circle', cls);\n\
-        const marks = r => r.starts.filter(k => MARKS[k]).map(k => `<span class=\"absolute ${MARKS[k][0]} inline-flex rounded-full bg-base-100\" data-part=\"start\" data-start=\"${k}\">`\n\
-          + ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-sm ' + MARKS[k][1], MARKS[k][2]) + '</span>').join('');\n\
-        const glyphs = r => face(r.kind, 'text-xl text-base-content/80') + marks(r);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.id)}\" data-part=\"tile\" aria-pressed=\"${sel === t.id}\" aria-label=\"${esc(t.row.name)}\" data-title-tip=\"${esc(t.row.name)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg border border-base-300 bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${glyphs(t.row)}</button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${esc(l.key)}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${esc(l.key)}\" aria-pressed=\"${lane === l.key}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:${l.y + c.T.top}px;width:${c.T.icon}px;height:${c.T.tile}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const arrow = a => { const on = sel && (a.from === sel || a.to === sel);\n\
-          return `<path d=\"${a.d}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"${on ? 2 : 1.5}\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"${a.style === 'poll' ? '7 4' : '2 4'}\"`\n\
-            + ` class=\"${on ? 'text-primary' : 'text-base-content/60'}\" marker-end=\"url(#set-machines-arrow)\"/>`; };\n\
-        const two = (icon, first, second, more = '') => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + more + '</span>';\n\
-        const keyPick = String(lane || '').startsWith('key:') ? lane.slice(4).split(':') : null;\n\
-        const r = sel && c.tiles.find(t => t.id === sel)?.row, ln = lane != null && !keyPick && c.lanes.find(l => l.key === lane);\n\
-        const by = r && [...r.starts.map(s => v('starts', s)), ...r.started_by_writer.map(id => this.writersName(id))].join(', ');\n\
-\n\
- \n\
- \n\
-\n\
-        const tabs = ln ? [...(this.tabLedes?.[ln.key] ? [[ln.key, 'Its own tab']] : []), ...(ln.runners?.length ? [['scheduled', 'Scheduled tasks']] : [])] : [];\n\
-        const links = tabs.map(([tab, text]) => `<a href=\"?view=map&tab=${esc(tab)}\" data-set-tab=\"${esc(tab)}\" class=\"link link-primary\">${esc(text)}</a>`).join(' · ');\n\
- \n\
-        const keyIcon = (p, k) => p === 'kind' ? face(k, 'text-xl text-base-content/80') : ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-base ' + MARKS[k][1], MARKS[k][2]);\n\
-        const chip = (p, k) => `<button type=\"button\" data-lane-pick=\"key:${p}:${k}\" aria-pressed=\"${lane === 'key:' + p + ':' + k}\" aria-label=\"${esc(v(p, k))}\" data-title-tip=\"${esc(v(p, k))}\"`\n\
-          + ` class=\"inline-flex items-center justify-center h-8 w-8 rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\">${keyIcon(p, k)}</button>`;\n\
-        const key = `<div class=\"flex items-center gap-1 text-sm text-base-content/60\" data-part=\"key\" style=\"width:${c.w}px\"><span class=\"mr-1\">Key</span>`\n\
-          + ['agent', 'process', 'person'].map(k => chip('kind', k)).join('') + '<span class=\"mx-1 h-5 border-l border-base-300\"></span>' + this.WRITERS_STARTS.map(k => chip('starts', k)).join('') + '</div>';\n\
-        const caption = keyPick ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${keyIcon(...keyPick)}</span>`, (keyPick[0] === 'kind' ? 'A tile\\'s icon: ' : 'A mark at a tile\\'s corner: started by ') + v(...keyPick), this.writersVocab(...keyPick, 'gloss'))\n\
-          : ln ? two(ic(ln.icon, 'shrink-0 text-xl text-primary'), ln.label + (ln.n ? '' : ': no writer runs here'), ln.note, links ? `<span>${links}</span>` : '')\n\
-          : r ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${face(r.kind, 'text-xl text-base-content/80')}</span>`, r.name,\n\
-              (by ? 'Started by ' + by + (r.polls ? ', found by polling' : '') + ' · ' : '') + 'sets on ' + r.sets_on.map(w => v('sets_on', w)).map(x => x.charAt(0).toLowerCase() + x.slice(1)).join(', '))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile for the writer, or a lane\\'s icon for the machine</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-set-machines\">` + key\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">`\n\
-          + '<defs><marker id=\"set-machines-arrow\" viewBox=\"0 0 6 6\" refX=\"3\" refY=\"3\" markerUnits=\"userSpaceOnUse\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0L6 3L0 6z\" fill=\"context-stroke\"/></marker></defs>'\n\
-          + c.arrows.map(arrow).join('') + '</svg>' + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
-      writersCompactClick(e){\n\
-        const tab = e.target.closest?.('[data-set-tab]');\n\
-        if (tab) { e.preventDefault(); this.goAddr('?view=map&tab=' + tab.getAttribute('data-set-tab')); return; }\n\
-        const lane = e.target.closest?.('[data-lane-pick]'), tile = e.target.closest?.('[data-node]');\n\
-        if (lane) { const k = lane.getAttribute('data-lane-pick'); this.writersLane = this.writersLane === k ? null : k; return; }\n\
-        if (!tile) return;\n\
-        this.writersLane = null;\n\
-        const id = tile.getAttribute('data-node'), same = this.writersFrom === 'compact' && this.writersPick === id;\n\
+      writersTap(key){\n\
         this.writersIntent = '';\n\
-        this.writersPick = same ? '' : id;\n\
-        this.writersFrom = same ? '' : 'compact';\n\
+        this.writersPick = this.writersPick === key ? '' : key;\n\
+\n\
+        this.$nextTick(() => this.$root.querySelector('[data-set-side] [data-part=\"detail\"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));\n\
       },\n\
+ \n\
+      writersEnd(key){\n\
+        const [side, v] = key.split(':'), p = side === 'start' ? 'starts' : 'sets_on';\n\
+        const label = this.writersVocab(p, v, 'label').replace(/^An? /, '');\n\
+        return { icon: this.WRITERS_ICON[v], gloss: this.writersVocab(p, v, 'gloss'), label: v === 'main' ? label : label.charAt(0).toUpperCase() + label.slice(1) };\n\
+      },\n\
+      writersHas(r, key){ const [side, v] = key.split(':'); return (side === 'start' ? r.starts : r.sets_on).includes(v); },\n\
+ \n\
+      writersOn(r, key){\n\
+        const w = this.writersWanted;\n\
+        if (w) { const i = w.steps.indexOf(r.writer); return i >= 0 && (w.steps[i - 1] === key || w.steps[i + 1] === key); }\n\
+        return this.writersHas(r, key) && (this.writersPick === r.writer || this.writersPick === key);\n\
+      },\n\
+      writersAfter(r){ return 'Started by ' + r.started_by_writer.map(id => this.writersName(id)).join(', ') + (r.polls ? ', found by polling' : ''); },\n\
  \n\
  \n\
 \n\
       writersWant(id){\n\
         this.writersPick = '';\n\
         this.writersIntent = this.writersIntent === id ? '' : id;\n\
-        if (this.writersStacked && this.writersIntent) this.$nextTick(() => this.writersShowPath());\n\
       },\n\
 \n\
  \n\
       syncSetAddress(){\n\
         if (this.mapTab === 'set') window.__app?.setMapCtx?.({ setintent: this.writersIntent });\n\
       },\n\
-\n\
-      writersFit(){\n\
-        const fit = this.$refs?.writersFit, pane = fit?.closest(MAP_PANE);\n\
-        if (!fit || !pane || !this.writersStacked) { this.writersFitH = 0; return; }\n\
-        const layout = fit.closest('[data-map-layout]');\n\
-        const stack = parseFloat(layout && getComputedStyle(layout).getPropertyValue('--map-stack-h')) || 0;\n\
-        this.writersFitH = Math.max(320, Math.floor(pane.clientHeight - stack - 8));\n\
-      },\n\
- \n\
- \n\
-      writersShowPath(){\n\
-        const fit = this.$refs.writersFit, body = this.$refs.writersBody, w = this.writersWanted;\n\
-        if (!fit || !body || !w) return;\n\
-        fit.scrollIntoView({ block: 'start', behavior: 'smooth' });\n\
-        const first = w.steps.map(k => body.querySelector('[data-writer=\"' + k + '\"]')).find(Boolean);\n\
-        if (first) body.scrollTo({ top: body.scrollTop + first.getBoundingClientRect().top - body.getBoundingClientRect().top - 64, behavior: 'smooth' });\n\
-      },\n\
       get writersWanted(){ return this.writersIntents.find(r => r.intent === this.writersIntent) || null; },\n\
-      writersDim(key){ return !!this.writersWanted && !this.writersHot && !this.writersLit(key); },\n\
+      writersDim(key){ return (!!this.writersWanted || this.writersPick.includes(':')) && !this.writersLit(key); },\n\
 \n\
 \n\
       writersCaveat(key){ const w = this.writersWanted; return w && w.caveat_at === key ? w.caveat : ''; },\n\
  \n\
  \n\
-\n\
+ \n\
       writersLit(key){\n\
-        const want = !this.writersHot && this.writersWanted;\n\
+        const want = this.writersWanted;\n\
         if (want) return want.steps.includes(key);\n\
-        const hot = this.writersHot || this.writersPick;\n\
+        const hot = this.writersPick;\n\
         if (!hot) return false;\n\
         if (hot === key) return true;\n\
-        const ends = (p) => [p.writer, p.end, p.from];\n\
-        return this.writersPaths.some(p => ends(p).includes(hot) && ends(p).includes(key));\n\
+        return (this.writersReg || []).some(r => {\n\
+          const near = [...r.starts.map(s => 'start:' + s), ...r.started_by_writer, ...r.sets_on.map(d => 'dest:' + d)];\n\
+          return (r.writer === hot && near.includes(key)) || (r.writer === key && near.includes(hot));\n\
+        });\n\
       },\n\
       writersName(id){ return (this.writersReg || []).find(r => r.writer === id)?.name || id; },\n\
 \n\
@@ -52770,7 +51689,7 @@ function registerMapSet() {\n\
         if (by.length) facts.push({ k: r.starts.length ? 'Also started by' : 'Started by', text: '', writers: by,\n\
                                     after: r.polls ? '(found by polling)' : '' });\n\
         if (starts.length) facts.push({ k: 'Starts', text: '', writers: starts });\n\
-        facts.push({ k: 'Sets on', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
+        facts.push({ k: 'Changes go to', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
         facts.push({ k: 'How', text: r.mode.map(m => v('mode', m)).join(', ') });\n\
  \n\
 \n\
@@ -52790,62 +51709,6 @@ function registerMapSet() {\n\
         const a = window.RepoAddress.parse(r.defined_in);\n\
         return a?.ref ? window.RepoAddress.github.blob(a.repo, a.ref, a.path)\n\
           : window.RepoAddress.github.blob(this.hub(), 'main', r.defined_in);\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      writersMeasure(){\n\
-        const root = this.$refs?.writers;\n\
-        if (!root || this.mapTab !== 'set' || !root.offsetWidth || !this.writersReg) return;\n\
-        const b = root.getBoundingClientRect();\n\
-        const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();\n\
-          return { l: r.left - b.left, r: r.right - b.left, cy: (r.top + r.bottom) / 2 - b.top }; };\n\
-        const q = (attr, v) => box(root.querySelector('[' + attr + '=\"' + v + '\"]'));\n\
-        const aWriter = box(root.querySelector('[data-writer]'));\n\
-        const aStart = box(root.querySelector('[data-set-start]'));\n\
-        this.writersStacked = !!(aWriter && aStart && aWriter.l < aStart.r + 8);\n\
-        this.writersFit();\n\
-        if (!aWriter || !aStart || this.writersStacked) { this.writersPaths = []; return; }\n\
-        const curve = (x1, y1, x2, y2) => 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' '\n\
-          + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2;\n\
-        const paths = [];\n\
-        for (const r of this.writersReg) {\n\
-          const at = q('data-writer', r.writer);\n\
-          if (!at) continue;\n\
-          for (const s of r.starts) {\n\
-            const from = q('data-set-start', s);\n\
-            if (from) paths.push({ writer: r.writer, end: 'start:' + s, style: 'solid', d: curve(from.r, from.cy, at.l, at.cy) });\n\
-          }\n\
-          for (const id of r.started_by_writer) {\n\
-            const from = q('data-writer', id);\n\
-            if (!from) continue;\n\
-            const x = Math.min(from.l, at.l) - Math.min(14 + Math.abs(at.cy - from.cy) * 0.12, aWriter.l - aStart.r - 12);\n\
-            paths.push({ writer: r.writer, from: id, style: r.polls ? 'poll' : 'starts',\n\
-                         d: 'M' + from.l + ' ' + from.cy + ' C' + x + ' ' + from.cy + ' ' + x + ' ' + at.cy + ' ' + at.l + ' ' + at.cy });\n\
-          }\n\
-          for (const w of r.sets_on) {\n\
-            const to = q('data-set-dest', w);\n\
-            if (to) paths.push({ writer: r.writer, end: 'dest:' + w, style: 'solid', d: curve(at.r, at.cy, to.l, to.cy) });\n\
-          }\n\
-        }\n\
-        this.writersPaths = paths;\n\
-      },\n\
-      get writersSvg(){\n\
-        const hot = this.writersHot || this.writersPick;\n\
-        const want = !this.writersHot && this.writersWanted;\n\
-\n\
-        const pairs = want && new Set(want.steps.slice(1).map((step, i) => want.steps[i] + '>' + step));\n\
-        const lit = pairs\n\
-          ? (p) => pairs.has(p.from ? p.from + '>' + p.writer : p.end.startsWith('start:') ? p.end + '>' + p.writer : p.writer + '>' + p.end)\n\
-          : (p) => !!hot && [p.writer, p.end, p.from].includes(hot);\n\
-        const dim = !!(pairs || hot);\n\
-        return [...this.writersPaths].sort((a, b) => lit(a) - lit(b)).map(p => {\n\
-          const on = lit(p);\n\
-          const dash = p.style === 'poll' ? ' stroke-dasharray=\"7 4\"' : p.style === 'starts' ? ' stroke-dasharray=\"2 4\"' : '';\n\
-          return '<path d=\"' + p.d + '\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"' + (on ? 2.5 : 1.5) + '\"' + dash\n\
-            + ' class=\"stroke-current ' + (on ? 'text-primary' : dim ? 'text-base-content/10' : 'text-base-content/25') + '\"></path>';\n\
-        }).join('');\n\
       },\n\
     };\n\
   });\n\
@@ -52868,8 +51731,19 @@ function registerMapShowing() {\n\
   Alpine.data('mapShowing', function () {\n\
     const {\n\
       useRef, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS, SUBJECTS,\n\
-      ROUTES_PASTE, selRef, FAB_SIGNALS,\n\
+      ROUTES_PASTE, selRef, FAB_SIGNALS, mapToolbar, mapChip, mapChipOn, mapChipOff, esc,\n\
     } = window.MapUi;\n\
+    const TABLE = 'grid grid-cols-1 gap-x-6 gap-y-1.5 items-start px-2';\n\
+    const LINKS_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_8.5rem_8.5rem]';\n\
+    const FILES_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,13rem)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const PASTE_GRID = TABLE + ' @4xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,1fr)]';\n\
+    const HEAD = 'hidden @4xl:grid sticky top-0 z-10 bg-base-100 py-2 border-b border-base-300 text-sm text-base-content/60';\n\
+    const ROW = 'border-b border-base-300/70 py-2.5 text-base cursor-pointer hover:bg-base-200/60';\n\
+ \n\
+    const cell = (label, inner) => `<div class=\"min-w-0\"><div class=\"@4xl:hidden text-sm text-base-content/60\">${label}</div>${inner}</div>`;\n\
+    const NAME = 'text-left font-semibold cursor-pointer hover:text-primary';\n\
+    const LINE = 'underline decoration-base-content/30 underline-offset-4';\n\
+    const FORM = 'btn btn-sm btn-soft font-mono font-normal';\n\
 \n\
  \n\
  \n\
@@ -52905,42 +51779,69 @@ function registerMapShowing() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <section x-show=\"mapTab==='showing'\">\n\
             <div x-show=\"routesLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
-            <div x-show=\"showGroups.length\" data-show-root data-pattern=\"linked-swiper\" data-at=\"show-strip\"\n\
-                 x-effect=\"mapTab === 'showing' && showIds && (propsReg, $nextTick(() => showMount($el, 'show')))\">\n\
-              <div data-show-list role=\"listbox\" aria-label=\"Showing\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"g in showGroups\" :key=\"g.key\">\n\
-                  <div role=\"group\" :aria-label=\"g.label\">\n\
-                    <h3 class=\"sticky top-0 z-10 flex items-center gap-2 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\">\n\
-                      <span class=\"min-w-0 flex-1\" x-text=\"g.label\"></span>\n\
-                      <template x-for=\"o in (g.key === 'links' ? showOpens : [])\" :key=\"o.value\">\n\
-                        <i class=\"ph w-6 shrink-0 text-center text-base\" :class=\"o.icon\" :data-title-tip=\"o.label + ': ' + o.gloss\" :aria-label=\"o.label\"></i>\n\
-                      </template>\n\
-                    </h3>\n\
-                    <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                      <div :data-row=\"r.id\" data-part=\"item\" role=\"option\" :tabindex=\"r.id === showSel ? 0 : -1\" :aria-selected=\"String(r.id === showSel)\"\n\
-                           class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
-                        <span x-show=\"r.glyph\" class=\"w-5 shrink-0 text-center\" aria-hidden=\"true\" x-text=\"r.glyph\"></span>\n\
-                        <span class=\"min-w-0 flex-1 truncate text-base\" :class=\"r.mono && 'font-mono'\" x-text=\"r.title\"></span>\n\
-                        <template x-for=\"o in (r.m ? showOpens : [])\" :key=\"o.value\">\n\
-                          <i class=\"ph-bold w-6 shrink-0 text-center\" role=\"img\"\n\
-                             :class=\"opensHas(r.m, o.value) ? 'ph-check text-success' : 'ph-minus text-base-content/40'\"\n\
-                             :aria-label=\"o.label + (opensHas(r.m, o.value) ? ', yes' : ', no')\"></i>\n\
-                        </template>\n\
-                        <span x-show=\"r.aside\" class=\"shrink-0 font-mono text-sm text-base-content/60\" x-text=\"r.aside\"></span>\n\
-                      </div>\n\
+            <template x-if=\"routes\">\n\
+              <div data-at=\"show-strip\">\n\
+                ${mapToolbar('', `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Question\" data-slot=\"frame:selector\">\n\
+                    <template x-for=\"q in showQuestions\" :key=\"q.k\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"showQ === q.k ? 'true' : 'false'\" @click=\"showQ = q.k\"\n\
+                              class=\"${mapChip} text-base\" :class=\"showQ === q.k ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                        <i class=\"ph text-lg\" :class=\"q.icon\"></i><span x-text=\"q.n\"></span></button>\n\
                     </template>\n\
-                  </div>\n\
-                </template>\n\
+                  </div>`)}\n\
+\n\
+                <div x-show=\"showQ === 'send'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${LINKS_GRID} ${HEAD}\"><span>Link</span><span>Use it when</span><span>Shows</span><span>Can't show</span>\n\
+                    <template x-for=\"o in showOpens\" :key=\"o.value\"><span x-text=\"o.label\"></span></template></div>\n\
+                  <template x-for=\"l in showLinks\" :key=\"l.key\">\n\
+                    <div class=\"border-b border-base-300/70 py-2.5 cursor-pointer hover:bg-base-200/60\" :class=\"showAt === 'link:' + l.key && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('link:' + l.key)\">\n\
+                      <div class=\"${LINKS_GRID} text-base\">\n\
+                        <button type=\"button\" class=\"${NAME} flex gap-2\" data-part=\"title\">\n\
+                          <span class=\"w-5 shrink-0 text-center\" x-html=\"showGlyph(l)\"></span><span class=\"${LINE}\" x-text=\"l.label\"></span></button>\n\
+                        ${cell('Use it when', '<span x-text=\"l.use\"></span>')}\n\
+                        ${cell('Shows', '<span x-text=\"l.reaches\"></span>')}\n\
+                        ${cell(\"Can't show\", '<span x-text=\"l.misses\"></span>')}\n\
+                        <template x-for=\"o in showOpens\" :key=\"o.value\">\n\
+                          <span class=\"flex items-center gap-1.5\" x-show=\"l.opens\"><i class=\"ph-bold\" :class=\"opensHas(l, o.value) ? 'ph-check' : 'ph-minus text-base-content/40'\"></i>\n\
+                            <span class=\"@4xl:sr-only\" x-text=\"o.label + (opensHas(l, o.value) ? '' : ': no')\"></span></span>\n\
+                        </template>\n\
+                      </div>\n\
+                      <div x-show=\"l.modes.length\" class=\"@4xl:pl-[13rem] px-2 pt-2\" x-html=\"showFormsHtml(l)\" @click=\"showGo($event)\"></div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'open'\" class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${FILES_GRID} ${HEAD}\"><span>File</span><span>Links that show it</span><span>Opens as</span><span>A note can point at</span></div>\n\
+                  <template x-for=\"k in routes.kinds\" :key=\"k.kind\">\n\
+                    <div class=\"${FILES_GRID} ${ROW}\" :class=\"showAt === 'kind:' + k.kind && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('kind:' + k.kind)\">\n\
+                      <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"k.label\"></span></button>\n\
+                      ${cell('Links that show it', '<span class=\"flex flex-wrap gap-x-4 gap-y-1\"><template x-for=\"l in showBy(k)\" :key=\"l.key\"><span class=\"flex gap-1.5\"><span x-html=\"showGlyph(l)\"></span><span x-text=\"l.label\"></span></span></template></span>')}\n\
+                      <span class=\"min-w-0\" :class=\"!showOpensAs(k) && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">Opens as</span><span x-text=\"showOpensAs(k)\"></span></span>\n\
+                      <span class=\"min-w-0\" :class=\"!k.unit && '@max-4xl:hidden'\"><span class=\"@4xl:hidden text-sm text-base-content/60 block\">A note can point at</span><span x-text=\"k.unit\"></span></span>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-show=\"showQ === 'paste'\"><div class=\"@container\" data-part=\"list\">\n\
+                  <div class=\"${PASTE_GRID} ${HEAD}\"><span>Paste</span><span>Picks up</span><span>Turns into</span></div>\n\
+                  <template x-for=\"g in showPaste\" :key=\"g.label\">\n\
+                    <div>\n\
+                      <h3 x-show=\"g.label\" class=\"px-2 pt-4 pb-1.5 text-base font-semibold border-b border-base-300/70\" x-text=\"g.label\"></h3>\n\
+                      <template x-for=\"p in g.rows\" :key=\"p.surface\">\n\
+                        <div class=\"${PASTE_GRID} ${ROW}\" :class=\"showAt === 'paste:' + p.surface && 'bg-primary/10'\" data-part=\"item\" @click=\"openShow('paste:' + p.surface)\">\n\
+                          <button type=\"button\" class=\"${NAME}\" data-part=\"title\"><span class=\"${LINE}\" x-text=\"p.name\"></span></button>\n\
+                          ${cell('Picks up', '<span x-text=\"p.recognizes\"></span>')}\n\
+                          ${cell('Turns into', '<span x-text=\"p.becomes\"></span>')}\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div></div>\n\
               </div>\n\
-              <div data-show-card data-part=\"detail\"></div>\n\
-            </div>\n\
+            </template>\n\
           </section>\n\
 \n\
 \n\
@@ -52954,7 +51855,7 @@ function registerMapShowing() {\n\
             </div>\n\
             <div x-show=\"routesErr\" class=\"text-base text-error font-mono\" x-text=\"routesErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
-                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el, 'fab')))\">\n\
+                 x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
               <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in fabGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
@@ -52978,7 +51879,8 @@ function registerMapShowing() {\n\
 \n\
       routesLoading: false,\n\
       routesErr: '',\n\
-      showSel: null,\n\
+      showQ: 'send',\n\
+      showAt: '',\n\
       fabSel: null,\n\
       showRaw: {},\n\
       routePeek(r){ return window.SourcePeek?.addr(r.repo, r.ref || selRef(r.repo, r.path), r.path) || null; },\n\
@@ -53045,6 +51947,86 @@ function registerMapShowing() {\n\
           g('paste', 'Paste', (r.paste || []).map(p => ({ id: 'paste:' + p.surface, title: p.surface }))),\n\
           g('kinds', 'Kinds', (r.kinds || []).map(k => ({ id: 'kind:' + k.kind, title: k.label, aside: k.view }))),\n\
         ].filter(x => x.rows.length);\n\
+      },\n\
+      showQuestions: [\n\
+        { k: 'send', n: 'Send a link', icon: 'ph-paper-plane-tilt' },\n\
+        { k: 'open', n: 'Open a file', icon: 'ph-file' },\n\
+        { k: 'paste', n: 'Paste', icon: 'ph-clipboard-text' },\n\
+      ],\n\
+\n\
+ \n\
+\n\
+      get showLinks(){\n\
+        const r = this.routes, modes = r?.modes || [];\n\
+        return (r?.showing?.mechanisms || []).map(m => {\n\
+          const own = modes.find(x => String(m.form).includes('#' + x.param + '='));\n\
+          return { ...m, modes: own ? modes.filter(x => x.carries === own.carries) : [] };\n\
+        });\n\
+      },\n\
+      get showPaste(){\n\
+        const by = new Map();\n\
+        for (const p of this.routes?.paste || []) {\n\
+          const [, head, name] = p.surface.match(/^([^:]+): (.+)$/) || [null, '', p.surface];\n\
+          const label = head || 'A place that reads a paste';\n\
+          if (!by.has(label)) by.set(label, []);\n\
+          by.get(label).push({ ...p, name: this.showCap(name) });\n\
+        }\n\
+        return [...by].map(([label, rows]) => ({ label, rows }));\n\
+      },\n\
+      showGlyph(l){ return this.ICON_WORDS[l.glyph] ? esc(this.ICON_WORDS[l.glyph]) : '<i class=\"ph ph-camera text-lg\"></i>'; },\n\
+      showBy(k){\n\
+        const keys = String(k.shown_by || '').split(';');\n\
+        return (this.routes?.showing?.mechanisms || []).filter(m => keys.includes(m.key));\n\
+      },\n\
+ \n\
+ \n\
+      showOpensAs(k){\n\
+        const path = (this.routes?.routes || []).find(x => x.key === k.route)?.path || '';\n\
+        return [k.view, path !== this.rendererPath && path.split('/').pop()].filter(Boolean).join(', in ');\n\
+      },\n\
+      showGo(e){\n\
+        const b = e.target.closest('[data-show-go]');\n\
+        if (b) { e.stopPropagation(); this.openShow(b.dataset.showGo); return; }\n\
+        const c = e.target.closest('[data-show-copy]');\n\
+        if (c) this.deckCopy(c.dataset.showCopy, 'Copied');\n\
+      },\n\
+      showFormsHtml(l){\n\
+        const go = (id, t) => `<button type=\"button\" class=\"${FORM}\" data-show-go=\"${esc(id)}\">${esc(t)}</button>`;\n\
+        const line = (label, inner) => `<div class=\"flex flex-wrap items-center gap-1.5\"><span class=\"text-sm text-base-content/60 w-24 shrink-0\">${label}</span>${inner}</div>`;\n\
+        const routes = l.modes.some(m => m.param === '<route>') ? this.routes.routes : [];\n\
+        const key = m => (m.form.startsWith('?') ? '?' : '#') + m.param + '=';\n\
+ \n\
+        const same = new Map();\n\
+        for (const m of l.modes) if (m.param !== '<route>') {\n\
+          const v = m.form.slice(key(m).length);\n\
+          same.set(v, [...(same.get(v) || []), m]);\n\
+        }\n\
+        const forms = [...same.values()].map(g => go('mode:' + g[0].param, g.map(key).join(' or ')));\n\
+        return `<div class=\"flex flex-col gap-1.5\">` + line('Address', forms.join('')\n\
+            + (routes.length && this.routes.grammar ? go('mode:<route>', '#<route>=') + go('grammar:form', this.routes.grammar.form) : ''))\n\
+          + (routes.length ? line('Reader pages', routes.map(x => go('route:' + x.key, '#' + x.key + '=')).join('')) : '') + '</div>';\n\
+      },\n\
+\n\
+      async openShow(id){\n\
+        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+        const list = this.showRows;\n\
+        const d = window.swipeDeck.open({\n\
+          count: list.length, start: Math.max(0, list.findIndex(r => r.id === id)), title: 'Showing', icon: 'ph-paper-plane-tilt',\n\
+          innerClass: 'w-full',\n\
+          onSlide: i => {\n\
+            const id = this.showAt = list[i].id, kind = id.split(':')[0];\n\
+            this.showQ = { kind: 'open', paste: 'paste' }[kind] || 'send';\n\
+          },\n\
+          index: i => ({ title: list[i].title, group: list[i].id.split(':')[0] }),\n\
+          render: (i, el) => {\n\
+            el.innerHTML = `<h2 class=\"mb-4 text-xl font-semibold wrap-anywhere\" data-show-deck-title>${esc(list[i].title)}</h2>` + this.showCard(list[i].id);\n\
+            el.onclick = e => {\n\
+              const b = e.target.closest('[data-show-go]');\n\
+              if (b) { e.stopPropagation(); d.deck.go(list.findIndex(r => r.id === b.dataset.showGo), 'instant'); }\n\
+              else this.showGo(e);\n\
+            };\n\
+          },\n\
+        });\n\
       },\n\
       get showRows(){ return this.showGroups.flatMap(g => g.rows); },\n\
       get showIds(){ return this.showRows.map(r => r.id).join(' '); },\n\
@@ -53136,7 +52118,7 @@ function registerMapShowing() {\n\
             + (h.gloss ? '<span class=\"text-base-content/70\">: ' + esc(h.gloss) + '</span>' : '') + '</li>').join('');\n\
           return this.showArticle({ top: marks, fields: [['Shows', esc(m.reaches)], ['Use it when', esc(m.use)], ['Can\\'t show', esc(m.misses)],\n\
             ['Handles', handles ? '<ul class=\"flex list-disc flex-col gap-1 pl-5\">' + handles + '</ul>' : ''],\n\
-            ['Link format', this.showCode(m.form)], ['Full notes', esc(m.narrative)]],\n\
+            ['Link format', this.showCode(m.form)]],\n\
             links: [this.showSrc(SHOWING_MECHANISMS, m.key)] });\n\
         }\n\
         if (kind === 'grammar') {\n\
@@ -53166,12 +52148,12 @@ function registerMapShowing() {\n\
           const k = (r.kinds || []).find(y => y.kind === key);\n\
           if (!k) return '';\n\
           const by = (k.shown_by || '').split(';').filter(Boolean)\n\
-            .map(m => (r.showing?.mechanisms || []).find(x => x.key === m)?.label || m);\n\
+            .map(m => `<button type=\"button\" class=\"link link-primary\" data-show-go=\"link:${esc(m)}\">${esc((r.showing?.mechanisms || []).find(x => x.key === m)?.label || m)}</button>`);\n\
           return this.showArticle({ fields: [['Subject', esc(this.subjectLabel(k.subject))],\n\
             ['Detected by', esc(k.detect + (k.exclusive ? ', ahead of any default mode a host sets' : ''))],\n\
-            ['Opens as', esc(k.view)], ['Route', k.route ? '<code>#' + esc(k.route) + '=</code>' : ''],\n\
+            ['Opens as', esc(k.view)], ['Route', k.route ? `<button type=\"button\" class=\"link link-primary font-mono\" data-show-go=\"route:${esc(k.route)}\">#${esc(k.route)}=</button>` : ''],\n\
             ['Smallest part', esc(this.showCap(k.unit))], ['Part address', this.showCode(k.address)],\n\
-            ['Links that show it', esc(by.join(', '))], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
+            ['Links that show it', by.join(', ')], ['Note target', k.aim ? esc(k.aim_label + ': ' + k.aim_hint) : '']],\n\
             links: [this.showSrc(ROUTES_KINDS, k.kind), k.kit && this.showSrc(k.kit, '', 'ph-puzzle-piece')] });\n\
         }\n\
         return '';\n\
@@ -53187,46 +52169,42 @@ function registerMapShowing() {\n\
           links: [this.showSrc(FAB_SIGNALS, s.key)] });\n\
       },\n\
  \n\
- \n\
-      async showMount(root, which){\n\
-        const fab = which === 'fab', selKey = fab ? 'fabSel' : 'showSel';\n\
-        const rows = () => fab ? this.fabRows : this.showRows;\n\
+      async showMount(root){\n\
+        const rows = () => this.fabRows;\n\
         if (!root || !rows().length) return;\n\
         await new Promise(requestAnimationFrame);\n\
         if (!root.getClientRects().length) return;\n\
-        if (!rows().some(r => r.id === this[selKey])) this[selKey] = rows()[0].id;\n\
+        if (!rows().some(r => r.id === this.fabSel)) this.fabSel = rows()[0].id;\n\
         this.paneFit(root, 320);\n\
         if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         const had = SHOW_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const card = id => fab ? this.fabCard(id) : this.showCard(id);\n\
-        const group = id => (fab ? this.fabGroups : this.showGroups).find(g => g.rows.some(r => r.id === id));\n\
-        const drawn = el => { for (const b of el.querySelectorAll('[data-show-copy]')) b.addEventListener('click', () => this.deckCopy(b.dataset.showCopy, 'Copied')); };\n\
+        if (had) { had.mount(); return; }\n\
+        const group = id => this.fabGroups.find(g => g.rows.some(r => r.id === id));\n\
         const sw = window.linkedSwiper.attach({\n\
           root, list: root.querySelector('[data-show-list]'), detail: root.querySelector('[data-show-card]'),\n\
-          key: 'row', noun: fab ? 'signal' : 'row', dragSplitter: fab ? 'map-fab' : 'map-showing', listMax: fab ? 'max-h-[45dvh]' : 'max-h-[min(30dvh,13rem)]',\n\
-          ids: () => rows().map(r => r.id), sel: () => this[selKey],\n\
+          key: 'row', noun: 'signal', dragSplitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
+          ids: () => rows().map(r => r.id), sel: () => this.fabSel,\n\
           name: id => ({ code: group(id)?.label || '', title: rows().find(r => r.id === id)?.title || '' }),\n\
-          body: id => card(id), drawn,\n\
+          body: id => this.fabCard(id),\n\
           onPick: (id, via) => {\n\
-            this[selKey] = id;\n\
+            this.fabSel = id;\n\
             const d = SHOW_DECK.get(root);\n\
             if (d && via !== 'deck') d.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
           },\n\
           deck: () => {\n\
             const list = rows();\n\
             SHOW_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this[selKey])),\n\
-              title: fab ? 'FAB' : 'Showing', icon: fab ? 'ph-sidebar-simple' : 'ph-paper-plane-tilt',\n\
+              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.fabSel)),\n\
+              title: 'FAB', icon: 'ph-sidebar-simple',\n\
               index: i => ({ title: list[i].title }),\n\
  \n\
-              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + card(list[i].id); drawn(el); },\n\
-              onSlide: i => sw.pick(list[i].id), onClose: () => SHOW_DECK.delete(root),\n\
+              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + this.fabCard(list[i].id); },\n\
+              onSlide: i => sw.pick(list[i].id, 'deck'), onClose: () => SHOW_DECK.delete(root),\n\
             }));\n\
           },\n\
         });\n\
         SHOW_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === (fab ? 'fab' : 'showing')) this.paneFit(root, 320); });\n\
+        window.addEventListener('resize', () => { if (this.mapTab === 'fab') this.paneFit(root, 320); });\n\
       },\n\
 \n\
 \n\
@@ -56847,6 +55825,7 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
   "lib/alpineComponents/map-types.js": "\n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -56855,104 +55834,154 @@ else document.addEventListener('alpine:init', registerMapTools);\n\
 \n\
 function registerMapTypes() {\n\
   Alpine.data('mapTypes', function () {\n\
-    const { useRef, mapToolbar } = window.MapUi;\n\
+    const { useRef, mapToolbar, mapPillStrip, mapChip, mapChipOn, mapChipOff } = window.MapUi;\n\
 \n\
     const KINDS = 'docs/document-kinds.csv', TYPES = 'docs/document-types.csv', VOCAB = 'docs/vocabularies.csv';\n\
 \n\
  \n\
  \n\
     const PLACED = 'data/documents/tree.json';\n\
+ \n\
+\n\
+    const RULES = 'data/documents/paths.csv';\n\
     const ZONE = {\n\
-      garden: { icon: 'ph-plant', box: 'border-emerald-500/30 bg-emerald-500/5', text: 'text-emerald-700' },\n\
-      managed: { icon: 'ph-waves', box: 'border-sky-500/30 bg-sky-500/5', text: 'text-sky-700' },\n\
-      unmanaged: { icon: 'ph-leaf', box: 'border-lime-600/30 bg-lime-500/5', text: 'text-lime-700' },\n\
-      scaffold: { icon: 'ph-hammer', box: 'border-amber-500/30 bg-amber-500/5', text: 'text-amber-700' },\n\
-      beside: { icon: 'ph-books', box: 'border-base-300 bg-base-200/30', text: 'text-base-content/60' },\n\
+      garden: { icon: 'ph-plant', bar: 'bg-emerald-500/5', text: 'text-emerald-700' },\n\
+      managed: { icon: 'ph-waves', bar: 'bg-sky-500/5', text: 'text-sky-700' },\n\
+      unmanaged: { icon: 'ph-leaf', bar: 'bg-lime-500/5', text: 'text-lime-700' },\n\
+      scaffold: { icon: 'ph-hammer', bar: 'bg-amber-500/5', text: 'text-amber-700' },\n\
+      beside: { icon: 'ph-books', bar: 'bg-base-200/30', text: 'text-base-content/60' },\n\
     };\n\
     const MARKS = { generated: 'ph-gear-six', archived: 'ph-archive' };\n\
     const PAGE = 60;\n\
+ \n\
+    const ON = 'bg-primary/15 text-primary';\n\
+ \n\
+    const GRID = 'grid gap-x-0.5 grid-cols-[minmax(0,1fr)_repeat(var(--repos),2rem)_2.5rem] lg:grid-cols-[10rem_minmax(0,1fr)_repeat(var(--repos),3.75rem)_3rem_2.25rem]';\n\
 \n\
     return {\n\
-      init() { this.partOpened('types', this); },\n\
+      init() {\n\
+        this.partOpened('types', this);\n\
+        window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
+      },\n\
 \n\
       tabReads() { return Promise.all([this.loadDocTypes(), this.loadPlaced()]); },\n\
       tokenReads() { return this.loadPlaced(); },\n\
 \n\
       tabSources({ add }) {\n\
         add(TYPES, 'Types'); add(KINDS, 'Kinds'); add(VOCAB, 'Zones');\n\
-        add(this.registry() + ':' + PLACED, 'Documents');\n\
+        if (this.hasToken()) { add(PLACED, 'Documents', 'Requires a token', this.registry()); add(RULES, 'Path rules', 'Requires a token', this.registry()); }\n\
       },\n\
 \n\
       template: `\n\
-          <section x-show=\"mapTab==='types'\">\n\
+          <section x-show=\"mapTab==='types'\" x-effect=\"mapTab === 'types' && docTypes && [placed, dtDeep] && $nextTick(() => dtFit())\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\" x-show=\"placed\">\n\
                     <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
-                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
+                    <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
                   </label>`)}\n\
             <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
-            <div x-show=\"docTypes\" class=\"grid gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start\">\n\
-              <div class=\"flex flex-col gap-3 min-w-0\" data-at=\"document-tree\">\n\
+            <div x-show=\"docTypes\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
+\n\
+\n\
+\n\
+\n\
+              <div :style=\"{ '--repos': dtRepoNames.length || 1 }\" class=\"min-w-0 lg:overflow-y-auto lg:pr-3\" :class=\"(dtDeep || dtQ.trim()) && 'max-lg:hidden'\" data-at=\"document-grid\">\n\
+                <div class=\"${GRID} sticky top-0 z-10 border-b border-base-300 bg-base-100 pb-1 text-xs text-base-content/60\">\n\
+                  <span></span><span class=\"max-lg:hidden\"></span>\n\
+                  <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                    <span class=\"flex flex-col items-center gap-0.5 text-center leading-tight\" :class=\"dtRepo === r && 'text-primary'\" :aria-label=\"r\" :data-title-tip=\"r\">\n\
+                      <span class=\"text-lg leading-none\" x-html=\"dtMark(r)\"></span><span class=\"max-lg:hidden\" x-text=\"r\"></span></span>\n\
+                  </template>\n\
+                  <span class=\"text-right\">all</span>\n\
+                  <span class=\"text-right max-lg:hidden\" data-title-tip=\"Archived\"><i class=\"ph ph-archive text-lg leading-none\" aria-label=\"Archived\"></i></span>\n\
+                </div>\n\
                 <template x-for=\"z in dtTree\" :key=\"z.key\">\n\
-                  <section class=\"rounded-lg border p-2\" :class=\"z.box\" :data-doc-zone=\"z.key\">\n\
-                    <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex items-center gap-2 px-1 text-left text-base font-semibold w-full\"\n\
-                            :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtSel === 'zone:' + z.key && 'underline']\">\n\
-                      <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span>\n\
-                    </button>\n\
+                  <section class=\"pb-3\" :data-doc-zone=\"z.key\">\n\
+                    <div class=\"flex items-baseline gap-3 pt-3 pb-1\">\n\
+                      <button type=\"button\" @click=\"dtPick('zone', z.key)\" :disabled=\"!z.gloss\" class=\"flex shrink-0 items-center gap-2 rounded px-1 text-left text-base font-semibold\"\n\
+                              :class=\"[z.text, z.gloss && 'cursor-pointer hover:text-primary', dtAt === 'zone:' + z.key && '${ON}']\">\n\
+                        <i class=\"ph\" :class=\"z.icon\" aria-hidden=\"true\"></i><span x-text=\"z.title\"></span></button>\n\
+                      <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"z.gloss\"></span>\n\
+                    </div>\n\
                     <template x-for=\"k in z.kinds\" :key=\"z.key + k.kind\">\n\
-                      <div class=\"mt-1 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-2 items-start\" :data-doc-kind=\"k.kind\">\n\
-                        <button type=\"button\" x-show=\"k.kind\" @click=\"dtPick('kind', k.kind)\" class=\"px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
-                                :class=\"dtSel === 'kind:' + k.kind && 'text-primary'\" x-text=\"k.title\"></button>\n\
-                        <div class=\"flex flex-col min-w-0\" :class=\"!k.kind && 'col-span-2'\">\n\
-                          <template x-for=\"t in k.types\" :key=\"t.type\">\n\
-                            <button type=\"button\" @click=\"dtPick('type', t.type)\" :data-doc-type=\"t.type\" :data-at=\"'doc-type-' + t.type\" :aria-pressed=\"dtSel === 'type:' + t.type\"\n\
-                                    class=\"flex items-center gap-2 px-2 py-0.5 rounded text-left text-base cursor-pointer hover:text-primary min-w-0\"\n\
-                                    :class=\"[dtSel === 'type:' + t.type && 'bg-base-100 text-primary', dtQ && !dtHits(t.type).length && 'opacity-40']\">\n\
-                              <span class=\"truncate\" x-text=\"t.title\"></span>\n\
-                              <i x-show=\"t.properties.length\" class=\"ph ph-list-checks text-sm text-base-content/50\" aria-label=\"States its properties\"></i>\n\
-                              <span x-show=\"placed\" class=\"ml-auto shrink-0 tabular-nums text-sm\" x-text=\"dtCount(t.type).toLocaleString()\"></span>\n\
-                            </button>\n\
-                          </template>\n\
+                      <div :data-doc-kind=\"k.kind\">\n\
+                        <div x-show=\"k.kind\" class=\"flex items-baseline gap-3 rounded\" :class=\"z.bar\">\n\
+                          <button type=\"button\" @click=\"dtPick('kind', k.kind)\" class=\"shrink-0 rounded px-1 py-0.5 text-left text-sm font-medium cursor-pointer hover:text-primary\"\n\
+                                  :class=\"dtAt === 'kind:' + k.kind ? '${ON}' : z.text\" x-text=\"k.title\"></button>\n\
+                          <span class=\"min-w-0 truncate text-sm text-base-content/60 max-lg:hidden\" x-text=\"k.gloss\"></span>\n\
                         </div>\n\
+                        <template x-for=\"t in k.types\" :key=\"t.type\">\n\
+                          <div class=\"${GRID} items-center rounded border-b border-base-200\" :class=\"[dtAt && dtTypesOf(dtAt).includes(t.type) && 'bg-base-200', dtQ.trim() && !dtLive(t.type) && !dtOld(t.type) && 'opacity-40']\">\n\
+                            <button type=\"button\" @click=\"dtPick('type', t.type)\" :data-doc-type=\"t.type\" :aria-pressed=\"String(dtAt === 'type:' + t.type)\"\n\
+                                    class=\"min-w-0 px-1 py-1 text-left text-base leading-5 font-medium cursor-pointer hover:text-primary\" :class=\"dtAt === 'type:' + t.type && 'text-primary'\"><span x-text=\"t.title\"></span>\n\
+                              <span x-show=\"dtOld(t.type)\" class=\"whitespace-nowrap text-sm font-normal tabular-nums text-base-content/50 lg:hidden\"><i class=\"ph ph-archive\" aria-label=\"archived\"></i><span x-text=\"dtOld(t.type)\"></span></span></button>\n\
+                            <span class=\"min-w-0 py-1 text-sm leading-5 text-base-content/70 max-lg:hidden\" x-text=\"t.gloss\"></span>\n\
+                            <template x-for=\"r in dtRepoNames\" :key=\"r\">\n\
+                              <button type=\"button\" @click=\"dtPick('type', t.type, r)\" :disabled=\"!dtLive(t.type, r)\" :aria-label=\"t.title + ' in ' + r + ': ' + dtLive(t.type, r)\"\n\
+                                      class=\"min-h-7 self-stretch text-center text-sm tabular-nums enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-primary\"\n\
+                                      :class=\"[dtShade(dtLive(t.type, r)), dtAt === 'type:' + t.type && dtRepo === r && 'ring-2 ring-primary']\" x-text=\"dtLive(t.type, r) || ''\"></button>\n\
+                            </template>\n\
+                            <span class=\"text-right text-sm font-medium tabular-nums\"><span x-text=\"placed ? dtCount(t.type) : ''\"></span><i x-show=\"placed && dtCount(t.type) === ''\" class=\"ph ph-minus text-sm text-base-content/50\" aria-label=\"not counted\" data-title-tip-lead=\"Not counted\" data-title-tip=\"No path rule sorts documents into this type yet\"></i></span>\n\
+                            <span class=\"text-right text-sm tabular-nums text-base-content/50 max-lg:hidden\" x-text=\"dtOld(t.type) || ''\"></span>\n\
+                          </div>\n\
+                        </template>\n\
                       </div>\n\
                     </template>\n\
                   </section>\n\
                 </template>\n\
               </div>\n\
 \n\
-              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 scroll-mt-28 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:pr-2\" data-at=\"document-type\">\n\
+              <div x-ref=\"dtDetail\" x-show=\"dtShown\" class=\"min-w-0 flex flex-col gap-3 lg:overflow-y-auto lg:pr-2\" :class=\"!dtDeep && !dtQ.trim() && 'max-lg:hidden'\" data-at=\"document-type\">\n\
                 <header class=\"flex flex-col gap-1\">\n\
-                  <div class=\"flex flex-wrap items-baseline gap-x-2\">\n\
+                  <div class=\"flex flex-wrap items-center gap-x-2\">\n\
+                    <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square lg:hidden\" x-show=\"dtDeep\" @click=\"dtBack()\" aria-label=\"Back to the types\"><i class=\"ph ph-arrow-left text-lg\"></i></button>\n\
                     <h2 class=\"text-xl font-semibold\" x-text=\"dtShown?.title\"></h2>\n\
                     <span class=\"text-sm text-base-content/50\" x-text=\"dtShown?.place\"></span>\n\
+                    <span x-show=\"placed\" class=\"ml-auto flex items-center gap-3 text-sm tabular-nums text-base-content/60\">\n\
+                      <span data-title-tip=\"Documents\"><i class=\"ph ph-file-text\"></i> <span x-text=\"dtSum.live.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.old\" data-title-tip=\"Archived documents\"><i class=\"ph ph-archive\"></i> <span x-text=\"dtSum.old.toLocaleString()\"></span></span>\n\
+                      <span x-show=\"dtSum.files !== dtSum.live + dtSum.old\" data-title-tip=\"Files in them, which the full reader pages through\"><i class=\"ph ph-files\"></i> <span x-text=\"dtSum.files.toLocaleString()\"></span></span>\n\
+                    </span>\n\
                   </div>\n\
-                  <p class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
+                  <p x-show=\"dtShown?.gloss\" class=\"text-base\" x-text=\"dtShown?.gloss\"></p>\n\
                 </header>\n\
                 <dl x-show=\"dtShown?.near\" class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-base\">\n\
                   <dt><i class=\"ph ph-target text-success\" aria-label=\"Example\"></i></dt><dd x-text=\"dtShown?.near?.example\"></dd>\n\
-                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt><dd x-text=\"dtShown?.near?.near_miss\"></dd>\n\
+                  <dt><i class=\"ph ph-not-equals text-error\" aria-label=\"Near miss\"></i></dt>\n\
+                  <dd><span x-text=\"dtMiss?.text\"></span> <button type=\"button\" x-show=\"dtMiss?.at\" @click=\"dtPick(...dtMiss.at)\" class=\"cursor-pointer whitespace-nowrap font-medium hover:text-primary\"><i class=\"ph ph-arrow-right\" aria-hidden=\"true\"></i> <span x-text=\"dtMiss?.title\"></span></button></dd>\n\
                 </dl>\n\
-                <div x-show=\"dtShown?.type\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                <div x-show=\"dtShown?.type && (dtShown.properties?.length || dtShown.contract || dtShown.check)\" class=\"flex flex-wrap items-center gap-2 text-sm\">\n\
+                  <i x-show=\"dtShown?.properties?.length\" class=\"ph ph-textbox text-base-content/50\" aria-label=\"Properties it states\" data-title-tip=\"Properties it states\"></i>\n\
                   <template x-for=\"p in dtShown?.properties || []\" :key=\"p\"><span class=\"badge badge-outline\" x-text=\"p\"></span></template>\n\
-                  <span x-show=\"dtShown?.asks && !dtShown?.properties?.length\" class=\"badge badge-ghost\">no properties stated</span>\n\
                   <a x-show=\"dtShown?.contract\" :href=\"dtBlob(hub(), dtShown?.contract)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-scroll\"></i> <span x-text=\"dtShown?.contract\"></span></a>\n\
                   <a x-show=\"dtShown?.check\" :href=\"dtBlob(hub(), dtShown?.check)\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover\"><i class=\"ph ph-seal-check\"></i> <span x-text=\"dtShown?.check\"></span></a>\n\
                 </div>\n\
-                <div x-show=\"dtRepos.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
-                  <template x-for=\"r in dtRepos\" :key=\"r[0]\"><span><span x-text=\"r[0]\"></span> <span class=\"tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></span></template>\n\
+                <div x-show=\"dtRepos.length\" class=\"shrink-0 ${mapPillStrip} items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Repository\">\n\
+                  <button type=\"button\" role=\"radio\" :aria-checked=\"String(!dtRepo)\" @click=\"dtRepo = ''; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo ? '${mapChipOff}' : '${mapChipOn}'\">All <span class=\"opacity-60 tabular-nums\" x-text=\"dtRepos.reduce((n, r) => n + r[1], 0).toLocaleString()\"></span></button>\n\
+                  <template x-for=\"r in dtRepos\" :key=\"r[0]\">\n\
+                    <button type=\"button\" role=\"radio\" :aria-checked=\"String(dtRepo === r[0])\" @click=\"dtRepo = dtRepo === r[0] ? '' : r[0]; dtMore = 0\" class=\"${mapChip}\" :class=\"dtRepo === r[0] ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                      <span x-html=\"dtMark(r[0])\" class=\"inline-flex\"></span> <span x-text=\"r[0]\"></span> <span class=\"opacity-60 tabular-nums\" x-text=\"r[1].toLocaleString()\"></span></button>\n\
+                  </template>\n\
                 </div>\n\
                 <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\" data-at=\"type-documents\">\n\
-                  <template x-for=\"d in dtDocs.slice(0, dtLimit)\" :key=\"d.id\">\n\
-                    <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
-                      <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
-                        <span class=\"truncate\" x-text=\"d.repo + '/' + d.path\"></span>\n\
-                        <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
-                        <span x-show=\"d.mark\" class=\"shrink-0\"><i class=\"ph\" :class=\"dtMarks[d.mark]\"></i> <span x-text=\"d.mark\"></span></span>\n\
-                        <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
-                      </button>\n\
-                      <template x-for=\"p in d.said\" :key=\"p.path\">\n\
-                        <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
+                  <template x-for=\"g in dtPage\" :key=\"g.type\">\n\
+                    <section>\n\
+                      <button type=\"button\" x-show=\"dtGroups.length > 1\" @click=\"dtPick('type', g.type)\" data-part=\"group\"\n\
+                              class=\"sticky top-0 z-10 flex w-full cursor-pointer items-center gap-2 bg-base-200 px-2 py-1 text-left text-sm font-semibold text-base-content/70 hover:text-primary\">\n\
+                        <span x-text=\"g.title\"></span><span class=\"tabular-nums font-normal\" x-text=\"g.n.toLocaleString()\"></span></button>\n\
+                      <template x-for=\"d in g.docs\" :key=\"d.id\">\n\
+                        <div data-part=\"item\" class=\"py-1.5 min-w-0\">\n\
+                          <button type=\"button\" @click=\"dtOpen(d.parts[0])\" class=\"flex items-center gap-2 max-w-full min-w-0 text-left text-sm text-base-content/60 cursor-pointer hover:text-primary\" data-part=\"meta\">\n\
+                            <span class=\"flex min-w-0\" :class=\"!d.said.length && 'text-base text-base-content'\"><span class=\"min-w-0 truncate\" x-text=\"(dtRepo ? '' : d.repo + '/') + d.path.slice(0, d.path.lastIndexOf('/') + 1)\"></span><span class=\"max-w-full shrink-0 truncate\" x-text=\"d.path.slice(d.path.lastIndexOf('/') + 1)\"></span></span>\n\
+                            <span x-show=\"d.parts.length > 1\" class=\"shrink-0 tabular-nums\"><i class=\"ph ph-files\"></i> <span x-text=\"d.parts.length\"></span></span>\n\
+                            <i x-show=\"d.mark\" class=\"ph shrink-0\" :class=\"dtMarks[d.mark]\" :aria-label=\"d.mark\" :data-title-tip=\"d.mark\"></i>\n\
+                            <span x-show=\"d.note\" class=\"shrink-0\" x-text=\"d.note\"></span>\n\
+                          </button>\n\
+                          <template x-for=\"p in d.said\" :key=\"p.path\">\n\
+                            <button type=\"button\" @click=\"dtOpen(p)\" class=\"block w-full text-left text-base cursor-pointer hover:text-primary\" data-part=\"title\"><span x-show=\"p.path !== d.path\" class=\"block pt-1 text-sm text-base-content/60 truncate\" x-text=\"p.path.split('/').slice(-2).join('/')\"></span><b x-show=\"p.headline\" x-text=\"p.headline + '. '\"></b><span x-text=\"p.item\"></span></button>\n\
+                          </template>\n\
+                        </div>\n\
                       </template>\n\
-                    </div>\n\
+                    </section>\n\
                   </template>\n\
                   <button type=\"button\" x-show=\"dtDocs.length > dtLimit\" @click=\"dtMore++\" class=\"btn btn-sm btn-ghost self-start\" x-text=\"'Show ' + Math.min(${PAGE}, dtDocs.length - dtLimit) + ' more of ' + dtDocs.length.toLocaleString()\"></button>\n\
                 </div>\n\
@@ -56966,8 +55995,16 @@ function registerMapTypes() {\n\
       dtQ: '',\n\
       dtMore: 0,\n\
       dtSel: 'kind:policy',\n\
+ \n\
+      dtOnly: '',\n\
+      dtRepo: '',\n\
+ \n\
+\n\
+      dtDeep: false, _dtTop: 0,\n\
       dtMarks: MARKS,\n\
       placed: null,\n\
+      dtRuled: null,\n\
+      dtRepoMarks: {},\n\
       _dtTried: false,\n\
 \n\
       async loadDocTypes(){\n\
@@ -56985,7 +56022,9 @@ function registerMapTypes() {\n\
         this._dtTried = true;\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const d = JSON.parse((await reg.get(PLACED)).text);\n\
+          const [d, rules] = await Promise.all([reg.get(PLACED).then(r => JSON.parse(r.text)), reg.get(RULES).then(r => window.Csv.rows(r.text), () => null)]);\n\
+          this.dtRuled = rules && new Set(rules.map(r => r.type));\n\
+          if (!window.RepoMark) await window.gh?.load?.('kits/repo-mark.js').catch(() => {});\n\
           for (const [type, b] of Object.entries(d.types))\n\
             b.docs = b.docs.map(([r, files]) => {\n\
               const repo = d.repos[r], parts = files.map(([path, mark, note, headline, item]) => ({ repo, path, mark, note, headline, item })), [head] = parts;\n\
@@ -56993,7 +56032,11 @@ function registerMapTypes() {\n\
                 text: parts.flatMap(p => [repo + '/' + p.path, p.headline, p.item]).join(' ').toLowerCase() };\n\
             });\n\
           this.placed = d;\n\
-        } catch { this.placed = null; }\n\
+        } catch (e) {\n\
+          this.placed = null; this._dtTried = false;\n\
+          this.dtErr = 'Documents did not load (' + this.registry() + '): ' + (e?.message || e);\n\
+          window.__note?.(e, { where: 'Map: Types', why: PLACED });\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -57013,49 +56056,115 @@ function registerMapTypes() {\n\
       get dtShown(){\n\
         const d = this.docTypes;\n\
         if (!d) return null;\n\
-        const [level, id] = this.dtSel.split(':');\n\
+        if (!this.dtAt) return { title: this.dtQ.trim(), place: '', gloss: '' };\n\
+        const [level, id] = this.dtAt.split(':');\n\
         const zone = k => d.zones.find(z => z.value === k)?.label || '', near = this.placed?.near?.[id];\n\
         if (level === 'zone') { const z = d.zones.find(x => x.value === id); return z && { title: z.label, place: '', gloss: z.gloss, near }; }\n\
         if (level === 'kind') { const k = d.kinds.find(x => x.kind === id); return k && { title: k.title, place: zone(k.zone), gloss: k.gloss, near }; }\n\
         const t = d.types.find(x => x.type === id), k = d.kinds.find(x => x.kind === t?.kind);\n\
-        if (!t) return id === 'unsorted' ? { type: id, title: 'Unsorted', place: '', gloss: '', asks: false } : null;\n\
-        return { ...t, asks: true, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
+        if (!t) return id === 'unsorted' ? { type: id, title: 'Unsorted', place: '', gloss: '' } : null;\n\
+        return { ...t, place: [zone(k?.zone || t.zone), k?.title].filter(Boolean).join(' · ') };\n\
       },\n\
-      get dtPicked(){\n\
-        const [level, id] = this.dtSel.split(':'), d = this.docTypes;\n\
+\n\
+\n\
+      get dtMiss(){\n\
+        const said = this.dtShown?.near?.near_miss, d = this.docTypes;\n\
+        if (!said) return null;\n\
+        const m = said.match(/^(.*?)\\s*\\(([^()]+)\\)$/), name = m?.[2].toLowerCase();\n\
+        const k = name && d.kinds.find(x => x.title.toLowerCase() === name), z = name && d.zones.find(x => x.label.toLowerCase() === name);\n\
+        return k ? { text: m[1], title: k.title, at: ['kind', k.kind] } : z ? { text: m[1], title: z.label, at: ['zone', z.value] } : { text: said };\n\
+      },\n\
+ \n\
+\n\
+      get dtAt(){ return this.dtQ.trim() ? this.dtOnly : this.dtSel; },\n\
+      dtTypesOf(at){\n\
+        const [level, id] = at.split(':'), d = this.docTypes;\n\
         if (!d) return [];\n\
         if (level === 'type') return [id];\n\
         const kinds = level === 'kind' ? [id] : d.kinds.filter(k => k.zone === id).map(k => k.kind);\n\
         return d.types.filter(t => t.kind ? kinds.includes(t.kind) : level === 'zone' && t.zone === id).map(t => t.type);\n\
       },\n\
+\n\
+      get dtPicked(){\n\
+        return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
+      },\n\
       dtHits(type){\n\
         const docs = this.placed?.types[type]?.docs || [], words = this.dtQ.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n\
         return words.length ? docs.filter(d => words.every(w => d.text.includes(w))) : docs;\n\
       },\n\
-      dtCount(type){ return this.dtQ.trim() ? this.dtHits(type).length : this.placed?.types[type]?.n || 0; },\n\
+ \n\
+      get dtTally(){\n\
+        const out = {};\n\
+        for (const type of Object.keys(this.placed?.types || {})) {\n\
+          const at = out[type] = { live: 0, old: 0, repo: {} };\n\
+          for (const d of this.dtHits(type)) if (d.mark === 'archived') at.old++; else { at.live++; at.repo[d.repo] = (at.repo[d.repo] || 0) + 1; }\n\
+        }\n\
+        return out;\n\
+      },\n\
+      dtLive(type, repo){ const t = this.dtTally[type]; return (repo ? t?.repo[repo] : t?.live) || 0; },\n\
+      dtOld(type){ return this.dtTally[type]?.old || 0; },\n\
+      dtCount(type){ return !this.placed?.types[type] && this.dtRuled && !this.dtRuled.has(type) ? '' : this.dtLive(type).toLocaleString(); },\n\
+      dtShade(n){ return !n ? '' : n < 10 ? 'bg-primary/5' : n < 50 ? 'bg-primary/15' : n < 200 ? 'bg-primary/30' : 'bg-primary/50'; },\n\
       get dtFound(){ return this.placed ? Object.keys(this.placed.types).reduce((n, t) => n + this.dtHits(t).length, 0) : 0; },\n\
+      get dtRepoNames(){ return this.placed?.repos || []; },\n\
+      dtMark(name){\n\
+        const R = window.RepoMark, repo = this.hub().split('/')[0] + '/' + name;\n\
+        if (!R) return '';\n\
+        if (!(repo in this.dtRepoMarks)) {\n\
+          this.dtRepoMarks[repo] = null;\n\
+          R.of(repo).then(sp => { this.dtRepoMarks = { ...this.dtRepoMarks, [repo]: sp || R.spec(null, repo) }; }, () => {});\n\
+        }\n\
+        return R.html(this.dtRepoMarks[repo] || R.spec(null, repo), { cls: 'text-[1em] leading-none', pending: 'glyph' });\n\
+      },\n\
 \n\
-      get dtDocs(){ return this.dtPicked.flatMap(t => this.dtHits(t)).sort((a, b) => !!b.said.length - !!a.said.length || !!a.mark - !!b.mark); },\n\
+\n\
+      get dtGroups(){\n\
+        const title = t => this.docTypes?.types.find(x => x.type === t)?.title || 'Unsorted', old = d => d.mark === 'archived';\n\
+        return this.dtPicked.map(type => {\n\
+          const docs = this.dtHits(type).filter(d => !this.dtRepo || d.repo === this.dtRepo)\n\
+            .sort((a, b) => old(a) - old(b) || !!b.said.length - !!a.said.length || !!a.mark - !!b.mark);\n\
+          return { type, title: title(type), docs, n: docs.length };\n\
+        }).filter(g => g.n);\n\
+      },\n\
+      get dtDocs(){ return this.dtGroups.flatMap(g => g.docs); },\n\
+      get dtSum(){ const all = this.dtDocs, old = all.filter(d => d.mark === 'archived').length; return { live: all.length - old, old, files: all.reduce((n, d) => n + d.parts.length, 0) }; },\n\
       get dtLimit(){ return PAGE * (this.dtMore + 1); },\n\
+      get dtPage(){\n\
+        let left = this.dtLimit;\n\
+        return this.dtGroups.map(g => { const docs = g.docs.slice(0, Math.max(0, left)); left -= docs.length; return { ...g, docs }; }).filter(g => g.docs.length);\n\
+      },\n\
       get dtRepos(){\n\
         const n = {};\n\
-        for (const t of this.dtPicked) for (const [r, c] of Object.entries(this.placed?.types[t]?.repos || {})) n[r] = (n[r] || 0) + c;\n\
-        return this.dtQ.trim() ? [] : Object.entries(n).sort((a, b) => b[1] - a[1]);\n\
+        for (const t of this.dtPicked) for (const d of this.dtHits(t)) n[d.repo] = (n[d.repo] || 0) + 1;\n\
+        return this.dtRepoNames.filter(r => n[r]).map(r => [r, n[r]]);\n\
       },\n\
-      dtPick(level, id){\n\
-        this.dtSel = level + ':' + id; this.dtMore = 0;\n\
+      dtPick(level, id, repo = ''){\n\
+        const at = level + ':' + id, find = !!this.dtQ.trim();\n\
+        if (find) this.dtOnly = this.dtOnly === at && this.dtRepo === repo ? '' : at; else this.dtSel = at;\n\
+        this.dtRepo = repo; this.dtMore = 0;\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        if (!this.dtDeep) this._dtTop = pane?.scrollTop || 0;\n\
+        const wide = matchMedia('(min-width: 64rem)').matches;\n\
  \n\
- \n\
-        this.$nextTick(() => {\n\
-          const el = this.$refs.dtDetail;\n\
-          if (matchMedia('(min-width: 64rem)').matches) el?.scrollTo(0, 0); else el?.scrollIntoView({ block: 'start' });\n\
-        });\n\
+        if (!wide && !this.dtDeep) try { history.pushState({ dtDeep: 1 }, '', location.href); } catch {}\n\
+        this.dtDeep = !wide;\n\
+        this.$nextTick(() => { const el = wide ? this.$refs.dtDetail : pane; if (el) el.scrollTop = 0; });\n\
       },\n\
 \n\
+      dtBack(){ if (history.state?.dtDeep) history.back(); else this.dtShut(); },\n\
+      dtShut(){\n\
+        this.dtDeep = false; this.dtOnly = '';\n\
+        const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
+        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop; });\n\
+      },\n\
+ \n\
+ \n\
+      dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
+\n\
       dtOpen(part){\n\
-        const owner = this.hub().split('/')[0], parts = this.dtDocs.slice(0, this.dtLimit).flatMap(d => d.parts);\n\
+        const owner = this.hub().split('/')[0], parts = this.dtDocs.flatMap(d => d.parts);\n\
         return this.openFileDeck(parts.map(f => ({ path: owner + '/' + f.repo + '@main:' + f.path, local: f.repo + '/' + f.path })), parts.indexOf(part), {\n\
-          icon: 'ph-file-text', key: 'types:' + this.dtSel, context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
+          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
       },\n\
       dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
     };\n\
@@ -58812,7 +57921,6 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 ",
   "lib/alpineComponents/map-watch.js": "\n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -58822,7 +57930,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV,\n\
+      useRef, esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -58832,20 +57940,14 @@ function registerMapWatch() {\n\
     const WATCH_TRIGGERS = 'data/design/triggers.csv';\n\
     const WATCH_SCAN = 'state/watch.json';\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
-\n\
+ \n\
+    const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
     const NAMES_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
 \n\
-      tabReads(tab) {\n\
-        const P = [];\n\
-        switch (tab) {\n\
-          case 'watch': case 'public': case 'names':\n\
-            P.push(this.loadWatch()); break;\n\
-        }\n\
-        return Promise.all(P);\n\
-      },\n\
+      tabReads() { return this.loadWatch(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -58861,48 +57963,48 @@ function registerMapWatch() {\n\
       template: `\n\
 \n\
           <section x-show=\"mapTab==='watch'\">\n\
-            ${mapToolbar(`<span x-show=\"watchTriggers\">${tally('path', '(watchTriggers || []).length')}</span>`)}\n\
+            ${mapToolbar('', { show: \"watchTriggers\", html: `<div class=\"flex items-center gap-1.5\" role=\"radiogroup\" aria-label=\"Response\" data-slot=\"frame:selector\">\n\
+                    <template x-for=\"d in watchDecisions\" :key=\"d.key\">\n\
+                      <button type=\"button\" role=\"radio\" :aria-checked=\"watchDecision === d.key ? 'true' : 'false'\" @click=\"watchDecision = d.key\"\n\
+                              class=\"${mapChip}\" :class=\"watchDecision === d.key ? '${mapChipOn}' : '${mapChipOff}'\">\n\
+                        <i x-show=\"d.icon\" class=\"ph\" :class=\"d.icon\"></i><span x-text=\"d.label\"></span><span class=\"font-mono opacity-60 tabular-nums\" x-text=\"d.n\"></span></button>\n\
+                    </template>\n\
+                  </div>` })}\n\
             <div x-show=\"watchLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
-            <div x-show=\"watchTriggers\" class=\"columns-1 xl:columns-2 gap-10\" data-part=\"list\">\n\
-              <template x-for=\"g in watchGroups\" :key=\"g.machine || 'any'\">\n\
-                <div class=\"break-inside-avoid mb-6\">\n\
-                  <div class=\"flex items-baseline gap-2 px-2 pb-1 mb-1.5 border-b border-base-300/70\">\n\
-                    <h3 class=\"text-base font-semibold flex items-center gap-1.5\" :data-title-tip=\"g.gloss\"><i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span></h3>\n\
-                    <span class=\"font-mono text-xs text-base-content/40\" x-text=\"g.rows.length\"></span>\n\
-                  </div>\n\
-                  <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
-                    <div data-part=\"item\">\n\
-                      <button type=\"button\" @click=\"watchOpen = watchOpen === r.id ? '' : r.id\" :aria-expanded=\"watchOpen === r.id\"\n\
-                              class=\"w-full flex items-center gap-2 px-2 py-1 rounded text-left hover:bg-base-200/60\"\n\
-                              :class=\"watchOpen === r.id ? 'bg-base-200/60' : ''\">\n\
-                        <i class=\"ph ph-caret-right text-base-content/40 transition-transform\" :class=\"watchOpen === r.id && 'rotate-90'\"></i>\n\
-                        <span class=\"text-base\" data-part=\"title\" x-text=\"r.path\"></span>\n\
-                        <span x-show=\"r.response\" class=\"badge badge-sm badge-soft shrink-0 ml-auto\" :class=\"WATCH_RESPONSE_TONE[r.response] || ''\" x-text=\"r.response\" data-part=\"meta\"></span>\n\
-                      </button>\n\
-                      <div x-show=\"watchOpen === r.id\" class=\"pl-8 pr-2 pt-1 pb-3\">\n\
-                        <div class=\"grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm\">\n\
-                          <template x-for=\"fl in WATCH_FIELDS\" :key=\"fl[0]\">\n\
-                            <div class=\"contents\" x-show=\"r[fl[0]]\">\n\
-                              <span class=\"text-base-content/50\" x-text=\"fl[1]\"></span>\n\
-                              <span class=\"max-sm:mb-1\" x-text=\"r[fl[0]]\"></span>\n\
-                            </div>\n\
-                          </template>\n\
-                          <span x-show=\"watchSources(r).length\" class=\"text-base-content/50\">Sources</span>\n\
-                          <span x-show=\"watchSources(r).length\" class=\"flex flex-col gap-0.5\">\n\
-                            <template x-for=\"a in watchSources(r)\" :key=\"a\">\n\
-                              <a x-blob=\"a\" class=\"font-mono text-xs hover:text-primary wrap-anywhere\" x-text=\"a.replace('mehrlander/', '')\"></a>\n\
-                            </template>\n\
-                          </span>\n\
-                        </div>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
+\n\
+            <template x-if=\"watchTriggers\">\n\
+              <div class=\"@container\" data-part=\"list\">\n\
+                <div class=\"${WATCH_GRID} hidden @4xl:grid sticky top-0 z-10 bg-base-100 px-2 py-2 border-b border-base-300 text-sm text-base-content/60\">\n\
+                  <span>Who can start it</span><span></span><span>Way in</span><span></span><span>Worst case</span><span>Response</span>\n\
                 </div>\n\
-              </template>\n\
-            </div>\n\
+                <template x-for=\"g in watchGroups\" :key=\"g.machine || 'any'\">\n\
+                  <div class=\"mb-6\">\n\
+                    <h3 class=\"px-2 pt-3 pb-1.5 text-base font-semibold flex items-center gap-1.5\" :data-title-tip=\"g.gloss\"><i class=\"ph text-lg\" :class=\"g.icon\"></i><span x-text=\"g.label\"></span></h3>\n\
+                    <template x-for=\"r in g.rows\" :key=\"r.id\">\n\
+                      <button type=\"button\" @click=\"openWatch(r.id, undefined, watchShow)\" data-part=\"item\" :data-watch-row=\"r.id\"\n\
+                              class=\"${WATCH_GRID} w-full px-2 py-2.5 border-t border-base-300/70 text-left text-base cursor-pointer hover:bg-base-200/60\">\n\
+                        <span class=\"order-3 @4xl:order-none flex flex-col gap-1 min-w-0\">\n\
+                          <span class=\"flex gap-2\"><i class=\"ph ph-user mt-1 shrink-0 text-base-content/50\"></i><span x-text=\"r.direct\"></span></span>\n\
+                          <span x-show=\"r.indirect\" class=\"flex gap-2 text-base-content/70\"><i class=\"ph ph-quotes mt-1 shrink-0 text-base-content/50\" data-title-tip=\"Text that reaches it\"></i><span x-text=\"r.indirect\"></span></span>\n\
+                        </span>\n\
+                        <i class=\"ph ph-arrow-right mt-1 hidden @4xl:block text-base-content/40\"></i>\n\
+                        <span class=\"order-1 @4xl:order-none font-semibold\" data-part=\"title\" x-text=\"r.path\"></span>\n\
+                        <i class=\"ph ph-arrow-right mt-1 hidden @4xl:block text-base-content/40\"></i>\n\
+                        <span class=\"order-2 @4xl:order-none flex gap-2\"><i class=\"ph ph-warning mt-1 shrink-0 text-base-content/60\"></i><span x-text=\"r.worst\"></span></span>\n\
+                        <span class=\"order-4 @4xl:order-none flex flex-col items-start gap-1\" data-part=\"meta\">\n\
+                          <span x-html=\"watchBadge(r)\"></span>\n\
+                          <span x-show=\"r.response_note\" class=\"text-base-content/70\" x-text=\"r.response_note\"></span>\n\
+                        </span>\n\
+                        <i class=\"ph ph-cards-three mt-1 hidden @4xl:block text-lg text-base-content/40\"></i>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+            </template>\n\
           </section>\n\
 \n\
           <section x-show=\"mapTab==='public'\" data-at=\"public-files\">\n\
@@ -59012,7 +58114,7 @@ function registerMapWatch() {\n\
       `,\n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
  \n\
@@ -59030,14 +58132,16 @@ function registerMapWatch() {\n\
       namesQ: '',\n\
       namesRepo: '',\n\
       namesSel: '',\n\
-      WATCH_FIELDS: [\n\
-        ['starts', 'Starts it'], ['direct', 'Who can start it'], ['indirect', 'What else reaches it'],\n\
-        ['runs', 'What runs'], ['as', 'Runs as'], ['limits', 'What limits it'], ['worst', 'Worst case'],\n\
-        ['response_note', 'Response'], ['checked', 'Checked'],\n\
+      watchDecision: 'all',\n\
+ \n\
+ \n\
+\n\
+      WATCH_RESPONSE: [\n\
+        { key: '', label: 'undecided', icon: 'ph-circle-dashed', tone: 'badge-outline border-dashed border-base-content' },\n\
+        { key: 'to narrow', label: 'to narrow', icon: 'ph-wrench', tone: 'badge-warning' },\n\
+        { key: 'narrowed', label: 'narrowed', icon: 'ph-check', tone: 'badge-success' },\n\
+        { key: 'accepted', label: 'accepted', icon: 'ph-hand-palm', tone: 'badge-outline border-base-300' },\n\
       ],\n\
- \n\
- \n\
-      WATCH_RESPONSE_TONE: { accepted: '', 'to narrow': 'badge-warning', narrowed: 'badge-success' },\n\
       WATCH_MARK_ICON: { repo: 'ph-git-fork', 'session-link': 'ph-terminal-window', 'session-record': 'ph-file-text',\n\
         'chat-link': 'ph-chat-circle', email: 'ph-at', 'machine-path': 'ph-desktop' },\n\
       async loadWatch(){\n\
@@ -59051,7 +58155,7 @@ function registerMapWatch() {\n\
         try {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
           const hub = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(() => null)]);\n\
+          const [rows, scan, ven] = await Promise.all([reg.get(WATCH_TRIGGERS), reg.get(WATCH_SCAN), hub.get(MACHINES_CSV).catch(e => { window.__note?.(e, { where: 'Map: Ways in', why: MACHINES_CSV }); return null; })]);\n\
           this.watchMachines = ven ? window.Csv.rows(ven.text) : [];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
           this.watchScan = JSON.parse(scan.text);\n\
@@ -59067,10 +58171,73 @@ function registerMapWatch() {\n\
         const keys = new Set(known.map(v => v.machine));\n\
         const stray = [...new Set(rows.map(r => r.machine).filter(m => m && !keys.has(m)))];\n\
         return [...known.map(v => ({ machine: v.machine, label: v.label || v.machine, icon: v.icon, gloss: v.gloss })),\n\
-                ...stray.map(m => ({ machine: m, label: m, icon: 'ph-question', gloss: 'Not a docs/machines.csv key.' })),\n\
+                ...stray.map(m => ({ machine: m, label: m, icon: 'ph-question', gloss: known.length ? 'Not a docs/machines.csv key.' : '' })),\n\
                 { machine: '', label: 'Any machine', icon: 'ph-devices', gloss: 'A path that runs wherever its program runs.' }]\n\
-          .map(g => ({ ...g, rows: rows.filter(r => (r.machine || '') === g.machine) }))\n\
+          .map(g => ({ ...g, rows: rows.filter(r => (r.machine || '') === g.machine\n\
+            && (this.watchDecision === 'all' || (r.response || '') === this.watchDecision)) }))\n\
           .filter(g => g.rows.length);\n\
+      },\n\
+\n\
+\n\
+      get watchByDecision(){\n\
+        const rows = this.watchTriggers || [], known = new Set(this.WATCH_RESPONSE.map(d => d.key));\n\
+        const stray = [...new Set(rows.map(r => r.response || ''))].filter(k => !known.has(k));\n\
+        return [...this.WATCH_RESPONSE, ...stray.map(k => ({ key: k, label: k, icon: 'ph-question', tone: 'badge-outline' }))]\n\
+          .map(d => ({ ...d, rows: rows.filter(r => (r.response || '') === d.key) })).filter(d => d.rows.length);\n\
+      },\n\
+      get watchDecisions(){\n\
+        return [{ key: 'all', label: 'All', icon: '', n: (this.watchTriggers || []).length },\n\
+          ...this.watchByDecision.map(d => ({ ...d, n: d.rows.length }))];\n\
+      },\n\
+      watchMachine(r){\n\
+        return this.watchMachines.find(m => m.machine === r.machine)\n\
+          || (r.machine ? { label: r.machine, icon: 'ph-question' } : { label: 'Any machine', icon: 'ph-devices' });\n\
+      },\n\
+      watchBadge(r){\n\
+        const d = this.watchByDecision.find(x => x.key === (r.response || '')) || {};\n\
+        return `<span class=\"badge ${d.tone || ''} gap-1 whitespace-nowrap\"><i class=\"ph ${d.icon || ''}\"></i>${esc(d.label || '')}</span>`;\n\
+      },\n\
+\n\
+\n\
+      watchCard(r){\n\
+        const m = this.watchMachine(r);\n\
+        const field = (label, v) => v ? `<div class=\"flex flex-col gap-0.5 min-w-0\"><span class=\"text-sm text-base-content/60\">${label}</span><span>${esc(v)}</span></div>` : '';\n\
+        const stop = (icon, label, body) => `<div class=\"flex flex-col gap-3 min-w-0 rounded-lg border border-base-300 p-4\">\n\
+            <div class=\"flex items-center gap-2 font-semibold\"><i class=\"ph ${icon} text-xl text-base-content/60\"></i>${esc(label)}</div>${body}</div>`;\n\
+        const arrow = '<i class=\"ph ph-arrow-right justify-self-center self-center text-2xl text-base-content/40 rotate-90 @3xl:rotate-0\"></i>';\n\
+        const sources = this.watchSources(r).map(a => {\n\
+          const url = window.SourcePeek?.blobUrl?.(window.RepoAddress?.parse(a));\n\
+          return `<a ${url ? `href=\"${esc(url)}\" data-peek=\"${esc(a)}\" target=\"_blank\" rel=\"noopener\"` : ''} class=\"link link-primary wrap-anywhere\">${esc(a.replace('mehrlander/', ''))}</a>`;\n\
+        }).join('');\n\
+        return `<div class=\"@container text-base\"><div class=\"flex flex-col gap-5\">\n\
+            <div class=\"flex flex-col gap-1\"><span class=\"flex items-center gap-1.5 text-sm text-base-content/60\"><i class=\"ph ph-warning text-lg text-error\"></i>Worst case</span><span class=\"text-xl leading-8 font-semibold\">${esc(r.worst)}</span></div>\n\
+            <div class=\"grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)_2rem_minmax(0,1fr)] gap-2\">\n\
+              ${stop('ph-user', 'Who can start it', `<span>${esc(r.direct)}</span>` + (r.indirect ? `<div class=\"flex gap-2 border-t border-dashed border-base-300 pt-3\">\n\
+                <i class=\"ph ph-quotes mt-1 shrink-0 text-base-content/60\"></i>${field('Text that reaches it', r.indirect)}</div>` : ''))}\n\
+              ${arrow}${stop('ph-shield', 'What limits it', `<span>${esc(r.limits)}</span>`)}\n\
+              ${arrow}${stop(m.icon, m.label, field('Runs', r.runs) + field('As', r.as))}\n\
+            </div>\n\
+            <div class=\"grid grid-cols-1 @3xl:grid-cols-2 gap-x-8 gap-y-4\">\n\
+              <div class=\"flex flex-col items-start gap-1.5\"><span class=\"text-sm text-base-content/60\">Response</span>${this.watchBadge(r)}${r.response_note ? `<span>${esc(r.response_note)}</span>` : ''}</div>\n\
+              ${field('Starts when', r.starts)}\n\
+              ${field('Checked', r.checked)}\n\
+              ${sources ? `<div class=\"flex flex-col gap-0.5 min-w-0\"><span class=\"text-sm text-base-content/60\">Sources</span>${sources}</div>` : ''}\n\
+            </div></div></div>`;\n\
+      },\n\
+\n\
+      async openWatch(id, rows = this.watchGroups.flatMap(g => g.rows), onSlide){\n\
+        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
+        window.swipeDeck.open({\n\
+          count: rows.length, start: Math.max(0, rows.findIndex(r => r.id === id)), title: 'Ways in', icon: 'ph-door-open',\n\
+          innerClass: 'w-full',\n\
+          index: i => ({ title: rows[i].path, group: this.watchMachine(rows[i]).label }),\n\
+          render: (i, el) => { el.innerHTML = `<h2 class=\"text-xl font-semibold mb-4\">${esc(rows[i].path)}</h2>` + this.watchCard(rows[i]); },\n\
+          onSlide,\n\
+        });\n\
+      },\n\
+ \n\
+      watchShow(i){\n\
+        document.querySelectorAll('[data-watch-row]')[i]?.scrollIntoView({ block: 'center' });\n\
       },\n\
       watchSources(r){ return String(r.sources || '').split(';').map(x => x.trim()).filter(Boolean); },\n\
       watchLine(repo, ref, path, n){ return window.RepoAddress.github.blob(repo, ref, path, n); },\n\
@@ -59756,7 +58923,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
         { k: 'session-processing', n: 'Session processing', i: 'ph-path' },\n\
-        { k: 'set', n: 'Set', i: 'ph-flow-arrow' },\n\
+        { k: 'set', n: 'Writers', i: 'ph-flow-arrow' },\n\
         { k: 'tests', n: 'Tests', i: 'ph-flask' },\n\
         { k: 'distribution', n: 'Distribution', i: 'ph-package' },\n\
         { k: 'agents', n: 'Agents', i: 'ph-robot' },\n\
@@ -59800,7 +58967,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
 \n\
       watch: [\n\
-        { k: 'watch', n: 'Triggers', i: 'ph-lightning' },\n\
+        { k: 'watch', n: 'Ways in', i: 'ph-door-open' },\n\
         { k: 'public', n: 'Public', i: 'ph-globe-simple' },\n\
         { k: 'names', n: 'Emails', i: 'ph-at' },\n\
       ],\n\
@@ -67683,15 +66850,20 @@ ${sessionSearchResults}\n\
         this.sf = { ...this.sfBlank(q), busy: true, kind: k.kind, find: k.kind === 'id' ? '' : q, older };\n\
         if (!this.hasToken() || !ES) { this.sf.busy = false; this.sf.ran = true; return; }\n\
         this.sfSeatsRead(registry, token);\n\
+\n\
+ \n\
+        const left = (text) => { if (live() && text) this.sf.err = [this.sf.err, text].filter(Boolean).join(' '); };\n\
         const lanes = [];\n\
         if (k.kind !== 'text') lanes.push((async () => {\n\
           const [ids, commits] = await Promise.all([\n\
-            ES.sessionsById({ id: k.id, registry, token }).catch(() => []),\n\
-            k.sha && ES.commitSessions ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }).catch(() => []) : []]);\n\
+            ES.sessionsById({ id: k.id, registry, token }).catch(e => { left('The list of sessions could not be read: ' + window.GH.why(e) + '.'); return []; }),\n\
+            k.sha ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }) : { hits: [], unread: [] }]);\n\
           if (!live()) return;\n\
+          const missed = window.GH.leftOut(commits.unread);\n\
+          left(missed && missed.text + '.');\n\
           const rows = (ids || []).map(s => ({ key: 's:' + s.id, id: s.id, day: s.day, icon: 'ph-chat-circle-text',\n\
             label: s.title || s.id, sub: s.title ? s.id : '' }));\n\
-          for (const c of commits || []) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
+          for (const c of commits.hits) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
             icon: 'ph-git-commit', label: c.session.title || c.session.id,\n\
             sub: c.repo.split('/').pop() + '@' + c.sha.slice(0, 7) + ' · ' + c.subject });\n\
           this.sf.named = rows;\n\
@@ -67702,24 +66874,23 @@ ${sessionSearchResults}\n\
           const res = await ES.sessions({ q, registry, token, older });\n\
           if (!live()) return;\n\
           this.sf.reach = res.from ? { from: res.from, fromAll: res.fromAll || res.from } : null;\n\
-          if (!res.indexed) this.sf.err = 'No conversation index yet: session details only.';\n\
+          left(res.note);\n\
           this.sf.hits = window.Programs.rankSessions(res.hits).map(h => ({ id: h.id, day: h.day || '', where: h.where || [],\n\
             label: h.title || String(h.ask || '').replace(/\\s+/g, ' ').slice(0, 100) || h.id }));\n\
-        })().catch(e => { if (live()) this.sf.err = 'Session search failed: ' + (e?.message || e); }));\n\
-        lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); }));\n\
+        })().catch(e => left('Session search failed: ' + window.GH.why(e) + '.')));\n\
+        lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); })\n\
+          .catch(e => left('The finds could not be read: ' + window.GH.why(e) + '.')));\n\
         await Promise.all(lanes);\n\
         if (live()) { this.sf.busy = false; this.sf.ran = true; }\n\
       },\n\
 \n\
       sfRepos(){ return [...new Set([HUB, ...this.estateRepos(), this.registry()])]; },\n\
-\n\
-\n\
+ \n\
       sfFindsList(registry, token){\n\
-        if (!FINDS.has(registry)) FINDS.set(registry, (async () => {\n\
-          const doc = JSON.parse((await new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH)).text);\n\
-          return Array.isArray(doc?.items) ? doc.items : [];\n\
-        })().catch(() => { FINDS.delete(registry); return []; }));\n\
-        return FINDS.get(registry);\n\
+        return window.GH.once(FINDS, registry, async () => {\n\
+          const file = await window.GH.found(new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH));\n\
+          return file && JSON.parse(file.text)?.items || [];\n\
+        });\n\
       },\n\
  \n\
  \n\
@@ -67729,7 +66900,7 @@ ${sessionSearchResults}\n\
         for (const p of this.rows.filter(r => r.session))\n\
           window.EstateSearch.sessionsById({ id: p.session, registry, token }).then(ids => {\n\
             if (ids?.[0]?.id) this.sfSeats = { ...this.sfSeats, [ids[0].id]: p };\n\
-          }).catch(() => {});\n\
+          }).catch(() => { this._sfSeated = false; });\n\
       },\n\
       sfSeat(id){ return this.sfSeats[id] || null; },\n\
       sfHref(id, find){ return SESSION_PAGE + encodeURIComponent(id) + (find ? '&find=' + encodeURIComponent(find) : ''); },\n\
@@ -67743,7 +66914,7 @@ ${sessionSearchResults}\n\
         if (this.sf.busy) return 'Searching…';\n\
         if (!this.sf.ran || !this.hasToken()) return '';\n\
         const { named, finds, hits } = this.sf;\n\
-        if (!named.length && !finds.length && !hits.length) return 'Nothing found';\n\
+        if (!named.length && !finds.length && !hits.length) return this.sf.err ? 'Nothing found in what was read' : 'Nothing found';\n\
         return [hits.length && this.plural(hits.length, 'session'), finds.length && this.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
           || this.plural(named.length, 'session');\n\
       },\n\
@@ -69607,6 +68778,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
   if (!Alpine.store('finder')) Alpine.store('finder', { open: false });\n\
+  const WHERE = 'alpineComponents/quick-find.js';\n\
   Alpine.data('quickFind', function () {\n\
     const JOT_PATH = 'lists/jot.json';\n\
     const CAP = 8;\n\
@@ -69951,7 +69123,7 @@ document.addEventListener('alpine:init', function () {\n\
         } catch (e) {\n\
           this._listsNext = Date.now() + 60000;\n\
           this.listsLeft_ = { text: 'The lists could not be read', tip: e?.message || String(e) };\n\
-          window.__note?.(e, { where: 'alpineComponents/quick-find.js', why: 'The finder answers without the lists' });\n\
+          window.__note?.(e, { where: WHERE, why: 'The finder answers without the lists' });\n\
         }\n\
         this.rev_++;\n\
       },\n\
@@ -70041,6 +69213,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
+\n\
+      leftRow(key, text, tip) { return text ? [{ key, icon: 'ph-warning', kind: 'noop', wrap: true, label: text, tip: tip || '' }] : []; },\n\
+ \n\
  \n\
  \n\
 \n\
@@ -70051,8 +69227,12 @@ document.addEventListener('alpine:init', function () {\n\
           const hits = await window.EstateSearch.sessionsById(\n\
             { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
           if (this.sid_?.q === q) { this.sid_ = { q, hits }; this.rev_++; }\n\
-        } catch { if (this.sid_?.q === q) this.sid_ = null; }\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The finder does not say which session ' + q + ' names' });\n\
+          if (this.sid_?.q === q) { this.sid_ = { q: '', of: q, hits: [], err: 'The list of sessions could not be read: ' + window.GH.why(e) }; this.rev_++; }\n\
+        }\n\
       },\n\
+      sidLeft(q) { return this.sid_?.of === q ? this.leftRow('sid:left', this.sid_.err) : []; },\n\
  \n\
  \n\
  \n\
@@ -70062,27 +69242,24 @@ document.addEventListener('alpine:init', function () {\n\
         this.rev_++;\n\
         try {\n\
           const repos = (window.__app?.estateRepos || []).map(r => r.repo);\n\
-          const hits = await window.EstateSearch.commitSessions(\n\
+          const { hits, unread } = await window.EstateSearch.commitSessions(\n\
             { sha: q, repos, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
-          this.cmt_ = { q, hits, loading: false };\n\
-        } catch { this.cmt_ = { q, hits: [], loading: false }; }\n\
+          this.cmt_ = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
+        } catch (e) { this.cmt_ = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; }\n\
         this.rev_++;\n\
       },\n\
       async searchSessions(q) {\n\
         if (this.sess_?.loading) return;\n\
-        this.sess_ = { q, hits: [], loading: true, error: '' };\n\
+        this.sess_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const S = window.__app;\n\
-\n\
- \n\
- \n\
  \n\
           if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
-          const { hits } = await window.EstateSearch.sessions(\n\
+          const { hits, note, noteTip } = await window.EstateSearch.sessions(\n\
             { q, registry: S.REGISTRY_REPO, token: window.TOKEN, hidden: S.estateHidden });\n\
-          this.sess_ = { q, hits, loading: false, error: '' };\n\
-        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: String(e?.message || e) }; }\n\
+          this.sess_ = { q, hits, loading: false, note, noteTip };\n\
+        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: window.GH.why(e) }; }\n\
         this.rev_++;\n\
  \n\
 \n\
@@ -70270,7 +69447,7 @@ document.addEventListener('alpine:init', function () {\n\
         };\n\
 \n\
 \n\
-        const listsLeft = this.listsLeft_ ? [{ key: 'lists-unread', icon: 'ph-warning', kind: 'noop', wrap: true, label: this.listsLeft_.text, tip: this.listsLeft_.tip }] : [];\n\
+        const listsLeft = this.leftRow('lists-unread', this.listsLeft_?.text, this.listsLeft_?.tip);\n\
 \n\
 \n\
         if (q.startsWith('+')) {\n\
@@ -70322,6 +69499,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
           if (v.inline && frag) {\n\
+            rows.push(...this.sidLeft(frag));\n\
             if (this.sid_?.q === frag) {\n\
               rows.push(...this.sid_.hits.map(h => ({\n\
                 key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
@@ -70339,7 +69517,8 @@ document.addEventListener('alpine:init', function () {\n\
                 label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
                 sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
               })));\n\
-              if (!slot.hits.length) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
+              rows.push(...this.leftRow('vs:left', slot.note, slot.noteTip));\n\
+              if (!slot.hits.length && !slot.note) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
             }\n\
           }\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
@@ -70515,6 +69694,7 @@ document.addEventListener('alpine:init', function () {\n\
                 sub: h.day, note: h.frag,\n\
                 kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
               })),\n\
+              ...this.leftRow('sess:left', slot.note, slot.noteTip),\n\
             ], slot.hits.length);\n\
           }\n\
         } else {\n\
@@ -70528,6 +69708,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
           const floorRow = { key: 'floor', icon: 'ph-rows', kind: 'floor', label: 'List results in the floor panel', sub: 'Enter' };\n\
           if (this.sid_?.q !== q || !this.sid_.hits.length) sec('floor', '', [floorRow]);\n\
+          sec('session-ids', 'Sessions', this.sidLeft(q));\n\
 \n\
           if (this.sid_?.q === q) {\n\
             sec('session-ids', 'Sessions', this.sid_.hits.map(h => ({\n\
@@ -70542,17 +69723,17 @@ document.addEventListener('alpine:init', function () {\n\
           if (/^(?=[0-9]*[a-f])[0-9a-f]{7,40}$/.test(ql) && S.hasToken?.()) {\n\
             const c = this.cmt_?.q === q ? this.cmt_ : null;\n\
             sec('commits', 'Commits', c && !c.loading\n\
-              ? (c.hits.length ? c.hits.map(h => h.session ? {\n\
+              ? [...c.hits.map(h => h.session ? {\n\
                   key: 'c:' + h.repo + h.sha, icon: 'ph-git-commit', mono: true,\n\
                   label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.session.id,\n\
                   note: h.subject, kind: 'session', id: h.session.id, day: h.session.day,\n\
                 } : {\n\
                   key: 'c:' + h.repo + h.sha, icon: 'ph-git-commit', mono: true,\n\
-                  label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.link ? 'session not on file' : 'no session trailer',\n\
+                  label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.sessionUnread ? 'session not read' : h.link ? 'session not on file' : 'no session trailer',\n\
                   note: h.subject + (h.author ? ' · ' + h.author : ''), kind: 'url',\n\
                   url: window.RepoAddress?.github.commit(h.repo, h.sha) || '',\n\
-                }) : [{ key: 'c-none', icon: 'ph-git-commit', kind: 'noop', dim: true,\n\
-                        label: 'No repo has this commit' }])\n\
+                }), ...this.leftRow('c-left', c.left?.text, c.left?.tip),\n\
+                 ...(c.hits.length || c.left ? [] : [{ key: 'c-none', icon: 'ph-git-commit', kind: 'noop', dim: true, label: 'No repo has this commit' }])]\n\
               : [{ key: 'c-gate', icon: c?.loading ? 'ph-circle-notch' : 'ph-git-commit', spin: !!c?.loading,\n\
                    kind: c?.loading ? 'noop' : 'commit-gate', label: 'Commit ' + q.slice(0, 9),\n\
                    sub: c?.loading ? 'reading every repo…' : 'find it and its session' }]);\n\
@@ -73275,7 +72456,8 @@ document.addEventListener('alpine:init', function() {\n\
           </template>\n\
           </div>\n\
 \n\
-          <p x-show=\"authed && !loading && !groupSections.length && !hiddenEntries.length\" class=\"text-base text-base-content/50\">\n\
+          <p x-show=\"authed && configsReadError\" role=\"alert\" class=\"text-base text-error\" x-text=\"'Could not read the repo settings: ' + configsReadError\"></p>\n\
+          <p x-show=\"authed && !loading && !configsReadError && !groupSections.length && !hiddenEntries.length\" class=\"text-base text-base-content/50\">\n\
             No repos opt in yet.\n\
           </p>\n\
           </div>\n\
@@ -73406,6 +72588,7 @@ document.addEventListener('alpine:init', function() {\n\
       get tab(){ return est()?.tab || ''; },\n\
       get authed(){ return !!est()?.authed; },\n\
       get loading(){ const h = est(); return h ? h.loading : true; },\n\
+      get configsReadError(){ return est()?.configsReadError || ''; },\n\
       get entries(){ return est()?.entries || []; },\n\
       get hiddenEntries(){ return est()?.hiddenEntries || []; },\n\
       get adoptRows(){ return est()?.adoptRows || {}; },\n\
@@ -74262,16 +73445,7 @@ document.addEventListener('alpine:init', function() {\n\
   "lib/alpineComponents/session-brief.js": "\n\
 \n\
  \n\
- \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -74329,36 +73503,53 @@ document.addEventListener('alpine:init', function() {\n\
   const WHERE = 'alpineComponents/session-brief.js';\n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  const RECORDS = new Map();\n\
-  const TTL_MS = 60000;\n\
+  const kit = async () => { if (!window.SessionRecord) await window.gh.load('kits/session-record.js'); return window.SessionRecord; };\n\
+  const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
+  const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
 \n\
  \n\
  \n\
+ \n\
+  const aside = (repo, ref) => {\n\
+    const g = new window.GH({ token: window.TOKEN, repo, ref }), { req } = g;\n\
+    return Object.assign(g, { req: (path, o) => req.call(g, path, { ...o, quiet: true }) });\n\
+  };\n\
 \n\
-  const LISTINGS = new Map();\n\
+\n\
+  const param = (name) => new URLSearchParams((location.hash || '').replace(/^#/, '')).get(name)\n\
+    || new URLSearchParams(location.search).get(name) || '';\n\
+\n\
+\n\
+  const siteUrl = (at) => {\n\
+    const url = new URL(at, 'https://mehrlander.github.io/web-tools/'), code = window.__lib || window.gh?.ref;\n\
+    const use = new URLSearchParams(location.search).get('use') || (code && code !== 'main' ? code : '');\n\
+    if (use) url.searchParams.set('use', use);\n\
+    return url.href;\n\
+  };\n\
+  const branchUrl = (slug, branch) => siteUrl('pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch));\n\
+\n\
+ \n\
+  const ASKS = ['needs', 'look', 'take', 'signoff', 'direction', 'choice', 'attention'];\n\
 \n\
 \n\
 \n\
+  const dayOf = (d, o) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...o });\n\
+  const clockOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });\n\
 \n\
-  const ARCHIVED = new Map();\n\
+  const mk = (tag, cls, attrs = {}) => {\n\
+    const e = document.createElement(tag);\n\
+    if (cls) e.className = cls;\n\
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
+    return e;\n\
+  };\n\
 \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
-  const TOPICS = new Map();\n\
+  const readTopics = async (repo, path) => JSON.parse((await aside(repo,\n\
+    window.RepoSessionsCache?.TOPICS_REF || 'background').get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
  \n\
  \n\
  \n\
@@ -74372,6 +73563,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
   const WALK_CAP = 25;\n\
+ \n\
+  const VIEWS_CAP = 24;\n\
 \n\
  \n\
 \n\
@@ -74412,9 +73605,8 @@ document.addEventListener('alpine:init', function() {\n\
   }\n\
 \n\
 \n\
-\n\
-\n\
  \n\
+\n\
   const PANES = ['calls', 'overview', 'turns', 'views', 'files', 'record'];\n\
 \n\
  \n\
@@ -74425,9 +73617,6 @@ document.addEventListener('alpine:init', function() {\n\
     if (!t) TURN_TIMES.set(list, (t = list.map((p) => Date.parse(p?.at || ''))));\n\
     return t;\n\
   };\n\
-\n\
-  const attrQuote = (s) => String(s).replace(/[\"\\\\]/g, '\\\\$&');\n\
- \n\
   const PANE_ALIAS = { log: 'record', raw: 'record', schema: 'record', cost: 'overview', outline: 'turns' };\n\
 \n\
  \n\
@@ -74435,9 +73624,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
   const CARDS = new WeakMap();\n\
-\n\
- \n\
-  let FILE_SEQ = 0;\n\
   function cardsOf(rec) {\n\
     const sr = window.sessionRender;\n\
     if (!rec || !sr) return { cards: [], rows: [] };\n\
@@ -74461,7 +73647,7 @@ document.addEventListener('alpine:init', function() {\n\
   Alpine.data('sessionBrief', function (opts) {\n\
     const o = opts || {};\n\
 \n\
-    return {\n\
+    const view = {\n\
       description: 'One captured session as a page: its facts, its outline, and the deck that reads it',\n\
 \n\
       id: o.id || '',\n\
@@ -74502,7 +73688,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       archiving: '',\n\
       err: '',\n\
- \n\
 \n\
 \n\
       asked: o.compact ? '' : (Number.isInteger(o.turn) ? 'turns' : paneOf(o.pane) || (o.at ? 'turns' : '')),\n\
@@ -74532,7 +73717,7 @@ document.addEventListener('alpine:init', function() {\n\
       findCopyError: '',\n\
  \n\
  \n\
-      work: { loading: false, loaded: false, branches: [], views: [], asks: [], last: null, unread: [] },\n\
+      work: { loading: false, loaded: false, branches: [], views: [], viewsLeft: 0, viewsRead: false, asks: [], last: null, unread: [] },\n\
       get workLeft() { return window.GH?.leftOut(this.work.unread); },\n\
       lastOpen: false,\n\
 \n\
@@ -74548,16 +73733,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       callSettled: {},\n\
-\n\
-\n\
-      topicLit: '', _topicLitT: 0,\n\
  \n\
       tSel: '',\n\
 \n\
  \n\
       fSel: '', diffsState: '',\n\
-      nowRef: o.nowRef || new URLSearchParams((location.hash || '').replace(/^#/, '')).get('now')\n\
-        || new URLSearchParams(location.search).get('now') || 'main',\n\
+      nowRef: o.nowRef || param('now') || 'main',\n\
       viewPeek: null, _peekTimer: null,\n\
 \n\
  \n\
@@ -74566,12 +73747,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-      _head: null, _headFx: null, _chromeKey: '', _findT: 0, _findKey: null,\n\
+ \n\
+      _ends: new window.AbortController(), _head: null, _headFx: null, _chromeKey: '', _findT: 0,\n\
       _recSwitching: false, _rawExplorer: null, _viewSwiper: null, _viewKeys: '',\n\
       _turnSwiper: null, _turnKeys: '', _notes: null,\n\
       _fileSwiper: null, _fileKeys: '', _diffs: null, _diffsLoading: null, _diffsUnread: [],\n\
       _costKey: '', _costHost: null, _costObs: null, _costW: 0,\n\
-      _boxWired: false,\n\
+      _boxWired: false, _viewsOrder: null, _leftFor: '',\n\
 \n\
       template: `\n\
 \n\
@@ -74750,8 +73932,6 @@ document.addEventListener('alpine:init', function() {\n\
                   <i class=\"ph ph-calendar-blank text-base self-center text-base-content/50\"></i>\n\
                   <span class=\"shrink-0 whitespace-nowrap font-mono font-semibold tabular-nums\" x-text=\"timeFacts.span || '–'\"></span>\n\
                   <span class=\"grow\"></span>\n\
-\n\
-\n\
                   <span x-show=\"timeFacts.turns\" class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
                         x-text=\"plural(timeFacts.turns, 'turn')\"></span>\n\
                 </div>\n\
@@ -74984,7 +74164,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <section x-show=\"workLeft || !lent && (work.loading || work.last || now || nowErr || work.asks.length)\"\n\
                    class=\"shrink-0 flex flex-col gap-2.5 mt-1\">\n\
 \n\
@@ -75036,7 +74215,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <div class=\"grid gap-1.5 rounded-lg border border-primary/40 bg-base-100 p-2\">\n\
                     <div class=\"text-sm\"><span class=\"opacity-60\">Answer:</span> <span class=\"font-semibold\" x-text=\"answering?.option\"></span></div>\n\
                     <input type=\"text\" class=\"input input-sm input-bordered w-full\" placeholder=\"Add a note (optional)\"\n\
-                           x-model=\"answering.note\" @keydown.enter=\"sendAnswer(a)\" @keydown.escape=\"answering = null\">\n\
+                           x-model=\"answering.note\" @keydown.enter=\"sendAnswer(a)\" @keydown.escape.stop.prevent=\"answering = null\">\n\
                     <label x-show=\"askPr(a)\" class=\"flex items-center gap-2 text-sm\">\n\
                       <input type=\"checkbox\" class=\"checkbox checkbox-xs\" x-model=\"answering.comment\">\n\
                       <span x-text=\"'Also comment on ' + (askPr(a)?.label || '') + ', which wakes a subscribed session'\"></span></label>\n\
@@ -75101,14 +74280,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div x-ref=\"viewPeek\" data-view-peek x-show=\"viewPeek\"\n\
                  @mouseenter=\"clearTimeout(_peekTimer)\"\n\
                  @mouseleave=\"leaveViewPeek()\"\n\
@@ -75160,11 +74331,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          <ol x-show=\"gist.list.length\" x-ref=\"topics\"\n\
+          <ol x-show=\"gist.list.length\"\n\
               class=\"flex max-h-[45dvh] flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable]\">\n\
             <template x-for=\"t in gist.list\" :key=\"t.topic\">\n\
-              <li class=\"-mx-1 flex items-baseline gap-1 rounded pr-1 transition-colors duration-500\"\n\
-                  :class=\"topicLit === t.topic.toLowerCase() && 'bg-primary/10'\" :data-topic=\"t.topic.toLowerCase()\">\n\
+              <li class=\"-mx-1 flex items-baseline gap-1 rounded pr-1\" :data-topic=\"t.topic.toLowerCase()\">\n\
                 <button type=\"button\" @click=\"goTopic(t)\" :disabled=\"t.first < 0\"\n\
                         :data-title-tip=\"topicTip(t)\"\n\
                         class=\"flex min-w-0 grow items-baseline gap-2 rounded px-1 py-0.5 text-left\n\
@@ -75190,11 +74360,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                <a x-show=\"calls.length\" x-cloak :href=\"callHref(topicCalls(t).first) || null\" data-topic-calls\n\
-                   class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
-                   :class=\"[!topicCalls(t).n && 'invisible', topicCalls(t).open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
-                   :data-title-tip=\"topicCalls(t).tip\" :aria-label=\"topicCalls(t).tip\">\n\
-                  <i class=\"ph\" :class=\"topicCalls(t).open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"topicCalls(t).open || topicCalls(t).n\"></span></a>\n\
+                <template x-for=\"c in calls.length ? [topicCalls(t)] : []\" :key=\"t.topic\">\n\
+                  <a :href=\"callHref(c.first) || null\" data-topic-calls\n\
+                     class=\"badge badge-sm min-w-12 shrink-0 justify-start gap-1 font-mono tabular-nums cursor-pointer hover:opacity-75\"\n\
+                     :class=\"[!c.n && 'invisible', c.open ? 'border-transparent bg-warning/30 text-warning-content' : 'badge-ghost']\"\n\
+                     :data-title-tip=\"c.tip\" :aria-label=\"c.tip\">\n\
+                    <i class=\"ph\" :class=\"c.open ? 'ph-gavel' : 'ph-check'\"></i><span x-text=\"c.open || c.n\"></span></a>\n\
+                </template>\n\
               </li>\n\
             </template>\n\
           </ol>\n\
@@ -75300,13 +74472,10 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pane === 'outline' && findQuery\" x-cloak data-session-find\n\
                class=\"min-w-0 pb-3 min-h-0 grow overflow-y-auto overscroll-contain\">\n\
             <div class=\"flex items-center gap-2 py-2 text-sm text-base-content/65\" role=\"status\" aria-live=\"polite\">\n\
-              <span x-text=\"findResult.hits.length ? plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + plural(findResult.total, 'passage') + ' · ' + plural(findResult.hits.length, 'exchange') : compact ? matchNote || 'No matching discussion' : 'No matching captured exchanges'\"></span>\n\
+              <span x-text=\"findResult.hits.length ? plural(findResult.occurrenceTotal, 'occurrence') + ' · ' + plural(findResult.total, 'passage') + ' · ' + plural(findResult.hits.length, 'exchange') : matchNote || 'No matching discussion'\"></span>\n\
               <span x-show=\"findResult.hits.length\" class=\"ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums\"\n\
                     x-text=\"findResult.hits.length ? (findAt + 1) + ' / ' + findResult.hits.length : ''\"></span>\n\
             </div>\n\
-            <template x-if=\"!compact && !findResult.hits.length\">\n\
-              <p class=\"text-base text-base-content/65 py-2\">The search may have matched session details or recorded notifications.</p>\n\
-            </template>\n\
             <p x-show=\"findCopyError\" x-text=\"findCopyError\" class=\"text-sm text-error\" role=\"alert\"></p>\n\
             <template x-for=\"(hit, hitIndex) in findResult.hits\" :key=\"hit.card\">\n\
               <article :data-session-match=\"hit.card\" class=\"border-b border-base-300 py-3 min-w-0\"\n\
@@ -75409,9 +74578,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
           <template x-if=\"!compact\">\n\
           <div x-show=\"pane === 'views' && work.views.length\" x-cloak data-session-views class=\"flex flex-col pb-3 min-h-0 grow\">\n\
+            <div x-show=\"!work.viewsRead\" class=\"py-3\"><span class=\"loading loading-dots loading-sm opacity-40\"></span></div>\n\
+            <p x-show=\"work.viewsLeft\" class=\"shrink-0 pb-2 text-sm text-base-content/60\" data-views-left\n\
+               x-text=\"work.viewsLeft + ' more on the branch pages'\"></p>\n\
             <div x-ref=\"viewRoot\" class=\"min-h-0 grow\">\n\
               <div x-ref=\"viewList\" role=\"listbox\" aria-label=\"Pages and documents this session changed\" data-view-list></div>\n\
               <div x-ref=\"viewCard\" data-views></div>\n\
@@ -75449,10 +74620,7 @@ document.addEventListener('alpine:init', function() {\n\
           this.fitBox();\n\
           if (!this.compact) this.wireHead();\n\
         });\n\
-        if (!this.compact) {\n\
-          this._findKey = (e) => this.findKey(e);\n\
-          window.addEventListener('keydown', this._findKey);\n\
-        }\n\
+        if (!this.compact) window.addEventListener('keydown', (e) => this.findKey(e), { signal: this._ends.signal });\n\
  \n\
 \n\
         this.loadMarks(false);\n\
@@ -75476,10 +74644,10 @@ document.addEventListener('alpine:init', function() {\n\
         return (c.find((t) => t.role === 'user') || c[0] || {}).at || '';\n\
       },\n\
       destroy() {\n\
+        this._ends.abort();\n\
         for (const fx of this._headFx || []) window.Alpine?.release?.(fx);\n\
         this._headFx = null;\n\
         clearTimeout(this._findT);\n\
-        if (this._findKey) { window.removeEventListener('keydown', this._findKey); this._findKey = null; }\n\
         this._viewSwiper?.destroy(); this._viewSwiper = null;\n\
         this._turnSwiper?.destroy(); this._turnSwiper = null;\n\
         this._fileSwiper?.destroy(); this._fileSwiper = null;\n\
@@ -75509,12 +74677,6 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       buildHead() {\n\
         if (this._head) return this._head;\n\
-        const mk = (tag, cls, attrs = {}) => {\n\
-          const e = document.createElement(tag);\n\
-          if (cls) e.className = cls;\n\
-          for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
-          return e;\n\
-        };\n\
 \n\
 \n\
         const size = this.hosted ? 'h-4 text-xs leading-4' : 'h-5 text-[13px] leading-5';\n\
@@ -75569,12 +74731,6 @@ document.addEventListener('alpine:init', function() {\n\
         const p = this._head;\n\
         if (!p) return;\n\
         p.title.textContent = this.head.title || '';\n\
-        const mk = (tag, cls, attrs = {}) => {\n\
-          const e = document.createElement(tag);\n\
-          if (cls) e.className = cls;\n\
-          for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);\n\
-          return e;\n\
-        };\n\
         const span = (text, cls = '') => { const e = mk('span', cls); e.textContent = text; return e; };\n\
         const glyph = (cls) => mk('i', 'ph ' + cls + ' text-[1.2em] leading-none opacity-70', { 'aria-hidden': 'true' });\n\
         const text = (k, v, tip) => {\n\
@@ -75648,7 +74804,6 @@ document.addEventListener('alpine:init', function() {\n\
         if (box && (box.children.length !== want.length || want.some((e, i) => box.children[i] !== e))) box.replaceChildren(...want);\n\
         if (act && act.firstChild !== p.findBtn) act.replaceChildren(p.findBtn);\n\
       },\n\
-      outlineJump: null,\n\
 \n\
  \n\
 \n\
@@ -75664,7 +74819,7 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
         set();\n\
         requestAnimationFrame(set);\n\
-        if (!this._boxWired) { this._boxWired = true; window.addEventListener('resize', set); }\n\
+        if (!this._boxWired) { this._boxWired = true; window.addEventListener('resize', set, { signal: this._ends.signal }); }\n\
       },\n\
 \n\
  \n\
@@ -75786,15 +74941,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-      money(v) {\n\
-        if (!Number.isFinite(v)) return '';\n\
-        return v >= 100 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + v.toFixed(2);\n\
-      },\n\
- \n\
-      tok(n) {\n\
-        if (!Number.isFinite(n)) return '';\n\
-        return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : Math.round(n / 1000) + 'k';\n\
-      },\n\
+      money(v) { return window.UsageChart?.money(v) || ''; },\n\
+      tok(v) { return window.UsageChart?.tok(v) || ''; },\n\
 \n\
       get costPeak() {\n\
         const u = this.usage;\n\
@@ -75905,46 +75053,12 @@ document.addEventListener('alpine:init', function() {\n\
         return { title: this.facts?.title || this.facts?.name || this.shortId, subtitle: '' };\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -75961,37 +75075,27 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
         return [\n\
-          ['day', this.friendlyDay(r), '', 'session start', '', 'time'],\n\
-          ['calls', r.calls_total, '', r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
-          ['agents', agents || null, '', agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
+          ['day', this.friendlyDay(r), 'session start', '', 'time'],\n\
+          ['calls', r.calls_total, r.failures ? `tool calls, ${r.failures} failed` : 'tool calls', 'ph-wrench', 'tools'],\n\
+          ['agents', agents || null, agents === 1 ? 'subagent dispatched' : 'subagents dispatched',\n\
            'ph-tree-structure', 'tools', r.agents_unaccounted ? 'text-warning' : ''],\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          ['repos', this.scopeNames, '', 'Checked out', '', 'scope'],\n\
+          ['repos', this.scopeNames, 'Checked out', '', 'scope'],\n\
         ].filter(([, v]) => v || v === 0)\n\
-         .map(([k, v, unit, t, icon, panel, tone]) => ({ k, v, unit, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
+         .map(([k, v, t, icon, panel, tone]) => ({ k, v, t, icon: icon || '', panel: panel || '', tone: tone || '' }));\n\
       },\n\
 \n\
 \n\
-\n\
- \n\
       friendlyDay(r) {\n\
         const t = Date.parse(r.started || '') || Date.parse((r.day || '') + 'T12:00:00Z');\n\
         if (!t) return r.day || '';\n\
         const far = Math.abs(Date.now() - t) > 365 * 864e5;\n\
-        return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });\n\
+        return dayOf(t, far ? { year: 'numeric' } : {});\n\
       },\n\
  \n\
       get timeFacts() {\n\
         const r = this.rec;\n\
         const a = Date.parse(r.started || ''), b = Date.parse(r.ended || '');\n\
-        const when = (t) => new Date(t).toLocaleString('en-US',\n\
-          { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
+        const when = (t) => dayOf(t, { weekday: 'short' }) + ', ' + clockOf(t);\n\
 \n\
 \n\
         const m = a && b && b >= a ? Math.round((b - a) / 60000) : -1;\n\
@@ -76070,25 +75174,24 @@ document.addEventListener('alpine:init', function() {\n\
         const head = perTurn || !found ? { count: done + '/' + asked, unit: 'turns summarized' }\n\
                                        : { count: covered + '/' + asked, unit: 'turns read' };\n\
         const look = {\n\
-          reading: { tone: 'text-base-content/35 animate-pulse', label: '', icon: '', word: 'reading',\n\
+          reading: { tone: 'text-base-content/35 animate-pulse', icon: '', word: 'reading',\n\
                      tip: \"Reading Gemini's summaries\" },\n\
-          none:    { tone: 'text-base-content/40', label: asked ? '0/' + asked : '', icon: '', word: 'not yet',\n\
+          none:    { tone: 'text-base-content/40', icon: '', word: 'not yet',\n\
                      tip: 'Gemini has not summarized this session' },\n\
-          unread:  { tone: 'text-base-content/40', label: '?', icon: '', word: 'could not read',\n\
+          unread:  { tone: 'text-base-content/40', icon: '', word: 'could not read',\n\
                      tip: \"Gemini's summaries for this session could not be read\" },\n\
-          topics:  { tone: 'text-base-content/50', label: '', icon: '', word: 'topics only',\n\
+          topics:  { tone: 'text-base-content/50', icon: '', word: 'topics only',\n\
                      tip: \"Gemini's reading of this session predates per-turn summaries: it has the summary and the topics, not a summary of each turn\" },\n\
-          current: { tone: 'text-success', label: '', icon: 'ph-check', word: 'current',\n\
+          current: { tone: 'text-success', icon: 'ph-check', word: 'current',\n\
                      tip: 'Gemini has summarized all ' + n(asked) + ', from this version of the record' },\n\
-          gaps:    { tone: 'text-warning', label: done + '/' + asked, icon: '', word: (asked - done) + ' skipped',\n\
+          gaps:    { tone: 'text-warning', icon: '', word: (asked - done) + ' skipped',\n\
                      tip: 'Gemini summarized ' + done + ' of ' + n(asked) + '; it skipped the rest on both tries' },\n\
-          behind:  { tone: 'text-warning', label: covered < asked ? covered + '/' + asked : '',\n\
+          behind:  { tone: 'text-warning',\n\
                      icon: covered < asked ? '' : 'ph-arrows-clockwise', word: 'behind the record',\n\
                      tip: covered < asked ? 'Gemini has read ' + covered + ' of ' + n(asked) + '; the session went on after'\n\
                                           : 'The record has changed since Gemini read it' },\n\
         }[state];\n\
-        const badge = { current: 'badge-success', gaps: 'badge-warning', behind: 'badge-warning' }[state] || 'badge-ghost';\n\
-        return { state, asked, covered, done, perTurn, aligned, moved, head, badge, ...look };\n\
+        return { state, asked, covered, done, perTurn, aligned, moved, head, ...look };\n\
       },\n\
 \n\
  \n\
@@ -76108,9 +75211,7 @@ document.addEventListener('alpine:init', function() {\n\
         const stretch = (i) => {\n\
           const t0 = at(i);\n\
           if (Number.isNaN(t0) || (i > 0 && !(t0 - at(i - 1) > 2 * 3600e3))) return '';\n\
-          const d = new Date(t0);\n\
-          return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' · '\n\
-            + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+          return dayOf(t0) + ' · ' + clockOf(t0);\n\
         };\n\
         const rows = !g.perTurn ? [] : Array.from({ length: Math.max(g.asked, g.covered) }, (_, i) => {\n\
           const x = byTurn.get(i) || null;\n\
@@ -76124,8 +75225,8 @@ document.addEventListener('alpine:init', function() {\n\
           const d = new Date(iso);\n\
           if (!iso || Number.isNaN(d.getTime())) return '';\n\
           const day = d.toDateString() === new Date(r.started || r.ended || iso).toDateString()\n\
-            ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ';\n\
-          return day + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+            ? '' : dayOf(d) + ', ';\n\
+          return day + clockOf(d);\n\
         };\n\
         const drawn = { headline: 'the headlines', clipped: 'clipped headlines',\n\
                         elided: 'the summaries, middle turns dropped', raw: 'the raw turns' }[t?.topic_input];\n\
@@ -76214,8 +75315,7 @@ document.addEventListener('alpine:init', function() {\n\
             const n = this.workOrder.find((x) => x.repoShort === name && x.branch === branch)?.n;\n\
             return look && { branch, short: window.AssistantMark?.shortBranch?.(branch) || branch,\n\
                              slug: owner + '/' + name, pushed, n: Number.isInteger(n) ? n : -1,\n\
-                             url: b?.url || 'https://mehrlander.github.io/web-tools/pages/branch.html#gh='\n\
-                                  + owner + '/' + name + '@' + encodeURIComponent(branch),\n\
+                             url: b?.url || branchUrl(owner + '/' + name, branch),\n\
                              pr: b?.pr || 0, prState: b?.prState || '', prUrl: b?.prUrl || '',\n\
                              files: Number.isInteger(b?.files) ? b.files : 0, ...look };\n\
           }).filter(Boolean);\n\
@@ -76270,36 +75370,13 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
       get fileRows() {\n\
-        const files = this.record?.files || {};\n\
         const weigh = window.RepoSessionsCache?.fileWeight\n\
           || (k => Object.values(k || {}).reduce((n, v) => n + (+v || 0), 0));\n\
-        return Object.entries(files)\n\
-          .map(([path, kinds]) => {\n\
-            const i = path.lastIndexOf('/');\n\
-            return {\n\
-              path,\n\
-              dir: i < 0 ? '' : path.slice(0, i + 1),\n\
-              name: i < 0 ? path : path.slice(i + 1),\n\
-              weight: weigh(kinds),\n\
- \n\
-\n\
-              kinds: Object.entries(kinds || {})\n\
-                .filter(([, n]) => +n > 0)\n\
-                .map(([label, n]) => ({ label, n: +n }))\n\
-                .sort((a, b) => b.n - a.n),\n\
-              href: this.fileHref(path),\n\
-            };\n\
-          })\n\
+        return Object.entries(this.record?.files || {}).map(([path, kinds]) => ({ path, weight: weigh(kinds) }))\n\
           .sort((a, b) => (b.weight - a.weight) || a.path.localeCompare(b.path));\n\
       },\n\
 \n\
- \n\
 \n\
 \n\
       get workOrder() {\n\
@@ -76307,75 +75384,14 @@ document.addEventListener('alpine:init', function() {\n\
         return names.flatMap((n) => this.work.branches.filter((b) => b.branch === n))\n\
           .map((b, n) => ({ ...b, n }));\n\
       },\n\
+\n\
+ \n\
       get branchGroups() {\n\
-        const rows = this.fileRows;\n\
-        if (!rows.length) return [];\n\
-        const repos = this.record?.repos || [];\n\
-        const repoMap = new Map();\n\
-        for (const r of repos) {\n\
-          if (r?.name) repoMap.set(r.name, r);\n\
-        }\n\
-\n\
-        const groups = [];\n\
-        const byRepo = new Map();\n\
-        const unassigned = [];\n\
-\n\
-        for (const f of rows) {\n\
-          const slash = f.path.indexOf('/');\n\
-          const repoName = slash >= 0 ? f.path.slice(0, slash) : '';\n\
-          const relPath = slash >= 0 ? f.path.slice(slash + 1) : f.path;\n\
-          const relDirIdx = relPath.lastIndexOf('/');\n\
-          const relDir = relDirIdx >= 0 ? relPath.slice(0, relDirIdx + 1) : '';\n\
-          const relName = relDirIdx >= 0 ? relPath.slice(relDirIdx + 1) : relPath;\n\
-\n\
-          const fileItem = {\n\
-            ...f,\n\
-            relPath,\n\
-            relDir,\n\
-            relName,\n\
-          };\n\
-\n\
-          if (repoName && repoMap.has(repoName)) {\n\
-            if (!byRepo.has(repoName)) byRepo.set(repoName, []);\n\
-            byRepo.get(repoName).push(fileItem);\n\
-          } else {\n\
-            unassigned.push(fileItem);\n\
-          }\n\
-        }\n\
-\n\
-        for (const r of repos) {\n\
-          const files = byRepo.get(r.name) || [];\n\
-          if (files.length > 0) {\n\
-            groups.push({\n\
-              repo: r.name,\n\
-              branch: r.branch || '',\n\
-              files,\n\
-              branchUrl: r.branch ? `https://mehrlander.github.io/web-tools/pages/branch.html#gh=${String(this.repo || STORE).split('/')[0]}/${encodeURIComponent(r.name)}@${encodeURIComponent(r.branch)}` : '',\n\
-            });\n\
-          }\n\
-        }\n\
-\n\
-        for (const [repoName, files] of byRepo.entries()) {\n\
-          if (!repos.some(r => r.name === repoName)) {\n\
-            groups.push({\n\
-              repo: repoName,\n\
-              branch: '',\n\
-              files,\n\
-              branchUrl: '',\n\
-            });\n\
-          }\n\
-        }\n\
-\n\
-        if (unassigned.length > 0) {\n\
-          groups.push({\n\
-            repo: 'other',\n\
-            branch: '',\n\
-            files: unassigned,\n\
-            branchUrl: '',\n\
-          });\n\
-        }\n\
-\n\
-        return groups;\n\
+        const repos = (this.record?.repos || []).filter((r) => r?.name);\n\
+        const groups = new Map([...repos.map((r) => [r.name, { repo: r.name, branch: r.branch || '', files: [] }]),\n\
+                                ['', { repo: 'other', branch: '', files: [] }]]);\n\
+        for (const f of this.fileRows) (groups.get(f.path.split('/')[0]) || groups.get('')).files.push(f);\n\
+        return [...groups.values()].filter((g) => g.files.length);\n\
       },\n\
  \n\
  \n\
@@ -76404,22 +75420,8 @@ document.addEventListener('alpine:init', function() {\n\
         catch (e) { window.__note?.(e, { where: WHERE, why: 'The file ' + path + ' has no link' }); return ''; }\n\
       },\n\
 \n\
-      get cards() {\n\
-        if (!this.record || !window.sessionRender) return 0;\n\
-        const sr = window.sessionRender;\n\
-        return sr.groups(sr.turns(this.record)).length;\n\
-      },\n\
+      get cards() { return this.turnInfo.cards.length; },\n\
       get rawJson() { return this.record ? JSON.stringify(this.record, null, 2) : ''; },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      get rawSize() {\n\
-        const r = this.record;\n\
-        const n = !r ? 0 : r._size || sizeOf(r);\n\
-        return n ? window.Traffic.fmtBytes(n, '') : '';\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -76471,7 +75473,7 @@ document.addEventListener('alpine:init', function() {\n\
       get findShown() { return this.findOpen || !!this.findText || !!this.findQuery; },\n\
 \n\
  \n\
-\n\
+ \n\
       toggleFind() {\n\
         if (this.findShown) return this.clearFind();\n\
         this.openFind();\n\
@@ -76514,7 +75516,7 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.findAt = (this.findAt + delta + n) % n;\n\
         this.$nextTick(() => {\n\
-          this.$el.querySelectorAll('[data-session-match]')[this.findAt]\n\
+          this.$root.querySelectorAll('[data-session-match]')[this.findAt]\n\
             ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
       },\n\
@@ -76528,27 +75530,20 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       exchangeUrl(card) {\n\
         if (!Number.isInteger(card) || card < 0) return '';\n\
-        const url = new URL('https://mehrlander.github.io/web-tools/pages/session.html');\n\
-        const query = new URLSearchParams(location.search);\n\
-        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));\n\
  \n\
 \n\
  \n\
-        const identity = !this.framed && ['gz', 'gh', 'id'].find(k => hash.get(k) || query.get(k));\n\
+        const identity = !this.framed && ['gz', 'gh', 'id'].find(param);\n\
         const at = new URLSearchParams();\n\
-        if (identity === 'gz') at.set(identity, hash.get(identity) || query.get(identity));\n\
-        else if (this.path) at.set('gh', this.repo + ':' + this.path);\n\
-        else if (identity) at.set(identity, hash.get(identity) || query.get(identity));\n\
+        if (identity !== 'gz' && this.path) at.set('gh', this.repo + ':' + this.path);\n\
+        else if (identity) at.set(identity, param(identity));\n\
         else if (this.shortId && this.repo === STORE) at.set('id', this.shortId);\n\
         else return '';\n\
         at.set('card', String(card));\n\
         if (this.findQuery) at.set('find', this.findQuery);\n\
-        const now = hash.get('now') || query.get('now');\n\
-        if (now) at.set('now', now);\n\
-        const loadedRef = window.__lib || window.gh?.ref;\n\
-        const use = query.get('use') || (loadedRef && loadedRef !== 'main' ? loadedRef : '');\n\
-        if (use) url.searchParams.set('use', use);\n\
-        for (const ref of query.getAll('refs')) url.searchParams.append('refs', ref);\n\
+        if (param('now')) at.set('now', param('now'));\n\
+        const url = new URL(siteUrl('pages/session.html'));\n\
+        for (const ref of new URLSearchParams(location.search).getAll('refs')) url.searchParams.append('refs', ref);\n\
         url.hash = at.toString();\n\
         return url.href;\n\
       },\n\
@@ -76576,7 +75571,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           await this.ready();\n\
-          if (this.record) { this.record = await evidenceRecord(this.record, this.repo); this.settle(); return; }\n\
+          if (this.record) { this.record = await (await kit()).whole(this.record, this.repo); this.settle(); return; }\n\
 \n\
           if (this.branch && !this.path) { await this.resolveBranch(); this.settle(); return; }\n\
           let path = this.path || this.guessPath();\n\
@@ -76598,7 +75593,7 @@ document.addEventListener('alpine:init', function() {\n\
           }\n\
           this.settle();\n\
         } catch (e) {\n\
-          this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + (e?.message || e);\n\
+          this.err = 'Could not open ' + (this.id || this.branch || this.path) + ': ' + window.GH.why(e);\n\
         } finally { this.loading = false; this.archiving = ''; }\n\
       },\n\
 \n\
@@ -76621,10 +75616,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
-\n\
- \n\
  \n\
  \n\
  \n\
@@ -76633,8 +75625,6 @@ document.addEventListener('alpine:init', function() {\n\
         return window.RepoSessionsCache?.pathOf?.({ id: this.id, day: this.day }) || '';\n\
       },\n\
  \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -76671,20 +75661,18 @@ document.addEventListener('alpine:init', function() {\n\
       async resolveBranch() {\n\
         const want = branchOf(this.branch);\n\
         if (!want) return '';\n\
-        const tree = await listing(this.repo);\n\
-        const paths = [...tree].sort().reverse();\n\
+        const tree = await (await kit()).listing(this.repo);\n\
+        const paths = [...tree].sort().reverse().slice(0, WALK_CAP);\n\
         const day = (p) => (p.match(/(\\d{4}-\\d{2}-\\d{2})-[0-9a-f]+\\.json$/) || [])[1] || '';\n\
 \n\
-        let best = null, bestDay = '', read = 0;\n\
+        let best = null, bestDay = '';\n\
         const unread = [];\n\
         for (const path of paths) {\n\
 \n\
-\n\
           if (best && day(path) < bestDay) break;\n\
-          if (++read > WALK_CAP) break;\n\
           let rec;\n\
           try { rec = await readRecord(this.repo, path, { evidence: false }); }\n\
-          catch (e) { unread.push({ id: path, error: e?.message || String(e) }); continue; }\n\
+          catch (e) { unread.push({ id: path, error: window.GH.why(e) }); continue; }\n\
           if (!sessionBranches(rec).some(r => r.branch === want)) continue;\n\
 \n\
  \n\
@@ -76692,11 +75680,11 @@ document.addEventListener('alpine:init', function() {\n\
           else if ((rec.started || '') > (best.started || '')) { best = rec; this.path = path; }\n\
         }\n\
         if (!best) {\n\
-          throw new Error(`No session on ${want} in the ${read} most recent records.`\n\
+          throw new Error(`No session on ${want} in the ${paths.length} most recent records.`\n\
             + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
             + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
-        this.record = await evidenceRecord(best, this.repo);\n\
+        this.record = await (await kit()).whole(best, this.repo);\n\
         this.id = best.short || this.id;\n\
         return this.path;\n\
       },\n\
@@ -76705,8 +75693,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
+\n\
       async loadWork() {\n\
         const w = this.work;\n\
         if (w.loaded || w.loading || !this.record) return;\n\
@@ -76725,17 +75712,8 @@ document.addEventListener('alpine:init', function() {\n\
         w.unread.push(...unread, ...got.flatMap((g) => g.unread));\n\
         w.branches = got.map((g) => g.branch);\n\
         w.asks = got.flatMap((g) => g.asks);\n\
-        const views = got.flatMap((g) => g.views);\n\
  \n\
- \n\
-\n\
-        const keyOf = (v) => v.slug + '@' + v.branch;\n\
-        const newest = new Map();\n\
-        for (const v of views) if ((v.at || '') > (newest.get(keyOf(v)) || '')) newest.set(keyOf(v), v.at || '');\n\
-        views.sort((a, b) => (newest.get(keyOf(b)) || '').localeCompare(newest.get(keyOf(a)) || '')\n\
-                             || keyOf(a).localeCompare(keyOf(b))\n\
-                             || (b.at || '').localeCompare(a.at || ''));\n\
-        w.views = views.slice(0, 24);\n\
+        w.views = got.sort((a, b) => b.updated.localeCompare(a.updated)).flatMap((g) => g.views);\n\
         if (this.pane === 'views') this.$nextTick(() => this.mountViews());\n\
         w.loading = false; w.loaded = true;\n\
       },\n\
@@ -76743,9 +75721,8 @@ document.addEventListener('alpine:init', function() {\n\
       async readBranch(slug, branch) {\n\
         const repoShort = slug.split('/').pop();\n\
         const short = window.AssistantMark.shortBranch(branch);\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: branch });\n\
-        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', views: 0,\n\
-                    url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' + slug + '@' + encodeURIComponent(branch) };\n\
+        const gh = aside(slug, branch);\n\
+        const b = { slug, branch, repoShort, short, icon: 'ph-git-branch', pr: 0, prState: '', url: branchUrl(slug, branch) };\n\
         const out = { branch: b, asks: [], views: [], unread: [] };\n\
         const { got: [conf], unread } = await window.GH.readEach(['.web-tools.json'],\n\
           (p) => window.GH.found(gh.get(p).then((r) => JSON.parse(r.text))), { where: WHERE, id: (p) => slug + ':' + p });\n\
@@ -76755,21 +75732,21 @@ document.addEventListener('alpine:init', function() {\n\
         b.prUnread = !!r.unread?.length;\n\
         const cmp = r.compare || {};\n\
         this.keepDiffs(slug, branch, cmp);\n\
-        b.ahead = cmp.ahead_by ?? '?'; b.behind = cmp.behind_by ?? '?';\n\
+        b.ahead = cmp.ahead_by ?? '?';\n\
         b.files = (cmp.files || []).length;\n\
-        b.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
+        out.updated = (cmp.commits || []).at(-1)?.commit?.committer?.date || '';\n\
         const pr = (r.pulls || [])[0];\n\
         if (pr) {\n\
           b.pr = pr.number;\n\
-          b.prTitle = pr.title || '';\n\
           b.prUrl = pr.html_url || window.RepoAddress.github.pull(slug, pr.number);\n\
           b.prState = pr.merged_at ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open';\n\
           b.url += '&pr=' + pr.number;\n\
           if (!pr.merged_at && pr.state !== 'closed') {\n\
  \n\
  \n\
+            const asks = ['pending', ...ASKS];\n\
             for (const t of this.openThreads(pr.body)) {\n\
-              if (!/^(🟡|🛵|✴|👁|✍|🪧|⚖|🆚|🟠)/u.test(t.glyph)) continue;\n\
+              if (!asks.includes(window.ClosingState?.MARK?.[t.glyph])) continue;\n\
               out.asks.push({ ...t, key: slug + '#' + pr.number + ':' + t.title, pr: pr.number,\n\
                               repoShort, prUrl: pr.html_url || window.RepoAddress.github.pull(slug, pr.number) });\n\
             }\n\
@@ -76781,55 +75758,46 @@ document.addEventListener('alpine:init', function() {\n\
         const paths = (r.compare?.files || [])\n\
           .filter((f) => f.status !== 'removed' && /\\.(html?|md|markdown)$/i.test(f.filename))\n\
           .filter((f) => !f.sha || (!seenSha.has(f.sha) && seenSha.add(f.sha)))\n\
-          .map((f) => f.filename).slice(0, 24);\n\
-        const showing = conf?.showing || null, date = {};\n\
-        const dates = await window.GH.readEach(paths, async (path) => {\n\
-          const c = await gh.req('commits?sha=' + encodeURIComponent(branch) + '&path=' + encodeURIComponent(path) + '&per_page=1');\n\
-          date[path] = c?.[0]?.commit?.committer?.date;\n\
-        }, { where: WHERE, id: (path) => path + ' date' });\n\
-        out.unread.push(...dates.unread);\n\
+          .map((f) => f.filename);\n\
         for (const path of paths) {\n\
-          const at = date[path] || '', md = /\\.(md|markdown)$/i.test(path);\n\
-          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], showing) || [])[0];\n\
+          const md = /\\.(md|markdown)$/i.test(path);\n\
+          const t = md ? null : (window.GuideRender?.pageTargets?.(slug, branch, [path], conf?.showing || null) || [])[0];\n\
           out.views.push({\n\
-            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at,\n\
+            key: slug + '@' + branch + ':' + path, kind: md ? 'md' : 'html', path, at: '', ago: '',\n\
             name: path.split('/').pop(), dir: path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '',\n\
-            repoShort, short, icon: b.icon, slug, branch, html: '',\n\
+            repoShort, short, icon: b.icon, slug, branch, repo: slug, ref: branch, html: '', _asked: false,\n\
             url: t ? t.url : window.RepoAddress.github.blob(slug, branch, path),\n\
-            ago: at ? this.ago(at) : '',\n\
           });\n\
         }\n\
-        b.views = out.views.length;\n\
         return out;\n\
       },\n\
 \n\
 \n\
- \n\
-      openViewsPane() { this.show('views'); },\n\
- \n\
-\n\
-      async fillMarkdown(list = this.work.views) {\n\
 \n\
 \n\
- \n\
 \n\
-        const md = list.filter((v) => v.kind === 'md' && !v.mdRead);\n\
-        if (!md.length) return;\n\
-        for (const v of md) v.mdRead = true;\n\
-        await window.chatRender?.ready?.().catch((e) => window.__note?.(e, { where: WHERE, why: 'The documents are shown as plain text' }));\n\
-        for (const v of md) {\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: v.slug, ref: v.branch });\n\
-            v.html = window.markdownHtml((await gh.get(v.path)).text);\n\
-          } catch (e) {\n\
-            v.mdRead = false;\n\
-            v.html = '<p class=\"text-sm text-error break-words\">' + window.esc('This document could not be read: ' + (e?.message || e)) + '</p>';\n\
-          }\n\
+      async orderViews() {\n\
+        const w = this.work, views = w.views.slice(0, VIEWS_CAP);\n\
+        const { unread } = await window.GH.readEach(views, async (v) => {\n\
+          const c = await aside(v.slug, v.branch).req('commits?sha=' + encodeURIComponent(v.branch) + '&path=' + encodeURIComponent(v.path) + '&per_page=1');\n\
+          v.at = c?.[0]?.commit?.committer?.date || '';\n\
+          v.ago = this.ago(v.at);\n\
+        }, { where: WHERE, id: (v) => v.path + ' date' });\n\
+        w.unread.push(...unread);\n\
+        const group = (v) => v.slug + '@' + v.branch, newest = {};\n\
+        for (const v of views) if (v.at > (newest[group(v)] || '')) newest[group(v)] = v.at;\n\
+        views.sort((a, b) => (newest[group(b)] || '').localeCompare(newest[group(a)] || '')\n\
+          || group(a).localeCompare(group(b)) || b.at.localeCompare(a.at));\n\
+        w.viewsLeft = w.views.length - views.length;\n\
+        w.views = views;\n\
+        w.viewsRead = true;\n\
+      },\n\
  \n\
-          for (const el of this.$refs.viewCard?.querySelectorAll('[data-md]') || []) {\n\
-            if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html || '';\n\
-          }\n\
-        }\n\
+ \n\
+      async fillView(v) {\n\
+        if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
+        await window.UserCallForm.fillPeek(v);\n\
+        for (const el of v.html ? document.querySelectorAll('[data-md]') : []) if (el.getAttribute('data-md') === v.key) el.innerHTML = v.html;\n\
       },\n\
 \n\
 \n\
@@ -76881,23 +75849,23 @@ document.addEventListener('alpine:init', function() {\n\
       async loadNow() {\n\
         if (this.lent || !this.path || !window.GH) return;\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.path.replace(/\\.json$/, '.now.json')));\n\
           this.now = file && JSON.parse(file.text);\n\
 \n\
  \n\
           this.nowErr = file || this.nowRef === 'main' ? '' : 'No action message on ' + this.nowRef;\n\
           if (file) this.loadAnswers();\n\
-        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + (e?.message || e); }\n\
+        } catch (e) { this.now = null; this.nowErr = 'The action message could not be read: ' + window.GH.why(e); }\n\
       },\n\
  \n\
       answersPath() { return this.path.replace(/\\.json$/, '.now.answers.jsonl'); },\n\
       async loadAnswers() {\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: this.repo || STORE, ref: this.nowRef });\n\
+          const g = aside(this.repo || STORE, this.nowRef);\n\
           const file = await window.GH.found(g.get(this.answersPath(), window.GH.FRESH));\n\
           this.answers = (file?.text || '').split('\\n').filter(Boolean).map((l) => JSON.parse(l));\n\
-        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + (e?.message || e); }\n\
+        } catch (e) { this.answers = []; this.nowErr = 'The answers already given could not be read: ' + window.GH.why(e); }\n\
       },\n\
 \n\
       answerFor(a) {\n\
@@ -76924,12 +75892,12 @@ document.addEventListener('alpine:init', function() {\n\
         this.callsLoading = true;\n\
         const owner = String(this.repo || STORE).split('/')[0];\n\
         const places = [{ repo: this.repo || STORE, ref: this.nowRef }];\n\
-        for (const r of this.record?.repos || []) {\n\
-          const slug = owner + '/' + r.name;\n\
-          if (r.name && !places.some((p) => p.repo === slug)) places.push({ repo: slug, ref: 'main' });\n\
+        for (const name of this.scopeRepos) {\n\
+          const slug = owner + '/' + name;\n\
+          if (slug !== places[0].repo) places.push({ repo: slug, ref: 'main' });\n\
         }\n\
         const stores = await window.GH.readEach(places, async ({ repo, ref }) => {\n\
-          const g = new window.GH({ token: window.TOKEN, repo, ref });\n\
+          const g = aside(repo, ref);\n\
           const ls = (dir) => window.GH.found(g.req('contents/' + dir + '?ref=' + encodeURIComponent(ref)), []);\n\
           const mine = (await Promise.all([ls('user-calls'), ls('user-calls/closed')])).flat()\n\
             .filter((f) => new RegExp('^' + sid + '-[a-z0-9-]+\\\\.json$').test(f.name));\n\
@@ -76944,12 +75912,12 @@ document.addEventListener('alpine:init', function() {\n\
         this.callsLoading = false;\n\
         if (this.pane === 'calls') this.$nextTick(() => this.mountCalls());\n\
  \n\
-        if (this.pane === 'turns') this.$nextTick(() => this.mountTurns());\n\
  \n\
-\n\
+ \n\
         Promise.all(answering).then(() => {\n\
           this.callSettled = Object.fromEntries(found.filter((c) => !this.callWaits(c)).map((c) => [c.id, true]));\n\
           this.relistCalls();\n\
+          if (this.pane === 'turns') this.mountTurns();\n\
         });\n\
  \n\
  \n\
@@ -76959,8 +75927,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
         if (this.lent || this.compact) return;\n\
-        const h = new URLSearchParams((location.hash || '').replace(/^#/, '')), s = new URLSearchParams(location.search);\n\
-        const want = h.get('user-call') || h.get('call') || s.get('user-call') || s.get('call');\n\
+        const want = param('user-call') || param('call');\n\
         if (!want) return;\n\
         const id = want.startsWith(sid + '-') ? want : sid + '-' + want;\n\
         const c = found.find((x) => x.slug === want || x.id === want || x.id === id);\n\
@@ -76979,7 +75946,7 @@ document.addEventListener('alpine:init', function() {\n\
         const sid = this.shortId || c.session || id.split('-')[0];\n\
         const at = '&item=' + encodeURIComponent(id) + '&session=' + encodeURIComponent(sid);\n\
         const tab = c.purpose === 'consultation' ? 'comment' : !c.kind ? '' : c.kind === 'merge' ? 'merge' : c.kind === 'decision' ? 'decision' : 'other';\n\
-        return '../app/?view=calls' + (tab ? '&tab=' + tab : '') + at;\n\
+        return siteUrl('app/?view=calls' + (tab ? '&tab=' + tab : '') + at);\n\
       },\n\
  \n\
       callKindIcon(c) { return c.purpose === 'consultation' ? 'ph-chats' : { merge: 'ph-git-merge' }[c.kind] || 'ph-scales'; },\n\
@@ -76989,15 +75956,15 @@ document.addEventListener('alpine:init', function() {\n\
       get openCallCount() { return this.calls.filter((c) => this.callWaits(c)).length; },\n\
       async loadCallAnswers(c) {\n\
         try {\n\
-          const g = new window.GH({ token: window.TOKEN, repo: c._repo, ref: c._ref });\n\
+          const g = aside(c._repo, c._ref);\n\
           if (!window.UserCalls) await window.gh.load('kits/user-calls.js');\n\
  \n\
 \n\
           const lines = await window.UserCalls.answersAt(g, c._path, window.GH.FRESH);\n\
           this.callAnswers = { ...this.callAnswers, [c.id]: lines };\n\
         } catch (e) {\n\
-          this.callUnread = { ...this.callUnread, [c.id]: e?.message || String(e) };\n\
-          window.__note?.(e, { where: 'alpineComponents/session-brief.js', why: 'The answers to the call ' + c.id + ' are not shown' });\n\
+          this.callUnread = { ...this.callUnread, [c.id]: window.GH.why(e) };\n\
+          window.__note?.(e, { where: WHERE, why: 'The answers to the call ' + c.id + ' are not shown' });\n\
         }\n\
       },\n\
  \n\
@@ -77053,7 +76020,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!ids.length) return;\n\
 \n\
         if (this.findQuery && !ids.includes(this.tSel)) this.tSel = ids[0];\n\
-        const keys = ids.join(',') + '|' + this.findQuery + '|' + this.topicsState + '|' + (this.calls?.length || 0);\n\
+        const keys = ids.join(',') + '|' + this.findQuery + '|' + this.topicsState + '|' + this.openCallCount;\n\
         if (this._turnSwiper && keys === this._turnKeys) return;\n\
         this._turnKeys = keys;\n\
         this._notes = null;\n\
@@ -77094,8 +76061,8 @@ document.addEventListener('alpine:init', function() {\n\
         const u = tv?.usage;\n\
         const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
         const closing = tv?.closing;\n\
-        const full = this.path && tv ? 'https://mehrlander.github.io/web-tools/pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1) : '';\n\
-        return window.linkedSwiper.head({ when: tight ? '' : at.slice(0, 5), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
+        const full = this.path && tv ? siteUrl('pages/turn.html#id=' + this.shortId + '&turn=' + (k + 1)) : '';\n\
+        return window.linkedSwiper.head({ when: tight ? '' : [this.turnInfo.rows[k]?.day, at.slice(0, 5)].filter(Boolean).join(' '), code: use, title: this.turnTitle(k), pill: closing?.glyph || '' }, i, n, 'turn', { deck: !tight, tight })\n\
           + (full ? '<a href=\"' + esc(full) + '\" class=\"btn btn-xs btn-ghost btn-square cursor-pointer hover:text-primary\" data-turn-full'\n\
             + ' aria-label=\"This turn full screen\" data-title-tip=\"This turn full screen\"><i class=\"ph ph-arrows-out text-base\"></i></a>' : '');\n\
       },\n\
@@ -77130,9 +76097,6 @@ document.addEventListener('alpine:init', function() {\n\
         return out;\n\
       },\n\
  \n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -77148,11 +76112,11 @@ document.addEventListener('alpine:init', function() {\n\
           tv.peers || tv.spawn ? { icon: 'ph-arrows-left-right', n: (tv.peers || 0) + (tv.spawn ? 1 : 0), tone: 'text-secondary', tip: 'Messages between sessions' } : null,\n\
         ].filter(Boolean);\n\
       },\n\
-\n\
+ \n\
       openCallsByTurn() {\n\
         const calls = new Map();\n\
         for (const c of this.calls || []) {\n\
-          if (c?.status && c.status !== 'open') continue;\n\
+          if (!this.callWaits(c)) continue;\n\
           const o = this.callPlace(c), k = o.place === 'launch' ? this.launchCard : this.cardOfPrompt(o.turn);\n\
           if (k >= 0) calls.set(k, (calls.get(k) || 0) + 1);\n\
         }\n\
@@ -77195,10 +76159,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-          const tv = window.TurnViews?.of(this.record, k + 1);\n\
-          const inbound = tv ? window.TurnViews.peers(this.record).filter((p) => p.at >= tv.from && (!tv.to || p.at < tv.to)) : [];\n\
-          const list = inbound.length ? [...card, ...inbound].sort((x, y) => String(x.at).localeCompare(String(y.at))) : card;\n\
-          window.sessionRender.card?.(list, host, { lump: true, spawn: tv?.spawn || null, ...(footer ? { footer } : {}),\n\
+          const T = window.TurnViews, list = T?.discussion(this.record, k + 1) || card;\n\
+          window.sessionRender.card?.(list, host, { lump: true, spawn: T?.of(this.record, k + 1)?.spawn || null, ...(footer ? { footer } : {}),\n\
                                                     ...(this.findQuery ? { find: this.findQuery } : {}) })?.catch?.((e) => {\n\
             host.className = 'text-sm text-error break-words';\n\
             host.textContent = 'This turn could not be drawn: ' + (e?.message || e);\n\
@@ -77256,7 +76218,7 @@ document.addEventListener('alpine:init', function() {\n\
             const { unread } = await window.GH.readEach(sessionBranches(this.record), async (r) => {\n\
               const slug = owner + '/' + r.name;\n\
               if (read.has(slug + '@' + r.branch)) return;\n\
-              const gh = new window.GH({ token: window.TOKEN, repo: slug, ref: r.branch });\n\
+              const gh = aside(slug, r.branch);\n\
               const got = await window.BranchBrief.readBrief(gh, { repo: slug, branch: r.branch, base: 'main' });\n\
               this.keepDiffs(slug, r.branch, got.compare || {});\n\
             }, { where: WHERE, what: 'change of', id: (r) => r.name + '@' + r.branch });\n\
@@ -77272,8 +76234,7 @@ document.addEventListener('alpine:init', function() {\n\
         const slash = path.indexOf('/'), checkout = slash > 0 ? path.slice(0, slash) : '';\n\
         const rel = slash > 0 ? path.slice(slash + 1) : path;\n\
         const kinds = (this.record?.files || {})[path] || {};\n\
-        const wrote = ['edit', 'write', 'notebookedit'].some((k) => +kinds[k] > 0 || +kinds[k[0].toUpperCase() + k.slice(1)] > 0)\n\
-          || Object.entries(kinds).some(([k, n]) => /edit|write/i.test(k) && +n > 0);\n\
+        const wrote = Object.entries(kinds).some(([k, n]) => /edit|write/i.test(k) && +n > 0);\n\
         const scratch = /(^|\\/)scratchpad\\//.test(path);\n\
         return { path, checkout, rel, wrote, scratch, diff: this._diffs?.get(path) || null };\n\
       },\n\
@@ -77341,14 +76302,16 @@ document.addEventListener('alpine:init', function() {\n\
       fileBody(path, el) {\n\
         const f = this.fileInfo(path), d = f.diff;\n\
         if (d) {\n\
-          const key = '__sessionFile_' + (FILE_SEQ++);\n\
-          window[key] = { repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', path: d.path, prevPath: d.previousPath,\n\
+\n\
+\n\
+          window.__sessionFile = { repo: d.slug, ref: d.branch, base: d.base, baseName: 'main', path: d.path, prevPath: d.previousPath,\n\
                           status: d.status, additions: d.additions, deletions: d.deletions, patch: d.patch, open: true, bare: true };\n\
           const w = document.createElement('div');\n\
-          w.setAttribute('x-data', 'fileReview(window.' + key + ')');\n\
+          w.setAttribute('x-data', 'fileReview(window.__sessionFile)');\n\
           w.setAttribute('data-file-review', '');\n\
           el.replaceChildren(w);\n\
           window.Alpine.initTree(w);\n\
+          delete window.__sessionFile;\n\
           return;\n\
         }\n\
         const kinds = Object.entries((this.record?.files || {})[path] || {}).filter(([, n]) => +n > 0)\n\
@@ -77387,7 +76350,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
  \n\
       get callOrder() {\n\
         const agenda = this.gist.agenda;\n\
@@ -77461,15 +76423,6 @@ document.addEventListener('alpine:init', function() {\n\
         return t?.state?.glyph || '·';\n\
       },\n\
 \n\
-      goOverviewTopic(k) {\n\
-        if (!k) return;\n\
-        this.show('overview');\n\
-        this.topicLit = k;\n\
-        clearTimeout(this._topicLitT);\n\
-        this._topicLitT = setTimeout(() => { if (this.topicLit === k) this.topicLit = ''; }, 2600);\n\
-        this.$nextTick(() => this.$refs.topics?.querySelector('[data-topic=\"' + attrQuote(k) + '\"]')?.scrollIntoView({ block: 'nearest' }));\n\
-      },\n\
-\n\
 \n\
       promptHeadline(i) {\n\
         const k = i >= 0 ? this.cardOfPrompt(i) : -1;\n\
@@ -77516,7 +76469,7 @@ document.addEventListener('alpine:init', function() {\n\
         const who = by === 'owner' ? 'you' : by === 'tend' ? 'a tend pass'\n\
           : by === 'claude:' + this.shortId ? 'this session' : by.startsWith('claude:') ? 'session ' + by.slice(7) : by;\n\
         const d = new Date(m?.[2] || '');\n\
-        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));\n\
+        return 'Corrected by ' + (who || 'a correction') + (isNaN(d) ? '' : ', ' + dayOf(d));\n\
       },\n\
 \n\
 \n\
@@ -77551,12 +76504,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       topicCalls(t) {\n\
         const k = t.topic.toLowerCase(), agenda = this.gist.agenda;\n\
-        const mine = this.callOrder.filter((c) => this.callOrigin(c, agenda).key === k);\n\
-        const open = mine.filter((c) => this.callWaits(c)).length;\n\
+        const mine = this.calls.filter((c) => this.callOrigin(c, agenda).key === k);\n\
+        const waiting = mine.filter((c) => this.callWaits(c)), open = waiting.length;\n\
         const tip = !mine.length ? '' : open\n\
           ? this.plural(open, 'call') + ' waiting on you, of ' + mine.length + ' filed in this topic'\n\
-          : this.plural(mine.length, 'call') + ' filed in this topic, none waiting';\n\
-        return { n: mine.length, open, first: mine.find((c) => this.callWaits(c)) || mine[0] || null, tip };\n\
+          : this.plural(mine.length, 'call') + ' filed in this topic, ' + (mine.some((c) => this.callUnread[c.id]) ? 'not every answer read' : 'none waiting');\n\
+        return { n: mine.length, open, first: waiting[0] || mine[0] || null, tip };\n\
       },\n\
       callById(id) { return this.calls.find((c) => c.id === id) || null; },\n\
  \n\
@@ -77571,8 +76524,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
 \n\
+ \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -77580,7 +76534,7 @@ document.addEventListener('alpine:init', function() {\n\
         const esc = window.esc, agenda = this.gist.agenda;\n\
         let group = null, out = '';\n\
         for (const c of this.callOrder) {\n\
-          const waits = c.status !== 'closed' && !this.callDone(c);\n\
+          const open = this.callOpen(c), unread = open && this.callUnread[c.id];\n\
           const o = this.callsPlaced ? this.callOrigin(c, agenda) : null;\n\
           const g = !o ? 'other' : o.key;\n\
           if (g !== group) {\n\
@@ -77600,56 +76554,39 @@ document.addEventListener('alpine:init', function() {\n\
               : '<div class=\"' + head + ' text-base-content/55\" data-call-group=\"' + esc(g) + '\">'\n\
                 + '<span class=\"min-w-0 truncate\">' + esc(name) + '</span></div>';\n\
           }\n\
-          const pale = waits ? '' : ' opacity-50';\n\
+          const pale = open ? '' : ' opacity-50';\n\
           out += '<a href=\"' + esc(this.callHref(c)) + '\" data-call=\"' + esc(c.id) + '\"'\n\
             + ' class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 hover:text-primary\">'\n\
             + '<i class=\"ph ' + this.callKindIcon(c) + pale + ' shrink-0 text-base text-base-content/50\" aria-hidden=\"true\"></i>'\n\
             + '<span class=\"min-w-0 flex-1 truncate text-sm' + pale + '\">' + esc(this.callTitle(c)) + '</span>'\n\
             + '<span class=\"shrink-0 text-xs text-base-content/50' + pale + '\" data-call-kind>' + esc(this.callKindLabel(c)) + '</span>'\n\
-            + (waits ? '<span class=\"w-4 shrink-0\"></span>'\n\
+            + (open && !unread ? '<span class=\"w-4 shrink-0\"></span>'\n\
               : '<span class=\"flex w-4 shrink-0 justify-center\" role=\"img\" aria-label=\"' + esc(this.callState(c)) + '\" data-call-state'\n\
                 + ' data-title-tip=\"' + esc(this.callState(c)) + '\">'\n\
-                + '<i class=\"ph ph-check text-base text-base-content/60\"></i></span>')\n\
+                + '<i class=\"ph ' + (unread ? 'ph-warning text-error' : 'ph-check text-base-content/60') + ' text-base\"></i></span>')\n\
             + '</a>';\n\
         }\n\
         return out;\n\
       },\n\
  \n\
       relistCalls() { if (this.$refs.callList?.childElementCount) this.mountCalls(); },\n\
+      callOpen(c) { return c.status !== 'closed' && !this.callDone(c); },\n\
 \n\
-      callWaits(c) { return c.purpose !== 'consultation' && c.status !== 'closed' && !this.callDone(c); },\n\
+ \n\
+      callWaits(c) { return c.purpose !== 'consultation' && this.callOpen(c) && !this.callUnread[c.id]; },\n\
       async sendAnswer(a) {\n\
         const ans = this.answering;\n\
         if (!ans || ans.busy) return;\n\
         ans.busy = true; ans.err = '';\n\
+ \n\
+ \n\
+        const entry = ans.entry = { ...ans.entry, ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString() };\n\
         try {\n\
-          if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
-          const repo = this.repo || STORE, path = this.answersPath();\n\
-          const g = new window.GH({ token: window.TOKEN, repo, ref: this.nowRef });\n\
-          const by = (await g.req('/user').catch((e) => window.__note?.(e, { where: WHERE, why: 'The answer is sent without a name' })))?.login || '';\n\
-          const entry = { ask: a.id, answer: ans.option, note: ans.note.trim(), at: new Date().toISOString(), by };\n\
-\n\
-          const pr = ans.comment ? this.askPr(a) : null;\n\
-          if (pr) {\n\
-            const body = '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
-              + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q\n\
-              + '\\n\\n_Sent from the session page._';\n\
-            const c = await new window.GH({ token: window.TOKEN, repo: pr.slug })\n\
-              .req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body }) });\n\
-            entry.comment = c?.html_url || '';\n\
-          }\n\
- \n\
- \n\
-          for (let tries = 1; ; tries++) {\n\
-            let cur = { text: '', sha: null };\n\
-            try { const f = await g.get(path, window.GH.FRESH); cur = { text: f.text, sha: f.sha }; }\n\
-            catch (e) { if (e?.status !== 404) throw e; }\n\
-            const text = (cur.text && !cur.text.endsWith('\\n') ? cur.text + '\\n' : cur.text) + JSON.stringify(entry) + '\\n';\n\
-            const put = { message: 'now: answer ' + a.id + ' = ' + ans.option, content: window.GH.toBase64(text), branch: this.nowRef };\n\
-            if (cur.sha) put.sha = cur.sha;\n\
-            try { await g.req('contents/' + path, { method: 'PUT', body: JSON.stringify(put) }); break; }\n\
-            catch (e) { if ((e?.status !== 409 && e?.status !== 422) || tries >= 3) throw e; }\n\
-          }\n\
+          if (!window.UserCallForm) await window.gh.load('alpineComponents/user-call-form.js');\n\
+          await window.UserCallForm.postAnswer({ repo: this.repo || STORE, ref: this.nowRef, path: this.answersPath(), entry,\n\
+            pr: ans.comment ? this.askPr(a) : null,\n\
+            comment: '**Answer to `' + a.id + '`** (session ' + (this.shortId || '') + '): **' + ans.option + '**'\n\
+              + (entry.note ? '\\n\\n> ' + entry.note : '') + '\\n\\n' + a.q + '\\n\\n_Sent from the session page._' });\n\
           this.answers = [...this.answers, entry];\n\
           this.answering = null;\n\
         } catch (e) {\n\
@@ -77660,16 +76597,14 @@ document.addEventListener('alpine:init', function() {\n\
       nowGlyph(k) { return window.ClosingState?.GLYPH?.[k] || ''; },\n\
       nowLabel(k) { return String(window.ClosingState?.GLOSS?.[k] || k || '').split(':')[0]; },\n\
       nowTone(k) {\n\
-        return ({ needs: 'bg-warning/10 border-warning/40', look: 'bg-warning/10 border-warning/40', signoff: 'bg-warning/10 border-warning/40', choice: 'bg-warning/10 border-warning/40', direction: 'bg-warning/10 border-warning/40',\n\
-                  attention: 'bg-error/10 border-error/40', ready: 'bg-success/10 border-success/40',\n\
-                  merged: 'bg-secondary/10 border-secondary/40' })[k] || 'bg-base-200/60 border-base-300';\n\
+        return k === 'attention' ? 'bg-error/10 border-error/40' : ASKS.includes(k) ? 'bg-warning/10 border-warning/40'\n\
+          : { ready: 'bg-success/10 border-success/40', merged: 'bg-secondary/10 border-secondary/40' }[k] || 'bg-base-200/60 border-base-300';\n\
       },\n\
 \n\
  \n\
       get nowStale() {\n\
         const l = this.work.last;\n\
-        return !!(this.now && l && ['needs', 'look', 'signoff', 'direction', 'choice', 'attention'].includes(l.key)\n\
-                  && l.at && this.now.updated && Date.parse(l.at) > Date.parse(this.now.updated) + 60000);\n\
+        return !!(this.now && l && ASKS.includes(l.key) && l.at && this.now.updated && Date.parse(l.at) > Date.parse(this.now.updated) + 60000);\n\
       },\n\
  \n\
  \n\
@@ -77699,10 +76634,11 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       async mountViews() {\n\
         const root = this.$refs.viewRoot, list = this.$refs.viewList, card = this.$refs.viewCard;\n\
-        const views = this.work.views;\n\
-        if (!root || !list || !card || !views.length) return;\n\
+        if (!root || !list || !card || !this.work.views.length) return;\n\
         if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
         if (!window.linkedSwiper) return;\n\
+        await (this._viewsOrder ||= this.orderViews());\n\
+        const views = this.work.views;\n\
         const keys = views.map((v) => v.key).join('\\n');\n\
         if (this._viewSwiper && keys === this._viewKeys) return;\n\
         this._viewKeys = keys;\n\
@@ -77723,7 +76659,6 @@ document.addEventListener('alpine:init', function() {\n\
           },\n\
           deck: () => this.openViews(this.vAt),\n\
         });\n\
-        this.fillMarkdown();\n\
       },\n\
  \n\
  \n\
@@ -77762,7 +76697,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
       viewBody(id, el) {\n\
         const v = this.work.views.find((x) => x.key === id);\n\
-        if (!v) return '';\n\
+        if (!v) return;\n\
         if (v.kind === 'html') {\n\
           const f = document.createElement('iframe');\n\
           f.src = v.url;\n\
@@ -77779,6 +76714,7 @@ document.addEventListener('alpine:init', function() {\n\
         d.setAttribute('data-md', v.key);\n\
         d.innerHTML = v.html || '<span class=\"loading loading-dots loading-sm opacity-40\"></span>';\n\
         el.replaceChildren(d);\n\
+        this.fillView(v);\n\
       },\n\
  \n\
       goView(i) {\n\
@@ -77797,11 +76733,13 @@ document.addEventListener('alpine:init', function() {\n\
         this._factWired = true;\n\
         await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
         if (!window.PanelTip || !this.$refs.factTip) return;\n\
-        window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
-                                                   except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
-        const gone = () => { if (this.factTip) this.closeFactTip(); };\n\
-        window.addEventListener('scroll', gone, { passive: true });\n\
-        window.addEventListener('resize', gone);\n\
+        const { signal } = this._ends;\n\
+        if (signal.aborted) return;\n\
+        const tip = window.PanelTip.wire(this.$refs.factTip, { onClose: () => this.closeFactTip(),\n\
+                                                               except: ['[data-fact-btn]', '[data-call-topic]'], stale: false });\n\
+        signal.addEventListener('abort', () => tip.detach());\n\
+        window.addEventListener('scroll', () => this.closeFactTip(), { passive: true, signal });\n\
+        window.addEventListener('resize', () => this.closeFactTip(), { signal });\n\
       },\n\
  \n\
       showFactTip(kind, el, pinned, o = {}) {\n\
@@ -77929,10 +76867,8 @@ document.addEventListener('alpine:init', function() {\n\
         if (this.viewPeek) this.viewPeek = null;\n\
       },\n\
 \n\
-\n\
  \n\
 \n\
- \n\
       openBranches(start = 0, opts = {}) {\n\
         return window.UserCallForm?.openBranchDeck(this.workOrder, start, opts);\n\
       },\n\
@@ -77940,11 +76876,9 @@ document.addEventListener('alpine:init', function() {\n\
       viewGh(v) {\n\
         return v ? window.RepoAddress.github.blob(v.slug, v.branch, v.path) : '#';\n\
       },\n\
-      openViews(start = 0, list = this.work.views) {\n\
-        const views = list;\n\
-        if (!window.swipeDeck || !views.length) return;\n\
- \n\
-        const order = views, host = this;\n\
+      openViews(start = 0) {\n\
+        const order = this.work.views, host = this;\n\
+        if (!window.swipeDeck || !order.length) return;\n\
         let h = null;\n\
         h = window.swipeDeck.open({\n\
           count: order.length, start,\n\
@@ -77962,22 +76896,9 @@ document.addEventListener('alpine:init', function() {\n\
             const v = order[i];\n\
             h.setTitle?.(host.viewTail(v.path)); h.setSubtitle?.(v.repoShort + ' · ' + v.short); h.setIcon?.(v.icon);\n\
  \n\
-            if (list === host.work.views) host.goView(i);\n\
+            host.goView(i);\n\
           },\n\
-          render: (i, slide) => {\n\
-            const v = order[i];\n\
-            if (v.kind === 'html') {\n\
-              const f = document.createElement('iframe');\n\
-              f.src = v.url; f.className = 'w-full h-full border-0 bg-base-100';\n\
-              f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');\n\
-              slide.append(f);\n\
-            } else {\n\
-              const d = document.createElement('div');\n\
-              d.className = 'h-full overflow-y-auto overflow-x-hidden [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap px-5 py-4 text-base leading-7 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-5 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:link [&_code]:font-mono';\n\
-              d.innerHTML = v.html || '';\n\
-              slide.append(d);\n\
-            }\n\
-          },\n\
+          render: (i, slide) => host.viewBody(order[i].key, slide),\n\
         });\n\
       },\n\
 \n\
@@ -78062,7 +76983,6 @@ document.addEventListener('alpine:init', function() {\n\
               agenda: this.gist.agenda.map(x => ({ ...x, state: x.state ? { ...x.state } : null })),\n\
               notes: this.turnNotes() });\n\
           this.outlineOff = built.destroy || null;\n\
-          this.outlineJump = built.jumpTo || null;\n\
           box.replaceChildren(built.el);\n\
           this.outlineBuilt = true;\n\
         } catch (e) { this.err = e?.message || String(e); }\n\
@@ -78211,6 +77131,13 @@ document.addEventListener('alpine:init', function() {\n\
         } finally { this.deckOpening = false; }\n\
       },\n\
     };\n\
+ \n\
+    for (const [name, what] of Object.entries({ load: 'open', loadTopics: 'topics', loadNow: 'action message', loadCalls: 'user calls',\n\
+      loadWork: 'branches', orderViews: 'dates of the views', fillView: 'a document', loadDiffs: 'changed files', sendAnswer: 'send an answer' })) {\n\
+      const run = view[name];\n\
+      view[name] = function (...a) { return window.__job ? window.__job('Session: ' + what, () => run.apply(this, a)) : run.apply(this, a); };\n\
+    }\n\
+    return view;\n\
   });\n\
   };\n\
 \n\
@@ -78241,100 +77168,6 @@ document.addEventListener('alpine:init', function() {\n\
     return rec;\n\
   }\n\
 \n\
-\n\
-  const SIZES = new WeakMap();\n\
-  function sizeOf(r) {\n\
-    const raw = window.Alpine?.raw?.(r) || r;\n\
-    if (!SIZES.has(raw)) SIZES.set(raw, JSON.stringify(raw, null, 2).length);\n\
-    return SIZES.get(raw);\n\
-  }\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  function fresh(entry) { return entry && (Date.now() - entry.at) < TTL_MS; }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-  async function evidenceRecord(record, repo, client) {\n\
-    if (!record || !Object.hasOwn(record, 'evidence_encoding')) return ownerText(record);\n\
-    if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
- \n\
-    if (record._archive) { repo = record._archive.repo; client = null; }\n\
-    const options = record.evidence_encoding?.chunks ? {\n\
-      load_chunk: window.SessionEvidence.chunkLoader(client || new window.GH({ token: window.TOKEN, repo: repo || STORE, ref: 'main' })),\n\
-    } : {};\n\
-    return ownerText(await window.SessionEvidence.decode(record, options));\n\
-  }\n\
-\n\
- \n\
-  async function ownerText(record) {\n\
-    if (record?.engine !== 'antigravity') return record;\n\
-    if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-    return window.SessionRecord.ownerText(record);\n\
-  }\n\
-\n\
- \n\
-\n\
-  async function locate(repo, idOrPath, { archive = true } = {}) {\n\
-    if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-    const place = await window.SessionRecord.locate(idOrPath, { repo, archive, paths: () => listing(repo) });\n\
-    if (place?.archived) ARCHIVED.set(JSON.stringify([repo, place.path]), { at: Date.now(), place });\n\
-    return place;\n\
-  }\n\
-\n\
-  async function readRecord(repo, path, { evidence = true } = {}) {\n\
-    const key = JSON.stringify([repo, path]);\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    const record = await window.GH.once(RECORDS, key, async () => {\n\
-      const kept = ARCHIVED.get(key);\n\
-      if (fresh(kept)) return inert(await window.SessionRecord.readArchived(kept.place));\n\
-      const f = await g.get(path);\n\
-      let rec = JSON.parse(f.text);\n\
- \n\
- \n\
-      let size = f.size;\n\
-      if (rec?.format === 'sharded/1') {\n\
-        size = rec.record_bytes || size;\n\
-        if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-        rec = await window.SessionRecord.assemble(rec, window.SessionRecord.fromClient(g));\n\
-      }\n\
- \n\
- \n\
- \n\
- \n\
-      if (rec && typeof rec === 'object' && f.sha) Object.defineProperty(rec, '_blob', { value: f.sha });\n\
-      if (rec && typeof rec === 'object' && size) Object.defineProperty(rec, '_size', { value: size });\n\
-      return inert(rec);\n\
-    }, { ttl: TTL_MS });\n\
- \n\
- \n\
-    try { return evidence ? inert(await evidenceRecord(record, repo, g)) : record; }\n\
-    catch (error) { RECORDS.delete(key); throw error; }\n\
-  }\n\
-\n\
-  const readTopics = (repo, path) => window.GH.once(TOPICS, JSON.stringify([repo, path]), async () => {\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: window.RepoSessionsCache?.TOPICS_REF || 'background' });\n\
-    return JSON.parse((await g.get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
-  }, { ttl: TTL_MS });\n\
-\n\
-  const listing = (repo) => window.GH.once(LISTINGS, repo, async () => {\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    const tree = await g.req('git/trees/main?recursive=1');\n\
-    return (tree.tree || [])\n\
-      .filter(n => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path))\n\
-      .map(n => n.path);\n\
-  }, { ttl: TTL_MS });\n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -78343,7 +77176,7 @@ document.addEventListener('alpine:init', function() {\n\
   const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
     const map = new Map();\n\
     const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
-      const doc = JSON.parse((await new window.GH({ token: window.TOKEN, repo, ref: 'main' }).get(path)).text);\n\
+      const doc = JSON.parse((await aside(repo, 'main').get(path)).text);\n\
       for (const r of doc?.rows || []) {\n\
         const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
         if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
@@ -78352,6 +77185,10 @@ document.addEventListener('alpine:init', function() {\n\
     return Object.assign(map, { unread });\n\
   });\n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
   window.SessionRecords = {\n\
     STORE,\n\
     read: readRecord,\n\
@@ -78378,10 +77215,7 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
 \n\
 \n\
-    archiveLine(path, repo = STORE) {\n\
-      const kept = ARCHIVED.get(JSON.stringify([repo, path]));\n\
-      return fresh(kept) ? window.SessionRecord.archiveLine(kept.place) : '';\n\
-    },\n\
+    archiveLine: (path, repo = STORE) => window.SessionRecord?.archiveLineAt(repo, path) || '',\n\
   };\n\
 \n\
  \n\
@@ -78434,6 +77268,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -78467,8 +77302,9 @@ document.addEventListener('alpine:init', function() {\n\
         const repo = bare(x.name);\n\
         if (!repo) continue;\n\
         names.add(repo);\n\
-        const branch = x.branch && x.branch !== 'main' ? x.branch : '';\n\
-        if (branch && !seen.has(repo + '\\n' + branch)) seen.add(repo + '\\n' + branch);\n\
+\n\
+\n\
+        if (x.branch && !/^(main|master|HEAD)$/.test(x.branch)) seen.add(repo + '\\n' + x.branch);\n\
       }\n\
       if (!names.size) { const who = r.assistant || 'claude'; none[who] = (none[who] || 0) + 1; continue; }\n\
       total++;\n\
@@ -78526,7 +77362,7 @@ document.addEventListener('alpine:init', function() {\n\
   function span(first, last) {\n\
     const out = [];\n\
     if (!first || !last) return out;\n\
-    for (let t = Date.parse(first + 'T00:00:00Z'), end = Date.parse(last + 'T00:00:00Z'); t <= end && out.length < 400; t += 864e5)\n\
+    for (let t = Date.parse(first + 'T00:00:00Z'), end = Date.parse(last + 'T00:00:00Z'); t <= end; t += 864e5)\n\
       out.push(new Date(t).toISOString().slice(0, 10));\n\
     return out;\n\
   }\n\
@@ -78544,11 +77380,13 @@ document.addEventListener('alpine:init', function() {\n\
     cfg,\n\
     loading: true, sel: '', rowCount: 0, m: { all: { with: [] }, repos: [], none: {} },\n\
 \n\
+    _swiper: null, _deck: null, _lit: '',\n\
+\n\
     template: `\n\
-      <div x-show=\"loading || !rowCount\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
+      <div x-show=\"loading || (!rowCount && cfg.state() === 'reading')\" class=\"flex items-center gap-2 py-3 text-base text-base-content/70\">\n\
         <span class=\"loading loading-spinner loading-sm\"></span> Drawing repos\n\
       </div>\n\
-      <p x-show=\"!loading && rowCount && !m.repos.length\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
+      <p x-show=\"!loading && !m.repos.length && (rowCount || cfg.state() === 'read')\" class=\"text-base text-base-content/60\">No session in this store names a repo.</p>\n\
       <div x-show=\"!loading && m.repos.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
         <div x-ref=\"root\">\n\
           <div x-ref=\"list\" role=\"listbox\" aria-label=\"Repos the sessions worked in\" data-part=\"list\"></div>\n\
@@ -78576,13 +77414,12 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async start() {\n\
       try {\n\
-        if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
-        if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
-        if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
-        if (!window.linkedSwiper) await gh.load('kits/linked-swiper.js');\n\
-      } finally {\n\
-        this.loading = false;\n\
+        for (const kit of ['title-tip', 'swipe-deck', 'drag-splitter', 'linked-swiper']) await gh.load('kits/' + kit + '.js');\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'the Repos tab', why: 'The repos are not drawn' });\n\
       }\n\
+      this.loading = false;\n\
+      if (!window.linkedSwiper) return;\n\
       this.rebuild();\n\
     },\n\
     get ids() { return [ALL, ...this.m.repos.map(e => e.name)]; },\n\
@@ -85106,6 +83943,8 @@ git checkout ${branch}`;\n\
 \n\
  \n\
   let stripKit = null, listPlace = null;\n\
+ \n\
+  const clear = (el) => { for (const c of el?.querySelectorAll('[x-data]') || []) Alpine.destroyTree(c); el?.replaceChildren(); };\n\
   const scrollerOf = (el) => {\n\
     for (let e = el?.parentElement; e && e !== document.body; e = e.parentElement) {\n\
       const y = getComputedStyle(e).overflowY;\n\
@@ -85114,75 +83953,8 @@ git checkout ${branch}`;\n\
     return document.scrollingElement;\n\
   };\n\
   Alpine.data('stateView', function () {\n\
- \n\
-\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -85191,18 +83963,13 @@ git checkout ${branch}`;\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const WHERE = 'alpineComponents/state-view.js';\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -85212,80 +83979,12 @@ git checkout ${branch}`;\n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
     const SPANS = [168, 24];\n\
-\n\
-\n\
  \n\
     const spanLabel = (h) => h >= 48 && h % 24 === 0 ? (h / 24) + 'd' : h + 'h';\n\
 \n\
  \n\
- \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
     const STREAM_TONE = {\n\
@@ -85294,25 +83993,7 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -85370,30 +84051,12 @@ git checkout ${branch}`;\n\
     }\n\
 \n\
     const TICKS = (r) => `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       <template x-if=\"${r}.stream && pulse[${r}.key]\">\n\
       <div class=\"-my-0.5 flex flex-col gap-1\" data-part=\"body\">\n\
         <template x-for=\"s in SPANS\" :key=\"s\">\n\
 \n\
-\n\
-\n\
         <div class=\"flex flex-col gap-0.5\">\n\
         <div class=\"flex items-center gap-2\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
           <span class=\"shrink-0 w-6 text-right text-[10px] leading-none text-base-content/40 tabular-nums\"\n\
                 :data-title-tip=\"pulseTitle(${r}, s)\"\n\
@@ -85404,28 +84067,16 @@ git checkout ${branch}`;\n\
                @pointerleave=\"clearPeek()\"\n\
                @click=\"peekAt(${r}, s, $event)\">\n\
 \n\
-\n\
-\n\
-\n\
             <template x-for=\"(w, i) in workSpans(s)\" :key=\"i\">\n\
               <div class=\"absolute inset-y-0 bg-base-200\"\n\
                    :style=\"'left:' + w.a + '%;width:' + (w.b - w.a) + '%'\"></div>\n\
             </template>\n\
-\n\
-\n\
-\n\
             <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20\"></div>\n\
-\n\
-\n\
-\n\
-\n\
 \n\
             <template x-for=\"(t, i) in (pulse[${r}.key]?.[s]?.ticks || [])\" :key=\"i\">\n\
               <div class=\"absolute top-1/2 w-px h-3 -translate-y-1/2\" :class=\"tone(${r}).tick\"\n\
                    :style=\"'left:' + t + '%'\"></div>\n\
             </template>\n\
-\n\
-\n\
 \n\
             <template x-if=\"peek && peek.key === ${r}.key && peek.span === s\">\n\
               <div class=\"absolute top-1/2 w-0.5 h-4 -translate-y-1/2 -translate-x-px rounded-full\"\n\
@@ -85438,9 +84089,7 @@ git checkout ${branch}`;\n\
           </div>\n\
         </div>\n\
 \n\
-\n\
-\n\
-        <div class=\"flex\">\n\
+        <div class=\"flex gap-2\">\n\
           <span class=\"w-6 shrink-0\"></span>\n\
           <div class=\"relative flex-1 h-1\">\n\
             <template x-for=\"d in daySpans(s)\" :key=\"d.k\">\n\
@@ -85451,13 +84100,7 @@ git checkout ${branch}`;\n\
           </div>\n\
         </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        <div class=\"flex\">\n\
+        <div class=\"flex gap-2\">\n\
           <span class=\"w-6 shrink-0\"></span>\n\
           <div class=\"relative flex-1 h-2.5 text-[9px] leading-[10px] text-base-content/40\">\n\
             <template x-for=\"(l, i) in railLabels(s)\" :key=\"i\">\n\
@@ -85475,26 +84118,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
- \n\
-    const PEEK = () => '';\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
     const PROGRESS = (r) => `\n\
       <div x-show=\"busy(${r})\" class=\"flex flex-col gap-1\" data-part=\"body\">\n\
-\n\
-\n\
 \n\
         <div class=\"h-1 w-full rounded-full bg-base-300 overflow-hidden\" role=\"progressbar\"\n\
              :aria-valuenow=\"progPct(${r})\" aria-valuemin=\"0\" aria-valuemax=\"100\">\n\
@@ -85508,82 +84133,12 @@ git checkout ${branch}`;\n\
         </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <div class=\"flex items-baseline gap-2 font-mono text-xs text-base-content/40\">\n\
           <span class=\"truncate\" :data-title-tip=\"wireFull(${r})\" x-text=\"wireLine(${r})\"></span>\n\
           <span class=\"ml-auto shrink-0 tabular-nums\" x-show=\"wireCount(${r})\"\n\
                 x-text=\"wireCount(${r}) + ' calls'\"></span>\n\
         </div>\n\
       </div>`;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -85593,21 +84148,6 @@ git checkout ${branch}`;\n\
          target=\"_blank\" rel=\"noopener\"\n\
          class=\"text-base-content/30 hover:text-primary transition-colors shrink-0 self-center\"\n\
          :data-title-tip=\"'Open state/' + ${r}.file + ' on GitHub'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <i class=\"ph ph-github-logo text-base relative -top-px\"></i>\n\
       </a>`;\n\
 \n\
@@ -85626,47 +84166,16 @@ git checkout ${branch}`;\n\
 \n\
  \n\
 \n\
-\n\
  \n\
- \n\
-\n\
-\n\
     const TABS = (r) => `\n\
       <div role=\"tablist\" class=\"tabs tabs-sm tabs-bordered self-start\">\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'contents')\"\n\
                 class=\"tab\" :class=\"tab === 'contents' && 'tab-active'\">Contents</button>\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'history')\"\n\
                 class=\"tab\" :class=\"tab === 'history' && 'tab-active'\">History</button>\n\
-\n\
-\n\
-\n\
-        <button role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
+        <button x-show=\"${r}.log\" role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
                 class=\"tab\" :class=\"tab === 'calls' && 'tab-active'\">Calls</button>\n\
       </div>`;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
     const CONTENTS_TAB = `\n\
@@ -85676,7 +84185,7 @@ git checkout ${branch}`;\n\
           <template x-if=\"!peekErr\">\n\
             <div class=\"flex flex-col min-h-0\">\n\
               <div class=\"flex items-center gap-2 pb-1.5 text-sm text-base-content/40\">\n\
-                <span class=\"font-mono\" x-text=\"peekLines\"></span>\n\
+                <span class=\"font-mono\" x-text=\"peekText && peekText.split('\\\\n').length.toLocaleString() + ' lines'\"></span>\n\
                 <div class=\"grow\"></div>\n\
                 <button @click=\"copyPeek()\" class=\"btn btn-xs btn-ghost gap-1 px-1.5\"\n\
                         :class=\"peekCopied && 'text-success'\" data-title-tip=\"Copy the whole file\">\n\
@@ -85695,49 +84204,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
 \n\
     const HISTORY_TAB = (r) => `\n\
       <template x-if=\"tab === 'history'\">\n\
@@ -85747,43 +84215,20 @@ git checkout ${branch}`;\n\
             <div class=\"flex flex-col min-h-0 gap-2\">\n\
               <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap text-sm\">\n\
                 <span class=\"text-base-content/70\" x-text=\"histSummary()\"></span>\n\
-                <span x-show=\"!${r}.refresh\" class=\"text-base-content/40\">rebuilt by hand</span>\n\
+                <span x-show=\"${r}.byHand\" class=\"text-base-content/40\">rebuilt by hand</span>\n\
               </div>\n\
               <div class=\"max-h-[55vh] overflow-auto -mx-1 px-1\">\n\
                 <template x-for=\"(h, i) in histRows\" :key=\"h.sha\">\n\
                   <div class=\"border-b border-base-200 last:border-0 py-1.5\">\n\
-\n\
-\n\
-\n\
-\n\
                     <div class=\"flex items-baseline gap-2 text-sm flex-wrap\">\n\
                       <span class=\"font-mono text-base-content/70 shrink-0\"\n\
                             :data-title-tip=\"h.date\" x-text=\"h.stamp\"></span>\n\
-                      <span class=\"text-base-content/40 shrink-0\" x-text=\"h.ago\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+                      <span class=\"text-base-content/40 shrink-0\" x-text=\"ago(h.date)\"></span>\n\
                       <span class=\"text-base-content/30 font-mono shrink-0\" x-text=\"h.gap\"\n\
                             :data-title-tip=\"h.gap ? 'Since the change before it. A crawl dates a change when it noticed it, not when it happened, so this bounds the interval rather than measuring it.' : ''\"></span>\n\
-\n\
-\n\
-\n\
-\n\
                       <span x-show=\"h.run\" class=\"font-mono text-base-content/50 shrink-0\"\n\
                             :data-title-tip=\"h.runWhy\" x-text=\"h.took\"></span>\n\
                       <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                       <button x-show=\"i < histRows.length - 1\" @click=\"diffAt(${r}, i)\"\n\
                               class=\"btn btn-xs btn-ghost gap-1 px-1.5 shrink-0\"\n\
@@ -85794,9 +84239,6 @@ git checkout ${branch}`;\n\
                                    : (histDiff[i]?.line ? 'ph-caret-down' : 'ph-caret-right')\"></i>\n\
                         <span x-show=\"histDiff[i]?.line\" x-text=\"histDiff[i]?.line\"></span>\n\
                       </button>\n\
-\n\
-\n\
-\n\
                       <span x-show=\"i === histRows.length - 1\"\n\
                             class=\"text-sm text-base-content/30 shrink-0\">oldest in window</span>\n\
                     </div>\n\
@@ -85821,41 +84263,25 @@ git checkout ${branch}`;\n\
       </template>`;\n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
     const CALLS_TAB = (r) => `\n\
       <template x-if=\"tab === 'calls'\">\n\
         <div class=\"flex flex-col min-h-0 gap-2\">\n\
           <div x-show=\"callsErr\" class=\"text-sm text-error font-mono py-2\" x-text=\"callsErr\"></div>\n\
-          <div x-show=\"!callsErr && !callsBusy && !callsRun\"\n\
+          <div x-show=\"!callsErr && callsBusy !== ${r}.key && !callsRun\"\n\
                class=\"text-base text-base-content/50 py-2\">\n\
             No run logged yet. The next Refresh writes one.\n\
           </div>\n\
           <template x-if=\"callsRun\">\n\
             <div class=\"flex flex-col min-h-0 gap-2\">\n\
-\n\
               <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap text-base\">\n\
                 <span class=\"text-base-content/70\" x-text=\"callsRun.verb\"></span>\n\
                 <span class=\"text-base-content/40\" x-text=\"ago(callsRun.at)\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-text=\"humanSecs(callsRun.ms)\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-text=\"callsRun.calls + ' calls'\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-show=\"callsBytes()\" x-text=\"callsBytes()\"></span>\n\
-\n\
-\n\
-                <span x-show=\"callsRun.passes > 1\" class=\"text-base-content/40\"\n\
-                      x-text=\"callsRun.passes + ' passes'\"></span>\n\
               </div>\n\
-\n\
-\n\
               <div x-show=\"callsRun.truncated\" class=\"text-sm text-warning\">\n\
                 The ledger trimmed this run, so the rows below are its tail rather than all of it.\n\
               </div>\n\
@@ -85895,29 +84321,32 @@ git checkout ${branch}`;\n\
       </template>`;\n\
 \n\
 \n\
-\n\
  \n\
-    const PANEL = (r) => `\n\
-      <template x-if=\"open === ${r}.key && detail\">\n\
-        <div class=\"flex flex-col min-h-0 gap-2 border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm pb-1\">\n\
-            <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-              <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + ${r}.file\"></span>\n\
-              ${FILE_LINK(r)}\n\
-            </span>\n\
-            ${GRAIN(r)}\n\
-            <span class=\"text-base-content/30\">used by</span>\n\
+    const USED_BY = (r) => `\n\
+            <span x-show=\"routeErr || feedsOf(${r}.key).length || ${r}.pages\" class=\"text-base-content/30\">used by</span>\n\
+            <span x-show=\"routeErr\" class=\"text-error\" x-text=\"'not read: ' + routeErr\"></span>\n\
             <template x-for=\"v in feedsOf(${r}.key)\" :key=\"v\">\n\
               <button @click=\"goView(v)\" class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
                       :data-title-tip=\"'Open ' + viewLabel(v)\">\n\
                 <i class=\"ph text-sm\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span>\n\
               </button>\n\
             </template>\n\
+            <template x-for=\"pg in ${r}.pages || []\" :key=\"pg.path\">\n\
+              <a :href=\"pageUrl(pg.path)\" target=\"_blank\" rel=\"noopener\"\n\
+                 class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\" :data-title-tip=\"pg.path\">\n\
+                <i class=\"ph ph-arrow-square-out text-sm\"></i><span x-text=\"pg.label\"></span>\n\
+              </a>\n\
+            </template>`;\n\
+    const PANEL = (r) => `\n\
+      <template x-if=\"open === ${r}.key && detail\">\n\
+        <div class=\"flex flex-col min-h-0 gap-2 border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
+          <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm pb-1\">\n\
+            <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
+              <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + ${r}.file\"></span>\n\
+              ${FILE_LINK(r)}\n\
+            </span>\n\
+            ${GRAIN(r)}\n\
+            ${USED_BY(r)}\n\
           </div>\n\
           ${TABS(r)}\n\
           ${CONTENTS_TAB}\n\
@@ -85933,19 +84362,9 @@ git checkout ${branch}`;\n\
 \n\
     const REGISTRY = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
     const HUB = 'mehrlander/web-tools';\n\
- \n\
-\n\
-\n\
 \n\
 \n\
     const HIST_DEPTH = 20;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
     const GRAIN = (r) => `\n\
@@ -85957,39 +84376,15 @@ git checkout ${branch}`;\n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
     const ROUTES_REPO = 'mehrlander/web-tools';\n\
     const ROUTES_MANIFEST = 'docs/app-routes.csv';\n\
 \n\
 \n\
- \n\
-\n\
     const CALLS_PATH = 'state/calls.json';\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const VIEWS = {\n\
       branches: { label: 'Branches', icon: 'ph-git-branch',       go: 'goBranches' },\n\
       activity: { label: 'Branches', icon: 'ph-git-branch',       go: 'goBranches' },\n\
@@ -86008,36 +84403,20 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
 \n\
- \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
  \n\
     const CACHES = [\n\
       { key: 'configs', file: 'configs.json', label: 'Repo configs', icon: 'ph-sliders-horizontal',\n\
         grain: 'repo', scope: 'every account repo', records: 'repos',\n\
         cost: 'one config read per account repo',\n\
-        checkedKey: 'wt:configCacheCheckedAt',\n\
+        checkedKey: 'wt:configCacheCheckedAt', log: 'configs',\n\
         refresh: 'refreshConfigs', busy: 'configRefreshing' },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
       { key: 'activity', file: 'activity.json', label: 'Branches', icon: 'ph-git-branch',\n\
         grain: 'repo', scope: 'estate members', records: 'repos', group: 'activity',\n\
-\n\
- \n\
-\n\
         stream: 'commits',\n\
         cost: 'a quick pass in seconds, then a branch scan per repo that took a push',\n\
-        checkedKey: 'wt:activityCacheCheckedAt',\n\
+        checkedKey: 'wt:activityCacheCheckedAt', log: 'activity',\n\
         refresh: 'refreshActivity', busy: 'activityRefreshing' },\n\
  \n\
 \n\
@@ -86045,40 +84424,23 @@ git checkout ${branch}`;\n\
       { key: 'files', file: 'files.json', label: 'File names', icon: 'ph-files',\n\
         grain: 'repo', scope: 'estate members', records: 'repos', group: 'activity',\n\
         cost: 'one tree read per repo whose default branch moved',\n\
-        checkedKey: 'wt:activityCacheCheckedAt',\n\
+        checkedKey: 'wt:activityCacheCheckedAt', log: 'activity',\n\
         refresh: 'refreshActivity', busy: 'activityRefreshing' },\n\
       { key: 'sessions', file: 'sessions.json', label: 'Sessions', icon: 'ph-terminal-window',\n\
         grain: 'session', scope: 'every captured record', records: 'rows', group: 'activity',\n\
         stream: 'sessions',\n\
         cost: 'one tree read plus a blob per new record',\n\
-        checkedKey: 'wt:sessionsCacheCheckedAt',\n\
+        checkedKey: 'wt:sessionsCacheCheckedAt', log: 'sessions',\n\
         refresh: 'refreshSessions', busy: 'sessionsRefreshing' },\n\
     ];\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
     const GROUPS = {\n\
-\n\
-\n\
       activity: { key: 'activity', label: 'Activity', icon: 'ph-pulse',\n\
                   note: 'two crawls, one press', refresh: 'refreshActivityGroup' },\n\
     };\n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
     const OFFLINE = {\n\
@@ -86088,39 +84450,10 @@ git checkout ${branch}`;\n\
               { path: 'pages/citations.html', label: 'Citations' }],\n\
       cost: '~30 min of model time over ~4,000 files in seven checkouts',\n\
       builder: 'projects/text/instruments/concept-lab/build-entity-index.py',\n\
-      builderRepo: 'mehrlander/home',\n\
+      builderRepo: 'mehrlander/home', byHand: true,\n\
     };\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
  \n\
  \n\
@@ -86128,10 +84461,6 @@ git checkout ${branch}`;\n\
       key: 'titles', label: 'Session titles', icon: 'ph-textbox',\n\
       repo: 'mehrlander/chat-histories',\n\
  \n\
- \n\
- \n\
- \n\
-\n\
       via: 'sessions',\n\
       venue: 'a Dispatch capture on the desktop',\n\
       why: 'The export is written by Dispatch, on the desktop where the browser login lives. '\n\
@@ -86148,13 +84477,6 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
     const SCHEDULED = {\n\
       key: 'scheduled', file: 'scheduled-tasks.json', label: 'Scheduled tasks', icon: 'ph-clock-clockwise',\n\
@@ -86164,119 +84486,85 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-    const OFFLINE_CARD = `\n\
-            <template x-if=\"offline\">\n\
-              <div :id=\"'state-' + offline.key\"\n\
+    const HAND_CARD = (r, note, meta, foot) => `\n\
+            <template x-if=\"${r}\">\n\
+              <div :id=\"'state-' + ${r}.key\"\n\
                    class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === offline.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
+                   :class=\"item === ${r}.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
                 <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"offline.icon\" data-part=\"meta\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <span class=\"font-semibold\" x-text=\"offline.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
+                  <div class=\"min-w-0 flex-1 flex items-baseline gap-2 flex-wrap\">\n\
+                    <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"${r}.icon\" data-part=\"meta\"></i>\n\
+                    <span class=\"font-semibold\" x-text=\"${r}.label\" data-part=\"title\"></span>\n\
                   </div>\n\
                   <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        :data-title-tip=\"'Rebuilding costs ' + offline.cost\" data-part=\"meta\">no refresh here</span>\n\
+                        :data-title-tip=\"${note}\" data-part=\"meta\">no refresh here</span>\n\
                 </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"offline.builtAt || 'no commit found'\">\n\
-                    <i class=\"ph ph-git-commit text-base-content/40\"></i>\n\
-                    <span class=\"text-base-content/40\">built</span>\n\
-                    <span :class=\"offline.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
-                          x-text=\"offline.builtAgo || 'unknown'\"></span>\n\
-                  </span>\n\
-                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
-                    <i class=\"ph ph-terminal\"></i>\n\
-                    <a :href=\"hubGh(offline.builder, offline.builderRepo)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-sm hover:text-primary transition-colors\"\n\
-                       x-text=\"(offline.builderRepo ? offline.builderRepo.split('/')[1] + ': ' : '') + offline.builder\"></a>\n\
-                  </span>\n\
-                </div>\n\
-                <div class=\"flex items-start gap-2\">\n\
-                  <div class=\"grow\"></div>\n\
-                  ${FILE_CONTROLS('offline')}\n\
-                </div>\n\
-\n\
-                <template x-if=\"open === offline.key && detail\">\n\
-                  <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
-                    <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-                      <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + offline.file\"></span>\n\
-                      ${FILE_LINK('offline')}\n\
-                    </span>\n\
-                    ${GRAIN('offline')}\n\
-                    <span class=\"text-base-content/30\">used by</span>\n\
-                    <template x-for=\"pg in offline.pages\" :key=\"pg.path\">\n\
-                      <a :href=\"pageUrl(pg.path)\" target=\"_blank\" rel=\"noopener\"\n\
-                         class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
-                         :data-title-tip=\"pg.path\">\n\
-                        <i class=\"ph ph-arrow-square-out text-sm\"></i><span x-text=\"pg.label\"></span>\n\
-                      </a>\n\
-                    </template>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-                ${PANEL('offline')}\n\
+                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">${meta}\n\
+                </div>${foot}\n\
               </div>\n\
             </template>`;\n\
-    const SCHEDULED_CARD = `\n\
-            <template x-if=\"scheduled\">\n\
-              <div :id=\"'state-' + scheduled.key\"\n\
-                   class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === scheduled.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-                <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"scheduled.icon\" data-part=\"meta\"></i>\n\
-                      <span class=\"font-semibold\" x-text=\"scheduled.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                  <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        data-title-tip=\"The scheduled-tasks workflow writes it from GitHub's machines; a press here would be a second writer\"\n\
-                        data-part=\"meta\">no refresh here</span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"scheduled.builtAt || 'no commit found'\">\n\
+\n\
+    const WRITTEN = (r, verb, href, name) => `\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"${r}.builtAt || ${r}.unread || 'no commit found'\">\n\
                     <i class=\"ph ph-git-commit text-base-content/40\"></i>\n\
-                    <span class=\"text-base-content/40\">written</span>\n\
-                    <span class=\"text-base-content/70\" x-text=\"scheduled.builtAgo || (scheduled.loaded ? 'not yet' : 'unknown')\"></span>\n\
+                    <span class=\"text-base-content/40\">${verb}</span>\n\
+                    <span :class=\"${r}.stale ? 'text-warning font-medium' : 'text-base-content/70'\" x-text=\"builtAgo(${r})\"></span>\n\
                   </span>\n\
                   <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
                     <i class=\"ph ph-terminal\"></i>\n\
-                    <a :href=\"hubGh(scheduled.writer)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-sm hover:text-primary transition-colors\" x-text=\"scheduled.writer\"></a>\n\
-                  </span>\n\
-                </div>\n\
+                    <a :href=\"${href}\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"font-mono text-sm hover:text-primary transition-colors\" x-text=\"${name}\"></a>\n\
+                  </span>`;\n\
+    const OPEN = (r) => `\n\
+                <div class=\"flex justify-end\">${FILE_CONTROLS(r)}</div>\n\
+                ${PANEL(r)}`;\n\
+    const OFFLINE_CARD = HAND_CARD('offline', \"'Rebuilding costs ' + offline.cost\",\n\
+      WRITTEN('offline', 'built', 'hubGh(offline.builder, offline.builderRepo)', \"offline.builderRepo.split('/')[1] + ': ' + offline.builder\"),\n\
+      OPEN('offline'));\n\
+    const SCHEDULED_CARD = HAND_CARD('scheduled', \"'The scheduled-tasks workflow writes it from GitHub\\\\'s machines; a press here would be a second writer'\",\n\
+      WRITTEN('scheduled', 'written', 'hubGh(scheduled.writer)', 'scheduled.writer'), `\n\
                 <template x-for=\"t in scheduled.tasks || []\" :key=\"t.id\">\n\
                   <p class=\"text-sm text-base-content/70\"><span class=\"font-mono\" x-text=\"t.id\"></span> <span x-text=\"t.line\"></span></p>\n\
                 </template>\n\
-                <p x-show=\"scheduled.loaded && !(scheduled.tasks || []).length\" class=\"text-sm text-base-content/50\">No task run inside the scheduled-tasks workflow has written yet.</p>\n\
-                <div class=\"flex items-start gap-2\">\n\
-                  <div class=\"grow\"></div>\n\
-                  ${FILE_CONTROLS('scheduled')}\n\
-                </div>\n\
-                ${PANEL('scheduled')}\n\
-              </div>\n\
-            </template>`;\n\
+                <p x-show=\"scheduled.tasksErr\" class=\"text-sm text-error\" x-text=\"'The tasks could not be read: ' + scheduled.tasksErr\"></p>\n\
+                <p x-show=\"scheduled.tasks && !scheduled.tasks.length\" class=\"text-sm text-base-content/50\">No task run inside the scheduled-tasks workflow has written yet.</p>`\n\
+      + OPEN('scheduled'));\n\
+    const TITLES_CARD = HAND_CARD('titles', 'titles.why', `\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"titles.err || titles.at || 'no export read'\">\n\
+                    <i class=\"ph ph-calendar-dot text-base-content/40\"></i>\n\
+                    <span class=\"text-base-content/40\" x-text=\"titles.verb || 'exported'\"></span>\n\
+                    <span :class=\"titles.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
+                          x-text=\"ago(titles.iso) || unreadOr(titles, 'unknown')\"></span>\n\
+                  </span>\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"coverWhy()\">\n\
+                    <i class=\"ph ph-textbox text-base-content/40\"></i>\n\
+                    <span x-text=\"titles.total == null ? unreadOr(titles, '') : titles.named + ' of ' + titles.total\"\n\
+                          class=\"text-base-content/70 tabular-nums\"></span>\n\
+                    <span class=\"text-base-content/40\">named</span>\n\
+                  </span>\n\
+                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
+                    <i class=\"ph ph-arrow-u-down-left\"></i>\n\
+                    <span x-text=\"titles.venue\"></span>\n\
+                  </span>`, `\n\
+                <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm\" data-part=\"links\">\n\
+                  <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
+                    <span class=\"font-mono text-base-content/50 truncate\"\n\
+                          x-text=\"titles.repo.split('/')[1] + '/' + (titles.from || 'no export')\"></span>\n\
+                    <a x-show=\"titles.from\" :href=\"titlesGh()\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"text-base-content/30 hover:text-primary transition-colors shrink-0\"\n\
+                       :data-title-tip=\"'Open ' + titles.from + ' on GitHub'\">\n\
+                      <i class=\"ph ph-github-logo\"></i>\n\
+                    </a>\n\
+                  </span>\n\
+                  ${USED_BY('titles')}\n\
+                </div>`);\n\
 \n\
 \n\
 \n\
- \n\
  \n\
     const STRIP = `\n\
       <div x-show=\"stripOpen\" x-cloak class=\"flex flex-col gap-2 min-w-0\" data-at=\"state-strip\"\n\
-           @keydown.escape.window=\"stripOpen && !window.swipeDeck?.top?.() && closeStrip()\">\n\
+           @keydown.escape.window=\"stripOpen && !$event.defaultPrevented && !window.swipeDeck?.top?.() && closeStrip()\">\n\
         <div class=\"flex items-center gap-2\">\n\
           <button type=\"button\" @click=\"closeStrip()\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                   data-at=\"state-strip-close\" data-title-tip=\"Back to all state (Esc)\">\n\
@@ -86306,43 +84594,13 @@ git checkout ${branch}`;\n\
                 <div :id=\"'state-' + r.key\"\n\
                      class=\"rounded-box border bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
                      :class=\"item === r.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <div class=\"flex items-start gap-2 min-w-0\">\n\
                     <div class=\"min-w-0 flex-1\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                         <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"r.icon\" data-part=\"meta\"></i>\n\
                         <span class=\"font-semibold\" x-text=\"r.label\" data-part=\"title\"></span>\n\
                       </div>\n\
                     </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                     <template x-if=\"!r.group\">\n\
                       <button @click=\"run(r)\" :disabled=\"!authed() || busy(r)\" data-part=\"actions\"\n\
@@ -86355,29 +84613,7 @@ git checkout ${branch}`;\n\
                     </template>\n\
                   </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <div class=\"flex items-center gap-x-2 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <template x-if=\"checking(r)\">\n\
                       <span class=\"flex items-center gap-2 text-base-content/70\">\n\
                         <i class=\"ph ph-arrows-clockwise text-base-content/40 animate-spin\"></i>\n\
@@ -86390,18 +84626,10 @@ git checkout ${branch}`;\n\
                         <span class=\"text-base-content/40\">checked</span>\n\
                         <span class=\"text-base-content/70 font-medium\"\n\
                               :data-title-tip=\"'This browser\\\\'s stamp (' + r.checkedKey + ')'\"\n\
-                              x-text=\"r.checkedAgo || 'not yet'\"></span>\n\
+                              x-text=\"checkedAgo(r.checkedKey) || 'not yet'\"></span>\n\
                       </span>\n\
                     </template>\n\
                     <span class=\"text-base-content/30\">·</span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
                     <span class=\"text-base-content/40\"\n\
@@ -86412,47 +84640,18 @@ git checkout ${branch}`;\n\
 \n\
                   ${TICKS('r')}\n\
 \n\
-\n\
-\n\
-\n\
                   ${PROGRESS('r')}\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex items-start gap-2\">\n\
-                    <div class=\"grow\"></div>\n\
-                    ${FILE_CONTROLS('r')}\n\
-                  </div>\n\
-\n\
-                  ${PANEL('r')}\n\
+                  ${OPEN('r')}\n\
                 </div>\n\
 `;\n\
 \n\
- \n\
- \n\
-\n\
- \n\
  \n\
     const GROUP_HEAD = `\n\
       <template x-if=\"g.group\">\n\
         <div class=\"flex items-center gap-2 px-1 pt-0.5\" data-part=\"group\">\n\
           <i class=\"ph text-lg text-base-content/50\" :class=\"g.group.icon\" data-part=\"meta\"></i>\n\
           <span class=\"font-semibold\" x-text=\"g.group.label\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <span class=\"text-sm text-base-content/30 hidden sm:inline\" x-text=\"g.group.note\" data-part=\"summary\"></span>\n\
           <div class=\"grow\"></div>\n\
           <button @click=\"runGroup(g)\" :disabled=\"!authed() || groupBusy(g)\"\n\
@@ -86467,18 +84666,25 @@ git checkout ${branch}`;\n\
 \n\
  \n\
 \n\
+    const AGES = 'Re-read the ages';\n\
     const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
     return {\n\
-      description: 'State view: the estate’s derived state in one list: the five caches in the private registry (configs, branches, file names, sessions, entities) with when each was last built and last checked, plus the two local caches (search, the page itself). Each row carries its store, its builder, what it costs, and two ages: when this browser last checked it, and when it last actually changed. Nothing advertises a schedule, because there is none: arriving here runs all three crawls, and each gates itself per unit of work on whether its source moved. Branches, File names and Sessions sit in one Activity group under a single Refresh, since one push or one session ending moves them together; repo configs keeps its own button, and the entity index says plainly that it has none.',\n\
+      description: 'State view: each file the estate derives and keeps in the private registry, and each cache this browser holds, with when it was last checked, when it last changed and what builds it.',\n\
 \n\
       rows: [],\n\
  \n\
       pulse: {},\n\
+      pulseErr: {},\n\
       _events: {},\n\
       offline: null,\n\
       scheduled: null,\n\
       titles: null,\n\
       loading: false,\n\
+      routeErr: '',\n\
+ \n\
+\n\
+ \n\
+      _ends: new window.AbortController(), _fade: 0, _want: '', _vers: null,\n\
       err: '',\n\
       note: '',\n\
       now: Date.now(),\n\
@@ -86487,8 +84693,8 @@ git checkout ${branch}`;\n\
       open: '',\n\
 \n\
  \n\
- \n\
 \n\
+ \n\
       stripOpen: false,\n\
       detail: false,\n\
       stripIds: [],\n\
@@ -86496,16 +84702,15 @@ git checkout ${branch}`;\n\
       peekBusy: '',\n\
       peekErr: '',\n\
       peekText: '',\n\
-      peekLines: '',\n\
       peekCopied: false,\n\
       histBusy: '',\n\
       histErr: '',\n\
       histRows: [],\n\
       histDiff: {},\n\
-      callsBusy: false,\n\
+      callsBusy: '',\n\
       callsErr: '',\n\
       callsRun: null,\n\
-      graphQLRepo: '',\n\
+      graphQLRepo: 'all',\n\
       graphQLLoading: false,\n\
       graphQLErr: '',\n\
       graphQLTab: 'response',\n\
@@ -86513,15 +84718,6 @@ git checkout ${branch}`;\n\
 \n\
       template: `\n\
         <div class=\"w-full\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"note\" class=\"text-base text-base-content/50 mb-4 flex items-center gap-1.5\">\n\
             <i class=\"ph ph-info shrink-0\"></i><span x-text=\"note\"></span>\n\
           </div>\n\
@@ -86531,11 +84727,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
           <div x-show=\"!stripOpen\" class=\"grid gap-6 @3xl:grid-cols-2 @3xl:items-start\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div class=\"min-w-0 flex flex-col\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -86561,94 +84752,8 @@ git checkout ${branch}`;\n\
             </template>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <template x-if=\"titles\">\n\
-              <div :id=\"'state-' + titles.key\"\n\
-                   class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === titles.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-                <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"titles.icon\" data-part=\"meta\"></i>\n\
-                      <span class=\"font-semibold\" x-text=\"titles.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                  <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        :data-title-tip=\"titles.why\" data-part=\"meta\">no refresh here</span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-\n\
-\n\
-\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"titles.at || 'no export read'\">\n\
-                    <i class=\"ph ph-calendar-dot text-base-content/40\"></i>\n\
-\n\
-\n\
-\n\
-                    <span class=\"text-base-content/40\" x-text=\"titles.verb || 'exported'\"></span>\n\
-                    <span :class=\"titles.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
-                          x-text=\"titles.ago || 'unknown'\"></span>\n\
-                  </span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"coverWhy()\">\n\
-                    <i class=\"ph ph-textbox text-base-content/40\"></i>\n\
-                    <span x-text=\"titles.named + ' of ' + titles.total\"\n\
-                          class=\"text-base-content/70 tabular-nums\"></span>\n\
-                    <span class=\"text-base-content/40\">named</span>\n\
-                  </span>\n\
-                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
-                    <i class=\"ph ph-arrow-u-down-left\"></i>\n\
-                    <span x-text=\"titles.venue\"></span>\n\
-                  </span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm\" data-part=\"links\">\n\
-                  <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-                    <span class=\"font-mono text-base-content/50 truncate\"\n\
-                          x-text=\"titles.repo.split('/')[1] + '/' + (titles.from || 'no export')\"></span>\n\
-                    <a x-show=\"titles.from\" :href=\"titlesGh()\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"text-base-content/30 hover:text-primary transition-colors shrink-0\"\n\
-                       :data-title-tip=\"'Open ' + titles.from + ' on GitHub'\">\n\
-                      <i class=\"ph ph-github-logo\"></i>\n\
-                    </a>\n\
-                  </span>\n\
-                  <span class=\"text-base-content/30\">used by</span>\n\
-                  <template x-for=\"v in feedsOf(titles.key)\" :key=\"v\">\n\
-                    <button @click=\"goView(v)\" class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
-                            :data-title-tip=\"'Open ' + viewLabel(v)\">\n\
-                      <i class=\"ph text-sm\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span>\n\
-                    </button>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-            </template>\n\
-\n\
-\n\
-\n\
-\n\
+            ${TITLES_CARD}\n\
             ${OFFLINE_CARD}\n\
-\n\
-\n\
-\n\
-\n\
             ${SCHEDULED_CARD}\n\
 \n\
           </div>\n\
@@ -86759,7 +84864,7 @@ git checkout ${branch}`;\n\
                 </div>\n\
 \n\
 \n\
-                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono\"\n\
+                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono whitespace-pre-line\"\n\
                      x-text=\"graphQLErr\"></div>\n\
 \n\
 \n\
@@ -86877,18 +84982,7 @@ git checkout ${branch}`;\n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        if (!this.graphQLRepo) {\n\
-          this.graphQLRepo = 'all';\n\
-        }\n\
- \n\
-\n\
- \n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -86912,97 +85006,55 @@ git checkout ${branch}`;\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('state', { refresh: [{\n\
-          label: 'Re-read the ages', kind: 're-read', default: true, run: () => asJob('State: ages', 'tap', () => this.load()) }] });\n\
-        asJob('State: ages', 'arrival', () => this.load());\n\
-\n\
- \n\
- \n\
+          label: AGES, kind: 're-read', default: true, run: () => this.load({}, 'tap') }] });\n\
+        this.load();\n\
         asJob('State: route reads', 'arrival', () => this.loadRouteReads());\n\
  \n\
 \n\
  \n\
 \n\
         this.aim(window.__app?.stateItem);\n\
-        this._aim = (e) => this.aim(e.detail);\n\
-        document.addEventListener('web-tools:state-item', this._aim);\n\
+        const { signal } = this._ends, on = (name, fn) => document.addEventListener('web-tools:' + name, fn, { signal });\n\
+        on('state-item', (e) => this.aim(e.detail));\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-        this._tick = setInterval(() => { this.now = Date.now(); }, 60_000);\n\
-\n\
-\n\
+        const tick = setInterval(() => { this.now = Date.now(); this.restrip(); }, 60_000);\n\
+        signal.addEventListener('abort', () => clearInterval(tick));\n\
 \n\
 \n\
  \n\
- \n\
-        this._done = (e) => {\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-          const key = e?.type === 'web-tools:activity-refreshed' ? 'activity'\n\
-                    : e?.type === 'web-tools:sessions-refreshed' ? 'sessions' : '';\n\
-          const seed = key && e?.detail?.cache ? { [key]: e.detail.cache } : {};\n\
-          this.load(seed);\n\
-          const r = this.rows.find(x => x.key === this.open);\n\
-          if (r && this.tab === 'calls') { this.callsRun = null; this.callsErr = ''; this.loadCalls(r); }\n\
+\n\
+        const done = (e, key) => {\n\
+          this.load(key && e.detail?.cache ? { [key]: e.detail.cache } : {}, 'crawl');\n\
+          const r = this.rowOf(this.open);\n\
+          if (r && this.tab === 'calls') this.loadCalls(r);\n\
         };\n\
-        for (const ev of ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'])\n\
-          document.addEventListener('web-tools:' + ev, this._done);\n\
+        on('configs-refreshed', (e) => done(e));\n\
+        on('activity-refreshed', (e) => done(e, 'activity'));\n\
+        on('sessions-refreshed', (e) => done(e, 'sessions'));\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+        on('cache-checked', (e) => { if (e.detail?.settled) this.load({}, 'crawl'); else this.now = Date.now(); });\n\
 \n\
-\n\
-\n\
-\n\
-        this._checked = (e) => {\n\
+        on('auth-state', (e) => { if (e.detail === 'auth') this.load(); });\n\
  \n\
 \n\
-          if (e.detail?.settled) { this.load(); return; }\n\
-          this.rows = this.rows.map(r => ({ ...r, checkedAgo: this.checkedAgo(r.checkedKey) }));\n\
-        };\n\
-        document.addEventListener('web-tools:cache-checked', this._checked);\n\
-        this._auth = (e) => { if (e.detail === 'auth') asJob('State: ages', 'arrival', () => this.load()); };\n\
-        document.addEventListener('web-tools:auth-state', this._auth);\n\
-\n\
-\n\
- \n\
- \n\
-        this._wire = () => { this.wireAt = Date.now(); };\n\
-        window.addEventListener('traffic', this._wire);\n\
+        window.addEventListener('traffic', () => { this.wireAt = Date.now(); }, { signal });\n\
       },\n\
       destroy() {\n\
-        clearInterval(this._tick);\n\
+ \n\
+ \n\
+        this.dropStrip();\n\
+        this._ends.abort();\n\
         clearTimeout(this._noteT);\n\
-        window.TitleTip?.close?.();\n\
-        for (const ev of ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'])\n\
-          document.removeEventListener('web-tools:' + ev, this._done);\n\
-        document.removeEventListener('web-tools:cache-checked', this._checked);\n\
-        document.removeEventListener('web-tools:state-item', this._aim);\n\
-        document.removeEventListener('web-tools:auth-state', this._auth);\n\
-        window.removeEventListener('traffic', this._wire);\n\
         clearTimeout(this._fade);\n\
+        window.TitleTip?.close?.();\n\
+        window.ViewDeclarations?.forget?.('state', AGES);\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
- \n\
+\n\
       aim(key) {\n\
         key = key || '';\n\
         if (!key) { if (this.stripOpen) this.dropStrip(); }\n\
@@ -87011,17 +85063,6 @@ git checkout ${branch}`;\n\
         this.item = key || '';\n\
         clearTimeout(this._fade);\n\
         if (!this.item) return;\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
         this.$nextTick(async () => {\n\
           const el = document.getElementById('state-' + this.item);\n\
@@ -87038,15 +85079,6 @@ git checkout ${branch}`;\n\
       authed() { return !!window.__app?.hasToken?.(); },\n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
       routeReads: {},\n\
       async loadRouteReads() {\n\
         if (Object.keys(this.routeReads).length) return;\n\
@@ -87060,24 +85092,22 @@ git checkout ${branch}`;\n\
             if (list.length) out[r.key] = list;\n\
           }\n\
           this.routeReads = out;\n\
-        } catch {   }\n\
+        } catch (e) {\n\
+          this.routeErr = window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'The files do not say which views use them' });\n\
+        }\n\
       },\n\
       feedsOf(key) {\n\
         return Object.keys(this.routeReads).filter(v => this.routeReads[v].includes(key));\n\
       },\n\
       viewLabel(v) { return VIEWS[v]?.label || v; },\n\
       viewIcon(v) { return VIEWS[v]?.icon || 'ph-square'; },\n\
-\n\
-\n\
-\n\
       goView(v) { const go = VIEWS[v]?.go; if (go) window.__app?.[go]?.(); },\n\
       pageUrl(path) { return 'https://mehrlander.github.io/web-tools/' + path; },\n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
 \n\
       async toggleOpen(r) {\n\
         if (!this.authed()) return;\n\
@@ -87092,6 +85122,7 @@ git checkout ${branch}`;\n\
         this.peekErr = ''; this.peekText = ''; this.peekCopied = false;\n\
         this.histErr = ''; this.histRows = []; this.histDiff = {};\n\
         this.callsErr = ''; this.callsRun = null;\n\
+        if (this.tab === 'calls' && !r.log) this.tab = 'contents';\n\
         await this.load1(r);\n\
       },\n\
 \n\
@@ -87116,7 +85147,7 @@ git checkout ${branch}`;\n\
       stripRow(k) {\n\
         const r = this.rowOf(k) || {};\n\
         return { icon: r.icon || 'ph-file', label: r.label || k, file: r.file || '',\n\
-                 ago: r.checkedAgo || r.builtAgo || this.changeAgo?.(r) || '' };\n\
+                 ago: this.checkedAgo(r.checkedKey) || this.ago(r.builtAt) || this.changeAgo(r) };\n\
       },\n\
  \n\
 \n\
@@ -87162,8 +85193,9 @@ git checkout ${branch}`;\n\
  \n\
           head: ({ i, n, tight }) => `<i class=\"ph ${heads[i]?.icon || 'ph-file'} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`\n\
             + window.linkedSwiper.head({ title: heads[i]?.label || '' }, i, n, 'file', { tight }),\n\
-          body: (id, el) => { el.innerHTML = this.stripCard(id); window.Alpine.initTree(el.firstElementChild); },\n\
-          release: (i, el) => { el.replaceChildren(); },\n\
+\n\
+          body: (id, el) => { if (!this.stripOpen) return; el.innerHTML = this.stripCard(id); Alpine.initTree(el.firstElementChild); },\n\
+          release: (i, el) => clear(el),\n\
           onPick: (id) => { this.select(this.rowOf(id)); window.__app?.setStateItem?.(id); },\n\
         });\n\
         const box = root.closest('[data-at]');\n\
@@ -87179,71 +85211,58 @@ git checkout ${branch}`;\n\
       },\n\
       dropStrip() {\n\
         if (stripKit) { stripKit.destroy(); stripKit = null; }\n\
-        this.$refs.stStripCard?.replaceChildren();\n\
+        clear(this.$refs.stStripCard);\n\
         this.stripOpen = false; this.open = ''; this.stripIds = [];\n\
         const p = listPlace; listPlace = null;\n\
         if (p) this.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
       },\n\
-      busyRow(r) { return this.peekBusy === r.key || this.histBusy === r.key || (this.callsBusy && this.open === r.key); },\n\
+      busyRow(r) { return [this.peekBusy, this.histBusy, this.callsBusy].includes(r.key); },\n\
 \n\
  \n\
+ \n\
+ \n\
+      async reading(kind, r, read) {\n\
+        const here = () => this.open === r.key;\n\
+        this[kind + 'Err'] = ''; this[kind + 'Busy'] = r.key;\n\
+        try {\n\
+          const got = await asJob('State: ' + { peek: 'contents', hist: 'history', calls: 'calls' }[kind] + ' of ' + r.file, 'tap', () => read(this.registry()));\n\
+          return here() ? got : undefined;\n\
+        } catch (e) { if (here()) this[kind + 'Err'] = window.GH.why(e); }\n\
+        finally { if (this[kind + 'Busy'] === r.key) this[kind + 'Busy'] = ''; }\n\
+      },\n\
+      registry(ref = 'main') { return new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref }); },\n\
 \n\
       async loadContents(r) {\n\
-        this.peekErr = ''; this.peekText = '';\n\
-        this.peekBusy = r.key;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const text = (await reg.get('state/' + r.file)).text;\n\
-          if (this.open !== r.key) return;\n\
-          this.peekText = text;\n\
-          this.peekLines = text.split('\\n').length.toLocaleString() + ' lines';\n\
-        } catch (e) {\n\
-          this.peekErr = String(e?.message || e);\n\
-        } finally { this.peekBusy = ''; }\n\
+        this.peekText = '';\n\
+        const file = await this.reading('peek', r, (reg) => reg.get('state/' + r.file));\n\
+        if (file) this.peekText = file.text;\n\
       },\n\
-      async copyPeek() {\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.peekText);\n\
-          this.peekCopied = true;\n\
-          setTimeout(() => { this.peekCopied = false; }, 1600);\n\
-        } catch {}\n\
+      copyPeek() { return this.copy(this.peekText, 'peekCopied'); },\n\
+ \n\
+      async copy(text, field) {\n\
+        if (!window.io) await window.gh.load('kits/io.js');\n\
+        if (!await window.io.copy(text)) return Alpine.store('toast')?.('warning-circle', 'Copy failed', 'alert-warning', 3800);\n\
+        this[field] = true;\n\
+        setTimeout(() => { this[field] = false; }, 1600);\n\
       },\n\
  \n\
- \n\
- \n\
-\n\
-\n\
       async loadHistory(r) {\n\
-        this.histErr = ''; this.histRows = []; this.histDiff = {};\n\
-        this.histBusy = r.key;\n\
+        this.histRows = []; this.histDiff = {};\n\
+        const commits = await this.reading('hist', r, (reg) => reg.history('state/' + r.file, HIST_DEPTH));\n\
+        if (!commits) return;\n\
+        this.histRows = commits.map((c, i) => {\n\
+          const prev = commits[i + 1];\n\
+          const gapMs = prev ? +new Date(c.date) - +new Date(prev.date) : 0;\n\
+          return { sha: c.sha, date: c.date, stamp: this.stamp(c.date), gapMs, gap: gapMs ? '+' + this.humanMs(gapMs) : '' };\n\
+        });\n\
+\n\
+\n\
+\n\
+        if (!commits[0]) return;\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const commits = await reg.history('state/' + r.file, HIST_DEPTH);\n\
-          if (this.open !== r.key) return;\n\
-          this.histRows = commits.map((c, i) => {\n\
-            const prev = commits[i + 1];\n\
-            const gapMs = prev ? +new Date(c.date) - +new Date(prev.date) : 0;\n\
-            return { sha: c.sha, date: c.date, stamp: this.stamp(c.date), ago: this.ago(c.date),\n\
-                     gapMs, gap: gapMs ? '+' + this.humanMs(gapMs) : '' };\n\
-          });\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-          if (commits[0]) {\n\
-            try {\n\
-              const runs = (await this.version(commits[0].sha, r.file))?.runs;\n\
-              if (this.open !== r.key) return;\n\
-              this.attachRuns(runs);\n\
-            } catch {}\n\
-          }\n\
-        } catch (e) {\n\
-          this.histErr = String(e?.message || e);\n\
-        } finally { this.histBusy = ''; }\n\
+          const { runs } = await this.version(commits[0].sha, r.file);\n\
+          if (this.open === r.key) this.attachRuns(runs);\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The history of ' + r.file + ' shows no durations' }); }\n\
       },\n\
 \n\
 \n\
@@ -87265,11 +85284,8 @@ git checkout ${branch}`;\n\
         });\n\
       },\n\
 \n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
       histSummary() {\n\
         const n = this.histRows.length;\n\
         if (!n) return 'no commits found';\n\
@@ -87286,69 +85302,36 @@ git checkout ${branch}`;\n\
         ].filter(Boolean).join(' · ');\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
 \n\
       async diffAt(r, i) {\n\
         const cur = this.histDiff[i];\n\
         if (cur?.busy) return;\n\
         if (cur) { const { [i]: _drop, ...rest } = this.histDiff; this.histDiff = rest; return; }\n\
-\n\
- \n\
-\n\
-        this.histDiff = { ...this.histDiff, [i]: { busy: true, line: 'reading ' + r.file + ' at both commits…' } };\n\
+        const rows = this.histRows, put = (d) => { if (this.histRows === rows) this.histDiff = { ...this.histDiff, [i]: d }; };\n\
+        put({ busy: true, line: 'reading ' + r.file + ' at both commits…' });\n\
         try {\n\
-          const [next, prev] = await Promise.all([\n\
-            this.version(this.histRows[i].sha, r.file),\n\
-            this.version(this.histRows[i + 1].sha, r.file),\n\
-          ]);\n\
+          const [next, prev] = await asJob('State: a change to ' + r.file, 'tap', () => Promise.all([\n\
+            this.version(rows[i].sha, r.file), this.version(rows[i + 1].sha, r.file)]));\n\
           const records = this.changedRecords(r, prev, next);\n\
           const total = Object.keys(this.recordsOf(next, r)).length;\n\
-          const pct = total ? Math.round(records.length / total * 100) : 0;\n\
           const noun = r.grain + (total === 1 ? '' : 's');\n\
-          this.histDiff = { ...this.histDiff, [i]: {\n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-            line: !total ? 'no ' + noun + ' to count'\n\
-                : records.length ? records.length + ' of ' + total + ' ' + noun + ' changed · ' + pct + '%'\n\
-                : 'no ' + r.grain + ' changed',\n\
-            records,\n\
-          } };\n\
-        } catch (e) {\n\
-          this.histDiff = { ...this.histDiff, [i]: { err: String(e?.message || e), line: 'failed' } };\n\
-        }\n\
+          put({ records, line: !total ? 'no ' + noun + ' to count'\n\
+            : records.length ? records.length + ' of ' + total + ' ' + noun + ' changed · ' + Math.round(records.length / total * 100) + '%'\n\
+            : 'no ' + r.grain + ' changed' });\n\
+        } catch (e) { put({ err: window.GH.why(e), line: 'failed' }); }\n\
       },\n\
-\n\
-\n\
-\n\
 \n\
 \n\
       async version(sha, file) {\n\
         this._vers ||= new Map();\n\
         const key = sha + ':' + file;\n\
         if (!this._vers.has(key)) {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: sha });\n\
-          this._vers.set(key, JSON.parse((await gh.get('state/' + file)).text));\n\
+          this._vers.set(key, JSON.parse((await this.registry(sha).get('state/' + file)).text));\n\
         }\n\
         return this._vers.get(key);\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -87358,6 +85341,10 @@ git checkout ${branch}`;\n\
         if (Array.isArray(v)) return Object.fromEntries(v.map(x => [x.id || x.path || x.sha, x]));\n\
         return v || doc?.byPath || {};\n\
       },\n\
+ \n\
+ \n\
+\n\
+\n\
       changedRecords(r, prev, next) {\n\
         const pr = this.recordsOf(prev, r), nx = this.recordsOf(next, r);\n\
         const fp = (e) => {\n\
@@ -87382,8 +85369,6 @@ git checkout ${branch}`;\n\
                 .replace(/^sessions\\/\\d{4}\\/\\d{2}\\//, '').replace(/\\.json$/, '');\n\
       },\n\
 \n\
-\n\
- \n\
       stamp(iso) {\n\
         const d = new Date(iso || NaN), two = (n) => String(n).padStart(2, '0');\n\
         return isNaN(d) ? '' : two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());\n\
@@ -87398,15 +85383,16 @@ git checkout ${branch}`;\n\
       peekAddr(f) { return REGISTRY() + '@main:state/' + f; },\n\
       hubGh(p, repo) { return window.RepoAddress.github.blob(repo || HUB, 'main', p); },\n\
 \n\
- \n\
       async scheduledTasks(reg) {\n\
         try {\n\
-          const doc = JSON.parse((await reg.get('state/' + SCHEDULED.file)).text);\n\
-          const when = (iso) => iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';\n\
-          return Object.entries(doc.tasks || {}).map(([id, t]) => ({ id,\n\
-            line: t.outcome + ', ' + (this.ago(t.last_run) || when(t.last_run))\n\
-              + (t.failures ? '; failed ' + t.failures + ' in a row' : '') + (t.next_at ? '; next ' + when(t.next_at) : '') }));\n\
-        } catch { return []; }\n\
+          const file = await window.GH.found(reg.get('state/' + SCHEDULED.file));\n\
+          return { tasks: Object.entries(file ? JSON.parse(file.text).tasks || {} : {}).map(([id, t]) => ({ id,\n\
+            line: t.outcome + ', ' + this.ago(t.last_run) + (t.failures ? '; failed ' + t.failures + ' in a row' : '')\n\
+              + (t.next_at ? '; next ' + new Date(t.next_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') })) };\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The scheduled tasks show no last runs' });\n\
+          return { tasksErr: window.GH.why(e) };\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -87463,6 +85449,7 @@ git checkout ${branch}`;\n\
         };\n\
       },\n\
       get currentGraphQL() {\n\
+        void this.graphQLLoading;\n\
         if (this.graphQLRepo === 'all' || !this.graphQLRepo) {\n\
           const all = this.allGraphQL;\n\
           return (all && all.repoCount > 0) ? all : null;\n\
@@ -87501,105 +85488,32 @@ git checkout ${branch}`;\n\
       async fetchActivityGraphQL(repo, force = false) {\n\
         const target = repo || this.graphQLRepo || 'all';\n\
         this.graphQLRepo = target;\n\
-        this.graphQLErr = '';\n\
+        this.graphQLErr = !this.authed() ? 'Signed out: Please set a GitHub token in the account control to query GraphQL.' : '';\n\
+        if (this.graphQLErr) return;\n\
+        const repos = (target === 'all' ? this.graphQLReposList.slice(1) : [target]).filter(r => force || !window.__graphQLByRepo?.[r]);\n\
         this.graphQLLoading = true;\n\
-        try {\n\
-          const GH = window.GH || Object;\n\
-          const token = (typeof window !== 'undefined' && (\n\
-            (window.TOKEN && !window.TOKEN.includes('🎟')) ? window.TOKEN :\n\
-            (window.ghAuth?.resolve() || window.__app?.gh?.token || '')\n\
-          )) || '';\n\
-\n\
-          if (!token) {\n\
-            throw new Error('Signed out: Please set a GitHub token in the account control to query GraphQL.');\n\
-          }\n\
-\n\
-          if (target === 'all') {\n\
-            const repos = this.graphQLReposList.filter(r => r !== 'all' && typeof r === 'string' && r.includes('/'));\n\
-            if (!repos.length) throw new Error('No estate repositories found to query');\n\
-            const results = await Promise.allSettled(repos.map(async (r) => {\n\
-              const gh = new GH({ token, repo: r });\n\
-              if (typeof gh.branchesDatedSessions === 'function') {\n\
-                return await gh.branchesDatedSessions(25, 25, 8);\n\
-              }\n\
-              throw new Error(`GraphQL branchesDatedSessions not available on GH client for ${r}`);\n\
-            }));\n\
-\n\
-            const failures = results.filter(res => res.status === 'rejected');\n\
-            if (failures.length === repos.length) {\n\
-              const firstErr = failures[0].reason?.message || String(failures[0].reason);\n\
-              throw new Error(`All ${repos.length} queries failed: ${firstErr}`);\n\
-            } else if (failures.length > 0) {\n\
-              const firstErr = failures[0].reason?.message || String(failures[0].reason);\n\
-              this.graphQLErr = `Warning: ${failures.length}/${repos.length} repos failed: ${firstErr}`;\n\
-            }\n\
-          } else {\n\
-            if (!force && window.__graphQLByRepo?.[target]) return;\n\
-            const gh = new GH({ token, repo: target });\n\
-            if (typeof gh.branchesDatedSessions === 'function') {\n\
-              await gh.branchesDatedSessions(25, 25, 8);\n\
-            } else {\n\
-              throw new Error('GraphQL branchesDatedSessions not available on GH client');\n\
-            }\n\
-          }\n\
-        } catch (e) {\n\
-          this.graphQLErr = e?.message || String(e);\n\
-        } finally {\n\
-          this.graphQLLoading = false;\n\
-        }\n\
+        const { unread } = await asJob('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
+          (repo) => new window.GH({ token: window.TOKEN, repo }).branchesDatedSessions(25, 25, 8), { where: WHERE, what: 'branches of' }));\n\
+        this.graphQLErr = window.GH.leftOut(unread, 'repo')?.tip || '';\n\
+        this.graphQLLoading = false;\n\
       },\n\
       copyGraphQLText(text) {\n\
-        if (!text) return;\n\
-        const str = typeof text === 'string' ? text : JSON.stringify(text, null, 2);\n\
-        try {\n\
-          navigator.clipboard?.writeText(str).then(() => {\n\
-            this.graphQLCopied = true;\n\
-            setTimeout(() => { this.graphQLCopied = false; }, 2000);\n\
-          });\n\
-        } catch {}\n\
+        if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
       },\n\
 \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
       SPANS,\n\
       spanLabel,\n\
- \n\
- \n\
- \n\
       tone(r) { return STREAM_TONE[r?.stream] || STREAM_TONE.commits; },\n\
 \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
       daySpans(spanH) { return daySpansAt(new Date(this.now), spanH); },\n\
       workSpans(spanH) { return workSpansAt(new Date(this.now), spanH); },\n\
  \n\
  \n\
- \n\
- \n\
-\n\
       WIDTH_FOR_LETTER: 8,\n\
       railLabels(spanH) {\n\
         const now = new Date(this.now);\n\
@@ -87612,19 +85526,13 @@ git checkout ${branch}`;\n\
         return rows.map(l => ({ ...l, anchor: this.anchorFor(l.pct) }));\n\
       },\n\
  \n\
-\n\
-\n\
-\n\
- \n\
- \n\
       EDGE_PCT: 4,\n\
       anchorFor(pct) {\n\
         return pct < this.EDGE_PCT ? 'start'\n\
              : pct > 100 - this.EDGE_PCT ? 'end' : 'middle';\n\
       },\n\
- \n\
- \n\
       hourLabel(H) { return H === 0 ? '12a' : H === 12 ? 'noon' : H > 12 ? (H - 12) + 'p' : H + 'a'; },\n\
+ \n\
       restrip() {\n\
         const next = {};\n\
         for (const [key, events] of Object.entries(this._events || {})) {\n\
@@ -87634,8 +85542,6 @@ git checkout ${branch}`;\n\
         this.pulse = next;\n\
       },\n\
 \n\
- \n\
- \n\
       stripSpans(events, capped) {\n\
         const now = Date.now();\n\
         const out = {};\n\
@@ -87645,18 +85551,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       _noteT: 0,\n\
       noteSoon(el) {\n\
@@ -87715,25 +85609,24 @@ git checkout ${branch}`;\n\
       },\n\
       async loadPulse(seed = {}) {\n\
         if (!this.authed()) return;\n\
-        const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-\n\
-\n\
- \n\
-        const read = async (path) => JSON.parse((await reg.get(path)).text);\n\
-        const jobs = CACHES.filter(c => c.stream).map(async (c) => {\n\
+        const reg = this.registry();\n\
+        await Promise.all(CACHES.filter(c => c.stream).map(async (c) => {\n\
+          let err = '';\n\
           try {\n\
-            const doc = seed[c.key] || await read('state/' + c.file);\n\
-\n\
-\n\
- \n\
+            const doc = seed[c.key] || JSON.parse((await reg.get('state/' + c.file)).text);\n\
 \n\
             if (c.key === 'sessions') this.titles = this.titlesOf(doc);\n\
             const { events, capped } = this.eventsOf(c, doc);\n\
             this._events = { ...this._events, [c.key]: events };\n\
             this.pulse = { ...this.pulse, [c.key]: this.stripSpans(events, capped) };\n\
-          } catch {   }\n\
-        });\n\
-        await Promise.all(jobs);\n\
+          } catch (e) {\n\
+\n\
+            err = window.GH.why(e);\n\
+            window.__note?.(e, { where: WHERE, why: 'The ' + c.label + ' row does not say when its source last changed' });\n\
+            if (c.key === 'sessions') this.titles = { ...this.titles, err };\n\
+          }\n\
+          this.pulseErr = { ...this.pulseErr, [c.key]: err };\n\
+        }));\n\
       },\n\
 \n\
 \n\
@@ -87741,8 +85634,6 @@ git checkout ${branch}`;\n\
 \n\
       eventsOf(c, doc) {\n\
         if (c.key === 'activity') {\n\
-\n\
- \n\
 \n\
           const all = window.RepoActivityCache?.recentStream?.(doc, Infinity) || [];\n\
           const events = all.map(x => ({\n\
@@ -87754,24 +85645,7 @@ git checkout ${branch}`;\n\
           return { events, capped: all.length ? Date.parse(all[all.length - 1].date) : null };\n\
         }\n\
  \n\
-\n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
         const rows = doc?.rows || [];\n\
         const events = rows.map(x => {\n\
           const repo = (x.repos && x.repos[0]?.name) || x.repo || '';\n\
@@ -87781,54 +85655,39 @@ git checkout ${branch}`;\n\
             name: this.shortKey(repo) || 'session',\n\
             branch: branch || '',\n\
             title: x.title || '',\n\
-\n\
- \n\
-\n\
             detail: Number.isFinite(x.mins) ? this.humanMs(x.mins * 60000) : '',\n\
           };\n\
         }).filter(e => Number.isFinite(e.t));\n\
         return { events, capped: events.length ? Math.min(...events.map(e => e.t)) : null };\n\
       },\n\
  \n\
- \n\
-\n\
 \n\
  \n\
       titlesOf(doc) {\n\
         const rows = doc?.rows || [];\n\
         const named = rows.filter(r => r.title).length;\n\
-\n\
- \n\
- \n\
  \n\
  \n\
         const unjoinable = rows.filter(r => !r.agent && !r.title).length;\n\
         const at = doc?.titlesAt || '';\n\
- \n\
-\n\
- \n\
 \n\
         const iso = /^\\d{4}-\\d{2}-\\d{2}$/.test(at) ? at + 'T00:00:00Z' : at;\n\
         const seen = String(doc?.titlesFrom || '').startsWith('state/');\n\
         return {\n\
           ...TITLES, ...(seen ? { ...TITLES_SEEN, repo: REGISTRY() } : {}), at, from: doc?.titlesFrom || '',\n\
-          ago: iso ? this.ago(iso) : '',\n\
-          named, total: rows.length, unjoinable,\n\
-\n\
+          iso, named, total: rows.length, unjoinable,\n\
  \n\
-\n\
           stale: iso ? (Date.now() - +new Date(iso)) > 7 * 86400 * 1000 : false,\n\
         };\n\
       },\n\
       titlesGh() {\n\
         return window.RepoAddress.github.blob(this.titles?.repo || TITLES.repo, 'main', this.titles?.from || '');\n\
       },\n\
- \n\
- \n\
+\n\
  \n\
       coverWhy() {\n\
         const t = this.titles;\n\
-        if (!t || !t.total) return 'No sessions cache read yet.';\n\
+        if (!t?.total) return t?.err || 'No sessions cache read yet.';\n\
         const rest = t.total - t.named;\n\
         if (!rest) return 'Every row in the cache carries its title.';\n\
         const tail = t.unjoinable\n\
@@ -87839,20 +85698,17 @@ git checkout ${branch}`;\n\
              + 'the join sits on rather than a failure.' + tail;\n\
       },\n\
 \n\
- \n\
 \n\
       strip(events, since, capped, spanH) {\n\
         const span = spanH * 3600 * 1000;\n\
         const inWindow = events.filter(e => e.t >= since).sort((a, b) => a.t - b.t);\n\
         const at = (t) => Math.min(100, Math.max(0, (t - since) / span * 100));\n\
         return {\n\
- \n\
- \n\
           marks: inWindow.map(e => ({ ...e, left: at(e.t) })),\n\
           ticks: inWindow.map(e => at(e.t)),\n\
           n: inWindow.length,\n\
           newest: events.length ? new Date(Math.max(...events.map(e => e.t))).toISOString() : '',\n\
-\n\
+ \n\
 \n\
           partial: capped != null && capped > since,\n\
         };\n\
@@ -87860,38 +85716,32 @@ git checkout ${branch}`;\n\
       pulseTitle(r, span) {\n\
         const p = this.pulse[r.key]?.[span];\n\
         if (!p) return '';\n\
-\n\
- \n\
         const commits = r.stream === 'commits';\n\
         const noun = commits ? 'commit' : 'session';\n\
         const verb = commits ? '' : ' active';\n\
         const when = ' in the last ' + spanLabel(span);\n\
         const head = p.n ? p.n + ' ' + noun + (p.n === 1 ? '' : 's') + verb + when\n\
                          : 'No ' + noun + verb + when;\n\
-\n\
- \n\
-\n\
         const frame = ' Shaded ' + this.hourLabel(WORK_FROM) + ' to ' + this.hourLabel(WORK_TO)\n\
                     + ', every day, in your timezone rather than the one the work ran in.';\n\
- \n\
- \n\
         return head + (p.partial\n\
           ? '. The stored list runs out inside the window, so the rail left of the '\n\
             + 'first tick is unknown rather than quiet.'\n\
           : '.') + frame;\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
  \n\
       widest(key) { return this.pulse[key]?.[SPANS[0]]; },\n\
+\n\
+\n\
       changeAgo(r) {\n\
+        if (!r.stream) return this.builtAgo(r);\n\
         const p = this.widest(r.key);\n\
-        if (r.stream && p?.newest) return this.ago(p.newest);\n\
-        if (r.stream && p) return 'none in ' + spanLabel(SPANS[0]);\n\
-        return r.builtAgo || 'unknown';\n\
+        return p?.newest ? this.ago(p.newest) : p ? 'none in ' + spanLabel(SPANS[0])\n\
+          : this.pulseErr[r.key] ? 'unread' : this.note ? 'unknown' : 'reading';\n\
       },\n\
+      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, 'unknown'); },\n\
+\n\
+      unreadOr(r, none) { return r.unread || r.err ? 'unread' : this.loading ? 'reading' : none; },\n\
       changeTitle(r) {\n\
         const p = this.widest(r.key);\n\
         if (r.stream && p?.newest)\n\
@@ -87899,8 +85749,9 @@ git checkout ${branch}`;\n\
                    ? 'The newest commit this cache holds'\n\
                    : 'The last moment any session was active')\n\
                + ' (' + p.newest + '), which is when the source last moved.';\n\
+        if (r.stream) return this.pulseErr[r.key] || '';\n\
         return r.builtAt ? 'When this cache file was last committed (' + r.builtAt + ').'\n\
-                         : 'no commit found';\n\
+                         : r.unread || 'no commit found';\n\
       },\n\
 \n\
       busy(r) { return !!window.__app?.[r.busy]; },\n\
@@ -87913,8 +85764,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-\n\
- \n\
       get rowGroups() {\n\
         const out = [], byKey = new Map();\n\
         for (const r of this.rows) {\n\
@@ -87928,16 +85777,7 @@ git checkout ${branch}`;\n\
       },\n\
       runGroup(g) { window.__app?.[g.group.refresh]?.(); },\n\
 \n\
-\n\
- \n\
-\n\
       groupBusy(g) { return g.rows.some(r => this.busy(r)); },\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
       groupWhy(g) {\n\
         return 'Force both crawls now, past the gate that arriving here already ran. '\n\
              + g.rows.map(r => r.label + ': ' + r.cost).join('. ') + '.';\n\
@@ -87949,13 +85789,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       prog(r) { return window.__app?.crawlProgress?.[r.key] || null; },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
       progPct(r) {\n\
         const p = this.prog(r);\n\
         return p?.total ? Math.round(p.done / p.total * 100) : 0;\n\
@@ -87967,27 +85800,13 @@ git checkout ${branch}`;\n\
         if (!p) return '';\n\
         return p.verb + (p.total ? ' · ' + p.done + ' of ' + p.total + ' ' + p.unit : '');\n\
       },\n\
- \n\
-\n\
-\n\
 \n\
       progActive(r) { return (this.prog(r)?.active || []).map(k => this.shortKey(k)).join(', '); },\n\
 \n\
  \n\
  \n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
       wireEntry() {\n\
-\n\
- \n\
- \n\
-\n\
         void this.wireAt;\n\
         const t = window.__traffic;\n\
         if (!Array.isArray(t)) return null;\n\
@@ -87996,7 +85815,6 @@ git checkout ${branch}`;\n\
         return null;\n\
       },\n\
       wireFull(r) { return this.busy(r) ? (this.wireEntry()?.url || '') : ''; },\n\
-\n\
  \n\
       wireLine(r) {\n\
         if (!this.busy(r)) return '';\n\
@@ -88007,9 +85825,6 @@ git checkout ${branch}`;\n\
         return e.method + ' ' + path + bad;\n\
       },\n\
  \n\
-\n\
-\n\
- \n\
       wireCount(r) {\n\
         void this.wireAt;\n\
         const p = this.prog(r);\n\
@@ -88019,34 +85834,18 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
       async loadCalls(r) {\n\
-        this.callsErr = ''; this.callsRun = null;\n\
-        this.callsBusy = true;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const doc = JSON.parse((await reg.get(CALLS_PATH)).text);\n\
-          if (this.open !== r.key) return;\n\
-          this.callsRun = doc?.runs?.[r.key] || null;\n\
-        } catch (e) {\n\
- \n\
- \n\
-          if (e?.status !== 404) this.callsErr = String(e?.message || e);\n\
-        } finally { this.callsBusy = false; }\n\
+        const run = await this.reading('calls', r, async (reg) => {\n\
+          const file = await window.GH.found(reg.get(CALLS_PATH));\n\
+          return file && JSON.parse(file.text)?.runs?.[r.log];\n\
+        });\n\
+        if (this.open === r.key && !this.callsErr) this.callsRun = run || null;\n\
       },\n\
 \n\
-\n\
- \n\
       callsBytes() {\n\
         const n = (this.callsRun?.rows || []).reduce((a, c) => a + (c.b || 0), 0);\n\
         return n ? this.humanBytes(n) : '';\n\
       },\n\
- \n\
- \n\
- \n\
 \n\
  \n\
       callShape(u) {\n\
@@ -88071,56 +85870,39 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
  \n\
-      async load(seed = {}) {\n\
-\n\
-\n\
-        this.rows = CACHES.map(c => ({ ...c, checkedAgo: this.checkedAgo(c.checkedKey) }));\n\
-        this.offline = { ...OFFLINE };\n\
-        this.scheduled = { ...SCHEDULED };\n\
-        this.titles = { ...TITLES, named: 0, total: 0, unjoined: 0, at: '', ago: '', from: '' };\n\
-        if (!this.authed()) { this.note = 'Signed out: the registry rows show no ages until a token is set.'; return; }\n\
-        this.note = '';\n\
+      load(seed = {}, cause = 'arrival') { return asJob('State: ages', cause, () => this.readAges(seed)); },\n\
+      async readAges(seed) {\n\
+ \n\
+        const was = new Map([...this.rows, this.offline, this.scheduled].filter(Boolean).map(r => [r.key, r]));\n\
+        this.rows = CACHES.map(c => ({ ...was.get(c.key), ...c }));\n\
+        this.offline = { ...was.get(OFFLINE.key), ...OFFLINE };\n\
+        this.scheduled = { ...was.get(SCHEDULED.key), ...SCHEDULED };\n\
+        this.titles ||= { ...TITLES };\n\
+        this.note = this.authed() ? '' : 'Signed out: the registry rows show no ages until a token is set.';\n\
+        if (this.note) return;\n\
         if (this._want) { const k = this._want; this._want = ''; this.$nextTick(() => this.openStrip(k)); }\n\
         this.loading = true; this.err = '';\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const sizes = {};\n\
-          try {\n\
-            for (const f of await reg.ls('state')) sizes[f.name] = f.size;\n\
-          } catch {}\n\
-          const all = [...CACHES, OFFLINE, SCHEDULED];\n\
-          const dates = await Promise.all(all.map(c =>\n\
-            reg.history('state/' + c.file, 1).then(h => h[0]?.date || '').catch(() => '')));\n\
-          const stamp = (c, i) => ({\n\
-            size: this.humanBytes(sizes[c.file]),\n\
-            builtAt: dates[i],\n\
-            builtAgo: dates[i] ? this.ago(dates[i]) : '',\n\
-\n\
-\n\
- \n\
- \n\
+          const reg = this.registry(), built = {}, all = [...CACHES, OFFLINE, SCHEDULED];\n\
+          const [{ got: [listing] }, { unread }, tasks] = await Promise.all([\n\
+            window.GH.readEach(['state'], (dir) => reg.ls(dir), { where: WHERE, what: 'file sizes of' }),\n\
+            window.GH.readEach(all, async (c) => { built[c.key] = (await reg.history('state/' + c.file, 1))[0]?.date || ''; },\n\
+              { where: WHERE, what: 'last commit of', id: (c) => c.file }),\n\
+            this.scheduledTasks(reg)]);\n\
+          const stamp = (c) => ({ ...c, stale: false, builtAt: built[c.key] ?? was.get(c.key)?.builtAt ?? '', unread: unread.find(u => u.id === c.file)?.error || '',\n\
+            size: this.humanBytes((listing || []).find(x => x.name === c.file)?.size) });\n\
+          this.rows = CACHES.map(stamp);\n\
  \n\
 \n\
- \n\
-            stale: c.refresh ? false\n\
-              : dates[i] ? (Date.now() - +new Date(dates[i])) > 30 * 86400 * 1000 : false,\n\
-          });\n\
-          this.rows = CACHES.map((c, i) => ({ ...c, ...stamp(c, i), checkedAgo: this.checkedAgo(c.checkedKey) }));\n\
-          this.offline = { ...OFFLINE, ...stamp(OFFLINE, CACHES.length) };\n\
-          this.scheduled = { ...SCHEDULED, ...stamp(SCHEDULED, CACHES.length + 1), stale: false, loaded: true,\n\
-                         tasks: await this.scheduledTasks(reg) };\n\
-\n\
- \n\
-          this.loadPulse(seed);\n\
+          this.offline = stamp(OFFLINE);\n\
+          this.offline.stale = !!this.offline.builtAt && Date.now() - +new Date(this.offline.builtAt) > 30 * 86400 * 1000;\n\
+          this.scheduled = { ...stamp(SCHEDULED), ...tasks };\n\
+          await asJob('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
         } catch (e) {\n\
-          this.err = String(e?.message || e);\n\
+          this.err = window.GH.why(e);\n\
         } finally { this.loading = false; }\n\
       },\n\
-\n\
- \n\
-\n\
 \n\
  \n\
       refreshWhy(r) {\n\
@@ -88128,7 +85910,8 @@ git checkout ${branch}`;\n\
              + 'Costs ' + r.cost + '. Arriving here already ran the gated pass.';\n\
       },\n\
 \n\
-      ago(iso) { return window.GH?.ago?.(iso) || ''; },\n\
+ \n\
+      ago(iso) { void this.now; return window.GH?.ago?.(iso) || ''; },\n\
       checkedAgo(key) {\n\
         try {\n\
           const t = +localStorage.getItem(key) || 0;\n\
@@ -88136,42 +85919,26 @@ git checkout ${branch}`;\n\
         } catch { return ''; }\n\
       },\n\
 \n\
-\n\
- \n\
       humanSecs(ms) {\n\
-        if (!ms) return '';\n\
-        const s = ms / 1000;\n\
-        return s < 1 ? '<1s' : s < 90 ? Math.round(s) + 's'\n\
-             : Math.floor(s / 60) + 'm' + String(Math.round(s % 60)).padStart(2, '0') + 's';\n\
+        const s = Math.round((ms || 0) / 1000);\n\
+        return !ms ? '' : ms < 1000 ? '<1s' : s < 90 ? s + 's' : Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0') + 's';\n\
       },\n\
-\n\
-\n\
-\n\
+ \n\
       humanMs(ms) {\n\
-        if (ms >= 86400e3) {\n\
-          let d = Math.floor(ms / 86400e3), h = Math.round((ms % 86400e3) / 3600e3);\n\
-          if (h === 24) { d += 1; h = 0; }\n\
-          return h ? d + 'd' + h + 'h' : d + 'd';\n\
-        }\n\
-        return ms >= 3600e3 ? Math.round(ms / 3600e3) + 'h' : Math.round(ms / 60e3) + 'm';\n\
+        const m = Math.round(ms / 60e3), h = Math.round(ms / 3600e3), d = Math.floor(h / 24);\n\
+        return m < 60 ? m + 'm' : h < 24 ? h + 'h' : d + 'd' + (h % 24 ? h % 24 + 'h' : '');\n\
       },\n\
       humanBytes(n) { return n ? window.Traffic.fmtBytes(n, '') : ''; },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      searchStats() { return window.EstateSearch?.stats?.() || { trees: 0, records: 0 }; },\n\
+      searchStats() { void this.now; return window.EstateSearch?.stats() || { trees: 0, rows: 0, clearedAt: 0 }; },\n\
       searchLine() {\n\
         const s = this.searchStats();\n\
-        return s.trees + ' tree' + (s.trees === 1 ? '' : 's') + ' · ' +\n\
-               s.records + ' record' + (s.records === 1 ? '' : 's');\n\
+        return s.trees + ' tree' + (s.trees === 1 ? '' : 's') + ' · ' + s.rows + ' record' + (s.rows === 1 ? '' : 's');\n\
       },\n\
       searchClearedAgo() {\n\
         const t = this.searchStats().clearedAt;\n\
-        return t ? this.ago(new Date(t).toISOString()) : '';\n\
+        return t ? this.ago(new Date(t).toISOString()) : 'never';\n\
       },\n\
       clearSearch() { window.EstateSearch?.reset?.(); this.now = Date.now(); },\n\
 \n\
@@ -88180,15 +85947,11 @@ git checkout ${branch}`;\n\
         return this.ago(new Date(t).toISOString());\n\
       },\n\
  \n\
-\n\
- \n\
       libRef() {\n\
         const r = (window.gh && window.gh.ref) || new URLSearchParams(location.search).get('use');\n\
         return r && r !== 'main' ? 'lib pinned at ' + r : 'lib at main';\n\
       },\n\
 \n\
- \n\
- \n\
       hardRefresh() { document.dispatchEvent(new CustomEvent('web-tools:hard-refresh')); },\n\
     };\n\
   });\n\
@@ -93973,17 +91736,20 @@ window.__trafficViewRegistered = true;\n\
     return v;\n\
   }\n\
   async function fillPeek(v) {\n\
-    if (!v || v.kind === 'html' || v._asked || v.html) return;\n\
+    if (!v || v.kind === 'html' || v._asked) return;\n\
     v._asked = true;\n\
     try {\n\
-      const text = (await new window.GH({ token: window.TOKEN, repo: v.repo, ref: v.ref }).get(v.path)).text;\n\
+      const text = (await new window.GH({ token: window.TOKEN, repo: v.repo, ref: v.ref }).get(v.path, { quiet: true })).text;\n\
       if (v.kind === 'text') { v.html = '<pre>' + window.esc(text) + '</pre>'; return; }\n\
       if (window.gh?.load && !window.chatRender) await window.gh.load('kits/chat-render.js').catch(() => {});\n\
       await window.chatRender?.ready?.().catch(() => {});\n\
 \n\
 \n\
       v.html = window.markdownHtml(text.replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, ''));\n\
-    } catch { v.html = ''; }\n\
+    } catch (e) {\n\
+      v._asked = false;\n\
+      v.html = '<p class=\"text-sm text-error break-words\">' + window.esc('This document could not be read: ' + window.GH.why(e)) + '</p>';\n\
+    }\n\
   }\n\
 \n\
   const BRANCH_PAGE = 'https://mehrlander.github.io/web-tools/pages/branch.html';\n\
@@ -94229,7 +91995,6 @@ window.__trafficViewRegistered = true;\n\
 \n\
 \n\
   async function postAnswer({ repo, ref, path, entry, entries, pr, comment, token, remake = null }) {\n\
-    if (!window.GH.toBase64 && window.gh?.load) await window.gh.load('gh-store.js');\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     const tk = token || window.TOKEN;\n\
     const g = new window.GH({ token: tk, repo, ref });\n\
@@ -94237,7 +92002,7 @@ window.__trafficViewRegistered = true;\n\
     entry = lines[0];\n\
     const by = entry.by || (await g.req('/user').catch(() => ({})))?.login || '';\n\
     for (const e of lines) e.by = e.by || by;\n\
-    if (pr && comment) {\n\
+    if (pr && comment && !entry.comment) {\n\
       const c = await new window.GH({ token: tk, repo: pr.slug })\n\
         .req('issues/' + pr.n + '/comments', { method: 'POST', body: JSON.stringify({ body: comment }) });\n\
       entry.comment = c?.html_url || '';\n\
@@ -108855,7 +106620,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -108890,18 +106655,21 @@ return (async () => {\n\
  \n\
  \n\
 \n\
+ \n\
+\n\
   function checkReader(gh, ref) {\n\
     let treeP = null;\n\
     const dates = new Map();\n\
     return {\n\
-      text: async p => { try { return (await gh.get(p)).text; } catch { return null; } },\n\
-      tree: () => (treeP ||= gh.req(`git/trees/${encodeURIComponent(ref || 'main')}?recursive=1`)\n\
-        .then(t => (t?.tree || []).filter(e => e.type === 'blob').map(e => ({ path: e.path })))\n\
-        .catch(() => null)),\n\
+      text: async p => (await window.GH.found(gh.get(p)))?.text ?? null,\n\
+      tree: () => (treeP ||= gh.req(`git/trees/${encodeURIComponent(ref || 'main')}?recursive=1`).then(t => {\n\
+        if (t?.truncated) throw new Error('GitHub cut the file list short');\n\
+        return (t?.tree || []).filter(e => e.type === 'blob').map(e => ({ path: e.path }));\n\
+      })),\n\
       lastCommitDate: p => {\n\
         if (!dates.has(p)) dates.set(p, gh\n\
           .req(`commits?sha=${encodeURIComponent(ref || 'main')}&path=${encodeURIComponent(p)}&per_page=1`)\n\
-          .then(cs => cs?.[0]?.commit?.author?.date || null).catch(() => null));\n\
+          .then(cs => cs?.[0]?.commit?.author?.date || null));\n\
         return dates.get(p);\n\
       },\n\
     };\n\
@@ -108930,6 +106698,15 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
+  const COMPARED = { aheadBy: null, behindBy: null, firstDate: '', stats: null, pages: [] };\n\
+\n\
+  function compared(was) {\n\
+    const out = { ...COMPARED };\n\
+    for (const k of [...Object.keys(COMPARED), 'paths', 'pathsCapped', 'sessions', 'sessionsExact']) if (was?.[k] != null) out[k] = was[k];\n\
+    return out;\n\
+  }\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -108937,17 +106714,20 @@ return (async () => {\n\
   async function crawlRepo(repo, meta, now, { makeGH, B, checks, cfg, deep = true, prev = null, caps = CAPS } = {}) {\n\
     const def = meta?.default_branch || 'main';\n\
     const g = makeGH(repo, def);\n\
+    const stored = prev?.repos?.[repo];\n\
  \n\
 \n\
  \n\
 \n\
 \n\
+ \n\
+    const factOf = new Map((stored?.checks || []).map(c => [JSON.stringify(c.check), c]));\n\
     const checkFacts = (Array.isArray(cfg?.checks) && cfg.checks.length && checks)\n\
-      ? await checks.probe(cfg.checks, checkReader(g, def)).catch(() => [])\n\
+      ? (await checks.probe(cfg.checks, checkReader(g, def))).map(c => (c.unread && factOf.get(JSON.stringify(c.check))) || c)\n\
       : [];\n\
     const [recentCommits, openPRs, branchPulls, branchWalk] = await Promise.all([\n\
       g.commits(caps.recentCommits).catch(() => []),\n\
-      g.pulls('open', 30).catch(() => []),\n\
+      g.pulls('open', 30).catch(() => null),\n\
  \n\
  \n\
  \n\
@@ -108955,14 +106735,13 @@ return (async () => {\n\
       g.branchPulls(caps.prReach).catch(() => null),\n\
  \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
       g.branchesDatedSessions().catch(() => null),\n\
     ]);\n\
     const branchSessions = branchWalk?.sessions || {};\n\
+ \n\
+    const pulls = openPRs || stored?.openPRs || [];\n\
  \n\
  \n\
  \n\
@@ -108970,7 +106749,7 @@ return (async () => {\n\
  \n\
     const head = (commits) => window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';\n\
     const mainSha = head(recentCommits);\n\
-    const prevMainSha = head(prev?.repos?.[repo]?.recentCommits);\n\
+    const prevMainSha = head(stored?.recentCommits);\n\
  \n\
 \n\
 \n\
@@ -108982,31 +106761,20 @@ return (async () => {\n\
 \n\
 \n\
     {\n\
-      const priorPR = new Map((prev?.repos?.[repo]?.openPRs || []).map(r => [r.number, r]));\n\
+      const priorPR = new Map((stored?.openPRs || []).map(r => [r.number, r]));\n\
+      const queue = openPRs || [];\n\
       const mainHeld = prevMainSha && mainSha && prevMainSha === mainSha;\n\
       let pi = 0;\n\
       const prAheadBehind = async () => {\n\
-        while (pi < openPRs.length){\n\
-          const p = openPRs[pi++];\n\
+        while (pi < queue.length){\n\
+          const p = queue[pi++];\n\
           if (!p.head) continue;\n\
           const was = priorPR.get(p.number);\n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-          if (mainHeld && was && was.updatedAt === p.updatedAt && was.aheadBy != null && was.pages && Array.isArray(was.paths)) {\n\
-            p.aheadBy = was.aheadBy; p.behindBy = was.behindBy;\n\
-            p.firstDate = was.firstDate || '';\n\
-\n\
-\n\
-\n\
-            p.stats = was.stats ?? null;\n\
-            p.pages = was.pages || [];\n\
-            p.paths = was.paths; p.pathsCapped = !!was.pathsCapped;\n\
-            if (was.sessions) { p.sessions = was.sessions; p.sessionsExact = !!was.sessionsExact; }\n\
+          if (mainHeld && was && !was.unread && was.updatedAt === p.updatedAt && was.aheadBy != null && was.pages && Array.isArray(was.paths)) {\n\
+            Object.assign(p, compared(was));\n\
             continue;\n\
           }\n\
           try {\n\
@@ -109030,31 +106798,27 @@ return (async () => {\n\
 \n\
             Object.assign(p, B.compareFields(d));\n\
           }\n\
-          catch { p.aheadBy = null; p.behindBy = null; p.firstDate = ''; p.stats = null; p.pages = []; }\n\
+          catch { Object.assign(p, compared(was), { unread: true }); }\n\
         }\n\
       };\n\
-      await Promise.all(Array.from({ length: Math.min(4, openPRs.length) }, prAheadBehind));\n\
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, prAheadBehind));\n\
     }\n\
 \n\
  \n\
-    let branches = [], counts = { branches: 0, active: 0, landed: 0, stranded: 0, scanned: 0, older: 0, openPRs: openPRs.length };\n\
+\n\
+    let branches = [], counts = null;\n\
     let truncated = false;\n\
 \n\
 \n\
  \n\
  \n\
     let scanned = null;\n\
- \n\
- \n\
-\n\
-    let listOk = false;\n\
     try {\n\
  \n\
 \n\
  \n\
       let list = branchWalk?.branches;\n\
       if (!list) list = (await g.branches()).map(b => ({ name: b.name, date: '', ago: '', sha: b.commit?.sha || '', subject: '' }));\n\
-      listOk = true;\n\
       const dated = list.filter(b => b.name !== def)\n\
         .map(b => ({ ...b, daysAgo: b.date ? B.daysAgo(b.date, now) : Infinity }));\n\
       const recent = dated.filter(b => b.daysAgo <= B.RECENT_DAYS).sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
@@ -109063,11 +106827,11 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-      const prior = new Map((prev?.repos?.[repo]?.scan?.branches || []).map(r => [r.name, r]));\n\
+      const prior = new Map((stored?.scan?.branches || []).map(r => [r.name, r]));\n\
       scanned = deep\n\
         ? await B.scanOlder(g, { defaultRef: def, older, cap: caps.scanCap,\n\
                                    keep: caps.scanKeep, pool: 3, now,\n\
-                                   prior, mainSha, priorMainSha: prev?.repos?.[repo]?.scan?.mainSha || '',\n\
+                                   prior, mainSha, priorMainSha: stored?.scan?.mainSha || '',\n\
                                    errorRetry: caps.errorRetry })\n\
         : { truncated: false, rows: [] };\n\
       truncated = scanned.truncated;\n\
@@ -109081,7 +106845,7 @@ return (async () => {\n\
  \n\
       const pathsFor = new Map();\n\
       if (deep && B.changedPaths) {\n\
-        for (const p of openPRs) if (p.head && Array.isArray(p.paths)) pathsFor.set(p.head, { paths: p.paths, pathsCapped: !!p.pathsCapped });\n\
+        for (const p of pulls) if (p.head && Array.isArray(p.paths)) pathsFor.set(p.head, { paths: p.paths, pathsCapped: !!p.pathsCapped });\n\
         const prState = new Map((branchPulls?.rows || []).map(p => [p.head, p.state]));\n\
         const toRead = [];\n\
         for (const b of recent) {\n\
@@ -109103,12 +106867,10 @@ return (async () => {\n\
         };\n\
         await Promise.all(Array.from({ length: Math.min(3, queue.length) }, readPaths));\n\
       }\n\
-      const prByHead = Object.fromEntries(openPRs.filter(p => p.head).map(p => [p.head, p]));\n\
+      const prByHead = Object.fromEntries(pulls.filter(p => p.head).map(p => [p.head, p]));\n\
 \n\
 \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -109123,6 +106885,8 @@ return (async () => {\n\
       };\n\
       const trim = b => ({ name: b.name, date: b.date || '', firstDate: b.firstDate || '',\n\
                            sha: b.sha || '', subject: b.subject || '', ago: b.ago || '',\n\
+\n\
+                           ...(b.state && b.state !== 'done' ? { state: b.state } : {}),\n\
                            group: b.group, noBase: !!b.noBase, nUnique: b.nUnique || 0, nLanded: b.nLanded || 0,\n\
                            nMissing: b.nMissing || 0, nDiffers: b.nDiffers || 0,\n\
                            missingPaths: b.missingPaths || [], stats: b.stats || null,\n\
@@ -109139,9 +106903,9 @@ return (async () => {\n\
         active: recent.length,\n\
         landed: scanned.rows.filter(r => r.group === 'landed').length,\n\
         stranded: scanned.rows.filter(r => r.group === 'stranded').length,\n\
-        scanned: scanned.rows.length,\n\
+        scanned: scanned.rows.filter(r => r.group).length,\n\
         older: older.length,\n\
-        openPRs: openPRs.length,\n\
+        openPRs: openPRs ? openPRs.length : stored?.counts?.openPRs ?? 0,\n\
       };\n\
     } catch(e){ console.warn('activity scan', repo, e?.message || e); }\n\
 \n\
@@ -109149,19 +106913,10 @@ return (async () => {\n\
       pushedAt: meta?.pushed_at || '',\n\
       defaultBranch: def,\n\
       recentCommits,\n\
-      openPRs,\n\
-\n\
-\n\
  \n\
  \n\
+      ...(openPRs ? { openPRs } : {}),\n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -109170,21 +106925,10 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-      ...(deep && listOk && scanned ? {} : { partial: true }),\n\
-\n\
-\n\
-\n\
-      ...(listOk ? { counts } : {}),\n\
- \n\
- \n\
+      ...(deep && counts ? {} : { partial: true }),\n\
+      ...(counts ? { counts } : {}),\n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -109194,7 +106938,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-      ...(deep && listOk && scanned ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
+      ...(deep && counts ? { scan: { scannedAt: new Date(now).toISOString(), cap: caps.scanCap,\n\
                              keep: caps.scanKeep,\n\
                              mainSha,\n\
                              scanned: counts.scanned, older: counts.older, truncated,\n\
@@ -110478,12 +108222,16 @@ return (async () => {\n\
       .slice(0, SHAPE_CAP);\n\
   }\n\
 \n\
+ \n\
+  function shapeOf(paths) {\n\
+    const ext = new Map(), dir = new Map(), bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);\n\
+    for (const p of paths || []) { const k = fileKind(p); bump(ext, k.ext); bump(dir, k.dir); }\n\
+    return { exts: topPairs(ext), dirs: topPairs(dir) };\n\
+  }\n\
+\n\
   function fileStats(files) {\n\
     const s = { n: 0, added: 0, changed: 0, removed: 0, renamed: 0, additions: 0, deletions: 0 };\n\
-    const acc = { added: { ext: new Map(), dir: new Map() },\n\
-                  changed: { ext: new Map(), dir: new Map() },\n\
-                  removed: { ext: new Map(), dir: new Map() } };\n\
-    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);\n\
+    const by = { added: [], changed: [], removed: [] };\n\
     const seen = new Set();\n\
     for (const f of files || []) {\n\
  \n\
@@ -110498,13 +108246,9 @@ return (async () => {\n\
       if (cls === 'added') s.added++;\n\
       else if (cls === 'removed') s.removed++;\n\
       else { s.changed++; if (f.status === 'renamed') s.renamed++; }\n\
-      const k = fileKind(path);\n\
-      bump(acc[cls].ext, k.ext);\n\
-      bump(acc[cls].dir, k.dir);\n\
+      by[cls].push(path);\n\
     }\n\
-    s.shape = {};\n\
-    for (const cls of ['added', 'changed', 'removed'])\n\
-      s.shape[cls] = { exts: topPairs(acc[cls].ext), dirs: topPairs(acc[cls].dir) };\n\
+    s.shape = Object.fromEntries(Object.entries(by).map(([cls, paths]) => [cls, shapeOf(paths)]));\n\
     return s;\n\
   }\n\
 \n\
@@ -110731,9 +108475,14 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+  const answered = (row) => !!row?.sha && (row.state === 'error' || (!!row.group && row.group !== 'active'));\n\
   function needsScan(b, prior, mainMoved){\n\
     const row = prior.get(b.name);\n\
-    if (!row || !row.sha || !b.sha) return true;\n\
+    if (!answered(row) || !b.sha) return true;\n\
     if (row.sha !== b.sha) return true;\n\
     if (row.noBase || row.state === 'error') return false;\n\
     return mainMoved;\n\
@@ -110781,7 +108530,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-    if (!row || !row.sha) return 0;\n\
+    if (!answered(row)) return 0;\n\
     if (row.sha !== b.sha) return 1;\n\
     return 2;\n\
   }\n\
@@ -110826,8 +108575,8 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-          rows[idx] = was\n\
-            ? { ...was, ...b, state: 'done', carried: true }\n\
+          rows[idx] = answered(was)\n\
+            ? { ...was, ...b, state: was.state === 'error' ? 'error' : 'done', carried: true }\n\
             : { ...b, state: 'unscanned' };\n\
           onRow(rows[idx]);\n\
           continue;\n\
@@ -110904,7 +108653,7 @@ return (async () => {\n\
     sessionIn, sessionsIn,\n\
     RECENT_DAYS, LANDED_PCT, COMMIT_CAP,\n\
     treeSets, PATH_STATES, pathStates, countStates, landedSignal,\n\
-    fileStats, fileClass, fileKind, renderablePages, PAGES_CAP, changedPaths, PATHS_CAP,\n\
+    fileStats, fileClass, fileKind, shapeOf, renderablePages, PAGES_CAP, changedPaths, PATHS_CAP,\n\
     classify, daysAgo, firstCommitDate, compareFields, needsScan,\n\
     defaultTree, recentHistory, scanBranchLive, scanOlder,\n\
     lifespanStart, lifespanTitle, dropDir, dropFileName, dropFileUrl,\n\
@@ -111960,9 +109709,9 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-  async function readJson(gh, path) {\n\
+  async function readJson(gh, path, opts) {\n\
     let text;\n\
-    try { ({ text } = await gh.get(path)); }\n\
+    try { ({ text } = await gh.get(path, opts)); }\n\
     catch (e) { if (e?.status === 404) return null; throw e; }\n\
     return JSON.parse(text);\n\
   }\n\
@@ -111988,7 +109737,7 @@ return (async () => {\n\
     if (frontiers[repo]) return frontiers[repo];\n\
     return dedupe('frontier:' + repo, async () => {\n\
       const gh = new window.GH({ token, repo, ...(ref ? { ref } : {}) });\n\
-      const data = await readJson(gh, FRONTIER_PATH);\n\
+      const data = await readJson(gh, FRONTIER_PATH, repo in stale ? window.GH.FRESH : undefined);\n\
  \n\
  \n\
  \n\
@@ -111997,6 +109746,10 @@ return (async () => {\n\
           repo + '@' + (gh.readRef?.(FRONTIER_PATH) || gh.ref) + ' has no ' + FRONTIER_PATH\n\
           + '. It is generated by tools/catalog_coverage.py in that repo.');\n\
       }\n\
+      if (repo in stale && stale[repo] !== JSON.stringify(data)) {\n\
+        for (const k of Object.keys(months)) if (k.startsWith(repo + ':')) delete months[k];\n\
+      }\n\
+      delete stale[repo];\n\
       frontiers[repo] = data;\n\
       return data;\n\
     });\n\
@@ -112024,9 +109777,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
-  function forget() {\n\
+  const stale = {};\n\
+  function forget(repo) {\n\
     for (const k of Object.keys(failedAt)) delete failedAt[k];\n\
+    if (repo && frontiers[repo]) { stale[repo] = JSON.stringify(frontiers[repo]); delete frontiers[repo]; }\n\
   }\n\
 \n\
   window.chatArchive = {\n\
@@ -113324,7 +111078,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -113456,12 +111211,12 @@ return (async () => {\n\
       const end = rest.search(/\\n[ \\t]*\\n/);\n\
 \n\
       const text = (end === -1 ? rest : rest.slice(0, end)).trim().replace(/^(\\*\\*[^*]+\\*\\*)\\]\\([^)\\s]*\\)/, '$1');\n\
-      out.push({ key, glyph: GLYPH[key], text });\n\
+      out.push({ key, glyph: GLYPH[key], text, index: m.index });\n\
     }\n\
     return out;\n\
   }\n\
 \n\
-  window.ClosingState = { RE, MARK, GLYPH, GLOSS, HUE, marks, closings };\n\
+  window.ClosingState = { MARK, GLYPH, GLOSS, HUE, marks, closings };\n\
 })();\n\
 ",
   "lib/kits/cm6-merge.js": " \n\
@@ -114475,6 +112230,16 @@ return (async () => {\n\
     note:'Notes', find:'Finds', thread:'Threads', session:'Sessions', task:'Tasks', program:'Programs',\n\
     branch:'Branches', folder:'Folders', page:'Pages', artifact:'Artifacts',\n\
   }));\n\
+\n\
+  const typeIcons = {\n\
+    Markdown:'ph-file-text', Tables:'ph-table', JSON:'ph-brackets-curly', HTML:'ph-browser', Scripts:'ph-file-code',\n\
+    Images:'ph-image', 'Other files':'ph-file', 'Outside files':'ph-file-dashed', 'User calls':'ph-scales',\n\
+    'GitHub links':'ph-github-logo', 'App views':'ph-app-window', Repositories:'ph-package', Policies:'ph-gavel',\n\
+    'Pull requests':'ph-git-pull-request', 'Registry rows':'ph-rows', Inquiries:'ph-seal-question', 'Web links':'ph-globe',\n\
+    Chats:'ph-chats', Notes:'ph-note', Finds:'ph-binoculars', Threads:'ph-needle', Sessions:'ph-chat-circle-text',\n\
+    Tasks:'ph-check-square', Programs:'ph-flag-banner', Branches:'ph-git-branch', Folders:'ph-folder', Pages:'ph-browsers',\n\
+    Artifacts:'ph-cube',\n\
+  };\n\
   const normalize = s => s.toLowerCase().replace(/[-_/.\\s]+/g,' ').trim();\n\
   function describe(n, refs) {\n\
     const type = n.kind.startsWith('row:') ? 'registry' : n.kind.includes('/') ? 'file:other-repo' : n.kind;\n\
@@ -114596,6 +112361,21 @@ return (async () => {\n\
     }\n\
     return {threads, membership, scope, partition, overlap:overlaps(threads, membership)};\n\
   }\n\
+ \n\
+ \n\
+ \n\
+\n\
+  function related(edges, records) {\n\
+    const pairs = new Map();\n\
+    for (const e of edges) {\n\
+      if (e.field !== 'inquiry ## Related' || e.resolution === 'missing' || e.a === e.b) continue;\n\
+      if (!records.has(e.a.key) || !records.has(e.b.key)) continue;\n\
+      const [a, b] = e.a.id < e.b.id ? [e.a, e.b] : [e.b, e.a], id = a.id + ':' + b.id;\n\
+      if (!pairs.has(id)) pairs.set(id, {id, a, b, why:{}});\n\
+      if (e.why) pairs.get(id).why[e.a.key] ||= e.why;\n\
+    }\n\
+    return [...pairs.values()];\n\
+  }\n\
   function url(key, kind) {\n\
     const site = 'https://mehrlander.github.io/web-tools/';\n\
     const enc = encodeURIComponent;\n\
@@ -114636,11 +112416,25 @@ return (async () => {\n\
  \n\
 \n\
     for (const [readme, file] of data.folders || []) nodes[file].folder = nodes[readme];\n\
+ \n\
+\n\
+    const met = new Map();\n\
+    for (const {a,b,resolution} of edges) {\n\
+      if (resolution === 'missing' || a === b) continue;\n\
+      for (const [n, other] of [[a,b],[b,a]]) {\n\
+        if (!met.has(n)) met.set(n, new Set());\n\
+        met.get(n).add(other);\n\
+      }\n\
+    }\n\
+    for (const n of nodes) {\n\
+      n.linked = met.get(n)?.size || 0; n.kinds = {};\n\
+      for (const o of met.get(n) || []) n.kinds[o.type] = (n.kinds[o.type] || 0) + 1;\n\
+    }\n\
     const ranked = nodes.filter(n => n.count).sort((a,b) => b.count - a.count || a.key.localeCompare(b.key));\n\
     function neighbors(n) {\n\
       const seen = new Map();\n\
       for (const e of edges) {\n\
-        if (e.resolution === 'missing' || e.a !== n && e.b !== n) continue;\n\
+        if (e.resolution === 'missing' || e.a === e.b || e.a !== n && e.b !== n) continue;\n\
         const other = e.a === n ? e.b : e.a;\n\
         if (!seen.has(other)) seen.set(other, { node: other, incoming: 0, outgoing: 0, first: e });\n\
         const row = seen.get(other);\n\
@@ -114650,10 +112444,10 @@ return (async () => {\n\
         first: { a: n.folder, b: n, tier: 4, field: 'folder README', resolution: 'direct', why: '' } });\n\
       return [...seen.values()].sort((a,b) => a.first.tier - b.first.tier || b.incoming + b.outgoing - a.incoming - a.outgoing);\n\
     }\n\
-    return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors,\n\
+    return { ...atlas({ranked,edges}, data), byKey, nodes, edges, ranked, missing, neighbors, related: records => related(edges, records),\n\
       isolated: data.isolated.map(id => nodes[id]), refs: data.refs || {}, dates: data.dates || {}, skipped: data.skipped || [] };\n\
   }\n\
-  window.ConnectionIndex = { read, url };\n\
+  window.ConnectionIndex = { read, url, icon: type => typeIcons[type] || 'ph-map-pin' };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\
@@ -115148,9 +112942,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-  const search = (shards, q) => [...window.SessionIndex.search(shards, String(q || '').replace(/[\"'‘’“”]/g, ' '))].sort();\n\
+  const search = (shards, q) => [...window.SessionIndex.search(shards, q)].sort();\n\
 \n\
   window.ContentIndex = {\n\
     MANIFEST, SHARD_DIR, RULES, READ, BUCKET_DOCS, BUCKET_POSTINGS, FETCH_CAP, SIZE_CAP, DATA_CAP,\n\
@@ -115270,10 +113062,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -115319,6 +113110,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+\n\
   const SLACK_MS = 2 * 60 * 1000;\n\
   function matchRuns(commits, runs) {\n\
     const list = (runs || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));\n\
@@ -115330,7 +113122,7 @@ return (async () => {\n\
         const at = String(list[j].at || '');\n\
         if (at > ceiling) continue;\n\
         if (older && at <= older) break;\n\
-        return list[j];\n\
+        return list.splice(j, 1)[0];\n\
       }\n\
       return null;\n\
     });\n\
@@ -119439,6 +117231,24 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -119447,29 +117257,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
  \n\
 (() => {\n\
+  const WHERE = 'kits/estate-search.js';\n\
   const TREE_RETRY_MS = 30_000;\n\
   const trees = {};\n\
   const treeFailedAt = {};\n\
@@ -119481,12 +117278,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   let sessionCache = null;\n\
  \n\
  \n\
- \n\
 \n\
- \n\
   const FILES_PATH = 'state/files.json';\n\
-  let fileIdx = null;\n\
-  let fileIdxInFlight = null;\n\
+  let fileBox = {};\n\
  \n\
  \n\
  \n\
@@ -119496,12 +117290,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   const SHARD_POOL = 4;\n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-  let clearedAt = Date.now();\n\
+  let clearedAt = 0;\n\
 \n\
 \n\
  \n\
@@ -119515,14 +117304,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   }\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
+\n\
+\n\
+  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+\n\
+\n\
+ \n\
+ \n\
+  async function keep(box, why, read) {\n\
+    if (box.value !== undefined) return box.value;\n\
+    if (box.failedAt && Date.now() - box.failedAt < TREE_RETRY_MS) return null;\n\
+    return box.flight ||= (async () => {\n\
+      box.error = '';\n\
+      try {\n\
+        const got = await window.GH.found(read());\n\
+        if (got == null) box.failedAt = Date.now(); else box.value = got;\n\
+        return got;\n\
+      } catch (e) {\n\
+        box.failedAt = Date.now(); box.error = window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why });\n\
+        return null;\n\
+      } finally { box.flight = null; }\n\
+    })();\n\
+  }\n\
+  const jsonOf = async (gh, path) => JSON.parse(await textOf(gh, path));\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
   async function tree(repo, ref, token) {\n\
     const key = repo + '@' + (ref || 'HEAD');\n\
@@ -119576,7 +117389,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
           if (!inScope(p)) continue;\n\
           if (p.toLowerCase().includes(ql)) hits.push({ repo, ref: ref || '', path: p, size: t.sizes[p] });\n\
         }\n\
-      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + (e?.message || e)); }\n\
+      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + window.GH.why(e)); }\n\
     }));\n\
     hits.sort((a, b) => a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path));\n\
     return { hits: hits.slice(0, cap), total: hits.length, truncated, errors };\n\
@@ -119625,33 +117438,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -119674,18 +117462,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
   async function archivedRows(cache, registry) {\n\
-    if (cache.archived) return cache.archived;\n\
-    if (cache.archivedFailedAt && Date.now() - cache.archivedFailedAt < TREE_RETRY_MS) return new Map();\n\
-    try {\n\
+    return await keep(cache.archived, 'Search leaves out archived sessions', async () => {\n\
       if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
       const R = window.SessionRecord;\n\
       const held = registry === R.STORE ? await R.archived() : new Map();\n\
-      cache.archived = overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
-      return cache.archived;\n\
-    } catch { cache.archivedFailedAt = Date.now(); return new Map(); }\n\
+      return overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
+    }) || new Map();\n\
   }\n\
 \n\
 \n\
@@ -119693,8 +117477,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   async function sessionRows(registry, token) {\n\
     let cache = sessionCaches.get(registry);\n\
     if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(),\n\
-                topics: undefined, topicsFlight: null, topicsFailedAt: 0, joined: null };\n\
+      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: {}, reach: {}, archived: {}, joined: null };\n\
       sessionCaches.set(registry, cache);\n\
     }\n\
     sessionCache = cache;\n\
@@ -119705,7 +117489,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
       const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
       if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = JSON.parse(await textOf(reg, path));\n\
+        const doc = await jsonOf(reg, path);\n\
         cache.overflow = overflowRows(doc.capped);\n\
         return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
       })().finally(() => { cache.rowsFlight = null; });\n\
@@ -119746,40 +117530,31 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   async function commitSessions({ sha, repos = [], registry, token } = {}) {\n\
     const want = String(sha || '').trim().toLowerCase();\n\
-    if (!/^[0-9a-f]{7,40}$/.test(want)) return [];\n\
-    const found = (await Promise.all(repos.map(async (repo) => {\n\
-      try {\n\
-        const c = await new window.GH({ token, repo }).req('commits/' + want);\n\
-        if (!c?.sha) return null;\n\
-        const msg = String(c.commit?.message || '');\n\
+    if (!/^[0-9a-f]{7,40}$/.test(want)) return { hits: [], unread: [] };\n\
+    const { got: hits, unread } = await window.GH.readEach(repos, async (repo) => {\n\
+      let c;\n\
+      try { c = await new window.GH({ token, repo }).req('commits/' + want, { quiet: true }); }\n\
+\n\
+      catch (e) { if ([404, 409, 422].includes(e?.status)) return null; throw e; }\n\
+      if (!c?.sha) return null;\n\
+      const msg = String(c.commit?.message || '');\n\
  \n\
 \n\
-        const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
-          || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
-        const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
-        return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
-                 author: coauthor || c.commit?.author?.name || '', link };\n\
-      } catch { return null; }\n\
-    }))).filter(Boolean);\n\
-    for (const f of found) {\n\
-      f.session = f.link ? (await sessionsById({ id: f.link, registry, token }))[0] || null : null;\n\
-    }\n\
-    return found;\n\
+      const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
+        || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
+      const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
+      return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
+               author: coauthor || c.commit?.author?.name || '', link };\n\
+    }, { where: WHERE, what: 'commits of' });\n\
+    const named = await window.GH.readEach(hits.filter((h) => h.link), async (h) => {\n\
+      h.session = (await sessionsById({ id: h.link, registry, token }))[0] || null;\n\
+    }, { where: WHERE, what: 'session of', id: () => 'the list of sessions' });\n\
+    for (const h of hits) h.sessionUnread = !!h.link && h.session === undefined;\n\
+    return { hits, unread: [...unread, ...named.unread] };\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
-  async function sessionReach(cache, reg) {\n\
-    if (cache.reach !== undefined) return cache.reach;\n\
-    if (cache.reachFailedAt && Date.now() - cache.reachFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.reachFlight) cache.reachFlight = (async () => {\n\
-      try { cache.reach = JSON.parse(await textOf(reg, window.SessionIndex.REACH.PATH)); }\n\
-      catch { cache.reachFailedAt = Date.now(); return null; }\n\
-      return cache.reach;\n\
-    })().finally(() => { cache.reachFlight = null; });\n\
-    return cache.reachFlight;\n\
-  }\n\
+  const sessionReach = (cache, reg) => keep(cache.reach, 'Search reads the months its sessions began in', () => jsonOf(reg, window.SessionIndex.REACH.PATH));\n\
 \n\
   async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0, hidden = [] } = {}) {\n\
     const { cache, reg } = await sessionRows(registry, token);\n\
@@ -119795,7 +117570,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
-    const rows = summaries ? await joinedRows(cache, registry, token) : cache.rows;\n\
+ \n\
+    const [rows, reach] = await Promise.all([summaries ? joinedRows(cache, registry, token) : cache.rows, X ? sessionReach(cache, reg) : null]);\n\
 \n\
 \n\
 \n\
@@ -119803,7 +117579,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-    const reach = X ? await sessionReach(cache, reg) : null;\n\
     const startMonths = X\n\
       ? [...new Set([...rows, ...cache.overflow.values()].map(r => X.monthOf(r)).filter(Boolean))].sort().reverse()\n\
       : [];\n\
@@ -119827,9 +117602,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         if (!flight) {\n\
           flight = (async () => {\n\
             try {\n\
-              const shard = JSON.parse(await textOf(reg, X.shardPath(m)));\n\
+              cache.failed.delete(m);\n\
+              const shard = await window.GH.found(jsonOf(reg, X.shardPath(m)));\n\
               if (shard && typeof shard === 'object') cache.shards.set(m, shard);\n\
-            } catch {   }\n\
+            } catch (e) {\n\
+              cache.failed.set(m, window.GH.why(e));\n\
+              window.__note?.(e, { where: WHERE, why: 'Search leaves out what was said in ' + m });\n\
+            }\n\
           })().finally(() => { if (cache.flights.get(m) === flight) cache.flights.delete(m); });\n\
           cache.flights.set(m, flight);\n\
         }\n\
@@ -119846,7 +117625,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const outside = [...said].filter(id => !have.has(id));\n\
     const archive = outside.some(id => !cache.overflow.has(id)) ? await archivedRows(cache, registry) : new Map();\n\
     let light = outside.map(id => cache.overflow.get(id) || archive.get(id)).filter(Boolean).map(row => ({ ...row }));\n\
-    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics);\n\
+    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics.value);\n\
     const candidates = rows.concat(light);\n\
     const searched = new Set(rows.map(row => row.id));\n\
     const indexedIds = new Set(shards.flatMap(shard => shard.docs || []));\n\
@@ -119889,7 +117668,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         id: row.id, day: row.day || '', ask: row.ask || '',\n\
         ...(row.light ? { light: true, path: row.path, sha: row.sha } : {}),\n\
         title: window.RepoSessionsCache?.labelOf?.(row) || '',\n\
-        frag: seg ? clip(seg, firstTerm(q)) : 'said in the conversation',\n\
+        frag: seg ? clip(seg, firstTerm(q)) : onDiscussion ? 'said in the conversation' : onRow ? 'Session details match' : 'Activity details match',\n\
         onRow: !!onRow, onDiscussion, onActivity,\n\
         matchNote: onRow ? (seg ? clip(seg, firstTerm(q)) : 'Session details match') : onActivity ? 'Activity details match' : '',\n\
         where,\n\
@@ -119906,11 +117685,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-\n\
+    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+      ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
+        .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
+    const absent = missing.filter(m => !cache.failed.has(m));\n\
+    const note = [window.GH.leftOut(unread)?.text, !X ? 'The conversation index did not load: session details only' : absent.length\n\
+      ? shards.length ? absent.length + ' month' + (absent.length === 1 ? ' is' : 's are') + ' not indexed' : !unread.length && 'No conversation index yet: session details only' : '']\n\
+      .filter(Boolean).join('. ');\n\
  \n\
 \n\
  \n\
-    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing,\n\
+    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing, unread,\n\
+             note: note && note + '.', noteTip: window.GH.leftOut(unread)?.tip || '',\n\
              searched: searched.size, from: months[months.length - 1] || '',\n\
              fromAll: everyMonth[everyMonth.length - 1] || '', older: !!older,\n\
  \n\
@@ -119927,23 +117713,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     repo: 'branch', branch: 'branch', attached: 'branch',\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
-  async function sessionTopics(cache, registry, token) {\n\
-    if (cache.topics !== undefined) return cache.topics;\n\
-    if (cache.topicsFailedAt && Date.now() - cache.topicsFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.topicsFlight) cache.topicsFlight = (async () => {\n\
-      const S = window.RepoSessionsCache;\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' });\n\
-        cache.topics = JSON.parse(await textOf(gh, S?.TOPICS_PATH || 'state/session-topics.json'));\n\
-        cache.joined = null;\n\
-      } catch { cache.topicsFailedAt = Date.now(); return null; }\n\
-      return cache.topics;\n\
-    })().finally(() => { cache.topicsFlight = null; });\n\
-    return cache.topicsFlight;\n\
-  }\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', async () => {\n\
+    const S = window.RepoSessionsCache;\n\
+    return S && (await S.readSlimTopics(new window.GH({ token, repo: registry, ref: S.TOPICS_REF }))).doc;\n\
+  });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
     const join = window.RepoSessionsCache?.withTopics;\n\
@@ -119976,8 +117750,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
+\n\
   async function chats({ q, repo, token, ref, months = 0, onProgress } = {}) {\n\
     const A = window.chatArchive;\n\
     if (!A) throw new Error('The chat archive kit has not loaded (kits/chat-archive.js).');\n\
@@ -119985,7 +117759,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const all = A.monthsDesc(frontier);\n\
     const take = months > 0 ? all.slice(0, months) : all;\n\
     const rowsByMonth = {};\n\
-    const missing = [];\n\
+    const missing = [], unread = [];\n\
     let done = 0, next = 0;\n\
     const tick = () => { try { onProgress?.({ done: ++done, total: take.length }); } catch {} };\n\
     const worker = async () => {\n\
@@ -119994,7 +117768,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         try {\n\
           rowsByMonth[m] = await A.loadMonth({ repo, token, ref, month: m });\n\
           chatMonthsRead.add(repo + ':' + m);\n\
-        } catch { missing.push(m); }\n\
+        } catch (e) {\n\
+          missing.push(m);\n\
+          if (!e?.noShard) {\n\
+            unread.push({ id: m, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'Search leaves out the chats of ' + m });\n\
+          }\n\
+        }\n\
         tick();\n\
       }\n\
     };\n\
@@ -120019,7 +117799,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     hits.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));\n\
-    return { hits, total: hits.length, months: take.length, of: all.length, missing };\n\
+    const absent = missing.filter(m => !unread.some(u => u.id === m)).sort().reverse(), left = window.GH.leftOut(unread);\n\
+    return { hits, total: hits.length, months: take.length, of: all.length, missing, unread, noteTip: left?.tip || '',\n\
+             note: [left && left.text + '.', absent.length && 'No catalog shard for ' + absent.join(', ') + '; those months were not searched.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
  \n\
@@ -120042,25 +117824,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
   async function fileIndex({ registry, token }) {\n\
-    if (fileIdx) return fileIdx;\n\
-    if (fileIdx === false) return null;\n\
-    if (fileIdxInFlight) return fileIdxInFlight;\n\
-    fileIdxInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: 'main' });\n\
-        fileIdx = JSON.parse(await textOf(gh, FILES_PATH));\n\
-        return fileIdx;\n\
-      } catch { fileIdx = false; return null; }\n\
-      finally { fileIdxInFlight = null; }\n\
-    })();\n\
-    return fileIdxInFlight;\n\
+    if (fileBox.registry && (fileBox.registry !== registry || fileBox.token !== token)) fileBox = {};\n\
+    Object.assign(fileBox, { registry, token });\n\
+    return keep(fileBox, 'File names are read from each repository', () => jsonOf(new window.GH({ token, repo: registry, ref: 'main' }), FILES_PATH));\n\
   }\n\
  \n\
  \n\
-  function setFileIndex(doc) { if (doc?.repos) fileIdx = doc; }\n\
+  function setFileIndex(doc) { if (doc?.repos) fileBox = { value: doc }; }\n\
 \n\
  \n\
 \n\
@@ -120114,7 +117885,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const scope = String(under || '').replace(/^\\/+|\\/+$/g, '');\n\
     const inScope = (p) => !scope || p === scope || p.startsWith(scope + '/');\n\
     const order = new Map(repos.map((r, i) => [r, i]));\n\
-    const hits = [], missing = [];\n\
+    const hits = [], missing = [], unread = [];\n\
     let pending = 0;\n\
     await Promise.all(repos.map(async (repo) => {\n\
       const e = man?.repos?.[repo];\n\
@@ -120126,13 +117897,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
           const kind = CI.kindOf ? CI.kindOf(p) : '';\n\
           if (inScope(p) && (!kinds?.length || kinds.includes(kind))) hits.push({ repo, ref: '', path: p, kind });\n\
         }\n\
-      } catch { missing.push(repo); }\n\
+      } catch (e) {\n\
+        unread.push({ id: repo, error: window.GH.why(e) });\n\
+        window.__note?.(e, { where: WHERE, why: 'Search leaves out the words of ' + repo });\n\
+      }\n\
     }));\n\
     hits.sort((a, b) => order.get(a.repo) - order.get(b.repo) || a.path.localeCompare(b.path));\n\
     missing.sort((a, b) => order.get(a) - order.get(b));\n\
  \n\
-\n\
-    return { hits, total: hits.length, indexed: !!man, missing, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
+ \n\
+    return { hits, total: hits.length, indexed: !!man, missing, unread, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
   }\n\
 \n\
  \n\
@@ -120160,16 +117934,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       const res = await ES.contents({ q, repos: list, registry, token, under, kinds });\n\
       const SKIP = window.ContentIndex.SKIP || {};\n\
       const unbuilt = res.missing.filter(r => !SKIP[r]);\n\
+      const left = window.GH.leftOut(res.unread, 'index');\n\
       const note = !res.indexed ? 'No contents index yet. The hourly crawl builds it.'\n\
+        : left ? left.text + '.'\n\
         : unbuilt.length ? 'Not indexed yet: ' + unbuilt.map(short).join(', ') + '.'\n\
         : res.pending ? 'Index still filling: ' + res.pending.toLocaleString() + ' files to read.'\n\
         : repo && SKIP[repo] ? short(repo) + ' is left out of the contents index.' : '';\n\
-      return { ...res, truncated: false, errors: [], note };\n\
+      return { ...res, truncated: false, errors: [], note, noteTip: left?.tip || '' };\n\
     }\n\
     const estateWide = !repo && !ref && !under;\n\
     const res = (estateWide && await ES.indexNames({ q, registry, token, repos: list, cap }))\n\
       || await ES.names({ q, repos: (list || []).map(r => ({ repo: r, ref })), token, cap, under });\n\
-    return { ...res, note: res.errors.length ? 'Some trees could not be read: ' + res.errors.join('; ') : '' };\n\
+    return { ...res, note: [res.errors.length && 'Some trees could not be read: ' + res.errors.join('; '),\n\
+                            res.truncated && 'GitHub truncated a tree; deep paths may be missing.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
 \n\
@@ -120184,10 +117961,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
   const POLICIES_PATH = 'docs/house-policies.md';\n\
-  let policyList = null, policiesInFlight = null;\n\
+  let policyBox = {};\n\
   function policyHeadings(text) {\n\
     const out = [];\n\
     let group = '';\n\
@@ -120200,32 +117976,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     }\n\
     return out;\n\
   }\n\
-  async function policies({ hub, ref = 'main', token } = {}) {\n\
-    if (policyList) return policyList;\n\
-    if (policiesInFlight) return policiesInFlight;\n\
-    policiesInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: hub, ref });\n\
-        policyList = policyHeadings((await gh.get(POLICIES_PATH)).text);\n\
-        return policyList;\n\
-      } catch { return null; }\n\
-      finally { policiesInFlight = null; }\n\
-    })();\n\
-    return policiesInFlight;\n\
-  }\n\
+  const policies = ({ hub, ref = 'main', token } = {}) => keep(policyBox, 'The finder names no house policies',\n\
+    async () => policyHeadings((await new window.GH({ token, repo: hub, ref }).get(POLICIES_PATH)).text));\n\
 \n\
+ \n\
   function reset() {\n\
-    fileIdx = null;\n\
-    policyList = null;\n\
+    fileBox = {};\n\
+    policyBox = {};\n\
     contentCaches.clear();\n\
     for (const k of Object.keys(trees)) delete trees[k];\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
     chatMonthsRead.clear();\n\
     window.chatArchive?.forget?.();\n\
@@ -120235,7 +117998,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   function stats() {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
-      fileIndex: !!fileIdx,\n\
+      fileIndex: !!fileBox.value,\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
@@ -120244,7 +118007,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     };\n\
   }\n\
 \n\
-  window.EstateSearch = { clip, tree, names, level, sessions, sessionsById, commitSessions, chats, contents, files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
+  window.EstateSearch = { clip, tree, names: inJob('file names', names), level, sessions: inJob('sessions', sessions), sessionsById,\n\
+    commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
 ",
   "lib/kits/export.js": " \n\
@@ -146201,11 +143965,12 @@ window.FabTraffic = {\n\
  \n\
  \n\
     if (!controls.trim() && !f.html && !actions.trim()) return '';\n\
-    return `\n\
+\n\
+    return `${!controls.trim() && !actions.trim() ? '' : `\n\
     <div class=\"flex items-start gap-2 mb-3 max-sm:mb-2 min-w-0\" data-slot=\"frame:toolbar\">\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2 grow min-w-0 min-h-8 text-sm text-base-content/60\">${controls}</div>\n\
       ${actions.trim() ? '<div class=\"flex items-center gap-1 shrink-0\" data-slot=\"frame:actions\">' + actions + '</div>' : ''}\n\
-    </div>${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
+    </div>`}${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
   };\n\
 \n\
  \n\
@@ -146337,7 +144102,7 @@ window.FabTraffic = {\n\
   };\n\
   const MACHINES_CSV = 'docs/machines.csv';\n\
  \n\
-\n\
+ \n\
   const mapQuestionGrid = 'grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-x-4 gap-y-1';\n\
   const mapQuestionRow = 'text-left text-base px-3 py-2 border-b border-base-300 hover:bg-base-200';\n\
   const mapQuestionOn = 'bg-primary/10 text-primary border-primary', mapQuestionOff = 'text-base-content/80';\n\
@@ -152490,7 +150255,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
-        if (!res.indexed || res.missing.length) throw new Error('not indexed');\n\
+        if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
         const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
         const from = [];\n\
@@ -156128,13 +153893,14 @@ window.PageStorage = {\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
 \n\
- \n\
+\n\
+\n\
     const onKey = (ev) => {\n\
       if (ev.key !== 'Escape') return;\n\
       if (shown(el)) ev.preventDefault();\n\
       tell('key:esc', el, { name }); onClose();\n\
     };\n\
-    document.addEventListener('keydown', onKey);\n\
+    document.addEventListener('keydown', onKey, true);\n\
 \n\
 \n\
  \n\
@@ -156193,7 +153959,7 @@ window.PageStorage = {\n\
       detach() {\n\
         clear();\n\
         document.removeEventListener('pointerdown', onDown, true);\n\
-        document.removeEventListener('keydown', onKey);\n\
+        document.removeEventListener('keydown', onKey, true);\n\
         document.removeEventListener('pointerover', onOver, true);\n\
         document.removeEventListener('scroll', onScroll, true);\n\
         window.removeEventListener('resize', onGone);\n\
@@ -162642,7 +160408,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
 (() => {\n\
   const CACHE_PATH = 'state/activity.json';\n\
   const COMMIT_CAP = 30;\n\
@@ -162718,7 +160483,8 @@ ${body.outerHTML}\n\
 \n\
       scan: (entry.scan?.branches || []).map(b => [b.name, b.sha, b.group, b.aheadBy ?? '',\n\
                                                        b.firstDate || '', (b.sessions || []).join(',') || b.session || '',\n\
-                                                       (b.pages || []).join(','), pathsKey(b)]),\n\
+                                                       (b.pages || []).join(','), pathsKey(b),\n\
+                                                       ...(b.state ? [b.state] : [])]),\n\
 \n\
 \n\
  \n\
@@ -162727,10 +160493,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
       checks: (entry.checks || []).map(c => [\n\
-        c.check?.label || '', c.check?.kind || '', c.check?.path || '',\n\
-        c.check?.staleAfterDays ?? '', c.check?.staleOver ?? '',\n\
-        (c.check?.sources || []).join(','),\n\
-        c.error || '', JSON.stringify(c.fact || null),\n\
+        JSON.stringify(c.check || null), c.error || '', JSON.stringify(c.fact || null),\n\
       ]),\n\
     };\n\
   }\n\
@@ -162792,7 +160555,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
-\n\
+ \n\
   function mergeCommits(prev, fresh, cap = COMMIT_CAP) {\n\
     const seen = new Set();\n\
     const out = [];\n\
@@ -163378,7 +161141,7 @@ ${body.outerHTML}\n\
     if (!list.length) return [];\n\
     return Promise.all(list.map(c =>\n\
       probeOne(c, reader).catch(e => ({\n\
-        check: c || {}, fact: null, error: `check errored: ${e && e.message || e}`,\n\
+        check: c || {}, fact: null, unread: true, error: `check errored: ${e && e.message || e}`,\n\
       }))\n\
     ));\n\
   }\n\
@@ -163800,12 +161563,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -163818,8 +161577,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -163830,151 +161587,18 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 (() => {\n\
   const CACHE_PATH = 'state/sessions.json';\n\
   const ROW_CAP = 400;\n\
   const TOOLS_KEPT = 6;\n\
   const FILES_KEPT = 8;\n\
   const ASK_CHARS = 240;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
   const ROW_V = 30;\n\
  \n\
@@ -164078,15 +161702,8 @@ ${body.outerHTML}\n\
     return h.toString(36);\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
- \n\
-  function topN(counts, n) {\n\
-    return Object.entries(counts || {})\n\
-      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))\n\
-      .slice(0, n);\n\
-  }\n\
+  const topN = (counts, n) => pairs(counts).slice(0, n);\n\
 \n\
 \n\
 \n\
@@ -164176,6 +161793,7 @@ ${body.outerHTML}\n\
     return at;\n\
   }\n\
 \n\
+\n\
  \n\
   function pairs(counts) {\n\
     return Object.entries(counts || {})\n\
@@ -164193,12 +161811,9 @@ ${body.outerHTML}\n\
     return pairs(by);\n\
   }\n\
 \n\
-  function filesMatching(files, re) {\n\
-    return Object.entries(files || {})\n\
-      .filter(([path]) => re.test(path))\n\
-      .map(([path, kinds]) => [path, fileWeight(kinds)])\n\
-      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]));\n\
-  }\n\
+\n\
+  const filesMatching = (files, re = /^/) => pairs(Object.fromEntries(Object.entries(files || {})\n\
+    .filter(([path]) => re.test(path)).map(([path, kinds]) => [path, fileWeight(kinds)])));\n\
 \n\
 \n\
 \n\
@@ -164333,18 +161948,14 @@ ${body.outerHTML}\n\
   const STATES_KEPT = 12;\n\
   const STATE_CAP = 2000;\n\
   function closingStates(r) {\n\
-    const kept = (r?.replies || []).filter(x => x && x.text)\n\
-      .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));\n\
+    const kept = (r?.replies || []).filter(x => x && x.text).sort(sourceOrder);\n\
     const src = kept.length ? kept\n\
                             : (r?.last_message ? [{ at: '', text: r.last_message }] : []);\n\
     const all = [];\n\
     for (const x of src) {\n\
-      const hits = [...String(x.text).matchAll(CS().RE)];\n\
-      if (!hits.length) continue;\n\
-      const m = hits[hits.length - 1];\n\
-      const key = CS().MARK[m[1]];\n\
-      if (!key) continue;\n\
-      all.push({ key, text: String(x.text).slice(m.index).trim(), at: x.at });\n\
+\n\
+      const last = CS().closings(x.text).at(-1);\n\
+      if (last) all.push({ key: last.key, text: String(x.text).slice(last.index).trim(), at: x.at });\n\
     }\n\
 \n\
  \n\
@@ -164369,7 +161980,7 @@ ${body.outerHTML}\n\
 \n\
   function statesPartial(r) {\n\
     const n = (r?.replies || []).filter(x => x && x.text)\n\
-      .reduce((c, x) => c + ([...String(x.text).matchAll(CS().RE)].length ? 1 : 0), 0);\n\
+      .reduce((c, x) => c + (CS().marks(x.text).length ? 1 : 0), 0);\n\
     return n > STATES_KEPT ? 'cut' : '';\n\
   }\n\
 \n\
@@ -164648,9 +162259,10 @@ ${body.outerHTML}\n\
       if (seq[i + 1]?.role === 'tool') continue;\n\
       out.push({ k: 'a', md: t.md, ts: clock(t.at), at: t.at });\n\
     }\n\
-    for (let i = out.length - 1; i >= 0; i--) {\n\
-      if (out[i].k === 'a') { out.splice(i, 1); break; }\n\
-    }\n\
+ \n\
+\n\
+    const last = out.findLastIndex(e => e.k === 'a');\n\
+    if (last >= 0 && out[last].at === closingAt(r) && out[last].md === closingText(r)) out.splice(last, 1);\n\
  \n\
  \n\
 \n\
@@ -164951,7 +162563,7 @@ ${body.outerHTML}\n\
         base: x.base ?? null, behind_main: x.behind_main ?? null, ahead_base: x.ahead_base ?? null,\n\
       } : {}),\n\
     }));\n\
-    const files = r.files || {};\n\
+    const files = r.files || {}, states = closingStates(r), docShell = shellDocsOf(r), spawned = spawnedOf(r);\n\
     const row = {\n\
       id: r.short || (r.session_id || '').slice(0, 8),\n\
       ...(r.assistant ? { assistant: r.assistant, engine: r.engine || '', venue: r.venue || '',\n\
@@ -164966,7 +162578,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
       ...(launchedBy(r) ? { launched: true } : {}),\n\
-      ...(spawnedOf(r).length ? { spawned: spawnedOf(r) } : {}),\n\
+      ...(spawned.length ? { spawned } : {}),\n\
       day: r.day || (r.started || '').slice(0, 10),\n\
       started: r.started || '',\n\
       ended: r.ended || '',\n\
@@ -164988,11 +162600,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-      state: closingState(r),\n\
+      state: states.at(-1)?.[0] || '',\n\
 \n\
  \n\
 \n\
-      states: closingStates(r),\n\
+      states,\n\
       statesCut: statesPartial(r),\n\
  \n\
 \n\
@@ -165082,16 +162694,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
       filesTotal: r.files_total || Object.keys(files).length || 0,\n\
-      files: Object.entries(files)\n\
-        .sort((a, b) => (fileWeight(b[1]) - fileWeight(a[1])) || a[0].localeCompare(b[0]))\n\
-        .slice(0, FILES_KEPT)\n\
-        .map(([path, kinds]) => [path, fileWeight(kinds)]),\n\
+      files: filesMatching(files).slice(0, FILES_KEPT),\n\
  \n\
 \n\
  \n\
  \n\
-      docFiles: mergeCounts(docFilesOf(files), shellDocsOf(r)),\n\
-      docShell: pairs(shellDocsOf(r)),\n\
+      docFiles: mergeCounts(docFilesOf(files), docShell),\n\
+      docShell: pairs(docShell),\n\
 \n\
  \n\
 \n\
@@ -165183,25 +162792,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  function priorRows(prev) {\n\
-    if (Array.isArray(prev?.rows) && prev.rows.length) return prev.rows.map(r => [pathOf(r), r]);\n\
-    return Object.entries(prev?.byPath || {});\n\
-  }\n\
+  const priorRows = (prev) => (prev?.rows || []).map(r => [pathOf(r), r]);\n\
 \n\
 \n\
  \n\
@@ -165233,6 +162824,17 @@ ${body.outerHTML}\n\
     return window.SessionRecord?.requestText(row, whole) ?? row.ask;\n\
   }\n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
   function buildCache(prev, fetched, paths, nowISO, titles) {\n\
     const priorByPath = new Map(priorRows(prev));\n\
     const scope = paths ? new Set(paths) : null;\n\
@@ -165521,9 +163123,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -165575,7 +163174,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-  async function readSlimTopics(gh, { store = topicsStore() } = {}) {\n\
+  const readSlimTopics = (gh, o) => window.__job ? window.__job('Session topics', () => slimRead(gh, o)) : slimRead(gh, o);\n\
+  async function slimRead(gh, { store = topicsStore() } = {}) {\n\
     let sha = '';\n\
     try {\n\
       const meta = await gh.req('contents/' + TOPICS_PATH + '?ref=' + encodeURIComponent(TOPICS_REF));\n\
@@ -165689,12 +163289,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
   const WAITS_WORDS = { owner: 'Waits on you', session: 'Waits on the session', external: 'Waits on someone outside' };\n\
   function statusNote(st) {\n\
     if (!st || st.status === 'done') return '';\n\
@@ -165713,6 +163307,12 @@ ${body.outerHTML}\n\
     return st && st.status === 'open' ? (WAITS_MARKS[st.waits_on] || { icon: 'ph-hourglass-medium', tip: 'Open' }) : null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
   function topicList(stretches, statuses) {\n\
     const by = new Map();\n\
     const status = new Map(topicStatuses(statuses).map(x => [x.topic.toLowerCase(), x]));\n\
@@ -165962,13 +163562,6 @@ ${body.outerHTML}\n\
       || (row?.topicAgenda || []).some(s => s && s.area === t);\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -165982,6 +163575,11 @@ ${body.outerHTML}\n\
     const shown = new Set(v.split(',').map(x => short(x.trim())).filter(Boolean));\n\
     return new Set([...names].filter(n => !shown.has(short(n))));\n\
   }\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
 \n\
   function labelOf(row) {\n\
     return (row && (row.title || row.topicTitle)) || nameOf(row);\n\
@@ -166153,9 +163751,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -166200,11 +163797,11 @@ ${body.outerHTML}\n\
   const MENU_RECENT = 16;\n\
 \n\
  \n\
- \n\
+\n\
  \n\
   function menuAsk(md) {\n\
     const s = String(md || '').replace(/```[\\s\\S]*?```/g, ' ')\n\
-      .replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/[*_`#>]+/g, '')\n\
+      .replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/[*`#>]+|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])/g, '')\n\
       .replace(/\\s+/g, ' ').trim();\n\
     return s.length > MENU_ASK ? s.slice(0, MENU_ASK - 1) + '\\u2026' : s;\n\
   }\n\
@@ -166263,22 +163860,22 @@ ${body.outerHTML}\n\
   function isRecordPath(p) { return RECORD_RE.test(String(p || '')); }\n\
 \n\
   window.RepoSessionsCache = {\n\
-    CACHE_PATH, ROW_CAP, TOOLS_KEPT, FILES_KEPT, ROW_V, ASK_CHARS, STATES_KEPT,\n\
+    CACHE_PATH, ROW_CAP, FILES_KEPT, ROW_V, ASK_CHARS, STATES_KEPT,\n\
     TURN_HEAD, PROMPT_HEAD,\n\
     TITLES_REPO, TITLES_DIR,\n\
-    hash, topN, fileWeight, docFilesOf, shellDocsOf, skillCallsOf, defaultAtOf, guideFilesOf, pairs, mergeCounts,\n\
+    hash, fileWeight, shellDocsOf, skillCallsOf, defaultAtOf, guideFilesOf, pairs,\n\
     startupOf, startupCutOf, startupAttention,\n\
-    summarize, leanRow, PROSE_KEYS, durationMins, lastAt, fileAttention, closingReply, replyPartial,\n\
+    summarize, leanRow, PROSE_KEYS, lastAt, closingReply, replyPartial,\n\
     closingState, closingStates, statesPartial,\n\
-    priorTurns, fullTurns, closingAt, head, IMAGE_ONLY,\n\
-    buildCache, pathOf, nameOf, labelOf, unhide, searchSegs, matches, pointerOf, stalePaths, material,\n\
-    askParts, attachName, ATTACH_KEPT, spawnedOf, recordForCache,\n\
+    priorTurns, fullTurns, closingAt, head,\n\
+    buildCache, pathOf, nameOf, labelOf, unhide, searchSegs, matches, pointerOf, stalePaths,\n\
+    askParts, attachName, recordForCache,\n\
     SEEN_PATH, titlesIn, mergeSeen, joinTitles,\n\
     cacheChanged, isRecordPath,\n\
-    MENU_PATH, MENU_ASK, MENU_RECENT, menuAsk, buildMenuIndex, menuChanged,\n\
+    MENU_PATH, MENU_ASK, MENU_RECENT, buildMenuIndex, menuChanged,\n\
     sessionIdOf, newestExport, parseTitles, withTitles,\n\
     TOPICS_PATH, TOPICS_REF, slimTopics, readSlimTopics, withTopics, topicStretches, topicStatuses, statusSpec, statusNote, statusMark, topicList, areaCounts, carriesTopic,\n\
-    DRS_AREA, DRS_SUB_AREAS, drsSubArea, topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
+    DRS_SUB_AREAS, drsSubArea, topicItems, topicAreaMonths, topicThreads, recurringTopics, topicInquiries,\n\
   };\n\
 })();\n\
 ",
@@ -166577,12 +164174,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -166595,7 +164189,7 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
- \n\
+\n\
  \n\
  \n\
  \n\
@@ -166657,7 +164251,6 @@ ${body.outerHTML}\n\
     const lastTouch = newest(own.map(f => f.touch)) || newest(files.map(f => f.touch));\n\
     const borrowed = !!lastTouch && !own.some(f => f.touch && f.touch.date === lastTouch.date);\n\
  \n\
- \n\
 \n\
 \n\
  \n\
@@ -166674,16 +164267,11 @@ ${body.outerHTML}\n\
     return {\n\
       ...route,\n\
       files,\n\
-      ownCount: own.length,\n\
       hasOwnCode: files.length > 0,\n\
       lastTouch,\n\
       borrowed,\n\
       branches: open,\n\
       nearBranches: near,\n\
- \n\
- \n\
- \n\
-      quiet: !lastTouch && open.length === 0,\n\
     };\n\
   }\n\
 \n\
@@ -166829,10 +164417,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+\n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -166906,23 +164492,24 @@ ${body.outerHTML}\n\
     if (!openable(route)) return '';\n\
     const q = '?view=' + route.key + (route.tab ? '&tab=' + encodeURIComponent(route.tab) : '');\n\
     if (!ref) return APP + q;\n\
-    return TOSS + '?top#gh=mehrlander/web-tools@' + encodeURIComponent(ref).replace(/%2F/g, '/') + ':app/index.html' + q;\n\
+    return TOSS + '?top#gh=mehrlander/web-tools@' + window.RepoAddress.github.enc(ref) + ':app/index.html' + q;\n\
   }\n\
 \n\
  \n\
 \n\
 \n\
+ \n\
  \n\
  \n\
  \n\
   function bundleStale(files) {\n\
     const paths = list(files);\n\
-    return paths.some(p => p.startsWith('lib/')) && !paths.includes(BUNDLE);\n\
+    return paths.some(p => /^lib\\/(?!ops\\/|(?:.*\\/)?demos\\/).*\\.js$/.test(p)) && !paths.includes(BUNDLE);\n\
   }\n\
 \n\
-  window.routeActivity = { WIDE, APP, TOSS, BUNDLE, manifest, openable, viewUrl, bundleStale,\n\
-                           routesByFile, rank, stops, routesTouched, tabFor, tabFilesFrom, nearNote, shellRow,\n\
-                           pathsToRead, newest };\n\
+  window.routeActivity = { manifest, openable, viewUrl, bundleStale,\n\
+                           routesByFile, rank, stops, routesTouched, tabFilesFrom, nearNote, shellRow,\n\
+                           pathsToRead };\n\
 })();\n\
 ",
   "lib/kits/route-join.js": " \n\
@@ -167860,11 +165447,6 @@ ${body.outerHTML}\n\
   const CHUNK_PATH = /^sessions\\/evidence\\/([a-f0-9]{64})\\.json$/;\n\
   const PENDING = new WeakMap();\n\
 \n\
-  function packedFields(record) {\n\
-    const fields = record?.evidence_encoding?.fields;\n\
-    return Array.isArray(fields) ? fields.filter(field => FIELDS.has(field)) : [];\n\
-  }\n\
-\n\
   function exactKeys(value, keys) {\n\
     return value && typeof value === 'object' && !Array.isArray(value)\n\
       && Object.keys(value).length === keys.size && Object.keys(value).every(key => keys.has(key));\n\
@@ -168050,38 +165632,17 @@ ${body.outerHTML}\n\
     return full;\n\
   }\n\
 \n\
-  window.SessionEvidence = { FORMAT, packedFields, decode, chunkLoader };\n\
+  window.SessionEvidence = { FORMAT, decode, chunkLoader };\n\
 })();\n\
 ",
   "lib/kits/session-export.js": " \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -168090,34 +165651,13 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 (() => {\n\
   const SR = () => {\n\
@@ -168143,11 +165683,8 @@ ${body.outerHTML}\n\
                      bodies: false, stamps: true, head: true, caveats: true };\n\
 \n\
  \n\
-\n\
  \n\
-\n\
  \n\
-\n\
   function model(record) {\n\
     if (record && Object.hasOwn(record, 'evidence_encoding'))\n\
       throw new Error('Open the complete session record before exporting its detailed activity.');\n\
@@ -168231,13 +165768,8 @@ ${body.outerHTML}\n\
 \n\
     const out = [];\n\
     if (o.head) out.push(headBlock(record, m, chosen, o));\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
- \n\
     let prev = -1;\n\
     for (const i of chosen) {\n\
       if (prev !== -1 && i !== prev + 1) out.push('---');\n\
@@ -168252,12 +165784,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
 \n\
@@ -168270,37 +165797,9 @@ ${body.outerHTML}\n\
   };\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-  const CLAY = '#d97757';\n\
   const ROLE_WORD = { user: 'You', assistant: 'Claude', tool: 'Tool', meta: 'Note' };\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
   const ROLE_CLS = {\n\
     user: 'text-primary', assistant: '',\n\
     tool: 'text-base-content/40', meta: 'text-warning',\n\
@@ -168308,21 +165807,14 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-  const ROLE_ICON = {\n\
-    user: 'ph-user', assistant: 'ph-sparkle', system: 'ph-gear',\n\
-    tool: 'ph-wrench', meta: 'ph-note',\n\
-  };\n\
-  const ROLE_TINT = { user: 'var(--color-primary, currentColor)', assistant: CLAY };\n\
+  const roleOf = (role) => window.chatRender.ROLES[role] || window.chatRender.ROLES.meta;\n\
 \n\
  \n\
  \n\
   function leadIcon(role, mt) {\n\
-    const el = h('i', { class: 'ph ' + (ROLE_ICON[role] || ROLE_ICON.meta) + ' text-[11px] leading-none '\n\
-      + mt + (ROLE_TINT[role] ? ' opacity-80' : ' opacity-40') });\n\
-    if (ROLE_TINT[role]) el.style.color = ROLE_TINT[role];\n\
+    const { icon, tint } = roleOf(role);\n\
+    const el = h('i', { class: 'ph ' + icon + ' text-[11px] leading-none ' + mt + (tint ? ' opacity-80' : ' opacity-40') });\n\
+    if (tint) el.style.color = tint;\n\
     return el;\n\
   }\n\
 \n\
@@ -168331,15 +165823,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
   function richLine(md, cls) {\n\
     const el = h('span', { class: cls });\n\
     const reduce = (t) => (window.readAloud?.speechText?.(t) || t || '').replace(/\\s+/g, ' ').trim();\n\
@@ -168357,7 +165840,6 @@ ${body.outerHTML}\n\
     for (const r of runs) {\n\
       const t = reduce(r.raw);\n\
       if (!t) continue;\n\
-\n\
  \n\
  \n\
  \n\
@@ -168373,23 +165855,17 @@ ${body.outerHTML}\n\
   function roleTag(role, size = 'text-[13px]') {\n\
     const el = h('span', { class: size + ' font-medium ' + (ROLE_CLS[role] ?? ROLE_CLS.tool) },\n\
       ROLE_WORD[role] || ROLE_WORD.meta);\n\
-    if (role === 'assistant') el.style.color = CLAY;\n\
+    if (role === 'assistant') el.style.color = roleOf(role).tint;\n\
     return el;\n\
   }\n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
   function cardStretches(agenda, cards, record) {\n\
     if (!Array.isArray(agenda) || !agenda.length) return (cards || []).map(() => -1);\n\
@@ -168420,36 +165896,18 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
- \n\
- \n\
   function index(record, opts = {}) {\n\
     const m = model(record);\n\
-    const line = SR().outline(record);\n\
+    const line = SR().cardOutline(m.cards);\n\
     const o = { ...DEFAULTS, ...opts };\n\
 \n\
     const el = h('div', { class: 'flex h-full flex-col min-h-0' });\n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const peekBody = h('div', {});\n\
     const peekTitle = h('span', { class: 'text-[11px] uppercase tracking-wide text-base-content/50' });\n\
     const peekShut = h('button', {\n\
@@ -168457,17 +165915,6 @@ ${body.outerHTML}\n\
       'aria-label': 'Close', 'data-title-tip': 'Close',\n\
     }, h('i', { class: 'ph ph-x text-sm' }));\n\
     const peek = h('div', {\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
       class: 'hidden absolute left-2 right-2 z-30 max-w-[34rem] max-h-[min(60vh,26rem)] overflow-y-auto '\n\
@@ -168479,27 +165926,15 @@ ${body.outerHTML}\n\
       peekBody);\n\
  \n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const HOVER_MS = 140, LEAVE_MS = 220;\n\
     let hoverT = null, leaveT = null;\n\
     const canHover = () => !window.matchMedia || window.matchMedia('(hover: hover)').matches;\n\
     let peekAt = null;\n\
     const shutPeek = () => {\n\
+      clearTimeout(hoverT);\n\
       peek.classList.add('hidden');\n\
       if (peekAt) {\n\
         peekAt.trigger.setAttribute('aria-expanded', 'false');\n\
@@ -168513,11 +165948,19 @@ ${body.outerHTML}\n\
 \n\
     const showPeek = (key, trigger, host, label, fill) => {\n\
       clearTimeout(leaveT);\n\
+      clearTimeout(hoverT);\n\
       if (peekAt && peekAt.key === key) return shutPeek();\n\
       shutPeek();\n\
       peekTitle.textContent = label;\n\
-      peekBody.replaceChildren();\n\
-      fill(peekBody);\n\
+      peekAt = { key, trigger };\n\
+\n\
+ \n\
+      const body = h('div', {});\n\
+      (async () => fill(body))().catch((e) => {\n\
+        window.__note?.(e, { where: 'the session outline', why: 'A line did not open' });\n\
+        body.textContent = 'This line did not open: ' + (e?.message || e);\n\
+      });\n\
+      peekBody.replaceChildren(body);\n\
       host.append(peek);\n\
       peek.style.top = (trigger.offsetTop + trigger.offsetHeight + 6) + 'px';\n\
       peek.classList.remove('hidden');\n\
@@ -168525,61 +165968,29 @@ ${body.outerHTML}\n\
       trigger.setAttribute('aria-expanded', 'true');\n\
       const rule = host.querySelector(':scope > .pointer-events-none');\n\
       if (rule) rule.style.opacity = '1';\n\
-      peekAt = { key, trigger };\n\
     };\n\
     peekShut.addEventListener('click', (e) => { e.stopPropagation(); shutPeek(); });\n\
     const armLeave = () => { clearTimeout(leaveT); leaveT = setTimeout(shutPeek, LEAVE_MS); };\n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
     peek.addEventListener('pointerover', () => { if (canHover()) clearTimeout(leaveT); });\n\
     peek.addEventListener('pointerout', (e) => {\n\
       if (!canHover()) return;\n\
       if (!peek.contains(e.relatedTarget)) armLeave();\n\
     });\n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
     el.addEventListener('pointerdown', (e) => {\n\
       if (peekAt && !peek.contains(e.target) && !peekAt.trigger.contains(e.target)) shutPeek();\n\
     }, true);\n\
-    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peekAt) shutPeek(); });\n\
+    el.addEventListener('keydown', (e) => {\n\
 \n\
- \n\
+      if (e.key === 'Escape' && peekAt) { e.preventDefault(); shutPeek(); }\n\
+    });\n\
 \n\
- \n\
- \n\
- \n\
 \n\
- \n\
 \n\
     const asTrigger = (el, key, host, label, fill) => {\n\
       el.setAttribute('role', 'button');\n\
@@ -168603,22 +166014,10 @@ ${body.outerHTML}\n\
         clearTimeout(hoverT);\n\
         if (!el.contains(e.relatedTarget)) armLeave();\n\
       });\n\
- \n\
 \n\
 \n\
- \n\
       return el;\n\
     };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-    const CR_CHIP = (n, tappable, title) => (window.chatRender?.moreChip\n\
-      ? window.chatRender.moreChip(n, tappable, title)\n\
-      : h('span', { class: 'inline whitespace-nowrap rounded px-1 bg-base-content/10'\n\
-                         + ' font-mono text-[9.5px] text-base-content/50 not-prose', title },\n\
-          '+' + n.toLocaleString() + ' chars'));\n\
 \n\
  \n\
     const list = h('div', { class: 'flex flex-col' });\n\
@@ -168627,29 +166026,12 @@ ${body.outerHTML}\n\
     const chips = [];\n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
     const withChip = (el) => {\n\
-      const chip = CR_CHIP(0, false, 'Read the rest of this line');\n\
+      const chip = window.chatRender.moreChip(0, false, 'Read the rest of this line');\n\
       chip.hidden = true;\n\
       chip.classList.add('not-prose');\n\
       chips.push({ el, chip, orig: [...el.childNodes].map(n => n.cloneNode(true)) });\n\
@@ -168659,26 +166041,12 @@ ${body.outerHTML}\n\
 \n\
     const boxes = [];\n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
     const agenda = Array.isArray(o.agenda) ? o.agenda.filter(x => x && x.topic) : [];\n\
     const stretchOf = cardStretches(agenda, m.cards, record);\n\
-    const STICK = 'calc(var(--chrome-h,0px) + var(--rail-h,0px))';\n\
+    const STICK = 'var(--chrome-h,0px)';\n\
     const sections = [];\n\
     let into = list;\n\
     const seenTopics = new Set();\n\
@@ -168695,7 +166063,7 @@ ${body.outerHTML}\n\
           + (st.minor ? 'py-1 text-[12px] text-base-content/50' : 'py-1.5 text-[13px] font-semibold text-base-content/85'),\n\
         style: 'top:' + STICK,\n\
         'data-topic-head': '1',\n\
-        ...(tip ? { title: tip } : {}),\n\
+        ...(tip ? { 'data-title-tip': tip } : {}),\n\
       },\n\
         again ? h('span', { class: 'shrink-0 font-normal text-base-content/45' }, '\\u21a9') : null,\n\
         h('span', { class: 'min-w-0 grow line-clamp-2' }, st.topic),\n\
@@ -168716,151 +166084,50 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
       const ask = turns.find(t => t.role === 'user');\n\
       const lead = (ask?.md || '').trim() || card.title;\n\
 \n\
       const title = h('div', {\n\
- \n\
-\n\
 \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
         class: (ask ? 'w-fit max-w-full ' : 'w-full ') + 'text-left leading-snug line-clamp-2 '\n\
           + (ask ? 'text-[13px] font-normal '\n\
                  : 'text-[15px] font-medium sm:text-sm ')\n\
           + (ask ? '' : (TITLE_CLS[card.source] || '')),\n\
       }, lead);\n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
       if (ask) {\n\
         title.style.background = 'color-mix(in oklch, var(--color-primary, currentColor) 11%, transparent)';\n\
         title.style.padding = '3px 5px';\n\
         title.style.borderRadius = '3px';\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
         title.style.color = 'color-mix(in oklch, var(--color-primary, currentColor) 78%, black)';\n\
       }\n\
 \n\
- \n\
- \n\
- \n\
       const leadMark = leadIcon(ask ? 'user' : card.role, ask ? 'mt-[7px]' : 'mt-[5px]');\n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
       const replies = turns.filter(t => t.role === 'assistant');\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
       const last = replies[replies.length - 1];\n\
       const answer = last && (window.readAloud?.speechText?.(last.md) || last.md || '')\n\
         .replace(/\\s+/g, ' ').trim();\n\
       const turnsWord = card.turns + (card.turns === 1 ? ' turn' : ' turns');\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
       const expand = h('span', {\n\
         class: 'inline-flex shrink-0 items-center font-mono text-xs text-base-content/50',\n\
       }, turnsWord);\n\
 \n\
-\n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
       const replyMark = answer ? h('i', { class: 'ph ph-sparkle mt-[9px] text-[11px] leading-none',\n\
-                                          style: 'color:' + CLAY }) : null;\n\
+                                          style: 'color:' + roleOf('assistant').tint }) : null;\n\
       const replyText = answer\n\
         ? richLine(last.md, 'mt-1.5 line-clamp-1 text-[13px] leading-snug text-base-content/70')\n\
         : null;\n\
@@ -168869,20 +166136,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
       const closings = [];\n\
       for (const c of (card.states || [])) {\n\
         const at = closings.findIndex(x => x.key === c.key);\n\
@@ -168891,47 +166144,12 @@ ${body.outerHTML}\n\
       const CS = window.ClosingState;\n\
       const stateEls = [];\n\
       for (const c of closings) {\n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
         const mark = h('span', {\n\
           class: 'mt-[10px] block size-[6px] shrink-0 justify-self-center rounded-full',\n\
           'aria-hidden': 'true' });\n\
         mark.style.background = CS?.HUE?.[c.key] || 'transparent';\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -168942,19 +166160,11 @@ ${body.outerHTML}\n\
         }, mark, line));\n\
       }\n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
  \n\
  \n\
-\n\
 \n\
       let note = ask && o.notes ? o.notes[ask.at] : null;\n\
       if (Array.isArray(note)) note = note[(notesSeen[ask.at] = (notesSeen[ask.at] || 0) + 1) - 1] || null;\n\
@@ -168967,10 +166177,6 @@ ${body.outerHTML}\n\
         : null;\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -168985,38 +166191,12 @@ ${body.outerHTML}\n\
         .flatMap(x => [x.mark, x.line]);\n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
       const row = h('div', {\n\
 \n\
 \n\
         'data-card': String(ci + 1),\n\
         class: 'grid min-w-0 grow gap-x-1.5 text-left',\n\
- \n\
- \n\
-\n\
-\n\
- \n\
  \n\
         style: 'grid-template-columns:11px minmax(0,1fr)',\n\
       },\n\
@@ -169031,14 +166211,11 @@ ${body.outerHTML}\n\
 \n\
         noteMark || '',\n\
         noteLine ? withChip(noteLine) : '',\n\
-\n\
-\n\
  \n\
  \n\
-\n\
         h('div', { class: 'col-start-2 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5' },\n\
           ask ? '' : roleTag(card.role),\n\
-          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, card.ts) : '',\n\
+          card.ts ? h('span', { class: 'font-mono text-xs text-base-content/50' }, [card.day, card.ts].filter(Boolean).join(' ')) : '',\n\
           expand,\n\
           card.ran ? h('span', { class: 'font-mono text-xs text-base-content/50 truncate' }, card.ran) : ''));\n\
 \n\
@@ -169050,25 +166227,9 @@ ${body.outerHTML}\n\
       }, h('i', { class: 'ph ph-cards-three text-lg' })) : '';\n\
       if (opts.onOpen) go.addEventListener('click', () => opts.onOpen(ci));\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
       const rail = h('div', { class: 'flex shrink-0 items-start' }, go);\n\
 \n\
  \n\
- \n\
-\n\
-\n\
       const head = h('div', {\n\
         class: 'grid items-start gap-2.5',\n\
         style: 'grid-template-columns:minmax(0,1fr) auto',\n\
@@ -169076,69 +166237,21 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
       const scope = h('div', {\n\
         class: 'pointer-events-none absolute inset-y-1 left-0 w-[3px] rounded-full '\n\
           + 'bg-base-content/40 opacity-0 transition-opacity group-hover:opacity-100' });\n\
       const box = h('div', {\n\
 \n\
  \n\
- \n\
-\n\
         class: 'group relative mb-0.5 border-b border-base-200 py-1 pl-3 pr-2.5 last:border-b-0 '\n\
           + 'scroll-mt-[calc(var(--chrome-h,0px)+2rem)]',\n\
       }, scope, head);\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
       const fillTurn = (t) => async (node) => {\n\
  \n\
  \n\
@@ -169149,21 +166262,8 @@ ${body.outerHTML}\n\
           pre.textContent = pre.textContent.replace(/(\\S)[ \\t]{2,}/g, '$1 ');\n\
         }\n\
       };\n\
- \n\
- \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
       const back = noteLine ? 1 : 0;\n\
       const askChip = ask ? chips[chips.length - back - (answer ? 2 : 1)] : null;\n\
       const repChip = answer ? chips[chips.length - back - 1] : null;\n\
@@ -169184,23 +166284,9 @@ ${body.outerHTML}\n\
       });\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      if (k >= 0) box.style.scrollMarginTop = 'calc(' + STICK + ' + 3.25rem)';\n\
+      if (k >= 0) box.style.scrollMarginTop = 'calc(var(--chrome-h,0px) + 3.25rem)';\n\
       into.append(box);\n\
       boxes.push(box);\n\
     });\n\
@@ -169213,20 +166299,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
-\n\
-\n\
     const railTicks = h('div', { class: 'absolute inset-0' });\n\
 \n\
     const tickEls = [];\n\
@@ -169237,11 +166311,8 @@ ${body.outerHTML}\n\
     });\n\
     const railStrip = h('div', {\n\
  \n\
-\n\
- \n\
- \n\
       class: 'relative h-4 flex-1 cursor-pointer touch-none',\n\
-      title: 'the session, start to end. Tap or drag to move through it.',\n\
+      'data-title-tip': 'The session, start to end. Tap or drag to move through it.',\n\
     },\n\
       h('div', { class: 'absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20' }),\n\
       railTicks, railHere);\n\
@@ -169250,39 +166321,15 @@ ${body.outerHTML}\n\
     const rail = h('div', {\n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
       class: 'sticky top-[var(--chrome-h,0px)] z-20 hidden shrink-0 items-center gap-1.5 '\n\
         + 'border-b border-base-200 bg-base-100 px-3 py-1.5',\n\
     }, railA, railStrip, railB);\n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
     const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
     const cardAt = line.map(c => ms(c.at));\n\
     const spanA = ms(record?.started) || cardAt.find(Boolean) || 0;\n\
@@ -169320,13 +166367,7 @@ ${body.outerHTML}\n\
     }\n\
 \n\
  \n\
-\n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
  \n\
     let hereFrame = 0;\n\
@@ -169347,41 +166388,16 @@ ${body.outerHTML}\n\
       if (hereFrame) return;\n\
       hereFrame = requestAnimationFrame(readHere);\n\
     };\n\
-\n\
- \n\
- \n\
  \n\
 \n\
     window.addEventListener('scroll', onScroll, true);\n\
     requestAnimationFrame(readHere);\n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
     const CHIP_ROOM = 16;\n\
     const overflows = (el) => el.scrollHeight > el.clientHeight + 1;\n\
     const textNodes = (el) => {\n\
@@ -169439,9 +166455,7 @@ ${body.outerHTML}\n\
       const space = text.lastIndexOf(' ', at);\n\
       return space > at - 24 ? space + 1 : at;\n\
     };\n\
-\n\
  \n\
-\n\
 \n\
     const place = (m) => {\n\
       m.c.chip.remove();\n\
@@ -169453,14 +166467,8 @@ ${body.outerHTML}\n\
     };\n\
     const measureChips = () => {\n\
       if (!el.isConnected || !chips.length) return;\n\
- \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
-\n\
       for (const c of chips) {\n\
         if (!c.cut) continue;\n\
         c.el.replaceChildren(...c.orig.map(n => n.cloneNode(true)));\n\
@@ -169474,22 +166482,12 @@ ${body.outerHTML}\n\
       const placed = [];\n\
       for (const m of marks) {\n\
 \n\
-\n\
-\n\
-\n\
-\n\
         if (m.to <= CHIP_ROOM) continue;\n\
         m.keep = wordCut(m.c.el.textContent, m.to - CHIP_ROOM);\n\
         if (m.full - m.keep <= 0) continue;\n\
         place(m);\n\
         placed.push(m);\n\
       }\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
  \n\
       for (let round = 0; round < 2 && placed.length; round++) {\n\
@@ -169509,39 +166507,16 @@ ${body.outerHTML}\n\
       if (measureFrame) return;\n\
       measureFrame = requestAnimationFrame(() => { measureFrame = 0; measureChips(); });\n\
     };\n\
- \n\
- \n\
-    const railH = () => {\n\
-      if (o.flow && sections.length) el.style.setProperty('--rail-h', (rail.isConnected ? rail.offsetHeight : 0) + 'px');\n\
-    };\n\
-    requestAnimationFrame(() => { remeasure(); railH(); });\n\
+    requestAnimationFrame(remeasure);\n\
 \n\
 \n\
  \n\
     const sizeObs = typeof ResizeObserver === 'function'\n\
-      ? new ResizeObserver(() => { remeasure(); railH(); }) : null;\n\
+      ? new ResizeObserver(remeasure) : null;\n\
     sizeObs?.observe(scroll);\n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
  \n\
     const lightTick = (i, on) => {\n\
@@ -169583,45 +166558,13 @@ ${body.outerHTML}\n\
     railStrip.addEventListener('pointerup', railRelease);\n\
     railStrip.addEventListener('pointercancel', railRelease);\n\
 \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
     el.append(rail, scroll);\n\
- \n\
- \n\
-\n\
- \n\
     return {\n\
       el,\n\
 \n\
- \n\
 \n\
- \n\
- \n\
       measure: measureChips,\n\
-\n\
-\n\
-\n\
-      jumpTo: (k) => {\n\
-        const sec = sections.find(x => x.k === k);\n\
-        if (!sec) return false;\n\
-        sec.el.scrollIntoView?.({ block: 'start', behavior: 'auto' });\n\
-        return true;\n\
-      },\n\
       destroy: () => {\n\
         window.removeEventListener('scroll', onScroll, true);\n\
         sizeObs?.disconnect();\n\
@@ -169629,23 +166572,6 @@ ${body.outerHTML}\n\
       },\n\
     };\n\
   }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
   window.sessionExport = { model, markdown, index, cardStretches, DEFAULTS };\n\
@@ -169768,6 +166694,9 @@ ${body.outerHTML}\n\
 \n\
   const EDGE = /^[_.\\-/]+|[_.\\-/]+$/g;\n\
   const normalize = (term) => String(term || '').toLowerCase().replace(EDGE, '');\n\
+\n\
+\n\
+  const queryTerms = (q) => [...new Set(String(q || '').toLowerCase().split(/[^\\p{L}\\p{M}\\p{N}_.\\-/]+/u).map(normalize).filter(Boolean))];\n\
 \n\
 \n\
 \n\
@@ -170019,10 +166948,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
   function search(shards, query) {\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!words.length) return new Set();\n\
     let acc = null;\n\
-    for (const w of words) {\n\
+    for (const w of queryTerms(query)) {\n\
       const hits = hitsFor(shards, w);\n\
       if (!hits.size) return new Set();\n\
       acc = acc === null ? hits : new Set([...acc].filter(id => hits.has(id)));\n\
@@ -170201,7 +167128,7 @@ ${body.outerHTML}\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, windowsOf,\n\
+    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -170370,10 +167297,14 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
 \n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
+  const TTL_MS = 60000;\n\
   const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
@@ -170496,19 +167427,24 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
+  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
 \n\
  \n\
 \n\
-  function archiveError(lead, e) {\n\
-    const denied = [401, 403, 404].includes(e?.status) && e?.rateRemaining !== 0;\n\
-    const said = e?.status ? 'GitHub answered ' + e.status + (e.detail ? ', ' + e.detail : '') : e?.message || String(e);\n\
-    const err = new Error(lead + ' ' + said + '.'\n\
-      + (denied ? ' The GitHub token saved in this browser may not cover that repository.' : ''));\n\
-    err.archive = true;\n\
-    err.status = e?.status;\n\
-    err.cause = e;\n\
-    return err;\n\
+  const archiveError = (lead, e) => new Error(lead + ' ' + window.GH.why(e), { cause: e });\n\
+\n\
+\n\
+ \n\
+  async function filesOf(repo) {\n\
+    const tree = await asJob('files of ' + repo, () => clientOf(repo).req('git/trees/main?recursive=1'));\n\
+    if (tree?.truncated) throw new Error('GitHub cut the list of files in ' + repo + ' short, so whether it holds a session is not known');\n\
+    return tree?.tree || [];\n\
   }\n\
+\n\
+\n\
+  const LISTS = new Map();\n\
+  const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
+    .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
 \n\
  \n\
  \n\
@@ -170517,9 +167453,8 @@ ${body.outerHTML}\n\
   function archived() {\n\
     if (held) return held;\n\
     const read = (async () => {\n\
-      const tree = await clientOf(ARCHIVE).req('git/trees/main?recursive=1');\n\
       const map = new Map();\n\
-      for (const n of tree?.tree || []) {\n\
+      for (const n of await filesOf(ARCHIVE)) {\n\
         const m = n.type === 'blob' && HELD.exec(n.path);\n\
         if (!m) continue;\n\
 \n\
@@ -170538,19 +167473,18 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  async function locate(idOrPath, { repo = STORE, paths = null, archive = true } = {}) {\n\
+  async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const main = paths ? await paths()\n\
-      : ((await clientOf(repo).req('git/trees/main?recursive=1'))?.tree || [])\n\
-        .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path);\n\
-    const hit = match(main, name);\n\
+    const hit = match(await listing(repo), name);\n\
     if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
     if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
     let map;\n\
     try { map = await archived(); }\n\
     catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    return map.get(match([...map.keys()], name).path) || null;\n\
+    const place = map.get(match([...map.keys()], name).path) || null;\n\
+    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
+    return place;\n\
   }\n\
 \n\
 \n\
@@ -170566,19 +167500,71 @@ ${body.outerHTML}\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
     const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
-    const mark = (k, value) => Object.defineProperty(rec, k, { value });\n\
-    mark('_archive', place);\n\
-    if (!place.gzip) mark('_blob', place.sha);\n\
-    if (place.size) mark('_size', place.size);\n\
+    mark(rec, '_archive', place);\n\
+    if (!place.gzip) mark(rec, '_blob', place.sha);\n\
+    if (place.size) mark(rec, '_size', place.size);\n\
     return rec;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
+  const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
+  const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
+\n\
+  async function readStored(repo, path, archive) {\n\
+    const place = kept(repo, path), g = clientOf(repo);\n\
+    if (place) return readArchived(place);\n\
+    let file;\n\
+    try { file = await g.get(path); }\n\
+    catch (e) {\n\
+      const at = archive && e?.status === 404 ? await locate(path, { repo }) : null;\n\
+      if (!at) throw e;\n\
+      return readStored(repo, at.path, false);\n\
+    }\n\
+    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+ \n\
+ \n\
+    if (file.sha) mark(rec, '_blob', file.sha);\n\
+    const size = isSharded(head) ? head.record_bytes || file.size : file.size;\n\
+    return size ? mark(rec, '_size', size) : rec;\n\
+  }\n\
+  async function whole(rec, repo = STORE) {\n\
+    if (rec && Object.hasOwn(rec, 'evidence_encoding')) {\n\
+      if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
+ \n\
+      rec = await window.SessionEvidence.decode(rec, !rec.evidence_encoding?.chunks ? {}\n\
+        : { load_chunk: window.SessionEvidence.chunkLoader(clientOf(rec._archive ? rec._archive.repo : repo)) });\n\
+    }\n\
+    return mark(ownerText(rec), '__v_skip', true);\n\
+  }\n\
+  async function read(repo, path, { evidence = true, archive = false } = {}) {\n\
+    const key = keyOf(repo, path);\n\
+    for (const [k, v] of RECORDS) if (Date.now() >= v.until) RECORDS.delete(k);\n\
+    const rec = await window.GH.once(RECORDS, key, () => asJob('record ' + nameOf(path).short,\n\
+      async () => mark(await readStored(repo, path, archive), '__v_skip', true)), { ttl: TTL_MS });\n\
+    try { return evidence ? await whole(rec, repo) : rec; }\n\
+    catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
 \n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
 \n\
+  const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
+\n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
-                           requestText, ownerText, locate, archived, readArchived, archiveLine };\n\
+                           requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
+                           whole, read };\n\
 })();\n\
 ",
   "lib/kits/session-render.js": "\n\
@@ -170604,28 +167590,22 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
+\n\
  \n\
  \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
 \n\
 \n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -170636,26 +167616,17 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
+ \n\
+\n\
  \n\
 \n\
 (() => {\n\
@@ -170674,8 +167645,8 @@ ${body.outerHTML}\n\
   const promptText = (p, r) => {\n\
     const text = p.text || '';\n\
     if (!isLocal(r) || String(text).trim()) return text;\n\
-    const count = Array.isArray(p.attachments) ? p.attachments.length : 0;\n\
-    return count ? '*' + num(count) + (count === 1 ? ' attachment*' : ' attachments*')\n\
+    const attached = Array.isArray(p.attachments) ? p.attachments.length : 0;\n\
+    return attached ? '*' + count(attached, 'attachment') + '*'\n\
       : p.has_attachments ? '*Attachment input*' : text;\n\
   };\n\
 \n\
@@ -170691,7 +167662,32 @@ ${body.outerHTML}\n\
       : [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');\n\
   };\n\
 \n\
-  const fence = (lang, code) => '```' + (lang || '') + '\\n' + String(code ?? '') + '\\n```';\n\
+\n\
+  const dayOf = (at) => {\n\
+    const d = new Date(at || NaN);\n\
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });\n\
+  };\n\
+\n\
+\n\
+  const count = (n, noun) => num(n) + ' ' + noun + (Number(n) === 1 ? '' : 's');\n\
+\n\
+\n\
+  function tally(names, limit) {\n\
+    const seen = new Map();\n\
+    for (const n of names) if (n) seen.set(n, (seen.get(n) || 0) + 1);\n\
+    const named = [...seen].map(([n, c]) => (c > 1 ? c + '× ' : '') + n);\n\
+    return limit && named.length > limit\n\
+      ? named.slice(0, limit).join(', ') + ', +' + (named.length - limit) + ' more'\n\
+      : named.join(', ');\n\
+  }\n\
+\n\
+\n\
+\n\
+  const fence = (lang, code) => {\n\
+    const text = String(code ?? '');\n\
+    const bar = '`'.repeat((text.match(/`{3,}/g) || []).reduce((n, run) => Math.max(n, run.length), 2) + 1);\n\
+    return bar + (lang || '') + '\\n' + text + '\\n' + bar;\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -170711,19 +167707,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
   const DISPATCH = new Set(['Agent', 'Task']);\n\
@@ -170753,17 +167738,11 @@ ${body.outerHTML}\n\
   };\n\
 \n\
  \n\
+\n\
  \n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -170779,7 +167758,7 @@ ${body.outerHTML}\n\
     const meta = [a.model, a.type && a.type !== 'general-purpose' ? a.type : '',\n\
                   spanOf(a.started, a.ended),\n\
                   a.tokens?.output ? num(a.tokens.output) + ' out' : '',\n\
-                  calls.length ? calls.length + (calls.length === 1 ? ' call' : ' calls') : '',\n\
+                  calls.length ? count(calls.length, 'call') : '',\n\
  \n\
                   dense && authored ? bytes(authored) + ' authored' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -170953,11 +167932,6 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -170990,6 +167964,8 @@ ${body.outerHTML}\n\
     if (tools.length) {\n\
       parts.push('**Tools**');\n\
       parts.push(tools.slice(0, TOOLS_SHOWN).map(([t, n]) => '- `' + t + '` — ' + num(n)).join('\\n'));\n\
+      if (tools.length > TOOLS_SHOWN)\n\
+        parts.push('*' + num(tools.length - TOOLS_SHOWN) + ' more not shown.*');\n\
     }\n\
 \n\
 \n\
@@ -171037,25 +168013,12 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
   const RANK = { user: 0, meta: 0.4, compaction: 0.5, assistant: 1, tool: 2 };\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
 \n\
 \n\
   function compactions(record) {\n\
@@ -171190,15 +168153,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -171214,42 +168170,19 @@ ${body.outerHTML}\n\
 \n\
 \n\
       return [\n\
-        ran + (ran === 1 ? ' agent' : ' agents'),\n\
+        count(ran, 'agent'),\n\
  \n\
-        modelsIn(list),\n\
+        tally(list.map(t => t.agent?.model)),\n\
         dispatches > ran ? (dispatches - ran) + ' refused' : '',\n\
       ].filter(Boolean).join('  ·  ');\n\
     }\n\
     return [\n\
-      list.length + (list.length === 1 ? ' call' : ' calls'),\n\
+      count(list.length, 'call'),\n\
       ranSummary(list),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
   }\n\
 \n\
- \n\
- \n\
-\n\
-  function modelsIn(list) {\n\
-    const order = [], seen = new Map();\n\
-    for (const t of list) {\n\
-      const m = t.agent?.model;\n\
-      if (!m) continue;\n\
-      if (!seen.has(m)) { seen.set(m, 0); order.push(m); }\n\
-      seen.set(m, seen.get(m) + 1);\n\
-    }\n\
-    return order.map(m => (seen.get(m) > 1 ? seen.get(m) + '× ' : '') + m).join(', ');\n\
-  }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -171257,6 +168190,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+ \n\
 \n\
   const STEP_INTRO = 300;\n\
 \n\
@@ -171305,23 +168239,11 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
 \n\
 \n\
- \n\
   const isFanOut = b => !!(b.tools && b.tools.length && isDispatchTurn(b.tools[0]));\n\
 \n\
   function sequence(list) {\n\
@@ -171347,7 +168269,7 @@ ${body.outerHTML}\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
     return [\n\
       steps.length + ' steps',\n\
-      calls.length + (calls.length === 1 ? ' call' : ' calls'),\n\
+      count(calls.length, 'call'),\n\
       ranSummary(calls, SEQ_TOOLS),\n\
       failed ? failed + ' failed' : '',\n\
     ].filter(Boolean).join('  ·  ');\n\
@@ -171355,31 +168277,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
 \n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -171387,12 +168293,6 @@ ${body.outerHTML}\n\
   const NOISE_LEAD = /^\\s*(?:working branch\\b|[`*#>\\[]|@\"|https?:\\/\\/|\\/[a-z])/i;\n\
   const TITLE_CAP = 96;\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -171427,38 +168327,17 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  function ranSummary(card, limit) {\n\
-    const order = [], seen = new Map();\n\
-    for (const t of card) {\n\
-      if (t.role !== 'tool') continue;\n\
-      const n = (t.src?.name) || (t.label || '').split(' · ')[0];\n\
-      if (!n) continue;\n\
-      if (!seen.has(n)) { seen.set(n, 0); order.push(n); }\n\
-      seen.set(n, seen.get(n) + 1);\n\
-    }\n\
-    const named = order.map(n => (seen.get(n) > 1 ? seen.get(n) + '× ' : '') + n);\n\
-    return limit && named.length > limit\n\
-      ? named.slice(0, limit).join(', ') + ', +' + (named.length - limit) + ' more'\n\
-      : named.join(', ');\n\
-  }\n\
+  const ranSummary = (card, limit) => tally(card.filter(t => t.role === 'tool')\n\
+    .map(t => t.src?.name || (t.label || '').split(' · ')[0]), limit);\n\
 \n\
   const outline = record => cardOutline(groups(turns(record)));\n\
 \n\
   function cardOutline(cards) {\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-    let ex = 0;\n\
-    return cards.map((card, i) => {\n\
+    let ex = 0, day = '';\n\
+    const rows = cards.map((card, i) => {\n\
       const ask = card.find(t => t.role === 'user' && !t.technical);\n\
  \n\
  \n\
@@ -171490,36 +168369,16 @@ ${body.outerHTML}\n\
         else { title = '(no text captured)'; derived = 'none'; }\n\
       }\n\
       const calls = card.filter(t => t.role === 'tool').length;\n\
- \n\
- \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
       const states = window.ClosingState\n\
         ? card.filter(t => t.role === 'assistant')\n\
               .flatMap(t => window.ClosingState.closings(t.md))\n\
         : [];\n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
-\n\
       const kind = lead.role === 'meta' || lead.role === 'compaction' ? 'note'\n\
                  : calls ? 'work'\n\
                  : say ? 'answer'\n\
@@ -171530,10 +168389,7 @@ ${body.outerHTML}\n\
         role: lead.role || 'meta',\n\
         ts: lead.ts || '',\n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
         at: lead.at || '',\n\
         ran, calls,\n\
  \n\
@@ -171542,6 +168398,15 @@ ${body.outerHTML}\n\
         compactions: card.filter(t => t.role === 'compaction').length,\n\
       };\n\
     });\n\
+ \n\
+\n\
+    const days = rows.map(row => dayOf(row.at));\n\
+    const several = new Set(days.filter(Boolean)).size > 1;\n\
+    rows.forEach((row, i) => {\n\
+      row.day = several && days[i] && days[i] !== day ? days[i] : '';\n\
+      day = days[i] || day;\n\
+    });\n\
+    return rows;\n\
   }\n\
 \n\
 \n\
@@ -171572,14 +168437,11 @@ ${body.outerHTML}\n\
     : !t.origin ? 'You' : /^\\s*</.test(t.md || '') ? 'Notification' : 'Another session';\n\
 \n\
   function findTerms(query) {\n\
+\n\
+\n\
  \n\
- \n\
-    const normalize = window.SessionIndex?.normalize\n\
-      || (term => String(term || '').toLowerCase().replace(/^[_.\\-/]+|[_.\\-/]+$/g, ''));\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    const terms = [...new Set(words.map(normalize))];\n\
- \n\
-    return terms.some(t => !t) ? [] : terms;\n\
+    return [...new Set(String(query || '').toLowerCase().split(/\\s+/)\n\
+      .map(t => t.replace(/^[(\"'\\[#_.\\-/]+|[)\"'\\],;:!?_.\\-/]+$/g, '')).filter(Boolean))];\n\
   }\n\
 \n\
   function findPassage(turn, terms) {\n\
@@ -171592,15 +168454,11 @@ ${body.outerHTML}\n\
     return matchedTerms.length ? { text, lower, matchedTerms } : null;\n\
   }\n\
 \n\
-\n\
-\n\
  \n\
-\n\
-  function findSpans(text, lower, terms, visit) {\n\
-    terms = terms.filter(term => typeof term === 'string' && term.length);\n\
-    const next = terms.map(term => lower.indexOf(term));\n\
+ \n\
+  function offsetIn(text, lower) {\n\
     let source = 0, folded = 0;\n\
-    const offset = (at, end) => {\n\
+    return (at, end) => {\n\
       if (lower.length === text.length) return at;\n\
       while (source < text.length) {\n\
         const ch = String.fromCodePoint(text.codePointAt(source));\n\
@@ -171610,6 +168468,16 @@ ${body.outerHTML}\n\
       }\n\
       return text.length;\n\
     };\n\
+  }\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  function findSpans(text, lower, terms, visit) {\n\
+    terms = terms.filter(term => typeof term === 'string' && term.length);\n\
+    const next = terms.map(term => lower.indexOf(term));\n\
+    const offset = offsetIn(text, lower);\n\
     let count = 0, pending = null;\n\
     for (;;) {\n\
       let pick = -1;\n\
@@ -171649,18 +168517,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function findSnippet(text, lower, terms) {\n\
-    let at = Math.min(...terms.map(t => lower.indexOf(t)));\n\
- \n\
-\n\
-    if (lower.length !== text.length) {\n\
-      let source = 0, folded = 0;\n\
-      for (const ch of text) {\n\
-        const next = folded + ch.toLowerCase().length;\n\
-        if (next > at) break;\n\
-        folded = next; source += ch.length;\n\
-      }\n\
-      at = source;\n\
-    }\n\
+    const at = offsetIn(text, lower)(Math.min(...terms.map(t => lower.indexOf(t))), false);\n\
     let start = Math.max(0, at - 70);\n\
     let end = Math.min(text.length, start + FIND_CHARS);\n\
  \n\
@@ -171718,32 +168575,23 @@ ${body.outerHTML}\n\
       return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';\n\
     })();\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
     const opening = window.RepoSessionsCache?.askParts?.(r.opening_ask)\n\
                  || { ask: r.opening_ask || '', files: [] };\n\
     const asked = opening.ask.replace(/\\s+/g, ' ').trim() || opening.files.join(', ');\n\
     return {\n\
 \n\
-\n\
-\n\
       title: isLocal(r) && r.title ? r.title : asked ? cap(asked) : (r.short || 'Session'),\n\
       subtitle: [r.day, r.short, isLocal(r) && providerName(r),\n\
         isLocal(r) && ({ subagent: 'Subagent', guardian_review: 'Approval review', unknown: 'Unclassified thread' })[r.kind],\n\
         repos, mins,\n\
-        r.exchanges && `${num(r.exchanges)} asks`,\n\
-        r.calls_total && `${num(r.calls_total)} calls`,\n\
-        r.agents_total && `${num(r.agents_total)} agents`,\n\
+        r.exchanges && count(r.exchanges, 'ask'),\n\
+        r.calls_total && count(r.calls_total, 'call'),\n\
+        r.agents_total && count(r.agents_total, 'agent'),\n\
       ].filter(Boolean).join('  ·  '),\n\
     };\n\
   }\n\
@@ -171762,29 +168610,16 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
   const cardOpts = o => ({ collapse: 0, ...o });\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
+ \n\
   const el = (tag, cls, ...kids) => {\n\
     const n = document.createElement(tag);\n\
     if (cls) n.className = cls;\n\
@@ -171792,47 +168627,36 @@ ${body.outerHTML}\n\
     return n;\n\
   };\n\
 \n\
-  function fold(b, cr, mo) {\n\
-    const { label, lead } = b;\n\
-    const steps = b.steps || [b];\n\
-    const d = el('details', 'group border-l-2 border-info/40 pl-3.5 py-0.5');\n\
-    const cap = el('span', 'font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate');\n\
-    cap.textContent = label;\n\
-    const caret = el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90');\n\
-    const wrench = () => el('i', 'ph ph-wrench text-[12px] shrink-0 opacity-50');\n\
- \n\
-\n\
-    let sum;\n\
-    if (lead) {\n\
-      const line = el('span', 'truncate text-sm opacity-80');\n\
-      line.textContent = lead;\n\
-      sum = el('summary',\n\
-        'flex cursor-pointer select-none items-start gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-        el('span', 'flex items-center gap-1.5 pt-0.5', caret, wrench()),\n\
-        el('span', 'min-w-0 flex flex-col', line, cap));\n\
-    } else {\n\
-      sum = el('summary',\n\
-        'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-        caret, wrench(), cap);\n\
-    }\n\
-    const body = el('div', 'space-y-4 pt-2.5');\n\
-    d.append(sum, body);\n\
-    let built = false;\n\
-    d.addEventListener('toggle', () => {\n\
-      if (built || !d.open) return;\n\
-      built = true;\n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-      for (const st of steps) {\n\
-        if (st.intro) body.append(cr.message(st.intro, mo));\n\
-        for (const t of st.tools) body.append(cr.message(t, mo));\n\
-      }\n\
-    });\n\
+  const CARET = 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90';\n\
+  function lazyFold(frame, sumClass, line, bodyClass, build) {\n\
+    const body = el('div', bodyClass);\n\
+    const d = el('details', 'group ' + frame, el('summary',\n\
+      'flex cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden ' + sumClass, ...line), body);\n\
+    d.addEventListener('toggle', () => { if (d.open && !body.firstChild) build(body); });\n\
     return d;\n\
+  }\n\
+  const said = (cls, text) => { const n = el('span', cls); n.textContent = text; return n; };\n\
+\n\
+  function fold(b, cr, mo) {\n\
+    const steps = b.steps || [b];\n\
+    const caret = el('i', CARET), wrench = el('i', 'ph ph-wrench text-[12px] shrink-0 opacity-50');\n\
+    const cap = said('font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate', b.label);\n\
+ \n\
+\n\
+    const line = b.lead\n\
+      ? [el('span', 'flex items-center gap-1.5 pt-0.5', caret, wrench),\n\
+         el('span', 'min-w-0 flex flex-col', said('truncate text-sm opacity-80', b.lead), cap)]\n\
+      : [caret, wrench, cap];\n\
+    return lazyFold('border-l-2 border-info/40 pl-3.5 py-0.5', (b.lead ? 'items-start' : 'items-center') + ' gap-1.5', line,\n\
+      'space-y-4 pt-2.5', (body) => {\n\
+\n\
+        for (const st of steps) {\n\
+          if (st.intro) body.append(cr.message(st.intro, mo));\n\
+          for (const t of st.tools) body.append(cr.message(t, mo));\n\
+        }\n\
+      });\n\
   }\n\
 \n\
  \n\
@@ -171840,11 +168664,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
   function summaryRuns(text) {\n\
     const out = [];\n\
     const push = (t, kind) => {\n\
@@ -171893,24 +168713,15 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
- \n\
- \n\
 \n\
   function compactionFold(t) {\n\
-    const d = el('details', 'group border-l-2 border-base-300 pl-3.5 py-0.5');\n\
-    d.setAttribute(t.context ? 'data-session-context' : 'data-compaction', t.at || '');\n\
-    const cap = el('span', 'font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate');\n\
-    cap.textContent = t.context ? t.label + ' · ' + num(t.chars) + ' chars' : compactionLabel(t);\n\
-    const sum = el('summary',\n\
-      'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90'),\n\
+    const d = lazyFold('border-l-2 border-base-300 pl-3.5 py-0.5', 'items-center gap-1.5', [\n\
+      el('i', CARET),\n\
       el('i', 'ph ' + (t.context ? 'ph-info' : 'ph-arrows-in-line-vertical') + ' text-[12px] shrink-0 opacity-50'),\n\
-      cap);\n\
-    const body = el('div', 'pt-2.5');\n\
-    d.append(sum, body);\n\
-    d.addEventListener('toggle', () => {\n\
-      if (d.open && !body.firstChild) body.append(compactionBody(t.md));\n\
-    });\n\
+      said('font-mono text-[9.5px] tracking-widest uppercase opacity-50 truncate',\n\
+        t.context ? t.label + ' · ' + num(t.chars) + ' chars' : compactionLabel(t))],\n\
+      'pt-2.5', (body) => body.append(compactionBody(t.md)));\n\
+    d.setAttribute(t.context ? 'data-session-context' : 'data-compaction', t.at || '');\n\
     return d;\n\
   }\n\
 \n\
@@ -171944,19 +168755,18 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  const SEND = /^(?:mcp__claude-code-remote__)?send_message$/;\n\
-  const isSend = call => SEND.test(String(call?.name || ''));\n\
+  const isSend = call => call?.name === 'mcp__claude-code-remote__send_message'\n\
+    || (call?.name === 'send_message' && !!call.input?.session_id);\n\
   const isSendTurn = t => t.role === 'tool' && isSend(t.src);\n\
   const shortOf = id => String(id || '').replace(/^session_/, '').slice(-6);\n\
 \n\
@@ -172017,18 +168827,13 @@ ${body.outerHTML}\n\
 \n\
 \n\
   function compactionMark(t) {\n\
-    const d = el('details', 'group rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-1.5');\n\
+    const d = lazyFold('rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-1.5', 'items-center gap-2', [\n\
+      el('i', 'ph ph-arrows-in-line-vertical text-base text-warning'),\n\
+      said('shrink-0 whitespace-nowrap text-sm font-semibold', 'Context compacted'),\n\
+      said('min-w-0 truncate font-mono text-xs opacity-60', num(t.chars ?? String(t.md || '').length) + ' chars' + (t.ts ? ' · ' + t.ts : '')),\n\
+      el('i', CARET + ' ml-auto')],\n\
+      'pt-2', (body) => body.append(compactionBody(t.md)));\n\
     d.setAttribute('data-compaction', t.at || '');\n\
-    const cap = el('span', 'shrink-0 whitespace-nowrap text-sm font-semibold');\n\
-    cap.textContent = 'Context compacted';\n\
-    const n = el('span', 'min-w-0 truncate font-mono text-xs opacity-60');\n\
-    n.textContent = num(t.chars ?? String(t.md || '').length) + ' chars' + (t.ts ? ' · ' + t.ts : '');\n\
-    d.append(el('summary', 'flex cursor-pointer select-none items-center gap-2 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-arrows-in-line-vertical text-base text-warning'), cap, n,\n\
-      el('i', 'ph ph-caret-right ml-auto text-[12px] opacity-50 transition-transform group-open:rotate-90')));\n\
-    const body = el('div', 'pt-2');\n\
-    d.append(body);\n\
-    d.addEventListener('toggle', () => { if (d.open && !body.firstChild) body.append(compactionBody(t.md)); });\n\
     return d;\n\
   }\n\
 \n\
@@ -172037,28 +168842,21 @@ ${body.outerHTML}\n\
     const calls = list.filter(t => t.role === 'tool');\n\
     const notes = list.filter(t => t.role === 'assistant');\n\
     const failed = calls.filter(t => t.src?.ok === false).length;\n\
-    const label = [calls.length ? calls.length + (calls.length === 1 ? ' tool call' : ' tool calls') : '',\n\
-                   notes.length ? notes.length + (notes.length === 1 ? ' note' : ' notes') : '',\n\
+    const label = [calls.length ? count(calls.length, 'tool call') : '',\n\
+                   notes.length ? count(notes.length, 'note') : '',\n\
                    ranSummary(calls, SEQ_TOOLS), failed ? failed + ' failed' : ''].filter(Boolean).join('  ·  ')\n\
       || list[0]?.label || '';\n\
-    const d = el('details', 'group border-l-2 border-info/40 pl-3.5 py-0.5');\n\
-    d.setAttribute('data-lump', String(list.length));\n\
-    const cap = el('span', 'truncate font-mono text-xs opacity-60');\n\
-    cap.textContent = label;\n\
-    d.append(el('summary', 'flex cursor-pointer select-none items-center gap-1.5 list-none [&::-webkit-details-marker]:hidden',\n\
-      el('i', 'ph ph-caret-right text-[12px] shrink-0 opacity-50 transition-transform group-open:rotate-90'),\n\
-      el('i', 'ph ph-stack text-[12px] shrink-0 opacity-50'), cap));\n\
-    const body = el('div', 'space-y-4 pt-2.5');\n\
-    d.append(body);\n\
-    d.addEventListener('toggle', () => {\n\
-      if (!d.open || body.firstChild) return;\n\
+    const d = lazyFold('border-l-2 border-info/40 pl-3.5 py-0.5', 'items-center gap-1.5',\n\
+      [el('i', CARET), el('i', 'ph ph-stack text-[12px] shrink-0 opacity-50'), said('truncate font-mono text-xs opacity-60', label)],\n\
+      'space-y-4 pt-2.5', (body) => {\n\
 \n\
-      for (const b of cardBlocks(list, t => matched.has(t))) {\n\
-        if (!b.turn) { body.append(fold(b, cr, mo)); continue; }\n\
-        const message = cr.message(b.turn, mo);\n\
-        body.append(matched.has(b.turn) ? markMatch(message) : message);\n\
-      }\n\
-    });\n\
+        for (const b of cardBlocks(list, t => matched.has(t))) {\n\
+          if (!b.turn) { body.append(fold(b, cr, mo)); continue; }\n\
+          const message = cr.message(b.turn, mo);\n\
+          body.append(matched.has(b.turn) ? markMatch(message) : message);\n\
+        }\n\
+      });\n\
+    d.setAttribute('data-lump', String(list.length));\n\
     return d;\n\
   }\n\
 \n\
@@ -172067,10 +168865,16 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const CAPTION = /^`\\d{1,2}\\/\\d{1,2} [^`]+`.*$/m;\n\
-  const inline = (s) => window.esc(String(s || ''))\n\
-    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
-    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
-    .replace(/`([^`]+)`/g, '<code class=\"font-mono text-xs\">$1</code>');\n\
+ \n\
+ \n\
+  const inline = (s) => {\n\
+    const codes = [];\n\
+    return window.esc(String(s || ''))\n\
+      .replace(/`([^`]+)`/g, (_, c) => '\\u0000' + (codes.push(c) - 1) + '\\u0000')\n\
+      .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
+      .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+      .replace(/\\u0000(\\d+)\\u0000/g, (_, i) => '<code class=\"font-mono text-xs\">' + codes[+i] + '</code>');\n\
+  };\n\
   function liftClose(md) {\n\
     let text = String(md || '');\n\
     const cap = text.match(CAPTION);\n\
@@ -172085,33 +168889,31 @@ ${body.outerHTML}\n\
     if (closing) text = paras.join('\\n\\n');\n\
     return { text: text.replace(/\\n{3,}/g, '\\n\\n').trim(), caption: cap ? cap[0].replace(/\\s*`\\d+k`/, '') : '', closing };\n\
   }\n\
-  function fillFooter(el, lifted) {\n\
-    if (!el) return;\n\
+  function fillFooter(footer, lifted) {\n\
+    if (!footer) return;\n\
     const { caption, closing } = lifted;\n\
-    el.replaceChildren();\n\
-    el.classList.toggle('hidden', !caption && !closing);\n\
+    footer.replaceChildren();\n\
+    footer.classList.toggle('hidden', !caption && !closing);\n\
     if (closing) {\n\
-      const row = el2('div', 'flex items-start gap-2 text-sm leading-6');\n\
+      const row = el('div', 'flex items-start gap-2 text-sm leading-6');\n\
       row.setAttribute('data-turn-closing', closing.key || '');\n\
-      const g = el2('span', 'shrink-0'); g.textContent = closing.glyph || '';\n\
-      const t = el2('span', 'min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]');\n\
+      const t = el('span', 'min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]');\n\
 \n\
       const url = (closing.para.match(/\\*\\*\\]\\((https?:[^)\\s]+)\\)/) || [])[1];\n\
       const bold = (closing.text.match(/^\\*\\*[^*]+\\*\\*/) || [''])[0];\n\
       t.innerHTML = url && bold\n\
         ? '<a class=\"link link-hover\" href=\"' + window.esc(url) + '\" target=\"_blank\" rel=\"noopener\">' + inline(bold) + '</a>' + inline(closing.text.slice(bold.length))\n\
         : inline(closing.text);\n\
-      row.append(g, t);\n\
-      el.append(row);\n\
+      row.append(said('shrink-0', closing.glyph || ''), t);\n\
+      footer.append(row);\n\
     }\n\
     if (caption) {\n\
-      const c = el2('div', 'truncate text-xs text-base-content/60');\n\
+      const c = el('div', 'truncate text-xs text-base-content/60');\n\
       c.setAttribute('data-turn-caption', '');\n\
       c.innerHTML = inline(caption);\n\
-      el.append(c);\n\
+      footer.append(c);\n\
     }\n\
   }\n\
-  const el2 = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };\n\
 \n\
   function lumpCard(card, host, cr, mo) {\n\
     const list = card || [];\n\
@@ -172119,14 +168921,18 @@ ${body.outerHTML}\n\
     const put = (t, node) => host.append(matched.has(t) ? markMatch(node) : node);\n\
  \n\
 \n\
-    const askAt = list.findIndex(t => t.role === 'user' || t.launch);\n\
+\n\
+\n\
+    const first = list.findIndex(t => t.role === 'user' || t.launch), ask = list.findIndex(t => t.role === 'user');\n\
+    const launched = !!list[first]?.launch;\n\
+    const askAt = ask > first && list.slice(first, ask).every(t => t.role === 'meta' || t.role === 'compaction') ? ask : first;\n\
     let replyAt = -1;\n\
     for (let i = list.length - 1; i > askAt; i--) if (list[i].role === 'assistant' && list[i].md) { replyAt = i; break; }\n\
     const head = list.slice(0, askAt + 1), mid = list.slice(askAt + 1, replyAt < 0 ? list.length : replyAt);\n\
     const reply = replyAt < 0 ? null : list[replyAt];\n\
     for (const t of head) {\n\
       if (t.launch) host.append(peerRow({ ...t, spawn: true }, 'in', { peer: t.session || '', short: t.short || '' }));\n\
-      else if (t.role === 'user' && mo.spawn) put(t, peerRow({ ...t, spawn: true }, 'in', mo.spawn));\n\
+      else if (t.role === 'user' && mo.spawn && !launched) put(t, peerRow({ ...t, spawn: true }, 'in', mo.spawn));\n\
       else if (t.role === 'compaction') host.append(compactionMark(t));\n\
       else put(t, cr.message(t, mo));\n\
     }\n\
@@ -172167,39 +168973,19 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
   async function card(turns, host, o = {}) {\n\
     await ready();\n\
     (o.lump ? lumpCard : renderCard)(turns || [], host, CR(), cardOpts(o));\n\
     return host;\n\
   }\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
- \n\
 \n\
- \n\
- \n\
   const KIND = {\n\
     ask:    'ph-user',\n\
     work:   'ph-wrench',\n\
@@ -172218,15 +169004,9 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-\n\
  \n\
  \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-    const speaker = window.readAloud?.supported && o.speak !== false\n\
+    const speaker = window.readAloud?.supported\n\
       ? window.readAloud.deckAction({\n\
           items: g.map((card, i) => ({\n\
             key: i,\n\
@@ -172237,11 +169017,6 @@ ${body.outerHTML}\n\
         })\n\
       : null;\n\
     if (speaker) actions.push(speaker.action);\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -172265,17 +169040,12 @@ ${body.outerHTML}\n\
         }\n\
       },\n\
       innerClass: 'mx-auto space-y-4',\n\
-      title: o.title || d.title,\n\
-      subtitle: o.subtitle || d.subtitle,\n\
+      title: d.title,\n\
+      subtitle: d.subtitle,\n\
       icon: 'ph-terminal-window',\n\
 \n\
  \n\
       start: Number.isInteger(o.start) ? o.start : undefined,\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
       index: (i) => {\n\
@@ -172291,7 +169061,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-          subtitle: row.ran || row.ts || '',\n\
+          subtitle: [row.day, row.ran || row.ts].filter(Boolean).join('  ·  '),\n\
         };\n\
       },\n\
       actions,\n\
@@ -172323,49 +169093,7 @@ ${body.outerHTML}\n\
     return handle;\n\
   }\n\
 \n\
- \n\
- \n\
-  async function deck(record, o = {}) {\n\
-    await ready();\n\
-    const cr = CR();\n\
-    const g = groups(turns(record));\n\
-    const mo = cardOpts(o);\n\
-    const core = sd().core(g.length,\n\
-      (i, slide) => renderCard(g[i], slide, cr, mo),\n\
-      { innerClass: 'mx-auto space-y-4' });\n\
-    const wrap = document.createElement('div');\n\
-    if (o.fill) wrap.className = 'flex flex-col h-full min-h-0';\n\
-    const holder = document.createElement('div');\n\
-    holder.className = o.fill ? 'grow min-h-0' : '';\n\
-    if (!o.fill) holder.style.height = o.height || 'min(72vh, 640px)';\n\
-    holder.append(core.track);\n\
-    wrap.append(holder);\n\
-    if (core.count > 1) {\n\
-      const bar = document.createElement('div');\n\
-      bar.className = 'flex items-center justify-center gap-3 pt-2.5' + (o.fill ? ' pb-1 shrink-0' : '');\n\
-      const mk = (icon, fn) => {\n\
-        const b = document.createElement('button');\n\
-        b.className = 'btn btn-sm btn-circle btn-ghost border border-base-300';\n\
-        b.innerHTML = `<i class=\"ph ${icon} text-[15px]\"></i>`;\n\
-        b.addEventListener('click', fn);\n\
-        return b;\n\
-      };\n\
-      const prev = mk('ph-caret-left', () => core.go(core.active() - 1));\n\
-      const next = mk('ph-caret-right', () => core.go(core.active() + 1));\n\
-      const count = document.createElement('span');\n\
-      count.className = 'font-mono text-[11px] opacity-60 tabular-nums min-w-16 text-center';\n\
-      count.textContent = `1 / ${core.count}`;\n\
-      bar.append(prev, count, next);\n\
-      wrap.append(bar);\n\
-      core.onSlide(a => {\n\
-        count.textContent = `${a + 1} / ${core.count}`;\n\
-        prev.disabled = a <= 0; next.disabled = a >= core.count - 1;\n\
-      });\n\
-    }\n\
-    return wrap;\n\
-  }\n\
-\n\
-  window.sessionRender = { ready, turns, groups, launchOf, blocks, outline, find, findParts, describe, card, open, deck, bytes,\n\
+  window.sessionRender = { ready, turns, groups, launchOf, blocks, outline, find, findParts, describe, cardOutline, card, open,\n\
                            compactions, compactionLabel, summaryRuns, compactionBody, clockOf, isSend, FIND_TECHNICAL };\n\
 })();\n\
 ",
@@ -172377,6 +169105,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+\n\
  \n\
 \n\
  \n\
@@ -172460,6 +169189,19 @@ ${body.outerHTML}\n\
     return r.day && r.short && stamp.length === 15 ? r.day + '-' + r.short + '-' + stamp + 'Z' : '';\n\
   }\n\
 \n\
+\n\
+  function owner(prompts, t) {\n\
+    let j = 0;\n\
+    for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
+    return prompts[j] || null;\n\
+  }\n\
+  function markCompactions(prompts, comps) {\n\
+    for (const c of comps) {\n\
+      const row = owner(prompts, c.t);\n\
+      if (row) { row.compaction = true; c.prompt = row.n; }\n\
+    }\n\
+  }\n\
+\n\
   function read(record) {\n\
     const r = record || {};\n\
     const measured = Array.isArray(r.responses) && r.responses.length > 0;\n\
@@ -172491,20 +169233,13 @@ ${body.outerHTML}\n\
     }\n\
     steps.sort((a, b) => a.t - b.t);\n\
 \n\
-\n\
-    const owner = (t) => {\n\
-      let j = 0;\n\
-      for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
-      return prompts[j] || null;\n\
-    };\n\
-\n\
     const unpriced = new Set();\n\
     let modelled = 0, reloadTotal = 0, reloadCount = 0, ci = 0, fresh = true;\n\
     for (const s of steps) {\n\
  \n\
 \n\
       while (ci < comps.length && comps[ci].t < s.t) { fresh = true; ci++; }\n\
-      const row = owner(s.t);\n\
+      const row = owner(prompts, s.t);\n\
       const idle = !fresh && s.context > IDLE_CONTEXT && s.written > s.context / 2;\n\
       fresh = false;\n\
       if (s.cost == null) unpriced.add(s.model || '(no model)');\n\
@@ -172520,15 +169255,14 @@ ${body.outerHTML}\n\
     }\n\
     for (const p of prompts) p.rest = p.cost - p.reload;\n\
 \n\
- \n\
+\n\
     for (const c of comps) {\n\
       for (const s of steps) {\n\
         if (s.t <= c.t) c.before = s.context;\n\
         else { c.after = s.context; break; }\n\
       }\n\
-      const row = owner(c.t);\n\
-      if (row) { row.compaction = true; c.prompt = row.n; }\n\
     }\n\
+    markCompactions(prompts, comps);\n\
 \n\
     return {\n\
       prompts: prompts.map(({ t, ...p }) => p),\n\
@@ -172591,21 +169325,13 @@ ${body.outerHTML}\n\
     });\n\
     if (e.unowned) price(e.unowned, null);\n\
 \n\
-    const owner = (t) => {\n\
-      let j = 0;\n\
-      for (let k = 0; k < prompts.length; k++) if (prompts[k].t != null && prompts[k].t <= t) j = k;\n\
-      return prompts[j] || null;\n\
-    };\n\
     const comps = (Array.isArray(e.compactions) ? e.compactions : [])\n\
       .filter((x) => x && time(x.at) != null)\n\
       .map((x) => ({ at: x.at, t: time(x.at), name: compactionName(e, x.at), chars: num(x.chars),\n\
                      before: Number.isFinite(x.context_before) ? x.context_before : null,\n\
                      after: Number.isFinite(x.context_after) ? x.context_after : null, prompt: null }))\n\
       .sort((a, b) => a.t - b.t);\n\
-    for (const c of comps) {\n\
-      const row = owner(c.t);\n\
-      if (row) { row.compaction = true; c.prompt = row.n; }\n\
-    }\n\
+    markCompactions(prompts, comps);\n\
 \n\
     return {\n\
       prompts: prompts.map(({ t, ...p }) => p),\n\
@@ -172633,22 +169359,20 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
- \n\
  \n\
 \n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
+ \n\
 \n\
  \n\
  \n\
@@ -172663,6 +169387,23 @@ ${body.outerHTML}\n\
     pool: 6,\n\
   };\n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+  async function wholeTree(reg, at = 'main', base = '') {\n\
+    const all = await reg.req('git/trees/' + at + '?recursive=1');\n\
+    if (!all?.truncated) return (all?.tree || []).map(e => ({ ...e, path: base + e.path }));\n\
+    const top = await reg.req('git/trees/' + at);\n\
+    if (top?.truncated) throw new Error('GitHub cut the list of files short at ' + (base || 'the top'));\n\
+    const out = [];\n\
+    for (const e of top.tree) {\n\
+      if (!base && !/^(sessions|state)$/.test(e.path)) continue;\n\
+      out.push(...(e.type === 'tree' ? await wholeTree(reg, e.sha, base + e.path + '/') : [{ ...e, path: base + e.path }]));\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
  \n\
  \n\
  \n\
@@ -172671,8 +169412,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
   async function listRecords(reg, S) {\n\
-    const tree = await reg.req('git/trees/main?recursive=1');\n\
-    const blobs = (tree?.tree || []).filter(e => e.type === 'blob');\n\
+    const blobs = (await wholeTree(reg)).filter(e => e.type === 'blob');\n\
     const listing = blobs.filter(e => S.isRecordPath(e.path)).map(e => ({ path: e.path, sha: e.sha }));\n\
     const shards = new Map(blobs.filter(e => e.path.startsWith('sessions/shards/')).map(e => [e.path, e.sha]));\n\
     Object.defineProperty(listing, 'shardShas', { value: shards });\n\
@@ -172799,6 +169539,17 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
+\n\
+\n\
+  async function saveMonth({ X, month, c, starts, readFold, saveFold }) {\n\
+    const path = X.shardPath(month), base = await readFold(path), held = asDoc(base?.doc);\n\
+    const shard = X.mergeShard(held, c.terms, starts && keptIds(held, starts, month), c.counts), text = X.shardText(shard);\n\
+    if (X.shardChanged(held, shard))\n\
+      await saveFold(path, text, 'Update session search index (' + path + ')', base);\n\
+    return { shard, bytes: text.length };\n\
+  }\n\
+\n\
+ \n\
  \n\
  \n\
  \n\
@@ -172825,7 +169576,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-    const fetched = {}, sightings = [];\n\
+    const fetched = {}, sightings = {};\n\
     let i = 0, done = 0;\n\
     const active = [];\n\
     tick({ verb: 'Reading records', total: take.length, done: 0, active: [] });\n\
@@ -172839,13 +169590,20 @@ ${body.outerHTML}\n\
  \n\
           const record = await readRecord(reg, shaByPath.get(path), listing.shardShas);\n\
           fetched[path] = { record: S.recordForCache(record), sha: shaByPath.get(path) };\n\
-          sightings.push(S.titlesIn(record));\n\
-        } catch (e) { warn('sessions crawl', path, e?.message || e); }\n\
+          sightings[path] = S.titlesIn(record);\n\
+        } catch (e) { onFailure({ phase: 'records', error: e, path }); warn('sessions crawl', path, e?.message || e); }\n\
         active.splice(active.indexOf(path), 1);\n\
         tick({ done: ++done, total: take.length, active });\n\
       }\n\
     };\n\
     await Promise.all(Array.from({ length: Math.min(pool, take.length) }, readOne));\n\
+    const deferred = Math.max(0, stale.length - take.length);\n\
+    const readAll = !deferred && Object.keys(fetched).length === take.length;\n\
+\n\
+ \n\
+    const again = new Set();\n\
+    const owed = new Set([...(prev?.rows || []).filter(r => !r.sha).map(r => S.pathOf(r)),\n\
+                          ...Object.entries(prev?.capped || {}).filter(([, sha]) => !sha).map(([path]) => path)]);\n\
 \n\
  \n\
  \n\
@@ -172855,31 +169613,60 @@ ${body.outerHTML}\n\
     let titles = exported;\n\
     try {\n\
       const tbase = await readFold(S.SEEN_PATH);\n\
-      const held = asDoc(tbase?.doc), seen = S.mergeSeen(held, sightings);\n\
-      if (seen !== held) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
+      const had = asDoc(tbase?.doc), seen = S.mergeSeen(had, Object.values(sightings));\n\
+      if (seen !== had) await saveFold(S.SEEN_PATH, seen, 'Update session titles (' + S.SEEN_PATH + ')', tbase);\n\
       titles = S.joinTitles(exported, seen);\n\
-    } catch (e) { onFailure({ phase: 'titles', error: e }); warn('session titles:', e?.message || e); }\n\
+    } catch (e) {\n\
+      for (const [path, seen] of Object.entries(sightings)) if (Object.keys(seen).length) again.add(path);\n\
+      onFailure({ phase: 'titles', error: e }); warn('session titles:', e?.message || e);\n\
+    }\n\
 \n\
 \n\
 \n\
 \n\
-    const deferred = Math.max(0, stale.length - take.length);\n\
-    await recordKit();\n\
-    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
+    const written = {}, X = await loadIndex(), starts = startsOf(listing), byMonth = {};\n\
+    for (const [path, hit] of Object.entries(fetched)) {\n\
+      const id = idOf(path);\n\
+      if (!id || !hit.record) continue;\n\
+      for (const [m, f] of Object.entries(X.fileByMonth(hit.record, monthOf(path)))) {\n\
+        const c = byMonth[m] ||= { terms: {}, counts: {}, paths: [] };\n\
+        addFiled(c, id, f);\n\
+        c.paths.push(path);\n\
+      }\n\
+    }\n\
+    for (const [month, c] of Object.entries(byMonth)) {\n\
+      try { written[month] = await saveMonth({ X, month, c, starts: readAll ? starts : null, readFold, saveFold }); }\n\
+      catch (e) {\n\
+        for (const path of c.paths) again.add(path);\n\
+        onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e);\n\
+      }\n\
+    }\n\
+    for (const path of again) fetched[path].sha = '';\n\
 \n\
-    const complete = !deferred && Object.keys(fetched).length === take.length;\n\
+\n\
+\n\
+\n\
+    await recordKit();\n\
+    const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
+\n\
+\n\
+ \n\
+    const complete = readAll && !again.size;\n\
     onBuilt({ complete });\n\
 \n\
     const changed = S.cacheChanged(prev, next);\n\
  \n\
 \n\
 \n\
-    const checkpointed = checkpointProgress && !complete && !changed\n\
-      && S.stalePaths(next, listing).length < stale.length;\n\
+\n\
+    const checkpointed = !changed && (Object.keys(fetched).some(path => owed.has(path) && fetched[path].sha)\n\
+      || (checkpointProgress && !complete && S.stalePaths(next, listing).length < stale.length));\n\
 \n\
 \n\
     let sha = base?.sha || '';\n\
@@ -172903,41 +169690,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-    const written = {};\n\
-    try {\n\
-      const X = await loadIndex();\n\
-      const starts = startsOf(listing);\n\
-      const changedByMonth = {};\n\
-      for (const [path, hit] of Object.entries(fetched)) {\n\
-        const id = idOf(path);\n\
-        if (!id || !hit?.record) continue;\n\
-        for (const [m, f] of Object.entries(X.fileByMonth(hit.record, monthOf(path)))) {\n\
-          const c = changedByMonth[m] ||= { terms: {}, counts: {} };\n\
-          addFiled(c, id, f);\n\
-        }\n\
-      }\n\
-      for (const [month, c] of Object.entries(changedByMonth)) {\n\
-        const path = X.shardPath(month);\n\
-        const sbase = await readFold(path);\n\
-        const held = asDoc(sbase?.doc);\n\
-        const shard = X.mergeShard(held, c.terms, complete ? keptIds(held, starts, month) : null, c.counts);\n\
-        const text = X.shardText(shard);\n\
-        if (X.shardChanged(held, shard))\n\
-          await saveFold(path, text, 'Update session search index (' + path + ')', sbase);\n\
-        written[month] = { shard, bytes: text.length };\n\
-      }\n\
-    } catch (e) { onFailure({ phase: 'search', error: e }); warn('session search index:', e?.message || e); }\n\
-\n\
-\n\
-\n\
-\n\
     if (Object.keys(fetched).length)\n\
-      await writeReach({ X: await loadIndex(), listing, written, readFold, saveFold, readChats, nowISO, onFailure, warn });\n\
+      await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, onFailure, warn });\n\
 \n\
 \n\
 \n\
@@ -172946,7 +169700,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
     try {\n\
-      const X = await loadIndex();\n\
       const order = S.buildMenuIndex(next).recent.map(e => e[0]);\n\
       const pbase = await readFold(X.PRINTS.PATH);\n\
       const kept = X.readPrints(pbase?.doc || null);\n\
@@ -173056,18 +169809,9 @@ ${body.outerHTML}\n\
     await Promise.all(Array.from({ length: Math.min(pool, paths.length) }, one));\n\
     if (failed) throw new Error('reindex: ' + failed + ' record(s) unreadable; nothing written');\n\
     const written = {};\n\
-    const onMain = new Set(startsOf(listing).map(([, id]) => id));\n\
-    for (const m of Object.keys(byMonth).sort()) {\n\
-      const path = X.shardPath(m);\n\
-      const sbase = await readFold(path);\n\
-      const held = asDoc(sbase?.doc);\n\
-      const archived = new Set((held?.docs || []).filter(id => !onMain.has(id)));\n\
-      const shard = X.mergeShard(held, byMonth[m].terms, new Set([...archived, ...Object.keys(byMonth[m].terms)]), byMonth[m].counts);\n\
-      const text = X.shardText(shard);\n\
-      if (X.shardChanged(held, shard))\n\
-        await saveFold(path, text, 'Update session search index (' + path + ')', sbase);\n\
-      written[m] = { shard, bytes: text.length };\n\
-    }\n\
+    const starts = startsOf(listing);\n\
+    for (const m of Object.keys(byMonth).sort())\n\
+      written[m] = await saveMonth({ X, month: m, c: byMonth[m], starts, readFold, saveFold });\n\
     const stale = [...(listing.stateSizes || new Map()).keys()]\n\
       .map(p => (p.match(/^state\\/sessions-index\\/(\\d{4}-\\d{2})\\.json$/) || [])[1]).filter(m => m && !written[m]);\n\
     await writeReach({ X, listing, written, readFold, saveFold, readChats, nowISO, rebuilt: true, onFailure, warn });\n\
@@ -182785,9 +179529,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -182801,7 +179543,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -182829,56 +179572,67 @@ ${body.outerHTML}\n\
   const ROW = 'flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10';\n\
 \n\
   const unpinned = (v) => v.pin === 'head' || v.pin === 'main';\n\
+  const pinOf = (v) => (v.failed ? 'unread' : unpinned(v) ? 'now' : v.pin);\n\
   const tail = (p) => p.split('/').slice(-2).join('/');\n\
   const iconOf = (v) => (v.kind === 'page' ? 'ph-browser' : 'ph-file-text');\n\
 \n\
- \n\
-  const CONF = new Map();\n\
-  function conf(g, slug) {\n\
-    if (!CONF.has(slug)) CONF.set(slug, g.get('.web-tools.json').then((r) => JSON.parse(r.text)).catch(() => null));\n\
-    return CONF.get(slug);\n\
-  }\n\
-  async function readRef(m, v) {\n\
-    const slug = m.owner + '/' + v.repo;\n\
-    const g = new window.GH({ token: window.TOKEN, repo: slug, ref: v.branch || 'main' });\n\
-    const q = 'commits?per_page=1&path=' + encodeURIComponent(v.path) + (m.turn.to ? '&until=' + encodeURIComponent(m.turn.to) : '');\n\
-    const ref = v.branch || 'main';\n\
-    const c = (await g.req(q + '&sha=' + encodeURIComponent(ref)).catch(() => null))?.[0];\n\
-    const when = c?.commit?.committer?.date || '';\n\
-    if (c && when >= m.turn.from.slice(0, 19)) { v.ref = c.sha; v.pin = c.sha.slice(0, 7); }\n\
-    else {\n\
- \n\
- \n\
-      const has = (r) => g.req('contents/' + v.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(r))\n\
-        .then(() => true, (e) => (e?.status === 404 ? false : null));\n\
-      let at = ref, there = await has(ref);\n\
-      if (there === false && ref !== 'main' && await has('main')) { at = 'main'; there = true; }\n\
-      v.ref = at; v.pin = at === 'main' ? 'main' : 'head'; v.missing = there === false;\n\
-    }\n\
-    const c2 = await conf(g, slug);\n\
-    v.url = v.kind === 'page'\n\
-      ? ((window.GuideRender?.pageTargets?.(slug, v.ref, [v.path], c2?.showing) || [])[0]?.url || '')\n\
-      : SITE + 'pages/data-view.html?src=' + slug + '@' + v.ref + ':' + v.path;\n\
-  }\n\
- \n\
-  const resolve = (m, v) => v.reading || (v.reading = readRef(m, v).catch(() => { v.ref = v.branch || 'main'; v.pin = 'head'; }));\n\
+  const job = (what, run) => (window.__job ? window.__job('Turn: ' + what, { cause: 'tap' }, run) : run());\n\
+  const WHERE = 'the files of a turn';\n\
 \n\
  \n\
-  let SENT = null;\n\
+ \n\
+  const CONF = new Map();\n\
+  const conf = (g, slug, ref) => window.GH.once(CONF, slug + '@' + ref, async () => {\n\
+    const r = await window.GH.found(new window.GH({ token: g.token, repo: slug, ref }).get('.web-tools.json'));\n\
+    return r && JSON.parse(r.text);\n\
+  });\n\
+  async function readRef(m, v) {\n\
+    v.failed = '';\n\
+    const slug = m.owner + '/' + v.repo, ref = v.branch || 'main';\n\
+    const g = new window.GH({ token: window.TOKEN, repo: slug, ref });\n\
+    const found = (path) => window.GH.found(g.req(path));\n\
+ \n\
+    const c = (await found('commits?per_page=1&path=' + encodeURIComponent(v.path)\n\
+      + (m.turn.to ? '&until=' + encodeURIComponent(m.turn.to) : '') + '&sha=' + encodeURIComponent(ref)))?.[0];\n\
+    let at = c?.sha, pin = String(at).slice(0, 7), missing = false;\n\
+    if (!c || (c.commit?.committer?.date || '') < m.turn.from.slice(0, 19)) {\n\
+\n\
+\n\
+\n\
+      const folder = v.path.slice(0, v.path.lastIndexOf('/') + 1).replace(/\\/$/, '');\n\
+      const has = async (r) => !!(await found('git/trees/' + encodeURIComponent(r + (folder ? ':' + folder : ''))))\n\
+        ?.tree?.some((x) => x.path === v.name);\n\
+      at = ref;\n\
+      if (!await has(ref)) { missing = ref === 'main' || !await has('main'); if (!missing) at = 'main'; }\n\
+      pin = at === 'main' ? 'main' : 'head';\n\
+    }\n\
+    const url = missing ? '' : v.kind === 'page'\n\
+      ? ((window.GuideRender?.pageTargets?.(slug, at, [v.path], (await conf(g, slug, at))?.showing) || [])[0]?.url || '')\n\
+      : SITE + 'pages/data-view.html?src=' + slug + '@' + at + ':' + v.path;\n\
+    Object.assign(v, { ref: at, pin, missing, url });\n\
+  }\n\
+\n\
+\n\
+  const resolve = (m, v) => (v.reading ||= job('a file’s commit', () => readRef(m, v)).catch((e) => {\n\
+    window.__note?.(e, { where: WHERE, why: v.path + ' is not shown' });\n\
+    v.failed = window.GH.why(e); v.reading = null;\n\
+  }));\n\
+\n\
+ \n\
+  const SENT = new Map();\n\
   async function registry() {\n\
     if (!window.TOKEN) throw new Error('no GitHub token is saved in this browser');\n\
-    if (!window.GH.toBase64) await window.gh.load('gh-store.js');\n\
     if (!window.Notes) await window.gh.load('kits/notes.js');\n\
     return new window.GH({ token: window.TOKEN, repo: STORE, ref: 'main' });\n\
   }\n\
-  const loadSent = () => SENT || (SENT = registry().then((g) => window.Notes.load(g)).catch(() => []));\n\
+  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => window.Notes.load(await registry())));\n\
 \n\
   function model({ record, path, n, store }) {\n\
     const turn = window.TurnViews.of(record, n);\n\
     if (!turn) return null;\n\
     const short = String(record.short || '') || (String(path).match(/-([0-9a-f]{8,16})\\.json$/) || [])[1] || '';\n\
     const m = { record, path, store: store || STORE, owner: (store || STORE).split('/')[0], turn, short,\n\
-                views: turn.files.map((f) => ({ ...f, name: f.path.split('/').pop(), ref: '', pin: '', url: '', missing: false })) };\n\
+                views: turn.files.map((f) => ({ ...f, name: f.path.split('/').pop(), ref: '', pin: '', url: '', missing: false, failed: '' })) };\n\
     m.key = 'turn-notes:' + short + ':' + turn.n;\n\
     m.aboutOf = (v) => m.owner + '/' + v.repo + (v.branch ? '@' + v.branch : '') + ':' + v.path;\n\
     m.where = (v) => 'Written on turn ' + m.turn.n + ' of session ' + m.short + ' (' + m.store + ':' + m.path + ')'\n\
@@ -182891,11 +179645,22 @@ ${body.outerHTML}\n\
     + ' data-title-tip=\"' + esc(tip) + '\" aria-label=\"' + esc(tip) + '\"><i class=\"ph ' + icon + ' text-base\"></i></a>' : '';\n\
   const ghOf = (m, v) => window.RepoAddress.github.blob(m.owner + '/' + v.repo, v.ref || v.branch || 'main', v.path);\n\
 \n\
+ \n\
+  const othersHtml = (m) => '<div class=\"h-full overflow-y-auto px-3.5 py-3\" data-at=\"other-files\"><ul class=\"flex flex-col gap-1\">'\n\
+    + m.turn.other.map((x) => '<li class=\"flex min-w-0 items-center gap-2 text-base\"><i class=\"ph ph-file-code shrink-0 text-base-content/50\"></i>'\n\
+      + '<a class=\"link link-hover min-w-0 truncate\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
+      + esc(window.RepoAddress.github.blob(m.owner + '/' + x.repo, x.branch || 'main', x.path)) + '\">'\n\
+      + '<span class=\"text-base-content/50\">' + esc(x.path.slice(0, x.path.lastIndexOf('/') + 1)) + '</span>'\n\
+      + esc(x.path.split('/').pop()) + '</a></li>').join('') + '</ul></div>';\n\
+  const othersWord = (m) => (m.turn.other.length === 1 ? '1 other file' : m.turn.other.length + ' other files');\n\
+\n\
 \n\
   function frame(v, target) {\n\
     if (!v) return;\n\
-    if (v.missing) {\n\
-      target.innerHTML = '<div class=\"flex flex-col gap-1 px-4 py-6 text-base\" data-at=\"missing\"><span class=\"font-semibold\">Not at ' + esc(v.ref) + '</span>'\n\
+    const said = v.failed ? 'Not read: ' + v.failed : v.missing ? 'Not at ' + v.ref\n\
+      : v.ref && !v.url ? 'No address opens this page' : '';\n\
+    if (said) {\n\
+      target.innerHTML = '<div class=\"flex flex-col gap-1 px-4 py-6 text-base\" data-at=\"' + (v.failed ? 'unread' : 'missing') + '\"><span class=\"font-semibold\">' + esc(said) + '</span>'\n\
         + '<span class=\"font-mono text-sm text-base-content/60\">' + esc(v.repo + ':' + v.path) + '</span></div>';\n\
       return;\n\
     }\n\
@@ -182914,12 +179679,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
   function noteBar(m, el, current, changed) {\n\
-    let drafts = [], sent = [], typing = '', sending = false, status = '';\n\
-    try { drafts = JSON.parse(localStorage.getItem(m.key) || '[]'); } catch { drafts = []; }\n\
+    let drafts = [], sent = [], typing = '', sending = false, status = '', unread = '';\n\
+\n\
+ \n\
+    const kept = () => { try { return JSON.parse(localStorage.getItem(m.key)) || drafts; } catch { return drafts; } };\n\
     const addCls = () => 'btn btn-sm btn-square ' + (typing.trim() ? 'btn-success' : 'btn-ghost opacity-40');\n\
     function paint() {\n\
       const v = current();\n\
       if (!v) { el.replaceChildren(); return; }\n\
+      drafts = kept();\n\
       const mine = drafts.filter((d) => d.key === v.key);\n\
       const told = sent.filter((s) => s.about === m.aboutOf(v));\n\
       const had = document.activeElement === el.querySelector('[data-draft]');\n\
@@ -182936,13 +179704,14 @@ ${body.outerHTML}\n\
         + '<button type=\"button\" data-add class=\"' + addCls() + '\" aria-label=\"Add the note\"><i class=\"ph ph-check\"></i></button>'\n\
         + '<button type=\"button\" data-send class=\"btn btn-sm btn-primary min-w-20 tabular-nums\"' + (sending || !drafts.length ? ' disabled' : '') + '>'\n\
         + (sending ? '<span class=\"loading loading-spinner loading-xs\"></span>' : '') + (drafts.length ? 'Send ' + drafts.length : 'Send') + '</button></div>'\n\
-        + (status ? '<div class=\"text-xs text-base-content/70\" role=\"status\">' + esc(status) + '</div>' : '');\n\
+        + (status || unread ? '<div class=\"text-xs text-base-content/70\" role=\"status\">' + esc(status || unread) + '</div>' : '');\n\
       const f = el.querySelector('[data-draft]');\n\
       f.value = typing;\n\
       if (had) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }\n\
     }\n\
-    const keep = (said = '') => {\n\
+    const keep = (change, said = '') => {\n\
       status = said;\n\
+      drafts = change(kept());\n\
       try { localStorage.setItem(m.key, JSON.stringify(drafts)); }\n\
       catch { status ||= 'This browser would not keep the note; Send before leaving.'; }\n\
       changed?.(); paint();\n\
@@ -182950,15 +179719,14 @@ ${body.outerHTML}\n\
     function add() {\n\
       const text = typing.trim(), v = current();\n\
       if (!text || !v) { el.querySelector('[data-draft]')?.focus(); return; }\n\
-      drafts = [...drafts, { id: 'd' + Date.now().toString(36), key: v.key, text, at: new Date().toISOString() }];\n\
       typing = '';\n\
-      keep();\n\
+      keep((list) => [...list, { id: 'd' + Date.now().toString(36), key: v.key, text, at: new Date().toISOString() }]);\n\
       el.querySelector('[data-draft]')?.focus();\n\
     }\n\
     async function send() {\n\
       if (sending || !drafts.length) return;\n\
       sending = true; status = 'Sending…'; paint();\n\
-      let said;\n\
+      let said, gone = [];\n\
       try {\n\
         const reg = await registry();\n\
         const author = await window.Notes.author(reg);\n\
@@ -182970,14 +179738,14 @@ ${body.outerHTML}\n\
         const all = await window.Notes.append(reg, notes);\n\
         const ids = new Set(notes.map((n) => n.id));\n\
         sent = [...sent, ...all.filter((n) => ids.has(n.id))];\n\
-        drafts = drafts.filter((d) => !out.some((x) => x.id === d.id));\n\
+        gone = out.map((d) => d.id);\n\
         said = 'Sent ' + out.length + ' note' + (out.length === 1 ? '' : 's') + '.';\n\
-        SENT = Promise.resolve(all);\n\
+        window.GH.once(SENT, 'notes', async () => all, { fresh: true });\n\
       } catch (e) {\n\
         said = 'Not sent: ' + (e?.message || String(e));\n\
       }\n\
       sending = false;\n\
-      keep(said);\n\
+      keep((list) => list.filter((d) => !gone.includes(d.id)), said);\n\
     }\n\
     el.addEventListener('input', (e) => {\n\
       if (!e.target.matches('[data-draft]')) return;\n\
@@ -182993,7 +179761,7 @@ ${body.outerHTML}\n\
     });\n\
     el.addEventListener('click', (e) => {\n\
       const d = e.target.closest('[data-drop]');\n\
-      if (d) { drafts = drafts.filter((x) => x.id !== d.getAttribute('data-drop')); keep(); return; }\n\
+      if (d) { keep((list) => list.filter((x) => x.id !== d.getAttribute('data-drop'))); return; }\n\
       if (e.target.closest('[data-add]')) add();\n\
       else if (e.target.closest('[data-send]')) send();\n\
     });\n\
@@ -183005,7 +179773,14 @@ ${body.outerHTML}\n\
       async sent() {\n\
         if (read) return;\n\
         read = true;\n\
-        sent = (await loadSent()).filter((n) => String(n.text).includes('turn ' + m.turn.n + ' of session ' + m.short + ' '));\n\
+        try {\n\
+          sent = (await loadSent()).filter((n) => String(n.text).includes('turn ' + m.turn.n + ' of session ' + m.short + ' '));\n\
+          unread = '';\n\
+        } catch (e) {\n\
+          read = false;\n\
+          unread = 'Notes already sent are not shown: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'Notes already sent are not shown' });\n\
+        }\n\
         paint();\n\
       },\n\
     };\n\
@@ -183068,12 +179843,12 @@ ${body.outerHTML}\n\
       row.innerHTML = icon(0, 'ph-chat-text', 'Discussion', 0)\n\
         + '<span class=\"mx-1 h-5 w-px flex-none bg-base-300\"></span>'\n\
         + m.views.map((x, i) => icon(i + 1, iconOf(x), x.path, notes.drafts(x), stem(x))).join('')\n\
-        + (others ? icon(others, 'ph-files', m.turn.other.length === 1 ? '1 other file' : m.turn.other.length + ' other files', 0, '+' + m.turn.other.length) : '');\n\
+        + (others ? icon(others, 'ph-files', othersWord(m), 0, '+' + m.turn.other.length) : '');\n\
       const f = v();\n\
 \n\
 \n\
       name.innerHTML = f ? '<span class=\"mr-1 w-14 flex-none font-mono text-xs font-normal tabular-nums '\n\
-            + (unpinned(f) ? 'text-warning\">now' : 'text-base-content/60\">' + esc(f.pin || '\\u2026')) + '</span>'\n\
+            + (f.failed || unpinned(f) ? 'text-warning' : 'text-base-content/60') + '\">' + esc(pinOf(f) || '\\u2026') + '</span>'\n\
           + '<span class=\"min-w-0 flex-1 truncate text-sm font-semibold\">' + esc(tail(f.path)) + '</span>'\n\
           + link(ghOf(m, f), 'ph-github-logo', 'On GitHub')\n\
           + (f.url ? link(f.url, 'ph-arrow-square-out', 'Open in a new tab')\n\
@@ -183081,21 +179856,12 @@ ${body.outerHTML}\n\
           + '<a href=\"' + esc(expandTo(j - 1)) + '\" data-turn-expand class=\"btn btn-xs btn-ghost gap-1 font-normal hover:text-primary\" aria-label=\"Open this turn full screen at this file\">'\n\
           + '<i class=\"ph ph-arrows-out\"></i>Full</a>' : '';\n\
     }\n\
- \n\
-    function paintOthers() {\n\
-      pane.innerHTML = '<div class=\"h-full overflow-y-auto px-3.5 py-3\" data-at=\"other-files\"><ul class=\"flex flex-col gap-1\">'\n\
-        + m.turn.other.map((x) => '<li class=\"flex min-w-0 items-center gap-2 text-base\"><i class=\"ph ph-file-code shrink-0 text-base-content/50\"></i>'\n\
-          + '<a class=\"link link-hover min-w-0 truncate\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
-          + esc(window.RepoAddress.github.blob(m.owner + '/' + x.repo, x.branch || 'main', x.path)) + '\">'\n\
-          + '<span class=\"text-base-content/50\">' + esc(x.path.includes('/') ? x.path.slice(0, x.path.lastIndexOf('/') + 1) : '') + '</span>'\n\
-          + esc(x.path.split('/').pop()) + '</a></li>').join('') + '</ul></div>';\n\
-    }\n\
     function show() {\n\
       const f = v(), list = others && j === others;\n\
       talk.classList.toggle('hidden', !!f || list);\n\
       close.classList.toggle('!hidden', !!f || list);\n\
       pane.classList.toggle('hidden', !f && !list);\n\
-      if (list) { foot.classList.add('hidden'); paintRow(); paintOthers(); return; }\n\
+      if (list) { foot.classList.add('hidden'); paintRow(); pane.innerHTML = othersHtml(m); return; }\n\
       foot.classList.toggle('hidden', !f);\n\
       paintRow();\n\
       if (!f) return;\n\
@@ -183109,7 +179875,7 @@ ${body.outerHTML}\n\
       const b = e.target.closest('[data-item]');\n\
       if (!b) return;\n\
       const k = +b.getAttribute('data-item');\n\
-      if (k === j) return;\n\
+      if (k === j && !v()?.failed) return;\n\
       j = k; show(); o.onPick?.(j);\n\
     });\n\
     show();\n\
@@ -183123,7 +179889,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
     const D = o.discussion ? { key: '§discussion', disc: true, name: 'Discussion', path: 'Discussion' } : null;\n\
-    const items = D ? [D, ...m.views] : m.views;\n\
+    const O = m.turn.other.length ? { key: '§others', others: true, name: othersWord(m), path: othersWord(m) } : null;\n\
+    const items = [D, ...m.views, O].filter(Boolean);\n\
+    const plain = (v) => !!(v?.disc || v?.others), iconIn = (v) => (v.disc ? 'ph-chat-text' : v.others ? 'ph-files' : iconOf(v));\n\
     if (!items.length) return null;\n\
     let at = Math.max(0, Math.min(items.length - 1, o.start || 0)), swiper = null, gone = false;\n\
 \n\
@@ -183145,9 +179913,9 @@ ${body.outerHTML}\n\
     el.append(box);\n\
 \n\
     const rows = () => items.map((v, i) => {\n\
-      if (v.disc) {\n\
+      if (plain(v)) {\n\
         return '<div data-view=\"' + esc(v.key) + '\" role=\"option\" tabindex=\"-1\" aria-selected=\"' + (i === at) + '\" class=\"' + ROW + '\">'\n\
-          + '<i class=\"ph ph-chat-text shrink-0 text-base text-base-content/50\"></i><span class=\"min-w-0 flex-1 truncate text-sm\">Discussion</span></div>';\n\
+          + '<i class=\"ph ' + iconIn(v) + ' shrink-0 text-base text-base-content/50\"></i><span class=\"min-w-0 flex-1 truncate text-sm\">' + esc(v.name) + '</span></div>';\n\
       }\n\
       const n = notes.drafts(v);\n\
       const dir = v.path.includes('/') ? v.path.slice(0, v.path.lastIndexOf('/') + 1) : '';\n\
@@ -183155,17 +179923,17 @@ ${body.outerHTML}\n\
         + '<i class=\"ph ' + iconOf(v) + ' shrink-0 text-base text-base-content/50\"></i>'\n\
         + '<span class=\"min-w-0 flex-1 truncate text-sm\"><span class=\"text-base-content/50\">' + esc(dir) + '</span>' + esc(v.name) + '</span>'\n\
         + (n ? '<span class=\"badge badge-info badge-sm shrink-0 gap-1\"><i class=\"ph ph-chat-circle-text\"></i>' + n + '</span>' : '')\n\
-        + (unpinned(v) ? '<span class=\"shrink-0 font-mono text-xs text-warning\">now</span>' : '')\n\
+        + (v.failed || unpinned(v) ? '<span class=\"shrink-0 font-mono text-xs text-warning\">' + pinOf(v) + '</span>' : '')\n\
         + '</div>';\n\
     }).join('');\n\
     const repaint = () => { list.innerHTML = rows(); swiper?.mount(); window.linkedSwiper?.mark(list, 'view', items[at]?.key); };\n\
 \n\
-    const notes = noteBar(m, bar, () => (items[at]?.disc ? null : items[at]), repaint);\n\
+    const notes = noteBar(m, bar, () => (plain(items[at]) ? null : items[at]), repaint);\n\
     function head(i, n, tight) {\n\
       const v = items[i];\n\
       if (!v) return '';\n\
-      if (v.disc) return window.linkedSwiper.head({ title: 'Discussion' }, i, n, 'card', { deck: true, tight });\n\
-      return window.linkedSwiper.head({ code: unpinned(v) ? 'now' : v.pin, title: tail(v.path) }, i, n, 'card', { deck: true, tight })\n\
+      if (plain(v)) return window.linkedSwiper.head({ title: v.name }, i, n, 'card', { deck: true, tight });\n\
+      return window.linkedSwiper.head({ code: pinOf(v), title: tail(v.path) }, i, n, 'card', { deck: true, tight })\n\
         + link(ghOf(m, v), 'ph-github-logo', 'On GitHub') + link(v.url, 'ph-arrow-square-out', 'Open in a new tab');\n\
     }\n\
     function body(v, target) {\n\
@@ -183178,6 +179946,7 @@ ${body.outerHTML}\n\
         o.discussion(s);\n\
         return;\n\
       }\n\
+      if (v.others) { target.innerHTML = othersHtml(m); return; }\n\
       frame(v, target);\n\
     }\n\
     function deck() {\n\
@@ -183185,13 +179954,14 @@ ${body.outerHTML}\n\
       let h = null;\n\
       h = window.swipeDeck.open({\n\
         count: items.length, start: at, innerClass: 'h-full w-full min-w-0',\n\
-        index: (i) => (items[i].disc ? { title: 'Discussion', icon: 'ph-chat-text' }\n\
-          : { title: tail(items[i].path), subtitle: items[i].pin, icon: iconOf(items[i]) }),\n\
+        index: (i) => (plain(items[i]) ? { title: items[i].name, icon: iconIn(items[i]) }\n\
+          : { title: tail(items[i].path), subtitle: pinOf(items[i]), icon: iconOf(items[i]) }),\n\
         icon: 'ph-cards-three', title: items[at].name, subtitle: 'turn ' + m.turn.n + ' · ' + m.short,\n\
         onSlide: (i) => { h?.setTitle?.(items[i].name); at = i; swiper?.show(items[i].key); notes.paint(); o.onPick?.(i); },\n\
         render: (i, slide) => body(items[i], slide),\n\
       });\n\
     }\n\
+    const read = (v) => resolve(m, v).then(() => { if (!gone) repaint(); });\n\
     list.innerHTML = rows();\n\
     swiper = window.linkedSwiper.attach({\n\
       root, list, card: cardEl, key: 'view', noun: 'card', listMax: 'max-h-[22vh]',\n\
@@ -183200,12 +179970,12 @@ ${body.outerHTML}\n\
       head: ({ i, n, tight }) => head(i, n, tight),\n\
       body: (id, target) => body(items.find((v) => v.key === id), target),\n\
       innerClass: 'h-full w-full', slidePad: 'p-0',\n\
-      onPick: (id) => { const i = items.findIndex((v) => v.key === id); if (i >= 0 && i !== at) { at = i; notes.paint(); o.onPick?.(i); } },\n\
+      onPick: (id) => { const i = items.findIndex((v) => v.key === id); if (i >= 0 && i !== at) { at = i; notes.paint(); o.onPick?.(i); if (items[i].failed) read(items[i]); } },\n\
       deck,\n\
     });\n\
     notes.paint();\n\
 \n\
-    Promise.all(m.views.map((v) => resolve(m, v).then(() => { if (!gone) repaint(); }))).then(() => { if (!gone) notes.sent(); });\n\
+    Promise.all(m.views.map(read)).then(() => { if (!gone) notes.sent(); });\n\
 \n\
     return { count: items.length, turn: m.turn, destroy() { gone = true; swiper?.destroy?.(); el.replaceChildren(); } };\n\
   }\n\
@@ -183238,7 +180008,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -183293,14 +180062,19 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
+\n\
  \n\
-  const CARDS = new WeakMap();\n\
-  function cards(record) {\n\
-    const sr = window.sessionRender;\n\
-    if (!sr || !record || typeof record !== 'object') return [];\n\
-    if (!CARDS.has(record)) CARDS.set(record, sr.groups(sr.turns(record)).filter((c) => firstAt(c)));\n\
-    return CARDS.get(record);\n\
-  }\n\
+\n\
+  const once = (build) => {\n\
+    const kept = new WeakMap();\n\
+    return (record) => {\n\
+      if (!record || typeof record !== 'object') return [];\n\
+      if (!kept.has(record)) kept.set(record, build(record));\n\
+      return kept.get(record);\n\
+    };\n\
+  };\n\
+  const cardsOf = once((record) => window.sessionRender.groups(window.sessionRender.turns(record)).filter((c) => firstAt(c)));\n\
+  const cards = (record) => (window.sessionRender ? cardsOf(record) : []);\n\
 \n\
  \n\
 \n\
@@ -183308,14 +180082,14 @@ ${body.outerHTML}\n\
 \n\
 \n\
   const isSend = (c) => window.sessionRender.isSend(c);\n\
-  function peers(record) {\n\
+  const peers = once((record) => {\n\
     const out = [];\n\
     for (const x of record?.relayed || []) {\n\
       if (!/Claude session/i.test(String(x?.origin || '')) || !x.at) continue;\n\
       out.push({ role: 'peer', dir: 'in', at: x.at, ts: window.sessionRender.clockOf(x.at), md: String(x.text || ''), peer: String(x.from_session || '') });\n\
     }\n\
     return out;\n\
-  }\n\
+  });\n\
   function spawnOf(t) {\n\
     if (!t || !t.origin || /^\\s*</.test(t.md || '')) return null;\n\
     const md = String(t.md || '');\n\
@@ -183327,8 +180101,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const ctxOf = (u) => (u ? (+u.input_tokens || 0) + (+u.cache_read_input_tokens || 0) + (+u.cache_creation_input_tokens || 0) : 0);\n\
+  const measured = once((record) => (record.responses || []).filter((r) => r?.at && r.usage));\n\
+  const sends = once((record) => (record.calls || []).filter((c) => c?.at && isSend(c)));\n\
   function usage(record, from, to) {\n\
-    const rs = (record?.responses || []).filter((r) => r?.at && r.at >= from && (!to || r.at < to) && r.usage);\n\
+    const rs = measured(record).filter((r) => r.at >= from && (!to || r.at < to));\n\
     if (!rs.length) return null;\n\
     const start = ctxOf(rs[0].usage), end = ctxOf(rs[rs.length - 1].usage);\n\
     const out = rs.reduce((s, r) => s + (+r.usage.output_tokens || 0), 0);\n\
@@ -183395,7 +180171,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
 \n\
-  function changes(record) {\n\
+  const changes = once((record) => {\n\
     const out = [];\n\
     const take = (c, agent) => {\n\
       if (!c || !c.at) return;\n\
@@ -183415,7 +180191,7 @@ ${body.outerHTML}\n\
     for (const c of record?.calls || []) take(c, '');\n\
     for (const a of record?.agents || []) for (const c of a?.calls || []) take(c, a.id || 'agent');\n\
     return out;\n\
-  }\n\
+  });\n\
 \n\
   function of(record, n) {\n\
     const list = cards(record);\n\
@@ -183430,7 +180206,6 @@ ${body.outerHTML}\n\
     const launch = card.find((t) => t.launch) || null;\n\
     const ask = card.find((t) => t.role === 'user') || launch;\n\
     const replies = card.filter((t) => t.role === 'assistant' && t.md);\n\
-    const reply = replies.length ? replies[replies.length - 1] : null;\n\
     const cs = window.ClosingState;\n\
     let closing = null;\n\
     for (let i = replies.length - 1; i >= 0 && !closing; i--) {\n\
@@ -183441,12 +180216,10 @@ ${body.outerHTML}\n\
     const names = repoNames(record);\n\
     const inside = (at) => at >= from && (!to || at < to);\n\
     const byKey = new Map();\n\
-    const skipped = { git: 0, outside: 0, other: 0 };\n\
     for (const ch of changes(record)) {\n\
       if (!inside(ch.at)) continue;\n\
       const { repo, path } = split(ch.path, names);\n\
-      if (!repo || NOISE.test(path)) { skipped.outside++; continue; }\n\
-      if (ch.git) { skipped.git++; continue; }\n\
+      if (!repo || NOISE.test(path) || ch.git) continue;\n\
       const key = repo + ':' + path;\n\
       let f = byKey.get(key);\n\
       if (!f) {\n\
@@ -183463,18 +180236,16 @@ ${body.outerHTML}\n\
     const all = [...byKey.values()];\n\
     for (const f of all) f.kind = kindOf(f.path, f.tool);\n\
     const shown = all.filter((f) => f.kind);\n\
-    skipped.other = all.length - shown.length;\n\
     const rank = { page: 0, doc: 1 };\n\
     shown.sort((a, b) => rank[a.kind] - rank[b.kind] || String(b.last).localeCompare(String(a.last)));\n\
     return {\n\
       n: k + 1, total, from, to,\n\
-      ask: ask ? ask.md : '', origin: ask?.origin || '',\n\
-      reply: reply ? reply.md : '', closing,\n\
-      files: shown, other: all.filter((f) => !f.kind), skipped,\n\
+      ask: ask ? ask.md : '', closing,\n\
+      files: shown, other: all.filter((f) => !f.kind),\n\
       usage: usage(record, from, to),\n\
       compactions: card.filter((t) => t.role === 'compaction').length,\n\
       peers: peers(record).filter((p) => inside(p.at)).length\n\
-        + (record?.calls || []).filter((c) => isSend(c) && c.at && inside(c.at)).length,\n\
+        + sends(record).filter((c) => inside(c.at)).length,\n\
       spawn: k === 0 ? (launch ? { peer: launch.session || '', short: launch.short || '' } : spawnOf(ask)) : null,\n\
     };\n\
   }\n\

@@ -49,6 +49,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/branch-status.js',
   'lib/kits/swipe-deck.js',
+  'lib/kits/panel-tip.js',
   'lib/kits/subject-channel.js',
   'lib/kits/surface.js',
   'lib/alpineComponents/estate.js',
@@ -228,6 +229,23 @@ test('a branch line opens the branch panel-tip, which draws the whole tile', asy
   await Alpine.nextTick();
 });
 
+test('a panel-tip kit that does not load opens nothing, and the next tap asks again', async () => {
+  const kit = window.PanelTip, load = window.gh.load, row = { repo: 'me/tools', name: 'feat/a', sessions: [] };
+  const el = doc.body.appendChild(doc.createElement('button'));
+  const notes = []; window.__note = (e, about) => notes.push(e.message + ' | ' + about.why);
+  try {
+    delete window.PanelTip;
+    window.gh.load = async () => { throw new Error('kits/panel-tip.js did not load'); };
+    await data.toggleBranchTip(row, [], el);
+    assert.equal(data.branchTip, null, 'a pinned panel with no place on screen would hold every hover shut');
+    assert.deepEqual(notes, ['kits/panel-tip.js did not load | No panel opens on this view']);
+    window.gh.load = async () => { window.PanelTip = kit; };
+    await data.toggleBranchTip(row, [], el);
+    assert.equal(data.branchTip?.pinned, true);
+    data.closeBranchTip();
+  } finally { window.PanelTip = kit; window.gh.load = load; delete window.__note; el.remove(); }
+});
+
 test('a branch line\'s state mark goes to the PR guide on a click, and peeks on a tap', async () => {
   seed();
   shell.view = 'sessions';
@@ -376,6 +394,29 @@ test('the arrows are left alone when the deck is not docked, or the key belongs 
     h.deck.go = go;
     await shut();
   }
+});
+
+test('Escape closes the strip on screen, after whatever is open over it', () => {
+  const closed = [], real = data.closeStrip, view = shell.view;
+  data.closeStrip = (kind) => closed.push(kind);
+  const esc = () => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  try {
+    data.sessionStrip = true;
+    shell.view = 'branches';
+    esc();
+    assert.deepEqual(closed, [], 'not one left open on a hidden view');
+    shell.view = 'sessions';
+    data.timeMenu = true;
+    esc();
+    assert.deepEqual(closed, [], 'the time menu first');
+    data.timeMenu = false;
+    data.branchTip = { pinned: true };
+    esc();
+    assert.deepEqual(closed, [], 'then a pinned tip');
+    data.branchTip = null;
+    esc();
+    assert.deepEqual(closed, ['sessions']);
+  } finally { data.closeStrip = real; data.sessionStrip = false; data.timeMenu = false; data.branchTip = null; shell.view = view; }
 });
 
 test('nothing reported a console error along the way', () => {

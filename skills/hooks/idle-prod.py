@@ -221,115 +221,38 @@ READ = re.compile("^[ \\t]*\u23f1\ufe0f? (?:idle-prod|check-in) ([\\w:-]+)\\.", 
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
 OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
 
-MESSAGE = ("\u23f1 idle-prod {id}. The idle-prod hook says what to do with this when it is read; "
-           "if no such instruction follows, end the turn with no text.")
-ARM = ("No idle prod is pending for this session. Before this reply ends, call the send_later "
-       "tool with delay_minutes {delay} and exactly this message: \u00ab{msg}\u00bb. Do it once; the "
-       "idle-prod hook tracks it from here. If the session has no send_later tool, ignore this.")
-MOVE = ("An idle prod is pending for this session, as trigger {trigger}. Move it to {delay} minutes "
-        "from now: call the update_trigger tool with trigger_id {trigger} and run_once_at {at}, "
-        "sent in the same response as this turn's first other tool call and not in a response "
-        "of its own. If the turn makes no tool call, skip it.")
-DUPLICATE = "This idle prod is a duplicate of one armed later. End the turn with no text."
-EARLY = ("This idle prod is early: the session's last response was {ago} ago. Call send_later "
-         "with delay_minutes {d} and exactly this message: \u00ab{msg}\u00bb. Then reply with exactly "
-         "this line, below any reply that other work in this turn calls for, with no caption and "
-         "no closing state: \u00abIdle prod fired while we were talking; moved to {at}.\u00bb")
-RECAP_TEXT = "\n".join((
-    "Action recap. The session has been idle for {n} minutes, so the owner has likely gone to another "
-    "session and will come back to this one cold. This turn is automatic: the owner has not written. Take no "
-    "other step of work in it.",
-    "1. Reply with these parts, in this order, each as short as it can be:",
-    "   - **You asked:** the owner's last prompt, quoted where it is short and restated in a sentence or two "
-    "where it is long.",
-    "   - **What happened:** what was done and found since that prompt, for a reader who saw none of it. Leave "
-    "out tool calls, and messages that changed nothing.",
-    "   - **Action items:** one bullet for each action done, under way or waiting on the owner. Open it with the "
-    "glyph of the closing state that fits, then a bold lead of one to three words that names the item's topic and "
-    "ends in a colon. Where the item waits on the owner, the rest of the bullet is the question. Link "
-    "each document the bullet names where it names it. Where pages bear on the question, close the bullet with a "
-    "walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of them. List first any item the owner called a hot "
-    "ticket, meaning one to carry through without further questions, with the choices made on it.",
-    "2. Before sending it, reread the session's last reply. Where that reply used a term, a name or a reference "
-    "that a reader coming back cold may not place, define it where the recap first uses it. Do not add subjects "
-    "the last reply did not raise.",
-    "3. {next}",
-    "4. Close with the caption and one closing state.",
-))
-RECAP_NEXT = ("Arm the next idle prod: call send_later with delay_minutes {delay} and exactly this message: "
-              "\u00ab{msg}\u00bb.")
-RECAP_LAST = "Arm no further idle prod: the context is small enough that a lapsed prompt cache costs little."
-CLOSE_STEP = ("1. If the session's work is closed (its last reply closed on \u26ab, \u26aa, \U0001f7e3 or "
-              "\U0001f534), close the session out now: unsubscribe from every pull request this session is "
-              "subscribed to, arm no further idle prod, and reply with one line saying so. Steps 2 to 4 "
-              "then do not apply.")
-WORK_STEP = ("2. Check this session's open work: the merge state and checks of each pull request it opened, "
-             "and whether the owner has decided any doc hold or user call it filed. Act on what changed: merge "
-             "the base into a conflicted pull request, fix a failing check, land a decided hold. Hand a fix that "
-             "needs more than one further step to a subagent and go on to step 3 without waiting for it. Leave any "
-             "choice that is the owner's. Where nothing changed, do nothing.")
-INQUIRY_STEP = ("2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
-                "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
-                "subagent. As a program's standing session, take the next step of one open inquiry whose Next: "
-                "names this session or its program: the first listed whose step does not wait on the owner, "
-                "by the inquiries skill, with a log entry that ends with Next:. `inquiry_check.py pending "
-                "{sid} --main` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
-                "is this session's to take now, do none.")
-FIRST = "\n".join((
-    "Idle prod, first of two. The session has been idle for {n} minutes and its prompt cache "
-    "lapses at 60. This turn is automatic: the owner has not written.",
-    "{close}",
-    "{work}",
-    "3. Arm the second idle prod: call send_later with delay_minutes {delay} and exactly this "
-    "message: \u00ab{msg}\u00bb.",
-    "4. Reply with exactly this line, with no caption and no closing state, and, where step 2 changed "
-    "something, one line above it that says what: \u00abQuiet idle prod at {at}: the cache is warm, and a "
-    "recap follows at {then} if the session stays idle.\u00bb",
-))
-STANDING_STEP = ("1. This is a program's standing session, which stays open between the owner's "
-                 "visits. Do not close it out; go on to step 2.")
-STANDING_TEXT = "\n".join((
-    "Idle prod {k} of this program's standing session. The session has been idle for {n} minutes "
-    "and its prompt cache lapses at 60. This turn is automatic: the owner has not written.",
-    STANDING_STEP,
-    "{work}",
-    "3. If step 2 took a step, arm the next idle prod: call send_later with delay_minutes {delay} and "
-    "exactly this message: \u00ab{msg}\u00bb, and reply with exactly this line, with no caption and no "
-    "closing state: \u00abIdle prod at {at}: took a step; the next one is at {then}.\u00bb",
-    "4. If it took none, arm no further idle prod and reply with exactly this line, with no caption "
-    "and no closing state: \u00abIdle prod at {at}: no step waits on this session; the next prompt "
-    "re-arms the idle prod.\u00bb",
-))
-HANDED = ("This session gave the owner the prompt that hands its standing role on, and no session is known to have "
-          "taken the role yet. Take no step of the role's work and arm no further idle prod. Reply with exactly this "
-          "line, with no caption and no closing state: \u00abThis session has retired; its hand-off prompt waits for the "
-          "owner to start the next one.\u00bb")
-RETIRED = "{wind} This idle prod is the last for this session: arm no further idle prod."
-REMINDER = ("\nOne more line, a reminder for the owner: this session has held the standing role {title} for "
-            "{days} days, past the {limit} after which a role is due to pass. Add this line after the reply "
-            "the steps above call for: \u00abThis session has held {title} for {days} days. Say "
-            "\u201cpass the baton\u201d here for the prompt that starts its successor.\u00bb")
-SECOND = "\n".join((
-    "Idle prod, second of two, and the last. The owner has not written since the first. This "
-    "turn is automatic.",
-    "1. Write a recap for a reader coming back cold: how the session started and where to pick up. "
-    "Give each decision that waits on the owner one bullet: a bold lead of one to three words that names its "
-    "topic and ends in a colon, then the question. Link each document the "
-    "bullet names where it names it. Close the bullet with a walkthrough \U0001f441\ufe0f\u200d\U0001f5e8\ufe0f of the pages that bear "
-    "on the question, even when that is one page; its intro says what the pages are.",
-    "2. Close the session out: write a pick-up point wherever one is missing, such as an open "
-    "pull request's guide; unsubscribe from every pull request this session is subscribed to; "
-    "and arm no further idle prod.",
-    "3. Close with the caption and one closing state, and say that this is the second and last "
-    "idle prod.",
-))
+# Every word the hook sends a session is a row of idle-prod-strings.csv, beside
+# this file, under a key; wording(key) returns it. A blank in braces is filled by
+# the code below. The file is read once, at import; where it cannot be read the
+# table is empty, and the KeyError the first lookup raises leaves the hook
+# silent, as any failure does. Under the tests a missing key fails the case and
+# names the key.
+STRINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "idle-prod-strings.csv")
+
+
+def read_strings(path):
+    """The rows of `path` as {key: text}, or {} where it cannot be read."""
+    import csv
+    try:
+        with open(path, encoding="utf-8", newline="") as fh:
+            return {row["key"]: row["text"] for row in csv.DictReader(fh)}
+    except (OSError, ValueError, KeyError, csv.Error):
+        return {}
+
+
+TEXT = read_strings(STRINGS)
+
+
+def wording(key):
+    """The registry's string under `key`."""
+    return TEXT[key]
 
 
 # ── The rules ───────────────────────────────────────────────────────────────
 
 def message(stamp):
     """The message a session sends itself, under the id `stamp`."""
-    return MESSAGE.format(id=stamp)
+    return wording("message").format(id=stamp)
 
 
 def owner(prompt):
@@ -380,7 +303,7 @@ def arming(prompt, remote, pending, context, fresh):
     is the id a message armed now would carry."""
     if not owner(prompt) or not remote or pending or not context:
         return None
-    return ARM.format(delay=RECAP, msg=message(fresh))
+    return wording("arm").format(delay=RECAP, msg=message(fresh))
 
 
 def moving(trigger, due, now):
@@ -390,16 +313,17 @@ def moving(trigger, due, now):
             or not isinstance(due, (int, float)) or now >= due):
         return None
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + RECAP * 60))
-    return MOVE.format(trigger=trigger, delay=RECAP, at=at)
+    return wording("move").format(trigger=trigger, delay=RECAP, at=at)
 
 
 def work_step(work=None, sid=""):
     """Step 2: the general step or, for a program's standing session, the open
     inquiries whose Next: names it, as `work` rows {id, next}."""
     if not work:
-        return WORK_STEP
-    rows = "\n".join(f"   - {row['id']}: {shorten(row['next'], 300)}" for row in work[:WORK_ROWS])
-    return INQUIRY_STEP.format(sid=sid or "<session>", rows=rows)
+        return wording("work_step")
+    rows = "\n".join("   " + wording("inquiry_row").format(id=row["id"], next=shorten(row["next"], 300))
+                     for row in work[:WORK_ROWS])
+    return wording("inquiry_step").format(sid=sid or wording("no_session"), rows=rows)
 
 
 def shorten(text, n):
@@ -422,12 +346,13 @@ def baton(environ, now):
         spec.loader.exec_module(ss)
         kind, row, entry = ss.role(ss.declared(environ, ROLE_WAIT), environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
         if kind == "past":
-            return RETIRED.format(wind=ss.wind_down(row, entry)), None
+            return wording("retired").format(wind=ss.wind_down(row, entry)), None
         if ss.title_check(environ, environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")).get("prompt"):
-            return HANDED, None
+            return wording("handed"), None
         since = epoch(row["since"]) if kind == "holder" else None
         if since is not None and now - since > PASS_DAYS * 86400:
-            return None, REMINDER.format(title=ss.title(row), days=int((now - since) // 86400), limit=PASS_DAYS)
+            return None, "\n" + wording("reminder").format(title=ss.title(row), days=int((now - since) // 86400),
+                                                           limit=PASS_DAYS)
     except Exception:
         pass
     return None, None
@@ -447,18 +372,19 @@ def decide(read, latest, minutes, ran, fresh, now, work=None, sid="", standing=F
     says the action recap has run since the owner last typed, and `context` is
     the session's context in tokens."""
     if latest and read < latest:
-        return "duplicate", DUPLICATE
+        return "duplicate", wording("duplicate")
     minutes = max(0, minutes)
     awaited = not recapped and not ran  # the action recap is still to come
     if minutes < (RECAP_DUE if awaited else DUE):
-        ago = "1 minute" if minutes == 1 else f"{minutes} minutes"
+        ago = wording("early_ago_one") if minutes == 1 else wording("early_ago_many").format(n=minutes)
         d = max(1, (RECAP if awaited else DELAY) - minutes)
-        return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
+        return "early", wording("early").format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
     if retired:
         return "retired", retired
     if awaited and minutes < DUE:
-        then = RECAP_NEXT.format(delay=DELAY, msg=message(fresh)) if (context or 0) >= FLOOR else RECAP_LAST
-        return "recap", RECAP_TEXT.format(n=minutes, next=then)
+        then = (wording("recap_next").format(delay=DELAY, msg=message(fresh)) if (context or 0) >= FLOOR
+                else wording("recap_last"))
+        return "recap", wording("recap").format(n=minutes, next=then)
     kind, text = due(minutes, ran, fresh, now, work, sid, standing)
     return kind, text + (reminder or "")
 
@@ -467,14 +393,14 @@ def due(minutes, ran, fresh, now, work, sid, standing):
     """decide(), for an idle prod that is due in a session that holds its place."""
     work_text = work_step(work, sid)
     if standing:
-        return "standing", STANDING_TEXT.format(
-            k=ran + 1, n=minutes, delay=DELAY, msg=message(fresh), work=work_text,
+        return "standing", wording("standing").format(
+            k=ran + 1, n=minutes, delay=DELAY, msg=message(fresh), close=wording("standing_step"), work=work_text,
             at=owner_clock(now), then=owner_clock(now + DELAY * 60))
     if not ran:
-        return "first", FIRST.format(n=minutes, delay=DELAY, msg=message(fresh), close=CLOSE_STEP,
+        return "first", wording("first").format(n=minutes, delay=DELAY, msg=message(fresh), close=wording("close_step"),
                                      work=work_text, at=owner_clock(now),
                                      then=owner_clock(now + DELAY * 60))
-    return "second", SECOND
+    return "second", wording("second")
 
 
 # ── The state ───────────────────────────────────────────────────────────────

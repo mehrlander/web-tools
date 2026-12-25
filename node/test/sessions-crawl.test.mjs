@@ -98,7 +98,7 @@ const recordPath = (r) => `sessions/${r.day.slice(0, 4)}/${r.day.slice(5, 7)}/${
 
 function store(records) {
   const blobs = new Map(), tree = [];
-  const unavailable = new Set();
+  const unavailable = new Set(), refused = new Set();
   let shaN = 0;
   const put = (r) => {
     const sha = 'b' + (++shaN);
@@ -129,7 +129,8 @@ function store(records) {
       reg, S, listing,
       readFold: async (p) => files[p] || null,
       saveFold: async (p, doc, message) => {
-        order.push('save'); writes.push(p);
+        order.push('save ' + p); writes.push(p);
+        if (refused.has(p)) throw Object.assign(new Error('503'), { status: 503 });
         // A shard is saved as its compact text; a later read parses it.
         files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) };
         return { content: { sha: files[p].sha } };
@@ -145,7 +146,7 @@ function store(records) {
     readFold: async (p) => files[p] || null,
     saveFold: async (p, doc) => { files[p] = { doc: JSON.parse(typeof doc === 'string' ? doc : JSON.stringify(doc)), sha: 'w' + (++w) }; return {}; },
   });
-  return { put, pass, reindex, files, tree, unavailable };
+  return { put, pass, reindex, files, tree, unavailable, refused, reg };
 }
 
 // ── The fold ───────────────────────────────────────────────────────────────
@@ -263,13 +264,68 @@ test('a pass over an unmoved store reads nothing and writes nothing', async () =
   assert.equal(r.sha, s.files[S.CACHE_PATH].sha, 'and the sha is main\'s copy, which it matches');
 });
 
-test('a capped pass says it was not complete, before anything is written', async () => {
+test('a capped pass says it was not complete, before the cache is written', async () => {
   const s = store(Array.from({ length: 30 }, (_, i) => record(i)));
   const r = await s.pass({ maxFetch: 10 });
   assert.equal(r.reads, 10);
   assert.equal(r.deferred, 20);
   assert.equal(r.complete, false);
-  assert.equal(r.order[0], 'built:false', 'onBuilt comes first, so a failed save cannot skip it');
+  assert.ok(r.order.indexOf('built:false') < r.order.indexOf('save ' + S.CACHE_PATH), 'so a failed save of it cannot skip onBuilt');
+});
+
+test('a month whose shard was not saved is read again, and the pass does not call itself complete', async () => {
+  const talk = (n) => record(n, { schema: 4, prompts: [{ at: record(n).started, text: 'marmalade ' + n }] });
+  const s = store([talk(1), talk(2)]), shard = X.shardPath('2026-07');
+  const failed = [], searched = () => Object.keys(X.readShard(s.files[shard]?.doc || null)).length;
+  s.refused.add(shard);
+  const one = await s.pass({ onFailure: ({ phase }) => failed.push(phase) });
+  assert.deepEqual(failed, ['search']);
+  assert.equal(one.complete, false);
+  assert.equal(one.committed, true, 'the cache still holds its rows');
+  assert.ok(one.order.includes('built:false'));
+  s.refused.clear();
+  const two = await s.pass();
+  assert.equal(two.reads, 2, 'read again, though no record moved');
+  assert.equal(searched(), 2);
+  assert.equal(two.complete, true);
+  assert.equal((await s.pass()).reads, 0, 'and then at rest');
+});
+
+test('titles seen in a record are read again when they could not be saved', async () => {
+  const s = store([record(1), record(2, { calls: [{ name: 'mcp__claude-code-remote__get_session', ok: true, at: record(2).ended,
+    body: JSON.stringify({ id: 'session_01T' + hex8(1), title: 'Pick the marmalade' }) }] })]);
+  s.refused.add(S.SEEN_PATH);
+  assert.equal((await s.pass()).complete, false);
+  s.refused.clear();
+  assert.equal((await s.pass()).reads, 1, 'the one that names a title');
+  assert.match(JSON.stringify(s.files[S.SEEN_PATH].doc), /Pick the marmalade/);
+});
+
+test('a record that cannot be read is reported with its path', async () => {
+  const s = store([record(1), record(2)]), failed = [];
+  s.unavailable.add('b2');
+  await s.pass({ onFailure: ({ phase, path }) => failed.push([phase, path]) });
+  assert.deepEqual(failed, [['records', recordPath(record(2))]]);
+});
+
+test('a file list GitHub cut short is read folder by folder, never taken as the whole', async () => {
+  const s = store([record(1), record(800)]);
+  const whole = s.tree.map((e) => ({ ...e }));
+  const dir = (path, sha) => ({ path, sha, type: 'tree' });
+  const cut = (at) => at === 'main' || at === 'sess';
+  const reg = { req: async (p) => {
+    const at = p.slice('git/trees/'.length).replace('?recursive=1', ''), all = p.endsWith('?recursive=1');
+    if (all && cut(at)) return { truncated: true, tree: whole.slice(0, 1) };
+    if (at === 'main') return { tree: [dir('inquiries', 'inq'), dir('sessions', 'sess'), dir('state', 'st')] };
+    if (at === 'sess') return { tree: [dir('2026', 'y')] };
+    if (at === 'y') return { tree: whole.map((e) => ({ ...e, path: e.path.slice('sessions/2026/'.length) })) };
+    if (at === 'st') return { tree: [{ path: 'files.json', type: 'blob', sha: 'f', size: 9 }] };
+    throw new Error('not asked for: ' + p);
+  } };
+  const listing = await C.listRecords(reg, S);
+  assert.deepEqual(listing.map((e) => e.path).sort(), whole.map((e) => e.path).sort());
+  assert.equal(listing.stateSizes.get('state/files.json'), 9);
+  await assert.rejects(C.listRecords({ req: async () => ({ truncated: true, tree: [] }) }, S), /cut the list of files short/);
 });
 
 test('a bounded caller checkpoints source-only progress and reaches a later semantic change', async () => {
@@ -601,7 +657,7 @@ test('the runner supports --git and --out for local git reads and disk writes', 
     assert.ok(!existsSync(reportPath), 'a failed derived write cannot certify completion');
     rmSync(blockedOutput, { recursive: true });
     const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath, '--max-fetch', '2'], { env, encoding: 'utf8' });
-    assert.match(res1, /Wrote: state\/sessions\.json/);
+    assert.match(res1, /Wrote: .*state\/sessions\.json/);
     assert.ok(existsSync(path.join(out1, 'state', 'sessions.json')));
     assert.ok(existsSync(path.join(out1, 'state', 'session-menu.json')));
     assert.ok(existsSync(path.join(out1, 'state', 'reply-prints.json')));
