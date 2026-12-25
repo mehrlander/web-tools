@@ -1,5 +1,5 @@
 path,dropped
-app/index.html,27
+app/index.html,23
 lib/alpineComponents/app-switch.js,2
 lib/alpineComponents/compactions.js,2
 lib/alpineComponents/config.js,1
@@ -11,7 +11,6 @@ lib/alpineComponents/file-review.js,2
 lib/alpineComponents/floor-finds.js,1
 lib/alpineComponents/floor-questions.js,1
 lib/alpineComponents/floor-standing.js,1
-lib/alpineComponents/floor-threads.js,1
 lib/alpineComponents/inquiries.js,6
 lib/alpineComponents/inquiry-brief.js,6
 lib/alpineComponents/lists-view.js,8
@@ -38,13 +37,13 @@ lib/alpineComponents/matter-brief.js,4
 lib/alpineComponents/mention.js,1
 lib/alpineComponents/powershell-outpost-view.js,2
 lib/alpineComponents/probe-record.js,2
-lib/alpineComponents/program.js,9
+lib/alpineComponents/program.js,8
 lib/alpineComponents/quick-find.js,3
 lib/alpineComponents/ref-picker.js,1
 lib/alpineComponents/ref-switch.js,3
 lib/alpineComponents/repo.js,2
 lib/alpineComponents/repos-view.js,3
-lib/alpineComponents/stage.js,6
+lib/alpineComponents/stage.js,3
 lib/alpineComponents/state-view.js,5
 lib/alpineComponents/tools.js,2
 lib/alpineComponents/user-call-form.js,7

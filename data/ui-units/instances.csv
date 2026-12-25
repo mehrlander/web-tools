@@ -44,7 +44,6 @@ web-tools:view/landing,document,document,,,,document is not a code with parts,no
 web-tools:view/lists,list,list,no kit draws this code,list 1; item 7,,,holds: 7 items shown,tabs,,,9d0aa82c30db
 web-tools:view/pages,card-grid,card-grid,no kit draws this code,list 1; item 38; body 38; actions 38; title 38; links 38; summary 38,,,holds: 38 items shown,count-chips;search,,,9a538b571eff
 web-tools:view/project/app,host,host,,,,host is not a code with parts,no promise checked for this code,tabs;subtabs (hidden),,,e6ddd80861f0
-web-tools:view/project/board,list,list,no kit draws this code,list 1; group 2; meta 46; item 19; title 19,,,holds: 19 items shown,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/project/docs,list-detail,list-detail,no kit draws this code,list 1; item 76; title 76; group 9; meta 9; detail 1,,,holds: the pick changed the detail; the selection moved to it,tabs;subtabs;search,,,e6ddd80861f0
 web-tools:view/project/files,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; item 91; detail 1,,,no promise checked for this code,tabs;subtabs;search (hidden),,,d39160c3725a
 web-tools:view/project/outpost,list-detail,list-detail,no kit draws this code,list 1; group 6; meta 9; item 5; title 5; actions 5; detail 1,,,holds: the pick changed the detail; the selection moved to it,tabs;count-chips;subtabs (hidden),,,e6ddd80861f0

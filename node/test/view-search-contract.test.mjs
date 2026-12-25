@@ -187,3 +187,12 @@ test('the views the inquiry named as undeclared declare their coded pattern', ()
   }
   assert.deepEqual(misses, [], misses.join('\n'));
 });
+
+// Where a tab's own box shows, its text is the page's content size, 16px, which
+// is also the least iOS leaves unzoomed when the box is tapped.
+test('every search box a Map tab draws is set at content size', () => {
+  const markup = mapSource() + read('lib/alpineComponents/connections-map.js');
+  const boxes = [...markup.matchAll(/(<label class="[^"]*\binput\b[^"]*"(?:(?!<\/label>)[\s\S])*?)?<input\b[^>]*data-find-input[^>]*/g)].map(m => m[0]);
+  assert.ok(boxes.length >= 15, `${boxes.length} found`);
+  for (const box of boxes) assert.match(box, /\btext-base\b/);
+});

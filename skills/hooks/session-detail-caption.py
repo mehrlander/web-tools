@@ -365,7 +365,7 @@ def changed(repos):
     for repo in repos:
         try:
             runs.append(subprocess.Popen(
-                ["git", "-C", repo, "diff", "origin/main...HEAD", "--name-only"],
+                ["git", "-C", repo, "diff", "origin/main...HEAD", "--name-only", "-z"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
         except OSError:
             runs.append(None)
@@ -376,7 +376,7 @@ def changed(repos):
             try:
                 out, _ = run.communicate(timeout=4)
                 if run.returncode == 0:
-                    found = out.decode("utf-8", "replace").splitlines()
+                    found = [p for p in out.decode("utf-8", "replace").split("\0") if p]
             except subprocess.TimeoutExpired:
                 run.kill()
         names.append(found)
@@ -717,7 +717,7 @@ def heard(store, short, state, now):
                              start_new_session=True)
         except OSError:
             pass
-    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/", "propositions/").decode("utf-8", "replace").split()
+    listed = git("ls-tree", "-z", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/", "propositions/").decode("utf-8", "replace").split("\0")
     mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
                   and not p.endswith(".answers.json")]
     # A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.
@@ -837,7 +837,7 @@ def landed(repos, cloud):
             runs.append((repo, subprocess.Popen(
                 ["git", "-C", repo, "log", "origin/main", f"--since={LANDED_SINCE}", "-F",
                  f"--grep=Claude-Session: https://claude.ai/code/session_{cloud}",
-                 "--diff-filter=AMR", "--name-only", "--format="],
+                 "--diff-filter=AMR", "--name-only", "-z", "--format="],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)))
         except OSError:
             pass
@@ -850,16 +850,16 @@ def landed(repos, cloud):
             continue
         if run.returncode != 0:
             continue
-        pages = sorted({p for p in out.decode("utf-8", "replace").splitlines()
+        pages = sorted({p for p in out.decode("utf-8", "replace").split("\0")
                         if p.endswith((".html", ".htm")) and p != "pages/index.html"})
         if not pages:
             continue
         try:
-            there = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", "origin/main", "--", *pages],
+            there = subprocess.run(["git", "-C", repo, "ls-tree", "-z", "--name-only", "origin/main", "--", *pages],
                                    capture_output=True, text=True, timeout=4)
         except (OSError, subprocess.SubprocessError):
             continue
-        found += [(repo, p) for p in there.stdout.splitlines() if p]
+        found += [(repo, p) for p in there.stdout.split("\0") if p]
     return found
 
 

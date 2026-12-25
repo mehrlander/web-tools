@@ -60,7 +60,7 @@ const { window } = makeWindow({
   html: '<!doctype html><html><body><div id="m"></div></body></html>',
 });
 
-for (const f of ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
+for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
 }
 
@@ -516,6 +516,12 @@ test('no merge base: the page reads the fallback the crawl would have lent it', 
     // so the one path classifies missing, which is the actionable half.
     assert.deepEqual([...d.lentMissing], ['feat/a.js'],
       'so the page lists the paths the base does not have, as the takeover does');
+    const box = el.querySelector('[data-swipe-placeholder]');
+    assert.notEqual(box.style.display, 'none');
+    assert.match(box.textContent, /no shared history with main, so no diff to show/);
+    assert.doesNotMatch(box.textContent, /no files changed/);
+    assert.equal(box.querySelector('a').textContent, 'feat/a.js');
+    assert.equal(box.querySelector('a').getAttribute('href'), 'https://github.com/me/tools/blob/feat/a/feat/a.js');
   } finally {
     FakeGH.prototype.compare = realCompare;
     FakeGH.prototype.req = realReq;

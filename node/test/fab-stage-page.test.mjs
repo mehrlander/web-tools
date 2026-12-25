@@ -18,7 +18,9 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 const Alpine = await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/drop-zone.js', 'lib/alpineComponents/stage.js',
 ]);
+const { StageIntake, StageLink } = window;
 if (!Alpine.store('browser')) Alpine.store('browser', { stage: [], gh: null });
 
 const keyOf = (it) => it.local ? 'local:' + it.id : it.repo + (it.ref ? '@' + it.ref : '') + ':' + it.path;
@@ -188,4 +190,30 @@ test('a note sits under the item it is about, as on the bench', async () => {
     Alpine.store('browser').stage = [];
     host.remove();
   }
+});
+
+test('the panel and the Stage view copy one set as the same block', async () => {
+  const clips = [];
+  Object.assign(window, { StageIntake, StageLink });
+  window.__app = { estateRepos: [], estateConfigs: {} };
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { clips.push(t); } } });
+  const { host, d } = await mount();
+  if (!Alpine.store('toast')) Alpine.store('toast', () => {});
+  const bench = doc.createElement('div');
+  bench.innerHTML = '<div x-data="stager()"></div>';
+  try {
+    Alpine.store('browser').stage = [NOTE, PIC, REF, { repo: 'a/b', ref: 'main', path: 'gone.md' }];
+    doc.body.appendChild(bench);
+    Alpine.initTree(bench);
+    const b = Alpine.$data(bench.firstElementChild);
+    const get = async (path) => { if (path === 'gone.md') throw new Error('404'); return { text: 'def f():\n    return 1' }; };
+    b.srcGh = d._stageGh = () => ({ get });
+    b._cache = {};
+    await b.ensureBundle();
+    await b.copyBundle();
+    await d.stageCopyAll();
+    assert.equal(clips.length, 2);
+    assert.equal(clips[0], clips[1]);
+    assert.match(clips[0], /\n    return 1/, 'with the file\'s own indentation');
+  } finally { bench.remove(); host.remove(); Alpine.store('browser').stage = []; delete window.__app; }
 });

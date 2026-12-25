@@ -10,12 +10,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { sourceAndRemote, githubOver } from './fake-github-repo.mjs';
 import { makeWindow, startAlpine, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
+const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
+let githubReq = noRepo;
 
 // A GH stand-in: srcGh builds `new base.constructor(...)`, so the methods must
 // live on the class. copyTo (refs), save/saveBytes (local bytes), get (reads).
@@ -54,13 +57,13 @@ class FakeGH {
     calls.push({ kind: 'createPull', repo: this.repo, ...opts });
     return { number: 42, url: 'https://github.com/' + this.repo + '/pull/42', html_url: 'https://github.com/' + this.repo + '/pull/42', alreadyExists: !!opts.alreadyExists };
   }
-  async getBlob(sha) {
-    calls.push({ kind: 'getBlob', sha });
-    return { content: btoa('test blob content'), sha };
-  }
+  // The Git Data API, over whatever repository the test in hand has set up.
+  async req(path, opts) { return githubReq(path, opts); }
   async save(path, value, msg) { calls.push({ kind: 'save', repo: this.repo, ref: this.ref, path, value, msg }); return { content: { sha: 'x' } }; }
   async saveBytes(path, bytes, msg) { calls.push({ kind: 'saveBytes', repo: this.repo, ref: this.ref, path, bytes, msg }); return { content: { sha: 'x' } }; }
 }
+
+const fakeCommitFiles = FakeGH.prototype.commitFiles;
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -109,6 +112,8 @@ const Alpine = await startAlpine(window, [
   // present up front, since there is no loader in this realm.
   'lib/kits/swipe-deck.js',
   'lib/kits/subject-channel.js',
+  // The real one-commit write, on window.GH's prototype for the tests that run it.
+  'lib/gh-transfer.js',
   'lib/alpineComponents/drop-zone.js',
   'lib/alpineComponents/path-picker.js',
   'lib/alpineComponents/viewer.js',
@@ -1950,6 +1955,7 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   store.config = null;
   window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   data.trees = {};
+  githubReq = async () => ({ tree: [{ type: 'blob', path: 'a.js' }] });
 
   // Joined, not deep-equal: the array is built in the jsdom realm, so its
   // prototype is not this one's and deepStrictEqual fails on identity.
@@ -1961,8 +1967,44 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   await data.loadAllTrees();
   assert.equal(data.addUnread().join(','), '');
 
+  githubReq = noRepo;
   data.addScope = null; data.trees = {}; data.addTab = 'recent';
   delete window.__app;
+});
+
+test('a repo whose tree could not be read says so, and is read again', async () => {
+  reset();
+  store.repo = 'me/open';
+  store.config = null;
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
+  data.trees = {}; data.addTab = 'browse';
+  const failing = (status, message) => async () => { throw Object.assign(new Error(message), { status }); };
+  try {
+    githubReq = failing(0, 'Load failed');
+    await data.enter('me/open', '', '');
+    assert.equal(data.addEmpty, '', 'not "This folder is empty."');
+    assert.equal(data.addErr, 'Could not read me/open: Load failed');
+    data.addTab = 'search'; data.addQ = 'alpha';
+    await data.loadAllTrees();
+    assert.equal(data.addEmpty, '', 'not "No matching files."');
+    assert.equal(data.addErr, 'Could not read me/open: Load failed\nCould not read me/fav: Load failed');
+
+    githubReq = async () => ({ tree: [{ type: 'blob', path: 'lib/alpha.js' }] });
+    await data.loadAllTrees();
+    assert.equal(data.addErr, '');
+    assert.equal(data.addRows().length, 2, 'both are read on the next try');
+
+    // A repo with no commits answers 409, and that one is empty.
+    data.trees = {}; data.addTab = 'browse';
+    githubReq = failing(409, 'Git Repository is empty.');
+    await data.enter('me/open', '', '');
+    assert.equal(data.addErr, '');
+    assert.equal(data.addEmpty, 'This folder is empty.');
+  } finally {
+    githubReq = noRepo;
+    data.addQ = ''; data.addScope = null; data.trees = {}; data.treeErrs = {}; data.addTab = 'recent';
+    delete window.__app;
+  }
 });
 
 test('diffLines marks adds and dels around a trimmed common middle', () => {
@@ -1993,6 +2035,44 @@ test('runDiff resolves a local text item against a ref item', async () => {
   assert.ok(data.diffRows, 'diff produced');
   assert.deepEqual(plain_(data.diffRows.filter(r => r.t !== 'ctx')), [{ t: 'add', line: 'extra' }]);
   assert.equal(data.diffStat, '+1 \u22120');
+});
+
+test('a staged file is compared, copied and prompted with its own indentation', async () => {
+  reset();
+  const text = 'def f():\n    if x:\n        return 1\n';
+  const get = FakeGH.prototype.get;
+  FakeGH.prototype.get = async () => ({ text });
+  try {
+    store.stage = [
+      { repo: 'me/indent', ref: '', path: 'f.py' },
+      { local: true, id: 610, name: 'f.py', isText: true, text },
+      { local: true, id: 611, name: 'shot.png', isText: false, size: 2048 },
+    ];
+    data.diffA = 0; data.diffB = 1;
+    await data.runDiff();
+    assert.equal(data.diffStat, 'identical', 'before the bundle is built');
+    await data.rebuild();
+    await data.runDiff();
+    assert.equal(data.diffStat, 'identical', 'and from its cache');
+    assert.equal(data.bundleText, '// === me/indent:f.py ===\n' + text + '\n\n// === (local) f.py ===\n' + text
+      + '\n\n// === (local) shot.png ===\n// (binary, ' + data.fmtSize(2048) + ', staged for copy)');
+    clipWrites.length = 0;
+    await data.copyPrompt('Check.', 0);
+    assert.ok(clipWrites[0].includes(text), 'the review prompt carries the file as it is');
+  } finally { FakeGH.prototype.get = get; }
+});
+
+test('a file that failed to load is not compared as if its error were its text', async () => {
+  reset();
+  store.stage = [
+    { repo: 'me/missing', ref: '', path: 'a.md' },
+    { local: true, id: 612, name: 'b.md', isText: true, text: 'b' },
+  ];
+  await data.ensureBundle();
+  assert.match(data.bundleText, /^\/\/ === me\/missing:a\.md ===\n\/\/ Could not read me\/missing:a\.md: 404\n/);
+  data.diffA = 0; data.diffB = 1;
+  await data.runDiff();
+  assert.equal(data.diffRows, null);
 });
 
 test('correspondence diff folds line endings for PowerShell and XAML display but keeps both raw texts', async () => {
@@ -3744,6 +3824,36 @@ test('loadErrands reads the one folder, and drops what it cannot use', async () 
   delete window.__app;
 });
 
+test('a failed read of the errands is reported, and a missing folder is not', async () => {
+  const errand = { 'a.json': { id: 'a', note: 'n', dest: 'me/dest:d' }, 'b.json': { id: 'b', note: 'n', dest: 'me/dest:d' } };
+  const failing = (status) => Object.assign(new Error(status ? 'GitHub Error ' + status : 'Load failed'), { status });
+  const load = async (fail) => {
+    const reg = errandRegistry({ requests: errand, results: ['a.json'] });
+    data.srcGh = (repo) => {
+      const gh = reg.gh(repo);
+      return { ...gh, ls: async (d) => { fail(d); return gh.ls(d); }, get: async (p) => { fail(p); return gh.get(p); } };
+    };
+    data.errands = [];
+    await data.loadErrands();
+    return data.errands.map(e => e.id).join(',');
+  };
+  window.__app = { REGISTRY_REPO: 'me/registry' };
+  const when = (at, status) => (p) => { if (p === at) throw failing(status); };
+  try {
+    await load(when('errands/requests', 0));
+    assert.equal(data.errandsErr, 'Load failed');
+    assert.equal(await load(when('errands/results', 502)), '', 'a closed errand does not come back');
+    assert.equal(data.errandsErr, 'GitHub Error 502');
+    assert.equal(await load(when('errands/results', 404)), 'a,b');
+    assert.equal(data.errandsErr, '');
+    assert.equal(await load(when('errands/requests/b.json', 0)), '');
+    assert.equal(data.errandsErr, 'Could not read b.json: Load failed');
+  } finally {
+    data.srcGh = realSrcGh; data.errands = []; data.errandsErr = '';
+    delete window.__app;
+  }
+});
+
 test('a pasted signed result is staged for its errand and graded there', async () => {
   reset();
   window.__app = { REGISTRY_REPO: 'me/registry' };
@@ -4102,9 +4212,10 @@ function makeTestGitChange(opts = {}) {
         data: bundleBytes.toString('base64'),
       },
     };
+    githubReq = githubOver(tempDir);
     return { envelope, json: JSON.stringify(envelope, null, 2), baseSha, headSha, expectedTree, branch };
   } finally {
-    try { rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    process.on('exit', () => rmSync(tempDir, { recursive: true, force: true }));
   }
 }
 
@@ -4210,6 +4321,57 @@ test('executeGitChangeApply commits changes to target branch and opens draft PR'
 
   assert.equal(data.gitChangeCommitResult.sha, 'c0ffee1234');
   assert.equal(data.gitChangePrCreated.number, 42);
+});
+
+test('a change that deletes, renames and moves files lands as the tree it was packaged from', async () => {
+  const put = (dir, name, body) => { mkdirSync(path.dirname(path.join(dir, name)), { recursive: true }); writeFileSync(path.join(dir, name), body); };
+  const { json, git, remote, branch, headTree } = sourceAndRemote({
+    base: (dir) => {
+      // Enough files that Git packs the changed folder as a delta of the base's.
+      for (let i = 0; i < 150; i++) put(dir, 'file-' + i + '.txt', 'file ' + i + '\n');
+      put(dir, 'gone.txt', 'gone\n');
+      put(dir, 'old name.txt', 'renamed, not changed\n');
+      put(dir, 'folder/one.txt', 'one\n');
+      put(dir, 'folder/deep/two.txt', 'two\n');
+      put(dir, 'swap', 'a file that becomes a folder\n');
+      put(dir, 'lib/keep.js', 'keep\n');
+      put(dir, 'lib/edit.js', 'before\n');
+      put(dir, 'run.sh', 'echo\n');
+    },
+    head: (dir, git) => {
+      git('rm', '-q', 'gone.txt');
+      git('mv', 'old name.txt', 'new name.txt');
+      git('mv', 'folder', 'moved');
+      git('rm', '-q', 'swap');
+      put(dir, 'swap/inner.txt', 'inside\n');
+      put(dir, 'lib/edit.js', 'after\n');
+      put(dir, 'empty.txt', '');
+      chmodSync(path.join(dir, 'run.sh'), 0o755);
+    },
+  });
+  const asked = [];
+  githubReq = githubOver(remote, asked);
+  FakeGH.prototype.commitFiles = window.GH.prototype.commitFiles;
+  FakeGH.prototype.defaultBranch = async () => 'main';
+  const ownCommitFiles = fakeCommitFiles;
+  try {
+    reset();
+    store.gh = new FakeGH({ token: 't', repo: 'me/open' });
+    store.stage = [window.StageIntake.textItem('change.git-change.json', json)];
+    data.gitChangeCreateBranch = true;
+    data.gitChangeOpenDraftPr = false;
+    await data.executeGitChangeApply();
+    assert.equal(data.gitChangeApplyError, '');
+    const at = (ref) => execFileSync('git', ['rev-parse', ref], { cwd: remote, encoding: 'utf8' }).trim();
+    assert.equal(at('refs/heads/' + branch + '^{tree}'), headTree);
+    const root = execFileSync('git', ['rev-parse', 'main^{tree}'], { cwd: remote, encoding: 'utf8' }).trim();
+    assert.ok(asked.includes('GET git/blobs/' + root), 'the package holds its root folder as a delta of the base one');
+    assert.equal(asked.filter(a => a === 'POST git/blobs').length, 3, 'only new content is uploaded, not a file that moved');
+  } finally {
+    FakeGH.prototype.commitFiles = ownCommitFiles;
+    delete FakeGH.prototype.defaultBranch;
+    githubReq = noRepo;
+  }
 });
 
 test('executeGitChangeApply refuses default branch', async () => {

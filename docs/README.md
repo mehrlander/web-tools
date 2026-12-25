@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 3 arrive in every session's context, 19 are named by CLAUDE.md,
-34 by a skill, 46 by a page or component. The remaining 57 are
+37 by a skill, 43 by a page or component. The remaining 57 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/

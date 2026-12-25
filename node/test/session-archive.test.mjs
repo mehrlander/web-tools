@@ -201,9 +201,11 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
   try {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
-    assert.match(p.title, /abc12345 · Nov 1, 7:05\sPM$/);
+    assert.match(p.title, /^abc12345 · Nov 1, 7:05\sPM$/);
     p.turn = {};
-    assert.match(p.title, /abc12345$/);
+    assert.equal(p.title, 'abc12345');
+    p.record.repos = [{ name: 'web-tools' }];
+    assert.equal(p.title, 'web-tools · abc12345');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 

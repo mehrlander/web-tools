@@ -48,8 +48,8 @@ const SKIP = /(^|\/)(dist|node_modules|vendor|data)\/|\.min\.js$|(^|\/)data\.js$
 // In this checkout, the app's own folders; in another, the whole tree.
 export const HUB_DIRS = ['app', 'lib', 'pages'];
 export const listFiles = (root, dirs = path.resolve(root) === hub ? HUB_DIRS : []) =>
-  execFileSync('git', ['-C', root, 'ls-files', '--', ...(dirs.length ? dirs : ['.'])], { encoding: 'utf8', maxBuffer: 1 << 26 })
-    .split('\n').filter(f => /\.(html|m?js)$/.test(f) && !SKIP.test(f));
+  execFileSync('git', ['-C', root, 'ls-files', '-z', '--', ...(dirs.length ? dirs : ['.'])], { encoding: 'utf8', maxBuffer: 1 << 26 })
+    .split('\0').filter(f => /\.(html|m?js)$/.test(f) && !SKIP.test(f));
 
 // The opening tag that starts at i, read with quotes respected, since Alpine
 // attributes carry `>` inside `=>`.

@@ -17,7 +17,7 @@ test('skills/tend/SKILL.md exists, has valid frontmatter, zero em dashes, and a 
   assert.match(content, /^---\r?\nname:\s*tend\b/, 'frontmatter must declare name: tend');
   assert.match(content, /description:\s*>-?\s+Cultivate a workspace/, 'frontmatter must declare description');
   assert.match(content, /disable-model-invocation:\s*true/, 'frontmatter must disable unprompted invocation');
-  for (const stream of ['Branches', 'Trackers', 'Pull requests', 'Snags']) {
+  for (const stream of ['Branches', 'Pull requests', 'Snags', 'Inquiries']) {
     assert.match(content, new RegExp(`^## ${stream}$`, 'm'), `must define the ${stream} stream`);
   }
   for (const tier of ['Act', 'Find', 'Propose']) {
@@ -41,11 +41,6 @@ test('tend writes findings with its own script and offers no branch deletion', (
     assert.ok(content.includes(cmd), `tend SKILL.md should name ${cmd}`);
   }
   assert.doesNotMatch(content, /push origin --delete|delete a (?:merged|novel|content)/, 'no tier may offer a branch deletion');
-});
-
-test('tasks skill treats a met Done-when as a delivery close, which tend acts on', () => {
-  const tasks = readFileSync(path.join(repoRoot, 'skills', 'tasks', 'SKILL.md'), 'utf8');
-  assert.match(tasks, /delivery close, unattended/, 'tasks skill must classify a met Done-when close as unattended');
 });
 
 test('relative markdown links in tend SKILL.md resolve on disk', () => {

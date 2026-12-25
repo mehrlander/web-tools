@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
@@ -30,6 +31,7 @@ window.__app = Alpine.reactive({
 });
 window.TOKEN = 'fixture-token';
 window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
 const hub = 'mehrlander/web-tools';
 const manifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-microphone', path: 'programs/sessions', session: 'session_01SEATsessions',

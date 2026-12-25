@@ -151,6 +151,21 @@ test('fromGrid pages the ACTIVE rows, in the grid\'s order', async () => {
   assert.ok(scrolledTo, 'closing returns the grid to the record the reader left on');
 });
 
+test('closing a grid\'s deck scrolls to the record the reader left on, whatever deck was opened before it', async () => {
+  recordDeck.open({ rows: [{ v: 'x' }] }).close();
+  await tick();
+  const comps = ['a', 'b', 'c'].map(v => { const d = { v }; return { getData: () => d }; });
+  const scrolled = [];
+  const table = { getRows: () => comps, getColumns: () => [], scrollToRow: (r) => { scrolled.push(r); return Promise.resolve(); } };
+  const handle = drivable(recordDeck.fromGrid(table, { title: 'Rows' }));
+  await tick();
+  handle.deck.go(2);
+  await tick();
+  handle.close();
+  await tick();
+  assert.deepEqual(scrolled.map(r => comps.indexOf(r)), [2]);
+});
+
 test('the deck lists itself by the headline, and an unnamed record still gets a row', async () => {
   const rows = [{ vendor: 'ODP BUSINESS SOLUTIONS' }, { vendor: 'STAPLES' }, { amount: '3.00' }];
   const handle = drivable(recordDeck.open({ rows, title: 'Vendor payments' }));

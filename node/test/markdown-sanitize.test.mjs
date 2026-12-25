@@ -1,10 +1,11 @@
 // Markdown from repo files, PR bodies, chat turns and #gz= payloads reaches the
-// page through four kits that run marked: source-peek.js (a peeked file),
-// guide-render.js (a PR's guide), chat-render.js (a session's turns) and
-// md-doc.js (the Map view's sheet, Dictate, audit-render). marked passes inline
-// HTML through by design, and the result lands via innerHTML on the origin
-// whose localStorage holds the owner's GitHub token. Each kit must therefore
-// run its output through DOMPurify, as lib/alpineComponents/viewer.js does.
+// page through one function, window.markdownHtml (lib/vanilla-bundle.js).
+// marked passes inline HTML through by design, and the result lands via
+// innerHTML on the origin whose localStorage holds the owner's GitHub token, so
+// that function runs it through DOMPurify and, without DOMPurify, returns the
+// text escaped. The first half here renders hostile Markdown through the
+// function and the kits that call it. The last test reads every file under
+// lib/, app/ and pages/ and refuses a marked call anywhere else.
 //
 // Real marked and real DOMPurify, not stubs: the question is what survives the
 // pair, and a stub would only answer what the stub was written to answer.
@@ -13,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
 
@@ -59,6 +61,33 @@ function assertInert(html, who) {
   }
   assert.equal(t.content.querySelectorAll('script, iframe').length, 0, `${who}: a script or iframe survived`);
   assert.match(t.content.textContent, /Hello/, `${who}: the harmless prose is still there`);
+}
+
+test('markdownHtml sanitizes blocks, a sentence and tokens', () => {
+  assertInert(window.markdownHtml(HOSTILE), 'markdownHtml');
+  assertInert(window.markdownHtml(marked.lexer(HOSTILE)), 'markdownHtml tokens');
+  const line = window.markdownHtml('Hello <img src=x onerror="window.pwned=1"> **there** [a](javascript:x)', { inline: true });
+  assertInert(line, 'markdownHtml inline');
+  assert.match(line, /<strong>there<\/strong>/);
+  assert.doesNotMatch(line, /<p>/);
+  assert.equal(window.markdownHtml.ready(), true);
+});
+
+for (const lib of ['DOMPurify', 'marked']) {
+  test('markdownHtml without ' + lib + ' returns the text escaped', () => {
+    const keep = window[lib];
+    delete window[lib];
+    try {
+      const src = 'a <img src=x onerror="window.pwned=1">';
+      for (const html of [window.markdownHtml(src), window.markdownHtml(src, { inline: true }), window.markdownHtml(marked.lexer(src))]) {
+        const t = window.document.createElement('template');
+        t.innerHTML = html;
+        assert.equal(t.content.querySelector('img'), null);
+        assert.match(t.content.textContent, /<img src=x/);
+      }
+      assert.equal(window.markdownHtml.ready(), false);
+    } finally { window[lib] = keep; }
+  });
 }
 
 test('source-peek sanitizes a peeked markdown file', () => {
@@ -137,7 +166,55 @@ test('md-doc fails closed without DOMPurify: the source as text, no markup', () 
   } finally { window.DOMPurify = keep; }
 });
 
-test('md-doc keeps a caller\'s own sanitizer, and an explicit opt-out', () => {
-  assert.match(window.mdDoc.html('x', { sanitize: () => '<p>mine</p>' }), /mine/);
-  assert.match(window.mdDoc.html('<b data-k="1">x</b>', { proseClass: '', sanitize: false }), /data-k/);
+test('md-doc takes no way around the sanitizer', () => {
+  for (const sanitize of [false, (h) => h]) assertInert(window.mdDoc.html(HOSTILE, { sanitize }), 'md-doc with a sanitize option');
+});
+
+// ONE ROUTE. A call that turns Markdown into HTML, or a second Markdown
+// library, is refused in every file but the owner. Reading marked's tokens
+// (marked.lexer) is not a render and is allowed.
+const OWNER = 'lib/vanilla-bundle.js';
+// How many such calls each exception may hold, and why it is one.
+const EXCEPT = {
+  // `md` answers with HTML that the page shows as text, and `mdplain` reads
+  // text out of a parsed document in which nothing loads or runs. The page
+  // boots no library.
+  'pages/bench.html': 2,
+};
+const RENDERS = /\bmarked\s*(?:\?\.|\.)\s*(?:parse|parseInline|parser|marked|Parser|Marked)\b|\.parseInline\b|(?:\bparse\b|\bparseInline\b)[^{}]*\}\s*=\s*(?:window\.|globalThis\.|self\.)?marked\b|\b(?:markdown-it|markdownit|micromark|showdown|snarkdown|commonmark)\b/g;
+const code = (src) => src.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+const renders = (src) => code(src).match(RENDERS) || [];
+
+test('the scan finds each shape a second route would take', () => {
+  for (const bad of ['el.innerHTML = marked.parse(s)', 'x = window.marked?.parseInline(s)', 'window.marked.parser(toks)', 'const { parse } = window.marked;',
+    "import('https://cdn.jsdelivr.net/npm/markdown-it/+esm')", 'm.parseInline(s)']) assert.equal(renders(bad).length, 1, bad);
+  for (const good of ['marked.lexer(s)', '// marked.parse(s)', 'window.markdownHtml(s, { inline: true })', 'JSON.parse(marked)']) assert.equal(renders(good).length, 0, good);
+});
+
+test('Markdown reaches a page only through window.markdownHtml', () => {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'lib', 'app', 'pages'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\n').filter((f) => /\.(m?js|html)$/.test(f) && f !== OWNER);
+  assert.ok(files.length > 300, 'the listing found the tree');
+  const over = [];
+  for (const f of files) {
+    const hits = renders(readFileSync(path.join(repoRoot, f), 'utf8'));
+    if (hits.length > (EXCEPT[f] || 0)) over.push(f + ': ' + hits.join(', '));
+  }
+  assert.deepEqual(over, [], 'render through window.markdownHtml (lib/vanilla-bundle.js), or kits/md-doc.js over it');
+});
+
+// pages/links.html draws a dossier with a few rules of its own rather than
+// marked, so the scan above cannot see it.
+test('links.html escapes a dossier and keeps only web and mail links', () => {
+  const src = readFileSync(path.join(repoRoot, 'pages/links.html'), 'utf8');
+  const at = src.indexOf('      render(md) {');
+  const body = src.slice(at, src.indexOf('\n      },', at));
+  window.esc ??= (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const render = new Function('window', 'document', 'location', 'return function ' + body.trim() + '}')(window, window.document, window.location);
+  const html = render(HOSTILE + '\n[tab](java\tscript:window.pwned=1)\n[site](https://example.com/a?b=1&c=2) **bold** `x`\n[rel](notes.md)');
+  assertInert(html, 'links.html');
+  const t = window.document.createElement('template');
+  t.innerHTML = html;
+  assert.equal(t.content.querySelector('img, svg'), null);
+  assert.deepEqual([...t.content.querySelectorAll('a')].map((a) => a.getAttribute('href')), ['https://example.com/a?b=1&c=2', 'notes.md']);
 });

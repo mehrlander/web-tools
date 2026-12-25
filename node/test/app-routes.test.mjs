@@ -395,7 +395,8 @@ test('the two sub-tab encodings, counted', () => {
   // 82 to 83 on 2026-12-23: Map › Harness › Session processing, the
   // Background program's second diagram (the owner).
   // 83 to 84 on 2026-12-24: the Docs view gained Types.
-  assert.equal(params, 84, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 84 to 83: the Project view's Board tab retired with tracker tasks.
+  assert.equal(params, 83, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
