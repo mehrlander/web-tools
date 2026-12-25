@@ -51,7 +51,7 @@ test('missing, duplicate, unexpected and malformed workers cannot produce comple
   const duplicate = record({ observations: [observation(), observation({ pid: 124 })] });
   assert.equal(duplicate.complete, false);
   assert.match(duplicate.observation_errors.join(' '), /Duplicate/);
-  const unexpected = record({ observations: [observation({ path: 'node/test/foreign.test.mjs' })] });
+  const unexpected = record({ observations: [observation(), observation({ path: 'node/test/foreign.test.mjs' })] });
   assert.equal(unexpected.complete, false);
   assert.match(unexpected.observation_errors.join(' '), /Unexpected/);
   const malformed = record({ observations: [observation({ files: ['../secret'] })] });

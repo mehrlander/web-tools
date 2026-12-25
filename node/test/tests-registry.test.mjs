@@ -63,7 +63,7 @@ test('every row is typed, and the kind vocabulary is closed', () => {
       `${t.path}: method must be one of ${METHODS}, got ${t.method}`);
     assert.ok(typeof t.runner === 'string' && t.runner, t.path + ': runner');
   }
-  for (const k of KINDS)
+  for (const { value: k } of VOCAB.filter(r => r.registry === 'tests-authored' && r.property === 'kind'))
     assert.ok(KINDS.includes(k), 'the kinds gloss describes an unknown kind: ' + k);
   for (const k of KINDS)
     assert.ok(glossOf(k), 'a kind with no gloss: ' + k);

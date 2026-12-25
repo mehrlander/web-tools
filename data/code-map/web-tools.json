@@ -5262,7 +5262,7 @@
    "family": "kits/md-*",
    "lines": 987,
    "bytes": 52470,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 42837,
