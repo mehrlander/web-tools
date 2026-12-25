@@ -249,9 +249,10 @@ test('a board whose kit does not load says so once and asks again when a tab is 
 test('a link to a list item keeps the version the page runs', async () => {
   const { data, done } = await lists({ [REG + ':lists/snag.json']: { items: [item('s', 'a snag')] } }, 'note');
   const pill = data.aboutPill(REG + ':lists/snag.json#s');
-  assert.equal(pill.href, '?view=lists&tab=snag');
-  window.history.replaceState(null, '', '?use=claude/x');
-  assert.equal(data.aboutPill(REG + ':lists/snag.json#s').href, '?view=lists&tab=snag&use=claude%2Fx');
-  window.history.replaceState(null, '', '?');
+  assert.equal(pill.href, 'https://mehrlander.github.io/web-tools/app/?view=lists&tab=snag');
+  const refFor = window.GH.refFor;
+  window.GH.refFor = () => 'claude/x';
+  assert.equal(data.aboutPill(REG + ':lists/snag.json#s').href, 'https://mehrlander.github.io/web-tools/app/?use=claude/x&view=lists&tab=snag');
+  window.GH.refFor = refFor;
   done();
 });

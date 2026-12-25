@@ -96,7 +96,7 @@ class FakeGH {
 const { window } = makeWindow();
 if (!window.crypto?.subtle) Object.defineProperty(window, 'crypto', { value: webcrypto });
 Object.assign(window, { GH: FakeGH, TOKEN: 't' });
-for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
+for (const kit of ['repo-address.js', 'csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -165,13 +165,10 @@ test("links: a pick call answered on its board and every other call on its call 
   window.__ref = 'claude/x';
   assert.equal(U.dictateHref({ file: 'mehrlander/web-tools:docs/x.md', proposed: true }),
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@claude/x:pages/dictate.html?file=mehrlander/web-tools:docs/x.md&proposed');
+  assert.equal(U.href({ ...pick, board: { ideas: 'me/x:b.json' } }),
+    'https://mehrlander.github.io/web-tools/app/?use=claude/x&view=program&program=content&pick=' + STORE + ':user-calls/a1-picks.json', 'an idea board in the app at that version too');
+  assert.match(U.invitation({ id: 'a1', question: 'Q?', consultation: { request: 'R' }, _repo: STORE, _path: 'p' }, { to: 'Code' }), /app\/\?use=claude\/x&view=calls&tab=comment&item=a1/);
   window.__ref = null;
-  globalThis.location = { search: '?use=claude/y' };
-  try {
-    assert.equal(U.dictateHref({ file: 'mehrlander/web-tools:docs/x.md', proposed: true }),
-      'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@claude/y:pages/dictate.html?file=mehrlander/web-tools:docs/x.md&proposed',
-      'with no hub ref, the page\'s own ?use= ref carries the link');
-  } finally { delete globalThis.location; }
 });
 
 test('a down vote answered by an up vote on the same pair leaves the proposal pending', async () => {
@@ -264,14 +261,14 @@ test('a consultation appears under its lead and related inquiries without an own
   const review = { id: 'a1-review', open: true, purpose: 'consultation', inquiry_record: 'lead-abc123#3',
     related_inquiries: ['other-def456'], consultation: { request: 'Review?' } };
   const owner = { id: 'a1-decision', open: true, inquiry_record: 'lead-abc123' };
-  const host = { esc: String, UserCalls: { ...U, list: async () => [review, owner] } };
+  const host = { esc: String, RepoAddress: window.RepoAddress, UserCalls: { ...U, list: async () => [review, owner] } };
   new Function('window', 'document', 'Alpine', source)(host, doc, { data: (_, create) => { factory = create; } });
   const view = factory();
   const lead = { id: 'lead-abc123', status: 'open', calls: [review.id] };
   const other = { id: 'other-def456', status: 'closed' };
   view.rows = [lead, other];
-  await view.loadNaming();
-  view.markWaiting();
+  Object.assign(view, { hasToken: () => true, redraw() {} });
+  await view.loadCalls();
   assert.deepEqual(lead.waiting, [owner.id]);
   assert.deepEqual(other.waiting, []);
   assert.deepEqual(view.callIdsOf(other), [review.id]);

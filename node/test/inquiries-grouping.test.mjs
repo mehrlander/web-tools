@@ -9,14 +9,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withMarkdown } from './bootstrap.mjs';
+import { repoRoot, withMarkdown, withReads } from './bootstrap.mjs';
 
-const window = withMarkdown({});
+const window = withReads(withMarkdown({}));
 globalThis.window = window;
 let factory = null;
 globalThis.document = { addEventListener: (t, f) => { if (t === 'alpine:init') f(); } };
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };
 const run = (f) => new Function(readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))();
+run('kits/repo-address.js');
 run('kits/inquiry-records.js');
 delete globalThis.document;   // list-facets.js wires its panel only where a document exists
 run('kits/list-facets.js');
@@ -129,7 +130,7 @@ test('an ordinary session is the tent, and a standing session no program owns ke
     const { c } = mount(['status']);
     Object.assign(c, { registry: () => 'o/r', redraw() {}, known: { session_x: 'aaaa1111', session_s: 'cccc3333' }, titles: { bbbb2222: 'A worker session' },
       addressed: window.InquiryRecords.addressed(Object.fromEntries(['bbbb2222', 'cccc3333'].map((k) => [k, { inquiries: { a: { last: '2026-12-04T09:00:00Z' } } }]))) });
-    await c.loadStanding(new window.GH(), true, 'main');
+    await c.loadStanding();
     const got = c.sessionsOf(rows[0]);
     assert.deepEqual(Object.fromEntries(got.map((x) => [x.key, x.emoji])), { aaaa1111: '🌱', bbbb2222: '⛺', cccc3333: '🔍' });
     assert.equal(got.find((x) => x.key === 'cccc3333').title, 'Search standing session');
@@ -230,4 +231,27 @@ test('grouped by program then status, a manually shut closed group inside a prog
   assert.match(html, /data-group-level="1"[^>]*data-group-toggle="closed"[^>]*aria-expanded="false"/);
   assert.doesNotMatch(html, /data-inq="c"/);
   assert.deepEqual(c.ids.sort(), ['a', 'b']);
+});
+
+test('a record the address names shows through any filter; a filter set after it may hide it', () => {
+  const { c, list } = mount(['status']);
+  Object.assign(c, { program: 'domain', q: 'nothing holds this', reveal() {}, readStates() {} });
+  window.__app.inquiriesItem = 'a';
+  c.redraw();
+  assert.deepEqual([c.program, c.q, c.sel], ['', '', 'a']);
+  assert.match(list.innerHTML, /data-inq="a"/);
+  c.setFilter('program', 'domain');
+  assert.deepEqual([c.program, c.sel], ['domain', 'b'], 'the reader\'s own pick stands');
+  c.setFilter('program', '');
+  c.toggleShut('open');
+  assert.equal(c.shut.open, true, 'and so does a group they closed over it');
+});
+
+test('a call that serves a record says which questions, on its own record\'s card and no other', () => {
+  const { c } = mount(['status']);
+  const call = { id: 'k', open: true, name: 'Pick one' };
+  window.UserCalls = { href: () => 'call-page' };
+  c.namedQs = (r) => (r.id === 'a' ? [1, 4] : null);
+  assert.match(c.decisionLine(call, c.qsChip(rows[0], call)), /Q1, 4/);
+  assert.doesNotMatch(c.decisionLine(call, c.qsChip(rows[1], call)), /data-call-qs/);
 });
