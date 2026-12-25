@@ -281,7 +281,7 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
     data.mapTab = 'distribution';
     await tick(3);
     // Each row says what kind of thing it is and which inventory owns it.
-    assert.deepEqual(shown().sort(), [['Working conventions', 'Document', 'Go to it in Docs'], ['in-flight', 'Skill', 'Go to it in Skills'], ['sunset-scan.py', 'Standalone tool', 'Go to it in Automation']]);
+    assert.deepEqual(shown().sort(), [['Working conventions', 'Document', 'Go to it in Docs'], ['in-flight', 'Skill', 'Go to it in Skills'], ['sunset-scan.py', 'Script', 'Go to it in Automation']]);
     await search('sunset');
     assert.deepEqual(shown().map(r => r[0]), ['sunset-scan.py']);
     section.querySelector('[data-part="links"]').click();
