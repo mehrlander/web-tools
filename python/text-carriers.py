@@ -316,7 +316,7 @@ def registry_mode(reg, rel):
 # Options that take a value. Without this the value is read as a path prefix,
 # which silently scopes the run to a directory that does not exist and reports
 # a clean zero: the most misleading possible failure for a scan.
-VALUED = {"--min", "--check", "--vocab"}
+VALUED = {"--min", "--vocab"}
 
 
 def split_args(argv):

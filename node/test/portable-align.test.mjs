@@ -42,6 +42,11 @@ test('conventionsWired accepts the known wiring phrasings, rejects unrelated tex
   assert.equal(PA.conventionsWired('Run /portable:default at session start.'), true);
   assert.equal(PA.conventionsWired('loads docs/CONVENTIONS.md by import'), true);
   assert.equal(PA.conventionsWired('enabledPlugins names portable@web-tools'), true);
+  assert.equal(PA.conventionsWired('Invoke `/web-tools` first.'), true);
+  assert.equal(PA.conventionsWired('/web-tools'), true);
+  assert.equal(PA.conventionsWired('see https://github.com/mehrlander/web-tools-private'), false, 'a link to the private store');
+  assert.equal(PA.conventionsWired('see [the hub](https://github.com/mehrlander/web-tools)'), false, 'a link to the hub');
+  assert.equal(PA.conventionsWired('cd /home/user/web-tools && npm test'), false, 'a folder on disk');
   assert.equal(PA.conventionsWired('A repo about something else entirely.'), false);
   assert.equal(PA.conventionsWired(null), false);
 });

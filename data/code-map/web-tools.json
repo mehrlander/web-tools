@@ -3484,17 +3484,17 @@
    "path": "lib/kits/code-doc.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 92,
-   "bytes": 4323,
+   "lines": 95,
+   "bytes": 4535,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 2145,
-     "gz": 767
+     "raw": 2227,
+     "gz": 814
     },
     "lib": {
-     "raw": 2145,
-     "gz": 767
+     "raw": 2227,
+     "gz": 814
     }
    }
   },
@@ -5543,8 +5543,8 @@
    "path": "lib/kits/portable-align.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 71,
-   "bytes": 3481,
+   "lines": 72,
+   "bytes": 3602,
    "tests": 1,
    "bundle": {
     "app": {
@@ -5552,8 +5552,8 @@
      "gz": 68
     },
     "lib": {
-     "raw": 1926,
-     "gz": 756
+     "raw": 1953,
+     "gz": 781
     }
    }
   },
@@ -7202,7 +7202,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 213,
-   "bytes": 10624,
+   "bytes": 10630,
    "tests": 1,
    "invocation": "npm:action-icons"
   },
@@ -7319,7 +7319,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 434,
-   "bytes": 22581,
+   "bytes": 22584,
    "tests": 1,
    "invocation": "npm:components-index"
   },
@@ -7409,7 +7409,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 183,
-   "bytes": 8363,
+   "bytes": 8369,
    "tests": 1,
    "invocation": "npm:kits-index"
   },
@@ -7544,7 +7544,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 441,
-   "bytes": 21517,
+   "bytes": 21523,
    "tests": 2,
    "invocation": "npm:tools-index"
   },
@@ -7616,7 +7616,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 144,
-   "bytes": 7426,
+   "bytes": 7482,
    "tests": 2,
    "invocation": "argv"
   },
@@ -7634,7 +7634,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 112,
-   "bytes": 6450,
+   "bytes": 6457,
    "tests": 0,
    "invocation": "argv"
   },
@@ -7652,7 +7652,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 105,
-   "bytes": 5605,
+   "bytes": 5604,
    "tests": 1,
    "invocation": "imported"
   },
@@ -7661,7 +7661,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 84,
-   "bytes": 4544,
+   "bytes": 4551,
    "tests": 0,
    "invocation": "argv"
   },
@@ -7678,8 +7678,8 @@
    "path": "node/git-change.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 305,
-   "bytes": 11540,
+   "lines": 302,
+   "bytes": 11510,
    "tests": 1,
    "invocation": "argv"
   },
@@ -7795,8 +7795,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 979,
-   "bytes": 55151,
+   "lines": 991,
+   "bytes": 55783,
    "tests": 10,
    "invocation": "imported"
   },
@@ -7940,7 +7940,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 128,
-   "bytes": 6859,
+   "bytes": 6865,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
@@ -7984,8 +7984,8 @@
    "path": "node/sessions-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 388,
-   "bytes": 16419,
+   "lines": 269,
+   "bytes": 12426,
    "tests": 1,
    "invocation": "npm:sessions-refresh"
   },
@@ -8120,7 +8120,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 484,
-   "bytes": 28432,
+   "bytes": 28438,
    "tests": 4,
    "invocation": "npm:ui-units"
   },
@@ -8129,7 +8129,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 135,
-   "bytes": 7037,
+   "bytes": 7024,
    "tests": 1,
    "invocation": "imported"
   },
@@ -8155,9 +8155,9 @@
    "path": "python/annotate/anchors.py",
    "layer": "script",
    "family": "scripts:python/annotate",
-   "lines": 344,
-   "bytes": 14417,
-   "tests": 1,
+   "lines": 347,
+   "bytes": 14505,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8318,7 +8318,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 217,
-   "bytes": 10576,
+   "bytes": 10573,
    "tests": 1,
    "invocation": "npm:family-scan"
   },
@@ -8362,8 +8362,8 @@
    "path": "python/doc-growth.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 200,
-   "bytes": 8743,
+   "lines": 189,
+   "bytes": 8474,
    "tests": 0,
    "invocation": "npm:doc-growth"
   },
@@ -8398,9 +8398,9 @@
    "path": "python/doc-reads.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 589,
-   "bytes": 27391,
-   "tests": 2,
+   "lines": 592,
+   "bytes": 27427,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8435,7 +8435,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 784,
-   "bytes": 36671,
+   "bytes": 36677,
    "tests": 6,
    "invocation": "imported"
   },
@@ -8534,7 +8534,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 383,
-   "bytes": 16693,
+   "bytes": 16699,
    "tests": 2,
    "invocation": "npm:session-render-links"
   },
@@ -8542,9 +8542,9 @@
    "path": "python/showing.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 1533,
-   "bytes": 81830,
-   "tests": 12,
+   "lines": 1519,
+   "bytes": 81132,
+   "tests": 13,
    "invocation": "npm:showing"
   },
   {
@@ -8578,9 +8578,9 @@
    "path": "python/stranded-triage.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 269,
-   "bytes": 12210,
-   "tests": 2,
+   "lines": 268,
+   "bytes": 12189,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8624,7 +8624,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 553,
-   "bytes": 24264,
+   "bytes": 24253,
    "tests": 2,
    "invocation": "imported"
   },
@@ -8669,8 +8669,8 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 41,
-   "bytes": 1464,
-   "tests": 0,
+   "bytes": 1470,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -8740,9 +8740,9 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 581,
-   "bytes": 28798,
-   "tests": 7,
+   "lines": 589,
+   "bytes": 29012,
+   "tests": 8,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8921,7 +8921,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 240,
-   "bytes": 11047,
+   "bytes": 11077,
    "tests": 1,
    "invocation": "hook:Stop"
   },
@@ -8948,7 +8948,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 1058,
-   "bytes": 48496,
+   "bytes": 48539,
    "tests": 7,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -9038,7 +9038,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 536,
-   "bytes": 26045,
+   "bytes": 26075,
    "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -17461,6 +17461,11 @@
   {
    "from": "node/sessions-crawl.mjs",
    "to": "node/gh-traffic.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sessions-crawl.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {
