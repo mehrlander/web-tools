@@ -17,7 +17,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit, makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { loadKit, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // ── the fetch layer ─────────────────────────────────────────────────────────
@@ -301,7 +301,7 @@ test('Abandoned is a chip with its own count, beside the scan groups', () => {
   assert.equal(data.branchScopes.find(s => s.key === 'stranded').count, 1);
 });
 
-test('the card badge counts what the chip counts, from one derivation', () => {
+test('the card badge counts what the chip counts, from one derivation', async () => {
   // The trap this avoids: counting abandoned branches in the crawl, over the
   // full branch list, would give the card a larger number than the pane's chip
   // for the same word, and a card saying 5 beside a chip saying 2 makes a
@@ -314,7 +314,13 @@ test('the card badge counts what the chip counts, from one derivation', () => {
                 { head: 'claude/also-dropped', number: 301, state: 'closed', draft: false, count: 1 },
                 { head: 'claude/merged', number: 425, state: 'merged', draft: false, count: 1 }],
   });
+  await tick();
+  const state = data.branchState; let asked = 0;
+  data.branchState = function (r) { asked++; return state.call(this, r); };
+  await until(() => asked, 'the count follows the rows'); asked = 0;
   assert.equal(repos.cardAbandoned('acme/widget'), 2);
+  assert.equal(asked, 0, 'a card reads the count and walks no branch');
+  data.branchState = state;
   assert.equal(data.branchScopes.find(s => s.key === 'abandoned').count, 2);
   // A repo with none gets no badge at all, rather than a zero.
   assert.equal(repos.cardAbandoned('acme/other'), 0);

@@ -47,7 +47,7 @@ const stores = {
   browser: { repo: 'me/home', ref: 'main', defaultRef: 'main' },
 };
 window.Alpine = { data: (name, fn) => { factories[name] = fn; }, store: (k) => stores[k] };
-for (const f of ['lib/alpineComponents/config.js', 'lib/alpineComponents/repo.js']) {
+for (const f of ['lib/kits/repo-address.js', 'lib/kits/repo-config.js', 'lib/alpineComponents/config.js', 'lib/alpineComponents/repo.js']) {
   new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
 }
 window.document.dispatchEvent(new window.Event('alpine:init'));

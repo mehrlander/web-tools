@@ -90,7 +90,7 @@ comment-view.test.mjs
   python 2
 commit-consent.test.mjs
 compactions-store.test.mjs
-  github 1, style 2
+  style 2
 compactions-usage-chart.test.mjs
   github 1, wait 2
 concept-index.test.mjs
