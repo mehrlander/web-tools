@@ -64035,6 +64035,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"sticky top-0 bg-base-200 text-xs text-base-content/70 py-1.5 px-3 flex flex-wrap gap-x-4 font-sans\">\n\
               <span x-text=\"'− GitHub at ' + short(base?.revision)\"></span><span>+ browser draft</span></div>\n\
             <p x-show=\"!draft\" class=\"font-sans text-base-content/60 px-3 py-4\">No changes: this is the GitHub version.</p>\n\
+            <p x-show=\"diffRows.warning\" class=\"font-sans px-3 py-1.5 bg-warning/10\" x-text=\"diffRows.warning\"></p>\n\
             <template x-for=\"(r, i) in diffRows\" :key=\"i\">\n\
               <div class=\"flex min-w-max\" :class=\"r.type === 'add' ? 'bg-success/10' : r.type === 'del' ? 'bg-error/10' : ''\">\n\
                 <span class=\"w-10 text-right shrink-0 text-base-content/60 text-xs px-1 pt-0.5\" x-text=\"r.type === 'del' ? r.a : r.b\"></span>\n\
@@ -64130,7 +64131,7 @@ document.addEventListener('alpine:init', () => {\n\
       async mountEditor(gen) {\n\
         try {\n\
           creating ||= Promise.resolve(window.PowerShellEditor.create(this.$el.querySelector('[data-editor-host]'),\n\
-            { value: this.text, path: this.item.path, readOnly: true, wrap: true, onChange: t => this.edit(t), onSave: () => this.persist() }))\n\
+            { value: this.text, path: this.item.path, readOnly: true, onChange: t => this.edit(t), onSave: () => this.persist() }))\n\
             .then(made => { if (alive) editor = made; else made?.destroy(); });\n\
           await creating;\n\
         } catch (e) {\n\
@@ -64357,6 +64358,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
     const DIFF_ROWS = `\n\
+                      <p x-show=\"diffRows.warning\" class=\"font-sans text-sm px-3 py-1.5 bg-warning/10\" x-text=\"diffRows.warning\"></p>\n\
                       <template x-for=\"(r, i) in diffRows\" :key=\"i\">\n\
                         <div class=\"flex min-w-max\" role=\"row\" :class=\"r.type === 'add' ? 'bg-success/10' : r.type === 'del' ? 'bg-error/10' : ''\">\n\
                           <span class=\"w-10 text-right shrink-0 text-base-content/60 text-xs px-1 pt-0.5\" role=\"rowheader\" x-text=\"r.type === 'del' ? r.a : r.b\"></span>\n\
@@ -171420,48 +171422,6 @@ ${body.outerHTML}\n\
   let pending;\n\
   const normalized = text => text.replace(/\\r\\n?|\\n/g, '\\n');\n\
   const separator = text => text.match(/\\r\\n|\\r|\\n/)?.[0] || '\\n';\n\
-  const offset = (text, pos) => {\n\
-    const endings = /\\r\\n|\\r|\\n/g; let at = 0;\n\
-    for (let line = 0; line < pos.line; line++) { const match = endings.exec(text); if (!match) return text.length; at = match.index + match[0].length; }\n\
-    return Math.min(text.length, at + pos.ch);\n\
-  };\n\
-  const applyChange = (text, change) => text.slice(0, offset(text, change.from))\n\
-    + change.text.join(separator(text)) + text.slice(offset(text, change.to));\n\
- \n\
-\n\
-  const editText = (original, displayed) => {\n\
-    const before = normalized(original), after = normalized(displayed);\n\
-    let start = 0, endA = before.length, endB = after.length;\n\
-    while (start < endA && start < endB && before[start] === after[start]) start++;\n\
-    while (endA > start && endB > start && before[endA - 1] === after[endB - 1]) { endA--; endB--; }\n\
-    const pos = index => { const lines = before.slice(0, index).split('\\n'); return { line: lines.length - 1, ch: lines.at(-1).length }; };\n\
-    return applyChange(original, { from: pos(start), to: pos(endA), text: after.slice(start, endB).split('\\n') });\n\
-  };\n\
-\n\
- \n\
- \n\
-\n\
-  const textHistory = (initialText, limit = 200) => {\n\
-    const versions = [String(initialText)]; let index = 0;\n\
-    return {\n\
-      value: () => versions[index],\n\
-      input(displayed, inputType = '') {\n\
-        const after = normalized(displayed), undo = inputType === 'historyUndo', redo = inputType === 'historyRedo';\n\
-        if (undo || redo) {\n\
-          for (let i = index + (undo ? -1 : 1); i >= 0 && i < versions.length; i += undo ? -1 : 1) {\n\
-            if (normalized(versions[i]) === after) { index = i; return versions[index]; }\n\
-          }\n\
-          throw new Error('That undo history is no longer available for this file. The exact draft is retained.');\n\
-        }\n\
-        const next = editText(versions[index], after);\n\
-        if (next !== versions[index]) {\n\
-          versions.splice(index + 1); versions.push(next); index++;\n\
-          if (versions.length > limit + 1) { versions.shift(); index--; }\n\
-        }\n\
-        return versions[index];\n\
-      },\n\
-    };\n\
-  };\n\
  \n\
 \n\
   const exactAt = (text, at) => {\n\
@@ -171493,7 +171453,7 @@ ${body.outerHTML}\n\
     const m = {};\n\
     keys.forEach((k, i) => { if (settled[i].status === 'fulfilled') m[k] = settled[i].value; });\n\
     if (keys.some(k => !m[k]) || !m.view.EditorView || !m.powershell.powerShell) {\n\
-      throw new Error('Editor modules could not load. The plain text editor is available.');\n\
+      throw new Error('The editor’s modules could not load.');\n\
     }\n\
     return m;\n\
   })().catch(e => { pending = null; throw e; }));\n\
@@ -171539,9 +171499,8 @@ ${body.outerHTML}\n\
       { tag: t.operator, class: 'cm-operator' }, { tag: t.punctuation, class: 'cm-punctuation' }, { tag: t.invalid, class: 'cm-error' },\n\
       { tag: t.tagName, class: 'cm-tag' }, { tag: t.attributeName, class: 'cm-attribute' }, { tag: t.attributeValue, class: 'cm-string' },\n\
     ]);\n\
-    const cWrap = new Compartment(), cRead = new Compartment();\n\
-    let wrapOn = !!opts.wrap, readOn = !!opts.readOnly;\n\
-    const wrapExt = on => on ? EditorView.lineWrapping : [];\n\
+    const cRead = new Compartment();\n\
+    let readOn = !!opts.readOnly;\n\
     const readExt = on => [EditorState.readOnly.of(on), EditorView.editable.of(!on)];\n\
 \n\
 \n\
@@ -171589,10 +171548,6 @@ ${body.outerHTML}\n\
         remember(current, key);\n\
         opts.onChange?.(current.text);\n\
       }\n\
-      if (u.selectionSet || u.docChanged) {\n\
-        const head = u.state.selection.main.head, line = u.state.doc.lineAt(head);\n\
-        opts.onCursor?.({ line: line.number, column: head - line.from + 1 });\n\
-      }\n\
     });\n\
     const keys = keymap.of([\n\
       { key: 'Mod-s', run: () => { opts.onSave?.(); return true; } },\n\
@@ -171611,33 +171566,31 @@ ${body.outerHTML}\n\
       indentUnit.of('    '), EditorState.tabSize.of(4), bracketMatching(), closeBrackets(), highlightSelectionMatches(),\n\
       autocompletion({ override: [completeAnyWord], activateOnTyping: false }), search({ top: true }),\n\
       isXml(path) ? m.xml.xml() : [powershell, braceFold], syntaxHighlighting(style),\n\
-      cWrap.of(wrapExt(wrapOn)), cRead.of(readExt(readOn)),\n\
+      EditorView.lineWrapping, cRead.of(readExt(readOn)),\n\
       keys, keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap]),\n\
       theme, listener,\n\
     ];\n\
     const view = new EditorView({ parent: host, state: EditorState.create({ doc: normalized(opts.value || ''), extensions: extensions(opts.path) }) });\n\
     host.__editor = view;\n\
     view.dom.classList.add('!text-base');\n\
-    const settle = () => view.dispatch({ effects: [cWrap.reconfigure(wrapExt(wrapOn)), cRead.reconfigure(readExt(readOn))] });\n\
     return {\n\
       open(key, text, path) {\n\
         quiet = true;\n\
+\n\
+ \n\
         let record = docs.get(key);\n\
-        if (!record) {\n\
+        if (record?.text !== text) {\n\
           record = { state: EditorState.create({ doc: normalized(text), extensions: extensions(path) }), text, versions: new Map() };\n\
           docs.set(key, record);\n\
         }\n\
         current = record;\n\
         view.setState(record.state);\n\
-        if (record.text !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: normalized(text) } });\n\
-        record.text = text;\n\
-        settle();\n\
+        view.dispatch({ effects: cRead.reconfigure(readExt(readOn)) });\n\
         record.state = view.state;\n\
         remember(record, view.state.doc.toString());\n\
         quiet = false;\n\
         view.requestMeasure();\n\
       },\n\
-      value: () => current?.text || '',\n\
       go(line) {\n\
         const target = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line || 1)));\n\
         view.dispatch({ selection: { anchor: target.from }, effects: EditorView.scrollIntoView(target.from, { y: 'center' }) });\n\
@@ -171651,14 +171604,13 @@ ${body.outerHTML}\n\
         const field = view.dom.querySelector('.cm-panel.cm-search input[name=search]');\n\
         if (field) { field.focus(); field.select(); }\n\
       },\n\
-      wrap(value) { wrapOn = !!value; view.dispatch({ effects: cWrap.reconfigure(wrapExt(wrapOn)) }); view.requestMeasure(); },\n\
       readOnly(value) { readOn = !!value; view.dispatch({ effects: cRead.reconfigure(readExt(readOn)) }); },\n\
       refresh() { view.requestMeasure(); },\n\
       focus() { view.focus(); },\n\
       destroy() { docs.clear(); view.destroy(); delete host.__editor; },\n\
     };\n\
   }\n\
-  window.PowerShellEditor = { create, editText, textHistory, displayText: normalized };\n\
+  window.PowerShellEditor = { create };\n\
 })();\n\
 ",
   "lib/kits/powershell-language.js": "\n\
@@ -171687,13 +171639,10 @@ ${body.outerHTML}\n\
       const start = i;\n\
       if (text[i] === '`') { hide(i, Math.min(i + 2, text.length)); i += 2; continue; }\n\
       if (text.startsWith('<#', i)) {\n\
-        let depth = 1; i += 2;\n\
-        while (i < text.length && depth) {\n\
-          if (text.startsWith('<#', i)) { depth++; i += 2; }\n\
-          else if (text.startsWith('#>', i)) { depth--; i += 2; }\n\
-          else i++;\n\
-        }\n\
-        if (depth) diagnostics.push({ line: lineAt(start), severity: 'warning', rule: 'unclosed-comment', message: 'Block comment has no closing #>.' });\n\
+ \n\
+        const close = text.indexOf('#>', i + 2);\n\
+        i = close < 0 ? text.length : close + 2;\n\
+        if (close < 0) diagnostics.push({ line: lineAt(start), severity: 'warning', rule: 'unclosed-comment', message: 'Block comment has no closing #>.' });\n\
         comments.push({ start, end: i, block: true }); hide(start, i); continue;\n\
       }\n\
       if (text[i] === '#') {\n\
@@ -171768,6 +171717,39 @@ ${body.outerHTML}\n\
     });\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function paramAt(code, from) {\n\
+    let at = afterSpace(code, from);\n\
+    while (code[at] === '[') { const end = closeDelimiter(code, at); if (end < 0) break; at = afterSpace(code, end + 1); }\n\
+    const param = /^param\\s*\\(/i.exec(code.slice(at));\n\
+    return param ? at + param[0].lastIndexOf('(') : -1;\n\
+  }\n\
+ \n\
+\n\
+\n\
+ \n\
+  function declared(text, code, lineAt) {\n\
+    const out = [];\n\
+    for (const match of code.matchAll(/(?:^|[;{}\\r\\n])\\s*(function|filter|workflow|class|enum)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi)) {\n\
+      const nameIndex = match.index + match[0].lastIndexOf(match[2]), kind = match[1].toLowerCase();\n\
+      const d = { name: match[2], kind, line: lineAt(nameIndex), start: match.index + match[0].indexOf(match[1]), params: [], open: -1, end: -1 };\n\
+      out.push(d);\n\
+      if (kind === 'class' || kind === 'enum') continue;\n\
+      let at = afterSpace(code, nameIndex + match[2].length);\n\
+      if (code[at] === '(') {\n\
+        d.params = parameters(text, code, at, lineAt, d.name);\n\
+        const close = closeDelimiter(code, at);\n\
+        at = close < 0 ? code.length : afterSpace(code, close + 1);\n\
+      }\n\
+      if (code[at] !== '{') continue;\n\
+      d.open = at; d.end = closeDelimiter(code, at);\n\
+      const list = d.params.length ? -1 : paramAt(code, at + 1);\n\
+      if (list >= 0) d.params = parameters(text, code, list, lineAt, d.name);\n\
+    }\n\
+    return out;\n\
+  }\n\
+\n\
 \n\
  \n\
 \n\
@@ -171786,42 +171768,12 @@ ${body.outerHTML}\n\
   function inspectPowerShell(text) {\n\
     const { code, strings, comments, diagnostics, lineAt } = lex(text);\n\
     const symbols = [], references = [], controls = [], resources = [];\n\
-    const stringAt = new Map(strings.map(s => [s.start, s]));\n\
-    const argumentAt = start => {\n\
+    const argumentAt = start => argumentIn(text, code, strings, start);\n\
+    for (const d of declared(text, code, lineAt)) symbols.push({ name: d.name, kind: d.kind, line: d.line, detail: d.params.map(p => p.name).join(', ') }, ...d.params);\n\
+ \n\
 \n\
-      const index = afterSpace(text, start), quoted = stringAt.get(index);\n\
-      if (quoted) return { name: quoted.value, literal: quoted.literal, end: quoted.end };\n\
-      const match = /^[^\\s;|(){}]+/.exec(code.slice(index));\n\
-      return match ? { name: text.slice(index, index + match[0].length), literal: !/[$`]/.test(match[0]), end: index + match[0].length } : null;\n\
-    };\n\
-    const seenParams = new Set();\n\
-    const declarations = /(?:^|[;{}\\r\\n])\\s*(function|filter|workflow|class|enum)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi;\n\
-    for (const match of code.matchAll(declarations)) {\n\
-      const nameIndex = match.index + match[0].lastIndexOf(match[2]);\n\
-      const kind = match[1].toLowerCase(), symbol = { name: match[2], kind, line: lineAt(nameIndex), detail: '' };\n\
-      symbols.push(symbol);\n\
-      if (!['function', 'filter', 'workflow'].includes(kind)) continue;\n\
-      let cursor = afterSpace(code, nameIndex + match[2].length);\n\
-      if (code[cursor] !== '(') {\n\
-        if (code[cursor] !== '{') continue;\n\
-        cursor = afterSpace(code, cursor + 1);\n\
-        while (code[cursor] === '[') {\n\
-          const to = closeDelimiter(code, cursor); if (to < 0) break;\n\
-          cursor = afterSpace(code, to + 1);\n\
-        }\n\
-        const param = /^param\\s*\\(/i.exec(code.slice(cursor));\n\
-        if (!param) continue;\n\
-        cursor += param[0].lastIndexOf('(');\n\
-      }\n\
-      const params = parameters(text, code, cursor, lineAt, symbol.name);\n\
-      seenParams.add(cursor); symbol.detail = params.map(p => p.name).join(', '); symbols.push(...params);\n\
-    }\n\
- \n\
- \n\
-    let top = afterSpace(code, 0);\n\
-    while (code[top] === '[') { const end = closeDelimiter(code, top); if (end < 0) break; top = afterSpace(code, end + 1); }\n\
-    const topParam = /^param\\s*\\(/i.exec(code.slice(top));\n\
-    if (topParam) { const at = top + topParam[0].lastIndexOf('('); if (!seenParams.has(at)) symbols.push(...parameters(text, code, at, lineAt, 'script')); }\n\
+    const own = paramAt(code, 0);\n\
+    if (own >= 0) symbols.push(...parameters(text, code, own, lineAt, 'script'));\n\
 \n\
     for (const match of code.matchAll(/(?:^|[;{}\\r\\n])[ \\t]*\\.[ \\t]+/g)) {\n\
       const start = match.index + match[0].lastIndexOf('.') + 1, arg = argumentAt(start);\n\
@@ -171941,30 +171893,11 @@ ${body.outerHTML}\n\
   }\n\
 \n\
  \n\
- \n\
 \n\
   function functions(text) {\n\
-    const { code, lineAt } = lex(text), out = [];\n\
-    const declarations = /(?:^|[;{}\\r\\n])\\s*(function|filter|workflow)\\s+((?:(?:global|script|local|private):)?[\\w-]+)/gi;\n\
-    for (const match of code.matchAll(declarations)) {\n\
-      const nameIndex = match.index + match[0].lastIndexOf(match[2]);\n\
-      let cursor = afterSpace(code, nameIndex + match[2].length), params = [];\n\
-      if (code[cursor] === '(') {\n\
-        params = parameters(text, code, cursor, lineAt, match[2]).map(p => p.name);\n\
-        const close = closeDelimiter(code, cursor); if (close < 0) continue;\n\
-        cursor = afterSpace(code, close + 1);\n\
-      }\n\
-      if (code[cursor] !== '{') continue;\n\
-      const end = closeDelimiter(code, cursor); if (end < 0) continue;\n\
-      if (!params.length) {\n\
-        let inner = afterSpace(code, cursor + 1);\n\
-        while (code[inner] === '[') { const to = closeDelimiter(code, inner); if (to < 0) break; inner = afterSpace(code, to + 1); }\n\
-        const param = /^param\\s*\\(/i.exec(code.slice(inner));\n\
-        if (param) params = parameters(text, code, inner + param[0].lastIndexOf('('), lineAt, match[2]).map(p => p.name);\n\
-      }\n\
-      out.push({ name: match[2], line: lineAt(nameIndex), endLine: lineAt(end), params, start: match.index + match[0].indexOf(match[1]), end: end + 1 });\n\
-    }\n\
-    return out;\n\
+    const { code, lineAt } = lex(text);\n\
+    return declared(text, code, lineAt).filter(d => d.end >= 0)\n\
+      .map(d => ({ name: d.name, line: d.line, endLine: lineAt(d.end), params: d.params.map(p => p.name), start: d.start, end: d.end + 1 }));\n\
   }\n\
 \n\
 \n\
@@ -172193,8 +172126,11 @@ ${body.outerHTML}\n\
     const units = pasted.map(u => {\n\
       let best = null;\n\
       for (const f of idx.files.values()) for (const c of f.units) {\n\
-        const score = containment(u.grams, c.grams);\n\
-        if (!best || score > best.score || (score === best.score && c.name === u.name)) best = { path: f.path, name: c.name, kind: c.kind, line: c.line, score, identical: c.norm === u.norm };\n\
+        const score = containment(u.grams, c.grams), identical = c.norm === u.norm;\n\
+\n\
+\n\
+        if (!best || score > best.score || (score === best.score && (identical > best.identical || (identical === best.identical && c.name === u.name))))\n\
+          best = { path: f.path, name: c.name, kind: c.kind, line: c.line, score, identical };\n\
       }\n\
       const verdict = !best || best.score < WEAK ? 'new' : best.identical ? 'identical' : best.score >= STRONG ? 'version' : 'similar';\n\
       if (verdict !== 'new') {\n\
@@ -172212,9 +172148,12 @@ ${body.outerHTML}\n\
         .sort((a, b) => b.share - a.share) };\n\
   };\n\
  \n\
-\n\
  \n\
-  const looksLike = text => /\\$[\\w{]|\\bfunction\\s+[\\w-]+|\\b[A-Z][a-z]+-[A-Z][A-Za-z]+\\b/.test(String(text || ''));\n\
+\n\
+\n\
+  const VERBS = 'Add|Clear|Close|Compare|Convert|ConvertFrom|ConvertTo|Copy|Disable|Enable|Enter|Exit|Export|Find|ForEach|Format|Get|Group|Import|Install|Invoke|Join|Measure|Merge|Move|New|Open|Out|Pop|Push|Read|Receive|Register|Remove|Rename|Reset|Resolve|Restart|Restore|Resume|Save|Search|Select|Send|Set|Show|Sort|Split|Start|Stop|Submit|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unregister|Update|Use|Wait|Watch|Where|Write';\n\
+  const CODE = new RegExp('\\\\$(?:[A-Za-z_]|\\\\{)|\\\\bfunction\\\\s+[\\\\w:-]+\\\\s*[({]|\\\\b(?:' + VERBS + ')-[A-Z][A-Za-z]+\\\\b');\n\
+  const looksLike = text => CODE.test(String(text || ''));\n\
   window.PowerShellMatch = { description: 'Which repository file pasted PowerShell belongs to: units scored by shared 4-token runs against an index of files, then grouped by file.', tokens, grams, containment, index, add, rank, looksLike, STRONG, WEAK };\n\
 })();\n\
 ",
@@ -172264,7 +172203,7 @@ ${body.outerHTML}\n\
     const correspondence = (Array.isArray(m.correspondence) ? m.correspondence : [])\n\
       .filter(c => c && typeof c.repo === 'string' && c.repo)\n\
       .map(c => ({ repo: c.repo, area: c.area || c.repo,\n\
-        installs: c.installs === null || c.installs === undefined ? (c.installs === null ? null : '') : String(c.installs) }));\n\
+        installs: c.installs === null ? null : String(c.installs ?? '') }));\n\
     const localAreas = (Array.isArray(m.local_areas) ? m.local_areas : [])\n\
       .filter(a => a && a.name)\n\
       .map(a => ({ name: a.name, status: a.status === 'local-only' ? 'local-only' : 'unresolved',\n\
@@ -172620,13 +172559,16 @@ ${body.outerHTML}\n\
     : check.whitespaceOnly ? 'whitespace' : 'none';\n\
 \n\
  \n\
+  const repoPath = path => typeof path === 'string' && !/[\\\\:#?\\x00-\\x1f]/.test(path) && !path.split('/').some(p => !p || p === '.' || p === '..');\n\
+\n\
+ \n\
 \n\
 \n\
 \n\
  \n\
   const row = ({ kind, path, revision, blobSha, sha256, match = '', method, note = '', date }) => {\n\
     if (!KINDS.includes(kind)) throw new Error('observation kind must be installed, verified or differs');\n\
-    if (!path || !/^[^\\\\:#?\\x00-\\x1f]+$/.test(path) || path.startsWith('/')) throw new Error('observation path must be repository-relative');\n\
+    if (!repoPath(path)) throw new Error('observation path must be repository-relative');\n\
     if (!/^[0-9a-f]{40}$/.test(revision || '')) throw new Error('observation needs the 40-hex revision it is about');\n\
     if (!/^[0-9a-f]{40}$/.test(blobSha || '')) throw new Error('observation needs the file\\'s 40-hex blob sha');\n\
     if (!/^[0-9a-f]{64}$/.test(sha256 || '')) throw new Error('observation needs the SHA-256 of the text observed');\n\
@@ -172659,7 +172601,7 @@ ${body.outerHTML}\n\
   const validateUnitRecord = r => {\n\
     const hex = (value, size) => new RegExp('^[0-9a-f]{' + size + '}$').test(value || '');\n\
     if (!r || !/^\\d{4}-\\d\\d-\\d\\dT/.test(r.date || '') || !Number.isFinite(Date.parse(r.date))\n\
-        || !r.path || r.path.startsWith('/') || r.path.split('/').some(p => !p || p === '.' || p === '..') || /[\\\\:#?\\x00-\\x1f]/.test(r.path)\n\
+        || !repoPath(r.path)\n\
         || !hex(r.revision, 40) || !hex(r.blob_sha, 40) || !hex(r.before_sha256, 64) || !hex(r.result_sha256, 64)\n\
         || !Array.isArray(r.units) || !r.units.length || typeof r.note !== 'string') throw new Error('Invalid selected-change observation.');\n\
     for (const u of r.units) if (!u.name || !u.kind || !['Add', 'Replace', 'Remove'].includes(u.action)\n\
@@ -172795,7 +172737,7 @@ ${body.outerHTML}\n\
     }\n\
 \n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
-    const refPath = 'git/ref/heads/' + branch;\n\
+    const heads = 'heads/' + branch.split('/').map(encodeURIComponent).join('/'), refPath = 'git/ref/' + heads;\n\
     const tip = await client.req(refPath, fresh);\n\
     const parent = tip?.object?.sha;\n\
     if (!parent) throw new Error('Could not read the tip of ' + branch + '.');\n\
@@ -172834,7 +172776,7 @@ ${body.outerHTML}\n\
     const current = await client.req(refPath, fresh);\n\
     if (current?.object?.sha !== parent)\n\
       throw new Error('The branch moved while recording. Reload its observations and review before recording again.');\n\
-    await client.req('git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });\n\
+    await client.req('git/refs/' + heads, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });\n\
     return { line: written, sha: tree[0].sha, commit: commit.sha, adoptionClosed: adopted !== null };\n\
   };\n\
 \n\
@@ -172850,13 +172792,14 @@ ${body.outerHTML}\n\
 \n\
 (() => {\n\
   const RUNTIME = 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.25.10/';\n\
-  const GRAMMAR = 'https://cdn.jsdelivr.net/npm/tree-sitter-powershell@0.26.4/tree-sitter-powershell.wasm';\n\
+  const GRAMMAR = 'tree-sitter-powershell@0.26.4';\n\
   let loading;\n\
-  const parser = () => loading || (loading = (async () => {\n\
+  const fetched = async () => {\n\
     const { Parser, Language } = await import(RUNTIME + 'tree-sitter.js');\n\
     await Parser.init({ locateFile: file => RUNTIME + file });\n\
-    const p = new Parser(); p.setLanguage(await Language.load(GRAMMAR)); return p;\n\
-  })().catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
+    const p = new Parser(); p.setLanguage(await Language.load('https://cdn.jsdelivr.net/npm/' + GRAMMAR + '/tree-sitter-powershell.wasm')); return p;\n\
+  };\n\
+  const parser = () => loading || (loading = Promise.resolve(window.__job ? window.__job('Load the PowerShell parser', fetched) : fetched()).catch(e => { loading = null; throw new Error('The PowerShell parser could not load: ' + e.message); }));\n\
   const descendants = (node, type, topOnly = false) => {\n\
     const out = [];\n\
     const walk = n => {\n\
@@ -172867,7 +172810,7 @@ ${body.outerHTML}\n\
     walk(node); return out;\n\
   };\n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -173007,7 +172950,7 @@ ${body.outerHTML}\n\
 \n\
       const ok = edges(text);\n\
       for (const u of units) u.blocked = !!u.rough && !(ok[u.start] && ok[u.end]);\n\
-      return { parser: 'tree-sitter-powershell@0.26.4', units };\n\
+      return { parser: GRAMMAR, units };\n\
     } finally { tree?.delete(); }\n\
   };\n\
   const compare = async (before, after, options = {}) => {\n\
@@ -173050,7 +172993,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
     for (const u of units) u.requires = units.filter(v => v !== u && !v.formatOnly && v.defines.some(name => u.calls.includes(name))).map(v => v.id);\n\
-    const result = { schema: 1, parser: 'tree-sitter-powershell@0.26.4', before, after, units, unchanged,\n\
+    const result = { schema: 1, parser: GRAMMAR, before, after, units, unchanged,\n\
       unresolved: a.filter(u => u.blocked).map(u => u.syntax), warnings: b.filter(u => u.blocked).map(u => ({ name: u.name, line: u.line })) };\n\
     if (apply(result, units.map(u => u.id)) !== after) throw new Error('The review units did not cover the complete change.');\n\
     return result;\n\
@@ -173400,7 +173343,7 @@ ${body.outerHTML}\n\
     const tree = checkTree(response);\n\
     if (tree.sha !== commit.tree.sha) fail('The source tree does not match the base commit.');\n\
     let exists = false;\n\
-    try { await gh.req('git/ref/heads/' + branch, fresh()); exists = true; }\n\
+    try { await gh.req('git/ref/heads/' + branch.split('/').map(encodeURIComponent).join('/'), fresh()); exists = true; }\n\
     catch (error) { if (error?.status !== 404) throw error; }\n\
     if (exists) fail('That branch already exists. Choose a new branch name.');\n\
     const entries = [];\n\
@@ -195281,12 +195224,14 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
   const split = (text) => text === '' ? [] : text.replace(/\\r\\n?/g, '\\n').replace(/\\n$/, '').split('\\n');\n\
   function numbered(before, after, { trimEnd = false } = {}) {\n\
     const [a, b] = [before, after].map((t) => split(t).map((l) => trimEnd ? l.replace(/[ \\t]+$/, '') : l));\n\
     const at = (i) => i === undefined ? '' : i + 1;\n\
-    return lines(a, b).map((op) => ({ type: op.type, a: at(op.a), b: at(op.b), text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+    const rows = lines(a, b).map((op) => ({ type: op.type, a: at(op.a), b: at(op.b), text: op.type === 'add' ? b[op.b] : a[op.a] }));\n\
+    return Object.assign(rows, { warning: lastWarning });\n\
   }\n\
 \n\
 \n\
@@ -195336,7 +195281,8 @@ ${body.outerHTML}\n\
       let end = i;\n\
       while (end < n && t[end].tag !== ' ') end++;\n\
       const run = t.slice(i, end);\n\
-      t.splice(i, run.length, ...run.filter(x => x.tag === '-'), ...run.filter(x => x.tag === '+'));\n\
+\n\
+      [...run.filter(x => x.tag === '-'), ...run.filter(x => x.tag === '+')].forEach((x, k) => { t[i + k] = x; });\n\
       i = end;\n\
     }\n\
     const keep = new Array(n).fill(false);\n\

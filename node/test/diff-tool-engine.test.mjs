@@ -493,3 +493,18 @@ test('an indented changed line emits no empty highlight spans', () => {
   assert.match(lh, /w-del/);
   assert.match(rh, /w-add/);
 });
+
+test('a patch of a rewrite longer than a call may take arguments is still a patch', () => {
+  const side = (c) => Array.from({ length: 130000 }, (_, i) => c + i), a = side('a'), b = side('b');
+  const text = textDiff.patch(textDiff.lines(a, b), a, b);
+  assert.ok(textDiff.lastWarning, 'nothing in them lines up');
+  assert.equal(text.split('\n').filter((l) => /^[-+][ab]\d/.test(l)).length, 260000);
+});
+
+test('numbered rows carry each side\'s line numbers, and say when a block could not be lined up', () => {
+  assert.deepEqual([...textDiff.numbered('one\r\ntwo \n', 'one\ntwo\nthree\n', { trimEnd: true })],
+    [{ type: 'eq', a: 1, b: 1, text: 'one' }, { type: 'eq', a: 2, b: 2, text: 'two' }, { type: 'add', a: '', b: 3, text: 'three' }]);
+  assert.deepEqual([...textDiff.numbered('', '')], []);
+  const far = (c) => Array.from({ length: 3000 }, (_, i) => c + i).join('\n');
+  assert.match(textDiff.numbered(far('a'), far('b')).warning, /too different to align/);
+});

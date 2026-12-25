@@ -280,6 +280,18 @@ try {
     await desk.page.locator('[data-detail-tabs] [data-tab=code]').click();
     await view(() => history.replaceState(null, '', location.pathname));
   });
+  await check('a file that comes back with other text is not undone to the text it had', async () => {
+    const r = await desk.page.evaluate(async () => {
+      const host = document.body.appendChild(document.createElement('div')), seen = [];
+      const e = await PowerShellEditor.create(host, { value: '', path: 'a.ps1', onChange: t => seen.push(t) });
+      e.open('a', 'old\r\n', 'a.ps1'); e.open('b', 'other', 'b.ps1'); e.open('a', 'new\r\n', 'a.ps1'); e.command('undo');
+      const text = host.__editor.state.doc.toString();
+      host.__editor.dispatch({ changes: { from: 0, insert: 'x' } }); e.command('undo');
+      e.destroy(); host.remove();
+      return { text, seen };
+    });
+    assert.deepEqual(r, { text: 'new\n', seen: ['xnew\r\n', 'new\r\n'] });
+  });
   await check('Edit in the pane writes a browser draft, and its menu offers the draft actions', async () => {
     await desk.select(B); await desk.settled();
     await desk.page.locator('[data-file-actions] [aria-label="Edit"]').click();
