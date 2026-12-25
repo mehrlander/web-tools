@@ -13,6 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
 
 const SRC = fs.readFileSync(new URL('../../pages/scratch/toss-top-probe.html', import.meta.url), 'utf8');
 const keepSource = new Function((SRC.match(/const keepSource = [\s\S]*?;\n/) || [''])[0] + 'return keepSource;')();
@@ -31,8 +32,16 @@ const keep = written => {
 
 test('the launcher ships the restore function, and its history shim calls it', () => {
   assert.match(keepSource, /function keep\(q\)/, 'keepSource moved or lost its keep()');
-  assert.match(SRC, /K=\$\{JSON\.stringify\(kept\)\};` \+ keepSource \+/, 'the history shim no longer carries the selection');
-  assert.match(SRC, /q\.delete\("gh"\);keep\(q\);/, 'the history shim no longer restores the selection');
+  // The shim's own template, in a page at a link that carries the selection.
+  const shim = new Function('addr', 'location', 'kept', 'keepSource', 'return ' + SRC.match(/`<script>\(function\(\)\{var H=history[\s\S]*?<\\\/script>`/)[0]);
+  const url = 'https://x.github.io/web-tools/pages/scratch/toss-top-probe.html', addr = 'mehrlander/home@b:p.html';
+  const { window } = new JSDOM('<!doctype html><head><base href="https://x.github.io/home/">' + shim(addr, new URL(url), K, keepSource), { url, runScripts: 'dangerously' });
+  for (const write of ['pushState', 'replaceState']) {
+    window.history[write](null, '', '?view=' + write + '#part');
+    const at = new URL(window.location.href);
+    assert.equal(at.pathname + at.hash, new URL(url).pathname + '#part');
+    assert.deepEqual([...at.searchParams], [['gh', addr], ['view', write], ...K]);
+  }
 });
 
 test('a page write that carries no selection gets every entry back', () => {

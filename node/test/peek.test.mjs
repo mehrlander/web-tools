@@ -113,7 +113,7 @@ test('tree: structure plus own text, indented, root included', () => {
   const lines = w.Peek.tree(row).split('\n');
   assert.equal(lines[0], 'tr');
   assert.equal(lines[1], '  td');
-  assert.match(lines[2], /^ {4}a\.link {2}"HB 1044"|^ {4}a\.link {2}"SB 5187"/);
+  assert.match(lines[2], /^ {4}a\.link {2}"SB 5187"/);
   assert.ok(lines.some(l => l.includes('"Rolfes"')));
 });
 
@@ -202,9 +202,7 @@ test('covers: touch keeps the innermost of nested blocks', () => {
   // Both the outer li and the inner one overlap; only the inner is kept.
   withRects(w, { 'li': [0, 0, 300, 40], 'a, strong, p, tr, td, th, h1': [0, 900, 10, 10] });
   const got = w.Peek.covers({ x: 0, y: 0, w: 100, h: 30 }, { doc: w.document, mode: 'touch' });
-  for (const n of got) {
-    assert.ok(!got.some(o => o !== n && n.contains(o)), `${n.textContent.slice(0, 20)} contains another hit`);
-  }
+  assert.deepEqual([...got].map(n => n.textContent.trim()), ['One point one point one', 'One point two', 'Two']);
 });
 
 test('outlines are document-positioned, so a scroll cannot leave them behind', () => {

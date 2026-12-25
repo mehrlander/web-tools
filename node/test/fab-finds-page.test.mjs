@@ -298,7 +298,8 @@ const visit = async () => {
   await until(() => host.querySelector('[data-fab-floor-part="finds"]'), 'the tab');
   return { host, d, rows: () => [...host.querySelectorAll('[data-fab-find]')],
            note: () => { const n = host.querySelector('[data-fab-floor-note]'); return n.style.display === 'none' ? '' : n.textContent; },
-           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => setTimeout(r, 30)); } };
+           // The read over, and the frame x-show hides the age on.
+           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); } };
 };
 
 test('a later visit shows the finds at once with their age, and asks for no state that is final', async () => {

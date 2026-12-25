@@ -10,13 +10,8 @@ import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { until } from './bootstrap.mjs';
+import { RealGH as GH, runLib, until } from './bootstrap.mjs';
 
-const read = (f) => readFileSync(path.join(repoRoot, 'lib', f), 'utf8');
-const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(read('gh-api.js')).toString('base64'));
 const API = 'https://api.github.com/repos/mehrlander/web-tools-private/';
 const shaOf = (t) => createHash('sha1').update('blob ' + Buffer.byteLength(t) + '\0').update(t).digest('hex');
 const later = () => { let go; const wait = new Promise((r) => { go = r; }); return { wait, go }; };
@@ -62,7 +57,7 @@ async function page() {
   const win = Object.assign(new EventTarget(), { GH, TOKEN: storage.get('ghToken'), notes: [], gh: new (class { async load() {} })() });
   win.__note = (e, how) => win.notes.push(how.why);
   globalThis.window = win; globalThis.fetch = github; GH.memoClear();
-  for (const f of ['gh-store.js', ...['last-write', 'user-calls', 'kept-files', 'inquiry-records', 'matters', 'propositions', 'doc-releases'].map((k) => 'kits/' + k + '.js')]) new Function('window', 'gh', read(f))(win, win.gh);
+  runLib(win, 'lib/gh-store.js', ...['last-write', 'user-calls', 'kept-files', 'inquiry-records', 'matters', 'propositions', 'doc-releases'].map((k) => 'lib/kits/' + k + '.js'));
   return win;
 }
 const client = (win) => new win.GH({ repo: 'mehrlander/web-tools-private', ref: 'main', token: win.TOKEN });
@@ -81,12 +76,13 @@ const each = async (check) => {
   }
 };
 // Comes back when this device holds the list's folders, and `file` among them.
-async function stored(win, L, file = '') {
-  for (const end = Date.now() + 8000; Date.now() < end; await new Promise((r) => setTimeout(r, 5))) {
+function stored(win, L, file = '') {
+  let held = false;
+  const look = async () => {
     const trees = await Promise.all(L.dirs.map((d) => win.KeptFiles.lastTree(client(win), d)));
-    if (trees.every(Boolean) && (!file || trees.some((t) => t.entries?.some((e) => e.path === file)))) return;
-  }
-  assert.fail('the listing was not kept: ' + L.dirs);
+    held ||= trees.every(Boolean) && (!file || trees.some((t) => t.entries?.some((e) => e.path === file)));
+  };
+  return until(() => { look(); return held; }, 'the listing of ' + L.dirs + ' to be kept');
 }
 // A first visit, and what a later one was given: the last list, with when it
 // was read, while GitHub has not answered, then what GitHub answers.

@@ -51,3 +51,23 @@ test('a script that is not a test file prints no test report', (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, '');
 });
+
+test('an Alpine expression error no case looked at fails the file, and one taken out of problems does not', (t) => {
+  const page = `
+import { startAlpine, mount } from ${JSON.stringify(BOOTSTRAP)};
+const page = makeWindow();
+await startAlpine(page.window);
+`;
+  const missed = run(t, 'missed.test.mjs', page + `
+test('draws', async () => { await mount(page.window, '<div x-data="{}"><p x-text="nowhere.name"></p></div>'); });
+`);
+  assert.equal(missed.status, 1, missed.stdout + missed.stderr);
+  assert.match(missed.stdout, /Alpine printed 1 different expression error[^]*nowhere is not defined/);
+  const taken = run(t, 'taken.test.mjs', page + `
+test('draws', async () => {
+  await mount(page.window, '<div x-data="{}"><p x-text="nowhere.name"></p></div>');
+  if (page.problems.splice(0).length !== 1) throw new Error('not captured');
+});
+`);
+  assert.equal(taken.status, 0, taken.stdout + taken.stderr);
+});

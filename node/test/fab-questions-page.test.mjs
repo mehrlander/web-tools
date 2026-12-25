@@ -154,7 +154,8 @@ const visit = async () => {
   await until(() => host.querySelector('[data-fab-floor-part="questions"]'), 'the tab');
   return { host, d, rows: () => [...host.querySelectorAll('[data-fab-question]')],
            note: () => { const n = host.querySelector('[data-fab-floor-note]'); return n.style.display === 'none' ? '' : n.textContent; },
-           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => setTimeout(r, 30)); } };
+           // The read over, and the frame x-show hides the age on.
+           quiet: async () => { await tick(2); await until(() => !d.floorLoading, 'the read'); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); } };
 };
 
 test('a later visit shows the questions at once with their age, and draws only the one that is new', async () => {
@@ -179,8 +180,8 @@ test('a later visit shows the questions at once with their age, and draws only t
     assert.equal(v.d.findTip?.kind, 'aaaaaaaa', 'the panel-tip stays');
     assert.deepEqual(g.reads, ['git/trees/main:lists', 'blob']);
     v.d.findTipShut();
-    g.down = 0; v.d.floorRefresh(); await v.quiet();
-    assert.equal(v.note(), 'as of 2h ago. Could not refresh: GitHub did not answer');
+    g.down = 0; v.d.floorRefresh();
+    await until(() => v.note() === 'as of 2h ago. Could not refresh: GitHub did not answer', 'the reason, with the age');
     assert.equal(v.rows().length, 4);
   } finally { v.host.remove(); }
 });
@@ -192,9 +193,8 @@ test('a first read that fails and a list with no question do not look alike', as
   const v = await visit();
   const says = () => [...v.host.querySelectorAll('[data-fab-questions] .text-sm.px-1')].filter(e => e.style.display !== 'none').map(e => e.textContent).join();
   try {
-    await v.quiet();
-    assert.equal(says(), 'Could not read the questions: GitHub Error 500');
-    g.down = null; v.d.floorRefresh(); await v.quiet();
-    assert.equal(says(), 'No question is logged.');
+    await until(() => says() === 'Could not read the questions: GitHub Error 500', 'the reason');
+    g.down = null; v.d.floorRefresh();
+    await until(() => says() === 'No question is logged.', 'the empty list');
   } finally { v.host.remove(); }
 });

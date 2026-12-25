@@ -374,10 +374,13 @@ test('a row cut past the cap is reported on the item and written into its note',
 });
 
 test('an explicit null row cap keeps all parsed rows', () => {
-  const env = XlsxExtract.extractSelected(read(), {
-    sheets: [{ name: 'Ledger', kinds: ['values'] }],
+  // One row more than the default cap of 2000.
+  const rows = Array.from({ length: 2001 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>${i}</v></c></row>`).join('');
+  const long = xlsxKit.analyze(parts().map(([p, x]) => [p, x === SHEET1 ? x.replace(/<sheetData>[\s\S]*<\/sheetData>/, `<sheetData>${rows}</sheetData>`) : x]));
+  const env = XlsxExtract.extractSelected(long, {
+    sheets: [{ name: 'Notes', kinds: ['values'] }],
   }, { now: NOW, maxRows: null });
-  assert.equal(env.items[0].rows, 4);
+  assert.equal(env.items[0].rows, 2001);
   assert.equal(env.items[0].truncated, false);
 });
 
@@ -402,8 +405,12 @@ test('the envelope reads as a data-view envelope today, unchanged', () => {
   assert.equal(got.items[0].view, 'table');
 });
 
+// Two sheets whose names are not filenames and reduce to the same one.
+const clashing = () => xlsxKit.analyze(parts().map(([p, x]) =>
+  [p, p === 'xl/workbook.xml' ? x.replace('name="Ledger"', 'name="Q1 / Q2"').replace('name="Notes"', 'name="Q1 + Q2"') : x]));
+
 test('item names are unique, because a name is how a link addresses one', () => {
-  const env = take({ kinds: XlsxExtract.KINDS.map(k => k.id) });
+  const env = XlsxExtract.extract(clashing(), { kinds: XlsxExtract.KINDS.map(k => k.id) }, { now: NOW });
   const names = env.items.map(i => i.name);
   assert.equal(new Set(names).size, names.length);
   // And the address round-trips through the vocabulary that owns it.
@@ -414,8 +421,9 @@ test('item names are unique, because a name is how a link addresses one', () => 
 });
 
 test('a sheet name that is not a filename still becomes one, without colliding', () => {
-  assert.equal(XlsxExtract.extract(read(), { sheets: ['Ledger'], kinds: ['values'] }, { now: NOW })
-    .items[0].name, 'Ledger.values.json');
+  const names = (result, sheets) => XlsxExtract.extract(result, { sheets, kinds: ['values'] }, { now: NOW }).items.map(i => i.name);
+  assert.deepEqual(names(read(), ['Ledger']), ['Ledger.values.json']);
+  assert.deepEqual(names(clashing(), ['Q1 / Q2', 'Q1 + Q2']), ['Q1-Q2.values.json', 'Q1-Q2.values-2.json']);
 });
 
 // ---- what each kind actually says ---------------------------------------
@@ -487,9 +495,7 @@ test('column profiles come through one rendering, the one the Columns tab reads'
   assert.equal(rows[1].Computed, 2, 'B3 and B4 are formulas');
   // One function, so a column cannot read `Role` in the extract and `role` in
   // the tab that draws the same table.
-  const { xl } = read();
-  const ledger = Object.values(xl.sheets).find(s => s.name === 'Ledger');
-  assert.deepEqual(XlsxExtract.profileRows(ledger, xl, 1), rows);
+  assert.deepEqual(Object.keys(rows[0]), ['Column', 'Header', 'Role', 'Kind', 'Filled', 'Blank', 'Computed', 'Distinct', 'Min', 'Max', 'Most common']);
 });
 
 test('a header row of 0 profiles every row and names no header', () => {

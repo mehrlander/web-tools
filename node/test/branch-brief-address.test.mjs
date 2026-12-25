@@ -31,9 +31,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine } from './bootstrap.mjs';
 
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
@@ -44,10 +42,6 @@ const calls = { compare: [] };
 const { window } = makeWindow({
   html: '<!doctype html><html><body><div id="m"></div></body></html>',
 });
-
-for (const f of ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
-}
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
@@ -79,17 +73,8 @@ const meta = [];
 const OPTS = { repo: 'me/tools', base: 'main', framed: true, facts: FACTS,
                onMeta: (m) => meta.push(m) };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-const { default: collapse } = await import('@alpinejs/collapse/dist/module.esm.js');
-window.Alpine = Alpine;
-Alpine.plugin(collapse);
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js',
-                 'lib/alpineComponents/branch-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(2);
+const Alpine = await startAlpine(window, ['lib/kits/branch-status.js', 'lib/kits/branch-brief.js',
+  'lib/alpine-bundle.js', 'lib/alpineComponents/file-review.js', 'lib/alpineComponents/branch-brief.js'], { plugins: ['collapse'] });
 
 let data;
 const mount = async (extra = {}) => {

@@ -2,74 +2,26 @@
 // view. Sending files a lenovo-daemon `ping` errand in the registry; the pane
 // then follows each ask through the folder listings (sent, thinking once
 // claimed, reply arriving until explicitly settled) and shows Gemini's reply. Driven over
-// a fake GH and a stubbed shell; no network, no pixels. The fake registry has
-// two branches, so a read or write aimed at the wrong one finds nothing.
+// a fake GitHub and a stubbed shell; no network, no pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
-let FILES = {};
-let SAVES = [];
-let COMMITS = [];
-let READS = [];
-const sha = value => createHash('sha1').update(JSON.stringify(value)).digest('hex');
 // Errands and the topics rollup are on the registry's `background` branch
-// (kits/errands.js BRANCH); everything else is on main.
-const branchOf = (p) => (p.startsWith('errands/') || p === 'state/session-topics.json') ? 'background' : 'main';
-
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  static FRESH = { cache: 'no-store' };
-  constructor(c = {}) { this.repo = c.repo || ''; this.ref = c.ref || 'main'; }
-  // gh-fetch.js's ago, so the marker's words read as they do in the app.
-  ago(dateStr) {
-    const s = (Date.now() - new Date(dateStr)) / 1000;
-    for (const [unit, v] of Object.entries({ y: 31536000, mo: 2592000, d: 86400, h: 3600, m: 60 }))
-      if (s >= v) return `${Math.floor(s / v)}${unit} ago`;
-    return 'just now';
-  }
-  async repos() { return []; }
-  async ls(dir) {
-    const rows = Object.keys(FILES).filter(p => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/')
-                                           && branchOf(p) === this.ref)
-      .map(p => ({ name: p.slice(dir.length + 1), type: 'file', sha: sha(FILES[p]) }));
-    if (!rows.length) throw Object.assign(new Error('404'), { status: 404 });
-    return rows;
-  }
-  async get(name) {
-    READS.push(name);
-    if (this.repo === REGISTRY && FILES[name] && branchOf(name) === this.ref) return { text: JSON.stringify(FILES[name]), sha: sha(FILES[name]) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async _blobBytes(s) {
-    READS.push('blob:' + s);
-    const p = Object.keys(FILES).find(k => this.repo === REGISTRY && branchOf(k) === this.ref && sha(FILES[k]) === s);
-    if (!p) throw Object.assign(new Error('404'), { status: 404 });
-    return new TextEncoder().encode(JSON.stringify(FILES[p]));
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('commits?path=sessions/')) return COMMITS;
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ path, value, message, ref: this.ref });
-    if (branchOf(path) === this.ref) FILES[path] = JSON.parse(JSON.stringify(value));
-    return {};
-  }
-}
+// (kits/errands.js BRANCH), so a read aimed at main finds none of them.
+const BG = REGISTRY + '@background:';
+let COMMITS = [];
+const gh = fakeGH({ answers: { commits: () => COMMITS } });
+const { files: FILES, writes: SAVES } = gh;
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
@@ -83,19 +35,20 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
+const reg = () => new gh.GH({ repo: REGISTRY });
 // Reads of one file's content as it stands now: asks and replies are read by
 // blob sha, so a rewrite is a new sha and an unchanged file is never reread.
-const readsOf = (path) => READS.filter(r => r === 'blob:' + sha(FILES[path])).length;
+const readsOf = (path) => gh.requests.filter(r => r.path === 'git/blobs/' + blobSha(FILES[BG + path])).length;
 const settle = () => { clearTimeout(data.pingTimer); data.pingTimer = null; };
 
 async function seed(files = {}) {
-  FILES = { ...files };
-  READS = [];
+  for (const p of Object.keys(FILES)) delete FILES[p];
+  for (const [p, v] of Object.entries(files)) FILES[BG + p] = v;
+  gh.requests.length = 0;
   data.pingItems = [];
   await data.loadPings();
   settle();
-  SAVES = [];
+  SAVES.length = 0;
 }
 
 async function send(prompt) {
@@ -113,9 +66,9 @@ test('sending files one ping errand and lists the question as sent', async () =>
   await seed();
   const id = await send('Which rivers feed the Columbia? A short list.');
   assert.equal(SAVES.length, 1, 'one write');
-  const { path, value, message, ref } = SAVES[0];
+  const { path, value, message, branch } = SAVES[0];
   assert.equal(path, 'errands/requests/' + id + '.json');
-  assert.equal(ref, 'background', 'filed on the errand branch, not main');
+  assert.equal(branch, 'background', 'filed on the errand branch, not main');
   assert.equal(value.dest, REGISTRY + '@background:errands/results');
   assert.match(id, /^daemon-\d{4}-\d{2}-\d{2}-ping-[a-z0-9]+$/);
   assert.equal(value.run.method, 'lenovo-daemon');
@@ -130,12 +83,12 @@ test('sending files one ping errand and lists the question as sent', async () =>
 test('a question moves to thinking when claimed, then shows the reply', async () => {
   await seed();
   const id = await send('rivers?');
-  FILES['errands/claims/' + id + '.json'] = { id, by: 'lenovo' };
+  FILES[BG + 'errands/claims/' + id + '.json'] = { id, by: 'lenovo' };
   await data.loadPings({ quiet: true }); settle();
   assert.equal(data.pingItems[0].stage, 'thinking');
 
-  delete FILES['errands/claims/' + id + '.json'];
-  FILES['errands/results/' + id + '.json'] = { id, ok: true, closedAt: '2026-10-02T17:03:00Z',
+  delete FILES[BG + 'errands/claims/' + id + '.json'];
+  FILES[BG + 'errands/results/' + id + '.json'] = { id, ok: true, closedAt: '2026-10-02T17:03:00Z',
     message: 'The Snake.', data: { op: 'ping', model: 'flash', reply: 'The Snake.\nThe Willamette.' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].stage, 'answered');
@@ -146,7 +99,7 @@ test('a question moves to thinking when claimed, then shows the reply', async ()
 test('an interim reply stays visible and polling until the final result replaces it', async () => {
   await seed();
   const id = await send('rivers?'), result = 'errands/results/' + id + '.json';
-  FILES[result] = { id, ok: true, data: { settled: false, reply: 'Interim reply' } };
+  FILES[BG + result] = { id, ok: true, data: { settled: false, reply: 'Interim reply' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].stage, 'reply');
   assert.equal(data.pingItems[0].reply, 'Interim reply');
@@ -155,7 +108,7 @@ test('an interim reply stays visible and polling until the final result replaces
   await data.loadPings({ quiet: true }); settle();
   assert.equal(readsOf(result), 1, 'an unchanged interim result comes from the sha store; the fresh listing is what notices a change');
 
-  FILES[result] = { id, ok: true, closedAt: '2026-10-02T17:03:00Z', data: { settled: true, reply: 'Final reply' } };
+  FILES[BG + result] = { id, ok: true, closedAt: '2026-10-02T17:03:00Z', data: { settled: true, reply: 'Final reply' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].stage, 'answered');
   assert.equal(data.pingItems[0].outcome, 'complete');
@@ -171,7 +124,7 @@ test('a rewritten terminal result is reread while the unchanged request stays ca
     [result]: { id, ok: true, data: { reply: 'First answer' } } });
   await data.loadPings({ quiet: true });
   assert.equal(readsOf(result), 1);
-  FILES[result] = { id, ok: true, data: { reply: 'Corrected answer' } };
+  FILES[BG + result] = { id, ok: true, data: { reply: 'Corrected answer' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].reply, 'Corrected answer');
   assert.equal(readsOf(result), 1, 'the rewrite is a new sha, read once');
@@ -181,15 +134,15 @@ test('a rewritten terminal result is reread while the unchanged request stays ca
 test('a temporarily unreadable final result preserves the interim reply and keeps polling', async () => {
   await seed();
   const id = await send('rivers?'), result = 'errands/results/' + id + '.json';
-  FILES[result] = { id, ok: true, data: { settled: false, reply: 'Interim reply' } };
+  FILES[BG + result] = { id, ok: true, data: { settled: false, reply: 'Interim reply' } };
   await data.loadPings({ quiet: true }); settle();
-  FILES[result] = [];
+  FILES[BG + result] = [];
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].stage, 'reply');
   assert.equal(data.pingItems[0].reply, 'Interim reply');
   assert.ok(data.pingTimer);
   settle();
-  FILES[result] = { id, ok: true, data: { settled: true, reply: 'Final reply' } };
+  FILES[BG + result] = { id, ok: true, data: { settled: true, reply: 'Final reply' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].reply, 'Final reply');
   assert.equal(data.pingTimer, null);
@@ -198,7 +151,7 @@ test('a temporarily unreadable final result preserves the interim reply and keep
 test('a declined ping is terminal with its reason and a neutral label', async () => {
   await seed();
   const id = await send('rivers?');
-  FILES['errands/results/' + id + '.json'] = { id, ok: true, answered: false, message: 'Cancelled by owner',
+  FILES[BG + 'errands/results/' + id + '.json'] = { id, ok: true, answered: false, message: 'Cancelled by owner',
     closedAt: '2026-10-02T17:05:00Z', data: { settled: false, reply: 'Old interim reply', updatedAt: '2026-10-02T17:03:00Z' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].outcome, 'declined');
@@ -214,7 +167,7 @@ test('a declined ping is terminal with its reason and a neutral label', async ()
 test('a question just sent survives a listing that has not caught up with it', async () => {
   await seed();
   const id = await send('rivers?');
-  delete FILES['errands/requests/' + id + '.json'];      // the listing lags the write
+  delete FILES[BG + 'errands/requests/' + id + '.json'];      // the listing lags the write
   await data.loadPings({ quiet: true }); settle();
   assert.equal(data.pingItems[0]?.id, id);
   assert.equal(data.pingItems[0].stage, 'sent');
@@ -265,10 +218,10 @@ test('Check files a status errand, and the answer turns the marker active', asyn
   clearTimeout(data.daemonTimer); data.daemonTimer = null;
   assert.equal(SAVES.length, 1);
   assert.equal(SAVES[0].value.run.op, 'status');
-  assert.equal(SAVES[0].ref, 'background');
+  assert.equal(SAVES[0].branch, 'background');
   assert.equal(data.daemonHealth.level, 'checking');
   const id = data.daemon.check.id;
-  FILES['errands/results/' + id + '.json'] = { id, ok: true, closedAt: minsAgo(0), data: { op: 'status', host: 'lenovo' } };
+  FILES[BG + 'errands/results/' + id + '.json'] = { id, ok: true, closedAt: minsAgo(0), data: { op: 'status', host: 'lenovo' } };
   await data.readCheck();
   assert.equal(data.daemonHealth.level, 'up');
   assert.equal(data.daemonText, 'Daemon active just now');
@@ -282,11 +235,11 @@ test('an interim status check remains open and cancellation does not claim daemo
   await data.checkDaemon();
   clearTimeout(data.daemonTimer); data.daemonTimer = null;
   const id = data.daemon.check.id, result = 'errands/results/' + id + '.json';
-  FILES[result] = { id, ok: true, closedAt: minsAgo(0), data: { settled: false } };
+  FILES[BG + result] = { id, ok: true, closedAt: minsAgo(0), data: { settled: false } };
   await data.readCheck();
   assert.equal(data.daemon.check.closedAt, '');
   assert.equal(data.daemonHealth.level, 'checking');
-  FILES[result] = { id, ok: true, answered: false, closedAt: minsAgo(0), message: 'Cancelled by owner' };
+  FILES[BG + result] = { id, ok: true, answered: false, closedAt: minsAgo(0), message: 'Cancelled by owner' };
   await data.readCheck();
   assert.equal(data.daemon.check.outcome, 'declined');
   assert.equal(data.daemonHealth.level, 'quiet');

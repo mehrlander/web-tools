@@ -5,15 +5,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
 
 const window = { GH: { FRESH: { cache: 'no-store' } } };
 globalThis.window = window;
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/user-calls.js'), 'utf8'))();
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/kept-files.js'), 'utf8'))();
+runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js');
 const R = window.InquiryRecords, U = window.UserCalls;
 
 const fakeGh = (repo, files, { oldDir = false } = {}) => {
