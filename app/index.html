@@ -372,11 +372,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      A link dropped on the rest of the page is staged, as the floor panel does
      (wireAppDrop, pageLinkDrop). The owner, 2026-12-08: "have the docking reception
      panels respond and the fab respond and not have the whole page respond". -->
-<div class="contents" x-effect="drawPart($el, partSeats.pads)"></div>
+<template data-part-seat="pads" x-effect="drawPart($el, partSeats.pads)"></template>
 
 <!-- A copy that names one file while another is open asks which it is of
      (lib/kits/shell-intake.js). -->
-<div class="contents" x-effect="drawPart($el, partSeats.whichFile)"></div>
+<template data-part-seat="whichFile" x-effect="drawPart($el, partSeats.whichFile)"></template>
 
 <!-- z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)
      and the deck's sign tip (90): a toast is the newest thing on screen, and
@@ -1195,7 +1195,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
 <!-- The shared repo menu (lib/kits/shell-menu.js), mounted out here past <aside>, because
      the rows' own column scrolls and would clip it. -->
-<div class="contents" x-effect="drawPart($el, partSeats.menu)"></div>
+<template data-part-seat="menu" x-effect="drawPart($el, partSeats.menu)"></template>
 
 <!-- Toolbox: page actions, zip/offline export, component/script/console tabs.
      dist/web-tools.js's self-boot already runs fab.js (Alpine.data('fab', …)

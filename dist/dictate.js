@@ -14090,18 +14090,18 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 //   const own = { …the component… }\n\
 //   return viewParts(own, 'alpineComponents/stage.js', {\n\
 //     reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })\n\
-// A part's file sets window[ns] to { members(shared), seats(shared) }, as the\n\
-// launcher's kits do. openPart(key) runs the file the first time it is asked and lays the\n\
-// members on the component, so `this` is the component in every file. It answers\n\
-// whether the part is open, once its markup is drawn. seats() is that markup by\n\
-// name, and the component's template has the places:\n\
+// A part's file sets window[ns] to { members(shared), seats(shared) }. openPart(key) runs\n\
+// the file the first time it is asked and lays the members on the component, so `this` is\n\
+// the component in every file. It answers whether the part is open, once its markup is\n\
+// drawn. partIn[key] says so too. seats() is that markup by name, and the component's\n\
+// template has the places:\n\
 //   ${partSeat(table, 'reader', 'reader', 'readerAt(0)')}\n\
 // which also says there why a part did not load, with a button that makes that\n\
 // call again. Without a part's key and its call, a place says nothing.\n\
 // The component's own markup has an x-ref too: one asked for its $refs before it has\n\
 // any is given none from then on, and a part's come with the part.\n\
 // In the table:\n\
-//   needs  the parts whose members this one uses, opened with it\n\
+//   needs  the parts whose members this one uses, opened with it; two may need each other\n\
 //   doors  its methods another file calls first: the call opens the part, then runs\n\
 //   taps   doors a pointer opens: an event is handed on with the element it was heard on,\n\
 //          which it forgets before the part is open, and the last tap alone runs\n\
@@ -14110,48 +14110,79 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 // A part that did not load is said in a toast, partErr[key] keeps why, and the next\n\
 // ask tries again. A member another file sets, or reads before the part is open,\n\
 // stays on the component.\n\
-window.viewParts = (own, where, table, shared) => {\n\
-  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+// joinPart(key) opens a part at once if its files have run, and says whether it is open.\n\
+// The launcher (alpineComponents/fab.js) also gives its own way to read a file, what to say\n\
+// of one that did not come (`failed`, whose answer partErr keeps), and what follows a part's\n\
+// joining.\n\
+window.viewParts = (own, where, table, shared, { load, failed, joined } = {}) => {\n\
+  const files = new Map(), asks = new Map(), live = () => window.Alpine.reactive(own)\n\
   const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
-  const open = async (key) => {\n\
-    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+  const here = (key) => !!window[table[key].ns]?.members\n\
+  // A part and each it needs, each once.\n\
+  const reach = (key, out = []) => {\n\
+    if (!out.includes(key)) { out.push(key); for (const k of table[key].needs || []) reach(k, out) }\n\
+    return out\n\
+  }\n\
+  load ??= file\n\
+  failed ??= (key, e) => {\n\
+    const why = window.GH.why(e), what = table[key].what\n\
+    window.__note?.(e, { where, why: what + ' did not load' })\n\
+    window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+    return why\n\
+  }\n\
+  // One try at a time, and another after a failure.\n\
+  const once = (tries, key, make) => {\n\
+    if (tries.has(key)) return tries.get(key)\n\
     live().partErr[key] = ''\n\
-    for (const p of ahead) file(p).catch(() => {})   // the part says it, when it asks\n\
-    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
-    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
-    const part = window[ns]\n\
-    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
-      live()[name] = d.value   // through the reactive view, so what has read the name draws again\n\
-      if (d.get) Object.defineProperty(own, name, d)\n\
-    }\n\
-    if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats(shared))\n\
-      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
-    }\n\
-    return true\n\
-  }\n\
-  own.partSeats = {}\n\
-  own.partErr = {}\n\
-  // Once a place, and out of the effect that asks for it: an x-init in the markup\n\
-  // reads the component, and x-html would take each name it read for its own and\n\
-  // draw the whole part again when one changed.\n\
-  own.drawPart = (el, html) => {\n\
-    if (html && !el.firstChild) queueMicrotask(() => {\n\
-      if (el.firstChild || !el.isConnected) return\n\
-      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
-      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
-    })\n\
-  }\n\
-  own.openPart = (key) => {\n\
-    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
-      asks.delete(key)\n\
-      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
-      window.__note?.(e, { where, why: what + ' did not load' })\n\
-      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+    tries.set(key, make(key).catch((e) => {\n\
+      tries.delete(key)\n\
+      live().partErr[key] = failed(key, e)\n\
       return false\n\
     }))\n\
-    return asks.get(key)\n\
+    return tries.get(key)\n\
   }\n\
+  const bring = async (key) => {\n\
+    const { path, ns, ahead = [] } = table[key]\n\
+    for (const p of ahead) file(p).catch(() => {})   // the part says it, when it asks\n\
+    await load(path, () => here(key))\n\
+    if (!here(key)) throw new Error(path + ' set no window.' + ns)\n\
+    return true\n\
+  }\n\
+  const open = async (key) => {\n\
+    const [mine, ...up] = await Promise.all(reach(key).map(k => once(files, k, bring)))\n\
+    if (mine && up.includes(false)) throw new Error('a part it needs did not load')\n\
+    if (!mine || !own.joinPart(key)) { asks.delete(key); return false }\n\
+    await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    return true\n\
+  }\n\
+  own.partIn = {}\n\
+  own.partSeats = {}\n\
+  own.partErr = {}\n\
+  // The markup follows its place, once: the effect that asks runs again when a name\n\
+  // the markup read as it started changes.\n\
+  own.drawPart = (el, html) => {\n\
+    if (!html || el._partDrawn) return\n\
+    el._partDrawn = true\n\
+    const box = document.createElement('template')\n\
+    box.innerHTML = html\n\
+    const nodes = [...box.content.childNodes]\n\
+    window.Alpine.mutateDom(() => {\n\
+      el.after(...nodes)\n\
+      for (const n of nodes) if (n.nodeType === 1) window.Alpine.initTree(n)\n\
+    })\n\
+  }\n\
+  own.joinPart = (key) => {\n\
+    const fresh = reach(key).filter(k => !own.partIn[k]), view = live(), part = (k) => window[table[k].ns]\n\
+    if (!fresh.every(here)) return false\n\
+    for (const k of fresh) for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part(k).members(shared)))) {\n\
+      view[name] = d.value   // through the reactive view, so what has read the name draws again\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    for (const k of fresh) { Object.assign(view.partSeats, part(k).seats?.(shared)); view.partIn[k] = true }\n\
+    if (joined) fresh.forEach(joined)\n\
+    return true\n\
+  }\n\
+  own.openPart = (key) => once(asks, key, open)\n\
   for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
     let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
@@ -14164,7 +14195,7 @@ window.viewParts = (own, where, table, shared) => {\n\
   return own\n\
 }\n\
 \n\
-window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
+window.partSeat = (table, seat, key = '', again = '') => `<template data-part-seat=\"${seat}\" x-effect=\"drawPart($el, partSeats.${seat})\"></template>${key && `\n\
                 <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
                   <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
                   <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\

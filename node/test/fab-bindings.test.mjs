@@ -20,7 +20,7 @@ const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 // registers is called for its markup.
 function drawerTemplate(SRC) {
   let make;
-  const window = Object.assign(new EventTarget(), { Alpine: { data: (_name, f) => { make = f; } } });
+  const window = Object.assign(new EventTarget(), { Alpine: { data: (_name, f) => { make = f; } }, viewParts: (own) => own });
   new Function('window', 'Alpine', 'document', SRC)(window, window.Alpine, { querySelectorAll: () => [] });
   return make().template;
 }

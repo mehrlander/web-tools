@@ -231,7 +231,7 @@ console.log('\n── toss #gh=pages/shorter.html  (subject in a frame) ──�
     const el = document.querySelector('[x-data^="fab"]');
     if (!el) return { error: 'no fab' };
     const d = window.Alpine.$data(el);
-    await d._kitLoad('take');               // the takes' own file, as the drawer reads it
+    await d.openPart('take');               // the takes' own file, as the drawer reads it
     await d.detect();                       // the drawer's scan, which reaches the frame
     const shellPath = d.shellPath, t = d.takeTarget, X = await d._need('kits/export.js', 'exporter');
     const h = (await X.renderCopy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads })).html;
@@ -277,7 +277,7 @@ console.log('\n── pages/toss-render.html  (#gz= payload) ──────�
   const seen = await t.page.evaluate(async () => {
     const el = document.querySelector('[x-data^="fab"]');
     const d = el ? window.Alpine.$data(el) : null;
-    await d?._kitLoad('take');
+    await d?.openPart('take');
     return {
       stamped: typeof window.__tossPayload === 'string' && window.__tossPayload.length > 0,
       adopted: d ? d.payloadHtml : null,

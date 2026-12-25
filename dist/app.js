@@ -14488,11 +14488,6 @@ const FLOOR_VIEWS = [\n\
 ];\n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -14536,40 +14531,34 @@ const FAB_KITS = {\n\
     doors: ['_bottomChanged', '_floorDraw', '_floorWhenDrawn', 'floorAddress', 'floorKey'],\n\
     rests: ['scrollConsole'] },\n\
   notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect'],\n\
-    doors: [\n\
-      'loadNoteItems', 'noteSelection', 'openAnnotate', 'notesHeard', 'noteCopyAll',\n\
-    ],\n\
+    doors: ['loadNoteItems', 'notesHeard', 'noteCopyAll'],\n\
     rests: [\n\
       'noteViewportFit', 'noteProxyInput', 'noteSync', '_noteReselect', '_noteRepend', '_annSync',\n\
     ],\n\
     opens: { openNotes: 'floor', noteSelection: 'floor', openAnnotate: 'floor' } },\n\
   probe: { path: 'kits/fab-probe.js', ns: 'FabProbe', needs: ['token', 'floor'],\n\
-    doors: ['openProbe', 'probeOff'],\n\
+    doors: ['probeOff'],\n\
     opens: { openProbe: 'floor' } },\n\
   peek: { path: 'kits/fab-peek.js', ns: 'FabPeek', needs: ['take', 'floor'],\n\
-    doors: ['openPeek'],\n\
     opens: { openPeek: 'floor' } },\n\
   ring: { path: 'kits/fab-ring.js', ns: 'FabRing',\n\
-    doors: ['openRadial', 'startWalk'],\n\
     rests: [\n\
       'closeRadial', '_radialRecede', '_radialReturn', '_ringDrag', '_ringSave',\n\
     ],\n\
     opens: { openRadial: 'over', startWalk: 'over' } },\n\
   drop: { path: 'kits/fab-drop.js', ns: 'FabDrop', needs: ['ring'],\n\
     doors: [\n\
-      '_askDropButtons', 'readDropDir', 'openDropWheel', 'takeLinkDrop', 'receiveDrop', 'deliverDrop',\n\
+      '_askDropButtons', 'readDropDir', 'openDropWheel', 'deliverDrop',\n\
       'dropCardDo', 'riseFloor', 'floorCaught',\n\
     ],\n\
     rests: ['_dropButtonsHeard', 'dropLeave', 'floorSink', 'floorRelease'],\n\
     opens: { takeLinkDrop: '', receiveDrop: '' } },\n\
   stage: { path: 'kits/fab-stage.js', ns: 'FabStage', needs: ['drop', 'links'],\n\
-    doors: ['showStaged', 'stageOpenView'],\n\
+    doors: ['stageOpenView'],\n\
     opens: { showStaged: '' } },\n\
   token: { path: 'kits/fab-token.js', ns: 'FabToken',\n\
-    doors: ['openTokenCard'],\n\
     opens: { openTokenCard: 'over' } },\n\
   pad: { path: 'kits/fab-pad.js', ns: 'FabPad',\n\
-    doors: ['raisePad'],\n\
     rests: ['lowerPad'],\n\
     opens: { raisePad: 'over' } },\n\
   tuck: { path: 'kits/fab-tuck.js', ns: 'FabTuck',\n\
@@ -14582,13 +14571,11 @@ const FAB_KITS = {\n\
   page: { path: 'kits/fab-page.js', ns: 'FabPage', needs: ['new', 'refs', 'links', 'inspect'],\n\
     doors: ['loadFloorBranches'] },\n\
   new: { path: 'kits/fab-new.js', ns: 'FabNew', needs: ['links', 'finds'],\n\
-    doors: [\n\
-      'loadPages', 'loadRecent', '_recentActivity', 'pushTipToggle',\n\
-    ],\n\
+    doors: ['loadPages', 'loadRecent', '_recentActivity'],\n\
     rests: ['_floorAtApply'],\n\
     opens: { pushTipToggle: 'over' } },\n\
   search: { path: 'kits/fab-search.js', ns: 'FabSearch', needs: ['links', 'floor'],\n\
-    doors: ['floorSearchOpen', 'floorSearchShown', 'floorFilesOpen'],\n\
+    doors: ['floorSearchShown'],\n\
     opens: { floorSearchOpen: 'floor', floorFilesOpen: 'floor' } },\n\
   links: { path: 'kits/fab-links.js', ns: 'FabLinks' },\n\
   finds: { path: 'kits/fab-finds.js', ns: 'FabFinds', needs: ['links'],\n\
@@ -14599,28 +14586,7 @@ const FAB_KITS = {\n\
 const FLOOR_KIT = { branches: 'page', new: 'new', search: 'search', stage: 'stage', notes: 'notes', probe: 'probe' };\n\
 \n\
 \n\
-const FAB_SEAT = (name, when = '') => `<template data-fab-seat=\"${name}\" x-effect=\"${when}_seat($el, '${name}')\"></template>`;\n\
-\n\
-const kitsOf = (key, out = []) => {\n\
-  if (!out.includes(key)) { out.push(key); for (const k of FAB_KITS[key].needs || []) kitsOf(k, out); }\n\
-  return out;\n\
-};\n\
-const kitHere = (key) => !!window[FAB_KITS[key].ns]?.members;\n\
-\n\
-\n\
-\n\
-const kitsLay = (own, keys, live) => {\n\
-  for (const key of keys) {\n\
-    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(window[FAB_KITS[key].ns].members()))) {\n\
-      if (live) live[name] = 'value' in d ? d.value : undefined;\n\
-      if (!live || !('value' in d)) Object.defineProperty(own, name, d);\n\
-    }\n\
-  }\n\
-  for (const key of keys) {\n\
-    Object.assign((live || own).kitSeats, window[FAB_KITS[key].ns].seats?.());\n\
-    (live || own).kitIn[key] = true;\n\
-  }\n\
-};\n\
+const FAB_SEAT = (name, when = '') => `<template data-fab-seat=\"${name}\" x-effect=\"${when}_seat($el, partSeats.${name})\"></template>`;\n\
 \n\
  \n\
 const whenPainted = (fn) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(fn)); else fn(); };\n\
@@ -14633,12 +14599,6 @@ const windowWidth = () => wide ||= window.innerWidth;\n\
 \n\
 \n\
 const whenIdle = (fn) => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn); else setTimeout(fn, 200); };\n\
-\n\
-const kitStubs = () => Object.fromEntries(Object.entries(FAB_KITS).flatMap(([key, k]) => [\n\
-  ...(k.doors || []).map(name => [name, function (...args) { return this._door(key, name, args); }]),\n\
-  ...(k.rests || []).map(name => [name, () => {}]),\n\
-]));\n\
-\n\
  \n\
 \n\
 \n\
@@ -14708,23 +14668,22 @@ const FOOT_BTN = \"relative shrink-0 size-4 pointer-coarse:size-5 grid place-ite
 const registerFab = function() {\n\
   Alpine.data('fab', function() {\n\
  \n\
-\n\
  \n\
-\n\
  \n\
-    const joined = new Set(), told = new Set(), asks = new Map(), turns = {};\n\
+ \n\
+    const turns = {};\n\
     let missed = null, gone = false, noteT = 0;\n\
 \n\
     const off = new AbortController();\n\
     const on = (target, type, fn, opts) => target.addEventListener(type, fn, { ...opts, signal: off.signal });\n\
     const onSigns = (doc, attributeFilter, fn) => {\n\
+      if (gone) return;\n\
       const o = new MutationObserver(fn);\n\
       o.observe(doc.documentElement, { attributes: true, attributeFilter });\n\
       off.signal.addEventListener('abort', () => o.disconnect());\n\
     };\n\
     const reads = new Map();\n\
     const own = {\n\
-      ...kitStubs(),\n\
       description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
 \n\
       template: `\n\
@@ -14941,7 +14900,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <template x-if=\"bottom &amp;&amp; !kitIn.floor\"><div class=\"p-3 text-sm text-base-content/50\" x-text=\"kitError.floor || 'Loading…'\" data-fab-floor-wait></div></template>\n\
+          <template x-if=\"bottom &amp;&amp; !partIn.floor\"><div class=\"p-3 text-sm text-base-content/50\" x-text=\"partErr.floor || 'Loading…'\" data-fab-floor-wait></div></template>\n\
           ${FAB_SEAT('floor', '(bottom || bottomBuilt || floorRise) &amp;&amp; ')}\n\
         </div>\n\
         </div>\n\
@@ -14965,8 +14924,8 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <div x-show=\"opened &amp;&amp; !kitIn.drawer\" x-cloak data-fab-drawer-wait\n\
-               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl pointer-events-auto p-3 text-sm text-base-content/50\" x-text=\"kitError.drawer || 'Loading…'\"></div>\n\
+          <div x-show=\"opened &amp;&amp; !partIn.drawer\" x-cloak data-fab-drawer-wait\n\
+               class=\"flex-1 min-h-0 bg-base-100 border-l border-base-300 shadow-2xl pointer-events-auto p-3 text-sm text-base-content/50\" x-text=\"partErr.drawer || 'Loading…'\"></div>\n\
           ${FAB_SEAT('sidebar', 'opened &amp;&amp; ')}\n\
 \n\
           </div>\n\
@@ -15016,7 +14975,7 @@ const registerFab = function() {\n\
  \n\
  \n\
       _linkAwait(win) {\n\
-        try { on(win, 'dragenter', (e) => { if (Array.from(e.dataTransfer?.types || []).includes('text/uri-list')) this._kitLoad('drop'); }, { capture: true }); } catch (e) {   }\n\
+        try { on(win, 'dragenter', (e) => { if (Array.from(e.dataTransfer?.types || []).includes('text/uri-list')) this.openPart('drop'); }, { capture: true }); } catch (e) {   }\n\
       },\n\
       closeDropWheel() { this.linkOver = false; this.dropAim = ''; },\n\
 \n\
@@ -15232,7 +15191,7 @@ const registerFab = function() {\n\
         this.$watch('open', (v) => {\n\
           this.noteViewportFit();\n\
           if (v) {\n\
-            this._kitLoad('drawer');\n\
+            this.openPart('drawer');\n\
             this.ensurePicker();\n\
             this._requestBridgeRegistration();\n\
             if (this.activeTab === 'render') this.openAbout();\n\
@@ -15254,12 +15213,12 @@ const registerFab = function() {\n\
         whenIdle(() => {\n\
           if (gone || !this.footerOn) return;\n\
           this.$nextTick(() => this._primeClasses());\n\
-          if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this._kitLoad('floor');\n\
+          if (window.__ghFiles?.['lib/alpineComponents/fab.js']?.inlined === false) this.openPart('floor');\n\
         });\n\
         on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
  \n\
 \n\
-        on(window, 'look:start', () => { if (this._kitJoin('dock')) this._liftDocks(true); else this._kitLoad('dock'); });\n\
+        on(window, 'look:start', () => { if (this.partIn.dock) this._liftDocks(true); else this.openPart('dock'); });\n\
         on(window, 'wt:bridge-registration', () => this._syncBridgeUrl());\n\
         onSigns(document, ['data-wt-bridge-registered-url'], () => this._syncBridgeUrl());\n\
         this._requestBridgeRegistration();\n\
@@ -15274,7 +15233,7 @@ const registerFab = function() {\n\
  \n\
         this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
-        on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.kitIn.tuck) this.padUp(up); });\n\
+        on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.partIn.tuck) this.padUp(up); });\n\
 \n\
 \n\
 \n\
@@ -15447,14 +15406,14 @@ const registerFab = function() {\n\
         if (this.open) this.opened = true;\n\
 \n\
         this._pageIdentWatch();\n\
- \n\
-        this._kitsTold();\n\
+        for (const key of Object.keys(FAB_KITS)) this.joinPart(key);\n\
       },\n\
 \n\
       destroy() {\n\
         if (this.footerOn) this._footerPad(false);\n\
         this._kitsTell('left');\n\
         gone = true;\n\
+        this.joinPart = () => false;\n\
         off.abort();\n\
         this._offConsole?.();\n\
         clearTimeout(this._pageIdentT);\n\
@@ -15609,7 +15568,7 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
-      _offMain() { if (this.offRef && this.hasToken) this._kitLoad('newer'); },\n\
+      _offMain() { if (this.offRef && this.hasToken) this.openPart('newer'); },\n\
 \n\
       infer() {\n\
         const ds = this.$root.dataset || {};\n\
@@ -15662,8 +15621,8 @@ const registerFab = function() {\n\
         this._grabSelection();\n\
  \n\
  \n\
-        if (!this._secondary(e)) this._kitLoad('drawer');\n\
-        this._kitLoad('ring');\n\
+        if (!this._secondary(e)) this.openPart('drawer');\n\
+        this.openPart('ring');\n\
  \n\
  \n\
  \n\
@@ -15804,47 +15763,13 @@ const registerFab = function() {\n\
 \n\
       floorParts: {},\n\
       floorPartHandle(key, h) { this.floorParts[key] = h; },\n\
- \n\
- \n\
-      kitIn: {}, kitError: {}, kitSeats: {},\n\
 \n\
  \n\
-      _kitJoin(key) {\n\
-        if (joined.has(key)) return true;\n\
-        if (gone) return false;\n\
-        const set = kitsOf(key), fresh = set.filter(k => !joined.has(k));\n\
-        if (!set.every(kitHere)) return false;\n\
-        fresh.forEach(k => joined.add(k));\n\
-        kitsLay(own, fresh, window.Alpine.reactive(own));\n\
-        this._kitsTold();\n\
-        if (missed) for (const k of fresh) window[FAB_KITS[k].ns].subjectChanged?.call(this, missed);\n\
-        return true;\n\
-      },\n\
- \n\
-\n\
- \n\
-      _kitLoad(key) {\n\
-        if (this._kitJoin(key)) return Promise.resolve(true);\n\
-        if (!asks.has(key)) asks.set(key, (async () => {\n\
-          this.kitError[key] = '';\n\
-          await Promise.all(kitsOf(key).map(k => this._selfLoad(FAB_KITS[k].path, () => kitHere(k))));\n\
-          const ok = this._kitJoin(key);\n\
-          if (!ok) this.kitError[key] = 'This part of the launcher could not be loaded on this page.';\n\
-          return ok;\n\
-        })().finally(() => asks.delete(key)));\n\
-        return asks.get(key);\n\
-      },\n\
- \n\
-      _door(key, name, args) {\n\
-        if (this._kitJoin(key)) return this[name](...args);\n\
-        const place = FAB_KITS[key].opens?.[name], turn = turns[place] = {}, at = this._doorAt(place);\n\
-        return this._kitLoad(key).then(ok => {\n\
-          if (!ok && place != null && !gone) {\n\
-            this._say(this.kitError[key]);\n\
-          }\n\
-          if (!ok || place && (turn !== turns[place] || at !== this._doorAt(place))) return undefined;\n\
-          return this[name](...args);\n\
-        });\n\
+      async _door(key, name, args) {\n\
+        const place = FAB_KITS[key].opens[name], turn = turns[place] = {}, at = this._doorAt(place);\n\
+        const ok = await this.openPart(key);\n\
+        if (!ok && !gone) this._say(this.partErr[key]);\n\
+        if (ok && (!place || turn === turns[place] && at === this._doorAt(place))) return this[name](...args);\n\
       },\n\
 \n\
       doorNote: '',\n\
@@ -15856,27 +15781,15 @@ const registerFab = function() {\n\
       _doorAt(place) {\n\
         return (place === 'floor' ? [this.bottom, this._narrow() && this.open] : [this.bottom, this.open, this.padOn]).join();\n\
       },\n\
-      _kitsTold() {\n\
-        for (const key of joined) if (!told.has(key)) { told.add(key); window[FAB_KITS[key].ns].joined?.call(this); }\n\
+      _seat(el, html) {\n\
+        if (html && !el._partDrawn) this._primeClasses(html);\n\
+        this.drawPart(el, html);\n\
       },\n\
       _kitsTell(name, ...args) {\n\
-        for (const key of joined) window[FAB_KITS[key].ns][name]?.apply(this, args);\n\
-        if (name === 'subjectChanged' && this.open && joined.size < Object.keys(FAB_KITS).length)\n\
+        const here = Object.keys(own.partIn);\n\
+        for (const key of here) window[FAB_KITS[key].ns][name]?.apply(this, args);\n\
+        if (name === 'subjectChanged' && this.open && here.length < Object.keys(FAB_KITS).length)\n\
           missed = Object.fromEntries(Object.entries(args[0]).map(([k, v]) => [k, v || !!missed?.[k]]));\n\
-      },\n\
-\n\
-      _seat(el, name) {\n\
-        const html = this.kitSeats[name];\n\
-        if (!html || el._fabSeated) return;\n\
-        el._fabSeated = true;\n\
-        const box = document.createElement('template');\n\
-        box.innerHTML = html;\n\
-        this._primeClasses(box.content);\n\
-        const nodes = [...box.content.childNodes];\n\
-        window.Alpine.mutateDom(() => {\n\
-          el.after(...nodes);\n\
-          for (const n of nodes) if (n.nodeType === 1) window.Alpine.initTree(n);\n\
-        });\n\
       },\n\
  \n\
  \n\
@@ -16024,7 +15937,7 @@ const registerFab = function() {\n\
         const choice = this.walkChoice;\n\
         this.walkChoice = false;\n\
         if (this.padOn) { this.lowerPad(); return; }\n\
-        if (held && !this.open) { this.closeRadial(); if (!this.kitIn.notes) this._noteFoothold(); this.noteSelection(held); return; }\n\
+        if (held && !this.open) { this.closeRadial(); if (!this.partIn.notes) this._noteFoothold(); this.noteSelection(held); return; }\n\
         if (this.open) { this.closeRadial(); this.toggle(); return; }\n\
         if (this.bottom) { this.closeRadial(); this.closeFloor(); return; }\n\
         if (this.radial || choice) { this.closeRadial(); return; }\n\
@@ -16060,7 +15973,7 @@ const registerFab = function() {\n\
         const aim = low && nx >= L.x[1];\n\
         const pad = low && nx <= L.x[0];\n\
         if ((aim && !this.tuckAim) || (pad && !this.padAim)) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {} }\n\
-        if (aim) this._kitLoad('tuck');\n\
+        if (aim) this.openPart('tuck');\n\
         this.tuckAim = aim;\n\
         this.padAim = pad;\n\
       },\n\
@@ -16340,23 +16253,15 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
       _classesPrimed: false,\n\
-      _primeClasses(part = null) {\n\
-        if (part ? !this._classesPrimed : this._classesPrimed) return;\n\
+      _primeClasses(html = '') {\n\
+        if (html ? !this._classesPrimed : this._classesPrimed) return;\n\
         this._classesPrimed = true;\n\
         if (document.querySelector('[data-app-css]')) return;\n\
         const tokens = new Set();\n\
-        const scan = (root) => {\n\
-          for (const el of root.querySelectorAll('*')) {\n\
-            for (const a of el.attributes) {\n\
-              if (a.name !== ':class' && a.name !== 'x-bind:class') continue;\n\
-              for (const m of a.value.matchAll(/'([^']*)'/g)) for (const t of m[1].split(/\\s+/)) if (t) tokens.add(t);\n\
-            }\n\
-            if (el.tagName === 'TEMPLATE') scan(el.content);\n\
-          }\n\
-        };\n\
-        try { scan(part || this.$root); } catch (e) { return; }\n\
+        for (const [, bound] of (html || [this.template, ...Object.values(this.partSeats)].join('')).matchAll(/\\s(?:x-bind)?:class=\"([^\"]*)\"/g))\n\
+          for (const [, names] of bound.matchAll(/'([^']*)'/g)) for (const t of names.split(/\\s+/)) if (t) tokens.add(t);\n\
         if (!tokens.size) return;\n\
         const primer = this.$root.querySelector('[data-fab-class-primer]');\n\
         if (primer) { primer.classList.add(...tokens); return; }\n\
@@ -16405,8 +16310,8 @@ const registerFab = function() {\n\
         tab = this.FLOOR_ALIAS[tab] || tab || this.FLOOR_HOME;\n\
         if (tab === 'prompts') tab = this.floorList;\n\
         const part = FLOOR_PARTS[tab], kit = part ? part.needs : FLOOR_KIT[tab];\n\
-        this._kitLoad('floor');\n\
-        if (kit) this._kitLoad(kit);\n\
+        this.openPart('floor');\n\
+        if (kit) this.openPart(kit);\n\
         if (part) this._selfLoad(part.file, () => !!window.__floorParts?.[tab]);\n\
       },\n\
       floorPrebuild() {\n\
@@ -16422,7 +16327,7 @@ const registerFab = function() {\n\
  \n\
       _floorHeld: null,\n\
       floorPress(e) {\n\
-        if (!this.kitIn.floor) {\n\
+        if (!this.partIn.floor) {\n\
           this._floorHeld = e;\n\
           for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { this._floorHeld = null; }, { capture: true, once: true });\n\
         }\n\
@@ -17024,16 +16929,25 @@ const registerFab = function() {\n\
  \n\
       HUB: 'mehrlander/web-tools', SITE: 'https://mehrlander.github.io/web-tools/',\n\
     };\n\
-    const here = Object.keys(FAB_KITS).filter(key => kitsOf(key).every(kitHere));\n\
-    here.forEach(key => joined.add(key));\n\
-    kitsLay(own, here, null);\n\
-    return own;\n\
+    for (const [key, { opens = {} }] of Object.entries(FAB_KITS)) for (const name of Object.keys(opens))\n\
+      own[name] ??= function (...args) { return this._door(key, name, args); };\n\
+    return window.viewParts(own, 'alpineComponents/fab.js', FAB_KITS, null, {\n\
+      load: (path, here) => own._selfLoad(path, here),\n\
+      failed: () => 'This part of the launcher could not be loaded on this page.',\n\
+      joined(key) {\n\
+        const kit = window[FAB_KITS[key].ns], self = window.Alpine.reactive(own);\n\
+        kit.joined?.call(self);\n\
+        if (missed) kit.subjectChanged?.call(self, missed);\n\
+      },\n\
+    });\n\
   });\n\
 };\n\
 if (window.Alpine && window.Alpine.data) {\n\
   registerFab();\n\
  \n\
-  for (const el of document.querySelectorAll('[x-data^=\"fab\"]')) if (el._x_dataStack && !el.hasAttribute('data-web-tools-fab')) { Alpine.destroyTree(el); Alpine.initTree(el); }\n\
+ \n\
+ \n\
+  for (const el of document.querySelectorAll('[x-data^=\"fab\"]')) if (el._x_dataStack && !el.hasAttribute('data-web-tools-fab')) { Alpine.destroyTree(el); queueMicrotask(() => Alpine.initTree(el)); }\n\
 } else document.addEventListener('alpine:init', registerFab);\n\
 ",
   "lib/alpineComponents/file-browser.js": " \n\
@@ -102416,8 +102330,8 @@ window.FabDrawer = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"(activeTab === 'data' || activeTab === 'traffic' || activeTab === 'text') &amp;&amp; !kitIn[activeTab]\" class=\"p-3 text-sm text-base-content/50\"\n\
-                   x-text=\"kitError[activeTab] || 'Loading…'\" data-fab-pane-wait></div>\n\
+              <div x-show=\"(activeTab === 'data' || activeTab === 'traffic' || activeTab === 'text') &amp;&amp; !partIn[activeTab]\" class=\"p-3 text-sm text-base-content/50\"\n\
+                   x-text=\"partErr[activeTab] || 'Loading…'\" data-fab-pane-wait></div>\n\
               ${FAB_SEAT('data')}\n\
 \n\
               ${FAB_SEAT('traffic')}\n\
@@ -102839,7 +102753,7 @@ window.FabDrop = {\n\
         clearTimeout(this._floorRiseT);\n\
         if (!this.linkDrop || this.bottom || this.floorRise) return;\n\
         this._bottomRead();\n\
-        this._kitLoad('floor');\n\
+        this.openPart('floor');\n\
         this.floorRise = true;\n\
       },\n\
 \n\
@@ -103900,7 +103814,7 @@ window.FabFloor = {\n\
  \n\
 \n\
     const TURN = (tab) => `floorDrawn.${tab} &amp;&amp; `;\n\
-    const KIT_WAIT = (tab) => WAIT(`!kitIn.${KITS[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || kitError.${KITS[tab]})`, 'kitError.' + KITS[tab]);\n\
+    const KIT_WAIT = (tab) => WAIT(`!partIn.${KITS[tab]} &amp;&amp; (bottom === '${tab}' &amp;&amp; floorDrawn.${tab} || partErr.${KITS[tab]})`, 'partErr.' + KITS[tab]);\n\
 \n\
  \n\
     const PART_BODY = (key) => WAIT(`!floorPartReady.${key} &amp;&amp; (floorShown === '${key}' || floorPartError.${key})`, 'floorPartError.' + key) + `\n\
@@ -104136,7 +104050,7 @@ window.FabFloor = {\n\
       async _floorPartLoad(key) {\n\
         const p = PARTS[key], here = () => !!window.__floorParts?.[key];\n\
         if (!p || this.floorPartReady[key]) return;\n\
-        const [file, kit] = await Promise.all([this._oneRead(p.file, () => this._selfLoad(p.file, here)), this._kitLoad(p.needs)]);\n\
+        const [file, kit] = await Promise.all([this._oneRead(p.file, () => this._selfLoad(p.file, here)), this.openPart(p.needs)]);\n\
         this.floorPartReady[key] = file && kit;\n\
         this.floorPartError[key] = file && kit ? '' : 'This tab could not be loaded on this page.';\n\
       },\n\
@@ -104271,7 +104185,7 @@ window.FabFloor = {\n\
       },\n\
       _floorDraw(tab) {\n\
         if (!this.floorDrawn[tab]) this.floorDrawn[tab] = true;\n\
-        if (KITS[tab]) this._kitLoad(KITS[tab]);\n\
+        if (KITS[tab]) this.openPart(KITS[tab]);\n\
         else if (tab === 'traffic') this._floorTrafficLoad();\n\
         else this._floorPartLoad(tab === 'prompts' ? this.floorList : tab);\n\
       },\n\
@@ -104285,7 +104199,7 @@ window.FabFloor = {\n\
       get floorSettled() {\n\
         const tab = this.bottom;\n\
         if (!this.FLOOR_SUBJECTS.includes(tab)) return '';\n\
-        const drawn = KITS[tab] ? this.floorDrawn[tab] && this.kitIn[KITS[tab]]\n\
+        const drawn = KITS[tab] ? this.floorDrawn[tab] && this.partIn[KITS[tab]]\n\
           : PARTS[this.floorShown] ? this.floorPartReady[this.floorShown] : this.floorTrafficReady;\n\
         return drawn && !this.floorLoading ? tab : '';\n\
       },\n\
@@ -104540,7 +104454,7 @@ window.FabFloor = {\n\
 \n\
         if (tab === 'search' && (search || files)) {\n\
           search = search || { q: '', group: 'files', ...files };\n\
-          if (this.bottom !== 'search' || !this._kitJoin('search') || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
+          if (this.bottom !== 'search' || !this.partIn.search || !this.floorSearchIs?.(search)) { this.floorSearchOpen(search); return; }\n\
         }\n\
  \n\
 \n\
@@ -107734,7 +107648,7 @@ window.FabNotes = {\n\
         const subject = this._annSubject(doc);\n\
         this.notesView = 'card';\n\
         this.openFloor('notes');\n\
-        await this._kitLoad('floor'); await this.$nextTick();\n\
+        await this.openPart('floor'); await this.$nextTick();\n\
 \n\
  \n\
         const dock = this.$refs.noteDock || null;\n\
@@ -107856,7 +107770,7 @@ window.FabNotes = {\n\
         if (!K) return null;\n\
         doc = doc || this._subjectWin().document;\n\
         if (!(K.enabled && K.doc === doc)) {\n\
-          await this._kitLoad('floor'); await this.$nextTick();\n\
+          await this.openPart('floor'); await this.$nextTick();\n\
           K.enable({ doc, subject: this._annSubject(doc), host: this.$refs.noteHold || null });\n\
           this.annDocked = false;\n\
           this.annOn = true;\n\
@@ -107899,7 +107813,7 @@ window.FabNotes = {\n\
 \n\
         const again = () => { if (this.bottom === 'notes' && proxy && proxy.ownerDocument.activeElement === proxy) this._noteFocusField(); };\n\
         for (const ms of [50, 150, 400]) setTimeout(again, ms);\n\
-        this._kitLoad('floor').then(() => this.$nextTick(again));\n\
+        this.openPart('floor').then(() => this.$nextTick(again));\n\
       },\n\
 \n\
       _noteFocusField() {\n\
@@ -182601,11 +182515,8 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -182613,6 +182524,9 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
@@ -182620,48 +182534,79 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
  \n\
  \n\
-window.viewParts = (own, where, table, shared) => {\n\
-  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+ \n\
+ \n\
+\n\
+\n\
+window.viewParts = (own, where, table, shared, { load, failed, joined } = {}) => {\n\
+  const files = new Map(), asks = new Map(), live = () => window.Alpine.reactive(own)\n\
   const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
-  const open = async (key) => {\n\
-    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+  const here = (key) => !!window[table[key].ns]?.members\n\
+ \n\
+  const reach = (key, out = []) => {\n\
+    if (!out.includes(key)) { out.push(key); for (const k of table[key].needs || []) reach(k, out) }\n\
+    return out\n\
+  }\n\
+  load ??= file\n\
+  failed ??= (key, e) => {\n\
+    const why = window.GH.why(e), what = table[key].what\n\
+    window.__note?.(e, { where, why: what + ' did not load' })\n\
+    window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+    return why\n\
+  }\n\
+\n\
+  const once = (tries, key, make) => {\n\
+    if (tries.has(key)) return tries.get(key)\n\
     live().partErr[key] = ''\n\
+    tries.set(key, make(key).catch((e) => {\n\
+      tries.delete(key)\n\
+      live().partErr[key] = failed(key, e)\n\
+      return false\n\
+    }))\n\
+    return tries.get(key)\n\
+  }\n\
+  const bring = async (key) => {\n\
+    const { path, ns, ahead = [] } = table[key]\n\
     for (const p of ahead) file(p).catch(() => {})\n\
-    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
-    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
-    const part = window[ns]\n\
-    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
-      live()[name] = d.value\n\
-      if (d.get) Object.defineProperty(own, name, d)\n\
-    }\n\
-    if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats(shared))\n\
-      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
-    }\n\
+    await load(path, () => here(key))\n\
+    if (!here(key)) throw new Error(path + ' set no window.' + ns)\n\
     return true\n\
   }\n\
+  const open = async (key) => {\n\
+    const [mine, ...up] = await Promise.all(reach(key).map(k => once(files, k, bring)))\n\
+    if (mine && up.includes(false)) throw new Error('a part it needs did not load')\n\
+    if (!mine || !own.joinPart(key)) { asks.delete(key); return false }\n\
+    await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    return true\n\
+  }\n\
+  own.partIn = {}\n\
   own.partSeats = {}\n\
   own.partErr = {}\n\
  \n\
-\n\
  \n\
   own.drawPart = (el, html) => {\n\
-    if (html && !el.firstChild) queueMicrotask(() => {\n\
-      if (el.firstChild || !el.isConnected) return\n\
-      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
-      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
+    if (!html || el._partDrawn) return\n\
+    el._partDrawn = true\n\
+    const box = document.createElement('template')\n\
+    box.innerHTML = html\n\
+    const nodes = [...box.content.childNodes]\n\
+    window.Alpine.mutateDom(() => {\n\
+      el.after(...nodes)\n\
+      for (const n of nodes) if (n.nodeType === 1) window.Alpine.initTree(n)\n\
     })\n\
   }\n\
-  own.openPart = (key) => {\n\
-    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
-      asks.delete(key)\n\
-      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
-      window.__note?.(e, { where, why: what + ' did not load' })\n\
-      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
-      return false\n\
-    }))\n\
-    return asks.get(key)\n\
+  own.joinPart = (key) => {\n\
+    const fresh = reach(key).filter(k => !own.partIn[k]), view = live(), part = (k) => window[table[k].ns]\n\
+    if (!fresh.every(here)) return false\n\
+    for (const k of fresh) for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part(k).members(shared)))) {\n\
+      view[name] = d.value\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    for (const k of fresh) { Object.assign(view.partSeats, part(k).seats?.(shared)); view.partIn[k] = true }\n\
+    if (joined) fresh.forEach(joined)\n\
+    return true\n\
   }\n\
+  own.openPart = (key) => once(asks, key, open)\n\
   for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
     let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
@@ -182674,7 +182619,7 @@ window.viewParts = (own, where, table, shared) => {\n\
   return own\n\
 }\n\
 \n\
-window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
+window.partSeat = (table, seat, key = '', again = '') => `<template data-part-seat=\"${seat}\" x-effect=\"drawPart($el, partSeats.${seat})\"></template>${key && `\n\
                 <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
                   <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
                   <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\

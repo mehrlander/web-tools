@@ -48,19 +48,17 @@ test('a part opens once: what read a name it adds draws again, and its place is 
   assert.deepEqual(inits, ['box 2'], 'its markup started once, and a value it read there draws nothing again');
 });
 
-test('a place draws once however often it is asked, and one gone by then is left alone', async () => {
-  const { v, el } = await view();
-  const place = () => el.appendChild(window.document.createElement('div'));
-  const html = '<i x-init="hit(\'drawn\')"></i>', here = place(), gone = place();
+test('a place draws once, after itself, however often it is asked, and one gone by the time its part is in draws nothing', async () => {
+  const { v, el, at } = await view();
+  const here = el.appendChild(window.document.createElement('template')), html = '<i x-init="hit(\'drawn \' + n)"></i>';
+  v.drawPart(here, ''); assert.deepEqual(inits, [], 'nothing to draw yet');
   v.drawPart(here, html); v.drawPart(here, html);
-  v.drawPart(gone, html); gone.remove();
-  // Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.
-  const later = async (what) => { v.drawPart(place(), `<i x-init="hit('${what}')"></i>`); await until(() => inits.includes(what), what); };
-  await later('second');
-  v.drawPart(here, html);
-  await later('third');
-  assert.deepEqual(inits, ['drawn', 'second', 'third']);
-  assert.deepEqual([here.children.length, gone.children.length], [1, 0]);
+  v.n = 3; await tick();   // read as it started
+  assert.deepEqual([inits, here.nextElementSibling?.tagName, here.childNodes.length], [['drawn 2'], 'I', 0]);
+  const open = v.openPart('box');
+  at('[data-part-seat]').remove();
+  assert.equal(await open, true);
+  assert.deepEqual([inits, at('[data-box]')], [['drawn 2'], null]);
 });
 
 test('a call and a tap open their part first, and the tap keeps what it was', async () => {
