@@ -35,9 +35,10 @@
 //              route names without leading is a piece inside it
 //   loads      how many other files under lib/, pages/ and app/ name its load
 //              path (alpineComponents/<name>.js)
-//   mounts     how many files there mount it: a line that carries x-data and
-//              one of its names. A component that draws its own root is loaded
-//              and never mounted by name, so the two differ
+//   mounts     how many files there mount it: one of its names opens an x-data
+//              value, or a parts table's row names it (mountTest). A component
+//              that draws its own root is loaded and never mounted by name, so
+//              the two differ
 //   mounted_by those files, `;`-joined
 //   pages      the UI units (data/ui-units/units.csv) that show it, `;`-joined:
 //              a unit whose files name the component, or name a page that
@@ -89,7 +90,6 @@ import { repoRoot } from '../repo-root.mjs';
 // Fixed here so a restamp cannot reorder the file.
 export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
 
-const GLOSS_MAX = 160;
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
 const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
 
@@ -100,14 +100,12 @@ export function namesOf(src) {
   return out;
 }
 
-/** First sentence capped at GLOSS_MAX. */
+/** The first sentence, whole: a row clips it on screen and its card shows all of it. */
 function firstSentence(text) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return '';
   const first = clean.match(/^(.*?[.!?])(?:\s|$)/);
-  let out = (first ? first[1] : clean).trim();
-  if (out.length > GLOSS_MAX) out = out.slice(0, GLOSS_MAX - 1).replace(/\s+\S*$/, '') + '…';
-  return out;
+  return (first ? first[1] : clean).trim();
 }
 
 /**
@@ -142,7 +140,7 @@ export function glossOf(src, base) {
   }
   // No description: the leading comment, less the `alpineComponents/<file> —`
   // prefix that headlineOf, written for the kit shelf, does not know.
-  if (!text) return headlineOf(src, base).replace(/^(?:lib\/)?alpineComponents\/[\w-]+\.js\s*[—:\-]+\s*/i, '');
+  if (!text) return headlineOf(src, base, Infinity).replace(/^(?:lib\/)?alpineComponents\/[\w-]+\.js\s*[—:\-]+\s*/i, '');
   return firstSentence(text);
 }
 
@@ -187,6 +185,25 @@ export function optionsOf(src) {
     for (const [, k] of found.sort((a, b) => a[0] - b[0])) add(k);
   }
   return out;
+}
+
+// A comment line of JavaScript or of a script inside a page, and an HTML comment.
+const uncommented = src => src.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).filter(l => !/^\s*(?:\/\/|\*)/.test(l)).join('\n');
+
+/**
+ * Whether a file mounts a component, given the component's names. A mount is
+ * a name that opens an x-data value: `x-data="viewer()"` in markup, or a
+ * string a script builds (`'x-data', 'sessionBrief(' + …`); or a row of a
+ * parts table (map.js MAP_PARTS, fab.js FLOOR_PARTS). The same word elsewhere
+ * is not one: in a comment, in a selector that looks the element up
+ * (`[x-data^="fab"]`), or inside another component's arguments
+ * (`x-data="pathPicker({ base: { repo } })"`).
+ */
+export function mountTest(names) {
+  if (!names.length) return () => false;
+  const any = '(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')(?![\\w$])';
+  const re = new RegExp('(?:x-data(?:=|[\'"]\\s*,\\s*)\\\\?[`\'"]\\s*|file: \'alpineComponents/[\\w-]+\\.js\', data: \')' + any);
+  return src => re.test(src) && re.test(uncommented(src));
 }
 
 /** The custom events a file listens for by name (a hyphen or a colon in it). */
@@ -246,20 +263,11 @@ export function deriveComponents(root) {
     const src = srcOf.get(rel);
     const base = path.posix.basename(rel);
     const names = namesBy.get(rel);
-    // A mount is a line that carries x-data and one of the names as a whole
-    // word: `x-data="viewer()"` in a page, and equally a string a script
-    // builds (`'x-data', 'sessionBrief(' + …`), or a row of a parts table (map.js
-    // MAP_PARTS, fab.js FLOOR_PARTS), which a quote-anchored match
-    // would miss.
-    const mount = names.length
-      ? new RegExp('(?:x-data[^\\n]*\\b|file: \'alpineComponents/[\\w-]+\\.js\', data: \')(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')\\b')
-      : null;
+    const mounted = mountTest(names);
     const load = 'alpineComponents/' + base;
     const loads = holders.get(load).filter(i => paths[i] !== rel).length;
     const candidates = [...new Set(names.flatMap(n => holders.get(n)))].sort((a, b) => a - b);
-    const mounters = mount
-      ? candidates.filter(i => paths[i] !== rel && mount.test(texts[i])).map(i => paths[i])
-      : [];
+    const mounters = candidates.filter(i => paths[i] !== rel && mounted(texts[i])).map(i => paths[i]);
     const mounts = mounters.length;
     const named = routes.filter(r => list(r.files).includes(rel));
     const code = src.split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');

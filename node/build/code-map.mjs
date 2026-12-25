@@ -43,8 +43,10 @@
 // BUNDLE BYTES are measured from the built files, dist/app.js (the app's
 // pre-build) and dist/web-tools.js (the whole library's), which the commit
 // hook rebuilds before this rule runs (docs/commit-rules.csv orders them).
-// Each cache entry is one line of the build; files[].bundle gives that line's
-// bytes, raw and gzipped on its own, per build. A file gzipped alone
+// Each cache entry is one line of the build, the file's path and its source as
+// a string; files[].bundle gives that line's bytes, raw and gzipped on its
+// own, per build. The build's second table, what each file registers, holds
+// the same paths with a list after them, and is not a file's source. A file gzipped alone
 // compresses worse than inside the whole build. What a build, a view or a page
 // weighs is a sum of these, and the view adds it up as it loads (withTotals,
 // lib/alpineComponents/code-map.js). The sums stay out of this file because
@@ -144,7 +146,7 @@ for (const f of files) {
   if (f.startsWith('pages/')) assign.set(f, { key: 'pages:' + bootOf(f), kind: 'pages', title: BOOT_TITLE[bootOf(f)] });
   else if (L === 'entry') assign.set(f, { key: famKey(f), kind: 'entry', title: 'App shell' });
   else if (L === 'component') assign.set(f, { key: famKey(f), kind: 'household', title: base(f) });
-  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Loader and boot' });
+  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Scaffolding' });
   else if (L === 'op') assign.set(f, { key: 'ops', kind: 'loader', title: 'Ops' });
 }
 const shared = [];
@@ -244,7 +246,7 @@ const lineGz = new Map();
 for (const [key, out] of BUILDS) {
   if (!existsSync(path.join(repoRoot, out))) continue;
   for (const line of readFileSync(path.join(repoRoot, out), 'utf8').split('\n')) {
-    const m = line.match(/^  ("lib\/(?:[^"\\]|\\.)*"): /);
+    const m = line.match(/^  ("lib\/(?:[^"\\]|\\.)*"): "/);
     if (!m) continue;
     const f = JSON.parse(m[1]), b = Buffer.from(line + '\n');
     if (!contrib.has(f)) contrib.set(f, {});

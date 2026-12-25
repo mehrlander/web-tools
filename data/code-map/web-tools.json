@@ -761,12 +761,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 5565,
+     "gz": 2157
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 5565,
+     "gz": 2157
     }
    },
    "reads": [
@@ -782,12 +782,12 @@
    "tests": 14,
    "bundle": {
     "app": {
-     "raw": 64,
-     "gz": 77
+     "raw": 70990,
+     "gz": 16432
     },
     "lib": {
-     "raw": 64,
-     "gz": 77
+     "raw": 70990,
+     "gz": 16432
     }
    },
    "reads": [
@@ -806,12 +806,12 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 15622,
+     "gz": 4160
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 15622,
+     "gz": 4160
     }
    }
   },
@@ -824,8 +824,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 58,
-     "gz": 75
+     "raw": 1662,
+     "gz": 677
     }
    }
   },
@@ -833,17 +833,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 868,
-   "bytes": 63643,
+   "lines": 907,
+   "bytes": 66677,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 56,
-     "gz": 74
+     "raw": 58702,
+     "gz": 16636
     },
     "lib": {
-     "raw": 56,
-     "gz": 74
+     "raw": 58702,
+     "gz": 16636
     }
    },
    "reads": [
@@ -859,12 +859,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76,
-     "gz": 77
+     "raw": 29981,
+     "gz": 9254
     },
     "lib": {
-     "raw": 76,
-     "gz": 77
+     "raw": 29981,
+     "gz": 9254
     }
    },
    "emits": [
@@ -880,8 +880,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 73,
-     "gz": 84
+     "raw": 8229,
+     "gz": 2578
     }
    }
   },
@@ -894,8 +894,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 70,
-     "gz": 80
+     "raw": 7750,
+     "gz": 2662
     }
    }
   },
@@ -935,12 +935,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 70,
-     "gz": 81
+     "raw": 48977,
+     "gz": 13690
     },
     "lib": {
-     "raw": 70,
-     "gz": 81
+     "raw": 48977,
+     "gz": 13690
     }
    },
    "reads": [
@@ -956,12 +956,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 86,
-     "gz": 92
+     "raw": 10496,
+     "gz": 3249
     },
     "lib": {
-     "raw": 86,
-     "gz": 92
+     "raw": 10496,
+     "gz": 3249
     }
    }
   },
@@ -974,12 +974,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 65,
-     "gz": 80
+     "raw": 8383,
+     "gz": 2781
     },
     "lib": {
-     "raw": 65,
-     "gz": 80
+     "raw": 8383,
+     "gz": 2781
     }
    },
    "reads": [
@@ -996,8 +996,8 @@
    "tests": 1,
    "bundle": {
     "lib": {
-     "raw": 55,
-     "gz": 70
+     "raw": 446,
+     "gz": 234
     }
    }
   },
@@ -1010,12 +1010,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 58,
-     "gz": 75
+     "raw": 3001,
+     "gz": 1186
     },
     "lib": {
-     "raw": 58,
-     "gz": 75
+     "raw": 3001,
+     "gz": 1186
     }
    }
   },
@@ -1028,8 +1028,8 @@
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 72,
-     "gz": 87
+     "raw": 9698,
+     "gz": 3692
     }
    }
   },
@@ -1042,12 +1042,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 83,
-     "gz": 83
+     "raw": 9993,
+     "gz": 3076
     },
     "lib": {
-     "raw": 83,
-     "gz": 83
+     "raw": 9993,
+     "gz": 3076
     }
    },
    "reads": [
@@ -1066,19 +1066,22 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 252,
-   "bytes": 15865,
+   "lines": 267,
+   "bytes": 17019,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 77
+     "raw": 14191,
+     "gz": 4764
     },
     "lib": {
-     "raw": 62,
-     "gz": 77
+     "raw": 14191,
+     "gz": 4764
     }
-   }
+   },
+   "reads": [
+    "data/design/scheduled-tasks.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/docs-held.js",
@@ -1089,12 +1092,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 68,
-     "gz": 80
+     "raw": 89370,
+     "gz": 24321
     },
     "lib": {
-     "raw": 68,
-     "gz": 80
+     "raw": 89370,
+     "gz": 24321
     }
    },
    "reads": [
@@ -1113,12 +1116,12 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 66,
-     "gz": 78
+     "raw": 3696,
+     "gz": 1260
     },
     "lib": {
-     "raw": 66,
-     "gz": 78
+     "raw": 3696,
+     "gz": 1260
     }
    }
   },
@@ -1131,8 +1134,8 @@
    "tests": 3,
    "bundle": {
     "lib": {
-     "raw": 58,
-     "gz": 76
+     "raw": 5657,
+     "gz": 2092
     }
    },
    "emits": [
@@ -1145,15 +1148,15 @@
    "family": "alpineComponents/estate",
    "lines": 13504,
    "bytes": 873214,
-   "tests": 55,
+   "tests": 57,
    "bundle": {
     "app": {
-     "raw": 53,
-     "gz": 69
+     "raw": 443870,
+     "gz": 99138
     },
     "lib": {
-     "raw": 53,
-     "gz": 69
+     "raw": 443870,
+     "gz": 99138
     }
    },
    "reads": [
@@ -1224,12 +1227,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 64,
-     "gz": 77
+     "raw": 14070,
+     "gz": 4528
     },
     "lib": {
-     "raw": 64,
-     "gz": 77
+     "raw": 14070,
+     "gz": 4528
     }
    },
    "hears": [
@@ -1245,12 +1248,12 @@
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 76
+     "raw": 49155,
+     "gz": 11945
     },
     "lib": {
-     "raw": 62,
-     "gz": 76
+     "raw": 49155,
+     "gz": 11945
     }
    },
    "emits": [
@@ -1269,12 +1272,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 66,
-     "gz": 78
+     "raw": 14368,
+     "gz": 4720
     },
     "lib": {
-     "raw": 66,
-     "gz": 78
+     "raw": 14368,
+     "gz": 4720
     }
    },
    "reads": [
@@ -1412,12 +1415,12 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 65,
-     "gz": 78
+     "raw": 12015,
+     "gz": 3897
     },
     "lib": {
-     "raw": 65,
-     "gz": 78
+     "raw": 12015,
+     "gz": 3897
     }
    }
   },
@@ -1430,12 +1433,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 58,
-     "gz": 76
+     "raw": 45079,
+     "gz": 11592
     },
     "lib": {
-     "raw": 58,
-     "gz": 76
+     "raw": 45079,
+     "gz": 11592
     }
    }
   },
@@ -1448,8 +1451,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 64,
-     "gz": 79
+     "raw": 13123,
+     "gz": 3096
     }
    },
    "emits": [
@@ -1468,8 +1471,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 56,
-     "gz": 76
+     "raw": 4511,
+     "gz": 1494
     }
    }
   },
@@ -1482,12 +1485,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 71,
-     "gz": 80
+     "raw": 26454,
+     "gz": 8422
     },
     "lib": {
-     "raw": 71,
-     "gz": 80
+     "raw": 26454,
+     "gz": 8422
     }
    }
   },
@@ -1500,12 +1503,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 59,
-     "gz": 72
+     "raw": 52084,
+     "gz": 14702
     },
     "lib": {
-     "raw": 59,
-     "gz": 72
+     "raw": 52084,
+     "gz": 14702
     }
    },
    "reads": [
@@ -1522,12 +1525,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 92,
-     "gz": 94
+     "raw": 84514,
+     "gz": 21038
     },
     "lib": {
-     "raw": 92,
-     "gz": 94
+     "raw": 84514,
+     "gz": 21038
     }
    },
    "reads": [
@@ -1545,12 +1548,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 76
+     "raw": 3998,
+     "gz": 1683
     },
     "lib": {
-     "raw": 60,
-     "gz": 76
+     "raw": 3998,
+     "gz": 1683
     }
    },
    "reads": [
@@ -1566,12 +1569,12 @@
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 175976,
+     "gz": 35245
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 175976,
+     "gz": 35245
     }
    },
    "reads": [
@@ -1597,12 +1600,12 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 18723,
+     "gz": 4509
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 18723,
+     "gz": 4509
     }
    },
    "reads": [
@@ -1618,12 +1621,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 58,
-     "gz": 71
+     "raw": 21282,
+     "gz": 6125
     },
     "lib": {
-     "raw": 58,
-     "gz": 71
+     "raw": 21282,
+     "gz": 6125
     }
    },
    "reads": [
@@ -1699,17 +1702,17 @@
    "path": "lib/alpineComponents/map-components.js",
    "layer": "component",
    "family": "alpineComponents/map-components",
-   "lines": 850,
-   "bytes": 64735,
+   "lines": 860,
+   "bytes": 66050,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 50779,
-     "gz": 12943
+     "raw": 51869,
+     "gz": 13193
     },
     "lib": {
-     "raw": 50779,
-     "gz": 12943
+     "raw": 51869,
+     "gz": 13193
     }
    },
    "reads": [
@@ -2100,17 +2103,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1353,
-   "bytes": 91603,
-   "tests": 0,
+   "lines": 1400,
+   "bytes": 95382,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 73638,
-     "gz": 18556
+     "raw": 76460,
+     "gz": 19353
     },
     "lib": {
-     "raw": 73638,
-     "gz": 18556
+     "raw": 76460,
+     "gz": 19353
     }
    },
    "reads": [
@@ -2219,17 +2222,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1552,
-   "bytes": 115302,
-   "tests": 0,
+   "lines": 1546,
+   "bytes": 114414,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92730,
+     "gz": 21915
     },
     "lib": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92730,
+     "gz": 21915
     }
    },
    "reads": [
@@ -2349,12 +2352,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 89,
-     "gz": 93
+     "raw": 30910,
+     "gz": 8342
     },
     "lib": {
-     "raw": 89,
-     "gz": 93
+     "raw": 30910,
+     "gz": 8342
     }
    }
   },
@@ -2367,8 +2370,8 @@
    "tests": 2,
    "bundle": {
     "lib": {
-     "raw": 55,
-     "gz": 70
+     "raw": 18299,
+     "gz": 5040
     }
    },
    "emits": [
@@ -2384,12 +2387,12 @@
    "tests": 45,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 76
+     "raw": 17259,
+     "gz": 4809
     },
     "lib": {
-     "raw": 62,
-     "gz": 76
+     "raw": 17259,
+     "gz": 4809
     }
    },
    "emits": [
@@ -2406,12 +2409,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 70,
-     "gz": 82
+     "raw": 18761,
+     "gz": 5584
     },
     "lib": {
-     "raw": 70,
-     "gz": 82
+     "raw": 18761,
+     "gz": 5584
     }
    },
    "hears": [
@@ -2427,12 +2430,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 85,
-     "gz": 93
+     "raw": 155157,
+     "gz": 35100
     },
     "lib": {
-     "raw": 85,
-     "gz": 93
+     "raw": 155157,
+     "gz": 35100
     }
    }
   },
@@ -2445,12 +2448,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 77,
-     "gz": 81
+     "raw": 13517,
+     "gz": 4420
     },
     "lib": {
-     "raw": 77,
-     "gz": 81
+     "raw": 13517,
+     "gz": 4420
     }
    }
   },
@@ -2463,12 +2466,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 65,
-     "gz": 75
+     "raw": 221929,
+     "gz": 51104
     },
     "lib": {
-     "raw": 65,
-     "gz": 75
+     "raw": 221929,
+     "gz": 51104
     }
    },
    "reads": [
@@ -2489,12 +2492,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 66,
-     "gz": 78
+     "raw": 13133,
+     "gz": 3809
     },
     "lib": {
-     "raw": 66,
-     "gz": 78
+     "raw": 13133,
+     "gz": 3809
     }
    }
   },
@@ -2531,17 +2534,17 @@
    "path": "lib/alpineComponents/records-map.js",
    "layer": "component",
    "family": "alpineComponents/records-map",
-   "lines": 235,
-   "bytes": 16397,
+   "lines": 241,
+   "bytes": 17530,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 77
+     "raw": 16339,
+     "gz": 4476
     },
     "lib": {
-     "raw": 62,
-     "gz": 77
+     "raw": 16339,
+     "gz": 4476
     }
    },
    "reads": [
@@ -2557,8 +2560,8 @@
    "tests": 1,
    "bundle": {
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 8487,
+     "gz": 2638
     }
    }
   },
@@ -2571,12 +2574,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 71,
-     "gz": 79
+     "raw": 20529,
+     "gz": 5377
     },
     "lib": {
-     "raw": 71,
-     "gz": 79
+     "raw": 20529,
+     "gz": 5377
     }
    }
   },
@@ -2589,12 +2592,12 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 64,
-     "gz": 77
+     "raw": 14541,
+     "gz": 4879
     },
     "lib": {
-     "raw": 64,
-     "gz": 77
+     "raw": 14541,
+     "gz": 4879
     }
    },
    "reads": [
@@ -2610,12 +2613,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 58,
-     "gz": 76
+     "raw": 3288,
+     "gz": 1230
     },
     "lib": {
-     "raw": 58,
-     "gz": 76
+     "raw": 3288,
+     "gz": 1230
     }
    },
    "emits": [
@@ -2628,15 +2631,15 @@
    "family": "alpineComponents/repo",
    "lines": 692,
    "bytes": 41896,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
-     "raw": 49,
-     "gz": 66
+     "raw": 34687,
+     "gz": 7895
     },
     "lib": {
-     "raw": 49,
-     "gz": 66
+     "raw": 34687,
+     "gz": 7895
     }
    },
    "emits": [
@@ -2652,12 +2655,12 @@
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 43342,
+     "gz": 9891
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 43342,
+     "gz": 9891
     }
    },
    "emits": [
@@ -2673,12 +2676,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 57,
-     "gz": 71
+     "raw": 13194,
+     "gz": 4435
     },
     "lib": {
-     "raw": 57,
-     "gz": 71
+     "raw": 13194,
+     "gz": 4435
     }
    },
    "hears": [
@@ -2694,12 +2697,12 @@
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 82,
-     "gz": 91
+     "raw": 174869,
+     "gz": 43133
     },
     "lib": {
-     "raw": 82,
-     "gz": 91
+     "raw": 174869,
+     "gz": 43133
     }
    },
    "reads": [
@@ -2715,12 +2718,12 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 80,
-     "gz": 82
+     "raw": 18453,
+     "gz": 6078
     },
     "lib": {
-     "raw": 80,
-     "gz": 82
+     "raw": 18453,
+     "gz": 6078
     }
    }
   },
@@ -2747,7 +2750,7 @@
    "family": "alpineComponents/stage",
    "lines": 6237,
    "bytes": 360305,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 204599,
@@ -2775,12 +2778,12 @@
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 77
+     "raw": 103230,
+     "gz": 23686
     },
     "lib": {
-     "raw": 60,
-     "gz": 77
+     "raw": 103230,
+     "gz": 23686
     }
    },
    "reads": [
@@ -2805,12 +2808,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 55,
-     "gz": 70
+     "raw": 15863,
+     "gz": 4310
     },
     "lib": {
-     "raw": 55,
-     "gz": 70
+     "raw": 15863,
+     "gz": 4310
     }
    },
    "hears": [
@@ -2826,12 +2829,12 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 74,
-     "gz": 80
+     "raw": 43912,
+     "gz": 11427
     },
     "lib": {
-     "raw": 74,
-     "gz": 80
+     "raw": 43912,
+     "gz": 11427
     }
    },
    "emits": [
@@ -2847,12 +2850,12 @@
    "tests": 102,
    "bundle": {
     "app": {
-     "raw": 51,
-     "gz": 68
+     "raw": 21219,
+     "gz": 6342
     },
     "lib": {
-     "raw": 51,
-     "gz": 68
+     "raw": 21219,
+     "gz": 6342
     }
    },
    "reads": [
@@ -2909,12 +2912,12 @@
    "tests": 13,
    "bundle": {
     "app": {
-     "raw": 81,
-     "gz": 90
+     "raw": 184273,
+     "gz": 45773
     },
     "lib": {
-     "raw": 81,
-     "gz": 90
+     "raw": 184273,
+     "gz": 45773
     }
    },
    "reads": [
@@ -2934,12 +2937,12 @@
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 67,
-     "gz": 83
+     "raw": 236763,
+     "gz": 59981
     },
     "lib": {
-     "raw": 67,
-     "gz": 83
+     "raw": 236763,
+     "gz": 59981
     }
    },
    "emits": [
@@ -2960,12 +2963,12 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 55,
-     "gz": 70
+     "raw": 122449,
+     "gz": 28879
     },
     "lib": {
-     "raw": 55,
-     "gz": 70
+     "raw": 122449,
+     "gz": 28879
     }
    },
    "reads": [
@@ -2987,8 +2990,8 @@
    "tests": 0,
    "bundle": {
     "lib": {
-     "raw": 62,
-     "gz": 76
+     "raw": 5660,
+     "gz": 1845
     }
    }
   },
@@ -3127,8 +3130,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 56,
-     "gz": 68
+     "raw": 9839,
+     "gz": 3033
     },
     "lib": {
      "raw": 9839,
@@ -3198,12 +3201,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 72,
-     "gz": 74
+     "raw": 7350,
+     "gz": 2658
     },
     "lib": {
-     "raw": 72,
-     "gz": 74
+     "raw": 7350,
+     "gz": 2658
     }
    }
   },
@@ -3216,8 +3219,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 67
+     "raw": 1658,
+     "gz": 795
     },
     "lib": {
      "raw": 1658,
@@ -3273,8 +3276,8 @@
    "tests": 35,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 67
+     "raw": 13755,
+     "gz": 4207
     },
     "lib": {
      "raw": 13755,
@@ -3309,8 +3312,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 68
+     "raw": 1447,
+     "gz": 627
     },
     "lib": {
      "raw": 1447,
@@ -3363,8 +3366,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 1693,
+     "gz": 842
     },
     "lib": {
      "raw": 1693,
@@ -3417,12 +3420,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 66
+     "raw": 878,
+     "gz": 493
     },
     "lib": {
-     "raw": 50,
-     "gz": 66
+     "raw": 878,
+     "gz": 493
     }
    }
   },
@@ -3435,8 +3438,8 @@
    "tests": 30,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 67
+     "raw": 3784,
+     "gz": 1584
     },
     "lib": {
      "raw": 3784,
@@ -3617,8 +3620,8 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 1258,
+     "gz": 601
     },
     "lib": {
      "raw": 1258,
@@ -3630,17 +3633,17 @@
    "path": "lib/kits/crosswalk.js",
    "layer": "kit",
    "family": "alpineComponents/records-map",
-   "lines": 65,
-   "bytes": 3109,
+   "lines": 70,
+   "bytes": 3527,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 1776,
-     "gz": 769
+     "raw": 1973,
+     "gz": 815
     },
     "lib": {
-     "raw": 1776,
-     "gz": 769
+     "raw": 1973,
+     "gz": 815
     }
    }
   },
@@ -3653,12 +3656,12 @@
    "tests": 76,
    "bundle": {
     "app": {
-     "raw": 35,
-     "gz": 55
+     "raw": 1575,
+     "gz": 598
     },
     "lib": {
-     "raw": 35,
-     "gz": 55
+     "raw": 1575,
+     "gz": 598
     }
    }
   },
@@ -3699,8 +3702,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 46,
-     "gz": 66
+     "raw": 6149,
+     "gz": 2329
     },
     "lib": {
      "raw": 6149,
@@ -3852,8 +3855,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 46,
-     "gz": 64
+     "raw": 4568,
+     "gz": 1684
     },
     "lib": {
      "raw": 4568,
@@ -3873,12 +3876,12 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 46,
-     "gz": 64
+     "raw": 3075,
+     "gz": 1028
     },
     "lib": {
-     "raw": 46,
-     "gz": 64
+     "raw": 3075,
+     "gz": 1028
     }
    }
   },
@@ -3959,8 +3962,8 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 66
+     "raw": 10266,
+     "gz": 3335
     },
     "lib": {
      "raw": 10266,
@@ -3977,8 +3980,8 @@
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 43,
-     "gz": 58
+     "raw": 23779,
+     "gz": 6927
     },
     "lib": {
      "raw": 23779,
@@ -4477,17 +4480,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 676,
-   "bytes": 55926,
+   "lines": 699,
+   "bytes": 58527,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48667,
-     "gz": 12882
+     "raw": 50602,
+     "gz": 13491
     },
     "lib": {
-     "raw": 48667,
-     "gz": 12882
+     "raw": 50602,
+     "gz": 13491
     }
    }
   },
@@ -4536,8 +4539,8 @@
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 5916,
+     "gz": 2039
     },
     "lib": {
      "raw": 5916,
@@ -4557,8 +4560,8 @@
    "tests": 14,
    "bundle": {
     "app": {
-     "raw": 45,
-     "gz": 60
+     "raw": 5978,
+     "gz": 2074
     },
     "lib": {
      "raw": 5978,
@@ -4632,8 +4635,8 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 66
+     "raw": 2242,
+     "gz": 805
     },
     "lib": {
      "raw": 2242,
@@ -4650,8 +4653,8 @@
    "tests": 52,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 66
+     "raw": 17796,
+     "gz": 6285
     },
     "lib": {
      "raw": 17796,
@@ -4815,8 +4818,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 926,
+     "gz": 392
     },
     "lib": {
      "raw": 926,
@@ -4847,8 +4850,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 69
+     "raw": 12476,
+     "gz": 3982
     },
     "lib": {
      "raw": 12476,
@@ -4865,12 +4868,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 22717,
+     "gz": 6388
     },
     "lib": {
-     "raw": 48,
-     "gz": 66
+     "raw": 22717,
+     "gz": 6388
     }
    }
   },
@@ -4919,8 +4922,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 67
+     "raw": 3202,
+     "gz": 1246
     },
     "lib": {
      "raw": 3202,
@@ -4963,8 +4966,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 67
+     "raw": 5374,
+     "gz": 1926
     },
     "lib": {
      "raw": 5374,
@@ -5021,12 +5024,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 44,
-     "gz": 64
+     "raw": 40955,
+     "gz": 11038
     },
     "lib": {
-     "raw": 44,
-     "gz": 64
+     "raw": 40955,
+     "gz": 11038
     }
    }
   },
@@ -5039,12 +5042,12 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 67
+     "raw": 8298,
+     "gz": 2722
     },
     "lib": {
-     "raw": 52,
-     "gz": 67
+     "raw": 8298,
+     "gz": 2722
     }
    }
   },
@@ -5057,12 +5060,12 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 40,
-     "gz": 60
+     "raw": 27789,
+     "gz": 9056
     },
     "lib": {
-     "raw": 40,
-     "gz": 60
+     "raw": 27789,
+     "gz": 9056
     }
    },
    "reads": [
@@ -5512,8 +5515,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 51,
-     "gz": 62
+     "raw": 10223,
+     "gz": 2436
     },
     "lib": {
      "raw": 10223,
@@ -5548,8 +5551,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 56,
-     "gz": 68
+     "raw": 1926,
+     "gz": 756
     },
     "lib": {
      "raw": 1926,
@@ -5566,8 +5569,8 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 74
+     "raw": 13228,
+     "gz": 4386
     },
     "lib": {
      "raw": 13228,
@@ -5584,8 +5587,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 66,
-     "gz": 76
+     "raw": 25368,
+     "gz": 7057
     },
     "lib": {
      "raw": 25368,
@@ -5602,8 +5605,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 73
+     "raw": 4097,
+     "gz": 1638
     },
     "lib": {
      "raw": 4097,
@@ -5620,8 +5623,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 64,
-     "gz": 75
+     "raw": 28564,
+     "gz": 8221
     },
     "lib": {
      "raw": 28564,
@@ -5638,8 +5641,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 60,
-     "gz": 73
+     "raw": 15867,
+     "gz": 5283
     },
     "lib": {
      "raw": 15867,
@@ -5656,8 +5659,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 68,
-     "gz": 77
+     "raw": 17172,
+     "gz": 5190
     },
     "lib": {
      "raw": 17172,
@@ -5842,8 +5845,8 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 65,
-     "gz": 77
+     "raw": 7214,
+     "gz": 2434
     },
     "lib": {
      "raw": 7214,
@@ -5863,12 +5866,12 @@
    "tests": 102,
    "bundle": {
     "app": {
-     "raw": 52,
-     "gz": 68
+     "raw": 5338,
+     "gz": 1764
     },
     "lib": {
-     "raw": 52,
-     "gz": 68
+     "raw": 5338,
+     "gz": 1764
     }
    }
   },
@@ -5881,8 +5884,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 67
+     "raw": 8184,
+     "gz": 2488
     },
     "lib": {
      "raw": 8184,
@@ -5899,8 +5902,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 61,
-     "gz": 75
+     "raw": 2189,
+     "gz": 853
     },
     "lib": {
      "raw": 2189,
@@ -5920,12 +5923,12 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 46,
-     "gz": 66
+     "raw": 5138,
+     "gz": 1903
     },
     "lib": {
-     "raw": 46,
-     "gz": 66
+     "raw": 5138,
+     "gz": 1903
     }
    }
   },
@@ -5938,8 +5941,8 @@
    "tests": 38,
    "bundle": {
     "app": {
-     "raw": 65,
-     "gz": 77
+     "raw": 52390,
+     "gz": 15613
     },
     "lib": {
      "raw": 52390,
@@ -6030,8 +6033,8 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 56,
-     "gz": 67
+     "raw": 7337,
+     "gz": 2400
     },
     "lib": {
      "raw": 7337,
@@ -6048,8 +6051,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 3171,
+     "gz": 1249
     },
     "lib": {
      "raw": 3171,
@@ -6088,8 +6091,8 @@
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 67
+     "raw": 5845,
+     "gz": 1957
     },
     "lib": {
      "raw": 5845,
@@ -6236,8 +6239,8 @@
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 56,
-     "gz": 68
+     "raw": 15619,
+     "gz": 4445
     },
     "lib": {
      "raw": 15619,
@@ -6304,12 +6307,12 @@
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 67
+     "raw": 19961,
+     "gz": 6392
     },
     "lib": {
-     "raw": 50,
-     "gz": 67
+     "raw": 19961,
+     "gz": 6392
     }
    }
   },
@@ -6426,8 +6429,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 67
+     "raw": 539,
+     "gz": 283
     },
     "lib": {
      "raw": 539,
@@ -6516,8 +6519,8 @@
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 46,
-     "gz": 64
+     "raw": 9411,
+     "gz": 3011
     },
     "lib": {
      "raw": 9411,
@@ -6570,8 +6573,8 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 54,
-     "gz": 67
+     "raw": 10533,
+     "gz": 3785
     },
     "lib": {
      "raw": 10533,
@@ -6588,12 +6591,12 @@
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 43,
-     "gz": 58
+     "raw": 27563,
+     "gz": 8376
     },
     "lib": {
-     "raw": 43,
-     "gz": 58
+     "raw": 27563,
+     "gz": 8376
     }
    }
   },
@@ -6601,17 +6604,17 @@
    "path": "lib/kits/treemap.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 740,
-   "bytes": 35594,
+   "lines": 765,
+   "bytes": 36732,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 26761,
-     "gz": 8487
+     "raw": 27526,
+     "gz": 8732
     },
     "lib": {
-     "raw": 26761,
-     "gz": 8487
+     "raw": 27526,
+     "gz": 8732
     }
    }
   },
@@ -6660,12 +6663,12 @@
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 65
+     "raw": 2124,
+     "gz": 802
     },
     "lib": {
-     "raw": 48,
-     "gz": 65
+     "raw": 2124,
+     "gz": 802
     }
    }
   },
@@ -6714,8 +6717,8 @@
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 48,
-     "gz": 66
+     "raw": 16633,
+     "gz": 5364
     },
     "lib": {
      "raw": 16633,
@@ -6800,8 +6803,8 @@
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 62,
-     "gz": 73
+     "raw": 4462,
+     "gz": 1704
     },
     "lib": {
      "raw": 4462,
@@ -6835,8 +6838,8 @@
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 50,
-     "gz": 65
+     "raw": 3922,
+     "gz": 1464
     },
     "lib": {
      "raw": 3922,
@@ -7282,8 +7285,8 @@
    "path": "node/build/code-map.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 298,
-   "bytes": 18522,
+   "lines": 300,
+   "bytes": 18694,
    "tests": 0,
    "invocation": "npm:code-map"
   },
@@ -7318,9 +7321,9 @@
    "path": "node/build/components-index.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 434,
-   "bytes": 22581,
-   "tests": 1,
+   "lines": 442,
+   "bytes": 23106,
+   "tests": 2,
    "invocation": "npm:components-index"
   },
   {
@@ -7409,7 +7412,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 183,
-   "bytes": 8363,
+   "bytes": 8365,
    "tests": 1,
    "invocation": "npm:kits-index"
   },
@@ -7482,7 +7485,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 48,
+   "tests": 49,
    "invocation": "imported"
   },
   {
@@ -10499,7 +10502,7 @@
   },
   {
    "key": "loader",
-   "title": "Loader and boot",
+   "title": "Scaffolding",
    "kind": "loader",
    "layer": "scaffolding",
    "files": [
