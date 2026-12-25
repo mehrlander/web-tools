@@ -95034,10 +95034,10 @@ const ViewRegistry = {\n\
             if (!f.repo || !f.name) throw new Error('no repository behind this file');\n\
             const next = document.createElement('div');\n\
             const handle = await window.mdHistory.render(next, ViewRegistry.stripFrontmatter(f.content), {\n\
-              source: window.mdHistory.gitSource(viewerGh(), f.repo), path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
+              source: window.mdHistory.gitSource(f.repo), path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
             });\n\
             if (!alive()) return;\n\
-            if (!handle.count) next.prepend(line('mb-3', handle.walked.truncated\n\
+            if (!handle.count && handle.walked.commits.length) next.prepend(line('mb-3', handle.walked.truncated\n\
               ? `No paragraph of this file changed in the last ${handle.walked.commits.length} commits that touched it.`\n\
               : 'Every paragraph of this file stands as it was first written.'));\n\
             box.replaceChildren(next);\n\
@@ -114253,6 +114253,9 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -114294,9 +114297,10 @@ return (async () => {\n\
   function holders({ repo, path, calls, rows, openHeads } = {}) {\n\
     const out = {};\n\
     for (const c of calls || []) {\n\
-      if (!c || !c.open || c.kind !== 'documentation') continue;\n\
+\n\
+      if ((c.status || 'held') !== 'held') continue;\n\
       const a = callFile(c.file), b = a && (a.branch || a.ref);\n\
-      if (b && a.repo === repo && a.path === path) (out[b] ||= []).push((c._source === 'doc-release' ? 'doc release ' : 'user call ') + (c.id || '?'));\n\
+      if (b && a.repo === repo && a.path === path) (out[b] ||= []).push('doc release ' + (c.id || '?'));\n\
     }\n\
     const fb = folderBranch(path);\n\
     const row = (rows || []).find((r) => r && r.name === fb);\n\
@@ -114325,39 +114329,34 @@ return (async () => {\n\
     return { sanctioned, unsanctioned, rest };\n\
   }\n\
 \n\
+  const WHERE = 'kits/doc-copies.js';\n\
  \n\
 \n\
-  const globCache = new Map();\n\
-  function globsFor(gh, repo) {\n\
-    if (!globCache.has(repo)) {\n\
-      globCache.set(repo, (async () => {\n\
-        for (const p of REGISTRY) {\n\
-          try {\n\
-            const text = (await gh.get(p, { quiet: true }))?.text || '';\n\
-            const lines = text.split(/\\r?\\n/).filter(Boolean);\n\
-            const col = (lines.shift() || '').split(',').indexOf('glob');\n\
-            const globs = col < 0 ? [] : lines.map((l) => (l.split(',')[col] || '').trim()).filter((g) => g.endsWith('.md'));\n\
-            if (globs.length) return globs;\n\
-          } catch {   }\n\
-        }\n\
-        return FALLBACK;\n\
-      })());\n\
+  const globs = new Map();\n\
+  const globsFor = (gh, repo) => window.GH.once(globs, repo, async () => {\n\
+    if (!window.Csv) await window.gh.load('kits/csv.js');\n\
+    for (const p of REGISTRY) {\n\
+      const text = (await window.GH.found(gh.get(p, { quiet: true })))?.text;\n\
+      const found = text ? window.Csv.rows(text).map((r) => (r.glob || '').trim()).filter((g) => g.endsWith('.md')) : [];\n\
+      if (found.length) return found;\n\
     }\n\
-    return globCache.get(repo);\n\
-  }\n\
+    return FALLBACK;\n\
+  });\n\
 \n\
   async function read({ gh, repo, path, token, rows, pulls } = {}) {\n\
-    if (!gh || !repo || !path) return { doc: basis(path), holders: {} };\n\
-    const doc = basis(path, await globsFor(gh, repo));\n\
-    if (!doc) return { doc: null, holders: {} };\n\
-    let calls = [];\n\
-    try {\n\
-      if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
-      calls = (await window.DocReleases?.list?.({ token })) || [];\n\
-    } catch {   }\n\
-    let open = pulls;\n\
-    if (!open) { try { open = await gh.pulls('open', 100); } catch { open = []; } }\n\
-    return { doc, holders: holders({ repo, path, calls, rows, openHeads: (open || []).map((p) => p.head) }) };\n\
+    const run = async () => {\n\
+      const doc = basis(path, await globsFor(gh, repo));\n\
+      if (!doc) return { doc, holders: {} };\n\
+      if (!window.DocReleases) await window.gh.load('kits/doc-releases.js');\n\
+      const [calls, open] = await Promise.all([window.DocReleases.list({ token }), pulls || gh.pulls('open', 100)]);\n\
+      if (calls.unread) throw new Error(window.GH.leftOut(calls.unread, 'doc hold').text);\n\
+      return { doc, holders: holders({ repo, path, calls, rows, openHeads: open.map((p) => p.head) }) };\n\
+    };\n\
+    try { return await (window.__job ? window.__job('Branches: which copy is held', { cause: 'gesture' }, run) : run()); }\n\
+    catch (e) {\n\
+      window.__note?.(e, { where: WHERE, why: 'No copy of ' + path + ' is folded as unsanctioned' });\n\
+      return { doc: null, holders: {} };\n\
+    }\n\
   }\n\
 \n\
   window.DocCopies = { basis, folderBranch, holders, copyOf, partition, read, FALLBACK };\n\
@@ -149796,15 +149795,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -149826,9 +149821,9 @@ window.FabTraffic = {\n\
 \n\
   const HOME = { repo: 'mehrlander/home' };\n\
   const LAB = 'https://mehrlander.github.io/web-tools/pages/text-lab.html';\n\
-  const LIMIT = 20;\n\
+  const LIMIT = 20, MOST = 100;\n\
+  const AHEAD = 5;\n\
   const flat = (s) => String(s ?? '').replace(/\\s+/g, ' ').trim();\n\
-  const load = (n) => (window.gh ? window.gh.load(n).catch(() => {}) : Promise.resolve());\n\
   const el = (tag, cls, text) => {\n\
     const e = document.createElement(tag);\n\
     if (cls) e.className = cls;\n\
@@ -149837,32 +149832,17 @@ window.FabTraffic = {\n\
   };\n\
 \n\
  \n\
- \n\
 \n\
  \n\
- \n\
-  function gitSource(gh, repo) {\n\
-    if (!gh || typeof gh.req !== 'function') throw new Error('mdHistory.gitSource needs a GH client');\n\
-    const decode = (b64) => window.GH.decode(b64);\n\
+  const gitSource = (repo) => {\n\
+    const at = (ref) => new window.GH({ repo, ref });\n\
     return {\n\
       repo,\n\
-      async commits(path, ref, n) {\n\
-        const rows = await gh.req(`/repos/${repo}/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(ref)}&per_page=${n}`);\n\
-        return (Array.isArray(rows) ? rows : []).map(c => ({\n\
-          sha: c.sha,\n\
-          date: String(c.commit?.committer?.date || c.commit?.author?.date || '').slice(0, 10),\n\
-          message: String(c.commit?.message || '').split('\\n')[0],\n\
-          url: c.html_url || window.RepoAddress.github.commit(repo, c.sha),\n\
-        }));\n\
-      },\n\
-      async read(path, sha) {\n\
-        const data = await gh.req(`/repos/${repo}/contents/${path}?ref=${encodeURIComponent(sha)}`);\n\
-        if (Array.isArray(data)) throw new Error(`${path} is a directory at ${sha.slice(0, 7)}`);\n\
-        const b64 = data.content || (await gh.req(`/repos/${repo}/git/blobs/${data.sha}`)).content;\n\
-        return decode(b64 || '');\n\
-      },\n\
+      commits: async (path, ref, n) => (await at(ref).history(path, n)).map((c) => (\n\
+        { sha: c.sha, date: c.date.slice(0, 10), message: c.msg, url: window.RepoAddress.github.commit(repo, c.sha) })),\n\
+      read: async (path, sha) => (await at(sha).get(path)).text,\n\
     };\n\
-  }\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -149874,8 +149854,18 @@ window.FabTraffic = {\n\
 \n\
     if (!window.Diff) await window.mdDiff.needDiff();\n\
     ref = ref || window.GH?.refFor?.(source.repo, path) || 'main';\n\
+    limit = Math.min(limit, MOST);\n\
     const commits = await source.commits(path, ref, limit);\n\
     const exhausted = commits.length < limit;\n\
+ \n\
+    const versions = [];\n\
+    const versionAt = (i) => {\n\
+      for (let k = i; k < Math.min(i + AHEAD, commits.length); k++) if (!versions[k]) {\n\
+        versions[k] = window.GH.found(source.read(path, commits[k].sha), '');\n\
+        versions[k].catch(() => {});\n\
+      }\n\
+      return versions[i];\n\
+    };\n\
     const blocks = window.mdDiff.blocks(md);\n\
     const chains = blocks.map(b => ({ steps: [{ text: b.text, revision: null }], cursor: flat(b.text), origin: null, done: false }));\n\
     let newer = String(md ?? '').replace(/\\r\\n?/g, '\\n');\n\
@@ -149889,7 +149879,7 @@ window.FabTraffic = {\n\
         if (exhausted) for (const c of chains) if (!c.done) { c.origin = commit; c.done = true; }\n\
         break;\n\
       }\n\
-      const older = String(await source.read(path, commits[i + 1].sha)).replace(/\\r\\n?/g, '\\n');\n\
+      const older = String(await versionAt(i + 1)).replace(/\\r\\n?/g, '\\n');\n\
       read++;\n\
       const changed = new Map();\n\
       for (const e of window.mdDiff.align(older, newer)) {\n\
@@ -149906,7 +149896,7 @@ window.FabTraffic = {\n\
       newer = older;\n\
     }\n\
     for (const c of chains) delete c.cursor;\n\
-    return { blocks, chains, commits, read, exhausted, truncated: chains.some(c => !c.done) };\n\
+    return { blocks, chains, commits, ref, read, exhausted, truncated: commits.length > 0 && chains.some(c => !c.done) };\n\
   }\n\
 \n\
  \n\
@@ -150010,10 +150000,10 @@ window.FabTraffic = {\n\
     const line = el('div', 'md-history-bound mt-4 flex flex-wrap items-center gap-x-2 text-xs opacity-70');\n\
     const n = walked.read + 1;\n\
     const open = walked.chains.filter(c => !c.done).length;\n\
-    line.append(el('span', '', walked.truncated\n\
+    line.append(el('span', '', !walked.commits.length ? `Git lists no commit for this file on ${walked.ref}.` : walked.truncated\n\
       ? `Read ${n} commit${n === 1 ? '' : 's'} back; ${open} block${open === 1 ? '' : 's'} older than that.`\n\
       : `Read ${n} commit${n === 1 ? '' : 's'} back, to where every block was first written.`));\n\
-    if (walked.truncated && typeof onMore === 'function') {\n\
+    if (walked.truncated && walked.commits.length < MOST && typeof onMore === 'function') {\n\
       const more = el('button', 'btn btn-xs btn-ghost', `Read ${LIMIT} more`);\n\
       more.type = 'button';\n\
       more.addEventListener('click', () => onMore(walked.commits.length + LIMIT));\n\
@@ -150028,8 +150018,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
   async function render(host, md, opts = {}) {\n\
-    if (!window.mdDiff) await load('kits/md-diff.js');\n\
-    if (!window.mdDiff) throw new Error('mdHistory.render: md-diff is unavailable');\n\
+    if (!window.mdDiff) await window.gh.load('kits/md-diff.js');\n\
     const walked = await walk(md, opts);\n\
     const planned = plan(md, walked);\n\
     let index = opts.index === false ? null : opts.index || null;\n\
@@ -150050,12 +150039,9 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   async function index({ token, fresh = false, quiet = true } = {}) {\n\
-    if (!window.TextCollection) await load('kits/text-collection.js');\n\
-    if (!window.TextCollection) throw new Error('the collection kit is unavailable');\n\
-    if (typeof window.GH !== 'function') throw new Error('no GH client on this page');\n\
-    const saved = token ?? (window.ghAuth?.resolve?.() || '');\n\
-    const embedded = window.TOKEN && !String(window.TOKEN).includes('🎟') ? window.TOKEN : '';\n\
-    const home = new window.GH({ token: saved || embedded, repo: HOME.repo });\n\
+    if (!window.TextCollection) await window.gh.load('kits/text-collection.js');\n\
+ \n\
+    const home = new window.GH({ token: token ?? window.TOKEN, repo: HOME.repo });\n\
     return window.TextCollection.load(home, { fresh, quiet });\n\
   }\n\
 \n\
