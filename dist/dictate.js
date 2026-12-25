@@ -24543,8 +24543,11 @@ if (boot) {\n\
   // character, so the blank lines that separate it from the next heading are\n\
   // outside the range and survive; `next` is trimmed at the end to match. An\n\
   // emptied section takes its trailing gap with it rather than leaving a hole.\n\
+  // The editor works in LF; what is written takes the file's own line ends.\n\
+  const lf = (s) => String(s ?? '').replace(/\\r\\n/g, '\\n');\n\
+  const asIn = (file, s) => /\\r\\n/.test(file) ? lf(s).replace(/\\n/g, '\\r\\n') : s;\n\
   function splice(text, a, b, next) {\n\
-    const n = String(next ?? '').replace(/\\s+$/, '');\n\
+    const n = asIn(text, String(next ?? '').replace(/\\s+$/, ''));\n\
     if (!n) return text.slice(0, a) + text.slice(b).replace(/^\\s+/, '');\n\
     return text.slice(0, a) + n + text.slice(b);\n\
   }\n\
@@ -24552,12 +24555,14 @@ if (boot) {\n\
   const place = (full, at, sec, next) => splice(full, at + sec.start, at + sec.end, next);\n\
 \n\
   // The file moved since it was read: put the edit where the section's original\n\
-  // text now is, if that text is still there and nowhere else.\n\
+  // text now is, if that text is still there, as whole lines, and nowhere else.\n\
   function rebase(current, sec, next) {\n\
-    const raw = sec.raw;\n\
-    const i = current.indexOf(raw);\n\
-    if (i < 0) return { conflict: 'changed' };\n\
-    if (current.indexOf(raw, i + 1) >= 0) return { conflict: 'ambiguous' };\n\
+    const raw = asIn(current, sec.raw), at = [];\n\
+    for (let i = current.indexOf(raw); i >= 0; i = current.indexOf(raw, i + 1)) {\n\
+      if ((!i || current[i - 1] === '\\n') && /^[ \\t]*(?:\\r?\\n|$)/.test(current.slice(i + raw.length))) at.push(i);\n\
+    }\n\
+    if (at.length !== 1) return { conflict: at.length ? 'ambiguous' : 'changed' };\n\
+    const [i] = at;\n\
     return { text: splice(current, i, i + raw.length, next) };\n\
   }\n\
 \n\
@@ -24578,10 +24583,10 @@ if (boot) {\n\
   // moved is not new, and a check that fired on reordering would be noise.\n\
   function addedLines(before, next) {\n\
     const pool = new Map();\n\
-    for (const l of String(before ?? '').split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
+    for (const l of lf(before).split('\\n')) pool.set(l, (pool.get(l) || 0) + 1);\n\
     const out = [];\n\
     let fence = false;\n\
-    String(next ?? '').split('\\n').forEach((l, i) => {\n\
+    lf(next).split('\\n').forEach((l, i) => {\n\
       const isFence = /^\\s{0,3}(```|~~~)/.test(l);\n\
       const left = pool.get(l) || 0;\n\
       if (left) pool.set(l, left - 1);\n\
@@ -24657,30 +24662,7 @@ if (boot) {\n\
   // underscores and `_Generated` has no word boundary before the G.\n\
   const GEN_MARK = /(?<![a-z])generated(?![a-z])[^\\n]{0,200}?do not (?:hand[- ]?)?edit|do not (?:hand[- ]?)?edit[^\\n]{0,200}?(?<![a-z])generated(?![a-z])/i;\n\
 \n\
-  function parseCsv(text) {\n\
-    const rows = []; let row = [], cell = '', q = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (q) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { cell += '\"'; i++; }\n\
-        else if (c === '\"') q = false;\n\
-        else cell += c;\n\
-      } else if (c === '\"') q = true;\n\
-      else if (c === ',') { row.push(cell); cell = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(cell); cell = '';\n\
-        if (row.length > 1 || row[0]) rows.push(row);\n\
-        row = [];\n\
-      } else cell += c;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); rows.push(row); }\n\
-    const [head, ...body] = rows;\n\
-    return head ? body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))) : [];\n\
-  }\n\
-\n\
-  const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);\n\
+  const list = (s) => window.Csv.list(s);\n\
 \n\
   // A rule's source or output, against a path. `*.md` (no slash) is any file by that\n\
   // name pattern anywhere; a glob with a slash is matched whole; anything else\n\
@@ -24790,25 +24772,33 @@ if (boot) {\n\
     drop(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },\n\
   };\n\
 \n\
-  // Per repo@ref: the repository's metadata and its commit rules, read once.\n\
+  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
+\n\
+  // Per repo@ref: the repository's metadata and its commit rules, read once for\n\
+  // a token. A read that failed is not kept: `unread` says why, and the next\n\
+  // pencil asks again. A repository without the rules file has none.\n\
   const cache = new Map();\n\
+  window.addEventListener?.('web-tools:token-changed', () => cache.clear());\n\
   function preflight(addr) {\n\
     const key = addr.repo + '@' + addr.ref;\n\
-    if (!cache.has(key)) {\n\
+    if (!cache.has(key)) cache.set(key, job('Check what an edit may change', async () => {\n\
       const G = client(addr.repo, addr.ref);\n\
-      cache.set(key, Promise.all([\n\
-        G.req('').catch(() => null),\n\
-        G.get('docs/commit-rules.csv', { ref: addr.ref }).then(r => parseCsv(r.text)).catch(() => null),\n\
-      ]).then(([meta, rules]) => ({ meta, rules })));\n\
-    }\n\
+      if (!window.Csv) await ghRef.load('kits/csv.js');\n\
+      const { got: [meta = null, rules = null], unread } = await window.GH.readEach(['repository', 'docs/commit-rules.csv'],\n\
+        (id) => id === 'repository' ? G.req('')\n\
+          : window.GH.found(G.get(id, { ref: addr.ref })).then(r => r ? window.Csv.rows(r.text) : []),\n\
+        { where: 'kits/md-edit.js' });\n\
+      if (unread.length) cache.delete(key);\n\
+      return { meta, rules, unread };\n\
+    }));\n\
     return cache.get(key);\n\
   }\n\
 \n\
   function open({ sec, head, edit, rerender }) {\n\
     const loc = window.mdDoc && window.mdDoc.locate(head);\n\
     if (!loc || !loc.box || !sec) return null;\n\
-    const box = loc.box;\n\
-    let addr = loc.addr || {};\n\
+    const box = loc.box, addr = loc.addr || {};\n\
+    sec = { ...sec, raw: lf(sec.raw) };\n\
     if (box.__mdEditing) { box.__mdEditing.scrollIntoView({ block: 'start', behavior: 'smooth' }); return null; }\n\
     const body = String((box.__srcDoc && box.__srcDoc.source) ?? '');\n\
     const full = String((edit && edit.full) ?? body);\n\
@@ -24844,16 +24834,36 @@ if (boot) {\n\
     const letGo = () => document.querySelectorAll('[data-md-edit-hold]').forEach(n => n.remove());\n\
 \n\
     if (at < 0) { letGo(); refuse('This view is not the file as stored, so it cannot be saved back'); return panel; }\n\
-    if (!editableRef(addr.ref) && !addr.branch) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
+    if (!editableRef(addr.ref)) { letGo(); refuse('Pinned to a commit: open the branch to edit'); return panel; }\n\
 \n\
-    const proceed = () => preflight(addr).then(({ meta, rules }) => {\n\
+    const button = (text, click, cls = '') => el('button', { type: 'button', class: 'btn btn-sm ' + cls, text, on: { click } });\n\
+    const proceed = () => preflight(addr).then(({ meta, rules, unread }) => {\n\
       if (!panel.isConnected) return;\n\
       if (meta && meta.permissions && meta.permissions.push === false) {\n\
         letGo(); refuse('No write access to ' + addr.repo); return;\n\
       }\n\
       const gen = generated(full, addr.path, rules);\n\
       if (gen) { letGo(); refuse('Generated file. ' + gen.why); return; }\n\
-      mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      const write = () => {\n\
+        content.replaceChildren(spin());\n\
+        mount({ sec, addr, full, at, body, fileLine, rules, meta, panel, content, close, edit, rerender }, pickVariant());\n\
+      };\n\
+      // A draft written over an older text of this section is not laid over the\n\
+      // new one: it is kept beside it until the reader lets it go.\n\
+      const older = () => {\n\
+        const key = draftKey(addr, sec), aside = key + ':earlier', saved = drafts.get(key);\n\
+        if (saved && saved.base !== sec.raw && saved.raw !== sec.raw) { drafts.put(aside, saved); drafts.drop(key); }\n\
+        const kept = drafts.get(aside);\n\
+        if (!kept) return write();\n\
+        letGo();\n\
+        const copy = button('Copy it', async () => { copy.textContent = await copyText(kept.raw) ? 'Copied' : 'Not copied'; });\n\
+        say('ph-clock-counter-clockwise', 'A draft of an earlier version of this section is kept', copy,\n\
+          button('Discard it', () => { drafts.drop(aside); write(); }), button('Edit the current text', write, 'btn-primary'));\n\
+      };\n\
+      if (!unread.length) return older();\n\
+      letGo();\n\
+      say('ph-warning', window.GH.leftOut(unread).text + ', so a generated file or a repository you cannot write to would not be refused here',\n\
+        button('Try again', () => { content.replaceChildren(spin()); proceed(); }), button('Edit anyway', older));\n\
     });\n\
 \n\
     // NO TOKEN ASKS FOR ONE rather than hiding the pencil, and carries on by\n\
@@ -24938,18 +24948,14 @@ if (boot) {\n\
   // so Changes and Preview are one typography and switching between them does\n\
   // not move the type (17 px against 14 px on a phone, found by the studio\n\
   // variant). A mark over nothing but whitespace is the newline between two\n\
-  // blocks and draws as a sliver on a line of its own, so it goes.\n\
+  // blocks and draws as a sliver on a line of its own, so it goes. Throws where\n\
+  // md-diff did not load, since an unmarked text reads as \"nothing changed\".\n\
   async function changesInto(host, before, next) {\n\
-    let marked = false;\n\
-    try {\n\
-      await needMdDiff();\n\
-      await window.mdDiff.needDiff();\n\
-      const was = preview(el('div'), before);\n\
-      preview(host, next);\n\
-      window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
-      marked = true;\n\
-    } catch { /* no md-diff: the clean reading is the floor */ }\n\
-    if (!marked) preview(host, next);\n\
+    await needMdDiff();\n\
+    await window.mdDiff.needDiff();\n\
+    const was = preview(el('div'), before);\n\
+    preview(host, next);\n\
+    window.mdDiff.mark(host, window.mdDiff.runs(was.textContent, host.textContent));\n\
     for (const n of host.querySelectorAll('ins, del')) {\n\
       if (n.textContent.trim()) continue;\n\
       if (n.tagName === 'DEL') n.remove(); else n.replaceWith(...n.childNodes);\n\
@@ -24959,7 +24965,7 @@ if (boot) {\n\
 \n\
   // Markdown formatting on a text box's selection. insertText keeps the\n\
   // browser's own undo; setRangeText is the fallback where it is refused.\n\
-  function format(ta, kind, o = {}) {\n\
+  function format(ta, kind) {\n\
     const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b);\n\
     const put = (text, from, to, s0, s1) => {\n\
       ta.focus();\n\
@@ -24971,17 +24977,7 @@ if (boot) {\n\
     const wrap = (l, r, ph) => { const t = sel || ph; put(l + t + r, a, b, l.length, l.length + t.length); };\n\
     if (kind === 'bold') return wrap('**', '**', 'bold text');\n\
     if (kind === 'italic') return wrap('_', '_', 'italic text');\n\
-    if (kind === 'code') return wrap('`', '`', 'code');\n\
     if (kind === 'link') { const t = sel || 'link text'; return put('[' + t + '](url)', a, b, t.length + 3, t.length + 6); }\n\
-    const pre = { heading: '#'.repeat(Math.min(6, (o.depth || 2) + 1)) + ' ', list: '- ', numbered: '1. ', quote: '> ' }[kind];\n\
-    if (!pre) return;\n\
-    const ls = v.lastIndexOf('\\n', a - 1) + 1;\n\
-    const nl = v.indexOf('\\n', Math.max(a, b - 1));\n\
-    const le = nl < 0 ? v.length : nl;\n\
-    const lines = v.slice(ls, le).split('\\n');\n\
-    const on = lines.every(l => l.startsWith(pre));\n\
-    const out = lines.map(l => on ? l.slice(pre.length) : pre + l).join('\\n');\n\
-    put(out, ls, le, 0, out.length);\n\
   }\n\
 \n\
   // The switch between the two editors, shown only while comparing.\n\
@@ -25076,7 +25072,7 @@ if (boot) {\n\
       changed: (text) => changedLines(sec.raw, text),\n\
       preview: (host, text) => preview(host, text),\n\
       changes: (host, text) => changesInto(host, sec.raw, text),\n\
-      format: (ta, kind) => format(ta, kind, { depth: sec.depth }),\n\
+      format,\n\
       publish: () => publishSheet(s, handle, api),\n\
       // Cancel, after a second tap when there is anything to lose. The draft\n\
       // goes with a deliberate discard; it stays when the page simply closes.\n\
@@ -25089,7 +25085,7 @@ if (boot) {\n\
         button.classList.add('text-error');\n\
         setTimeout(() => { delete button.dataset.armed; button.innerHTML = label; button.classList.remove('text-error'); }, 3000);\n\
       },\n\
-      cancel: () => { if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
+      cancel: () => { clearTimeout(t); if (handle) handle.unmount(); drafts.drop(key); close(); },\n\
       compareSwitch: () => query('editor') == null ? null : switcher(api.name, async (to) => {\n\
         const text = handle.text();\n\
         handle.unmount();\n\
@@ -25101,7 +25097,7 @@ if (boot) {\n\
     content.replaceChildren();\n\
     const free = capZoom();\n\
     const v = V.mount(api) || { text: () => sec.raw, unmount() {} };\n\
-    handle = { text: () => v.text(), unmount() { free(); v.unmount(); } };\n\
+    handle = { text: () => v.text(), unmount() { clearTimeout(t); free(); v.unmount(); } };\n\
     s.handle = handle;\n\
   }\n\
 \n\
@@ -25149,13 +25145,18 @@ if (boot) {\n\
     const copy = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Copy for review',\n\
                                 'data-title-tip': 'Copy for review' }, icon('ph-copy'));\n\
 \n\
+    const shut = el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
+                                on: { click: () => dlg.close() } }, icon('ph-x'));\n\
+    // The sheet stays up while a save is out: what comes back is said in it.\n\
+    let out = false;\n\
+    const busy = (on) => { out = on; for (const b of [save, back, shut]) b.disabled = on; };\n\
+\n\
     boxEl.append(\n\
       el('div', { class: 'flex items-start gap-2' },\n\
         el('div', { class: 'min-w-0 grow' },\n\
           el('div', { class: 'font-semibold', text: 'Publish changes' }),\n\
           el('div', { class: 'font-mono text-xs opacity-60 break-all', text: addr.repo + ' · ' + addr.ref + ' · ' + addr.path })),\n\
-        el('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square', 'aria-label': 'Close',\n\
-                       on: { click: () => dlg.close() } }, icon('ph-x'))),\n\
+        shut),\n\
       el('div', { class: 'mt-3 flex items-baseline gap-2 text-sm' },\n\
         el('span', { class: 'font-medium', text: '§ ' + sec.title }),\n\
         el('span', { class: 'font-mono text-xs text-success', text: '+' + delta.added }),\n\
@@ -25169,6 +25170,7 @@ if (boot) {\n\
       el('div', { class: 'mt-3 flex items-center gap-2' }, copy, el('div', { class: 'grow' }), back, save));\n\
     dlg.append(boxEl, el('form', { method: 'dialog', class: 'modal-backdrop' }, el('button', { text: 'close' })));\n\
     document.body.append(dlg);\n\
+    for (const ev of ['cancel', 'submit']) dlg.addEventListener(ev, (e) => { if (out) e.preventDefault(); });\n\
     dlg.addEventListener('close', () => dlg.remove());\n\
     back.addEventListener('click', () => dlg.close());\n\
     copy.addEventListener('click', async () => {\n\
@@ -25184,29 +25186,29 @@ if (boot) {\n\
     dlg.showModal();\n\
 \n\
     save.addEventListener('click', async () => {\n\
-      save.disabled = true; back.disabled = true;\n\
+      busy(true);\n\
       status.replaceChildren(el('span', { class: 'flex items-center gap-2' }, spin(), el('span', { text: 'Publishing' })));\n\
       const message = (msg.value.trim() || ('Edit ' + addr.path)) + (desc.value.trim() ? '\\n\\n' + desc.value.trim() : '');\n\
-      let out;\n\
-      try { out = await commit(s, next, message, mode); }\n\
-      catch (e) { out = { error: e }; }\n\
-      if (out.conflict) {\n\
-        status.replaceChildren(conflictView(s, next, out));\n\
-        back.disabled = false;\n\
-        return;\n\
-      }\n\
-      if (out.error) {\n\
-        const e = out.error;\n\
+      let res;\n\
+      try { res = await job('Publish the edit', () => commit(s, next, message, mode)); }\n\
+      catch (e) { res = { error: e }; }\n\
+      busy(false);\n\
+      if (res.error) {\n\
+        const e = res.error;\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit to ' + addr.path + ' was not published' });\n\
         status.replaceChildren(el('span', { class: 'text-error', text:\n\
           (e.status === 403 || e.status === 404 ? 'GitHub refused the write (' + e.status + ')' : 'Publish failed') + ': ' + (e.message || e) }));\n\
-        save.disabled = false; back.disabled = false;\n\
         return;\n\
       }\n\
-      if (out.unchanged) { status.replaceChildren(el('span', { text: 'The file already says this' })); back.disabled = false; return; }\n\
-      drafts.drop(s.key);\n\
+      if (res.conflict || res.unchanged) {\n\
+        save.disabled = true;\n\
+        status.replaceChildren(res.conflict ? conflictView(s, next, res) : el('span', { text: 'The file already says this' }));\n\
+        return;\n\
+      }\n\
       dlg.close();\n\
       handle.unmount();\n\
-      await landed(s, next, out);\n\
+      drafts.drop(s.key);\n\
+      await landed(s, next, res);\n\
     });\n\
   }\n\
 \n\
@@ -25220,10 +25222,9 @@ if (boot) {\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
       const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
-        const head = (await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=1'))[0];\n\
-        const tree = await G.req('git/trees/' + head.commit.tree.sha + '?recursive=1');\n\
+        const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
         const paths = new Set((tree.tree || []).map(t => t.path));\n\
         const missing = links.filter(h => {\n\
           const tgt = window.mdDoc.repoPath(addr.path, h);\n\
@@ -25231,10 +25232,12 @@ if (boot) {\n\
           if (tgt.path === addr.path && tgt.hash) return !slugs.has(tgt.hash.slice(1));\n\
           return !paths.has(tgt.path);\n\
         });\n\
-        return Object.assign(row, missing.length\n\
-          ? { level: 'warn', text: 'Nothing at ' + missing.join(', '), targets: missing }\n\
-          : { level: 'ok', text: tree.truncated ? 'New links: the tree was too large to check them all' : 'New links resolve' });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
+        // Past the point where GitHub cut the list, a path not in it may exist.\n\
+        const sure = missing.filter(h => !tree.truncated || window.mdDoc.repoPath(addr.path, h).path === addr.path);\n\
+        return Object.assign(row, sure.length ? { level: 'warn', text: 'Nothing at ' + sure.join(', '), targets: sure }\n\
+          : missing.length ? { level: 'info', text: 'Not checked, since the list of files was cut short: ' + missing.join(', ') }\n\
+          : { level: 'ok', text: 'New links resolve' });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not check the new links' })) });\n\
     }\n\
     // The candidates come from the content index (kits/content-index.js):\n\
     // Markdown files at the default branch holding both the file's name and\n\
@@ -25244,7 +25247,7 @@ if (boot) {\n\
     const renamed = (found || []).find(r => r.id === 'anchor');\n\
     if (renamed) {\n\
       const row = { id: 'anchor-elsewhere', level: 'wait', text: 'Looking for links to #' + renamed.slug + ' in other files' };\n\
-      jobs.push({ row, done: (async () => {\n\
+      jobs.push({ row, done: job('Look for links to a renamed heading', async () => {\n\
         const base = addr.path.split('/').pop();\n\
         // Literal paths: the build reads gh.load calls to know what to bundle.\n\
         if (!window.SessionIndex) await window.gh.load('kits/session-index.js');\n\
@@ -25255,17 +25258,13 @@ if (boot) {\n\
         // Markdown file links a heading this way.\n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
         if (!res.indexed || res.missing.length) throw new Error('not indexed');\n\
-        const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
-        const from = [];\n\
-        for (const p of hits) {\n\
-          const t = await G.get(p, { ref: addr.ref }).then(r => r.text).catch(() => '');\n\
-          if (re.test(t)) from.push(p);\n\
-        }\n\
-        return Object.assign(row, from.length\n\
-          ? { level: 'warn', text: 'Linked from ' + from.join(', ') }\n\
-          : { level: 'ok', text: 'No other file found linking to #' + renamed.slug });\n\
-      })().catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
+        const { got, unread } = await window.GH.readEach(res.hits.map(h => h.path).filter(p => p !== addr.path),\n\
+          async (p) => re.test((await G.get(p, { ref: addr.ref })).text) && p, { where: 'kits/md-edit.js' });\n\
+        const from = got.filter(Boolean), also = unread.length ? '; ' + window.GH.leftOut(unread, 'file').text : '';\n\
+        return Object.assign(row, from.length ? { level: 'warn', text: 'Linked from ' + from.join(', ') + also }\n\
+          : { level: also ? 'info' : 'ok', text: 'No other file found linking to #' + renamed.slug + also });\n\
+      }).catch(() => Object.assign(row, { level: 'info', text: 'Could not search other files for #' + renamed.slug })) });\n\
     }\n\
     return jobs;\n\
   }\n\
@@ -25290,19 +25289,13 @@ if (boot) {\n\
     const { sec, addr, full, at } = s;\n\
     await needStore();\n\
     const G = client(addr.repo, addr.ref);\n\
+    if (mode === 'pr') await needTransfer();\n\
     let target = G, branch = null;\n\
-    if (mode === 'pr') {\n\
-      await needTransfer();\n\
-      const stamp = new Date().toISOString().slice(0, 16).replace(/\\D/g, '');\n\
-      branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
-      await G.createRef(branch, addr.ref);\n\
-      target = client(addr.repo, branch);\n\
-    }\n\
     for (let round = 0; round < 3; round++) {\n\
       // Read where the edit started, not on a branch made a moment ago: a new\n\
       // branch is the same tree, and a read of it can be answered by a replica\n\
-      // that has not heard of it yet.\n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: addr.ref });\n\
+      // that has not heard of it yet. A second round is the branch's own.\n\
+      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -25311,21 +25304,34 @@ if (boot) {\n\
         text = r.text; merged = true;\n\
       }\n\
       if (text === cur.text) return { unchanged: true };\n\
-      try {\n\
-        const res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true });\n\
-        let pr = null;\n\
-        if (branch) {\n\
-          pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
-            body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
-        } else {\n\
-          // Refresh the browser's cached copy of this URL, so the next plain\n\
-          // read of the file (another view, a re-open) is not a minute stale.\n\
-          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
-        }\n\
-        return { res, text, merged, branch, pr };\n\
-      } catch (e) {\n\
+      if (mode === 'pr' && !branch) {\n\
+        const stamp = new Date().toISOString().slice(0, 19).replace(/\\D/g, '');\n\
+        branch = 'edit/' + addr.path.split('/').pop().replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + stamp;\n\
+        await G.createRef(branch, addr.ref);\n\
+        target = client(addr.repo, branch);\n\
+      }\n\
+      let res;\n\
+      try { res = await target.save(addr.path, text, message, { sha: cur.sha, strict: true }); }\n\
+      catch (e) {\n\
         if (e.status === 409 || e.status === 422) continue;\n\
         throw e;\n\
+      }\n\
+      if (!branch) {\n\
+        // Refresh the browser's cached copy of this URL, so the next plain\n\
+        // read of the file (another view, a re-open) is not a minute stale.\n\
+        G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
+        return { res, text, merged, branch, pr: null };\n\
+      }\n\
+      // The commit stands whatever the pull request says. GitHub takes 256\n\
+      // characters of title; the rest of the message goes in the body.\n\
+      const [title, ...rest] = message.split('\\n');\n\
+      try {\n\
+        const pr = await target.createPull({ title: title.slice(0, 256), head: branch, base: addr.ref,\n\
+          body: [rest.join('\\n').trim(), window.mdDoc.reference(sec, addr)[0], 'Edited in Web Tools.'].filter(Boolean).join('\\n\\n') });\n\
+        return { res, text, merged, branch, pr };\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'kits/md-edit.js', why: 'The edit is on ' + branch + ', with no pull request' });\n\
+        return { res, text, merged, branch, pr: null, prError: e.message || String(e) };\n\
       }\n\
     }\n\
     return { conflict: 'busy' };\n\
@@ -25383,10 +25389,12 @@ if (boot) {\n\
     const row = (lvl, ...kids) => el('li', { class: 'flex items-start gap-2' },\n\
       lvl === 'wait' ? spin() : icon((CHECK_ICON[lvl] || CHECK_ICON.info)[0], (CHECK_ICON[lvl] || CHECK_ICON.info)[1] + ' mt-0.5'),\n\
       el('span', {}, ...kids));\n\
-    const state = { checks: null, repair: null, repairChecks: null };\n\
+    const state = { checks: null, repair: null, repairChecks: null, over: false };\n\
     const checksRow = (sum, at, of = 'Checks') => {\n\
       const href = hub() ? hub().commit(addr.repo, at) : '#';\n\
-      if (!sum || sum.state === 'pending') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
+      if (state.over && sum?.state === 'error') return row('warn', link(href, 'Could not read the ' + of.toLowerCase()), ': ' + sum.why);\n\
+      if (state.over && (!sum || /^(pending|running)$/.test(sum.state))) return row('info', link(href, of + ' not finished after 5 minutes'));\n\
+      if (!sum || sum.state === 'pending' || sum.state === 'error') return row('wait', 'Waiting for ' + of.toLowerCase());\n\
       if (sum.state === 'none') return row('info', of + ': none reported');\n\
       if (sum.state === 'running') return row('wait', link(href, of + ' running (' + sum.open + ' of ' + sum.total + ')'));\n\
       if (sum.state === 'failed') return row('bad', link(href, of + ' failed: ' + sum.names.join(', ')));\n\
@@ -25395,6 +25403,7 @@ if (boot) {\n\
     const paint = () => {\n\
       const kids = [row('ok', link(out.res.commit.html_url, 'Committed ' + sha7), ' to ' + ref + (out.merged ? ', merged with a newer version' : ''))];\n\
       if (out.pr && out.pr.html_url) kids.push(row('ok', link(out.pr.html_url, 'Draft PR #' + out.pr.number)));\n\
+      if (out.prError) kids.push(row('warn', link(hub() ? hub().compare(addr.repo, addr.ref, out.branch) : '#', 'The pull request was not opened'), ': ' + out.prError));\n\
       kids.push(checksRow(state.checks, sha));\n\
       if (outputs.length) {\n\
         // The rules say what the repair MAY touch; the repair commit itself is\n\
@@ -25403,6 +25412,7 @@ if (boot) {\n\
         if (repairs) {\n\
           kids.push(state.repair\n\
             ? row('ok', link(state.repair.html_url, 'Repair ' + state.repair.sha.slice(0, 7)), ' on ' + addr.ref)\n\
+            : state.over ? row('info', 'No repair on ' + addr.ref + ' after 5 minutes, for ' + outputs.join(', '))\n\
             : row('wait', 'Repair on ' + addr.ref + ' may refresh ' + outputs.join(', ')));\n\
           if (state.repair) kids.push(checksRow(state.repairChecks, state.repair.sha, 'Repair checks'));\n\
         } else {\n\
@@ -25415,7 +25425,7 @@ if (boot) {\n\
 \n\
     const G = client(addr.repo, ref);\n\
     const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
-      .then(r => summarize(r && r.check_runs)).catch(() => null);\n\
+      .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
       if (stopped || !card.isConnected) return;\n\
@@ -25430,19 +25440,21 @@ if (boot) {\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
       if (state.repair) state.repairChecks = await runs(state.repair.sha);\n\
-      paint();\n\
       const settled = (x) => x && (x.state === 'passed' || x.state === 'failed' || x.state === 'none');\n\
       const done = settled(state.checks) && (!repairs || (state.repair && settled(state.repairChecks)));\n\
-      if (!done && age < 300_000) setTimeout(tick, age < 60_000 ? 8_000 : 15_000);\n\
+      state.over = !done && age >= 300_000;\n\
+      paint();\n\
+      if (!done && !state.over) next(age < 60_000 ? 8_000 : 15_000);\n\
     };\n\
-    setTimeout(tick, 4_000);\n\
+    const next = (ms) => setTimeout(() => job('Read the checks', tick, 'timer'), ms);\n\
+    next(4_000);\n\
   }\n\
 \n\
   window.mdEdit = {\n\
     open,\n\
     // pure, for the tests\n\
     offsetOf, splice, place, rebase, heading, checks, addedLines, newLinks,\n\
-    parseCsv, matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
+    matches, generated, rulesFor, outputsOf, reviewText, summarize, editableRef,\n\
     REVIEW, changedLines, format, pickVariant,\n\
     _commit: commit, _asyncJobs: asyncJobs,\n\
   };\n\
@@ -27835,6 +27847,77 @@ if (boot) {\n\
   window.Notes = { PATH, isLocator, KINDS, subject, kind, title, VOTES, parse, make, thread, threads, count, listItem, fromUrl, load, append, author };\n\
 })();\n\
 ",
+  "lib/kits/csv.js": "// CSV, small and shared.\n\
+//\n\
+// Third copy of this parse was the trigger: node/build/registries-load.mjs has\n\
+// the Node one, lib/kits/content-registry.js had a private one, and the Map\n\
+// view's Registries tab needed a browser one when docs/properties.json became\n\
+// docs/registries.csv and docs/properties.csv on 2026-08-16. The estate's rule\n\
+// is that the third recurrence earns a fix, so this is the fix. The Node copy\n\
+// stayed beside it until 2026-10-24; registries-load.mjs now reads this file\n\
+// through node/build/kit-shim.mjs, and csv-one-owner.test.mjs holds the line.\n\
+//\n\
+// Deliberately narrow: comma-separated, double-quote quoting with \"\" escapes,\n\
+// one record per line. Every registry that uses it keeps its prose single-line\n\
+// by construction, which is what lets the parse stay this size. A registry that\n\
+// needs embedded newlines wants a different format, not a bigger parser.\n\
+(function () {\n\
+  function parseLine(line) {\n\
+    const out = [];\n\
+    let cur = '', inQ = false;\n\
+    for (let i = 0; i < line.length; i++) {\n\
+      const ch = line[i];\n\
+      if (inQ) {\n\
+        if (ch === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; }\n\
+        else if (ch === '\"') inQ = false;\n\
+        else cur += ch;\n\
+      } else if (ch === '\"') inQ = true;\n\
+      else if (ch === ',') { out.push(cur); cur = ''; }\n\
+      else cur += ch;\n\
+    }\n\
+    out.push(cur);\n\
+    return out;\n\
+  }\n\
+\n\
+  // One record back out, quoting the cells that need it.\n\
+  const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
+\n\
+  // Header-driven, so a column reorder upstream cannot silently shift meanings.\n\
+  function rows(text) {\n\
+    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
+    if (!lines.length) return [];\n\
+    const head = parseLine(lines[0]).map(h => h.trim());\n\
+    return lines.slice(1).map(line => {\n\
+      const f = parseLine(line);\n\
+      return Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()]));\n\
+    });\n\
+  }\n\
+\n\
+  // A blank cell means NOT ASSERTED. Where a column has to tell that from\n\
+  // \"checked, and the answer is none\", its value domain carries an explicit\n\
+  // token; list() returns [] for a blank cell, while split() retains [''].\n\
+  // Values can contain the delimiter (an assertion name did), so it is escaped\n\
+  // on the way out and honoured on the way back. Backslash escapes itself.\n\
+  // Consume each escape pair once: an escaped backslash before a semicolon\n\
+  // ends the value, while an escaped semicolon stays inside the value.\n\
+  const split = (s) => {\n\
+    const text = String(s), out = [];\n\
+    let cur = '';\n\
+    for (let i = 0; i < text.length; i++) {\n\
+      const ch = text[i];\n\
+      if (ch === '\\\\' && (text[i + 1] === '\\\\' || text[i + 1] === ';')) cur += text[++i];\n\
+      else if (ch === ';') { out.push(cur); cur = ''; }\n\
+      else cur += ch;\n\
+    }\n\
+    out.push(cur);\n\
+    return out;\n\
+  };\n\
+  const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
+  const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
+\n\
+  window.Csv = { parseLine, line, rows, list, split, join };\n\
+})();\n\
+",
   "lib/kits/md-edit-studio.js": "// kits/md-edit-studio.js — the section editor as a studio: the source and a live\n\
 // reading of the change on one full screen, with no mode to switch.\n\
 //\n\
@@ -27885,7 +27968,6 @@ if (boot) {\n\
   const VARIANTS = window.mdEditVariants;\n\
   if (VARIANTS.studio) return;\n\
 \n\
-  const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
   const el = (tag, attrs = {}, ...kids) => {\n\
     const n = document.createElement(tag);\n\
@@ -28130,8 +28212,7 @@ if (boot) {\n\
     };\n\
     // THE PAGE'S FAB floats over everything, in the bottom right corner, which\n\
     // on a phone is where the folded bar's control and the checks drawer's rows\n\
-    // end. It is lifted over them through the property it reads for that\n\
-    // (kits/md-edit-tabs.js lifts it over its footer the same way), and given\n\
+    // end. It is lifted over them through the property it reads for that, and given\n\
     // back as it was found. With the keyboard up it stays behind the keyboard.\n\
     const fabWas = bd.style.getPropertyValue('--fab-bottom');\n\
     const fabSet = (px) => {\n\
@@ -28454,7 +28535,7 @@ if (boot) {\n\
 // the draft, the commit sheet, the receipt) and mounts an editor through `api`\n\
 // (its \"Variants\" section). This is the `tabs` editor, the board's selection\n\
 // (docs/prototypes/md-edit-ideas.json): idea 1, with the phone sheet (2), the\n\
-// keyboard bar and margin checks (7), tracked changes (4) and the commit\n\
+// margin checks (7), tracked changes (4) and the commit\n\
 // sheet (6, the engine's) grafted on.\n\
 //\n\
 // TABS RATHER THAN PANES, because a phone has room for one thing at a time and\n\
@@ -28621,8 +28702,9 @@ if (boot) {\n\
     }\n\
 \n\
     function buildSheet() {\n\
-      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '',\n\
-                                 'aria-label': 'Cancel', 'data-title-tip': 'Cancel' }, icon('ph-x', 'text-xl'));\n\
+      // Named by its text: confirmCancel writes \"Discard changes\" there.\n\
+      cancelBtn = el('button', { type: 'button', class: 'btn btn-ghost px-2.5', 'data-md-edit-cancel': '' },\n\
+        icon('ph-x', 'text-xl'), el('span', { class: 'sr-only' }, 'Cancel'));\n\
       publishBtn = el('button', { type: 'button', class: 'btn btn-primary px-4', 'data-md-edit-publish': '' }, 'Publish');\n\
       const where = [String(api.addr.path || '').split('/').pop(), api.addr.ref].filter(Boolean).join(' · ');\n\
       whereEl = where ? el('div', { class: 'truncate font-mono text-xs leading-tight text-base-content/60', text: where }) : null;\n\

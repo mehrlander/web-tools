@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, loadKit, makeWindow, runLib } from './bootstrap.mjs';
+import { repoRoot, loadKit, makeWindow, runLib, until } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
@@ -22,7 +22,8 @@ const { window } = makeWindow();
 window.marked = marked;
 // kits/md-doc.js sanitizes through DOMPurify, and shows text without it.
 window.DOMPurify = createDOMPurify(window);
-for (const kit of ['src-doc', 'md-doc', 'md-edit']) loadKit(kit, { window });
+window.gh = { load: async (p) => { throw new Error(p + ' is not in this test'); } };
+for (const kit of ['csv', 'src-doc', 'md-doc', 'md-edit']) loadKit(kit, { window });
 const { mdDoc, mdEdit } = window;
 
 const FM = '---\nstatus: draft\n---\n';
@@ -153,7 +154,7 @@ test('the branch mode writes to a new branch and opens a draft pull request', as
   const gh = onGitHub(FULL);
   const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'Edit it', 'pr');
   const branch = posted(gh, 'git/refs'), pull = posted(gh, 'pulls');
-  assert.match(branch.ref, /^refs\/heads\/edit\/x-\d{12}$/);
+  assert.match(branch.ref, /^refs\/heads\/edit\/x-\d{14}$/);
   assert.equal(branch.sha, 'tip', 'cut from main');
   assert.equal(gh.writes[0].branch, branch.ref.slice(11), 'the write lands on the new branch');
   assert.equal(pull.base, 'main');
@@ -231,7 +232,7 @@ test('only links that are new and inside the repository are checked', () => {
 
 // ── Files it will not edit, and what an edit sets off ───────────────────────
 
-const rules = mdEdit.parseCsv(`order,rule,kind,sources,command,outputs,repair,description
+const rules = window.Csv.rows(`order,rule,kind,sources,command,outputs,repair,description
 1,bundle,write,lib/,npm run bundle,dist/app.js,,The pre-build
 2,copies,write,docs/CONVERSATION.md,npm run copies,skills/default/CONVERSATION.md,,"The plugin's copies"
 3,catalog,write,*.md;docs/themes-authored.csv,npm run catalog,docs/docs.csv;docs/README.md,,The catalog
@@ -253,7 +254,7 @@ test('a file the commit hook writes is refused even without a marker', () => {
   assert.ok(g);
   assert.match(g.why, /copies: npm run copies/);
   // The repository's own table reads the same way.
-  const live = mdEdit.parseCsv(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
+  const live = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8'));
   assert.ok(mdEdit.generated('', 'docs/README.md', live) && !mdEdit.generated('', 'docs/APP.md', live));
 });
 
@@ -319,4 +320,162 @@ test('no token still shows the pencil: the editor asks for one', () => {
   window.ghAuth = { resolve: () => '' };
   assert.deepEqual(actsFor({ addr: ADDR, edit: { full: FULL } }), ['edit', 'copy']);
   window.ghAuth = { resolve: () => 'tok' };
+});
+
+// ── A save that half succeeds, and what is said about it ────────────────────
+
+test('a pull request GitHub refuses leaves the commit, and says so', async () => {
+  for (const status of [422, 403]) {
+    const gh = fakeGH({ files: { 'docs/x.md': FULL }, answers: { 'git/ref/heads/main': { object: { sha: 'tip' } }, 'POST git/refs': {} } });
+    window.GH = gh.GH;
+    runLib(window, 'lib/gh-transfer.js');
+    window.ghAuth = { resolve: () => 'tok' };
+    window.GH.prototype.createPull = async () => { throw Object.assign(new Error('no pull'), { status }); };
+    const out = await mdEdit._commit(S(), '## Second\n\nMine.', 'm', 'pr');
+    assert.equal(gh.writes.length, 1, 'written once');
+    assert.equal(out.branch, gh.writes[0].branch);
+    assert.equal(out.prError, 'no pull');
+    assert.equal(out.conflict, undefined);
+  }
+});
+
+test('nothing to write makes no branch', async () => {
+  for (const [file, next] of [[FULL.replace('Closing words.', 'Theirs.'), '## Second\n\nMine.'], [FULL, sec('Second').raw]]) {
+    const gh = onGitHub(file);
+    await mdEdit._commit(S(), next, 'm', 'pr');
+    assert.equal(gh.requests.filter(r => r.method === 'POST').length, 0);
+  }
+});
+
+test('the title is the message\'s first line, and the rest goes in the body', async () => {
+  const gh = onGitHub(FULL);
+  await mdEdit._commit(S(), '## Second\n\nMine.', 'x'.repeat(300) + '\n\nWhy it changed.', 'pr');
+  const pull = posted(gh, 'pulls');
+  assert.equal(pull.title, 'x'.repeat(256));
+  assert.match(pull.body, /^Why it changed\.\n\n[\s\S]*Edited in Web Tools\.$/);
+});
+
+test('words added to the section\'s last line are a conflict, not glued to the edit', () => {
+  const s = sec('Second');
+  assert.deepEqual(mdEdit.rebase(FULL.replace('Closing words.', 'Closing words. And more.'), s, '## Second\n\nMine.'), { conflict: 'changed' });
+  assert.ok(mdEdit.rebase(FULL.replace('Closing words.', 'Closing words.  '), s, '## Second\n\nMine.').text, 'spaces at the end are not a change');
+});
+
+test('a file with CRLF line ends reads as unchanged, and is written with them', () => {
+  const crlf = '# T\r\n\r\n## A\r\n\r\none\r\ntwo\r\n';
+  const s = mdDoc.split(crlf).find(x => x.title === 'A'), box = s.raw.replace(/\r\n/g, '\n');
+  assert.equal(mdEdit.changedLines(s.raw, box).added + mdEdit.changedLines(s.raw, box).removed, 0);
+  assert.equal(mdEdit.place(crlf, 0, s, box + '\nthree'), '# T\r\n\r\n## A\r\n\r\none\r\ntwo\r\nthree\r\n');
+  assert.ok(mdEdit.rebase(crlf, { ...s, raw: box }, box + '\nthree').text);
+});
+
+const jobsFor = async (next) => {
+  const s = sec('Second'), body = mdEdit.place(BODY, 0, s, next);
+  return Promise.all(mdEdit._asyncJobs(S({ sec: s }), next, body, mdEdit.checks(s, next, { body })).map(j => j.done));
+};
+
+test('a link past the end of a cut-short file list is not called broken', async () => {
+  window.GH = fakeGH({ answers: { 'git/trees/main': { tree: [], truncated: true } } }).GH;
+  const next = '## Second\n\nClosing words. See [it](real.md) and [gone](#nowhere).';
+  assert.deepEqual((await jobsFor('## Second\n\nClosing words. See [it](real.md).')).map(r => [r.level, r.text]),
+    [['info', 'Not checked, since the list of files was cut short: real.md']]);
+  assert.match((await jobsFor(next))[0].text, /^Nothing at #nowhere$/, 'an anchor in this file is still known');
+});
+
+test('every candidate for a renamed heading is read, and one that does not read is counted', async () => {
+  window.SessionIndex = {}; window.ContentIndex = {};
+  const hits = Array.from({ length: 9 }, (_, i) => `docs/n${i}.md`);
+  window.EstateSearch = { contents: async () => ({ indexed: true, missing: [], hits: hits.map(path => ({ path })) }) };
+  const files = Object.fromEntries(hits.map((p, i) => [p, i === 8 ? 'See [it](x.md#second).' : 'nothing']));
+  const next = '## Final\n\nClosing words.';
+  const row = async () => (await jobsFor(next)).find(r => r.id === 'anchor-elsewhere');
+  window.GH = fakeGH({ files }).GH;
+  assert.equal((await row()).text, 'Linked from docs/n8.md');
+  window.GH = fakeGH({ answers: { 'contents/': Object.assign(new Error('502'), { status: 502 }) } }).GH;
+  window.GH.prototype.get = async () => { throw Object.assign(new Error('502'), { status: 502 }); };
+  const r = await row();
+  assert.equal(r.level, 'info');
+  assert.match(r.text, /^No other file found linking to #second; .*9/);
+  delete window.EstateSearch; delete window.ContentIndex; delete window.SessionIndex;
+});
+
+// ── The editor, opened from a rendered page ─────────────────────────────────
+// With no variant kit to load, the basic editor: a text box and two buttons.
+
+globalThis.localStorage = window.localStorage;
+window.HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
+window.Element.prototype.scrollIntoView ??= () => {};
+
+const opened = (t, { full = FULL, body = BODY, gh, title = 'Second' } = {}) => {
+  window.GH = gh ?? fakeGH({ files: { 'docs/x.md': full }, answers: { '': { permissions: { push: true } } } }).GH;
+  window.ghAuth = { resolve: () => 'tok' };
+  const host = window.document.createElement('div');
+  window.document.body.append(host);
+  t.after(() => { host.remove(); window.document.querySelectorAll('dialog').forEach(d => d.remove()); window.localStorage.clear(); });
+  mdDoc.render(host, body, { addr: ADDR, edit: { full } });
+  const s = mdDoc.split(body).find(x => x.title === title);
+  const head = [...host.querySelectorAll('h1,h2,h3')].find(h => h.textContent.includes(title));
+  const open = () => mdEdit.open({ sec: s, head, edit: { full }, rerender() {} });
+  const panel = open();
+  const press = (text) => [...panel.querySelectorAll('button')].find(b => b.textContent.trim() === text).click();
+  const box = () => until(() => panel.querySelector('textarea'), 'the text box');
+  const type = async (text) => { const ta = await box(); ta.value = text; ta.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  return { panel, press, box, type, open };
+};
+const KEY = 'mdEdit:o/r@main:docs/x.md#second';
+
+test('a draft of an earlier text of the section is offered, not dropped', async (t) => {
+  window.localStorage.setItem(KEY, JSON.stringify({ raw: 'my long paragraph', base: 'what it said before' }));
+  const e = opened(t);
+  await until(() => /A draft of an earlier version of this section is kept/.test(e.panel.textContent), 'the draft to be named');
+  e.press('Edit the current text');
+  assert.equal((await e.box()).value, sec('Second').raw);
+  await e.type(sec('Second').raw + ' New.');
+  await until(() => window.localStorage.getItem(KEY), 'the new draft');
+  assert.equal(JSON.parse(window.localStorage.getItem(KEY + ':earlier')).raw, 'my long paragraph', 'beside the old one');
+});
+
+test('text thrown away does not come back as a draft', async (t) => {
+  const e = opened(t);
+  await e.type('## Second\n\nKept a moment.');
+  await until(() => window.localStorage.getItem(KEY), 'the draft');
+  await e.type('## Second\n\nThrown away.');
+  e.press('Cancel');
+  e.press('Discard changes');
+  await new Promise(r => setTimeout(r, 450));   // own way: the draft's own delay is 400 ms
+  assert.equal(window.localStorage.getItem(KEY), null);
+});
+
+test('when what the commit hook writes cannot be read, the reader is told before editing', async (t) => {
+  let down = true;
+  const { GH } = fakeGH({ files: { 'docs/x.md': FULL, 'docs/commit-rules.csv': 'order,rule,kind,sources,command,outputs\n1,d,write,lib/,npm run d,docs/x.md\n' },
+    answers: { '': { permissions: { push: true } } } });
+  const get = GH.prototype.get;
+  GH.prototype.get = function (p, o) { return down && p === 'docs/commit-rules.csv' ? Promise.reject(Object.assign(new Error('500'), { status: 500 })) : get.call(this, p, o); };
+  window.dispatchEvent(new window.Event('web-tools:token-changed'));   // forgets what was read for the cases above
+  const e = opened(t, { gh: GH });
+  await until(() => /commit-rules\.csv/.test(e.panel.textContent), 'the unread file to be named');
+  assert.equal(e.panel.querySelector('textarea'), null);
+  down = false;
+  e.press('Try again');
+  await until(() => /Generated file\./.test(e.panel.textContent), 'the refusal, once the rules read');
+  window.dispatchEvent(new window.Event('web-tools:token-changed'));
+});
+
+test('the sheet stays up while a save is out, and says what came back', async (t) => {
+  const e = opened(t);
+  let refuse;
+  runLib(window, 'lib/gh-transfer.js');
+  window.GH.prototype.save = () => new Promise((_, no) => { refuse = no; });
+  await e.type('## Second\n\nMine.');
+  e.press('Publish');
+  const sheet = window.document.querySelector('dialog[data-md-edit-sheet]');
+  sheet.querySelector('[data-md-edit-commit]').click();
+  await until(() => refuse, 'the save to be out');
+  assert.equal(sheet.querySelector('[aria-label="Close"]').disabled, true);
+  assert.equal(sheet.dispatchEvent(new window.Event('cancel', { cancelable: true })), false, 'Escape waits too');
+  refuse(Object.assign(new Error('no'), { status: 403 }));
+  await until(() => /GitHub refused the write \(403\)/.test(sheet.textContent), 'the refusal');
+  assert.equal(sheet.querySelector('[aria-label="Close"]').disabled, false);
 });
