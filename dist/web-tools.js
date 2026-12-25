@@ -57434,11 +57434,6 @@ function registerMapUnits() {\n\
 \n\
 \n\
     const FORMS_DOC = 'docs/forms/README.md';\n\
- \n\
- \n\
-\n\
- \n\
-    const PAT_SEARCH = { filter: 'owes a filter when long', find: 'owes find in page', none: 'owes no search' };\n\
     const UI_UNITS_TOOL = 'node/ui-units.mjs';\n\
     const BODY_SKETCH = {\n\
       list: () => sk.col(sk.n(5, () => sk.bar('h-[5px]')), 'w-full'),\n\
@@ -57607,6 +57602,8 @@ function registerMapUnits() {\n\
 \n\
 \n\
 \n\
+\n\
+\n\
           <section x-show=\"mapTab==='patterns'\">\n\
             <div x-show=\"patLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
@@ -57614,28 +57611,33 @@ function registerMapUnits() {\n\
             <div x-show=\"patErr\" class=\"text-base text-error font-mono\" x-text=\"patErr\"></div>\n\
             <template x-if=\"patReg\">\n\
               <div class=\"flex flex-col gap-3\">\n\
-                <p x-show=\"patNote\" class=\"text-sm text-warning/80\" x-text=\"patNote\"></p>\n\
+                <p x-show=\"patNote\" class=\"flex items-baseline gap-1.5 text-sm\"><i class=\"ph ph-warning text-warning\"></i><span x-text=\"patNote\"></span></p>\n\
+                <div class=\"flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-base-content/70\">\n\
+                  <template x-for=\"k in patKey\" :key=\"k.label\">\n\
+                    <span class=\"flex items-center gap-1.5\"><i class=\"size-3 rounded-[2px]\" :class=\"k.tone\"></i><span x-text=\"k.label\"></span></span>\n\
+                  </template>\n\
+                </div>\n\
 \n\
                 <div class=\"grid\" data-pattern=\"list\">\n\
                   <div class=\"grid border-t border-base-200\" data-part=\"list\">\n\
                     <template x-for=\"r in patLedger\" :key=\"'pl-' + r.code\">\n\
-                      <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 py-3 border-b border-base-200\" data-part=\"item\">\n\
-                        <span class=\"row-span-4\" x-html=\"patSketch(r.code, r.icon)\"></span>\n\
-                        <span class=\"text-lg font-semibold leading-tight\" :class=\"r.coded ? '' : 'text-base-content/50'\" x-text=\"r.name\" data-part=\"title\"></span>\n\
-                        <span x-text=\"r.gloss\" data-part=\"summary\"></span>\n\
-                        <span class=\"text-sm text-base-content/60\" data-part=\"meta\"\n\
-                              x-text=\"[r.coded ? (r.checked ? r.declared + ' of ' + r.checked + ' checked declare it' : 'none checked') : 'no pages',\n\
-                                       r.kits ? 'drawn by ' + r.kits : 'no kit draws it', r.parts ? 'names its parts' : 'no parts', r.search].filter(Boolean).join(' · ')\"></span>\n\
-                        <details x-show=\"r.units.length\" class=\"min-w-0\" data-part=\"links\">\n\
-                          <summary class=\"text-sm text-primary cursor-pointer select-none\" x-text=\"r.units.length + (r.units.length === 1 ? ' page' : ' pages')\"></summary>\n\
-                          <div class=\"flex flex-wrap gap-1.5 pt-2\">\n\
+                      <button type=\"button\" data-part=\"item\" :disabled=\"!r.coded\" @click=\"openPatternDeck(r.units, +($event.target.dataset.patPage || 0), r.name)\"\n\
+                              class=\"grid grid-cols-[auto_minmax(0,1fr)] @4xl:grid-cols-[auto_minmax(0,24rem)_minmax(0,1fr)] gap-x-4 gap-y-2 items-center py-2 border-b border-base-200 text-left\"\n\
+                              :class=\"r.coded ? 'cursor-pointer hover:bg-base-200/50' : 'opacity-50'\">\n\
+                        <span x-html=\"patSketch(r.code, r.icon)\"></span>\n\
+                        <span class=\"min-w-0\">\n\
+                          <span class=\"block font-semibold leading-tight\" x-text=\"r.name\" data-part=\"title\"></span>\n\
+                          <span class=\"block text-sm text-base-content/70\" x-text=\"r.gloss\" data-part=\"summary\"></span>\n\
+                        </span>\n\
+                        <span x-show=\"r.coded\" class=\"@max-4xl:col-span-2 grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 items-center\" data-part=\"meta\">\n\
+                          <span class=\"text-right tabular-nums\" x-text=\"r.coded\"></span>\n\
+                          <span class=\"flex flex-wrap gap-[3px]\">\n\
                             <template x-for=\"(u, i) in r.units\" :key=\"'plu-' + u.unit\">\n\
-                              <button type=\"button\" class=\"px-2 py-0.5 rounded-md text-sm bg-base-200 hover:bg-base-300 text-left\"\n\
-                                      @click=\"openPatternDeck(r.units, i, r.name)\" x-text=\"u.label\"></button>\n\
+                              <i class=\"size-3 rounded-[2px] hover:outline-2 hover:outline-offset-1 outline-primary\" :class=\"patTone(r, u)\" :data-pat-page=\"i\" :data-title-tip=\"u.label\"></i>\n\
                             </template>\n\
-                          </div>\n\
-                        </details>\n\
-                      </div>\n\
+                          </span>\n\
+                        </span>\n\
+                      </button>\n\
                     </template>\n\
                   </div>\n\
                 </div>\n\
@@ -58361,21 +58363,29 @@ function registerMapUnits() {\n\
         return (this.patReg?.rows || []).filter(u => (!d || d.hit(u)) && (!this.patOnly.hand || u.hand_evidence));\n\
       },\n\
  \n\
+\n\
+\n\
+\n\
  \n\
-\n\
-\n\
       get patLedger(){\n\
         const R = this.patReg;\n\
         if (!R) return [];\n\
-        const rows = R.rows || [];\n\
         const order = (a, b) => (+a.app_ring - +b.app_ring) || a.label.localeCompare(b.label);\n\
         return (R.codes || []).filter(c => c.axis === 'body').map(c => {\n\
-          const units = rows.filter(u => u.body === c.code).sort(order), checked = units.filter(u => u.inst);\n\
-          return { code: c.code, name: c.name, gloss: c.gloss, icon: c.icon, units, coded: units.length, checked: checked.length,\n\
-                   declared: checked.filter(u => u.inst.declared === c.code).length, kits: c.kits || '', parts: !!c.parts,\n\
-                   search: PAT_SEARCH[c.search] || '' };\n\
+          const r = { code: c.code, name: c.name, gloss: c.gloss, icon: c.icon, parts: !!c.parts };\n\
+          r.units = (R.rows || []).filter(u => u.body === c.code).sort((a, b) => this.patState(r, a) - this.patState(r, b) || order(a, b));\n\
+          return { ...r, coded: r.units.length };\n\
         }).sort((a, b) => b.coded - a.coded || a.name.localeCompare(b.name));\n\
       },\n\
+ \n\
+ \n\
+      patState(r, u){ return !r.parts || !u.inst ? 2 : u.inst.declared === r.code ? 0 : 1; },\n\
+      patTone(r, u){ return this.patKey[this.patState(r, u)].tone; },\n\
+      patKey: [\n\
+        { label: 'page that names its pattern in its markup', tone: 'bg-primary' },\n\
+        { label: 'does not', tone: 'bg-warning' },\n\
+        { label: 'not checked', tone: 'bg-base-content/25' },\n\
+      ],\n\
  \n\
       patSketch(code, icon){ return bodySketch(code, icon); },\n\
       get patDims(){ return this.patReg?.dims || []; },\n\
