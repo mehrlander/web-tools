@@ -1739,7 +1739,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
               <span class=\"shrink-0 flex items-baseline gap-x-4 text-sm\">\n\
-                  <span class=\"whitespace-nowrap\">\n\
+                  <span class=\"whitespace-nowrap\" x-show=\"brief?.state !== 'unrelated'\">\n\
                     <span class=\"opacity-55\">ahead</span>\n\
                     <span class=\"font-mono font-medium text-success\" x-text=\"brief?.ahead ?? '?'\"></span>\n\
                     <span class=\"opacity-55 ml-1\">behind</span>\n\
@@ -34167,7 +34167,6 @@ document.addEventListener('alpine:init', function () {\n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
     description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
     rows: [], loading: true, err: '', errTip: '', ref: 'main', sel: '',\n\
-    _swiper: null,\n\
     asOf: 0,\n\
     _at: 0, _rev: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
@@ -40485,7 +40484,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
-          <p x-show=\"!pagesBusy && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
+          <p x-show=\"!pagesBusy && !pagesError && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
           <div x-show=\"pagesLeft\" class=\"px-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-at=\"rendered-left\"></div>\n\
           <div x-show=\"pageRows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
             <div x-ref=\"root\">\n\
