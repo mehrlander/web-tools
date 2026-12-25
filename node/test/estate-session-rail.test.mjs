@@ -465,6 +465,18 @@ test('the strip is memoised, since a getter recomputes on every read', () => {
   data.activityQuery = '';
 });
 
+test('the strip follows the launched chips', () => {
+  listRows('month', [{ ...liveRow(20, 4, [0, 60]), id: 'own' }, { ...liveRow(10, 2, [0, 30, 60]), id: 'sent', launched: true }]);
+  const sum = () => data.sessionRailAll.reduce((n, m) => n + m.n, 0);
+  try {
+    assert.equal(sum(), 5);
+    data.sessionLaunched = 'only';
+    assert.equal(sum(), 3, 'only the launched session is listed, and only its turns are summed');
+    data.sessionLaunched = 'hide';
+    assert.equal(sum(), 2);
+  } finally { data.sessionLaunched = ''; }
+});
+
 test('the hot column is an attribute on the few marks, not a stylesheet edit', () => {
   listRows('day', [liveRow(12, 2, [0, 360])]);
   const marks = plain(data.sessionRailAll);

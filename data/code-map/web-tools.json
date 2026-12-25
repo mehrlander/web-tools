@@ -261,8 +261,8 @@
    "path": "pages/diff-tool.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1478,
-   "bytes": 73725,
+   "lines": 1488,
+   "bytes": 74345,
    "tests": 8,
    "boot": "loader",
    "hears": [
@@ -1143,17 +1143,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13626,
-   "bytes": 882612,
+   "lines": 13623,
+   "bytes": 882504,
    "tests": 52,
    "bundle": {
     "app": {
-     "raw": 885024,
-     "gz": 252217
+     "raw": 884911,
+     "gz": 252159
     },
     "lib": {
-     "raw": 885024,
-     "gz": 252217
+     "raw": 884911,
+     "gz": 252159
     }
    },
    "reads": [
@@ -2691,16 +2691,16 @@
    "layer": "component",
    "family": "alpineComponents/session-brief",
    "lines": 4155,
-   "bytes": 255307,
+   "bytes": 255295,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 261467,
-     "gz": 74774
+     "raw": 261455,
+     "gz": 74786
     },
     "lib": {
-     "raw": 261467,
-     "gz": 74774
+     "raw": 261455,
+     "gz": 74786
     }
    },
    "reads": [
@@ -5916,16 +5916,16 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 2490,
-   "bytes": 141728,
+   "bytes": 141736,
    "tests": 33,
    "bundle": {
     "app": {
-     "raw": 144640,
-     "gz": 50883
+     "raw": 144648,
+     "gz": 50895
     },
     "lib": {
-     "raw": 144640,
-     "gz": 50883
+     "raw": 144648,
+     "gz": 50895
     }
    },
    "reads": [
@@ -6119,17 +6119,17 @@
    "path": "lib/kits/session-index.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 548,
-   "bytes": 27307,
+   "lines": 559,
+   "bytes": 27733,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 27915,
-     "gz": 10341
+     "raw": 28352,
+     "gz": 10535
     },
     "lib": {
-     "raw": 27915,
-     "gz": 10341
+     "raw": 28352,
+     "gz": 10535
     }
    },
    "reads": [
@@ -6177,17 +6177,17 @@
    "path": "lib/kits/session-render.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 1764,
-   "bytes": 94024,
-   "tests": 16,
+   "lines": 1800,
+   "bytes": 95902,
+   "tests": 17,
    "bundle": {
     "app": {
-     "raw": 96036,
-     "gz": 31848
+     "raw": 97951,
+     "gz": 32581
     },
     "lib": {
-     "raw": 96036,
-     "gz": 31848
+     "raw": 97951,
+     "gz": 32581
     }
    }
   },
@@ -6493,17 +6493,17 @@
    "path": "lib/kits/text-diff.js",
    "layer": "kit",
    "family": "kits/text-*",
-   "lines": 320,
-   "bytes": 15013,
+   "lines": 348,
+   "bytes": 16650,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 15378,
-     "gz": 5731
+     "raw": 17045,
+     "gz": 6311
     },
     "lib": {
-     "raw": 15378,
-     "gz": 5731
+     "raw": 17045,
+     "gz": 6311
     }
    }
   },
@@ -6619,17 +6619,17 @@
    "path": "lib/kits/turn-views.js",
    "layer": "kit",
    "family": "kits/turn-*",
-   "lines": 280,
-   "bytes": 14454,
-   "tests": 3,
+   "lines": 279,
+   "bytes": 14420,
+   "tests": 4,
    "bundle": {
     "app": {
-     "raw": 14794,
-     "gz": 5411
+     "raw": 14759,
+     "gz": 5388
     },
     "lib": {
-     "raw": 14794,
-     "gz": 5411
+     "raw": 14759,
+     "gz": 5388
     }
    }
   },

@@ -128,7 +128,7 @@ class FakeGH {
   async ls() { throw new Error('404'); }
 }
 
-const { window } = makeWindow({
+const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="es" x-data="estate()"></div>
     <div id="mp" x-data="map()"></div>
@@ -358,9 +358,34 @@ test('a branch row chip opens the view running THAT branch', async () => {
 // which is interpolated straight into a raw.githubusercontent path and every branch here has a slash in its name, so
 // a row the crawl has no tip for keeps the in-shell hop rather than minting an
 // address that may not resolve. The chip's title is what tells the reader.
-test('a row with no crawled tip keeps the old behavior instead of guessing', async () => {
+test('a row with no crawled tip opens the view on main instead of guessing', async () => {
   await view.loadAppViews(true);
   const r = data.branchRoutes({ repo: 'mehrlander/web-tools', name: 'claude/registries' });
-  assert.equal(r.on[0].url, '', 'no tip, no address');
+  assert.equal(r.on[0].url, '', 'no tip, no address at the branch');
+  assert.equal(r.on[0].main, 'https://mehrlander.github.io/web-tools/app/?view=map');
   assert.equal(r.on[0].key, 'map', 'the chip is still there');
+});
+
+// An open pull request past the scan's cap has a tip too: the crawl stores the
+// PR's own head. And a chip is only ever a link, so a tap has nothing to throw.
+test('a pull request the scan did not reach still opens its own branch', async () => {
+  await view.loadAppViews(true);
+  const sha = 'b'.repeat(40);
+  const act = (pr) => ({ 'mehrlander/web-tools': { defaultBranch: 'main', scan: { branches: [] },
+    openPRs: [{ number: 7, title: 'map: a registries tab', head: 'claude/registries', updatedAt: new Date().toISOString(), ...pr }] } });
+  data.activity = act({ headSha: sha });
+  assert.equal(data.allBranchRows[0].sha, sha);
+  assert.match(data.branchRoutes(data.allBranchRows[0]).on[0].url, new RegExp('@' + sha + ':app/index.html'));
+
+  data.branchScope = 'open';
+  data.activity = act({});
+  await tick(4);
+  const chip = [...window.document.querySelectorAll('#es a')].find(a => a.textContent === 'Map');
+  assert.equal(chip?.getAttribute('href'), 'https://mehrlander.github.io/web-tools/app/?view=map');
+  const before = problems.length;
+  chip.addEventListener('click', (e) => e.preventDefault());
+  chip.click();
+  await tick(2);
+  assert.deepEqual(problems.slice(before), [], 'the tap runs no missing method');
+  data.activity = {};
 });
