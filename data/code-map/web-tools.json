@@ -7469,7 +7469,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 19,
-   "bytes": 822,
+   "bytes": 887,
    "tests": 12,
    "invocation": "imported"
   },

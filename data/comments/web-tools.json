@@ -103693,6 +103693,8 @@
 "(which touches gh + __loadedScripts) is browser-only and simply isn't called here."
 ],[],[]],
 
+["comment","`window` holds what the kit reads of others, such as { RepoAddress }.",[],[]],
+
 ["comment","The kit is an IIFE; `window` resolves to this parameter inside it.",[],[]]
 ]],
 ["node/build/kits-index.mjs",[
@@ -112977,7 +112979,9 @@
 "which the renderer serves offline."
 ],[],[]],
 
-["comment","A folder opens on its first file, not an empty lower half.",[],[]],
+["comment","A folder opens on its README, not an empty lower half.",[],[]],
+
+["comment","Another file first, so the tap on the README moves the selection to it.",[],[]],
 
 ["comment",[
 "Visible is not shown: the reader must have been handed the file (a mode)",
