@@ -76,7 +76,7 @@ function leadingComment(src) {
  * rule stripped. `kits/peek.js — what is under the pointer, and what contains
  * it.` reads `what is under the pointer, and what contains it.`
  */
-export function headlineOf(src, base) {
+export function headlineOf(src, base, max = HEADLINE_MAX) {
   let text = leadingComment(src);
   if (!text) return '';
   text = text.replace(/^[─\-=\s]+/, '').replace(/[─]{3,}.*$/, '').trim();
@@ -92,7 +92,7 @@ export function headlineOf(src, base) {
   // by a space, so it survives.
   const m = text.match(/^(.*?[.!?])(?:\s|$)/);
   let first = (m ? m[1] : text).trim();
-  if (first.length > HEADLINE_MAX) first = first.slice(0, HEADLINE_MAX - 1).replace(/\s+\S*$/, '') + '…';
+  if (first.length > max) first = first.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
   return first;
 }
 

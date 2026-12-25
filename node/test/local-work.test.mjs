@@ -230,3 +230,30 @@ test('a host names the pane: the Sessions view mounts the conversations, with no
   assert.match(host.textContent, /Captured talk/);
   browser.close();
 });
+
+test('the conversations open on the ones the owner ran, newest first, under the query, each row a link', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork(\'conversations\')"></div>'});
+  const talk = (id, kind, title, ended, more = {}) => ({id, kind, title, provider:'codex', ended, parent:null, capture:{state:'partial',source:'rollout'}, ...more});
+  browser.GH = class { async get() { return {text:JSON.stringify({schema:1,observedAt:'2026-12-09T12:00:00Z',
+    coverage:{complete:true,sessions:[{captured:1,examined:2,providers:[{provider:'codex',captured:1,examined:2,catalog:9,unavailable:0}]}]},
+    stores:[],standalone:[],checkouts:[],sessions:[
+      talk('aa11bb22','user','Older talk','2026-12-01T10:00:00.123456Z'), talk('bb11bb22','guardian_review','Guardian review','2026-12-03T10:00:00Z',{parent:{short:'aa11bb22'}}),
+      talk('cc11bb22','user','','2026-12-02T10:00:00Z')]})}; } };
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  assert.deepEqual(Array.from(data.shownTalks, s => s.id), ['cc11bb22','aa11bb22']);
+  assert.deepEqual(Array.from(data.kinds, k => [k.key,k.count]), [['user',2],['guardian_review',1]]);
+  assert.equal(host.querySelectorAll('a[data-part="item"]').length, 2, 'an untitled conversation is a link too');
+  assert.doesNotMatch(host.textContent, /123456Z/);
+  assert.match(data.coverageNote, /codex: 1 captured of 2 examined/);
+  data.kindFilter = '';
+  await tick(2);
+  assert.equal(host.querySelectorAll('a[data-part="item"]').length, 3);
+  assert.equal(data.talkNote(data.talks[0]), 'from Older talk');
+  data.activityQuery = 'older'; data.kindFilter = 'user';
+  await tick(2);
+  assert.deepEqual(Array.from(data.shownTalks, s => s.id), ['aa11bb22']);
+  browser.close();
+});
