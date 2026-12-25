@@ -24,7 +24,8 @@ test('the Sessions pane\'s age pill refreshes both caches when tapped, and shows
   let refreshed = 0;
   const { el, data } = await estate(t, { refreshActivityGroup: () => { refreshed++; }, goState: () => assert.fail('went to State') });
   data.openedPanes.sessions = true;
-  const pill = await until(() => el.querySelector('[data-at="session-age"] button'), 'the pane');
+  // The pane's first draw is one long block, over eight seconds on a crowded machine.
+  const pill = await until(() => el.querySelector('[data-at="session-age"] button'), 'the pane', 40000);
   assert.ok(pill.querySelector('.ph-arrow-clockwise'));
   assert.match(pill.dataset.titleTip, /tap to check both now/);
   pill.click();

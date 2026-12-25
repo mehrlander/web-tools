@@ -84,7 +84,7 @@ test('the row exists before anything is read', async () => {
   gh.files['state/sessions.json'] = async () => { await answered; return SESSIONS; };
   const reading = data.load();
   try {
-    await until(() => card('titles'), 'the card while the file is still being read', 2000);
+    await until(() => card('titles'), 'the card while the file is still being read');
     assert.match(card('titles').textContent, /reading/);
   } finally {
     answer();
