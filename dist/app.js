@@ -30318,7 +30318,7 @@ document.addEventListener('alpine:init', () => {\n\
   Alpine.data('findPill', () => {\n\
 \n\
  \n\
-    let box = null, list = null, scroller = null, saved = 0, watch = null, frame = 0, typed = 0;\n\
+    let box = null, list = null, scroller = null, saved = 0, watch = null, frame = 0, typed = 0, tries = [];\n\
     const seen = el => !!el && el.getClientRects().length > 0;\n\
 \n\
  \n\
@@ -30350,8 +30350,14 @@ document.addEventListener('alpine:init', () => {\n\
       has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',\n\
       init(){ window.mountTemplate(this); },\n\
 \n\
-\n\
-      resolve(){ this.$nextTick(() => [0, 250, 1000, 2500, 5000].forEach(ms => setTimeout(() => this.find(), ms))); },\n\
+ \n\
+ \n\
+      resolve(){\n\
+        this.$nextTick(() => {\n\
+          tries.forEach(clearTimeout);\n\
+          tries = [0, 250, 1000, 2500, 5000].map(ms => setTimeout(() => requestAnimationFrame(() => this.find()), ms));\n\
+        });\n\
+      },\n\
  \n\
 \n\
 \n\

@@ -1460,6 +1460,10 @@ const ROW_VIEWS = ['inquiries', 'props', 'calls', 'research', 'sessions', 'branc
 // A config -> what it declares, by Programs' name for it (declaredIn).
 const DECLARED = new WeakMap();
 
+// The satellites last worked out (satelliteMap) and what from, since one redraw of the
+// sidebar asks a dozen times.
+let CLAIMS = { from: [], map: {} };
+
 // The shell's parts, each a file that runs when it is first wanted and joins the shell
 // (window.viewParts in lib/vanilla-bundle.js says how). What a part alone draws or reads
 // waits for it; what the address says, and what another view reads before a part is open,
@@ -2485,9 +2489,11 @@ function app(){
   // The shell's own claim map: the cache's configs and names, with the open
   // repo's live manifest in place of its cached one.
   get satelliteMap(){
-    const s = Alpine.store('browser');
-    const confs = (s.repo && s.config) ? { ...this.estateConfigs, [s.repo]: s.config } : this.estateConfigs;
-    return this.satelliteClaims(confs, this.accountRepoNames);
+    const s = Alpine.store('browser'), live = !!(s.repo && s.config);
+    const from = [this.estateConfigs, this.accountRepoNames, live && s.repo, live && s.config];
+    if (from.some((x, i) => x !== CLAIMS.from[i]))
+      CLAIMS = { from, map: this.satelliteClaims(live ? { ...this.estateConfigs, [s.repo]: s.config } : this.estateConfigs, this.accountRepoNames) };
+    return CLAIMS.map;
   },
   satelliteParent(repo){
     return (repo && this.satelliteMap[repo]) || null;
@@ -3536,9 +3542,10 @@ function app(){
     } catch { return []; }
   },
   // The open view's tab, brought into sight when the row is wider than the
-  // window. The arguments are what the calling effect re-runs on.
+  // window. The arguments are what the calling effect re-runs on. Measured in the
+  // frame that draws it, so the page is laid out once.
   revealNav(){
-    this.$nextTick(() => {
+    requestAnimationFrame(() => {
       const row = this.$refs.topNav, tab = row?.querySelector('[aria-current=page]');
       if (!tab) return;
       const r = row.getBoundingClientRect(), t = tab.getBoundingClientRect();
