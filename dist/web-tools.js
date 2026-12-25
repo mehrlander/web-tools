@@ -63309,9 +63309,13 @@ ${DIFF_ROWS}\n\
           try {\n\
             const rows = await W.loadDrafts(scope);\n\
             draftRecords.clear();\n\
-            const held = Object.values(this.unsaved).map(u => u.copy).filter(c => c.repo === scope.repo && c.ref === scope.ref);\n\
+\n\
+ \n\
+            const held = W.recoveryDrafts(scope);\n\
             for (const d of [...rows, ...held]) this.keepDraft(d);\n\
             this.draftsError = '';\n\
+            for (const d of held) if (!this.unsaved[d.path])\n\
+              (W.changed(d) ? W.saveDraft(d) : W.removeDraft(d)).then(() => this.draftSaved(d), e => this.draftSaved(d, e));\n\
           } catch (e) { this.draftsError = e?.message || String(e); note(e, 'the drafts saved in this browser are not shown'); }\n\
           this.listDrafts();\n\
         })();\n\
