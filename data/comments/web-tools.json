@@ -102222,9 +102222,7 @@
 "         the discussion (the first icon, drawn by the host, the default)",
 "         or one of the turn's files. A chosen file brings a foot directly",
 "         above the row: its name and commit, its GitHub and open links, a",
-"         Full door to turn.html, and the note bar. The row is always the",
-"         card's last line (the owner, 2026-11-27: \"Icons at the bottom,",
-"         discussion as the first one\").",
+"         Full door to turn.html, and the note bar.",
 "  full   pages/turn.html: the files over a strip of cards",
 "         (kits/linked-swiper.js), with the swipe deck's takeover.",
 "",
@@ -102238,7 +102236,8 @@
 "read per file, made when the file is first shown, so a session's dozens of",
 "turns cost nothing until a reader opens one. A file not committed by the",
 "turn's end shows its branch as it is now (\"now\"); one at neither its",
-"branch nor main says so in place of a frame.",
+"branch nor main says so in place of a frame, and one whose commit could not",
+"be read says why, and is read again when it is chosen again.",
 "",
 "Notes: drafted in this browser per session and turn (both hosts share the",
 "drafts), sent through kits/notes.js, one note per draft, about",
@@ -102246,7 +102245,7 @@
 "",
 "Framework-free. Needs window.esc (lib/vanilla-bundle.js), TurnViews,",
 "RepoAddress, GuideRender, and for full mode linkedSwiper and swipeDeck;",
-"kits/notes.js and gh-store.js load on the first Send.",
+"kits/notes.js loads when a file is first shown.",
 "",
 "  TurnView.card(el, { record, path, n, store?, start?, discussion, onPick?, expand? })",
 "    -> { destroy() }; with no files, discussion(el) alone",
@@ -102261,23 +102260,39 @@
 "  TurnView.files(record, n) -> the turn's file count"
 ],[],[]],
 
-["comment","── The commit each file stood at ─────────────────────────────────────",[],[]],
-
 ["comment",[
-"The branch's head, not main: main is the answer only when the",
-"branch no longer holds the file (merged and deleted) and main does."
+"── The commit each file stood at ─────────────────────────────────────",
+"A repository's showing rules at a ref; a repository without any has null."
 ],[],[]],
 
-["comment","Once per file, however many times it is shown.",[],[]],
+["comment","No answer for a branch that is gone, which the check below then settles.",[],[]],
+
+["comment",[
+"The branch's head, not main: main is the answer only when the branch no",
+"longer holds the file (merged and deleted) and main does. Asked of the",
+"folder's listing, since the file itself is what the frame then reads."
+],[],[]],
+
+["comment",[
+"Once per file, however many times it is shown; a read that failed, once more",
+"each time the file is chosen."
+],[],[]],
 
 ["comment",[
 "── Notes ─────────────────────────────────────────────────────────────",
 "one read of the store per page, shared by every view"
 ],[],[]],
 
+["comment","The files with no render, as a list: each its path and a link to it.",[],[]],
+
 ["comment","A file's frame, or why there is none yet.",[],[]],
 
 ["comment","── The note bar: drafts, sent notes and a field, for the file in view ──",[],[]],
+
+["comment",[
+"The drafts as this browser holds them, since another view of the turn may",
+"have written since; this view's own where the browser keeps none."
+],[],[]],
 
 ["comment","A key typed here stays here: the strips around this view take arrows.",[],[]],
 
@@ -102306,8 +102321,6 @@
 "Every part holds its place before the commit read lands: the pin",
 "reads … and the open link waits disabled, so nothing reflows."
 ],[],[]],
-
-["comment","The files with no render, as a list: each its path and a link to it.",[],[]],
 
 ["comment","The commit read and the render start when a file is first chosen.",[],[]],
 
@@ -163048,10 +163061,15 @@
 ]],
 ["node/test/turn-view.test.mjs",[
 ["header",[
-"lib/kits/turn-view.js, the note bar under a file a turn changed: what it says",
-"once Send has ended. A note that GitHub refused stays a draft, and a reader",
-"told nothing takes it for sent."
-],[],[]]
+"lib/kits/turn-view.js: the files one turn changed, each at the commit it stood",
+"at when the turn ended, and the note bar under them. Held here: a note GitHub",
+"refused stays a draft and says so; two views of a turn keep each other's",
+"drafts; a read that failed is said to have failed, and is read again when the",
+"file is chosen again; and a turn with only files that have no preview lists",
+"them."
+],[],[]],
+
+["comment","a page that has not read the store yet",[],[]]
 ]],
 ["node/test/turn-views.test.mjs",[
 ["header",[

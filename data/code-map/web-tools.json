@@ -15036,11 +15036,6 @@
   },
   {
    "from": "lib/kits/turn-view.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/kits/turn-view.js",
    "to": "lib/kits/notes.js",
    "kind": "loads"
   },

@@ -197924,9 +197924,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
  \n\
-\n\
  \n\
  \n\
 \n\
@@ -197940,7 +197938,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -197968,56 +197967,67 @@ ${body.outerHTML}\n\
   const ROW = 'flex cursor-pointer items-center gap-2 border-b border-base-200 px-3 py-1.5 last:border-0 hover:bg-base-200/60 aria-selected:bg-primary/10';\n\
 \n\
   const unpinned = (v) => v.pin === 'head' || v.pin === 'main';\n\
+  const pinOf = (v) => (v.failed ? 'unread' : unpinned(v) ? 'now' : v.pin);\n\
   const tail = (p) => p.split('/').slice(-2).join('/');\n\
   const iconOf = (v) => (v.kind === 'page' ? 'ph-browser' : 'ph-file-text');\n\
 \n\
- \n\
-  const CONF = new Map();\n\
-  function conf(g, slug) {\n\
-    if (!CONF.has(slug)) CONF.set(slug, g.get('.web-tools.json').then((r) => JSON.parse(r.text)).catch(() => null));\n\
-    return CONF.get(slug);\n\
-  }\n\
-  async function readRef(m, v) {\n\
-    const slug = m.owner + '/' + v.repo;\n\
-    const g = new window.GH({ token: window.TOKEN, repo: slug, ref: v.branch || 'main' });\n\
-    const q = 'commits?per_page=1&path=' + encodeURIComponent(v.path) + (m.turn.to ? '&until=' + encodeURIComponent(m.turn.to) : '');\n\
-    const ref = v.branch || 'main';\n\
-    const c = (await g.req(q + '&sha=' + encodeURIComponent(ref)).catch(() => null))?.[0];\n\
-    const when = c?.commit?.committer?.date || '';\n\
-    if (c && when >= m.turn.from.slice(0, 19)) { v.ref = c.sha; v.pin = c.sha.slice(0, 7); }\n\
-    else {\n\
- \n\
- \n\
-      const has = (r) => g.req('contents/' + v.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(r))\n\
-        .then(() => true, (e) => (e?.status === 404 ? false : null));\n\
-      let at = ref, there = await has(ref);\n\
-      if (there === false && ref !== 'main' && await has('main')) { at = 'main'; there = true; }\n\
-      v.ref = at; v.pin = at === 'main' ? 'main' : 'head'; v.missing = there === false;\n\
-    }\n\
-    const c2 = await conf(g, slug);\n\
-    v.url = v.kind === 'page'\n\
-      ? ((window.GuideRender?.pageTargets?.(slug, v.ref, [v.path], c2?.showing) || [])[0]?.url || '')\n\
-      : SITE + 'pages/data-view.html?src=' + slug + '@' + v.ref + ':' + v.path;\n\
-  }\n\
- \n\
-  const resolve = (m, v) => v.reading || (v.reading = readRef(m, v).catch(() => { v.ref = v.branch || 'main'; v.pin = 'head'; }));\n\
+  const job = (what, run) => (window.__job ? window.__job('Turn: ' + what, { cause: 'tap' }, run) : run());\n\
+  const WHERE = 'the files of a turn';\n\
 \n\
  \n\
-  let SENT = null;\n\
+ \n\
+  const CONF = new Map();\n\
+  const conf = (g, slug, ref) => window.GH.once(CONF, slug + '@' + ref, async () => {\n\
+    const r = await window.GH.found(new window.GH({ token: g.token, repo: slug, ref }).get('.web-tools.json'));\n\
+    return r && JSON.parse(r.text);\n\
+  });\n\
+  async function readRef(m, v) {\n\
+    v.failed = '';\n\
+    const slug = m.owner + '/' + v.repo, ref = v.branch || 'main';\n\
+    const g = new window.GH({ token: window.TOKEN, repo: slug, ref });\n\
+    const found = (path) => window.GH.found(g.req(path));\n\
+ \n\
+    const c = (await found('commits?per_page=1&path=' + encodeURIComponent(v.path)\n\
+      + (m.turn.to ? '&until=' + encodeURIComponent(m.turn.to) : '') + '&sha=' + encodeURIComponent(ref)))?.[0];\n\
+    let at = c?.sha, pin = String(at).slice(0, 7), missing = false;\n\
+    if (!c || (c.commit?.committer?.date || '') < m.turn.from.slice(0, 19)) {\n\
+\n\
+\n\
+\n\
+      const folder = v.path.slice(0, v.path.lastIndexOf('/') + 1).replace(/\\/$/, '');\n\
+      const has = async (r) => !!(await found('git/trees/' + encodeURIComponent(r + (folder ? ':' + folder : ''))))\n\
+        ?.tree?.some((x) => x.path === v.name);\n\
+      at = ref;\n\
+      if (!await has(ref)) { missing = ref === 'main' || !await has('main'); if (!missing) at = 'main'; }\n\
+      pin = at === 'main' ? 'main' : 'head';\n\
+    }\n\
+    const url = missing ? '' : v.kind === 'page'\n\
+      ? ((window.GuideRender?.pageTargets?.(slug, at, [v.path], (await conf(g, slug, at))?.showing) || [])[0]?.url || '')\n\
+      : SITE + 'pages/data-view.html?src=' + slug + '@' + at + ':' + v.path;\n\
+    Object.assign(v, { ref: at, pin, missing, url });\n\
+  }\n\
+\n\
+\n\
+  const resolve = (m, v) => (v.reading ||= job('a file’s commit', () => readRef(m, v)).catch((e) => {\n\
+    window.__note?.(e, { where: WHERE, why: v.path + ' is not shown' });\n\
+    v.failed = window.GH.why(e); v.reading = null;\n\
+  }));\n\
+\n\
+ \n\
+  const SENT = new Map();\n\
   async function registry() {\n\
     if (!window.TOKEN) throw new Error('no GitHub token is saved in this browser');\n\
-    if (!window.GH.toBase64) await window.gh.load('gh-store.js');\n\
     if (!window.Notes) await window.gh.load('kits/notes.js');\n\
     return new window.GH({ token: window.TOKEN, repo: STORE, ref: 'main' });\n\
   }\n\
-  const loadSent = () => SENT || (SENT = registry().then((g) => window.Notes.load(g)).catch(() => []));\n\
+  const loadSent = () => window.GH.once(SENT, 'notes', () => job('sent notes', async () => window.Notes.load(await registry())));\n\
 \n\
   function model({ record, path, n, store }) {\n\
     const turn = window.TurnViews.of(record, n);\n\
     if (!turn) return null;\n\
     const short = String(record.short || '') || (String(path).match(/-([0-9a-f]{8,16})\\.json$/) || [])[1] || '';\n\
     const m = { record, path, store: store || STORE, owner: (store || STORE).split('/')[0], turn, short,\n\
-                views: turn.files.map((f) => ({ ...f, name: f.path.split('/').pop(), ref: '', pin: '', url: '', missing: false })) };\n\
+                views: turn.files.map((f) => ({ ...f, name: f.path.split('/').pop(), ref: '', pin: '', url: '', missing: false, failed: '' })) };\n\
     m.key = 'turn-notes:' + short + ':' + turn.n;\n\
     m.aboutOf = (v) => m.owner + '/' + v.repo + (v.branch ? '@' + v.branch : '') + ':' + v.path;\n\
     m.where = (v) => 'Written on turn ' + m.turn.n + ' of session ' + m.short + ' (' + m.store + ':' + m.path + ')'\n\
@@ -198030,11 +198040,22 @@ ${body.outerHTML}\n\
     + ' data-title-tip=\"' + esc(tip) + '\" aria-label=\"' + esc(tip) + '\"><i class=\"ph ' + icon + ' text-base\"></i></a>' : '';\n\
   const ghOf = (m, v) => window.RepoAddress.github.blob(m.owner + '/' + v.repo, v.ref || v.branch || 'main', v.path);\n\
 \n\
+ \n\
+  const othersHtml = (m) => '<div class=\"h-full overflow-y-auto px-3.5 py-3\" data-at=\"other-files\"><ul class=\"flex flex-col gap-1\">'\n\
+    + m.turn.other.map((x) => '<li class=\"flex min-w-0 items-center gap-2 text-base\"><i class=\"ph ph-file-code shrink-0 text-base-content/50\"></i>'\n\
+      + '<a class=\"link link-hover min-w-0 truncate\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
+      + esc(window.RepoAddress.github.blob(m.owner + '/' + x.repo, x.branch || 'main', x.path)) + '\">'\n\
+      + '<span class=\"text-base-content/50\">' + esc(x.path.slice(0, x.path.lastIndexOf('/') + 1)) + '</span>'\n\
+      + esc(x.path.split('/').pop()) + '</a></li>').join('') + '</ul></div>';\n\
+  const othersWord = (m) => (m.turn.other.length === 1 ? '1 other file' : m.turn.other.length + ' other files');\n\
+\n\
 \n\
   function frame(v, target) {\n\
     if (!v) return;\n\
-    if (v.missing) {\n\
-      target.innerHTML = '<div class=\"flex flex-col gap-1 px-4 py-6 text-base\" data-at=\"missing\"><span class=\"font-semibold\">Not at ' + esc(v.ref) + '</span>'\n\
+    const said = v.failed ? 'Not read: ' + v.failed : v.missing ? 'Not at ' + v.ref\n\
+      : v.ref && !v.url ? 'No address opens this page' : '';\n\
+    if (said) {\n\
+      target.innerHTML = '<div class=\"flex flex-col gap-1 px-4 py-6 text-base\" data-at=\"' + (v.failed ? 'unread' : 'missing') + '\"><span class=\"font-semibold\">' + esc(said) + '</span>'\n\
         + '<span class=\"font-mono text-sm text-base-content/60\">' + esc(v.repo + ':' + v.path) + '</span></div>';\n\
       return;\n\
     }\n\
@@ -198053,12 +198074,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
   function noteBar(m, el, current, changed) {\n\
-    let drafts = [], sent = [], typing = '', sending = false, status = '';\n\
-    try { drafts = JSON.parse(localStorage.getItem(m.key) || '[]'); } catch { drafts = []; }\n\
+    let drafts = [], sent = [], typing = '', sending = false, status = '', unread = '';\n\
+\n\
+ \n\
+    const kept = () => { try { return JSON.parse(localStorage.getItem(m.key)) || drafts; } catch { return drafts; } };\n\
     const addCls = () => 'btn btn-sm btn-square ' + (typing.trim() ? 'btn-success' : 'btn-ghost opacity-40');\n\
     function paint() {\n\
       const v = current();\n\
       if (!v) { el.replaceChildren(); return; }\n\
+      drafts = kept();\n\
       const mine = drafts.filter((d) => d.key === v.key);\n\
       const told = sent.filter((s) => s.about === m.aboutOf(v));\n\
       const had = document.activeElement === el.querySelector('[data-draft]');\n\
@@ -198075,13 +198099,14 @@ ${body.outerHTML}\n\
         + '<button type=\"button\" data-add class=\"' + addCls() + '\" aria-label=\"Add the note\"><i class=\"ph ph-check\"></i></button>'\n\
         + '<button type=\"button\" data-send class=\"btn btn-sm btn-primary min-w-20 tabular-nums\"' + (sending || !drafts.length ? ' disabled' : '') + '>'\n\
         + (sending ? '<span class=\"loading loading-spinner loading-xs\"></span>' : '') + (drafts.length ? 'Send ' + drafts.length : 'Send') + '</button></div>'\n\
-        + (status ? '<div class=\"text-xs text-base-content/70\" role=\"status\">' + esc(status) + '</div>' : '');\n\
+        + (status || unread ? '<div class=\"text-xs text-base-content/70\" role=\"status\">' + esc(status || unread) + '</div>' : '');\n\
       const f = el.querySelector('[data-draft]');\n\
       f.value = typing;\n\
       if (had) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }\n\
     }\n\
-    const keep = (said = '') => {\n\
+    const keep = (change, said = '') => {\n\
       status = said;\n\
+      drafts = change(kept());\n\
       try { localStorage.setItem(m.key, JSON.stringify(drafts)); }\n\
       catch { status ||= 'This browser would not keep the note; Send before leaving.'; }\n\
       changed?.(); paint();\n\
@@ -198089,15 +198114,14 @@ ${body.outerHTML}\n\
     function add() {\n\
       const text = typing.trim(), v = current();\n\
       if (!text || !v) { el.querySelector('[data-draft]')?.focus(); return; }\n\
-      drafts = [...drafts, { id: 'd' + Date.now().toString(36), key: v.key, text, at: new Date().toISOString() }];\n\
       typing = '';\n\
-      keep();\n\
+      keep((list) => [...list, { id: 'd' + Date.now().toString(36), key: v.key, text, at: new Date().toISOString() }]);\n\
       el.querySelector('[data-draft]')?.focus();\n\
     }\n\
     async function send() {\n\
       if (sending || !drafts.length) return;\n\
       sending = true; status = 'Sending…'; paint();\n\
-      let said;\n\
+      let said, gone = [];\n\
       try {\n\
         const reg = await registry();\n\
         const author = await window.Notes.author(reg);\n\
@@ -198109,14 +198133,14 @@ ${body.outerHTML}\n\
         const all = await window.Notes.append(reg, notes);\n\
         const ids = new Set(notes.map((n) => n.id));\n\
         sent = [...sent, ...all.filter((n) => ids.has(n.id))];\n\
-        drafts = drafts.filter((d) => !out.some((x) => x.id === d.id));\n\
+        gone = out.map((d) => d.id);\n\
         said = 'Sent ' + out.length + ' note' + (out.length === 1 ? '' : 's') + '.';\n\
-        SENT = Promise.resolve(all);\n\
+        window.GH.once(SENT, 'notes', async () => all, { fresh: true });\n\
       } catch (e) {\n\
         said = 'Not sent: ' + (e?.message || String(e));\n\
       }\n\
       sending = false;\n\
-      keep(said);\n\
+      keep((list) => list.filter((d) => !gone.includes(d.id)), said);\n\
     }\n\
     el.addEventListener('input', (e) => {\n\
       if (!e.target.matches('[data-draft]')) return;\n\
@@ -198132,7 +198156,7 @@ ${body.outerHTML}\n\
     });\n\
     el.addEventListener('click', (e) => {\n\
       const d = e.target.closest('[data-drop]');\n\
-      if (d) { drafts = drafts.filter((x) => x.id !== d.getAttribute('data-drop')); keep(); return; }\n\
+      if (d) { keep((list) => list.filter((x) => x.id !== d.getAttribute('data-drop'))); return; }\n\
       if (e.target.closest('[data-add]')) add();\n\
       else if (e.target.closest('[data-send]')) send();\n\
     });\n\
@@ -198144,7 +198168,14 @@ ${body.outerHTML}\n\
       async sent() {\n\
         if (read) return;\n\
         read = true;\n\
-        sent = (await loadSent()).filter((n) => String(n.text).includes('turn ' + m.turn.n + ' of session ' + m.short + ' '));\n\
+        try {\n\
+          sent = (await loadSent()).filter((n) => String(n.text).includes('turn ' + m.turn.n + ' of session ' + m.short + ' '));\n\
+          unread = '';\n\
+        } catch (e) {\n\
+          read = false;\n\
+          unread = 'Notes already sent are not shown: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'Notes already sent are not shown' });\n\
+        }\n\
         paint();\n\
       },\n\
     };\n\
@@ -198207,12 +198238,12 @@ ${body.outerHTML}\n\
       row.innerHTML = icon(0, 'ph-chat-text', 'Discussion', 0)\n\
         + '<span class=\"mx-1 h-5 w-px flex-none bg-base-300\"></span>'\n\
         + m.views.map((x, i) => icon(i + 1, iconOf(x), x.path, notes.drafts(x), stem(x))).join('')\n\
-        + (others ? icon(others, 'ph-files', m.turn.other.length === 1 ? '1 other file' : m.turn.other.length + ' other files', 0, '+' + m.turn.other.length) : '');\n\
+        + (others ? icon(others, 'ph-files', othersWord(m), 0, '+' + m.turn.other.length) : '');\n\
       const f = v();\n\
 \n\
 \n\
       name.innerHTML = f ? '<span class=\"mr-1 w-14 flex-none font-mono text-xs font-normal tabular-nums '\n\
-            + (unpinned(f) ? 'text-warning\">now' : 'text-base-content/60\">' + esc(f.pin || '\\u2026')) + '</span>'\n\
+            + (f.failed || unpinned(f) ? 'text-warning' : 'text-base-content/60') + '\">' + esc(pinOf(f) || '\\u2026') + '</span>'\n\
           + '<span class=\"min-w-0 flex-1 truncate text-sm font-semibold\">' + esc(tail(f.path)) + '</span>'\n\
           + link(ghOf(m, f), 'ph-github-logo', 'On GitHub')\n\
           + (f.url ? link(f.url, 'ph-arrow-square-out', 'Open in a new tab')\n\
@@ -198220,21 +198251,12 @@ ${body.outerHTML}\n\
           + '<a href=\"' + esc(expandTo(j - 1)) + '\" data-turn-expand class=\"btn btn-xs btn-ghost gap-1 font-normal hover:text-primary\" aria-label=\"Open this turn full screen at this file\">'\n\
           + '<i class=\"ph ph-arrows-out\"></i>Full</a>' : '';\n\
     }\n\
- \n\
-    function paintOthers() {\n\
-      pane.innerHTML = '<div class=\"h-full overflow-y-auto px-3.5 py-3\" data-at=\"other-files\"><ul class=\"flex flex-col gap-1\">'\n\
-        + m.turn.other.map((x) => '<li class=\"flex min-w-0 items-center gap-2 text-base\"><i class=\"ph ph-file-code shrink-0 text-base-content/50\"></i>'\n\
-          + '<a class=\"link link-hover min-w-0 truncate\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
-          + esc(window.RepoAddress.github.blob(m.owner + '/' + x.repo, x.branch || 'main', x.path)) + '\">'\n\
-          + '<span class=\"text-base-content/50\">' + esc(x.path.includes('/') ? x.path.slice(0, x.path.lastIndexOf('/') + 1) : '') + '</span>'\n\
-          + esc(x.path.split('/').pop()) + '</a></li>').join('') + '</ul></div>';\n\
-    }\n\
     function show() {\n\
       const f = v(), list = others && j === others;\n\
       talk.classList.toggle('hidden', !!f || list);\n\
       close.classList.toggle('!hidden', !!f || list);\n\
       pane.classList.toggle('hidden', !f && !list);\n\
-      if (list) { foot.classList.add('hidden'); paintRow(); paintOthers(); return; }\n\
+      if (list) { foot.classList.add('hidden'); paintRow(); pane.innerHTML = othersHtml(m); return; }\n\
       foot.classList.toggle('hidden', !f);\n\
       paintRow();\n\
       if (!f) return;\n\
@@ -198248,7 +198270,7 @@ ${body.outerHTML}\n\
       const b = e.target.closest('[data-item]');\n\
       if (!b) return;\n\
       const k = +b.getAttribute('data-item');\n\
-      if (k === j) return;\n\
+      if (k === j && !v()?.failed) return;\n\
       j = k; show(); o.onPick?.(j);\n\
     });\n\
     show();\n\
@@ -198262,7 +198284,9 @@ ${body.outerHTML}\n\
 \n\
  \n\
     const D = o.discussion ? { key: '§discussion', disc: true, name: 'Discussion', path: 'Discussion' } : null;\n\
-    const items = D ? [D, ...m.views] : m.views;\n\
+    const O = m.turn.other.length ? { key: '§others', others: true, name: othersWord(m), path: othersWord(m) } : null;\n\
+    const items = [D, ...m.views, O].filter(Boolean);\n\
+    const plain = (v) => !!(v?.disc || v?.others), iconIn = (v) => (v.disc ? 'ph-chat-text' : v.others ? 'ph-files' : iconOf(v));\n\
     if (!items.length) return null;\n\
     let at = Math.max(0, Math.min(items.length - 1, o.start || 0)), swiper = null, gone = false;\n\
 \n\
@@ -198284,9 +198308,9 @@ ${body.outerHTML}\n\
     el.append(box);\n\
 \n\
     const rows = () => items.map((v, i) => {\n\
-      if (v.disc) {\n\
+      if (plain(v)) {\n\
         return '<div data-view=\"' + esc(v.key) + '\" role=\"option\" tabindex=\"-1\" aria-selected=\"' + (i === at) + '\" class=\"' + ROW + '\">'\n\
-          + '<i class=\"ph ph-chat-text shrink-0 text-base text-base-content/50\"></i><span class=\"min-w-0 flex-1 truncate text-sm\">Discussion</span></div>';\n\
+          + '<i class=\"ph ' + iconIn(v) + ' shrink-0 text-base text-base-content/50\"></i><span class=\"min-w-0 flex-1 truncate text-sm\">' + esc(v.name) + '</span></div>';\n\
       }\n\
       const n = notes.drafts(v);\n\
       const dir = v.path.includes('/') ? v.path.slice(0, v.path.lastIndexOf('/') + 1) : '';\n\
@@ -198294,17 +198318,17 @@ ${body.outerHTML}\n\
         + '<i class=\"ph ' + iconOf(v) + ' shrink-0 text-base text-base-content/50\"></i>'\n\
         + '<span class=\"min-w-0 flex-1 truncate text-sm\"><span class=\"text-base-content/50\">' + esc(dir) + '</span>' + esc(v.name) + '</span>'\n\
         + (n ? '<span class=\"badge badge-info badge-sm shrink-0 gap-1\"><i class=\"ph ph-chat-circle-text\"></i>' + n + '</span>' : '')\n\
-        + (unpinned(v) ? '<span class=\"shrink-0 font-mono text-xs text-warning\">now</span>' : '')\n\
+        + (v.failed || unpinned(v) ? '<span class=\"shrink-0 font-mono text-xs text-warning\">' + pinOf(v) + '</span>' : '')\n\
         + '</div>';\n\
     }).join('');\n\
     const repaint = () => { list.innerHTML = rows(); swiper?.mount(); window.linkedSwiper?.mark(list, 'view', items[at]?.key); };\n\
 \n\
-    const notes = noteBar(m, bar, () => (items[at]?.disc ? null : items[at]), repaint);\n\
+    const notes = noteBar(m, bar, () => (plain(items[at]) ? null : items[at]), repaint);\n\
     function head(i, n, tight) {\n\
       const v = items[i];\n\
       if (!v) return '';\n\
-      if (v.disc) return window.linkedSwiper.head({ title: 'Discussion' }, i, n, 'card', { deck: true, tight });\n\
-      return window.linkedSwiper.head({ code: unpinned(v) ? 'now' : v.pin, title: tail(v.path) }, i, n, 'card', { deck: true, tight })\n\
+      if (plain(v)) return window.linkedSwiper.head({ title: v.name }, i, n, 'card', { deck: true, tight });\n\
+      return window.linkedSwiper.head({ code: pinOf(v), title: tail(v.path) }, i, n, 'card', { deck: true, tight })\n\
         + link(ghOf(m, v), 'ph-github-logo', 'On GitHub') + link(v.url, 'ph-arrow-square-out', 'Open in a new tab');\n\
     }\n\
     function body(v, target) {\n\
@@ -198317,6 +198341,7 @@ ${body.outerHTML}\n\
         o.discussion(s);\n\
         return;\n\
       }\n\
+      if (v.others) { target.innerHTML = othersHtml(m); return; }\n\
       frame(v, target);\n\
     }\n\
     function deck() {\n\
@@ -198324,13 +198349,14 @@ ${body.outerHTML}\n\
       let h = null;\n\
       h = window.swipeDeck.open({\n\
         count: items.length, start: at, innerClass: 'h-full w-full min-w-0',\n\
-        index: (i) => (items[i].disc ? { title: 'Discussion', icon: 'ph-chat-text' }\n\
-          : { title: tail(items[i].path), subtitle: items[i].pin, icon: iconOf(items[i]) }),\n\
+        index: (i) => (plain(items[i]) ? { title: items[i].name, icon: iconIn(items[i]) }\n\
+          : { title: tail(items[i].path), subtitle: pinOf(items[i]), icon: iconOf(items[i]) }),\n\
         icon: 'ph-cards-three', title: items[at].name, subtitle: 'turn ' + m.turn.n + ' · ' + m.short,\n\
         onSlide: (i) => { h?.setTitle?.(items[i].name); at = i; swiper?.show(items[i].key); notes.paint(); o.onPick?.(i); },\n\
         render: (i, slide) => body(items[i], slide),\n\
       });\n\
     }\n\
+    const read = (v) => resolve(m, v).then(() => { if (!gone) repaint(); });\n\
     list.innerHTML = rows();\n\
     swiper = window.linkedSwiper.attach({\n\
       root, list, card: cardEl, key: 'view', noun: 'card', listMax: 'max-h-[22vh]',\n\
@@ -198339,12 +198365,12 @@ ${body.outerHTML}\n\
       head: ({ i, n, tight }) => head(i, n, tight),\n\
       body: (id, target) => body(items.find((v) => v.key === id), target),\n\
       innerClass: 'h-full w-full', slidePad: 'p-0',\n\
-      onPick: (id) => { const i = items.findIndex((v) => v.key === id); if (i >= 0 && i !== at) { at = i; notes.paint(); o.onPick?.(i); } },\n\
+      onPick: (id) => { const i = items.findIndex((v) => v.key === id); if (i >= 0 && i !== at) { at = i; notes.paint(); o.onPick?.(i); if (items[i].failed) read(items[i]); } },\n\
       deck,\n\
     });\n\
     notes.paint();\n\
 \n\
-    Promise.all(m.views.map((v) => resolve(m, v).then(() => { if (!gone) repaint(); }))).then(() => { if (!gone) notes.sent(); });\n\
+    Promise.all(m.views.map(read)).then(() => { if (!gone) notes.sent(); });\n\
 \n\
     return { count: items.length, turn: m.turn, destroy() { gone = true; swiper?.destroy?.(); el.replaceChildren(); } };\n\
   }\n\
