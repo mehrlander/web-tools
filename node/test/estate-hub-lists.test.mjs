@@ -10,39 +10,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry', HUB = 'me/tools';
 
-let FILES = {};    // repo -> { path -> file text }
-let SAVES = [];    // every save: { repo, path, value, message }
-
-const notFound = () => Object.assign(new Error('404'), { status: 404 });
-
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    const files = FILES[this.repo] || {};
-    if (name in files) return { text: files[name] };
-    throw notFound();
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    if (path === 'contents/lists')
-      return Object.keys(FILES[this.repo] || {}).filter(f => f.startsWith('lists/')).map(f => ({ type: 'file', name: f.slice(6), path: f }));
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ repo: this.repo, path, value, message });
-    (FILES[this.repo] ||= {})[path] = JSON.stringify(value, null, 2);
-    return {};
-  }
-  async del() { throw new Error('no delete expected'); }
-}
+const gh = fakeGH();
+const written = () => gh.writes.map(w => [w.repo, w.path]);
+const reg = () => new gh.GH({ repo: REGISTRY });
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -50,7 +24,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: HUB,
@@ -72,20 +46,14 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
-const json = (v) => JSON.stringify(v);
+
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function seed() {
-  SAVES = [];
-  FILES = {
-    [REGISTRY]: {
-      'lists/aphorisms.json': json({ title: 'Aphorisms', icon: 'quotes', items: [{ id: 'l1', text: 'Testing beats guessing.' }] }),
-    },
-    [HUB]: {
-      'lists/house-policies.json': json({ title: 'House policies', icon: 'scales', edit: 'propose', show_id: true, id_prefix: 'h:', note: 'lead',
-        items: [{ id: 'qualify', text: 'Qualified writing', group: 'Writing', note: 'Write clearly.' }] }),
-    },
-  };
+  gh.writes.length = 0;
+  gh.files[`${REGISTRY}:lists/aphorisms.json`] = { title: 'Aphorisms', icon: 'quotes', items: [{ id: 'l1', text: 'Testing beats guessing.' }] };
+  gh.files[`${HUB}:lists/house-policies.json`] = { title: 'House policies', icon: 'scales', edit: 'propose', show_id: true, id_prefix: 'h:', note: 'lead',
+    items: [{ id: 'qualify', text: 'Qualified writing', group: 'Writing', note: 'Write clearly.' }] };
 }
 
 test('mounts with no startup warnings or errors', () => {
@@ -94,7 +62,7 @@ test('mounts with no startup warnings or errors', () => {
 
 test('the hub\'s lists load beside the registry\'s, each tagged with its repo, in title order', async () => {
   seed();
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  await data.loadCreatedLists(reg());
   assert.deepEqual(plain(data.createdLists.map(l => [l.path, l.repo])),
     [['lists/aphorisms.json', REGISTRY], ['lists/house-policies.json', HUB]]);
   assert.equal(data.createdErr, '');
@@ -102,7 +70,7 @@ test('the hub\'s lists load beside the registry\'s, each tagged with its repo, i
 
 test('a proposed list says so, and an edit to it is written to the hub', async () => {
   seed();
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  await data.loadCreatedLists(reg());
   data.goList('house-policies');
   const list = data.createdList;
   assert.equal(data.listProposed(list), true);
@@ -114,15 +82,15 @@ test('a proposed list says so, and an edit to it is written to the hub', async (
   data.startEdit(list, it);
   data.editDraft = 'Qualified writing (rule)';
   await data.commitEdit(it);
-  assert.deepEqual(plain(SAVES.map(s => [s.repo, s.path])), [[HUB, 'lists/house-policies.json']]);
-  const file = JSON.parse(FILES[HUB]['lists/house-policies.json']);
+  assert.deepEqual(written(), [[HUB, 'lists/house-policies.json']]);
+  const file = gh.writes[0].value;
   assert.equal(file.edit, 'propose', 'the header survives the write');
   assert.equal(file.items[0].group, 'Writing', 'an item key the pane does not know survives');
 });
 
 test('a note about a hub list\'s item names the hub, and finds its way back to the tab', async () => {
   seed();
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  await data.loadCreatedLists(reg());
   const list = data.createdLists.find(l => l.repo === HUB);
   const about = data.itemAbout(list.path, list.items[0], data.listRepo(list));
   assert.match(about, /^me\/tools:/);
@@ -131,18 +99,18 @@ test('a note about a hub list\'s item names the hub, and finds its way back to t
 
 test('renaming a proposed list keeps its file where the builders read it', async () => {
   seed();
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  await data.loadCreatedLists(reg());
   data.goList('house-policies');
   data.toggleCreatedSettings();
   data.createdSetTitle = 'Policies';
   await data.saveCreatedSettings();
-  assert.deepEqual(plain(SAVES.map(s => [s.repo, s.path])), [[HUB, 'lists/house-policies.json']]);
-  assert.equal(JSON.parse(FILES[HUB]['lists/house-policies.json']).title, 'Policies');
+  assert.deepEqual(written(), [[HUB, 'lists/house-policies.json']]);
+  assert.equal(gh.writes[0].value.title, 'Policies');
 });
 
 test('a list whose header sets show_id labels each item with its prefixed id, and others show none', async () => {
   seed();
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  await data.loadCreatedLists(reg());
   const [aph, hp] = data.createdLists;
   assert.equal(data.createdIdLabel(hp, hp.items[0]), 'h:qualify');
   assert.equal(data.createdIdLabel(aph, aph.items[0]), '');
@@ -151,34 +119,29 @@ test('a list whose header sets show_id labels each item with its prefixed id, an
 // Each repository's folder is its own read. The reader would see the hub's lists,
 // or their own, gone from the tabs with nothing said.
 test('a folder that cannot be read is named, and the other repository\'s lists stay', async () => {
-  const req = FakeGH.prototype.req;
-  const refuse = (repo) => {
-    FakeGH.prototype.req = async function (...a) {
-      if (this.repo === repo) throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
-      return req.apply(this, a);
-    };
-  };
+  const refuse = (repo) => { gh.answers['contents/lists'] = (r) => r.repo === repo ? 403 : undefined; };
   try {
     seed(); refuse(HUB);
-    await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+    await data.loadCreatedLists(reg());
     assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/aphorisms.json']);
     assert.deepEqual([data.createdErr, data.createdErrTip], ['Could not be read: lists in tools', 'lists in tools: GitHub refused the read (403)']);
     refuse(REGISTRY);
-    await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+    await data.loadCreatedLists(reg());
     assert.deepEqual(plain(data.createdLists.map(l => l.path)), ['lists/house-policies.json']);
     assert.equal(data.createdErr, 'Could not be read: lists in registry');
-  } finally { FakeGH.prototype.req = req; }
-  await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
+  } finally { delete gh.answers['contents/lists']; }
+  await data.loadCreatedLists(reg());
   assert.equal(data.createdErr, '');
 });
 
 test('To-do, Jot, Snag and Pin say a dropped connection, and stay quiet for a list not begun', async () => {
   const lists = [['loadTodos', 'todoErr'], ['loadJots', 'jotErr'], ['loadSnags', 'snagErr'], ['loadPins', 'pinErr']];
-  const reg = (status) => Object.assign(new FakeGH({ repo: REGISTRY }), { get: async () => { throw Object.assign(new Error('Failed to fetch'), { status }); } });
   for (const [load, err] of lists) {
-    await data[load](reg(0));
-    assert.match(data[err], /Load failed: Failed to fetch/, load);
-    await data[load](reg(404));
+    gh.answers['contents/lists/*'] = 0;
+    await data[load](reg());
+    assert.match(data[err], /^Load failed: .*Failed to fetch/, load);
+    delete gh.answers['contents/lists/*'];
+    await data[load](reg());
     assert.equal(data[err], '', load);
   }
 });

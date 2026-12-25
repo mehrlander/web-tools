@@ -52,7 +52,7 @@ test('By page says when the walkthroughs did not read, and keeps its rows', asyn
 });
 
 test('signed out, the app\'s stand-in token is not taken for one', async () => {
-  const { data, gh, app } = await onPage({ window: { TOKEN: 'a stand-in', __app: { hasToken: () => false } } });
+  const { data, gh, app } = await onPage({ window: { TOKEN: '🎟️GitHubToken' } });
   await until(() => data.error && data.pagesError);
   assert.match(data.error, /^Sign in with a GitHub token/);
   assert.match(data.pagesError, /^Sign in with a GitHub token/);

@@ -980,7 +980,7 @@
           const n = planned.blocks.length;
           const more = planned.blocks.filter((b) => b.variants.filter(here).length > 1).length;
           if (!n) { toast('info', 'No ' + (PROPOSED_KIND ? PROPOSED_KIND + ' ' : '') + 'proposals queued for ' + this.fileName, 'alert-info', 4000); return base; }
-          toast('check', `${n} proposal${n === 1 ? '' : 's'} staged as change cards`
+          toast('check', `${window.plural(n, 'proposal')} staged as change cards`
             + (more ? `; ${more} block${more === 1 ? ' has' : 's have'} more than one, and the first is shown` : ''), 'alert-success', 4500);
           return V.compose(base, planned);
         } catch (e) {
@@ -1039,7 +1039,7 @@
         if (!held.base || held.base === res.sha) return list;
         const found = R.refind(list, res.text);
         const lost = found.filter((n) => n.o == null).length - list.filter((n) => n.o == null).length;
-        if (lost > 0) Alpine.store('toast')('warning', `${lost} note${lost === 1 ? '' : 's'} could not be placed: the text ${lost === 1 ? 'it was' : 'they were'} on changed on GitHub. Kept in the record.`, 'alert-warning', 6000);
+        if (lost > 0) Alpine.store('toast')('warning', `${window.plural(lost, 'note')} could not be placed: the text ${lost === 1 ? 'it was' : 'they were'} on changed on GitHub. Kept in the record.`, 'alert-warning', 6000);
         return found;
       },
       async setView(v) {
@@ -1070,7 +1070,7 @@
         this.d.text = r.text;
         this.d.caretAt(0);
         this.$nextTick(() => { this.paint(); if (this.$refs.view) this.$refs.view.scrollTop = 0; });
-        Alpine.store('toast')('check', `Joined ${r.joined} line break${r.joined === 1 ? '' : 's'}. Undo reverses it.`, 'alert-success', 3500);
+        Alpine.store('toast')('check', `Joined ${window.plural(r.joined, 'line break')}. Undo reverses it.`, 'alert-success', 3500);
       },
       async saveFile() {
         if (!FILE || !this.dirty) return;
@@ -3560,7 +3560,7 @@
         // notes are not commit text. They stay on the page and leave in the
         // record (see `record`).
         const lines = applied.map((c) => '- ' + first(c.sp.N.s || ('removed: ' + c.sp.O.s)));
-        const message = `Apply ${applied.length} change${applied.length === 1 ? '' : 's'} to ${this.fileName} via dictate\n\n` + lines.join('\n');
+        const message = `Apply ${window.plural(applied.length, 'change')} to ${this.fileName} via dictate\n\n` + lines.join('\n');
         this.applying = true;
         try {
           const gh2 = new window.GH({ token: this.token, repo: FILE.repo, ref: FILE.ref || '' });
@@ -4413,7 +4413,7 @@
         if (!FILE) return this.words + ' words';
         if (this.sendWhat === 'record') {
           const r = this.record;
-          return r ? r.changes.length + (r.changes.length === 1 ? ' change · ' : ' changes · ') + r.notes.length + (r.notes.length === 1 ? ' note' : ' notes') : '';
+          return r ? window.plural(r.changes.length, 'change') + ' · ' + window.plural(r.notes.length, 'note') : '';
         }
         return this.sendWhat === 'patch' ? this.patchText.split('\n').length + ' patch lines' : this.words + ' words';
       },
@@ -4641,7 +4641,7 @@
                   class="flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-base-200"
                   data-title-tip="Delete the notes whose text is no longer in the file">
             <i class="ph ph-note text-lg opacity-60"></i>
-            <span x-text="'Discard ' + unplacedCount + ' unplaced note' + (unplacedCount === 1 ? '' : 's')"></span>
+            <span x-text="'Discard ' + window.plural(unplacedCount, 'unplaced note')"></span>
           </button>
           <button x-show="file" @click="unwrapLines()" :disabled="!!(fileLoading || blank)"
                   class="flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-base-200 disabled:opacity-40"
@@ -4922,13 +4922,13 @@
       <div x-show="file && rendered && showMarks && changesCount && !edit && !before" x-cloak data-jump
            class="absolute bottom-2 left-2 z-20 join rounded-full shadow-sm border border-base-300 bg-base-100/95">
         <button @click="jumpCard(-1)" class="join-item btn btn-xs btn-ghost rounded-l-full px-1.5" data-title-tip="Previous change"><i class="ph ph-caret-up"></i></button>
-        <span class="px-1 text-xs tabular-nums self-center" x-text="changesCount + (changesCount === 1 ? ' change' : ' changes')"></span>
+        <span class="px-1 text-xs tabular-nums self-center" x-text="window.plural(changesCount, 'change')"></span>
         <button @click="jumpCard(1)" class="join-item btn btn-xs btn-ghost px-1.5" :class="confirmedCount ? '' : 'rounded-r-full'" data-title-tip="Next change"><i class="ph ph-caret-down"></i></button>
         <!-- Apply, the second step: shown once a card is confirmed, naming
              how many and the branch they will be committed to. -->
         <button x-show="confirmedCount" x-cloak @click="applyConfirmed()" :disabled="applying" data-apply
                 class="join-item btn btn-xs btn-success rounded-r-full gap-1 px-2"
-                :data-title-tip="'Commit the ' + confirmedCount + ' confirmed change' + (confirmedCount === 1 ? '' : 's') + ' to ' + (fileRef || 'its branch') + ' on GitHub as one commit.'">
+                :data-title-tip="'Commit the ' + window.plural(confirmedCount, 'confirmed change') + ' to ' + (fileRef || 'its branch') + ' on GitHub as one commit.'">
           <i class="ph ph-check-circle"></i>
           <span x-text="'Apply ' + confirmedCount + (fileRef ? ' to ' + fileRef : '')"></span>
         </button>

@@ -166,15 +166,14 @@ test('the size: main\'s words on the list\'s scale, a call\'s words out and in a
   // c1: 2000 words on main; the widest row is 2000 plus a call's additions.
   assert.ok(big.w > 95 && big.w <= 100, 'the widest row fills the bar');
   assert.ok(Math.abs(small.w - 100 * 501 / data.barMax) < 0.2, 'a smaller document on the same scale');
-  assert.equal(big.text, '2.0k');
+  assert.equal(big.text, '2k');
   assert.equal(small.text, '500');
   assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
   assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
   assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
-  assert.equal(window.DocsHeld.compact(15400), '15k');
   const fig = rowEl('c1').querySelector('[data-docs-size]');
-  assert.equal(fig.textContent.trim(), '2.0k', 'the row shows the size as a figure');
+  assert.equal(fig.textContent.trim(), '2k', 'the row shows the size as a figure');
   assert.equal(fig.getAttribute('data-title-tip'), big.tip, 'the full count and the call\'s words are in its tip');
 });
 

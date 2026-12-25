@@ -18,7 +18,7 @@ writeFileSync(file, JSON.stringify({ title: 'Board', capabilities: ['done'], ite
   item('b2', { until: '2026-12-16', repo: 'mehrlander/web-tools', link: 'https://example.org/x' }),
   item('b3', { done: true, done_at: '2026-12-15T00:00:00Z' }),
   item('b4', { until: '2026-12-15' }),
-  { id: 'b5', title: 'A titled post', body: 'Line one\nLine two', images: ['lists/board/b5/1-a.png'], pinned: true, author: { persona: 'sessions', short: '0a1b2c3d' }, created_at: '2026-12-12T00:00:00Z' },
+  { id: 'b5', title: 'A titled post', body: 'Line one\nLine two', images: ['lists/board/b5/1-a.png'], pinned: true, author: { persona: 'sessions', short: '0a1b2c3d' }, created_at: '2026-12-10T00:00:00Z' },
 ] }));
 const show = (...extra) => execFileSync('python3', [CLI, 'show', '--file', file, ...extra], {
   env: { ...process.env, WEB_TOOLS_BOARD_TODAY: '2026-12-16' }, encoding: 'utf8',
@@ -26,7 +26,7 @@ const show = (...extra) => execFileSync('python3', [CLI, 'show', '--file', file,
 
 test('show lists live posts only, pinned first, with until, repo, author, date, link, body and images', () => {
   assert.deepEqual(show(), [
-    '- [b5] 📌 A titled post (by sessions, 2026-12-12)',
+    '- [b5] 📌 A titled post (by sessions, 2026-12-10)',
     '    Line one',
     '    Line two',
     '    [image] lists/board/b5/1-a.png',

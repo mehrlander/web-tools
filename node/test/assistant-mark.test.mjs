@@ -13,7 +13,7 @@ const load = () => runLib(makeWindow().window, CLAUDE_KIT, ASSISTANT_KIT);
 const loadEstate = () => {
   const window = load(), made = {};
   window.Alpine = { data: (name, make) => { made[name] = make; } };
-  runLib(window, 'lib/alpineComponents/estate.js');
+  runLib(window, 'lib/kits/repo-mark.js', 'lib/alpineComponents/estate.js');
   window.document.dispatchEvent(new window.Event('alpine:init'));
   return made.estate();
 };

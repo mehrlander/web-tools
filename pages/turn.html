@@ -144,7 +144,7 @@
       </button>
       <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
         <span class="shrink-0" x-text="turn.closing?.glyph"></span>
-        <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] [&_a]:link" x-html="closingHtml"></span>
+        <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" x-html="closingHtml"></span>
       </div>
     </header>
 
@@ -265,15 +265,11 @@
         // A wake's prompt is the harness's envelope; its first line names it.
         return String(this.turn?.ask || '').replace(/^\s*<[^>]+>\s*/, '').trim() || '(no prompt captured)';
       },
-      get closingHtml() {
-        const s = window.esc(String(this.turn?.closing?.text || ''));
-        return s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      },
+      get closingHtml() { return window.markdownHtml.line(this.turn?.closing?.text, { a: 'link' }); },
       get sessionUrl() {
         // This turn's card on the session page, at the file in view here.
-        return SITE + 'pages/session.html#id=' + this.short
-          + (this.turn ? '&turn=' + this.turn.n + (this.card >= 0 ? '&file=' + (this.card + 1) : '') : '');
+        return window.RepoAddress.session(this.short,
+          this.turn ? '&turn=' + this.turn.n + (this.card >= 0 ? '&file=' + (this.card + 1) : '') : '');
       },
       // The row of ways out: the session, the reply conventions, the program.
       get quick() {
@@ -285,7 +281,6 @@
       },
       turnUrl(n) { return '#id=' + this.short + '&turn=' + n; },
       get otherCount() { return (this.turn?.other || []).length; },
-      plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); },
       // The discussion, the files, their cards and the note bar are the
       // shared view's. The discussion is drawn as the Turns tab's card draws
       // it: lumped, with compactions and messages between sessions as rows
@@ -336,7 +331,7 @@
           window.sessionRender.open(rec, {
             start: this.turn.n - 1, marks, actions: files,
             onSlide: (i) => { this.turnAt = i + 1; this.stampTurn(i + 1); },
-            onClose: () => location.replace(SITE + 'pages/session.html#id=' + this.short + '&turn=' + (this.turnAt || this.turn.n)),
+            onClose: () => location.replace(window.RepoAddress.session(this.short, '&turn=' + (this.turnAt || this.turn.n))),
           }).then((h) => { deck = h; }).catch(() => {});
           return true;
         } catch { return false; }

@@ -334,7 +334,7 @@ function dirByPath(path) {
 }
 
 // A node's figure in the measure the tiles are sized by.
-const weightText = n => S.weightMode === 'files' ? nodeWeight(n).toLocaleString() + (nodeWeight(n) === 1 ? ' file' : ' files') : fmtBytes(n.size);
+const weightText = n => S.weightMode === 'files' ? window.plural(nodeWeight(n), 'file') : fmtBytes(n.size);
 
 // The folders holding the most files of their own: the list that answers
 // "largest" when a tile's area is a file count, since every file counts one.
@@ -708,7 +708,7 @@ function renderMatchChip() {
   const chip = $('matchChip');
   if (S.search || S.catFilter) {
     chip.classList.remove('hidden');
-    chip.textContent = `${S.matchCount.toLocaleString()} match${S.matchCount === 1 ? '' : 'es'}`;
+    chip.textContent = window.plural(S.matchCount, 'match', 'matches');
     if (S.root && !S.matchCount) {
       overlay(`<i class="ph ph-binoculars text-2xl"></i><div>No matches in this view — Esc clears the filter.</div>`);
     } else overlay('');
@@ -801,14 +801,7 @@ $('exportBtn').onclick = () => {
     : (S.source === 'constellation' ? (S.constellation?.owner || 'constellation') : (S.localLabel || 'local'));
   const name = `${base}-${(S.viewRoot?.path || 'root').replace(/\//g, '-')}.png`;
   // toBlob + object URL: no base64 copy of the canvas held in an attribute
-  MAP.toBlob(b => {
-    if (!b) return;
-    const a = document.createElement('a');
-    a.download = name;
-    a.href = URL.createObjectURL(b);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  }, 'image/png');
+  MAP.toBlob(b => { if (b) window.saveFile(b, name); }, 'image/png');
 };
 document.addEventListener('keydown', ev => {
   if (ev.target.tagName === 'INPUT') {

@@ -90,10 +90,10 @@ codex-errand,lenovo,self-filed,"Ask Codex on the Lenovo, in its clone of web-too
   function shape(text) {
     let v;
     try { v = JSON.parse(text); } catch { return 'not valid JSON'; }
-    if (Array.isArray(v)) return 'array · ' + v.length + (v.length === 1 ? ' item' : ' items');
+    if (Array.isArray(v)) return 'array · ' + window.plural(v.length, 'item');
     if (v && typeof v === 'object') {
       const k = Object.keys(v);
-      return 'object · ' + k.length + (k.length === 1 ? ' key' : ' keys');
+      return 'object · ' + window.plural(k.length, 'key');
     }
     return typeof v;
   }

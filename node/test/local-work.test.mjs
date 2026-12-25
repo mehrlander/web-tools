@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { repoRoot } from '../repo-root.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, withMarkdown } from './bootstrap.mjs';
 
-const window = {};
+const window = withMarkdown({});
 new Function('window', readFileSync(repoRoot + '/lib/kits/local-work.js', 'utf8'))(window);
 const W = window.LocalWork;
 test('stale and missing observations never claim live state', () => {

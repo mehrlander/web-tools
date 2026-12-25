@@ -49,7 +49,7 @@ test('the Finds page draws the newest finds with their hits', async () => {
   try {
     const { reads } = github(window, files({ finds: { items: ITEMS } }));
     d._savedToken = () => 'token';
-    d._age = () => '5m';
+    window.GH.agoShort = () => '5m';
     d.openFloor('finds');
     await until(() => host.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
     assert.deepEqual(reads, ['lists/finds.json'], 'read on opening: ' + tab(host).floorFindsError);
@@ -126,7 +126,7 @@ const read = async (d, items, seats = {}) => {
   d._savedToken = () => 'token';
   holds(items);
   d._findSeats = async () => seats;
-  d._age = () => '5m';
+  window.GH.agoShort = () => '5m';
   d.openFloor('finds');
   await until(() => window.document.querySelector('[data-fab-find]') && !d.floorLoading, 'the rows');
 };
@@ -274,7 +274,7 @@ test('a find an address names is listed, rung and its panel-tip pinned, though o
   try {
     github(window, files({ finds: { items: ITEMS } }));
     d._savedToken = () => 'token';
-    d._age = () => '5m';
+    window.GH.agoShort = () => '5m';
     d.FLOOR_FINDS = 1;
     const pinned = [];
     d.findTipToggle = (f) => { pinned.push(f.id); };

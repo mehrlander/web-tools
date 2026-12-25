@@ -17,7 +17,7 @@ import path from 'node:path';
 import { repoRoot, runLib, withReads } from './bootstrap.mjs';
 import { py } from './python.mjs';
 
-const win = runLib(withReads({ GH: { FRESH: { cache: 'no-store' } } }), 'lib/kits/last-write.js', 'lib/kits/lists.js');
+const win = runLib(withReads({ GH: { FRESH: { cache: 'no-store' } } }), 'lib/kits/repo-address.js', 'lib/kits/last-write.js', 'lib/kits/lists.js');
 const L = win.Lists;
 
 const notFound = () => Object.assign(new Error('404'), { status: 404 });

@@ -157,7 +157,7 @@
           this.currentStore = storeName;
           const records = await persistence.idb.readAll(dbName, storeName);
           const props = [...new Set(records.flatMap(r => r && typeof r === 'object' ? Object.keys(r) : []))];
-          this.currentInfo = `${records.length} record${records.length === 1 ? '' : 's'}` +
+          this.currentInfo = window.plural(records.length, 'record') +
                              (props.length ? ` • ${props.join(', ')}` : '');
           this.dirty = false;
           this.latestContent = null;

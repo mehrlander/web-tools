@@ -546,6 +546,7 @@ test('a real tap on the trigger opens the tree and leaves it open', async () => 
   // root, and the trigger IS outside it, so the panel opened and shut inside
   // one tap and the control read as dead. Calling toggle() directly never saw
   // it, which is why this dispatches an actual click and lets it bubble.
+  window.GH = fakeGH({ answers: { 'git/trees/': { tree: [] } } }).GH;
   const d = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/a.html"');
   d.open = true;            // the body, the trigger in it, is built on first open
   await tick(3);

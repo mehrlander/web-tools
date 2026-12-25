@@ -3,13 +3,14 @@
 //
 // The estate already fetches the whole account list (one /user/repos call) to
 // fill card metadata and then discards every repo that did not opt in. These
-// rows show the remainder, split three ways so the decision has somewhere to
-// land: undecided (Unfiled), `conventions: 'optout'` in the repo's own config
-// (Set aside), and `archived` on GitHub (Retired). The two settled groups fold.
+// rows show the remainder, split four ways so the decision has somewhere to
+// land: undecided (Unfiled), a member's satellite, `conventions: 'optout'` in
+// the repo's own config (Set aside), and `archived` on GitHub (Retired). The
+// settled groups fold.
 //
 // What this suite holds:
 //   • membership subtraction (a card is never also a row)
-//   • the three-state split, and that archived outranks a config read
+//   • the split, and that archived outranks a config read
 //   • the optimistic move after a write, and that it retires itself once the
 //     config cache agrees — the bug it prevents is a just-filed row bouncing
 //     back to Unfiled for one pass, which reads as a failed write
@@ -22,47 +23,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
-
-let CONFIGS = { repos: {} };
-const asCache = (map) => ({
-  repos: Object.fromEntries(Object.entries(map).map(([name, config]) => [name, { config }])),
-});
+import { fakeGH } from './fake-gh.mjs';
 
 // The account as /user/repos answers it: every repo, member or not, with the
 // `archived` flag that arrives free in the same payload.
 let ACCOUNT = [];
-// Every .web-tools.json write this suite provokes: [repo, config, message].
-let WRITES = [];
-let SAVE_ERROR = null;
-// A read of a repo's .web-tools.json that fails for a reason other than 404,
-// and the opts each save was given.
-let READ_ERROR = null;
-let SAVE_OPTS = [];
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago(iso) { return String(iso).slice(0, 10); }        // stable, order-preserving
-  async repos() { if (ACCOUNT instanceof Error) throw ACCOUNT; return ACCOUNT; }
-  async get(name) {
-    if (name === 'state/configs.json') return { text: JSON.stringify(CONFIGS) };
-    if (name === '.web-tools.json') {
-      if (READ_ERROR) throw READ_ERROR;
-      const cfg = CONFIGS.repos[this.repo]?.config;
-      if (cfg) return { text: JSON.stringify(cfg), sha: 'sha-' + this.repo };
-    }
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async save(name, obj, message, opts) {
-    if (SAVE_ERROR) throw SAVE_ERROR;
-    WRITES.push([this.repo, obj, message]);
-    SAVE_OPTS.push(opts);
-  }
-  async ls() { throw new Error('404'); }
-  async req(path) {
-    if (path.startsWith('/repos/')) return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    throw new Error('unexpected ' + path);
-  }
-}
+const gh = fakeGH({ answers: {
+  '/user/repos': () => ACCOUNT,
+  '': { default_branch: 'main', description: '', private: true, pushed_at: '' },
+} });
+const MANIFEST = '.web-tools.json';
+// Every .web-tools.json write: [repo, config].
+const written = () => gh.writes.map(w => { assert.equal(w.path, MANIFEST); return [w.repo, w.value]; });
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -70,7 +42,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.scrollTo = () => {};        // jsdom has none; adoptUnfiled guards, this keeps the log clean
 window.__app = {
   REGISTRY_REPO: 'me/registry',
@@ -116,11 +88,20 @@ const CONFIG_MAP = {
   'me/retired': null,
 };
 
-const loadWith = async (map = CONFIG_MAP, account = ACCOUNT_FIXTURE) => {
-  CONFIGS = asCache(map);
+// The estate read again: each repository's own config, and the cached copy of them all.
+const reload = async (map = CONFIG_MAP, account = ACCOUNT_FIXTURE) => {
+  for (const k of Object.keys(gh.files)) delete gh.files[k];
+  gh.files['state/configs.json'] = { repos: Object.fromEntries(Object.entries(map).map(([name, config]) => [name, { config }])) };
+  for (const [name, config] of Object.entries(map)) if (config) gh.files[`${name}:${MANIFEST}`] = config;
   ACCOUNT = account;
   await data.load();
-  await repos.loadUnfiled(Object.fromEntries(Object.entries(map).map(([n, c]) => [n, c])));
+  await repos.loadUnfiled({ ...map });
+};
+// The same with no row moved by an earlier case, and nothing written yet.
+const loadWith = async (...a) => {
+  for (const k of Object.keys(repos.unfiledMoved)) delete repos.unfiledMoved[k];
+  gh.writes.length = 0;
+  await reload(...a);
 };
 // [ [key, [repo, …]], … ] over the rendered groups.
 const groups = () => plain_([...Map.groupBy(repos.unfiledList, (r) => repos.unfiledState(r))].map(([key, rows]) => [key, rows.map((r) => r.repo)]));
@@ -131,18 +112,17 @@ test('mounts with no startup warnings or errors', () => {
 
 test('adding directly with no optional note writes the repository config', async () => {
   await loadWith();
-  WRITES = [];
   repos.openAdd('new group');
   repos.addName = 'me/new';
   await repos.addRepo();
-  assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
+  assert.deepEqual(written(),
     [['me/new', { estate: true, group: 'new group' }]]);
   assert.equal(repos.addOpen, false);
-  assert.ok(!('addNote' in repos), 'adding a repository preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
+  assert.ok(!('addNote' in repos), 'the form leaves the name addNote to the Lists view, which has an action by it');
 });
 
 test('the optional note input writes a trimmed note without replacing the Lists action', async () => {
-  WRITES = [];
+  gh.writes.length = 0;
   repos.openAdd();
   repos.addName = 'me/with-note';
   const input = window.document.querySelector('input[placeholder="note (optional)"]');
@@ -150,32 +130,32 @@ test('the optional note input writes a trimmed note without replacing the Lists 
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
   await tick();
   await repos.addRepo();
-  assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
+  assert.deepEqual(written(),
     [['me/with-note', { estate: true, note: 'Why this repository belongs.' }]]);
   await tick();
   assert.equal(input.value, '', 'a successful add clears the optional note');
-  assert.ok(!('addNote' in repos), 'typing and clearing the repository note preserves the Lists action: the action lives in lists-view.js, and the form wrote no field over the name');
+  assert.ok(!('addNote' in repos), 'typing in the note field makes no addNote either');
 });
 
 test('a failed repository add keeps the form and optional note available for retry', async () => {
-  WRITES = [];
+  gh.writes.length = 0;
   repos.openAdd();
   repos.addName = 'me/retry';
   const input = window.document.querySelector('input[placeholder="note (optional)"]');
   input.value = 'Keep this draft';
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
   await tick();
-  SAVE_ERROR = new Error('write refused');
+  gh.answers['PUT **'] = 403;
   try {
     await repos.addRepo();
     await tick();
-    assert.deepEqual(WRITES, []);
+    assert.deepEqual(gh.writes, []);
     assert.equal(repos.addOpen, true);
     assert.equal(repos.addName, 'me/retry');
     assert.equal(input.value, 'Keep this draft');
     assert.equal(repos.adding, false);
   } finally {
-    SAVE_ERROR = null;
+    delete gh.answers['PUT **'];
     input.value = '';
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
     repos.addOpen = false;
@@ -215,15 +195,11 @@ test('archived outranks the config read: a repo can be both, and reads as Retire
 
 test('set aside writes conventions:optout to the REPO, and moves the row at once', async () => {
   await loadWith();
-  WRITES = [];
   const row = repos.unfiledRepos.find(r => r.repo === 'me/older');
   await repos.setAside(row);
 
-  assert.equal(WRITES.length, 1, 'one write');
-  const [repo, cfg, message] = WRITES[0];
-  assert.equal(repo, 'me/older', 'to the repo itself, not the registry');
-  assert.equal(cfg.conventions, 'optout');
-  assert.match(message, /optout/);
+  assert.deepEqual(written(), [['me/older', { conventions: 'optout' }]], 'one write, to the repo itself, not the registry');
+  assert.match(gh.writes[0].message, /optout/);
 
   // Optimism: the row's standing changes before the config cache has heard
   // about it, and the row stays in the one list.
@@ -234,13 +210,8 @@ test('set aside writes conventions:optout to the REPO, and moves the row at once
 
 test('set aside merges into an existing config rather than replacing it', async () => {
   await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me', icon: 'ph-star' } });
-  WRITES = [];
   await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
-  const [, cfg] = WRITES[0];
-  // plain_ first: the component realm is jsdom's, so a JSON.parse there yields an
-  // object whose prototype is not the Node realm's and deepEqual reports "same
-  // structure but not reference-equal" on a correct merge.
-  assert.deepEqual(plain_(cfg), { note: 'keep me', icon: 'ph-star', conventions: 'optout' });
+  assert.deepEqual(gh.writes[0].value, { note: 'keep me', icon: 'ph-star', conventions: 'optout' });
 });
 
 test('a failed config read stops set aside before any write, and says so', async () => {
@@ -249,29 +220,25 @@ test('a failed config read stops set aside before any write, and says so', async
   // sha, so the stub would land.
   await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me', icon: 'ph-star' } });
   const row = repos.unfiledRepos.find(r => r.repo === 'me/older');
-  delete repos.unfiledMoved['me/older'];   // an earlier test's move is shared state
-  WRITES = []; TOASTS.length = 0;
-  READ_ERROR = Object.assign(new Error('GitHub Error 502'), { status: 502 });
-  try { await repos.setAside(row); } finally { READ_ERROR = null; }
-  assert.deepEqual(WRITES, [], 'nothing was written');
+  TOASTS.length = 0;
+  gh.files['me/older:' + MANIFEST] = 502;
+  await repos.setAside(row);
+  assert.deepEqual(gh.writes, [], 'nothing was written');
   assert.notEqual(repos.unfiledState(row), 'aside', 'the row did not move');
   assert.ok(TOASTS.some(t => /could not read \.web-tools\.json/.test(t.msg)), 'the failure is shown');
 });
 
 test('set aside saves strictly under the sha it read, and a missing config is created', async () => {
   await loadWith({ ...CONFIG_MAP, 'me/older': { note: 'keep me' } });
-  WRITES = []; SAVE_OPTS = [];
+  // Another commit lands between the read and the save.
+  let asked = 0;
+  gh.files['me/older:' + MANIFEST] = () => asked++ ? { note: 'newer' } : { note: 'keep me' };
   await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/older'));
-  assert.equal(SAVE_OPTS[0]?.sha, 'sha-me/older');
-  assert.equal(SAVE_OPTS[0]?.strict, true, 'a newer commit fails the save instead of being replaced');
-  delete repos.unfiledMoved['me/older'];
+  assert.equal(asked, 2, 'read once, and compared once at the save');
+  assert.deepEqual(gh.writes, [], 'a newer commit fails the save instead of being replaced');
 
-  await loadWith();
-  WRITES = []; SAVE_OPTS = [];
   await repos.setAside(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
-  assert.equal(WRITES.length, 1, 'a 404 is the one failed read that starts from an empty config');
-  assert.equal(SAVE_OPTS[0]?.sha, undefined);
-  delete repos.unfiledMoved['me/recent'];
+  assert.deepEqual(written(), [['me/recent', { conventions: 'optout' }]], 'a 404 is the one failed read that starts from an empty config');
 });
 
 test('the optimistic move survives the reload it triggers, then retires itself', async () => {
@@ -280,12 +247,12 @@ test('the optimistic move survives the reload it triggers, then retires itself',
 
   // Reload while the config cache is still behind: the row must NOT bounce back
   // to Unfiled, which would read as a failed write.
-  await loadWith();
+  await reload();
   assert.equal(repos.unfiledState(repos.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
   assert.equal(repos.unfiledMoved['me/older'], 'aside', 'the override is still carrying it');
 
   // Once the cache agrees, the override drops itself rather than lingering.
-  await loadWith({ ...CONFIG_MAP, 'me/older': { conventions: 'optout' } });
+  await reload({ ...CONFIG_MAP, 'me/older': { conventions: 'optout' } });
   assert.equal(repos.unfiledState(repos.unfiledRepos.find(r => r.repo === 'me/older')), 'aside');
   assert.equal(repos.unfiledMoved['me/older'], undefined, 'and has handed off to the config');
 });
@@ -297,45 +264,45 @@ test('the optimistic move survives a reload for a repo that already has a config
   await repos.setAside(row());
 
   // The cache is still behind: the config exists but does not yet say optout.
-  await loadWith(prior);
+  await reload(prior);
   assert.equal(repos.unfiledState(row()), 'aside');
   assert.equal(repos.unfiledMoved['me/older'], 'aside', 'a config without optout does not retire the override');
-  delete repos.unfiledMoved['me/older'];   // the override is shared state; leave it as found
 });
 
 test('adopt prefills the one add form rather than writing a second way', async () => {
   await loadWith();
-  WRITES = [];
   repos.adoptUnfiled(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
   assert.equal(repos.addOpen, true);
   assert.equal(repos.addName, 'me/recent');
-  assert.ok(!('addNote' in repos), 'adoption preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
-  assert.deepEqual(WRITES, [], 'adopt itself writes nothing; the form does');
+  assert.ok(!('addNote' in repos), 'nor does adopting make an addNote');
+  assert.deepEqual(gh.writes, [], 'adopt itself writes nothing; the form does');
 });
 
 test('adopting from a row clears it, and the clear retires itself too', async () => {
   await loadWith();
   repos.adoptUnfiled(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
   await repos.addRepo();
-  assert.equal(WRITES.at(-1)[0], 'me/recent');
-  assert.equal(WRITES.at(-1)[1].estate, true);
-  await loadWith();                              // cache still behind
+  assert.deepEqual(written(), [['me/recent', { estate: true }]]);
+  await reload();                                // cache still behind
   assert.ok(!groups().some(([, names]) => names.includes('me/recent')), 'the row is gone');
-  await loadWith({ ...CONFIG_MAP, 'me/recent': { estate: true } });
+  await reload({ ...CONFIG_MAP, 'me/recent': { estate: true } });
   assert.equal(repos.unfiledMoved['me/recent'], undefined);
 });
 
 test('the GitHub route is a link out, not a call', async () => {
   await loadWith();
-  assert.equal(repos.repoSettingsUrl('me/oldest'), 'https://github.com/me/oldest/settings');
-  assert.equal(repos.newRepoUrl(), 'https://github.com/new');
+  repos.paneTab = 'unfiled';
+  const link = (text) => [...window.document.querySelectorAll('a')].find(a => a.textContent.trim() === text)?.href;
+  await until(() => link('Retire'), 'an Unfiled row');
+  assert.deepEqual([link('Retire'), link('New repository on GitHub')],
+    ['https://github.com/me/recent/settings', 'https://github.com/new']);
 });
 
 test('an account list that could not be read is no full estate', async () => {
-  await loadWith(CONFIG_MAP, new Error('offline'));
+  await loadWith(CONFIG_MAP, 403);
   repos.paneTab = 'unfiled';
   const pane = await until(() => window.document.querySelector('[data-repos-pane="unfiled"]'), 'the tab');
-  await until(() => /could not be read \(offline\)/.test(readerSees(pane)), 'the reason');
+  await until(() => /could not be read \([^)]*403/.test(readerSees(pane)), 'the reason');
   assert.doesNotMatch(readerSees(pane), /Every account repository/);
   await loadWith();
   await until(() => !/could not be read/.test(readerSees(pane)), 'the next pass clears it');

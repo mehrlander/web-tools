@@ -330,7 +330,7 @@ async function buildSidebar(read) {
   win.TOKEN = 'tkn';
   win.GH = fakeGH({ files: { 'me/registry:state/configs.json': read } }).GH;
   shell.REGISTRY_REPO = 'me/registry';
-  shell.asJob = () => {};   // the follow-on jobs (privacy, the rail) are not under test
+  win.__job = () => {};   // the follow-on jobs (privacy, the rail) are not under test
   await shell.loadEstateSidebar();
   const state = {};
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(shell)))
@@ -401,7 +401,7 @@ test('a failed read leaves the stored app views alone, and is noted', async () =
     const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => noted.push([e.message, at.where]) } });
     win.TOKEN = 'tkn';
     win.GH = fakeGH({ files: { 'state/configs.json': read } }).GH;
-    shell.asJob = () => {};
+    win.__job = () => {};
     shell.saveAppViewHint = (v) => stored.push(v.length);
     shell.saveFullAppHint = (v) => stored.push(v.length);
     await shell.loadEstateSidebar();
