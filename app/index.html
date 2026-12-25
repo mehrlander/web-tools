@@ -2121,6 +2121,9 @@ async function renderDoc(text, { repo, ref, path }){
   return box.innerHTML;
 }
 
+// The views that draw rows of their own from this device (kits/kept-files.js).
+const KEEPS_ROWS = ['inquiries', 'props', 'calls'];
+
 // A config -> what it declares, by Programs' name for it (declaredIn).
 const DECLARED = new WeakMap();
 
@@ -2714,14 +2717,26 @@ function app(){ searchViewRedirect(); return {
     this._sidebarWatch?.();
     if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
     const reg = this.registry();
+    let last, built, seen = 0;
+    // A view whose own rows this device also keeps shows them first: they owe
+    // nothing to the sidebar, and working both out at once holds the rows back.
+    // Seen twice, so a frame has drawn them.
+    const rows = () => document.querySelector('main [data-part="item"]')?.checkVisibility?.() && ++seen > 1;
+    const build = async (cache, { kept }) => {
+      last = cache;
+      if (kept) await waitFor(() => !KEEPS_ROWS.includes(this.view) || rows(), 3000);
+      if (last === cache) this.buildSidebar(cache);
+    };
+    const settled = () => built;
     await new Promise((drawn) => {
-      this._sidebarWatch = window.StateFiles.watch(reg, this.cachePath('configs'), (cache) => { this.buildSidebar(cache); drawn(); }, ({ at, why, status }) => {
+      this._sidebarWatch = window.StateFiles.watch(reg, this.cachePath('configs'), (cache, how) => (built = build(cache, how)).then(drawn), ({ at, why, status }) => {
         // No cache yet (404) is an estate nothing has crawled.
         const none = status === 404 && !at;
         if (none) this.buildSidebar(null);
         this.estateReposErr = !why || none ? '' : (at ? 'Could not refresh the repositories, shown as of ' + window.GH.ago(at) : 'Could not read the repositories') + ': ' + why;
       });
-      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(drawn, drawn);   // the watch says why it failed
+      // The watch says why it failed.
+      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(settled, settled).then(drawn, drawn);
     });
   },
   // estateRepos: every repository with estate:true, with its icon, group and order.
