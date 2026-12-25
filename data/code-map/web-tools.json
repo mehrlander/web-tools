@@ -7167,7 +7167,7 @@
    "family": "scripts:.github/workflows",
    "lines": 280,
    "bytes": 14000,
-   "tests": 5,
+   "tests": 7,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {

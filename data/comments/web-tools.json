@@ -133466,7 +133466,7 @@
 ["comment",[
 "The generator itself, run on two small documents with a stand-in model that",
 "counts words, so the vectors it returns have different lengths. It does its",
-"arithmetic in numpy, which the suite does not install."
+"arithmetic in numpy, which test.yml installs."
 ],[],[]]
 ]],
 ["node/test/doc-reads-keep.test.mjs",[
@@ -167061,6 +167061,15 @@
 "formerKey carries the saved tabs across once and deletes the old entry.",
 "Driven against the component factory with a stubbed Alpine and a map-backed",
 "localStorage, the way pivot.test.mjs loads it."
+],[],[]]
+]],
+["node/test/workflows-parse.test.mjs",[
+["header",[
+"Every workflow is YAML that GitHub can start. GitHub does not run a workflow it",
+"cannot read, and a pull request then shows no failing check, only a missing one:",
+"web-tools#2435 looked clean while a colon and a space in one `run:` line kept the",
+"suite from starting. This runs where the suite runs, so for test.yml itself it",
+"speaks in a local run and not on GitHub."
 ],[],[]]
 ]],
 ["node/test/workspace-paths.test.mjs",[
