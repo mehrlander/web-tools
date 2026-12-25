@@ -169768,6 +169768,11 @@
 
 ["comment","The names of the cases that failed, and whether the file passed.",[],[]],
 
+["comment",[
+"Python knows its compiled copy of a file by size and second, so one kept from",
+"a break would outlive a quick repair of the same length."
+],[],[]],
+
 ["comment","so a test of this file can call it",[],[]],
 
 ["comment","Each break with its `result`, one of RESULTS, and the cases that `caught` it.",[],[]]
