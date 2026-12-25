@@ -201,12 +201,12 @@ test('a document no commit changed renders as prose with no containers', async (
 });
 
 test('gitSource gives a file its commits on the ref and its text at a commit', async () => {
-  github.files['mehrlander/home@' + C1.sha + ':docs/fund.md'] = '# Été\n';
+  github.files['example/notes@' + C1.sha + ':docs/fund.md'] = '# Été\n';
   github.answers.commits = (r) => (r.query.path === 'docs/fund.md' && r.query.sha === 'main' && r.query.per_page === '5'
     ? [{ sha: C1.sha, commit: { author: { name: 'me' }, committer: { date: '2026-09-20T10:00:00Z' }, message: 'subject\n\nbody' } }] : []);
-  const s = K.gitSource('mehrlander/home');
+  const s = K.gitSource('example/notes');
   assert.deepEqual(await s.commits('docs/fund.md', 'main', 5),
-    [{ sha: C1.sha, date: '2026-09-20', message: 'subject', url: 'https://github.com/mehrlander/home/commit/' + C1.sha }]);
+    [{ sha: C1.sha, date: '2026-09-20', message: 'subject', url: C1.url }]);
   assert.equal(await s.read('docs/fund.md', C1.sha), '# Été\n');
 });
 
