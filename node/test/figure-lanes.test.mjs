@@ -61,7 +61,7 @@ test('jobsHtml: chips, amber conditions, dashes, escaping and selection', () => 
   assert.match(html, /data-node="cache"[^>]*aria-selected="true"/);
   assert.match(html, /data-node="step1"[^>]*aria-selected="false"/);
   assert.equal((html.match(/data-part="step"/g) || []).length, 3, 'one numbered badge a step');
-  assert.match(html, /data-part="gate"[^]*?record changed/, 'a condition is an amber chip');
+  assert.match(html, /data-part="gate"><i [^>]*><\/i><span[^>]*>record changed</, 'a condition is an amber chip');
   assert.match(html, /News &lt;connections&gt;/, 'text is escaped');
   assert.ok(html.includes('daily ' + local(4, 10)), 'a nested daemon row shows its schedule, in the reader\'s time');
   assert.match(html, /data-fig-link="session-flow" data-fig-item="topics"/, 'a shared job links to the other figure');
@@ -173,7 +173,8 @@ test('flowHtml: material and conditions on the arrows, links across lanes', () =
   assert.match(html, /data-part="arrow"[^]*?transcript lines[^]*?the session idles/, 'an arrow carries its material and condition');
   assert.match(html, /From A\. Cloud sessions/, 'the record shows the lane that feeds it');
   assert.match(html, /From The session record/, 'a processing lane shows the record it reads');
-  assert.match(html, /border-dashed[^>]*>[^]*?exchange text/, 'an unconfirmed arrow is dashed');
+  assert.match(html, /border-dashed"><i [^>]*><\/i><span[^>]*>exchange text</, 'an unconfirmed arrow is dashed');
+  assert.doesNotMatch(html, /border-dashed"><i [^>]*><\/i><span[^>]*>transcript lines</, 'and a confirmed one is not');
   assert.match(html, />Goes to</, 'a stage names its own columns');
   assert.match(html, /A &lt;wrapper&gt; stays/);
   assert.match(html, /data-fig-link="gemini" data-fig-item="step1"/);
@@ -225,6 +226,8 @@ test('flowCompactHtml: tiles without words, a tip per tile, the caption names th
   const none = L.flowCompactHtml(m, {}), picked = L.flowCompactHtml(m, { sel: 'a' });
   assert.match(none, /data-diagram="program-figure-stages-compact"/);
   assert.match(none, /Tap a tile/);
+  const tiles = [...none.matchAll(/<button[^>]*data-part="tile"[^>]*>(.*?)<\/button>/gs)].map(t => t[1].replace(/<[^>]*>/g, '').trim());
+  assert.deepEqual(tiles, m.order.map(() => ''));
   assert.match(none, /data-title-tip="The &lt;record&gt;"/);
   assert.match(none, /border-dashed[^>]*>(?:(?!<button).)*<\/button>/, 'an unconfirmed lane is dashed');
   assert.match(picked, /data-node="a"[^>]*aria-selected="true"/);
