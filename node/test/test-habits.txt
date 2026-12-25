@@ -419,6 +419,8 @@ git-change.test.mjs
   temp 1
 git-gh.test.mjs
   load 1, repo 4, temp 6
+git-reads.test.mjs
+  repo 1, temp 1
 gitattributes.test.mjs
   repo 1, temp 1
 github-links.test.mjs
@@ -495,12 +497,14 @@ list-filter.test.mjs
   layout 1
 lists-kit.test.mjs
   load 1, python 1
+live-reads-kept.test.mjs
+  temp 1
 load-timing.test.mjs
   load 3
 local-merge-refresh.test.mjs
   repo 1, temp 1
 local-work.test.mjs
-  github 5, load 1, wait 5
+  github 6, load 1, wait 7
 look-covered-target.test.mjs
   layout 3, load 1, wait 1
 look-dock-floor.test.mjs

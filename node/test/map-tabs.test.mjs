@@ -76,7 +76,7 @@ const GROUPS = [
   ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['icons', 'Icons']]],
   ['Estate', [['reach', 'Routes'], ['estate', 'Repos'], ['projects', 'Projects'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Go to it in Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['checkouts', 'Checkouts'], ['records', 'Records'], ['session-processing', 'Session processing'], ['set', 'Set'], ['tests', 'Tests'], ['distribution', 'Distribution'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Emails']]],
@@ -197,7 +197,7 @@ test('a phone holds only the navigation and the current group heading', () => {
 // keys: the component's list of them, the shell's and the strip agree, and
 // none is still a Map address.
 test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
-  assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
+  assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['skills', 'Go to it in Skills'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
     ['glossary', 'Glossary'], ['comments', 'Comments'], ['zoning', 'Zoning'], ['types', 'Types']]);
   assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
   for (const d of DOCS) {
@@ -274,14 +274,14 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
   const section = el.querySelector(`section[x-show="mapTab==='distribution'"]`);
   const input = section.querySelector('input[data-find-input]');
   const shown = () => [...section.querySelectorAll('[data-part="item"]')].map(row =>
-    [row.querySelector('[data-part="title"]').textContent, row.querySelector('.badge').textContent, row.querySelector('[data-part="links"]').textContent.trim()]);
+    [row.querySelector('[data-part="title"]').textContent, row.querySelector('[role="img"]').getAttribute('aria-label'), row.querySelector('[data-part="links"]').getAttribute('aria-label')]);
   const search = async q => { input.value = q; input.dispatchEvent(new window.Event('input', { bubbles: true })); await tick(3); };
   const old = data.mapTab;
   try {
     data.mapTab = 'distribution';
     await tick(3);
     // Each row says what kind of thing it is and which inventory owns it.
-    assert.deepEqual(shown().sort(), [['Working conventions', 'Document', 'Docs'], ['in-flight', 'Skill', 'Skills'], ['sunset-scan.py', 'Standalone tool', 'Automation']]);
+    assert.deepEqual(shown().sort(), [['Working conventions', 'Document', 'Go to it in Docs'], ['in-flight', 'Skill', 'Skills'], ['sunset-scan.py', 'Standalone tool', 'Automation']]);
     await search('sunset');
     assert.deepEqual(shown().map(r => r[0]), ['sunset-scan.py']);
     section.querySelector('[data-part="links"]').click();
