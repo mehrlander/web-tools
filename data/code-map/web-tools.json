@@ -8920,8 +8920,8 @@
    "path": "skills/hooks/reply-check.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 205,
-   "bytes": 9142,
+   "lines": 240,
+   "bytes": 11047,
    "tests": 1,
    "invocation": "hook:Stop"
   },
