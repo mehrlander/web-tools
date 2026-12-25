@@ -1,117 +1,60 @@
-// node/test/sessions-refresh-and-graphql.test.mjs — tests for:
-// 1. Sessions view age pill: in-place refreshActivityGroup wiring
-// 2. sessionsBusy flag covering activityGroupRefreshing
-// 3. crawlLabel('sessions') falling back to 'activity' progress while activityGroupRefreshing
-// 4. GraphQL response capture and Activity view inspector state
+// The Sessions pane's age pill and progress line while a refresh runs, the
+// record branchesDatedSessions keeps of each query, and the State view's reading
+// of those records. What a live query there draws, and how a refused one shows,
+// are state-view-reads.test.mjs's.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { makeWindow, mount, runLib, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const fetchSrc = readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8');
-const estateSrc = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+Object.assign(window, { TOKEN: 'tok', GH: fakeGH({ answers: { '/user/repos': [] } }).GH, gh: { load: async () => {} } });
+await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js', 'lib/alpineComponents/estate.js', 'lib/alpineComponents/state-view.js']);
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; this.headers = {}; }
-  ago(d) { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) { return { text: '{}' }; }
-  async req() { return []; }
-  async branchesDatedSessions() { return { branches: [], sessions: {}, ordered: true, capped: false }; }
+// The estate over a shell of the case's own.
+async function estate(t, shell) {
+  window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, ...shell };
+  const m = await mount(window, 'estate()');
+  t.after(m.done);
+  return m;
 }
 
-test('sessions agePill markup invokes refreshActivityGroup directly and shows refresh icon', () => {
-  assert.ok(
-    estateSrc.includes(`agePill('sessions', "['sessions','activity']", 'Sessions and branches', 0, 'window.__app?.refreshActivityGroup()', 'tap to check both now')`),
-    'sessions header passes both caches, refreshActivityGroup and its tip to agePill'
-  );
-  assert.ok(
-    estateSrc.includes("ph-arrow-clockwise"),
-    'agePill supports ph-arrow-clockwise for custom refresh actions'
-  );
+test('the Sessions pane\'s age pill refreshes both caches when tapped, and shows a refresh icon', async (t) => {
+  let refreshed = 0;
+  const { el, data } = await estate(t, { refreshActivityGroup: () => { refreshed++; }, goState: () => assert.fail('went to State') });
+  data.openedPanes.sessions = true;
+  const pill = await until(() => el.querySelector('[data-at="session-age"] button'), 'the pane');
+  assert.ok(pill.querySelector('.ph-arrow-clockwise'));
+  assert.match(pill.dataset.titleTip, /tap to check both now/);
+  pill.click();
+  assert.equal(refreshed, 1);
 });
 
-test('sessionsBusy reflects both sessionsRefreshing and activityGroupRefreshing', async () => {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>',
-  });
-  window.TOKEN = 'tok';
-  window.GH = FakeGH;
-  const shell = { sessionsRefreshing: false, activityGroupRefreshing: false };
-  window.__app = shell;
-
-  const Alpine = await startAlpine(window, [
-    'lib/alpine-bundle.js',
-    'lib/alpineComponents/estate.js',
-  ]);
-
-  const est = Alpine.$data(window.document.getElementById('es'));
-  assert.equal(est.sessionsBusy, false);
-
-  shell.sessionsRefreshing = true;
-  assert.equal(est.sessionsBusy, true);
-
-  shell.sessionsRefreshing = false;
-  shell.activityGroupRefreshing = true;
-  assert.equal(est.sessionsBusy, true, 'sessionsBusy is true while activityGroupRefreshing');
-
-  shell.activityGroupRefreshing = false;
-  assert.equal(est.sessionsBusy, false);
+test('sessionsBusy reflects both sessionsRefreshing and activityGroupRefreshing', async (t) => {
+  const { data } = await estate(t, { sessionsRefreshing: false, activityGroupRefreshing: false });
+  const busy = (now) => { Object.assign(window.__app, now); return data.sessionsBusy; };
+  assert.equal(busy({}), false);
+  assert.equal(busy({ sessionsRefreshing: true }), true);
+  assert.equal(busy({ sessionsRefreshing: false, activityGroupRefreshing: true }), true);
+  assert.equal(busy({ activityGroupRefreshing: false }), false);
 });
 
-test('crawlLabel falls back to activity progress during activityGroupRefreshing', async () => {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>',
-  });
-  window.TOKEN = 'tok';
-  window.GH = FakeGH;
-  const shell = {
-    activityGroupRefreshing: true,
-    crawlProgress: {
-      sessions: null,
-      activity: { verb: 'Refreshing activity', done: 4, total: 10, unit: 'repos' },
-    },
-  };
-  window.__app = shell;
-
-  const Alpine = await startAlpine(window, [
-    'lib/alpine-bundle.js',
-    'lib/alpineComponents/estate.js',
-  ]);
-
-  const est = Alpine.$data(window.document.getElementById('es'));
-  const label = est.crawlLabel('sessions');
-  assert.equal(label, 'Refreshing activity · 4 of 10 repos');
+const activity = { verb: 'Refreshing activity', done: 4, total: 10, unit: 'repos' };
+test('crawlLabel falls back to activity progress during activityGroupRefreshing', async (t) => {
+  const { data } = await estate(t, { activityGroupRefreshing: true, crawlProgress: { sessions: null, activity } });
+  assert.equal(data.crawlLabel('sessions'), 'Refreshing activity · 4 of 10 repos');
 });
 
-test('crawlLabel prefers sessions progress over activity while activityGroupRefreshing', async () => {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>',
-  });
-  window.TOKEN = 'tok';
-  window.GH = FakeGH;
-  window.__app = {
-    activityGroupRefreshing: true,
-    crawlProgress: {
-      sessions: { verb: 'Reading sessions', done: 1, total: 2, unit: 'files' },
-      activity: { verb: 'Refreshing activity', done: 4, total: 10, unit: 'repos' },
-    },
-  };
-  const Alpine = await startAlpine(window, [
-    'lib/alpine-bundle.js',
-    'lib/alpineComponents/estate.js',
-  ]);
-  const est = Alpine.$data(window.document.getElementById('es'));
-  assert.equal(est.crawlLabel('sessions'), 'Reading sessions · 1 of 2 files');
+test('crawlLabel prefers sessions progress over activity while activityGroupRefreshing', async (t) => {
+  const { data } = await estate(t, { activityGroupRefreshing: true, crawlProgress: { sessions: { verb: 'Reading sessions', done: 1, total: 2, unit: 'files' }, activity } });
+  assert.equal(data.crawlLabel('sessions'), 'Reading sessions · 1 of 2 files');
 });
 
 test('branchesDatedSessions captures query, response, and extracted metadata in window.__graphQLByRepo', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   window.GH = class { constructor(conf = {}) { this.repo = conf.repo || ''; this.headers = {}; } };
-  new window.Function(fetchSrc)();
+  runLib(window, 'lib/gh-fetch.js');
 
   const gh = new window.GH({ repo: 'owner/test-repo' });
   const mockNodes = [
@@ -161,27 +104,10 @@ test('branchesDatedSessions captures query, response, and extracted metadata in 
   assert.equal(window.__lastActivityGraphQL, captured, 'last activity GraphQL holds the same snapshot');
 });
 
-test('State view GraphQL Activity Discovery inspector state, methods, and layout', async () => {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>',
-  });
-  window.TOKEN = 'test-tok';
-  window.GH = FakeGH;
-  window.__app = {
-    REGISTRY_REPO: 'mehrlander/web-tools-private',
-    estateRepos: [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/other-repo' }],
-  };
-
-  const Alpine = await startAlpine(window, [
-    'lib/alpine-bundle.js',
-    'lib/alpineComponents/state-view.js',
-  ]);
-
-  const sv = Alpine.$data(window.document.getElementById('sv'));
-  assert.ok(sv.template.includes('@3xl:grid-cols-2'), 'State view template goes to two columns in a pane of 48rem or more (a container query, so the docked deck\'s narrow pane stays one column)');
-  assert.ok(sv.template.includes('BranchesDatedSessions'), 'State view template renders BranchesDatedSessions inspector');
-  assert.equal(typeof sv.fetchActivityGraphQL, 'function');
-  assert.equal(typeof sv.copyGraphQLText, 'function');
+test('the State view\'s query inspector reads every repository\'s snapshot, or one', async (t) => {
+  window.__app = { REGISTRY_REPO: 'mehrlander/web-tools-private', estateRepos: [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/other-repo' }] };
+  const { data: sv, done } = await mount(window, 'stateView()');
+  t.after(done);
   assert.equal(sv.graphQLTab, 'response');
   assert.equal(sv.graphQLRepo, 'all', 'defaults to all repositories');
   assert.equal(sv.currentGraphQL, null, 'currentGraphQL is null when no repo snapshots exist');
@@ -231,8 +157,6 @@ test('State view GraphQL Activity Discovery inspector state, methods, and layout
   assert.ok(sv.graphQLReposList.includes('mehrlander/web-tools-private'));
 
   window.__app.estateRepos.push('mehrlander/by-name', { repo: 'no-owner' }, {});
-  const offered = Array.from(sv.graphQLReposList);
-  sv.destroy();   // first: a failure below would leave its timers holding the run open
-  assert.deepEqual(offered, ['all', 'mehrlander/web-tools', 'mehrlander/other-repo',
+  assert.deepEqual(Array.from(sv.graphQLReposList), ['all', 'mehrlander/web-tools', 'mehrlander/other-repo',
     'mehrlander/by-name', 'mehrlander/web-tools-private'], 'an entry with no owner cannot be queried, so the menu leaves it out');
 });
