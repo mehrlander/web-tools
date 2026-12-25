@@ -11483,15 +11483,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
               </ul>\n\
             </span>\n\
           </template>\n\
-          <span x-show=\"groupable.some((k) => !by.includes(k))\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
+          <span x-show=\"by.length < depth && groupable.some((k) => !by.includes(k))\" class=\"relative flex shrink-0 items-center\" x-data=\"{ open: false }\" @click.outside=\"open = false\" @keydown.escape=\"open = false\">\n\
             <button type=\"button\" class=\"btn btn-ghost btn-xs btn-circle\" data-crumb-add aria-label=\"Add a grouping level\"\n\
-                    :data-title-tip=\"by.length >= depth ? 'Change the inner grouping' : 'Add a grouping level'\" @click=\"open = !open\">\n\
+                    data-title-tip=\"Add a grouping level\" @click=\"open = !open\">\n\
               <i class=\"ph ph-plus\" aria-hidden=\"true\"></i></button>\n\
             <ul x-show=\"open\" x-cloak class=\"${MENU}\">\n\
               <template x-for=\"o in groupable.filter((o) => !by.includes(o))\" :key=\"'add-' + o\">\n\
                 <li><button type=\"button\" :data-crumb-add-key=\"o\" @click=\"open = false; toggleGroup(o)\">\n\
-                  <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span>\n\
-                  <span x-show=\"by.length >= depth\" class=\"text-xs text-base-content/40\" x-text=\"'in place of ' + facetLabel(by.at(-1)).toLowerCase()\"></span></button></li>\n\
+                  <i class=\"ph\" :class=\"facetIcon(o) || 'ph-rows'\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(o)\"></span></button></li>\n\
               </template>\n\
               <li data-crumb-hint><p class=\"pointer-events-none flex items-center gap-1.5 whitespace-nowrap px-3 pt-1 text-xs text-base-content/40\">\n\
                 <i class=\"ph ph-hand-grabbing\" aria-hidden=\"true\"></i>or drag a row label here</p></li>\n\

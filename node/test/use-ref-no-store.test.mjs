@@ -33,13 +33,16 @@ function walk(dir, out = []) {
   return out;
 }
 
-// The loader line: a template literal naming the ref. lib/entry.js names the
-// repo by variable too; the pre-build pages spell it out.
-const LOADER = /fetch\(`https:\/\/raw\.githubusercontent\.com\/(?:mehrlander\/web-tools|\$\{repo\})\/\$\{ref\}[^`]*`([^)]*)\)/g;
+// The loader line: a template literal naming the ref, by whatever variable.
+// lib/entry.js names the repo by variable too; the pre-build pages spell it
+// out. A pinned commit's bytes never change, so `sha ? {} :` may leave them
+// to the HTTP cache.
+const LOADER = /fetch\(`https:\/\/raw\.githubusercontent\.com\/(?:mehrlander\/web-tools|\$\{\w+\})\/\$\{\w+\}[^`]*`([^)]*)\)/g;
 
 const files = [
   ...walk(path.join(repoRoot, 'pages')),
   ...walk(path.join(repoRoot, 'lib')),
+  ...walk(path.join(repoRoot, 'app')),
 ].filter(p => !p.includes('/dist/'));
 
 test('every ?use= loader passes cache: no-store', () => {

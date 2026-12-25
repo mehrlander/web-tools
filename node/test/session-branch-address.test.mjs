@@ -42,7 +42,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
 
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
@@ -106,16 +106,11 @@ window.TOKEN = 'tkn';
 // The kit chain is skipped rather than stubbed generously: `ready()` returns
 // early when all three namespaces are present, and everything this file asserts
 // happens before any of them is called.
-window.sessionRender = { turns: () => [], outline: () => [], describe: () => ({ title: 't', subtitle: '' }) };
+window.sessionRender = { turns: () => [], outline: () => [], groups: () => [], describe: () => ({ title: 't', subtitle: '' }) };
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.readAloud = { supported: false };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-Alpine.start();
-await tick(2);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js']);
 
 // The record and listing caches are the component's module scope, deliberately:
 // a deck stepping back to a slide must not refetch. Which makes them survive a

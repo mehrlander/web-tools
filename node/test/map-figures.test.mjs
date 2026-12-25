@@ -39,7 +39,7 @@ const forms = () => {
       { unit: 'c', job: 'follow', answer: '', form: 'branch' },
       { unit: 'd', job: 'respond', answer: '', form: 'inspection?' },
       { unit: 'e', job: 'follow;read', answer: '', form: 'no-such-form?' },
-    ],
+    ].map(r => ({ label: r.unit, app_ring: '', frameList: [], ...r })),
   };
   return id => data.formRows.find(r => r.id === id);
 };

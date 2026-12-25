@@ -69,8 +69,8 @@ test('per-bill URL defaults follow the open biennium and its own two years', () 
 
 test('consolidate merges records sharing a primary key, pipe-joining conflicts', () => {
   const out = wslCore.consolidate([
-    { BillId: 'HB 1000', Status: 'IntroducedFirst', Sponsor: 'A' },
     { BillId: 'HB 1000', Status: 'PassedHouse', Sponsor: 'A' },
+    { BillId: 'HB 1000', Status: 'IntroducedFirst', Sponsor: 'A' },
     { BillId: 'HB 2000', Status: 'IntroducedFirst' },
   ]);
   const merged = out.find(r => r.BillId === 'HB 1000');

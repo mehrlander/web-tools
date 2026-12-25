@@ -106,8 +106,8 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   ta.value = 'Keep it.';
   ta.dispatchEvent(new window.Event('input'));
   assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
-  assert.equal(panel.querySelector('[data-act-deck]'), null, 'the panel offers no full form');
-  assert.doesNotMatch(panel.textContent, /Call page/);
+  assert.deepEqual([...panel.querySelectorAll('a, button, textarea')].map((x) => x.getAttribute('aria-label') || x.placeholder), ['Your note on edit 1', 'Close'],
+    'the panel offers a note and no full form');
   chip.querySelector('[data-act="call"]').click();
   assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
   H.forget(CALLS[0]);
@@ -122,7 +122,7 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
   };
   window.DocReleases = {
-    list: async () => [rel],
+    list: async () => [],
     href: (c) => '?view=docs&item=' + c.id,
   };
   const box = render();

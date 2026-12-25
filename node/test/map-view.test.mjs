@@ -107,8 +107,8 @@ test('Themes lists the dial\'s groups, then the pairs only similar in wording', 
   try {
     data.themeTh = 12;
     data.themeGraph = { shingle: 10, scanned: 5, edges: [
-      { a: 'a.md', b: 'b.md', w: 20, quoted: ['one two three'] },
-      { a: 'c.md', b: 'd.md', w: 5, quoted: ['four five six'] } ] };
+      { a: 'a.md', b: 'b.md', w: 3, quoted: ['one two three four five six seven eight nine ten eleven twelve'] },
+      { a: 'c.md', b: 'd.md', w: 2, quoted: ['one two three four five six seven eight nine ten eleven'] } ] };
     data.overlap = { docs: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map(f => [f + '.md', { words: 100, shingles: 90 }])),
       rows: [row('a.md', 'b.md', 0.9), row('c.md', 'd.md', 1), row('a.md', 'e.md', 0.8), row('a.md', 'e.md', 0.79, 10)] };
     assert.deepEqual(Array.from(data.themeRows, r => r.id), ['g:a.md|b.md', 's:a.md\ne.md']);
@@ -128,9 +128,9 @@ test('Themes marks a repeat to review: a rule, in files that all leave the repo'
     data.themeTh = 12;
     data.manifest = { items: [{ path: 'docs/SHIPPED.md' }] };
     data.themeGraph = { shingle: 10, scanned: 6, edges: [
-      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this'] },
-      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that'] },
-      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description'] } ] };
+      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this before each of the other steps in the list'] },
+      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that before each of the other steps in the list'] },
+      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description of each of the other steps in the list of them'] } ] };
     data.overlap = { docs: {}, rows: [] };
     assert.deepEqual(Array.from(data.themeRows, r => r.review), [true, false, false],
       'a rule in shipped files only; a rule with one local copy, or a shipped description, is not');
@@ -560,7 +560,7 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   const into = () => window.document.createElement('div');
   const fetchesBefore = asked.length;
   const mdBox = into();
-  await data.docDeckRead(mdBox, 'docs/CONVENTIONS.md');
+  await data.docDeckRead(mdBox, 'docs/APP.md');
   assert.match(mdBox.innerHTML, /prose/, 'markdown renders as prose');
   // A CSV renders as a TABLE since 2026-09-04, not as the <pre> this used to
   // assert: docs/ holds a dozen registries and the deck showed every one of
@@ -570,18 +570,18 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
   await data.docDeckRead(csvBox, 'docs/docs.csv');
   assert.match(csvBox.innerHTML, /prose/, 'a CSV doc renders as a table, not raw source');
   const fetchesAfter = asked.length;
-  await data.docDeckRead(into(), 'docs/CONVENTIONS.md');
+  await data.docDeckRead(into(), 'docs/APP.md');
   assert.equal(asked.length, fetchesAfter, 're-reading hits the cache, not the network');
   assert.ok(fetchesAfter > fetchesBefore, 'first reads did fetch');
 
   // The address a copied section carries: assembled by the deck, since it is
   // the only place that knows the repo, the ref, the path and the blob URL at
   // once. mdDoc adds the line span to it.
-  const addr = data.docDeckAddr('docs/CONVENTIONS.md');
+  const addr = data.docDeckAddr('docs/APP.md');
   assert.equal(addr.repo, 'mehrlander/web-tools');
   assert.equal(addr.ref, 'main');
-  assert.equal(addr.path, 'docs/CONVENTIONS.md');
-  assert.equal(addr.url, data.hubUrl('docs/CONVENTIONS.md'));
+  assert.equal(addr.path, 'docs/APP.md');
+  assert.equal(addr.url, data.hubUrl('docs/APP.md'));
 
   const opened = [];
   window.swipeDeck = { open(o){
@@ -629,7 +629,7 @@ test('a row title opens the doc deck: full folder, tapped row first, rendered by
 });
 
 test('the deck reading action toggles exact source bytes and rendered Markdown in place', async () => {
-  const path = 'docs/CONVENTIONS.md';
+  const path = 'docs/APP.md';
   const slide = window.document.createElement('div');
   slide.innerHTML = '<div data-deck-content></div>';
   const actionSets = [];
@@ -687,9 +687,9 @@ test('rendered deck documents hand repository links to deck navigation', async (
   data._deckReading = null;
 
   const host = window.document.createElement('div');
-  await data.docDeckRead(host, 'docs/CONVENTIONS.md');
+  await data.docDeckRead(host, 'docs/APP.md');
   assert.equal(wired.length, 1);
-  assert.equal(wired[0].options.path, 'docs/CONVENTIONS.md');
+  assert.equal(wired[0].options.path, 'docs/APP.md');
   assert.ok(wired[0].options.paths.has('docs/CONVERSATION.md'),
     'the known-path set includes repository documents outside the current deck');
   assert.equal(wired[0].options.href('docs/CONVERSATION.md', '#branch'),

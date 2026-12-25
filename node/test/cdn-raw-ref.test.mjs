@@ -8,6 +8,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn, REPO } from '../render/cdn.mjs';
 
@@ -24,7 +28,8 @@ test('a slashed branch name with no --ref finds the file', () => {
 });
 
 test('a --ref still decides when it is given', () => {
-  assert.equal(raw('claude/some-branch/lib/gh-api.js', 'claude/some-branch').tag, 'raw lib/gh-api.js');
+  // Without the ref, the first split that names a file is lib/gh-api.js.
+  assert.equal(raw('a/b/lib/gh-api.js', 'a').tag, 'MISS raw b/lib/gh-api.js');
 });
 
 test('a path that is not here is still a miss', () => {
@@ -35,10 +40,18 @@ test('a path that is not here is still a miss', () => {
 // tree, which `git show` printed as text and the rule sent as a file's bytes,
 // so a page listing a folder at a ref got no listing.
 test('a folder at a ref is listed as the contents API lists it', () => {
-  const r = resolveCdn(`https://api.github.com/repos/${REPO}/contents/docs/favicons/map?ref=main`, repoRoot, null, {});
-  const list = JSON.parse(r.body);
-  assert.ok(Array.isArray(list), r.tag);
-  assert.ok(list.some(e => e.type === 'file' && e.path === 'docs/favicons/map/docs.svg'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'cdn-ref-'));
+  try {
+    const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, stdio: 'ignore' });
+    mkdirSync(path.join(dir, 'd/sub'), { recursive: true });
+    writeFileSync(path.join(dir, 'd/old.txt'), 'x');
+    writeFileSync(path.join(dir, 'd/sub/in.txt'), 'x');
+    git('init', '-b', 'main'); git('add', '.'); git('commit', '-m', 'x');
+    renameSync(path.join(dir, 'd/old.txt'), path.join(dir, 'd/new.txt'));
+    const r = resolveCdn(`https://api.github.com/repos/${REPO}/contents/d?ref=main`, dir, null, {});
+    assert.deepEqual(JSON.parse(r.body).map(e => [e.type, e.path]), [['file', 'd/old.txt'], ['dir', 'd/sub']],
+      'the folder as the ref has it, not as the disk does');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 // A contents request for a file that is not here answers 404, as GitHub does.

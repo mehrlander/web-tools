@@ -17,18 +17,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
-import { loadMap, mapScope, mapSource } from './map-source.mjs';
+import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { MAP_FILES, mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
     <div id="map" x-data="map()"></div>
   </body></html>`,
 });
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 
 // The crawl's cache, in the shape lib/kits/repo-config-cache.js writes: one
 // entry per repo, each carrying that repo's whole manifest under `config`. A
@@ -89,13 +85,7 @@ window.GH = class {
   }
 };
 
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-loadMap(window);
-Alpine.start();
-await tick(3);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 
 const el = window.document.getElementById('map');
 const data = await mapScope(el, Alpine, tick);
@@ -165,7 +155,7 @@ test('the payload source follows the selection rather than always naming the hub
 
 test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
   const Real = window.GH, was = window.DocGrowth;
-  window.DocGrowth = { join() {} };
+  window.DocGrowth = { join() {}, rank: () => [], KINDS: [] };
   window.GH = class extends Real {
     async get(p) {
       if (!/doc-growth/.test(p)) return super.get(p);
@@ -268,9 +258,11 @@ test('the subject axis reaches every set that declares one, and each axis counts
 
   data.skillSet = 'outside';
   try {
-    const g = Object.fromEntries(data.skillGroupCounts.map(c => [c.key, c.n]));
+    const g = Object.fromEntries(data.skillSections.map(s => [s.key, s.rows.length]));
     assert.equal(g.documents, 1, 'the subject strip counts under the set');
-    assert.equal(data.skillGroupAll, data.skillShown.length);
+    data.skillGroup = 'documents';
+    assert.ok(data.skillsUseHtml.includes('data-pick="session"'), 'a picked subject leaves the others to pick');
+    data.skillGroup = '';
     assert.equal(g._none, undefined, 'Unsorted shows only while something in view lacks a subject');
     assert.deepEqual([...data.retiredRows], [], 'Retired belongs to Yours');
   } finally { data.skillSet = 'all'; }
@@ -278,7 +270,7 @@ test('the subject axis reaches every set that declares one, and each axis counts
     'the archive renders at the foot, with where its guidance went');
 });
 
-test('a dashed card is one no session loads', () => {
+test('a dashed square is one no session loads', () => {
   const by = Object.fromEntries(data.skillRowsAll.map(r => [r.name, r]));
   assert.equal(by['tasks'].loaded, true);
   assert.equal(by['anthropics/xlsx'].loaded, true, 'the host supplies a referenced skill');

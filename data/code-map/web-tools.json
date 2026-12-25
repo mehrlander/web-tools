@@ -1037,17 +1037,17 @@
    "path": "lib/alpineComponents/default-bundle.js",
    "layer": "component",
    "family": "alpineComponents/default-bundle",
-   "lines": 160,
-   "bytes": 11000,
+   "lines": 190,
+   "bytes": 13000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10000,
-     "gz": 3100
+     "raw": 12000,
+     "gz": 3900
     },
     "lib": {
-     "raw": 10000,
-     "gz": 3100
+     "raw": 12000,
+     "gz": 3900
     }
    },
    "reads": [
@@ -1113,7 +1113,7 @@
    "family": "alpineComponents/drag-splitter",
    "lines": 130,
    "bytes": 6000,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 4000,
@@ -1415,11 +1415,11 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 13000,
+     "raw": 15000,
      "gz": 4400
     },
     "lib": {
-     "raw": 13000,
+     "raw": 15000,
      "gz": 4400
     }
    }
@@ -1681,7 +1681,7 @@
    "layer": "component",
    "family": "alpineComponents/map-comments",
    "lines": 320,
-   "bytes": 20000,
+   "bytes": 23000,
    "tests": 0,
    "bundle": {
     "app": {
@@ -1821,7 +1821,7 @@
    "family": "alpineComponents/map-icons",
    "lines": 560,
    "bytes": 44000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 38000,
@@ -1944,17 +1944,17 @@
    "path": "lib/alpineComponents/map-policy.js",
    "layer": "component",
    "family": "alpineComponents/map-policy",
-   "lines": 310,
-   "bytes": 19000,
+   "lines": 360,
+   "bytes": 23000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 17000,
-     "gz": 5600
+     "raw": 21000,
+     "gz": 6500
     },
     "lib": {
-     "raw": 17000,
-     "gz": 5600
+     "raw": 21000,
+     "gz": 6500
     }
    },
    "reads": [
@@ -2120,6 +2120,7 @@
    "reads": [
     "data/skill-flows/index.json",
     "docs/upstream-skills.csv",
+    "skills/default/SKILL.md",
     "skills/review-panel/SKILL.md",
     "state/configs.json"
    ]
@@ -2154,17 +2155,17 @@
    "path": "lib/alpineComponents/map-themes.js",
    "layer": "component",
    "family": "alpineComponents/map-themes",
-   "lines": 650,
-   "bytes": 44000,
+   "lines": 730,
+   "bytes": 51000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 35000,
-     "gz": 10000
+     "raw": 40000,
+     "gz": 12000
     },
     "lib": {
-     "raw": 35000,
-     "gz": 10000
+     "raw": 40000,
+     "gz": 12000
     }
    },
    "reads": [
@@ -3979,7 +3980,7 @@
    "family": "shared:both",
    "lines": 270,
    "bytes": 15000,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -5937,7 +5938,7 @@
   {
    "path": "lib/kits/repo-mark.js",
    "layer": "kit",
-   "family": "alpineComponents/fab",
+   "family": "kits/repo-*",
    "lines": 220,
    "bytes": 12000,
    "tests": 6,
@@ -7388,7 +7389,7 @@
    "family": "scripts:node/build",
    "lines": 360,
    "bytes": 19000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:docs-reach"
   },
   {
@@ -8076,12 +8077,21 @@
    "invocation": "none found"
   },
   {
+   "path": "node/testing/breaks.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 75,
+   "bytes": 4400,
+   "tests": 1,
+   "invocation": "npm:test:break"
+  },
+  {
    "path": "node/testing/browser.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8600,
-   "tests": 3,
+   "tests": 4,
    "invocation": "npm:test:browser"
   },
   {
@@ -8092,6 +8102,15 @@
    "bytes": 6600,
    "tests": 1,
    "invocation": "imported"
+  },
+  {
+   "path": "node/testing/habits.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 180,
+   "bytes": 12000,
+   "tests": 1,
+   "invocation": "npm:test:habits"
   },
   {
    "path": "node/testing/job-times.mjs",
@@ -8180,7 +8199,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:ui-units"
   },
   {
@@ -8315,7 +8334,7 @@
    "family": "scripts:python",
    "lines": 280,
    "bytes": 12000,
-   "tests": 3,
+   "tests": 4,
    "invocation": "npm:cite"
   },
   {
@@ -8495,7 +8514,7 @@
    "family": "scripts:python",
    "lines": 860,
    "bytes": 41000,
-   "tests": 8,
+   "tests": 9,
    "invocation": "imported"
   },
   {
@@ -8648,7 +8667,7 @@
    "family": "scripts:python",
    "lines": 110,
    "bytes": 4000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:sunset"
   },
   {
@@ -9381,7 +9400,6 @@
     "lib/kits/headlines.js",
     "lib/kits/new-material.js",
     "lib/kits/recent-renders.js",
-    "lib/kits/repo-mark.js",
     "lib/kits/session-marks.js"
    ],
    "head": "lib/alpineComponents/fab.js"
@@ -10461,6 +10479,7 @@
     "lib/kits/repo-address.js",
     "lib/kits/repo-checks.js",
     "lib/kits/repo-config-cache.js",
+    "lib/kits/repo-mark.js",
     "lib/kits/repo-sessions-cache.js"
    ],
    "head": ""
@@ -10980,8 +10999,10 @@
    "head": "",
    "files": [
     "node/testing/block-github.mjs",
+    "node/testing/breaks.mjs",
     "node/testing/browser.mjs",
     "node/testing/daily.mjs",
+    "node/testing/habits.mjs",
     "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
     "node/testing/publish.mjs",
@@ -11703,6 +11724,16 @@
    "kind": "mounts"
   },
   {
+   "from": "lib/alpineComponents/default-bundle.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/default-bundle.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/alpineComponents/program.js",
    "kind": "loads"
@@ -12369,6 +12400,11 @@
   },
   {
    "from": "lib/alpineComponents/held-doc.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/kits/doc-kinds.js",
    "kind": "loads"
   },
@@ -12925,6 +12961,11 @@
   {
    "from": "lib/alpineComponents/map-zoning.js",
    "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-zoning.js",
+   "to": "lib/kits/repo-mark.js",
    "kind": "loads"
   },
   {

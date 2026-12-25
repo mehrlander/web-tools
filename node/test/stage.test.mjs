@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { sourceAndRemote, githubOver } from './fake-github-repo.mjs';
+import { sourceAndRemote, githubOver } from './scratch-git.mjs';
 import { makeWindow, startAlpine, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
@@ -974,7 +974,7 @@ test('only markup is a source, since text is already what it is', () => {
 
 const peeks = () => {
   const seeded = new Map();
-  window.SourcePeek = { seed: (k, t) => seeded.set(k, t) };
+  window.SourcePeek = { addr: () => '', seed: (k, t) => seeded.set(k, t) };
   data.seedPeeks();
   return seeded;
 };
@@ -1000,7 +1000,7 @@ test('a conversion previews as source, not as the markdown its name implies', as
                        { id: 'markdown', label: 'Markdown' });
   await tick(3);
   const seeded = [];
-  window.SourcePeek = { seed: (k, text, kind) => seeded.push([k, kind]) };
+  window.SourcePeek = { addr: () => '', seed: (k, text, kind) => seeded.push([k, kind]) };
   data.seedPeeks();
   const md = seeded.find(r => /-markdown\.md$/.test(r[0]));
   assert.deepEqual(plain_(md && md[1]), 'source',
@@ -1039,7 +1039,7 @@ test('an image pill shows its image instead, and closing the bar lets the URL go
 test('a local row peeks from its name: text as text, a bitmap as its picture, other binaries not at all', async () => {
   reset();
   const seeded = [];
-  window.SourcePeek = { seed: (k, text, kind) => seeded.push([k, text, kind]) };
+  window.SourcePeek = { addr: () => '', seed: (k, text, kind) => seeded.push([k, text, kind]) };
   const IN = window.StageIntake;
   IN.take({ text: 'a staged note', name: 'note.md', size: 13 });
   IN.take({ bytes: new Uint8Array([1, 2, 3]), name: 'shot.png', size: 3, type: 'image/png' });

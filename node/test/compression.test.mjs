@@ -4,6 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
 
@@ -113,12 +114,15 @@ test('pack wraps plain HTML as a window.open bookmarklet; target picks popup vs 
 });
 
 test('pack embeds a compressed chunk with the matching decompressor', async () => {
-  const gz = await gzip('console.log(1)');
+  const gz = await gzip('ran(1)');
   const r = text.pack(gz, { isJavaScript: true }).output;
   assert.ok(r.startsWith('javascript:'));
   assert.ok(r.includes(gz));
   assert.ok(r.includes('DecompressionStream'), 'gzip decompressor inlined');
   assert.ok(r.includes('eval(d)'), 'JS payload executes');
+  const got = await new Promise((ran, fail) => vm.runInNewContext(r.slice('javascript:'.length),
+    { ran, atob, Blob, Response, DecompressionStream, TextDecoder, console: { log() {}, error: fail } }));
+  assert.equal(got, 1, 'the bookmarklet unpacks and runs its payload');
 });
 
 test('output is always the concatenation of packingSegments', async () => {
