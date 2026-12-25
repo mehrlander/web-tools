@@ -14,7 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import createDOMPurify from 'dompurify';
-import { runLib, makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // A real-enough marked: dense mode is about WHERE things land in the rendered
@@ -45,8 +45,7 @@ window.marked = marked;
 // this harness loads neither, so it supplies the one function the module reaches.
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
-runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
-const cr = window.chatRender;
+const cr = runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
 
 const dense = m => cr.message(m, { dense: true, collapse: 0 });
 // The head is a standalone row only when it could not fold into the text. It is
@@ -240,9 +239,13 @@ test('the lead is tinted for the two conversation roles, and only those', () => 
 });
 
 test('the fill is the ask\'s alone, and full size takes none', () => {
-  for (const role of ['assistant', 'system', 'tool', 'meta'])
-    assert.ok(!/\bbg-|\bborder|rounded/.test(dense({ role, md: 'x' }).className),
-      `a ${role} turn carries no fill, rail or corner`);
+  const fill = (el) => el.querySelector('.relative').style.background;
+  assert.ok(fill(dense({ role: 'user', md: 'x' })), 'the ask is filled');
+  for (const role of ['assistant', 'system', 'tool', 'meta']) {
+    const el = dense({ role, md: 'x' });
+    assert.ok(!/\bbg-|\bborder|rounded/.test(el.className), `a ${role} turn carries no rail or corner`);
+    assert.equal(fill(el), '', `a ${role} turn carries no fill`);
+  }
   assert.ok(!/\bbg-/.test(cr.message({ role: 'user', md: 'x' }, { collapse: 0 }).className),
     'and full size has its rails instead');
 });

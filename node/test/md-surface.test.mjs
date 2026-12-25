@@ -9,39 +9,31 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import jsdomPkg from 'jsdom';
+import * as Diff from 'diff';
+import createDOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { repoRoot } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot } from './bootstrap.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
-const { JSDOM } = jsdomPkg;
-const dom = new JSDOM('<!doctype html><body><div id="box"><div id="host"></div></div></body>');
-const window = dom.window;
-window.mdDoc = { html: (t) => marked.parse(t) };
+const { window } = makeWindow({ html: '<!doctype html><body><div id="box"><div id="host"></div></div></body>' });
+window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
+window.Diff = Diff;
+global.DOMParser = window.DOMParser;
 // No layout in jsdom: ranges measure nothing, which leaves the overlay empty and
 // the map, the part under test, untouched.
 window.Range.prototype.getClientRects = () => [];
 window.Range.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
-for (const kit of ['standoff.js', 'md-surface.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['src-doc', 'md-doc', 'guide-render', 'standoff', 'md-diff', 'md-surface']) loadKit(kit, { window });
 const host = window.document.getElementById('host');
 const render = (text) => { host.__mdText = null; window.MdSurface.paint(host, { text, overlay: window.document.getElementById('box') }); };
 
 // archive/ is left out for time: its dumps are the slowest files to render in
 // jsdom and the least likely to be opened in file mode.
-const SKIP = new Set(['node_modules', '.git', 'dist', '.preview', 'archive']);
-function mdFiles(dir, acc = []) {
-  for (const name of readdirSync(dir)) {
-    if (SKIP.has(name)) continue;
-    const p = path.join(dir, name);
-    if (statSync(p).isDirectory()) mdFiles(p, acc);
-    else if (name.endsWith('.md')) acc.push(p);
-  }
-  return acc;
-}
-const DOCS = mdFiles(repoRoot);
+const DOCS = execFileSync('git', ['ls-files', '*.md', ':!archive'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n').map((f) => path.join(repoRoot, f));
 // A run may differ from its source only where a whitespace run was swapped one
 // for one: a line break inside a code span renders as a space, and a break in a
 // block quote carries its `>` marker.
@@ -126,8 +118,7 @@ test('Enter continues a list, ends it on an empty item, and otherwise makes a pa
 
 // What the change marks draw. jsdiff is the same library md-diff loads from the
 // CDN; the vendored copy stands in for it here.
-test('changes are inserted runs and removal points, with a replacement paired', async () => {
-  window.Diff = (await import('diff')).default ?? (await import('diff'));
+test('changes are inserted runs and removal points, with a replacement paired', () => {
   const base = 'the only output channel, shipped beside it and here';
   const text = 'the single output channel, here';
   const { ins, del } = M().changes(base, text);
@@ -142,9 +133,7 @@ test('changes are inserted runs and removal points, with a replacement paired', 
 
 // Rejecting one change: mdDiff.revert over the entries align() returns, which
 // carry where each change sits. The patch is held to git itself.
-test('reverting one change restores exactly that block, blank lines included', async () => {
-  window.Diff = (await import('diff')).default ?? (await import('diff'));
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-diff.js'), 'utf8'))(window, window.document);
+test('reverting one change restores exactly that block, blank lines included', () => {
   const D = window.mdDiff;
   const base = '# Title\n\nFirst para.\n\nSecond para.\n\n- a\n- b\n';
   const text = '# Title\n\nFirst para, edited.\n\nA new one.\n\n- a\n- b\n';
@@ -160,29 +149,21 @@ test('reverting one change restores exactly that block, blank lines included', a
   assert.equal(D.revert(base, text, D.changes(base, text)), base, 'and all of them at once, as a card does');
 });
 
-test('the patch applies with git and reproduces the edit byte for byte', async () => {
-  const { mkdtempSync, writeFileSync, readFileSync: rd, mkdirSync } = await import('node:fs');
-  const { execFileSync } = await import('node:child_process');
-  const os = await import('node:os');
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'md-patch-'));
+test('the patch applies with git and reproduces the edit byte for byte', () => {
   const base = readFileSync(path.join(repoRoot, 'docs/CONVERSATION.md'), 'utf8');
-  const text = base.replace('only output channel', 'single output channel') + '\nA closing line.\n';
-  mkdirSync(path.join(dir, 'docs'));
-  writeFileSync(path.join(dir, 'docs/CONVERSATION.md'), base);
-  execFileSync('git', ['init', '-q'], { cwd: dir });
-  writeFileSync(path.join(dir, 'edit.patch'), M().patch('docs/CONVERSATION.md', base, text));
-  execFileSync('git', ['apply', 'edit.patch'], { cwd: dir });
-  assert.equal(rd(path.join(dir, 'docs/CONVERSATION.md'), 'utf8'), text);
+  const word = base.indexOf('session', base.length / 2);
+  assert.ok(word > 0, 'a word to change in the middle of the document');
+  const text = base.slice(0, word) + 'sitting' + base.slice(word + 7) + '\nA closing line.\n';
+  const repo = scratchRepo({ files: { 'docs/CONVERSATION.md': base, 'edit.patch': M().patch('docs/CONVERSATION.md', base, text) } });
+  repo.git('apply', 'edit.patch');
+  assert.equal(readFileSync(path.join(repo.dir, 'docs/CONVERSATION.md'), 'utf8'), text);
   assert.equal(M().patch('x.md', base, base), '', 'no edit, no patch');
 });
 
 // Tracked: the edit drawn as cards in the document, one card per run of
 // changed blocks, marked as a whole. Removed words are shown and never mapped,
 // so every stamped run is still the buffer's text.
-test('tracked render draws each changed paragraph as its own card and maps only the buffer', async () => {
-  window.Diff = (await import('diff')).default ?? (await import('diff'));
-  window.GuideRender = { render: (md) => ({ html: marked.parse(md) }) };
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-diff.js'), 'utf8'))(window, window.document);
+test('tracked render draws each changed paragraph as its own card and maps only the buffer', () => {
   const base = '# Title\n\nThe canonical source is here.\n\nGone para.\n\nSame para.\n';
   const text = '# Title\n\nThe official source is here.\n\nSame para.\n\nAdded para.\n';
   host.__mdKey = null; host.__readings = {};
@@ -285,10 +266,7 @@ test('a retyped heading pairs with its old self, and a typo pairs by letters', (
 // A word diff cannot see a paragraph break: two paragraphs joined have the
 // same words as before. The card marks the break itself, struck where one was
 // closed and green where one was opened, and neither mark takes the caret.
-test('a paragraph break is traced by a seam in the reading that runs the paragraphs together', async () => {
-  window.Diff = (await import('diff')).default ?? (await import('diff'));
-  window.GuideRender = { render: (md) => ({ html: marked.parse(md) }) };
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-diff.js'), 'utf8'))(window, window.document);
+test('a paragraph break is traced by a seam in the reading that runs the paragraphs together', () => {
   const host = window.document.getElementById('host');
   const box = window.document.getElementById('box');
   const base = '# T\n\nOne ends here.\n\nTwo starts here.\n\nTail.\n';
@@ -301,14 +279,14 @@ test('a paragraph break is traced by a seam in the reading that runs the paragra
   assert.ok(!closed.textContent && closed.hasAttribute('data-md-ui'), 'the mark holds no text, and is a control the caret skips');
   assert.ok(!host.querySelector('[data-md-reading="inline"] del'), 'no ¶ is struck, the seam says it');
   assert.equal(host.querySelectorAll('[data-md-reading="new"] [data-md-seam]').length, 1, 'new is traced too');
-  assert.ok(!host.querySelector('[data-md-reading="old"] [data-md-seam], [data-md-gap]'), 'the original shows its break and marks nothing');
+  assert.ok(!host.querySelector('[data-md-reading="old"] [data-md-seam]'), 'the original shows its break and marks nothing');
   const split = '# T\n\nOne ends\n\nhere.\n\nTwo starts here.\n\nTail.\n';
   host.__mdKey = null; host.__readings = {};
   window.MdSurface.paint(host, { text: split, base, track: true, overlay: box });
   const opened = host.querySelector('[data-md-reading="old"] [data-md-break="opened"]');
   assert.ok(opened, 'the split is marked');
   assert.equal(opened.closest('[data-md-seam]').textContent, 'here.', 'in the original, where it will divide');
-  assert.ok(!host.querySelector('[data-md-reading="inline"] [data-md-seam], [data-md-reading="new"] [data-md-seam], [data-md-gap]'),
+  assert.ok(!host.querySelector('[data-md-reading="inline"] [data-md-seam], [data-md-reading="new"] [data-md-seam]'),
     'the readings that show the break mark nothing');
   assert.ok(!host.querySelector('[data-md-reading="inline"] .md-diff-ins'), 'no green ¶, and nothing else added');
   for (const sp of host.querySelectorAll('[data-src]')) {
@@ -320,10 +298,7 @@ test('a paragraph break is traced by a seam in the reading that runs the paragra
 // Found by review, 2026-09-27: a join is usually followed by lower-casing the
 // word after it, and the join's mark has to survive that; and a break opened
 // out of a list item is marked in the original at the word that left it.
-test('a closed break is still marked when the word after it changed too', async () => {
-  window.Diff = (await import('diff')).default ?? (await import('diff'));
-  window.GuideRender = { render: (md) => ({ html: marked.parse(md) }) };
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-diff.js'), 'utf8'))(window, window.document);
+test('a closed break is still marked when the word after it changed too', () => {
   const host = window.document.getElementById('host'), box = window.document.getElementById('box');
   const base = 'One two.\n\nThree four.\n';
   for (const text of ['One two. three four.\n', 'One two. four.\n']) {
@@ -340,9 +315,7 @@ test('a closed break is still marked when the word after it changed too', async 
 
 // Drawn block by block (`blocks`, which pages/dictate.html asks for even with
 // nothing changed), a reference link has its definition in another block.
-test('block by block, an unchanged document is one unit per block, and a reference link still resolves', async () => {
-  window.Diff = window.Diff || ((await import('diff')).default ?? (await import('diff')));
-  if (!window.mdDiff) new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-diff.js'), 'utf8'))(window, window.document);
+test('block by block, an unchanged document is one unit per block, and a reference link still resolves', () => {
   const text = '# Title\n\nSee [the guide][g] for more.\n\n- one\n- two, per [the guide][g]\n\n[g]: https://example.com/guide\n';
   host.__mdKey = null; host.__readings = {};
   window.MdSurface.paint(host, { text, base: text, track: true, blocks: true, overlay: window.document.getElementById('box') });

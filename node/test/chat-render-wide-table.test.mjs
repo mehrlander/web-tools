@@ -19,7 +19,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import createDOMPurify from 'dompurify';
-import { runLib, makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // A marked stub that emits one real table, so the wrapper has something to
@@ -31,8 +31,7 @@ const marked = { lexer: md => [{ type: 'paragraph', text: md }], parser: () => T
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
-runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js');
-const cr = window.chatRender;
+const cr = runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
 
 test('a table is wrapped in its own horizontal scroll box', () => {
   const el = cr.markdown('anything');
@@ -63,8 +62,8 @@ test('the table is NOT forced to max-content', () => {
   // wrong trade for the common case. Only a table that genuinely cannot fit
   // should start scrolling.
   const t = cr.markdown('anything').querySelector('table');
-  assert.equal(t.style.minWidth, '');
-  assert.doesNotMatch(t.parentElement.className, /min-w-max|w-max/);
+  assert.equal(t.style.minWidth + t.style.width, '');
+  assert.doesNotMatch(t.className + ' ' + t.parentElement.className, /w-max/);
 });
 
 test('prose with no table is left alone', () => {
