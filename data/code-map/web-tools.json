@@ -4482,16 +4482,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 699,
-   "bytes": 58451,
+   "bytes": 58453,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 50526,
-     "gz": 13455
+     "raw": 50528,
+     "gz": 13464
     },
     "lib": {
-     "raw": 50526,
-     "gz": 13455
+     "raw": 50528,
+     "gz": 13464
     }
    }
   },
