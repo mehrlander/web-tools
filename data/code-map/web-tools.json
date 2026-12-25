@@ -7535,7 +7535,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 265,
-   "bytes": 14390,
+   "bytes": 14414,
    "tests": 1,
    "invocation": "npm:tests-index"
   },
