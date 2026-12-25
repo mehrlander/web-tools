@@ -10,13 +10,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
 import { scan, findings, loadFamily } from '../build/action-icons.mjs';
+import { scratchRepo } from './scratch-git.mjs';
 
 const KNOWN = [];
 
@@ -56,18 +55,17 @@ test('each finding fires on a synthetic use', () => {
   assert.deepEqual(kinds(use('ph-arrow-square-out', 'a', 'Open on GitHub')), []);
   assert.deepEqual(kinds(use('ph-arrow-square-out', 'a', 'Results', '#results')), ['in-app-link']);
   assert.deepEqual(kinds(use('ph-arrows-out-simple', 'button', 'Swipe through these')), ['retired']);
-  assert.deepEqual(kinds(use('ph-caret-down', 'button', "open ? 'Collapse' : 'Expand'")), [], 'a label that switches with state is not read');
+  assert.deepEqual(kinds(use('ph-x', 'button', "open ? 'Collapse' : 'Expand'")), [], 'a label that switches with state is not read');
   assert.deepEqual(kinds(use('ph-x', 'mark', 'Dismissed')), ['status-mark']);
   assert.deepEqual(kinds(use('ph-caret-down', 'mark', "shut ? 'Expand' : 'Collapse'")), [], 'a disclosure caret whose label switches is not a mark finding');
 });
 
 // The scan decides what a mark is from markup, so its shapes are tested on a
 // throwaway checkout: a labelled icon outside a control is a mark, on its own
-// tag or on a wrapper whose only child it is; anything tappable is not.
-test('the scan tells a status mark from a tappable icon', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'action-icons-'));
-  mkdirSync(path.join(root, 'pages'));
-  writeFileSync(path.join(root, 'pages', 'x.html'), [
+// tag or on a wrapper whose only child it is; anything tappable is not. A
+// button, a link and an action object each give the glyph with their label.
+test('the scan reads a control with its label, and tells a status mark from a tappable icon', () => {
+  const { dir } = scratchRepo({ files: { 'pages/x.html': [
     '<i class="ph ph-x" role="img" aria-label="Rejected"></i>',
     '<span data-title-tip="Removed"><i class="ph ph-trash"></i></span>',
     '<i class="ph ph-copy"></i>',
@@ -75,9 +73,11 @@ test('the scan tells a status mark from a tappable icon', () => {
     '<label for="drawer" aria-label="Close sidebar"><i class="ph ph-x"></i></label>',
     '<span class="chip cursor-pointer" data-title-tip="Download"><i class="ph ph-download-simple"></i></span>',
     '<span data-title-tip="Copied">Done <i class="ph ph-copy"></i></span>',
-  ].join('\n'));
-  execFileSync('git', ['-C', root, 'init', '-q']);
-  execFileSync('git', ['-C', root, 'add', '.']);
-  const marks = scan(root, family, ['pages']).filter(u => u.via === 'mark').map(u => [u.line, u.glyph, u.label]);
-  assert.deepEqual(marks, [[1, 'ph-x', 'Rejected'], [2, 'ph-trash', 'Removed']]);
+    '<button aria-label="Copy link"><i class="ph ph-copy"></i></button>',
+    '<a href="#results"><i class="ph ph-arrow-square-out"></i> Results</a>',
+    "const act = { icon: 'ph-trash', label: 'Remove' };",
+  ].join('\n') } });
+  assert.deepEqual(scan(dir, family, ['pages']).map(u => [u.line, u.via, u.glyph, u.label, u.href]), [
+    [1, 'mark', 'ph-x', 'Rejected', ''], [2, 'mark', 'ph-trash', 'Removed', ''],
+    [8, 'button', 'ph-copy', 'Copy link', ''], [9, 'a', 'ph-arrow-square-out', 'Results', '#results'], [10, 'object', 'ph-trash', 'Remove', '']]);
 });

@@ -15,12 +15,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn } from '../render/cdn.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const serve = pkg => resolveCdn(`https://esm.sh/${pkg}`, repoRoot);
 const scope = s => readdirSync(path.join(repoRoot, 'node_modules', s)).map(n => `${s}/${n}`);
@@ -31,15 +31,24 @@ test('the language packages lib/kits/cm6.js imports are served, not skipped', ()
   }
 });
 
+// Every module a parsed file names, in an import, an export from or an import().
+function specifiers(body) {
+  const found = [];
+  (function walk(n) {
+    if (typeof n?.type === 'string' && typeof n.source?.value === 'string') found.push(n.source.value);
+    if (n && typeof n === 'object') Object.values(n).forEach(walk);
+  })(parse(body, { ecmaVersion: 'latest', sourceType: 'module' }));
+  return found;
+}
+// What the mirror serves for a package holding this one file.
+const serveText = (text) => String(resolveCdn('https://esm.sh/probepkg', put(scratch('cdn-esm-'), {
+  'node_modules/probepkg/package.json': { name: 'probepkg', module: 'index.js' }, 'node_modules/probepkg/index.js': text })).body);
+
 for (const pkg of ['codemirror', ...scope('@codemirror'), ...scope('@lezer')]) {
   const r = serve(pkg);
   if (r.kind !== 'fulfill') continue;   // a package with no root entry, e.g. legacy-modes
   test(`esm.sh/${pkg} parses after the rewrite and keeps no bare specifier`, () => {
-    const body = String(r.body);
-    assert.doesNotThrow(() => parse(body, { ecmaVersion: 'latest', sourceType: 'module' }));
-    const bare = [...body.matchAll(/^\s*(?:import|export)\b[^'"]*?\bfrom\s*(['"])([^'"]+)\1/gm)]
-      .map(m => m[2]).filter(s => !/^(https:|\.)/.test(s));
-    assert.deepEqual(bare, []);
+    assert.deepEqual(specifiers(String(r.body)).filter(s => !/^(https:|\.)/.test(s)), []);
   });
 }
 
@@ -51,11 +60,11 @@ test('the words import and export inside a string are left alone', () => {
 });
 
 test('an object key "@import" is not rewritten: the body is served byte for byte', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'cdn-esm-'));
-  const dir = path.join(tmp, 'node_modules', 'probepkg');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'probepkg', module: 'index.js' }));
   const text = 'let t,y;t={"@import":1};y="z";export{t,y};\n';
-  writeFileSync(path.join(dir, 'index.js'), text);
-  assert.equal(String(resolveCdn('https://esm.sh/probepkg', tmp).body), text);
+  assert.equal(serveText(text), text);
+});
+
+test('each form of import has its bare specifier rewritten, and a relative one is left', () => {
+  assert.deepEqual(specifiers(serveText("import 'a';\nimport b from 'b';\nexport { c } from '@s/c';\nconst d = () => import('d');\nimport './e.js';\n")),
+    ['https://esm.sh/a', 'https://esm.sh/b', 'https://esm.sh/@s/c', 'https://esm.sh/d', './e.js']);
 });

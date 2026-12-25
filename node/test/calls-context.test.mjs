@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const source = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 function fixture() {
   let factory;
-  const window = { __app: {} };
+  const window = withReads({ GH: {}, __app: {} });
   const ctx = { window, document: { addEventListener: (_, fn) => fn() },
     Alpine: { data: (_, fn) => { factory = fn; } } };
   for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])

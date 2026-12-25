@@ -282,6 +282,12 @@ test('the guide peek reads the PR body and shows its guide section alone', async
   const peek = doc.querySelector('[data-guide-peek]');
   assert.ok(peek && /Open guide/.test(peek.textContent), 'with a way through to the Guide pane');
   data.closeBranchTip();
+  // A refused lookup is not a pull request without a guide.
+  window.BranchBrief = { readGuide: async () => { throw new Error('GitHub Error 502'); } };
+  data.showBranchTip(row, [], el, true, 'guide');
+  await until(() => /could not be read/.test(doc.querySelector('[data-guide-peek]')?.textContent), 'the reason');
+  assert.match(doc.querySelector('[data-guide-peek]').textContent, /The pull request could not be read: GitHub Error 502/);
+  data.closeBranchTip();
   el.remove();
   window.BranchBrief = saved.BB;
   window.GuideRender = saved.GR;

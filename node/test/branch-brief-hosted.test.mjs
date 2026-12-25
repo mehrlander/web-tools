@@ -35,7 +35,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, readerSees, repoRoot, captureAlpineErrors, until } from './bootstrap.mjs';
 
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
@@ -64,6 +64,8 @@ for (const f of ['lib/kits/repo-address.js', 'lib/kits/branch-status.js', 'lib/k
   new window.Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(window);
 }
 
+let refused = null;   // the reads GitHub refuses, by path
+const refusal = () => Object.assign(new Error('API rate limit exceeded'), { status: 403 });
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
   async compare(base, head) {
@@ -88,10 +90,12 @@ class FakeGH {
     const head = m ? decodeURIComponent(m[1]).split(':')[1] : '';
     calls.pulls.push(this.repo + '@' + head);
     if (hold) await hold;
+    if (refused?.test(p)) throw refusal();
     return PULLS[head] || [];
   }
   async get(p) {
     calls.csv.push(this.repo + '@' + this.ref + ':' + p);
+    if (refused?.test(p)) throw refusal();
     throw Object.assign(new Error('404'), { status: 404 });
   }
 }
@@ -281,6 +285,46 @@ test('the registry is read once per ref, not once per mount', async () => {
   reset();
   await mount('feat/c');
   assert.equal(reg(), 0, 'and not again inside the memo\'s life');
+});
+
+// What the page can do without is named where it does not read. Left out in
+// silence, a branch reads as having no pull request, its files as having no
+// groups, and its changes as reaching no view.
+test('a part that did not read is named, and read again on the next visit', async () => {
+  const says = () => window.document.querySelector('[data-branch-unread]')?.textContent || '';
+  const visit = (o) => { window.BranchBrief.forget(); data.forgetRegistry(); return mount('feat/a', o); };
+  await mount('feat/a');
+  await visit();
+  assert.equal(says(), '', 'a repository that declares no registry has nothing to say');
+  try {
+    refused = /\.csv$/;
+    await visit();
+    await until(() => says() === 'Could not be read: content.csv', 'the registry named');
+    await visit({ repo: 'mehrlander/web-tools' });
+    await until(() => says() === 'Could not be read: content.csv, app-routes.csv', 'both registries named');
+    refused = /\.csv$|^pulls/;
+    await visit();
+    await until(() => /^Could not be read: (?=.*pull requests)(?=.*content\.csv)/.test(says()), 'the pull requests named too');
+    assert.equal(data.error, '', 'the rest of the page stands');
+    assert.doesNotMatch(readerSees(window.document.body), /no pull request describes it/);
+  } finally { refused = null; }
+  await visit();
+  assert.equal(says(), '');
+  assert.equal(data.brief.prs[0].number, 443);
+});
+
+test('a guide whose renderer did not load says so, and is drawn once it has', async () => {
+  const { GuideRender } = window, text = () => window.document.querySelector('[data-branch-guide-wait]')?.textContent || '';
+  const loaded = { ...GuideRender, bodyClass: () => '', render: (b) => ({ html: '<p>' + b + '</p>', targets: [] }), pageTargets: () => [] };
+  try {
+    window.GuideRender = { ...loaded, needMarked: async () => { throw new Error('marked did not load'); } };
+    window.BranchBrief.forget();
+    await mount('feat/a');
+    assert.equal(text(), 'The guide could not be drawn: marked did not load');
+    window.GuideRender = { ...loaded, needMarked: async () => {} };
+    await data.renderGuide();
+    assert.equal(data.guideHtml, '<p>a</p>');
+  } finally { window.GuideRender = GuideRender; }
 });
 
 // ── The layout, and where the scrollbar lives ────────────────────────────────

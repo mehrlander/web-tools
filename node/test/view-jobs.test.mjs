@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot, withReads } from './bootstrap.mjs';
 
 const tick = () => new Promise((r) => setTimeout(r, 1));
 
@@ -35,7 +35,7 @@ async function boot(files, texts) {
   await new Function('gh', 'window', 'CustomEvent', 'performance', 'setTimeout', 'clearTimeout', 'document', 'console', src)(
     win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, undefined, console);
   let fail = false;
-  win.GH = class {
+  withReads(win).GH = class {
     static FRESH = { cache: 'no-store' };
     constructor(o) { this.repo = o.repo; }
     async req(p) {

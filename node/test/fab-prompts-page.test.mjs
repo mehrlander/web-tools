@@ -221,7 +221,7 @@ test('a list beside the prompts that does not read leaves the prompts current an
   try {
     await v.quiet();
     assert.equal(v.rows().length, 4);
-    assert.equal(v.note(), 'Could not read the questions: GitHub Error 500');
+    assert.equal(v.note(), 'Could not read the questions: GitHub had a fault of its own (500)');
     assert.equal(tab(v.host).floorPrompts[1].questions[0].label, 'Could not read the question');
   } finally { v.host.remove(); }
 });

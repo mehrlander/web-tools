@@ -143,6 +143,25 @@ test('a record that did not read is named among the last ones too, and read agai
   assert.notEqual(now.rev, kept.rev);
 });
 
+test('a docket that lacks a part names it, and does not take the place of the one kept', async () => {
+  const seen = [];
+  const docket = async () => {
+    const win = await page();
+    runLib(win, 'lib/kits/csv.js', 'lib/kits/matter-docket.js');
+    git[win.Matters.PAIRS_CSV] = 'id,primary,pairs\none,clarify,\n';
+    const now = await win.MatterDocket.read({ token: win.TOKEN, kept: (d) => seen.push(d.pairs.size) });
+    let held = false;
+    await until(() => { win.KeptFiles.recall(client(win), ['docket']).then((m) => { held = m.size === 1; }); return held; }, 'a docket to be kept');
+    return [now.pairs.size, now.unread.map((u) => u.error)];
+  };
+  assert.deepEqual(await docket(), [1, []]);
+  broken = (at) => /matter-pairs/.test(at) && json({ message: 'no' }, 403);
+  assert.deepEqual(await docket(), [0, ['GitHub refused the read (403)']]);
+  broken = null;
+  await docket();
+  assert.deepEqual(seen, [1, 1], 'the kept one has its categories both times');
+});
+
 test('a record that has not moved is the same object from the last list to the next, for calls and held documents', async () => {
   for (const L of [LISTS.calls, LISTS.holds]) await visit(L);
   LISTS.calls.edit(); LISTS.holds.edit();

@@ -96,14 +96,15 @@ test('the kits name what they left out, a decided hold is never read as open, an
   const logged = { ...ONE, 'doc-holds/aaaa1111-one.decisions.jsonl': decided };
   over(logged, {});
   assert.equal((await window.DocReleases.list())[0].open, false);
-  for (const [files, refused, why] of [[logged, { 'doc-holds/aaaa1111-one.decisions.jsonl': LIMIT() }, '403: API rate limit exceeded'],
-    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '<html>' }, {}, 'the decision log is not JSON']]) {
+  for (const [files, refused, why] of [[logged, { 'doc-holds/aaaa1111-one.decisions.jsonl': LIMIT() }, "GitHub's hourly limit is used up (403)"],
+    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '<html>' }, {}, 'the decision log is not JSON'],
+    [{ ...logged, 'doc-holds/aaaa1111-one.decisions.jsonl': '{"answer":"sent back"}\n' + decided.slice(0, 40) }, {}, 'the decision log is not JSON']]) {
     over(files, refused);
     assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ['aaaa1111-one: ' + why] });
   }
   // The copy in doc-releases/ is an old one, so it does not stand in for it.
   over({ ...logged, 'doc-releases/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md') }, { 'doc-holds/aaaa1111-one.json': LIMIT() });
-  assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ['aaaa1111-one: 403: API rate limit exceeded'] });
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: [], unread: ["aaaa1111-one: GitHub's hourly limit is used up (403)"] });
 
   over({ ...TWO, 'matters/m-two.json': '{"schema":"matter/1"}' }, {});
   assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ['m-two: id is a lowercase slug'] });
@@ -111,8 +112,10 @@ test('the kits name what they left out, a decided hold is never read as open, an
   over(seven, {});
   assert.equal((await window.DocReleases.list()).find((r) => r.id === '7-1').open, false);
   over(seven, { 'propositions/7.decisions.jsonl': LIMIT() });
-  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: 403: API rate limit exceeded'] });
-  assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ['7: 403: API rate limit exceeded'] });
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
+  assert.deepEqual(ids(await window.Matters.list()), { read: ['m-one'], unread: ["7: GitHub's hourly limit is used up (403)"] });
+  over({ ...seven, 'propositions/7.decisions.jsonl': '{"answer":"sent back","document":1,"draft":1}\n' + decided.slice(0, 40) }, {});
+  assert.deepEqual(ids(await window.DocReleases.list()), { read: ['aaaa1111-one'], unread: ['7: the decision log is not JSON'] });
   over({ ...seven, 'propositions/7.json': '{"n":7' }, {});
   await assert.rejects(async () => window.Propositions.one('7'), /^Error: 7 could not be read: /);
 });
@@ -125,7 +128,7 @@ test('the Props tab names the record that did not read, and its count is not the
   assert.doesNotMatch(both.sees, /could not be read/);
   const some = await props(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() });
   assert.match(some.sees, /1 record could not be read: aaaa1111-two/);
-  assert.match(some.sees, /\[aaaa1111-two: 403: API rate limit exceeded\]/, 'the reason is in the tip');
+  assert.match(some.sees, /\[aaaa1111-two: GitHub's hourly limit is used up \(403\)\]/, 'the reason is in the tip');
   assert.equal(some.badge, '1+');
   const prop7 = await props(PROPS, { 'propositions/7.json': LIMIT() });
   assert.match(prop7.sees, /1 record could not be read: 7\n/, 'a proposition is named once, though it is a matter and a hold');
@@ -157,11 +160,16 @@ test('the Matters tab names the record that did not read, and its counts are not
   const some = await matters(TWO, { 'matters/m-two.json': LIMIT() });
   assert.match(some.sees, /Matter the first/);
   assert.match(some.sees, /1 record could not be read: m-two/);
-  assert.match(some.sees, /\[m-two: 403: API rate limit exceeded\]/);
+  assert.match(some.sees, /\[m-two: GitHub's hourly limit is used up \(403\)\]/);
   assert.deepEqual(some.heads, ['1+']);
   const held = await matters(TWO, { 'doc-holds/aaaa1111-two.json': LIMIT() });
   assert.match(held.sees, /1 record could not be read: aaaa1111-two/);
   assert.deepEqual(held.heads, ['2'], 'every matter was read');
+  const PAIRS = window.Matters.PAIRS_CSV;
+  assert.doesNotMatch((await matters({ ...ONE, [PAIRS]: 'id,primary,pairs\n' })).sees, /could not be read/);
+  const marks = await matters(ONE, { [PAIRS]: LIMIT(), 'docs/doc-versions.csv': LIMIT() });
+  assert.match(marks.sees, /2 records could not be read: matter-pairs-2026-12-23.csv, doc-versions.csv/, 'a matter without its marks says why');
+  assert.deepEqual(marks.heads, ['1'], 'the matters themselves were read');
   const none = await matters(ONE, { 'matters/m-one.json': LIMIT() });
   assert.match(none.sees, /1 record could not be read: m-one/);
   assert.doesNotMatch(none.sees, /No matter is open/);
