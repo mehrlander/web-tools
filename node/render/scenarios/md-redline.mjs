@@ -15,6 +15,8 @@
 // mode gives its host) on the data view's page, so the typography measured is
 // the typography a reader gets. MD_REDLINE_AT=<n> steps to that change before
 // the shot, for looking at one.
+//
+// test:browser: pages/data-view.html --width 500 --height 880 --touch
 const OLD = `# Field notes
 
 An opening paragraph that stays exactly as it was.

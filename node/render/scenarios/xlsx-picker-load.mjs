@@ -5,6 +5,8 @@
 // The workbook is named by XLSX_FIXTURE, so the shot can be taken against any
 // file on disk without a binary landing in this repo. It falls back to nothing
 // and the scenario says so rather than shooting the empty state silently.
+//
+// test:browser: XLSX_FIXTURE=docs/examples/allotment-ledger.xlsx pages/xlsx-picker.html
 import { readFileSync } from 'node:fs';
 
 export default async function (page) {

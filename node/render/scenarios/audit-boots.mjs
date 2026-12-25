@@ -12,6 +12,8 @@
 //
 // So this logs the worst arguments there are, from the earliest point a page
 // script can reach, and then asserts the page is on screen and interactive.
+//
+// test:browser: pages/audit-render.html --width 430 --touch
 
 export default async function (page) {
   await page.addInitScript(() => {
