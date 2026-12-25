@@ -506,14 +506,17 @@ test('a row opened by a tap stays as it is when its cache lands again', async ()
   });
 });
 
-test('the list is on screen again by the time its place in it is put back', async () => {
+test('a strip attaches once it is drawn, and the list is on screen again by the time its place is put back', async () => {
   seed(); shell.view = 'branches';
   const sets = [], had = Object.getOwnPropertyDescriptor(doc, 'scrollingElement'), cards = data.$refs.branchCards;
   Object.defineProperty(doc, 'scrollingElement', { configurable: true, value: { get scrollTop() { return 500; }, set scrollTop(v) { sets.push([v, cards.style.display]); } } });
   try {
     await withStrip(async () => {
+      const { attach } = window.linkedSwiper; let drawn = null;
+      window.linkedSwiper.attach = (o) => { drawn = [strip('branch').style.display, cards.style.display]; return attach(o); };
       data.openBranchDetail(data.openRows[0]);
-      await until(() => up('branch') && cards.style.display === 'none', 'the strip over the list');
+      await until(() => drawn, 'the strip');
+      assert.deepEqual(drawn, ['', 'none'], 'the strip is drawn, and the list put away, by the time the kit measures it');
       window.history.replaceState(null, '', '/?view=branches');
       doc.dispatchEvent(new window.CustomEvent('web-tools:restore-branches'));      // Back
       await until(() => sets.length, 'the place');

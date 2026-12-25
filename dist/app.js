@@ -10566,7 +10566,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-  const onceDrawn = async (fn) => { for (let i = 0; i < 3; i++) await null; requestAnimationFrame(fn); };\n\
+\n\
+  const onceDrawn = async (fn) => { for (let i = 0; i < 3; i++) await null; (document.visibilityState === 'visible' ? requestAnimationFrame : setTimeout)(fn); };\n\
   const restoreListPlace = () => {\n\
     const p = listPlace; listPlace = null;\n\
     if (p) onceDrawn(() => { p.s.scrollTop = p.top; });\n\
@@ -10577,7 +10578,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-  const stripInView = (root) => onceDrawn(() => {\n\
+  const stripInView = (root) => {\n\
     const box = root.closest('[data-at]');\n\
     if (box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
     if (!listPlace) keepListPlace(box);\n\
@@ -10588,7 +10589,7 @@ document.addEventListener('alpine:init', function() {\n\
     while (e.parentElement && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement;\n\
     const s = scrollerOf(box);\n\
     if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
-  });\n\
+  };\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
 \n\
  \n\
@@ -14247,7 +14248,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     };\n\
     return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ITEMS, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
-      estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, seat, signedOut, stripInView, viewJob });\n\
+      estatePill, findingLines, lifespan, memo, moreButton, onceDrawn, otherDay, panelTip, partPane, readFailure, seat, signedOut, stripInView, viewJob });\n\
   });\n\
 });\n\
 ",
@@ -96252,7 +96253,7 @@ window.EstateCounts = {\n\
  \n\
  \n\
 window.EstateDecks = {\n\
-  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, stripInView }) {\n\
+  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, onceDrawn, stripInView }) {\n\
     const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
 \n\
  \n\
@@ -96538,9 +96539,12 @@ window.EstateDecks = {\n\
 \n\
  \n\
         this.strips[kind] = { rows, keys, swiper: null, accent: S.accent?.(this) || {} };\n\
-        await this.$nextTick();\n\
+ \n\
+\n\
+        await new Promise(onceDrawn);\n\
         const [root, list, detail] = ['', 'List', 'Card'].map(x => this.$refs[kind + 'Strip' + x]);\n\
         if (!root || !list || !detail || !live()) return true;\n\
+        list.scrollTop = 0;\n\
         const ids = rows.map(id), at = (x) => ids.indexOf(String(x));\n\
  \n\
  \n\
