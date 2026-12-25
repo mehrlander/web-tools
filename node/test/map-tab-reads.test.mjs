@@ -268,3 +268,19 @@ test('Patterns names a private table it could not read, one that is missing incl
   assert.match(m.sees(), /1 file could not be read: thumbs\.csv/);
   m.done();
 });
+
+test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async () => {
+  const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
+  const m = await open('patterns', { host: '', files: { ...committed(...UI), [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-marks.json']: {} } });
+  await until(() => m.part.patReg && m.el.querySelector('[data-pat-page]'), 'the squares');
+  const rows = m.part.patLedger, list = rows.find(r => r.code === 'list'), figure = rows.find(r => r.code === 'figure');
+  assert.equal(m.el.querySelectorAll('[data-pat-page]').length, rows.reduce((n, r) => n + r.coded, 0));
+  const states = list.units.map(u => m.part.patState(list, u));
+  assert.deepEqual([...states], [...states].sort(), 'those that declare it, those that do not, then the rest');
+  assert.ok(states.includes(0) && states.includes(2));
+  assert.ok(figure.units.every(u => m.part.patState(figure, u) === 2), 'a pattern without parts has nothing to declare');
+  const opened = []; m.part.openPatternDeck = (units, at, name) => opened.push([units[at].unit, name]);
+  m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
+  assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
+  m.done();
+});

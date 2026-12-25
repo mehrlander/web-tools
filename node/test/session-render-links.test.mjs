@@ -49,7 +49,7 @@ test('no deck line: a pushed branch that changed no page prints nothing', () => 
   } finally { e.done(); }
 });
 
-test('a changed page prints its render link, which reply-check accepts, and unpushed commits say so', () => {
+test('a changed page prints its render link, and unpushed commits say so', () => {
   const e = estate();
   try {
     e.git('checkout', '-q', '-b', 'claude/work');
