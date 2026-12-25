@@ -337,7 +337,7 @@ test('a session link on the disc is looked up in the sessions cache, found or no
   const found = await got[0].lookup;
   assert.equal(got[0].reading.kind, 'session');
   assert.equal(found.state, 'found');
-  assert.deepEqual(Object.fromEntries(found.rows), { Title: 'Search', Record: 'a5dce315', Started: '2026-12-01 21:03Z', Ended: '2026-12-11 22:15Z', Length: '2 h 5 min', State: 'ready', Repos: 'web-tools' });
+  assert.deepEqual(Object.fromEntries(found.rows), { Title: 'Search', Record: 'a5dce315', Started: '2026-12-01 21:03Z', Ended: '2026-12-11 22:15Z', Length: '2h 5m', State: 'ready', Repos: 'web-tools' });
   await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'info'));
   const missing = await got[1].lookup;
   assert.equal(missing.state, 'missing');
