@@ -108021,7 +108021,14 @@ return (async () => {\n\
     return '';\n\
   };\n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
  \n\
   const QUERIES = {\n\
  \n\
@@ -108145,10 +108152,8 @@ return (async () => {\n\
     });\n\
   };\n\
 \n\
- \n\
-  proto.branches = async function(per = 100) {\n\
-    const rows = await this.req(`branches?per_page=${per}`) || [];\n\
-    return Object.assign(rows, { capped: rows.length >= per });\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
 \n\
@@ -127364,7 +127369,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       }\n\
       if (e.action === 'branches') {\n\
         const b = await gh.branches();\n\
-        return { ...base, ok: true, data: { truncated: b.capped, branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
+        return { ...base, ok: true, data: { branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
       }\n\
       const files = [];\n\
       for (const p of e.paths) {\n\
@@ -160995,6 +161000,10 @@ window.FabTraffic = {\n\
         if (branch) {\n\
           pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
             body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
+        } else {\n\
+\n\
+\n\
+          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
         }\n\
         return { res, text, merged, branch, pr };\n\
       } catch (e) {\n\

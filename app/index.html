@@ -2843,7 +2843,7 @@ function app(){ searchViewRedirect(); return {
     this.closeRepoMenu();
     const hide = !this.isRepoHidden(repo);
     try {
-      const reg = this.registry();
+      const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
       let cfg = {}, sha;
       try {
         const r = await reg.get('.web-tools.json', window.GH.FRESH);
@@ -6620,8 +6620,15 @@ function app(){ searchViewRedirect(); return {
       }
       e.preventDefault();
       const intake = this.captureCorrespondence();
-      // An address is opened and not staged. pasteRoute declines whatever it does not
-      // recognize; reading text/plain takes nothing from the intake.
+      // AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and
+      // only ever declined into it: pasteRoute answers false for everything it
+      // does not recognise, so the staging path below is unchanged for every
+      // paste that is not one of the four shapes it names.
+      //
+      // Reading text/plain here does not break the one-reader contract above.
+      // That contract is about who TAKES the flavors and owns the offer bar;
+      // getData on a DataTransfer consumes nothing, and this path ends in a
+      // navigation with no bar to populate.
       if (await this.pasteRoute(cd)) return;
       const files = Array.from(cd.files || []);
       const hasFileItems = Array.from(cd.items || []).some(item => item.kind === 'file');

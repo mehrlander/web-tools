@@ -2708,7 +2708,14 @@ window.copy.text = (text) => {\n\
     return '';\n\
   };\n\
 \n\
+ \n\
 \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
  \n\
   const QUERIES = {\n\
  \n\
@@ -2832,10 +2839,8 @@ window.copy.text = (text) => {\n\
     });\n\
   };\n\
 \n\
- \n\
-  proto.branches = async function(per = 100) {\n\
-    const rows = await this.req(`branches?per_page=${per}`) || [];\n\
-    return Object.assign(rows, { capped: rows.length >= per });\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
 \n\

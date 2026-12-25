@@ -14,7 +14,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sourceAndRemote, githubOver, scratchRepo } from './scratch-git.mjs';
-import { makeWindow, startAlpine, loadKit, mount, tick, deckGeometry, withBase64, GH_BASE64, RealGH, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, loadKit, mount, tick, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
 
 const calls = [];
 const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
@@ -1659,6 +1659,7 @@ test('a real deposit preserves empty repository, text and binary files beside no
       throw new Error('Unexpected transfer request: ' + requestPath);
     }
   }
+  const { RealGH } = await import('./bootstrap.mjs');
   Object.assign(TransferGH, { path: RealGH.path, found: RealGH.found });
   Object.assign(TransferGH.prototype, { bytes: RealGH.prototype.bytes, readRef() { return this.ref; } });
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-transfer.js'), 'utf8'))({ GH: TransferGH });

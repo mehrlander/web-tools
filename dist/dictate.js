@@ -14662,8 +14662,15 @@ window.copy.text = (text) => {\n\
     return '';\n\
   };\n\
 \n\
-  // The GraphQL query documents, by name, so node/test/graphql-schema.test.mjs\n\
-  // can check each against GitHub's schema: the web sandbox cannot send one.\n\
+  // The GraphQL query documents, named and lifted out of the methods that send\n\
+  // them. The sandbox cannot POST GraphQL (its proxy serves a pinned set of\n\
+  // operations), so these ship unverified against live data and each degrades\n\
+  // rather than throws. But the question they raise first is a typecheck, not a\n\
+  // data question, and a typecheck needs no network: GitHub publishes its schema\n\
+  // as a static document, so `npm test` validates every document below against a\n\
+  // pruned copy of it (node/test/graphql-schema.test.mjs). Naming them here is\n\
+  // what lets a checker read them without executing a request. Live behavior\n\
+  // stays the live-confirm task's business.\n\
   const QUERIES = {\n\
     // Every walk of branches is newest first, so a cap cuts the oldest. GitHub's\n\
     // own order is by name, and 500 of home's 644 branches by name left out 23 of\n\
@@ -14786,10 +14793,8 @@ window.copy.text = (text) => {\n\
     });\n\
   };\n\
 \n\
-  // One page of names, for a caller GraphQL refused; `capped` says there are more.\n\
-  proto.branches = async function(per = 100) {\n\
-    const rows = await this.req(`branches?per_page=${per}`) || [];\n\
-    return Object.assign(rows, { capped: rows.length >= per });\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
   // GraphQL primitive: POST to the v4 endpoint reusing the REST token in\n\
@@ -24946,6 +24951,10 @@ if (boot) {\n\
         if (branch) {\n\
           pr = await target.createPull({ title: message, head: branch, base: addr.ref,\n\
             body: (window.mdDoc.reference(sec, addr)[0] || '') + '\\n\\nEdited in Web Tools.' });\n\
+        } else {\n\
+          // Refresh the browser's cached copy of this URL, so the next plain\n\
+          // read of the file (another view, a re-open) is not a minute stale.\n\
+          G.get(addr.path, { ref: addr.ref, cache: 'reload' }).catch(() => {});\n\
         }\n\
         return { res, text, merged, branch, pr };\n\
       } catch (e) {\n\
