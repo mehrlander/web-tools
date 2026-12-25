@@ -136,6 +136,7 @@ test('the calendar is drawn in channels a mark never uses', async () => {
   const tick = parts.findIndex(p => p.classList.contains(data.tone({ stream: 'commits' }).tick));
   assert.deepEqual(work.map(w => w.getAttribute('style')), Array.from(data.workSpans(168), w => `left:${w.a}%;width:${w.b - w.a}%`),
     'the workday is a full-height fill as wide as the hours it covers');
+  // own way: the case is about the shape drawn, and a rule is a width class
   assert.ok(work.every(w => !/\bw-px\b|\bh-px\b/.test(w.className)), 'never a rule, which is what a tick looks like');
   // It has to be behind the marks, which in a box of absolutes is DOM order.
   assert.ok(tick > parts.indexOf(work.at(-1)), 'the bands are drawn before the ticks, so they paint behind them');

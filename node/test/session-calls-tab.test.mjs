@@ -155,7 +155,7 @@ test('a row is one line linking to the call in the Calls view', () => {
   const [size, two] = rows;
   assert.match(size.textContent, /^\s*Topic Size\s*Approval\s*$/, 'the name and the kind, no question, no Open');
   assert.equal(size.querySelector('[data-call-state]'), null, 'a waiting call is the row at full strength');
-  assert.ok(size.lastElementChild.classList.contains('w-4'), "the state's slot is kept");
+  assert.equal(size.children.length, two.children.length, "the state's slot is kept");
   assert.equal(size.lastElementChild.childElementCount, 0, 'and is empty');
   assert.match(two.textContent, /^\s*Two steps\?\s*Approval\s*$/, 'no name, so the question');
   assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');

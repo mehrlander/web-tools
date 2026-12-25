@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 import { makeShell } from './shell.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const read = (...p) => readFileSync(path.join(repoRoot, ...p), 'utf8');
 
@@ -45,7 +46,7 @@ async function shellCrawl() {
   const { shell, win: page } = makeShell(), listing = [{ path: 'sessions/a.json', sha: 's1' }];
   let listed, fold;
   page.RepoSessionsCache = S;
-  page.GH = class { constructor(o) { this.repo = o.repo; } };
+  page.GH = fakeGH().GH;
   page.SessionsCrawl = { listRecords: async (reg, kit) => { listed = [reg.repo, kit === S]; return listing; },
     fold: async (o) => { fold = o; return { committed: true }; }, readTitles: async (gh) => gh.repo };
   return { shell, listing, answer: await shell._crawlSessions(true), listed, fold };

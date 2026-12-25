@@ -197,6 +197,7 @@ test('it says who reads it, and answers to the deep link like any row', async ()
   data.aim('titles');
   await until(() => shown.includes(card('titles')), 'the card to come into view');
   await tick();
+  // own way: the border is all that marks the card the address names
   assert.ok(card('titles').classList.contains('border-primary'), 'and it is tinted');
   data.destroy();
 });

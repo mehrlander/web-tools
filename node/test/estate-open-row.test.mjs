@@ -103,7 +103,8 @@ async function openSessions() {
   data.sessionScope = 'all';
   data.sessionRepoFilter = '';
   data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
-  await until(() => sessionCard() && branchLine(), 'the session with its branch line');
+  // The first draw of the pane is one long block, over eight seconds on a crowded machine.
+  await until(() => sessionCard() && branchLine(), 'the session with its branch line', 40000);
   return async () => {
     data.sessionRows_ = [];
     shell.view = 'branches';

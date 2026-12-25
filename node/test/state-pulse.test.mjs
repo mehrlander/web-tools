@@ -101,6 +101,7 @@ test('every tick is identical, so density is the only other variable', () => {
   // another commit.
   const marks = marksOf('activity', 24);
   assert.equal(marks.length, 3);
+  // own way: the case is that every tick looks the same
   assert.equal(new Set(marks.map(m => m.className)).size, 1, 'one class for every tick on a rail');
   assert.deepEqual(marks.map(m => m.getAttribute('style')), [...data.pulse.activity[24].ticks].map(t => `left:${t}%`),
     'position is the only bound style');
