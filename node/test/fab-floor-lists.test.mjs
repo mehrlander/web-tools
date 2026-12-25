@@ -154,14 +154,19 @@ for (const [tab, row] of [['prompts', '[data-fab-prompt]'], ['questions', '[data
       await until(() => host.querySelectorAll(row).length === d.FLOOR_FINDS && !d.floorLoading, 'the rows');
       assert.ok(built <= 3 * d.FLOOR_FINDS, `${built} rows were built to show ${d.FLOOR_FINDS}`);
       assert.equal(made, 0, 'a date was formatted without the shared formatter');
-      if (tab !== 'prompts') return;
-      const page = host.querySelector('[data-fab-prompts]');
-      assert.match(page.querySelector('[data-fab-prompts-foot]').textContent, new RegExp('Showing 20 of ' + N), 'the count is of every prompt');
+      const page = host.querySelector(`[data-fab-floor-list="${tab}"]`), foot = page.querySelector(`[data-fab-${tab}-foot]`);
+      assert.match(foot.textContent, new RegExp('Showing 20 of ' + N), 'the count is of every one');
       const first = page.querySelector(row);
-      page.querySelector('[data-fab-prompts-more]').click(); await tick(3);
-      assert.equal(page.querySelectorAll(row).length, 2 * d.FLOOR_FINDS, 'Show more adds as many again');
+      page.querySelector(`[data-fab-${tab}-more]`).click();
+      await until(() => page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'Show more adds as many again');
+      assert.match(foot.textContent, new RegExp('Showing 40 of ' + N));
       assert.equal(page.querySelector(row), first, 'under the rows already there');
-      assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
+      if (tab === 'prompts') return assert.equal(part('prompts').floorPrompts.length, 2 * d.FLOOR_FINDS);
+      // Read again, the panel keeps as many; with no more than it shows, it offers none.
+      d.floorRefresh(); await until(() => !d.floorLoading && page.querySelectorAll(row).length === 2 * d.FLOOR_FINDS, 'the same rows');
+      reads({ ...LISTS, [`lists/${tab}.json`]: { items: LISTS[`lists/${tab}.json`].items.slice(0, 40) } });
+      d.floorRefresh(); await until(() => !d.floorLoading && foot.style.display === 'none', 'no foot under a whole list');
+      assert.equal(page.querySelectorAll(row).length, 40);
     } finally { window.Date.prototype.toLocaleString = own; Date.prototype.toLocaleString = node; host.remove(); }
   });
 }

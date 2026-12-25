@@ -1285,17 +1285,17 @@
    "path": "lib/alpineComponents/floor-finds.js",
    "layer": "component",
    "family": "alpineComponents/floor-finds",
-   "lines": 183,
-   "bytes": 13571,
+   "lines": 198,
+   "bytes": 14393,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13990,
-     "gz": 4589
+     "raw": 14843,
+     "gz": 4877
     },
     "lib": {
-     "raw": 13990,
-     "gz": 4589
+     "raw": 14843,
+     "gz": 4877
     }
    },
    "reads": [
@@ -1347,17 +1347,17 @@
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 141,
-   "bytes": 10283,
+   "lines": 154,
+   "bytes": 11136,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 10570,
-     "gz": 3727
+     "raw": 11452,
+     "gz": 4000
     },
     "lib": {
-     "raw": 10570,
-     "gz": 3727
+     "raw": 11452,
+     "gz": 4000
     }
    },
    "reads": [
