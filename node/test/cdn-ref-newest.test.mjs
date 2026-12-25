@@ -29,3 +29,11 @@ test('a local main behind origin/main reads origin\'s copy', () => {
 test('a local ref ahead of origin, with work not yet pushed, reads the local copy', () => {
   assert.equal(read(repo(false)), 'new\n');
 });
+
+test('where the history that joins the two is cut off, origin\'s copy is read', () => {
+  const r = scratchRepo({ files: { 'a.txt': 'old\n' } });
+  const old = r.git('rev-parse', 'HEAD'), tree = r.git('rev-parse', r.commit('new', { 'a.txt': 'new\n' }) + '^{tree}');
+  r.git('update-ref', 'refs/remotes/origin/main', r.git('commit-tree', tree, '-m', 'new, its parent not fetched'));
+  r.git('update-ref', 'refs/heads/main', old);
+  assert.equal(read(r.dir), 'new\n');
+});
