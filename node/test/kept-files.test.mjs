@@ -313,6 +313,19 @@ test('nor does one that had drawn some of its files', async () => {
   assert.deepEqual([v.on, await stored(), storage.has('wt:kept')], [{ [A]: 'a one' }, null, false]);
 });
 
+test('an answer kept under a name is this token\'s alone, and goes with it', async () => {
+  const win = await page(), gh = client(win), known = async (g) => [...await win.KeptFiles.recall(g, ['merged:1', 'merged:2'])];
+  assert.deepEqual(await known(gh), []);
+  await win.KeptFiles.remember(gh, [['merged:1', '2026-12-01']]);
+  assert.deepEqual(await known(gh), [['merged:1', '2026-12-01']]);
+  assert.deepEqual(await known(Object.assign(client(win), { repo: 'me/other' })), [], 'nor is it another repository\'s');
+  const other = client(win, 'ghp_third_cccc');
+  await win.KeptFiles.remember(other, [['merged:2', 'x']]);
+  assert.deepEqual([await known(other), await known(gh)], [[], [['merged:1', '2026-12-01']]], 'a token this browser does not save keeps nothing');
+  win.ghAuth.clear(); await soon();
+  assert.equal(await stored(), null);
+});
+
 test('the token is not in what is kept', async () => {
   await visited();
   const all = JSON.stringify([...(await stored()), storage.get('wt:kept')]);
