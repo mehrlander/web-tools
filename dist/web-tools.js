@@ -89494,7 +89494,7 @@ git checkout ${branch}`;\n\
   "lib/alpineComponents/traffic-view.js": "\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -89502,6 +89502,8 @@ git checkout ${branch}`;\n\
  \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
 \n\
  \n\
@@ -89511,7 +89513,6 @@ git checkout ${branch}`;\n\
 \n\
  \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -89549,7 +89550,7 @@ function registerTrafficView() {\n\
     const PAGE_ALIAS = { day: 'history', stored: 'history', tab: 'live' };\n\
     const VALID_PAGES = ['now', 'history', 'live', 'routes', 'browser'];\n\
     const T = () => window.Traffic;\n\
-    const LIMIT = { jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40 };\n\
+    const LIMIT = { jobs: 24, calls: 50, flags: 8, stored: 60, minutes: 60, nowCallers: 25, callers: 15, routes: 40, scripts: 5 };\n\
     const more = (n, lim, step) => `\n\
                 <button type=\"button\" x-show=\"${n} > ${lim}\" class=\"w-full text-left px-1.5 py-0.5 border-t border-base-200 font-mono text-[11px] text-base-content/60 hover:bg-base-200/60 cursor-pointer\"\n\
                         @click=\"${lim} += ${step}\" x-text=\"'Show ' + Math.min(${step}, ${n} - ${lim}) + ' more of ' + ${n}.toLocaleString()\"></button>`;\n\
@@ -89581,6 +89582,15 @@ function registerTrafficView() {\n\
     let jobNames = new Map();\n\
     let from = window, heard = [];\n\
     const decoded = new Map();\n\
+ \n\
+ \n\
+\n\
+    let laneAt = 0, perfAt = 0, tick = 0, readT = 0, readAt = 0, readGap = 1000, stale = false, storedReq = 0;\n\
+    let ro = null, tipWire = null, tipEl = null;\n\
+    const on = {};\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/traffic-view.js', why });\n\
+ \n\
+    const SCROLL = 'data-scroll-area class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain';\n\
 \n\
 \n\
  \n\
@@ -89610,8 +89620,23 @@ function registerTrafficView() {\n\
                       <span x-show=\"bar(${r}, 'wire', false)\" class=\"bg-primary/50 rounded-r-[2px]\" :style=\"'width:' + bar(${r}, 'wire', false) + '%'\"></span>\n\
                     </span>\n\
                   </span>`;\n\
-    const clockTime = (t) => { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { return ''; } };\n\
-    const ago = (ms) => {\n\
+ \n\
+    const storedChips = `\n\
+                    <div x-show=\"canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
+                      <template x-for=\"f in storedFilesShown()\" :key=\"f.name\">\n\
+                        <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
+                                :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
+                                :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
+                          <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
+                          <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
+                        </button>\n\
+                      </template>\n\
+                      <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
+                              @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
+                    </div>`;\n\
+    const clockTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });\n\
+ \n\
+    const wait = (ms) => {\n\
       const s = Math.max(0, Math.round(ms / 1000));\n\
       if (s < 60) return s + 's';\n\
       const m = Math.round(s / 60);\n\
@@ -89625,8 +89650,9 @@ function registerTrafficView() {\n\
       rows: { jobs: [], free: [] }, tt: {}, shown: [],\n\
       files: null, fileRows: [], load: null,\n\
       range: 'day', ranges: [], bins: [], scaleMax: 0, marks: [], start: null,\n\
+      inApp: !!window.__app?.goHere,\n\
       browserName: window.BrowserKind ? window.BrowserKind.name() : 'this browser',\n\
-      tip: null, tipAt: { x: 0, y: 0, w: 0 }, tipClose: '',\n\
+      tip: null, tipAt: '',\n\
       maxCalls: 0, maxWire: 0, callMax: 0,\n\
       now: Date.now(),\n\
       selected: '',\n\
@@ -89640,7 +89666,7 @@ function registerTrafficView() {\n\
       navRows: [], routeLimit: LIMIT.routes,\n\
       jobLimit: LIMIT.jobs, callLimit: LIMIT.calls, flagLimit: LIMIT.flags,\n\
       storedLimit: LIMIT.stored, minuteLimit: LIMIT.minutes,\n\
-      nowCallerLimit: LIMIT.nowCallers, callerLimit: LIMIT.callers,\n\
+      nowCallerLimit: LIMIT.nowCallers, callerLimit: LIMIT.callers, scriptLimit: LIMIT.scripts,\n\
       page: 'now',\n\
       compact: false, narrow: false, tall: false, wide: false,\n\
       nowSub: 'counter', historySub: 'lane', liveSub: 'jobs', browserSub: 'page',\n\
@@ -89672,9 +89698,9 @@ function registerTrafficView() {\n\
 \n\
 \n\
           <template x-if=\"page === 'now'\">\n\
-            <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"mode === 'side' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : (mode === 'stack' ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')\" data-traffic-page=\"now\">\n\
+            <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"mode === 'side' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'\" data-traffic-page=\"now\">\n\
               ${seg('nowSub', [['counter', 'Counter'], ['callers', 'Callers']])}\n\
-              <div x-show=\"!split || nowSub === 'counter'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1.5 content-start min-w-0\" data-scroll-area>\n\
+              <div x-show=\"!split || nowSub === 'counter'\" ${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                 <div x-show=\"budget()\" class=\"grid gap-0.5\" data-budget>\n\
                   <div class=\"flex items-baseline gap-x-2 gap-y-0.5 flex-wrap font-mono text-[11px] tabular-nums\">\n\
                     <span class=\"font-sans text-xs font-medium\" x-text=\"budget() ? budget().used.toLocaleString() + ' of ' + budget().limit.toLocaleString() : ''\"></span>\n\
@@ -89719,7 +89745,7 @@ function registerTrafficView() {\n\
                 </div>\n\
               </div>\n\
 \n\
-              <div x-show=\"!split || nowSub === 'callers'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1 content-start min-w-0\" data-scroll-area>\n\
+              <div x-show=\"!split || nowSub === 'callers'\" ${SCROLL} grid gap-1 content-start min-w-0\">\n\
                 <template x-for=\"f in hourFlags()\" :key=\"f.t + f.key\">\n\
                   <div class=\"grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-1.5 items-baseline pl-1.5 py-0.5 border-l-2 border-warning\" data-flag>\n\
                     <i class=\"ph text-warning\" :class=\"flagIcon(f.kind)\"></i>\n\
@@ -89759,7 +89785,8 @@ function registerTrafficView() {\n\
                   </template>\n\
                 </div>\n\
                 <span class=\"${FIG}\" x-text=\"rangeFig()\"></span>\n\
-                <button type=\"button\" class=\"${DIM} hover:text-base-content hover:underline truncate min-w-0\" @click=\"window.__app?.goHere()\" x-text=\"browserName\"></button>\n\
+                <button type=\"button\" x-show=\"inApp\" class=\"${DIM} hover:text-base-content hover:underline truncate min-w-0\" @click=\"window.__app.goHere()\" x-text=\"browserName\"></button>\n\
+                <span x-show=\"!inApp\" class=\"${DIM} truncate min-w-0\" x-text=\"browserName\"></span>\n\
                 <button type=\"button\" class=\"btn btn-xs gap-1 font-mono font-normal cursor-pointer\"\n\
                         :class=\"showFlags ? 'btn-active' : (flags.length ? 'btn-warning btn-outline' : 'btn-ghost')\"\n\
                         @click=\"toggleFlags()\" data-flags-toggle\n\
@@ -89778,9 +89805,8 @@ function registerTrafficView() {\n\
               </div>\n\
 \n\
               <div x-ref=\"barTip\" x-show=\"tip\" role=\"dialog\" aria-label=\"Calls in this bar\"\n\
-                   class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-xs leading-5\"\n\
-                   :style=\"{ left: tipAt.x + 'px', top: tipAt.y + 'px', width: tipAt.w + 'px' }\">\n\
-                <div x-html=\"tipClose\"></div>\n\
+                   class=\"fixed z-[1000] overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-xs leading-5\"\n\
+                   :style=\"tipAt\">\n\
                 <template x-if=\"tipBar()\">\n\
                   <div class=\"grid gap-1\">\n\
                     <div class=\"flex items-center gap-2 min-w-0\">\n\
@@ -89806,7 +89832,7 @@ function registerTrafficView() {\n\
                    :class=\"mode === 'side' ? ((wide && (storedPick || showFlags)) ? 'grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,1.15fr)]' : 'grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]') : (mode === 'stack' ? 'grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid-rows-1')\">\n\
 \n\
 \n\
-                <div x-show=\"!split || historySub === 'lane'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-1.5 content-start min-w-0\" data-scroll-area>\n\
+                <div x-show=\"!split || historySub === 'lane'\" ${SCROLL} grid gap-1.5 content-start min-w-0\">\n\
                   <div class=\"grid gap-0.5 shrink-0\">\n\
                     <div class=\"grid grid-cols-[minmax(0,1fr)_auto] gap-x-1\">\n\
                       <div class=\"relative flex items-end border-b border-base-300 cursor-pointer\" :class=\"compact ? 'h-8' : 'h-12'\" data-lane @click=\"tapLane($event)\">\n\
@@ -89855,18 +89881,7 @@ function registerTrafficView() {\n\
                       <span x-show=\"canStore()\" class=\"text-base-content/60 truncate\" x-text=\"storedSummary()\"></span>\n\
                       <span x-show=\"canRead()\" class=\"ml-auto text-base-content/50 truncate\" x-text=\"storedListFig()\"></span>\n\
                     </div>\n\
-                    <div x-show=\"canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
-                      <template x-for=\"f in storedFilesShown()\" :key=\"f.name\">\n\
-                        <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
-                                :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                                :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
-                          <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
-                          <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
-                        </button>\n\
-                      </template>\n\
-                      <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
-                              @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
-                    </div>\n\
+${storedChips}\n\
                   </div>\n\
                 </div>\n\
 \n\
@@ -89882,7 +89897,7 @@ function registerTrafficView() {\n\
                     </div>\n\
                     <span class=\"${FIG} ml-auto\" x-text=\"callersFig()\"></span>\n\
                   </div>\n\
-                  <div class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area>\n\
+                  <div ${SCROLL} @container\">\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${CALLER_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                       <span>Caller</span><span>Calls</span>\n\
                       <span class=\"text-right\" data-title-tip=\"Answered 304 Not Modified to the app's own ETag, which GitHub does not charge\">304</span>\n\
@@ -89909,9 +89924,8 @@ function registerTrafficView() {\n\
 \n\
                 <div x-show=\"split ? (historySub === 'stored' || historySub === 'flags') : (storedPick || showFlags)\"\n\
                      class=\"min-h-0 flex flex-col min-w-0\">\n\
-                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\"\n\
-                       class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container flex-1 min-h-0 overflow-y-auto overscroll-contain\"\n\
-                       data-stored-calls data-scroll-area>\n\
+                  <div x-show=\"split ? (historySub === 'stored') : !!storedPick\" ${SCROLL} @container flex-1\"\n\
+                       data-stored-calls>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Stored</span>\n\
                       <span class=\"truncate min-w-0 font-medium\" x-text=\"storedPick?.label || 'pick a file'\"></span>\n\
@@ -89929,19 +89943,8 @@ function registerTrafficView() {\n\
                     </div>\n\
                     <div x-show=\"!storedPick\" class=\"px-1.5 py-1.5 grid gap-1.5\">\n\
                       <div x-show=\"split && canStore()\" class=\"font-mono text-[11px] text-base-content/70\" x-text=\"storedSummary()\"></div>\n\
-                      <div x-show=\"split && canRead() && stored?.files?.length\" class=\"flex flex-wrap content-start gap-1 min-w-0\">\n\
-                        <template x-for=\"f in storedFilesShown()\" :key=\"'sp-' + f.name\">\n\
-                          <button type=\"button\" class=\"btn btn-xs font-mono font-normal max-w-full cursor-pointer\" data-stored-file\n\
-                                  :class=\"storedPick?.key === 'file:' + f.name ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                                  :data-title-tip=\"f.name\" @click=\"openStoredFile(f)\">\n\
-                            <span class=\"truncate\" x-text=\"spanWhen(f.from, f.to + 60000)\"></span>\n\
-                            <span class=\"opacity-60 truncate\" x-text=\"f.browser\"></span>\n\
-                          </button>\n\
-                        </template>\n\
-                        <button type=\"button\" x-show=\"!storedAll && stored?.files?.length > 6\" class=\"btn btn-xs btn-ghost cursor-pointer\"\n\
-                                @click=\"storedAll = true\" x-text=\"'+' + ((stored?.files?.length || 0) - 6) + ' more'\"></button>\n\
-                      </div>\n\
-                      <div class=\"text-base-content/50\" x-text=\"stored?.files?.length ? 'Tap a stored file or a covered lane bar to inspect its calls.' : 'No stored traffic files listed yet.'\"></div>\n\
+                      <div x-show=\"split\">${storedChips}</div>\n\
+                      <div class=\"text-base-content/50\" x-text=\"stored?.files?.length ? 'Tap a stored file or a covered lane bar to inspect its calls.' : 'Stored files: ' + storedListFig()\"></div>\n\
                     </div>\n\
                     <div x-show=\"storedBusy\" class=\"px-1.5 py-2 flex items-center gap-2 text-base-content/60\"><span class=\"loading loading-spinner loading-xs\"></span>Reading the stored file</div>\n\
                     <div x-show=\"storedErr\" class=\"px-1.5 py-2 font-mono text-[11px] text-error\" x-text=\"storedErr\"></div>\n\
@@ -89956,12 +89959,12 @@ function registerTrafficView() {\n\
                         <template x-if=\"!storedView.calls.length\"><div class=\"px-1.5 py-2 text-base-content/50\">No stored calls in this span</div></template>\n\
                         <template x-for=\"c in storedView.calls.slice(0, storedLimit)\" :key=\"c.key\">\n\
                           <div class=\"${STORED_GRID} px-1.5 py-0.5 border-t border-base-200\">\n\
-                            <span class=\"hidden @xl:block ${DIM} tabular-nums\" x-text=\"clockTime(c.t)\"></span>\n\
+                            <span class=\"hidden @xl:block ${DIM} tabular-nums\" x-text=\"dayTime(c.t)\"></span>\n\
                             <span class=\"min-w-0\">\n\
                               <span class=\"block truncate\" :data-title-tip=\"c.addr\"><span x-show=\"c.method !== 'GET'\" class=\"font-mono text-[11px] text-warning mr-1\" x-text=\"c.method\"></span><span x-text=\"c.addr\"></span></span>\n\
                               <span x-show=\"c.err\" class=\"block truncate font-mono text-[11px]\" :class=\"c.status === 0 || c.status >= 400 ? 'text-error' : 'text-base-content/50'\" x-text=\"c.err || ''\"></span>\n\
                               <span class=\"@xl:hidden block truncate ${DIM}\"\n\
-                                    x-text=\"[clockTime(c.t), storedWho(c.job), storedWho(c.view), c.code, c.hidden ? 'hidden' : '', storedMany() ? c.browser : ''].filter(Boolean).join(' · ')\"></span>\n\
+                                    x-text=\"[dayTime(c.t), storedWho(c.job), storedWho(c.view), c.code, c.hidden ? 'hidden' : '', storedMany() ? c.browser : ''].filter(Boolean).join(' · ')\"></span>\n\
                             </span>\n\
                             <span class=\"hidden @xl:block truncate ${DIM}\" x-text=\"storedWho(c.job)\"></span>\n\
                             <span class=\"hidden @xl:block truncate ${DIM}\" x-text=\"storedWho(c.view) + (storedMany() ? ' · ' + c.browser : '')\"></span>\n\
@@ -89985,7 +89988,7 @@ function registerTrafficView() {\n\
                         <template x-if=\"!storedView.minutes.length\"><div class=\"px-1.5 py-2 text-base-content/50\">No minutes in this span</div></template>\n\
                         <template x-for=\"m in storedView.minutes.slice(0, minuteLimit)\" :key=\"m.key\">\n\
                           <div class=\"${MINUTE_GRID} px-1.5 py-0.5 border-t border-base-200 font-mono text-[11px] tabular-nums\">\n\
-                            <span class=\"truncate text-base-content/60\" x-text=\"minuteTime(m.t) + (storedMany() ? ' · ' + m.browser : '')\"></span>\n\
+                            <span class=\"truncate text-base-content/60\" x-text=\"dayTime(m.t) + (storedMany() ? ' · ' + m.browser : '')\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.tokenUsed ?? '–'\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.rise ?? ''\"></span>\n\
                             <span class=\"text-right text-base-content/60\" x-text=\"m.mine\"></span>\n\
@@ -89997,9 +90000,8 @@ function registerTrafficView() {\n\
                     </template>\n\
                   </div>\n\
 \n\
-                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\"\n\
-                       class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] flex-1 min-h-0 overflow-y-auto overscroll-contain grid gap-1 content-start\"\n\
-                       data-tripwires data-scroll-area>\n\
+                  <div x-show=\"split ? (historySub === 'flags') : (!storedPick && showFlags)\" ${SCROLL} flex-1 grid gap-1 content-start\"\n\
+                       data-tripwires>\n\
                     <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-2 px-1.5 py-0.5\">\n\
                       <span class=\"${HEAD}\">Tripwires</span>\n\
                       <span class=\"${FIG}\" x-text=\"flags.length ? flags.length + (flags.length === 1 ? ' flag' : ' flags') + ' in 24h' : 'none in 24h'\"></span>\n\
@@ -90034,7 +90036,7 @@ function registerTrafficView() {\n\
                 <span class=\"${DIM} ml-auto\" x-text=\"'since ' + clockTime(loadedAt)\"></span>\n\
               </div>\n\
               <div class=\"flex-1 min-h-0 grid gap-x-3 gap-y-1.5\" :class=\"{ split: 'grid-rows-1', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', side: 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' }[mode]\" data-pattern=\"list-detail\">\n\
-                <div x-show=\"!split || liveSub === 'jobs'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-part=\"list\" data-scroll-area>\n\
+                <div x-show=\"!split || liveSub === 'jobs'\" ${SCROLL} @container\" data-part=\"list\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 ${JOB_GRID} px-1.5 py-0.5 ${HEAD}\">\n\
                     <span></span><span class=\"truncate\" x-text=\"'Since ' + clockTime(loadedAt)\"></span>\n\
                     <span class=\"hidden @2xl:block\">Why</span>\n\
@@ -90138,7 +90140,7 @@ function registerTrafficView() {\n\
                   </template>\n\
                 </div>\n\
 \n\
-                <div x-show=\"!split || liveSub === 'calls'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-part=\"detail\" data-scroll-area>\n\
+                <div x-show=\"!split || liveSub === 'calls'\" ${SCROLL} @container\" data-part=\"detail\">\n\
                   <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap px-1.5 py-0.5\">\n\
                     <span class=\"${HEAD}\">Calls</span>\n\
                     <span class=\"truncate min-w-0 font-medium\" x-show=\"selected\" x-text=\"selectedLabel()\"></span>\n\
@@ -90200,7 +90202,7 @@ function registerTrafficView() {\n\
                 <kbd class=\"kbd kbd-xs font-mono text-[10px]\">Alt+H</kbd>\n\
                 <button type=\"button\" x-show=\"navRows.length\" @click=\"clearRoutes()\" class=\"btn btn-xs btn-ghost ml-auto cursor-pointer\" data-routes-clear>Clear</button>\n\
               </div>\n\
-              <div class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container flex-1 min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area data-routes-list>\n\
+              <div ${SCROLL} @container flex-1\" data-routes-list>\n\
                 <template x-if=\"!navRows.length\">\n\
                   <div class=\"px-1.5 py-2 text-base-content/50\">No routes recorded yet. Moving between views logs each stop here.</div>\n\
                 </template>\n\
@@ -90209,7 +90211,7 @@ function registerTrafficView() {\n\
                     <li class=\"border-t border-base-200 min-w-0\">\n\
                       <button type=\"button\" @click=\"openRoute(r.href)\" data-route-item\n\
                               class=\"w-full text-left flex items-baseline gap-2 px-1.5 py-1 hover:bg-base-200/60 cursor-pointer min-w-0\">\n\
-                        <span class=\"${DIM} shrink-0 tabular-nums\" x-text=\"clockTime(r.t)\"></span>\n\
+                        <span class=\"${DIM} shrink-0 tabular-nums\" x-text=\"dayTime(r.t)\"></span>\n\
                         <span class=\"font-medium truncate min-w-0\" x-text=\"r.label || r.view || 'Web Tools'\"></span>\n\
                         <span class=\"${DIM} truncate min-w-0 flex-1\" x-text=\"shortHref(r.href)\" :data-title-tip=\"r.href\"></span>\n\
                         <span x-show=\"routeCalls(r.view) > 0\" class=\"badge badge-ghost badge-xs font-mono tabular-nums shrink-0\"\n\
@@ -90234,7 +90236,7 @@ function registerTrafficView() {\n\
           <template x-if=\"page === 'browser'\">\n\
             <div class=\"flex-1 min-h-0 min-w-0 grid gap-x-3 gap-y-1.5\" :class=\"{ side: 'grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]', stack: 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]', split: 'grid-rows-[auto_minmax(0,1fr)]' }[mode]\" data-traffic-page=\"browser\">\n\
               ${seg('browserSub', [['page', 'Page'], ['frames', 'Slow frames']])}\n\
-              <div x-show=\"!split || browserSub === 'page'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] min-h-0 overflow-y-auto overscroll-contain grid gap-2 content-start min-w-0\" data-scroll-area data-browser-page>\n\
+              <div x-show=\"!split || browserSub === 'page'\" ${SCROLL} grid gap-2 content-start min-w-0\" data-browser-page>\n\
                 <template x-if=\"!window.BrowserPerf\"><div class=\"text-base-content/60\">This page has no browser measures (kits/browser-perf.js did not load).</div></template>\n\
                 <div x-show=\"perf\" class=\"flex items-baseline gap-2 min-w-0\" data-browser-verdict>\n\
                   <span class=\"inline-block w-2 h-2 rounded-full shrink-0\" :class=\"perf?.verdict?.tone === 'warn' ? 'bg-warning' : perf?.verdict?.tone === 'ok' ? 'bg-success' : 'bg-base-300'\"></span>\n\
@@ -90260,15 +90262,16 @@ function registerTrafficView() {\n\
                 </div>\n\
                 <div x-show=\"perf?.scripts?.length\" class=\"grid gap-0.5\" data-browser-scripts>\n\
                   <span class=\"${HEAD}\" data-title-tip=\"Time each script spent in long animation frames over the last 5 minutes (Long Animation Frames, Chrome 123+)\">Busiest in slow frames</span>\n\
-                  <template x-for=\"c in (perf?.scripts || []).slice(0, 5)\" :key=\"c.who\">\n\
+                  <template x-for=\"c in (perf?.scripts || []).slice(0, scriptLimit)\" :key=\"c.who\">\n\
                     <div class=\"grid grid-cols-[minmax(0,1fr)_4rem] gap-2 items-baseline\">\n\
                       <span class=\"truncate font-mono text-xs\" :data-title-tip=\"c.who\" x-text=\"c.who\"></span>\n\
                       <span class=\"font-mono text-xs tabular-nums text-right\" x-text=\"c.ms + ' ms'\"></span>\n\
                     </div>\n\
                   </template>\n\
+                  ${more('(perf?.scripts?.length || 0)', 'scriptLimit', 20)}\n\
                 </div>\n\
               </div>\n\
-              <div x-show=\"!split || browserSub === 'frames'\" class=\"data-[more]:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] @container min-h-0 overflow-y-auto overscroll-contain\" data-scroll-area data-browser-frames>\n\
+              <div x-show=\"!split || browserSub === 'frames'\" ${SCROLL} @container\" data-browser-frames>\n\
                 <div class=\"sticky top-0 z-10 bg-base-100 border-b border-base-300 flex items-baseline gap-2 px-1.5 py-1\">\n\
                   <span class=\"${HEAD}\" :data-title-tip=\"perf?.framesKind === 'tasks' ? 'Long tasks over 50 ms, last 5 minutes; this browser does not report long animation frames, so no script is named' : 'Long animation frames over 50 ms, last 5 minutes. Amber for one over 500 ms in the last minute (provisional).'\" x-text=\"perf?.framesKind === 'tasks' ? 'Long tasks' : 'Slow frames'\"></span>\n\
                   <span class=\"${FIG}\" x-text=\"(perf?.frames?.length || 0) + ' · worst ' + (perf?.worstFrame || 0) + ' ms'\"></span>\n\
@@ -90293,7 +90296,7 @@ function registerTrafficView() {\n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
         try {\n\
-          this._ro = new ResizeObserver((entries) => {\n\
+          ro = new ResizeObserver((entries) => {\n\
             for (const e of entries) if (e.target !== this.$el) this.cue(e.target);\n\
             const h = this.$el.clientHeight, w = this.$el.clientWidth;\n\
             this.compact = h < 300;\n\
@@ -90302,7 +90305,7 @@ function registerTrafficView() {\n\
             this.wide = w >= 1100;\n\
             this.cues();\n\
           });\n\
-          this._ro.observe(this.$el);\n\
+          ro.observe(this.$el);\n\
         } catch (e) {}\n\
         const want = window.__trafficWantPage;\n\
         if (want) {\n\
@@ -90312,46 +90315,45 @@ function registerTrafficView() {\n\
         }\n\
         this.read();\n\
         this.readNavHistory();\n\
-        this.listStored();\n\
-        this._onTraffic = () => this.readSoon();\n\
-        this._onVisible = () => { if (!document.hidden && this._stale) { this._stale = false; this.read(); } };\n\
-        document.addEventListener('visibilitychange', this._onVisible);\n\
+        if (this.page === 'history') this.listStored();\n\
+        on.traffic = () => this.readSoon();\n\
+        on.visible = () => { if (!document.hidden && stale) { stale = false; this.read(); } };\n\
+        document.addEventListener('visibilitychange', on.visible);\n\
         heard = [window];\n\
         const src = this.src();\n\
         if (src !== window) heard.push(src);\n\
-        for (const w of heard) { try { w.addEventListener('traffic', this._onTraffic); } catch (e) {} }\n\
-        this._onFlag = () => this.readFlags();\n\
-        window.addEventListener('traffic-flag', this._onFlag);\n\
-        this._onNavHistory = () => this.readNavHistory();\n\
-        window.addEventListener('web-tools:nav-history', this._onNavHistory);\n\
-        this._onTrafficPage = (e) => {\n\
+        for (const w of heard) { try { w.addEventListener('traffic', on.traffic); } catch (e) {} }\n\
+        on.flag = () => this.readFlags();\n\
+        window.addEventListener('traffic-flag', on.flag);\n\
+        on.nav = () => this.readNavHistory();\n\
+        window.addEventListener('web-tools:nav-history', on.nav);\n\
+        on.page = (e) => {\n\
           const k = e?.detail?.page;\n\
           if (k) { window.__trafficWantPage = ''; this.setPage(k); }\n\
         };\n\
-        window.addEventListener('web-tools:traffic-page', this._onTrafficPage);\n\
-        this._tick = setInterval(() => {\n\
+        window.addEventListener('web-tools:traffic-page', on.page);\n\
+        tick = setInterval(() => {\n\
           if (document.hidden) return;\n\
           this.now = Date.now();\n\
-          if (this.now - (this._laneAt || 0) >= 60000) this.drawLanes();\n\
-          if (this.page === 'browser' && this.now - (this._perfAt || 0) >= 2000 && this.$el.getClientRects().length) this.drawBrowser();\n\
+          if (this.now - laneAt >= 60000) this.drawLanes();\n\
+          if (this.page === 'browser' && this.now - perfAt >= 2000 && this.$el.getClientRects().length) this.drawBrowser();\n\
         }, 1000);\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        this._onScroll = (e) => { if (e.target?.hasAttribute?.('data-scroll-area')) this.cue(e.target); };\n\
-        this.$el.addEventListener('scroll', this._onScroll, true);\n\
+        this.$el.addEventListener('scroll', (e) => { if (e.target?.hasAttribute?.('data-scroll-area')) this.cue(e.target); }, true);\n\
         for (const k of ['browserSub', 'page', 'nowSub', 'historySub', 'liveSub', 'storedPick', 'storedTab', 'callerRange', 'showFlags', 'wide', 'narrow', 'compact', 'tall']) {\n\
           this.$watch(k, () => this.cues());\n\
         }\n\
       },\n\
       destroy() {\n\
-        for (const w of heard) { try { w.removeEventListener('traffic', this._onTraffic); } catch (e) {} }\n\
-        window.removeEventListener('traffic-flag', this._onFlag);\n\
-        window.removeEventListener('web-tools:nav-history', this._onNavHistory);\n\
-        window.removeEventListener('web-tools:traffic-page', this._onTrafficPage);\n\
-        document.removeEventListener('visibilitychange', this._onVisible);\n\
-        clearTimeout(this._readT);\n\
-        clearInterval(this._tick);\n\
-        try { this._ro?.disconnect(); } catch (e) {}\n\
-        this.$el.removeEventListener('scroll', this._onScroll, true);\n\
+        for (const w of heard) { try { w.removeEventListener('traffic', on.traffic); } catch (e) {} }\n\
+        window.removeEventListener('traffic-flag', on.flag);\n\
+        window.removeEventListener('web-tools:nav-history', on.nav);\n\
+        window.removeEventListener('web-tools:traffic-page', on.page);\n\
+        document.removeEventListener('visibilitychange', on.visible);\n\
+        clearTimeout(readT);\n\
+        clearInterval(tick);\n\
+        ro?.disconnect();\n\
+        tipWire?.detach();\n\
       },\n\
       src() {\n\
         if (typeof opts.source !== 'function') return window;\n\
@@ -90360,18 +90362,17 @@ function registerTrafficView() {\n\
       },\n\
 \n\
       readSoon() {\n\
-        if (this._readT) return;\n\
-        const wait = Math.max(0, (this._readAt || 0) + (this._readGap || 1000) - Date.now());\n\
-        this._readT = setTimeout(() => {\n\
-          this._readT = null;\n\
-          if (document.hidden) { this._stale = true; return; }\n\
+        if (readT) return;\n\
+        readT = setTimeout(() => {\n\
+          readT = 0;\n\
+          if (document.hidden) { stale = true; return; }\n\
           const t0 = performance.now();\n\
           this.read();\n\
-          this.$nextTick(() => { this._readGap = Math.min(5000, Math.max(1000, 10 * (performance.now() - t0))); });\n\
-        }, wait);\n\
+          this.$nextTick(() => { readGap = Math.min(5000, Math.max(1000, 10 * (performance.now() - t0))); });\n\
+        }, Math.max(0, readAt + readGap - Date.now()));\n\
       },\n\
       read() {\n\
-        this._readAt = Date.now();\n\
+        readAt = Date.now();\n\
         const w = this.src();\n\
         from = w;\n\
         this.jobs = keepJobs(w.__jobs || [], j => j.id);\n\
@@ -90389,7 +90390,8 @@ function registerTrafficView() {\n\
         this.fileRows = keepFiles(T().fileCalls(this.files, this.loadedAt), e => e.n);\n\
         const load = T().loadRow(this.files, this.calls, this.loadedAt);\n\
         if (!this.load || !same(this.load, load)) this.load = load;\n\
-        if (!this._laneAt) this.drawLanes();\n\
+        if (!laneAt) this.drawLanes();\n\
+        if (this.page !== 'browser') this.perf = window.BrowserPerf ? window.BrowserPerf.summary(window.BrowserPerf.state, this.now) : null;\n\
         const all = [this.load, ...this.rows.jobs, ...this.views()];\n\
         this.maxCalls = all.reduce((m, r) => Math.max(m, r.calls || 0), 0);\n\
         this.maxWire = all.reduce((m, r) => Math.max(m, r.wire || 0), 0);\n\
@@ -90398,18 +90400,18 @@ function registerTrafficView() {\n\
       },\n\
       drawLanes() {\n\
         if (!T()) return;\n\
-        this._laneAt = Date.now();\n\
+        laneAt = Date.now();\n\
         this.ranges = T().RANGES;\n\
         const r = this.rangeDef(), off = new Date().getTimezoneOffset();\n\
         const all = window.TrafficLog ? window.TrafficLog.stores() : {};\n\
         const store = all[r.store] || {};\n\
         this.drawCallers(all);\n\
         this.readFlags();\n\
-        this.bins = T().lastBins(store, this._laneAt, r, off);\n\
+        this.bins = T().lastBins(store, laneAt, r, off);\n\
         const day = T().RANGES.find(x => x.key === 'day');\n\
-        this.dayCalls = T().lastBins(all[day.store] || {}, this._laneAt, day, off).reduce((n, b) => n + b.calls, 0);\n\
-        this.baseline = T().dayBaseline ? T().dayBaseline(all.hours || {}, this._laneAt, off) : null;\n\
-        this.hourCallers = T().callerRows(all.quarters || {}, this._laneAt, 'hour', off);\n\
+        this.dayCalls = T().lastBins(all[day.store] || {}, laneAt, day, off).reduce((n, b) => n + b.calls, 0);\n\
+        this.baseline = T().dayBaseline ? T().dayBaseline(all.hours || {}, laneAt, off) : null;\n\
+        this.hourCallers = T().callerRows(all.quarters || {}, laneAt, 'hour', off);\n\
         this.start = T().recordStart(store, off);\n\
         this.scaleMax = T().niceMax(this.bins.reduce((m, b) => Math.max(m, b.calls), 0));\n\
         const w = this.lane()?.clientWidth || 600;\n\
@@ -90431,7 +90433,7 @@ function registerTrafficView() {\n\
       storedFig() {\n\
         const last = this.held?.history?.[this.held.history.length - 1];\n\
         if (!last) return 'never';\n\
-        const when = (t) => { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return t; } };\n\
+        const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
         return when(last.from) + ' → ' + when(last.to) + ' · ' + last.calls.toLocaleString() + ' calls · ' + T().fmtBytes(last.bytes);\n\
       },\n\
       unstoredShort() {\n\
@@ -90444,7 +90446,7 @@ function registerTrafficView() {\n\
       storedSummary() {\n\
         const h = this.held;\n\
         const last = h?.history?.[h.history.length - 1];\n\
-        const parts = [last ? 'last ' + this.ago(Date.now() - Date.parse(last.to)) + ' ago' : 'never filed'];\n\
+        const parts = [last ? 'last ' + window.GH.ago(last.to) : 'never filed'];\n\
         if (h && h.ok) parts.push((h.unstored || 0).toLocaleString() + ' unstored');\n\
         return parts.join(' · ');\n\
       },\n\
@@ -90467,8 +90469,9 @@ function registerTrafficView() {\n\
         }\n\
       },\n\
       canRead() { return !!(window.TrafficStore?.decode && window.TrafficLog?.storedList); },\n\
+ \n\
       async listStored() {\n\
-        if (!this.canRead()) return;\n\
+        if (!this.canRead() || this.stored?.ok) return;\n\
         this.stored = await window.TrafficLog.storedList();\n\
         this.cues();\n\
       },\n\
@@ -90497,7 +90500,7 @@ function registerTrafficView() {\n\
       },\n\
       async showStored(pick, list, t0, t1) {\n\
         const S = window.TrafficStore;\n\
-        const n = (this._storedReq = (this._storedReq || 0) + 1);\n\
+        const n = ++storedReq;\n\
         this.showFlags = false;\n\
         this.storedPick = pick;\n\
         if (this.split) this.historySub = 'stored';\n\
@@ -90510,7 +90513,7 @@ function registerTrafficView() {\n\
             if (!decoded.has(f.name)) decoded.set(f.name, await window.TrafficLog.storedFile(f));\n\
             return { f, d: decoded.get(f.name) };\n\
           }));\n\
-          if (n !== this._storedReq) return;\n\
+          if (n !== storedReq) return;\n\
           const calls = [], minutes = [];\n\
           for (const { f, d } of read) {\n\
             const w = S.within(d, t0, t1);\n\
@@ -90523,13 +90526,13 @@ function registerTrafficView() {\n\
           this.storedView = { calls, minutes, browsers: kinds, files: read.length };\n\
           this.cues();\n\
         } catch (e) {\n\
-          if (n === this._storedReq) { this.storedView = null; this.storedErr = String(e?.message || e).slice(0, 200); }\n\
+          if (n === storedReq) { this.storedView = null; this.storedErr = String(e?.message || e).slice(0, 200); }\n\
         } finally {\n\
-          if (n === this._storedReq) { this.storedBusy = false; this.cues(); }\n\
+          if (n === storedReq) { this.storedBusy = false; this.cues(); }\n\
         }\n\
       },\n\
       closeStored() {\n\
-        this._storedReq = (this._storedReq || 0) + 1;\n\
+        storedReq++;\n\
         this.storedPick = null;\n\
         this.storedView = null;\n\
         this.storedErr = '';\n\
@@ -90559,7 +90562,7 @@ function registerTrafficView() {\n\
         if (!m) return w;\n\
         return m[1] === 'view' ? this.whereLabel(m[2]) : m[1] === 'frame' ? 'frame ' + m[2] : m[2];\n\
       },\n\
-      minuteTime(t) { try { return new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } },\n\
+      dayTime(t) { return new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); },\n\
       callerRanges() { return T()?.CALLER_RANGES || []; },\n\
       drawCallers(all) {\n\
         if (!T()?.callerRows) return;\n\
@@ -90573,10 +90576,8 @@ function registerTrafficView() {\n\
         return n.toLocaleString() + (n === 1 ? ' call' : ' calls') + ' · ' + this.callers.length + (this.callers.length === 1 ? ' caller' : ' callers');\n\
       },\n\
       readFlags() {\n\
-        let f = [];\n\
-        try { f = JSON.parse(localStorage.getItem('traffic:flags') || '[]') || []; } catch (e) {}\n\
         const now = Date.now();\n\
-        this.flags = f.filter(x => x && now - x.t < 24 * 3600000).sort((a, b) => b.t - a.t);\n\
+        this.flags = (window.TrafficLog?.flags() || []).filter(x => x && now - x.t < 24 * 3600000).sort((a, b) => b.t - a.t);\n\
       },\n\
       tripwireRules() { return Object.entries(T()?.TRIPWIRES || {}).map(([kind, w]) => ({ kind, label: w.label })); },\n\
       flagIcon(k) { return { repeat: 'ph-repeat', failing: 'ph-warning-octagon', burst: 'ph-lightning' }[k] || 'ph-flag'; },\n\
@@ -90664,7 +90665,7 @@ function registerTrafficView() {\n\
         const fig = n.toLocaleString() + (n === 1 ? ' call' : ' calls');\n\
         if (!this.start || !this.bins.length || this.start <= this.bins[0].t0) return fig;\n\
         const day = this.range === 'day' ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' };\n\
-        try { return fig + ' since ' + new Date(this.start).toLocaleString([], day); } catch (e) { return fig; }\n\
+        return fig + ' since ' + new Date(this.start).toLocaleString([], day);\n\
       },\n\
       barH(v) { return this.scaleMax ? v / this.scaleMax * 100 : 0; },\n\
       spanLabel() {\n\
@@ -90677,7 +90678,7 @@ function registerTrafficView() {\n\
       },\n\
       markLabel(m) {\n\
         const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' }, date: { month: 'short', day: 'numeric' } }[m.label];\n\
-        try { return m.label === 'hour' ? new Date(m.t).toLocaleTimeString([], as) : new Date(m.t).toLocaleDateString([], as); } catch (e) { return ''; }\n\
+        return m.label === 'hour' ? new Date(m.t).toLocaleTimeString([], as) : new Date(m.t).toLocaleDateString([], as);\n\
       },\n\
 \n\
       async tapLane(e) {\n\
@@ -90689,28 +90690,29 @@ function registerTrafficView() {\n\
         await this.wireTip();\n\
         this.openTip(i);\n\
       },\n\
+ \n\
+\n\
+\n\
       async wireTip() {\n\
-        if (this._tipWired) return;\n\
-        this._tipWired = true;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (!window.PanelTip || !this.$refs.barTip) return;\n\
-        window.PanelTip.wire(this.$refs.barTip, { onClose: () => this.closeTip(), except: ['[data-lane]'] });\n\
+        const el = this.$refs.barTip;\n\
+        if (!el || tipEl === el) return;\n\
+        try { if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js'); }\n\
+        catch (e) { note(e, 'a bar of the chart opens no list'); }\n\
+        if (!window.PanelTip) return;\n\
+        tipWire?.detach();\n\
+        tipEl = el;\n\
+        tipWire = window.PanelTip.wire(el, { onClose: () => this.closeTip(), except: ['[data-lane]'], stale: 'geometry' });\n\
       },\n\
       openTip(i) {\n\
         const lane = this.lane();\n\
         if (!lane || !this.bins[i] || !window.PanelTip) return;\n\
         const r = lane.getBoundingClientRect();\n\
         const x = r.left + (i + 0.5) / this.bins.length * r.width;\n\
-        const anchor = { left: x, right: x, top: r.top, bottom: r.bottom + 14 };\n\
-        const at = (t) => { const p = window.PanelTip.place(anchor, t, { width: 300, align: 'center', gutter: 8, gap: 6 });\n\
-          return { w: p.width, x: p.left, y: p.top }; };\n\
-        this.tipClose = window.PanelTip.closeHTML(true);\n\
+        const place = (t) => { this.tipAt = window.PanelTip.place({ left: x, right: x, top: r.top, bottom: r.bottom + 14 }, t, { width: 300, align: 'center', gutter: 8, gap: 6 }).style; };\n\
         this.tip = this.bins[i].key;\n\
-        this.tipAt = at(null);\n\
-        this.$nextTick(() => {\n\
-          const t = this.$refs.barTip;\n\
-          if (t && this.tip) this.tipAt = at(t);\n\
-        });\n\
+        place(null);\n\
+\n\
+        this.$nextTick(() => requestAnimationFrame(() => { if (this.tip && this.$refs.barTip) place(this.$refs.barTip); }));\n\
       },\n\
       closeTip() { this.tip = null; },\n\
       tipCovered() {\n\
@@ -90741,11 +90743,7 @@ function registerTrafficView() {\n\
         if (h >= 0) return s.slice(h);\n\
         return s.replace(/^\\/[^/]+\\/app\\/?/, '') || '/';\n\
       },\n\
-      routeCalls(view) {\n\
-        if (!view) return 0;\n\
-        const row = this.rows.free.find(r => r.where === view);\n\
-        return row ? row.calls : 0;\n\
-      },\n\
+      routeCalls(view) { return view ? this.calls.filter(e => e.where === view).length : 0; },\n\
       openRoute(href) {\n\
         if (!href) return;\n\
         if (window.__app?.openNavHref) window.__app.openNavHref(href);\n\
@@ -90761,7 +90759,7 @@ function registerTrafficView() {\n\
       cues() {\n\
         requestAnimationFrame(() => {\n\
           for (const el of this.$el.querySelectorAll('[data-scroll-area]')) {\n\
-            if (!el._cueWatched && this._ro) { el._cueWatched = true; this._ro.observe(el); }\n\
+            if (!el._cueWatched && ro) { el._cueWatched = true; ro.observe(el); }\n\
             this.cue(el);\n\
           }\n\
         });\n\
@@ -90776,7 +90774,7 @@ function registerTrafficView() {\n\
         if (!VALID_PAGES.includes(next) || next === this.page) return;\n\
         this.closeTip();\n\
         this.page = next;\n\
-        if (next === 'history') this.$nextTick(() => { this._laneAt = 0; this.drawLanes(); });\n\
+        if (next === 'history') this.$nextTick(() => { this.drawLanes(); this.listStored(); });\n\
         if (next === 'routes') this.readNavHistory();\n\
       },\n\
       pills() {\n\
@@ -90790,7 +90788,7 @@ function registerTrafficView() {\n\
       },\n\
  \n\
       drawBrowser() {\n\
-        this._perfAt = Date.now();\n\
+        perfAt = Date.now();\n\
         const B = window.BrowserPerf;\n\
         this.perf = B ? B.summary(B.state, Date.now()) : null;\n\
         this.heapNow = B ? B.heap() : null;\n\
@@ -90834,7 +90832,8 @@ function registerTrafficView() {\n\
       frameWho(f) { return window.BrowserPerf ? window.BrowserPerf.frameLabel(f) : ''; },\n\
       budget() {\n\
         const l = this.hourCounter?.latest;\n\
-        if (!l || !l.limit) return null;\n\
+\n\
+        if (!l || !l.limit || l.reset * 1000 <= Date.now()) return null;\n\
         const reset = l.reset * 1000, perMin = this.hourCounter.sampled ? this.hourCounter.spent / 60 : 0;\n\
         const left = Math.max(0, l.limit - l.used), toReset = Math.max(0, reset - Date.now()) / 60000;\n\
         const dryAt = perMin > 0 ? Date.now() + left / perMin * 60000 : null;\n\
@@ -90852,7 +90851,7 @@ function registerTrafficView() {\n\
       nowFig() { const b = this.budget(); return b ? b.perHour.toLocaleString() + '/h' : (this.hourCallers.reduce((n, c) => n + c.calls, 0) + ' calls'); },\n\
       nowTone() { return this.budget()?.burning || this.hourFlags().length ? 'warn' : this.budget() ? 'ok' : ''; },\n\
       historyFig() {\n\
-        const n = this.dayCalls, k = n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);\n\
+        const k = T() ? T().fmtCount(this.dayCalls) : '';\n\
         const d = this.dayDelta();\n\
         return d == null ? k : k + ' ' + (d >= 0 ? '+' : '') + d + '%';\n\
       },\n\
@@ -90861,7 +90860,7 @@ function registerTrafficView() {\n\
           ? '7-day browser log: last 24h against the mean of the ' + this.baseline.days + (this.baseline.days === 1 ? ' day' : ' days') + ' before (' + Math.round(this.baseline.mean).toLocaleString() + ' calls)'\n\
           : '7-day browser log: last 24h, callers, tripwires, and stored traffic files';\n\
         const last = this.held?.history?.[this.held.history.length - 1];\n\
-        return last ? base + ' · stored ' + this.ago(Date.now() - Date.parse(last.to)) + ' ago' : base;\n\
+        return last ? base + ' · stored ' + window.GH.ago(last.to) : base;\n\
       },\n\
       dayDelta() { return this.baseline?.mean ? Math.round((this.dayCalls / this.baseline.mean - 1) * 100) : null; },\n\
       historyTone() {\n\
@@ -90878,7 +90877,7 @@ function registerTrafficView() {\n\
       },\n\
       hourFlags() { const now = Date.now(); return this.flags.filter(f => now - f.t < 3600000); },\n\
       hourShare(c) { const n = this.hourCallers.reduce((m, x) => m + x.calls, 0); return n ? Math.round(c.calls / n * 100) : 0; },\n\
-      clockShort(t) { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } },\n\
+      clockShort(t) { return T().clock(t); },\n\
       stepTip(d) {\n\
         const i = this.tipIndex() + d;\n\
         if (this.bins[i]) this.tip = this.bins[i].key;\n\
@@ -90898,10 +90897,8 @@ function registerTrafficView() {\n\
         const at = (t) => new Date(t).toLocaleTimeString([], new Date(t).getMinutes()\n\
           ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });\n\
         const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });\n\
-        try {\n\
-          const end = day(b.t1 - 1) === day(b.t0) ? '' : day(b.t1) + ', ';\n\
-          return day(b.t0) + ', ' + at(b.t0) + ' to ' + end + at(b.t1);\n\
-        } catch (e) { return ''; }\n\
+        const end = day(b.t1 - 1) === day(b.t0) ? '' : day(b.t1) + ', ';\n\
+        return day(b.t0) + ', ' + at(b.t0) + ' to ' + end + at(b.t1);\n\
       },\n\
       tipFig() {\n\
         const b = this.tipBar();\n\
@@ -90931,7 +90928,7 @@ function registerTrafficView() {\n\
       armedRows() {\n\
         return Object.entries(this.armed).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.at - b.at);\n\
       },\n\
-      countdown(a) { return a.at > this.now ? 'in ' + ago(a.at - this.now) : 'due'; },\n\
+      countdown(a) { return a.at > this.now ? 'in ' + wait(a.at - this.now) : 'due'; },\n\
 \n\
       cause(c) { return CAUSE[c] || { label: c || 'unstated', icon: 'ph-question' }; },\n\
       jobName(id) { return jobNames.get(id) || 'job ' + id; },\n\
@@ -90958,7 +90955,7 @@ function registerTrafficView() {\n\
         }\n\
         return T() ? T().label(s) : s;\n\
       },\n\
-      clockTime, ago, LIMIT,\n\
+      clockTime, LIMIT,\n\
       ms(v) { return T() ? T().fmtMs(v) : ''; },\n\
       T,\n\
     };\n\
@@ -193986,7 +193983,7 @@ ${body.outerHTML}\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
