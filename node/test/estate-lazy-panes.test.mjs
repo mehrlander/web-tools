@@ -9,22 +9,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until, deckGeometry } from './bootstrap.mjs';
-
-class StubGH {
-  static ago() { return 'just now'; }
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async commits() { return []; }
-  async req() { return {}; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-}
+import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
 const doc = window.document;
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = fakeGH({ answers: { '/user/repos': [], 'commits': [] } }).GH;
 window.gh = { load: async () => {} };
 window.open = () => null;
 deckGeometry(window);
@@ -55,8 +45,11 @@ const open = async (view) => { shell.view = view; await tick(6); };
 test('the Repos view draws none of the three lists, whatever it has loaded', async () => {
   await until(() => data.authed, 'the estate to load');
   seed();
-  // Long enough for the lists to have drawn, were they going to.
-  await new Promise((r) => setTimeout(r, 250));
+  // A pill counts a query's rows from the same caches, so once it has, a list would have drawn.
+  data.activityQuery = 'budget';
+  await until(() => /1/.test(doc.querySelector('[role="tab"][aria-label="Writes"]').textContent), 'the pill to count the write');
+  data.activityQuery = '';
+  await tick(3);
   assert.deepEqual(drawn(), { sessions: 0, branches: 0, writes: 0 });
   assert.equal(data.sessionNodes.length + data.openRows.length + data.writeRows.length, 3, 'though each has its row');
 });
@@ -90,6 +83,7 @@ test('each pane is drawn on its first visit and kept', async () => {
   await open('writes');
   assert.deepEqual(drawn(), { sessions: 1, branches: 1, writes: 1 });
   await open('repos');
+  assert.deepEqual(drawn(), { sessions: 1, branches: 1, writes: 1 }, 'all three, with none of them open');
   await open('sessions');
   assert.equal(doc.querySelector('[data-session-node]'), card, 'the same card, not a second drawing');
   // One pane shows at a time.

@@ -13,17 +13,8 @@
 //   - the LATEST session on the branch, not the first one found. Filenames
 //     order by day and say nothing about the order within a day, so a walk that
 //     stopped on its first hit would be right across days and a coin toss
-//     inside one.
-//
-//     **Wrong 2026-09-04 → the sentence that used to end the point above:** it
-//     read "several sessions on one branch on one day is the normal shape of a
-//     day's work here," and the store says otherwise. Across the 304 rows in
-//     state/sessions.json that day, 297 distinct branches appear and NOT ONE
-//     carries more than one session: the harness mints a fresh branch per
-//     session, so branch and session are 1:1. The property below is still worth
-//     holding, because nothing enforces that uniqueness and a tie would be
-//     silent, but it guards a case that has not yet occurred rather than the
-//     normal shape of a day.
+//     inside one. The harness mints a branch per session, so this has yet to
+//     occur, but nothing enforces it and a tie would be silent.
 //   - it finishes the matching day and no more. The break is the only thing
 //     bounding the read below the cap, and a walk that kept going would open
 //     every record in the store to answer a question already answered.
@@ -36,19 +27,16 @@
 //     a name with a caption under it to the name, which is what lets a shortcut
 //     hand the clipboard over without inspecting it first.
 //
-// jsdom, no network, no pixels: FakeGH serves the tree and the blobs.
+// jsdom, no network, no pixels: a fake GitHub serves the tree and the records.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
+import { makeWindow, mount as mountOn, repoRoot, startAlpine, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
-
-// Two days, and two sessions on the wanted branch on the LATER day, written in
-// the order the tree returns them: the earlier start first, so a walk that
-// stopped on its first hit would answer with the wrong one.
+// Two days, and two sessions on the wanted branch on the LATER day.
 const RECORDS = {
   'sessions/2026/08/2026-08-31-aaaaaaaa.json': {
     short: 'aaaaaaaa', started: '2026-08-31T09:00:00Z',
@@ -56,7 +44,7 @@ const RECORDS = {
   },
   'sessions/2026/08/2026-08-31-bbbbbbbb.json': {
     short: 'bbbbbbbb', started: '2026-08-31T21:00:00Z',
-    repos: [{ name: 'home', branch: 'claude/other-thing' }],
+    repos: [{ name: 'web-tools', branch: 'claude/elsewhere' }, { name: 'home', branch: 'claude/other-thing' }],
   },
   'sessions/2026/08/2026-08-31-cccccccc.json': {
     short: 'cccccccc', started: '2026-08-31T17:30:00Z',
@@ -80,28 +68,12 @@ const RECORDS = {
   },
 };
 
-const reads = [];
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  async req(p) {
-    assert.match(p, /^git\/trees\/main\?recursive=1$/);
-    return { tree: Object.keys(RECORDS).map(p2 => ({ type: 'blob', path: p2, size: 100 })) };
-  }
-  async get(p) {
-    // The walk is the records on main. The topics file the form reads beside
-    // the record it lands on is on `background`, and is no part of the walk;
-    // nor is each scope repository's manifest, read for its mark once the
-    // record has landed.
-    if (this.ref !== 'main' || p === '.web-tools.json') throw Object.assign(new Error('404'), { status: 404 });
-    reads.push(p);
-    if (!RECORDS[p]) throw Object.assign(new Error('404'), { status: 404 });
-    return { text: JSON.stringify(RECORDS[p]) };
-  }
-}
-
+const gh = fakeGH({ files: RECORDS });
+// The records on main are the walk. The topics file beside the record it lands
+// on, and each repository's manifest, are read later and are no part of it.
+const reads = () => gh.reads.flatMap((r) => r.startsWith('me/store@main:sessions/') ? [r.slice(14)] : []);
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="m"></div></body></html>' });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 // The kit chain is skipped rather than stubbed generously: `ready()` returns
 // early when all three namespaces are present, and everything this file asserts
@@ -110,7 +82,7 @@ window.sessionRender = { turns: () => [], outline: () => [], groups: () => [], d
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.readAloud = { supported: false };
 
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js']);
+await startAlpine(window, ['lib/alpine-bundle.js']);
 
 // The record and listing caches are the component's module scope, deliberately:
 // a deck stepping back to a slide must not refetch. Which makes them survive a
@@ -119,20 +91,15 @@ const Alpine = await startAlpine(window, ['lib/alpine-bundle.js']);
 // `sessionBrief` over the previous one.
 const SRC = readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
 
+let shown;
 const mount = async (opts) => {
+  shown?.done();
   new window.Function(SRC)();
-  reads.length = 0;
-  const host = window.document.getElementById('m');
-  host.innerHTML = '';
-  window.__opts = { repo: 'me/store', framed: true, ...opts };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__opts)');
-  host.append(el);
-  Alpine.initTree(el);
-  await tick(12);
-  return Alpine.$data(el);
+  gh.reads.length = 0;
+  shown = await mountOn(window, 'sessionBrief', { props: { repo: 'me/store', framed: true, ...opts } });
+  await until(() => !shown.data.loading, 'the session to be found or missed');
+  return shown.data;
 };
-
 test('a branch opens its LATEST session, not the first record that names it', async () => {
   const d = await mount({ branch: 'claude/read-aloud-x1' });
   assert.equal(d.err, '');
@@ -144,7 +111,7 @@ test('a branch opens its LATEST session, not the first record that names it', as
 test('the walk finishes the matching day and stops', async () => {
   await mount({ branch: 'claude/read-aloud-x1' });
   // The three records of 08-31, and nothing from 08-30 or earlier.
-  assert.deepEqual([...reads].sort(), [
+  assert.deepEqual(reads().sort(), [
     'sessions/2026/08/2026-08-31-aaaaaaaa.json',
     'sessions/2026/08/2026-08-31-bbbbbbbb.json',
     'sessions/2026/08/2026-08-31-cccccccc.json',
@@ -152,7 +119,7 @@ test('the walk finishes the matching day and stops', async () => {
 });
 
 test('a branch matched in any repo of the session counts', async () => {
-  // 'claude/other-thing' is only ever `home`'s branch, and the record's other
+  // 'claude/other-thing' is only ever `home`'s branch, and the record's first
   // checkout is on something else. A test on repos[0] would miss it.
   const d = await mount({ branch: 'claude/other-thing' });
   assert.equal(d.record.short, 'bbbbbbbb');
@@ -166,7 +133,7 @@ test('a branch the session pushed is found after its checkout went back to main'
 test('an older branch is found, and reading it costs the days above it', async () => {
   const d = await mount({ branch: 'claude/ancient' });
   assert.equal(d.record.short, 'eeeeeeee');
-  assert.equal(reads.length, Object.keys(RECORDS).length, 'every newer record was opened to get there');
+  assert.equal(reads().length, Object.keys(RECORDS).length, 'every newer record was opened to get there');
 });
 
 test('a full ref is the same address as the bare name', async () => {
@@ -198,7 +165,7 @@ test('a walk that reaches its cap names the number it read', async () => {
   try {
     const d = await mount({ branch: 'claude/never-existed' });
     assert.match(d.err, /in the 25 most recent records/);
-    assert.equal(reads.length, 25);
+    assert.equal(reads().length, 25);
   } finally { for (const p of extra) delete RECORDS[p]; }
 });
 
@@ -206,7 +173,7 @@ test('an explicit path still wins, so #gh= is untouched by any of this', async (
   const d = await mount({ branch: 'claude/read-aloud-x1',
                           path: 'sessions/2026/08/2026-08-30-dddddddd.json' });
   assert.equal(d.record.short, 'dddddddd');
-  assert.deepEqual([...reads], ['sessions/2026/08/2026-08-30-dddddddd.json'], 'no walk at all');
+  assert.deepEqual(reads(), ['sessions/2026/08/2026-08-30-dddddddd.json'], 'no walk at all');
 });
 
 test('every shape the Claude app puts on a clipboard reduces to the branch', async () => {
@@ -231,4 +198,17 @@ test('a slashless branch name is honoured, not discarded as "not a branch"', asy
   // The error naming it is the proof the name survived the reduction.
   const d = await mount({ branch: 'dev' });
   assert.match(d.err, /No session on dev\b/);
+});
+
+test('a record or a list GitHub refused is said, and is not only a branch with no session', async () => {
+  const one = 'sessions/2026/08/2026-08-31-cccccccc.json', held = RECORDS[one];
+  RECORDS[one] = 500;
+  const d = await mount({ branch: 'claude/never-existed' });
+  RECORDS[one] = held;
+  assert.match(d.err, /No session on claude\/never-existed.* 1 record .*500/);
+  gh.answers['git/trees/**'] = 403;
+  const none = await mount({ branch: 'claude/never-existed' });
+  delete gh.answers['git/trees/**'];
+  assert.match(none.err, /403/);
+  assert.doesNotMatch(none.err, /No session on/);
 });

@@ -8,34 +8,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tapUndo, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tapUndo, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 
-let FILES = {};
-let SAVES = [];
-
-class FakeGH {
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save(path, value, message) {
-    SAVES.push({ path, value, message });
-    if (this.repo === REGISTRY) FILES[path] = JSON.parse(JSON.stringify(value));
-    return {};
-  }
-}
+const gh = fakeGH();
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -43,7 +21,9 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
+// Alpine hears a click outside only for an element that has a size.
+Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', { get: () => 400 });
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -62,23 +42,23 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
-const reg = () => new FakeGH({ repo: REGISTRY });
-const saved = (path) => SAVES.filter(s => s.path === path).at(-1)?.value;
+const reg = () => new gh.GH({ repo: REGISTRY });
+const saved = (path) => gh.writes.filter(s => s.path === path).at(-1)?.value;
 
 async function seedTodos(items) {
-  FILES['lists/to-do.json'] = { items };
+  gh.files['lists/to-do.json'] = { items };
   await data.loadTodos(reg());
-  SAVES = [];
+  gh.writes.length = 0;
 }
 async function seedJots(items) {
-  FILES['lists/jot.json'] = { items };
+  gh.files['lists/jot.json'] = { items };
   await data.loadJots(reg());
-  SAVES = [];
+  gh.writes.length = 0;
 }
 async function seedPins(items) {
-  FILES['lists/pin.json'] = { items };
+  gh.files['lists/pin.json'] = { items };
   await data.loadPins(reg());
-  SAVES = [];
+  gh.writes.length = 0;
 }
 
 test('mounts with no startup warnings or errors', () => {
@@ -91,10 +71,19 @@ test('one editId serves all three lists, so opening an edit closes the other', a
   await seedJots([{ id: 'j1', text: 'an idea', created_at: '2026-09-01T10:00:00Z' }]);
   await seedPins([{ id: 'p1', target: 'me/tools:docs/a.md', title: 'A', created_at: '2026-09-01T10:00:00Z' }]);
 
+  await seedTodos([{ id: 't1', text: 'a task', done: false, created_at: '2026-09-01T10:00:00Z' }]);
+
   data.startEdit(data.JOT_PATH, data.jotItems[0]);
-  assert.equal(data.editId, 'j1');
+  data.editDraft = 'a better idea';
   data.startEdit(data.PIN_PATH, data.pinItems[0]);
-  assert.equal(data.editId, 'p1', 'the jot edit closed when the pin edit opened');
+  assert.equal(data.editId, 'p1');
+  await until(() => saved('lists/jot.json'), 'the jot edit to be saved as the pin edit opens');
+  assert.equal(saved('lists/jot.json').items[0].text, 'a better idea');
+  data.editDraft = 'A2';
+  data.startEdit(data.TODO_PATH, data.todoItems[0]);
+  await until(() => saved('lists/pin.json'), 'and the pin edit as the to-do opens');
+  assert.equal(saved('lists/pin.json').items[0].title, 'A2');
+  data.cancelEdit();
 });
 
 // ── To-do ────────────────────────────────────────────────────────────────────
@@ -110,7 +99,7 @@ test('an edit of a to-do rewrites the text and names both sides in the commit me
 
   assert.equal(data.editId, null, 'the slot closes on commit');
   assert.equal(saved('lists/to-do.json').items[0].text, 'Re-date the environment notes');
-  const msg = SAVES.at(-1).message;
+  const msg = gh.writes.at(-1).message;
   assert.match(msg, /enviroment/, 'the old text says which item moved');
   assert.match(msg, /environment notes/, 'the new text says what it became');
 });
@@ -123,7 +112,7 @@ test('an empty draft cancels the edit; it never deletes the item', async () => {
   data.editDraft = '   ';
   await data.commitEdit(it);
 
-  assert.equal(SAVES.length, 0, 'nothing was written');
+  assert.equal(gh.writes.length, 0, 'nothing was written');
   assert.equal(data.todoItems.length, 1, 'the item is still here');
   assert.equal(data.todoItems[0].text, 'keep me', 'and unchanged');
   assert.equal(data.editId, null);
@@ -135,13 +124,13 @@ test('an unchanged draft writes nothing, so an opened-and-closed edit leaves no 
 
   data.startEdit(data.TODO_PATH, it);
   await data.commitEdit(it);
-  assert.equal(SAVES.length, 0);
+  assert.equal(gh.writes.length, 0);
 
   // Whitespace either side is not a change either.
   data.startEdit(data.TODO_PATH, it);
   data.editDraft = '  as it was  ';
   await data.commitEdit(it);
-  assert.equal(SAVES.length, 0);
+  assert.equal(gh.writes.length, 0);
 });
 
 test('cancelEdit leaves the item untouched however far the draft got', async () => {
@@ -154,7 +143,7 @@ test('cancelEdit leaves the item untouched however far the draft got', async () 
 
   assert.equal(data.editId, null);
   assert.equal(data.todoItems[0].text, 'original');
-  assert.equal(SAVES.length, 0);
+  assert.equal(gh.writes.length, 0);
 });
 
 test('a commit landing on an already-closed slot is a no-op', async () => {
@@ -164,10 +153,10 @@ test('a commit landing on an already-closed slot is a no-op', async () => {
   data.startEdit(data.TODO_PATH, it);
   data.editDraft = 'edited once';
   await data.commitEdit(it);
-  assert.equal(SAVES.length, 1);
+  assert.equal(gh.writes.length, 1);
 
   await data.commitEdit(it);   // the check, tapped after Enter already saved
-  assert.equal(SAVES.length, 1, 'the second event wrote nothing');
+  assert.equal(gh.writes.length, 1, 'the second event wrote nothing');
 });
 
 // ── Jot ──────────────────────────────────────────────────────────────────────
@@ -207,7 +196,7 @@ test('changing only the kind is a change, and changing neither is not', async ()
 
   data.startEdit(data.JOT_PATH, it);
   await data.commitEdit(it);
-  assert.equal(SAVES.length, 0, 'nothing touched, nothing written');
+  assert.equal(gh.writes.length, 0, 'nothing touched, nothing written');
 
   data.startEdit(data.JOT_PATH, it);
   data.editNote = 'idea';
@@ -294,7 +283,7 @@ test('changing only the pin group is a change, in both directions', async () => 
   await data.commitEdit(it);
   assert.equal('group' in saved('lists/pin.json').items[0], false);
 
-  SAVES.length = 0;
+  gh.writes.length = 0;
   await seedPins([{ id: 'p1', target: 'me/tools:docs/a.md', title: 'A',
                     created_at: '2026-09-01T10:00:00Z' }]);
   it = data.pinItems[0];
@@ -313,7 +302,7 @@ test('an empty pin title cancels rather than falling back to the raw address', a
   data.editDraft = '  ';
   await data.commitEdit(it);
 
-  assert.equal(SAVES.length, 0);
+  assert.equal(gh.writes.length, 0);
   assert.equal(data.pinItems[0].title, 'A readable title');
 });
 
@@ -324,7 +313,7 @@ test('a pin edit that changes nothing writes nothing', async () => {
 
   data.startEdit(data.PIN_PATH, it);
   await data.commitEdit(it);
-  assert.equal(SAVES.length, 0);
+  assert.equal(gh.writes.length, 0);
 });
 
 // ── The markup, not just the logic ───────────────────────────────────────────
@@ -347,15 +336,9 @@ const FIELD = 'textarea.textarea';
 const openFields = () => todoRows().map(r => r.querySelector(FIELD)).filter(Boolean);
 const shown = (el) => !!el && !el.hasAttribute('hidden') && el.style.display !== 'none';
 
-// AWAIT A FRAME, NOT ONLY A TICK. x-show is asymmetric: hiding sets
-// display:none straight away, while showing goes through
-// toggleAndCascadeWithTransitions, which defers to requestAnimationFrame. So
-// Alpine.nextTick() alone flushes the reactive queue and returns BEFORE the
-// element is visible again, and a test written on nextTick sees every hide and
-// misses every show. Measured here on 2026-09-15: the same assertion read
-// display:none after nextTick and '' after one timer turn. Verified in
-// Chromium too, where both directions land within a frame.
-const settle = async () => { await Alpine.nextTick(); await new Promise(r => setTimeout(r, 30)); };
+// x-show hides at once and shows in an animation frame, so what is on the page
+// is current after a frame asked for once Alpine has run its effects.
+const settle = async () => { await Alpine.nextTick(); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); };
 
 test('the pencil swaps the row text for a field, and swaps it back on cancel', async () => {
   await seedTodos([{ id: 't1', text: 'a typo to fix', done: false, created_at: '2026-09-01T10:00:00Z' }]);
@@ -391,18 +374,15 @@ test('the row stands its other controls down while the field is open', async () 
   // The flag rides with the text in one x-if, so an edit unmounts it and a
   // cancel mounts a new one: look it up each time rather than hold it.
   const flag = () => row.querySelector('button[aria-label="Clear urgent"]');
-  assert.ok(more && shown(more) && more.querySelector('button[aria-label="More"]'), "the row's menu button is present at rest");
-  assert.ok(shown(flag()), 'and the flag of an urgent row');
+  await until(() => more && shown(more) && more.querySelector('button[aria-label="More"]'), "the row's menu button, at rest");
+  await until(() => shown(flag()), 'and the flag of an urgent row');
 
   data.startEdit(data.TODO_PATH, data.todoItems[0]);
-  await settle();
-  assert.equal(shown(more), false, 'the menu steps aside mid-edit');
-  assert.equal(shown(flag()), false, 'and so does the flag');
+  await until(() => !shown(more), 'the menu to step aside mid-edit');
+  await until(() => !shown(flag()), 'and so does the flag');
 
   data.cancelEdit();
-  await settle();
-  assert.equal(shown(more), true, 'both come back');
-  assert.equal(shown(flag()), true);
+  await until(() => shown(more) && shown(flag()), 'both to come back');
 });
 
 test("a to-do row shows the state it has, and its verbs are behind one menu", async () => {
@@ -420,20 +400,20 @@ test("a to-do row shows the state it has, and its verbs are behind one menu", as
   // The text and its chips share one wrapping line, a div with no part of its own.
   const visible = (row) => [...row.querySelectorAll(':scope > span, :scope > button, :scope > [data-part="actions"], '
     + ':scope > div:not([data-part]) > span, :scope > div:not([data-part]) > button')].filter(shown);
+  await until(() => shown(plain.querySelector('[data-part="actions"]')) && shown(busy.querySelector('.badge')), 'the rows to be drawn');
   assert.equal(visible(plain).length, 3, 'the text, its age and the menu');
   assert.equal(plain.querySelector('[data-part="meta"] [data-title-tip]').getAttribute('data-title-tip'), 'Added 2026-09-01');
-  assert.ok(shown(busy.querySelector('.badge')), 'a due date shows as its chip');
-  assert.ok(shown(busy.querySelector('button[aria-label="Clear urgent"]')), 'and an urgent row its flag');
+  await until(() => shown(busy.querySelector('.badge')), 'a due date as its chip');
+  await until(() => shown(busy.querySelector('button[aria-label="Clear urgent"]')), 'and an urgent row its flag');
   assert.equal(plain.querySelector('i.ph-pencil-simple'), null, 'no verb sits in the row');
 
   plain.querySelector('[data-part="actions"] button[aria-label="More"]').click();
-  await settle();
+  await until(() => plain.querySelector('[role="menu"]'), 'the menu to open');
   const items = [...plain.querySelectorAll('[role="menu"] [role="menuitem"]')].map(el => el.getAttribute('aria-label'));
   assert.deepEqual(items, ['Set a due date', 'Mark urgent', 'Notes', 'Edit', 'Delete']);
   plain.querySelector('[role="menuitem"][aria-label="Edit"]').click();
-  await settle();
+  await until(() => !plain.querySelector('[role="menu"]'), 'the menu to close');
   assert.equal(data.editId, 't1', 'a menu row runs its verb');
-  assert.equal(plain.querySelector('[role="menu"]'), null, 'and closes the menu');
   data.cancelEdit();
   await settle();
 });
@@ -484,9 +464,9 @@ test('an edit offers an undo that puts the old text back', async () => {
   assert.equal(t.action.label, 'Undo');
   assert.match(t.msg, /the original/, 'and names what it would put back');
 
-  await tapUndo(Alpine, SAVES);
+  await tapUndo(Alpine, gh.writes);
   assert.equal(data.todoItems[0].text, 'the original');
-  assert.match(SAVES.at(-1).message, /Undo/, 'the reversal is its own commit, not a silent rewrite');
+  assert.match(gh.writes.at(-1).message, /Undo/, 'the reversal is its own commit, not a silent rewrite');
 });
 
 test('a delete offers an undo that gives back the same item, not a copy', async () => {
@@ -499,7 +479,7 @@ test('a delete offers an undo that gives back the same item, not a copy', async 
   await data.deleteItem(data.TODO_PATH, doomed);
   assert.equal(data.todoItems.length, 1);
 
-  await tapUndo(Alpine, SAVES);
+  await tapUndo(Alpine, gh.writes);
   assert.equal(data.todoItems.length, 2);
   const back = data.todoItems.find(x => x.id === 't2');
   assert.equal(back.text, 'remove me');
@@ -550,13 +530,13 @@ test('a jot edit and a jot delete each offer a way back', async () => {
   data.editDraft = 'a better idea';
   await data.commitEdit(data.jotItems[0]);
   assert.equal(data.jotItems[0].text, 'a better idea');
-  await tapUndo(Alpine, SAVES);
+  await tapUndo(Alpine, gh.writes);
   assert.equal(data.jotItems[0].text, 'an idea');
   assert.equal(data.jotItems[0].kind, 'snag', 'the kind came back with it');
 
   await data.deleteItem(data.JOT_PATH, data.jotItems[0]);
   assert.equal(data.jotItems.length, 0);
-  await tapUndo(Alpine, SAVES);
+  await tapUndo(Alpine, gh.writes);
   assert.equal(data.jotItems.length, 1);
 });
 
@@ -572,7 +552,7 @@ test('a pin edit undo restores every field, including one that was cleared', asy
   await data.commitEdit(it);
   assert.equal('note' in data.pinItems[0], false);
 
-  await tapUndo(Alpine, SAVES);
+  await tapUndo(Alpine, gh.writes);
   assert.equal(data.pinItems[0].title, 'A');
   assert.equal(data.pinItems[0].note, 'the note', 'a cleared field is not lost by the clearing');
   assert.equal(data.pinItems[0].group, 'docs');
@@ -593,17 +573,26 @@ test('opening a second row commits the first rather than dropping its typing', a
   assert.equal(data.editDraft, 'second', 'and the draft is the new row, not a leftover');
   assert.equal(data.todoItems[0].text, 'first, edited', "the first row's typing was committed, not discarded");
   // The write itself lands after the fresh read, a few turns later.
-  for (let i = 0; i < 40 && !SAVES.some(s => /first, edited/.test(s.message)); i++) await new Promise(r => setTimeout(r, 5));
-  assert.match(SAVES.at(-1).message, /first, edited/);
+  await until(() => gh.writes.some(s => /first, edited/.test(s.message)), 'the first row to be saved');
 });
 
 test('the outside-click commit is disarmed until the opening click is over', async () => {
   await seedTodos([{ id: 't1', text: 'a row', done: false, created_at: '2026-09-01T10:00:00Z' }]);
+  window.__app.view = 'lists';
+  data.editId = null;
+  await settle();
   data.startEdit(data.TODO_PATH, data.todoItems[0]);
-  assert.equal(data.outsideArmed, false,
-    'a click still propagating must not reach the handler it just mounted');
-  await new Promise(r => setTimeout(r, 5));
-  assert.equal(data.outsideArmed, true, 'and it arms on the next task');
+  data.editDraft = 'a row, edited';
+  // The field mounts in the opening click's own task, before any timer runs.
+  for (let i = 0; i < 50 && !openFields().length; i++) await null;
+  assert.equal(openFields().length, 1);
+  doc.body.click();
+  assert.equal(data.editId, 't1', 'a click still propagating must not reach the handler it just mounted');
+  await tick(2);
+  doc.body.click();
+  assert.equal(data.editId, null, 'and one in a later task commits');
+  await until(() => saved('lists/to-do.json'), 'the write');
+  assert.equal(saved('lists/to-do.json').items[0].text, 'a row, edited');
 });
 
 test('the editor is a textarea, so a long item wraps instead of scrolling sideways', async () => {

@@ -15,20 +15,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, deckGeometry, until } from './bootstrap.mjs';
-
-class FakeGH {
-  constructor(c = {}) { this.repo = c.repo || ''; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return []; }
-  async compare() { return { ahead_by: 0, behind_by: 0, commits: [], files: [] }; }
-}
+import { fakeGH } from './fake-gh.mjs';
 
 const SESS = 'https://claude.ai/code/session_01FEAT';
 
 const { window, problems } = makeWindow({
   html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>',
 });
-window.GH = FakeGH;
+window.GH = fakeGH().GH;
 deckGeometry(window);   // the takeover is a swipe-deck; give jsdom a track to scroll
 // mountDeck pulls the branch view's kit chain through gh.load on first use.
 // The kits themselves are loaded below by startAlpine, so the loader only has
@@ -64,7 +58,6 @@ const Alpine = await startAlpine(window, [
 // slide is a name on a div.
 Alpine.data('branchBrief', (opts) => ({ opts, init(){ this.$el.textContent = opts.branch; } }));
 const data = Alpine.$data(window.document.getElementById('es'));
-await tick(10);
 
 // The list comes from the activity cache, not from a stub over the getter:
 // `openRows` is a derived chain (openBranches over `activity`), and overriding
@@ -93,16 +86,13 @@ const makeActivity = () => ({
   },
 });
 data.activity = makeActivity();
-await tick(4);
-const ROWS = [...data.openRows];
+const ROWS = await until(() => data.openRows.length === 3 && [...data.openRows], 'three rows');
 
 
 test('opening stamps the branch, stepping follows it, closing clears it', async () => {
   stamped.length = 0;
-  assert.equal(ROWS.length, 3, 'the fixture really produced three rows');
-
   data.openBranchDetail(ROWS[1]);
-  await tick(6);
+  await until(() => data._deck, 'the deck');
   assert.equal(stamped.at(-1), 'me/tools@claude/feat-b');
 
   // The deck owns the position now; the shell follows it. Driving the deck is
@@ -114,7 +104,7 @@ test('opening stamps the branch, stepping follows it, closing clears it', async 
   assert.equal(stamped.at(-1), 'me/tools@claude/feat-c', 'the address follows the swipe');
 
   data.closeDetail();
-  await tick(8);
+  await until(() => stamped.at(-1) !== 'me/tools@claude/feat-c', 'the close stamps');
   assert.equal(stamped.at(-1), '', 'and empties on close, so Back leaves the takeover');
 });
 
@@ -161,14 +151,7 @@ const slideKeys = () => [...window.document.querySelectorAll('[x-data]')]
 // idle machine does not under a parallel suite run, which this file produced
 // once before the poll went in. Keying on a NEW slide also refuses a stale
 // element left by an earlier test, which a "newest mount" read would take.
-const freshSlide = async (before, limit = 400) => {
-  for (let i = 0; i < limit; i++) {
-    const k = slideKeys().find(x => !before.includes(x));
-    if (k && window[k]) return window[k];
-    await tick(1);
-  }
-  return null;
-};
+const freshSlide = (before) => until(() => window[slideKeys().find(x => !before.includes(x))], 'a slide mounted since');
 
 test('a link opens a branch the window hides, and it arrives carrying its row', async () => {
   data.closeDetail();
@@ -183,8 +166,7 @@ test('a link opens a branch the window hides, and it arrives carrying its row', 
     assert.equal(data.detailRow.def, 'main', 'the cached row, not a name pulled out of the address');
     assert.deepEqual(data.detailRow.sessions, [SESS], 'so the session comes with it');
     const opts = await freshSlide(before);
-    assert.ok(opts, 'the slide mounted');
-    assert.equal(opts.base, 'main', 'and the slide has something to compare against');
+      assert.equal(opts.base, 'main', 'and the slide has something to compare against');
     assert.deepEqual(opts.facts.sessions, [SESS]);
     assert.equal(opts.facts.sessionsExact, true,
       'the crawl read them off its own compare, so the slide is told they are exact');
@@ -201,7 +183,6 @@ test('a branch no row exists for still gets a base', async () => {
   data.openDetailFromUrl();
   assert.equal(data.detailRow.name, 'claude/never-crawled');
   const opts = await freshSlide(before);
-  assert.ok(opts, 'the slide mounted');
   assert.equal(opts.base, 'main', "the repo's default branch, off the same cache");
 });
 
@@ -225,17 +206,23 @@ test('the copyable link names the view and the branch', () => {
   assert.match(url, /view=branches/);
   assert.match(url, /[?&]item=me%2Ftools%40claude%2Ffeat-a/);
   assert.doesNotMatch(url, /[?&]detail=/);
+  // And it opens what it was copied from.
+  data.closeDetail();
+  data._detailFromUrl = false;
+  const { pathname, search } = new URL(url);
+  window.history.replaceState(null, '', pathname + search);
+  data.openDetailFromUrl();
+  assert.equal(data.detailRow?.name, 'claude/feat-a');
 });
 
 test('a deep link opens even when the branch list could not be read at all', async () => {
-  // The registry is unreachable here (FakeGH throws on get), which is the state
+  // The registry is unreachable here (the fake has no file), which is the state
   // a viewer hits on a rate limit or a bad token. The link still has to land.
   data.closeDetail();
   data._detailFromUrl = false;
   window.history.replaceState(null, '', '/?view=branches&detail=me/tools@claude/feat-b');
   await data.readCache('activity');
-  await tick(4);
-  assert.ok(data.detail, 'the takeover opened');
+  await until(() => data.detail, 'the takeover');
   assert.equal(data.detailRow.name, 'claude/feat-b');
 });
 
@@ -269,9 +256,7 @@ const slideOpts = (branch = data.detailRow?.name) =>
 const openAddress = async (qs) => {
   if (data._deck) { const d = data._deck; data._deck = null; d.drop(); }
   data.detail = null;
-  await tick(4);
   data.activity = makeActivity();      // see makeActivity: an earlier test empties it
-  await tick(4);
   data._detailFromUrl = false;
   data._openFiles = null;
   window.history.replaceState(null, '', qs);

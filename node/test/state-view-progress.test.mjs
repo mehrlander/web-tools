@@ -17,22 +17,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
-
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'a while ago'; }
-  async ls() { return []; }
-  async repos() { return []; }
-  async history() { return []; }
-  async get() { throw new Error('404'); }
-  async req() { throw new Error('404'); }
-}
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ answers: { commits: [] } }).GH;
 const shell = {
   REGISTRY_REPO: 'me/registry',
   hasToken: () => true,
@@ -92,7 +83,7 @@ test('mid-crawl: finished over total, in its own unit, everything in flight name
   assert.equal(data.progPct(row('activity')), 36);   // 4/11, no in-flight fraction
 });
 
-test('each row reads its own slot, and one crawl running lights one row', () => {
+test('each row reads its own slot, and a crawl lights only the rows it fills', () => {
   put('sessions', { verb: 'Reading records', unit: 'records', done: 3, total: 12,
                     active: ['sessions/2026/08/2026-08-09-aaaa1111.json'] });
   assert.equal(data.progLabel(row('sessions')), 'Reading records · 3 of 12 records');
@@ -221,8 +212,9 @@ test('a commit\'s time is on the reader\'s clock', () => {
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
 
-// The view ticks a minute timer so its ages move without a reload, which would
-// hold the event loop open past the last assertion.
 test('teardown clears the tick and the listeners', () => {
+  const redrawn = () => { data.wireAt = 0; window.dispatchEvent(new window.Event('traffic')); return data.wireAt > 0; };
+  assert.equal(redrawn(), true, 'the wire line is redrawn as calls are made');
   data.destroy();
+  assert.equal(redrawn(), false);
 });

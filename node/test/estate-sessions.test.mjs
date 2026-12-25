@@ -11,7 +11,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, runLib, startAlpine, tick as settle } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, startAlpine, tick as settle, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -19,8 +20,9 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const REGISTRY = 'me/registry';
 
-let FILES = {};
-let GETS = [];
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } }), FILES = gh.files;
+const hold = (files) => { for (const k of Object.keys(FILES)) delete FILES[k]; Object.assign(FILES, files); };
+const asked = (path) => gh.reads.filter((r) => r === REGISTRY + '@main:' + path).length;
 // The deck, stubbed. openSession's job here is to fetch the right record and
 // hand it over; what the deck DOES with it is session-render.js's own test.
 // gh.load is stubbed to a no-op so the lazy renderer chain does not need the
@@ -42,40 +44,11 @@ function rec(over = {}) {
   };
 }
 
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  // The real formatter's shape (gh-fetch.js proto.ago), not a constant, because
-  // the row's lifespan is built out of it: a stub returning one string cannot
-  // tell a start apart from a tip, which is the whole rule under test.
-  ago(d) {
-    const s = (Date.now() - new Date(d)) / 1000;
-    for (const [unit, v] of Object.entries({ y: 31536000, mo: 2592000, d: 86400, h: 3600, m: 60 }))
-      if (s >= v) return `${Math.floor(s / v)}${unit} ago`;
-    return 'just now';
-  }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get(name) {
-    GETS.push(name);
-    if (this.repo === REGISTRY && FILES[name]) return { text: JSON.stringify(FILES[name]) };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(path) {
-    if (typeof path === 'string' && path.startsWith('/repos/'))
-      return { default_branch: 'main', description: '', private: true, pushed_at: '' };
-    return {};
-  }
-  async save() { return {}; }
-}
-
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 let OPENED_AT = [];
 window.sessionRender = {
   open: async (r, o) => { OPENED.push(r); OPENED_AT.push(o || {}); return { close(){} }; },
@@ -133,7 +106,6 @@ const data = Alpine.$data(window.document.getElementById('es'));
 // its view wakes no watcher; the list panes are opened by hand.
 Object.assign(data.openedPanes, { sessions: true, branches: true });
 await settle(4);
-const reg = () => new FakeGH({ repo: REGISTRY });
 // Both keepers of a record: the page's rows, and the reader's own minute.
 function forgetRecords(){ data._records = {}; runLib(window, 'lib/kits/session-record.js'); }
 
@@ -160,24 +132,27 @@ test('the Sessions pill routes through the shell, so the URL keeps stamping', ()
 
 // ── Loading ─────────────────────────────────────────────────────────────────
 
-test('the sessions cache is read from state/sessions.json; a missing one is an empty list', async () => {
-  FILES = {}; GETS = [];
-  await data.readCache('sessions');
-  assert.deepEqual(plain(data.sessionRows_), []);
-  assert.deepEqual(plain(data.sessionAttention), []);
-  assert.equal(data.sessionsLoading, false);
-  assert.ok(GETS.includes('state/sessions.json'));
-
-  FILES = {
+test('the sessions cache is read from state/sessions.json; a missing one says so and keeps the rows shown', async () => {
+  hold({
     'state/sessions.json': {
       generatedAt: '2026-08-05T18:00:00Z',
       rows: [window.RepoSessionsCache.summarize(rec(), 'sha1')],
       attention: [{ path: 'web-tools/a.js', count: 6, sessions: 3, last: '2026-08-05T16:00:00Z' }],
     },
-  };
+  });
+  gh.reads.length = 0;
   await data.readCache('sessions');
+  assert.ok(asked('state/sessions.json'));
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionAttention.length, 1);
+  assert.equal(data.sessionsReadError, '');
+
+  hold({});
+  await data.readCache('sessions');
+  assert.match(data.sessionsReadError, /no such file/);
+  assert.equal(data.sessionRows_.length, 1);
+  assert.equal(data.sessionAttention.length, 1);
+  assert.equal(data.sessionsLoading, false);
 });
 
 // ── Scope and filters ───────────────────────────────────────────────────────
@@ -246,13 +221,13 @@ test('the files tooltip breaks lines and names what the count leaves out', () =>
 test('opening a row fetches its record by the store path and hands it to the deck', async () => {
   seed([rec()]);
   const row = data.sessionRows[0];
-  FILES = { 'sessions/2026/08/2026-08-05-b8fae678.json': rec() };
-  GETS = [];
+  hold({ 'sessions/2026/08/2026-08-05-b8fae678.json': rec() });
+  gh.reads.length = 0;
   OPENED = [];
 
   await data.openSession(row);
   assert.equal(data.openSessionId, 'b8fae678');
-  assert.ok(GETS.includes('sessions/2026/08/2026-08-05-b8fae678.json'),
+  assert.ok(asked('sessions/2026/08/2026-08-05-b8fae678.json'),
             'the record is addressed by the path its own fields imply');
   assert.equal(data.sessionDetail.short, 'b8fae678');
   assert.equal(OPENED.length, 1, 'one tap must reach the conversation, not an intermediate pane');
@@ -261,17 +236,17 @@ test('opening a row fetches its record by the store path and hands it to the dec
 
 test('re-opening a session does not re-fetch its record', async () => {
   seed([rec()]);
-  FILES = { 'sessions/2026/08/2026-08-05-b8fae678.json': rec() };
+  hold({ 'sessions/2026/08/2026-08-05-b8fae678.json': rec() });
   await data.openSession(data.sessionRows[0]);
-  GETS = []; OPENED = [];
+  gh.reads.length = 0; OPENED = [];
   await data.openSession(data.sessionRows[0]);
-  assert.deepEqual(GETS, [], 'the record is cached per id; a second read is wasted');
+  assert.deepEqual(gh.reads, [], 'the record is cached per id; a second read is wasted');
   assert.equal(OPENED.length, 1, 'and it still opens');
 });
 
 test('a record that will not read reports it rather than opening an empty deck', async () => {
   seed([rec()]);
-  FILES = {};
+  hold({});
   OPENED = [];
   // The cache above is per-id and outlives a seed(), so this would otherwise
   // be served from the previous test's read and never reach the store at all.
@@ -349,6 +324,10 @@ test('the row states how long ago it was last active, and it is the sort key', (
   const row = spanRow(9, 1, 481);
   assert.equal(window.GH.agoShort(data.sessionLastAt(row)), '1h', 'the tip is last activity');
   assert.equal(data.sessionStartAgo(row), '9h', 'and the start leads it');
+  const S = window.RepoSessionsCache, at = (short, w) => S.summarize(rec({ ...w, short }), short);
+  data.sessionRows_ = [at('aaaaaaa1', spanRow(2, 1.5, 30)), at('aaaaaaa2', row)];
+  data.sessionScope = 'all';
+  assert.equal(data.sessionNodes.map(n => n.id).join(), 'aaaaaaa2,aaaaaaa1', 'the one that opened first was worked last');
 });
 
 // One rule for the pair, borrowed from the branch row rather than restated, so
@@ -368,7 +347,8 @@ test('the start is dropped when it rounds to the same label as the tip', () => {
 test('the title gives both ends on the reader-s own clock and the exact duration', () => {
   const t = data.sessionSpanTitle({ started: '2026-09-04T04:53:59Z', ended: '2026-09-04T12:54:39Z', mins: 481 });
   assert.doesNotMatch(t, /T\d\d:|Z/, 'no stored UTC string');
-  assert.match(t, /^Sep \d+, .+ → .+ · 8h 1m/);
+  assert.match(t, /^\D*\d.+ → .+ · 8h 1m/);
+  assert.ok(t.includes(new Date('2026-09-04').toLocaleString([], { month: 'short' })), t);
   assert.deepEqual([1620, 13473].map(window.Traffic.fmtSpan), ['27h', '9d 8h'], 'hours up to two days, as the session\'s own page has it');
 });
 
@@ -396,7 +376,7 @@ test('the note on rows still to be read counts those that draw no marker', () =>
 });
 
 test('the finder\'s open-session event opens the shared brief with the submitted query', async () => {
-  const shellStub = window.__app;
+  const shellStub = window.__app, { goSessions } = shellStub;
   shellStub.goSessions = () => { shellStub._wentSessions = true; };
   seed([rec()]);
   const mount = data.mountSessionDeck;
@@ -411,7 +391,7 @@ test('the finder\'s open-session event opens the shared brief with the submitted
     assert.equal(data._openCard.find, 'cache invalidation');
     assert.equal(mounts, 1);
   } finally {
-    data.mountSessionDeck = mount; data.sessionDeck = null; data._openCard = null;
+    data.mountSessionDeck = mount; data.sessionDeck = null; data._openCard = null; shellStub.goSessions = goSessions;
   }
 });
 
@@ -536,7 +516,10 @@ test('the name leads and carries the weight; the id follows as the address', asy
   assert.ok(!/font-semibold/.test(idEl.className), 'and the id is not');
   // Both still open the session. Only order and weight moved, which is what
   // made the swap free: the pair is an identifier and a label.
-  assert.ok(nameEl.getAttribute('@click') || nameEl.__x_click !== undefined || true);
+  const { openSessionDetail } = data, opened = [];
+  data.openSessionDetail = (r) => opened.push(r.id);
+  try { nameEl.click(); idEl.click(); } finally { data.openSessionDetail = openSessionDetail; }
+  assert.deepEqual(opened, ['b8fae678', 'b8fae678']);
   assert.match(idEl.getAttribute('data-title-tip') || '',
     /sessions\/2026\/08\/2026-08-05-b8fae678\.json/,
     'the id says the record filename, which the name now sits inside');
@@ -769,26 +752,28 @@ test('tapping the same trigger again closes the card', () => {
   data.closeRowCard();
 });
 
-test('a hover-open that fires late leaves the card the click opened alone', () => {
+test('a hover-open that fires late leaves the card the click opened alone', async () => {
   // The half jsdom cannot stage and a browser found on the first try: a click
   // on a fine pointer is preceded by a mouseenter, so the hover SCHEDULES an
   // open, the click opens, and the stale timer then fires into the toggle and
   // shuts it. Measured headless before the fix: tap 1 left the card closed and
-  // tap 2 opened it; after it, taps alternate from the first.
-  //
-  // The timer itself is not used here. The component's clearTimeout and this
-  // file's setTimeout are different realms under jsdom, so a real timer would
-  // test the harness rather than the guard. What runs instead is exactly the
-  // body hoverSessionCard schedules, which is the environment-independent lock
-  // of the two; the browser run covers the clearTimeout that is the other.
+  // tap 2 opened it; after it, taps alternate from the first. The click also
+  // clears the timer, so the timer here is one it does not hold.
   const row = window.RepoSessionsCache.summarize(rec(), 'sha1');
   const key = 'session:' + row.id + ':tools';
   data.closeRowCard();
-  data.openSessionCard(row, 'tools', null);            // the click lands first
-  assert.equal(data.rowCard?.key, key, 'the click opened it');
-  if (data.rowCard?.key !== key) data.openSessionCard(row, 'tools', null);  // the stale hover
-  assert.equal(data.rowCard?.key, key, 'and the stale hover did not shut it again');
-  data.closeRowCard();
+  Object.assign(shell, { finePointer: true, HOVER_OPEN_MS: 5 });
+  try {
+    data.hoverSessionCard(row, 'tools', null);
+    await until(() => data.rowCard, 'a hover alone to open it');
+    data.closeRowCard();
+    data.hoverSessionCard(row, 'tools', null);
+    data._fcOpenT = 0;
+    data.openSessionCard(row, 'tools', null);            // the click lands first
+    assert.equal(data.rowCard?.key, key, 'the click opened it');
+    await new Promise((r) => setTimeout(r, 25));         // the stale hover fires
+    assert.equal(data.rowCard?.key, key, 'and the stale hover did not shut it again');
+  } finally { delete shell.finePointer; delete shell.HOVER_OPEN_MS; data.closeRowCard(); }
 });
 
 test('the toggle is per card, so moving between triggers opens rather than closes', () => {
@@ -1068,7 +1053,7 @@ test('the card is the ask, the scroll back, and the reply, in that order', () =>
                     { at: '2026-08-05T16:00:00Z', text: 'and here is what came of it' }] }), 'x');
   const c = transcriptCard(row);
   assert.equal(c.kind, 'prose', 'prose, not a list: it has no count to show');
-  assert.equal(roles(c), 'uauа'.replace('а', 'a'), 'ask, answer, ask, closing reply');
+  assert.equal(roles(c), 'uaua', 'ask, answer, ask, closing reply');
   assert.equal(c.turns[0].md, 'do the thing', 'the WHOLE ask; the row truncates it');
   assert.equal(c.turns.at(-1).md, 'and here is what came of it',
     'the CLOSING reply, not the first or the longest');
@@ -1334,20 +1319,21 @@ test('the row version moved, so one pass re-reads the store and heals it', () =>
 // a refresh whose crawl had committed three minutes earlier.
 
 test('a handed document lands without a read', async () => {
-  FILES = {
+  hold({
     'state/sessions.json': {
       generatedAt: '2026-08-05T10:00:00Z',
       rows: [window.RepoSessionsCache.summarize(rec(), 'sha1')],
     },
-  };
+  });
   await data.readCache('sessions');
 
-  GETS = [];
-  await data.refreshCache('sessions', {
+  gh.reads.length = 0;
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:sessions-refreshed', { detail: { cache: {
     generatedAt: '2026-08-05T18:30:00Z', titlesAt: '2026-08-05',
     rows: [window.RepoSessionsCache.summarize(rec({ short: 'newone' }), 'sha2')],
     attention: [{ path: 'a.js', count: 1, sessions: 1, last: '' }],
-  });
+  } } }));
+  await settle(4);
   // `titlesAt` rides the document above and is deliberately NOT landed here.
   // The pane held it until 2026-08-28 to date one row's tooltip; the export's
   // age belongs with its coverage and source on the State view, so the pane
@@ -1355,7 +1341,7 @@ test('a handed document lands without a read', async () => {
   assert.equal(data.sessionsTitlesAt, undefined, 'the pane no longer holds the export date');
   assert.equal(data.sessionRows_.length, 1);
   assert.equal(data.sessionRows_[0].id, 'newone');
-  assert.ok(!GETS.includes('state/sessions.json'), 'the crawl was holding the document; re-reading it is the bug');
+  assert.ok(!asked('state/sessions.json'), 'the crawl was holding the document; re-reading it is the bug');
 });
 
 test('a crawl that committed nothing still moves the stamp it hands over', () => {
@@ -1373,15 +1359,16 @@ test('a crawl that committed nothing still moves the stamp it hands over', () =>
 });
 
 test('a detail-less event still falls back to reading, so the contract only widened', async () => {
-  FILES = {
+  hold({
     'state/sessions.json': {
       generatedAt: '2026-08-05T21:00:00Z',
       rows: [window.RepoSessionsCache.summarize(rec({ short: 'reread' }), 'sha9')],
     },
-  };
-  GETS = [];
-  await data.refreshCache('sessions');
-  assert.ok(GETS.includes('state/sessions.json'));
+  });
+  gh.reads.length = 0;
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:sessions-refreshed'));
+  await until(() => data.sessionRows_[0]?.id === 'reread', 'the file to be read again');
+  assert.ok(asked('state/sessions.json'));
   assert.equal(data.sessionRows_[0].id, 'reread');
 });
 
@@ -1438,23 +1425,23 @@ test('a lean row opens on the ask, reads the record once, and fills the card', a
   FILES[S.pathOf(row)] = rec({ ...ident, schema: 4,
     prompts: [{ at: '2026-08-05T13:00:00Z', text: 'do the thing' }],
     replies: [{ at: '2026-08-05T16:00:00Z', text: 'and here is what came of it' }] });
-  GETS.length = 0;
+  gh.reads.length = 0;
   const first = transcriptCard(row);
   assert.equal(first.label, 'opening ask', 'the first frame has the ask alone');
   assert.equal(first.pending, true);
   assert.equal(first.pendingNote, 'Reading the session record…');
-  await new Promise(r => setTimeout(r, 20));
+  await until(() => !data.rowCard.pending, 'the record');
   const c = data.rowCard;
   assert.equal(c.key, first.key, 'the same card, rebuilt in place');
   assert.equal(c.pending, false);
   assert.equal(c.label, 'closing reply');
   assert.equal(c.turns.at(-1).md, 'and here is what came of it');
-  assert.equal(GETS.filter(g => g === S.pathOf(row)).length, 1, 'one record read');
+  assert.equal(asked(S.pathOf(row)), 1, 'one record read');
   // A second open costs nothing: the row now carries what the card needs.
   data.closeRowCard();
   data.openSessionCard(row, 'state', null);
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(GETS.filter(g => g === S.pathOf(row)).length, 1, 'still one read');
+  await settle(4);
+  assert.equal(asked(S.pathOf(row)), 1, 'still one read');
 });
 
 test('a row whose record left main opens the archived one', async () => {
@@ -1462,23 +1449,18 @@ test('a row whose record left main opens the archived one', async () => {
   const old = rec({ short: '0a0b0c0d', session_id: '0a0b0c0d-0000-0000-0000-000000000000' });
   const row = S.leanRow(S.summarize(old, 'gone1'));
   const source = 'claude-code/' + S.pathOf(row).replace(/^sessions\//, '');
-  const { req } = FakeGH.prototype;
-  const asked = [];
-  FakeGH.prototype.req = async function (p) {
-    if (!/^git\/trees\/main/.test(p)) return req.call(this, p);
-    asked.push(this.repo);
-    return { tree: this.repo === 'mehrlander/session-histories' ? [{ type: 'blob', path: source, sha: 'a'.repeat(40), size: 9 }] : [] };
-  };
-  FakeGH.prototype._blobBytes = async function () { asked.push(this.repo + ' blob'); return Buffer.from(JSON.stringify(old)); };
   // The archive is this one store's, which the file's stand-in registry is not.
-  const store = 'mehrlander/web-tools-private';
+  const store = 'mehrlander/web-tools-private', archive = 'mehrlander/session-histories';
+  hold({ [archive + ':' + source]: old });
+  gh.requests.length = 0;
   window.__app.REGISTRY_REPO = store;
   try {
     const got = await data.readRecord(row);
     assert.equal(got.short, '0a0b0c0d');
     assert.equal(got._archive.source, source);
-    assert.deepEqual(asked, [store, 'mehrlander/session-histories', 'mehrlander/session-histories blob']);
-  } finally { FakeGH.prototype.req = req; delete FakeGH.prototype._blobBytes; window.__app.REGISTRY_REPO = REGISTRY; }
+    assert.deepEqual(gh.requests.filter(r => r.path.startsWith('git/')).map(r => r.repo + ' ' + r.path.split('/')[1]),
+      [store + ' trees', archive + ' trees', archive + ' blobs']);
+  } finally { window.__app.REGISTRY_REPO = REGISTRY; }
 });
 
 // ── Where the reader is, and one turn opened ───────────────────────────────
@@ -1572,14 +1554,13 @@ test('a slower first mount cannot overwrite the transcript a later one drew', as
   FILES[S.pathOf(row)] = body;
 
   transcriptCard(row);                       // mount one: the ask, waiting on ready()
-  await new Promise(r => setTimeout(r, 20)); // the record lands, mount two starts
-  assert.equal(releases.length, 2, 'two mounts are in flight under one key');
+  await until(() => releases.length === 2, 'the record to land, and mount two to start under the same key');
   releases.pop()();                          // the LATER one finishes first
-  await new Promise(r => setTimeout(r, 5));
+  await until(() => drawn.length > 1, 'it to draw the whole conversation');
+  await settle(4);
   const full = drawn.length;
-  assert.ok(full > 1, 'and draws the whole conversation');
   releases.pop()();                          // then the stale one resumes
-  await new Promise(r => setTimeout(r, 5));
+  await settle(4);
   assert.equal(drawn.length, full, 'which draws nothing, rather than the ask over the top of it');
 });
 
@@ -1618,9 +1599,8 @@ test('with no record the rail spaces its ticks and claims nothing about time', (
               { at: '2026-08-05T15:00:00Z', text: 'two' }],
     replies: [{ at: '2026-08-05T16:00:00Z', text: 'the answer' }] }), 'x');
   const c = transcriptCard(row);          // no _records entry for this id
-  assert.ok(c.turns.every(t => typeof t.pct === 'number'), 'every turn still has a place');
-  assert.equal(c.turns[0].pct, 0);
-  assert.equal(c.turns.at(-1).pct, 100);
+  assert.deepEqual(plain(c.turns.map(t => t.pct)), [0, 50, 100], 'every turn still has a place');
+  assert.deepEqual(plain(c.ticks.map(t => t.pct)), [0, 50]);
 });
 
 test('the clock is the reader\'s, and names the date only across one', () => {
@@ -1636,10 +1616,11 @@ test('the clock is the reader\'s, and names the date only across one', () => {
   const c = transcriptCard(row);
   const first = data.localClock(c.turns[0].atMs, c.turns[0].ts);
   const last = data.localClock(c.turns.at(-1).atMs, c.turns.at(-1).ts);
-  assert.match(first, /\d:\d\d\s?(AM|PM)/i, 'a time a person reads, not a 24-hour stamp');
-  assert.ok(!/\d{2}:\d{2}:\d{2}/.test(first), 'and not the row\'s UTC clock');
-  assert.match(last, /[A-Z][a-z]{2} \d+/, 'the day is named once the session has crossed one');
-  assert.ok(!/[A-Z][a-z]{2} \d+/.test(first), 'and not before');
+  // By the machine's own locale, which may be a 24-hour one.
+  const month = new Date(c.turns.at(-1).atMs).toLocaleString([], { month: 'short' });
+  assert.match(first, /^\d{1,2}[:.]\d\d(\s?[AP]M)?$/i, 'a time a person reads, and not the row\'s UTC clock');
+  assert.ok(last.includes(month), 'the day is named once the session has crossed one');
+  assert.ok(!first.includes(month), 'and not before');
   data._records[row.id] = undefined;
 });
 
@@ -1657,7 +1638,7 @@ test('the time in a turn\'s tip is the reader\'s clock, not a UTC one with nothi
     data.drawCardTurn({ role: 'user', md: 'hello', ts: '15:02:11', atMs: 0, at: ['turn', 0] });
     data.drawCardTurn({ role: 'user', md: 'hello', ts: '', atMs: 0, at: ['turn', 0] });
   } finally { window.chatRender = had; if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
-  assert.match(drawn[0], /^8:02\sAM$/);
+  assert.match(drawn[0], /^0?8[:.]02(\sAM)?$/);
   assert.deepEqual(drawn.slice(1), ['15:02:11 UTC', '']);
 });
 
@@ -1755,7 +1736,7 @@ test('the card survives the deck, and dismisses normally once it is gone', async
   data.rowCardOutside();
   assert.ok(data.rowCard, 'and the click that closed the deck does not fall through either');
 
-  await new Promise(r => setTimeout(r, 5));      // the guard clears a tick later
+  await settle(4);      // the guard clears a tick later
   data.rowCardOutside();
   assert.equal(data.rowCard, null, 'once the deck is gone the card dismisses as it always did');
 });
@@ -1916,15 +1897,15 @@ test('the topics join re-seats an open deck\'s rows in place and re-titles the s
   data.sessionDeck = { rows, i: 0, find: '', finds: {} };
   const held = data.sessionDeck.rows;
   data._sDeck = { setTitle: (t) => titles.push(t) };
-  FILES = { 'state/session-topics.json': { sessions: { b8fae678: {
-    title: 'Gemini names it', summary: 'What it was about.', topics: ['The thing'], agenda: [] } } } };
+  hold({ 'state/session-topics.json': { sessions: { b8fae678: {
+    title: 'Gemini names it', summary: 'What it was about.', topics: ['The thing'], agenda: [] } } } });
   try {
     await data.loadSessionTopics();
     assert.equal(data.sessionDeck.rows, held, 'the same array, which the deck tells live from replaced by');
     assert.equal(data.sessionDeck.rows[0].topicTitle, 'Gemini names it');
     assert.deepEqual(titles, ['Gemini names it'], 'the header takes the title the slide was owed');
   } finally {
-    data.sessionDeck = null; data._sDeck = null; FILES = {};
+    data.sessionDeck = null; data._sDeck = null; hold({});
   }
 });
 
@@ -2080,13 +2061,13 @@ test('a record that could not be read is asked for again when the card is opened
 test('two cards opened during one read both get it', async () => {
   const { row, path, body } = leanCard('leantwo1');
   FILES[path] = body;
-  GETS = [];
+  gh.reads.length = 0;
   cardOn(row, 'turns');
   cardOn(row, 'state');
   await settle(4);
   assert.equal(data.rowCard.cls, 'state');
   assert.doesNotMatch(data.rowCard.pendingNote, /Reading/, 'the card on screen is not left reading');
-  assert.equal(GETS.filter((g) => g === path).length, 1);
+  assert.equal(asked(path), 1);
   data.closeRowCard();
 });
 

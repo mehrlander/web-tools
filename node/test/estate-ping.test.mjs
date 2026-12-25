@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -142,6 +142,8 @@ test('a temporarily unreadable final result preserves the interim reply and keep
   assert.equal(data.pingItems[0].reply, 'Interim reply');
   assert.ok(data.pingTimer);
   settle();
+  const said = window.document.querySelector('[x-text="pingErr"]');
+  await until(() => said.style.display !== 'none' && /^1 question could not be read/.test(said.textContent), 'the tab to say so');
   FILES[BG + result] = { id, ok: true, data: { settled: true, reply: 'Final reply' } };
   await data.loadPings({ quiet: true });
   assert.equal(data.pingItems[0].reply, 'Final reply');
@@ -159,9 +161,8 @@ test('a declined ping is terminal with its reason and a neutral label', async ()
   assert.equal(data.pingItems[0].at, '2026-10-02T17:05:00Z', 'the decline time supersedes old interim metadata');
   assert.equal(data.pingItems[0].ok, true, 'a decline is not failure');
   assert.equal(data.pingTimer, null, 'a decline closes the errand');
-  await new Promise(resolve => setTimeout(resolve, 0));
-  const row = [...window.document.querySelectorAll('[data-part="item"]')].find(el => el.textContent.includes('Cancelled by owner'));
-  assert.ok(row?.textContent.includes('Declined'));
+  const row = await until(() => [...window.document.querySelectorAll('[data-part="item"]')].find(el => el.textContent.includes('Cancelled by owner')), 'the row');
+  assert.ok(row.textContent.includes('Declined'));
 });
 
 test('a question just sent survives a listing that has not caught up with it', async () => {
@@ -171,6 +172,19 @@ test('a question just sent survives a listing that has not caught up with it', a
   await data.loadPings({ quiet: true }); settle();
   assert.equal(data.pingItems[0]?.id, id);
   assert.equal(data.pingItems[0].stage, 'sent');
+});
+
+test('a listing GitHub refuses is said on the tab, and a poll that fails keeps the questions shown', async () => {
+  await seed();
+  const id = await send('rivers?');
+  const said = window.document.querySelector('[x-text="pingErr"]');
+  await until(() => said.style.display === 'none', 'the case before to have left no error');
+  gh.answers['contents/errands/requests'] = 500;
+  try { await data.loadPings({ quiet: true }); settle(); } finally { delete gh.answers['contents/errands/requests']; }
+  await until(() => said.style.display !== 'none' && /^Load failed: /.test(said.textContent), 'the tab to say so');
+  assert.equal(data.pingItems[0].id, id);
+  await data.loadPings({ quiet: true }); settle();
+  assert.equal(data.pingErr, '', 'and a poll that reads clears it');
 });
 
 test('opening the view lists earlier asks newest first, from the app and the command line', async () => {

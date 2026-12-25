@@ -13,27 +13,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
-class StubGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async get(path) {
-    const f = FILES[this.repo + ':' + path];
-    if (f === undefined) throw Object.assign(new Error('404'), { status: 404 });
-    return { text: JSON.stringify(f) };
-  }
-  async ls() { throw new Error('404'); }
-  async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
-}
-
-// Registry files the stub serves, by `repo:path`.
-const FILES = {};
+// The registry's files, by path.
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } }), FILES = gh.files;
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = StubGH;
+window.GH = gh.GH;
 const PROGRAMS = [
   { key: 'me/tools:sessions', repo: 'me/tools', name: 'sessions', label: 'Sessions', scope: 'replies', icon: 'ph-gauge',
     session: 'session_01StandingAAA' },
@@ -157,7 +146,7 @@ test('a standing row carries the context now and the last compaction, from the u
   // A program whose session has no record reads nothing and shows nothing.
   assert.equal(data.standingUse(c), null);
   // A second call inside five minutes does not read again.
-  delete FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'];
+  FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'] = { context_now: 1, compactions: [] };
   await data.loadStanding();
   assert.equal(data.standingUse(s).count, 2);
 });
@@ -254,6 +243,11 @@ test('a jump to a card opens its group first', () => {
 
 test('with no standing session declared, and under an address list, the cards stay flat', () => {
   seedGroups();
+  Object.assign(window.__app, { sidebarPrograms: [], sidebarStanding: [] });
+  assert.equal(data.sessionGroups, null);
+  window.__app.sidebarPrograms = PROGRAMS;
+  seedGroups();
+  assert.ok(data.sessionGroups);
   window.__app.sessionListSpec = 'ordinary,worker01';
   data.sessionScope = 'list';
   assert.equal(data.sessionGroups, null);

@@ -28,19 +28,16 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
+
+// West of UTC, where a date read as an instant falls on the day before.
+process.env.TZ = 'America/Los_Angeles';
 
 const REGISTRY = 'me/registry';
 
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'recently'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async req() { return {}; }
-  async pulls() { return []; }
-}
+const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -48,7 +45,7 @@ const { window, problems } = makeWindow({
   </body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
@@ -66,6 +63,8 @@ window.__app = {
     if (grain !== undefined) this.sessionGrain = grain || '';
   },
 };
+
+window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 
 const Alpine = await startAlpine(window, [
   // First in the app's own boot chain, and the formatters below reach it for
@@ -101,6 +100,8 @@ test('Discussion controls follow both of the Sessions Table\'s grains', () => {
   assert.equal(data.sessionDiscussionTab, true);
   data.sessionGrain = 'session';
   assert.equal(data.sessionDiscussionTab, true);
+  data.sessionTab = 'compactions';
+  assert.equal(data.sessionDiscussionTab, false, 'a tab with no session rows has none');
   data.sessionTab = 'list';
   assert.equal(data.sessionDiscussionTab, true);
 });
@@ -285,7 +286,7 @@ test('a column set survives a trip through another grain', () => {
   assert.ok(data.tableCols.includes('files'), 'remembered per grain, not reseeded');
 });
 
-test('the tab and the grain are addressable, and their defaults stay out of the address', () => {
+test('the tab and the grain are addressable, and their defaults stay out of the address', async () => {
   // The render link for this pane opened it on the List tab twice while the
   // table was the thing under review, so the reply had to end "now tap Table".
   // Setting the tab must move the shell's copy, which is what the URL is
@@ -304,6 +305,12 @@ test('the tab and the grain are addressable, and their defaults stay out of the 
   assert.equal(shell.sessionGrain, 'edge');
   data.setSessionTab('table');
   data.setGrain('session');
+  const { shell: app } = makeShell({ search: '?view=sessions&tab=table&grain=edge' });
+  app.ensureBrowser = async () => {};
+  await app.restoreFromUrl();
+  assert.match(app.deepLinkParams().toString(), /tab=table&grain=edge/);
+  app.goSessionTab('list', 'session');
+  assert.doesNotMatch(app.deepLinkParams().toString(), /tab=|grain=/);
 });
 
 // ── The two ends of the late-rows fault ─────────────────────────────────────
@@ -343,16 +350,21 @@ test('rows landing after the mount reach a built table, and not by rebuilding it
   data._tableGrain = '';
 });
 
-test('the table host carries the data effect, which is what lets the mount effect stay narrow', () => {
-  // The other end, and the one nothing else would notice. Deleting this
-  // attribute leaves every assertion above passing and the pane empty on
-  // arrival, because syncTableData would then have no caller.
-  const host = window.document.querySelector('[x-ref="tableHost"]');
-  assert.ok(host, 'the host is in the template');
-  assert.equal(host.getAttribute('x-effect'), "syncTableData('sessions')");
-  const branchHost = window.document.querySelector('[x-ref="branchTableHost"]');
-  assert.ok(branchHost, 'the Branches view hosts the branch grain');
-  assert.equal(branchHost.getAttribute('x-effect'), "syncTableData('branches')");
+test('new rows reach the table on screen by themselves, in Sessions and in Branches', async () => {
+  // Without this syncTableData has no caller, and the pane is empty on arrival.
+  const fed = [], was = data.sessionRows_;
+  const ids = () => fed.at(-1)?.map(r => r.id || r.name).join();
+  const table = { replaceData(rows){ fed.push(rows); return Promise.resolve(); }, getDataCount(){ return 0; } };
+  try {
+    useGrain('session');
+    data.sessionTab = 'table';
+    Object.assign(data, { tabulator: table, _tableGrain: 'session' });
+    data.sessionRows_ = [SESSIONS[1]];
+    await until(() => ids() === 'bbb22222', 'the Sessions table to be fed');
+    useGrain('branch');
+    Object.assign(data, { branchTab: 'table', _tableGrain: 'branch' });
+    await until(() => ids() === 'claude/deck-swipe', 'the Branches table to be fed');
+  } finally { data.sessionRows_ = was; Object.assign(data, { tabulator: null, _tableGrain: '' }); useGrain('session'); }
 });
 
 test('a host feeds the table only while its own view shows it', () => {
@@ -386,7 +398,7 @@ test('the session id leaves the opening set and the name column carries it', () 
   assert.match(cell('', 'aaa11111'), /font-mono/, 'drawn as an identifier, not as a name');
 });
 
-test('a repo is a glyph it declares, and the tap that names it is not a navigation', () => {
+test('a repo is a glyph it declares, and the tap that names it is not a navigation', async () => {
   // Measured against the cache before this was built: 709 of 713 repo-mentions
   // across 344 records resolve to a declared icon. The column is only compact
   // because the mark is the repo's own.
@@ -407,6 +419,21 @@ test('a repo is a glyph it declares, and the tap that names it is not a navigati
   assert.match(cell, /data-title-tip="web-tools:/);
   assert.match(cell, /data-title-tip="home:/);
   assert.equal(data.repoIconCell(''), '<span class="text-base-content/30">–</span>');
+
+  const on = {}, opened = [], { tableHostEl, openTableRow } = data;
+  data.tableHostEl = () => window.document.createElement('div');
+  data.openTableRow = (d) => opened.push(d.id);
+  window.Tabulator = class { on(name, fn) { on[name] = fn; } destroy() {} getDataCount() { return 0; } setHeight() {} };
+  const box = window.document.createElement('div');
+  box.innerHTML = cell + '<b>name</b>';
+  const tap = (sel) => on.rowClick({ target: box.querySelector(sel) }, { getData: () => ({ id: 'aaa11111' }) });
+  try {
+    await data.mountTable();
+    tap('[data-title-tip]');
+    assert.deepEqual(opened, []);
+    tap('b');
+    assert.deepEqual(opened, ['aaa11111'], 'a tap anywhere else opens the row');
+  } finally { delete window.Tabulator; Object.assign(data, { tableHostEl, openTableRow, tabulator: null }); }
 });
 
 test('a repo\'s tone colours its mark, and the table\'s state colour replaces it', async () => {
@@ -732,9 +759,15 @@ test('a stub is a marked row, and a record counts the branches its node joins', 
   }
 });
 
-test('the repo and state chips show above the Table', () => {
-  const src = window.document.querySelectorAll('[data-slot="frame:count-chips"][x-show*="sessionLayoutTab"]');
-  assert.equal(src.length, 2, 'the repo row and the state row both name the layout tab');
+test('the repo and state chips show above the Table', async () => {
+  useGrain('session');
+  data.sessionTab = 'table';
+  const rowOf = (sel) => until(() => window.document.querySelector(`[data-slot="frame:count-chips"] ${sel}`)?.parentElement, sel);
+  const rows = [await rowOf('[aria-label="web-tools, 1"]'), await rowOf(`[data-title-tip="${data.sessionStates[0].note}"]`)];
+  for (const tab of ['compactions', 'table']) {
+    data.sessionTab = tab;
+    await until(() => rows.every((el) => (el.style.display !== 'none') === (tab === 'table')), 'both rows on ' + tab);
+  }
 });
 
 test('a Guardian review sits in the node of the session it checked, and one whose session is absent keeps its own', () => {

@@ -12,6 +12,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, re
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
+import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/session-detail-caption.py');
 const HOOKS_JSON = JSON.parse(
@@ -35,9 +37,6 @@ const NOW = Date.parse('2026-11-14T18:14:00Z');
 const SUBMIT = new Date(NOW).toISOString();  // an ask being submitted: the hook's own clock
 const STAMP = '11/14 10:14am';  // NOW in America/Los_Angeles
 const ago = (ms) => new Date(NOW - ms).toISOString();
-// A commit made by a suite running inside a git hook must land in the scratch
-// checkout, not in the repository the hook belongs to.
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
 // ── Transcript entries, in the shapes the harness writes ───────────────────
 const line = (entry) => JSON.stringify({ isSidechain: false, ...entry });
@@ -74,7 +73,7 @@ function scratch({ archive = true } = {}) {
     return execFileSync('python3', [hook], {
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: transcript,
         session_id: SESSION, cwd: root, ...payload }),
-      env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
+      env: { ...GIT_ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
         SESSION_CAPTION_NOW: String(NOW / 1000), OWNER_TZ: 'America/Los_Angeles',
         WEB_TOOLS_PROGRAMS: path.join(dir, 'programs.json'), ...env },
       encoding: 'utf8',
@@ -93,19 +92,13 @@ function store(repo) {
 
 // A checkout with an origin/main and a branch `changed` files ahead of it.
 function checkout(root, name, { changed = 0, branch = 'claude/work' } = {}) {
-  const repo = path.join(root, name);
-  mkdirSync(repo, { recursive: true });
-  const git = (...args) => execFileSync('git',
-    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: repo, env: ENV, encoding: 'utf8' });
+  const { dir: repo, git } = scratchRepo({ files: { 'base-0.txt': 'base\n' }, at: path.join(root, name) });
   const commit = (label, count) => {
     for (let i = 0; i < count; i++) writeFileSync(path.join(repo, `${label}-${i}.txt`), label + '\n');
     git('add', '.');
     git('commit', '-q', '-m', label);
   };
-  git('init', '-q', '-b', 'main');
   git('remote', 'add', 'origin', `https://github.com/acme/${name}.git`);
-  commit('base', 1);
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   if (branch) git('checkout', '-q', '-b', branch);
   if (changed) commit('first', changed);
@@ -242,10 +235,10 @@ test('it counts what the owner typed, and a mid-turn message once', () => {
   try {
     const out = s.run([
       typed('one'),
-      line({ type: 'user', timestamp: ago(MIN), toolUseResult: { stdout: 'x' },
+      line({ type: 'user', origin: { kind: 'human' }, timestamp: ago(MIN), toolUseResult: { stdout: 'x' },
         message: { role: 'user', content: [{ type: 'tool_result', content: '{"origin":{"kind":"human"}}' }] } }),
-      line({ type: 'user', isMeta: true, message: { role: 'user', content: 'Base directory for this skill: /x' } }),
-      line({ type: 'user', isCompactSummary: true, message: { role: 'user', content: 'This session is being continued' } }),
+      line({ type: 'user', origin: { kind: 'human' }, isMeta: true, message: { role: 'user', content: 'Base directory for this skill: /x' } }),
+      line({ type: 'user', origin: { kind: 'human' }, isCompactSummary: true, message: { role: 'user', content: 'This session is being continued' } }),
       line({ type: 'user', origin: { kind: 'task-notification' }, message: { role: 'user', content: WAKE } }),
       line({ type: 'user', origin: { kind: 'peer', from: 'a1' }, isMeta: true,
         message: { role: 'user', content: 'Another Claude session sent a message' } }),
@@ -254,6 +247,7 @@ test('it counts what the owner typed, and a mid-turn message once', () => {
       ...midTurn('Could we say less?', { kind: 'human' }),
       ...midTurn('<agent-message from="a1">\nreport', { kind: 'peer', from: 'a1' }, 'beef01'),
       ...midTurn(WAKE, { kind: 'task-notification' }, 'beef02'),
+      ...midTurn('human', { kind: 'peer', from: 'a1' }, 'beef03'),
       JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: ago(MIN), content: 'two' }),
       typed('two'),
       reply(41_000),
@@ -311,8 +305,9 @@ test('a turn the owner did not start folds a glyph for its source into the count
       ['[SYSTEM] wake', ''],
       ['<system-reminder>x</system-reminder>', ''],
     ];
-    kinds.forEach(([prompt, glyphs], i) => assert.equal(caption(s.run(entries, { prompt, session_id: 'kind-' + i })),
-      `💬[1${glyphs}](${TURN(ago(5 * MIN), 'kind-' + i)}) \`50k\``, prompt.slice(0, 60)));
+    const shown = py(HOOK, '[m.counted(1, m.started_by("UserPromptSubmit", {"prompt": p})) for p in args]', { args: kinds.map(([p]) => p) });
+    kinds.forEach(([prompt, glyphs], i) => assert.equal(shown[i], '1' + glyphs, prompt.slice(0, 60)));
+    assert.equal(caption(s.run(entries, { prompt: kinds[0][0], session_id: 'kind' })), `💬[1 ◷](${TURN(ago(5 * MIN), 'kind')}) \`50k\``);
 
     assert.equal(caption(s.run(entries, { prompt: 'What next?', session_id: 'owner' })),
       `💬[2](${TURN(SUBMIT, 'owner')}) \`50k\``, 'an owner\'s prompt keeps the line as it was');
@@ -583,28 +578,25 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
     for (const input of ['not json', '{}', '[1]', JSON.stringify({ transcript_path: s.transcript }),
       JSON.stringify({ transcript_path: s.transcript, session_id: '../etc' })]) {
       assert.equal(execFileSync('python3', [HOOK], { input,
-        env: { ...ENV, TMPDIR: s.dir, CLAUDE_PROJECT_DIR: s.root, SESSIONS_STORE: '' },
+        env: { ...GIT_ENV, TMPDIR: s.dir, CLAUDE_PROJECT_DIR: s.root, SESSIONS_STORE: '' },
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }
+    // A folder that is a number, which main() cannot read past.
+    assert.equal(s.run(null, { cwd: 5 }, { CLAUDE_PROJECT_DIR: '' }), '');
     writeFileSync(path.join(s.dir, 'session-detail-caption', SESSION), 'not json');
     assert.equal(caption(s.run(null)), `💬[1](${TURN(ago(5 * MIN))})`, 'a state file it cannot read is started again');
   } finally { s.done(); }
 });
 
 test('the clock: the owner\'s month/day and 12-hour time, or UTC with a Z', () => {
-  const s = scratch();
-  try {
-    const at = (iso, i, zone = 'America/Los_Angeles') => /^`([^`]+)` /.exec(JSON.parse(s.run([typed('one', ago(5 * MIN))],
-      { session_id: 'clock-' + i }, { SESSION_CAPTION_NOW: String(Date.parse(iso) / 1000), OWNER_TZ: zone }))
-      .hookSpecificOutput.additionalContext)[1];
-    const cases = [['2026-11-14T18:14:00Z', '11/14 10:14am'], ['2026-11-14T23:07:00Z', '11/14 3:07pm'],
-      ['2026-11-14T20:05:00Z', '11/14 12:05pm', 'noon'], ['2026-11-15T08:05:00Z', '11/15 12:05am', 'midnight'],
-      ['2026-07-04T16:30:00Z', '7/4 9:30am', 'one-digit month and day, in daylight time'],
-      ['2026-12-01T07:59:00Z', '11/30 11:59pm', 'the day before in the owner\'s zone']];
-    cases.forEach(([iso, want, why], i) => assert.equal(at(iso, i), want, why || iso));
-    assert.equal(at('2026-11-14T18:14:00Z', 'utc', 'Nowhere/Atlantis'), '11/14 18:14Z', 'a zone that will not load');
-    assert.equal(at('2026-11-14T08:04:00Z', 'utc2', 'Nowhere/Atlantis'), '11/14 8:04Z');
-  } finally { s.done(); }
+  const cases = [['2026-11-14T18:14:00Z', '11/14 10:14am'], ['2026-11-14T23:07:00Z', '11/14 3:07pm'],
+    ['2026-11-14T20:05:00Z', '11/14 12:05pm', 'noon'], ['2026-11-15T08:05:00Z', '11/15 12:05am', 'midnight'],
+    ['2026-07-04T16:30:00Z', '7/4 9:30am', 'one-digit month and day, in daylight time'],
+    ['2026-12-01T07:59:00Z', '11/30 11:59pm', 'the day before in the owner\'s zone']];
+  const at = (cases, zone) => py(HOOK, '[m.clock(at / 1000) for at in args]',
+    { args: cases.map(([iso]) => Date.parse(iso)), env: { ...process.env, OWNER_TZ: zone } });
+  at(cases, 'America/Los_Angeles').forEach((said, i) => assert.equal(said, cases[i][1], cases[i][2] || cases[i][0]));
+  assert.deepEqual(at([['2026-11-14T18:14:00Z'], ['2026-11-14T08:04:00Z']], 'Nowhere/Atlantis'), ['11/14 18:14Z', '11/14 8:04Z'], 'a zone that will not load');
 });
 
 test('it is registered on both events, through the plugin root', () => {
@@ -645,61 +637,23 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
   } finally { s.done(); }
 });
 
-test('✍️ counts branch-free doc-releases in archive/doc-releases and surfaces new decisions via doc-release.py', () => {
+for (const [folder, schema] of [['doc-releases', 'doc-release/1'], ['doc-holds', 'doc-hold/1']])
+test(`✍️ counts a hold in archive/${folder}, with no branch behind it, and surfaces its decisions`, () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
-    const arch = path.join(s.root, 'archive');
-    const relDir = path.join(arch, 'doc-releases');
-    mkdirSync(relDir, { recursive: true });
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
-      schema: 'doc-release/1', id: 'f701fa79-guide-rel', status: 'held',
-      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
-      created: '2026-12-12T10:00:00+00:00',
-    }));
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+    const arch = path.join(s.root, 'archive'), held = path.join(arch, folder, 'f701fa79-guide-rel');
+    mkdirSync(path.dirname(held));
+    const { git } = scratchRepo({ files: {}, at: arch });
+    const land = () => { git('add', '.'); git('commit', '-q', '-m', 'hold'); git('update-ref', 'refs/remotes/origin/main', 'HEAD'); };
+    writeFileSync(held + '.json', JSON.stringify({ schema, id: 'f701fa79-guide-rel', status: 'held',
+      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md', created: '2026-12-12T10:00:00+00:00' }));
+    land();
     const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=props&session=f701fa79&item=f701fa79-guide-rel\)/);
+    assert.ok(first.includes(`[✍️1](${CALLS}&item=f701fa79-guide-rel)`), first);
 
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
-      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-
-    const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
-    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
-  } finally { s.done(); }
-});
-
-test('✍️ counts a doc hold in archive/doc-holds, the new folder name, and surfaces its decisions', () => {
-  const s = scratch();
-  try {
-    const entries = [typed('one'), reply(50_000)];
-    const arch = path.join(s.root, 'archive');
-    const relDir = path.join(arch, 'doc-holds');
-    mkdirSync(relDir, { recursive: true });
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
-      schema: 'doc-hold/1', id: 'f701fa79-guide-rel', status: 'held',
-      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
-      created: '2026-12-12T10:00:00+00:00',
-    }));
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
-    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=props&session=f701fa79&item=f701fa79-guide-rel\)/);
-
-    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
-      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
-    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
-
+    writeFileSync(held + '.decisions.jsonl', JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
+    land();
     const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
     assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }
