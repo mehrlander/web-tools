@@ -3729,16 +3729,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 361,
-   "bytes": 32455,
+   "bytes": 32513,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 27833,
-     "gz": 8653
+     "raw": 27891,
+     "gz": 8667
     },
     "lib": {
-     "raw": 27833,
-     "gz": 8653
+     "raw": 27891,
+     "gz": 8667
     }
    }
   },

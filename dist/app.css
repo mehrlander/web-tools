@@ -15313,6 +15313,9 @@
     .\@\[90rem\]\:hidden {
       display: none;
     }
+    .\@\[90rem\]\:inline-block {
+      display: inline-block;
+    }
     .\@\[90rem\]\:flex-nowrap {
       flex-wrap: nowrap;
     }
