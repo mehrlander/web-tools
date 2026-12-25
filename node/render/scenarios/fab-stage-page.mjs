@@ -2,7 +2,7 @@
 // dropped on the launcher. A set is staged first (refs in two repos, a local
 // binary and a note on it), so the page shows the bench's grouping; then the
 // drop is dispatched on the launcher's disc with a real DataTransfer carrying
-// one text file, so the app's own window drop (app/index.html, takeAppDrop)
+// one text file, so the app's own window drop (kits/shell-intake.js, takeAppDrop)
 // stages it and opens the page on it.
 //
 //   npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-stage-page.mjs

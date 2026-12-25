@@ -21821,7 +21821,7 @@ window.copy.text = (text) => {\n\
   // AN ADDRESS ALSO CHANGES WITHOUT A HASHCHANGE. history.pushState and\n\
   // replaceState fire no event, and Back or Forward between entries whose\n\
   // path or query differ fires popstate alone. The app routes a dropped or\n\
-  // pasted link with pushState (app/index.html, openLinkRoute), so a\n\
+  // pasted link with pushState (kits/shell-intake.js, openLinkRoute), so a\n\
   // walkthrough link dropped on it kept #look= and never started\n\
   // (2026-12-08). So the kit follows those too, once the call or event has\n\
   // run and the page has finished rewriting its address, and only when the\n\
@@ -26925,7 +26925,7 @@ if (boot) {\n\
 // through a proxy.\n\
 //\n\
 // FOR DRAWING, NEVER FOR WRITING, as kept-files.js says. A crawl folds onto a\n\
-// fresh read of its own (app/index.html, saveFold), and its save is drawn by the\n\
+// fresh read of its own (kits/shell-crawls.js, saveFold), and its save is drawn by the\n\
 // next read here (kits/last-write.js).\n\
 (() => {\n\
   const RECENT = 60000;\n\

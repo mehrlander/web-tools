@@ -205,7 +205,7 @@
   await gh.load('kits/user-calls.js');
   await breath();
   // What a dropped link refers to, for the floor panel's reception card
-  // (window.LinkReferent; dropReferent below).
+  // (window.LinkReferent; dropReferent in kits/shell-intake.js).
   await gh.load('kits/link-referent.js');
   // Findings: the fold over the notes store that the Tending view lists and
   // the Activity panes show beside their subjects (window.Findings).
@@ -404,7 +404,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- Two groups, split by a hairline: estateNav, the app's own views, then appNav,
            the pages repositories promote (appView:true), each with the icon its repo
            declared. The row scrolls on a narrow screen. On a touch device the first
-           group is also a swipe carousel over the open view (onSwipeStart). -->
+           group is also a swipe carousel over the open view (kits/shell-swipe.js). -->
       <!-- Desktop only, and only while the sidebar is shut: the sidebar's top
            bar carries the same switcher, and one mark on screen is enough. -->
       <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools', home: () => window.__app.goDashboard() })"
@@ -939,7 +939,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   </aside>
 
   <!-- Main area: the view on screen. On a touch device a horizontal swipe steps along
-       the header's own views (onSwipeStart). -->
+       the header's own views (kits/shell-swipe.js). -->
   <!-- @container, so that a view sizes to this pane and not the window: beside the
        dock, or an open sidebar, the two differ (`@3xl:` in place of `lg:`). -->
   <!-- THE DOCK (?dock=<key>, the DOCKS table in the script): a second view
@@ -1521,7 +1521,7 @@ function app(){
   // PASTE beside it needs no state at all: a paste is instantaneous, so there
   // is no in-flight moment for a cue to describe.
   _appDrag: 0,
-  _frameDrag: false,      // a link drag over a framed page (wireFrameDrop)
+  _frameDrag: false,      // a link drag over a framed page (kits/shell-intake.js, wireFrameDrop)
   _zoneDrag: false,       // the pointer is over a field or a page zone that takes this drag (dropClaimed)
   _dragLink: false,
 
@@ -1811,7 +1811,7 @@ function app(){
           this._sidebarToken = window.TOKEN;
           window.GH.job('Read reviewed material', 'boot', () => this.loadNew());
         }
-        // A check that commits something draws it (drawSaved).
+        // A check that commits something draws it (kits/shell-crawls.js, drawSaved).
         Promise.resolve(this.appViewsReady)
           .then(() => afterShown('configs', () => window.GH.job('Check repo configs', 'boot', () => this.refreshConfigCache())))
           .catch(() => {});
@@ -4497,7 +4497,7 @@ function app(){
       if (!mine(e)) return;
       e.preventDefault();
       // A dock pad does not quiet the FAB: the pads are laid out round the
-      // wheel where it stands (dropPads), so it stays put while the pointer
+      // wheel where it stands (kits/shell-dock.js), so it stays put while the pointer
       // crosses from one target to another.
       if (this.dragIsLink(e.dataTransfer) && !this._ownViewDrag)
         this.noteLinkDrag(this._zoneDrag);

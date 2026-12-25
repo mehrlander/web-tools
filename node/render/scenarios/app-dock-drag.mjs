@@ -1,4 +1,4 @@
-// The dock's drag (app/index.html, viewDragStart), staged with real drag
+// The dock's drag (kits/shell-dock.js, viewDragStart), staged with real drag
 // events on the header's tabs, and the launcher's long-press menu, which has
 // carried no Dock row since 2026-12-08.
 //
