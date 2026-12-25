@@ -183,6 +183,7 @@ test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap m
   const brief = src('lib/alpineComponents/inquiry-brief.js');
   assert.match(brief, /\{ kind: 'day', date: d\.date \}/, 'untimed entries sit under "during the day"');
   assert.match(brief, />during the day</);
+  assert.match(brief, /x-text="e\.time \+ 'Z'"/, 'a time is marked UTC, as the page\'s other record times are');
   const m = brief.match(/askOf\(ask\) \{([\s\S]*?)\n {4}\},/);
   const askOf = new Function('ask', m[1]);
   assert.equal(askOf('You are a worker session started by the lead. Build pages/inquiry.html from the record, as the session page is built.'),

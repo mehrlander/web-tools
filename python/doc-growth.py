@@ -32,7 +32,7 @@ def words(text):
 # hook, so the chart leaves them out.
 GENERATED = [r'(^|/)tracker/board\.md$', r'^trackers\.md$', r'^full-picture\.md$',
              r'^chron/(blog/)?index\.md$', r'^pages/README\.md$', r'^docs/README\.md$',
-             r'^skills/default/(CONVERSATION|QUALIFIED-WRITING)\.md$']
+             r'^skills/default/(CONVERSATION|QUALIFIED-WRITING|WORKING-MANDATE)\.md$']
 
 
 def renamed(field):

@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -101,8 +101,8 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
     assert.equal(d.floorOlder.length, 6);
 
     // The page: Pending rows, the older line collapsed until tapped.
-    d.openFloor('branches'); await tick(3);
-    const page = host.querySelector('[data-fab-floor-branches]');
+    d.openFloor('branches');
+    const page = await until(() => host.querySelector('[data-fab-floor-branches]:has([data-fab-floor-older])'), 'the Page tab');
     const rows = () => [...page.querySelectorAll('[data-fab-floor-branch]')].filter(li => li.closest('ul').style.display !== 'none');
     assert.equal(rows().length, 3, 'only Pending shows');
     const more = page.querySelector('[data-fab-floor-older]');
@@ -156,7 +156,7 @@ test('Recently landed reads one file\'s history and maps each commit to its merg
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
     assert.deepEqual(asked.filter(u => !u.startsWith('commits?')), []);
 
-    d.openFloor('branches'); await tick(3);
+    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Page tab');
     const items = host.querySelectorAll('[data-fab-floor-landed]');
     assert.equal(items.length, 3);
     assert.match(items[1].textContent, /Moves the ring/, 'the guide line stands for the title');
@@ -183,7 +183,7 @@ test('Recently landed stops at one more than it shows, and Show more reads the r
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
     assert.ok(asked.length - 1 <= d.FLOOR_LANDED + d.MERGED_FETCH, 'not every commit is resolved up front');
     assert.ok(d.floorLanded.length > d.FLOOR_LANDED && d.floorLandedMore);
-    d.openFloor('branches'); await tick(3);
+    d.openFloor('branches'); await until(() => host.querySelector('[data-fab-floor-landed]'), 'the Page tab');
     assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, d.FLOOR_LANDED);
     const more = host.querySelector('[data-fab-floor-landed-more]');
     assert.match(more.textContent, /Show more/);

@@ -49,10 +49,11 @@ function fakeRepo(files) {
 }
 
 test('only Markdown is indexed, grouped by folder, with whitespace word counts', async () => {
-  const r = fakeRepo({ 'README.md': 'one two three', 'docs/a.md': 'café au lait', 'lib/x.js': 'not a doc' });
+  const r = fakeRepo({ 'README.md': 'one two three', 'docs/a.md': 'déjà-vu au lait', 'lib/x.js': 'not a doc' });
   const e = await D.crawlRepo('o/r', 'c1', { makeGH: r.makeGH });
   assert.deepEqual(Object.keys(e.dirs), ['', 'docs']);
   assert.equal(e.dirs[''][ 'README.md'][0], 3);
+  // Read as Latin-1, the second byte of à is a no-break space and splits the word.
   assert.equal(e.dirs.docs['a.md'][0], 3, 'UTF-8 decoded before splitting');
   assert.equal(e.docs, 2);
   assert.equal(e.words, 6);

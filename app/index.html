@@ -84,7 +84,7 @@
     }
   }
 </script>
-<link href="../dist/app.css" rel="stylesheet" data-app-css data-prune-root-has />
+<link href="../dist/app.css" rel="stylesheet" data-app-css />
 <!-- Phosphor's weights the app names, as stylesheets: its script loads all six
      (10,684 rules), and the app uses no thin or light icon.
      kits/app-css-probe.js loads another weight if a class names one. -->
@@ -159,7 +159,6 @@
     if (css?.ok && link) {
       const style = document.createElement('style');
       style.setAttribute('data-app-css', '');
-      style.setAttribute('data-prune-root-has', '');
       style.textContent = await css.text();
       link.replaceWith(style);
     }
@@ -168,17 +167,6 @@
   } else {
     await import('../dist/app.js');
   }
-  // daisyUI's :root:has() rules come out of the app's stylesheet (dist/app.css,
-  // where daisyUI is compiled in), which is same-origin so it can be read:
-  // each one made every change in the page
-  // restyle all of it. kits/root-has-prune.js has the measurement and what
-  // the two families of rule did. A failure leaves the stylesheet as it was.
-  window.gh?.load?.('kits/root-has-prune.js').then(() => {
-    window.RootHasPrune?.run();
-    // A ?use= preview's stylesheet is a <style>, which run() does not query.
-    const style = document.querySelector('style[data-prune-root-has]');
-    if (style?.sheet) window.RootHasPrune?.prune(style.sheet);
-  }).catch(() => {});
   // A Tailwind class dist/app.css lacks, logged, with the browser compiler
   // loaded in its place (kits/app-css-probe.js).
   window.gh?.load?.('kits/app-css-probe.js').then(() => window.AppCssProbe?.start({ link: document.querySelector('[data-app-css]'), vocabUrl: '../dist/app-css.json' })).catch(() => {});
@@ -4065,7 +4053,7 @@ function app(){ searchViewRedirect(); return {
     // loser saving a fold built on a pre-commit read. A call that finds a
     // crawl in flight joins it and gets that crawl's result.
     if (this._configCrawl) return this._configCrawl;
-    this._configCrawl = this._crawlConfigs(force);
+    this._configCrawl = this._crawlConfigs(force).catch((e) => this.crawlFailed('config cache refresh', e));
     try { return await this._configCrawl; } finally { this._configCrawl = null; }
   },
   async _crawlConfigs(force){
@@ -4448,7 +4436,7 @@ function app(){ searchViewRedirect(); return {
       try { localStorage.setItem(this._activityCheckKey, String(Date.now())); } catch {}
       return { skipped: true, reason: 'Actions keeps this cache; an arrival reads it' };
     }
-    this._activityCrawl = this._crawlActivity(deep, force);
+    this._activityCrawl = this._crawlActivity(deep, force).catch((e) => this.crawlFailed('activity cache refresh', e));
     try { return await this._activityCrawl; } finally { this._activityCrawl = null; }
   },
   async _crawlActivity(deep, force = false){
@@ -5004,13 +4992,24 @@ function app(){ searchViewRedirect(); return {
   // picture; this removes the API's own lag, by preferring the copy this page
   // committed when the read comes back older than it. lib/kits/last-write.js
   // carries the argument.
+  //
+  // A 404 is a first run and folds onto nothing. Any other failure throws, as
+  // the runner's readFold does (node/sessions-crawl.mjs): folding onto null
+  // would save a file holding only what this pass read, without its history.
   async readForFold(reg, path){
     let read = null;
     try {
       const r = await reg.get(path, window.GH.FRESH);
       read = { doc: JSON.parse(r.text), sha: r.sha };
-    } catch {}
+    } catch (e) { if (e?.status !== 404) throw e; }
     return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;
+  },
+  // What a crawl that could not begin resolves to: the shape its own catch
+  // returns, so a Refresh says why instead of ending in silence.
+  crawlFailed(what, e){
+    console.warn(what + ':', e?.message || e);
+    window.__note?.(e, { where: 'app/index.html', why: 'The ' + what + ' stopped before it saved anything' });
+    return { changed: [], failed: [], error: e?.message || String(e) };
   },
   // Save a fold, then remember what was written. The sha rides in rather than
   // being re-read, which is the whole point: it is the one fact a lagging read
@@ -7314,7 +7313,7 @@ function app(){ searchViewRedirect(); return {
     // documents inventory (?view=map&tab=docs) opens Documents, keeping &doc=.
     if (p.get('view') === 'calls') {
       const t = p.get('tab'), g = p.get('group');
-      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'props'); p.delete('tab'); }
+      if (t === 'docs' || (!t && g && !['inquiry', 'program'].includes(g))) { p.set('view', 'props'); p.delete('tab'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,

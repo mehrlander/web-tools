@@ -5,13 +5,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-threads.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  ...['threads', 'matters', 'standing', 'prompts', 'finds', 'questions'].map(k => `lib/alpineComponents/floor-${k}.js`),
 ]);
 
 const mount = async () => {
@@ -110,4 +111,45 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     assert.equal(reads, 1, 'a tap on the ring reads the page in view again');
     assert.equal(d.bottom, 'threads', 'and does not close the panel');
   } finally { host.remove(); }
+});
+
+// A page docked before a reload is on screen with no pill tapped, so what it
+// reads on coming into view is read there too. With no token each says so,
+// which is the first thing its read finds.
+for (const key of ['matters', 'threads', 'standing', 'prompts']) {
+  test(`${key}: docked, the page reads as the panel opens, and as it is docked`, async () => {
+    window.localStorage.setItem('fab-floor-dock', key);
+    const { host, d } = await mount();
+    d._savedToken = () => '';
+    const dock = () => host.querySelector('[data-fab-floor-dock-host]'), says = () => /Save a GitHub token to read the/.test(dock()?.textContent || '');
+    try {
+      d.openFloor('branches');
+      await until(says, 'the docked page to read');
+      assert.deepEqual(keysOn(dock()), [key]);
+      assert.equal(d.bottom, 'branches');
+    } finally { host.remove(); window.localStorage.clear(); await tick(2); }
+    const live = await mount();
+    live.d._savedToken = () => '';
+    try {
+      live.d.openFloor('branches'); await tick(4);
+      live.d.floorDockSet(key);
+      await until(() => /Save a GitHub token to read the/.test(live.host.querySelector('[data-fab-floor-dock-host]').textContent), 'the page to read as it is docked');
+    } finally { live.host.remove(); window.localStorage.clear(); await tick(2); }
+  });
+}
+
+test('a matter opened from the docked Matters page shows, and goes with the dock', async () => {
+  window.localStorage.setItem('fab-floor-dock', 'matters');
+  const { host, d } = await mount();
+  d._savedToken = () => '';
+  try {
+    d.openFloor('branches');
+    await until(() => window.document.querySelector('[data-fab-matter-overlay]'), 'the docked Matters page');
+    const over = window.document.querySelector('[data-fab-matter-overlay]'), shows = () => over.style.display !== 'none';
+    assert.equal(shows(), false);
+    Alpine.$data(over).floorMatter = 'aaaa1111-one';
+    await until(shows, 'the matter over the view, its row tapped in the dock');
+    d.floorUndock();
+    await until(() => !shows(), 'the matter to close, its page out of view');
+  } finally { host.remove(); window.localStorage.clear(); await tick(2); }
 });

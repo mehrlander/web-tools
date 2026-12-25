@@ -83,6 +83,10 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// A pane mounts on its first visit. The shell here is a plain object, so setting
+// its view wakes no watcher; the list panes are opened by hand.
+Object.assign(data.openedPanes, { sessions: true, branches: true });
+await tick(4);
 // Which table stands follows the view: Branches draws the branch grain, and
 // Sessions the session or pair grain its control names.
 // The view is the shell's (estate's `tab` reads window.__app.view).

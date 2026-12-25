@@ -284,6 +284,14 @@ test('turns are filed under the month they were said, and the months joined are 
   assert.deepEqual([...joined].sort(), [...X.tokens(X.docText(r))].sort());
 });
 
+test('an opening ask a prompt repeats is counted once', () => {
+  const r = { opening_ask: 'one two three', prompts: [{ at: '2026-11-01T00:00:00Z', text: 'one two three' }] };
+  const m = X.turnsByMonth(r)['2026-11'];
+  assert.deepEqual([m.prompts, m.words, m.text], [1, 3, 'one two three']);
+  assert.equal(X.docText(r), 'one two three');
+  assert.equal(X.turnsByMonth({ ...r, prompts: [] }, '2026-11')['2026-11'].words, 3, 'a record that kept no prompt still has its ask');
+});
+
 test('a record with no stamps files under the start month the caller passes', () => {
   assert.deepEqual(Object.keys(X.turnsByMonth({ opening_ask: 'hello there' }, '2026-07')), ['2026-07']);
   assert.deepEqual(X.turnsByMonth({}, '2026-07'), {}, 'no prose, no entry');
