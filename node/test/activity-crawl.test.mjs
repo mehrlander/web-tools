@@ -9,10 +9,8 @@
 //   * ONE crawler. The point of the extraction is that CI and the page run the
 //     same code, so a test that only exercised the kit would pass while a copy
 //     of it sat in the shell.
-//   * ONE budget. The shell documents the caps beside its constants and
-//     passes them in; the kit defaults to the same numbers for the runner. Two
-//     copies drift silently, and the drift shows up as CI
-//     scanning a different slice of branches than the app does.
+//   * ONE budget, the kit's. A copy in a caller would drift silently, and show
+//     up as CI scanning a different slice of branches than the app does.
 //   * A FAILED READ CARRIES, never blanks. mergeRepo takes any array as a
 //     snapshot, so a GraphQL failure that returned an empty PR index used to
 //     replace a repo's whole index with nothing, and every branch row went back
@@ -84,31 +82,8 @@ test('the runner calls the kit, and preflights the GraphQL it needs', () => {
 
 // ── One budget ─────────────────────────────────────────────────────────────
 
-test('the kit defaults match the constants the shell documents and passes', () => {
-  const constant = (name) => {
-    const m = shellSrc.match(new RegExp(`^  ${name}: (\\d+),`, 'm'));
-    assert.ok(m, `${name} is declared in the shell`);
-    return +m[1];
-  };
-  assert.deepEqual(C.CAPS, {
-    recentCommits: constant('ACTIVITY_RECENT_COMMITS'),
-    prReach: constant('ACTIVITY_PR_REACH'),
-    scanCap: constant('ACTIVITY_SCAN_CAP'),
-    scanKeep: constant('ACTIVITY_SCAN_KEEP'),
-    errorRetry: constant('ACTIVITY_ERROR_RETRY'),
-    pathsCap: constant('ACTIVITY_PATHS_CAP'),
-  });
-});
-
-test('the shell passes each crawl cap its own constant', () => {
-  const body = shellSrc.match(/caps: \{([^}]*)\}/);
-  assert.ok(body, 'the shell passes a caps object to the crawl');
-  const want = { recentCommits: 'ACTIVITY_RECENT_COMMITS', prReach: 'ACTIVITY_PR_REACH',
-                 scanCap: 'ACTIVITY_SCAN_CAP', scanKeep: 'ACTIVITY_SCAN_KEEP',
-                 errorRetry: 'ACTIVITY_ERROR_RETRY', pathsCap: 'ACTIVITY_PATHS_CAP' };
-  for (const [key, constName] of Object.entries(want)) {
-    assert.match(body[1], new RegExp(`\\b${key}: this\\.${constName},`), `${key} passes ${constName}`);
-  }
+test('neither caller passes a budget of its own, so CI and a browser crawl at the kit\'s', () => {
+  for (const src of [shellSrc, runnerSrc]) assert.doesNotMatch(src, /\bcaps:/);
 });
 
 // ── The scan gate, now shared ──────────────────────────────────────────────

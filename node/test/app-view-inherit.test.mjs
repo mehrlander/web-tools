@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import { lift } from './lift.mjs';
 import { makeShell, page } from './shell.mjs';
 
-const { appViewAddress } = makeShell().shell;
+const { appViewAddress, LOOK_FRAGMENT_KEYS } = makeShell().shell;
 
 const HUB = 'mehrlander/web-tools';
 const R = '../pages/toss-render.html';
@@ -106,7 +106,7 @@ test('inside a toss with ?lib=main, the app still forwards main to a view with n
       pageQuery: 'view=app&lib=main', lib: 'main', libAsked: 'main' });
   const { window } = new JSDOM(html, { runScripts: 'dangerously', url: 'https://mehrlander.github.io/' });
   assert.equal(window.eval("new URLSearchParams('').get('lib')"), 'main', 'the shim answers an empty parse with the page query');
-  window.eval(lift(page, 'selectionEntries'));
+  window.eval(lift(page, 'selectionEntries') + '\nvar LOOK_KEYS = ' + JSON.stringify(LOOK_FRAGMENT_KEYS));
   const fn = window.eval(`(function ${appViewAddress})`);
   const got = fn({ repo: HUB, path: 'pages/diff-tool.html' }, { hub: HUB, appRef: 'page-branch', appLib: 'main' });
   window.close();

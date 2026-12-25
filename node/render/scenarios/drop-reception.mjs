@@ -30,7 +30,7 @@ export default async (page) => {
     const app = window.__app;
     app.hasToken = () => true;
     window.GH = window.GH || class {};
-    app.findSessionRow = async (match) => (match(row) ? row : null);
+    app.findSession = async (match) => ({ row: match(row) ? row : null });
     const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
       getData: (t) => (t === 'text/uri-list' || t === 'text/plain' ? uri : '') };
     return app.takeAppDrop(dt, how, { floor: true });

@@ -54,7 +54,6 @@ test('a cache this tab has never checked is due, on every view whose pills read 
   // its configs pill is read on that tab, and only there in the Map.
   for (const [view, want, mapTab] of [['sessions', ['activity', 'sessions']],
                               ['branches', ['activity']],
-                              ['activity', ['activity']],
                               ['map',      ['configs'], 'estate'],
                               ['map',      [], 'reach'],
                               ['state',    ['activity', 'configs', 'sessions']],
@@ -240,4 +239,22 @@ test('confirmCache lists state/ fresh and announces main\'s sha for the file', a
   assert.equal(seen[0].opts.cache, 'no-store');
   const e = named(h, 'web-tools:cache-confirm');
   assert.deepEqual(e[0].detail, { key: 'sessions', path: 'state/sessions.json', sha: 's9' });
+});
+
+// ── The reader's own re-read (Ctrl+R) ───────────────────────────────────────
+test('a declared re-read moves the age beside it, or says why it did not', async () => {
+  const h = stubbed(), declared = {}, notes = [];
+  h.win.ViewDeclarations = { declare: (id, entry) => { declared[id] = entry; } };
+  h.win.GH = {};
+  h.win.__note = (e, { why }) => notes.push(why);
+  h.shell.wireViewRefresh();
+  for (const id of Object.keys(declared)) if (declared[id].refresh) assert.ok(h.shell.VIEWS.some((r) => r.key === id), id + ' is a view the registry can ask for');
+  const [reread] = declared.sessions.refresh;
+  h.shell.cacheCheck = { sessions: { at: 1000 }, activity: { at: 1000 } };
+  await reread.run();
+  assert.ok(reread.last() > 1000);
+  h.shell.confirmCache = async () => { throw Object.assign(new Error('x'), { status: 403 }); };
+  await reread.run();
+  assert.match(h.shell.cacheCheck.sessions.failed, /403/);
+  assert.equal(notes.length, 2);
 });

@@ -35,7 +35,7 @@ test('the index covers library, shell, and page components with closed source va
 });
 
 test('inline shell components in app/index.html are indexed with #fragment locators', () => {
-  const expected = ['app/index.html#app', 'app/index.html#findPill', 'app/index.html#gallery', 'app/index.html#overview'];
+  const expected = ['app/index.html#app', 'app/index.html#findPill', 'app/index.html#gallery'];
   for (const key of expected) {
     const row = byPath.get(key);
     assert.ok(row, `${key} should be indexed`);

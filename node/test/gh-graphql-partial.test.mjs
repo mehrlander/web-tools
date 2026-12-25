@@ -13,13 +13,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, withReads } from './bootstrap.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 window.GH = class { constructor() { this.headers = {}; } };
+withReads(window);
 new window.Function(readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8'))();
 
 const gh = new window.GH();
@@ -89,6 +90,37 @@ test('an HTTP failure throws with the status and is logged the same way', async 
   window.fetch = async () => ({ ok: false, status: 401 });
   await assert.rejects(() => gh.graphql(QUERY), /GraphQL Error 401/);
   assert.ok(warns.some(w => w.includes('BranchesForPath rejected')));
+  // GitHub's own words and the calls left come with it, and reach the traffic ledger.
+  const told = [];
+  window.__noteApiError = (...a) => told.push(a);
+  window.fetch = async () => ({ ok: false, status: 403, headers: { get: (h) => (h === 'x-ratelimit-remaining' ? '0' : null) }, json: async () => ({ message: 'API rate limit exceeded' }) });
+  await assert.rejects(() => gh.graphql(QUERY), (e) => e.status === 403 && e.rateRemaining === 0 && e.detail === 'API rate limit exceeded');
+  assert.deepEqual(told, [['https://api.github.com/graphql', 403, 'API rate limit exceeded']]);
+});
+
+test('folderTexts asks again after a dropped connection, and once a page after a refusal, noting each', async () => {
+  const repo = Object.assign(new window.GH(), { repo: 'example/one' }), shas = [...'abcdefgh'], notes = [];
+  window.__note = (e, about) => notes.push(about.why);
+  let asked = 0;
+  window.fetch = async () => { asked++; throw new TypeError('Failed to fetch'); };
+  assert.equal((await repo.folderTexts('state/x', shas)).size, 0);
+  window.fetch = async () => { asked++; return { ok: false, status: 401 }; };
+  await repo.folderTexts('state/x', shas);
+  assert.equal(asked, 3, 'two tries, then one more');
+  await repo.folderTexts('state/x', shas);
+  assert.equal(asked, 3, 'refused, so not asked again');
+  assert.deepEqual(notes, Array(2).fill('The files of state/x are read one at a time'));
+});
+
+test('repos reads every page, and one short page is the last', async () => {
+  const all = Array.from({ length: 130 }, (_, i) => ({ full_name: 'me/r' + i })), asked = [];
+  const me = Object.assign(new window.GH(), { headers: { Authorization: 'Bearer t' }, req: async (p) => {
+    asked.push(p);
+    const page = +(/[?&]page=(\d+)/.exec(p)?.[1] || 1);
+    return all.slice((page - 1) * 100, page * 100);
+  } });
+  assert.equal((await me.repos()).length, 130);
+  assert.deepEqual(asked, ['/user/repos?sort=updated&per_page=100', '/user/repos?sort=updated&per_page=100&page=2']);
 });
 
 test('folderFiles gives a folder whole texts by name, and throws where the folder was not read', async () => {
