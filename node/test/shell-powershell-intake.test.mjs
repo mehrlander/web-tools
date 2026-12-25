@@ -91,13 +91,14 @@ test('desktop paste reaches the Outpost tab for the selected file and preserves 
 
 test('native CodeMirror, textarea, input and contenteditable paste never enters comparison', async () => {
   const h = fixture();
+  h.shell.correspondencePending = 'an earlier choice';
   for (const target of [{ tagName: 'TEXTAREA', className: 'cm-input' }, { tagName: 'INPUT' },
     { tagName: 'SELECT' }, { tagName: 'DIV', isContentEditable: true }]) {
     const e = event(clipboard('# @file ' + B + '\nnew source'), { target });
     await h.fire('paste', e);
     assert.equal(e.defaultPrevented, false);
   }
-  assert.equal(h.shell.correspondencePending, null);
+  assert.equal(h.shell.correspondencePending, 'an earlier choice', 'a question still open stays open');
   assert.deepEqual(h.comparisons, []);
   assert.deepEqual(h.received, []);
   assert.deepEqual(h.staged, []);

@@ -160657,6 +160657,11 @@
 ["comment",[
 "A message as the browser delivers it. jsdom's MessageEvent will not take a",
 "plain object as its source, so the source is set on the event afterwards."
+],[],[]],
+
+["comment",[
+"What a page sends, from a bench that holds nothing yet. It is over once the",
+"bench has done all it will do with it, a script read included."
 ],[],[]]
 ]],
 ["node/test/stage-gz-review.mjs",[
@@ -160949,9 +160954,7 @@
 ["comment",[
 "The deck builds a slide from its scroll handler, on a real animation frame,",
 "and the slide then resolves its content asynchronously. `tick` only turns the",
-"microtask queue, so it lands before the frame and sees an empty slide. Wall",
-"clock rather than requestAnimationFrame: awaiting a frame hangs rather than",
-"fails when jsdom's frame clock is not running. Same idiom as file-deck's."
+"microtask queue, so it lands before the frame and sees an empty slide."
 ],[],[]],
 
 ["comment","The reader is a position in the stage, so the row it opens from is staged.",[],[]],
@@ -161104,6 +161107,8 @@
 "and the bytes behind it. The card itself (its look, its dwell, where it lands)",
 "is the kit's and is tested there."
 ],[],[]],
+
+["comment","What seedPeeks hands the card: the [key, text, kind] of each.",[],[]],
 
 ["comment","A decoded flavor carries no File; its picture is the staged item's bytes.",[],[]],
 
@@ -161378,6 +161383,8 @@
 "staged address. Nothing types a ref anywhere."
 ],[],[]],
 
+["comment","Every field the stage draws, the closed panels' included.",[],[]],
+
 ["comment",[
 "What the ref boxes were for, said the way the stage already says it: the",
 "same path twice at two refs are two different addresses, so both stage."
@@ -161411,6 +161418,8 @@
 "Copy gives the text back exactly as it was carried."
 ],[],[]],
 
+["comment","A link opens its reader once: closed, it stays shut when the set grows.",[],[]],
+
 ["comment",[
 "Flush the emptied stage first: the opener watches the item COUNT, and a",
 "test before this one can leave one item staged, so emptying and staging",
@@ -161438,7 +161447,7 @@
 
 ["comment","The address stays readable: a person can see what it points at.",[],[]],
 
-["comment","What init() does with a link, without needing a real location.",[],[]],
+["comment","The stage as a link opens it: a second one on the page, read from the address.",[],[]],
 
 ["comment","The shape the branch page's add-file plus mints: repo@branch:dir.",[],[]],
 
@@ -161594,6 +161603,11 @@
 ],[],[]],
 
 ["comment","the second call finds nothing open",[],[]],
+
+["comment",[
+"One package for each branch and draft setting, built once, with GitHub",
+"answering from the repository it was cut from."
+],[],[]],
 
 ["comment","Enough files that Git packs the changed folder as a delta of the base's.",[],[]],
 

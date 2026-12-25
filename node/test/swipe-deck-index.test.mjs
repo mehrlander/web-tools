@@ -122,7 +122,7 @@ test('Escape closes the list first, and the arrows do not step a track nobody ca
 
 test('an open list is one extra history entry, and ✕ still unwinds the whole stack', async () => {
   const outer = open();
-  const file = { count: 2, title: 'a file', render: () => {} };
+  const file = { count: 2, title: 'a file', render: () => {}, index: (i) => ({ title: 'part ' + i }) };
   assert.equal(outer.extraEntries, 0, 'nothing open yet');
   toggle(outer);
   assert.equal(outer.extraEntries, 1, 'the open list declares its entry');
@@ -133,14 +133,14 @@ test('an open list is one extra history entry, and ✕ still unwinds the whole s
   await until(() => overlays() === 1, 'the child to leave');
   assert.ok(sheetOf(outer), 'the parent still has its list');
 
-  sd.drill(outer, file);
+  toggle(sd.drill(outer, file));
   const calls = [], { go } = window.history;
   window.history.go = (n) => { calls.push(n); return go.call(window.history, n); };
   outer.close();
   await until(() => !overlays());
   window.history.go = go;
-  assert.deepEqual(calls, [-3], 'the child, the list and the deck, in one step');
-  assert.equal(overlays(), 0, 'one ✕ took the deck and the list it was holding');
+  assert.deepEqual(calls, [-4], 'two decks, each with its list, in one step');
+  assert.equal(overlays(), 0, 'one ✕ took both decks and their lists');
 });
 
 test('✕ with a list open spends the deck entry and the list entry in one history.go(-2)', async () => {
