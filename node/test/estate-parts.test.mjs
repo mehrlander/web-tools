@@ -2,14 +2,11 @@
 // (lib/alpineComponents/estate.js, ESTATE_PARTS; window.viewParts opens them).
 //
 // estate.js is what several views read: the caches, the rows made of them, the filters
-// and the addresses. These checks keep it one, and keep the parts reachable:
-//   - a pane's markup, a panel or a deck is a part's, never estate.js's.
-//   - no name is defined twice, and a name one file reads or sets is there when it
-//     does: its own, estate.js's, that of a part it needs, or a door, a tap or a rest.
-//   - an estate that starts with none opens each when it is wanted, once; a late one
-//     answers the last tap and no hover the pointer has left, and one that does not
-//     load says so and opens next time.
-// No line limit applies.
+// and the addresses. holdParts (part-facts.mjs) keeps it one and keeps the parts
+// reachable, and the case after it keeps a pane's markup, a panel and a deck in a part.
+// The rest start an estate with none of the files in: each opens when it is wanted, once;
+// a late one answers the last tap and no hover the pointer has left, and one that does
+// not load says so and opens next time.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,49 +14,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { deckGeometry, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { facts, ownObject, partObject } from './part-facts.mjs';
-import { ESTATE, ESTATE_PARTS, partFile } from './estate-source.mjs';
+import { holdParts } from './part-facts.mjs';
+import { ESTATE, ESTATE_PARTS } from './estate-source.mjs';
 
-const core = facts(ESTATE, ownObject);
-const parts = Object.fromEntries(Object.entries(ESTATE_PARTS).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns))]));
-const owner = new Map(Object.entries(parts).flatMap(([key, f]) => [...f.defs.keys()].map((n) => [n, key])));
-const offered = (p) => [...p.doors || [], ...p.taps || [], ...p.rests || []];
-const stubs = new Set(Object.values(ESTATE_PARTS).flatMap(offered));
-const reach = (key) => [key, ...(ESTATE_PARTS[key]?.needs || []).flatMap(reach)];
-// Members no code calls, or tests alone, so no part is opened for what they read.
-const UNCALLED = ['hoverSessionTopicCard', 'scopedSessions', 'sessionTopicHopPaths', 'sessionTopicDataBarStyle', 'filesTitle'];
-
-test('the table and the files name the same parts, and each door, tap and rest is a method of its part', () => {
-  const kits = readdirSync(path.join(repoRoot, 'lib/kits')).filter((f) => /^estate-.*\.js$/.test(f) && f !== 'estate-search.js').map((f) => 'lib/kits/' + f);
-  assert.deepEqual(Object.keys(parts).map(partFile).sort(), kits.sort());
-  for (const [key, p] of Object.entries(ESTATE_PARTS)) for (const n of offered(p)) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
-});
+holdParts(test, { component: ESTATE, table: ESTATE_PARTS,
+  kits: readdirSync(path.join(repoRoot, 'lib/kits')).filter((f) => /^estate-.*\.js$/.test(f) && f !== 'estate-search.js').map((f) => 'lib/kits/' + f),
+  loads: ['kits/panel-tip.js', 'kits/title-tip.js', 'kits/state-files.js', 'kits/session-record.js', 'kits/swipe-deck.js', 'kits/chat-render.js', 'kits/session-render.js', 'kits/session-export.js', 'kits/notes.js'],
+  uncalled: ['hoverSessionTopicCard', 'scopedSessions', 'sessionTopicHopPaths', 'sessionTopicDataBarStyle', 'filesTitle'] });
 
 test('a pane, a panel and a deck are drawn by a part, not by estate.js', () => {
   const src = readFileSync(path.join(repoRoot, ESTATE), 'utf8').replace(/^const ESTATE_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '').replace(/<!--[^]*?-->/g, '');
   assert.doesNotMatch(src, /swipeDeck\.open|linkedSwiper\.|new window\.Tabulator| data-part="(?:item|list)"|class="fixed /,
     'a new pane or panel of the estate gets a file of its own: add it to ESTATE_PARTS (estate.js) and give it a seat');
-});
-
-test('no name is defined twice', () => {
-  const seen = new Map(), bad = [];
-  for (const [file, f] of [['estate.js', core], ...Object.entries(parts)]) {
-    bad.push(...f.twice.map((n) => `${n} twice in ${file}`));
-    for (const n of f.defs.keys()) { if (seen.has(n)) bad.push(`${n} in ${seen.get(n)} and ${file}`); seen.set(n, file); }
-  }
-  assert.deepEqual(bad, []);
-});
-
-for (const [key, f] of [['estate.js', core], ...Object.entries(parts)]) test(`${key}: each estate member it reads or sets is there when it does`, () => {
-  const here = parts[key] ? reach(key) : [], bad = [];
-  const strays = (n) => owner.has(n) && !core.defs.has(n) && !here.includes(owner.get(n));
-  const dead = UNCALLED.map((n) => { const at = f.src.search(new RegExp('^      (?:async |get )?' + n + '\\(', 'm')); return at < 0 ? null : [at, f.src.indexOf('\n      }', at)]; }).filter(Boolean).sort((a, b) => a[0] - b[0]);
-  const live = dead.reduceRight((src, [a, b]) => src.slice(0, a) + src.slice(b), f.src);
-  const uses = (n, how) => new RegExp('this\\.' + n + how).test(live);
-  for (const [n, { at, soft }] of f.reads) if (strays(n) && !stubs.has(n) && !soft && (!f.src.startsWith('this.', at) || uses(n, '\\b(?!\\?\\.)'))) bad.push(`${n}, of ${owner.get(n)}`);
-  // A part brings its members' starting values, so one set before it opens is lost.
-  for (const n of f.sets) if (strays(n) && uses(n, '\\s*(=|[+-]{2})')) bad.push(`${n}, set, of ${owner.get(n)}`);
-  assert.deepEqual(bad, [], 'give the reader the part in `needs`, make the name a door, a tap or a rest, or keep it in estate.js');
 });
 
 // ── An estate that starts with none of them ──────────────────────────────────
@@ -182,7 +148,7 @@ test('a branch an address names opens beside its list, though the list and the s
 test('a pane whose file did not load says why where the pane would be, and Try again draws it', async (t) => {
   let fail = true;
   const b = await bench(t, 'branches', async (p) => { if (/estate-branches/.test(p) && fail) throw new Error('offline'); return here(p); });
-  const line = () => [...b.el.querySelectorAll('[data-estate-part-error]')].find((e) => e.style.display !== 'none');
+  const line = () => [...b.el.querySelectorAll('[data-part-error]')].find((e) => e.style.display !== 'none');
   await until(line, 'the line');
   assert.match(line().textContent, /The Branches list did not load: offline/);
   assert.deepEqual(said, ['The Branches list did not load: offline']);

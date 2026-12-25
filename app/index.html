@@ -5899,7 +5899,7 @@ function app(){ searchViewRedirect(); return {
     this.programArea = n && !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
-  // The board takeover opened or closed (program.js, openBoard): stamped while
+  // The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while
   // it is open and dropped when it closes, as the branch takeover's &detail= is.
   setProgramBoard(board = '', pick = ''){
     if (this.programBoard === board && this.programPick === pick) return;

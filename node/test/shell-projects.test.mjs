@@ -1108,10 +1108,10 @@ test('programs keep their plot buttons in the row without a disclosure or a char
   has(buttons[0].querySelector('i'), 'text-xs');
 });
 // The sidebar and Program view both read window.Programs
-// (lib/alpineComponents/program.js). Every program is declared in web-tools-private
+// (lib/kits/programs.js). Every program is declared in web-tools-private
 // (Programs.HOME), which is private, so signed out the list is empty.
-const withPrograms = (win) => new Function('window', 'document',
-  readFileSync(path.join(repoRoot, 'lib/alpineComponents/program.js'), 'utf8'))(win, { addEventListener(){} });
+const withPrograms = (win) => new Function('window',
+  readFileSync(path.join(repoRoot, 'lib/kits/programs.js'), 'utf8'))(win);
 const PRIV = 'mehrlander/web-tools-private';
 const hubManifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-chats', path: 'programs/sessions' },
