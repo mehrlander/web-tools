@@ -27,6 +27,7 @@ const { window } = makeWindow();
 globalThis.marked = window.marked = marked;
 window.DOMPurify = createDOMPurify(window);
 const run = rel => new Function('window', 'document', readFileSync(path.join(repoRoot, rel), 'utf8'))(window, window.document);
+run('lib/vanilla-bundle.js');
 run('lib/kits/repo-address.js');
 run('lib/kits/csv.js');
 run('lib/kits/source-peek.js');

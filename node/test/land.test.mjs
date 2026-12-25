@@ -13,7 +13,7 @@
 // element because a second landing elsewhere must not clear this one's mark.
 // Neither is visible in a screenshot.
 
-import test, { beforeEach } from 'node:test';
+import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib, fakeClock } from './bootstrap.mjs';
 
@@ -32,11 +32,14 @@ const el = () => {
   window.document.body.appendChild(d);
   return d;
 };
-const lit = (d) => Land.MARK.every(c => d.classList.contains(c));
+const wears = (d, tint) => tint.every(c => d.classList.contains(c));
+const lit = (d) => wears(d, Land.MARK);
 // Dwells and frames run on a clock the case moves.
 let wait;
 window.requestAnimationFrame = (cb) => window.setTimeout(cb, 16);
 beforeEach((t) => { wait = fakeClock(t, window).advance; });
+// A mark still up holds a timer of this case's clock.
+afterEach(() => Land.clear());
 
 test('a landing tints its target and fades the tint on its own', async () => {
   // A mark that stays turns into a claim about the document rather than an
@@ -98,6 +101,26 @@ test('clear takes down every mark under a root, timers included', async () => {
   Land.mark(b, { dwell: 5000 });
   Land.clear(box);
   assert.ok(!lit(a) && !lit(b), 'both are down before their dwell');
+});
+
+test('a tint an element wears on its own account outlives a mark on it, and a clear that never marked it', async () => {
+  const banner = el(), row = el();
+  banner.classList.add(...Land.MARK);
+  row.classList.add(...Land.MARK_REST);
+  const own = () => wears(row, Land.MARK_REST);
+  Land.clear();
+  assert.ok(lit(banner) && own(), 'a clear takes off marks, not every element of that color');
+
+  Land.mark(row, { dwell: 5000 });
+  assert.ok(lit(row) && !own(), 'the mark shows in place of its own tint');
+  Land.clear();
+  assert.ok(!lit(row) && own(), 'and its own tint is back');
+
+  Land.mark(banner, { dwell: 10 });
+  Land.mark(row, { dwell: 10 });
+  await wait(20);
+  assert.ok(!lit(row) && own(), 'as it is when the dwell is over');
+  assert.ok(lit(banner), 'the banner keeps the color it came with');
 });
 
 test('a missing element is not an error', () => {

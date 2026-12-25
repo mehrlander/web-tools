@@ -74,3 +74,67 @@ test('a tap on a box selects it, and a second tap edits its label in the box', a
   tap(ed, 80, 80);
   assert.deepEqual([ed.sel, ed.editing], [null, null], 'a tap off every box clears the selection and ends the edit');
 });
+
+const drag = (ed, from, to) => {
+  const at = ([x, y]) => ({ clientX: x, clientY: y, pointerId: 1, target: { setPointerCapture() {} } });
+  ed.down(at(from)); ed.move(at(to)); ed.up();
+};
+const place = ({ x, y, w, h }) => ({ x, y, w, h });
+
+test('a drag moves and resizes a box or the crop, and hands nothing to the host', async () => {
+  const ed = await editor();
+  let handed = 0;
+  ed.result = async () => { handed++; };
+  ed.active = true;
+  ed.addBox({ x: 10, y: 10, w: 40, h: 20, label: '' });
+  drag(ed, [30, 20], [40, 30]);
+  assert.deepEqual(place(ed.selBox), { x: 20, y: 20, w: 40, h: 20 }, 'its middle moves it');
+  drag(ed, [59, 39], [79, 59]);
+  assert.deepEqual(place(ed.selBox), { x: 20, y: 20, w: 60, h: 40 }, 'its corner resizes it');
+  ed.mode = 'crop';
+  ed.crop = { x: 0, y: 0, w: 50, h: 50 };
+  drag(ed, [25, 25], [45, 35]);
+  assert.deepEqual(place(ed.crop), { x: 20, y: 10, w: 50, h: 50 });
+  assert.equal(handed, 0, 'only Apply renders the image and replaces the staged one');
+});
+
+test('Apply to all boxes copies the style the panel shows', async () => {
+  const ed = await editor();
+  ed.addBox({ x: 0, y: 0, w: 20, h: 20, label: 'a' });
+  const white = ed.sel;
+  ed.addBox({ x: 40, y: 0, w: 20, h: 20, label: 'b' });
+  ed.setStyle('fill', '#000000');
+  ed.sel = white;
+  ed.styleAll();
+  assert.deepEqual(ed.boxes.map((b) => [b.fill, b.label]), [['#ffffff', 'a'], ['#ffffff', 'b']]);
+});
+
+test('the text view reads the image with its boxes on, so a covered word is not copied out', async () => {
+  const ed = await editor();
+  const reads = [];
+  ed.recognize = async (of) => { reads.push(of); return { text: of === 'covered' ? 'call [removed]' : 'call Ann' }; };
+  ed.result = async () => 'covered';
+  await ed.showText();
+  assert.equal(ed.text, 'call Ann');
+  ed.view = 'image';
+  await ed.showText();
+  assert.equal(reads.length, 1, 'the text of an unchanged image is read once');
+  ed.addBox({ x: 10, y: 10, w: 40, h: 20, label: '[removed]' });
+  const reading = ed.showText();
+  assert.equal(ed.text, null, 'the text read before the box is gone at once');
+  await reading;
+  assert.equal(ed.text, 'call [removed]');
+});
+
+test('a read overtaken by an edit does not come back with the covered word', async () => {
+  const ed = await editor();
+  let first;
+  ed.recognize = (of) => of === 'covered' ? Promise.resolve({ text: 'call [removed]' }) : new Promise((r) => { first = r; });
+  ed.result = async () => 'covered';
+  const slow = ed.showText();
+  ed.addBox({ x: 10, y: 10, w: 40, h: 20, label: '[removed]' });
+  await ed.showText();
+  first({ text: 'call Ann' });
+  await slow;
+  assert.equal(ed.text, 'call [removed]');
+});

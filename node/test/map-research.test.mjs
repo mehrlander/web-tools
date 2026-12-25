@@ -3,19 +3,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 import { marked } from 'marked';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
+const { window, problems } = makeWindow();
 // A declaration outside web-tools-private is ignored with one console warning
 // per repository (Programs.rows); the fixture holds some on purpose, so
 // those warnings are checked on their own and set aside here.
 const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
 const unexpected = () => problems.filter(p => !strayWarning(p));
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+// program.js carries window.Programs, which reads a program declaration.
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
+  'lib/alpineComponents/program.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');
@@ -95,17 +95,11 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-// program.js carries window.Programs, the reading of a program declaration the
-// Map's Programs list shares with the Program view.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
-  'lib/alpineComponents/program.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
+const { el } = await mount(window, 'map()');
+const data = await mapScope(el, Alpine, tick);
 async function settled(){
   await tick(3);
-  for (let i = 0; data.workLoading && i < 30; i++) await tick();
-  assert.equal(data.workLoading, false);
+  await until(() => !data.workLoading, 'the declarations to settle');
   await tick();
 }
 await settled();
@@ -212,8 +206,7 @@ test('Map keeps program declarations for agent ownership without a Programs tab'
   assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [priv + ':docs/CONVERSATION.md', priv + ':python/showing.py'],
     '`governs` read as the alias of `watches`, each path in the declaring repo');
   assert.equal(data.drawsTab('programs'), false);
-  assert.equal(el.querySelector('[data-map-programs]'), null);
-  assert.equal(el.querySelector('[data-at="diagram-map-programs-tree"]'), null);
+  assert.doesNotMatch(readerSees(el), /\bPrograms\b|Surfacing/, 'and the page offers no list of them');
 });
 
 test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
@@ -255,16 +248,17 @@ test('failed source reads remain retryable, and a slow earlier request cannot ov
 // without being one of the tabs above, so a refresh must re-read what was asked
 // for rather than what the open tab needs.
 test('a config refresh re-reads declarations asked for from any tab', async () => {
-  data.setTab('harness');
+  data.setTab('aims');
   await data.loadWorkDeclarations(true);
+  asked.length = 0;
   window.document.dispatchEvent(new window.Event('web-tools:configs-refreshed'));
   await settled();
-  assert.equal(data.workLoading, false);
-  assert.ok(data.workSources?.some(s => s.repo === home), 'the private repository is read again');
+  assert.ok(asked.some(a => a.repo === home && a.file === '.web-tools.json'), 'the private repository is read again');
+  assert.ok(data.workSources.some(s => s.repo === home));
 });
 
 test('signing out removes private research even while another tab is open', async () => {
-  data.setTab('harness');
+  data.setTab('aims');
   window.TOKEN = ''; window.__app._authState = 'public';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);

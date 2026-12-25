@@ -1,44 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/table-stats.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/tabular-explorer.js'), 'utf8'))();
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/table-stats.js', 'lib/kits/csv.js', 'lib/kits/tabular-explorer.js');
 
-const { DataProfile, TabularExplorer } = window;
+const { TableStats, TabularExplorer } = window;
 
 test('declared columns survive empty datasets and retain source labels', () => {
   const columns = [{ field: 'first', title: ' a ' }, { field: 'second', title: '' }, { field: 'third', title: ' a ' }];
-  const profile = DataProfile.analyze([], { columns });
+  const profile = TableStats.profile([], { columns });
   assert.equal(profile.rowCount, 0);
   assert.equal(profile.colCount, 3);
   assert.equal(profile.typeCounts.empty, 3);
   assert.deepEqual(Array.from(profile.columns, c => c.title), [' a ', '', ' a ']);
 });
 
-test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and CSV download', t => {
-  const priorTable = window.Tabulator, priorPapa = window.Papa;
-  const priorUrl = window.URL.createObjectURL, priorRevoke = window.URL.revokeObjectURL;
+test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and CSV download', async t => {
+  const priorTable = window.Tabulator, priorIo = window.io;
   t.after(() => {
-    window.Tabulator = priorTable; window.Papa = priorPapa;
-    window.URL.createObjectURL = priorUrl; window.URL.revokeObjectURL = priorRevoke;
+    window.Tabulator = priorTable; window.io = priorIo;
   });
-  let grid, exported;
+  let grid;
+  const saved = [];
   window.Tabulator = class { constructor(_target, opts) { grid = opts; } redraw() {} destroy() {} };
-  window.Papa = { unparse: data => { exported = data; return 'csv'; } };
-  window.URL.createObjectURL = () => 'blob:test';
-  window.URL.revokeObjectURL = () => {};
+  window.io = { save: (text, name) => saved.push([name, text]) };
   const container = window.document.createElement('div');
   const columns = [
     { field: 'a.b', title: '<b>Group</b>' },
     { field: 'col2', title: '' }, { field: 'amount', title: '<b>Group</b>' },
   ];
   const explorer = TabularExplorer.mount(container, {
-    columns, rows: [{ 'a.b': 'A', col2: 'keep', amount: '12' }],
+    columns, rows: [{ 'a.b': 'A', col2: 'keep, this', amount: '12' }], name: 'data.v2.tsv',
     opts: { filter: { col: 'a.b', find: 'A' } },
   });
   assert.equal(grid.columns.length, 3);
@@ -53,25 +48,88 @@ test('explorer uses explicit labels safely in grid, Columns, Pivot, filters and 
   assert.ok(Array.from(container.querySelectorAll('option')).some(o => o.value === 'amount' && o.textContent === '<b>Group</b>'));
   assert.ok(container.textContent.includes('SUM of <b>Group</b>'));
   container.querySelector('i.ph-download-simple').closest('a').click();
-  assert.deepEqual(Array.from(exported.fields), ['<b>Group</b>', '', '<b>Group</b>']);
-  assert.deepEqual(Array.from(exported.data[0]), ['A', 'keep', '12']);
+  await until(() => saved.length);
+  assert.deepEqual(saved, [['data.v2.csv', '<b>Group</b>,,<b>Group</b>\nA,"keep, this",12']]);
   explorer.destroy();
 });
 
-test('DataProfile.parseNum parses numbers, currencies, and accounting negatives', () => {
-  assert.equal(DataProfile.parseNum(42), 42);
-  assert.equal(DataProfile.parseNum('42'), 42);
-  assert.equal(DataProfile.parseNum('  1,234.50  '), 1234.5);
-  assert.equal(DataProfile.parseNum('$1,234.50'), 1234.5);
-  assert.equal(DataProfile.parseNum('(23.00)'), -23);
-  assert.equal(DataProfile.parseNum('($23.50)'), -23.5);
-  assert.equal(DataProfile.parseNum('0.00 '), 0);
-  assert.equal(DataProfile.parseNum(''), null);
-  assert.equal(DataProfile.parseNum(null), null);
-  assert.equal(DataProfile.parseNum('NotANumber'), null);
+// A stand-in grid that keeps the settings it was given.
+const mounted = (t, rows) => {
+  const prior = window.Tabulator;
+  let grid;
+  window.Tabulator = class { constructor(_target, opts) { grid = opts; } clearFilter() {} setHeaderFilterValue(...a) { this.set = a; } getColumn() {} redraw() {} destroy() {} };
+  t.after(() => { window.Tabulator = prior; });
+  const container = window.document.createElement('div');
+  window.document.body.append(container);
+  const explorer = TabularExplorer.mount(container, { rows, name: 'x.json' });
+  t.after(() => explorer.destroy());
+  return { grid, container, explorer };
+};
+
+test('every key of every JSON record is a column, its name shown as text', (t) => {
+  const { grid } = mounted(t, [{ a: 1 }, { a: 2, 'b.c': 3, '<img src=x>': 4 }]);
+  assert.deepEqual(Array.from(grid.columns, c => [c.field, c.title]), [['a', 'a'], ['b.c', 'b.c'], ['<img src=x>', '&lt;img src=x&gt;']]);
+  assert.equal(grid.nestedFieldSeparator, false);
+  assert.equal(grid.autoColumns, undefined, 'Tabulator would read the first record alone');
 });
 
-test('DataProfile.analyze profiles empty, numeric, categorical, and text columns', () => {
+test('no new grid leaves its columns to autoColumns', () => {
+  const dirs = ['lib', 'lib/kits', 'lib/alpineComponents'], found = [];
+  for (const dir of dirs) for (const f of readdirSync(path.join(repoRoot, dir)).filter(f => f.endsWith('.js')))
+    if (/autoColumns: *(true|'full')/.test(readFileSync(path.join(repoRoot, dir, f), 'utf8'))) found.push(f);
+  const known = ['transform-workbench.js', 'viewer.js'];
+  assert.deepEqual(found.filter(f => !known.includes(f)), [], 'columns come from the profile, their titles escaped');
+});
+
+test('a tapped value filters to the rows equal to it, and a typed one to those holding it', (t) => {
+  const { grid, explorer } = mounted(t, [{ k: 'Port' }, { k: 'Portals' }]);
+  const { headerFilterFunc: match } = grid.columns[0];
+  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('port', v)), [true, true, true, false]);
+  explorer.filterByColumnValue('k', 'Port');
+  assert.deepEqual(Array.from(explorer.table.set), ['k', 'Port']);
+  assert.deepEqual(['Port', ' Port ', 'Portals', null].map(v => match('Port', v)), [true, true, false, false]);
+  assert.equal(match('Por', 'Portals'), true, 'typing again matches in part');
+});
+
+test('a small measure keeps its decimals in the pivot, and its bar', (t) => {
+  const { container, explorer } = mounted(t, [{ k: 'a', v: '0.004' }, { k: 'b', v: '0.002' }]);
+  explorer.place('k', 'rows');
+  explorer.place('v', 'value');
+  const table = container.querySelector('[data-pane=pivot] table');
+  assert.match(table.textContent, /0\.004/);
+  assert.match(table.querySelector('tfoot').textContent, /0\.006/);
+  assert.deepEqual([...table.querySelectorAll('tbody .bg-primary\\/15')].map(b => b.style.width), ['100%', '50%']);
+});
+
+test('the pivot filter reaches every value of a field, and says how many it does not list', (t) => {
+  const rows = Array.from({ length: 2100 }, (_, i) => ({ id: 'v' + i, n: 1 }));
+  const { container, explorer } = mounted(t, rows);
+  explorer.place('id', 'rows');
+  container.querySelector('[data-pivot-filter=id]').click();
+  const card = window.document.querySelector('[data-pivot-filter-card]');
+  assert.match(card.textContent, /2,100 values/);
+  assert.match(card.textContent, /1,600 rarer values not listed/);
+  card.querySelector('[data-pivot-only=v7]').click();
+  assert.equal(explorer.state().pivot.excluded.id.length, 2099);
+  assert.equal(container.querySelectorAll('[data-pane=pivot] tbody tr').length, 1);
+  explorer.setView('columns');
+  assert.match(container.textContent, /2,000\+/, 'the profile stopped counting there');
+});
+
+test('parseNum parses numbers, currencies, and accounting negatives', () => {
+  assert.equal(TableStats.parseNum(42), 42);
+  assert.equal(TableStats.parseNum('42'), 42);
+  assert.equal(TableStats.parseNum('  1,234.50  '), 1234.5);
+  assert.equal(TableStats.parseNum('$1,234.50'), 1234.5);
+  assert.equal(TableStats.parseNum('(23.00)'), -23);
+  assert.equal(TableStats.parseNum('($23.50)'), -23.5);
+  assert.equal(TableStats.parseNum('0.00 '), 0);
+  assert.equal(TableStats.parseNum(''), null);
+  assert.equal(TableStats.parseNum(null), null);
+  assert.equal(TableStats.parseNum('NotANumber'), null);
+});
+
+test('the profile types empty, numeric, categorical, and text columns', () => {
   const sample = [
     { package: 'CORE PAM', amount: '(23.00)', emptyCol: '', year: '2028', desc: 'A long description of the budget request...' },
     { package: 'CORE PAM', amount: '100.00',  emptyCol: '', year: '2029', desc: 'Second description with some details.' },
@@ -79,7 +137,7 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
     { package: 'Portals',  amount: '0.00',    emptyCol: '', year: '2029', desc: 'Fourth description for testing.' },
   ];
 
-  const profile = DataProfile.analyze(sample.map((r, i) => ({ ...r, when: `2028-01-0${i + 1}`, note: `${i} `.padEnd(61, 'x') })));
+  const profile = TableStats.profile(sample.map((r, i) => ({ ...r, when: `2028-01-0${i + 1}`, note: `${i} `.padEnd(61, 'x') })));
   assert.equal(profile.rowCount, 4);
   assert.equal(profile.colCount, 7);
   assert.equal(profile.typeCounts.empty, 1);
@@ -94,7 +152,7 @@ test('DataProfile.analyze profiles empty, numeric, categorical, and text columns
   assert.equal(amountCol.numStats.zeros, 1);
   assert.equal(amountCol.numStats.bins.length, 10);
   assert.equal(amountCol.numStats.p25, 0);
-  assert.equal(amountCol.numStats.median, 50);
+  assert.equal(amountCol.numStats.median, 25, 'the mean of the two middle values, 0 and 50');
   assert.equal(amountCol.numStats.p75, 100);
   assert.equal(amountCol.numStats.mean, 31.75);
   assert.deepEqual(Array.from(amountCol.numStats.bins, b => b.count), [1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
