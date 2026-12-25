@@ -762,9 +762,8 @@ test('a stub is a marked row, and a record counts the branches its node joins', 
 test('the repo and state chips show above the Table', async () => {
   useGrain('session');
   data.sessionTab = 'table';
-  await tick(4);
-  const rowOf = (sel) => window.document.querySelector(`[data-slot="frame:count-chips"] ${sel}`).parentElement;
-  const rows = ['[aria-label="web-tools, 1"]', `[data-title-tip="${data.sessionStates[0].note}"]`].map(rowOf);
+  const rowOf = (sel) => until(() => window.document.querySelector(`[data-slot="frame:count-chips"] ${sel}`)?.parentElement, sel);
+  const rows = [await rowOf('[aria-label="web-tools, 1"]'), await rowOf(`[data-title-tip="${data.sessionStates[0].note}"]`)];
   for (const tab of ['compactions', 'table']) {
     data.sessionTab = tab;
     await until(() => rows.every((el) => (el.style.display !== 'none') === (tab === 'table')), 'both rows on ' + tab);

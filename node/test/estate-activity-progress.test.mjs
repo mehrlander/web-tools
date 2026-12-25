@@ -18,7 +18,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({
@@ -117,7 +117,6 @@ test('activityBusy tracks the shell, and the header swaps on it', async () => {
   const line = await until(() => window.document.querySelector(`#es span[x-text="crawlLabel('activity')"]`), 'the Branches header');
   for (const on of [false, true, false]) {
     live.activityRefreshing = on;
-    await tick(3);
     assert.equal(data.activityBusy, on);
     await until(() => (line.style.display !== 'none') === on, 'the crawl line ' + (on ? 'shown' : 'hidden'), 1000);
   }

@@ -27,6 +27,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { repoRoot } from '../repo-root.mjs';
 import { RealGH, loadKit } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -85,14 +86,15 @@ test('author refresh uses current PR heads over retained scans and keeps unresol
 
 test('the shell delegates to the kit instead of holding its own copy', async () => {
   const { shell, win: page } = makeShell(), got = { from: 'the kit' }, asked = [];
-  page.GH = class { constructor(o) { this.o = o; } };
+  page.GH = fakeGH().GH;
   page.RepoChecks = {};
   page.ActivityCrawl = { crawlRepo: async (...a) => { asked.push(a); return got; }, checkReader: (...a) => [got, ...a] };
   const meta = {}, B = {}, cfg = {}, prev = {};
   assert.equal(await shell.crawlRepoActivity('me/r', meta, 5, B, cfg, false, prev), got);
   const [[repo, m, now, { makeGH, caps, ...rest }]] = asked;
   assert.deepEqual([repo, m, now, rest], ['me/r', meta, 5, { B, checks: page.RepoChecks, cfg, deep: false, prev }]);
-  assert.deepEqual(makeGH('me/r', 'dev').o, { token: page.TOKEN, repo: 'me/r', ref: 'dev' });
+  const g = makeGH('me/r', 'dev');
+  assert.deepEqual([g.token, g.repo, g.ref], [page.TOKEN, 'me/r', 'dev']);
   // The scan gate and the batched check reader have a second caller too.
   assert.deepEqual(shell._checkReader('gh', 'dev'), [got, 'gh', 'dev']);
   assert.match(shellSrc, /window\.ActivityCrawl\.needsScan\(/);
