@@ -107,7 +107,7 @@ while (queue.length) {
 // first such act costs one contents-API read at the running ref instead of
 // every app load paying their parse. The loader's cache miss is the ordinary
 // path, not a special case.
-const LAZY = new Set(['kits/annotate.js', 'kits/pdf.js', 'kits/dictate.js', 'kits/xlsx.js', 'kits/redact.js']);
+const LAZY = new Set(['kits/annotate.js', 'kits/pdf.js', 'kits/pdf-tables.js', 'kits/dictate.js', 'kits/xlsx.js', 'kits/redact.js']);
 for (const p of LAZY) reached.delete(p);
 
 const files = [...reached].sort();

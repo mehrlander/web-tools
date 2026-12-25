@@ -151804,19 +151804,8 @@ window.PageStorage = {\n\
   window.PanelTip = { closeHTML, wire, coarse, place, screenBottom };\n\
 })();\n\
 ",
-  "lib/kits/pdf.js": " \n\
-\n\
-\n\
+  "lib/kits/pdf-tables.js": "\n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -151825,22 +151814,17 @@ window.PageStorage = {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
 \n\
 \n\
  \n\
 \n\
- \n\
-\n\
 \n\
  \n\
+\n\
 \n\
 \n\
 \n\
@@ -151851,17 +151835,13 @@ window.PageStorage = {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
  \n\
+\n\
+\n\
 \n\
 (() => {\n\
-\n\
-  const CDN = {\n\
-    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n\
-    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n\
-    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n\
-  };\n\
+  if (!window.pdf) throw new Error('pdf-tables.js requires window.pdf (load pdf.js first)');\n\
+  const { find, glyphBoxes, loadPdfjs } = window.pdf;\n\
 \n\
 \n\
  \n\
@@ -152720,7 +152700,7 @@ window.PageStorage = {\n\
   const lattice = { junctions, cells, cluster, anchorGrid, assign, toMatrix, close, mark, project, grids };\n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -152828,228 +152808,8 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const FIND_FOLD = { '’': \"'\", '‘': \"'\", '“': '\"', '”': '\"',\n\
-                      '–': '-', '—': '-', '−': '-', ' ': ' ' };\n\
-  const foldChar = (c) => FIND_FOLD[c] || c;\n\
-\n\
- \n\
- \n\
- \n\
-  const normalizeQuery = (text, caseSensitive) => {\n\
-    let out = '', prevSpace = true;\n\
-    for (const raw of String(text)) {\n\
-      const c = foldChar(raw);\n\
-      if (c === ' ' || c === '\\t' || c === '\\n' || c === '\\r') {\n\
-        if (!prevSpace) { out += ' '; prevSpace = true; }\n\
-      } else { out += caseSensitive ? c : c.toLowerCase(); prevSpace = false; }\n\
-    }\n\
-    return out.replace(/ $/, '');\n\
-  };\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  const flattenItems = (items, caseSensitive) => {\n\
-    let s = '', prevSpace = true;\n\
-    const map = [];\n\
-    const push = (c, item, glyph) => {\n\
-      if (c === ' ') { if (prevSpace) return; prevSpace = true; }\n\
-      else prevSpace = false;\n\
-      s += c;\n\
-      for (let k = 0; k < c.length; k++) map.push({ item, glyph });\n\
-    };\n\
-    items.forEach((it, ii) => {\n\
-      const str = it.str || '';\n\
-      const glyphs = it.glyphs && it.glyphs.length === [...str].length ? it.glyphs : null;\n\
-      let gi = 0;\n\
-      for (const raw of str) {\n\
-        const f = foldChar(raw);\n\
-        const c = (f === '\\t' || f === '\\n' || f === '\\r') ? ' '\n\
-                : caseSensitive ? f : f.toLowerCase();\n\
-        push(c, ii, glyphs ? gi : -1);\n\
-        gi++;\n\
-      }\n\
-\n\
- \n\
-      if (ii < items.length - 1 && s.slice(-1) !== '-') push(' ', ii, -1);\n\
-    });\n\
-    return { text: s, map };\n\
-  };\n\
-\n\
- \n\
- \n\
-  const glyphSpan = (it, glyphIndex) => {\n\
-    if (glyphIndex >= 0 && it.glyphs && it.glyphs[glyphIndex]) {\n\
-      const g = it.glyphs[glyphIndex];\n\
-      return { x1: g.x1, x2: g.x2 };\n\
-    }\n\
-    return { x1: it.x1, x2: it.x2 };\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-  const mergeBoxesByLine = (boxes, tol = 2) => {\n\
-    const lines = [];\n\
-    boxes.forEach((b) => {\n\
-      const hit = lines.find((l) => Math.abs(l.y - b.y) <= tol);\n\
-      if (!hit) { lines.push({ x: b.x, y: b.y, w: b.w, h: b.h }); return; }\n\
-      const right = Math.max(hit.x + hit.w, b.x + b.w);\n\
-      hit.x = Math.min(hit.x, b.x);\n\
-      hit.w = right - hit.x;\n\
-      hit.h = Math.max(hit.h, b.h);\n\
-    });\n\
-    return lines.sort((a, b) => b.y - a.y);\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-  const rectsForRange = (items, map, from, to) => {\n\
-    const perItem = new Map();\n\
-    for (let i = from; i < to; i++) {\n\
-      const m = map[i];\n\
-      if (!m || m.item == null) continue;\n\
-      const it = items[m.item];\n\
-      if (!it) continue;\n\
-      const span = glyphSpan(it, m.glyph);\n\
-      const cur = perItem.get(m.item);\n\
-      if (!cur) perItem.set(m.item, { x1: span.x1, x2: span.x2, y1: it.y1, y2: it.y2 });\n\
-      else { cur.x1 = Math.min(cur.x1, span.x1); cur.x2 = Math.max(cur.x2, span.x2); }\n\
-    }\n\
-    const boxes = [...perItem.values()].map((b) => ({ x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 }));\n\
-    return mergeBoxesByLine(boxes);\n\
-  };\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-  const search = (items, query, opts = {}) => {\n\
-    const caseSensitive = !!opts.caseSensitive;\n\
-    const limit = opts.limit ?? 2000;\n\
-    const needle = normalizeQuery(query, caseSensitive);\n\
-    if (!needle) return { query: '', count: 0, hits: [] };\n\
-    const byPage = new Map();\n\
-    for (const it of items) {\n\
-      const p = it.page ?? 1;\n\
-      if (!byPage.has(p)) byPage.set(p, []);\n\
-      byPage.get(p).push(it);\n\
-    }\n\
-    const hits = [];\n\
-    for (const page of [...byPage.keys()].sort((a, b) => a - b)) {\n\
-      const pageItems = byPage.get(page);\n\
-      const flat = flattenItems(pageItems, caseSensitive);\n\
-      let at = flat.text.indexOf(needle);\n\
-      while (at >= 0) {\n\
-        const rects = rectsForRange(pageItems, flat.map, at, at + needle.length);\n\
-        if (rects.length) {\n\
-          const s = Math.max(0, at - 12), e = Math.min(flat.text.length, at + needle.length + 12);\n\
-          hits.push({ page, rects, snippet: flat.text.slice(s, e).trim() });\n\
-        }\n\
-        if (hits.length >= limit) return { ...finish(hits, needle), capped: true };\n\
-        at = flat.text.indexOf(needle, at + needle.length);\n\
-      }\n\
-    }\n\
-    return finish(hits, needle);\n\
-  };\n\
-  const finish = (hits, needle) => {\n\
- \n\
- \n\
- \n\
-    hits.forEach((h, i) => { h.ordinal = i; });\n\
-    return { query: needle, count: hits.length, hits };\n\
-  };\n\
-\n\
-  const find = { search, normalizeQuery, flattenItems, rectsForRange, foldChar };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-  const kept = (load) => {\n\
-    let ready = null;\n\
-    return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
-  };\n\
-  const loadPdfjs = kept(async () => {\n\
-    if (!window.pdfjsLib) await window.loadAsset(CDN.pdfjs);\n\
-\n\
- \n\
- \n\
- \n\
-    const opts = window.pdfjsLib.GlobalWorkerOptions;\n\
-    if (!opts.workerSrc) opts.workerSrc = CDN.worker;\n\
-  });\n\
-\n\
-  const loadPdfLib = kept(async () => {\n\
-    if (!window.PDFLib) await window.loadAsset(CDN.pdfLib);\n\
-  });\n\
-\n\
-  const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const advances = (str, width, fontFamily, mode) => {\n\
-    const chars = [...str];\n\
-    if (!chars.length) return [];\n\
-    if (mode !== 'canvas' || typeof document === 'undefined') {\n\
-      return chars.map(() => width / chars.length);\n\
-    }\n\
-    const ctx = (advances._ctx ??= document.createElement('canvas').getContext('2d'));\n\
-    ctx.font = `10px ${fontFamily || 'sans-serif'}`;\n\
-    const raw = chars.map(c => ctx.measureText(c).width);\n\
-    const total = sum(raw);\n\
-    return total > 0 ? raw.map(w => (w / total) * width) : chars.map(() => width / chars.length);\n\
-  };\n\
-\n\
- \n\
-  const glyphBoxes = (str, x, width, fontFamily, mode) => {\n\
-    const widths = advances(str, width, fontFamily, mode);\n\
-    let run = x;\n\
-    return [...str].map((char, i) => ({ char, x1: run, x2: run += widths[i] }));\n\
-  };\n\
 \n\
  \n\
 \n\
@@ -153306,8 +153066,292 @@ window.PageStorage = {\n\
     }\n\
   }\n\
 \n\
+  const open = async (src, opts = {}) => {\n\
+    const d = new PdfDocument(opts);\n\
+    if (typeof src === 'string') await d.load(src);\n\
+    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n\
+    else if (src instanceof Blob) await d.loadFile(src);\n\
+    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n\
+    return d;\n\
+  };\n\
+\n\
+\n\
+  const pick = async (opts = {}) => {\n\
+    const input = Object.assign(document.createElement('input'),\n\
+      { type: 'file', accept: '.pdf' });\n\
+    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n\
+    return file ? open(file, opts) : null;\n\
+  };\n\
+\n\
+  Object.assign(window.pdf, { open, pick, geom, stream, lattice, view, config, PdfDocument });\n\
+})();\n\
+",
+  "lib/kits/pdf.js": " \n\
+\n\
+\n\
  \n\
 \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+(() => {\n\
+\n\
+  const CDN = {\n\
+    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.min.js',\n\
+    worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.4.120/build/pdf.worker.min.js',\n\
+    pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',\n\
+  };\n\
+\n\
+  const sum = a => a.reduce((s, v) => s + v, 0);\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const FIND_FOLD = { '’': \"'\", '‘': \"'\", '“': '\"', '”': '\"',\n\
+                      '–': '-', '—': '-', '−': '-', ' ': ' ' };\n\
+  const foldChar = (c) => FIND_FOLD[c] || c;\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const normalizeQuery = (text, caseSensitive) => {\n\
+    let out = '', prevSpace = true;\n\
+    for (const raw of String(text)) {\n\
+      const c = foldChar(raw);\n\
+      if (c === ' ' || c === '\\t' || c === '\\n' || c === '\\r') {\n\
+        if (!prevSpace) { out += ' '; prevSpace = true; }\n\
+      } else { out += caseSensitive ? c : c.toLowerCase(); prevSpace = false; }\n\
+    }\n\
+    return out.replace(/ $/, '');\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const flattenItems = (items, caseSensitive) => {\n\
+    let s = '', prevSpace = true;\n\
+    const map = [];\n\
+    const push = (c, item, glyph) => {\n\
+      if (c === ' ') { if (prevSpace) return; prevSpace = true; }\n\
+      else prevSpace = false;\n\
+      s += c;\n\
+      for (let k = 0; k < c.length; k++) map.push({ item, glyph });\n\
+    };\n\
+    items.forEach((it, ii) => {\n\
+      const str = it.str || '';\n\
+      const glyphs = it.glyphs && it.glyphs.length === [...str].length ? it.glyphs : null;\n\
+      let gi = 0;\n\
+      for (const raw of str) {\n\
+        const f = foldChar(raw);\n\
+        const c = (f === '\\t' || f === '\\n' || f === '\\r') ? ' '\n\
+                : caseSensitive ? f : f.toLowerCase();\n\
+        push(c, ii, glyphs ? gi : -1);\n\
+        gi++;\n\
+      }\n\
+\n\
+ \n\
+      if (ii < items.length - 1 && s.slice(-1) !== '-') push(' ', ii, -1);\n\
+    });\n\
+    return { text: s, map };\n\
+  };\n\
+\n\
+ \n\
+ \n\
+  const glyphSpan = (it, glyphIndex) => {\n\
+    if (glyphIndex >= 0 && it.glyphs && it.glyphs[glyphIndex]) {\n\
+      const g = it.glyphs[glyphIndex];\n\
+      return { x1: g.x1, x2: g.x2 };\n\
+    }\n\
+    return { x1: it.x1, x2: it.x2 };\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const mergeBoxesByLine = (boxes, tol = 2) => {\n\
+    const lines = [];\n\
+    boxes.forEach((b) => {\n\
+      const hit = lines.find((l) => Math.abs(l.y - b.y) <= tol);\n\
+      if (!hit) { lines.push({ x: b.x, y: b.y, w: b.w, h: b.h }); return; }\n\
+      const right = Math.max(hit.x + hit.w, b.x + b.w);\n\
+      hit.x = Math.min(hit.x, b.x);\n\
+      hit.w = right - hit.x;\n\
+      hit.h = Math.max(hit.h, b.h);\n\
+    });\n\
+    return lines.sort((a, b) => b.y - a.y);\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const rectsForRange = (items, map, from, to) => {\n\
+    const perItem = new Map();\n\
+    for (let i = from; i < to; i++) {\n\
+      const m = map[i];\n\
+      if (!m || m.item == null) continue;\n\
+      const it = items[m.item];\n\
+      if (!it) continue;\n\
+      const span = glyphSpan(it, m.glyph);\n\
+      const cur = perItem.get(m.item);\n\
+      if (!cur) perItem.set(m.item, { x1: span.x1, x2: span.x2, y1: it.y1, y2: it.y2 });\n\
+      else { cur.x1 = Math.min(cur.x1, span.x1); cur.x2 = Math.max(cur.x2, span.x2); }\n\
+    }\n\
+    const boxes = [...perItem.values()].map((b) => ({ x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 }));\n\
+    return mergeBoxesByLine(boxes);\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const search = (items, query, opts = {}) => {\n\
+    const caseSensitive = !!opts.caseSensitive;\n\
+    const limit = opts.limit ?? 2000;\n\
+    const needle = normalizeQuery(query, caseSensitive);\n\
+    if (!needle) return { query: '', count: 0, hits: [] };\n\
+    const byPage = new Map();\n\
+    for (const it of items) {\n\
+      const p = it.page ?? 1;\n\
+      if (!byPage.has(p)) byPage.set(p, []);\n\
+      byPage.get(p).push(it);\n\
+    }\n\
+    const hits = [];\n\
+    for (const page of [...byPage.keys()].sort((a, b) => a - b)) {\n\
+      const pageItems = byPage.get(page);\n\
+      const flat = flattenItems(pageItems, caseSensitive);\n\
+      let at = flat.text.indexOf(needle);\n\
+      while (at >= 0) {\n\
+        const rects = rectsForRange(pageItems, flat.map, at, at + needle.length);\n\
+        if (rects.length) {\n\
+          const s = Math.max(0, at - 12), e = Math.min(flat.text.length, at + needle.length + 12);\n\
+          hits.push({ page, rects, snippet: flat.text.slice(s, e).trim() });\n\
+        }\n\
+        if (hits.length >= limit) return { ...finish(hits, needle), capped: true };\n\
+        at = flat.text.indexOf(needle, at + needle.length);\n\
+      }\n\
+    }\n\
+    return finish(hits, needle);\n\
+  };\n\
+  const finish = (hits, needle) => {\n\
+ \n\
+ \n\
+ \n\
+    hits.forEach((h, i) => { h.ordinal = i; });\n\
+    return { query: needle, count: hits.length, hits };\n\
+  };\n\
+\n\
+  const find = { search, normalizeQuery, flattenItems, rectsForRange, foldChar };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+  const kept = (load) => {\n\
+    let ready = null;\n\
+    return () => ready ??= load().catch(e => { ready = null; throw e; });\n\
+  };\n\
+  const loadPdfjs = kept(async () => {\n\
+    if (!window.pdfjsLib) await window.loadAsset(CDN.pdfjs);\n\
+\n\
+ \n\
+ \n\
+ \n\
+    const opts = window.pdfjsLib.GlobalWorkerOptions;\n\
+    if (!opts.workerSrc) opts.workerSrc = CDN.worker;\n\
+  });\n\
+\n\
+  const loadPdfLib = kept(async () => {\n\
+    if (!window.PDFLib) await window.loadAsset(CDN.pdfLib);\n\
+  });\n\
+\n\
+  const loadLibs = async () => { await Promise.all([loadPdfjs(), loadPdfLib()]); };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const advances = (str, width, fontFamily, mode) => {\n\
+    const chars = [...str];\n\
+    if (!chars.length) return [];\n\
+    if (mode !== 'canvas' || typeof document === 'undefined') {\n\
+      return chars.map(() => width / chars.length);\n\
+    }\n\
+    const ctx = (advances._ctx ??= document.createElement('canvas').getContext('2d'));\n\
+    ctx.font = `10px ${fontFamily || 'sans-serif'}`;\n\
+    const raw = chars.map(c => ctx.measureText(c).width);\n\
+    const total = sum(raw);\n\
+    return total > 0 ? raw.map(w => (w / total) * width) : chars.map(() => width / chars.length);\n\
+  };\n\
+\n\
+ \n\
+  const glyphBoxes = (str, x, width, fontFamily, mode) => {\n\
+    const widths = advances(str, width, fontFamily, mode);\n\
+    let run = x;\n\
+    return [...str].map((char, i) => ({ char, x1: run, x2: run += widths[i] }));\n\
+  };\n\
+\n\
+ \n\
+ \n\
  \n\
 \n\
 \n\
@@ -153403,7 +153447,7 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -154153,7 +154197,7 @@ window.PageStorage = {\n\
   };\n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
   const asBytes = src =>\n\
@@ -154182,24 +154226,13 @@ window.PageStorage = {\n\
 \n\
  \n\
 \n\
-  const open = async (src, opts = {}) => {\n\
-    const d = new PdfDocument(opts);\n\
-    if (typeof src === 'string') await d.load(src);\n\
-    else if (src instanceof ArrayBuffer || src instanceof Uint8Array) await d.loadBytes(src);\n\
-    else if (src instanceof Blob) await d.loadFile(src);\n\
-    else if (src) throw new Error('open(): pass a url, a Blob/File, or bytes');\n\
-    return d;\n\
+ \n\
+  const apart = (name) => async (...args) => {\n\
+    await window.gh.load('kits/pdf-tables.js', { retry: true });\n\
+    return window.pdf[name](...args);\n\
   };\n\
 \n\
-\n\
-  const pick = async (opts = {}) => {\n\
-    const input = Object.assign(document.createElement('input'),\n\
-      { type: 'file', accept: '.pdf' });\n\
-    const file = await new Promise(res => { input.onchange = () => res(input.files[0]); input.click(); });\n\
-    return file ? open(file, opts) : null;\n\
-  };\n\
-\n\
-  window.pdf = { open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find, doc: docOps, config, PdfDocument, CDN,\n\
+  window.pdf = { open: apart('open'), pick: apart('pick'), firstLook, lookAt, flow, zoomControl, find, doc: docOps, glyphBoxes, CDN,\n\
                  loadLibs, loadPdfjs, loadPdfLib };\n\
 \n\
 })();\n\

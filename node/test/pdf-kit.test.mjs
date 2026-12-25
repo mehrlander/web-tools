@@ -1,8 +1,8 @@
-// kits/pdf.js — the pure layers, under node with synthetic fixtures.
+// kits/pdf-tables.js: the pure layers, under node with synthetic fixtures, and how
+// the file joins kits/pdf.js.
 //
-// The kit is split so that everything structural (geom, stream, lattice) takes
-// plain arrays and returns plain arrays, with no pdf.js and no DOM. That is
-// what this file exercises. The pdf.js boundary (`open`) and the pdf-lib
+// Everything structural (geom, stream, lattice) takes plain arrays and returns
+// plain arrays, with no pdf.js and no DOM. That is what this file exercises. The pdf.js boundary (`open`) and the pdf-lib
 // boundary (`doc`) need a real browser and are covered by
 // node/test/pdf-kit-browser.mjs against a generated PDF.
 //
@@ -16,11 +16,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib', 'kits', 'pdf.js'), 'utf8');
+const [SHOWN, APART] = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(repoRoot, 'lib', 'kits', f), 'utf8'));
 
 const load = () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-  window.eval(KIT);
+  window.eval(SHOWN);
+  window.eval(APART);
   return window.pdf;
 };
 
@@ -43,6 +44,29 @@ const item = (str, x1, base, w, opts = {}) => ({
 
 const hline = (y, x1, x2, o = {}) => ({ id: o.id ?? 0, page: o.page ?? 1, y, x1, x2, color: o.color ?? '#000000', width: o.width ?? 1, origin: 'path' });
 const vline = (x, y1, y2, o = {}) => ({ id: o.id ?? 0, page: o.page ?? 1, x, y1, y2, color: o.color ?? '#000000', width: o.width ?? 1, origin: 'path' });
+
+// ---- the two files -------------------------------------------------------
+
+test('kits/pdf.js alone shows and searches; taking a document apart comes with the first open, and a failed load is asked for again', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.eval(SHOWN);
+  const { pdf } = window, asked = [];
+  for (const k of ['firstLook', 'lookAt', 'flow', 'zoomControl', 'loadPdfjs']) assert.equal(typeof pdf[k], 'function', k);
+  for (const k of ['geom', 'stream', 'lattice', 'view', 'PdfDocument']) assert.equal(pdf[k], undefined, k + ' waits for its file');
+  let fail = true;
+  window.gh = { load: async (p, o) => { asked.push([p, o?.retry]); if (fail) throw new Error('offline'); window.eval(APART); } };
+  await assert.rejects(pdf.open(7), /offline/);
+  fail = false;
+  await assert.rejects(pdf.open(7), /pass a url, a Blob\/File, or bytes/, 'the file\'s own open answers the call that brought it');
+  assert.equal(typeof pdf.stream.rows, 'function');
+  await assert.rejects(pdf.open(7), /pass a url/);
+  assert.deepEqual(asked, [['kits/pdf-tables.js', true], ['kits/pdf-tables.js', true]], 'and it is not loaded again');
+});
+
+test('kits/pdf-tables.js on its own says what it needs', () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  assert.throws(() => window.eval(APART), /load pdf\.js first/);
+});
 
 // ---- geom ----------------------------------------------------------------
 
@@ -140,7 +164,7 @@ test('a white stroke that pdf.js hands over as a typed array keeps its colour an
     OPS: { setStrokeRGBColor: 1, constructPath: 2, moveTo: 3, lineTo: 4, stroke: 5 },
     getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }) }),
   };
-  window.eval(KIT);
+  window.eval(SHOWN); window.eval(APART);
   const { paths } = await window.pdf.open(new window.Uint8Array(1));
   assert.deepEqual(plain(paths.h.map(l => l.color)), ['#ffffff']);
   assert.equal(pdf.geom.usable(paths.h, 'h').length, 0);
@@ -843,7 +867,7 @@ test('stream and lattice agree on a fully ruled table', () => {
 test('lookAt.destroy clears cached text and destroys the backing pdf.js document', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   window.HTMLCanvasElement.prototype.getContext = () => ({ font: '', measureText: (s) => ({ width: s.length * 6 }) });
-  window.eval(KIT);
+  window.eval(SHOWN);
   let textReads = 0, destroyed = 0;
   const fakeDoc = {
     numPages: 1,
@@ -883,7 +907,7 @@ const opened = async (...pages) => {
       getTextContent: async () => ({ styles: {}, items: (pages[n - 1].words || []).map(([str, x, y]) => ({ str, transform: [10, 0, 0, 10, x, y], width: str.length * 6, height: 8 })) }),
       getOperatorList: async () => ({ fnArray: (pages[n - 1].ops || []).map(([op]) => OPS[op]), argsArray: (pages[n - 1].ops || []).map(([, args]) => args) }),
     }) }) }) };
-  window.eval(KIT);
+  window.eval(SHOWN); window.eval(APART);
   return window.pdf.open(new window.Uint8Array(1));
 };
 const line = (x1, y1, x2, y2) => ['constructPath', [[OPS.moveTo, OPS.lineTo], [x1, y1, x2, y2]]];
@@ -940,7 +964,7 @@ test('a path is a rule only when it is painted, in the colour that paints it', a
 
 test('a library that did not load is named, and asked for again', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><head></head><body></body></html>' });
-  window.eval(KIT);
+  window.eval(SHOWN); window.eval(APART);
   const added = [];
   window.document.head.appendChild = (el) => { added.push(el); return el; };
   for (let k = 1; k <= 2; k++) {
