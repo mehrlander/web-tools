@@ -416,11 +416,12 @@ test("a to-do row shows the state it has, and its verbs are behind one menu", as
 
   const rowOf = (words) => todoRows().find(el => el.textContent.includes(words));
   const plain = rowOf('plain'), busy = rowOf('dated and flagged');
-  // Beside its text a row carries only its menu, unless it has a date or a flag to show.
+  // Beside its text a row carries its age and its menu, unless it has a date or a flag to show.
   // The text and its chips share one wrapping line, a div with no part of its own.
   const visible = (row) => [...row.querySelectorAll(':scope > span, :scope > button, :scope > [data-part="actions"], '
     + ':scope > div:not([data-part]) > span, :scope > div:not([data-part]) > button')].filter(shown);
-  assert.equal(visible(plain).length, 2, 'the text and the menu');
+  assert.equal(visible(plain).length, 3, 'the text, its age and the menu');
+  assert.equal(plain.querySelector('[data-part="meta"] [data-title-tip]').getAttribute('data-title-tip'), 'Added 2026-09-01');
   assert.ok(shown(busy.querySelector('.badge')), 'a due date shows as its chip');
   assert.ok(shown(busy.querySelector('button[aria-label="Clear urgent"]')), 'and an urgent row its flag');
   assert.equal(plain.querySelector('i.ph-pencil-simple'), null, 'no verb sits in the row');

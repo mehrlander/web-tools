@@ -24,6 +24,7 @@ const CHATS = 'me/chats';
 // Every frontier read, so the test can count attempts rather than infer them.
 let FRONTIER_READS = 0;
 let FRONTIER_OK = false;
+let REFUSE = false;      // every month shard answers 403
 
 const FRONTIER = {
   archived_through: '2026-06-01',
@@ -54,6 +55,7 @@ class FakeGH {
       if (!FRONTIER_OK) throw Object.assign(new Error('404'), { status: 404 });
       return { text: JSON.stringify(FRONTIER) };
     }
+    if (REFUSE && name.includes('by-month')) throw Object.assign(new Error('403: rate limited'), { status: 403 });
     if (name.endsWith('summaries/by-month/2026-07.json')) return { text: JSON.stringify(JULY) };
     throw Object.assign(new Error('404'), { status: 404 });
   }
@@ -141,4 +143,16 @@ test('a settled load is not re-attempted either', async () => {
   const before = FRONTIER_READS;
   for (let i = 0; i < 10; i++) await data.loadChats();
   assert.equal(FRONTIER_READS, before, 'the success path is idempotent for the same reason');
+});
+
+test('a refused month is a failure to retry, never an empty month', async () => {
+  data.chatFrontier = { ...FRONTIER, providers: { Claude: { ...FRONTIER.providers.Claude, months: ['2026-06', '2026-07'] } } };
+  REFUSE = true;
+  await data.loadMoreChats();
+  assert.match(data.chatsErr, /403/, 'the status reaches the reader');
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-07'], 'and the month does not count as loaded');
+  REFUSE = false;
+  await data.retryChats();
+  assert.equal(data.chatsErr, '');
+  assert.deepEqual([...data.chatLoadedMonths], ['2026-07', '2026-06'], 'Retry asks for the month that failed');
 });
