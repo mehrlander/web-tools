@@ -14,9 +14,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 import { marked } from 'marked';
 import * as Diff from 'diff';
 import createDOMPurify from 'dompurify';
@@ -27,9 +25,7 @@ window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
 window.Diff = Diff;
 global.DOMParser = window.DOMParser;
-for (const kit of ['guide-render.js', 'swipe-deck.js', 'md-diff.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['guide-render', 'swipe-deck', 'md-diff']) loadKit(kit, { window });
 const mdDiff = window.mdDiff;
 
 const draw = async (oldMd, newMd, opts = {}) => {

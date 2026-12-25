@@ -147817,7 +147817,7 @@
 "browser against a stubbed GitHub.",
 "",
 "md-doc's half is pinned too: the Edit row appears only where the host opted",
-"in with the file as read, at a branch, with a token to write with."
+"in with the file as read, at a branch."
 ],[],[]],
 
 ["comment","kits/md-doc.js sanitizes through DOMPurify, and shows text without it.",[],[]],
@@ -147826,9 +147826,15 @@
 
 ["comment","── The save, against a fake GitHub ─────────────────────────────────────────",[],[]],
 
+["comment","docs/x.md on a GitHub that can branch and open a pull request.",[],["docs/x.md"]],
+
+["comment","Another writer lands between the first read and the write.",[],[]],
+
 ["comment","The index names candidates holding both words; only a real link counts.",[],[]],
 
-["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]]
+["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]],
+
+["comment","The repository's own table reads the same way.",[],[]]
 ]],
 ["node/test/md-history.test.mjs",[
 ["header",[
@@ -148045,6 +148051,11 @@
 "its cards should show."
 ],[],[]],
 
+["comment",[
+"Sanitizing each render, as the page's kits do, would triple the walk's time;",
+"md-tracked-items.test.mjs draws its cards with them."
+],[],[]],
+
 ["comment","A layer's text with some parts left out.",[],[]],
 
 ["comment",[
@@ -148052,6 +148063,8 @@
 "fewer paragraphs only: a closed break is a seam in `inline` and `new`, an",
 "opened one a seam in `old`, and no reading marks a break it shows."
 ],[],[]],
+
+["comment","The cards of `text` against `base`, and what is wrong with them.",[],[]],
 
 ["comment","The edit, and what one undo gives back: the text from before its last step.",[],[]],
 

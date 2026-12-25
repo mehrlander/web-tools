@@ -10,25 +10,20 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import jsdomPkg from 'jsdom';
+import * as Diff from 'diff';
+import createDOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { repoRoot } from './bootstrap.mjs';
+import { loadKit, makeWindow } from './bootstrap.mjs';
 
-const { JSDOM } = jsdomPkg;
-const dom = new JSDOM('<!doctype html><body><div id="box"><div id="host"></div></div></body>');
-const window = dom.window;
-window.mdDoc = { html: (t) => marked.parse(t) };
-window.GuideRender = { render: (md) => ({ html: marked.parse(md) }) };
+const { window } = makeWindow({ html: '<!doctype html><body><div id="box"><div id="host"></div></div></body>' });
+window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
+window.Diff = Diff;
+global.DOMParser = window.DOMParser;
 window.Range.prototype.getClientRects = () => [];
 window.Range.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
 window.matchMedia = () => ({ matches: true });
-const Diff = (await import('diff')).default ?? (await import('diff'));
-window.Diff = Diff;
-for (const kit of ['standoff.js', 'md-diff.js', 'md-surface.js', 'dictate.js']) {
-  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
-}
+for (const kit of ['src-doc', 'md-doc', 'guide-render', 'standoff', 'md-diff', 'md-surface', 'dictate']) loadKit(kit, { window });
 const host = window.document.getElementById('host');
 const box = window.document.getElementById('box');
 const M = window.MdSurface, mdDiff = window.mdDiff;
@@ -78,7 +73,8 @@ for (const s of SCENARIOS) {
       // One card taken back alone, then the rest: the base again either way.
       const one = mdDiff.revert(BASE, text, r);
       const left = mdDiff.align(BASE, one, { items: true }).filter((e) => e.kind !== 'same');
-      assert.equal(left.length, runs.reduce((n, x, k) => n + (k === i ? 0 : x.length), 0), `card ${i + 1} alone leaves the others`);
+      assert.deepEqual(left.map((e) => [e.old, e.new]), runs.filter((x) => x !== r).flat().map((e) => [e.old, e.new]), `card ${i + 1} alone leaves the others`);
+      assert.equal(revertAll(one, left), BASE, `card ${i + 1} first, then the rest`);
     });
   });
 }
