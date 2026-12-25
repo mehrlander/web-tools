@@ -7986,7 +7986,7 @@
    "family": "scripts:node/render",
    "lines": 540,
    "bytes": 29760,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8094,7 +8094,7 @@
    "family": "scripts:node/testing",
    "lines": 262,
    "bytes": 14494,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:test:observe"
   },
   {

@@ -28,9 +28,12 @@ const OUTSIDE = {
   'skills/user-calls/call_buster.py': ['1 per pull request a call names', 'is it still open'],
   'python/progress-digest.py': ['2 per pull request of the period', 'runs in Actions'],
   'node/render/scenarios/rendered.mjs': ['61', 'the last 60 merges, by hand only'],
+  // Renders the published site. The first to guard, at its start: seven runs an
+  // hour are the whole shared allowance.
+  'node/render/walkthrough-run.mjs': ['about 500', 'a read refused midway would fail a good stop'],
   // Reads or writes one file on main, where a checkout may be absent or old.
   'python/cite.py': ['1', 'a checkout answers when GitHub does not'],
-  'python/look-link.py': ['1', 'a write, only where no checkout exists'],
+  'python/look-link.py': ['1 or 2', 'a walkthrough record, where no checkout holds it'],
   'node/testing/job-times.mjs': ['1 per day asked for', 'the journal on the background branch'],
   'skills/hooks/standing-context.py': ['1 per standing document, after a compaction', 'a checkout answers when GitHub does not'],
   'skills/hooks/standing-sessions.py': ['1 per session start', 'a checkout answers when GitHub does not'],
@@ -40,7 +43,7 @@ const OUTSIDE = {
   'node/testing/publish.mjs': ['about 10 per push to main', 'publishes the test record'],
   'python/scheduled-tasks.py': ['a few an hour', 'reads and writes its own state'],
 };
-const ROWS = 18;
+const ROWS = 19;
 
 const CODE = /\.(mjs|js|cjs|ts|py|sh|ps1)$/;
 // Comments and docstrings name the API without calling it.
