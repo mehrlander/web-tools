@@ -92960,7 +92960,7 @@ window.__trafficViewRegistered = true;\n\
             measureLabel: this.pvAgg === \"count\" ? \"count\" : this.pvAgg + \"(\" + this.pvMeasure + \")\",\n\
             order: this.rpOrder,\n\
           });\n\
-          this.rpHtml = window.ReportLayout.render(this.rpModel, {});\n\
+          this.rpHtml = window.ReportLayout.render(this.rpModel, { format: { decimals: this.pvFnCfg().dec } });\n\
         },\n\
         rpTsv() { return this.rpModel ? window.ReportLayout.tsv(this.rpModel) : \"\"; },\n\
         pvDraw() {\n\
@@ -141956,28 +141956,17 @@ window.FabTraffic = {\n\
   const byAt = (a, b) => String(a.at).localeCompare(String(b.at));\n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
   function parse(loc) {\n\
-    const s = String(loc || '');\n\
-    if (s.startsWith('note:')) return { type: 'note', id: s.slice(5) };\n\
-    let m = s.match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
-    if (m) return { type: 'pr', repo: m[1], number: +m[2] };\n\
-\n\
-\n\
-    const unknown = { type: 'unknown', raw: s };\n\
-    if (/\\s/.test(s)) return unknown;\n\
-    const bare = window.RepoAddress.parseRepo(s);\n\
-    if (bare) return bare.ref ? { type: 'branch', repo: bare.repo, ref: bare.ref } : { type: 'repo', repo: bare.repo };\n\
-    const a = window.RepoAddress.parse(s);\n\
-    const cut = a ? a.path.indexOf('#') : -1;\n\
-    const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
-    if (!path) return unknown;\n\
-    const { repo, ref } = a, fragment = cut < 0 ? '' : a.path.slice(cut + 1);\n\
-    const type = /^sessions\\/\\d{4}\\/\\d{2}\\/[\\w-]+\\.json$/.test(path) ? 'session'\n\
-      : /^user-calls\\/(?:closed\\/)?[\\w.-]+\\.json$/.test(path) ? 'call'\n\
-      : (path === 'lists/snag.json' || /(^|\\/)SNAGS\\.md$/.test(path)) && fragment ? 'snag'\n\
-      : /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(path) ? 'task'\n\
-      : 'file';\n\
-    return { type, repo, ref, path, fragment };\n\
+    const { kind, list, ...at } = window.Notes.subject(loc);\n\
+    if (!kind) return { type: 'unknown', raw: String(loc || '') };\n\
+    const type = kind === 'pull' ? 'pr'\n\
+      : kind === 'list' ? (list === 'snag' ? 'snag' : 'file')\n\
+      : kind === 'file' && /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(at.path) ? 'task'\n\
+      : kind;\n\
+    return { type, ...at };\n\
   }\n\
   const repoOf = (loc) => parse(loc).repo || '';\n\
 \n\
@@ -142072,7 +142061,6 @@ window.FabTraffic = {\n\
 })();\n\
 ",
   "lib/kits/format-id.js": " \n\
-\n\
 \n\
 \n\
 (() => {\n\
@@ -142977,10 +142965,6 @@ window.FabTraffic = {\n\
 ",
   "lib/kits/github-links.js": " \n\
 \n\
- \n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -154835,7 +154819,17 @@ window.FabTraffic = {\n\
     + 'class=\"fill-[color-mix(in_oklab,var(--color-base-100)_85%,transparent)] stroke-[var(--color-base-300)]\" stroke-width=\"1\" stroke-linejoin=\"round\"/></svg>';\n\
 \n\
   function mount(o = {}) {\n\
-    const items = () => { try { return o.items() || []; } catch (e) { return []; } };\n\
+\n\
+ \n\
+    const told = new Set();\n\
+    const ask = (what) => {\n\
+      try { return o[what]?.() || []; }\n\
+      catch (e) {\n\
+        if (!told.has(what)) { told.add(what); window.__note?.(e, { where: 'mark-pad', why: 'the page\\'s ' + what + '() failed, so the pad has none' }); }\n\
+        return [];\n\
+      }\n\
+    };\n\
+    const items = () => ask('items');\n\
     let at = -1, scope, shown = null;\n\
 \n\
  \n\
@@ -154864,7 +154858,7 @@ window.FabTraffic = {\n\
         try { if (w && w.dispatchEvent) w.dispatchEvent(new CustomEvent('mark-pad', { detail: { shown } })); } catch (e) {   }\n\
       }\n\
     }\n\
-    function kinds() { try { return (o.kinds && o.kinds()) || []; } catch (e) { return []; } }\n\
+    const kinds = () => ask('kinds');\n\
     function refresh() {\n\
       const now = o.scope ? o.scope() : undefined;\n\
       if (now !== scope) { scope = now; at = -1; }\n\
@@ -154898,7 +154892,7 @@ window.FabTraffic = {\n\
       const to = at < 0 ? (d > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, at + d));\n\
       at = to;\n\
       refresh();\n\
-      try { o.go(to, list[to]); } catch (e) { console.warn('[mark-pad] go failed', e); }\n\
+      try { o.go(to, list[to]); } catch (e) { window.__note?.(e, { where: 'mark-pad', why: 'the page did not go to the mark' }); }\n\
     }\n\
     function set(i) {\n\
       const n = items().length;\n\
@@ -168656,9 +168650,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
+\n\
 \n\
 (() => {\n\
   const HUB = 'mehrlander/web-tools';\n\
@@ -171744,11 +171737,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -172903,12 +172891,12 @@ ${body.outerHTML}\n\
 \n\
     s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');\n\
     s = s.replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1');\n\
-    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\uE000'));\n\
+    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\0'));\n\
     s = s.replace(/<[^<>\\s][^<>]*>/g, ' ');\n\
     s = s.replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/gi, ' ');\n\
     s = s.replace(/(\\*\\*\\*|\\*\\*|~~|\\*)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
  \n\
-    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\uE000/g, '_');\n\
+    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\0/g, '_');\n\
     s = s.replace(EMOJI, ' ');\n\
     s = s.replace(/[·•]/g, ', ')\n\
          .replace(/[→⇒]/g, ' to ')\n\
@@ -178223,30 +178211,34 @@ ${body.outerHTML}\n\
     const openValues = opening.length ? fold(opening) : null;\n\
     if (openValues) out.push({ kind: 'opening', labels: [spec.opening.label], values: openValues });\n\
 \n\
-    const subtotals = [];\n\
     for (const g of groups) {\n\
       for (const leaf of g.leaves) out.push({ kind: 'item', labels: leaf.labels, values: fold(leaf.src) });\n\
       if (at) {\n\
-        const v = fold(g.leaves.flatMap(l => l.src));\n\
-        subtotals.push(v);\n\
-        out.push({ kind: 'subtotal', labels: [spec.subtotal.label.replace('{' + at + '}', g.name)], values: v });\n\
+        out.push({\n\
+          kind: 'subtotal',\n\
+          labels: [spec.subtotal.label.replace('{' + at + '}', () => g.name)],\n\
+          values: fold(g.leaves.flatMap(l => l.src)),\n\
+        });\n\
       }\n\
     }\n\
 \n\
     if (spec.total) {\n\
-      const v = {};\n\
-      for (const m of [openValues || {}, ...subtotals])\n\
-        for (const [k, n] of Object.entries(m)) v[k] = (v[k] || 0) + n;\n\
-      out.push({ kind: 'total', labels: [spec.total.label], values: v });\n\
+\n\
+ \n\
+      out.push({ kind: 'total', labels: [spec.total.label], values: fold(rows) });\n\
     }\n\
 \n\
     return { title: spec.title || '', columns, levels, rows: out };\n\
   }\n\
 \n\
-  const fmt = (v, style) => {\n\
+\n\
+\n\
+ \n\
+  const fmt = (v, { style, decimals = 0 } = {}) => {\n\
     if (v == null) return '';\n\
-    if (style === 'plain') return String(v);\n\
-    return Math.round(v).toLocaleString('en-US');\n\
+    if (style === 'plain' || typeof v !== 'number') return String(v);\n\
+ \n\
+    return (+v.toFixed(decimals) || 0).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });\n\
   };\n\
 \n\
  \n\
@@ -178327,7 +178319,7 @@ ${body.outerHTML}\n\
       leaves(top, [top.label]);\n\
       if (subtotal) out.push({\n\
         kind: 'subtotal',\n\
-        labels: [(o.subtotalLabel || '{group} Total').replace('{group}', top.label)],\n\
+        labels: [(o.subtotalLabel || '{group} Total').replace('{group}', () => top.label)],\n\
         values: cellsOf(top),\n\
       });\n\
     }\n\
@@ -178337,7 +178329,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   function render(model, spec) {\n\
-    const style = ((spec && spec.format) || {}).style;\n\
+    const format = spec?.format || {};\n\
     const L = model.levels.length;\n\
     const gapCell = tag => `<${tag} class=\"w-4 border-0 p-0\"></${tag}>`;\n\
     const corner = `<th colspan=\"${L}\" class=\"border-0 bg-base-100\"></th>`;\n\
@@ -178377,7 +178369,7 @@ ${body.outerHTML}\n\
       const rule = row.kind === 'total' ? ' border-t-2 border-base-content/20' : '';\n\
       const values = model.columns.map(c =>\n\
         (c.gapBefore ? gapCell('td') : '')\n\
-        + `<td class=\"text-right tabular-nums\">${fmt(row.values[c.key], style)}</td>`\n\
+        + `<td class=\"text-right tabular-nums\">${esc(fmt(row.values[c.key], format))}</td>`\n\
       ).join('');\n\
       return `<tr class=\"${tint}${rule}\">${lead}${values}</tr>`;\n\
     }).join('');\n\
@@ -178412,10 +178404,6 @@ ${body.outerHTML}\n\
 })();\n\
 ",
   "lib/kits/research-parts.js": "\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -185441,11 +185429,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -186492,11 +186475,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -188818,7 +188796,7 @@ ${body.outerHTML}\n\
     differs: 'ph-fill ph-warning-circle text-error',\n\
     none: 'ph ph-minus-circle text-base-content/40',\n\
   };\n\
-  window.SyncStatus = { ICON, TONES: Object.keys(ICON) };\n\
+  window.SyncStatus = { ICON };\n\
 })();\n\
 ",
   "lib/kits/table-stats.js": "\n\
@@ -197622,11 +197600,6 @@ ${body.outerHTML}\n\
 })();\n\
 ",
   "lib/kits/work-declarations.js": "\n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\

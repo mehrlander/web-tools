@@ -90833,7 +90833,7 @@ window.__trafficViewRegistered = true;\n\
             measureLabel: this.pvAgg === \"count\" ? \"count\" : this.pvAgg + \"(\" + this.pvMeasure + \")\",\n\
             order: this.rpOrder,\n\
           });\n\
-          this.rpHtml = window.ReportLayout.render(this.rpModel, {});\n\
+          this.rpHtml = window.ReportLayout.render(this.rpModel, { format: { decimals: this.pvFnCfg().dec } });\n\
         },\n\
         rpTsv() { return this.rpModel ? window.ReportLayout.tsv(this.rpModel) : \"\"; },\n\
         pvDraw() {\n\
@@ -131270,28 +131270,17 @@ window.FabTraffic = {\n\
   const byAt = (a, b) => String(a.at).localeCompare(String(b.at));\n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
   function parse(loc) {\n\
-    const s = String(loc || '');\n\
-    if (s.startsWith('note:')) return { type: 'note', id: s.slice(5) };\n\
-    let m = s.match(/^([\\w.-]+\\/[\\w.-]+)#(\\d+)$/);\n\
-    if (m) return { type: 'pr', repo: m[1], number: +m[2] };\n\
-\n\
-\n\
-    const unknown = { type: 'unknown', raw: s };\n\
-    if (/\\s/.test(s)) return unknown;\n\
-    const bare = window.RepoAddress.parseRepo(s);\n\
-    if (bare) return bare.ref ? { type: 'branch', repo: bare.repo, ref: bare.ref } : { type: 'repo', repo: bare.repo };\n\
-    const a = window.RepoAddress.parse(s);\n\
-    const cut = a ? a.path.indexOf('#') : -1;\n\
-    const path = a ? (cut < 0 ? a.path : a.path.slice(0, cut)) : '';\n\
-    if (!path) return unknown;\n\
-    const { repo, ref } = a, fragment = cut < 0 ? '' : a.path.slice(cut + 1);\n\
-    const type = /^sessions\\/\\d{4}\\/\\d{2}\\/[\\w-]+\\.json$/.test(path) ? 'session'\n\
-      : /^user-calls\\/(?:closed\\/)?[\\w.-]+\\.json$/.test(path) ? 'call'\n\
-      : (path === 'lists/snag.json' || /(^|\\/)SNAGS\\.md$/.test(path)) && fragment ? 'snag'\n\
-      : /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(path) ? 'task'\n\
-      : 'file';\n\
-    return { type, repo, ref, path, fragment };\n\
+    const { kind, list, ...at } = window.Notes.subject(loc);\n\
+    if (!kind) return { type: 'unknown', raw: String(loc || '') };\n\
+    const type = kind === 'pull' ? 'pr'\n\
+      : kind === 'list' ? (list === 'snag' ? 'snag' : 'file')\n\
+      : kind === 'file' && /(^|\\/)tracker\\/tasks\\/[^/]+\\.md$/.test(at.path) ? 'task'\n\
+      : kind;\n\
+    return { type, ...at };\n\
   }\n\
   const repoOf = (loc) => parse(loc).repo || '';\n\
 \n\
@@ -131386,7 +131375,6 @@ window.FabTraffic = {\n\
 })();\n\
 ",
   "lib/kits/format-id.js": " \n\
-\n\
 \n\
 \n\
 (() => {\n\
@@ -132291,10 +132279,6 @@ window.FabTraffic = {\n\
 ",
   "lib/kits/github-links.js": " \n\
 \n\
- \n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -154984,9 +154968,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
+\n\
 \n\
 (() => {\n\
   const HUB = 'mehrlander/web-tools';\n\
@@ -158726,12 +158709,12 @@ ${body.outerHTML}\n\
 \n\
     s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');\n\
     s = s.replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1');\n\
-    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\uE000'));\n\
+    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\0'));\n\
     s = s.replace(/<[^<>\\s][^<>]*>/g, ' ');\n\
     s = s.replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/gi, ' ');\n\
     s = s.replace(/(\\*\\*\\*|\\*\\*|~~|\\*)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
  \n\
-    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\uE000/g, '_');\n\
+    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\0/g, '_');\n\
     s = s.replace(EMOJI, ' ');\n\
     s = s.replace(/[·•]/g, ', ')\n\
          .replace(/[→⇒]/g, ' to ')\n\
@@ -163347,10 +163330,6 @@ ${body.outerHTML}\n\
 })();\n\
 ",
   "lib/kits/research-parts.js": "\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -170135,11 +170114,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -173306,7 +173280,7 @@ ${body.outerHTML}\n\
     differs: 'ph-fill ph-warning-circle text-error',\n\
     none: 'ph ph-minus-circle text-base-content/40',\n\
   };\n\
-  window.SyncStatus = { ICON, TONES: Object.keys(ICON) };\n\
+  window.SyncStatus = { ICON };\n\
 })();\n\
 ",
   "lib/kits/table-stats.js": "\n\
@@ -181564,11 +181538,6 @@ ${body.outerHTML}\n\
 })();\n\
 ",
   "lib/kits/work-declarations.js": "\n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\

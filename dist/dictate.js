@@ -5061,12 +5061,7 @@ return (async () => {\n\
 //                            cannot be reached and why\n\
 //   PromptLink.fits(text) -> does this prompt ride inline\n\
 //\n\
-// NAMED FOR WHAT A ROW OF ITS OUTPUT IS, which is a link carrying a prompt.\n\
-// It was `dispatch` for one commit and that word is spoken for twice over in\n\
-// this estate: the SESSION DISPATCHER is the SessionStart hook that runs every\n\
-// checkout's session-*.sh (docs/environment/extending.md), and DISPATCH is the\n\
-// phone-to-desktop relay in docs/machines.md. Neither has anything to do with this. `StageLink` is\n\
-// the naming precedent: a minter is named for the address it mints.\n\
+// Named for the address it mints, as StageLink is.\n\
 //\n\
 // ── The parameters, and where they come from ───────────────────────────────\n\
 //\n\
@@ -5307,7 +5302,7 @@ return (async () => {\n\
   const BY_KEY = { code, chat };\n\
 \n\
   // By target key, so a UI driven by `targets` needs no switch of its own. An\n\
-  // unavailable target returns a null url with the row's reason as the drop,\n\
+  // unavailable target returns an empty url with the row's reason as the drop,\n\
   // rather than throwing: a caller rendering every row should be able to ask\n\
   // each one for a link and get an honest no from the ones that have none.\n\
   const url = (key, o) => {\n\
@@ -24045,11 +24040,6 @@ if (boot) {\n\
 // source IS (markdown with sections, code with lines, something later) belongs\n\
 // to the kit that renders it. This holds only the part every one of them needs,\n\
 // which is the announcement.\n\
-//\n\
-// It was kits/md-doc.js's, privately, until 2026-08-31. Nothing was wrong with\n\
-// it there while markdown was the only kind that declared; the moment a second\n\
-// one did, the choice was to copy twenty-five lines or to lift them, and the\n\
-// estate has spent this branch removing the results of the first choice.\n\
 //\n\
 // THE STATE IS A PROPERTY, THE ATTRIBUTE IS THE FINDABLE HALF. A declaration\n\
 // carries the source text, and an attribute would mean serializing a document\n\
