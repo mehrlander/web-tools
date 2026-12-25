@@ -24271,7 +24271,7 @@ const FAB_KITS = {\n\
   floor: { path: 'kits/fab-floor.js', ns: 'FabFloor',\n\
     doors: ['_bottomChanged', '_floorDraw', '_floorWhenDrawn', 'floorAddress', 'floorKey'],\n\
     rests: ['scrollConsole'] },\n\
-  notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect', 'floor'],\n\
+  notes: { path: 'kits/fab-notes.js', ns: 'FabNotes', needs: ['inspect'],\n\
     doors: [\n\
       'loadNoteItems', 'noteSelection', 'openAnnotate', 'notesHeard', 'noteCopyAll',\n\
     ],\n\
@@ -120528,7 +120528,7 @@ window.FabNotes = {\n\
         const subject = this._annSubject(doc);\n\
         this.notesView = 'card';\n\
         this.openFloor('notes');\n\
-        await this.$nextTick();\n\
+        await this._kitLoad('floor'); await this.$nextTick();\n\
 \n\
  \n\
         const dock = this.$refs.noteDock || null;\n\
@@ -120650,7 +120650,7 @@ window.FabNotes = {\n\
         if (!K) return null;\n\
         doc = doc || this._subjectWin().document;\n\
         if (!(K.enabled && K.doc === doc)) {\n\
-          await this.$nextTick();\n\
+          await this._kitLoad('floor'); await this.$nextTick();\n\
           K.enable({ doc, subject: this._annSubject(doc), host: this.$refs.noteHold || null });\n\
           this.annDocked = false;\n\
           this.annOn = true;\n\
@@ -120690,9 +120690,10 @@ window.FabNotes = {\n\
 \n\
  \n\
 \n\
-        for (const ms of [50, 150, 400]) setTimeout(() => {\n\
-          if (this.bottom === 'notes' && proxy && proxy.ownerDocument.activeElement === proxy) this._noteFocusField();\n\
-        }, ms);\n\
+\n\
+        const again = () => { if (this.bottom === 'notes' && proxy && proxy.ownerDocument.activeElement === proxy) this._noteFocusField(); };\n\
+        for (const ms of [50, 150, 400]) setTimeout(again, ms);\n\
+        this._kitLoad('floor').then(() => this.$nextTick(again));\n\
       },\n\
 \n\
       _noteFocusField() {\n\
