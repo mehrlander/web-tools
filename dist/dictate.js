@@ -826,7 +826,8 @@ class GH {
   // total) instead of one per commit, while the request count stays close to
   // the old serial walk — firing all details at once would spend the
   // unauthenticated rate limit on commits whose files repeat.
-  async recentFiles(n = 8) {
+  // `keep(path)` leaves a file out, before `n` is counted.
+  async recentFiles(n = 8, keep = () => true) {
     // The repo is read once: a shared client can be pointed elsewhere while the
     // details are in flight, and they then went to the wrong repo as 422s.
     const at = `/repos/${this.repo}/`;
@@ -837,7 +838,7 @@ class GH {
       const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),
         { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });
       for (const { c, files } of got) for (const f of files) {
-        if (seen.size < n && !seen.has(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
       }
     }
     return [...seen.values()];
@@ -2214,7 +2215,7 @@ return (async () => {\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\
@@ -22954,7 +22955,8 @@ export default class GH {\n\
   // total) instead of one per commit, while the request count stays close to\n\
   // the old serial walk — firing all details at once would spend the\n\
   // unauthenticated rate limit on commits whose files repeat.\n\
-  async recentFiles(n = 8) {\n\
+  // `keep(path)` leaves a file out, before `n` is counted.\n\
+  async recentFiles(n = 8, keep = () => true) {\n\
     // The repo is read once: a shared client can be pointed elsewhere while the\n\
     // details are in flight, and they then went to the wrong repo as 422s.\n\
     const at = `/repos/${this.repo}/`;\n\
@@ -22965,7 +22967,7 @@ export default class GH {\n\
       const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),\n\
         { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });\n\
       for (const { c, files } of got) for (const f of files) {\n\
-        if (seen.size < n && !seen.has(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });\n\
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });\n\
       }\n\
     }\n\
     return [...seen.values()];\n\

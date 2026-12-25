@@ -98,7 +98,7 @@ test('?repo=&ref= browses the branch, and the repo\'s own manifest is read there
   const store = { repo: '', ref: '', defaultRef: 'main', gh };
   const calls = [];
   const { shell, doc } = makeShell({
-    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store,
+    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store, win: { GH: {} },
   });
   doc.getElementById = (id) => (id === 'repo' ? repoElement(store, calls) : null);
   shell._setup = true;

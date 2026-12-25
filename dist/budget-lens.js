@@ -823,7 +823,8 @@ class GH {
  
 
  
-  async recentFiles(n = 8) {
+ 
+  async recentFiles(n = 8, keep = () => true) {
  
 
     const at = `/repos/${this.repo}/`;
@@ -834,7 +835,7 @@ class GH {
       const { got } = await GH.readEach(commits.slice(i, i + BATCH), async (c) => ({ c, files: (await this.req(`${at}commits/${c.sha}`)).files || [] }),
         { where: 'gh-api.js', what: 'commit', id: (c) => c.sha.slice(0, 7) });
       for (const { c, files } of got) for (const f of files) {
-        if (seen.size < n && !seen.has(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
+        if (seen.size < n && !seen.has(f.filename) && keep(f.filename)) seen.set(f.filename, { path: f.filename, date: c.commit.author.date, sha: c.sha });
       }
     }
     return [...seen.values()];
@@ -2466,7 +2467,7 @@ window.copy.legacy = copyLegacy\n\
  \n\
  \n\
   const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
-    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'thumbs-2', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
   const dropPrivate = async () => {\n\

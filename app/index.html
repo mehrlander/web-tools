@@ -835,8 +835,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        both places on purpose: the header is the one-tap route, the sidebar the one
        that survives a header too narrow to show them. It hides on desktop when
        the estate has neither (showSidebar), so a signed-out dashboard runs
-       full-width, and whenever the viewer has put it away. app.landingKind(repo)
-       is the one landing decision point within a repo.
+       full-width, and whenever the viewer has put it away.
 
        TWO MECHANISMS, ONE STATE. Below lg the panel is a fixed overlay and
        sidebarOpen slides it; at lg and up it is a static column, so closing it
@@ -1346,16 +1345,18 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
       </div>
 
+      <p x-show="configErr && !estateCtx" class="px-2 text-sm text-error" data-config-err x-text="configErr"></p>
       <div x-show="pins.length && !estateCtx" class="border-t border-base-200"></div>
 
       <!-- Recent: files touched by the newest commits on the current ref. -->
-      <div x-show="(recentLoading || recent.length) && !estateCtx" class="flex flex-col gap-0.5">
+      <div x-show="(recentLoading || recent.length || recentErr) && !estateCtx" class="flex flex-col gap-0.5">
         <div class="text-base font-semibold text-base-content/50 px-2 pb-1 flex items-center gap-1.5">
           <i class="ph ph-clock-counter-clockwise"></i>Recent
         </div>
         <div x-show="recentLoading" class="flex justify-center py-2">
           <span class="loading loading-dots loading-md opacity-30"></span>
         </div>
+        <p x-show="recentErr" class="px-2 text-sm text-error" x-text="recentErr"></p>
         <template x-for="f in recent" :key="f.path">
           <button @click="openFile(f.path)"
                   class="flex items-center justify-between gap-2 px-2 py-1 min-w-0 rounded-lg hover:bg-base-200 transition-colors text-base text-left"
@@ -1462,21 +1463,16 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
     <!-- Pages: web-tools' own catalog, or any repo's `pages` entries, reached
          at ?view=pages or via the repo sidebar/tabs. -->
-    <div x-show="view==='pages'" data-find-hoist class="h-full overflow-y-auto [&_label:has(>input[data-find-input])]:hidden">
+    <div x-show="view==='pages'" x-effect="if (_bootRouted && view==='pages') pagesSeen = true" data-find-hoist class="h-full overflow-y-auto [&_label:has(>input[data-find-input])]:hidden">
 
       <div class="!max-w-none px-6 py-8">
 
-        <div>
+        <template x-if="pagesSeen">
           <div x-data="gallery()">
-            <div x-show="!loaded" class="flex justify-center py-20">
+            <div x-show="!loaded && !err" class="flex justify-center py-20">
               <span class="loading loading-dots loading-md opacity-30"></span>
             </div>
-
-            <!-- data-pattern and data-part declare the div below a Card grid and
-                 name its parts (data/ui-units/codebook.md, "Declaring a pattern
-                 in markup"); nothing at runtime reads them. The folder chips,
-                 the filter, the empty line and the catalog link are the
-                 frame's, so the declaration holds the groups alone. -->
+            <p x-show="err" class="text-error text-base" x-text="err"></p>
             <template x-if="loaded">
             <div>
               <div class="flex items-center gap-3 mb-8">
@@ -1505,74 +1501,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 No pages match<span x-show="q"> “<span x-text="q"></span>”</span>.
               </p>
 
-              <div data-pattern="card-grid" data-part="list">
-              <template x-for="g in filteredGroups" :key="g.label">
-                <section class="mb-10">
-                  <h2 x-show="g.label" class="text-base font-mono uppercase tracking-widest text-base-content/40 mb-3 flex items-center gap-2" data-part="group">
-                    <i class="ph ph-folder"></i><span x-text="g.label"></span>
-                    <span class="badge badge-ghost badge-sm" x-text="g.items.length" data-part="meta"></span>
-                  </h2>
-                  <div class="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
-                    <template x-for="p in g.items" :key="p.href">
-                      <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden" data-part="item">
-
-                    <div class="relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
-                      <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
-                        <img :src="p.thumb" :alt="p.label" loading="lazy"
-                             class="w-full h-full object-cover object-top"
-                             @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
-                        <div x-show="p.shotMissing"
-                             class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
-                          <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
-                        </div>
-                      </a>
-                      <template x-if="p.view==='live'">
-                        <iframe :src="p.live" loading="lazy"
-                                sandbox="allow-scripts allow-same-origin allow-popups"
-                                class="w-full h-full bg-base-100"></iframe>
-                      </template>
-                      <pre x-show="p.view==='html'"
-                           class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
-                           x-text="p.source"></pre>
-
-                    </div>
-
-                    <!-- Tinted, so the footer reads as the card's own rather
-                         than as page under the shot. -->
-                    <div class="card-body p-3 gap-1 bg-base-200/60">
-                      <div class="flex items-baseline gap-2 min-w-0">
-                        <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
-                           x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
-                        <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
-                              x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
-                      </div>
-                      <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
-                      <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
-                        <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
-                          <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
-                                  :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
-                                  @click="show(p, v)"><i class="ph" :class="icon"></i></button>
-                        </template>
-                        <span class="grow"></span>
-                        <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
-                                class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-                          <i class="ph ph-arrow-right"></i></button>
-                        <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
-                           class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-                          <i class="ph ph-github-logo"></i></a>
-                      </div>
-                    </div>
-
-                      </div>
-                    </template>
-                  </div>
-                </section>
-              </template>
-              </div>
+              <div data-pattern="card-grid" data-part="list" x-init="drawCards($el)"></div>
             </div>
             </template>
           </div>
-        </div>
+        </template>
 
       </div>
     </div>
@@ -1692,90 +1625,33 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
              class="grow min-h-0 overflow-y-auto px-6 pb-8 mt-4">
 
           <!-- Overview: README reader -->
-          <div x-show="landingPane==='overview'" x-data="overview()">
-            <div x-show="loading" class="flex justify-center py-16">
+          <div x-show="landingPane==='overview'">
+            <div x-show="texts.repo.loading" class="flex justify-center py-16">
               <span class="loading loading-dots loading-md opacity-30"></span>
             </div>
-            <article x-show="!loading && html" data-pattern="document" class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                     @click="onRepoReadmeClick($event)"
-                     x-html="html"></article>
-            <p x-show="!loading && !html" class="text-base-content/40 italic text-base py-8">
+            <article x-show="texts.repo.html" data-pattern="document" class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
+                     @click="followDocLink($event)"
+                     x-html="texts.repo.html"></article>
+            <p x-show="texts.repo.error" class="text-error text-base py-8" x-text="texts.repo.error"></p>
+            <p x-show="texts.repo.key && !texts.repo.loading && !texts.repo.html" class="text-base-content/40 italic text-base py-8">
               No README found on this ref. Use the tabs above to browse files, or open the atlas.
             </p>
           </div>
 
           <!-- Pages: gallery component -->
-          <div x-show="landingPane==='pages'">
-            <div x-data="gallery()">
-              <div x-show="!loaded" class="flex justify-center py-20">
+          <div x-show="landingPane==='pages'" x-effect="if (_bootRouted && view==='landing' && landingPane==='pages') landingPagesSeen = true">
+            <template x-if="landingPagesSeen">
+            <div x-data="gallery({ framed: false })">
+              <div x-show="!loaded && !err" class="flex justify-center py-20">
                 <span class="loading loading-dots loading-md opacity-30"></span>
               </div>
-              <template x-if="loaded">
-                <div>
-                  <p x-show="!groups.some(g => g.items.length)" class="text-base-content/40 italic text-base py-8">
-                    No pages found in this repository.
-                  </p>
-                  <div data-pattern="card-grid" data-part="list">
-                    <template x-for="g in groups" :key="g.label || 'main'">
-                      <section class="mb-10">
-                        <h2 x-show="g.label" class="text-base font-mono uppercase tracking-widest text-base-content/40 mb-3 flex items-center gap-2" data-part="group">
-                          <i class="ph ph-folder"></i><span x-text="g.label"></span>
-                          <span class="badge badge-ghost badge-sm" x-text="g.items.length" data-part="meta"></span>
-                        </h2>
-                        <div class="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
-                          <template x-for="p in g.items" :key="p.href">
-                            <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden" data-part="item">
-                              <div class="relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
-                                <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
-                                  <img :src="p.thumb" :alt="p.label" loading="lazy"
-                                       class="w-full h-full object-cover object-top"
-                                       @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
-                                  <div x-show="p.shotMissing"
-                                       class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
-                                    <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
-                                  </div>
-                                </a>
-                                <template x-if="p.view==='live'">
-                                  <iframe :src="p.live" loading="lazy"
-                                          sandbox="allow-scripts allow-same-origin allow-popups"
-                                          class="w-full h-full bg-base-100"></iframe>
-                                </template>
-                                <pre x-show="p.view==='html'"
-                                     class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
-                                     x-text="p.source"></pre>
-                              </div>
-                              <div class="card-body p-3 gap-1 bg-base-200/60">
-                                <div class="flex items-baseline gap-2 min-w-0">
-                                  <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
-                                     x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
-                                  <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
-                                        x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
-                                </div>
-                                <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
-                                <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
-                                  <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
-                                    <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
-                                            :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
-                                            @click="show(p, v)"><i class="ph" :class="icon"></i></button>
-                                  </template>
-                                  <span class="grow"></span>
-                                  <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
-                                          class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-                                    <i class="ph ph-arrow-right"></i></button>
-                                  <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
-                                     class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
-                                    <i class="ph ph-github-logo"></i></a>
-                                </div>
-                              </div>
-                            </div>
-                          </template>
-                        </div>
-                      </section>
-                    </template>
-                  </div>
-                </div>
-              </template>
+              <p x-show="err" class="text-error text-base py-8" x-text="err"></p>
+              <p x-show="loaded && !filteredGroups.length" class="text-base-content/40 italic text-base py-8">
+                No pages found in this repository.
+              </p>
+              <div data-pattern="card-grid" data-part="list" x-init="drawCards($el)"></div>
             </div>
+            </template>
           </div>
 
         </div>
@@ -1912,14 +1788,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                    icon beside the name) and a PowerShell outpost its own tab;
                    until 2026-10-06 either one took this slot instead. -->
               <div x-show="projectPane==='overview'">
-                <div x-show="projectLoading" class="flex justify-center py-16">
+                <div x-show="texts.project.loading" class="flex justify-center py-16">
                   <span class="loading loading-dots loading-md opacity-30"></span>
                 </div>
-                <article x-show="!projectLoading && projectHtml" data-pattern="document"
+                <article x-show="texts.project.html" data-pattern="document"
                          class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                         @click="onReadmeClick($event)"
-                         x-html="projectHtml"></article>
-                <p x-show="!projectLoading && !projectHtml" class="text-base-content/40 italic text-base py-8">
+                         @click="followDocLink($event)"
+                         x-html="texts.project.html"></article>
+                <p x-show="texts.project.error" class="text-error text-base py-8" x-text="texts.project.error"></p>
+                <p x-show="texts.project.key && !texts.project.loading && !texts.project.html" class="text-base-content/40 italic text-base py-8">
                   No README in this workspace on this ref. Open its files.
                 </p>
               </div>
@@ -2027,6 +1904,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                       </p>
                       <p x-show="projectDocsSourced" class="mt-3 text-sm text-base-content/40"
                          x-text="projectDocsSourced + ' more inside source packages, not listed'"></p>
+                      <p x-show="projectDocsCut" class="mt-3 text-sm text-error">GitHub sent only part of this repository's file list.</p>
                     </div>
                     <div class="min-w-0" :class="projectDocSel ? 'block' : 'hidden @3xl:block'" data-part="detail">
                       <div x-show="projectDocSel" class="flex items-center gap-1 mb-3 min-w-0">
@@ -2036,23 +1914,25 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                         <button @click="openFile(projectPath + '/' + projectDocSel)" class="ml-auto shrink-0 btn btn-ghost btn-sm btn-square"
                                 data-title-tip="Open in the viewer" aria-label="Open in the viewer"><i class="ph ph-arrow-right text-base"></i></button>
                       </div>
-                      <div x-show="projectDocSel && projectDocLoading" class="flex justify-center py-16">
+                      <div x-show="projectDocSel && texts.doc.loading" class="flex justify-center py-16">
                         <span class="loading loading-dots loading-md opacity-30"></span>
                       </div>
-                      <article x-show="projectDocSel && !projectDocLoading" data-pattern="document"
+                      <article x-show="projectDocSel && !texts.doc.loading" data-pattern="document"
                                class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                               @click="onProjectDocClick($event)" x-html="projectDocHtml"></article>
-                      <article x-show="!projectDocSel && projectDocsIndexHtml"
+                               @click="followDocLink($event)" x-html="texts.doc.html"></article>
+                      <p x-show="projectDocSel && texts.doc.error" class="text-error text-base" x-text="texts.doc.error"></p>
+                      <p x-show="projectDocSel && texts.doc.key && !texts.doc.loading && !texts.doc.html" class="text-base-content/40 italic text-base">No such document on this ref.</p>
+                      <article x-show="!projectDocSel && texts.map.html"
                                class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                               @click="onReadmeClick($event)" x-html="projectDocsIndexHtml"></article>
-                      <p x-show="!projectDocSel && !projectDocsIndexHtml" class="text-base-content/40 italic text-base py-8">
+                               @click="followDocLink($event)" x-html="texts.map.html"></article>
+                      <p x-show="!projectDocSel && !texts.map.html" class="text-base-content/40 italic text-base py-8">
                         Pick a document to read it here.
                       </p>
                     </div>
                   </div>
                 </template>
                 <p x-show="!projectDocsLoading && !projectDocs" class="text-base-content/40 italic text-base py-8">
-                  Could not list this workspace's files on this ref.
+                  Could not list this workspace's files on this ref<span x-text="projectDocsErr && ': ' + projectDocsErr"></span>.
                 </p>
               </div>
 
@@ -2301,6 +2181,75 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   <div x-data="repoMenu()" @repo-menu-done="repoMenuAt = null"></div>
 </div>
 
+<!-- The page cards a gallery draws (drawCards), for the Pages view and a
+     repository's Pages tab. data-pattern on the element they go into and
+     data-part here name a Card grid's parts (data/ui-units/codebook.md); nothing
+     at runtime reads them. -->
+<template id="gallery-cards">
+  <template x-for="g in filteredGroups" :key="g.label">
+    <section class="mb-10">
+      <h2 x-show="g.label" class="text-base font-mono uppercase tracking-widest text-base-content/40 mb-3 flex items-center gap-2" data-part="group">
+        <i class="ph ph-folder"></i><span x-text="g.label"></span>
+        <span class="badge badge-ghost badge-sm" x-text="g.items.length" data-part="meta"></span>
+      </h2>
+      <div class="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
+        <template x-for="p in g.items" :key="p.href">
+          <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden" data-part="item">
+
+        <div class="relative bg-base-200/40 border-b border-base-300 aspect-[16/10] overflow-hidden" data-part="body">
+          <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
+            <img :src="p.thumb" :alt="p.label" loading="lazy"
+                 class="w-full h-full object-cover object-top"
+                 @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
+            <div x-show="p.shotMissing"
+                 class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
+              <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
+            </div>
+          </a>
+          <template x-if="p.view==='live'">
+            <iframe :src="p.live" loading="lazy"
+                    sandbox="allow-scripts allow-same-origin allow-popups"
+                    class="w-full h-full bg-base-100"></iframe>
+          </template>
+          <pre x-show="p.view==='html'"
+               class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
+               x-text="p.source"></pre>
+
+        </div>
+
+        <!-- Tinted, so the footer reads as the card's own rather
+             than as page under the shot. -->
+        <div class="card-body p-3 gap-1 bg-base-200/60">
+          <div class="flex items-baseline gap-2 min-w-0">
+            <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
+               x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
+            <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
+                  x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
+          </div>
+          <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
+          <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
+            <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
+              <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
+                      :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
+                      @click="show(p, v)"><i class="ph" :class="icon"></i></button>
+            </template>
+            <span class="grow"></span>
+            <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
+                    class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+              <i class="ph ph-arrow-right"></i></button>
+            <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
+               class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+              <i class="ph ph-github-logo"></i></a>
+          </div>
+        </div>
+
+          </div>
+        </template>
+      </div>
+    </section>
+  </template>
+</template>
+
 <!-- Toolbox: page actions, zip/offline export, component/script/console tabs.
      dist/web-tools.js's self-boot already runs fab.js (Alpine.data('fab', …)
      registered before Alpine starts), so this is only a mount point. -->
@@ -2365,45 +2314,27 @@ function catalogThumbPath(repo, path, query){
   return 'thumbs/' + repo + '/' + String(path).replace(/\.html?$/, '') + (slug ? '@' + slug : '') + '.png';
 }
 
-// A cached shot as a data URL, or '' when the cache holds none. ONE TREE READ
-// AND THE NEW BLOBS ONLY, the user-calls list's pattern (lib/kits/user-calls.js):
-// the registry's thumbs/ tree names every shot and its blob sha in one request,
-// so a tile with no shot costs nothing (it used to cost a 404), and each image
-// is kept in this browser's IndexedDB under its sha and fetched only when the
-// sha is new. Measured 2026-12-07: the two gallery instances read about 155
-// thumbs by path through the contents API on every boot, over half of an
-// arrival's requests, at a time the 5,000-an-hour limit was being hit.
-// The tree is read once a page; storage that cannot open degrades to a fetch.
+// A page's shot as a data URL, '' where there is none. One read of the registry's
+// thumbs/ tree names every shot and its blob sha, and this browser keeps each
+// image under its sha (UserCalls.shaStore), so only a new one is fetched.
 const ThumbCache = (() => {
-  let index = null, dbp = null;
-  const DB = 'web-tools-thumbs', STORE = 'png';
-  const open = () => dbp || (dbp = new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  }));
-  const idb = async (mode, fn) => {
-    const db = await open();
-    return new Promise((res, rej) => {
-      const t = db.transaction(STORE, mode), out = fn(t.objectStore(STORE));
-      t.oncomplete = () => res(out.result ?? out); t.onerror = t.onabort = () => rej(t.error);
-    });
-  };
+  const LIST = new Map(), kept = () => window.UserCalls.shaStore('web-tools-thumbs-2');
   const reg = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' });
-  const shas = () => index || (index = reg().req('git/trees/main:thumbs?recursive=1').then(t => {
-    const m = new Map((t?.tree || []).filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));
-    // Drop images no longer in the tree, so the store holds one tree's worth.
-    const keep = new Set(m.values());
-    idb('readwrite', s => { const k = s.getAllKeys(); k.onsuccess = () => k.result.forEach(x => keep.has(x) || s.delete(x)); return {}; }).catch(() => {});
+  const shas = () => window.GH.once(LIST, 'thumbs', async () => {
+    const tree = (await reg().req('git/trees/main:thumbs?recursive=1'))?.tree || [];
+    const m = new Map(tree.filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));
+    kept().keep(new Set(m.values())).catch(() => {});   // a store that does not open only costs a fetch
+    try { indexedDB.deleteDatabase('web-tools-thumbs'); } catch {}   // the store used until 2026-12-25
     return m;
-  }).catch(e => { index = null; throw e; }));
+  });
   async function src(rel){
     const sha = (await shas()).get(rel);
     if (!sha) return '';
-    try { const hit = await idb('readonly', s => s.get(sha)); if (typeof hit === 'string') return hit; } catch {}
+    const hit = (await kept().getMany([sha]).catch(() => null))?.get(sha);
+    if (hit) return hit;
     const b = await reg().req('git/blobs/' + sha);
     const url = b?.content ? 'data:image/png;base64,' + b.content.replace(/\s/g, '') : '';
-    if (url) idb('readwrite', s => s.put(url, sha)).catch(() => {});
+    if (url) kept().putMany([[sha, url]]).catch(() => {});
     return url;
   }
   // Run `fn` once `el` is on screen: a gallery behind x-show never intersects,
@@ -2416,9 +2347,6 @@ const ThumbCache = (() => {
   return { src, whenShown };
 })();
 
-// Project icon files already asked for, so a render that wants one asks once
-// (projectIconSrc). Outside the shell's data because it is bookkeeping no view
-// draws, and a reactive copy would re-run every binding that consulted it.
 // A tab opened hidden holds the shell's own background reads (the user-calls
 // count, the repo-checks probe, Check repo configs) until it is first shown.
 // afterShown(key, fn) runs fn at once in a visible tab; in a hidden one it
@@ -2440,6 +2368,9 @@ const afterShown = (key, fn) => {
   SHOWN.get(key)?.resolve(null);
   return new Promise((resolve, reject) => SHOWN.set(key, { fn, resolve, reject }));
 };
+// Project icon files already asked for, so a render that wants one asks once
+// (projectIconSrc). Outside the shell's data because it is bookkeeping no view
+// draws, and a reactive copy would re-run every binding that consulted it.
 const PROJECT_ICONS_ASKED = new Set();
 // The same bookkeeping for the hub's drawn marks (hubMarkSrc), and for the
 // mark files repoMarkHtml reads, by file.
@@ -2639,46 +2570,39 @@ const framedWindow = () => { try { return !!window.top && window.self !== window
 const SESSION_TAB_ITEM = ['repos', 'compactions'];
 const sessionOf = p => (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
-// marked, loaded once on demand for the overview README render. kits/md-doc.js
-// rides with it, because every one of these renders lands in a fixed-width
-// column and a wide table in a README would widen that column until the page
-// itself scrolled sideways. The kit is what puts the table in its own box, and
-// mdHtml() is the one call every README-ish render here goes through, so a
-// fifth one cannot be added without it. Best effort on the kit: if the load
-// fails the prose still renders, and only the containment is missing.
-let _markedP = null;
-function loadMarked(){
-  return _markedP ??= Promise.all([
-    new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js';
-      s.onload = res; s.onerror = rej;
-      document.head.appendChild(s);
-    }),
-    window.mdDoc ? Promise.resolve()
-      : (window.gh?.load
-          ? window.gh.load('kits/src-doc.js')
-              .then(() => window.gh.load('kits/md-doc.js')).catch(() => {})
-          : Promise.resolve()),
-  ]);
-}
-// One markdown string → the prose markup these views hang on x-html. The
-// container class lives on the <article> in the template, so what comes back
-// here is the body: mdDoc.html() would wrap it in a second prose box, and its
-// `proseClass: ''` says the caller already has one.
-//
-// Sanitized, as the viewer's Preview is (viewer.js): ?repo= opens any repo, so
-// its README is content nobody vetted, landing by x-html on an origin whose
-// localStorage holds a GitHub token. Without the sanitizer it renders as text.
-function mdHtml(src){
-  return window.mdDoc && window.markdownHtml.ready() ? window.mdDoc.html(src, { proseClass: '' }) : window.markdownHtml(src);
+// A page of a repository drawn by toss-render, which reads it with the saved token.
+const tossAddress = ({ repo, ref, path }, query = '') =>
+  '../pages/toss-render.html#gh=' + repo + (ref ? '@' + ref : '') + ':' + path + (query ? '?' + query.replace(/^\?/, '') : '');
+
+// ── Documents the shell draws itself: a README, a project's documents ───────
+// The names a README goes by, in the order they are asked for.
+const READMES = ['README.md', 'readme.md', 'README.markdown', 'Readme.md'];
+const isFilePath = p => /\.[^./]+$/.test(p.split('/').pop());
+// One document as the markup its <article> holds, or as plain text where a script
+// did not load. A relative link gets the address of the file it names on GitHub,
+// with `data-repo-path` for a click to open it here (followDocLink): written for
+// GitHub, it would otherwise resolve against this page.
+async function renderDoc(text, { repo, ref, path }){
+  try {
+    await window.GuideRender.needMarked();
+    for (const kit of window.mdDoc ? [] : ['kits/src-doc.js', 'kits/md-doc.js']) await window.gh.load(kit, { retry: true });
+  } catch (e) { window.__note?.(e, { where: 'app/index.html', why: 'A document is shown as plain text' }); }
+  if (!window.mdDoc || !window.markdownHtml.ready()) return window.markdownHtml(text);
+  const box = document.createElement('template');
+  box.innerHTML = window.mdDoc.html(text, { proseClass: '' });
+  for (const a of box.content.querySelectorAll('a[href]:not([href^="#"])')) {
+    const to = window.mdDoc.repoPath(path, a.getAttribute('href'));
+    if (!to) continue;
+    a.setAttribute('href', window.RepoAddress.github[isFilePath(to.path) ? 'blob' : 'tree'](repo, ref, to.path) + to.hash);
+    a.dataset.repoPath = to.path;
+  }
+  return box.innerHTML;
 }
 
 // ── Shell: repo context + view state. The header carries the app-level nav,
 // whose first item is the dashboard, and the list button that opens the drawer
 // where the sidebar isn't pinned. The sidebar lists the
-// repo's views (landing, atlas) and its files. Which
-// landing a repo gets is one decision — landingKind(). ────────────────────────
+// repo's views (landing, atlas) and its files. ────────────────────────────────
 // ?view=search, the Search view until 2026-12-15, is rewritten to its place
 // now (SearchGroups.fromSearchView) before the shell reads its address, so
 // every field the shell seeds from location (a session's list, the floor's
@@ -2815,6 +2739,8 @@ function app(){ searchViewRedirect(); return {
   // affordance, it is the sidebar's state.
   sidebarOpen: false,
   atlasSeen: false,       // mount the atlas iframe lazily, on first visit
+  pagesSeen: false,       // mount the Pages view's gallery lazily, on first visit
+  landingPagesSeen: false, // and the one in a repository's Pages tab
   estateSeen: false,      // mount the estate component lazily, on first visit
   configSeen: false,      // mount the config-view component lazily, on first visit
   mapSeen: false,         // mount the map component lazily, on first visit
@@ -3055,11 +2981,6 @@ function app(){ searchViewRedirect(); return {
   // A minute hand for the pills, so "checked 3m" advances between checks
   // rather than reading "now" until the next one starts.
   clock: Date.now(),
-  // Recently-committed files for the current repo@ref, shown in the sidebar.
-  // Generated artifacts a build hook writes on every commit are noise here,
-  // not real edits, so they're filtered out for web-tools specifically.
-  GENERATED: ['dist/web-tools.js', 'pages/README.md', 'pages/index.html',
-              'pages/pages.csv'],
   // ── The New badge (inquiry new-badge-k5o3y2, question 7) ───────────────
   // The header's sparkle counts the floor panel's New page rows, one per
   // change, not yet marked reviewed (kits/fab-new.js, pagesUnreviewed) and opens that
@@ -3084,6 +3005,7 @@ function app(){ searchViewRedirect(); return {
   },
 
   recent: [],
+  recentErr: '',
   recentLoading: false,
   _recentKey: '',
 
@@ -3121,6 +3043,11 @@ function app(){ searchViewRedirect(); return {
       // under it re-reads whatever its open tab renders from where you now are.
       if (this.view === 'project') this.refreshProjectPane();
     });
+
+    // The README is read when its pane is the one on screen, once the address has
+    // settled, and again on coming back to one that did not read.
+    this.$watch(() => { const s = Alpine.store('browser'); return this._bootRouted && this.view === 'landing' && this.landingPane === 'overview' ? s.repo + '@' + s.ref : ''; },
+      (at) => { if (at) this.loadRepoReadme(); });
 
     // Estate membership needs a token to resolve, since it is read from the
     // cache in the private registry. Auth resolves after boot, so load then,
@@ -3366,39 +3293,36 @@ function app(){ searchViewRedirect(); return {
 
   async loadRecent(){
     const s = Alpine.store('browser');
-    const key = s.repo + '@' + s.ref;
-    if (!s.repo || !s.gh) return;
+    const key = s.repo + '@' + s.ref, gh = s.gh;
+    if (!s.repo || !gh) return;
     this._recentKey = key;
-    this.recentLoading = true; this.recent = [];
-    // This used to hold its fetches until the explorer's first listing had
-    // landed, so the file listing won the early network window on a cold load.
-    // The explorer was mounted on every page load (x-show does not defer an
-    // init) and is gone with the Files view, so there is no listing to defer
-    // behind and the wait would only ever have timed out.
+    this.recentLoading = true; this.recent = []; this.recentErr = '';
+    let files = [], err = '';
     try {
-      const files = await s.gh.recentFiles(12);
-      if (this._recentKey !== key) return; // repo/ref changed while in flight
-      const generated = s.repo === this.DEFAULT_REPO ? this.GENERATED : [];
-      this.recent = files
-        .filter(f => !generated.includes(f.path))
-        .slice(0, 8)
-        .map(f => ({ path: f.path, age: s.gh.ago ? s.gh.ago(f.date) : '' }));
-    } catch(e) {
-      if (this._recentKey === key) this.recent = [];
-    } finally {
-      if (this._recentKey === key) this.recentLoading = false;
+      files = await this.asJob('Sidebar: recent files', 'arrival', async () => {
+        // What this repository's commit hook writes is not recent work.
+        const hub = s.repo === this.DEFAULT_REPO;
+        if (hub && !window.RecentRenders) await window.gh.load('kits/recent-renders.js', { retry: true });
+        return gh.recentFiles(8, hub ? (path) => !window.RecentRenders.GENERATED.test(path) : undefined);
+      });
+    } catch (e) {
+      err = 'Not read: ' + window.GH.why(e);
+      window.__note?.(e, { where: 'app/index.html', why: 'The sidebar lists no recent files' });
     }
+    if (this._recentKey !== key) return;   // another repository or ref is open now
+    this.recent = files.map(f => ({ path: f.path, age: window.GH.ago(f.date) }));
+    this.recentErr = err; this.recentLoading = false;
+    if (err) this._recentKey = '';   // asked again on the next visit
   },
 
   // ── The per-repo manifest: .web-tools.json at the repo root ───────────────
-  // The repo's web-tools config. A repo designates what this shell should
-  // consider — a landing page, pinned folders/files, a staged-files list with
-  // transfer targets — and its top-level fields are the repo's config for any
-  // web-tools page, not just this shell. One GET per repo@ref; 404 means no
-  // config. Parsed as data, never executed, so probing any repo is safe.
-  // Consumers: the sidebar's Landing and Pages rows (landing, pages), its
-  // Pinned block (pins), and the Stage view (stage).
+  // What a repository says of itself: its front page, pins, projects, pages and
+  // staged files (docs/manifest.md). Data, never run, so any repository is safe to
+  // probe. `configErr` says why it did not read, which is not the same as having
+  // none, and `configAt` names the repo@ref whose answer is in.
   _configKey: '',
+  configErr: '',
+  configAt: '',
   async loadConfig(){
     const s = Alpine.store('browser');
     if (!s.repo || !s.gh) return;
@@ -3406,12 +3330,22 @@ function app(){ searchViewRedirect(); return {
     this._configKey = key;
     s.config = null;
     s.configName = null;
-    let cfg = null, name = null;
+    this.configErr = this.configAt = '';
+    let cfg = null, err = '';
     try {
-      const parsed = JSON.parse((await s.gh.get('.web-tools.json')).text);
-      if (typeof parsed === 'object' && !Array.isArray(parsed)) { cfg = parsed; name = '.web-tools.json'; }
-    } catch {}
-    if (this._configKey === key) { s.config = cfg; s.configName = name; afterShown('checks', () => this.runChecks(key)); }
+      const file = await this.asJob('Read the repository manifest', 'arrival', () => window.GH.found(s.gh.get('.web-tools.json')));
+      const parsed = file && JSON.parse(file.text);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) cfg = parsed;
+    } catch (e) {
+      err = '.web-tools.json did not read: ' + window.GH.why(e);
+      window.__note?.(e, { where: 'app/index.html', why: 'The pins, projects and pages of ' + s.repo + ' are not shown' });
+    }
+    if (this._configKey !== key) return;
+    if (err) this._configKey = '';   // asked again on the next visit
+    s.config = cfg; s.configName = cfg && '.web-tools.json';
+    this.configErr = err; this.configAt = key;
+    if (cfg) afterShown('checks', () => this.asJob('Repo checks', 'arrival', () => this.runChecks(key)));
+    else this.checkResults = [];
   },
 
   // ── Declared staleness checks (lib/kits/repo-checks.js) ────────────────────────
@@ -3428,21 +3362,17 @@ function app(){ searchViewRedirect(); return {
   // probed (crawlRepoActivity) and judge them at render. Same declarations,
   // same module, one definition of each check.
   checkResults: [],
-  checksRunning: false,
   async runChecks(key){
     const s = Alpine.store('browser');
     this.checkResults = [];
     const checks = s.config?.checks;
     if (!Array.isArray(checks) || !checks.length || !s.gh || !window.RepoChecks) return;
-    this.checksRunning = true;
     try {
       const out = await window.RepoChecks.evaluate(checks, this._checkReader(s.gh, s.ref));
       // The repo may have changed under a slow evaluation; same guard loadConfig
       // uses, or a stale panel lands on the wrong repo.
       if (this._configKey === key) this.checkResults = window.RepoChecks.notable(out);
-    } catch {} finally {
-      if (this._configKey === key) this.checksRunning = false;
-    }
+    } catch (e) { window.__note?.(e, { where: 'app/index.html', why: 'The checks of ' + s.repo + ' did not run' }); }
   },
   // The batched reader a check set runs against: one tree read and one commit
   // read per distinct path, shared across every check in the batch. It moved to
@@ -3456,10 +3386,6 @@ function app(){ searchViewRedirect(); return {
   checkIcon(r){ return r.ok === false ? 'ph-warning-circle' : 'ph-question'; },
 
   hasToken(){ return !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken'; },
-  // A pin row carries its own icon. Config editing lives in the sidebar shield
-  // dialog (repoModal, lib/alpineComponents/repo.js).
-  pinnedIcon(p){ return p.icon; },
-
   // Build the estate-context sidebar from one read of the registry's config
   // cache (state/configs.json), the same source the quick-link row and the
   // estate grid use. Two lists come out of the one cache pass:
@@ -3783,7 +3709,7 @@ function app(){ searchViewRedirect(); return {
       for (const r of this.estateRepos){ const p = byName.get(r.repo); if (p !== undefined) r.priv = p; }
       // Sizes come in the same list, for the satellite rows (repoSizeLabel).
       this.repoSizes = Object.fromEntries(acct.filter(r => Number.isFinite(r.size)).map(r => [r.full_name, r.size]));
-    } catch {}
+    } catch (e) { window.__note?.(e, { where: 'app/index.html', why: 'The sidebar shows neither which repositories are private nor their sizes' }); }
   },
 
   // A Refresh of the configs already running, waited for by an address that needs
@@ -4311,7 +4237,7 @@ function app(){ searchViewRedirect(); return {
   // or a recent row can light while you are reading it.
   get openFilePath(){ return this.view === 'files' ? this.filesFile || '' : ''; },
   get pins(){ return Alpine.store('browser').config?.pins || []; },
-  pinIsFile(p){ return /\.[^./]+$/.test(p.split('/').pop()); },
+  pinIsFile: isFilePath,
   async openPin(p){
     if (this.pinIsFile(p)) return this.openFile(p);
     await this.openFolder(p.replace(/\/+$/, ''));
@@ -4512,12 +4438,65 @@ function app(){ searchViewRedirect(); return {
   // name and path, the two routes out of it (its files, its folder
   // on GitHub), and that README rendered.
   //
-  // The state lives on the SHELL rather than in a nested component, unlike
-  // overview(). A nested x-data would have to reach back through window.__app
-  // for which project is open (the handle is the raw object, so Alpine does not
-  // track reads through it) and would go stale on selection. The pane binds
-  // these properties directly instead, which is what makes picking a row in the
-  // sidebar repaint the pane.
+  // The state lives on the shell rather than in a nested component, which would
+  // reach back through window.__app for which project is open (the raw object, so
+  // Alpine does not track reads through it) and go stale on selection.
+  // The documents drawn here, each { key, loading, html, error }: the README of the
+  // repository and of the project, the document open in Docs, and the map that
+  // stands there before one is.
+  texts: { repo: {}, project: {}, doc: {}, map: {} },
+  // Read the first of `paths` that is there into texts[slot], at the open repo and
+  // ref. An answer for something no longer shown is dropped, and a read that failed
+  // is asked again the next time. `title` is the name the page already shows, which
+  // a document's own first heading need not repeat.
+  async readText(slot, paths, title){
+    const s = Alpine.store('browser'), { repo, ref, gh } = s, key = repo + '@' + ref + ':' + paths[0];
+    if (!repo || !gh || this.texts[slot].key === key) return;
+    this.texts[slot] = { key, loading: true, html: '', error: '' };
+    let html = '', error = '';
+    try {
+      await this.asJob('Read ' + paths[0].split('/').pop(), 'arrival', async () => {
+        for (const path of paths) {
+          const file = await window.GH.found(gh.get(path));
+          if (file) { html = this.dropRepeatedTitle(await renderDoc(file.text, { repo, ref, path }), title); return; }
+        }
+      });
+    } catch (e) {
+      error = paths[0].split('/').pop() + ' did not read: ' + window.GH.why(e);
+      window.__note?.(e, { where: 'app/index.html', why: paths[0] + ' of ' + repo + ' is not shown' });
+    }
+    if (this.texts[slot].key === key) this.texts[slot] = { key: error ? '' : key, loading: false, html, error };
+  },
+  // A click in one of them. A heading of the same document scrolls to it: its slug
+  // is matched here rather than written as an id, which an element of this shell may
+  // have. A file or folder of the repository opens here, and a click with a modifier
+  // is the browser's.
+  followDocLink(e){
+    const a = e.target.closest('a'), href = a?.getAttribute('href') || '';
+    if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (href.startsWith('#')) {
+      let slug = href.slice(1);
+      try { slug = decodeURIComponent(slug); } catch { /* a bare percent sign: as written */ }
+      const at = [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => window.mdDoc?._slugify(h.textContent) === slug.toLowerCase());
+      if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }
+      return;
+    }
+    const path = a.dataset.repoPath;
+    if (!path) return;
+    e.preventDefault();
+    if (isFilePath(path)) this.openFile(path); else this.openFolder(path);
+  },
+  // A README that opens with the project's own name as its title says it
+  // twice, once in the masthead just above, so that first heading goes.
+  dropRepeatedTitle(html, label){
+    const m = /^\s*<h1[^>]*>([\s\S]*?)<\/h1>\s*/i.exec(html || '');
+    const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
+    return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;
+  },
+  loadRepoReadme(){ return this.readText('repo', READMES, (Alpine.store('browser').repo || '').split('/')[1]); },
+  loadProjectReadme(){ if (this.projectPath) return this.readText('project', READMES.map(n => this.projectPath + '/' + n), this.project?.label); },
+  loadProjectDoc(){ if (this.projectPath && this.projectDocSel) return this.readText('doc', [this.projectPath + '/' + this.projectDocSel]); },
+
   projectPath: '',
   projectTab: 'overview',   // 'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)
   powershellOutpostItem: '', // the PowerShell outpost view's selected file (repo path), stamped as &item=
@@ -4527,20 +4506,15 @@ function app(){ searchViewRedirect(); return {
   repoMarks: {},            // repo@ref:path of a mark file -> its read (RepoMark.load's svg: drawable, or null); absent until read
   projectAppRoute: '',      // the App tab's page query, a route into the app (?view=…), stamped as &item=
   projectPageThumbs: {},    // a route card's cached shot by thumb path, as a data URL ('' when the cache has none)
-  projectHtml: '',
-  projectLoading: false,
-  _projectKey: '',
   projectDocs: null,        // grouped listing; null = not loaded (or the tree read failed)
   projectDocsLoading: false,
+  projectDocsErr: '',
+  projectDocsCut: false,    // GitHub sent only part of the repository's list
   projectDocsQ: '',
-  projectDocsIndexHtml: '', // the curated docs/README.md (or DOCS.md), rendered above the mechanical listing
   projectDocsSourced: 0,    // markdown inside source packages, counted rather than listed
   _projectDocsKey: '',
   projectDocsOpen: {},      // folder -> open, where the reader has toggled it; the first level starts open
   projectDocSel: '',        // the document open in Docs' reader, relative to the project
-  projectDocHtml: '',
-  projectDocLoading: false,
-  _projectDocKey: '',
   // The open project as a row: the declared entry where there is one, so its
   // label and landing carry, else a minimal one derived from the path
   // (a deep link can name a workspace the manifest has not caught up with).
@@ -4731,8 +4705,7 @@ function app(){ searchViewRedirect(); return {
   get projectLandingUrl(){
     const t = this.projectLandingTarget;
     if (!t) return '';
-    return '../pages/toss-render.html#gh=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path
-      + (this.projectAppRoute ? '?' + this.projectAppRoute : '');
+    return tossAddress(t, this.projectAppRoute);
   },
   // The workspace's slice of the repo catalog, DERIVED rather than declared: an
   // entry belongs to the open project when its resolved path sits under the
@@ -4767,7 +4740,7 @@ function app(){ searchViewRedirect(); return {
       const land = p.landing ? resolveCatalogPath(p.landing, s.repo, declRef) : null;
       const app = !!land && t.repo === land.repo && t.path === land.path;
       if (app && !q) continue;
-      const url = '../pages/toss-render.html#gh=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path + (q ? '?' + q : '');
+      const url = tossAddress(t, q);
       const blobRef = t.ref || (t.repo === s.repo ? (s.defaultRef || 'main') : 'main');
       out.push({
         key: t.repo + ':' + t.path + (q ? '?' + q : ''),
@@ -4792,97 +4765,50 @@ function app(){ searchViewRedirect(); return {
     if (!want.length || !this.hasToken() || !window.GH) return;
     for (const pg of want) {
       this.projectPageThumbs[pg.thumb] = '';
-      ThumbCache.src(pg.thumb).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; }).catch(() => {});
+      this.asJob('Page screenshots', 'arrival', () => ThumbCache.src(pg.thumb)).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; })
+        .catch(e => window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }));
     }
   },
-  // The Overview's README, on the same terms: it sits at the workspace root, so
-  // its relative links resolve against the project folder. Without this a README
-  // link to a sibling file resolved against the app's own URL and landed on a 404.
-  onReadmeClick(e){
-    this.openRelativeLink(e, this.projectPath);
-  },
-  openRelativeLink(e, base){
-    const a = e.target.closest('a');
-    const href = a?.getAttribute('href');
-    // A link into the same document scrolls the pane to that heading. The slug
-    // is matched here rather than written as an id, since a README's heading
-    // may be called what an element of this shell is.
-    if (href?.startsWith('#')) {
-      const slug = decodeURIComponent(href.slice(1)).toLowerCase();
-      const at = window.mdDoc && [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')]
-        .find(h => window.mdDoc._slugify(h.textContent) === slug);
-      if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }
-      return;
-    }
-    if (!href || /^(https?:|mailto:)/.test(href)) return;
-    e.preventDefault();
-    const path = this.resolveRepoRelative(base, href);
-    if (!path) return;
-    if (this.pinIsFile(path)) this.openFile(path); else this.openFolder(path);
-  },
-  // Resolve a relative href against a base folder into a repo-root path,
-  // folding ./ and ../ and dropping any query or fragment. Pure, so the
-  // resolution rules are testable. Returns '' for a hop that escapes the root.
-  resolveRepoRelative(base, href){
-    const clean = String(href || '').split(/[?#]/)[0];
-    if (!clean) return '';
-    const out = clean.startsWith('/') ? [] : (base ? base.split('/') : []);
-    for (const seg of clean.replace(/^\//, '').split('/')){
-      if (!seg || seg === '.') continue;
-      if (seg === '..'){ if (!out.length) return ''; out.pop(); }
-      else out.push(seg);
-    }
-    return out.join('/');
-  },
-
   // ── Docs: every markdown file in the workspace, off one recursive tree ────
   // The same primitive the stage's Search and the mention picker use, keyed per
   // repo@ref:project so a repaint costs nothing. Derived entirely: no manifest
   // field, nothing to maintain, and a workspace's whole prose layer surfaces
   // the day the feature ships. Failure stays distinct from emptiness (null vs
   // []), so an API miss never reads as "no docs".
-  async loadProjectDocs(force){
+  async loadProjectDocs(){
     const s = Alpine.store('browser');
     if (!this.projectPath || !s.repo || !s.gh) return;
     const key = s.repo + '@' + s.ref + ':' + this.projectPath;
-    if (key === this._projectDocsKey && !force) return;
+    if (key === this._projectDocsKey) return;
     this._projectDocsKey = key;
-    this.projectDocsLoading = true; this.projectDocs = null; this.projectDocsIndexHtml = '';
+    this.projectDocsLoading = true; this.projectDocs = null; this.texts.map = {};
     const prefix = this.projectPath + '/';
-    let rels = null, sourced = 0;
+    let all = null, cut = false, err = '';
     try {
-      const t = await s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1');
-      const all = (t.tree || [])
+      const t = await this.asJob('Project: list its documents', 'arrival', () => s.gh.req('git/trees/' + encodeURIComponent(s.ref || 'HEAD') + '?recursive=1'));
+      cut = !!t.truncated;
+      all = (t.tree || [])
         .filter(n => n.type === 'blob' && n.path.startsWith(prefix) && /\.(md|markdown)$/i.test(n.path))
         .map(n => n.path.slice(prefix.length));
-      // Source packages are pulled material with a provenance README each, not
-      // the workspace's documentation: budget-drs holds 1,605 of them against
-      // 300 documents, so listed together the packages are all a reader sees.
-      // Counted and named below the filter rather than listed.
-      rels = all.filter(r => !this.isSourcePackageDoc(r));
-      sourced = all.length - rels.length;
-    } catch { /* rels stays null: the pane says the listing failed */ }
-    // A late reply for a project the reader has since left must not paint over
-    // the current one (loadProjectReadme's rule).
-    if (key !== this._projectDocsKey) return;
-    this.projectDocs = rels ? this.groupProjectDocs(rels) : null;
-    this.projectDocsSourced = sourced;
-    this.projectDocsLoading = false;
-    // The curated layer: a workspace keeping a documentation map gets it
-    // rendered above the mechanical listing. The map is docs/README.md, the
-    // four-slot rule's own answer (CONSTELLATION.md, "Where a document goes"); DOCS.md is the
-    // older name and still honoured. Curation on top, mechanism underneath,
-    // nothing owed when no index exists.
-    const lead = rels && (rels.includes('docs/README.md') ? 'docs/README.md'
-                        : rels.includes('DOCS.md') ? 'DOCS.md' : null);
-    if (lead){
-      try {
-        const res = await s.gh.get(this.projectPath + '/' + lead);
-        if (key !== this._projectDocsKey) return;
-        await loadMarked();
-        this.projectDocsIndexHtml = mdHtml(res.text);
-      } catch {}
+    } catch (e) {
+      err = window.GH.why(e);
+      window.__note?.(e, { where: 'app/index.html', why: 'The documents of ' + this.projectPath + ' are not listed' });
     }
+    // An answer for a project the reader has since left is dropped.
+    if (key !== this._projectDocsKey) return;
+    if (err) this._projectDocsKey = '';   // asked again on the next visit
+    // Source packages are pulled material with a README each, not the workspace's
+    // documentation (budget-drs: 1,605 of them against 300 documents), so they are
+    // counted under the list and not in it.
+    const rels = all?.filter(r => !this.isSourcePackageDoc(r));
+    this.projectDocs = rels ? this.groupProjectDocs(rels) : null;
+    this.projectDocsSourced = rels ? all.length - rels.length : 0;
+    this.projectDocsErr = err; this.projectDocsCut = cut;
+    this.projectDocsLoading = false;
+    // The map a workspace keeps of its own documents stands beside the list:
+    // docs/README.md, or DOCS.md, its older name.
+    const map = ['docs/README.md', 'DOCS.md'].find(n => rels?.includes(n));
+    if (map) await this.readText('map', [prefix + map]);
   },
   // A markdown file inside a source package: a dated pull under data/source/
   // or a supplied document set under source-docs/. Pure, so the rule is
@@ -4959,59 +4885,6 @@ function app(){ searchViewRedirect(); return {
     this.loadProjectDoc();
   },
   closeProjectDoc(){ this.projectDocSel = ''; this.syncUrl(); },
-  async loadProjectDoc(){
-    const s = Alpine.store('browser'), rel = this.projectDocSel;
-    if (!rel || !this.projectPath || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + this.projectPath + '/' + rel;
-    if (key === this._projectDocKey) return;
-    this._projectDocKey = key;
-    this.projectDocLoading = true; this.projectDocHtml = '';
-    try {
-      const j = await s.gh.get(this.projectPath + '/' + rel);
-      if (key !== this._projectDocKey) return;
-      try { await loadMarked(); this.projectDocHtml = mdHtml(j.text); }
-      catch { this.projectDocHtml = '<pre>' + j.text.replace(/</g, '&lt;') + '</pre>'; }
-    } catch {
-      if (key === this._projectDocKey) this.projectDocHtml = '<p>Could not read this document on this ref.</p>';
-    }
-    if (key === this._projectDocKey) this.projectDocLoading = false;
-  },
-  // A relative link in a document resolves against that document's folder.
-  onProjectDocClick(e){
-    const rel = this.projectDocSel, j = rel.lastIndexOf('/');
-    this.openRelativeLink(e, this.projectPath + (j < 0 ? '' : '/' + rel.slice(0, j)));
-  },
-  // The workspace README, at the browsed ref. Same fallback ladder as the repo
-  // overview, since a workspace names its readme with the same freedom a repo
-  // does. Keyed so a repaint of the same project@ref does not refetch.
-  async loadProjectReadme(force){
-    const s = Alpine.store('browser');
-    if (!this.projectPath || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + this.projectPath;
-    if (key === this._projectKey && !force) return;
-    this._projectKey = key;
-    this.projectLoading = true; this.projectHtml = '';
-    let res = null;
-    for (const n of ['README.md', 'readme.md', 'README.markdown', 'Readme.md']){
-      try { res = await s.gh.get(this.projectPath + '/' + n); break; } catch {}
-    }
-    // A late reply for a project the reader has since left must not paint over
-    // the current one.
-    if (key !== this._projectKey) return;
-    if (res){
-      try { await loadMarked(); this.projectHtml = this.dropRepeatedTitle(mdHtml(res.text), this.project?.label); }
-      catch { this.projectHtml = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
-    }
-    this.projectLoading = false;
-  },
-  // A README that opens with the project's own name as its title says it
-  // twice, once in the masthead just above, so that first heading goes.
-  dropRepeatedTitle(html, label){
-    const m = /^\s*<h1[^>]*>([\s\S]*?)<\/h1>\s*/i.exec(html || '');
-    const text = t => String(t || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
-    return m && label && text(m[1]) === text(label) ? html.slice(m[0].length) : html;
-  },
-  openProjectFiles(){ if (this.project) this.goProjectTab('files'); },
   // The project's folder on GitHub (lib/kits/github-links.js does the encoding, so
   // a branch with slashes in its name survives). The ref follows what a tap on
   // the row itself would browse: the browsed ref for the open repo, the
@@ -5068,10 +4941,7 @@ function app(){ searchViewRedirect(); return {
     if (!path) return '';
     const s = Alpine.store('browser');
     const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-    const t = resolveCatalogPath(path, s.repo, declRef);
-    const refSuffix = t.ref ? '@' + t.ref : '';
-    const query = this.landingAppRoute ? (this.landingAppRoute.startsWith('?') ? this.landingAppRoute : '?' + this.landingAppRoute) : '';
-    return '../pages/toss-render.html#gh=' + t.repo + refSuffix + ':' + t.path + query;
+    return tossAddress(resolveCatalogPath(path, s.repo, declRef), this.landingAppRoute);
   },
   get repoPagesCount(){
     const s = Alpine.store('browser');
@@ -5102,9 +4972,6 @@ function app(){ searchViewRedirect(); return {
   openRepoApp(route){
     this.landingAppRoute = String(route || '').replace(/^\?/, '');
     this.goLandingTab('app');
-  },
-  onRepoReadmeClick(e){
-    this.openRelativeLink(e, '');
   },
   // A satellite row is a head row too, since its label is a repo name, which
   // is all `head` means; `child` indents it under its parent's row.
@@ -10370,107 +10237,74 @@ function app(){ searchViewRedirect(); return {
   }
 }}
 
-// ── Gallery: the standard pages index. web-tools is fed from its generated
-// pages.json (grouped, with committed thumbnails and the shot/live/source
-// toggle); any other repo declaring a `pages` catalog in .web-tools.json is fed
-// from that catalog (one synthesized group, tiles rendered live through
-// toss-render's #gh= address mode, since a private repo has no committed
-// thumbnails). One component serves both; landingKind() gates which repos
-// reach it. ──────────────────────────────────────────────────────────────────
-function gallery(){
-  // The app sits beside pages/, not inside it, so pages.json's page-relative
-  // hrefs and thumbs rebase with a '../pages/' prefix; absolute code URLs pass
-  // through.
+// ── Gallery: a repository's pages as cards ──────────────────────────────────
+// web-tools' own from its catalog, pages/pages.csv, and any other repository's
+// from the `pages` its .web-tools.json declares, drawn live through toss-render.
+// Both show the screenshot kept in the registry, where a token can read it. The
+// Pages view frames it with folder chips and a filter; a repository's Pages tab
+// (`framed: false`) lists the cards alone.
+function gallery({ framed = true } = {}){
+  // The app sits beside pages/, so the catalog's addresses are taken from there.
   const REBASE = '../pages/';
   const DEFAULT_REPO = 'mehrlander/web-tools';
-  // A page's live-render address in another repo: toss-render's #gh= mode at the
-  // repo@ref, the same private-safe, token-authed path a custom landing uses.
-  const tossUrl = (repo, refSuffix, path) => '../pages/toss-render.html#gh=' + repo + refSuffix + ':' + path;
   return {
     loaded: false,
-    isDefault: true,
-    filter: 'main',
+    err: '',
+    _loadKey: null,
+    filter: framed ? 'main' : 'all',
     q: '',
     groups: [],
 
+    // What the catalog is made from: the hub's is one file, and another
+    // repository's is its declared pages, once its manifest has been read.
+    subject(){
+      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO;
+      return repo === DEFAULT_REPO ? repo : JSON.stringify([repo, s.ref, window.__app.configAt === repo + '@' + s.ref && (s.config?.pages || [])]);
+    },
     async init(){
+      this.$watch(() => this.subject(), () => this.load());
       await this.load();
+      if (!framed) return;
       const p = new URLSearchParams(location.search);
       const f = p.get('filter');
       if (f && (f === 'all' || this.groups.some(g => g.top === f))) this.filter = f;
       this.q = p.get('q') || '';
       this.$watch('filter', () => this.syncUrl());
       this.$watch('q', () => this.syncUrl());
-      // The gallery serves whichever repo is open, so reload its catalog when the
-      // repo/ref changes (the component mounts once and persists behind x-show).
-      // The `pages` catalog is loaded by the shell's own loadConfig on a separate
-      // async watcher, so key on the config too: a repo change nulls config then
-      // sets it a tick later, and the gallery must reload once the catalog lands,
-      // not on the intermediate null. (web-tools ignores config, reading
-      // pages.json, so its redundant settle is harmless.)
-      this.$watch(() => {
-        const s = Alpine.store('browser');
-        const pages = Array.isArray(s.config?.pages) ? 'p' + s.config.pages.length : (s.config ? 'c' : 'n');
-        return s.repo + '@' + s.ref + '#' + pages;
-      }, () => this.load());
     },
+    drawCards(el){ el.append(document.getElementById('gallery-cards').content.cloneNode(true)); Alpine.initTree(el); },
 
     async load(){
-      const s = Alpine.store('browser');
-      const repo = s.repo || DEFAULT_REPO;
-      const isDefault = repo === (window.__app?.DEFAULT_REPO || DEFAULT_REPO);
-      this.isDefault = isDefault;
-      // The watcher above settles once on every mount (config goes null then
-      // set a tick later), and its comment called that redundant settle
-      // harmless. It was not: on web-tools it re-fetched pages.json, 23 KB,
-      // on every boot. Found by the fab's Traffic tab, which listed the file
-      // twice. Keyed on what the catalog actually depends on, and set before
-      // the await so a settle arriving mid-load is folded in too; cleared on
-      // failure so a retry is still possible.
-      // The key states what the catalog actually depends on, which is not the
-      // same on both branches: web-tools reads one fixed pages.json and depends
-      // on nothing else, so folding the ref into its key was what let the
-      // duplicate through (init runs with the ref still empty, the watcher runs
-      // with it settled to main, two different keys for one identical fetch).
-      const key = isDefault ? 'web-tools' : repo + '@' + (s.ref || '') + '#' + (s.config?.pages?.length ?? 'n');
+      const s = Alpine.store('browser'), repo = s.repo || DEFAULT_REPO, key = this.subject();
       if (this._loadKey === key) return;
       this._loadKey = key;
-      // Only repos with the gallery landing reach here (landingKind gates it):
-      // web-tools, or a repo declaring a non-empty `pages` catalog. Bail
-      // otherwise so a mid-switch to a non-gallery repo leaves the stale catalog
-      // rather than clearing it.
-      if (!isDefault && !Array.isArray(s.config?.pages)) return;
-      this.loaded = false;
-      if (isDefault){
-        // web-tools: the generated page catalog. Live preview is the deployed
-        // page at ?use=main; a row's thumb names its shot in the registry's
-        // thumbs/ (node/build/shot-store.mjs), read under a token by loadThumbs,
-        // since a page can show private data. With no token a card keeps its
-        // no-screenshot face. Flat since
-        // 2026-08-16, so the grouping the gallery renders is rebuilt here from
-        // each row's own `top` and `group` rather than arriving as nesting.
+      this.loaded = false; this.err = '';
+      if (repo === DEFAULT_REPO){
+        let rows;
         try {
-          const rows = window.Csv.rows(await (await fetch('../pages/pages.csv')).text());
-          const byGroup = new Map();
-          for (const p of rows){
-            const g = byGroup.get(p.group) ?? { label: p.group, top: p.top, items: [] };
-            byGroup.set(p.group, g);
-            g.items.push({
-              ...p,
-              href: REBASE + p.href,
-              thumb: '', shot: p.thumb,
-              live: REBASE + p.href + '?use=main',
-              repo, path: null,
-              view: 'shot', home: 'shot', source: '', shotMissing: true, shotWhy: 'loading',
-            });
-          }
-          this.groups = [...byGroup.values()];
-          this.loadThumbs(this.groups.flatMap(g => g.items));
-        } catch(e){
-          this._loadKey = null;
-          notify('Could not load the pages catalog: ' + (e?.message || e));
+          rows = await window.__app.asJob('Pages: the catalog', 'arrival', async () => {
+            const r = await fetch('../pages/pages.csv');
+            if (!r.ok) throw new Error('pages.csv answered ' + r.status);
+            return window.Csv.rows(await r.text());
+          });
+        } catch (e) {
+          window.__note?.(e, { where: 'app/index.html', why: 'The Pages view lists nothing' });
+          if (this._loadKey === key) { this._loadKey = null; this.err = 'The page catalog did not read: ' + (e?.message || e); }
+          return;
         }
+        if (this._loadKey !== key) return;   // another repository is open now
+        const byGroup = new Map();
+        for (const p of rows){
+          const g = byGroup.get(p.group) ?? { label: p.group, top: p.top, items: [] };
+          byGroup.set(p.group, g);
+          g.items.push({ ...p, href: REBASE + p.href, thumb: '', shot: p.thumb, live: REBASE + p.href + '?use=main',
+            repo, path: null, view: 'shot', home: 'shot', source: '', shotMissing: true, shotWhy: 'loading' });
+        }
+        this.groups = [...byGroup.values()];
+        this.loadThumbs(this.groups.flatMap(g => g.items));
       } else {
+        this.err = window.__app.configErr;
+        if (this.err || window.__app.configAt !== repo + '@' + s.ref) { this.groups = []; return; }   // not read, or still being read
         // Any other repo: one synthesized group from its declared `pages`. Each
         // tile gets its cached screenshot from the private thumb cache when one
         // exists (repo-pages-shots.mjs writes them there), defaulting to the shot
@@ -10491,7 +10325,7 @@ function gallery(){
         // statement; sorting undeclared entries alphabetically would scramble
         // every existing catalog to implement a field almost none of them set.
         const declRef = s.ref && s.ref !== s.defaultRef ? s.ref : '';
-        const declared = (s.config.pages || []).filter(p => p && p.path)
+        const declared = (Array.isArray(s.config?.pages) ? s.config.pages : []).filter(p => p && p.path)
           .map((p, idx) => ({ p, idx }))
           .sort((a, b) => (
             (Number.isFinite(a.p.order) ? a.p.order : 0) -
@@ -10511,8 +10345,7 @@ function gallery(){
         const items = declared.map(p => {
           const t = resolveCatalogPath(p.path, repo, declRef);
           const q = typeof p.query === 'string' ? p.query.replace(/^\?/, '') : '';
-          const refSuffix = t.ref ? '@' + t.ref : '';
-          const url = tossUrl(t.repo, refSuffix, t.path + (q ? '?' + q : ''));
+          const url = tossAddress(t, q);
           const blobRef = t.ref || (t.repo === repo ? (s.defaultRef || 'main') : 'main');
           const app = landings.has(t.repo + ':' + t.path);
           return {
@@ -10544,14 +10377,14 @@ function gallery(){
       if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }
       // Read once this gallery is on screen (ThumbCache.whenShown), and through
       // the shared cache: one tree read, then only the images not yet stored.
-      ThumbCache.whenShown(this.$el, () => Promise.all(items.map(async it => {
+      ThumbCache.whenShown(this.$el, () => shell.asJob('Page screenshots', 'arrival', () => Promise.all(items.map(async it => {
         try {
           const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
           if (!url) { it.shotWhy = 'none'; return; }
           it.thumb = url; it.home = 'shot'; it.shotMissing = false;
           if (!it.picked) it.view = 'shot';
-        } catch { it.shotWhy = 'failed'; /* unreadable: keep the live default */ }
-      })));
+        } catch (e) { it.shotWhy = 'failed'; window.__note?.(e, { where: 'app/index.html', why: 'A page card has no screenshot' }); }
+      }))));
     },
 
     syncUrl(){
@@ -10608,32 +10441,32 @@ function gallery(){
     },
     async show(p, v){
       p.view = v; p.picked = true;
-      if (v === 'html' && !p.source){
-        p.source = 'Loading…';
-        try {
-          // A catalog page carries its own target repo/path, so read it through
-          // gh (token-authed, private-safe): reuse the open repo's gh when it is
-          // the target, else a fresh instance for a cross-repo page. web-tools'
-          // pages fetch by deployed URL.
+      if (v !== 'html' || p.sourceRead) return;
+      p.source = 'Loading…';
+      try {
+        p.source = await window.__app.asJob('Page source', 'tap', async () => {
+          // A declared page through the client, with the token; the hub's own from
+          // this site.
           if (p.path) {
             const s = Alpine.store('browser');
             const g = (p.repo === s.repo && (!p.ref || p.ref === s.ref))
               ? s.gh : new window.GH({ token: window.TOKEN, repo: p.repo, ...(p.ref ? { ref: p.ref } : {}) });
-            p.source = (await g.get(p.path)).text;
-          } else p.source = await (await fetch(p.href)).text();
-        }
-        catch(e){ p.source = '// failed to load source: ' + e; }
-      }
+            return (await g.get(p.path)).text;
+          }
+          const r = await fetch(p.href);
+          if (!r.ok) throw new Error('the page answered ' + r.status);
+          return r.text();
+        });
+        p.sourceRead = true;
+      } catch (e) { p.source = '// The source did not read: ' + (e?.message || e); }   // asked again at the next tap
     },
-    // The bridge: open a card's source in the file browser. Its repo path is the
-    // github blob URL after /blob/<ref>/; that always names the real file, even
-    // for the out-of-tree kit demos under lib/. Target the card's own repo, so a
-    // catalog card opens its file in its repo rather than the default.
+    // Open a card's source in Files. The hub's cards name their file by its
+    // address on GitHub alone, which is right for a demo kept outside pages/.
     async inspect(p){
-      const m = p.code.match(/\/blob\/[^/]+\/(.+)$/);
-      if (!m || !window.__app) return;
+      const path = p.path || p.code?.split('/blob/main/')[1];
+      if (!path) return;
       await window.__app.ensureBrowser(p.repo);
-      await window.__app.openFile(m[1]);
+      await window.__app.openFile(path);
     },
   };
 }
@@ -10882,54 +10715,6 @@ function findPill(){
   };
 }
 
-// ── Overview: the default landing for a repo with no gallery — stats + README
-// + a jump to the atlas. Reads the repo from the shared store; loads the README
-// through gh at the current ref. ─────────────────────────────────────────────
-function overview(){ return {
-  loading: false,
-  html: '',
-
-  init(){
-    this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => this.load());
-    this.load();
-  },
-
-  get repo(){ return Alpine.store('browser').repo; },
-  get repoObj(){ return Alpine.store('browser').repoObj; },
-  get desc(){ return this.repoObj?.description || ''; },
-  get stars(){ return this.repoObj?.stargazers_count ?? 0; },
-  get forks(){ return this.repoObj?.forks_count ?? 0; },
-  get visibility(){ return this.repoObj?.private ? 'private' : 'public'; },
-  get defaultRef(){ return this.repoObj?.default_branch || Alpine.store('browser').defaultRef || ''; },
-  get pushed(){
-    const g = Alpine.store('browser').gh, p = this.repoObj?.pushed_at;
-    return (g && p && g.ago) ? g.ago(p) : '';
-  },
-  goAtlas(){ window.__app?.goAtlas(); },
-
-  async load(){
-    // Every repo, the hub included. This used to skip the hub, because the hub
-    // was the one repo whose landing was its page gallery rather than its
-    // README, so fetching one would have been work nothing rendered. The
-    // landing is the README everywhere now, and the gallery is its own view, so
-    // the carve-out has nothing left to protect.
-    if (!this.repo) return;
-    const gh = Alpine.store('browser').gh;
-    if (!gh) return;
-    this.loading = true; this.html = '';
-    let res = null;
-    for (const p of ['README.md', 'readme.md', 'README.markdown', 'Readme.md']){
-      try { res = await gh.get(p); break; } catch {}
-    }
-    if (res){
-      // The masthead just above names the repo, so a first heading that only
-      // repeats it goes, as it does on a project's Overview.
-      try { await loadMarked(); this.html = window.__app.dropRepeatedTitle(mdHtml(res.text), this.repo.split('/')[1]); }
-      catch { this.html = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
-    }
-    this.loading = false;
-  }
-}}
 </script>
 </body>
 </html>

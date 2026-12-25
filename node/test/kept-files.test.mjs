@@ -323,8 +323,8 @@ test('a page reloaded before the browser lists its databases leaves the rest to 
 
 test('where the browser does not list its databases, signing out deletes each one lib/ and the app name', async () => {
   const kits = readdirSync(path.join(repoRoot, 'lib'), { recursive: true }).filter((f) => /\.js$/.test(f)).map(read).filter((t) => t.includes('shaStore'));
-  const named = [...new Set(kits.flatMap((t) => [...t.matchAll(/(?:shaStore\?\.\(|(?:DB|STORE) = |cache: )'((?:web-tools|wt)-[a-z-]+)'/g)].map((m) => m[1])))].filter((n) => n !== DB);
-  named.push(/const DB = '(web-tools-[\w-]+)', STORE = 'png'/.exec(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'))[1]);
+  kits.push(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'));
+  const named = [...new Set(kits.flatMap((t) => [...t.matchAll(/(?:shaStore(?:\?\.)?\(|(?:DB|STORE) = |cache: )'((?:web-tools|wt)-[\w-]+)'/g)].map((m) => m[1])))].filter((n) => n !== DB);
   assert.ok(named.length >= 10, 'found: ' + named);
   setIdb({ open: (...a) => realIdb.open(...a), deleteDatabase: (n) => realIdb.deleteDatabase(n) });
   const win = await page(), each = stores(win, named);

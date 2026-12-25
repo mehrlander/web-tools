@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
+import { makeWindow } from './bootstrap.mjs';
 
 // The estate component's source, for the pill-row join below. Read as text for
 // the same reason the shell is: the markup is a template string inside it, so
@@ -162,4 +163,10 @@ test('the badge of open calls is not zero when they did not read', async () => {
   assert.deepEqual(await badge(async () => Object.assign([...open], { unread: [{ id: 'c' }] })), ['1+', 'Not every user call could be read']);
   assert.deepEqual(await badge(async () => { throw new Error('403'); }), ['?', 'Not every user call could be read']);
   assert.deepEqual(await badge(async () => []), [0, '']);
+});
+
+test('a component in <main> is mounted on the first visit to its view, not at the start', () => {
+  const doc = new (makeWindow().window.DOMParser)().parseFromString(page, 'text/html');
+  assert.deepEqual([...doc.querySelectorAll('main [x-data]')].map((el) => el.getAttribute('x-data')), [],
+    'put it in <template x-if="...Seen">: it runs and draws on every start otherwise');
 });
