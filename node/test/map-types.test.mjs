@@ -2,7 +2,7 @@
 // its numbers count, and what a near miss opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, tick, mount, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, mount, until, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=types' });
@@ -72,6 +72,20 @@ test('a near miss leads to the zone or kind it names', () => {
 test('the grid draws a control for every type', async () => {
   await tick();
   assert.equal(el.querySelectorAll('[data-at="document-grid"] [data-doc-type]').length, 4);
+});
+
+test('each repository wears its own mark in the grid, its glyph until the mark is read', async () => {
+  let send;
+  const read = new Promise(r => { send = r; });
+  window.RepoMark = { of: repo => read.then(() => repo.endsWith('/c') && { mark: 'drawn ' + repo }), spec: (_, repo) => ({ mark: 'glyph ' + repo }), html: s => `<b>${s.mark}</b>` };
+  const was = types.placed;
+  types.placed = { ...was, repos: ['c', 'd'] };
+  const marks = () => [...el.querySelectorAll('[data-at="document-grid"] b')].slice(0, 2).map(b => b.textContent);
+  await until(() => marks().join() === 'glyph mehrlander/c,glyph mehrlander/d', 'the glyphs');
+  send();
+  await until(() => marks().join() === 'drawn mehrlander/c,glyph mehrlander/d', 'the mark of the one that has one');
+  delete window.RepoMark;
+  types.placed = was;
 });
 
 test('a file opens at its place among the files listed, each by its repository', () => {

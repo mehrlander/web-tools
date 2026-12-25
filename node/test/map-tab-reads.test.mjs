@@ -14,6 +14,7 @@ const { window, gh, shown, open, Alpine } = await mapPage({ answers: {
 const { document } = window;
 const configs = repos => ({ [REGISTRY + ':state/configs.json']: { repos: Object.fromEntries(Object.entries(repos).map(([r, config]) => [ME + '/' + r, { config: { estate: true, ...config } }])) } });
 const plain = x => JSON.parse(JSON.stringify(x));
+const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
 const words = el => el?.textContent.replace(/\s+/g, ' ').trim();
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -50,6 +51,16 @@ test('Tests keeps its list and says in About that the comparisons were not read'
   await until(() => m.part.testsReg && m.part.testExplainErr, 'the list and the failure');
   assert.equal(m.part.testsErr, '');
   assert.match(m.frame.about.notes.join(), /Comparison explanations load failed/);
+  m.done();
+});
+
+test('a check\'s count opens what the check compares, how each side is had, and what a pass leaves open', async () => {
+  const COMPARED = 'script,kind,term,requirement,a,a_mode,b,b_mode,failure,limit\nnode/test/csv-one-owner.test.mjs,parity,same,Both lists agree,the list,run,the folder,read,one is longer,that either is right\n';
+  const m = await open('tests', { host: '', files: { ...TESTS, [HUB + ':data/checks-reading/explanations.csv']: COMPARED } });
+  (await until(() => m.part.testsReg && m.part.testExplain && m.el.querySelector('[data-test-count]'), 'the count')).click();
+  const panel = await until(() => m.el.querySelector('[data-test-tip-panel] [data-test-comparisons]'), 'the comparisons');
+  await until(() => words(panel).includes('Both lists agree'), 'the row');
+  assert.match(readerSees(panel).replace(/\s+/g, ' '), /parity same .*Both lists agree the list \(run\) against the folder \(read\) fails when one is longer does not establish that either is right/);
   m.done();
 });
 
@@ -179,6 +190,16 @@ test('a diagram whose picture is on its way says so by its dots, and one with no
   m.done();
 });
 
+test('Diagrams stand under the place each is drawn in, the Map\'s tabs first and in their order', async () => {
+  const views = ['?view=sessions', 'pages/inspection.html#src=x', '?view=map&tab=policy', '?view=map&tab=tests', '?view=map&tab=connections'];
+  const m = await open('diagrams', { host: '', files: { [HUB + ':docs/figures.csv']: 'id,file,function,view,gloss,source,layout,interactive,drawn,name,phone\n' + views.map((v, i) => `d${i},f,g,${v},,,tree,yes,yes,Drawing ${i},no\n`).join('') } });
+  await until(() => m.el.querySelectorAll('[data-diagram-group]').length === 5, 'the places');
+  assert.deepEqual([...m.el.querySelectorAll('[data-diagram-group] h3 span:first-child')].map(words), ['Map › Connections', 'Map › Harness', 'Context', 'Sessions', 'Pages']);
+  m.part.diagramQ = 'drawing 2';
+  await until(() => /1\s+of 5\s+diagram$/m.test(m.sees()), 'how many a search leaves');
+  m.done();
+});
+
 test('a link to a diagram opens its card on a tab already drawn, and leaving its address closes it', async () => {
   const m = await open('diagrams', { host: '', files: committed('docs/figures.csv') });
   await until(() => m.part.figuresReg, 'the diagrams');
@@ -242,6 +263,23 @@ test('Zoning places a file by its folder, its desk by kind or by path, and count
   await until(() => /Bo Birch/.test(m.sees()) && !/Ada Ash/.test(m.sees()), 'its desks alone');
   m.done();
 });
+test('Zoning warns of a file marked write-once in a folder that is edited in place', async () => {
+  const kept = JSON.parse(ZONING[DIR + 'group-files.json'] && JSON.stringify(ZONING[DIR + 'group-files.json']));
+  kept.repos.one.skills = [['c.md', 'write-once']];
+  const m = await open('zoning', { token: true, files: { ...ZONING, [DIR + 'group-files.json']: kept } });
+  const warned = () => [...m.el.querySelectorAll('[role="img"].ph-warning')].filter(i => i.style.display !== 'none').map(i => i.getAttribute('aria-label'));
+  await until(() => m.part.zoneView.length && m.el.querySelector('[data-zone-pick]'), 'the zones');
+  const seen = {};
+  for (const zone of ['garden', 'stream']) {
+    const pick = () => m.el.querySelector(`[data-zone-pick="${zone}"]`);
+    if (pick().getAttribute('aria-pressed') !== 'true') pick().click();
+    await until(() => pick().getAttribute('aria-pressed') === 'true', 'the zone pressed');
+    await tick(2);
+    seen[zone] = warned();
+  }
+  assert.deepEqual(seen, { garden: ['Marked write-once in a folder zoned garden'], stream: [] });
+  m.done();
+});
 test('Zoning names the file it could not read, and draws no count without it', async () => {
   for (const f of ['catalog-view.json', 'group-files.json', 'zoning.csv', 'first-desks.csv']) {
     const m = await open('zoning', { token: true, files: { ...ZONING, [DIR + f]: 502 } });
@@ -257,9 +295,10 @@ test('Zoning names the file it could not read, and draws no count without it', a
 // ── Relations ──────────────────────────────────────────────────────────────
 test('Relations names each registry on both sides and each join in words, and a tap says it under the matrix', async () => {
   const m = await open('relations', { host: '', files: {
-    [HUB + ':docs/registries.csv']: 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\n',
+    [HUB + ':docs/registries.csv']: 'id,title,path,key\npages,Pages,p.csv,path\nkinds,Kinds,k.csv,kind\nroles,Roles,r.csv,role\nloose,Loose,l.csv,id\n',
     [HUB + ':docs/properties.csv']: 'registry,property,references,gloss\npages,kind,kinds,\npages,role,roles,\nkinds,under,kinds,\nroles,title,,\n' } });
   const box = await until(() => m.el.querySelector('[data-diagram="map-relations-matrix"]'), 'the matrix');
+  await until(() => /^3\s+of 4\s+registries/m.test(m.sees()), 'how many of them join another');
   const label = b => [words(b), b.dataset.titleTip];
   assert.deepEqual([...box.querySelectorAll('[data-rel^="r:"]')].map(label), [['Kinds', 'k.csv'], ['Roles', 'r.csv'], ['Pages2', 'p.csv'], ['Kinds', 'k.csv']], 'the columns, then the rows with how many each names');
   assert.deepEqual([...box.querySelectorAll('[data-rel^="e:"]')].map(b => b.getAttribute('aria-label')), ['Pages, kind → Kinds', 'Pages, role → Roles', 'Kinds, under → itself']);
@@ -341,7 +380,7 @@ test('a registry\'s column says what it holds, in its panel and in About', async
 });
 
 test('Patterns names a private table it could not read, one that is missing included', async () => {
-  const HOME = ME + '/home', UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
+  const HOME = ME + '/home';
   const m = await open('patterns', { host: '', token: true, files: { ...committed(...UI), [HOME + ':data/ui-units/units.csv']: 502, [HOME + ':data/ui-units/coded.csv']: 404, [HOME + ':data/ui-units/instances.csv']: 404,
     [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 404, [REGISTRY + ':thumbs/' + HOME + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-shots.json']: {} } });
   await until(() => m.part.patReg && /thumbs/.test(m.part.patNote), 'the coding and its shots');
@@ -353,7 +392,6 @@ test('Patterns names a private table it could not read, one that is missing incl
 test('Forms draws a form for each answer and each object from the files it reads', async () => {
   window.marked ??= (await import('marked')).marked;
   window.DOMPurify ??= (await import('dompurify')).default(window);
-  const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
   const files = committed(...UI, 'docs/forms/README.md', 'docs/subjects.csv'), units = HUB + ':' + UI[2];
   files[units] = files[units].split('\n').slice(0, 9).join('\n') + '\n';
   const m = await open('forms', { host: '', files });
@@ -366,7 +404,6 @@ test('Forms draws a form for each answer and each object from the files it reads
 });
 
 test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async () => {
-  const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
   const m = await open('patterns', { host: '', files: { ...committed(...UI), [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-marks.json']: {} } });
   await until(() => m.part.patReg && m.el.querySelector('[data-pat-page]'), 'the squares');
   const rows = m.part.patLedger, list = rows.find(r => r.code === 'list'), figure = rows.find(r => r.code === 'figure');
@@ -393,6 +430,60 @@ test('Outposts opened without a token reads the account\'s skills and each last 
   m.done();
 });
 
+// ── Icons ──────────────────────────────────────────────────────────────────
+const FAMILIES = 'family,group,label,source,icon_column,name_column,doc\nrepositories,drawn,Repositories,docs/favicons/repos/,,,\nmap,drawn,Map,docs/favicons/map/,,,\nagents,drawn,Agents,docs/agents.csv,icon,id,\n'
+  + 'repository-glyphs,phosphor,Repository glyphs,.web-tools.json,,,\nsubjects,phosphor,Subjects,docs/subjects.csv,icon,label,\ntools,phosphor,Tools,docs/tools.csv,icon,path,\n';
+const DRAWN = '<svg xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M0 0h1v1z"/></svg>';
+const ICONS = { ...Object.fromEntries(['repos/home', 'map/browser', 'map/outpost-phone', 'map/spare', 'apps/critic'].map(p => [HUB + ':docs/favicons/' + p + '.svg', DRAWN])), [HUB + ':lib/favicon.svg']: DRAWN,
+  [HUB + ':docs/icon-families.csv']: FAMILIES, [HUB + ':docs/agents.csv']: 'id,icon\nportable:critic,docs/favicons/apps/critic.svg\n',
+  [HUB + ':docs/subjects.csv']: 'icon,label\nph-house,Homes\nph-leaf,Leaves\n', [HUB + ':docs/tools.csv']: 'icon,path\nph-leaf,pages/press.html\nph-gear,tools/gear.py\n',
+  [HUB + ':pages/pages.csv']: 'href,title,note\npress.html,Flower press,Presses\n', [HUB + ':docs/outposts.csv']: 'id,title,record\nphone,Phone,\n', [HUB + ':docs/CONVERSATION.md']: '# Conversation\n' };
+test('Icons names each mark as the app does, pairs a repository\'s mark with its glyph, and counts a shared one once', async () => {
+  const m = await open('icons', { host: '', token: true, files: { ...ICONS, ...configs({ home: { icon: 'ph-house' }, bare: { icon: 'ph-cube' } }) } });
+  const family = f => m.el.querySelector(`[data-at="icons-${f}"]`);
+  const names = f => [...family(f)?.querySelectorAll('[data-part="item"]') || []].filter(b => b.style.display !== 'none').map(b => words(b.querySelector('[data-part="title"]')));
+  await until(() => names('tools').length === 2 && names('repositories').length === 2 && names('map').length === 3 && family('repositories').querySelector('[aria-label="home glyph"] .ph-house'), 'the families');
+  assert.deepEqual(['repositories', 'map', 'agents', 'subjects', 'tools'].map(names), [['web-tools', 'home'], ['Browser', 'Phone outpost', 'Spare'], ['critic'], ['Homes', 'Leaves'], ['Flower press', 'tools/gear.py']]);
+  assert.equal(family('repository-glyphs'), null, 'the glyphs stand beside the marks, not in a list of their own');
+  assert.match(readerSees(family('repositories')), /bare, no drawn mark/);
+  assert.deepEqual([...m.el.querySelectorAll('[data-icon-shared]')].map(r => [...r.querySelectorAll('button')].map(words).sort()),
+    [['Homes Subjects', 'home Repository glyphs'], ['Flower press Tools', 'Leaves Subjects']]);
+  // The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.
+  await until(() => /11 icons 13 uses/.test(readerSees(m.el).replace(/\s+/g, ' ')), 'the count');
+  m.done();
+});
+
+test('an icon\'s card goes when its tab is left or its glyph is looked for in the code', async () => {
+  const asked = [];
+  const m = await open('icons', { host: '', token: true, files: { ...ICONS, ...configs({}) }, app: { goSearch: q => asked.push(q.q) } });
+  await until(() => m.part.iconShared.length && m.el.querySelector('[data-icon-shared]'), 'the shared icons');
+  const card = () => document.querySelector('#map-icon-tip');
+  const tap = async () => {
+    m.el.querySelector('[data-at="icons-subjects"] [data-part="item"] .ph-leaf').closest('button').click();
+    await until(() => /Also used by\s+Tools:\s+Flower press/.test(readerSees(card())), 'its card');
+  };
+  await tap();
+  m.frame.leaveTab();
+  await until(() => !readerSees(card()), 'the card to go with the tab');
+  await tap();
+  [...card().querySelectorAll('button')].find(b => words(b) === 'Find in code').click();
+  await until(() => !readerSees(card()), 'the card to give way to the search');
+  assert.deepEqual(asked, ['"ph-leaf"']);
+  m.done();
+});
+
+// ── Model ──────────────────────────────────────────────────────────────────
+test('Model draws the page and its kinds with each mark under its name, and a tap says what one is', async () => {
+  const m = await open('model', { host: '', files: committed(...UI) });
+  const kinds = () => [...m.el.querySelectorAll('[data-diagram="map-model-kinds"] [data-model-term]')];
+  await until(() => kinds().length > 10, 'the figures');
+  assert.match(words(m.el.querySelector('[data-diagram="map-model-tree"]')), /^Shell.*Page.*Frame.*Body.*Object.*Collection.*Item.*Overlay/);
+  for (const g of kinds()) assert.equal(words(g), g.getAttribute('aria-label') + '›', 'a sketch holds shapes alone, and its name stands beside it');
+  kinds().find(g => g.dataset.modelTerm === 'body:source-beside').dispatchEvent(new window.Event('click', { bubbles: true }));
+  await until(() => m.part.modelSel === 'body:source-beside', 'the mark tapped');
+  m.done();
+});
+
 // ── Policies ───────────────────────────────────────────────────────────────
 test('Policies marks each entry by what backs it, and counts the marks', async () => {
   const backed = { 'Read first': 'the [conversation rules](CONVERSATION.md)', Tested: '`npm run test:habits`', Disliked: 'the peeve [P38](https://example.test/app/?view=map&tab=peeves&peeve=P38)', Written: '[a page](x.md) and [P38](?view=map&tab=peeves)' };
@@ -402,6 +493,25 @@ test('Policies marks each entry by what backs it, and counts the marks', async (
   assert.deepEqual(rows.map(r => r.querySelector('[data-title-tip^="Backed"], [data-title-tip^="Names nothing"]').dataset.titleTip),
     ['Backed by a document every session loads', 'Backed by a check', 'Backed by peeves', 'Backed by a document']);
   assert.deepEqual(plain(m.part.policyBackings.map(b => b.count)), [1, 1, 1, 1, 0]);
+  m.done();
+});
+
+test('a group, a mark and a search each cut the policies, and the marks count the group picked', async () => {
+  const m = await open('policy', { files: { [HUB + ':docs/house-policies.md']: '# House policies\n\n## Work\n\n### Ask first\n\nSay so.\n\n**Backed by:** `npm run ask`\n\n### Merge late\n\nWait.\n\n## Words\n\n### Plain words\n\nSay so.\n\n**Backed by:** `npm run words`\n' } });
+  const listed = () => [...m.el.querySelectorAll('[data-policy-list] [data-row]')].map(r => r.querySelector('i').nextElementSibling).map(words);
+  const chip = (at, name) => [...m.el.querySelectorAll(`[data-at="${at}"] button`)].find(b => words(b).startsWith(name));
+  await until(() => listed().length === 3, 'the policies');
+  assert.equal(words(chip('policy-backing', 'Check')), 'Check2');
+  chip('policy-groups', 'Work').click();
+  await until(() => words(chip('policy-backing', 'Check')) === 'Check1' && listed().length === 2, 'the group picked');
+  chip('policy-backing', 'Check').click();
+  await until(() => listed().length === 1, 'the mark picked');
+  assert.match(listed()[0], /Ask first/);
+  chip('policy-groups', 'All').click();
+  await until(() => listed().length === 2, 'the mark alone');
+  chip('policy-backing', 'Check').click();
+  m.part.policyQ = 'say';
+  await until(() => listed().length === 2 && !listed().some(t => /Merge late/.test(t)), 'the search alone');
   m.done();
 });
 
