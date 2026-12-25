@@ -25,6 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { openProgramParts, PROGRAM_FILES } from './program-source.mjs';
 import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
@@ -238,7 +239,7 @@ window.GH = class {
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
 for (const file of ['lib/kits/repo-address.js', 'lib/kits/link-route.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js', 'lib/kits/map-ui.js', 'lib/kits/guide-render.js', 'lib/vanilla-bundle.js',
-  'lib/alpineComponents/program.js', ...MAP_FILES])
+  ...PROGRAM_FILES, ...MAP_FILES])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);
@@ -418,6 +419,7 @@ test('a brief leads Plots with its mission, gives a tile its line, and shows in 
   assert.ok(shown('[data-program-mission]'), 'back to the tiles under the mission');
 
   page.querySelector('[data-brief-mode="Brief"]').click(); await frame();
+  await openProgramParts(data, 'search');
   data.sfQ = 'x';
   window.dispatchEvent(new window.CustomEvent('sidebar-plot')); await frame();
   assert.equal(page.querySelector('[data-program-brief]'), null, 'a sidebar plot returns to the tiles');
@@ -917,6 +919,8 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.ok(['@min-[60rem]:overflow-y-auto', '@min-[60rem]:min-h-0'].every(c => col.classList.contains(c)), 'which scrolls on its own beside the panel');
   assert.ok(rail.classList.contains('hidden') && rail.classList.contains('@min-[60rem]:flex'), 'the panel only where the pane is wide');
   assert.equal(data.railOn, false, 'jsdom lays nothing out, so it stands as a narrow pane does');
+  assert.equal(rail.querySelector('section'), null, 'which draws nothing in it');
+  await openProgramParts(data, 'rail'); await frame();
 
   // Three sections, each named by the tab it shortens, which its name opens.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
@@ -1614,8 +1618,9 @@ test('the page\'s reads run as named jobs, a guarded loader opens none, and no r
     await data.refresh();
     await settled();
     const names = jobs.map(j => j.name);
-    for (const want of ['Program: charter', 'Program: brief', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures', 'Program: inquiries', 'Program: declarations'])
+    for (const want of ['Program: charter', 'Program: brief', 'Program: path history', 'Program: notes', 'Program: measures', 'Program: inquiries', 'Program: declarations'])
       assert.ok(names.includes(want), want + ' runs as a job');
+    assert.ok(!names.includes('Program: progress'), 'the digest waits for its tab');
     assert.ok(names.some(n => n.startsWith('Program: registry ')), 'a panel\'s registry runs as a job');
     assert.ok(jobs.every(j => j.cause === 'tap'), 'what Read again reads is a tap\'s');
     assert.deepEqual(outside, [], 'no read runs while no job does');

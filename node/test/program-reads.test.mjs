@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import { makeWindow, mount, readerSees, runLib, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { openProgramParts, PROGRAM_FILES } from './program-source.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
 process.env.TZ = 'America/Los_Angeles';
@@ -42,7 +43,7 @@ window.GH = gh.GH;
 let refusedKit = '';
 window.gh = { load: async p => { if (p === refusedKit) throw new Error(p + ' did not load'); runLib(window, 'lib/' + p); } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/map-ui.js',
-  'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/program.js']);
+  'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', ...PROGRAM_FILES]);
 const shell = window.__app = Alpine.reactive({ _authState: 'auth', programName: 'one', programTab: '', programArea: '', programBoard: '', programPick: '',
   estateConfigs: {}, estateHidden: [], REGISTRY_REPO: HOME, hasToken(){ return this._authState === 'auth'; } });
 const noted = [];
@@ -56,9 +57,11 @@ const open = async ({ name = 'one', tab = '', ready = 'the page to be read' } = 
   if (ready) await until(idle, ready);
   return page;
 };
+// The page is read once what its tabs count and what the shown one draws alone are.
 const idle = () => {
-  const d = page.data, p = d.page;
-  return p && !d.loading && [d.charterOf(p), d.briefOf(p), d.commitsOf(p), d.activityOf(p), d.notesOf(p), d.inquiries(), d.progressDigest() || d.progressIndex()].every(x => x.state !== 'loading');
+  const d = page.data, p = d.page, own = p && { areas: 'briefOf', progress: 'progressIndex' }[d.tabOf(p)];
+  if (!p || d.loading || own && !d[own]) return false;
+  return [d.charterOf(p), d.commitsOf(p), d.activityOf(p), d.notesOf(p), d.inquiries(), ...own ? [d[own](p)] : []].every(x => x.state !== 'loading');
 };
 const sees = (part = '') => readerSees(part ? page.el.querySelector(part) : page.el).replace(/\s+/g, ' ');
 afterEach(async () => {
@@ -114,6 +117,7 @@ test('paths that could not be read leave a count of those that were, and no plot
   const { data, el } = page, p = data.page;
   await until(() => /From 1 of 2 paths/.test(sees('[data-program-commits]')), 'the count of paths read');
   assert.match(el.querySelector('[data-program-commits] [data-title-tip]').dataset.titleTip, /docs\/b\.md: GitHub refused the read \(403\)/);
+  await openProgramParts(data, 'areas');
   assert.equal(data.areaState(p, data.charterOf(p).areas[0]), 'unread');
   assert.equal(data.commitsOf(p).rows.length, 1);
   assert.deepEqual(noted, Array(2).fill('1 path could not be read: b.md'), 'once a read');

@@ -3423,7 +3423,7 @@
 ],[],[]],
 
 ["comment",[
-"The board takeover opened or closed (program.js, openBoard): stamped while",
+"The board takeover opened or closed (kits/program-decks.js, syncBoard): stamped while",
 "it is open and dropped when it closes, as the branch takeover's &detail= is."
 ],[],[]],
 
@@ -22124,6 +22124,11 @@
 ],[],[]],
 
 ["comment",[
+"A view the app opens by itself, as the address's is once it is routed: read as",
+"it changes, and once its tabs have had time to draw."
+],[],[]],
+
+["comment",[
 "The window the Traffic page reads: in a readable toss the tossed",
 "page's, as the sidebar's Traffic tab reads it; else this one."
 ],[],[]],
@@ -26193,7 +26198,7 @@
 
 ["comment",[
 "Each program's row as the Program view reads it, for its icon and",
-"the colour the icon is drawn in (window.Programs, program.js)."
+"the colour the icon is drawn in (window.Programs, kits/programs.js)."
 ],[],[]],
 
 ["comment",[
@@ -26565,7 +26570,7 @@
 
 ["comment",[
 "The programs and the standing sessions no program owns, as the registry",
-"declares them (program.js, Programs)."
+"declares them (kits/programs.js)."
 ],[],[]],
 
 ["comment","A call not in the store is not shown.",[],[]],
@@ -33647,7 +33652,7 @@
 ["comment",[
 "docs/showing-mechanisms.csv names its markers in words; these are the",
 "emoji CONVERSATION.md gives the same links, and x is no marker. Above the",
-"component, since a program's Showing tile draws them too (program.js)."
+"component, since a program's Showing tile draws them too (kits/program-plots.js)."
 ],["docs/showing-mechanisms.csv","docs/CONVERSATION.md"],[]],
 
 ["comment",[
@@ -35411,6 +35416,11 @@
 ],[],[]],
 
 ["comment",[
+"The edits this page still holds, newer than what was stored: a save",
+"that failed, or one under way when the view was last closed."
+],[],[]],
+
+["comment",[
 "How a save of the file component's draft ended. The list takes the copy",
 "again, unless a later edit is in it, since a read of the saved drafts may",
 "have replaced it meanwhile."
@@ -35769,336 +35779,34 @@
 "Projects and research): web-tools-private declares every program under",
 "`programs` in its .web-tools.json, and the program's folder holds its",
 "charter as README.md. A program may watch files in other repositories.",
-"This is the program's own space in the app, shaped as the Project view is: a",
-"masthead on one line (the program's icon, which brings its own tile and opens the",
-"shell's anchored menu over every program, then its name, its charter, the",
-"Map's mark, which opens the app views that display it in that same kind of",
-"menu and a read again) beside the program's tab row, each",
-"tab carrying its count as a badge. The tabs are the",
-"charter's plots (its `## Plots` table), called areas in this file, the",
-"manifest and the address, as a",
-"dashboard of tiles, one an area, each showing the",
-"panels the manifest declares for it (programs[].areas); the measures drawn",
-"as weekly columns or point-in-time health snapshots; the latest commits",
-"to the files it watches; its open inquiries and, signed in, the talk on its",
-"charter and the progress digests. A tab the program has",
-"nothing for is left out. Where the pane is wide (a container query, about",
-"1000px of pane) the Plots tab stands its tiles beside a side panel of what",
-"the Changes, Inquiries and Talk tabs hold, compactly: the commits by day, each",
-"marked with its areas' icons, the inquiries and the talk threads; a picked tile",
-"narrows the commits to its area and rides the address as &area=. With no",
-"program named, the view is the list on which every program compares with the",
-"others.",
+"This is the program's own space in the app: a masthead on one line (the program's",
+"icon, which brings its own tile and opens the shell's anchored menu over every",
+"program, then its name, its charter, the Map's mark, which opens the app views that",
+"display it in that same kind of menu, and a read again) beside the program's tab row,",
+"each tab carrying its count as a badge. The first tab is the charter's plots (its",
+"`## Plots` table), which this file, the manifest and the address call areas. A tab",
+"the program has nothing for is left out. With no program named, the view is the list",
+"on which every program compares with the others.",
 "",
 "The shell owns the address (programName, programTab, goProgram and",
-"goProgramTab in app/index.html), as it does Tending's, so a tab tap is a",
-"history entry and a link reopens the tab.",
+"goProgramTab in app/index.html), so a tab tap is a history entry and a link",
+"reopens the tab. A picked plot rides it as &area=.",
 "",
-"THE DECLARATION IS READ ONE WAY, beside the component: window.Programs, which",
-"this view, the shell's sidebar, three of the Map's tabs and the views of",
-"sessions, lists, documents and inquiries all draw from, so a program is the",
-"same thing in each. A namespace in a component file rather than a kit,",
-"because the sidebar's getter and the Map's tabs read it synchronously, and a",
-"component file runs before Alpine",
-"starts where a kit the app loads itself runs after (docs/loader.md,",
-"invariant 8; docs/code-layers.md, \"A component beats a namespace\").",
-"",
-"  Programs.HOME                 the one repository whose `programs` are read,",
-"                                mehrlander/web-tools-private",
-"  Programs.rows(sources)        [{ repo, ref, config }] -> one row per named",
-"                                program HOME declares (any other source's",
-"                                `programs` are ignored, with a console",
-"                                warning once per repository): key, repo, ref, name,",
-"                                label, icon (a ph- glyph), iconFile (an SVG in",
-"                                the repo), proposed, scope, path, charter,",
-"                                charters (every address a note on the charter",
-"                                may carry, the current one first),",
-"                                watches ([{ repo, path }], read by",
-"                                RepoAddress.watches: `watches` or its",
-"                                deprecated alias `governs`, a path in the",
-"                                declaration's `repo` or the declaring one,",
-"                                or owner/repo:path), measures, reviewers,",
-"                                views, areas",
-"                                (its tiles' declarations, each { name, icon,",
-"                                panels }), session (its standing session's",
-"                                claude.ai id), emoji",
-"  Programs.standing(sources)    the standing sessions HOME declares outside",
-"                                any program (`standing`): key, repo, name,",
-"                                label, emoji, session, scope",
-"  Programs.detailOf(r, nodes, edges, owners, bands)",
-"                                a jobs diagram's row as its card, { title,",
-"                                rows }: what alpineComponents/diagram-map.js",
-"                                shows for a box",
-"  Programs.iconSrc(p)           the program's SVG as a data URL, read at the",
-"                                revision its declaration came from; '' until read",
-"  Programs.color(p)             the first solid fill of that SVG, the program's",
-"                                one colour (docs/favicons/README.md, Drawn",
-"                                marks); '' until read, or for a glyph or a mark",
-"                                filled with currentColor",
-"  Programs.mdLinks(md)          an inline Markdown cell's links as written:",
-"                                [{ text, href }]",
-"  Programs.repoPath(from, href) a relative link's repository path, resolved",
-"                                from the file `from`; a folder keeps its",
-"                                trailing slash; '' for a link with a scheme or",
-"                                an anchor alone",
-"  Programs.touches(paths, targets)",
-"                                whether a commit found under `paths` touched a",
-"                                target: the same path, or one under a target",
-"                                that is a folder",
-"  Programs.areaDays(commits, targets, now, n)",
-"                                the commits that touched the targets, by local",
-"                                day over the n days ending on now's:",
-"                                { days: [{ day, n, commits }], count }",
-"  Programs.heatStart(now, weeks), heatDays(commits, targets, now, weeks)",
-"                                the same as a heat grid read as a calendar: a",
-"                                row a week, the newest at the bottom, a column",
-"                                a weekday from Monday, as the measures' weeks",
-"                                run, so the first cell is the Monday",
-"                                `weeks` - 1 weeks before now's and the days",
-"                                after now's are blank:",
-"                                { days: [{ day, n, commits, future }],",
-"                                count, first, last }",
-"  Programs.commitDays(lists, areas, since)",
-"                                commits read under several sets of paths",
-"                                joined by sha, each keeping every path it was",
-"                                read under (a file before a folder) and the",
-"                                keys of the areas whose links it touched,",
-"                                newest first by local day, those before",
-"                                `since` left out:",
-"                                { days: [{ day, commits }], count }",
-"  Programs.pathReads({ key, paths, read, head, changed, store })",
-"                                per-path reads kept between opens: each path's",
-"                                rows as `read(path, head)` gave them at a head,",
-"                                re-read only where `changed(kept, now)` names a",
-"                                file at or under the path, all of them where it",
-"                                cannot say: { rows: Map(path -> rows), reads,",
-"                                unread: [{ id, error }] }",
-"  Programs.readInquiries(repo, token, fresh)",
-"                                a store's open and draft inquiry records",
-"                                by their program: field:",
-"                                { byProgram, unread }",
-"  Programs.dayKey(time)         the reader's own day of a time, yyyy-mm-dd",
-"  Programs.measureName(m)       a measure address's file name",
-"  Programs.viewLabel(v), viewIcon(v)",
-"                                a view address's name and icon: a Map tab's own,",
-"                                from window.MapTabs, else the view's key",
-"  Programs.areaIcon(p, name, decl)",
-"                                an area's icon: the one its declaration names,",
-"                                else that of the program's Map view of the same",
-"                                name, else a dashed circle",
-"  Programs.brief(raw)           a brief.json as { mission, plots: { name ->",
-"                                line }, reading: [{ repo, path, gloss,",
-"                                private }] }, each field of the wrong shape",
-"                                left empty",
-"  Programs.briefPlots(brief, names)",
-"                                its plot lines, [{ name, line }], in the",
-"                                charter's order, then any the charter lacks",
-"  Programs.briefMd(title, brief, names, url)",
-"                                the brief as Markdown: Mission, Plots and",
-"                                Reading, each only where it has something",
-"  Programs.pick(rows, where)    the rows whose every named column matches its",
-"                                pattern",
-"  Programs.breakdown(rows, pn)  a breakdown panel's groups: { total, of, groups:",
-"                                [{ key, label, icon, n, pct }], rest }, pct",
-"                                against the largest group",
-"  Programs.groups(rows, pn)     a groups panel's chips: every group, largest",
-"                                first, or those `only` names in its order,",
-"                                each with its rows: { total, of, groups:",
-"                                [{ key, label, icon, n, rows }] }",
-"  Programs.rowFile(tpl, row)    the repository file a row opens: `tpl` with",
-"                                each {column} replaced by the row's value; ''",
-"                                where a value is empty or the path climbs",
-"  Programs.panelWeight(pn, a), tileWant(panels)",
-"                                how many columns a panel, and so its tile, asks",
-"                                for where the pane holds more than two:",
-"                                thumbnails, the estate's marks and long rows",
-"                                two, a folded breakdown, one line, none, and",
-"                                anything else one; a tile at most two",
-"  Programs.tileCols(w)          the tile grid's columns at a width: as many",
-"                                13rem tracks as fit, and never fewer than two",
-"                                where two half-width tiles can stand, so a phone",
-"                                holds two",
-"  Programs.tileSpans(wants, cols)",
-"                                tiles packed into rows of `cols` in their order:",
-"                                each row takes the tiles that follow while they",
-"                                fit, and the space left goes to the tiles that",
-"                                asked for most, a tile that `grows` false (views",
-"                                alone) last, each to at most twice what it asked",
-"                                for, rather than to a later tile pulled forward;",
-"                                what is left after that stays empty, so a last",
-"                                tile alone on its row is not stretched across",
-"                                it: [{ i, span }]",
-"  Programs.queryKind(q)         what the Sessions program's search box was",
-"                                given: { kind: 'id' | 'hex' | 'text', id, sha }",
-"  Programs.rankSessions(hits)   EstateSearch.sessions' hits, strongest first,",
-"                                each with its `score`",
-"  Programs.matchFinds(items, q) the finds log's entries holding every word:",
-"                                [{ id, text, ask, note, found, day, sessions }]",
-"",
-"THE SESSIONS PROGRAM'S PAGE SEARCHES SESSIONS. Its masthead carries one box",
-"(SESSION_SEARCH below), since the caption on every reply links that page and",
-"the question a reader most often brings there is which session dealt with",
-"something. It runs no search of its own: EstateSearch.sessions for what was",
-"said or named (the same call the finder's Sessions pass and the floor",
-"panel's Sessions group make), sessionsById and commitSessions for an id,",
-"link or sha, and the registry's finds log. A hit opens the session page at",
-"the match; the floor panel lists the same answer beside any view."
-],["docs/CONSTELLATION.md","docs/loader.md","docs/code-layers.md","docs/favicons/README.md"],[]],
+"The declaration is read in kits/programs.js (window.Programs), which loads first."
+],["docs/CONSTELLATION.md"],[]],
 
 ["comment",[
-"The tile grid's tracks: 13rem where the pane is wide, and two half-width",
-"tiles down to TILE_HALF each, so a 360px phone keeps two columns."
+"THE VIEW'S PARTS IN FILES OF THEIR OWN. This file is the masthead and its tab row,",
+"the reading of the declaration, the charter, the commits, the inquiries and the",
+"notes, whose counts the tabs carry, and the Changes and Inquiries tabs. Each part",
+"below is a file that runs when it is first wanted and joins this component",
+"(window.viewParts in vanilla-bundle.js says how): a tab as it is shown (its key is",
+"the part's), the side panel where the pane is wide, the search on the one page",
+"that carries it, and the rest on a tap. What a part alone draws is read once it",
+"is open. node/test/program-parts.test.mjs holds the table to the files."
 ],[],[]],
 
-["comment","A repo-relative path a declaration may name.",[],[]],
-
-["comment",[
-"A mark's file -> when it may be asked for again: never once it has been",
-"read, a minute later where it could not be."
-],[],[]],
-
-["comment",[
-"A drawn mark's colour: its first fill that names one, so a mark filled",
-"with currentColor, or none, gives ''."
-],[],[]],
-
-["comment",[
-"An area's declaration (programs[].areas): the charter area it names, its",
-"icon and the panels its tile shows, each one of PANEL_KINDS. A panel the",
-"view could not draw (a breakdown with no column, a gallery with no",
-"source) is dropped here rather than drawn empty."
-],[],[]],
-
-["comment","A row's group: its `by` column, or the part of it before `split`.",[],[]],
-
-["comment","A panel may read another repository's declarations or registry, named owner/repo.",[],[]],
-
-["comment",[
-"The repository a declaring repository's programs were declared in before:",
-"PR #1874 moved the program folders and their declarations from web-tools",
-"to web-tools-private, and the notes store is append-only, so a note at a",
-"charter's old public address is still on that charter.",
-"skills/programs/watches.py (CHARTER_MOVED_FROM) holds the same alias."
-],[],[]],
-
-["comment",[
-"README.md of the program's folder and of each folder `formerly` names, in",
-"the declaring repository and the one it moved from; the current first."
-],[],[]],
-
-["comment",[
-"A declaration outside HOME is ignored, and said so once per repository",
-"in the console, so a misplaced program does not vanish silently."
-],[],[]],
-
-["comment",[
-"A program's icon is a Phosphor glyph or an SVG file in its",
-"repository, as a project's is."
-],[],[]],
-
-["comment",[
-"The program's standing session, as its claude.ai id",
-"(`session_<id>`): the same declaration",
-"skills/hooks/session-detail-caption.py's standing() reads."
-],[],[]],
-
-["comment",[
-"The standing sessions no program owns (HOME's `standing`), each with",
-"its claude.ai id, name, label and emoji, as the Sessions list's Other",
-"standing sessions group draws them. An entry without a well-formed",
-"`session` is dropped, since the id is the whole test of membership."
-],[],[]],
-
-["comment",[
-"Read at the declaration's revision, so a branch that adds or moves a",
-"mark shows it; asked once per file, outside the render that wanted it."
-],[],[]],
-
-["comment","Read with the icon, from the same bytes.",[],[]],
-
-["comment",[
-"── Per-path reads, kept between opens ───────────────────────────────",
-"Every linked or watched path's commits, kept in IndexedDB under `key`",
-"with the head sha they were read at. An open asks for the head",
-"(`head()`, one read); at the kept head every path is served from the",
-"store, and past it one compare (`changed(keptHead, head)`, the files that",
-"differ) names the paths to read again. A path is stale when a changed",
-"file is the path or lies under it. Where either answer is missing (no",
-"head, a compare that fails or runs past GitHub's 300 files) every path is",
-"read. `read(path, head)` asks at that head, so what is kept under it is",
-"what it holds. The programs of one repository share a key: each read",
-"keeps the others' paths that are still fresh.",
-"",
-"A COMPARE IS A NET DIFF. A file changed and changed back between two",
-"opens is not in it, so those commits stay out of the kept rows until",
-"the path is next read. The heat grid then undercounts a day; it never",
-"shows a commit that did not happen."
-],[],[]],
-
-["comment",[
-"A store's open and draft inquiries, by the program: each names, and the",
-"records that could not be read (InquiryRecords.readAll)."
-],[],[]],
-
-["comment","A measure's file name; its locator stays in the row's peek target.",[],[]],
-
-["comment","A Map tab's own icon, or a door out for another view.",[],[]],
-
-["comment",[
-"The declared icon first, so a declaration can replace a view's icon",
-"that reads poorly on a tile; a view other than a Map tab has only the",
-"door, which says nothing about an area."
-],[],[]],
-
-["comment",[
-"A program's brief, its folder's brief.json, kept field by field: a",
-"field of the wrong shape drops alone, so the rest still shows."
-],[],[]],
-
-["comment","Its plot lines in the charter's order, then any the charter lacks.",[],[]],
-
-["comment",[
-"The brief as Markdown, from the data rather than the page, as the Map's",
-"Purpose copies itself; `url(r)` gives a reading row's link."
-],[],[]],
-
-["comment",[
-"Grouped by one column, or by the part of it before `split`; the groups",
-"`only` names, in its order and kept at nought, else every group,",
-"largest first, the seventh on summed as the rest."
-],[],[]],
-
-["comment",[
-"Grouped as a breakdown is, every group kept, each with its rows in the",
-"registry's order, since a chip is small enough that none need summing."
-],[],[]],
-
-["comment",[
-"`n` is a gallery's item count where it is known before any read, as",
-"research's is, from the manifest the program was declared in."
-],[],[]],
-
-["comment",[
-"── The Sessions program's search box ───────────────────────────────",
-"What a typed query names. A claude.ai session id or link, or a session",
-"page's address, names one session; hex of seven or more characters with",
-"a letter may be a short id, a Codex thread id or a commit's sha, so it is",
-"asked as all three; anything else is words."
-],[],[]],
-
-["comment",[
-"EstateSearch.sessions' hits, strongest first: a session NAMED for the",
-"words outranks one whose files or branch hold them, and both outrank one",
-"where they were only said, since nearly every word was said somewhere.",
-"A hit scores each kind of field it matched in once; ties go to the newer."
-],[],[]],
-
-["comment",[
-"The finds log (web-tools-private lists/finds.json): each entry is a",
-"question the owner asked and what answered it. An entry matches when",
-"every word is in its title, question, answer or where it was asked;",
-"newest first. `sessions` are the short ids its answer links."
-],[],[]],
+["comment","A tab's place, with the line that says it did not load, in that tab alone.",[],[]],
 
 ["comment","This file, as a failed read names it (gh-boot.js, __note).",[],[]],
 
@@ -36114,43 +35822,15 @@
 ],[],[]],
 
 ["comment",[
-"The side panel's commits drawn at first, whole days at a time, and how",
-"many more each tap on what is left draws."
+"The commits the Changes tab draws at first, whole days at a time, and how",
+"many the side panel does; each tap on what is left draws RAIL_STEP more."
 ],[],[]],
 
-["comment",[
-"The program whose page carries the session search, and the finds log, read",
-"once per registry."
-],[],[]],
-
-["comment",[
-"The weeks a tile's sparkline draws at most, the newest; the Measures tab",
-"draws them all."
-],[],[]],
-
-["comment",[
-"A measure file's weekly view, by the parsed file it came from, so drawing a",
-"measure never writes reactive state."
-],[],[]],
+["comment","The program whose page carries the session search.",[],[]],
 
 ["comment",[
 "A panel's drawing, by the registry rows it came from and the panel's",
 "declaration, so drawing a tile never regroups rows it already grouped."
-],[],[]],
-
-["comment",[
-"A file's bytes on raw.githubusercontent, which is not rate-limited, and a",
-"page on the repository's Pages site."
-],[],[]],
-
-["comment",[
-"An area's heat grid, by the commits it was counted from, kept outside the",
-"component so drawing a tile never writes reactive state."
-],[],[]],
-
-["comment",[
-"Default question titles and series labels for measures whose JSON files",
-"have not yet added optional measure/1 metadata fields."
 ],[],[]],
 
 ["comment",[
@@ -36159,11 +35839,9 @@
 "the files two heads differ by: null where GitHub cannot list them all."
 ],[],[]],
 
-["comment","An idea board in the takeover reads its cfg from a window key, one per mount (mountBoard).",[],[]],
-
 ["comment",[
-"The charter's bytes, by repo@ref:path, so the deck shows what the Areas",
-"tab read without a second read."
+"The charter's bytes, by repo@ref:path, so the deck shows what the tabs",
+"read without a second read."
 ],[],[]],
 
 ["comment","A day in words, 'Dec 3', with its weekday or its year where asked.",[],[]],
@@ -36190,178 +35868,8 @@
 ["comment","Whether a Measures cell names a file: the path whole, not inside a longer one.",[],[]],
 
 ["comment",[
-"A program's measures, drawn (measureView), side by side where the pane",
-"holds two, each with `p` in scope."
-],[],[]],
-
-["comment",[
-"The figure's legend, with values, so it wraps rather",
-"than scrolling the marked category out of view; its",
-"chips mark a category and filter nothing."
-],[],[]],
-
-["comment",[
-"A figure the file gives each day, a bar a day; its",
-"chips pick which, with the last day's value. The",
-"Mondays are dated, as the weeks above are, so a",
-"label is always wider apart than it is wide."
-],[],[]],
-
-["comment","One recorded run beside the series, as the file states it.",[],[]],
-
-["comment",[
-"A point-in-time snapshot of items (such as vendored files):",
-"proportional status strip, filter chips, and drifted/filtered list."
-],[],[]],
-
-["comment",[
-"The Areas tab, the program at a glance, with `p` in scope and the",
-"program's colour as --program. A tile an area, every one at once and",
-"each at word size, so a phone holds them side by side: a top line (the",
-"area's icon in the program's colour, which opens its Covers sentence in a",
-"panel-tip, its name, and its heat grid, the icon's height), the",
-"files its Covers cell links that no panel's head names, then the panels",
-"its declaration names (programs[].areas), each drawn in one shared style:",
-"a measure as a sparkline of its weekly share (the full chart is the",
-"Measures tab's), a breakdown a line a group, a gallery as chips, and",
-"groups as one row of icon chips, each opening its rows in a panel-tip. On a",
-"phone every tile is half the width; where the pane holds more columns a",
-"tile is as wide as its panels ask (Programs.panelWeight), the rows in the",
-"charter's order (Programs.tileSpans). Either way a tile spans pixel rows",
-"by its height (watchTile), so a short one leaves no hole under it."
-],[],[]],
-
-["comment",[
-"A label a narrow tile may cut short: whole in a title-tip, and only",
-"where it was cut, measured again when the columns change."
-],[],[]],
-
-["comment",[
-"A panel's head, the one line every kind opens with: its kind's icon, its",
-"source, what it is grouped by, and its count. What it is grouped by gives",
-"way first, and on a tile too narrow for it (a phone's) it is left out:",
-"the groups under it say it."
-],[],[]],
-
-["comment","A read that has not landed, said once for every kind.",[],[]],
-
-["comment","What working means for a tile's measure, in the chart panel-tip.",[],[]],
-
-["comment","What a gallery leaves out, as the last item of its row.",[],[]],
-
-["comment",[
-"Where not every linked path was read, how many were,",
-"said once for every tile's grid."
-],[],[]],
-
-["comment",[
-"Tiles in the charter's order, each as tall as its",
-"content, on rows a pixel tall that each tile spans by",
-"its height (watchTile), so a short tile leaves no hole",
-"under it and the next one rises into the space; the",
-"grid places them in order and never back up."
-],[],[]],
-
-["comment",[
-"Beside the side panel a tap on a tile, off its",
-"controls, picks its area, and a tile and its",
-"commits mark each other under the pointer."
-],[],[]],
-
-["comment",[
-"The icon, which opens what the area covers in",
-"the charter's words and wears the info mark as",
-"the program's mark wears its caret, so the name",
-"keeps the line's width; the name, cut short",
-"before the grid gives way; the heat grid."
-],[],[]],
-
-["comment",[
-"The heat grid, read as a calendar: a row a",
-"week, the newest at the bottom, a column a",
-"weekday from Monday, each day shaded by its",
-"commits to what the area links; as tall as",
-"the icon, so a little wider, and padded only",
-"to that height, the name's pixel kept. Its",
-"span in a title-tip; a day with commits",
-"opens them."
-],[],[]],
-
-["comment",[
-"The plot's line from the brief, what a viewer",
-"reads it for."
-],[],[]],
-
-["comment",[
-"The files it links, less any a panel's head",
-"names, cut short where the tile is narrow."
-],[],[]],
-
-["comment",[
-"The panels, unboxed, since the tile is their box:",
-"each opens with its head line, and panels in a",
-"line share its height."
-],[],[]],
-
-["comment",[
-"measure: the marked category and its share of",
-"the last week, with what working means",
-"behind the target beside it; under them a",
-"sparkline the panel's width, a bar a week,",
-"the share on the baseline in the program's",
-"colour."
-],[],[]],
-
-["comment",[
-"A Measures row that names no measure yet: the",
-"charter's own words, muted."
-],[],[]],
-
-["comment",[
-"breakdown: a registry grouped by one column, a",
-"line a group, a thin bar along its foot",
-"against the largest, inside the line's own",
-"box rather than a line of its own."
-],[],[]],
-
-["comment",[
-"A breakdown declared fold: its head line",
-"alone, which opens every group, its icon,",
-"count and share, in the chart panel-tip, for",
-"a tile with no height to spare."
-],[],[]],
-
-["comment",[
-"groups: one row of chips for a run of groups",
-"panels, each registry named once in the head",
-"with its count; a chip a group, its icon and",
-"count, which opens the group's rows in the",
-"chart panel-tip, a name each opening its",
-"file. Four chips to a phone's half-width",
-"tile, so its row wraps once."
-],[],[]],
-
-["comment",[
-"gallery: items as small thumbnails, chips with",
-"their marks, plain chips or dated rows, as",
-"their content asks (galleryOf)."
-],[],[]],
-
-["comment",[
-"views: the area's app views, as the masthead's",
-"menu lists the program's."
-],[],[]],
-
-["comment",[
-"The Areas tab's side panel where the pane is wide (the rail): what the",
-"Changes, Tasks and Talk tabs hold, compactly, in one column beside the",
-"tiles, each section scrolling on its own. The commits are those the",
-"Changes tab and the tiles' heat grids read, over the grids' four weeks",
-"(Programs.commitDays): a day a heading, each commit under it marked with",
-"the icons of the areas whose links it touched. A picked tile narrows them",
-"to its area, as its heat grid counts them, under a chip that clears it;",
-"the inquiries and notes name no file, so they stay whole. Shown by the pane's",
-"container query alone, with `p` in scope. A section's name opens its tab."
+"The program's own colour and its washes, as the classes of its parts name",
+"them; node/build/build-app-css.mjs reads both."
 ],[],[]],
 
 ["comment",[
@@ -36370,40 +35878,11 @@
 "run leaves (skills/programs). A note written with `kind` says which; one",
 "written before the field existed is read by its opening, since a note is",
 "never edited: \"run\" within its first 30 characters before a full stop or",
-"colon, or a date to open it. Measured 2026-11-30 against a hand reading of",
-"the 32 notes on the Sessions and Testing charters, the opening rule put 3",
-"run notes among the talk (a \"Program follow-up\", a \"Delivery follow-up\"",
-"and a \"Measurement at the owner's request\") and no talk note in the log."
+"colon, or a date to open it. A run note that opens another way shows among the",
+"talk."
 ],[],[]],
 
 ["comment","A charter's ## headings, each with the #fragment GitHub gives it.",[],[]],
-
-["comment",[
-"The composer for a new topic or a reply: a new topic may name a section",
-"of the charter, which becomes its locator's #fragment."
-],[],[]],
-
-["comment",[
-"The Sessions program's search: its box, under the masthead, and its",
-"answer, which stands in for the tab body while the box holds a query.",
-"Three kinds of row, each under its own heading: the session an id, link or",
-"sha names; the owner's finds whose question or answer holds the words;",
-"and the sessions that said or are named by them, ranked",
-"(Programs.rankSessions). A session row leads with its program seat where",
-"it is one, then its name and day; under them the field that matched,",
-"quoted with the words marked, and the icons of every kind of field that",
-"matched. A row opens the session page at the match."
-],[],[]],
-
-["comment",[
-"The area marks in a gutter of their own, so the",
-"subjects line up; a mark picks its area."
-],[],[]],
-
-["comment",[
-"The tile grid's observer, which counts the columns the pane holds; kept",
-"out of the component's reactive state, as a DOM object must be."
-],[],[]],
 
 ["comment",[
 "The side panel's commits as last drawn, kept by the reads they came",
@@ -36411,19 +35890,13 @@
 ],[],[]],
 
 ["comment",[
-"The deck a file is read in, the idea board's and which board it shows,",
-"the chart panel-tip's timer and the load of its kit, and the count of",
+"The chart panel-tip's timer and the load of its kit, and the count of",
 "reads of the declarations, so only the latest one is drawn."
 ],[],[]],
 
 ["comment",[
 "Whether there was a token at the last look, and until when a read is",
 "Read again's own."
-],[],[]],
-
-["comment",[
-"The searches run, so only the latest one's answer is drawn, and whether",
-"the programs' own sessions have been looked up."
 ],[],[]],
 
 ["comment","The commit each repository's branch was at, asked once for both reads.",[],[]],
@@ -36459,11 +35932,9 @@
 ["comment","the Plots tab shows the brief in place of the tiles",[],[]],
 
 ["comment",[
-"the columns the tile grid holds at the pane's width",
-"area|path: a file a tile names, under the pointer",
 "whether the side panel shows beside the tiles (the pane's container query)",
-"the Changes tab's, likewise",
-"the side panel's commits drawn, whole days at a time",
+"the Changes tab's commits drawn, whole days at a time",
+"the side panel's, likewise",
 "a tile under the pointer, by its area's key",
 "a side panel commit under the pointer",
 "The chart panel-tip, the Map's contract for a measure's marks: a mark",
@@ -36472,11 +35943,7 @@
 "glyph }], html, notes: [text] }; an item's file opens in the deck."
 ],[],[]],
 
-["comment",[
-"The Sessions program's search: the box's query, and the answer to the",
-"last one run. `find` is what a session page is opened to mark; `named`",
-"the sessions an id, link or sha names; `seats` short id -> program."
-],[],[]],
+["comment","the session search's query (kits/program-search.js)",[],[]],
 
 ["comment",[
 "The masthead and the tab row share one line where they fit,",
@@ -36516,44 +35983,8 @@
 ],[],[]],
 
 ["comment",[
-"Areas: the program at a glance (areasPanel), in the program's",
-"own colour; without a Plots table, the charter's first",
-"paragraph. Where the pane is wide (its container query,",
-"60rem inside its padding) the tiles take two thirds and the",
-"side panel (railPanel) the rest, each column the pane's",
-"height and scrolling on its own, so the page stays still."
-],[],[]],
-
-["comment",[
-"With a brief: its mission over the tiles, and a switch",
-"between the tiles and the brief in full, which copies",
-"itself as Markdown."
-],[],[]],
-
-["comment",[
-"Measures mount with their tab, so a chart scrolls to its",
-"newest week at a width it can measure."
-],[],[]],
-
-["comment",[
 "The side panel's list at the page's size: the same commits",
 "under the same day headings, then any older ones read."
-],[],[]],
-
-["comment",[
-"Progress: this program's items in one digest from the",
-"registry's progress/ folder (loadProgress), a day's or a",
-"week's, picked from the index; the Markdown digest covers",
-"every program."
-],[],[]],
-
-["comment",[
-"Talk: the standing conversation on the charter. A note on the",
-"charter or a section of it heads a thread, its replies",
-"beneath; a run note (isRunNote) goes to Log instead.",
-"Posting goes through kits/notes.js, whose append re-reads",
-"and re-appends on a write race. Invite and Make a task",
-"copy a prompt for a session; nothing is sent from here."
 ],[],[]],
 
 ["comment",[
@@ -36577,12 +36008,15 @@
 ],[],[]],
 
 ["comment",[
-"Its re-read, declared (kits/view-declarations.js): the FAB's Refresh",
-"section and Ctrl or Cmd+R run what the masthead's Read again runs.",
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
 "what the rows are built from, for the FAB sidebar's Data tab and",
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
 ],["docs/view-models.csv"],[]],
+
+["comment",[
+"Its re-read: the FAB's Refresh section and Ctrl or Cmd+R run what the",
+"masthead's Read again runs."
+],[],[]],
 
 ["comment","The token itself is not reactive. Recheck the comparison on sign-in and sign-out.",[],[]],
 
@@ -36607,6 +36041,12 @@
 ["comment","The program the address names.",[],[]],
 
 ["comment",[
+"The parts for what is on the screen (PROGRAM_PARTS): the list where the",
+"address names no program, else the asked tab's, the search on the page",
+"that carries it, and the side panel where it shows."
+],[],[]],
+
+["comment",[
 "── The tabs ─────────────────────────────────────────────────────────",
 "The charter's areas first, then the measures, what moved, the open",
 "inquiries and, signed in, the talk. A tab the program has nothing for is",
@@ -36627,50 +36067,13 @@
 ["comment","The one count whose window its tab does not say.",[],[]],
 
 ["comment",[
-"The watched paths under their top folders, each folder named once, with",
-"its repository where the program watches more than one."
+"The page that carries the session search, and whether its answer stands in",
+"for the tabs."
 ],[],[]],
 
-["comment","A reviewer's own row in the Map's Agents tab.",[],[]],
+["comment","A day in words, with its year where it is not this one's.",[],[]],
 
-["comment",[
-"── The Sessions program's search ────────────────────────────────────",
-"Every lane runs at once and lands on its own, so an id answers before",
-"the conversation index has loaded; the latest query wins and an answer",
-"to an older one is dropped."
-],[],[]],
-
-["comment",[
-"What a lane could not read, said over the answer: with it, an empty",
-"answer is not \"nothing found\"."
-],[],[]],
-
-["comment","Every estate repository a commit may sit in, and the registry.",[],[]],
-
-["comment","The finds log, read once per registry; one that is not there holds none.",[],[]],
-
-["comment",[
-"Each program's standing session, by its short id, so a hit that is",
-"one is named by its seat; read once, off the cache sessionsById holds.",
-"The search itself says where the list did not read; the next asks again."
-],[],[]],
-
-["comment","Captured text as escaped HTML with the query's words marked.",[],[]],
-
-["comment",[
-"The field a hit is quoted from: the first that has text other than",
-"the name the row already shows."
-],[],[]],
-
-["comment",[
-"Every kind of field that matched, as icons; a row whose only line is",
-"\"Said in the conversation\" already says the one it would show."
-],[],[]],
-
-["comment",[
-"A file's peek address: the hub at the revision its declaration was read",
-"at, another repository at its own."
-],[],[]],
+["comment","A file's peek address, at the revision `p` names, else main.",[],[]],
 
 ["comment",[
 "The same for a file a commit touched, in the repository the commit was",
@@ -36685,17 +36088,17 @@
 
 ["comment","In place where the shell can take it there, as a tap on its link does.",[],[]],
 
+["comment","What the tabs count, whichever tab is shown.",[],[]],
+
 ["comment","Waits on the charter, whose write re-runs the page's effect.",[],[]],
 
 ["comment",[
 "── The charter ──────────────────────────────────────────────────────",
-"Its Plots table, read once a",
-"program: each row's plot, its `area` here, and what it",
-"covers as inline Markdown, its links resolved from the charter's folder",
-"to the file on GitHub. A charter without the table gives its first",
-"paragraph instead.",
-"A link to a file of the repository carries its path as data-doc, so",
-"the card's file line and the sentence can mark each other."
+"Its Plots table, read once a program: each row's plot, its `area` here,",
+"and what it covers as inline Markdown, its links resolved from the",
+"charter's folder to the file on GitHub. A charter without the table gives",
+"its first paragraph instead. A link to a file of the repository carries",
+"its path as data-doc."
 ],[],[]],
 
 ["comment",[
@@ -36703,38 +36106,6 @@
 "so a table keyed by process (Organization's) gives none; its",
 "measure is the declared one whose file the Measure cell names."
 ],[],[]],
-
-["comment",[
-"── The brief ────────────────────────────────────────────────────────",
-"brief.json in the program's folder: its mission, a line a plot and",
-"its reading, written for display. The mission leads the Plots tab,",
-"each line sits under its tile's name, and the whole shows in place of",
-"the tiles as the Map's Purpose shows, copied as Markdown from the data.",
-"A program without the file shows the tab as it was."
-],[],[]],
-
-["comment","A row naming no repository is the program's own, at its revision.",[],[]],
-
-["comment",[
-"The charter, or a file an area links, in the house deck, read by the",
-"shared reader (viewer.js) as the Files view's deck reads a file, its",
-"header linking the file on GitHub. Without the deck kit, the file on",
-"GitHub."
-],[],[]],
-
-["comment",[
-"── An idea board, in a takeover over the program ────────────────────",
-"The board the shell's address names (&board= for its file, &pick= for a",
-"pick call that names one) opens in a takeover over this page, so closing",
-"it returns here; on a wide screen the deck's dock toggle keeps this page",
-"beside it. The board is alpineComponents/idea-board.js, the component",
-"pages/idea-board.html hosts in its own window, loaded on first use.",
-"Closing drops the address, as the branch takeover's &detail= is dropped."
-],[],[]],
-
-["comment","superseded while loading",[],[]],
-
-["comment","The charter's bytes are the Areas tab's; any other file is read here.",[],[]],
 
 ["comment",[
 "── The inquiries ───────────────────────────────────────────────────",
@@ -36770,193 +36141,22 @@
 ["comment",[
 "── The areas ────────────────────────────────────────────────────────",
 "What moved in each area: the commits over its heat grid's four weeks",
-"to each file or folder an area's Covers cell links. Read for the areas rather than taken from the Changes tab's,",
-"which hold five commits a watched path: a busy file runs past five in",
-"a day, and an area links files the program does not watch, or one",
-"file inside a watched folder. Signed out, the first",
+"to each file or folder an area's Covers cell links. Read for the areas",
+"rather than taken from the commits above, which are five a watched path: a",
+"busy file runs past five in a day, and an area links files the program does",
+"not watch, or one file inside a watched folder. Signed out, the first",
 "PROGRAM_PUBLIC_PATHS paths in the charter's order."
 ],[],[]],
 
 ["comment",[
-"Where an area's activity stands: 'none' where it links no file,",
-"'unread' where a file it links was not read (it failed, or signed out",
-"is past the limit), so an unread area never reads as a quiet",
-"one, else 'loading' or 'ok'."
-],[],[]],
-
-["comment",[
-"Its heat grid's days, null unless they were read; kept by the commits",
-"read and the day, so a render draws the grid without counting again."
-],[],[]],
-
-["comment",[
-"The grid as a tile draws it: its days, or as many blank ones while",
-"they are read or where they were not, and its span and count as the",
-"title-tip says them."
-],[],[]],
-
-["comment",[
-"A day's shade: the program's colour in four steps by its commits, a",
-"faint neutral for none, and nothing for a day still to come."
-],[],[]],
-
-["comment",[
-"A program's name and an area's name are written by the owner or a",
-"session, unrecorded which; the tip names the kind and the source",
-"(kits/authored-tip.js)."
-],[],[]],
-
-["comment",[
-"An area's name is the charter's (its Plots table), else the",
-"declaration's (programs[].areas). Its kind is docs/subjects.csv's",
-"program-area row, read through kits/authored-tip.js."
-],["docs/subjects.csv"],[]],
-
-["comment",[
-"A label a narrow tile cut short carries itself whole as a title-tip;",
-"one that fits carries none. Measured after the frame that draws it."
-],[],[]],
-
-["comment",[
-"The program's own colour, from its drawn mark, for the marks that",
-"say which program this is; the theme's primary for a glyph."
-],[],[]],
-
-["comment",[
-"── The tiles ────────────────────────────────────────────────────────",
-"A tile an area of the charter, in the charter's order: its",
-"declaration's panels, or, for an area the manifest does not declare,",
-"its measure where the charter names one. A measure panel needs a",
-"Measures row, and a views panel a view. Its chips are the files the",
-"area links less those a panel's head already names (a registry, or a",
-"measure file of the program's repository); its commits still count",
-"them all."
-],[],[]],
-
-["comment",[
-"Groups panels that follow one another share one row of chips,",
-"drawn as one panel of parts."
-],[],[]],
-
-["comment",[
-"Two columns or fewer, as on a phone, every tile takes one, so",
-"they stand side by side however much they asked for."
-],[],[]],
-
-["comment",[
-"The columns follow the grid's own width, so a split pane packs as a",
-"narrow one does; a hidden tab (width 0) keeps what it had."
-],[],[]],
-
-["comment",[
-"Whether the tiles pack by height: wherever their heights can be",
-"watched, so a page without ResizeObserver keeps plain rows."
-],[],[]],
-
-["comment",[
-"A tile spans as many pixel rows as it is tall, and one gap more, set",
-"on the element rather than in state, so a render never writes it."
-],[],[]],
-
-["comment",[
-"The span is written a frame later, not during delivery: it resizes",
-"the grid and the Plots tab above it, both observed (watchTiles,",
-"watchRail) and shallower than the tile, so a write here left their",
-"notifications undelivered, which the browser reports as",
-"`ResizeObserver loop completed with undelivered notifications`.",
-"A span never changes the tile's own height (items-start), so the",
-"deferral cannot ping-pong."
-],[],[]],
-
-["comment",[
-"A views panel's views: those it names, else the program's view of the",
-"area's own name."
-],[],[]],
-
-["comment",[
-"A registry by its file's name, or its folder's where the name says",
-"nothing alone, as skills/manifest.csv does."
-],[],[]],
-
-["comment","A panel's count: its rows, and the registry's where it counts some.",[],[]],
-
-["comment",[
-"An item holds the repository's name, not a function: Alpine calls a",
-"function an expression returns, so x-show on one would open it."
-],[],[]],
-
-["comment",[
-"A panel's registry: a committed CSV of the program's repository at its",
-"revision. Signed in through the API; signed out from raw.githubusercontent, which spends none of the 60 anonymous",
-"calls an hour the commit reads need, and where a private file 404s."
-],[],[]],
-
-["comment",[
-"The items a gallery shows in a tile `span` columns wide: thumbnails",
-"one row of two a column, so the row is whole; the declaration's",
-"limit, else a few, of anything else."
-],[],[]],
-
-["comment",[
-"A groups panel's part, one registry grouped (Programs.groups); the",
-"run's state is its first part's that has not landed; and its chips, a",
-"group each, keyed for the chart panel-tip by the area as well."
-],[],[]],
-
-["comment",[
-"A group's rows in the chart panel-tip: the group, its count against",
-"the registry's rows and the registry on GitHub, then a row each, its name",
-"in bold (the part after a namespace's colon), which opens the file",
-"the declaration's `file` names for it, and its text."
-],[],[]],
-
-["comment","An icon column holds a glyph or a mark's repository path.",[],[]],
-
-["comment",[
-"A folded breakdown's groups in the chart panel-tip: every one, not",
-"the six a tile draws, each with its icon, count and share."
-],[],[]],
-
-["comment",[
-"A gallery's items and how they are drawn: thumbnails where the panel",
-"names an image column, icons where it names an icon or glyph column",
-"(or the estate's marks), dated rows for research, chips otherwise.",
-"A label that is a file path shows its file's name and peeks the file."
-],[],[]],
-
-["comment","The program's own declarations, or those of the repository the panel names.",[],[]],
-
-["comment",[
-"A week's marked share, as a tile draws it: on the track that is the",
-"week's whole, with the other categories left to the Measures tab."
-],[],[]],
-
-["comment",[
-"The marked category of a measure, with its share of the last week",
-"drawn, as a tile ends its sparkline."
-],[],[]],
-
-["comment",[
-"A tile's sparkline: the newest weeks, and the months they run over,",
-"said once in place of an axis."
-],[],[]],
-
-["comment",[
-"── The side panel ───────────────────────────────────────────────────",
-"Whether it shows is the container query's to say; read from the",
-"panel's own box whenever the Areas tab's changes, so a tap on a tile",
-"picks only where there is a panel to narrow."
+"A program's name is written by the owner or a session, unrecorded which;",
+"the tip names the kind and the source (kits/authored-tip.js)."
 ],[],[]],
 
 ["comment",[
 "The commits of the heat grids' four weeks, from both reads joined",
-"(Programs.commitDays), each with its areas' marks; narrowed to the",
-"picked area, as its heat grid counts them."
-],[],[]],
-
-["comment",[
-"Whole days, until RAIL_STEP commits or more are drawn, and how many",
-"are left."
+"(Programs.commitDays), each with its areas' marks (railAll); narrowed to",
+"the picked area, as its heat grid counts them, for the side panel (railOf)."
 ],[],[]],
 
 ["comment",[
@@ -36979,25 +36179,6 @@
 ["comment",[
 "The picked area is the address's (&area=, by its name), so a link",
 "reopens it and Back clears it."
-],[],[]],
-
-["comment",[
-"A tap on a tile picks it, unless it lands on one of the tile's own",
-"controls; the name answers Enter and Space where it is a button."
-],[],[]],
-
-["comment",[
-"A commit and its areas' tiles, under the pointer: the commit marks",
-"its tiles and its day in each one's heat grid, and a tile its commits."
-],[],[]],
-
-["comment",[
-"── The progress digests ─────────────────────────────────────────────",
-"python/progress-digest.py writes a digest a day and a week into the",
-"registry's progress/ folder, each item already attributed to the",
-"programs it touches, and lists them in progress/index.json. The index is",
-"read, then the digest picked, else the newest, and the tab shows this",
-"program's items by kind. Signed in only: the registry is private."
 ],[],[]],
 
 ["comment",[
@@ -37032,78 +36213,6 @@
 ],[],[]],
 
 ["comment",[
-"Who spoke, as an icon: the owner (signed as \"owner\", or with the",
-"signed-in GitHub login), a model invited to the talk page, another",
-"model, or a session, which is every other author."
-],[],[]],
-
-["comment",[
-"A new topic or a reply, appended through kits/notes.js and signed with",
-"the signed-in GitHub login. The kit announces the notes the store then",
-"holds, which redraws the tab."
-],[],[]],
-
-["comment",[
-"The request an invited model is given: the program, its charter, and",
-"the threads no one has answered, with how to read and reply."
-],[],[]],
-
-["comment",[
-"An inquiry from a thread: the inquiries skill opens it, so the prompt",
-"names the thread and its program."
-],[],[]],
-
-["comment",[
-"── The measures, drawn ──────────────────────────────────────────────",
-"A measure is declared as an owner/repo@ref:path address. Its weeks draw",
-"one column each, the column the whole of that week's count, so a share",
-"compares across weeks however busy each was. The marked category sits",
-"on the baseline, where its height reads directly; it starts as the one",
-"the file's own summary leads with, and the reader can mark another.",
-"A file of any other shape keeps its name and nothing more.",
-"Supported measure shapes:",
-"1. Categorical series (`states`/`outcomes` + `days[]` with `closings`/`turns`/`runs`),",
-"   optionally with per-day `values` and one recorded `latest` run.",
-"2. Weekly rate series (`weeks[]` with a denominator such as `sessions`",
-"   and one or more numerator keys such as `opens`/`asks`).",
-"3. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
-],[],[]],
-
-["comment",[
-"A week the file covers only part of: the one it starts in and",
-"the one still running."
-],[],[]],
-
-["comment",[
-"A file that also times or counts something each day names it",
-"in `values` (key to label) and gives each day its figures;",
-"drawn a bar a day, every day from the first to the last."
-],[],[]],
-
-["comment","One recorded run beside the series: `latest`, label and value rows.",[],[]],
-
-["comment",[
-"The per-day figure shown, the file's first until the reader picks",
-"another, each bar its share of the tallest day's."
-],[],[]],
-
-["comment","The dated bars: the Mondays, or the first day where there is none.",[],[]],
-
-["comment",[
-"One column per week: for categorical series, the marked share on the",
-"baseline then the rest in grey; for weekly rate series, the marked",
-"rate alone on the 0-100% track. Every recorded week is drawn; the chart",
-"scrolls and opens at the newest."
-],[],[]],
-
-["comment",[
-"The categories or rate series the weeks use, each with its share of the",
-"last column drawn, so the marked chip and the figure over that column agree.",
-"The week the pills' shares are of: the last whole one with a count,",
-"else the last with any."
-],[],[]],
-
-["comment",[
 "One wait for the kit, however many taps come meanwhile; a load that",
 "fails is tried again at the next."
 ],[],[]],
@@ -37119,6 +36228,8 @@
 "side, scrolling inside, so it never covers the mark that opened it.",
 "The rule is the kit's (PanelTip.place); the centring is this chart's."
 ],[],[]],
+
+["comment","A row of the panel, tapped: its file opens in the deck.",[],[]],
 
 ["comment",[
 "What the app drawer's About tab shows for the program in view",
@@ -41323,11 +40434,6 @@
 "says how). The errands are asked for as the Stage opens, a change package's card",
 "and the paste bar when there is one to show, and the rest on a tap.",
 "node/test/stage-parts.test.mjs holds the table to the files."
-],[],[]],
-
-["comment",[
-"Where a part's markup goes, and what stands there when its file did not load:",
-"why, with a button that makes the call that opens it (again)."
 ],[],[]],
 
 ["comment",[
@@ -76751,45 +75857,30 @@
 "same four as an inline style string."
 ],[],[]]
 ]],
-["lib/kits/pdf.js",[
+["lib/kits/pdf-tables.js",[
 ["header",[
-"kits/pdf.js — browser PDF extraction: text, geometry, and table structure.",
+"kits/pdf-tables.js: a PDF taken apart: its text, the rules drawn on its pages, and",
+"the tables both give (window.pdfTables, which joins window.pdf; kits/pdf.js makes",
+"that and loads first).",
 "",
-"  window.pdf = {",
-"    open, pick, firstLook, lookAt, flow, zoomControl, geom, stream, lattice, view, find,",
-"    doc, config, PdfDocument, CDN, loadLibs, loadPdfjs, loadPdfLib",
-"  }",
+"  window.pdf gains { open, pick, geom, stream, lattice, view, config, PdfDocument }",
 "",
-"Three layers, deliberately separated:",
+"`geom`, `stream`, `lattice` and `view` are PURE. They take plain arrays of plain",
+"objects and return the same. No pdf.js, no DOM, no browser. Every structural",
+"decision lives there, which is why the whole table-detection surface is testable",
+"under node with synthetic fixtures. `open()` alone loads pdf.js: it turns a PDF",
+"into the plain arrays the others take, `items` (text) and `paths` (rules).",
 "",
-"  1. `geom`, `stream`, `lattice` are PURE. They take plain arrays of plain",
-"     objects and return the same. No pdf.js, no DOM, no browser. Every",
-"     structural decision this kit makes lives here, which is why the whole",
-"     table-detection surface is testable under node with synthetic fixtures.",
-"  2. `open()` and `firstLook()` are the only things that load pdf.js. `open()`",
-"     turns a PDF into the plain arrays layer 1 consumes: `items` (text) and",
-"     `paths` (rules).",
-"  3. `doc` is the only thing that needs pdf-lib. Page slicing and merging,",
-"     which touch bytes and never touch geometry.",
-"",
-"COORDINATES. Everything is PDF user space: origin bottom-left, y increases",
-"UPWARD. Boxes are `{x1, y1, x2, y2}` with y1 the bottom edge and y2 the top,",
-"so `y1 < y2` always. Text items also carry `base`, the baseline y, which is",
-"what pdf.js actually reports and what decoration detection keys on. Nothing",
-"here flips to screen space; do that at the render boundary.",
+"COORDINATES. Everything is PDF user space, as kits/pdf.js has it: origin",
+"bottom-left, y upward, boxes `{x1, y1, x2, y2}` with y1 the bottom edge. Text",
+"items also carry `base`, the baseline y, which is what pdf.js actually reports and",
+"what decoration detection keys on.",
 "",
 "TABLES, TWO WAYS. `stream` infers structure from where the text sits.",
 "`lattice` infers it from the rules drawn on the page. They answer the same",
 "question from unrelated evidence, so running both and comparing is the point,",
 "not a fallback: agreement is a real control, and disagreement is a finding.",
 "See docs/pdf-structure.md.",
-"",
-"TWO LOADERS. pdf.js reads and pdf-lib writes, so they load apart:",
-"`loadPdfjs()` for reading, `loadPdfLib()` for everything under `doc`,",
-"`loadLibs()` for both. A viewer should not call `open()`: it parses every",
-"page's text and operator list up front, which suits extraction and wastes a",
-"first page. Show a document through `firstLook(src)`, or `lookAt(pdfjsDoc)`",
-"for one already open, and `flow()` for a scrolling column.",
 "",
 "SHAPES. After `const d = await pdf.open(src)`:",
 "  d.items   text: {x1,y1,x2,y2,base,str,fontSize,bold,italic,glyphs,…}",
@@ -76800,9 +75891,9 @@
 "  d.text(delim), d.bytes",
 "stream: rows, chunks, columns, gutters, split(items, boundaries),",
 "recurring(items), trim(items, region). lattice.grids(paths, items, opts) is",
-"the ruled-table pipeline. doc: slice(src, start, end), download(bytes, name).",
-"`view(viewport)` is pure and returns point/unpoint, box/unbox, items, lines,",
-"cells, at (hit test) and select (drag selection): PDF space to screen and back."
+"the ruled-table pipeline. `view(viewport)` returns point/unpoint, box/unbox,",
+"items, lines, cells, at (hit test) and select (drag selection): PDF space to",
+"screen and back."
 ],["docs/pdf-structure.md"],[]],
 
 ["comment",[
@@ -76873,11 +75964,10 @@
 "sometimes the only mark a column break leaves behind. But they must not vote",
 "on structure, and they do unless excluded here.",
 "",
-"Found by looking rather than by reasoning. On a three-column ruled table the",
-"separator spaces sit at their own recurring x, so `columns` reported six",
-"candidates where the lattice found three, and the duplicate filter could not",
-"help: the blanks form a set disjoint from the text's, so they read as a",
-"genuine fourth, fifth, and sixth column. `gutters` has the same exposure",
+"On a three-column ruled table the separator spaces sit at their own recurring",
+"x, so with them `columns` reports six candidates where the lattice finds three,",
+"and the duplicate filter cannot help: the blanks form a set disjoint from the",
+"text's, so they read as a genuine fourth, fifth, and sixth column. `gutters` has the same exposure",
 "from the other side, since a blank occupies width and closes a gap that is",
 "visually empty.",
 "",
@@ -76919,11 +76009,10 @@
 "labels align left, money aligns right. So histogram BOTH edges, keep every",
 "coordinate that recurs, and let each column declare the edge it was found on.",
 "",
-"The recovered Oct-2025 version picked one edge for the whole page, by",
-"whichever scored higher overall. That loses the ordinary case of a table",
-"with left-aligned labels and right-aligned amounts, where both signals are",
-"real and describe different columns. Keeping both raises the opposite",
-"problem, a column detected twice (once by each of its own edges), and the",
+"One edge for the whole page, whichever scores higher, would lose the ordinary",
+"case of a table with left-aligned labels and right-aligned amounts, where both",
+"signals are real and describe different columns. Keeping both raises the",
+"opposite problem, a column detected twice (once by each of its own edges), and the",
 "containment filter below is what resolves it: a candidate supported by a",
 "subset of another candidate's items is the same column seen twice, so drop it.",
 "",
@@ -76947,8 +76036,7 @@
 ["comment",[
 "Turn a set of x boundaries into a table by assigning each chunk to the",
 "last boundary it starts at or after. Start position, not centre: a value",
-"that overruns into the next column still belongs to the one it began in,",
-"which is the rule the 2026-05 splitter session arrived at by hand.",
+"that overruns into the next column still belongs to the one it began in.",
 "",
 "Each row also carries `parts`, the chunks per column, whose `items` are the",
 "source items. An overlay that colours from `parts` shows exactly the",
@@ -77138,14 +76226,12 @@
 ],[],[]],
 
 ["comment",[
-"The bridge every overlay needs and every previous attempt rewrote inline.",
-"",
 "A page's viewport carries an affine transform that folds together scale,",
 "rotation, and the y-flip from PDF's bottom-left origin to the screen's",
-"top-left. Two mistakes follow from not having this in one place, and the",
-"2026-05 splitter hit both: mouse pixels converted back to PDF units by",
-"dividing by the scale, which ignores the translation and drifts; and",
-"splitters stored in one space while text was compared in the other.",
+"top-left. Two mistakes follow from not having this in one place: mouse pixels",
+"converted back to PDF units by dividing by the scale, which ignores the",
+"translation and drifts; and splitters stored in one space while text is",
+"compared in the other.",
 "",
 "`view` takes a pdf.js viewport, or any `{width, height, transform}`, so it",
 "is testable with a hand-written matrix and no pdf.js in the room. Decide",
@@ -77175,8 +76261,111 @@
 ],[],[]],
 
 ["comment",[
+"`Array.from` first, and not for tidiness: pdf.js hands colour operands over",
+"as a Uint8ClampedArray, whose `.map` returns another Uint8ClampedArray and",
+"coerces each hex string back to a number. Mapping in place therefore turns",
+"every colour into #000 silently, white included, which defeats the",
+"white-stroke filter without producing an error anywhere."
+],[],[]],
+
+["comment",[
+"Walk one page's operator list and return every horizontal and vertical",
+"stroke in page space.",
+"",
+"PDF draws each path in whatever space the enclosing transform established,",
+"so a rule's raw coordinates say nothing about where it lands relative to",
+"the text: every point goes through the current matrix as it is read. And a",
+"path is only a shape until an operator paints it, so its segments wait for",
+"that operator: a stroke gives them the stroke colour, a fill alone the fill",
+"colour, and a path used only to clip gives no rule at all."
+],[],[]],
+
+["comment","What save and restore keep: the matrix, the colours and the line width.",[],[]],
+
+["comment",[
+"A \"line\" in a PDF is very often a filled rectangle a fraction of a point",
+"thick, not a stroke. Collapse those slivers to their centreline or the",
+"lattice never sees the rule at all."
+],[],[]],
+
+["comment","A form is drawn in its own space, inside a save and restore of its own.",[],[]],
+
+["comment",[
+"Mark glyphs whose x-extent is covered by a horizontal rule at the right",
+"offset from the baseline. Doing this per glyph rather than per item is what",
+"makes partial decoration expressible: half an underlined phrase inside one",
+"text item."
+],[],[]],
+
+["comment","The page's rules, narrowed once to those this line could wear.",[],[]],
+
+["comment","A range, not a flag, so a caller can see which characters carry it.",[],[]],
+
+["comment","Per-instance, in the constructor: two documents must not share an array.",[],[]],
+
+["comment",[
+"Clone before handing to the worker: pdf.js transfers the buffer, and a",
+"shared source array leaves the previous document holding a detached one."
+],[],[]],
+
+["comment",[
+"Convenience views. Each is a fresh derivation over `items`, so a caller",
+"can pass its own tolerances without disturbing anything cached."
+],[],[]],
+
+["comment",[
+"A projection bound to one page's viewport. `scale` matches what you pass",
+"to page.render(), so the overlay and the canvas share a space by",
+"construction rather than by two callers agreeing."
+],[],[]],
+
+["comment","Without a page, every page's grids, each found on its own page.",[],[]],
+
+["comment",[
+"Find a query across the whole document, over the glyph-boxed `items` this",
+"instance already holds. The glyphs make each match's rectangle tight to",
+"the characters rather than to the whole text run. `flow` hosts that only",
+"opened `firstLook` reach the same search lazily through `lookAt().find`."
+],[],[]],
+
+["comment","Pick a local PDF without building a UI for it. Console ergonomics.",[],[]]
+]],
+["lib/kits/pdf.js",[
+["header",[
+"kits/pdf.js: a PDF shown and searched in the browser (window.pdf).",
+"",
+"  window.pdf = {",
+"    firstLook, lookAt, flow, zoomControl, find, doc, glyphBoxes,",
+"    loadLibs, loadPdfjs, loadPdfLib, CDN, open, pick",
+"  }",
+"",
+"Show a document through `firstLook(src)`, or `lookAt(pdfjsDoc)` for one already",
+"open, and `flow()` for a scrolling column, with `zoomControl` beside it. `find`",
+"searches text items and is pure. `doc` slices and saves a file's pages:",
+"slice(src, start, end), download(bytes, name).",
+"",
+"TAKING A DOCUMENT APART IS ANOTHER FILE, kits/pdf-tables.js: its text items, the",
+"rules drawn on its pages, and the tables both give, with the projection an overlay",
+"is drawn through (`geom`, `stream`, `lattice`, `view`, `config`, `PdfDocument`).",
+"It joins this namespace. `open` and `pick` stand here until it is in, and load it",
+"at the first call, so a page that calls either has the rest once it answers; a",
+"page that uses a layer with no document of its own loads the file itself. A viewer",
+"should not call `open()`: it parses every page's text and operator list up front,",
+"which suits extraction and wastes a first page.",
+"",
+"COORDINATES. Everything is PDF user space: origin bottom-left, y increases",
+"UPWARD. Boxes are `{x1, y1, x2, y2}` with y1 the bottom edge and y2 the top,",
+"so `y1 < y2` always. Nothing here flips to screen space; do that at the",
+"render boundary.",
+"",
+"TWO LOADERS. pdf.js reads and pdf-lib writes, so they load apart:",
+"`loadPdfjs()` for reading, `loadPdfLib()` for everything under `doc`,",
+"`loadLibs()` for both."
+],[],[]],
+
+["comment",[
 "==========================================================================",
-"3c. find — text search over extracted items. Pure.",
+"1. find: text search over a page's items. Pure.",
 "==========================================================================",
 "",
 "\"Ctrl+F for a PDF drawn to a canvas.\" The reading column rasterises each",
@@ -77258,11 +76447,9 @@
 "TWO LOADERS, because the two libraries answer to different callers and one",
 "of them is much the larger. pdf.js READS a document (parse, text, operator",
 "lists, render); pdf-lib WRITES one (slice, merge), and nothing under `doc`",
-"is reachable without asking for it by name. A viewer showing page 1 of a",
-"report was paying for the editor anyway, roughly a megabyte it would never",
-"call, on a phone, before the first pixel. So `loadPdfjs` is the reading",
-"half and `loadPdfLib` the writing half; `loadLibs` still means both and is",
-"still what a caller reaches for when unsure.",
+"is reachable without asking for it by name. So `loadPdfjs` is the reading",
+"half and `loadPdfLib` the writing half, which is roughly a megabyte a viewer",
+"never calls; `loadLibs` is both, for a caller that is unsure.",
 "A load that fails is forgotten, so the next document asks again."
 ],[],[]],
 
@@ -77289,85 +76476,13 @@
 ["comment","A run's characters as boxes along the line, from its start and full width.",[],[]],
 
 ["comment",[
-"`Array.from` first, and not for tidiness: pdf.js hands colour operands over",
-"as a Uint8ClampedArray, whose `.map` returns another Uint8ClampedArray and",
-"coerces each hex string back to a number. Mapping in place therefore turns",
-"every colour into #000 silently, white included, which defeats the",
-"white-stroke filter without producing an error anywhere."
-],[],[]],
-
-["comment",[
-"Walk one page's operator list and return every horizontal and vertical",
-"stroke in page space.",
+"For a surface that shows a document: the viewer's pdf mode, the file-review",
+"card's presentation pane, other repositories' pages. The device-pixel",
+"oversample and the 2x ceiling are part of the answer rather than each caller's",
+"business, since getting either wrong is invisible until someone reads 9pt type",
+"on a phone.",
 "",
-"PDF draws each path in whatever space the enclosing transform established,",
-"so a rule's raw coordinates say nothing about where it lands relative to",
-"the text: every point goes through the current matrix as it is read. And a",
-"path is only a shape until an operator paints it, so its segments wait for",
-"that operator: a stroke gives them the stroke colour, a fill alone the fill",
-"colour, and a path used only to clip gives no rule at all."
-],[],[]],
-
-["comment","What save and restore keep: the matrix, the colours and the line width.",[],[]],
-
-["comment",[
-"A \"line\" in a PDF is very often a filled rectangle a fraction of a point",
-"thick, not a stroke. Collapse those slivers to their centreline or the",
-"lattice never sees the rule at all."
-],[],[]],
-
-["comment","A form is drawn in its own space, inside a save and restore of its own.",[],[]],
-
-["comment",[
-"Mark glyphs whose x-extent is covered by a horizontal rule at the right",
-"offset from the baseline. Doing this per glyph rather than per item is what",
-"makes partial decoration expressible: half an underlined phrase inside one",
-"text item was previously unrepresentable, so the whole item got flagged."
-],[],[]],
-
-["comment","The page's rules, narrowed once to those this line could wear.",[],[]],
-
-["comment","A range, not a flag, so a caller can see which characters carry it.",[],[]],
-
-["comment","Per-instance, in the constructor: two documents must not share an array.",[],[]],
-
-["comment",[
-"Clone before handing to the worker: pdf.js transfers the buffer, and a",
-"shared source array leaves the previous document holding a detached one."
-],[],[]],
-
-["comment",[
-"Convenience views. Each is a fresh derivation over `items`, so a caller",
-"can pass its own tolerances without disturbing anything cached."
-],[],[]],
-
-["comment",[
-"A projection bound to one page's viewport. `scale` matches what you pass",
-"to page.render(), so the overlay and the canvas share a space by",
-"construction rather than by two callers agreeing."
-],[],[]],
-
-["comment","Without a page, every page's grids, each found on its own page.",[],[]],
-
-["comment",[
-"Find a query across the whole document, over the glyph-boxed `items` this",
-"instance already holds. The glyphs make each match's rectangle tight to",
-"the characters rather than to the whole text run. `flow` hosts that only",
-"opened `firstLook` reach the same search lazily through `lookAt().find`."
-],[],[]],
-
-["comment",[
-"The READING half, for a surface that wants to show a document rather than",
-"take one apart. `open()` is the wrong entry point for that: it parses every",
-"page's text content and operator list up front, which is exactly right",
-"before a table read and wasted before a first page.",
-"",
-"It exists as a kit function because three surfaces now want the same",
-"fifteen lines: the viewer's pdf mode, the file-review card's presentation",
-"pane, and anything that follows. The device-pixel oversample and the 2x",
-"ceiling are part of the answer rather than each caller's business, since",
-"getting either wrong is invisible until someone reads 9pt type on a phone.",
-"Wrap a pdf.js document that is ALREADY OPEN. `firstLook` is the common",
+"`lookAt` wraps a pdf.js document that is ALREADY OPEN. `firstLook` is the common",
 "case, bytes in and a reader out, but a host that already holds a document",
 "(because it also searches the text, or locates a paragraph on a page) must",
 "not be made to open a second copy of it: a pdf.js document is a worker plus",
@@ -77414,16 +76529,14 @@
 
 ["comment",[
 "==========================================================================",
-"4c. flow — a PDF as a CONTINUOUS COLUMN, which is the reading model itself.",
+"3b. flow: a PDF as a CONTINUOUS COLUMN, which is the reading model itself.",
 "==========================================================================",
 "",
 "Pages run down the screen the way any long document does, with zoom, a",
 "lazy render window, and reserved page-shaped holes so the scrollbar never",
 "lies. It lives here rather than inside one component because it is not",
-"chrome: it is the answer to \"what does a gesture mean over a PDF\", and the",
-"estate now has more than one surface asking. `firstLook.draw` was moved",
-"here for exactly this reason once a third caller appeared, and the reading",
-"model is the larger version of the same argument.",
+"chrome: it is the answer to \"what does a gesture mean over a PDF\", which more",
+"than one surface asks.",
 "",
 "What it deliberately does NOT own: the pager pill, the page-jump list, and",
 "any link out to another tool. Those are chrome, they differ per surface,",
@@ -77458,9 +76571,7 @@
 "for up front and its ratio is assumed for the rest, then the real",
 "answers arrive in the background and correct any page that differs.",
 "The assumption is right far more often than not, because a PDF",
-"usually inherits one MediaBox for the whole document: all eight",
-"documents of the DRS 2019-21 R1 submittal that this was built",
-"against are internally uniform, and none is landscape.",
+"usually inherits one MediaBox for the whole document.",
 "The oversample ceiling `firstLook.draw` applies, named here because",
 "the reservation has to agree with it. `draw` fits a page to the",
 "width it is given but never magnifies past `max` times the page's",
@@ -77886,7 +76997,7 @@
 "how a reader counts pages rather than how an array indexes."
 ],[],[]],
 
-["comment","Pick a local PDF without building a UI for it. Console ergonomics.",[],[]]
+["comment","Until kits/pdf-tables.js puts its own in their place.",[],[]]
 ]],
 ["lib/kits/peek.js",[
 ["header",[
@@ -79618,6 +78729,1016 @@
 "first time and reaches arm() on the object every time after.",
 "A caller that knows where the reading goes sets `__probeArm` to",
 "`{ host }` rather than `true`."
+],[],[]]
+]],
+["lib/kits/program-decks.js",[
+["header",[
+"kits/program-decks.js: what the Program view opens over itself",
+"(window.ProgramDecks): its charter or another file, read in the shared viewer,",
+"and an idea board its address names.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment","An idea board in the takeover reads its cfg from a window key, one per mount (mountBoard).",[],[]],
+
+["comment","The deck a file is read in, and the idea board's and which board it shows.",[],[]],
+
+["comment",[
+"The charter, or a file an area links, in the house deck, read by the",
+"shared reader (viewer.js) as the Files view's deck reads a file, its",
+"header linking the file on GitHub. Without the deck kit, the file on",
+"GitHub."
+],[],[]],
+
+["comment",[
+"── An idea board, in a takeover over the program ────────────────────",
+"The board the shell's address names (&board= for its file, &pick= for a",
+"pick call that names one) opens in a takeover over this page, so closing",
+"it returns here; on a wide screen the deck's dock toggle keeps this page",
+"beside it. The board is alpineComponents/idea-board.js, the component",
+"pages/idea-board.html hosts in its own window, loaded on first use.",
+"Closing drops the address, as the branch takeover's &detail= is dropped."
+],[],[]],
+
+["comment","superseded while loading",[],[]],
+
+["comment","The charter's bytes are the Areas tab's; any other file is read here.",[],[]]
+]],
+["lib/kits/program-list.js",[
+["header",[
+"kits/program-list.js: every program compared, which the Program view shows when",
+"its address names none (window.ProgramList): a row a program, with the counts of",
+"its paths, measures, reviewers and inquiries, each opening what it counts.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"The watched paths under their top folders, each folder named once, with",
+"its repository where the program watches more than one."
+],[],[]],
+
+["comment","A reviewer's own row in the Map's Agents tab.",[],[]]
+]],
+["lib/kits/program-measures.js",[
+["header",[
+"kits/program-measures.js: a program's measures (window.ProgramMeasures): the",
+"reading of a measure file into weeks, days or a snapshot, and the Measures tab",
+"that draws them. The Plots tab's tiles draw one as a sparkline, and the list of",
+"programs names them.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"A program's measures, drawn (measureView), side by side where the pane",
+"holds two, each with `p` in scope."
+],[],[]],
+
+["comment",[
+"The figure's legend, with values, so it wraps rather",
+"than scrolling the marked category out of view; its",
+"chips mark a category and filter nothing."
+],[],[]],
+
+["comment",[
+"A figure the file gives each day, a bar a day; its",
+"chips pick which, with the last day's value. The",
+"Mondays are dated, as the weeks above are, so a",
+"label is always wider apart than it is wide."
+],[],[]],
+
+["comment","One recorded run beside the series, as the file states it.",[],[]],
+
+["comment",[
+"A point-in-time snapshot of items (such as vendored files):",
+"proportional status strip, filter chips, and drifted/filtered list."
+],[],[]],
+
+["comment",[
+"Measures mount with their tab, so a chart scrolls to its",
+"newest week at a width it can measure."
+],[],[]],
+
+["comment",[
+"A measure file's weekly view, by the parsed file it came from, so drawing a",
+"measure never writes reactive state."
+],[],[]],
+
+["comment",[
+"Default question titles and series labels for measures whose JSON files",
+"have not yet added optional measure/1 metadata fields."
+],[],[]],
+
+["comment",[
+"── The measures, drawn ──────────────────────────────────────────────",
+"A measure is declared as an owner/repo@ref:path address. Its weeks draw",
+"one column each, the column the whole of that week's count, so a share",
+"compares across weeks however busy each was. The marked category sits",
+"on the baseline, where its height reads directly; it starts as the one",
+"the file's own summary leads with, and the reader can mark another.",
+"A file of any other shape keeps its name and nothing more.",
+"Supported measure shapes:",
+"1. Categorical series (`states`/`outcomes` + `days[]` with `closings`/`turns`/`runs`),",
+"   optionally with per-day `values` and one recorded `latest` run.",
+"2. Weekly rate series (`weeks[]` with a denominator such as `sessions`",
+"   and one or more numerator keys such as `opens`/`asks`).",
+"3. Point-in-time health snapshot (`summary` + `files[]`, such as vendored copies)."
+],[],[]],
+
+["comment",[
+"A week the file covers only part of: the one it starts in and",
+"the one still running."
+],[],[]],
+
+["comment",[
+"A file that also times or counts something each day names it",
+"in `values` (key to label) and gives each day its figures;",
+"drawn a bar a day, every day from the first to the last."
+],[],[]],
+
+["comment","One recorded run beside the series: `latest`, label and value rows.",[],[]],
+
+["comment",[
+"The per-day figure shown, the file's first until the reader picks",
+"another, each bar its share of the tallest day's."
+],[],[]],
+
+["comment","The dated bars: the Mondays, or the first day where there is none.",[],[]],
+
+["comment",[
+"One column per week: for categorical series, the marked share on the",
+"baseline then the rest in grey; for weekly rate series, the marked",
+"rate alone on the 0-100% track. Every recorded week is drawn; the chart",
+"scrolls and opens at the newest."
+],[],[]],
+
+["comment",[
+"The categories or rate series the weeks use, each with its share of the",
+"last column drawn, so the marked chip and the figure over that column agree.",
+"The week the pills' shares are of: the last whole one with a count,",
+"else the last with any."
+],[],[]]
+]],
+["lib/kits/program-plots.js",[
+["header",[
+"kits/program-plots.js: the Plots tab of a program (window.ProgramPlots): a tile",
+"for each plot of its charter, with its heat grid of commits, its files and the",
+"panels its declaration names, the brief that stands over the tiles or in their",
+"place, and the frame of the side panel (kits/program-rail.js).",
+"kits/programs.js groups a registry's rows and packs the tiles.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"A label a narrow tile may cut short: whole in a title-tip, and only",
+"where it was cut, measured again when the columns change."
+],[],[]],
+
+["comment",[
+"A panel's head, the one line every kind opens with: its kind's icon, its",
+"source, what it is grouped by, and its count. What it is grouped by gives",
+"way first, and on a tile too narrow for it (a phone's) it is left out:",
+"the groups under it say it."
+],[],[]],
+
+["comment","A read that has not landed, said once for every kind.",[],[]],
+
+["comment","What working means for a tile's measure, in the chart panel-tip.",[],[]],
+
+["comment","What a gallery leaves out, as the last item of its row.",[],[]],
+
+["comment",[
+"The tiles, the program at a glance, with `p` in scope and the program's",
+"colour as --program. A tile an area, every one at once and",
+"each at word size, so a phone holds them side by side: a top line (the",
+"area's icon in the program's colour, which opens its Covers sentence in a",
+"panel-tip, its name, and its heat grid, the icon's height), the",
+"files its Covers cell links that no panel's head names, then the panels",
+"its declaration names (programs[].areas), each drawn in one shared style:",
+"a measure as a sparkline of its weekly share (the full chart is the",
+"Measures tab's), a breakdown a line a group, a gallery as chips, and",
+"groups as one row of icon chips, each opening its rows in a panel-tip. On a",
+"phone every tile is half the width; where the pane holds more columns a",
+"tile is as wide as its panels ask (Programs.panelWeight), the rows in the",
+"charter's order (Programs.tileSpans). Either way a tile spans pixel rows",
+"by its height (watchTile), so a short one leaves no hole under it."
+],[],[]],
+
+["comment",[
+"Where not every linked path was read, how many were,",
+"said once for every tile's grid."
+],[],[]],
+
+["comment",[
+"Tiles in the charter's order, each as tall as its",
+"content, on rows a pixel tall that each tile spans by",
+"its height (watchTile), so a short tile leaves no hole",
+"under it and the next one rises into the space; the",
+"grid places them in order and never back up."
+],[],[]],
+
+["comment",[
+"Beside the side panel a tap on a tile, off its",
+"controls, picks its area, and a tile and its",
+"commits mark each other under the pointer."
+],[],[]],
+
+["comment",[
+"The icon, which opens what the area covers in",
+"the charter's words and wears the info mark as",
+"the program's mark wears its caret, so the name",
+"keeps the line's width; the name, cut short",
+"before the grid gives way; the heat grid."
+],[],[]],
+
+["comment",[
+"The heat grid, read as a calendar: a row a",
+"week, the newest at the bottom, a column a",
+"weekday from Monday, each day shaded by its",
+"commits to what the area links; as tall as",
+"the icon, so a little wider, and padded only",
+"to that height, the name's pixel kept. Its",
+"span in a title-tip; a day with commits",
+"opens them."
+],[],[]],
+
+["comment",[
+"The plot's line from the brief, what a viewer",
+"reads it for."
+],[],[]],
+
+["comment",[
+"The files it links, less any a panel's head",
+"names, cut short where the tile is narrow."
+],[],[]],
+
+["comment",[
+"The panels, unboxed, since the tile is their box:",
+"each opens with its head line, and panels in a",
+"line share its height."
+],[],[]],
+
+["comment",[
+"measure: the marked category and its share of",
+"the last week, with what working means",
+"behind the target beside it; under them a",
+"sparkline the panel's width, a bar a week,",
+"the share on the baseline in the program's",
+"colour."
+],[],[]],
+
+["comment",[
+"A Measures row that names no measure yet: the",
+"charter's own words, muted."
+],[],[]],
+
+["comment",[
+"breakdown: a registry grouped by one column, a",
+"line a group, a thin bar along its foot",
+"against the largest, inside the line's own",
+"box rather than a line of its own."
+],[],[]],
+
+["comment",[
+"A breakdown declared fold: its head line",
+"alone, which opens every group, its icon,",
+"count and share, in the chart panel-tip, for",
+"a tile with no height to spare."
+],[],[]],
+
+["comment",[
+"groups: one row of chips for a run of groups",
+"panels, each registry named once in the head",
+"with its count; a chip a group, its icon and",
+"count, which opens the group's rows in the",
+"chart panel-tip, a name each opening its",
+"file. Four chips to a phone's half-width",
+"tile, so its row wraps once."
+],[],[]],
+
+["comment",[
+"gallery: items as small thumbnails, chips with",
+"their marks, plain chips or dated rows, as",
+"their content asks (galleryOf)."
+],[],[]],
+
+["comment",[
+"views: the area's app views, as the masthead's",
+"menu lists the program's."
+],[],[]],
+
+["comment",[
+"Areas: the program at a glance (areasPanel), in the program's",
+"own colour; without a Plots table, the charter's first",
+"paragraph. Where the pane is wide (its container query,",
+"60rem inside its padding) the tiles take two thirds and the",
+"side panel (railFrame) the rest, each column the pane's",
+"height and scrolling on its own, so the page stays still."
+],[],[]],
+
+["comment",[
+"With a brief: its mission over the tiles, and a switch",
+"between the tiles and the brief in full, which copies",
+"itself as Markdown."
+],[],[]],
+
+["comment",[
+"The weeks a tile's sparkline draws at most, the newest; the Measures tab",
+"draws them all."
+],[],[]],
+
+["comment",[
+"A file's bytes on raw.githubusercontent, which is not rate-limited, and a",
+"page on the repository's Pages site."
+],[],[]],
+
+["comment",[
+"An area's heat grid, by the commits it was counted from, kept outside the",
+"component so drawing a tile never writes reactive state."
+],[],[]],
+
+["comment",[
+"The tile grid's observer, which counts the columns the pane holds; kept",
+"out of the component's reactive state, as a DOM object must be."
+],[],[]],
+
+["comment",[
+"the columns the tile grid holds at the pane's width",
+"area|path: a file a tile names, under the pointer",
+"── The brief ────────────────────────────────────────────────────────",
+"brief.json in the program's folder: its mission, a line a plot and",
+"its reading, written for display. The mission leads the Plots tab,",
+"each line sits under its tile's name, and the whole shows in place of",
+"the tiles as the Map's Purpose shows, copied as Markdown from the data.",
+"A program without the file shows the tab as it was."
+],[],[]],
+
+["comment","A row naming no repository is the program's own, at its revision.",[],[]],
+
+["comment",[
+"Where an area's activity stands: 'none' where it links no file,",
+"'unread' where a file it links was not read (it failed, or signed out",
+"is past the limit), so an unread area never reads as a quiet",
+"one, else 'loading' or 'ok'."
+],[],[]],
+
+["comment",[
+"Its heat grid's days, null unless they were read; kept by the commits",
+"read and the day, so a render draws the grid without counting again."
+],[],[]],
+
+["comment",[
+"The grid as a tile draws it: its days, or as many blank ones while",
+"they are read or where they were not, and its span and count as the",
+"title-tip says them."
+],[],[]],
+
+["comment",[
+"A day's shade: the program's colour in four steps by its commits, a",
+"faint neutral for none, and nothing for a day still to come."
+],[],[]],
+
+["comment",[
+"An area's name is the charter's (its Plots table), else the",
+"declaration's (programs[].areas). Its kind is docs/subjects.csv's",
+"program-area row, read through kits/authored-tip.js."
+],["docs/subjects.csv"],[]],
+
+["comment",[
+"A label a narrow tile cut short carries itself whole as a title-tip;",
+"one that fits carries none. Measured after the frame that draws it."
+],[],[]],
+
+["comment",[
+"The program's own colour, from its drawn mark, for the marks that",
+"say which program this is; the theme's primary for a glyph."
+],[],[]],
+
+["comment",[
+"── The tiles ────────────────────────────────────────────────────────",
+"A tile an area of the charter, in the charter's order: its",
+"declaration's panels, or, for an area the manifest does not declare,",
+"its measure where the charter names one. A measure panel needs a",
+"Measures row, and a views panel a view. Its chips are the files the",
+"area links less those a panel's head already names (a registry, or a",
+"measure file of the program's repository); its commits still count",
+"them all."
+],[],[]],
+
+["comment",[
+"Groups panels that follow one another share one row of chips,",
+"drawn as one panel of parts."
+],[],[]],
+
+["comment",[
+"Two columns or fewer, as on a phone, every tile takes one, so",
+"they stand side by side however much they asked for."
+],[],[]],
+
+["comment",[
+"The columns follow the grid's own width, so a split pane packs as a",
+"narrow one does; a hidden tab (width 0) keeps what it had."
+],[],[]],
+
+["comment",[
+"Whether the tiles pack by height: wherever their heights can be",
+"watched, so a page without ResizeObserver keeps plain rows."
+],[],[]],
+
+["comment",[
+"A tile spans as many pixel rows as it is tall, and one gap more, set",
+"on the element rather than in state, so a render never writes it."
+],[],[]],
+
+["comment",[
+"The span is written a frame later, not during delivery: it resizes",
+"the grid and the Plots tab above it, both observed (watchTiles,",
+"watchRail) and shallower than the tile, so a write here left their",
+"notifications undelivered, which the browser reports as",
+"`ResizeObserver loop completed with undelivered notifications`.",
+"A span never changes the tile's own height (items-start), so the",
+"deferral cannot ping-pong."
+],[],[]],
+
+["comment",[
+"A views panel's views: those it names, else the program's view of the",
+"area's own name."
+],[],[]],
+
+["comment",[
+"A registry by its file's name, or its folder's where the name says",
+"nothing alone, as skills/manifest.csv does."
+],[],[]],
+
+["comment","A panel's count: its rows, and the registry's where it counts some.",[],[]],
+
+["comment",[
+"An item holds the repository's name, not a function: Alpine calls a",
+"function an expression returns, so x-show on one would open it."
+],[],[]],
+
+["comment",[
+"A panel's registry: a committed CSV of the program's repository at its",
+"revision. Signed in through the API; signed out from raw.githubusercontent, which spends none of the 60 anonymous",
+"calls an hour the commit reads need, and where a private file 404s."
+],[],[]],
+
+["comment","What the tiles draw, read once the tab is shown.",[],[]],
+
+["comment",[
+"The items a gallery shows in a tile `span` columns wide: thumbnails",
+"one row of two a column, so the row is whole; the declaration's",
+"limit, else a few, of anything else."
+],[],[]],
+
+["comment",[
+"A groups panel's part, one registry grouped (Programs.groups); the",
+"run's state is its first part's that has not landed; and its chips, a",
+"group each, keyed for the chart panel-tip by the area as well."
+],[],[]],
+
+["comment",[
+"A group's rows in the chart panel-tip: the group, its count against",
+"the registry's rows and the registry on GitHub, then a row each, its name",
+"in bold (the part after a namespace's colon), which opens the file",
+"the declaration's `file` names for it, and its text."
+],[],[]],
+
+["comment","An icon column holds a glyph or a mark's repository path.",[],[]],
+
+["comment",[
+"A folded breakdown's groups in the chart panel-tip: every one, not",
+"the six a tile draws, each with its icon, count and share."
+],[],[]],
+
+["comment",[
+"A gallery's items and how they are drawn: thumbnails where the panel",
+"names an image column, icons where it names an icon or glyph column",
+"(or the estate's marks), dated rows for research, chips otherwise.",
+"A label that is a file path shows its file's name and peeks the file."
+],[],[]],
+
+["comment","The program's own declarations, or those of the repository the panel names.",[],[]],
+
+["comment",[
+"A week's marked share, as a tile draws it: on the track that is the",
+"week's whole, with the other categories left to the Measures tab."
+],[],[]],
+
+["comment",[
+"The marked category of a measure, with its share of the last week",
+"drawn, as a tile ends its sparkline."
+],[],[]],
+
+["comment",[
+"A tile's sparkline: the newest weeks, and the months they run over,",
+"said once in place of an axis."
+],[],[]],
+
+["comment",[
+"── The side panel ───────────────────────────────────────────────────",
+"Whether it shows is the container query's to say; read from the",
+"panel's own box whenever the Areas tab's changes, so a tap on a tile",
+"picks only where there is a panel to narrow."
+],[],[]],
+
+["comment","The observers end with the view.",[],[]],
+
+["comment",[
+"A tap on a tile picks it, unless it lands on one of the tile's own",
+"controls; the name answers Enter and Space where it is a button."
+],[],[]]
+]],
+["lib/kits/program-progress.js",[
+["header",[
+"kits/program-progress.js: the Progress tab of a program (window.ProgramProgress):",
+"its items in the registry's daily and weekly digests.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"Progress: this program's items in one digest from the",
+"registry's progress/ folder (loadProgress), a day's or a",
+"week's, picked from the index; the Markdown digest covers",
+"every program."
+],[],[]],
+
+["comment",[
+"── The progress digests ─────────────────────────────────────────────",
+"python/progress-digest.py writes a digest a day and a week into the",
+"registry's progress/ folder, each item already attributed to the",
+"programs it touches, and lists them in progress/index.json. The index is",
+"read, then the digest picked, else the newest, and the tab shows this",
+"program's items by kind. Signed in only: the registry is private."
+],[],[]]
+]],
+["lib/kits/program-rail.js",[
+["header",[
+"kits/program-rail.js: the side panel beside a program's tiles, where the pane is",
+"wide enough to hold it (window.ProgramRail).",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"What the Changes, Inquiries and Talk tabs hold, compactly, in one column beside",
+"the tiles, each section scrolling on its own. The commits are those the",
+"Changes tab and the tiles' heat grids read, over the grids' four weeks",
+"(Programs.commitDays): a day a heading, each commit under it marked with",
+"the icons of the areas whose links it touched. A picked tile narrows them",
+"to its area, as its heat grid counts them, under a chip that clears it;",
+"the inquiries and notes name no file, so they stay whole. The panel's frame is",
+"the tiles' (kits/program-plots.js), whose container query shows it, with `p` in",
+"scope. A section's name opens its tab."
+],[],[]],
+
+["comment",[
+"The area marks in a gutter of their own, so the",
+"subjects line up; a mark picks its area."
+],[],[]],
+
+["comment",[
+"Whole days, until RAIL_STEP commits or more are drawn, and how many",
+"are left."
+],[],[]],
+
+["comment",[
+"A commit and its areas' tiles, under the pointer: the commit marks",
+"its tiles and its day in each one's heat grid, and a tile its commits."
+],[],[]]
+]],
+["lib/kits/program-search.js",[
+["header",[
+"kits/program-search.js: the search on the Sessions program's page",
+"(window.ProgramSearch): one box under the masthead, and its answer, which stands",
+"in for the tabs while the box holds a query. The caption on every reply links",
+"that page, and the question a reader most often brings there is which session",
+"dealt with something.",
+"",
+"It runs no search of its own: EstateSearch.sessions for what was said or named",
+"(the call the finder's Sessions pass and the floor panel's Sessions group make),",
+"sessionsById and commitSessions for an id, link or sha, and the registry's finds",
+"log. A hit opens the session page at the match; the floor panel lists the same",
+"answer beside any view.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"The answer holds three kinds of row, each under its own heading: the session an id,",
+"link or sha names; the owner's finds whose question or answer holds the words;",
+"and the sessions that said or are named by them, ranked",
+"(Programs.rankSessions). A session row leads with its program seat where",
+"it is one, then its name and day; under them the field that matched,",
+"quoted with the words marked, and the icons of every kind of field that",
+"matched. A row opens the session page at the match."
+],[],[]],
+
+["comment","The finds log, read once per registry.",[],[]],
+
+["comment",[
+"The searches run, so only the latest one's answer is drawn, and whether",
+"the programs' own sessions have been looked up."
+],[],[]],
+
+["comment",[
+"The answer to the last search run: `find` is what a session page is opened to",
+"mark, `named` the sessions an id, link or sha names, and `sfSeats` short id",
+"-> program."
+],[],[]],
+
+["comment",[
+"Every lane runs at once and lands on its own, so an id answers before",
+"the conversation index has loaded; the latest query wins and an answer",
+"to an older one is dropped."
+],[],[]],
+
+["comment",[
+"What a lane could not read, said over the answer: with it, an empty",
+"answer is not \"nothing found\"."
+],[],[]],
+
+["comment","Every estate repository a commit may sit in, and the registry.",[],[]],
+
+["comment","The finds log, read once per registry; one that is not there holds none.",[],[]],
+
+["comment",[
+"Each program's standing session, by its short id, so a hit that is",
+"one is named by its seat; read once, off the cache sessionsById holds.",
+"The search itself says where the list did not read; the next asks again."
+],[],[]],
+
+["comment","Captured text as escaped HTML with the query's words marked.",[],[]],
+
+["comment",[
+"The field a hit is quoted from: the first that has text other than",
+"the name the row already shows."
+],[],[]],
+
+["comment",[
+"Every kind of field that matched, as icons; a row whose only line is",
+"\"Said in the conversation\" already says the one it would show."
+],[],[]]
+]],
+["lib/kits/program-talk.js",[
+["header",[
+"kits/program-talk.js: the Talk tab of a program (window.ProgramTalk): the",
+"conversation on its charter as threads, the composer, the log of runs, and the",
+"prompts it copies for a session. The view reads the notes (notesOf), which its",
+"tab's count and the side panel draw as well; kits/notes.js is the store.",
+"",
+"A part of the Program view (alpineComponents/program.js, PROGRAM_PARTS, which",
+"says when it opens): its members become the view's own, so `this` is the view."
+],[],[]],
+
+["comment",[
+"The composer for a new topic or a reply: a new topic may name a section",
+"of the charter, which becomes its locator's #fragment."
+],[],[]],
+
+["comment",[
+"Talk: the standing conversation on the charter. A note on the",
+"charter or a section of it heads a thread, its replies",
+"beneath; a run note (isRunNote) goes to Log instead.",
+"Posting goes through kits/notes.js, whose append re-reads",
+"and re-appends on a write race. Invite and Make a task",
+"copy a prompt for a session; nothing is sent from here."
+],[],[]],
+
+["comment",[
+"Who spoke, as an icon: the owner (signed as \"owner\", or with the",
+"signed-in GitHub login), a model invited to the talk page, another",
+"model, or a session, which is every other author."
+],[],[]],
+
+["comment",[
+"A new topic or a reply, appended through kits/notes.js and signed with",
+"the signed-in GitHub login. The kit announces the notes the store then",
+"holds, which redraws the tab."
+],[],[]],
+
+["comment",[
+"The request an invited model is given: the program, its charter, and",
+"the threads no one has answered, with how to read and reply."
+],[],[]],
+
+["comment",[
+"An inquiry from a thread: the inquiries skill opens it, so the prompt",
+"names the thread and its program."
+],[],[]]
+]],
+["lib/kits/programs.js",[
+["header",[
+"kits/programs.js: the reading of a program's declaration (window.Programs).",
+"",
+"A program organizes work around an ongoing concern (docs/CONSTELLATION.md,",
+"Projects and research): web-tools-private declares every program under",
+"`programs` in its .web-tools.json. Every reader of a declaration draws from",
+"here, so a program is the same thing in each: the Program view",
+"(alpineComponents/program.js), the shell's sidebar, the Map's tabs, the views of",
+"sessions, lists, documents and inquiries, and the tests that hold the",
+"declarations to the files on disk. It needs kits/repo-address.js, and a page",
+"only for a drawn mark (iconSrc, color) and the stores it reads.",
+"",
+"The sidebar's getter and the Map's tabs read it synchronously, so the pre-builds",
+"run it ahead of the components (node/build/build-app.mjs and build-lib.mjs).",
+"",
+"  Programs.HOME                 the one repository whose `programs` are read,",
+"                                mehrlander/web-tools-private",
+"  Programs.rows(sources)        [{ repo, ref, config }] -> one row per named",
+"                                program HOME declares (any other source's",
+"                                `programs` are ignored, with a console",
+"                                warning once per repository): key, repo, ref, name,",
+"                                label, icon (a ph- glyph), iconFile (an SVG in",
+"                                the repo), proposed, scope, path, charter,",
+"                                charters (every address a note on the charter",
+"                                may carry, the current one first),",
+"                                watches ([{ repo, path }], read by",
+"                                RepoAddress.watches: `watches` or its",
+"                                deprecated alias `governs`, a path in the",
+"                                declaration's `repo` or the declaring one,",
+"                                or owner/repo:path), measures, reviewers,",
+"                                views, areas",
+"                                (its tiles' declarations, each { name, icon,",
+"                                panels }), session (its standing session's",
+"                                claude.ai id), emoji",
+"  Programs.standing(sources)    the standing sessions HOME declares outside",
+"                                any program (`standing`): key, repo, name,",
+"                                label, emoji, session, scope",
+"  Programs.detailOf(r, nodes, edges, owners, bands)",
+"                                a jobs diagram's row as its card, { title,",
+"                                rows }: what alpineComponents/diagram-map.js",
+"                                shows for a box",
+"  Programs.iconSrc(p)           the program's SVG as a data URL, read at the",
+"                                revision its declaration came from; '' until read",
+"  Programs.color(p)             the first solid fill of that SVG, the program's",
+"                                one colour (docs/favicons/README.md, Drawn",
+"                                marks); '' until read, or for a glyph or a mark",
+"                                filled with currentColor",
+"  Programs.mdLinks(md)          an inline Markdown cell's links as written:",
+"                                [{ text, href }]",
+"  Programs.repoPath(from, href) a relative link's repository path, resolved",
+"                                from the file `from`; a folder keeps its",
+"                                trailing slash; '' for a link with a scheme or",
+"                                an anchor alone",
+"  Programs.touches(paths, targets)",
+"                                whether a commit found under `paths` touched a",
+"                                target: the same path, or one under a target",
+"                                that is a folder",
+"  Programs.areaDays(commits, targets, now, n)",
+"                                the commits that touched the targets, by local",
+"                                day over the n days ending on now's:",
+"                                { days: [{ day, n, commits }], count }",
+"  Programs.heatStart(now, weeks), heatDays(commits, targets, now, weeks)",
+"                                the same as a heat grid read as a calendar: a",
+"                                row a week, the newest at the bottom, a column",
+"                                a weekday from Monday, as the measures' weeks",
+"                                run, so the first cell is the Monday",
+"                                `weeks` - 1 weeks before now's and the days",
+"                                after now's are blank:",
+"                                { days: [{ day, n, commits, future }],",
+"                                count, first, last }",
+"  Programs.commitDays(lists, areas, since)",
+"                                commits read under several sets of paths",
+"                                joined by sha, each keeping every path it was",
+"                                read under (a file before a folder) and the",
+"                                keys of the areas whose links it touched,",
+"                                newest first by local day, those before",
+"                                `since` left out:",
+"                                { days: [{ day, commits }], count }",
+"  Programs.pathReads({ key, paths, read, head, changed, store })",
+"                                per-path reads kept between opens: each path's",
+"                                rows as `read(path, head)` gave them at a head,",
+"                                re-read only where `changed(kept, now)` names a",
+"                                file at or under the path, all of them where it",
+"                                cannot say: { rows: Map(path -> rows), reads,",
+"                                unread: [{ id, error }] }",
+"  Programs.readInquiries(repo, token, fresh)",
+"                                a store's open and draft inquiry records",
+"                                by their program: field:",
+"                                { byProgram, unread }",
+"  Programs.dayKey(time)         the reader's own day of a time, yyyy-mm-dd",
+"  Programs.measureName(m)       a measure address's file name",
+"  Programs.viewLabel(v), viewIcon(v)",
+"                                a view address's name and icon: a Map tab's own,",
+"                                from window.MapTabs, else the view's key",
+"  Programs.areaIcon(p, name, decl)",
+"                                an area's icon: the one its declaration names,",
+"                                else that of the program's Map view of the same",
+"                                name, else a dashed circle",
+"  Programs.brief(raw)           a brief.json as { mission, plots: { name ->",
+"                                line }, reading: [{ repo, path, gloss,",
+"                                private }] }, each field of the wrong shape",
+"                                left empty",
+"  Programs.briefPlots(brief, names)",
+"                                its plot lines, [{ name, line }], in the",
+"                                charter's order, then any the charter lacks",
+"  Programs.briefMd(title, brief, names, url)",
+"                                the brief as Markdown: Mission, Plots and",
+"                                Reading, each only where it has something",
+"  Programs.pick(rows, where)    the rows whose every named column matches its",
+"                                pattern",
+"  Programs.breakdown(rows, pn)  a breakdown panel's groups: { total, of, groups:",
+"                                [{ key, label, icon, n, pct }], rest }, pct",
+"                                against the largest group",
+"  Programs.groups(rows, pn)     a groups panel's chips: every group, largest",
+"                                first, or those `only` names in its order,",
+"                                each with its rows: { total, of, groups:",
+"                                [{ key, label, icon, n, rows }] }",
+"  Programs.rowFile(tpl, row)    the repository file a row opens: `tpl` with",
+"                                each {column} replaced by the row's value; ''",
+"                                where a value is empty or the path climbs",
+"  Programs.panelWeight(pn, a), tileWant(panels)",
+"                                how many columns a panel, and so its tile, asks",
+"                                for where the pane holds more than two:",
+"                                thumbnails, the estate's marks and long rows",
+"                                two, a folded breakdown, one line, none, and",
+"                                anything else one; a tile at most two",
+"  Programs.tileCols(w)          the tile grid's columns at a width: as many",
+"                                13rem tracks as fit, and never fewer than two",
+"                                where two half-width tiles can stand, so a phone",
+"                                holds two",
+"  Programs.tileSpans(wants, cols)",
+"                                tiles packed into rows of `cols` in their order:",
+"                                each row takes the tiles that follow while they",
+"                                fit, and the space left goes to the tiles that",
+"                                asked for most, a tile that `grows` false (views",
+"                                alone) last, each to at most twice what it asked",
+"                                for, rather than to a later tile pulled forward;",
+"                                what is left after that stays empty, so a last",
+"                                tile alone on its row is not stretched across",
+"                                it: [{ i, span }]",
+"  Programs.queryKind(q)         what the Sessions program's search box was",
+"                                given: { kind: 'id' | 'hex' | 'text', id, sha }",
+"  Programs.rankSessions(hits)   EstateSearch.sessions' hits, strongest first,",
+"                                each with its `score`",
+"  Programs.matchFinds(items, q) the finds log's entries holding every word:",
+"                                [{ id, text, ask, note, found, day, sessions }]"
+],["docs/CONSTELLATION.md","docs/favicons/README.md"],[]],
+
+["comment",[
+"The tile grid's tracks: 13rem where the pane is wide, and two half-width",
+"tiles down to TILE_HALF each, so a 360px phone keeps two columns."
+],[],[]],
+
+["comment","A repo-relative path a declaration may name.",[],[]],
+
+["comment",[
+"A mark's file -> when it may be asked for again: never once it has been",
+"read, a minute later where it could not be."
+],[],[]],
+
+["comment",[
+"A drawn mark's colour: its first fill that names one, so a mark filled",
+"with currentColor, or none, gives ''."
+],[],[]],
+
+["comment",[
+"An area's declaration (programs[].areas): the charter area it names, its",
+"icon and the panels its tile shows, each one of PANEL_KINDS. A panel the",
+"view could not draw (a breakdown with no column, a gallery with no",
+"source) is dropped here rather than drawn empty."
+],[],[]],
+
+["comment","A row's group: its `by` column, or the part of it before `split`.",[],[]],
+
+["comment","A panel may read another repository's declarations or registry, named owner/repo.",[],[]],
+
+["comment",[
+"A second repository a charter's address may name: web-tools held the program",
+"folders first, and the notes store is append-only, so a note at a charter's",
+"address there is still on that charter.",
+"skills/programs/watches.py (CHARTER_MOVED_FROM) holds the same alias."
+],[],[]],
+
+["comment",[
+"README.md of the program's folder and of each folder `formerly` names, in",
+"the declaring repository and the one it moved from; the current first."
+],["lib/kits/README.md"],[]],
+
+["comment",[
+"A declaration outside HOME is ignored, and said so once per repository",
+"in the console, so a misplaced program does not vanish silently."
+],[],[]],
+
+["comment",[
+"A program's icon is a Phosphor glyph or an SVG file in its",
+"repository, as a project's is."
+],[],[]],
+
+["comment",[
+"The program's standing session, as its claude.ai id",
+"(`session_<id>`): the same declaration",
+"skills/hooks/session-detail-caption.py's standing() reads."
+],[],[]],
+
+["comment",[
+"The standing sessions no program owns (HOME's `standing`), each with",
+"its claude.ai id, name, label and emoji, as the Sessions list's Other",
+"standing sessions group draws them. An entry without a well-formed",
+"`session` is dropped, since the id is the whole test of membership."
+],[],[]],
+
+["comment",[
+"Read at the declaration's revision, so a branch that adds or moves a",
+"mark shows it; asked once per file, outside the render that wanted it."
+],[],[]],
+
+["comment","Read with the icon, from the same bytes.",[],[]],
+
+["comment",[
+"── Per-path reads, kept between opens ───────────────────────────────",
+"Every linked or watched path's commits, kept in IndexedDB under `key`",
+"with the head sha they were read at. An open asks for the head",
+"(`head()`, one read); at the kept head every path is served from the",
+"store, and past it one compare (`changed(keptHead, head)`, the files that",
+"differ) names the paths to read again. A path is stale when a changed",
+"file is the path or lies under it. Where either answer is missing (no",
+"head, a compare that fails or runs past GitHub's 300 files) every path is",
+"read. `read(path, head)` asks at that head, so what is kept under it is",
+"what it holds. The programs of one repository share a key: each read",
+"keeps the others' paths that are still fresh.",
+"",
+"A COMPARE IS A NET DIFF. A file changed and changed back between two",
+"opens is not in it, so those commits stay out of the kept rows until",
+"the path is next read. The heat grid then undercounts a day; it never",
+"shows a commit that did not happen."
+],[],[]],
+
+["comment",[
+"A store's open and draft inquiries, by the program: each names, and the",
+"records that could not be read (InquiryRecords.readAll)."
+],[],[]],
+
+["comment","A measure's file name; its locator stays in the row's peek target.",[],[]],
+
+["comment","A Map tab's own icon, or a door out for another view.",[],[]],
+
+["comment",[
+"The declared icon first, so a declaration can replace a view's icon",
+"that reads poorly on a tile; a view other than a Map tab has only the",
+"door, which says nothing about an area."
+],[],[]],
+
+["comment",[
+"A program's brief, its folder's brief.json, kept field by field: a",
+"field of the wrong shape drops alone, so the rest still shows."
+],[],[]],
+
+["comment","Its plot lines in the charter's order, then any the charter lacks.",[],[]],
+
+["comment",[
+"The brief as Markdown, from the data rather than the page, as the Map's",
+"Purpose copies itself; `url(r)` gives a reading row's link."
+],[],[]],
+
+["comment",[
+"Grouped by one column, or by the part of it before `split`; the groups",
+"`only` names, in its order and kept at nought, else every group,",
+"largest first, the seventh on summed as the rest."
+],[],[]],
+
+["comment",[
+"Grouped as a breakdown is, every group kept, each with its rows in the",
+"registry's order, since a chip is small enough that none need summing."
+],[],[]],
+
+["comment",[
+"`n` is a gallery's item count where it is known before any read, as",
+"research's is, from the manifest the program was declared in."
+],[],[]],
+
+["comment",[
+"── The Sessions program's search box ───────────────────────────────",
+"What a typed query names. A claude.ai session id or link, or a session",
+"page's address, names one session; hex of seven or more characters with",
+"a letter may be a short id, a Codex thread id or a commit's sha, so it is",
+"asked as all three; anything else is words."
+],[],[]],
+
+["comment",[
+"EstateSearch.sessions' hits, strongest first: a session NAMED for the",
+"words outranks one whose files or branch hold them, and both outrank one",
+"where they were only said, since nearly every word was said somewhere.",
+"A hit scores each kind of field it matched in once; ties go to the newer."
+],[],[]],
+
+["comment",[
+"The finds log (web-tools-private lists/finds.json): each entry is a",
+"question the owner asked and what answered it. An entry matches when",
+"every word is in its title, question, answer or where it was asked;",
+"newest first. `sessions` are the short ids its answer links."
 ],[],[]]
 ]],
 ["lib/kits/prompt-link.js",[
@@ -101277,12 +101398,14 @@
 "  const own = { …the component… }",
 "  return viewParts(own, 'alpineComponents/stage.js', {",
 "    reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })",
-"A part's file sets window[ns] to { members(shared), seats() }, as the launcher's",
-"kits do. openPart(key) runs the file the first time it is asked and lays the",
+"A part's file sets window[ns] to { members(shared), seats(shared) }, as the",
+"launcher's kits do. openPart(key) runs the file the first time it is asked and lays the",
 "members on the component, so `this` is the component in every file. It answers",
 "whether the part is open, once its markup is drawn. seats() is that markup by",
 "name, and the component's template has the places:",
-"  <div class=\"contents\" x-html=\"partSeats.reader || ''\"></div>",
+"  ${partSeat(table, 'reader', 'reader', 'readerAt(0)')}",
+"which also says there why a part did not load, with a button that makes that",
+"call again. Without a part's key and its call, a place says nothing.",
 "In the table:",
 "  needs  the parts whose members this one uses, opened with it",
 "  doors  its methods another file calls first: the call opens the part, then runs",
@@ -101296,6 +101419,12 @@
 ["comment","the part says it, when it asks",[],[]],
 
 ["comment","through the reactive view, so what has read the name draws again",[],[]],
+
+["comment",[
+"Once a place, and out of the effect that asks for it: an x-init in the markup",
+"reads the component, and x-html would take each name it read for its own and",
+"draw the whole part again when one changed."
+],[],[]],
 
 ["comment",[
 "── loadAsset: a library's script or stylesheet, by its address ──",
@@ -101709,9 +101838,9 @@
 
 ["comment",[
 "lib/alpineComponents/program.js: the program's colour as ${pc} and its",
-"washes as ${wash(n)} inside class strings. The file's tokens are read",
-"again with both written out as the code defines them, and those holding",
-"the colour kept."
+"washes as ${wash(n)} inside the class strings of its parts",
+"(lib/kits/program-*.js). Their tokens are read again with both written out",
+"as the code defines them, and those holding the colour kept."
 ],[],[]],
 
 ["comment",[
@@ -119145,7 +119274,7 @@
 ["comment",[
 "window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,",
 "window.esc, its one way to escape text, window.h, its element builder,",
-"window.mountTemplate, which places a component's markup, window.viewParts, which",
+"window.mountTemplate, which places a component's markup, window.viewParts and window.partSeat, which",
 "opens a component's parts, window.plural, a count and its noun, window.loadAsset, a library by its address, window.saveFile, a download, window.hasWords, a filter box's test,",
 "and window.copy,",
 "which every page has before its first kit. Only those are given:",
@@ -131278,7 +131407,9 @@
 ["comment",[
 "Before the shell has joined docs/app-routes.csv, routeLabel answers",
 "the key: the header's nav label stands in."
-],["docs/app-routes.csv"],[]]
+],["docs/app-routes.csv"],[]],
+
+["comment","the reading 1.5 s after the start is on the real one",[],[]]
 ]],
 ["node/test/fab-pages-review.test.mjs",[
 ["header",[
@@ -132403,7 +132534,11 @@
 "until() keep the real clock and go on working. A timer already running when",
 "the clock is faked is not moved by it. A given window's animation frames come",
 "from the faked clock as well: jsdom's own frame timer, once started under it,",
-"would never run again in the file."
+"would never run again in the file.",
+"",
+"A clear goes to the clock the timer was started on. jsdom stops its frame",
+"timer with Node's clearInterval, and a faked one left a timer started before",
+"the clock was faked running for good, so the file's process never ended."
 ],[],[]]
 ]],
 ["node/test/fake-gh.mjs",[
@@ -135943,7 +136078,7 @@
 "The Map's two diagram tabs, Lenovo (lib/alpineComponents/lenovo-map.js) and",
 "Session processing, drawn by one component, diagramMap",
 "(lib/alpineComponents/diagram-map.js), from two files its getters read off",
-"window: alpineComponents/program.js (window.Programs) and",
+"window: kits/programs.js (window.Programs) and",
 "kits/figure-lanes.js. window is not reactive, so the component's `kit` flag",
 "turning true in loadKit is what makes those getters run again.",
 "",
@@ -137507,8 +137642,6 @@
 "per repository (Programs.rows); the fixture holds some on purpose, so",
 "those warnings are checked on their own and set aside here."
 ],[],[]],
-
-["comment","program.js carries window.Programs, which reads a program declaration.",[],[]],
 
 ["comment","Every program is declared in web-tools-private (Programs.HOME).",[],[]],
 
@@ -140422,7 +140555,17 @@
 ["node/test/part-facts.mjs",[
 ["header",[
 "What the files of a component split in parts define and read, for the checks that",
-"hold them together (fab-kits.test.mjs, stage-parts.test.mjs).",
+"hold them together (fab-kits.test.mjs, stage-parts.test.mjs,",
+"program-parts.test.mjs).",
+"",
+"holdParts(test, …) is those checks for a component that opens its parts with",
+"window.viewParts: no line limit applies, and",
+"  - the table and the files name the same parts, and each door and rest is a method",
+"    of its part;",
+"  - a library the component loads for one of them is that part's: `loads` are the",
+"    files the component may load itself, and it opens no deck.",
+"  - no name is defined twice, and a name one file reads or sets is there when it",
+"    does: its own, the component's, that of a part it needs, or a door or a rest.",
 "",
 "facts(file, find) reads one file: `defs` its members, by kind, `sets` and `reads`",
 "the names it writes and reads through `this` or in its markup (a read is `soft`",
@@ -140439,7 +140582,9 @@
 
 ["comment","an object literal's key",[],[]],
 
-["comment","read whole, below",[],[]]
+["comment","read whole, below",[],[]],
+
+["comment","A part brings its members' starting values, so one set before it opens is lost.",[],[]]
 ]],
 ["node/test/passage-reading-check.test.mjs",[
 ["header",[
@@ -141153,11 +141298,11 @@
 ]],
 ["node/test/pdf-kit.test.mjs",[
 ["header",[
-"kits/pdf.js — the pure layers, under node with synthetic fixtures.",
+"kits/pdf-tables.js: the pure layers, under node with synthetic fixtures, and how",
+"the file joins kits/pdf.js.",
 "",
-"The kit is split so that everything structural (geom, stream, lattice) takes",
-"plain arrays and returns plain arrays, with no pdf.js and no DOM. That is",
-"what this file exercises. The pdf.js boundary (`open`) and the pdf-lib",
+"Everything structural (geom, stream, lattice) takes plain arrays and returns",
+"plain arrays, with no pdf.js and no DOM. That is what this file exercises. The pdf.js boundary (`open`) and the pdf-lib",
 "boundary (`doc`) need a real browser and are covered by",
 "node/test/pdf-kit-browser.mjs against a generated PDF.",
 "",
@@ -142205,6 +142350,8 @@
 
 ["comment","A record that fails after the reader opened another file.",[],[]],
 
+["comment","The view closed and opened again on the same page: a new component.",[],[]],
+
 ["comment","Drafts that cannot be read: the list stays, and nothing is typed over them.",[],[]],
 
 ["comment","An editor that does not load says so, and the next file tries again.",[],[]],
@@ -142620,6 +142767,25 @@
 "and name the file as owner/repo:path; `governs` is read as `watches`' alias."
 ],[],[]]
 ]],
+["node/test/program-parts.test.mjs",[
+["header",[
+"The Program view keeps its parts in files of their own, opened as they are shown",
+"(lib/alpineComponents/program.js, PROGRAM_PARTS; window.viewParts opens them).",
+"",
+"program.js is the masthead, the tab row and what their counts read. holdParts",
+"(part-facts.mjs) keeps it one and keeps the parts reachable. The cases after it",
+"start a view with none of the files in: each part opens when it is first shown,",
+"once, and reads what it alone draws then; a late one draws when it lands, and one",
+"that does not load says so and opens at the next ask. program-view.test.mjs holds",
+"what the parts draw, with their files in the window already."
+],[],[]],
+
+["comment","── A view that starts with none of them ─────────────────────────────────────",[],[]],
+
+["comment","A view at an address, no part's file in the window yet, and `loader` to bring one.",[],[]],
+
+["comment","one in the tab in view",[],[]]
+]],
 ["node/test/program-reads.test.mjs",[
 ["header",[
 "What the Program view (lib/alpineComponents/program.js) shows when its reads",
@@ -142627,7 +142793,9 @@
 "program-view.test.mjs holds what the page draws when every read answers."
 ],[],[]],
 
-["comment","How many cases have run: main moves for each, past every path here.",[],[]]
+["comment","How many cases have run: main moves for each, past every path here.",[],[]],
+
+["comment","The page is read once what its tabs count and what the shown one draws alone are.",[],[]]
 ]],
 ["node/test/program-report.test.mjs",[
 ["header",[
@@ -142695,6 +142863,18 @@
 ],[],[]],
 
 ["comment","The second search answers first, and the first one's answer lands on it.",[],[]]
+]],
+["node/test/program-source.mjs",[
+["header",[
+"The Program view's files, for a test: program.js, the kit that reads a program's",
+"declaration, and the parts the view opens as they are wanted (its PROGRAM_PARTS",
+"table, lib/kits/program-*.js).",
+"",
+"PROGRAM_FILES goes in startAlpine's list where program.js would: with the parts'",
+"files run already, the view opens each as it is wanted, with no loader.",
+"PROGRAM_PARTS is the table. openProgramParts(data) opens every part on a mounted",
+"view, or the ones named, so a test can call a part's method or set its state."
+],[],[]]
 ]],
 ["node/test/program-view.test.mjs",[
 ["header",[
@@ -142963,8 +143143,6 @@
 "and each row's `file` is a file on disk."
 ],["docs/manifest-fields.csv","node/README.md","docs/agents.csv"],[]],
 
-["comment","The component waits for a page; the reading of a declaration does not.",[],[]],
-
 ["comment",[
 "Where a repository is checked out: this one for web-tools, the private",
 "checkout node/private-root.mjs finds, else a plain sibling; '' when absent",
@@ -142978,7 +143156,7 @@
 
 ["comment",[
 "Every program is declared in web-tools-private (Programs.HOME in",
-"lib/alpineComponents/program.js, HOME in skills/programs/program.py). The",
+"lib/kits/programs.js, HOME in skills/programs/program.py). The",
 "app and program.py ignore a declaration anywhere else, so one here fails",
 "rather than vanishing from the sidebar."
 ],[],[]],
@@ -149962,7 +150140,7 @@
 
 ["comment",[
 "The sidebar and Program view both read window.Programs",
-"(lib/alpineComponents/program.js). Every program is declared in web-tools-private",
+"(lib/kits/programs.js). Every program is declared in web-tools-private",
 "(Programs.HOME), which is private, so signed out the list is empty."
 ],[],[]]
 ]],
@@ -151813,17 +151991,11 @@
 "(lib/alpineComponents/stage.js, STAGE_PARTS; window.viewParts opens them).",
 "",
 "stage.js is the staged set, the box that adds to it, the bundle and the send.",
-"These checks keep it one, and keep the parts reachable:",
-"  - an overlay, or a library the Stage loads for itself, is a part's, never",
-"    stage.js's: what opens on a tap gets a file.",
-"  - no name is defined twice, and a name one file reads or sets is there when it",
-"    does: its own, stage.js's, that of a part it needs, or a door or a rest.",
-"  - a Stage that starts with none opens each when it is wanted, once; a late one",
-"    answers the last tap, and one that does not load says so and opens next time.",
-"No line limit applies."
+"holdParts (part-facts.mjs) keeps it one and keeps the parts reachable. The cases",
+"after it start a Stage with none of the files in: each opens when it is wanted,",
+"once; a late one answers the last tap, and one that does not load says so and",
+"opens next time."
 ],[],[]],
-
-["comment","A part brings its members' starting values, so one set before it opens is lost.",[],[]],
 
 ["comment","── A Stage that starts with none of them ────────────────────────────────────",[],[]],
 
@@ -186788,7 +186960,7 @@
 "PR #1874 moved the program folders and their declarations from web-tools to",
 "web-tools-private; the notes store is append-only, so a note addressed to a",
 "charter's old public address still belongs to that charter.",
-"lib/alpineComponents/program.js (CHARTER_MOVED_FROM) holds the same alias."
+"lib/kits/programs.js (CHARTER_MOVED_FROM) holds the same alias."
 ],[],[]],
 
 ["docstring",[

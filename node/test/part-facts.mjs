@@ -1,5 +1,15 @@
 // What the files of a component split in parts define and read, for the checks that
-// hold them together (fab-kits.test.mjs, stage-parts.test.mjs).
+// hold them together (fab-kits.test.mjs, stage-parts.test.mjs,
+// program-parts.test.mjs).
+//
+// holdParts(test, …) is those checks for a component that opens its parts with
+// window.viewParts: no line limit applies, and
+//   - the table and the files name the same parts, and each door and rest is a method
+//     of its part;
+//   - a library the component loads for one of them is that part's: `loads` are the
+//     files the component may load itself, and it opens no deck.
+//   - no name is defined twice, and a name one file reads or sets is there when it
+//     does: its own, the component's, that of a part it needs, or a door or a rest.
 //
 // facts(file, find) reads one file: `defs` its members, by kind, `sets` and `reads`
 // the names it writes and reads through `this` or in its markup (a read is `soft`
@@ -79,3 +89,42 @@ export const partObject = (ns) => (ast) => {
   assert.ok(out, `no file sets window.${ns}`);
   return out;
 };
+
+export function holdParts(test, { component, table, kits, loads = [] }) {
+  const file = path.basename(component), partFile = (key) => 'lib/' + table[key].path;
+  const core = facts(component, ownObject);
+  const parts = Object.fromEntries(Object.entries(table).map(([key, p]) => [key, facts(partFile(key), partObject(p.ns))]));
+  const owner = new Map(Object.entries(parts).flatMap(([key, f]) => [...f.defs.keys()].map(n => [n, key])));
+  const stubs = new Set(Object.values(table).flatMap(p => [...p.doors || [], ...p.rests || []]));
+  const reach = (key) => [key, ...(table[key]?.needs || []).flatMap(reach)];
+
+  test('the table and the files name the same parts, and each door and rest is a method of its part', () => {
+    assert.deepEqual(Object.keys(parts).map(partFile).sort(), kits.sort());
+    for (const [key, p] of Object.entries(table)) for (const n of [...p.doors || [], ...p.rests || []]) assert.equal(parts[key].defs.get(n), 'method', `${key} offers ${n}`);
+  });
+
+  test(`an overlay, and a library loaded for one, is a part's and not ${file}'s`, () => {
+    const src = read(component).replace(/^const \w+_PARTS = \{[^]*?\n\};/m, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.deepEqual([...src.matchAll(/load\('([^']+)'/g)].map(m => m[1]), loads,
+      `a new part gets a file of its own: add it to the table in ${file}, with the library under \`ahead\``);
+    assert.doesNotMatch(src, /swipeDeck|loadAsset|loadLib/);
+  });
+
+  test('no name is defined twice', () => {
+    const seen = new Map(), bad = [];
+    for (const [at, f] of [[file, core], ...Object.entries(parts)]) {
+      bad.push(...f.twice.map(n => `${n} twice in ${at}`));
+      for (const n of f.defs.keys()) { if (seen.has(n)) bad.push(`${n} in ${seen.get(n)} and ${at}`); seen.set(n, at); }
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  for (const [key, f] of [[file, core], ...Object.entries(parts)]) test(`${key}: each member it reads or sets is there when it does`, () => {
+    const here = parts[key] ? reach(key) : [], bad = [];
+    const strays = (n) => owner.has(n) && !core.defs.has(n) && !here.includes(owner.get(n));
+    for (const [n, { soft }] of f.reads) if (strays(n) && !stubs.has(n) && !soft) bad.push(`${n}, of ${owner.get(n)}`);
+    // A part brings its members' starting values, so one set before it opens is lost.
+    for (const n of f.sets) if (strays(n)) bad.push(`${n}, set, of ${owner.get(n)}`);
+    assert.deepEqual(bad, [], `give the reader the part in \`needs\`, make the name a door or a rest, or keep it in ${file}`);
+  });
+}
