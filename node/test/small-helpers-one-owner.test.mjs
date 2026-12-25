@@ -19,7 +19,7 @@ const HELPERS = [
     others: { 'lib/kits/app-css-probe.js': 'a page loads it by a script tag, ahead of GH', 'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no GH' } },
   { call: 'window.GH.ago(at) or GH.agoShort(at)', home: 'lib/gh-fetch.js', shape: /\.replace\([^)]*\bago\b|['"`] ?h ago['"`]|\/ 1440\) \+ 'd'/,
     seen: ["agoShort(iso){ return this.agoOf(iso).replace(' ago', '').replace('just now', 'now'); }", "if (m < 48 * 60) return Math.round(m / 60) + 'h ago';", "m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';"],
-    others: { 'lib/alpineComponents/fab.js': 'a clock that counts seconds as the reader watches', 'lib/ops/session-menu.js': 'a shortcut runs it with no page' } },
+    others: { 'lib/ops/session-menu.js': 'a shortcut runs it with no page' } },
   { call: 'window.Traffic.fmtSpan(mins)', home: 'lib/kits/traffic.js', shape: /'h ?' \+ \(+\w+ % 60\b/,
     seen: ["return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';", "h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')"] },
   { call: 'window.Traffic.fmtCount(n)', home: 'lib/kits/traffic.js', shape: /\/ ?(1000|1e3)\)\.toFixed\(.*'k'/,

@@ -2,7 +2,7 @@
 //
 // The fab declines to mount in a frame by itself (alpineComponents/fab.js,
 // init), so a second launcher never drew. What did happen is that the frame
-// still read and ran fab.js and path-picker.js, about a megabyte, to draw
+// still read and ran fab.js to draw
 // nothing. Two places decide that load and both are pinned here: wantsFab in
 // lib/gh-boot.js, which lib/entry.js and dist/web-tools.js both boot through,
 // and the toolbox script at the end of pages/toss-render.html. The decision is
@@ -65,7 +65,7 @@ test('gh-boot, run in its own window and in a frame, loads the FAB in the first 
     for (let i = 0; i < 300; i++) await new Promise(setImmediate);
     return loaded;
   };
-  assert.deepEqual(await boot({}), ['alpineComponents/fab.js', 'alpineComponents/path-picker.js', 'alpine-bundle.js']);
+  assert.deepEqual(await boot({}), ['alpineComponents/fab.js', 'alpine-bundle.js']);
   assert.deepEqual(await boot({ top: {} }), []);
 });
 
@@ -100,7 +100,7 @@ test('the FAB waits for the page\'s own files, then starts Alpine and is mounted
   await until(5300);
   assert.deepEqual(loaded, [], 'nor in the first moment after them, when the next may be about to start');
   await until(6000);
-  assert.deepEqual(loaded, ['alpineComponents/fab.js', 'alpineComponents/path-picker.js', 'alpine-bundle.js']);
+  assert.deepEqual(loaded, ['alpineComponents/fab.js', 'alpine-bundle.js']);
   const mount = win.document.querySelector('[x-data="fab()"]');
   assert.ok(mount, 'mounted as soon as Alpine has started, not when the wait for it runs out');
   assert.deepEqual(inited, [mount], 'and handed to the Alpine already running, or it would be dead markup');

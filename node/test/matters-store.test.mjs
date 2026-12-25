@@ -284,12 +284,12 @@ test('matter file files a framed matter from a note; frame adds framing; a hold 
 });
 
 // The floor panel's Matters tab does not scroll as a whole page: the page box
-// (lib/alpineComponents/fab.js, FLOOR_PART_PAGE) is a bounded column that
+// (lib/kits/fab-floor.js, PART_PAGE) is a bounded column that
 // hides its overflow, and the list (lib/alpineComponents/floor-matters.js)
 // alone scrolls in the height its head leaves.
 test('the Matters tab scrolls its list inside a bounded page, never the page itself', () => {
-  const src = readFileSync(join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  const page = src.match(/FLOOR_PART_PAGE\('matters', '([^']+)'/)?.[1];
+  const src = readFileSync(join(repoRoot, 'lib/kits/fab-floor.js'), 'utf8');
+  const page = src.match(/PART_PAGE\('matters', '([^']+)'/)?.[1];
   assert.ok(page, 'the page is on the track');
   const cls = page.split(/\s+/);
   for (const c of ['h-full', 'flex', 'flex-col', 'overflow-hidden']) assert.ok(cls.includes(c), `the page carries ${c}`);

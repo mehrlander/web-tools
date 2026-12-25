@@ -212,7 +212,8 @@ export function hearsOf(src) {
   // An attribute, not a mention: the name, any modifiers, then `=` and a
   // quote, and no word before the @ (owner/repo@ref:path in a comment).
   for (const m of src.matchAll(/(?<![\w/])(?:@|x-on:)([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)(?:\.[a-z0-9.-]+)?=["'`\\]/g)) out.add(m[1]);
-  for (const m of src.matchAll(/addEventListener\(\s*['"]([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)['"]/g)) out.add(m[1]);
+  // A listener of its own, or one of a component's that all go with one signal: on(window, 'name', …).
+  for (const m of src.matchAll(/(?:addEventListener\(|\bon\(\w+,)\s*['"]([a-z][a-z0-9]*(?:[-:][a-z0-9]+)+)['"]/g)) out.add(m[1]);
   out.delete('alpine:init'); out.delete('alpine:initialized');
   return [...out].sort();
 }

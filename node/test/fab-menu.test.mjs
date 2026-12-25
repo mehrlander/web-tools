@@ -677,6 +677,7 @@ test('the long-press menu is gone: its rows live on the ring, the badge and the 
   d.bottom = 'new';
   circle('floor').run();
   assert.equal(did.at(-1), 'closeFloor', 'the floor circle puts an open panel away');
+  await tick(2);   // the open panel's footer is drawn
   for (const [tool, opens] of [['peek', 'openPeek'], ['probe', 'openProbe']]) {
     root.querySelector(`[data-fab-floor-footer] [data-fab-bottom-${tool}]`).click();
     assert.equal(did.at(-1), opens, `the floor footer has ${tool}`);

@@ -638,9 +638,8 @@ test('the address grammar splits three ways, and refuses what is not one', async
 
 // ── The fab loads what the fab mounts ───────────────────────────────────────
 //
-// startAlpine above hands path-picker.js into the window, as gh-boot does for
-// the pages that go through it. A page that loads the launcher by hand may not,
-// and a mount of a component that is not there shows as a control that does
+// startAlpine above hands path-picker.js into the window. A page may not, and a
+// mount of a component that is not there shows as a control that does
 // nothing. So the launcher loads every component it mounts, and the mount waits
 // for the load, here held open by the loader.
 test('every component the fab mounts, the fab loads, and the mount waits for it', async () => {

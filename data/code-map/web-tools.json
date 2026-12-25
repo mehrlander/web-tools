@@ -2977,7 +2977,7 @@
    "family": "loader",
    "lines": 77,
    "bytes": 4014,
-   "tests": 19,
+   "tests": 20,
    "bundle": {
     "lib": {
      "raw": 1737,
@@ -5189,17 +5189,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 3013,
-   "bytes": 162243,
+   "lines": 3016,
+   "bytes": 162488,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 109156,
-     "gz": 30231
+     "raw": 109174,
+     "gz": 30239
     },
     "lib": {
-     "raw": 109156,
-     "gz": 30231
+     "raw": 109174,
+     "gz": 30239
     }
    },
    "reads": [
