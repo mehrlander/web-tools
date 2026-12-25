@@ -1709,17 +1709,17 @@
    "path": "lib/alpineComponents/map-context.js",
    "layer": "component",
    "family": "alpineComponents/map-context",
-   "lines": 708,
-   "bytes": 50484,
+   "lines": 707,
+   "bytes": 50420,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 47190,
-     "gz": 11320
+     "raw": 47123,
+     "gz": 11325
     },
     "lib": {
-     "raw": 47190,
-     "gz": 11320
+     "raw": 47123,
+     "gz": 11325
     }
    },
    "reads": [
@@ -1825,17 +1825,17 @@
    "path": "lib/alpineComponents/map-kits.js",
    "layer": "component",
    "family": "alpineComponents/map-kits",
-   "lines": 195,
-   "bytes": 14892,
+   "lines": 191,
+   "bytes": 14850,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 14110,
-     "gz": 4496
+     "raw": 14056,
+     "gz": 4498
     },
     "lib": {
-     "raw": 14110,
-     "gz": 4496
+     "raw": 14056,
+     "gz": 4498
     }
    }
   },
@@ -2023,16 +2023,16 @@
    "layer": "component",
    "family": "alpineComponents/map-relations",
    "lines": 190,
-   "bytes": 15453,
+   "bytes": 15448,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 13114,
-     "gz": 4268
+     "raw": 13109,
+     "gz": 4272
     },
     "lib": {
-     "raw": 13114,
-     "gz": 4268
+     "raw": 13109,
+     "gz": 4272
     }
    }
   },
@@ -2088,16 +2088,16 @@
    "layer": "component",
    "family": "alpineComponents/map-skills",
    "lines": 1282,
-   "bytes": 90521,
+   "bytes": 90606,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76236,
-     "gz": 19374
+     "raw": 76321,
+     "gz": 19419
     },
     "lib": {
-     "raw": 76236,
-     "gz": 19374
+     "raw": 76321,
+     "gz": 19419
     }
    },
    "reads": [
@@ -2206,17 +2206,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1461,
-   "bytes": 108387,
+   "lines": 1465,
+   "bytes": 108618,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 89063,
-     "gz": 21292
+     "raw": 89195,
+     "gz": 21353
     },
     "lib": {
-     "raw": 89063,
-     "gz": 21292
+     "raw": 89195,
+     "gz": 21353
     }
    },
    "reads": [

@@ -43583,10 +43583,10 @@ function registerMapContext() {\n\
         const TONE = { content: 'bg-primary/20 border-primary/40', automation: 'bg-accent/25 border-accent/60', configuration: 'bg-base-200 border-base-content/30' };\n\
         const roles = Object.keys(TONE), seen = this.ctxSpectraVisible.map(m => m.source), other = 'bg-base-100 border-dashed border-base-content/35';\n\
         const at = r => { const i = roles.indexOf(r.role); return i < 0 ? roles.length : i; };\n\
-        const inQ = r => !this.ctxQuestion || r.topicList.includes(this.ctxQuestion.topic);\n\
+        const q = this.ctxQuestion, inQ = r => !q || r.topicList.includes(q.topic);\n\
         const rows = CTX_ORDER.map(k => ({ label: this.ctxWhenLabel(k), follows: ['build', 'start', 'turn'].includes(k), tip: this.ctxVocab('when', k)?.gloss || '',\n\
           items: seen.filter(r => r.when === k).sort((a, b) => at(a) - at(b) || a.item.localeCompare(b.item)).map(r => ({\n\
-            key: r.id, icon: this.ctxRoleIcon(r.role), tone: (TONE[r.role] || other) + (inQ(r) ? '' : ' opacity-25'), on: !!this.ctxQuestion && inQ(r),\n\
+            key: r.id, icon: this.ctxRoleIcon(r.role), tone: (TONE[r.role] || other) + (inQ(r) ? '' : ' opacity-25'), on: !!q && inQ(r),\n\
             aria: r.item + ', ' + this.ctxRoleLabel(r.role), attrs: 'data-title-tip=\"' + window.esc(r.item) + '\" ' + 'data-context-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-ctx-tip\"' })) })).filter(r => r.items.length);\n\
         return squareRows({ rows, spine: rows.filter(r => r.follows).length, label: 'Sources by the moment each arrives in a session',\n\
           legend: roles.map(k => { const n = seen.filter(r => r.role === k).length;\n\
@@ -43599,8 +43599,8 @@ function registerMapContext() {\n\
         this.tipToggle('ctxTip', { id: el.getAttribute('data-node') }, el);\n\
       },\n\
       get ctxGroupedSources(){\n\
-        return this.ctxQuestion ? this.ctxSourceTable.filter(m => m.topics.includes(this.ctxQuestion.topic))\n\
-          : this.ctxSourceTable;\n\
+        const q = this.ctxQuestion;\n\
+        return q ? this.ctxSourceTable.filter(m => m.topics.includes(q.topic)) : this.ctxSourceTable;\n\
       },\n\
       get ctxQuestions(){\n\
         const rows = this.ctxSpectraVisible.map(m => m.source);\n\
@@ -43608,8 +43608,7 @@ function registerMapContext() {\n\
           .sort((a, b) => this.ctxVerdict(a.verdict).order - this.ctxVerdict(b.verdict).order);\n\
       },\n\
       get ctxQuestion(){\n\
-        const questions = this.ctxQuestions;\n\
-        return this.ctxTopic ? questions.find(q => q.topic === this.ctxTopic) || null : null;\n\
+        return this.ctxTopic ? this.ctxQuestions.find(q => q.topic === this.ctxTopic) || null : null;\n\
       },\n\
       get ctxQuestionPaths(){\n\
         const members = new Set((this.ctxQuestion?.rows || []).map(r => r.id));\n\
@@ -46464,15 +46463,11 @@ function registerMapKits() {\n\
         ];\n\
         return defs.map(d => ({ ...d, n: rows.filter(d.hit).length })).filter(d => d.n);\n\
       },\n\
-      kitHit(k){\n\
-        const d = this.kitFilterCounts.find(x => x.key === this.kitFilter);\n\
-        return !d || d.hit(k);\n\
-      },\n\
 \n\
  \n\
       get kitFound(){\n\
-        const hit = window.hasWords(this.kitQ);\n\
-        return (this.kitsReg?.kits || []).filter(k => this.kitHit(k) && hit(k.name, k.namespace, k.gloss));\n\
+        const hit = window.hasWords(this.kitQ), pill = this.kitFilter && this.kitFilterCounts.find(x => x.key === this.kitFilter);\n\
+        return (this.kitsReg?.kits || []).filter(k => (!pill || pill.hit(k)) && hit(k.name, k.namespace, k.gloss));\n\
       },\n\
       get kitRows(){ return this.kitFound.filter(k => !this.kitLoader || this.kitInPart(k, this.kitLoader)); },\n\
       get kitIds(){ return this.kitRows.map(k => k.path).join(' '); },\n\
@@ -50906,9 +50901,9 @@ function registerMapRelations() {\n\
       get relationsMatrixHtml(){\n\
         const m = this.relationsMatrix;\n\
         if (!m) return '';\n\
-        const { G } = m, pk = this.relationsPicked, title = id => m.byId.get(id).title || id;\n\
+        const { G } = m, at = this.relationsAt, pk = this.relationsPicked, title = id => m.byId.get(id).title || id;\n\
         const press = 'cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:text-primary';\n\
-        const on = id => this.relationsAt === 'r:' + id;\n\
+        const on = id => at === 'r:' + id;\n\
         const stripe = m.rows.map((id, i) => `<div class=\"absolute ${i % 2 ? '' : 'bg-base-200/60'} ${pk.from === id || (!pk.to && pk.id === id) ? '!bg-primary/10' : ''}\" style=\"left:0;top:${G.head + i * G.row}px;width:${m.w}px;height:${G.row}px\"></div>`).join('');\n\
         const rule = [...m.cols, ...(m.self ? [''] : [])].map((id, j) => `<div class=\"absolute border-l ${id ? 'border-base-300/70' : 'border-base-content/30'} ${id && (pk.to === id || (!pk.from && pk.id === id)) ? 'bg-primary/10' : ''}\" style=\"left:${G.label + j * G.cell}px;top:${G.head}px;width:${G.cell}px;height:${m.h - G.head}px\"></div>`).join('');\n\
         const rowLabel = (id, i) => `<button type=\"button\" data-rel=\"r:${esc(id)}\" aria-pressed=\"${on(id)}\" data-title-tip=\"${esc(m.byId.get(id).path)}\"`\n\
@@ -50920,7 +50915,7 @@ function registerMapRelations() {\n\
 \n\
         const corner = `<span class=\"absolute inline-flex items-end justify-end pb-1.5 pr-1 text-xs text-base-content/60\" style=\"left:0;top:0;width:${G.label}px;height:${G.head}px\" aria-hidden=\"true\"><span class=\"inline-flex items-center gap-1\">holds keys of<i class=\"ph ph-arrow-bend-right-up text-base\"></i></span></span>`;\n\
         const cell = c => { const key = 'e:' + c.from + ':' + c.to, tip = c.columns.map(k => title(c.from) + ', ' + k + ' → ' + (c.self ? 'itself' : title(c.to))).join('; ');\n\
-          return `<button type=\"button\" data-rel=\"${esc(key)}\" data-part=\"cell\" aria-pressed=\"${this.relationsAt === key}\" aria-label=\"${esc(tip)}\" data-title-tip=\"${esc(tip)}\"`\n\
+          return `<button type=\"button\" data-rel=\"${esc(key)}\" data-part=\"cell\" aria-pressed=\"${at === key}\" aria-label=\"${esc(tip)}\" data-title-tip=\"${esc(tip)}\"`\n\
             + ` class=\"group absolute inline-flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]\" style=\"left:${c.x}px;top:${c.y}px;width:${G.cell}px;height:${G.row}px\">`\n\
             + `<span class=\"inline-flex items-center justify-center h-3.5 w-3.5 rounded-full text-[10px] leading-none font-semibold ${c.self ? 'border-2 border-base-content/50' : 'bg-primary text-primary-content'} group-hover:ring-2 group-aria-pressed:ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100\">${c.columns.length > 1 ? c.columns.length : ''}</span></button>`; };\n\
         const two = (icon, first, second, mono) => `<i class=\"ph ${icon} shrink-0 text-xl text-primary\" aria-hidden=\"true\"></i><span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere] ${mono ? 'font-mono text-sm leading-6' : ''}\">${esc(first)}</span>`\n\
@@ -53029,7 +53024,7 @@ function registerMapSkills() {\n\
 \n\
  \n\
       get skillGroupOrder(){ return (this.propsReg?.vocab || []).filter(x => x.registry === 'skills' && x.property === 'group').map(x => x.value); },\n\
-      skillGroupOf(r){ return this.skillGroupOrder.includes(r.group) ? r.group : NO_GROUP; },\n\
+      skillGroupOf(r, order = this.skillGroupOrder){ return order.includes(r.group) ? r.group : NO_GROUP; },\n\
       skillGroupVocab(value, field){\n\
         if (value === NO_GROUP) return field === 'label' ? 'Unsorted' : 'no subject declared yet; a repo declares its own';\n\
         return this.vocabOf('skills', 'group', value, field);\n\
@@ -53070,11 +53065,11 @@ function registerMapSkills() {\n\
         const at = s => { const k = this.skillBand(s)?.k; return k === 'off' ? 2 : k === 'never' ? 1 : 0; };\n\
         const n = s => this.skillUse(s.name)?.sessions || 0;\n\
         const rows = shown.slice().sort((a, b) => at(a) - at(b) || n(b) - n(a) || a.name.localeCompare(b.name));\n\
-        return [...this.skillGroupOrder, NO_GROUP]\n\
-          .map(g => ({ key: g, label: this.skillGroupVocab(g, 'label'),\n\
-                       gloss: this.skillGroupVocab(g, 'gloss'),\n\
-                       rows: rows.filter(r => this.skillGroupOf(r) === g) }))\n\
-          .filter(s => s.rows.length);\n\
+        const order = this.skillGroupOrder, by = new Map([...order, NO_GROUP].map(g => [g, []]));\n\
+        for (const r of rows) by.get(this.skillGroupOf(r, order)).push(r);\n\
+        return [...by]\n\
+          .filter(([, rows]) => rows.length)\n\
+          .map(([g, rows]) => ({ key: g, label: this.skillGroupVocab(g, 'label'), gloss: this.skillGroupVocab(g, 'gloss'), rows }));\n\
       },\n\
     };\n\
   });\n\
@@ -56019,7 +56014,7 @@ function registerMapUnits() {\n\
 \n\
                 <div x-show=\"dimView === 'dims'\" class=\"grid gap-x-10 items-start @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @6xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
                 <div class=\"grid gap-x-10 gap-y-8 @6xl:grid-cols-2 items-start min-w-0\" :class=\"dimPick && '@max-4xl:hidden'\" data-pattern=\"list\" data-part=\"list\">\n\
-                  <template x-for=\"d in dimBlocks\" :key=\"d.dimension\">\n\
+                  <template x-for=\"(d, at) in dimBlocks\" :key=\"d.dimension\">\n\
                     <section class=\"flex flex-col gap-2 min-w-0\">\n\
 \n\
 \n\
@@ -56040,12 +56035,12 @@ function registerMapUnits() {\n\
                           <i class=\"ph ph-squares-four text-base\"></i><span class=\"max-sm:sr-only\" x-text=\"d.dimension in patOnly ? patOnlyDefs.find(k => k.k === d.dimension).label : 'Pages'\"></span></button>\n\
                       </div>\n\
                       <ul class=\"flex flex-col mt-1\">\n\
-                        <template x-for=\"g in d.groups\" :key=\"d.dimension + '|' + g.code\">\n\
+                        <template x-for=\"(g, i) in d.groups\" :key=\"d.dimension + '|' + g.code\">\n\
                           <li class=\"border-b border-base-200 last:border-b-0\" data-part=\"item\">\n\
                             <button type=\"button\" @click=\"dimPick = d.dimension + '|' + g.code; openDetail($el)\"\n\
-                                    :aria-pressed=\"String(dimPicked?.key === d.dimension + '|' + g.code)\" :data-at=\"'dim-' + d.dimension + '-' + g.code\"\n\
+                                    :aria-pressed=\"String(dimIs(d, g, !at && !i))\" :data-at=\"'dim-' + d.dimension + '-' + g.code\"\n\
                                     class=\"w-full grid grid-cols-[minmax(0,1fr)_5rem_2rem] sm:grid-cols-[minmax(0,1fr)_9rem_2.5rem] items-center gap-3 py-1.5 pr-1.5 max-sm:py-2.5 text-left rounded hover:bg-base-200/60\"\n\
-                                    :class=\"[!g.units.length && 'text-base-content/40', dimPicked?.key === d.dimension + '|' + g.code && '@4xl:bg-primary/10']\">\n\
+                                    :class=\"[!g.units.length && 'text-base-content/40', dimIs(d, g, !at && !i) && '@4xl:bg-primary/10']\">\n\
                               <span class=\"flex items-baseline gap-2 min-w-0 pl-1.5\">\n\
                                 <span class=\"text-base truncate\" :class=\"g.empty && 'italic text-base-content/50'\" x-text=\"g.name\" data-part=\"title\"></span>\n\
                               </span>\n\
@@ -56676,11 +56671,12 @@ function registerMapUnits() {\n\
         const order = (a, b) => (+a.app_ring - +b.app_ring) || a.label.localeCompare(b.label);\n\
         const defs = (this.patReg?.codes || []).filter(c => c.axis === axis);\n\
         const known = new Set(defs.map(c => c.code));\n\
-        const extra = [...new Set(rows.flatMap(u => this.patCodesOf(u, axis)))]\n\
+        const codes = new Map(rows.map(u => [u, this.patCodesOf(u, axis)]));\n\
+        const extra = [...new Set([...codes.values()].flat())]\n\
           .filter(c => !known.has(c))\n\
           .map(c => ({ axis, code: c, name: c, gloss: 'proposed by a reader, not yet a row of codes.csv', kits: '', proposed: true }));\n\
         const groups = [...defs, ...extra].map(c => {\n\
-          const units = rows.filter(u => this.patCodesOf(u, axis).includes(c.code)).sort(order);\n\
+          const units = rows.filter(u => codes.get(u).includes(c.code)).sort(order);\n\
           const kits = list(c.kits);\n\
           const drawn = units.filter(u => list(u.built_on).some(b => callsKit(b, kits))).length;\n\
           const declared = units.filter(u => u.inst?.declared === c.code);\n\
@@ -56724,6 +56720,9 @@ function registerMapUnits() {\n\
         const d = this.dimBlocks.find(x => !dim || x.dimension === dim), g = d?.groups.find(x => !dim || x.code === code);\n\
         return g ? { d, g, key: d.dimension + '|' + g.code } : null;\n\
       },\n\
+\n\
+ \n\
+      dimIs(d, g, first){ return this.dimPick ? this.dimPick === d.dimension + '|' + g.code : first; },\n\
       dimHolds(d){ return d.holds.charAt(0).toUpperCase() + d.holds.slice(1) + '.'; },\n\
       dimFacts({ d, g }){\n\
         return [['Code', g.codeLabel], ['Test', g.test], ['Not', g.not_to_confuse],\n\
