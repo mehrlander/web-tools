@@ -112,7 +112,6 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   }
   rows = []; state = 'failed';
   const { el } = await visit();
-  await until(() => el.querySelector('p'), 'the tab drawn');
-  assert.equal(el.querySelector('.loading').parentElement.style.display, 'none', 'the view above says the read failed');
-  assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
+  // The view above says the read failed, and the tab makes no claim of the store.
+  await until(() => el.querySelector('p')?.style.display === 'none' && el.querySelector('.loading').parentElement.style.display === 'none', 'neither the spinner nor the empty line');
 });
