@@ -263,7 +263,7 @@ test('fixHeaderRefs: a section naming one type of header keeps the others of the
   docxKit.fixHeaderRefs(doc, null);
   const body = [...doc.getElementsByTagNameNS(W, 'sectPr')][1];
   assert.deepEqual(refsOf(body), ['header:first', 'header:default', 'footer:default', 'footer:first']);
-  assert.match(new window.XMLSerializer().serializeToString(body), /w:type="first" r:id="own"/, 'its own first-page header stands');
+  assert.match(new XMLSerializer().serializeToString(body), /w:type="first" r:id="own"/, 'its own first-page header stands');
 });
 
 test('fixHeaderRefs: idempotent', () => {
