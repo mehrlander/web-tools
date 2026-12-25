@@ -15,7 +15,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, mount as mountIn, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -264,27 +265,24 @@ test('a part to each heading keeps the headings in equal columns, a loop is mark
 
 test('a diagram with several series picks among them, holding the heading, and an address opens the series that has its part', async () => {
   const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
-  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/csv.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/csv.js');
   const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']), opened = [];
   w.swipeDeck = { open: o => { opened.push(o); return { close() {}, drop() {} }; } };
   w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
   const series = [{ label: 'Bills', file: 'b.json' }, { label: 'Notes', file: 'n.json' }, { label: 'Lost', file: 'gone.json' }];
-  const files = { ...FILES, 'b.json': JSON.stringify(FACTS('bill')), 'n.json': JSON.stringify(FACTS('note')), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series }] }) };
-  w.GH = class { async get(f) { if (!(f in files)) throw new Error('not found'); return { text: files[f] }; } };
-  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runIn('lib/' + f); } };
-  const host = w.document.createElement('div');
-  host.innerHTML = TABS['Session processing'];
-  w.document.body.appendChild(host);
-  A.initTree(host);
-  for (let i = 0; i < 12; i++) await tick(3);
+  const files = { ...FILES, 'b.json': JSON.stringify(FACTS('bill')), 'n.json': JSON.stringify(FACTS('note')), 'gone.json': 404, '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series }] }) };
+  w.GH = fakeGH({ files }).GH;
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
+  const { el: host } = await mountIn(w, TABS['Session processing']);
   const on = () => [host.querySelector('[role="radio"][aria-checked="true"]')?.textContent, host.querySelector('[data-series-part][aria-selected="true"]')?.dataset.seriesPart];
+  const shows = part => until(() => on()[1] === part, part + ' to show');
+  await shows('bill-fetch-made');
   assert.deepEqual(on(), ['Bills', 'bill-fetch-made']);
   assert.match(host.textContent, /gone\.json did not load/, 'a series that does not load is named, and the others draw');
   host.querySelector('[data-series-part="bill-fetch-checked"]').click();
-  await tick(3);
+  await shows('bill-fetch-checked');
   host.querySelector('[data-series-among="1"]').click();
-  await tick(3);
+  await shows('note-fetch-checked');
   assert.deepEqual([on(), w.__app.mapCtx.lane], [['Notes', 'note-fetch-checked'], 'note-fetch-checked']);
   assert.equal(host.querySelector('[data-series-action]'), null, 'the lanes belong to the first series');
   host.querySelector('[data-swipe-cards]').click();
@@ -292,6 +290,6 @@ test('a diagram with several series picks among them, holding the heading, and a
   opened[0].render(1, slide);
   assert.match(slide.querySelector('[data-series-notes]').textContent, /No one <yet>/, 'notes are text');
   w.__app.mapCtx = { lane: 'bill-fetch-made' };
-  for (let i = 0; i < 3; i++) await tick(3);
+  await shows('bill-fetch-made');
   assert.deepEqual(on(), ['Bills', 'bill-fetch-made']);
 });

@@ -14155,7 +14155,10 @@
 "false."
 ],[],[]],
 
-["comment","The address's pick, when Back, Forward or a link changes it.",[],[]],
+["comment",[
+"The address's pick, when Back, Forward or a link changes it. Read again",
+"here: a second pick made before this runs has already moved it on."
+],[],[]],
 
 ["comment","The diagram stands without this count, so a failed read leaves it out.",[],[]],
 
