@@ -914,9 +914,7 @@ temp-folder.test.mjs
 tend-branches.test.mjs
   repo 2, temp 1
 tending-lifecycle.test.mjs
-  repo 2, temp 1, wait 1
 tending-view.test.mjs
-  github 1, wait 3
 term-marks.test.mjs
   load 1
 test-observer.test.mjs
@@ -924,23 +922,22 @@ test-observer.test.mjs
 test-run-records.test.mjs
   repo 1, temp 2
 test-selection.test.mjs
-  repo 1, temp 1
 text-collection.test.mjs
-  github 1, wait 1
+  github 1
 text-lab-variants.test.mjs
-  load 1, source 20
+  load 1, source 15
 text-vocabulary-conformance.test.mjs
   repo 1, temp 1
 theme-registration.test.mjs
   source 5
 title-tip-kit.test.mjs
-  load 2, wait 1
+  wait 1
 token-usage-view.test.mjs
   github 1, load 1, style 9, wait 1
 tools-view.test.mjs
-  alpine 1, github 1, load 3, wait 1
+  github 1, wait 1
 topic-context.test.mjs
-  repo 2, temp 1
+  repo 2
 toss-address-guard.test.mjs
   lift 1
 toss-blob-url.test.mjs
@@ -964,45 +961,40 @@ toss-top-launcher.test.mjs
 toss-top-mode.test.mjs
   lift 1, load 1, source 3, wait 1
 traffic-callers.test.mjs
-  github 1, load 3, source 3
+  github 1, load 3
 traffic.test.mjs
-  github 2, load 3, source 1, wait 2
+  github 2, load 2, wait 2
 ui-units-budget-drs.test.mjs
-  repo 1, temp 1
 url-params.test.mjs
   load 2, source 1
 usage-readings.test.mjs
   source 4
 use-boot-block.test.mjs
-  load 1, source 5
+  load 1
 user-call-answered.test.mjs
-  repo 2, temp 1
 user-call-form-base.test.mjs
-  alpine 1, github 1, load 2, wait 2
+  wait 1
 user-call-form-doc.test.mjs
-  alpine 2, github 1, layout 1, load 2, style 12, wait 1
+  alpine 1, layout 1, style 12
 user-call-form-filed.test.mjs
-  alpine 1, github 1, load 2, style 1, wait 1
+  style 1
 user-call-form-list.test.mjs
-  alpine 1, github 1, layout 1, load 2, wait 1
+  layout 1
 user-call-form-new-doc.test.mjs
-  alpine 1, github 1, load 2, style 4, wait 1
+  style 4, wait 1
 user-call-form-review.test.mjs
-  alpine 1, github 1, load 2, style 1, wait 1
+  style 1
 user-call-form-threads.test.mjs
-  alpine 1, github 1, load 2, style 2, wait 1
+  style 2
 user-call-inquiry-record.test.mjs
-  python 1, repo 2, temp 1
 user-call-list.test.mjs
-  load 1, python 1, repo 6, temp 3
+  load 1
 user-call-materials.test.mjs
-  alpine 1, github 1, load 2, wait 2
+  wait 2
 user-call-review.test.mjs
-  python 1, repo 9, temp 5
 user-call-script.test.mjs
-  load 1, python 1, repo 4, temp 3
+  load 1
 user-call-tree.test.mjs
-  alpine 1, github 1, load 2, wait 1
 user-calls-sha-cache.test.mjs
   github 1, load 1
 user-calls-unread.test.mjs
@@ -1010,9 +1002,9 @@ user-calls-unread.test.mjs
 user-calls.test.mjs
   github 2, load 2
 userscript-stubs.test.mjs
-  layout 4, source 44, wait 9
+  layout 2, source 6, wait 5
 vanilla-demo.test.mjs
-  layout 1, style 4, wait 4
+  layout 1, style 4, wait 1
 vba-project.test.mjs
   python 1, temp 1
 view-declarations.test.mjs
@@ -1036,7 +1028,7 @@ viewer-table-controls.test.mjs
 viewer.test.mjs
   alpine 1, github 1, style 6
 waiting-answer.test.mjs
-  github 1, wait 12
+  wait 11
 walkthrough-run.test.mjs
   python 1
 warn-governing-docs.test.mjs
@@ -1050,6 +1042,6 @@ workspace-paths.test.mjs
 write-kinds.test.mjs
   load 1
 x-blob.test.mjs
-  alpine 4, load 1, source 2
+  alpine 4, load 1
 xlsx-chart.test.mjs
   load 1
