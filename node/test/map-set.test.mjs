@@ -1,27 +1,23 @@
-// The Map view's Writers tab: docs/writers.csv drawn as rows and as boxes, and
+// The Map view's Writers tab: docs/writers.csv drawn as rows, and
 // docs/intents.csv's questions, each lighting its path through them. Both files
 // are read as committed, so a writer or a question the page cannot draw fails here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, repoRoot, startAlpine, mount } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-window.__app = Alpine.reactive({ mapTab: 'set', _authState: 'anon', hasToken(){ return false; } });
+const { window, problems } = makeWindow();
 window.history.replaceState({}, '', '?view=map&tab=set');
 window.innerWidth = 1600;
-window.GH = class {
-  async get(file){ return { text: readFileSync(path.join(repoRoot, file), 'utf8') }; }
-};
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const data = await mapScope(window.document.getElementById('map'), Alpine, tick);
+window.GH = fakeGH({ files: Object.fromEntries(readdirSync(path.join(repoRoot, 'docs')).filter(f => f.endsWith('.csv'))
+  .map(f => ['docs/' + f, readFileSync(path.join(repoRoot, 'docs', f), 'utf8')])) }).GH;
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
+window.__app = Alpine.reactive({ mapTab: 'set', _authState: 'anon', hasToken(){ return false; } });
+const { el } = await mount(window, 'map()');
+const data = await mapScope(el, Alpine, tick);
 await data.loadWriters();
 await tick(2);
 

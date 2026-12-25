@@ -2,7 +2,7 @@
 // its numbers count, and what a near miss opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, tick, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, mount, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=types' });
@@ -19,12 +19,10 @@ const doc = (repo, path, mark = '', files = 1) => {
   const parts = Array.from({ length: files }, (_, i) => ({ repo, path: i ? path + '.' + i : path, mark, note: '', headline: '', item: '' }));
   return { id: repo + ':' + path, repo, parts, path, mark, note: '', said: [], text: (repo + '/' + path).toLowerCase() };
 };
-const pane = document.createElement('div'), el = document.createElement('div');
+const pane = document.createElement('div');
 pane.dataset.pane = 'map';
-el.setAttribute('x-data', "map({ host: 'docs' })");
-pane.append(el); document.body.append(pane);
-Alpine.initTree(el);
-await tick(4);
+document.body.append(pane);
+const { el } = await mount(window, "map({ host: 'docs' })", { parent: pane });
 const types = Alpine.$data(el.querySelector('[data-map-part="types"]'));
 types.docTypes = {
   zones: [{ value: 'garden', label: 'Garden', gloss: 'g' }, { value: 'managed', label: 'Managed stream', gloss: 'm' }],
@@ -36,7 +34,7 @@ types.dtRuled = new Set(['rule', 'task', 'errand']);
 types.placed = { repos: ['a', 'b'],
   near: { policy: { example: 'x', near_miss: 'a dated entry (managed stream)' }, process: { example: 'y', near_miss: 'a rule kept (policy)' } },
   types: { rule: { docs: [doc('a', 'rule.md', '', 3), doc('b', 'house.md')] }, task: { docs: [doc('a', 'thumb.md', 'archived'), doc('a', 'live.md'), doc('b', 'thumb.md')] } } };
-await tick(4);
+await tick();
 const plain = x => JSON.parse(JSON.stringify(x));
 
 test('a search lists the hits of every type, whatever is picked, and a pick cuts them to its own', async () => {
@@ -71,7 +69,7 @@ test('a near miss leads to the zone or kind it names', () => {
   assert.deepEqual(plain(types.dtMiss.at), ['kind', 'policy']);
 });
 
-test('both versions draw a control for every type', async () => {
-  await tick(4);
+test('the grid draws a control for every type', async () => {
+  await tick();
   assert.equal(el.querySelectorAll('[data-at="document-grid"] [data-doc-type]').length, 4);
 });

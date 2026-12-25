@@ -146457,7 +146457,7 @@
 ]],
 ["node/test/map-set.test.mjs",[
 ["header",[
-"The Map view's Writers tab: docs/writers.csv drawn as rows and as boxes, and",
+"The Map view's Writers tab: docs/writers.csv drawn as rows, and",
 "docs/intents.csv's questions, each lighting its path through them. Both files",
 "are read as committed, so a writer or a question the page cannot draw fails here."
 ],["docs/writers.csv","docs/intents.csv"],[]]

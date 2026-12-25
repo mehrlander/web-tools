@@ -486,12 +486,11 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', (
   for (const r of data.showRows) assert.ok(data.showCard(r.id), r.id + ' has a card');
 });
 
-test('a link holds the address forms that carry content its way, and a square of its own', () => {
+test('a link holds the address forms that carry content its way', () => {
   const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
   assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
   assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
   assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
-  assert.deepEqual(Array.from(data.showSquares, c => Array.from(c.links, l => l.key).join()), ['hosted', 'packed,artifact', 'toss', 'none']);
   assert.equal(data.showPaste.flatMap(g => g.rows).length, data.routes.paste.length, 'every paste row is in a group');
 });
 
