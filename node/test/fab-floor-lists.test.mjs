@@ -14,7 +14,7 @@ import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', width: 1280 });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js',
-  'lib/kits/recent-renders.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
+  'lib/kits/recent-renders.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
   ...['prompts', 'finds', 'questions', 'threads', 'matters', 'standing'].map(k => `lib/alpineComponents/floor-${k}.js`),
 ]);
@@ -132,8 +132,17 @@ const LISTS = {
   'lists/questions.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'q' + i, session: short(i), created_at: at(i), text: 'Question ' + i, hits: [] })) },
   'lists/finds.json': { header: {}, items: Array.from({ length: N }, (_, i) => ({ id: 'f' + i, session: short(i), created_at: at(i), text: 'Find ' + i, hits: [] })) },
 };
+// The Prompts tab reads each file's bytes (kits/kept-files.js, nothing kept), the others through Lists.read.
 const reads = (lists = LISTS, wait = {}) => {
-  window.GH = class { constructor(o) { Object.assign(this, o); } };
+  window.GH = class {
+    constructor(o) { Object.assign(this, o); }
+    readRef() { return this.ref; }
+    async bytes(path) {
+      await wait[path];
+      const bytes = new TextEncoder().encode(JSON.stringify({ ...lists[path].header, items: lists[path].items }));
+      return { bytes, size: bytes.length, sha: path };
+    }
+  };
   window.GH.ago = () => '1h ago';
   window.Lists.read = async (reg, path) => { await wait[path]; return lists[path]; };
 };
