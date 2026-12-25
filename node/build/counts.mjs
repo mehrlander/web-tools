@@ -1,14 +1,14 @@
 // counts.mjs: how a generated file stores the size of something most commits
 // change: a file's lines or bytes, a document's words, a table's rows.
 //
-// Git merges line by line. While these were exact, two branches that edited
-// one file wrote two different numbers on one line, and the pull requests
-// conflicted. So a stored count is rounded to two significant figures, and
-// keeps its value until the true count is more than a tenth away from it.
+// GitHub merges line by line, so exact counts would put two different numbers
+// on one line whenever two branches edit one file. A stored count is therefore
+// rounded to two significant figures, and keeps its value until the true count
+// is more than a tenth away from it.
 //
-// The value therefore depends on the one already committed. A generator passes
-// that one in, so a second run changes nothing, and neither does a run after a
-// merge that left the count within a tenth.
+// The value depends on the one already committed, which a generator passes in.
+// A second run changes nothing, and neither does a run after a merge that left
+// the count within a tenth.
 // python/csv-census.py has the same rule in Python.
 
 export const about = (n) => { const k = 10 ** Math.max(0, String(n).length - 2); return Math.round(n / k) * k; };

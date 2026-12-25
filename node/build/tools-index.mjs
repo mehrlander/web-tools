@@ -48,9 +48,8 @@
 //               the triggers of whatever runs it, so a helper the commit
 //               hook calls counts as running on an event. A file that more
 //               than MANY_CALLERS run names their top folders (`node/`)
-//               instead: nearly every script imports node/repo-root.mjs, and
-//               with each one named two branches that added a script each
-//               wrote the same cell.
+//               instead: nearly every script imports node/repo-root.mjs, so
+//               naming them all would have every new script rewrite its row.
 //   emits       writes a file (a generator rather than a reader); for a
 //               workflow, runs `git push`, so its run lands a commit (added
 //               2026-10-07: the file-write patterns below never match YAML, so

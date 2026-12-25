@@ -8,9 +8,9 @@ itself a tracked CSV, so its own byte count is solved as a fixed point.
 
 `rows` and `bytes` are rounded to two significant figures, and each keeps the
 value the inventory holds until the true one is more than a tenth away from it.
-Most commits change some CSV, so exact figures made any two branches write
-different numbers on one line, and Git could not merge them.
-node/build/counts.mjs is the same rule in JavaScript.
+Most commits change some CSV, so exact figures would put two branches' numbers
+on one line, which Git cannot merge. node/build/counts.mjs is the same rule in
+JavaScript.
 """
 import argparse
 import csv

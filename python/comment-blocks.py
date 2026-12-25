@@ -24,14 +24,16 @@ line order, one block per line as [kind, text, refs, gone]:
     {"files": [
     ["lib/kits/look.js", [
     ["header", "look markers: ...", ["docs/..."], []],
+
     ["comment", "...", [], []]
     ]],
     ...
     ]}
 
-One block per line, and no line numbers: Git then merges two branches that
-edit one file here as it merges the file. A number would move for every block
-below an edit, and no reader needs one, since kits/comment-view.js finds the
+One block per line, a blank line between two, and no line numbers: Git then
+merges two branches that edit one file here as it merges the file. It would not
+merge two changed lines that touch, and a line number would move for every
+block below an edit. No reader needs one, since kits/comment-view.js finds the
 blocks in the file itself.
 
 Generated files and the paths content.csv marks supplied or mechanical are
@@ -283,7 +285,7 @@ def _all_tracked(root):
 def render(files):
     def dump(value):
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    body = ",\n".join("[" + dump(rel) + ",[\n" + ",\n".join(map(dump, rows)) + "\n]]" for rel, rows in files)
+    body = ",\n".join("[" + dump(rel) + ",[\n" + ",\n\n".join(map(dump, rows)) + "\n]]" for rel, rows in files)
     return '{"files":[\n' + body + "\n]}\n"
 
 

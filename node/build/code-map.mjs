@@ -47,8 +47,8 @@
 // its own, per build. A file gzipped alone compresses worse than inside the
 // whole build. What a build, a view or a page weighs is a sum of these, and the
 // view adds it up as it loads (withTotals, lib/alpineComponents/code-map.js).
-// The sums stay out of this file because any change in lib/ rewrote them, so
-// two open pull requests conflicted.
+// The sums stay out of this file: any change in lib/ would rewrite them, and two
+// open pull requests would conflict.
 //
 // SIZES ARE ABOUT. Each file's lines, bytes, tests and bundle bytes are stored
 // as counts.mjs stores a count: rounded, and moved only when more than a tenth
