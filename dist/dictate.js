@@ -1575,6 +1575,9 @@ return (async () => {\n\
     // count and the byte figure stay honest after the rows scroll off.\n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+    // As Traffic.isFailed has it (kits/traffic.js, which this file loads): a 404\n\
+    // is usually the page looking for a file a repository does not keep.\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;      // x-ratelimit-remaining of core, newest wins\n\
     let rateAt = 0;\n\
 \n\
@@ -1766,7 +1769,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -1796,7 +1799,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -1810,7 +1813,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -17090,19 +17093,13 @@ window.copy.legacy = copyLegacy\n\
   // What it gives: a mechanical, unfalsifiable statement of WHAT KIND of call\n\
   // was made. A URL cannot lie about which endpoint it hit.\n\
   //\n\
-  // What it does NOT give: who made it. The endpoints are shared, heavily.\n\
-  // `contents/` is hit by gh.get (so every load() and read()), gh-fetch,\n\
-  // gh-store's WRITES, gh-transfer, and the config crawl. `commits` is hit by\n\
-  // branch-status's crawl, recentFiles, gh-fetch's history reads, and\n\
-  // the app's per-file sidebar lookup. So \"forty calls to commits\" does not\n\
-  // identify the crawl, and an earlier version of this comment claimed it did.\n\
+  // What it does NOT give: who made it. The endpoints are shared: `contents/`\n\
+  // is hit by every load() and read(), by gh-store's WRITES and by the config\n\
+  // crawl, so \"forty calls to commits\" does not identify a crawl.\n\
   //\n\
-  // Caller attribution needs the callers to tag themselves, and since\n\
-  // 2026-10-15 the work a page starts on its own does: it runs inside\n\
-  // window.__job (gh-boot.js), and a row that job made carries its id (jobRows\n\
-  // below). gh-boot.js also names the file that asked, from the stack, which\n\
-  // works because gh-api.js gives each loaded file a sourceURL. A row with\n\
-  // neither is reported by the view it went out under, not by a guessed owner.\n\
+  // Who made it comes from gh-boot.js: the job a call ran in (window.__job,\n\
+  // jobRows below), the file that asked, read from the stack, and the view on\n\
+  // screen.\n\
   //\n\
   // The method column is the axis that does separate something real, and it\n\
   // separates the thing that matters most: a write from a read.\n\
@@ -17134,9 +17131,6 @@ window.copy.legacy = copyLegacy\n\
     return m ? m[1].toLowerCase() : '';\n\
   }\n\
 \n\
-  // { host, group, label } for one URL. `group` is the roll-up key, `label` its\n\
-  // human name. Anything unrecognized groups under its own hostname rather than\n\
-  // a catch-all, so a page pulling from somewhere unexpected says where.\n\
   // The repo a call was aimed at, pulled straight out of the URL. Free, and it\n\
   // is the axis that separates a crawl from browsing: an estate crawl touches\n\
   // many repos, browsing touches one. Null where the URL carries no repo, which\n\
@@ -17153,6 +17147,9 @@ window.copy.legacy = copyLegacy\n\
     return null;\n\
   }\n\
 \n\
+  // { host, group, label } for one URL. `group` is the roll-up key, `label` its\n\
+  // human name. Anything unrecognized groups under its own hostname rather than\n\
+  // a catch-all, so a page pulling from somewhere unexpected says where.\n\
   function classify(url, entry) {\n\
     // A call carrying `via` was the loader fetching own code or data through\n\
     // gh.load()/read(). It hits the same contents/ endpoint as everything else,\n\
@@ -17301,7 +17298,7 @@ window.copy.legacy = copyLegacy\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -17321,7 +17318,7 @@ window.copy.legacy = copyLegacy\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -17339,7 +17336,7 @@ window.copy.legacy = copyLegacy\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -17406,7 +17403,7 @@ window.copy.legacy = copyLegacy\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -17545,16 +17542,10 @@ window.copy.legacy = copyLegacy\n\
     }\n\
     return bins;\n\
   }\n\
-  // Bins older than `o.keep` milliseconds go, and the callers of bins older\n\
-  // than `o.callersKeep`, where given: both stores align to the longest range\n\
-  // they serve (7 days for hours and callers).\n\
+  // Bins older than `o.keep` milliseconds go.\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
   // The by-caller table's ranges, each read from the store that holds it.\n\
@@ -17565,7 +17556,6 @@ window.copy.legacy = copyLegacy\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
   // The callers of a range, busiest first: { who, calls, n304, failed }.\n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -17618,13 +17608,15 @@ window.copy.legacy = copyLegacy\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+    // The baseline counts the calls GitHub's hourly limit does, so these are\n\
+    // the same ones.\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -17683,9 +17675,8 @@ window.copy.legacy = copyLegacy\n\
     return [1, 2, 5, 10].map(m => m * p).find(m => m >= v);\n\
   }\n\
   // Where a range's axis is marked, as bar indexes: `line` on a boundary the\n\
-  // reader keeps time by (midnight, or a Monday for a month), `label` where\n\
-  // the axis is named. A day is named every `every` hours; a week names each\n\
-  // day at its midnight; a month names each Monday.\n\
+  // reader keeps time by (midnight), `label` where the axis is named. A day is\n\
+  // named every `every` hours; a week names each day at its midnight.\n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -17693,13 +17684,28 @@ window.copy.legacy = copyLegacy\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+  // What one reader of a tab's ledger has not seen, each row once and settled.\n\
+  // `at` is what the reader got last time: `after`, the highest `n` it has looked\n\
+  // at, and `pending`, the `n`s it left waiting. A call still in flight is passed\n\
+  // over and given once it settles, so one slow call holds back nothing behind\n\
+  // it, or as it is once it has waited `stale` ms. `lost` counts the rows trimmed\n\
+  // from the ledger (gh-boot.js caps it at 400) before they were looked at.\n\
+  // Returns { rows, after, pending, lost }.\n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
   // The ledger rows behind one of jobRows' rows, newest first.\n\
@@ -17715,9 +17721,9 @@ window.copy.legacy = copyLegacy\n\
   // how many of them went out while it was hidden, and how many a job claimed.\n\
   // Calls and bytes come from the running totals; the hidden and claimed\n\
   // shares can only be read off rows still in the ledger, so they say so.\n\
-  // `errors` (the running total) splits, over the rows held, into `notFound`,\n\
-  // a 404, which is usually the app checking for a file a repo does not keep,\n\
-  // and `failed`, everything else: another status of 400 or more, or no answer.\n\
+  // A 404 is `notFound`, usually the app checking for a file a repo does not\n\
+  // keep. An error (`errors`, `failed`) is another status of 400 or more, or no\n\
+  // answer.\n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
   function tabTotals(totals, entries, jobs) {\n\
@@ -17850,9 +17856,9 @@ window.copy.legacy = copyLegacy\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\

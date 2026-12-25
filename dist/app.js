@@ -88560,10 +88560,7 @@ function registerTrafficView() {\n\
         return n.toLocaleString() + (n === 1 ? ' call' : ' calls') + ' · ' + this.callers.length + (this.callers.length === 1 ? ' caller' : ' callers');\n\
       },\n\
       readFlags() {\n\
-        let f = [];\n\
-        try { f = JSON.parse(localStorage.getItem('traffic:flags') || '[]') || []; } catch (e) {}\n\
-        const now = Date.now();\n\
-        this.flags = f.filter(x => x && now - x.t < 24 * 3600000).sort((a, b) => b.t - a.t);\n\
+        this.flags = (window.TrafficLog?.flags() || []).sort((a, b) => b.t - a.t);\n\
       },\n\
       tripwireRules() { return Object.entries(T()?.TRIPWIRES || {}).map(([kind, w]) => ({ kind, label: w.label })); },\n\
       flagIcon(k) { return { repeat: 'ph-repeat', failing: 'ph-warning-octagon', burst: 'ph-lightning' }[k] || 'ph-flag'; },\n\
@@ -88663,7 +88660,7 @@ function registerTrafficView() {\n\
         return 'left:' + x + '%;transform:translateX(-' + x + '%)';\n\
       },\n\
       markLabel(m) {\n\
-        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' }, date: { month: 'short', day: 'numeric' } }[m.label];\n\
+        const as = { hour: { hour: 'numeric' }, weekday: { weekday: 'short' } }[m.label];\n\
         try { return m.label === 'hour' ? new Date(m.t).toLocaleTimeString([], as) : new Date(m.t).toLocaleDateString([], as); } catch (e) { return ''; }\n\
       },\n\
 \n\
@@ -104755,6 +104752,9 @@ return (async () => {\n\
  \n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
+\n\
+\n\
+    const isFailed = (row) => !!row.error || (row.status >= 400 && row.status !== 404);\n\
     let rate = null;\n\
     let rateAt = 0;\n\
 \n\
@@ -104946,7 +104946,7 @@ return (async () => {\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
         window.__trafficRate = rate;\n\
         window.__trafficRateAt = rateAt;\n\
@@ -104976,7 +104976,7 @@ return (async () => {\n\
       if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
       if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
       if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       totals.ms += row.ms || 0;\n\
       fireTraffic();\n\
     };\n\
@@ -104990,7 +104990,7 @@ return (async () => {\n\
       T.push(row);\n\
       totals.calls++;\n\
       row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
+      if (isFailed(row)) totals.errors++;\n\
       if (row.wire == null && !row.error) totals.unknown++;\n\
       totals.ms += row.ms || 0;\n\
     }\n\
@@ -153315,16 +153315,10 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -153341,10 +153335,8 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -153471,12 +153463,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
     async send(extra = {}, o = {}) {\n\
       const c = { ...this.config, ...o };\n\
       if (typeof GH !== 'function') return { ok: false, why: 'no GH' };\n\
@@ -153485,14 +153473,10 @@ window.FabTraffic = {\n\
       const t = doc.at.slice(11, 19).replace(/:/g, '');\n\
       const tag = Math.random().toString(36).slice(2, 6);\n\
       const path = `${c.dir}/${d}/${doc.page}-${t}-${tag}.json`;\n\
+      let tried = false;\n\
       try {\n\
         const gh = new GH({ repo: c.repo, ref: '' });\n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
  \n\
         const token = gh.token || window.ghAuth?.resolve() || '';\n\
         if (!token) return { ok: false, why: 'no token' };\n\
@@ -153500,17 +153484,11 @@ window.FabTraffic = {\n\
           if (typeof window.gh?.load === 'function') await window.gh.load('gh-store.js');\n\
           if (typeof gh.save !== 'function') return { ok: false, why: 'gh-store.js not loaded' };\n\
         }\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        this._filed = (this._filed || 0) + 1;\n\
-        remember(signature(extra), c.quietMinutes);\n\
+        tried = true;\n\
         await gh.save(path, doc, `page report: ${doc.page}`);\n\
-        return { ok: true, path, repo: c.repo };\n\
+        return { ok: true, tried, path, repo: c.repo };\n\
       } catch (e) {\n\
-        return { ok: false, why: String(e && e.message || e).slice(0, 200) };\n\
+        return { ok: false, tried, why: String(e && e.message || e).slice(0, 200) };\n\
       }\n\
     },\n\
 \n\
@@ -153526,7 +153504,13 @@ window.FabTraffic = {\n\
       const sig = signature(extra);\n\
       const last = seen()[sig];\n\
       if (last && now() - last < c.quietMinutes * 60000) return { ok: false, why: 'already filed' };\n\
-      return this.send(extra, o);\n\
+ \n\
+\n\
+      this._filed = (this._filed || 0) + 1;\n\
+      remember(sig, c.quietMinutes);\n\
+      const r = await this.send(extra, o);\n\
+      if (!r.tried) { this._filed--; const all = seen(); delete all[sig]; set(SEEN_KEY, JSON.stringify(all)); }\n\
+      return r;\n\
     },\n\
 \n\
  \n\
@@ -177096,8 +177080,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -177131,10 +177113,19 @@ ${body.outerHTML}\n\
   const CFG = { repo: 'mehrlander/web-tools-private', everyMs: 5 * 60000 };\n\
   const OFF_KEY = 'trafficLog:off';\n\
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };\n\
-  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };\n\
+\n\
+  const refused = new Set();\n\
+  const set = (k, v) => {\n\
+    try { localStorage.setItem(k, v); }\n\
+    catch (e) { if (!refused.has(k)) { refused.add(k); note(e, 'localStorage ' + k + ' is not kept'); } }\n\
+  };\n\
   const drop = (k) => { try { localStorage.removeItem(k); } catch (e) {} };\n\
   const off = () => get(OFF_KEY) === '1' || /[?&]report=off\\b/.test(location.search);\n\
   const tab = Math.random().toString(36).slice(2, 8);\n\
+  const note = (e, why) => window.__note?.(e, { where: 'kits/traffic-log.js', why });\n\
+  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+\n\
+  const reader = () => { let at; return () => (at = window.Traffic.settled(window.__traffic, at, Date.now())).rows; };\n\
 \n\
   let timer = null;\n\
 \n\
@@ -177157,7 +177148,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const STORES = { quarters: { key: 'traffic:quarters', step: 15 }, hours: { key: 'traffic:hours', step: 60 } };\n\
-  let storedN = 0, timedN = 0, pageTimed = false;\n\
+  const toStore = reader();\n\
+  let timedN = 0, pageTimed = false;\n\
 \n\
  \n\
   function timingRows() {\n\
@@ -177178,14 +177170,13 @@ ${body.outerHTML}\n\
       try { out[name] = JSON.parse(get(s.key) || '{}') || {}; } catch (e) { out[name] = {}; }\n\
     }\n\
     if (!T) return out;\n\
-    const rows = (window.__traffic || []).filter(e => e.n > storedN);\n\
+    const rows = toStore();\n\
     const timed = timingRows();\n\
     if (!rows.length && !timed.length) return out;\n\
-    storedN = rows.reduce((m, e) => Math.max(m, e.n), storedN);\n\
     for (const [name, s] of Object.entries(STORES)) {\n\
       T.addBins(out[name], rows, { step: s.step, offset: tz(), owner });\n\
       if (timed.length) window.LoadTiming.addTiming(out[name], timed, { step: s.step, offset: tz(), bin: T.emptyBin });\n\
-      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name), callersKeep: T.CALLERS_KEEP });\n\
+      T.pruneBins(out[name], Date.now(), { step: s.step, offset: tz(), keep: T.keepFor(name) });\n\
       set(s.key, JSON.stringify(out[name]));\n\
     }\n\
     return out;\n\
@@ -177230,30 +177221,28 @@ ${body.outerHTML}\n\
           offset: tz(), ...d,\n\
         };\n\
         const path = `${TIMING.dir}/${d.day}/${doc.browserId}.json`;\n\
-        const write = () => gh.save(path, doc, 'Log load timing (logs/load-timing)');\n\
-        await (window.__job ? window.__job('Load timing log', { cause: 'timer' }, write) : write());\n\
+        await job('Load timing log', 'timer', () => gh.save(path, doc, 'Log load timing (logs/load-timing)'));\n\
         paths.push(path);\n\
       }\n\
-      return (TrafficLog.lastTiming = { ok: true, paths, at: now });\n\
+      return { ok: true, paths, at: now };\n\
     } catch (e) {\n\
+      note(e, 'A day of load timing is not filed yet');\n\
  \n\
       const missed = due[paths.length];\n\
       if (missed) set(TIMING.filedKey, localDay(Date.parse(missed.day + 'T12:00:00') - 86400000));\n\
-      return (TrafficLog.lastTiming = { ok: false, why: String(e && e.message || e).slice(0, 200), paths, at: now });\n\
+      return { ok: false, why: why(e), paths, at: now };\n\
     }\n\
   }\n\
 \n\
 \n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
  \n\
 \n\
   const COUNTER = { key: 'traffic:counter', keepMs: 24 * 3600000, everyMs: 50000 };\n\
-  let counterN = 0, counting = false;\n\
+  const toCount = reader();\n\
+  let counting = false;\n\
   const counterStore = () => { try { return JSON.parse(get(COUNTER.key) || '{}') || {}; } catch (e) { return {}; } };\n\
   async function counter() {\n\
     const T = window.Traffic;\n\
@@ -177263,25 +177252,19 @@ ${body.outerHTML}\n\
       const now = Date.now();\n\
       let sample = null;\n\
       const latestAt = (c) => Object.values(c).reduce((m, v) => Math.max(m, v.at || 0), 0);\n\
-      if (now - latestAt(counterStore()) >= COUNTER.everyMs) {\n\
-        if (!off()) {\n\
-          const tok = window.ghAuth?.resolve() || window.TOKEN || '';\n\
-          if (tok) {\n\
-            try {\n\
-              const r = await fetch('https://api.github.com/rate_limit', { cache: 'no-store', headers: { Authorization: 'token ' + tok } });\n\
-              if (r.ok) { const c = (await r.json()).resources.core; sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() }; }\n\
-            } catch (e) {}\n\
-          }\n\
+      if (now - latestAt(counterStore()) >= COUNTER.everyMs && !off() && typeof GH === 'function') {\n\
+        const gh = new GH({ repo: CFG.repo, ref: '' });\n\
+        if (token(gh)) {\n\
+          try {\n\
+            const c = (await job('Traffic counter', 'timer', () => gh.req('/rate_limit', GH.FRESH))).resources.core;\n\
+            sample = { used: c.used, limit: c.limit, reset: c.reset, at: Date.now() };\n\
+          } catch (e) { note(e, 'A minute has no reading of the call counter'); }\n\
         }\n\
       }\n\
  \n\
 \n\
       const c = counterStore();\n\
-      const rows = window.__traffic || [];\n\
-      for (const e of rows) {\n\
-        if (!(e.n > counterN)) continue;\n\
-        if (!e.status && !e.error) break;\n\
-        counterN = e.n;\n\
+      for (const e of toCount()) {\n\
         if (!T.isCoreCall(e)) continue;\n\
         const k = T.counterKey(e.t);\n\
         (c[k] ||= {}).mine = (c[k].mine || 0) + 1;\n\
@@ -177303,7 +177286,11 @@ ${body.outerHTML}\n\
 \n\
 \n\
   const FLAGS = { key: 'traffic:flags', keepMs: 24 * 3600000, cap: 50, everyMs: 2000, quietMs: 10 * 60000 };\n\
-  const flagStore = () => { try { return JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) { return []; } };\n\
+  const flagStore = (now = Date.now()) => {\n\
+    let f = [];\n\
+    try { f = JSON.parse(get(FLAGS.key) || '[]') || []; } catch (e) {   }\n\
+    return f.filter(x => x && now - x.t < FLAGS.keepMs);\n\
+  };\n\
   let watchedAt = 0;\n\
   function watch(now = Date.now()) {\n\
     const T = window.Traffic;\n\
@@ -177311,7 +177298,7 @@ ${body.outerHTML}\n\
     watchedAt = now;\n\
     const found = T.tripwires(window.__traffic || [], now, { baseline: T.counterBaseline(counterStore(), now), owner });\n\
     if (!found.length) return [];\n\
-    const flags = flagStore().filter(f => now - f.t < FLAGS.keepMs);\n\
+    const flags = flagStore(now);\n\
     const fresh = found.filter(f => !flags.some(x => x.key === f.key && now - x.t < FLAGS.quietMs));\n\
     for (const f of fresh) {\n\
       try { console.warn('[traffic tripwire] ' + f.kind + ': ' + f.detail + ' · caller ' + f.caller); } catch (e) {}\n\
@@ -177365,7 +177352,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null;\n\
+  let keptN = 0, keptPending = [], keptLost = 0, keptMinute = 0, keeping = null, keepFailed = '';\n\
   function keep() {\n\
     if (keeping) return keeping;\n\
     keeping = (async () => {\n\
@@ -177388,22 +177375,32 @@ ${body.outerHTML}\n\
       keptPending = pending;\n\
       keptLost += lost;\n\
       if (mins.length) keptMinute = mins[mins.length - 1].t;\n\
+      keepFailed = '';\n\
       return { ok: true, calls: rows.length, minutes: mins.length, lost: keptLost };\n\
-    })().catch(e => ({ ok: false, why: why(e) })).finally(() => { keeping = null; });\n\
+    })().catch(e => {\n\
+\n\
+      if (keepFailed !== why(e)) { keepFailed = why(e); note(e, 'Calls are not kept for the 7 days'); }\n\
+      return { ok: false, why: why(e) };\n\
+    }).finally(() => { keeping = null; });\n\
     return keeping;\n\
   }\n\
 \n\
 \n\
 \n\
- \n\
-  async function unstored(d, last) {\n\
-    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
-    const calls = tx.objectStore('calls'), minutes = tx.objectStore('minutes');\n\
+\n\
+  async function afterLast(calls, last) {\n\
     const top = await answer(calls.openCursor(null, 'prev'));\n\
     const maxSeq = top ? top.value.seq : 0;\n\
-    const bySeq = last && last.seq <= maxSeq;\n\
-    const rows = await answer(bySeq ? calls.getAll(IDBKeyRange.lowerBound(last.seq, true))\n\
-      : last ? calls.index('t').getAll(IDBKeyRange.lowerBound(Date.parse(last.to), true)) : calls.getAll());\n\
+    const past = (at) => IDBKeyRange.lowerBound(at, true);\n\
+    return !last ? { from: calls, range: null, maxSeq }\n\
+      : last.seq <= maxSeq ? { from: calls, range: past(last.seq), maxSeq }\n\
+      : { from: calls.index('t'), range: past(Date.parse(last.to)), maxSeq };\n\
+  }\n\
+  async function unstored(d, last) {\n\
+    const tx = d.transaction(['calls', 'minutes'], 'readonly');\n\
+    const minutes = tx.objectStore('minutes');\n\
+    const { from, range, maxSeq } = await afterLast(tx.objectStore('calls'), last);\n\
+    const rows = await answer(from.getAll(range));\n\
     const mins = await answer(minutes.getAll(last && last.minuteTo != null ? IDBKeyRange.lowerBound(last.minuteTo, true) : null));\n\
     return { rows: rows.sort((a, b) => a.seq - b.seq), mins, maxSeq };\n\
   }\n\
@@ -177419,14 +177416,13 @@ ${body.outerHTML}\n\
       await keep();\n\
       const h = history(), last = h[h.length - 1] || null;\n\
       const { rows, mins, maxSeq } = await unstored(await db(), last);\n\
-      if (!rows.length && !mins.length) return (TrafficLog.lastStore = { ok: false, why: 'nothing new' });\n\
+      if (!rows.length && !mins.length) return { ok: false, why: 'nothing new' };\n\
       const gh = new GH({ repo: CFG.repo, ref: '' });\n\
-      if (!token(gh)) return (TrafficLog.lastStore = { ok: false, why: 'no token' });\n\
+      if (!token(gh)) return { ok: false, why: 'no token' };\n\
       const doc = S.encode(rows, mins, { browser: browserName(), browserKind: window.BrowserKind ? window.BrowserKind.kind() : null, now: Date.now() });\n\
       const body = S.text(doc);\n\
       const path = STORE.dir + '/' + S.fileName(doc);\n\
-      const write = () => gh.save(path, body, 'Store traffic (logs/traffic-store)');\n\
-      await (window.__job ? window.__job('Traffic store', { cause: 'tap' }, write) : write());\n\
+      await job('Traffic store', 'tap', () => gh.save(path, body, 'Store traffic (logs/traffic-store)'));\n\
       const entry = {\n\
         at: new Date().toISOString(), from: doc.from, to: doc.to, path,\n\
         seq: rows.length ? rows[rows.length - 1].seq : (last ? Math.min(last.seq, maxSeq) : maxSeq),\n\
@@ -177434,9 +177430,9 @@ ${body.outerHTML}\n\
         calls: rows.length, minutes: mins.length, bytes: new TextEncoder().encode(body).length,\n\
       };\n\
       set(STORE.historyKey, JSON.stringify([...h, entry].slice(-STORE.keepHistory)));\n\
-      return (TrafficLog.lastStore = { ok: true, ...entry });\n\
+      return { ok: true, ...entry };\n\
     } catch (e) {\n\
-      return (TrafficLog.lastStore = { ok: false, why: why(e) });\n\
+      return { ok: false, why: why(e) };\n\
     } finally {\n\
       storing = false;\n\
     }\n\
@@ -177449,8 +177445,8 @@ ${body.outerHTML}\n\
     try {\n\
       const d = await db();\n\
       const tx = d.transaction('calls', 'readonly'), calls = tx.objectStore('calls');\n\
-      const range = last ? IDBKeyRange.lowerBound(last.seq, true) : null;\n\
-      const [count, total, first] = await Promise.all([answer(calls.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
+      const { from, range } = await afterLast(calls, last);\n\
+      const [count, total, first] = await Promise.all([answer(from.count(range)), answer(calls.count()), answer(calls.index('t').openCursor())]);\n\
       const oldest = first ? first.value.t : null;\n\
       return { ok: true, history: h, unstored: count, total, oldest, unstoredFrom: last ? Date.parse(last.to) : oldest };\n\
     } catch (e) {\n\
@@ -177467,7 +177463,6 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const READ = { cache: 'web-tools-traffic-store' };\n\
-  const job = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   async function storedList() {\n\
     const S = window.TrafficStore;\n\
     if (!S || typeof GH !== 'function') return { ok: false, why: 'not running', files: [] };\n\
@@ -177475,7 +177470,10 @@ ${body.outerHTML}\n\
     if (!token(gh)) return { ok: false, why: 'no token', files: [] };\n\
     try {\n\
       const tree = await job('Traffic: list stored', 'arrival', () => gh.req('git/trees/main:' + STORE.dir, GH.FRESH));\n\
-      return { ok: true, files: S.files(tree && tree.tree, STORE.dir) };\n\
+      const files = S.files(tree && tree.tree, STORE.dir);\n\
+\n\
+      if (window.UserCalls) Promise.resolve(window.UserCalls.shaStore(READ.cache).keep(new Set(files.map(f => f.sha)))).catch(e => note(e, 'Old stored files stay in this browser'));\n\
+      return { ok: true, files };\n\
     } catch (e) {\n\
       if (e && e.status === 404) return { ok: true, files: [] };\n\
       return { ok: false, why: why(e), files: [] };\n\
@@ -177498,8 +177496,7 @@ ${body.outerHTML}\n\
     return S.decode(text);\n\
   }\n\
 \n\
-  const TrafficLog = {\n\
-    lastTiming: null,\n\
+  window.TrafficLog = {\n\
     start() {\n\
       if (timer) return this;\n\
       timer = setInterval(() => fileTiming('timer'), CFG.everyMs);\n\
@@ -177536,11 +177533,9 @@ ${body.outerHTML}\n\
     held,\n\
     storedList,\n\
     storedFile,\n\
-    lastStore: null,\n\
     disable() { set(OFF_KEY, '1'); return this; },\n\
     enable() { drop(OFF_KEY); return this; },\n\
   };\n\
-  window.TrafficLog = TrafficLog;\n\
 })();\n\
 ",
   "lib/kits/traffic-store.js": "\n\
@@ -177624,7 +177619,8 @@ ${body.outerHTML}\n\
     if (ref != null) u.searchParams.delete('ref');\n\
     const q = u.searchParams.toString();\n\
     const tail = (ref ? '@' + ref : '') + (q ? '?' + q : '');\n\
-    const path = decodeURIComponent(u.pathname);\n\
+    let path = u.pathname;\n\
+    try { path = decodeURIComponent(path); } catch (e) {   }\n\
     if (u.hostname === 'api.github.com') {\n\
       if (/^\\/graphql\\/?$/.test(path)) return 'gh:graphql' + (op ? ':' + op : '');\n\
       const m = /^\\/repos\\/([^/]+\\/[^/]+)\\/?(.*)$/.exec(path);\n\
@@ -177642,37 +177638,23 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
   function keepRows(ledger, after, ctx) {\n\
-    const out = [], pending = [];\n\
-    const waiting = new Set(ctx.pending || []);\n\
-    let last = after;\n\
-    const stale = ctx.stale ?? 120000;\n\
-    const list = ledger || [];\n\
-    const lost = list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0;\n\
-    for (const e of list) {\n\
-      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
-      if (e.n > last) last = e.n;\n\
-      if (!e.status && !e.error && ctx.now - e.t < stale) { pending.push(e.n); continue; }\n\
+    const at = window.Traffic.settled(ledger, { after, pending: ctx.pending }, ctx.now, ctx.stale);\n\
+    const rows = at.rows.map((e) => {\n\
       let job = null;\n\
       if (e.frame) job = e.jobName ? jobCaller(e.jobName) : null;\n\
       else if (e.job != null) { const j = ctx.job ? ctx.job(e.job) : null; job = j ? jobCaller(j.name, j.cause) : 'job:#' + e.job; }\n\
       const err = e.error || (e.status >= 400 && e.msg) || null;\n\
-      out.push({\n\
+      return {\n\
         t: e.t, tab: ctx.tab, page: ctx.page, opened: ctx.opened,\n\
         addr: addr(e.url, e.op, ctx.base), method: methodCode(e.method), status: e.status || 0, ms: e.ms || 0,\n\
         in: typeof e.wire === 'number' ? e.wire : -1, out: typeof e.sent === 'number' ? e.sent : -1,\n\
         hidden: !!e.hidden, via: !!e.via, job, view: viewCaller(e), code: e.caller || null,\n\
         ...(err ? { err: String(err).slice(0, 300) } : {}),\n\
-      });\n\
-    }\n\
-    return { rows: out, after: last, pending, lost };\n\
+      };\n\
+    });\n\
+    return { ...at, rows };\n\
   }\n\
 \n\
  \n\
@@ -177725,15 +177707,6 @@ ${body.outerHTML}\n\
 \n\
   const stamp = (t) => new Date(t).toISOString().slice(0, 16).replace(/[-:]/g, '') + 'Z';\n\
   const fileName = (doc) => stamp(Date.parse(doc.from)) + '--' + stamp(Date.parse(doc.to)) + '-' + (doc.browser || 'browser') + '.json';\n\
-\n\
- \n\
-\n\
- \n\
-  function coverage(history, held = {}) {\n\
-    const last = (history || []).length ? history[history.length - 1] : null;\n\
-    const unstoredFrom = held.unstoredFrom ?? (last ? last.to : held.oldest ?? null);\n\
-    return { last, unstoredFrom, unstored: held.unstored || 0 };\n\
-  }\n\
 \n\
 \n\
 \n\
@@ -177834,7 +177807,7 @@ ${body.outerHTML}\n\
              minutes: dec.minutes.filter(inside).sort((a, b) => b.t - a.t) };\n\
   }\n\
 \n\
-  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, coverage, laneMarks,\n\
+  window.TrafficStore = { KEEP_MS, COLS, MIN_COLS, METHODS, addr, methodCode, jobCaller, viewCaller, keepRows, minuteRows, encode, text, fileName, laneMarks,\n\
     parseName, files, covering, decode, within };\n\
 })();\n\
 ",
@@ -177911,17 +177884,11 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -177960,9 +177927,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
- \n\
-\n\
   function repoOf(url) {\n\
     const s = String(url || '');\n\
     let m = s.match(/api\\.github\\.com\\/repos\\/([^/?#]+)\\/([^/?#]+)/);\n\
@@ -177974,6 +177938,9 @@ ${body.outerHTML}\n\
     return null;\n\
   }\n\
 \n\
+ \n\
+\n\
+ \n\
   function classify(url, entry) {\n\
  \n\
 \n\
@@ -178122,7 +178089,7 @@ ${body.outerHTML}\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
       g.ms += num(e.ms);\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (e.status === 304) g.cached++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(c.group, g);\n\
@@ -178142,7 +178109,7 @@ ${body.outerHTML}\n\
       const g = by.get(key) || { repo: key, named: !!repo, calls: 0, wire: 0, unknown: 0, writes: 0, errors: 0 };\n\
       g.calls++;\n\
       if (isWrite(e)) g.writes++;\n\
-      if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+      if (isFailed(e)) g.errors++;\n\
       if (typeof e.wire === 'number') g.wire += e.wire; else g.unknown++;\n\
       by.set(key, g);\n\
     }\n\
@@ -178160,7 +178127,7 @@ ${body.outerHTML}\n\
       wire: known.reduce((s, e) => s + e.wire, 0),\n\
       unknown: list.length - known.length,\n\
       ms: list.reduce((s, e) => s + num(e.ms), 0),\n\
-      errors: list.filter(e => e.error || (e.status && e.status >= 400)).length,\n\
+      errors: list.filter(isFailed).length,\n\
       writes: list.filter(isWrite).length,\n\
       slowest: list.reduce((m, e) => Math.max(m, num(e.ms)), 0),\n\
     };\n\
@@ -178227,7 +178194,7 @@ ${body.outerHTML}\n\
     g.calls++;\n\
     if (isWrite(e)) g.writes++;\n\
     if (e.hidden) g.hiddenCalls++;\n\
-    if (e.error || (e.status && e.status >= 400)) g.errors++;\n\
+    if (isFailed(e)) g.errors++;\n\
     if (typeof e.wire === 'number') { g.wire += e.wire; if (e.hidden) g.hiddenWire += e.wire; } else g.unknown++;\n\
   }\n\
 \n\
@@ -178366,16 +178333,10 @@ ${body.outerHTML}\n\
     }\n\
     return bins;\n\
   }\n\
-\n\
  \n\
-\n\
   function pruneBins(bins, now, o = {}) {\n\
     const oldest = binKey(now - o.keep, o.step, o.offset);\n\
     for (const k of Object.keys(bins)) if (k < oldest) delete bins[k];\n\
-    if (o.callersKeep) {\n\
-      const cut = binKey(now - o.callersKeep, o.step, o.offset);\n\
-      for (const k of Object.keys(bins)) if (k < cut && bins[k].callers) delete bins[k].callers;\n\
-    }\n\
     return bins;\n\
   }\n\
  \n\
@@ -178386,7 +178347,6 @@ ${body.outerHTML}\n\
     { key: 'week', label: '7 days', store: 'hours', step: 60, minutes: 7 * 24 * 60 },\n\
     { key: 'hour', label: '1 hour', store: 'quarters', step: 15, minutes: 60 },\n\
   ];\n\
-  const CALLERS_KEEP = (7 * 24 + 1) * 60 * MIN;\n\
 \n\
   function callerRows(bins, now, rangeKey, offset = 0) {\n\
     const r = CALLER_RANGES.find(x => x.key === rangeKey) || CALLER_RANGES[0];\n\
@@ -178439,13 +178399,15 @@ ${body.outerHTML}\n\
       out.push({ kind: 'failing', key: 'failing ' + first.n, n: streak, caller: callers.join(', '),\n\
         detail: streak + ' failed in a row, last ' + (last.error ? 'no answer' : last.status) });\n\
     }\n\
-    const base = o.baseline || 0;\n\
-    if (recent.length >= TRIPWIRES.burst.n && recent.length >= TRIPWIRES.burst.times * base) {\n\
+\n\
+\n\
+    const base = o.baseline || 0, core = recent.filter(isCoreCall);\n\
+    if (core.length >= TRIPWIRES.burst.n && core.length >= TRIPWIRES.burst.times * base) {\n\
       const tally = {};\n\
-      for (const e of recent) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
+      for (const e of core) { const c = who(e); tally[c] = (tally[c] || 0) + 1; }\n\
       const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);\n\
-      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: recent.length, caller: top[0][0],\n\
-        detail: recent.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
+      out.push({ kind: 'burst', key: 'burst ' + Math.floor(now / (10 * MIN)), n: core.length, caller: top[0][0],\n\
+        detail: core.length + ' calls in a minute against ' + Math.round(base) + ' a minute over the hour before; ' +\n\
           top.slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ') });\n\
     }\n\
     return out;\n\
@@ -178506,7 +178468,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
   function axisMarks(bars, range, every = 3) {\n\
     const marks = [];\n\
     bars.forEach((b, i) => {\n\
@@ -178514,13 +178475,28 @@ ${body.outerHTML}\n\
       const midnight = h === 0 && m === 0;\n\
       if (range.key === 'day') {\n\
         if (m === 0 && h % every === 0) marks.push({ i, t: b.t0, line: midnight, label: 'hour' });\n\
-      } else if (range.key === 'week') {\n\
-        if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
-      } else if (midnight && d.getDay() === 1) {\n\
-        marks.push({ i, t: b.t0, line: true, label: 'date' });\n\
-      }\n\
+      } else if (midnight) marks.push({ i, t: b.t0, line: true, label: 'weekday' });\n\
     });\n\
     return marks;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  function settled(ledger, at, now, stale = 120000) {\n\
+    const { after = 0, pending = [] } = at || {}, list = ledger || [];\n\
+    const waiting = new Set(pending), rows = [], left = [];\n\
+    let last = after;\n\
+    for (const e of list) {\n\
+      if (!(e.n > after) && !waiting.has(e.n)) continue;\n\
+      last = Math.max(last, e.n);\n\
+      if (!e.status && !e.error && now - e.t < stale) left.push(e.n); else rows.push(e);\n\
+    }\n\
+    return { rows, after: last, pending: left, lost: list.length && list[0].n > after + 1 ? list[0].n - after - 1 : 0 };\n\
   }\n\
 \n\
 \n\
@@ -178536,8 +178512,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
  \n\
   function isNotFound(e) { return !e.error && e.status === 404; }\n\
   function isFailed(e) { return !!e.error || (e.status >= 400 && e.status !== 404); }\n\
@@ -178671,9 +178647,9 @@ ${body.outerHTML}\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
     summary, storageRows,\n\
-    jobOutcome, jobRows, rowCalls, tabTotals, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
+    jobOutcome, jobRows, rowCalls, tabTotals, settled, pageFiles, isNotFound, isFailed, fileCalls, loadRow,\n\
     RANGES, keepFor, binKey, binStart, emptyBin, addBins, pruneBins, lastBins, recordStart, dayBaseline, niceMax, axisMarks,\n\
-    CALLER_CAP, CALLER_RANGES, CALLERS_KEEP, isApi, callerOf, callerRows,\n\
+    CALLER_CAP, CALLER_RANGES, isApi, callerOf, callerRows,\n\
     TRIPWIRES, tripwires, counterBaseline,\n\
     counterKey, isCoreCall, counterBins, counterLatest, COUNTER_RANGES, counterStrip, counterFig, counterTip, COUNTER_SOURCE,\n\
 \n\

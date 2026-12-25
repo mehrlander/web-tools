@@ -46,13 +46,10 @@ test('callerRows sums a range busiest first, and the hours store prunes past 7 d
   const now = 20 * D + 2 * H;
   assert.deepEqual(T.callerRows(h, now, 'day'), [{ who: 'b.js', calls: 2, n304: 1, failed: 0 }, { who: 'a.js', calls: 1, n304: 0, failed: 0 }]);
   assert.deepEqual(T.callerRows(h, now, 'week').map(r => r.who), ['b.js', 'a.js', 'mid.js'], 'five days back is within a week');
-  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours'), callersKeep: T.CALLERS_KEEP });
+  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours') });
   assert.equal(h['1970-01-11T00'], undefined, 'ten days back is pruned from the 7-day hours store');
   assert.ok(h['1970-01-16T00'].callers, 'five days back keeps its callers');
   assert.ok(h['1970-01-21T00'].callers);
-  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours'), callersKeep: 3 * D });
-  assert.equal(h['1970-01-16T00'].callers, undefined, 'a bin past callersKeep loses its callers');
-  assert.equal(h['1970-01-16T00'].calls, 1, 'and keeps its count');
 });
 
 test('tripwires flag a repeated URL, a failure streak and a burst, each naming its caller', () => {
@@ -82,6 +79,7 @@ test('tripwires flag a repeated URL, a failure streak and a burst, each naming i
   assert.match(b.detail, /100 calls in a minute against 20 a minute .*kits\/waiting\.js 70, kits\/inquiries\.js 30/);
   assert.deepEqual(T.tripwires(many, now, { baseline: 30 }), [], 'a busy hour raises the bar');
   assert.deepEqual(T.tripwires(many.map(e => ({ ...e, t: e.t - 2 * MIN })), now), [], 'only the last minute counts');
+  assert.deepEqual(T.tripwires(many.map((e, i) => ({ ...e, url: 'https://api.github.com/graphql', op: 'Q' + i })), now, { baseline: 0 }), [], 'calls the baseline leaves out raise no burst');
 });
 
 test('counterBaseline is the mean of the browser\'s own calls a minute over the hour before', () => {

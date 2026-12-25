@@ -25,6 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'acorn';
 import { repoRoot } from '../repo-root.mjs';
 
 const DIRS = ['lib', 'lib/kits', 'lib/alpineComponents'];
@@ -68,4 +69,29 @@ test('only the real ES modules are skipped; a function-body file quoting export 
     .filter(rel => !loadable(readFileSync(path.join(repoRoot, rel), 'utf8'), rel))
     .sort();
   assert.deepEqual(skipped, ['lib/build.js', 'lib/entry.js', 'lib/gh-api.js']);
+});
+
+// The later of two members with one name silently replaces the earlier, so every
+// call of the first runs the second.
+test('no object in lib names a member twice', () => {
+  const twice = [];
+  for (const rel of files) {
+    const src = readFileSync(path.join(repoRoot, rel), 'utf8');
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (n.type === 'ObjectExpression') {
+        const seen = new Set();
+        for (const p of n.properties) {
+          if (p.type !== 'Property' || p.computed) continue;
+          const name = p.key.name ?? p.key.value, keys = p.kind === 'init' ? ['get ' + name, 'set ' + name] : [p.kind + ' ' + name];
+          if (keys.some((k) => seen.has(k))) twice.push(rel + ':' + p.loc.start.line + ' ' + name);
+          for (const k of keys) seen.add(k);
+        }
+      }
+      for (const k in n) if (k !== 'loc') visit(n[k]);
+    };
+    visit(parse(src, { ecmaVersion: 'latest', sourceType: loadable(src, rel) ? 'script' : 'module', locations: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }));
+  }
+  assert.deepEqual(twice, []);
 });
