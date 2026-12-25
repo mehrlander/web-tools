@@ -3473,7 +3473,7 @@ function app(){ searchViewRedirect(); return {
   async loadEstateSidebar(){
     if (!this.hasToken()) { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; this.estateReposErr = ''; return; }
     try {
-      const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
+      const reg = this.registry();
       const views = [], repos = [], configs = {}, fullApps = [];
       let names = [];
       try {
@@ -3651,7 +3651,7 @@ function app(){ searchViewRedirect(); return {
     this.closeRepoMenu();
     const hide = !this.isRepoHidden(repo);
     try {
-      const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
+      const reg = this.registry();
       let cfg = {}, sha;
       try {
         const r = await reg.get('.web-tools.json', window.GH.FRESH);
@@ -3786,20 +3786,9 @@ function app(){ searchViewRedirect(); return {
     } catch {}
   },
 
-  // Manual config-cache rebuild for the estate refresh button. The app views,
-  // Repos cards, and quick links all read a throttled (~6h) crawl of every
-  // repo's .web-tools.json, so a just-merged config change (a repo newly
-  // declaring an app view, say) can lag until the crawl next runs. This forces
-  // the crawl now, then re-reads every consumer in order (the load path reads
-  // before the async crawl commits, so a plain reload lags a step; awaiting the
-  // crawl first is what makes the new entry appear immediately). The estate
-  // component reloads its cards off the dispatched event.
-  // Wait out a refresh ALREADY IN FLIGHT. refreshConfigs() returns immediately
-  // when one is running, so awaiting it there would prove nothing and the
-  // caller would retry against the same stale table it just missed on. Raced
-  // against a timeout because the in-flight run can finish between the caller's
-  // check and this listener, and a router that hangs is worse than one that
-  // falls back.
+  // A Refresh of the configs already running, waited for by an address that needs
+  // what it finds: refreshConfigs() returns at once then. It may end before this
+  // listens, hence the timeout.
   _slugRefetched: false,
   configsSettled(ms = 8000){
     return Promise.race([
@@ -3808,6 +3797,7 @@ function app(){ searchViewRedirect(); return {
     ]);
   },
 
+  // Read every manifest now, then the lists built from them, then tell the views.
   async refreshConfigs(){
     if (this.configRefreshing || !this.hasToken()) return;
     this.configRefreshing = true;
@@ -3819,1136 +3809,375 @@ function app(){ searchViewRedirect(); return {
     } finally { this.configRefreshing = false; this.closeCrawl('configs'); }
   },
 
-  // ── Config aggregate: crawl each participating repo's .web-tools.json and
-  // fold it into a derived cache (state/configs.json) in the registry repo,
-  // keeping a bounded on-change history per repo. Source of truth stays each
-  // repo's own file; this is breadth + history a single read can't give. A
-  // per-browser throttle (localStorage) keeps the crawl occasional, and a
-  // material-change check keeps commits sparse, so nav triggers cost nothing.
-  // ── THE GATE IS MOTION, NOT THE CLOCK ──────────────────────────────────
+  // The registry, where every file under state/ is kept, always at main.
+  registry(){ return new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' }); },
+
+  // ── Repo configs: state/configs.json ──────────────────────────────────────
+  // Each account repository's .web-tools.json with its alignment grade and a short
+  // history (kits/repo-config-cache.js). Only a browser runs this crawl, so an
+  // arrival runs it too: one listing of the account says which repositories were
+  // pushed since this browser last read them, and the others are left alone. It
+  // commits only what changed. The floor keeps two views opened in one breath from
+  // running it twice.
   //
-  // Each of these three crawls used to be gated by an interval: six hours for
-  // configs, thirty minutes for activity, fifteen for sessions. An interval is
-  // not evidence about the source. It is a guess standing in for evidence, and
-  // it is wrong in both directions at once: a repo pushed thirty seconds ago
-  // waits out the clock while a quiet estate pays a full crawl for having
-  // waited. The State view then printed the interval as "auto every 30m", which
-  // read as a schedule and was not one, since nothing here ran on a timer then.
-  // The crawls fired when a view that reads them was opened, so the interval
-  // was only ever a floor with a promise written on it. There is a timer now
-  // (see "Freshness"), and it is about the READING rather than the source: it
-  // fires when what a pill shows turns five minutes old, and the gates below
-  // still decide what that check costs.
-  //
-  // The evidence was already in the building. Every one of these crawls can ask
-  // its source what moved for about the price of one call: the account repo
-  // listing carries `pushed_at` per repo, and the registry's own tree carries a
-  // blob sha per session record. So the gate moves inside the crawl, per unit of
-  // work, and the crawl simply runs: it looks, finds nothing, and costs a call.
-  // A repo that moved is crawled the moment anyone looks, rather than at the
-  // mercy of a stamp in one browser's localStorage.
-  //
-  // What survives of the clock is this floor, and it is a debounce rather than a
-  // policy: two views opened in the same breath must not fire the same crawl
-  // twice. Nothing renders it, because a number that only prevents a double-tap
-  // is not a reading anyone needs.
+  // It reads main, whatever ref the reader is browsing. Gives { committed,
+  // changed, checked, failed } when it ran, { skipped, reason } when it did not
+  // and { error } when it stopped.
   CRAWL_FLOOR_MS: 60 * 1000,
   _cacheCheckKey: 'wt:configCacheCheckedAt',
-  // What each repo looked like the last time this crawl read its manifest.
-  // Same store shape and same reasoning as the activity watermarks below.
-  _configMarkKey: 'wt:configWatermarks',
-  // READS MAIN, WHATEVER REF THE READER IS BROWSING: this crawl builds its own
-  // GH clients pinned at main rather than borrowing the browser's, so a
-  // session opened at ?repo=…&ref=<branch> cannot commit that branch's
-  // manifest into the shared cache. node/test/shell-branch-addresses.test.mjs
-  // holds it: every client the crawl constructs reads at main.
-  // Returns {committed, changed} when it ran, {skipped:true} when it declined,
-  // {error} when it failed. It reported NOTHING until 2026-08-25, which is why
-  // the Repos pane could only be re-read by the manual Refresh: an announcement
-  // needs a commit to announce, and there was no way to ask whether one had
-  // happened. Every existing caller ignores the value.
-  async refreshConfigCache(force){
-    if (!this.hasToken() || !window.RepoConfigCache) return { skipped: true };
-    // Single-flight, the guard the other two crawls already had: the boot
-    // path, an arrival kick and the Refresh button could run two of these at
-    // once, each re-reading the account list and the cache FRESH, and the
-    // loser saving a fold built on a pre-commit read. A call that finds a
-    // crawl in flight joins it and gets that crawl's result.
-    if (this._configCrawl) return this._configCrawl;
-    this._configCrawl = this._crawlConfigs(force).catch((e) => this.crawlFailed('config cache refresh', e));
-    try { return await this._configCrawl; } finally { this._configCrawl = null; }
-  },
-  async _crawlConfigs(force){
-    // Seed the crawl from the account's repos (the enumeration that discovers
-    // estate members), so a repo opting in via its own config is picked up
-    // without any registry list. If the enumeration fails, fall back to the
-    // members already resolved from the cache: that re-crawls what is known
-    // and cannot discover a new joiner, which is the honest degradation.
-    // The floor is read BEFORE the enumeration, which is where the throttle
-    // used to sit after it: a call this crawl is about to decline should not
-    // cost a request to decline.
-    if (!force){
-      try {
-        const last = +localStorage.getItem(this._cacheCheckKey) || 0;
-        if (Date.now() - last < this.CRAWL_FLOOR_MS) return { skipped: true };
-      } catch {}
-    }
-    // This listing is the enumeration that discovers estate members AND, from
-    // the same response, the motion reading the gate below runs on. One call,
-    // two jobs, which is what makes gating per repo affordable.
-    let repos = [], pushedAt = new Map();
-    try {
-      const all = await new window.GH({ token: window.TOKEN }).repos();
-      repos = all.map(r => r.full_name);
-      pushedAt = new Map(all.map(r => [r.full_name, r.pushed_at || '']));
-    }
-    catch { repos = this.estateRepos.map(r => r.repo); }
-    if (!repos.length) return { skipped: true, reason: 'no repos to read' };
-    const t0 = Date.now();   // for the run record, appended below if this commits
-
-    // A repo is QUIET when it has not been pushed since this crawl last read
-    // it. Everything this crawl stores about a repo comes out of files in that
-    // repo (its .web-tools.json, and the two files PortableAlign grades), and
-    // no file changes without a push, so the reading is exact in the direction
-    // that matters: a quiet repo cannot be hiding a manifest change.
-    //
-    // It is NOT exact in the other direction, and does not need to be. A push
-    // that never touched a manifest re-reads the repo for nothing, which costs
-    // three calls and produces no commit. Gating tighter would mean reading the
-    // files to find out whether the files changed.
-    //
-    // The four ways to be wrong are the same four the activity gate closes
-    // below, for the same reasons: a forced pass is never quiet, a repo with
-    // nothing stored is never quiet, a repo with no recorded mark is never
-    // quiet, and an unreadable pushed_at is never quiet. The fallback
-    // enumeration above supplies no pushed_at at all, so a crawl that lost the
-    // listing reads every repo rather than trusting a map it never filled.
-    // Read up front, because a skip is only safe when there is a stored entry
-    // to serve instead. The fold below re-reads this file after the fan-out,
-    // for the same reason the activity crawl does: a crawl that runs for a
-    // while must not fold onto the copy it read before it started.
-    const creg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-    const cprev = (await this.readForFold(creg, window.RepoConfigCache.CACHE_PATH))?.doc || null;
-    const cmarks = this._marks(this._configMarkKey);
-    const cachedRepos = new Set(Object.keys(cprev?.repos || {}));
-    const cquiet = (repo) => {
-      if (force) return false;
-      if (!cachedRepos.has(repo)) return false;
-      const pushed = pushedAt.get(repo);
-      if (!pushed) return false;
-      return cmarks[repo] === pushed;
-    };
-    try {
-      // One GH per repo (the shared store.gh is bound to the open repo). Read
-      // the current manifest for each participant.
-      // This fan-out is unpooled, so every repo is in flight from the first
-      // moment: the count of finished repos is the only honest reading, and
-      // `active` stays empty rather than listing the whole account back.
-      const fetched = {};
-      let cdone = 0;
-      this.tickCrawl('configs', { total: repos.length, done: 0, active: [] });
-      const cskipped = [];
-      await Promise.all(repos.map(async (repo) => {
-        // The gate, and it is the whole saving: a quiet repo makes no request
-        // at all. Its stored entry rides forward through `carry` below, which
-        // is the same path a repo the enumeration could not see already took.
-        if (cquiet(repo)){
-          cskipped.push(repo);
-          this.tickCrawl('configs', { done: ++cdone, total: repos.length });
-          return;
-        }
-        const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });
-        let entry = { config: null, configName: null };
-        try {
-          const parsed = JSON.parse((await g.get('.web-tools.json')).text);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)){ entry = { config: parsed, configName: '.web-tools.json' }; }
-        } catch {}
-        // The alignment grade rides this crawl. Two extra reads while already
-        // standing in front of the repo, against three live reads per member on
-        // every estate load, which is what putting the grade on the Repos cards
-        // would otherwise have cost. The estate reads the cache it already
-        // loads; nothing probes on render.
-        if (window.PortableAlign) {
-          const grab = async (path, parse) => {
-            try { const s = (await g.get(path)).text; return parse ? JSON.parse(s) : s; }
-            catch { return null; }
-          };
-          const [settings, claudeMd] = await Promise.all([
-            grab('.claude/settings.json', true), grab('CLAUDE.md', false),
-          ]);
-          const role = repo === (window.PortableAlign.HUB || 'mehrlander/web-tools') ? 'hub'
-                     : repo === this.REGISTRY_REPO ? 'registry' : null;
-          try {
-            entry.align = window.PortableAlign.assess({ repo, role, settings, claudeMd, config: entry.config });
-            entry.align.scope = (entry.config && typeof entry.config.scope === 'string') ? entry.config.scope : '';
-            // The repo's own committed skills ride the same free read. The
-            // plugin's set is never here: a pulled skill lives in the plugin
-            // cache, so a committed .claude/skills/ is by construction what
-            // the hub did not ship this repo.
-            entry.align.skills = Array.isArray(entry.config?.skills) ? entry.config.skills : [];
-          } catch {}
-        }
-        fetched[repo] = entry;
-        // Stamped only for a repo this pass read, and only after it came back.
-        // A repo whose pushed_at the listing did not carry records nothing, so
-        // it stays un-gated rather than being marked with an empty string that
-        // would match the next empty read.
-        if (pushedAt.get(repo)) cmarks[repo] = pushedAt.get(repo);
-        this.tickCrawl('configs', { done: ++cdone, total: repos.length });
-      }));
-      // Pruned to the current enumeration, so a repo that left the account
-      // stops carrying a mark nothing will ask about again.
-      this._setMarks(this._configMarkKey,
-        Object.fromEntries(repos.filter(r => cmarks[r]).map(r => [r, cmarks[r]])));
-      const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-      // FRESH against the browser's 60-second cache, and reconciled against what
-      // this page last wrote, against the API's own read-after-write lag. Both
-      // failures look identical from here: a fold onto a base that is not
-      // current. See readForFold above.
-      const base = await this.readForFold(reg, window.RepoConfigCache.CACHE_PATH);
-      const prev = base?.doc || null;
-      // Every repo the cache already knew rides forward, whether or not this
-      // crawl could see it. The enumeration above is this client's view of the
-      // account, not the world's: a narrowly-scoped token, or an account past
-      // the un-paginated 100 repos it asks for, produces a short list that is
-      // not wrong so much as partial, and a partial list must not be written
-      // over a shared file as if it were complete. See buildCache for how a
-      // repo does leave.
-      const carry = Object.keys(prev?.repos || {});
-      const next = window.RepoConfigCache.buildCache(prev, fetched, new Date().toISOString(),
-                                                     window.RepoConfigCache.HISTORY_CAP, carry);
-      try { localStorage.setItem(this._cacheCheckKey, String(Date.now())); } catch {}
-      // Only commit when substance changed (buildCache always restamps
-      // timestamps, so a deep-equal would never skip).
-      const moved = window.RepoConfigCache.changedRepos(prev, next);
-      if (moved.length){
-        // The run record rides the commit the crawl was making anyway; see
-        // lib/kits/crawl-runs.js for why it cannot cause one. No `failed`: this
-        // crawl swallows a per-repo read failure, so it has no count to give and
-        // a zero would read as "none failed".
-        // Optional by construction: the run record is an extra reading, and
-        // nothing about it may stand between a crawl and the commit it exists
-        // to make. A window without the kit simply carries the ring forward.
-        next.runs = window.CrawlRuns?.push(prev?.runs, {
-          at: new Date().toISOString(), ms: Date.now() - t0,
-          checked: repos.length, changed: moved.length,
-          // What the gate saved, recorded where the cost is. A run whose
-          // `skipped` equals its `checked` made one request in total.
-          skipped: cskipped.length,
-        }) ?? prev?.runs;
-        await this.saveFold(reg, window.RepoConfigCache.CACHE_PATH, next,
-                            'Update config cache (state/configs.json)', base);
-      }
-      return { committed: moved.length > 0, changed: moved.length, checked: repos.length };
-    } catch(e){
-      console.warn('config cache refresh:', e?.message || e);
-      return { error: e?.message || String(e) };
-    }
-  },
-
-  // Force the activity crawl and tell the estate to re-read (the Activity view's
-  // Refresh button and the estate refresh flow route here). Separate from the
-  // config refresh because the activity crawl is much heavier (a capped branch
-  // scan per repo), so it is not folded into every config refresh.
-  //
-  // ONE PASS, and it shipped as two. The split ran the crawl quick-first
-  // (commits, PRs, branch dates) so the list landed in seconds, then a scan
-  // true-up behind it. What the call log showed (2026-08-17) is what that
-  // actually cost: the deep pass repeats every cheap read the quick pass just
-  // made, because `deep` gates the scan ALONE, so a two-pass refresh of 11
-  // repos spent 66 calls, a fifth of the run, fetching the same commits and the
-  // same two PR lists twice within a minute. The seconds it bought back were
-  // real and the price was not worth them, and the reader watching the bar was
-  // also being told a run had finished when it had not.
-  //
-  // The quick pass keeps its caller: the State view's arrival kick warms this
-  // cache for rows that need the repo list and the open PRs and no branch
-  // verdicts at all, so `deep: false` stays a supported shape.
-  async refreshActivity(){
-    if (this.activityRefreshing || !this.hasToken()) return;
-    this.activityRefreshing = true;
-    this.openCrawl('activity', 'Refreshing activity', 'repos');
-    try {
-      const r = await this.asJob('Refresh branches', 'tap', () => this.refreshActivityCache(true, { deep: true }));
-      this.noteCheck('activity', r);
-      this.announceActivity(r);
-      this.reportActivityRefresh(r);
-    } finally { this.activityRefreshing = false; this.closeCrawl('activity'); }
-  },
-
-  // Announce a finished sessions crawl, handing the document along. The exact
-  // sibling of announceActivity below, and it did not exist until 2026-08-27:
-  // every caller dispatched the bare event by hand, so the Sessions pane went
-  // back to the API for a file the crawl was holding, and its age pill reported
-  // the last COMMIT rather than the last check. See the crawl's own note.
-  // `sha` is main's blob sha for the copy handed over (the commit's, or the
-  // base it matched), which is what a later freshness confirm compares.
-  announceSessions(r){
-    document.dispatchEvent(new CustomEvent('web-tools:sessions-refreshed',
-      { detail: r?.doc ? { cache: r.doc, sha: r.sha || '' } : null }));
-  },
-
-  // Announce a finished activity crawl, handing the document along. A listener
-  // that re-reads the cache on this event is re-fetching a file the crawl still
-  // holds, so the detail carries it; a listener that gets no detail (the
-  // throttled background path, or one that never looks) falls back to reading,
-  // which is why this is an addition and not a change of contract.
-  announceActivity(r){
-    document.dispatchEvent(new CustomEvent('web-tools:activity-refreshed',
-      { detail: r?.doc ? { cache: r.doc, sha: r.sha || '' } : null }));
-  },
-
-  // The crawl's one moment of feedback, and the reason the toast belongs at the
-  // end rather than during: the run takes tens of seconds (so a toast could not
-  // outlive it) and commits only when something materially changed (so a
-  // productive refresh and a no-op refresh used to end identically, with the
-  // spinner stopping and nothing saying which happened). Per-repo failures are
-  // surfaced here too; they were previously a console.warn and nothing else.
-  // It took a `label` while the refresh ran in two passes, to tell their two
-  // toasts apart; one pass reports once.
-  reportActivityRefresh(r){
-    const label = '';
-    if (!r) return;
-    const toast = Alpine.store('toast');
-    if (!toast) return;
-    if (r.skipped) {
-      if (r.reason) toast('warning', 'Activity refresh skipped: ' + r.reason, 'alert-warning', 4000);
-      return;
-    }
-    if (r.error) return toast('warning', 'Activity refresh failed: ' + r.error, 'alert-error', 6000);
-    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
-    const fail = r.failed.length;
-    const tail = fail ? ' · ' + plural(fail, 'repo') + ' failed, see console' : '';
-    if (r.changed.length)
-      toast('arrows-clockwise', 'Activity refreshed' + label + ' · ' + plural(r.changed.length, 'repo') + ' changed' + tail,
-            fail ? 'alert-warning' : 'alert-success', 4000);
-    else {
-      const skipped = r.skipped?.length || 0;
-      const how = skipped && skipped === r.total ? ' unmoved'
-                : skipped ? ' checked, ' + skipped + ' unmoved'
-                : ' checked';
-      toast('check', 'No activity changes' + label + ' · ' + plural(r.total, 'repo') + how + tail,
-            fail ? 'alert-warning' : 'alert-info', 3000);
-    }
-  },
-
-  // ── Activity aggregate: crawl each ESTATE repo (estate:true, read from the
-  // config cache) and fold a per-repo activity snapshot into a second derived
-  // cache (state/activity.json) in the registry. This is the sibling of the
-  // config crawl above, but heavier: besides cheap summary signals (pushed-at,
-  // recent commits, open PRs, counts) it runs the capped landed/stranded branch
-  // scan (lib/kits/branch-status.js) once and stores it, so the branches view and
-  // the cross-repo Activity view render from the cache instead of a per-visit
-  // fanout. The material-change gate keeps commits sparse; the watermark gate
-  // below keeps the calls sparse.
-  //
-  // 30 MINUTES, down from 12 hours. The old number was set when every pass paid
-  // for the whole estate whether or not anything had moved, and half a day was
-  // the honest price of that. The watermark gate changed the thing the throttle
-  // is rationing: a pass over a quiet estate is now about a dozen cheap reads
-  // (one account listing, one PR watermark per repo) and no per-repo work at
-  // all, so spacing it out by half a day buys nothing and costs a reader
-  // looking at branch rows from this morning.
-  //
-  // What a busy pass costs has NOT changed, and that is the number to watch: a
-  // repo that moved still pays its summary, and one that was pushed still pays
-  // its branch scan. The throttle is short because the FLOOR fell, not because
-  // the ceiling did.
-  // ── The budget and the horizon, which used to be one number ──────────────
-  //
-  // CAP is the BUDGET: how many older branches this pass may derive LIVE. That
-  // is the request cost, and 30 is unchanged, so a crawl costs exactly what it
-  // did before this split.
-  //
-  // KEEP is the HORIZON: how many older branches keep a ROW. A carried row
-  // costs storage and no request, so this buys coverage rather than calls.
-  // Until 2026-09-09 the two were the same setting and the horizon was the
-  // accident: web-tools stored 30 rows against 401 older branches and home 30
-  // against 425, so the estate's stranded reading described its freshest fifth
-  // while reading as though it described everything, and a branch that fell out
-  // of the top 30 lost a verdict an earlier crawl had already paid for.
-  //
-  // 500 is the branch walk's own max, so this horizon is the whole list the
-  // crawl can see. What it costs is the cache: state/activity.json was 508 KB
-  // with 445 scan rows, and full coverage projects to about 1 MB, which every
-  // app load fetches. Turn it down if that reads badly on a phone; the budget
-  // above is what protects the API bill either way.
-  ACTIVITY_SCAN_CAP: 30,       // older branches SCANNED per repo per pass
-  ACTIVITY_SCAN_KEEP: 500,     // older branches that KEEP a row
-  // Errored scan rows retried per repo per crawl. A branch whose scan
-  // failed usually fails again for the same reason (a rewritten history, a ref
-  // the token cannot reach), so retrying every one on every crawl is how a
-  // single repo came to spend 93 calls of a 183-call run with 56 of them
-  // failing (2026-08-17, wa-bills). Three a run heals a transient failure
-  // within a few crawls and caps what a permanent one can cost.
-  ACTIVITY_ERROR_RETRY: 3,
-  // Recent branches compared per repo per pass for the paths they change
-  // (lib/kits/activity-crawl.js). Each is carried while its tip holds, so the
-  // budget is spent on new and moved branches; a busy repo fills over passes.
-  ACTIVITY_PATHS_CAP: 60,
-  // Newest commits fetched per repo per crawl, and STORED. Raised from 12 on
-  // 2026-08-19, when the behind arrow became a card: the crawl has always
-  // fetched these for its own moved-or-not gate and read only [0].sha, so the
-  // list was already paid for and already in the cache. 40 covers the estate's
-  // usual spread (branches sit 20 to 40 behind) at one page of the same call
-  // and about 5 KB per repo; past it the card says the count is right and the
-  // list is not here, rather than showing a short list under a long number.
-  ACTIVITY_RECENT_COMMITS: 40,
-  // How deep the any-state PR read goes per repo (gh.branchPulls). 100 is the
-  // API's page maximum, and it has to clear the branch scan's recent window
-  // (BranchStatus.RECENT_DAYS, 14 days) or a fresh branch's merged PR would sit
-  // past the reach and read as unknown. The busiest repo in the estate opens
-  // roughly five PRs a day, so 100 covers about three weeks there and the whole
-  // history everywhere else; anything past it is reported as unknown rather
-  // than as "no PR", which is what `prReach` below is for.
-  ACTIVITY_PR_REACH: 100,
-  ACTIVITY_REPO_POOL: 2,         // repos crawled at once (each runs its own scan pool)
-  ACTIVITY_WATERMARK_POOL: 6,    // PR watermarks read at once (one cheap call each)
-  _activityCheckKey: 'wt:activityCacheCheckedAt',
-
-  // ── The per-repo watermark store ───────────────────────────────────────
-  // What each repo looked like the last time a crawl successfully read it:
-  // its pushed_at, and its PR watermark (gh.prWatermark). The next crawl
-  // compares against these to decide which repos it can skip entirely.
-  //
-  // IN LOCALSTORAGE, NOT IN THE CACHE, and the reason is that the committed
-  // file has no safe place to put them. Ride the material hash and a comment on
-  // any pull request restamps and recommits a 700 KB cache for a field nothing
-  // renders. Stay out of the hash and a crawl that learns a new watermark never
-  // persists it, so the next pass sees the same movement, crawls again, and
-  // never converges. Neither is a trade worth making for a number only this
-  // browser's next crawl consults, and the throttle stamp beside it is already
-  // per browser for exactly the same reason.
-  //
-  // The cost of it being per browser is one full crawl on a new browser, which
-  // is the correct behaviour anyway: a browser that has never looked has
-  // nothing to carry forward.
-  _watermarkKey: 'wt:activityWatermarks',
-  // One store shape, three crawls. Each keeps its own key; the reading and the
-  // writing are the same two lines, so they are written once here.
+  _configMarkKey: 'wt:configWatermarks',   // each repository's pushed_at when this browser last read it
   _marks(key){
     try { const m = JSON.parse(localStorage.getItem(key) || '{}'); return m && typeof m === 'object' ? m : {}; }
     catch { return {}; }
   },
-  _setMarks(key, marks){
-    try { localStorage.setItem(key, JSON.stringify(marks)); } catch {}
+  stampCheck(key){ try { localStorage.setItem(key, String(Date.now())); } catch {} },
+  async refreshConfigCache(force){
+    if (!this.hasToken() || !window.RepoConfigCache) return { skipped: true };
+    // One at a time: a second call joins the crawl under way. A forced one waits
+    // out an unforced one and then goes, since that one may have read a manifest
+    // before it was saved.
+    const running = this._configCrawl;
+    if (running && (!force || running.forced)) return running;
+    if (running) { await running; return this.refreshConfigCache(true); }
+    const crawl = this._crawlConfigs(force).catch((e) => this.crawlFailed('config cache refresh', e))
+      .finally(() => { this._configCrawl = null; });
+    crawl.forced = !!force;
+    return this._configCrawl = crawl;
   },
-  readWatermarks(){ return this._marks(this._watermarkKey); },
-  writeWatermarks(marks){ this._setMarks(this._watermarkKey, marks); },
-  // Returns a summary of the run for the caller to report: {total, changed,
-  // failed, committed}, or {skipped, reason} when there was nothing to do. The
-  // background (unforced) caller ignores it; refreshActivity turns it into the
-  // closing toast.
-  // deep=false is the arrival path: current commits, PRs, branch dates and
-  // sessions, no content scan. Complete for the recent window by
-  // construction, since anything inside it is classified on date alone and
-  // is never scanned even on a deep pass.
-  async refreshActivityCache(force, { deep = true } = {}){
-    if (!this.hasToken() || !window.RepoActivityCache || !window.BranchStatus) return { skipped: true };
-    // Single-flight: the tab-arrival kick and the Refresh button could run two
-    // crawls at once, and the loser of that race saved a cache built on a
-    // pre-commit read. A call that finds a crawl in flight joins it and gets
-    // that crawl's result.
-    if (this._activityCrawl) return this._activityCrawl;
-    // An arrival never crawls. Actions (activity-cache.yml) refreshes
-    // state/activity.json on every push and hourly, so an unforced browser
-    // arrival or 5-minute freshness check only confirms the committed cache and
-    // leaves crawling to the manual Refresh button (force=true).
-    if (!force){
-      try { localStorage.setItem(this._activityCheckKey, String(Date.now())); } catch {}
-      return { skipped: true, reason: 'Actions keeps this cache; an arrival reads it' };
+  async _crawlConfigs(force){
+    const R = window.RepoConfigCache, reg = this.registry(), t0 = Date.now();
+    if (!force && t0 - this.checkStamp('configs') < this.CRAWL_FLOOR_MS) return { skipped: true };
+    let repos, pushedAt = new Map();
+    try {
+      const all = await new window.GH({ token: window.TOKEN }).repos();
+      repos = all.map(r => r.full_name);
+      pushedAt = new Map(all.map(r => [r.full_name, r.pushed_at || '']));
+    } catch (e) {
+      window.__note?.(e, { where: 'app/index.html', why: 'The config crawl reads the repositories it knows and finds no new one' });
+      repos = this.estateRepos.map(r => r.repo);
     }
-    this._activityCrawl = this._crawlActivity(deep, force).catch((e) => this.crawlFailed('activity cache refresh', e));
+    if (!repos.length) return { skipped: true, reason: 'no repos to read' };
+
+    // Left alone: not pushed since the mark, with a stored entry to keep. A push
+    // time the listing did not give is not one.
+    const kept = (await this.readForFold(reg, R.CACHE_PATH))?.doc?.repos || {}, marks = this._marks(this._configMarkKey);
+    const due = repos.filter(r => force || !kept[r] || !pushedAt.get(r) || marks[r] !== pushedAt.get(r));
+    let done = repos.length - due.length;
+    const tick = () => this.tickCrawl('configs', { total: repos.length, done, active: [] });
+    tick();
+    const { got, unread } = await window.GH.readEach(due, async (repo) => {
+      try { return [repo, await this._readManifest(repo)]; } finally { done++; tick(); }
+    }, { where: 'app/index.html', what: 'manifest of' });
+    // Marked only when read, so a repository that failed is read again next time.
+    for (const [repo] of got) marks[repo] = pushedAt.get(repo);
+    try { localStorage.setItem(this._configMarkKey, JSON.stringify(Object.fromEntries(repos.filter(r => marks[r]).map(r => [r, marks[r]])))); } catch {}
+
+    // Folded onto the file as it is now, not as it was before the reads. Every
+    // repository it already holds is carried, seen by this token or not.
+    const base = await this.readForFold(reg, R.CACHE_PATH), prev = base?.doc || null;
+    const next = R.buildCache(prev, Object.fromEntries(got), new Date().toISOString(), R.HISTORY_CAP, Object.keys(prev?.repos || {}));
+    this.stampCheck(this._cacheCheckKey);
+    const changed = R.changedRepos(prev, next);
+    if (changed.length) {
+      next.runs = this.runRecord(prev, t0, { checked: repos.length, changed: changed.length, skipped: repos.length - due.length, failed: unread.length });
+      await this.saveFold(reg, R.CACHE_PATH, next, 'Update config cache (state/configs.json)', base);
+    }
+    return { committed: changed.length > 0, changed: changed.length, checked: repos.length, failed: unread.length };
+  },
+  // One repository's manifest and its alignment grade. A file that is not there is
+  // none; a read that failed, or a manifest that is not JSON, throws, and the
+  // stored entry stands.
+  async _readManifest(repo){
+    const gh = new window.GH({ token: window.TOKEN, repo, ref: 'main' }), P = window.PortableAlign;
+    const [manifest, settingsText, claudeMd] = await Promise.all(['.web-tools.json', ...(P ? ['.claude/settings.json', 'CLAUDE.md'] : [])]
+      .map(async (path) => (await window.GH.found(gh.get(path)))?.text ?? null));
+    const parsed = manifest ? JSON.parse(manifest) : null;
+    const config = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    const entry = { config, configName: config && '.web-tools.json' };
+    if (!P) return entry;
+    let settings = null;
+    try { settings = JSON.parse(settingsText); } catch { /* not JSON, so Claude Code reads none of it either */ }
+    const role = repo === (P.HUB || 'mehrlander/web-tools') ? 'hub' : repo === this.REGISTRY_REPO ? 'registry' : null;
+    entry.align = P.assess({ repo, role, settings, claudeMd, config });
+    entry.align.scope = typeof config?.scope === 'string' ? config.scope : '';
+    // The skills the repository keeps itself: the plugin's are never committed.
+    entry.align.skills = Array.isArray(config?.skills) ? config.skills : [];
+    return entry;
+  },
+
+  // ── Activity: state/activity.json ─────────────────────────────────────────
+  // Each estate repository's commits, pull requests and branches with their
+  // verdicts (kits/repo-activity-cache.js). Actions keeps the file, on every push
+  // and hourly (activity-cache.yml, node/activity-crawl.mjs), so an arrival reads
+  // what it committed and only Refresh crawls here. One repository's pass, and what
+  // it may spend, is kits/activity-crawl.js, which both run.
+  ACTIVITY_REPO_POOL: 2,   // repositories crawled at once; each has its own scan pool
+  _activityCheckKey: 'wt:activityCacheCheckedAt',
+  async refreshActivityCache(force){
+    if (!this.hasToken() || !window.RepoActivityCache || !window.BranchStatus) return { skipped: true };
+    if (this._activityCrawl) return this._activityCrawl;
+    // Stamped, since the caller confirms the committed copy (confirmCache).
+    if (!force) { this.stampCheck(this._activityCheckKey); return { skipped: true, reason: 'Actions keeps this cache; an arrival reads it' }; }
+    this._activityCrawl = this._crawlActivity().catch((e) => this.crawlFailed('activity cache refresh', e));
     try { return await this._activityCrawl; } finally { this._activityCrawl = null; }
   },
-  async _crawlActivity(deep, force = false){
-    const A = window.RepoActivityCache, B = window.BranchStatus;
-    const t0 = Date.now();   // for the run record, appended below if this commits
-    // Estate membership from the config cache (estate:true). The activity crawl
-    // is estate-scoped, not account-wide: only repos on the dashboard need the
-    // scan. No cache yet means nothing to crawl (the config crawl seeds it).
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-    let members = [], cfgByName = new Map();
-    try {
-      const cc = JSON.parse((await reg.get(window.RepoConfigCache.CACHE_PATH)).text);
-      // Hidden repos drop out here too, which is the point of the crawl being
-      // estate-scoped: a repo nobody is looking at should not be paying for a
-      // per-branch scan, and its rows would only render in views that already
-      // exclude it.
-      const hidden = this.resolveHidden(cc.repos?.[this.REGISTRY_REPO]?.config);
-      const entries = Object.entries(cc.repos || {})
-        .filter(([n, e]) => e?.config?.estate === true && !hidden.has(n));
-      members = entries.map(([n]) => n);
-      // Each member's own .web-tools.json rides along from the same read, so a
-      // repo's declared checks cost the crawl nothing extra to discover.
-      cfgByName = new Map(entries.map(([n, e]) => [n, e?.config || null]));
-    } catch {}
+  async _crawlActivity(){
+    const A = window.RepoActivityCache, reg = this.registry(), t0 = Date.now(), now = Date.now();
+    // The estate, from the config cache, each with the manifest that declares its
+    // checks. A repository hidden from the dashboard is not crawled.
+    const file = await window.GH.found(reg.get(window.RepoConfigCache.CACHE_PATH)), configs = file ? JSON.parse(file.text).repos || {} : {};
+    const hidden = this.resolveHidden(configs[this.REGISTRY_REPO]?.config);
+    const members = Object.keys(configs).filter(r => configs[r]?.config?.estate === true && !hidden.has(r));
     if (!members.length) return { skipped: true, reason: 'no estate members in the config cache yet' };
-    this.tickCrawl('activity', { total: members.length, done: 0, active: [] });
+    // Push time and default branch, from one listing. Without it every branch is
+    // scanned and main is taken for the default.
+    const metaOf = new Map((await new window.GH({ token: window.TOKEN }).repos()
+      .catch(e => { window.__note?.(e, { where: 'app/index.html', why: 'The activity crawl takes main for every default branch' }); return []; })).map(r => [r.full_name, r]));
+    let base = await this.readForFold(reg, A.CACHE_PATH), prev = base?.doc || null;
 
-    // One account-repos read for pushed-at / default-branch, matched by name.
-    let metaByName = new Map();
-    try { metaByName = new Map((await new window.GH({ token: window.TOKEN }).repos()).map(r => [r.full_name, r])); } catch {}
-
-    // The prior cache, read up front for the scan gate below, through the same
-    // reconcile the fold uses: this crawl runs twice in a row (quick, then
-    // scan), which is precisely the window in which a read can be answered
-    // with the copy the pass before it replaced.
-    let base = await this.readForFold(reg, A.CACHE_PATH);
-    let prev = base?.doc || null;
-
-    // The scan gate: a repo not pushed since its last scan cannot have
-    // changed any branch verdict (landed/stranded read git state alone, and a
-    // branch delete counts as a push), so its stored rows carry forward
-    // through mergeRepo and the tree reads go where something actually moved.
-    // This is what makes the deep pass affordable enough to run routinely:
-    // measured 2026-08-08, the estate held 167 scanned branches at two API
-    // calls each, nearly all of them re-verifying repos that had not moved.
-    // The margin absorbs clock skew between GitHub's pushed-at and the client
-    // clock that stamped scannedAt; anything unmeasurable scans.
-    // ── The cheap half of the crawl, and now the first thing it does ─────
-    // One PR watermark per repo, read before anything expensive. Together with
-    // the pushed_at already in `metaByName` (one account listing, above) this
-    // is the whole "did anything move" question, answered for the estate in
-    // about a dozen calls against the 231 a full pass logged on 2026-08-21.
-    //
-    // A read that fails records null rather than '', and null never gates: a
-    // repo whose watermark could not be read is crawled, because skipping work
-    // on a guess is worse than the calls it saves.
-    const marks = this.readWatermarks();
-    const prAt = {};
-    {
-      const CORE_REPOS = new Set([this.REGISTRY_REPO, 'mehrlander/web-tools', 'mehrlander/home']);
-      const needsPrCheck = (repo) => {
-        if (force) return true;
-        const m = marks[repo];
-        if (!m || !prev?.repos?.[repo]) return true;
-        const pushed = metaByName.get(repo)?.pushed_at || '';
-        if (pushed && pushed !== m.pushedAt) return true;
-        if ((prev.repos[repo]?.openPRs?.length || 0) > 0) return true;
-        if (CORE_REPOS.has(repo)) return true;
-        return false;
-      };
-      let wi = 0;
-      const readMark = async () => {
-        while (wi < members.length){
-          const repo = members[wi++];
-          if (!needsPrCheck(repo)) {
-            prAt[repo] = marks[repo]?.prAt ?? '';
-            continue;
-          }
-          try { prAt[repo] = (await new window.GH({ token: window.TOKEN, repo }).prWatermark()).updatedAt; }
-          catch { prAt[repo] = null; }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(this.ACTIVITY_WATERMARK_POOL, members.length) }, readMark));
-    }
-
-    // A repo is QUIET when nothing this cache stores can have moved: no push
-    // since the last successful crawl, and no pull request touched since it
-    // either. BOTH halves are required, and the second is the one that is easy
-    // to leave out: openPRs, branchPRs and prReach all change with no push at
-    // all, so a gate on pushed_at alone would freeze every branch row's PR
-    // verdict until something happened to push. That is the bug this gate is
-    // most likely to be reintroduced without.
-    //
-    // Four ways to be wrong, each closed explicitly:
-    //   * a FORCED pass is never quiet, because the Refresh button has to mean
-    //     "go and look" or it means nothing
-    //   * a repo with no stored entry is never quiet, whatever the marks say,
-    //     since there is nothing to carry forward
-    //   * a repo with no recorded watermark is never quiet (a new repo, a new
-    //     browser, or a repo whose last crawl failed)
-    //   * an unreadable watermark or a missing pushed_at is never quiet
-    const quiet = (repo) => {
-      if (force) return false;
-      if (!prev?.repos?.[repo]) return false;
-      const m = marks[repo];
-      if (!m) return false;
-      const pushed = metaByName.get(repo)?.pushed_at || '';
-      if (!pushed || pushed !== m.pushedAt) return false;
-      if (prAt[repo] == null) return false;
-      return prAt[repo] === m.prAt;
-    };
-
-    // The scan gate itself lives in the crawl kit (window.ActivityCrawl.needsScan),
-    // so the headless runner gates on the same rule rather than on a copy of it.
-    // This closure is the lookup: which entry, and which live pushed_at.
-    const needsScan = (repo) =>
-      window.ActivityCrawl.needsScan(prev?.repos?.[repo], metaByName.get(repo)?.pushed_at || '');
-
-    const failed = [], skipped = [];
-    try {
-      const now = Date.now(), nowISO = new Date().toISOString();
-      const fetched = {};
-      // Bounded outer concurrency: each repo runs its own inner scan pool, so
-      // a small repo pool keeps total in-flight GitHub calls reasonable. The
-      // two progress ticks bracket exactly one repo's work, which is what makes
-      // done/total a count of finished repos rather than an estimate.
-      let mi = 0, done = 0;
-      const active = [];
-      // Watermarks are recorded ONLY for a repo this pass actually read, and
-      // only after it came back. Stamping one for a repo whose crawl threw
-      // would make the failure permanent: the next pass would read the mark,
-      // call the repo quiet, and carry forward the entry the failed pass never
-      // refreshed. A skipped repo keeps the mark it already had, which is by
-      // definition still current, since that is why it was skipped.
-      const nextMarks = {};
-      const crawlOne = async () => {
-        while (mi < members.length){
-          const repo = members[mi++];
-          if (quiet(repo)) {
-            skipped.push(repo);
-            nextMarks[repo] = marks[repo];
-            this.tickCrawl('activity', { done: ++done, total: members.length, active });
-            continue;
-          }
-          active.push(repo);
-          this.tickCrawl('activity', { done, total: members.length, active });
-          try {
-            const f = await this.crawlRepoActivity(repo, metaByName.get(repo), now, B, cfgByName.get(repo), deep && needsScan(repo), prev);
-            fetched[repo] = f;
-            const pushed = metaByName.get(repo)?.pushed_at || '';
-            if (pushed && prAt[repo] != null) nextMarks[repo] = { pushedAt: pushed, prAt: prAt[repo] };
-            // A deep pass that came back partial could not read the repo's
-            // branches. It keeps what is stored (see the guard in
-            // crawlRepoActivity) and says so, rather than reporting a clean run
-            // over a repo it never saw.
-            if (deep && needsScan(repo) && f?.partial) failed.push(repo);
-          }
-          catch(e){ failed.push(repo); console.warn('activity crawl', repo, e?.message || e); }
-          active.splice(active.indexOf(repo), 1);
-          this.tickCrawl('activity', { done: ++done, total: members.length, active });
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(this.ACTIVITY_REPO_POOL, members.length) }, crawlOne));
-
-      // Re-read the cache just before folding: the crawl can run for a while,
-      // and folding over the copy read before it would silently revert whatever
-      // another writer committed in between. Reconciled, so the one writer it
-      // cannot be made to revert is this page itself.
-      base = await this.readForFold(reg, A.CACHE_PATH);
-      prev = base?.doc || null;
-      // `members` is the scope, so a repo whose crawl threw (it is in `failed`,
-      // not in `fetched`) keeps its previous entry instead of being deleted by
-      // a pass that never reached it.
-      // `members` is the carry scope, so a repo this pass SKIPPED keeps its
-      // stored entry untouched, with its own hash and its own crawl stamps.
-      // That is the same path a failed repo takes, and it is why the skip is
-      // safe: buildCache already had to answer "what about a repo I did not
-      // fetch", and the answer was never "drop it".
-      const next = A.buildCache(prev, fetched, nowISO, A.COMMIT_CAP, members);
-      try { localStorage.setItem(this._activityCheckKey, String(Date.now())); } catch {}
-      // Pruned to the current membership by construction: nextMarks is built
-      // from `members` alone, so a repo that left the estate stops carrying a
-      // mark nothing will ask about again.
-      this.writeWatermarks(nextMarks);
-      const changed = A.changedRepos(prev, next);
-      let sha = base?.sha || '';   // as in the sessions crawl: main's copy of what this hands over
-      if (changed.length){
-        // The run record rides this commit (lib/kits/crawl-runs.js). `pass` says
-        // whether the scan ran, which is an order-of-magnitude difference in
-        // cost: the Refresh button always scans, and the State view's arrival
-        // kick warms this cache without one, so two entries with the same shape would otherwise
-        // average into a meaningless duration.
-        next.runs = window.CrawlRuns?.push(prev?.runs, {
-          at: new Date().toISOString(), ms: Date.now() - t0,
-          checked: members.length, changed: changed.length, failed: failed.length,
-          // What the gate saved, recorded where the cost is recorded. A run
-          // whose `skipped` equals its `checked` did the cheap pass and nothing
-          // else, which is the shape a quiet estate should have.
-          skipped: skipped.length,
-          pass: deep ? 'scan' : 'quick',
-        }) ?? prev?.runs;
-        sha = (await this.saveFold(reg, A.CACHE_PATH, next,
-                                   'Update activity cache (state/activity.json)', base))?.content?.sha || sha;
+    const fetched = {}, failed = [], active = [], queue = [...members];
+    let done = 0;
+    const tick = () => this.tickCrawl('activity', { total: members.length, done, active });
+    tick();
+    const worker = async () => {
+      for (let repo; (repo = queue.shift());) {
+        active.push(repo); tick();
+        try {
+          const meta = metaOf.get(repo), deep = window.ActivityCrawl.needsScan(prev?.repos?.[repo], meta?.pushed_at || '');
+          fetched[repo] = await window.ActivityCrawl.crawlRepo(repo, meta, now, {
+            makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),
+            B: window.BranchStatus, checks: window.RepoChecks, cfg: configs[repo].config, deep, prev });
+          // Its branches did not read, so it keeps the stored ones.
+          if (deep && fetched[repo]?.partial) failed.push(repo);
+        } catch (e) { this.crawlMissed(failed, repo, e); }
+        active.splice(active.indexOf(repo), 1); done++; tick();
       }
-      // The per-repo files beside it (RepoActivityCache.saveShards), as the
-      // Actions runner writes them, so a one-repo reader is not a pass behind.
-      try {
-        if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');
-        if (A.saveShards && reg.commitFiles) await A.saveShards(reg, prev, next);
-      } catch (e) { console.warn('activity shards:', e?.message || e); }
-      // The file-name index rides every pass, changed or not: its gate is each
-      // member's default-branch tip, which `next` now holds, so a quiet estate
-      // costs it one read of state/files.json and nothing else.
-      await this._crawlFiles(members, next)
-        .catch(e => console.warn('file index refresh:', e?.message || e));
-      // `doc` rides the summary so a view that re-reads this file on the refresh
-      // event does not have to: it is 370 KB and the crawl is holding it
-      // already. Measured 2026-08-17, one refresh read state/activity.json
-      // eleven times for 7.2 MB, and two of those reads were exactly this.
-      return { total: members.length, changed, failed, skipped, committed: changed.length > 0, doc: next, sha };
-    } catch(e){
-      console.warn('activity cache refresh:', e?.message || e);
-      return { total: members.length, changed: [], failed, skipped, error: e?.message || String(e) };
+    };
+    await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));
+
+    // Folded onto the file as it is now, not as it was before the reads. One that
+    // failed keeps its entry, since `members` says who is carried.
+    base = await this.readForFold(reg, A.CACHE_PATH); prev = base?.doc || null;
+    const next = A.buildCache(prev, fetched, new Date(now).toISOString(), A.COMMIT_CAP, members);
+    this.stampCheck(this._activityCheckKey);
+    const changed = A.changedRepos(prev, next);
+    let sha = base?.sha || '';
+    if (changed.length) {
+      next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, pass: 'scan' });
+      sha = (await this.saveFold(reg, A.CACHE_PATH, next, 'Update activity cache (state/activity.json)', base))?.content?.sha || sha;
     }
+    // The file a repository, for a reader of one (RepoActivityCache.saveShards).
+    try {
+      if (!reg.commitFiles) await window.gh?.load?.('gh-transfer.js');
+      if (A.saveShards && reg.commitFiles) await A.saveShards(reg, prev, next);
+    } catch (e) { this.crawlMissed([], 'activity by repository', e); }
+    // Changed or not: this index has a mark of its own, each repository's tip.
+    await this._crawlFiles(members, next).catch(e => this.crawlMissed([], 'the file index', e));
+    return { total: members.length, changed, failed, committed: changed.length > 0, doc: next, sha };
   },
 
-  // ── File names: state/files.json (lib/kits/file-index.js) ─────────────
-  // One recursive tree read per member whose default-branch tip moved since
-  // the stored entry; every other entry carries. The tips come from the
-  // activity document the caller just built, so this leg makes no call to
-  // learn whether a repo moved. Two at a time, the activity crawl's own repo
-  // pool, since a truncated repo walks its subtrees one call after another.
+  // ── File names: state/files.json (kits/file-index.js) ─────────────────────
+  // One tree read for each repository whose newest commit moved, by the activity
+  // just read; every other entry carries.
   async _crawlFiles(members, act){
     const F = window.FileIndex;
     if (!F || !members?.length) return null;
-    const t0 = Date.now();
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
+    const t0 = Date.now(), reg = this.registry();
     let base = await this.readForFold(reg, F.CACHE_PATH);
-    const prev = base?.doc || null;
-    const fetched = {}, failed = [];
-    let i = 0, calls = 0;
-    const one = async () => {
-      while (i < members.length){
-        const repo = members[i++];
+    const prev = base?.doc || null, fetched = {}, failed = [], queue = [...members];
+    let calls = 0;
+    const worker = async () => {
+      for (let repo; (repo = queue.shift());) {
         // State writes are left out, or the file index's own commit would read
         // as a change to the registry on the next pass (repo-activity-cache.js).
         const commits = act?.repos?.[repo]?.recentCommits;
         const head = window.RepoActivityCache?.contentHead?.(commits) || commits?.[0]?.sha || '';
         try {
-          const e = await F.crawlRepo(repo, head, {
-            makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }),
-            prev: prev?.repos?.[repo] || null,
-          });
+          const e = await F.crawlRepo(repo, head, { makeGH: (r) => new window.GH({ token: window.TOKEN, repo: r }), prev: prev?.repos?.[repo] || null });
           if (e) { fetched[repo] = e; calls += e.carried ? 0 : (e.calls || 0); }
-        } catch(e){ failed.push(repo); console.warn('file index', repo, e?.message || e); }
+        } catch (e) { this.crawlMissed(failed, repo, e); }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(this.ACTIVITY_REPO_POOL, members.length) }, one));
-    const next = F.buildIndex(prev, fetched, members, new Date().toISOString());
-    const changed = F.changedRepos(prev, next);
+    await Promise.all(Array.from({ length: this.ACTIVITY_REPO_POOL }, worker));
+    const next = F.buildIndex(prev, fetched, members, new Date().toISOString()), changed = F.changedRepos(prev, next);
     if (!changed.length) return { changed, failed, doc: prev };
-    next.runs = window.CrawlRuns?.push(prev?.runs, {
-      at: new Date().toISOString(), ms: Date.now() - t0,
-      checked: members.length, changed: changed.length, failed: failed.length, calls,
-    }) ?? prev?.runs;
-    // Fresh read just before the write, as the activity fold does: the tree
-    // reads above can take a while on a cold index.
+    next.runs = this.runRecord(prev, t0, { checked: members.length, changed: changed.length, failed: failed.length, calls });
     base = await this.readForFold(reg, F.CACHE_PATH);
-    // Saved as its own text (one line per folder) rather than through
-    // saveFold's 2-space dump, and noted as the document, not the text, so a
-    // lagging read reconciles to something with `repos` in it.
-    const res = await reg.save(F.CACHE_PATH, F.serialize(next),
-                               'Update file index (state/files.json)', { sha: base?.sha });
+    // Saved as its own text, a line a folder, and remembered as the document.
+    const res = await reg.save(F.CACHE_PATH, F.serialize(next), 'Update file index (state/files.json)', { sha: base?.sha });
     window.LastWrite?.note(this.REGISTRY_REPO, F.CACHE_PATH, next, res?.content?.sha);
     window.EstateSearch?.setFileIndex?.(next);
     return { changed, failed, doc: next };
   },
 
-  // ── Sessions aggregate: fold the registry's captured session records into a
-  // third derived cache (state/sessions.json). The third sibling of the config
-  // and activity crawls, and the cheapest of the three, because it crawls ONE
-  // repo (the registry itself, which is the store) and because a published
-  // record is addressed by a blob sha, so a pass re-reads only what moved.
-  //
-  // The browser runs this crawl only on Refresh. The Gemini daemon and the
-  // Actions job keep the cache current (node/sessions-crawl.mjs, reading blobs
-  // from a local clone), and an arrival reads what they committed: see
-  // refreshSessionsCache. The cost that ended the arrival crawl, measured on
-  // 2026-12-07: a store of 2,271 records and 820 shard files (851 MB), where a
-  // moving sharded record is reread whole, and standing sessions keep several
-  // such records moving at all times.
-  SESSIONS_FETCH_POOL: 6,        // record blobs read at once
-  SESSIONS_MAX_FETCH: 120,       // records read per crawl; the rest wait for the next
+  // ── Sessions: state/sessions.json ─────────────────────────────────────────
+  // The registry's session records, a row each. The Gemini daemon and Actions keep
+  // the file from a local clone (node/sessions-crawl.mjs), so an arrival reads what
+  // they committed and only Refresh crawls here: standing sessions rewrite their
+  // records all day, and reading each again is hundreds of megabytes, enough to
+  // crash Safari on a phone. The crawl and its budget are kits/sessions-crawl.js.
   _sessionsCheckKey: 'wt:sessionsCacheCheckedAt',
-  // ── The title join's second input ────────────────────────────────────────
-  // The read itself, and why every failure returns null, are the kit's
-  // (lib/kits/sessions-crawl.js, readTitles). What is the shell's is the
-  // client: one built here follows the page's selection for the export store.
-  _readSessionTitles(){
-    const S = window.RepoSessionsCache;
-    return window.SessionsCrawl.readTitles(new window.GH({ token: window.TOKEN, repo: S.TITLES_REPO }), S);
-  },
   async refreshSessionsCache(force){
     if (!this.hasToken() || !window.RepoSessionsCache) return { skipped: true };
-    // Single-flight: opening the Sessions tab kicks the throttled crawl, and a
-    // Refresh tap while it runs used to start a second one; two crawls saving
-    // the same cache race each other into a 409 on the registry branch. A
-    // second call joins the crawl in flight instead.
     if (this._sessionsCrawl) return this._sessionsCrawl;
-    // An arrival never crawls. The Gemini daemon and the Actions job rebuild
-    // state/sessions.json from a local clone every 15 to 30 minutes, so a
-    // browser crawl only repeats their work, and with standing sessions
-    // rewriting their records the listing moves on nearly every arrival: each
-    // pass reread every shard of the moving records, hundreds of megabytes,
-    // enough to crash Safari on a phone. Unforced, the answer is the cache as
-    // committed, which the caller confirms with one directory listing. Refresh
-    // still forces a crawl, because a tap has to mean go and look.
-    //
-    // Stamped, because that confirmation is this pass's check: unstamped, the
-    // freshness rule would read every arrival as a check that never ran and
-    // come due again at once. A failed confirmation still reports as failed,
-    // since noteCheck also requires the result to carry no error.
-    if (!force){
-      try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
-      return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' };
-    }
-    this._sessionsCrawl = this._crawlSessions(force);
+    if (!force) { this.stampCheck(this._sessionsCheckKey); return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' }; }
+    this._sessionsCrawl = this._crawlSessions().catch((e) => this.crawlFailed('sessions cache refresh', e));
     try { return await this._sessionsCrawl; } finally { this._sessionsCrawl = null; }
   },
-  // What the record listing looked like the last time this crawl folded it in.
-  // A single string, not a per-record map: the question here is "did the store
-  // move at all", and the per-record answer is already the blob shas the fold
-  // itself compares.
-  _sessionsMarkKey: 'wt:sessionsListing',
-  async _crawlSessions(force = false){
-    const S = window.RepoSessionsCache, C = window.SessionsCrawl;
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-    try {
-      const listing = await C.listRecords(reg, S);
-      if (!listing.length) return { skipped: true, reason: 'no session records in the registry' };
-
-      // THE GATE, and its whole value is that it sits above the read below.
-      // The listing above already carries a blob sha per record, so a store
-      // with the same paths at the same shas cannot hold a record this cache
-      // has not folded in. Reading the cache to discover that costs 371 KB to
-      // learn nothing, on every arrival, which is the price this crawl paid
-      // for the fifteen-minute clock to be worth having.
-      //
-      // A forced pass never gates, for the same reason a forced activity pass
-      // is never quiet: Refresh has to mean go and look.
-      //
-      // The fingerprint is the paths and shas in tree order, joined. It moves
-      // when a record is added, rewritten, or removed, which is the full set of
-      // things that can make this cache wrong.
-      const fingerprint = listing.map(e => e.path + ':' + e.sha).join('\n');
-      const smarks = this._marks(this._sessionsMarkKey);
-      if (!force && smarks.listing === fingerprint){
-        // Stamped, because this pass DID check: the floor above is a debounce
-        // and this is the reading it debounces. Leaving it unstamped would make
-        // "checked" mean "last committed", which is the conflation the State
-        // view's two ages exist to keep apart.
-        try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
-        return { skipped: true, reason: 'no session record has changed since the last crawl' };
-      }
-
-      // The fold is the kit's (lib/kits/sessions-crawl.js), shared with the
-      // headless runner. What stays here is what only a browser has: the gate
-      // above, the progress ticks, and the two stamps onBuilt writes.
-      return await C.fold({
-        reg, S, listing,
-        readFold: (path) => this.readForFold(reg, path),
-        saveFold: (path, doc, message, base) => this.saveFold(reg, path, doc, message, base),
-        readTitles: () => this._readSessionTitles(),
-        loadIndex: async () => {
-          if (!window.SessionIndex) await window.gh.load('kits/session-index.js');
-          return window.SessionIndex;
-        },
-        tick: (patch) => this.tickCrawl('sessions', patch),
-        // Written once the fold is built and before anything is saved. The
-        // check stamp, because this pass did look. The fingerprint ONLY on a
-        // complete pass: stamping it over a capped or partly failed one would
-        // tell the gate the store had not moved, the deferred records would
-        // never be read again, and every reading on screen would say current.
-        onBuilt: ({ complete }) => {
-          try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
-          if (complete) this._setMarks(this._sessionsMarkKey, { listing: fingerprint });
-        },
-        onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),
-        runs: window.CrawlRuns,
-        maxFetch: this.SESSIONS_MAX_FETCH, pool: this.SESSIONS_FETCH_POOL,
-      });
-    } catch(e){
-      console.warn('sessions cache refresh:', e?.message || e);
-      return { error: e?.message || String(e) };
-    }
+  async _crawlSessions(){
+    const S = window.RepoSessionsCache, C = window.SessionsCrawl, reg = this.registry();
+    const listing = await C.listRecords(reg, S);
+    if (!listing.length) return { skipped: true, reason: 'no session records in the registry' };
+    this.stampCheck(this._sessionsCheckKey);
+    return await C.fold({
+      reg, S, listing, runs: window.CrawlRuns,
+      readFold: (path) => this.readForFold(reg, path),
+      saveFold: (path, doc, message, base) => this.saveFold(reg, path, doc, message, base),
+      // The export store at the page's selection, where the link names one.
+      readTitles: () => window.SessionsCrawl.readTitles(new window.GH({ token: window.TOKEN, repo: S.TITLES_REPO }), S),
+      loadIndex: async () => {
+        if (!window.SessionIndex) await window.gh.load('kits/session-index.js');
+        return window.SessionIndex;
+      },
+      tick: (patch) => this.tickCrawl('sessions', patch),
+      onFailure: ({ phase, error, path }) => window.__note?.(error, { where: 'the sessions crawl', why: (path || 'Its ' + phase) + ' waits for the next pass' }),
+    });
   },
-  // Force the sessions crawl (the Sessions pill's Refresh) and tell the estate
-  // to re-read. Lighter than refreshActivity, so it carries a spinner rather
-  // than the determinate per-repo progress bar that crawl needs.
+
+  // ── Refresh: branches, sessions, or both ──────────────────────────────────
+  // A crawl a tap asked for: its busy flag and progress bar while it runs, then the
+  // pill's record, the new document for the views that draw it, and one toast.
+  // Together, sessions go first: both commit to the registry's main, and two saves
+  // at once refuse each other.
+  CRAWLS: {
+    activity: { run: 'refreshActivityCache', busy: 'activityRefreshing', job: 'Refresh branches', verb: 'Refreshing activity', unit: 'repos' },
+    sessions: { run: 'refreshSessionsCache', busy: 'sessionsRefreshing', job: 'Refresh sessions', verb: 'Listing records', unit: 'records' },
+  },
   sessionsRefreshing: false,
-  async refreshSessions(){
-    if (this.sessionsRefreshing || !this.hasToken()) return;
-    this.sessionsRefreshing = true;
-    // "Listing" until the tree read comes back, because that read is the one
-    // stretch of this crawl with no denominator: the number of stale records
-    // is not known until the listing is in hand.
-    this.openCrawl('sessions', 'Listing records', 'records');
-    try {
-      const r = await this.asJob('Refresh sessions', 'tap', () => this.refreshSessionsCache(true));
-      this.noteCheck('sessions', r);
-      this.announceSessions(r);
-      const toast = Alpine.store('toast');
-      if (!toast || !r) return;
-      const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
-      const tail = r.deferred ? ' · ' + plural(r.deferred, 'record') + ' deferred to the next pass' : '';
-      if (r.error) toast('warning', 'Sessions refresh failed: ' + r.error, 'alert-error', 6000);
-      else if (r.skipped) { if (r.reason) toast('warning', 'Sessions refresh skipped: ' + r.reason, 'alert-warning', 4000); }
-      else if (r.committed) toast('arrows-clockwise', 'Sessions refreshed · ' + plural(r.read, 'record') + ' read' + tail, 'alert-success', 4000);
-      else toast('check', 'No new sessions · ' + plural(r.total, 'record') + ' on file' + tail, 'alert-info', 3000);
-    } finally { this.sessionsRefreshing = false; this.closeCrawl('sessions'); }
-  },
-
-  // ── The Activity group's one Refresh ───────────────────────────────────
-  // Branches and Sessions are two crawls over two sources into two files, and
-  // the State view gave them a button each. That split is real underneath and
-  // was wrong on screen: a session ending is ONE event that moves both
-  // readings, since its record lands in the registry and its commits land on a
-  // branch, so wanting one without the other is the rare case rather than the
-  // common one. One press runs both.
-  //
-  // The measured gap (231 calls and ~28s for branches against 4 and ~1s for
-  // sessions, 2026-08-21) is what made two buttons look right, and it is a
-  // reason to keep two FILES on two throttles with two histories, not two
-  // controls. The throttled background passes stay independent for exactly
-  // that reason; only the deliberate press merges.
-  //
-  // SEQUENTIAL, sessions first. Both crawls commit to the registry's main, and
-  // two contents PUTs racing on one branch is the 409 that the single-flight
-  // guard inside each crawl already exists to avoid. Sessions first costs about
-  // 4% of the gesture and lets the cheap row settle while the long bar runs.
-  //
-  // Each half keeps its own busy flag and its own progress slot, so both rows
-  // still draw their own bar and their own wire line. What merges is the
-  // gesture and the report: pressed once, told once.
   activityGroupRefreshing: false,
+  async refreshActivity(){ await this.refreshCrawls(['activity']); },
+  async refreshSessions(){ await this.refreshCrawls(['sessions']); },
   async refreshActivityGroup(){
-    if (this.activityGroupRefreshing || !this.hasToken()) return;
+    if (this.activityGroupRefreshing) return;
     this.activityGroupRefreshing = true;
-    let s = null, a = null;
-    try {
-      this.sessionsRefreshing = true;
-      this.openCrawl('sessions', 'Listing records', 'records');
-      try { s = await this.asJob('Refresh sessions', 'tap', () => this.refreshSessionsCache(true)); }
-      finally { this.sessionsRefreshing = false; this.closeCrawl('sessions'); }
-      this.noteCheck('sessions', s);
-      this.announceSessions(s);
-
-      this.activityRefreshing = true;
-      this.openCrawl('activity', 'Refreshing activity', 'repos');
-      try { a = await this.asJob('Refresh branches', 'tap', () => this.refreshActivityCache(true, { deep: true })); }
-      finally { this.activityRefreshing = false; this.closeCrawl('activity'); }
-      this.noteCheck('activity', a);
-      this.announceActivity(a);
-    } finally {
-      this.activityGroupRefreshing = false;
-      this.reportActivityGroup(s, a);
-    }
+    try { await this.refreshCrawls(['sessions', 'activity']); } finally { this.activityGroupRefreshing = false; }
   },
-
-  // One line for two crawls. The units genuinely differ and both are worth
-  // saying (repos changed, records read), so the report names each half rather
-  // than inventing a shared unit that would describe neither. A half that
-  // failed says so by name and does not hide behind the other's success, which
-  // is the one thing a merged report can get wrong that two reports could not.
-  reportActivityGroup(s, a){
+  async refreshCrawls(keys){
+    if (!this.hasToken()) return;
+    const got = {};
+    for (const key of keys) {
+      const c = this.CRAWLS[key];
+      if (this[c.busy]) continue;
+      this[c.busy] = true;
+      this.openCrawl(key, c.verb, c.unit);
+      try { got[key] = await this.asJob(c.job, 'tap', () => this[c.run](true)); }
+      finally { this[c.busy] = false; this.closeCrawl(key); }
+      this.noteCheck(key, got[key]);
+      this.announceCrawl(key, got[key]);
+    }
+    this.reportRefresh(got);
+  },
+  // The finished document goes with the event, so no view reads it again: `sha` is
+  // main's for that copy, which a later confirmCache compares.
+  announceCrawl(key, r){
+    document.dispatchEvent(new CustomEvent('web-tools:' + key + '-refreshed',
+      { detail: r?.doc ? { cache: r.doc, sha: r.sha || '' } : null }));
+  },
+  // What a Refresh did, in one line. Both units are named where both ran: a failure
+  // of one never hides behind the other, and a crawl that did not run is not one
+  // that found nothing.
+  reportRefresh({ activity: a, sessions: s }){
     const toast = Alpine.store('toast');
-    if (!toast) return;
-    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-    const errs = [];
-    if (a?.error) errs.push('branches: ' + a.error);
-    if (s?.error) errs.push('sessions: ' + s.error);
-    if (errs.length) return toast('warning', 'Activity refresh failed · ' + errs.join(' · '), 'alert-error', 6000);
-
-    const did = [];
-    if (a?.changed?.length) did.push(plural(a.changed.length, 'repo') + ' changed');
-    if (s?.committed) did.push(plural(s.read || 0, 'record') + ' read');
-    const failed = a?.failed?.length || 0;
-    const tail = failed ? ' · ' + plural(failed, 'repo') + ' failed, see console' : '';
-
-    // A skip is not a no-op and must not be reported as one: "nothing changed"
-    // over a crawl that never ran is the one reading this view exists to stop.
-    if (!did.length) {
-      const skips = [];
-      if (a?.skipped) skips.push('branches' + (a.reason ? ': ' + a.reason : ''));
-      if (s?.skipped) skips.push('sessions' + (s.reason ? ': ' + s.reason : ''));
-      if (skips.length) return toast('warning', 'Activity refresh skipped · ' + skips.join(' · '), 'alert-warning', 4000);
-      // A pass that skipped every repo is not the same event as one that
-      // crawled them all and found nothing, and reporting both as "checked"
-      // hid the whole point of the gate: the first cost a dozen calls, the
-      // second cost a couple of hundred. The word says which happened.
-      const skipped = a?.skipped?.length || 0;
-      const how = skipped && skipped === (a?.total || 0) ? ' unmoved'
-                : skipped ? ' checked, ' + skipped + ' unmoved'
-                : ' checked';
-      return toast('check', 'No activity changes · ' + plural(a?.total || 0, 'repo') + how + ', '
-                   + plural(s?.total || 0, 'record') + ' checked' + tail,
-                   failed ? 'alert-warning' : 'alert-info', 3000);
-    }
-    toast('arrows-clockwise', 'Activity refreshed · ' + did.join(' · ') + tail,
-          failed ? 'alert-warning' : 'alert-success', 4000);
+    if (!toast || (!a && !s)) return;
+    const name = a ? 'Activity' : 'Sessions', both = !!(a && s), n = (k, word) => k + ' ' + word + (k === 1 ? '' : 's');
+    const sep = both ? ' · ' : ': ', of = (field) => [['branches', a], ['sessions', s]].filter(([, r]) => r?.[field])
+      .map(([half, r]) => [both && half, field === 'error' ? r.error : r.reason].filter(Boolean).join(': ')).join(' · ');
+    const tail = (a?.failed?.length ? ' · ' + n(a.failed.length, 'repo') + ' failed, see console' : '')
+      + (s?.deferred ? ' · ' + n(s.deferred, 'record') + ' deferred to the next pass' : '');
+    const warn = a?.failed?.length ? 'alert-warning' : '';
+    if (a?.error || s?.error) return toast('warning', name + ' refresh failed' + sep + of('error'), 'alert-error', 6000);
+    const did = [a?.changed?.length && n(a.changed.length, 'repo') + ' changed', s?.committed && n(s.read || 0, 'record') + ' read'].filter(Boolean);
+    if (did.length) return toast('arrows-clockwise', name + ' refreshed · ' + did.join(' · ') + tail, warn || 'alert-success', 4000);
+    if (a?.skipped || s?.skipped) { if (of('skipped')) toast('warning', name + ' refresh skipped' + sep + of('skipped'), 'alert-warning', 4000); return; }
+    const looked = [a && n(a.total || 0, 'repo') + ' checked', s && n(s.total || 0, 'record') + (both ? ' checked' : ' on file')].filter(Boolean);
+    toast('check', 'No ' + (a ? 'activity changes' : 'new sessions') + ' · ' + looked.join(', ') + tail, warn || 'alert-info', 3000);
   },
 
-  // ── The progress channel's two writers ─────────────────────────────────
-  // openCrawl opens a slot (a Refresh button pressed), tickCrawl fills it.
-  // Both reassign rather than mutate, so the whole shape lands on every reader
-  // in one reactive step.
-  //
-  // A tick into a CLOSED slot is a no-op, and that is the mechanism that keeps
-  // the throttled background passes silent: they run the same crawl code and
-  // hit the same ticks, but nobody opened a slot for them, so no bar appears
-  // over a list the reader did not ask to have refreshed.
-  // `calls0` and `t0` are the traffic ledger's call count and the clock at the
-  // moment the RUN opened, so a reader can be told what this crawl has spent
-  // rather than what the page has spent since it loaded, and so the call log
-  // written at the end knows where the run began. The ledger (gh-boot's fetch
-  // wrapper) counts every request the page makes, and the crawl is not the only
-  // thing making them, so a bare total would answer a question nobody asked.
-  //
-  // The activity refresh ran in two passes until 2026-08-17, so a slot carried
-  // `pass`/`passes` and the bar spanned both rather than filling and starting
-  // over. One pass now (the second was re-fetching the first's cheap reads), so
-  // the slot is a plain run again: a bar that spans one pass IS the run.
+  // ── What the crawls share ─────────────────────────────────────────────────
+  // A progress slot opens at the tap and closes with the run; a tick into a closed
+  // one does nothing, so an arrival's check draws no bar. Each reassigns the whole
+  // object, which every reader sees in one step. `calls0` is the page's call count
+  // as the run began, for the call log.
   openCrawl(key, verb, unit){
-    this.crawlProgress = { ...this.crawlProgress, [key]: {
-      verb, unit, done: 0, total: 0, active: [],
-      calls0: window.__trafficTotals?.calls || 0,
-      t0: Date.now(),
-    } };
+    this.crawlProgress = { ...this.crawlProgress, [key]: { verb, unit, done: 0, total: 0, active: [], calls0: window.__trafficTotals?.calls || 0, t0: Date.now() } };
   },
-  // Closing writes the run's call log, then clears the slot. Unawaited on
-  // purpose: the log is a reading about a run that is already over, and nothing
-  // the reader is waiting for may sit behind it.
-  closeCrawl(key){
-    const slot = this.crawlProgress[key];
-    this.crawlProgress = { ...this.crawlProgress, [key]: null };
-    if (slot) this.saveCrawlCalls(key, slot).catch(e => console.warn('call log:', e?.message || e));
-  },
-  // ── Folding onto the newest copy, not merely the fetched one ────────────
-  // Every crawl here reads a registry file, folds into it, and writes it back.
-  // GitHub's contents API is read-after-write eventual, so seconds after a
-  // commit a read can still be answered with the version it replaced, sha and
-  // all: the split refresh's scan pass hit exactly that and 409'd four times
-  // (2026-08-16). `GH.FRESH` removed the browser's 60-second cache from the
-  // picture; this removes the API's own lag, by preferring the copy this page
-  // committed when the read comes back older than it. lib/kits/last-write.js
-  // carries the argument.
-  //
-  // A 404 is a first run and folds onto nothing. Any other failure throws, as
-  // the runner's readFold does (node/sessions-crawl.mjs): folding onto null
-  // would save a file holding only what this pass read, without its history.
-  async readForFold(reg, path){
-    let read = null;
-    try {
-      const r = await reg.get(path, window.GH.FRESH);
-      read = { doc: JSON.parse(r.text), sha: r.sha };
-    } catch (e) { if (e?.status !== 404) throw e; }
-    return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;
-  },
-  // What a crawl that could not begin resolves to: the shape its own catch
-  // returns, so a Refresh says why instead of ending in silence.
-  crawlFailed(what, e){
-    console.warn(what + ':', e?.message || e);
-    window.__note?.(e, { where: 'app/index.html', why: 'The ' + what + ' stopped before it saved anything' });
-    return { changed: [], failed: [], error: e?.message || String(e) };
-  },
-  // Save a fold, then remember what was written. The sha rides in rather than
-  // being re-read, which is the whole point: it is the one fact a lagging read
-  // cannot supply.
-  async saveFold(reg, path, doc, message, base){
-    const res = await reg.save(path, doc, message, { sha: base?.sha });
-    window.LastWrite?.note(this.REGISTRY_REPO, path, doc, res?.content?.sha);
-    return res;
-  },
-
-  // ── The call log: the last run of each crawl, as the calls it made ──────
-  //
-  // The bar says how far along and the wire says what is in flight, and both
-  // are gone the moment the run ends. This is the same traffic kept: every
-  // GitHub call the run made, committed beside the caches, so the run can be
-  // read after the fact by whoever opens the page and by anyone reading the
-  // repo. It is the first thing here that makes the crawl's COST inspectable
-  // rather than merely visible, which is what turns "it took 38 seconds" into
-  // "167 of these 214 calls were one tree read per branch".
-  //
-  // ONLY THE LAST RUN, per crawl, overwritten. A ring of runs would be hundreds
-  // of rows times twenty, for a reading whose value is almost entirely in the
-  // most recent one; the `runs` ring beside it already carries the shape of the
-  // history (when, how long, how much changed) at four numbers a run.
-  //
-  // THE PRICE, stated because it is real: this is a commit per run, including a
-  // run that changed nothing, which is exactly what the caches' material-change
-  // gate exists to avoid for THEM. It is a separate file for that reason: the
-  // gate still holds where it matters, and a log whose whole subject is the run
-  // has nothing to compare against. A run's rows are capped at what the ledger
-  // holds (gh-boot trims at 400), and a run that outran it says so rather than
-  // reporting a short list as complete.
-  CALLS_PATH: 'state/calls.json',
-  CALLS_CAP: 400,
-  async saveCrawlCalls(key, slot){
-    if (!this.hasToken() || !slot?.t0) return;
-    const T = Array.isArray(window.__traffic) ? window.__traffic : [];
-    const rows = T.filter(e => e.t >= slot.t0 && String(e.url || '').includes('api.github.com'))
-      .map(e => ({
-        m: e.method, u: String(e.url).replace(/^https?:\/\/api\.github\.com\//, ''),
-        s: e.status || 0, ms: e.ms || 0, b: e.wire ?? null,
-        // The quota AT THIS CALL, kept only where it can explain something: a
-        // failure. A run that comes back full of 404s reads as a broken crawl
-        // until this says whether the answer was "gone" or "not allowed right
-        // now" (2026-08-17, 86 of 183 calls 404 across every repo, with no way
-        // to tell the two apart afterwards).
-        ...(e.status >= 400 && e.rate != null ? { rate: e.rate } : {}),
-        ...(e.status >= 400 && e.msg ? { msg: e.msg } : {}),
-      }));
-    if (!rows.length) return;
-    const calls = Math.max(0, (window.__trafficTotals?.calls || 0) - (slot.calls0 || 0));
-    const kept = rows.slice(-this.CALLS_CAP);
-    const run = {
-      at: new Date(slot.t0).toISOString(), ms: Date.now() - slot.t0,
-      verb: slot.verb, unit: slot.unit,
-      // `calls` is the run's own count off the ledger's totals, which survive
-      // trimming; `rows` is what could still be shown. They differ exactly when
-      // the run outran the ledger, and saying both is what keeps a truncated
-      // list from reading as a complete one.
-      // Truncated means THIS RUN lost rows, which is `rows` short of `calls`.
-      // It first read `trimmed > 0`, and that fired whenever the ledger dropped
-      // anything since the run began, including the page's own boot traffic
-      // sitting in front of it: a complete log reported itself incomplete on the
-      // first real run (2026-08-17, 373 of 373 rows, flagged).
-      calls, rows: kept, truncated: kept.length < calls,
-      // The run's own header line for failures: how many, and the lowest quota
-      // seen while they happened.
-      failed: rows.filter(r => r.s >= 400).length,
-      rateLow: rows.reduce((lo, r) => (r.rate != null && (lo == null || r.rate < lo) ? r.rate : lo), null),
-    };
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-    const base = await this.readForFold(reg, this.CALLS_PATH);
-    const next = { generatedAt: new Date().toISOString(),
-                   runs: { ...(base?.doc?.runs || {}), [key]: run } };
-    await this.saveFold(reg, this.CALLS_PATH, next,
-                        'Log ' + key + ' crawl calls (state/calls.json)', base);
-  },
-
   tickCrawl(key, patch){
     const p = this.crawlProgress[key];
     if (!p) return;
     this.crawlProgress = { ...this.crawlProgress, [key]: { ...p, ...patch, active: [...(patch.active ?? p.active)] } };
   },
+  // Not awaited: the call log is about a run that is over.
+  closeCrawl(key){
+    const slot = this.crawlProgress[key];
+    this.crawlProgress = { ...this.crawlProgress, [key]: null };
+    if (slot) this.saveCrawlCalls(key, slot).catch(e => this.crawlMissed([], 'the call log', e));
+  },
+  // The file a crawl folds into. An answer that lags behind this page's own last
+  // write gives way to it (kits/last-write.js). A 404 is a first run; any other
+  // failure throws, since folding onto nothing would save a file holding only what
+  // this pass read.
+  async readForFold(reg, path){
+    const r = await window.GH.found(reg.get(path, window.GH.FRESH)), read = r && { doc: JSON.parse(r.text), sha: r.sha };
+    return window.LastWrite?.reconcile(this.REGISTRY_REPO, path, read) || read;
+  },
+  async saveFold(reg, path, doc, message, base){
+    const res = await reg.save(path, doc, message, { sha: base?.sha });
+    window.LastWrite?.note(this.REGISTRY_REPO, path, doc, res?.content?.sha);
+    return res;
+  },
+  // A run's record rides the commit it was making anyway (kits/crawl-runs.js).
+  runRecord(prev, t0, figures){
+    return window.CrawlRuns?.push(prev?.runs, { at: new Date().toISOString(), ms: Date.now() - t0, ...figures }) ?? prev?.runs;
+  },
+  // A crawl that stopped, as the answer its caller reports.
+  crawlFailed(what, e){
+    console.warn(what + ':', e);
+    window.__note?.(e, { where: 'app/index.html', why: 'The ' + what + ' stopped before it saved anything' });
+    return { changed: [], failed: [], error: e?.message || String(e) };
+  },
+  // One part a crawl went on without; what is stored for it stays.
+  crawlMissed(failed, what, e){
+    failed.push(what);
+    console.warn('crawl: ' + what, e);
+    window.__note?.(e, { where: 'app/index.html', why: 'A Refresh left ' + what + ' as it was' });
+  },
 
-  // Crawl one repo's activity: the cheap summary (pushed-at, recent commits,
-  // open PRs) plus the capped branch scan. Returns the <fetched> shape
-  // repo-activity-cache.mergeRepo folds. Failures on a sub-read degrade to an
-  // empty piece rather than dropping the whole repo.
-  // `deep` decides whether the content scan runs. It is the whole cost
-  // difference: the scan is one tree read per branch, up to 30, against
-  // roughly a dozen requests for everything else. A quick pass omits the
-  // `scan` key entirely rather than sending an empty one, because
-  // RepoActivityCache.mergeRepo keeps the prior scan when the field is
-  // undefined and clears it when present. That affordance already existed.
-  // One repo's pass, and now only the shell's half of it: which GH to build,
-  // which kits to hand over, and which budgets to spend. The crawl itself is
-  // lib/kits/activity-crawl.js, lifted out so node/activity-crawl.mjs can
-  // make the same call from Node: that is what lets a merge to main refresh
-  // state/activity.json instead of the cache waiting for whoever opens this
-  // page next. Two callers, one crawler, no pair to keep in agreement.
-  async crawlRepoActivity(repo, meta, now, B, cfg, deep = true, prev = null){
-    return window.ActivityCrawl.crawlRepo(repo, meta, now, {
-      makeGH: (r, ref) => new window.GH({ token: window.TOKEN, repo: r, ref }),
-      B, checks: window.RepoChecks, cfg, deep, prev,
-      // Passed, not defaulted: the constants above document what each budget
-      // costs, and the kit's CAPS is held equal to them by
-      // node/test/activity-crawl.test.mjs.
-      caps: {
-        recentCommits: this.ACTIVITY_RECENT_COMMITS,
-        prReach: this.ACTIVITY_PR_REACH,
-        scanCap: this.ACTIVITY_SCAN_CAP,
-        scanKeep: this.ACTIVITY_SCAN_KEEP,
-        errorRetry: this.ACTIVITY_ERROR_RETRY,
-        pathsCap: this.ACTIVITY_PATHS_CAP,
-      },
-    });
+  // The last run of each crawl as the calls it made, in the registry, for the State
+  // view. A commit a run, which is why it is a file of its own and holds only the
+  // last. The page's ledger keeps its newest 400 calls, so a longer run has lost
+  // its first ones, and says so.
+  CALLS_PATH: 'state/calls.json',
+  CALLS_CAP: 400,
+  async saveCrawlCalls(key, slot){
+    if (!this.hasToken() || !slot?.t0) return;
+    const ledger = (window.__traffic || []).filter(e => e.n > slot.calls0), all = ledger.filter(e => String(e.url || '').includes('api.github.com'));
+    if (!all.length) return;
+    const lost = ledger[0].n - slot.calls0 - 1 + Math.max(0, all.length - this.CALLS_CAP);
+    const rows = all.slice(-this.CALLS_CAP).map(e => ({
+      m: e.method, u: String(e.url).replace(/^https?:\/\/api\.github\.com\//, ''),
+      s: e.status || 0, ms: e.ms || 0, b: e.wire ?? null,
+      // The calls left, and GitHub's words, for a failure: "gone" and "not allowed
+      // now" are both a 404 without them.
+      ...(e.status >= 400 && e.rate != null ? { rate: e.rate } : {}),
+      ...(e.status >= 400 && e.msg ? { msg: e.msg } : {}),
+    }));
+    const rates = rows.filter(r => r.rate != null).map(r => r.rate);
+    const run = { at: new Date(slot.t0).toISOString(), ms: Date.now() - slot.t0, verb: slot.verb, unit: slot.unit,
+      calls: rows.length + lost, rows, truncated: lost > 0,
+      failed: rows.filter(r => r.s >= 400).length, rateLow: rates.length ? Math.min(...rates) : null };
+    const reg = this.registry(), base = await this.readForFold(reg, this.CALLS_PATH);
+    await this.saveFold(reg, this.CALLS_PATH, { generatedAt: new Date().toISOString(), runs: { ...(base?.doc?.runs || {}), [key]: run } },
+      'Log ' + key + ' crawl calls (state/calls.json)', base);
   },
 
   // ── The app-route join, held once for two panes ───────────────────────────
@@ -7885,7 +7114,7 @@ function app(){ searchViewRedirect(); return {
     // their age, since arriving here is asking.
     Promise.all([
       this.checkCache('configs'),
-      this.checkCache('activity', { deep: false }),
+      this.checkCache('activity'),
       this.checkCache('sessions'),
     ]).then(() => document.dispatchEvent(
       new CustomEvent('web-tools:cache-checked', { detail: { settled: true } })));
@@ -8001,8 +7230,7 @@ function app(){ searchViewRedirect(); return {
   // copy on screen. A crawl that ran hands its document over; one that
   // declined (the floor, a motion gate) or that never hands one (configs)
   // confirms by sha. Every outcome is recorded, and `crawlChecking` is what the
-  // pills and the State rows read while it runs. `deep` is the activity
-  // crawl's content scan, which the State view's arrival leaves out.
+  // pills and the State rows read while it runs.
   // A second call while one runs joins it, as the crawls themselves do, so the
   // State view's arrival waits on a check the timer had already started.
   _checks: {},
@@ -8020,11 +7248,11 @@ function app(){ searchViewRedirect(); return {
     if (!this.hasToken()) return Promise.resolve(null);
     if (this._checks[key]) return this._checks[key];
     const run = this.asJob('Check ' + (this.CHECK_LABEL[key] || key), opts?.cause || 'arrival',
-                           () => this._checkCache(key, opts));
+                           () => this._checkCache(key));
     this._checks = { ...this._checks, [key]: run };
     return run.finally(() => { this._checks = { ...this._checks, [key]: null }; });
   },
-  async _checkCache(key, { deep = true } = {}){
+  async _checkCache(key){
     this.crawlChecking = { ...this.crawlChecking, [key]: true };
     this.cacheCheck = { ...this.cacheCheck, [key]: { ...this.cacheCheck[key], tried: Date.now() } };
     let r = null;
@@ -8034,10 +7262,8 @@ function app(){ searchViewRedirect(); return {
         if (r?.committed) document.dispatchEvent(new CustomEvent('web-tools:configs-refreshed'));
         else if (r && !r.error) await this.confirmCache(key);
       } else {
-        r = key === 'activity'
-          ? await this.refreshActivityCache(false, { deep })
-          : await this.refreshSessionsCache(false);
-        if (r?.doc) key === 'activity' ? this.announceActivity(r) : this.announceSessions(r);
+        r = await this[this.CRAWLS[key].run](false);
+        if (r?.doc) this.announceCrawl(key, r);
         else if (r && !r.error) await this.confirmCache(key);
       }
     } catch(e){
@@ -8073,7 +7299,7 @@ function app(){ searchViewRedirect(); return {
   // rather than trusting the listing alone.
   async confirmCache(key){
     const path = this.cachePath(key);
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
+    const reg = this.registry();
     const list = await reg.req('contents/' + path.replace(/\/[^/]+$/, '') + '?ref=main', window.GH.FRESH);
     const sha = (Array.isArray(list) ? list : []).find(e => e.path === path)?.sha || '';
     document.dispatchEvent(new CustomEvent('web-tools:cache-confirm', { detail: { key, path, sha } }));
@@ -9481,7 +8707,7 @@ function app(){ searchViewRedirect(); return {
       try {
         const S = window.RepoSessionsCache;
         const path = S?.CACHE_PATH || 'state/sessions.json';
-        const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
+        const reg = this.registry();
         const file = await reg.get(path), cache = JSON.parse(file.text);
         esData?.landCache?.('sessions', cache, file.sha);
         row = (cache.rows || []).find(match);

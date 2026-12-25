@@ -106256,8 +106256,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -106273,14 +106271,22 @@ return (async () => {\n\
 \n\
 (() => {\n\
  \n\
+  const CAPS = {\n\
 \n\
  \n\
-  const CAPS = {\n\
     recentCommits: 40,\n\
+ \n\
+ \n\
     prReach: 100,\n\
+ \n\
+\n\
     scanCap: 30,\n\
     scanKeep: 500,\n\
+ \n\
+\n\
     errorRetry: 3,\n\
+\n\
+\n\
     pathsCap: 60,\n\
   };\n\
 \n\
@@ -112663,7 +112669,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
  \n\
   function push(prev, entry, cap = CAP) {\n\
@@ -168939,7 +168945,6 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -168948,8 +168953,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -169133,7 +169136,7 @@ ${body.outerHTML}\n\
 \n\
   async function fold(o) {\n\
     const { reg, S, listing, readFold, saveFold, readTitles: titlesOf, loadIndex,\n\
-            tick = () => {}, onBuilt = () => {}, onFailure = () => {}, runs = null, via = '',\n\
+            tick = () => {}, onFailure = () => {}, runs = null, via = '',\n\
             maxFetch = BUDGET.maxFetch, pool = BUDGET.pool, checkpointProgress = false,\n\
             readChats = null, warn = console.warn } = o;\n\
     const t0 = Date.now();\n\
@@ -169233,9 +169236,7 @@ ${body.outerHTML}\n\
     const next = S.buildCache(prev, fetched, listing.map(e => e.path), nowISO, titles);\n\
 \n\
 \n\
- \n\
     const complete = readAll && !again.size;\n\
-    onBuilt({ complete });\n\
 \n\
     const changed = S.cacheChanged(prev, next);\n\
  \n\

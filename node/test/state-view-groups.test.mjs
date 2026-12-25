@@ -20,6 +20,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
 
 // The real manifest, so the composition below is checked against the file the
 // app fetches rather than against a fixture that could agree with a stale
@@ -148,22 +150,51 @@ test('every refresh the view names is a method the shell defines', () => {
     assert.match(shellSrc, new RegExp('async ' + name + '\\s*\\(' ), `${name} is not defined in the shell`);
 });
 
-test('the group runs both crawls, and each is forced', () => {
-  const body = shellSrc.slice(shellSrc.indexOf('async refreshActivityGroup('));
-  const fn = body.slice(0, body.indexOf('\n  },'));
-  // Forced, or the throttle it exists to override would skip the half the
-  // reader pressed for.
-  assert.match(fn, /refreshSessionsCache\(true\)/);
-  assert.match(fn, /refreshActivityCache\(true, \{ deep: true \}\)/);
-  // Sessions first: both crawls commit to the registry's main, and two contents
-  // PUTs racing on one branch is a 409.
-  assert.ok(fn.indexOf('refreshSessionsCache') < fn.indexOf('refreshActivityCache'),
-            'the cheap half should run first');
-  // Both rows still draw their own bar, so both slots are opened and closed.
-  for (const key of ['sessions', 'activity']) {
-    assert.match(fn, new RegExp("openCrawl\\('" + key + "'"));
-    assert.match(fn, new RegExp("closeCrawl\\('" + key + "'"));
-  }
+test('the group runs both crawls, each forced, sessions first and one at a time, and says one thing', async () => {
+  const h = makeShell(), log = [];
+  h.shell.hasToken = () => true;
+  h.shell.noteCheck = () => {};
+  h.shell.saveCrawlCalls = async (key) => { log.push('closed ' + key); };
+  const crawl = (key, r) => async (force) => {
+    log.push(key + ' ' + force + ' ' + !!h.shell.crawlProgress[key] + ' ' + h.shell[key + 'Refreshing'] + ' ' + h.shell.activityGroupRefreshing);
+    await new Promise((ok) => setImmediate(ok));
+    log.push(key + ' done');
+    return r;
+  };
+  h.shell.refreshSessionsCache = crawl('sessions', { total: 9, read: 2, committed: true, deferred: 1 });
+  h.shell.refreshActivityCache = crawl('activity', { total: 3, changed: ['me/a'], failed: [] });
+  await h.shell.refreshActivityGroup();
+  // Both commit to the registry's main, and two saves at once refuse each other.
+  assert.deepEqual(log, ['sessions true true true true', 'sessions done', 'closed sessions', 'activity true true true true', 'activity done', 'closed activity']);
+  assert.deepEqual([h.shell.activityGroupRefreshing, h.shell.sessionsRefreshing, h.shell.activityRefreshing], [false, false, false]);
+  assert.deepEqual(h.events.map((e) => e.type).filter((t) => /refreshed/.test(t)), ['web-tools:sessions-refreshed', 'web-tools:activity-refreshed']);
+  assert.deepEqual(h.toasts.map((t) => t.msg), ['Activity refreshed · 1 repo changed · 2 records read · 1 record deferred to the next pass']);
+});
+
+test('what a Refresh says: nothing new, a crawl that did not run, a failure', () => {
+  const h = makeShell(), said = (got) => { h.toasts.length = 0; h.shell.reportRefresh(got); return h.toasts[0]?.msg; };
+  const quiet = { total: 3, changed: [], failed: [] }, none = { total: 9, committed: false };
+  assert.equal(said({ activity: quiet }), 'No activity changes · 3 repos checked');
+  assert.equal(said({ sessions: none }), 'No new sessions · 9 records on file');
+  assert.equal(said({ activity: quiet, sessions: none }), 'No activity changes · 3 repos checked, 9 records checked');
+  assert.equal(said({ activity: { ...quiet, failed: ['me/a'] } }), 'No activity changes · 3 repos checked · 1 repo failed, see console');
+  assert.equal(said({ activity: { skipped: true, reason: 'no estate' } }), 'Activity refresh skipped: no estate');
+  assert.equal(said({ activity: { skipped: true, reason: 'no estate' }, sessions: none }), 'Activity refresh skipped · branches: no estate');
+  assert.equal(said({ activity: { skipped: true } }), undefined, 'a crawl with no reason to give says nothing');
+  assert.equal(said({ activity: { ...quiet, error: 'refused' }, sessions: { ...none, committed: true, read: 1 } }), 'Activity refresh failed · branches: refused');
+  assert.equal(said({ sessions: { error: 'refused' } }), 'Sessions refresh failed: refused');
+});
+
+test('the call log is the run\'s own calls to GitHub, and says it was cut only where the ledger lost some', async () => {
+  const h = makeShell(), REG = 'mehrlander/web-tools-private', call = (n, url = 'https://api.github.com/x' + n) => ({ n, url, method: 'GET', status: 200, t: 1 });
+  const gh = fakeGH({ files: { [REG + ':state/calls.json']: { runs: { activity: { calls: 7 } } } } });
+  Object.assign(h.win, { GH: gh.GH, TOKEN: 't' });
+  const logged = async (traffic) => { h.win.__traffic = traffic; await h.shell.saveCrawlCalls('sessions', { t0: 1, calls0: 10, verb: 'v', unit: 'u' }); return gh.writes.at(-1).value.runs; };
+  const runs = await logged([call(9), call(11), call(12, 'https://cdn.example/marked.js'), call(13)]);
+  assert.deepEqual([runs.sessions.calls, runs.sessions.rows.map((r) => r.u), runs.sessions.truncated], [2, ['x11', 'x13'], false], 'another file loaded meanwhile is no lost row');
+  assert.equal(runs.activity.calls, 7, 'the other crawl\'s last run stays');
+  const cut = (await logged([call(14), call(15)])).sessions;
+  assert.deepEqual([cut.calls, cut.rows.length, cut.truncated], [5, 2, true]);
 });
 
 // Last, and not optional. The component's init() starts a 60-second interval to
