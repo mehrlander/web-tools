@@ -112096,6 +112096,20 @@ return (async () => {\n\
     return paths;\n\
   };\n\
 \n\
+\n\
+ \n\
+  proto.pullFiles = async function(number) {\n\
+    const paths = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const files = await this.req('pulls/' + number + '/files?per_page=100&page=' + page) || [];\n\
+      paths.push(...files.filter(f => f.status !== 'removed').map(f => f.filename));\n\
+      if (files.length < 100) return paths;\n\
+    }\n\
+  };\n\
+ \n\
+\n\
+  window.GH.prState = (p) => p?.merged_at ? 'merged' : p?.state === 'closed' ? 'closed' : p?.draft ? 'draft' : 'open';\n\
+\n\
  \n\
  \n\
  \n\
@@ -178092,6 +178106,108 @@ ${body.outerHTML}\n\
 \n\
   window.Propositions = { STORE, DIR, SCHEMA, PAIRS, read, kept, one, resolve, canonHold, canonMatter, holds, matter, lines, label, check, fromFiles,\n\
     clear() { cached = null; got = null; early = null; single = new Map(); } };\n\
+})();\n\
+",
+  "lib/kits/pulls.js": " \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+(() => {\n\
+  const TOGETHER = 25, AT_ONCE = 6, WHERE = 'kits/pulls.js', MERGED = 'merged';\n\
+  const seen = new Map();\n\
+  const answers = new Map();\n\
+  const client = (repo, token) => new window.GH({ repo, token });\n\
+  const id = (p) => p.repo + '#' + p.number;\n\
+  const nameOf = (p) => 'files #' + p.number;\n\
+  const refused = (e) => [401, 403, 429].includes(e?.status);\n\
+  const store = async () => {\n\
+    if (!window.KeptFiles && window.gh?.load) {\n\
+      try { await window.gh.load('kits/kept-files.js', { retry: true }); }\n\
+      catch (e) { window.__note?.(e, { where: WHERE, why: 'What pull requests changed is not kept on this device' }); }\n\
+    }\n\
+    return window.KeptFiles;\n\
+  };\n\
+  const recall = async (gh, names) => (await (await store())?.recall(gh, names)) || new Map();\n\
+  const remember = async (gh, entries) => { if (entries.length) await (await store())?.remember(gh, entries); };\n\
+\n\
+  async function files(prs, { token, alone = true } = {}) {\n\
+    const out = new Map(), unread = [], fresh = [];\n\
+    const at = (p) => p.head || MERGED;\n\
+    const have = (p, paths) => { out.set(id(p), paths); seen.set(id(p), { at: at(p), paths }); };\n\
+    const read = (p, paths) => { have(p, paths); fresh.push(p); };\n\
+    const left = () => prs.filter((p) => !out.has(id(p)));\n\
+    for (const p of prs) { const s = seen.get(id(p)); if (s?.at === at(p)) out.set(id(p), s.paths); }\n\
+    await Promise.all([...new Set(left().map((p) => p.repo))].map(async (repo) => {\n\
+      const own = left().filter((p) => p.repo === repo), kept = await recall(client(repo, token), own.map(nameOf));\n\
+      for (const p of own) { const k = kept.get(nameOf(p)); if (k?.at === at(p)) have(p, k.paths); }\n\
+    }));\n\
+    const batch = token ? left().filter((p) => p.nodeId) : [];\n\
+    for (let i = 0; batch.length > 1 && i < batch.length; i += TOGETHER) {\n\
+      const some = batch.slice(i, i + TOGETHER);\n\
+      try {\n\
+        const got = await client(some[0].repo, token).mergedFiles(some.map((p) => p.nodeId));\n\
+        for (const p of some) if (got.has(id(p))) read(p, got.get(id(p)));\n\
+      } catch (e) { window.__note?.(e, { where: WHERE, why: 'Pull requests are read one at a time' }); break; }\n\
+    }\n\
+    if (alone) {\n\
+      const queue = left();\n\
+      let stop = null;\n\
+      await Promise.all(Array.from({ length: AT_ONCE }, async () => {\n\
+        for (let p; !stop && (p = queue.shift());) {\n\
+          try { read(p, await client(p.repo, token).pullFiles(p.number)); }\n\
+          catch (e) {\n\
+            unread.push({ id: id(p), error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'What ' + id(p) + ' changed is left out' });\n\
+            if (refused(e)) stop = window.GH.why(e);\n\
+          }\n\
+        }\n\
+      }));\n\
+      unread.push(...queue.map((p) => ({ id: id(p), error: stop })));\n\
+    }\n\
+    for (const repo of new Set(fresh.map((p) => p.repo)))\n\
+      await remember(client(repo, token), fresh.filter((p) => p.repo === repo).map((p) => [nameOf(p), { at: at(p), paths: out.get(id(p)) }]));\n\
+    return { files: out, unread };\n\
+  }\n\
+\n\
+\n\
+  const answer = (repo, name, token, read, final) => window.GH.once(answers, repo + ' ' + name, async () => {\n\
+    const gh = client(repo, token), kept = await recall(gh, [name]);\n\
+    if (kept.has(name)) return kept.get(name);\n\
+    const got = await read(gh);\n\
+    if (final(got)) await remember(gh, [[name, got]]);\n\
+    return got;\n\
+  }, { ttl: window.GH.MEMO_MS });\n\
+  const shape = (p) => p?.merged_at ? { number: p.number, title: p.title || '', at: p.merged_at, base: p.base?.ref || '', head: p.head?.ref || '',\n\
+    sha: p.merge_commit_sha || '', body: p.body || '' } : null;\n\
+\n\
+  const ofCommit = (repo, sha, token) => answer(repo, 'pulls of ' + sha, token,\n\
+    async (gh) => (await gh.req('commits/' + sha + '/pulls') || []).map(shape).filter(Boolean), (got) => got.length > 0);\n\
+  const one = (repo, number, token) => answer(repo, 'pull #' + number, token, async (gh) => shape(await gh.req('pulls/' + number)), Boolean);\n\
+  const commitFiles = (repo, sha, token) => answer(repo, 'files ' + sha, token,\n\
+    async (gh) => ((await gh.req('commits/' + sha))?.files || []).filter((f) => f.status !== 'removed').map((f) => f.filename), () => true);\n\
+\n\
+  window.Pulls = { id, files, ofCommit, one, commitFiles };\n\
 })();\n\
 ",
   "lib/kits/range-notes.js": " \n\

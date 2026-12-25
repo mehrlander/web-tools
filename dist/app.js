@@ -109406,6 +109406,20 @@ return (async () => {\n\
     return paths;\n\
   };\n\
 \n\
+\n\
+ \n\
+  proto.pullFiles = async function(number) {\n\
+    const paths = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const files = await this.req('pulls/' + number + '/files?per_page=100&page=' + page) || [];\n\
+      paths.push(...files.filter(f => f.status !== 'removed').map(f => f.filename));\n\
+      if (files.length < 100) return paths;\n\
+    }\n\
+  };\n\
+ \n\
+\n\
+  window.GH.prState = (p) => p?.merged_at ? 'merged' : p?.state === 'closed' ? 'closed' : p?.draft ? 'draft' : 'open';\n\
+\n\
  \n\
  \n\
  \n\

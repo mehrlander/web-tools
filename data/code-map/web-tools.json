@@ -5758,6 +5758,20 @@
    }
   },
   {
+   "path": "lib/kits/pulls.js",
+   "layer": "kit",
+   "family": "shared:none",
+   "lines": 100,
+   "bytes": 6100,
+   "tests": 1,
+   "bundle": {
+    "lib": {
+     "raw": 4600,
+     "gz": 1600
+    }
+   }
+  },
+  {
    "path": "lib/kits/range-notes.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
@@ -10783,6 +10797,7 @@
    "layer": "kit",
    "files": [
     "lib/kits/lineup.js",
+    "lib/kits/pulls.js",
     "lib/kits/reach-figures.js",
     "lib/kits/report-layout.js",
     "lib/kits/surface.js",
@@ -15000,6 +15015,11 @@
   },
   {
    "from": "lib/kits/propositions.js",
+   "to": "lib/kits/kept-files.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/pulls.js",
    "to": "lib/kits/kept-files.js",
    "kind": "loads"
   },

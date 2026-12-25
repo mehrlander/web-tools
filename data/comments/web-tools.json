@@ -61307,6 +61307,16 @@
 ],[],[]],
 
 ["comment",[
+"The paths one pull request changes, the removed ones left out, every page",
+"of them. kits/pulls.js keeps what this gives."
+],[],[]],
+
+["comment",[
+"A pull request's state in one word, from GitHub's own object: 'merged',",
+"'closed', 'draft' or 'open'."
+],[],[]],
+
+["comment",[
 "Every whole text file directly in one folder, as [{ name, text }], in one",
 "call where REST takes a call per file. Unlike folderTexts, a folder that is",
 "not there, or a refused read, throws."
@@ -92863,6 +92873,42 @@
 "A split hold's old id opens the first of its parts still held; a number",
 "alone, the first document still held."
 ],[],[]]
+]],
+["lib/kits/pulls.js",[
+["header",[
+"kits/pulls.js: what a merged pull request changed and which one brought a",
+"commit, asked of GitHub once and kept (window.Pulls).",
+"",
+"  const { files, unread } = await Pulls.files(prs, { token, alone });",
+"    prs      [{ repo, number, nodeId, head }]. `head` is an open one's tip or",
+"             its last update; a merged one has none.",
+"    files    a Map, Pulls.id(pr) to the paths it changed, removed ones left out",
+"    unread   those GitHub gave no answer for, as gh-api.js's leftOut takes them",
+"    alone    false leaves out what would cost one request each (default true)",
+"  await Pulls.ofCommit(repo, sha, token)    the merged ones that brought it",
+"  await Pulls.one(repo, number, token)      a merged one, null while it is not",
+"    Each is { number, title, at, base, head, sha, body }: when it merged, the",
+"    two branches and the merge commit.",
+"  await Pulls.commitFiles(repo, sha, token) the paths a commit changed",
+"  Pulls.id(pr)                              'owner/repo#12'",
+"",
+"WHAT WILL NOT CHANGE IS READ ONCE. A merged pull request's files, the pull",
+"request a landed commit came in by and a commit's own files are kept on this",
+"device beside its other answers (kits/kept-files.js, remember). An open pull",
+"request's files are kept beside its `head` and read again once that moves.",
+"",
+"THE READS. Pull requests that carry GitHub's node id are read TOGETHER to a",
+"request (gh-fetch.js, mergedFiles). The rest, and all of them where GraphQL is",
+"refused, are read AT_ONCE side by side, and none after GitHub has refused one,",
+"since a refused token or a used-up hour refuses the others too."
+],[],[]],
+
+["comment",[
+"what this page has read: Pulls.id(pr) to { at, paths }",
+"and each answer under its own name (GH.once)"
+],[],[]],
+
+["comment","One answer under a name of its own, kept once `final` says it will not change.",[],[]]
 ]],
 ["lib/kits/range-notes.js",[
 ["header",[
@@ -152394,6 +152440,16 @@
 ["comment","Root and folder READMEs",[],[]],
 
 ["comment","Runtime-coupled desktop checks (prefix-spoofing boundary check and private checkout test)",[],[]]
+]],
+["node/test/pulls.test.mjs",[
+["header",[
+"kits/pulls.js: what a merged pull request changed and which one brought a",
+"commit, asked of GitHub once. Counted here are the requests: together where",
+"GraphQL answers, one each where it does not, none after a refusal, and none",
+"at all for what this device keeps."
+],[],[]],
+
+["comment","A page with the kit on it. `device` carries what an earlier page kept.",[],[]]
 ]],
 ["node/test/python-ls-files-z.test.mjs",[
 ["header",[

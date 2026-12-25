@@ -14813,6 +14813,20 @@ window.copy.legacy = copyLegacy\n\
     return paths;\n\
   };\n\
 \n\
+  // The paths one pull request changes, the removed ones left out, every page\n\
+  // of them. kits/pulls.js keeps what this gives.\n\
+  proto.pullFiles = async function(number) {\n\
+    const paths = [];\n\
+    for (let page = 1; ; page++) {\n\
+      const files = await this.req('pulls/' + number + '/files?per_page=100&page=' + page) || [];\n\
+      paths.push(...files.filter(f => f.status !== 'removed').map(f => f.filename));\n\
+      if (files.length < 100) return paths;\n\
+    }\n\
+  };\n\
+  // A pull request's state in one word, from GitHub's own object: 'merged',\n\
+  // 'closed', 'draft' or 'open'.\n\
+  window.GH.prState = (p) => p?.merged_at ? 'merged' : p?.state === 'closed' ? 'closed' : p?.draft ? 'draft' : 'open';\n\
+\n\
   // Every whole text file directly in one folder, as [{ name, text }], in one\n\
   // call where REST takes a call per file. Unlike folderTexts, a folder that is\n\
   // not there, or a refused read, throws.\n\
