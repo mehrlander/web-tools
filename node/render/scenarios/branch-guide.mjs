@@ -14,6 +14,7 @@
 // do not: the network plumbing (node/test/branch-brief.test.mjs) or the
 // re-aiming rules (node/test/guide-render.test.mjs).
 import { execFileSync } from 'node:child_process';
+import { numstat } from '../cdn.mjs';
 
 const BODY = `Each row in the Map view's Docs tab now says how many distinct sessions opened that file. Reach says who *can* get to a doc; this says who did.
 
@@ -39,12 +40,9 @@ export default async function (page, { repoRoot }) {
       const [sha, date, subject] = l.split('\x1f');
       return { sha, commit: { message: subject, committer: { date: new Date(date).toISOString() } } };
     });
-  const files = git('diff', '--numstat', `${base}...HEAD`).trimEnd().split('\n').filter(Boolean)
-    .map(l => {
-      const [add, del, filename] = l.split('\t');
-      return { filename, status: 'modified', additions: Number(add) || 0, deletions: Number(del) || 0,
-               patch: '@@ (patch elided in the fixture) @@' };
-    });
+  const files = numstat(git('diff', '--numstat', '-z', `${base}...HEAD`))
+    .map(({ path: filename, additions, deletions }) =>
+      ({ filename, status: 'modified', additions, deletions, patch: '@@ (patch elided in the fixture) @@' }));
 
   const fixture = {
     branch,

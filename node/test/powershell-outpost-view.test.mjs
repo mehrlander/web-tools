@@ -268,6 +268,7 @@ test('a comparison goes through the shell and comes back as a browser check, wit
 
 test('copy and download fetch the GitHub text and write nothing', async () => {
   await data.copyText();
+  assert.match(toasts.at(-1)[1], /then Mark adopted\.$/, 'the toast names the action the file offers');
   assert.equal(clip[0], files[FORMS]);
   await data.downloadText();
   assert.deepEqual(saves[0], { data: files[FORMS], name: 'Forms.psm1' });

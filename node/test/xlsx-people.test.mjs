@@ -87,6 +87,17 @@ const parts = () => [
     <dc:creator>Pat Morgan</dc:creator><cp:lastModifiedBy>Pat Morgan</cp:lastModifiedBy></cp:coreProperties>`],
 ];
 
+// Totals also gets a comment that names someone and two validation rules: a
+// prompt, and a choice list written into the rule.
+const noted = () => parts().map(([p, x]) => p !== 'xl/worksheets/sheet3.xml' ? [p, x] : [p, x.replace('</worksheet>',
+  '<dataValidations count="2"><dataValidation type="whole" sqref="B2:B9" promptTitle="Total" prompt="Ask Rachel Kim before changing this"/>'
+  + '<dataValidation type="list" sqref="C2" promptTitle="Reviewer"><formula1>"Budget Office,Thomas Reed"</formula1></dataValidation></dataValidations></worksheet>')]).concat([
+  ['xl/worksheets/_rels/sheet3.xml.rels', `<?xml version="1.0"?><Relationships xmlns="rel">
+    <Relationship Id="rId1" Type=".../comments" Target="../comments/comment2.xml"/></Relationships>`],
+  ['xl/comments/comment2.xml', `<?xml version="1.0"?><comments xmlns="cm"><authors><author>Jordan Ellis</author></authors>
+    <commentList><comment ref="A2" authorId="0"><text><t>ask Maria Lopez</t></text></comment></commentList></comments>`],
+]);
+
 const found = () => XlsxPeople.scan(xlsxKit.analyze(parts()), { lists: LISTS });
 const ids = (f) => f.findings.map(x => x.id).sort();
 
@@ -141,6 +152,15 @@ test('namesIn reads the usual shapes, all capitals, a name inside a sentence, an
   assert.deepEqual(at('Mateo Garcia'), ['Mateo Garcia'], 'an unlisted first name that is no English word');
   assert.deepEqual(at("Siobhan O'Brien-McKay"), ["Siobhan O'Brien-McKay"]);
   assert.deepEqual(at('Ask a.b@example.org'), ['a.b@example.org']);
+});
+
+test('a name in a comment\'s text, a rule\'s prompt or its choice list is found, and carried by the reading that lists it', () => {
+  const f = XlsxPeople.scan(xlsxKit.analyze(noted()), { lists: LISTS });
+  const on = (kinds) => XlsxPeople.carried(f, { sheets: new Map([['Totals', new Set(kinds)]]), objects: new Set() });
+  assert.deepEqual(on(['comments']).map(x => [x.id, x.names]), [['author:Totals', ['Jordan Ellis']], ['comment:Totals:A2', ['Maria Lopez']]]);
+  assert.deepEqual(on(['validations']).map(x => [x.id, x.names]), [['validation:Totals:B2', ['Rachel Kim']], ['validation:Totals:C2', ['Thomas Reed']]]);
+  assert.deepEqual(on(['values']), []);
+  assert.equal(XlsxPeople.where(on(['validations'])[0]), 'Totals!B2');
 });
 
 test('without the name lists, the scan finds addresses, authors and properties, and says it ran without them', () => {
