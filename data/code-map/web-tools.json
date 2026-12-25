@@ -8047,6 +8047,15 @@
    "invocation": "none found"
   },
   {
+   "path": "node/testing/breaks.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 75,
+   "bytes": 4400,
+   "tests": 1,
+   "invocation": "npm:test:break"
+  },
+  {
    "path": "node/testing/browser.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
@@ -10949,6 +10958,7 @@
    "head": "",
    "files": [
     "node/testing/block-github.mjs",
+    "node/testing/breaks.mjs",
     "node/testing/browser.mjs",
     "node/testing/daily.mjs",
     "node/testing/job-times.mjs",

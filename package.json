@@ -11,6 +11,7 @@
     "test:observe": "node node/testing/run.mjs --all --observe",
     "test:diff": "node node/testing/run.mjs",
     "test:browser": "node node/testing/browser.mjs",
+    "test:break": "node node/testing/breaks.mjs",
     "job-times": "node node/testing/job-times.mjs",
     "pr-wait": "node node/pr-wait.mjs",
     "preview": "node node/render/preview.mjs",

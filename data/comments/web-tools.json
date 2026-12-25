@@ -162869,6 +162869,12 @@
 "and the words read the same afterwards."
 ],[],[]]
 ]],
+["node/test/test-breaks.test.mjs",[
+["header",[
+"node/testing/breaks.mjs: what it says of a planted break, and that the product",
+"file is as it was afterwards. Run on a small repository of its own."
+],[],[]]
+]],
 ["node/test/test-observer.test.mjs",[
 ["header","Exercise the optional preload with isolated processes and real filesystem work.",[],[]],
 
@@ -168622,6 +168628,34 @@
 "fetch ignores the proxy variables that runner sets, so the two GitHub hosts",
 "that spend a reader's quota are refused here as well."
 ],[],[]]
+]],
+["node/testing/breaks.mjs",[
+["header",[
+"npm run test:break: plant a break in product code, run the test that should",
+"see it, and say which cases did.",
+"",
+"  npm run test:break -- --test node/test/csv-kit.test.mjs --file lib/kits/csv.js \\",
+"    --old 'rows.push(row)' --new ''",
+"  npm run test:break -- --list breaks.jsonl",
+"",
+"Each line of a list is one break: { \"file\", \"old\", \"new\", \"test\" }, and `case`",
+"where one case in particular should catch it. `old` must stand in the file",
+"exactly once.",
+"",
+"The test is run unbroken first, since one that already fails says nothing. The",
+"product file is written back after each run. It must hold no uncommitted",
+"change, so `git checkout` can restore it if the run is killed; a test under",
+"repair may be as edited as it likes.",
+"",
+"A break the test misses is what this is for, and one that keeps the file from",
+"loading proves nothing, so both make it exit 1."
+],[],[]],
+
+["comment","The names of the cases that failed, and whether the file passed.",[],[]],
+
+["comment","so a test of this file can call it",[],[]],
+
+["comment","Each break with its `result`, one of RESULTS, and the cases that `caught` it.",[],[]]
 ]],
 ["node/testing/browser.mjs",[
 ["header",[

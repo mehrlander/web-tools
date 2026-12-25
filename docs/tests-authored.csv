@@ -628,7 +628,7 @@ node/test/tend.test.mjs,gate,"The /tend skill keeps its doctrine boundary, its f
 node/test/tending-lifecycle.test.mjs,behavior,"A finding's lifecycle through the real command line: check names what changed since the last assessment, settling with work outstanding is refused, candidates cover by branch or pull request, and the kit's fold agrees throughout."
 node/test/tending-view.test.mjs,behavior,"The Tending view itself: Open and Settled lists, no GitHub reads beyond the notes store, and Comment versus Handled versus Reopen as written to the notes store."
 node/test/term-marks.test.mjs,behavior,"A user call's glossary can mark a term wrong: twice, inside a connective set apart with data-glue, or drawn with an underline or the question-mark cursor."
-node/test/test-breaks.test.mjs,behavior,
+node/test/test-breaks.test.mjs,behavior,"npm run test:break never calls a break caught when the test failed unbroken, the file stopped loading or another case saw it, and it leaves the product file as it was."
 node/test/test-habits.test.mjs,behavior,
 node/test/test-observer.test.mjs,behavior,"Observation preserves filesystem and subprocess API behavior, records dependency limits, and never treats missing worker evidence as complete reach."
 node/test/test-publishing.test.mjs,behavior,"Captured test runs stay immutable and ordered, and only valid full-run evidence can refresh the public selection baseline without publishing per-run timings."
