@@ -43934,10 +43934,6 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapAims() {\n\
   Alpine.data('mapAims', function () {\n\
     const {\n\
@@ -43953,8 +43949,6 @@ function registerMapAims() {\n\
     const AIMS_READING = 'docs/aims-reading.csv';\n\
 \n\
     return {\n\
-      init() { this.partOpened('aims', this); },\n\
-\n\
       tabReads() { return Promise.all([this.loadAims(), this.loadAimsInquiries()]); },\n\
 \n\
       tokenReads() { return this.loadAimsInquiries(); },\n\
@@ -44128,27 +44122,18 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapAttributes() {\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
-      useRef, tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
+      tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
     } = window.MapUi;\n\
-\n\
- \n\
-    const attrCache = new Map();\n\
 \n\
     return {\n\
       openDetail, closeDetail,\n\
-      init() { this.partOpened('attributes', this); },\n\
-\n\
       tabReads() { return Promise.all([this.loadAttributes(), this.loadWorkDeclarations()]); },\n\
 \n\
       tabSources({ add }) {\n\
-        const repo = this.attrRepo || this.hub(), ref = this.attrData?.ref || (repo === this.hub() ? useRef() : selRef(repo, '.gitattributes'));\n\
+        const repo = this.attrRepo || this.hub(), ref = this.attrData?.ref || selRef(repo, repo === this.hub() ? '' : '.gitattributes');\n\
         for (const f of this.attrData?.at || ['.gitattributes']) add(f, 'Declarations', '', repo, ref);\n\
         add(PROPS_VOCAB, 'Value definitions'); add('lib/kits/git-attributes.js', 'Resolver');\n\
       },\n\
@@ -44177,6 +44162,7 @@ function registerMapAttributes() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"attrErr\" class=\"text-sm text-error mb-3 break-words\" role=\"status\" x-text=\"attrErr\"></p>\n\
+            <p x-show=\"propsErr\" class=\"text-sm text-error mb-3 break-words\" role=\"status\" x-text=\"propsErr\"></p>\n\
             <p x-show=\"attrData?.truncated\" class=\"text-sm text-warning mb-3\">The tree came back truncated, so some files are missing.</p>\n\
             <p x-show=\"attrData && !attrData.at.length\" class=\"text-base text-base-content/50 py-4\">No .gitattributes in this repository.</p>\n\
 \n\
@@ -44262,7 +44248,6 @@ function registerMapAttributes() {\n\
       attrOpen: '',\n\
       attrWith: '',\n\
       attrLimit: 200,\n\
-      _attrRun: 0,\n\
       get attrRepoItems(){\n\
         const hub = this.hub();\n\
         return [hub, ...this.shownWorkSources.map(s => s.repo).filter(r => r && r !== hub)]\n\
@@ -44271,49 +44256,33 @@ function registerMapAttributes() {\n\
       },\n\
       selectAttrRepo(repo){\n\
         this.attrRepo = repo === this.hub() ? '' : repo;\n\
-        this.attrOpen = ''; this.attrWith = ''; this.attrLimit = 200;\n\
-        this.loadAttributes();\n\
+        this.attrOpen = ''; this.attrWith = ''; this.attrLimit = 200; this.attrData = null;\n\
+        this.tapJob('.gitattributes of ' + repo, () => this.loadAttributes());\n\
       },\n\
-      async loadAttributes(){\n\
-        this.loadPropsReg();\n\
-        const repo = this.attrRepo || this.hub();\n\
-        const ref = repo === this.hub() ? useRef() : selRef(repo, '.gitattributes');\n\
-        if (this.attrData?.repo === repo && this.attrData.ref === ref) return;\n\
-        const run = ++this._attrRun;\n\
-        this.attrData = null; this.attrLoading = true; this.attrErr = '';\n\
-        try {\n\
-          const { files, at, resolver, truncated } = await this.attrResolve(repo, ref);\n\
-          if (run !== this._attrRun) return;\n\
-          const word = window.GitAttributes.word, by = {};\n\
-          for (const f of files) for (const [name, a] of Object.entries(resolver.explain(f))) {\n\
-            const slot = ((by[name] ||= {})[word(a.value)] ||= { files: [], rules: {}, ruleOf: {} });\n\
-            slot.files.push(f);\n\
-            const k = a.rule.dir + ':' + a.rule.line;\n\
-            slot.ruleOf[f] = k;\n\
-            slot.rules[k] ||= { key: k, dir: a.rule.dir, line: a.rule.line, pattern: a.rule.pattern };\n\
-          }\n\
-          this.attrData = { repo, ref, files, at, by, truncated };\n\
-        } catch (e) {\n\
-          if (run === this._attrRun) this.attrErr = repo + ': ' + (e?.message || e);\n\
-        } finally { if (run === this._attrRun) this.attrLoading = false; }\n\
+      loadAttributes(){\n\
+        const repo = this.attrRepo || this.hub(), ref = selRef(repo, repo === this.hub() ? '' : '.gitattributes');\n\
+        return Promise.all([this.loadPropsReg(), this.readPick('attrData', 'attr', '.gitattributes of ' + repo, repo + '@' + ref, () => this.attrRead(repo, ref))]);\n\
       },\n\
  \n\
-\n\
-      attrResolve(repo, ref){\n\
-        const key = repo + '@' + ref;\n\
-        if (!attrCache.has(key)) attrCache.set(key, (async () => {\n\
-          if (!window.GitAttributes) await window.gh.load('kits/git-attributes.js');\n\
-          const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
-          const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-          const files = (tree.tree || []).filter(e => e.type === 'blob').map(e => e.path);\n\
-          const at = files.filter(f => f === '.gitattributes' || f.endsWith('/.gitattributes'));\n\
-          const texts = await Promise.all(at.map(f => gh.get(f).then(r => r.text)));\n\
-          const dirOf = f => f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';\n\
-          at.forEach((f, i) => window.SourcePeek?.seed(window.SourcePeek.addr(repo, ref, f), texts[i]));\n\
-          const resolver = window.GitAttributes.compile(Object.fromEntries(at.map((f, i) => [dirOf(f), texts[i]])));\n\
-          return { files, at, resolver, truncated: !!tree.truncated };\n\
-        })().catch(e => { attrCache.delete(key); throw e; }));\n\
-        return attrCache.get(key);\n\
+      async attrRead(repo, ref){\n\
+        if (!window.GitAttributes) await window.gh.load('kits/git-attributes.js');\n\
+        const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
+        const tree = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+        const files = (tree.tree || []).filter(e => e.type === 'blob').map(e => e.path);\n\
+        const at = files.filter(f => f === '.gitattributes' || f.endsWith('/.gitattributes'));\n\
+        const texts = await Promise.all(at.map(f => gh.get(f).then(r => r.text)));\n\
+        at.forEach((f, i) => window.SourcePeek?.seed(window.SourcePeek.addr(repo, ref, f), texts[i]));\n\
+        const dirOf = f => f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';\n\
+        const { word, compile } = window.GitAttributes, by = {};\n\
+        const resolver = compile(Object.fromEntries(at.map((f, i) => [dirOf(f), texts[i]])));\n\
+        for (const f of files) for (const [name, a] of Object.entries(resolver.explain(f))) {\n\
+          const slot = ((by[name] ||= {})[word(a.value)] ||= { files: [], rules: {}, ruleOf: {} });\n\
+          slot.files.push(f);\n\
+          const k = a.rule.dir + ':' + a.rule.line;\n\
+          slot.ruleOf[f] = k;\n\
+          slot.rules[k] ||= { key: k, dir: a.rule.dir, line: a.rule.line, pattern: a.rule.pattern };\n\
+        }\n\
+        return { repo, ref, files, at, by, truncated: !!tree.truncated };\n\
       },\n\
 \n\
  \n\
@@ -44334,7 +44303,7 @@ function registerMapAttributes() {\n\
               const g = defined.find(v => v.value === value);\n\
               const spelled = value === 'set' ? name : value === 'unset' ? '-' + name : name + '=' + value;\n\
               return { key: name + '=' + value, label: g?.label || spelled, spelled, definition: g?.gloss || '',\n\
-                       missing: !g && !builtIn,\n\
+                       missing: !!this.propsReg && !g && !builtIn,\n\
                        files: q ? slot.files.filter(f => f.toLowerCase().includes(q)) : slot.files,\n\
                        slot };\n\
             }).filter(v => !q || v.files.length);\n\
@@ -44393,14 +44362,10 @@ else document.addEventListener('alpine:init', registerMapAttributes);\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapComments() {\n\
   Alpine.data('mapComments', function () {\n\
     const {\n\
-      useRef, esc, tally, selRef, mapPillStrip, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
+      esc, tally, selRef, mapPillStrip, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
       repoStrip,\n\
     } = window.MapUi;\n\
 \n\
@@ -44408,11 +44373,12 @@ function registerMapComments() {\n\
  \n\
  \n\
     const COMMENTS_PAYLOAD = 'data/comments/web-tools.json', COMMENTS_BUILDER = 'python/comment-blocks.py';\n\
-    const CMT_SWIPER = new WeakMap(), CMT_DECK = new WeakMap(), CMT_CACHE = new Map(), CMT_STATS = new Map();\n\
+ \n\
+\n\
+    const CMT_FILES = new Map(), CMT_MEMO = new Map(), CMT_STATS = new Map();\n\
     const CMT_KINDS = [{ v: 'header', n: 'Header' }, { v: 'docstring', n: 'Docstring' }, { v: 'comment', n: 'Inline' }];\n\
 \n\
     return {\n\
-      init() { this.partOpened('comments', this); },\n\
  \n\
       addressed({ about }) { this.cmtQ = about || ''; },\n\
       tabAbout() {\n\
@@ -44442,6 +44408,7 @@ function registerMapComments() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"cmtErr\" class=\"text-base text-error font-mono\" x-text=\"cmtErr\"></div>\n\
+            <p x-show=\"cmtReposErr\" class=\"mb-3 text-sm text-error\" x-text=\"cmtReposErr\"></p>\n\
 \n\
             <div x-show=\"cmtData\" class=\"flex flex-col gap-1 mb-3 max-sm:mb-2 text-sm\" data-at=\"comments-filters\" data-slot=\"frame:count-chips\">\n\
               <template x-for=\"f in [{ k: 'kind', n: 'Kind' }, { k: 'top', n: 'Folder' }, { k: 'doc', n: 'Cites' }]\" :key=\"f.k\">\n\
@@ -44483,23 +44450,10 @@ function registerMapComments() {\n\
       cmtQ: window.__app?.mapCtx?.about || '',\n\
       cmtData: null, cmtLoading: false, cmtErr: '', cmtSel: null,\n\
       cmtFacet: { kind: '', top: '' },\n\
-      estateComments: null, cmtRepo: '',\n\
- \n\
- \n\
+\n\
+      estateComments: null, cmtReposLoading: false, cmtReposErr: '', cmtRepo: '',\n\
       async loadEstateComments(){\n\
-        if (this.estateComments || !this.hasToken()) return;\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(path)).text);\n\
-          const rows = [];\n\
-          for (const [repo, e] of Object.entries(cache?.repos || {})) {\n\
-            const declared = e?.config?.comments;\n\
-            if (typeof declared === 'string' && declared.trim()) rows.push({ repo, short: repo.split('/').pop(), path: declared.trim() });\n\
-          }\n\
-          rows.sort((a, b) => (a.repo === this.hub() ? -1 : b.repo === this.hub() ? 1 : 0) || a.short.localeCompare(b.short));\n\
-          this.estateComments = rows;\n\
-        } catch { this.estateComments = null; }\n\
+        if (this.hasToken()) await this.readOnce('estateComments', 'cmtRepos', 'The repositories\\' list', () => this.reposDeclaring('comments'));\n\
       },\n\
       get cmtRepoItems(){ return (this.estateComments || []).map(g => ({ key: g.repo, label: g.short, n: null, title: g.repo + ': ' + g.path })); },\n\
       get cmtSubject(){\n\
@@ -44508,23 +44462,13 @@ function registerMapComments() {\n\
       },\n\
       selectCmtRepo(repo){\n\
         if (this.cmtRepo === repo) return;\n\
-        this.cmtRepo = repo; this.cmtFacet = { kind: '', top: '' }; this.loadComments();\n\
+        this.cmtRepo = repo; this.cmtFacet = { kind: '', top: '' };\n\
+        this.tapJob('comments of ' + repo, () => this.loadComments());\n\
       },\n\
-      async loadComments(){\n\
-        const { repo, path } = this.cmtSubject, hub = this.hub();\n\
-        const ref = repo === hub ? useRef() : selRef(repo, path);\n\
-        const key = repo + '@' + ref + ':' + path;\n\
-        if (this.cmtData?._key === key || this.cmtLoading) return;\n\
-        this.cmtLoading = true; this.cmtErr = '';\n\
-        try {\n\
-          if (!CMT_CACHE.has(key)) {\n\
-            const raw = await new window.GH({ token: window.TOKEN, repo, ref }).get(path);\n\
-            CMT_CACHE.set(key, Object.assign(this.cmtIndex(JSON.parse(raw.text), repo, ref), { _key: key }));\n\
-          }\n\
-          this.cmtData = CMT_CACHE.get(key);\n\
-        } catch (e) {\n\
-          this.cmtErr = 'Comments payload load failed: ' + (e?.message || e);\n\
-        } finally { this.cmtLoading = false; }\n\
+      loadComments(){\n\
+        const { repo, path } = this.cmtSubject, ref = selRef(repo, repo === this.hub() ? '' : path);\n\
+        return this.readPick('cmtData', 'cmt', 'Comments payload', repo + '@' + ref + ':' + path, async () =>\n\
+          this.cmtIndex(JSON.parse((await new window.GH({ token: window.TOKEN, repo, ref }).get(path)).text), repo, ref));\n\
       },\n\
  \n\
       cmtIndex(p, repo, ref){\n\
@@ -44557,13 +44501,13 @@ function registerMapComments() {\n\
       get cmtTopic(){\n\
         const d = this.cmtData, q = this.cmtQ.trim().toLowerCase().replace(/\\s+/g, ' ');\n\
         if (!d) return { terms: [], hits: [] };\n\
-        const memo = CMT_CACHE.get('topic:' + d._key);\n\
+        const memo = CMT_MEMO.get('topic:' + d._key);\n\
         if (memo?.q === q) return memo;\n\
         const terms = [...q.matchAll(/\"([^\"]+)\"|(\\S+)/g)].map(m => m[1] || m[2]);\n\
         const phrase = !q.includes('\"') && terms.length > 1 ? q : '';\n\
         let hits = phrase ? d.blocks.filter(b => b.low.includes(phrase)) : [];\n\
         const out = hits.length ? { q, terms: [phrase], hits } : { q, terms, hits: d.blocks.filter(b => terms.every(w => b.low.includes(w))) };\n\
-        CMT_CACHE.set('topic:' + d._key, out);\n\
+        CMT_MEMO.set('topic:' + d._key, out);\n\
         return out;\n\
       },\n\
       get cmtTerms(){ return this.cmtTopic.terms; },\n\
@@ -44622,7 +44566,7 @@ function registerMapComments() {\n\
         const d = this.cmtData;\n\
         if (!d) return [];\n\
         const key = d._key + '|' + this.cmtQ.trim() + '|' + this.cmtFacet.kind + '|' + this.cmtFacet.top;\n\
-        const memo = CMT_CACHE.get('rows:' + d._key);\n\
+        const memo = CMT_MEMO.get('rows:' + d._key);\n\
         if (memo?.key === key) return memo.rows;\n\
         const shown = this.cmtHits.filter(b => this.cmtPass(b)), by = new Map();\n\
         for (const b of shown) (by.get(b.f) || by.set(b.f, []).get(b.f)).push(b);\n\
@@ -44630,12 +44574,12 @@ function registerMapComments() {\n\
           const f = d.files[fi];\n\
           return { id: 'file:' + f.path, key: f.path, fi, dir: f.dir, base: f.base, n: bs.length, blocks: bs };\n\
         }).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
-        CMT_CACHE.set('rows:' + d._key, { key, rows, blocks: shown.length });\n\
+        CMT_MEMO.set('rows:' + d._key, { key, rows, blocks: shown.length });\n\
         return rows;\n\
       },\n\
       get cmtTally(){\n\
         const rows = this.cmtRows;\n\
-        return { rows: rows.length, blocks: this.cmtData ? CMT_CACHE.get('rows:' + this.cmtData._key)?.blocks || 0 : 0 };\n\
+        return { rows: rows.length, blocks: this.cmtData ? CMT_MEMO.get('rows:' + this.cmtData._key)?.blocks || 0 : 0 };\n\
       },\n\
 \n\
 \n\
@@ -44649,8 +44593,8 @@ function registerMapComments() {\n\
         try {\n\
           if (!window.commentView) await gh.load('kits/comment-view.js');\n\
           const key = d.repo + '@' + d.ref + ':' + r.key;\n\
-          if (!CMT_CACHE.has(key)) CMT_CACHE.set(key, new window.GH({ token: window.TOKEN, repo: d.repo, ref: d.ref }).get(r.key).then(x => x.text));\n\
-          const src = await CMT_CACHE.get(key), { terms, doc } = this.cmtCtx(r), kind = this.cmtFacet.kind;\n\
+          const src = await window.GH.once(CMT_FILES, key, () => this.tapJob(r.key, async () =>\n\
+            (await new window.GH({ token: window.TOKEN, repo: d.repo, ref: d.ref }).get(r.key)).text)), { terms, doc } = this.cmtCtx(r), kind = this.cmtFacet.kind;\n\
           if (!card.isConnected) return;\n\
           const st = window.commentView.render(card, src, r.key.split('.').pop(), { mark: this.cmtRe(terms, doc), kind, counts: false });\n\
           CMT_STATS.set(key, st);\n\
@@ -44682,54 +44626,22 @@ function registerMapComments() {\n\
         this.openFileDeck([{ path: d.repo + '@' + d.ref + ':' + path, t: path }], 0, {\n\
           icon: 'ph-file-text', key: 'comments:' + path, label: () => ({ title: path, subtitle: d.repo + ' · ' + d.ref }) });\n\
       },\n\
- \n\
-      async cmtMount(root){\n\
-        if (!root || !root.getClientRects().length || !this.cmtRows.length) return;\n\
-        if (!this.cmtRows.some(r => r.id === this.cmtSel)) this.cmtSel = this.cmtRows[0].id;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = CMT_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.cmtRows.find(r => r.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-comments-list]'), detail: root.querySelector('[data-comments-card]'),\n\
-          key: 'row', noun: 'card', dragSplitter: 'map-comments', listMax: 'max-h-[min(26dvh,11rem)]',\n\
-          ids: () => this.cmtRows.map(r => r.id), sel: () => this.cmtSel,\n\
-          name: id => ({ title: byId(id)?.key || '' }),\n\
+      cmtMount(root){\n\
+        const rows = () => this.cmtRows;\n\
+        return this.strip(root, { sel: 'cmtSel', rows, name: r => ({ title: r.key }),\n\
+          card: (r, el) => { el.innerHTML = this.cmtCard(r); this.cmtFill(el, r); },\n\
 \n\
- \n\
 \n\
- \n\
+\n\
           head: ({ i, n, tight }) => {\n\
-            const r = this.cmtRows[i], d = this.cmtData;\n\
+            const r = rows()[i], d = this.cmtData;\n\
             if (!r) return '';\n\
             const st = CMT_STATS.get(d.repo + '@' + d.ref + ':' + r.key);\n\
-            const base = window.linkedSwiper.head({ title: tight ? r.base : r.key }, i, n, 'card', { deck: true, tight });\n\
-            const cut = base.indexOf('</h2>') + 5;\n\
-            return '<div class=\"flex min-w-0 flex-1 items-center gap-2\">' + base.slice(0, cut).replace('min-w-0 flex-1 truncate', 'min-w-0 truncate')\n\
-              + `<a href=\"${esc(this.cmtBlob(r.key))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(d.repo + '@' + d.ref + ':' + r.key)}\" class=\"shrink-0 text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>`\n\
-              + `<div class=\"flex shrink-0 items-center gap-3 text-sm text-base-content/60\" data-cmt-stats>${st && window.commentView ? this.cmtStats(r, st) : ''}</div></div>`\n\
-              + base.slice(cut);\n\
+            return window.linkedSwiper.head({ title: tight ? r.base : r.key }, i, n, 'card', { deck: true, tight, after:\n\
+              `<a href=\"${esc(this.cmtBlob(r.key))}\" target=\"_blank\" rel=\"noopener\" data-peek=\"${esc(d.repo + '@' + d.ref + ':' + r.key)}\" class=\"shrink-0 text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\"><i class=\"ph ph-github-logo text-lg\"></i></a>`\n\
+              + `<div class=\"flex shrink-0 items-center gap-3 text-sm text-base-content/60\" data-cmt-stats>${st && window.commentView ? this.cmtStats(r, st) : ''}</div>` });\n\
           },\n\
-          body: (id, el) => { const r = byId(id); if (r) { el.innerHTML = this.cmtCard(r); this.cmtFill(el, r); } },\n\
-          onPick: (id, via) => {\n\
-            this.cmtSel = id;\n\
-            const dk = CMT_DECK.get(root);\n\
-            if (dk && via !== 'deck') dk.deck.go(this.cmtRows.findIndex(r => r.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const rows = this.cmtRows;\n\
-            CMT_DECK.set(root, window.swipeDeck.open({\n\
-              count: rows.length, start: Math.max(0, rows.findIndex(r => r.id === this.cmtSel)), title: 'Comments', icon: 'ph-chat-centered-text',\n\
-              index: i => ({ title: rows[i].key }),\n\
-              render: (i, el) => { el.innerHTML = this.cmtCard(rows[i]); this.cmtFill(el, rows[i]); },\n\
-              onSlide: i => sw.pick(rows[i].id),\n\
-              onClose: () => CMT_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        CMT_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'comments') this.paneFit(root, 320); });\n\
+          noun: 'card', splitter: 'map-comments', listMax: 'max-h-[min(26dvh,11rem)]', deck: { title: 'Comments', icon: 'ph-chat-centered-text' } });\n\
       },\n\
     };\n\
   });\n\
@@ -44743,23 +44655,21 @@ else document.addEventListener('alpine:init', registerMapComments);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapComponents() {\n\
   Alpine.data('mapComponents', function () {\n\
     const {\n\
-      useRef, COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff,\n\
+      COMPONENTS_MANIFEST, esc, mapPillStrip, mapChip, mapChipOn, mapChipOff,\n\
     } = window.MapUi;\n\
 \n\
     const COMPONENTS_BUILDER = 'node/build/components-index.mjs';\n\
     const CODE_LAYERS = 'docs/code-layers.md';\n\
-    const COMP_SWIPER = new WeakMap(), COMP_DECK = new WeakMap();\n\
+    const COMPONENT_SHOTS = window.MapUi.UI_THUMBS;\n\
+ \n\
+    let deck = null;\n\
 \n\
     return {\n\
-      init() { this.partOpened('components', this); },\n\
-\n\
+      _compShown: '', _compDef: null, _compEnd: null,\n\
+      destroy() { this._compEnd?.abort(); this.componentDefClose(); },\n\
       tabReads() { return Promise.all([this.loadComponentsReg(), this.loadPatterns()]); },\n\
 \n\
       tabSources({ add }) {\n\
@@ -44818,7 +44728,7 @@ function registerMapComponents() {\n\
 \n\
 \n\
             <div x-show=\"componentsReg && componentRows.length\" data-components-root data-pattern=\"linked-swiper\" data-at=\"component-strip\"\n\
-                 x-effect=\"mapTab === 'components' && componentRows.length && (patThumbs, patBlobs, patMarks, patReg, componentShots, componentKind, componentFilter, componentPane, componentDemoAt, $nextTick(() => componentMount($el)))\">\n\
+                 x-effect=\"mapTab === 'components' && componentRows.length && (patThumbs, patMarks, patErr, patReg, componentShots, componentKind, componentFilter, componentPane, componentDemoAt, $nextTick(() => componentMount($el)))\">\n\
               <div data-components-list role=\"listbox\" aria-label=\"Components\" data-slot=\"list\" data-part=\"list\">\n\
                 <div class=\"sticky top-0 z-10 flex justify-end gap-2 bg-base-200 px-2.5 py-0.5 text-sm text-base-content/70\" aria-hidden=\"true\"><span class=\"px-1.5\">pages</span><span class=\"w-[5.875rem] text-right\">lines</span></div>\n\
                 <template x-for=\"c in componentRows\" :key=\"c.path\">\n\
@@ -44859,27 +44769,14 @@ function registerMapComponents() {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
- \n\
- \n\
- \n\
-      boxStyle(b){ return 'left:' + (b[0] * 100) + '%;top:' + (b[1] * 100) + '%;width:' + (b[2] * 100) + '%;height:' + (b[3] * 100) + '%'; },\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
       COMPONENT_KINDS: [\n\
         { key: 'view', label: 'app views', icon: 'ph-app-window text-info', gloss: 'draws an app view whole: leads a route in docs/app-routes.csv', hit: c => c.leads.length > 0 },\n\
         { key: 'part', label: 'library pieces', icon: 'ph-puzzle-piece text-emerald-600', gloss: 'a reusable library component under lib/alpineComponents/ mounted inside views or pages', hit: c => c.source === 'library' && !c.leads.length },\n\
         { key: 'inline', label: 'on-page', icon: 'ph-file-code text-base-content/50', gloss: 'an Alpine component defined inline in app/index.html or a standalone page in pages/', hit: c => c.source !== 'library' && !c.leads.length },\n\
       ],\n\
       componentKindIcon(c){\n\
-        if (c.leads.length) return 'ph-app-window text-info';\n\
-        if (c.source === 'library') return 'ph-puzzle-piece text-emerald-600';\n\
-        return 'ph-file-code text-base-content/50';\n\
+        return this.COMPONENT_KINDS.find(k => k.hit(c)).icon;\n\
       },\n\
       componentKindTip(c){\n\
         if (c.leads.length) {\n\
@@ -44926,7 +44823,7 @@ function registerMapComponents() {\n\
 \n\
  \n\
       componentParents(c){ return c.mountedBy.map(p => (this.componentsReg || []).find(x => x.path === p)).filter(Boolean); },\n\
-      componentGo(path){ COMP_SWIPER.get(document.querySelector('[data-components-root]'))?.pick(path); },\n\
+      componentGo(path){ this.stripAt(document.querySelector('[data-components-root]'))?.pick(path); },\n\
       componentPageCount(c){ return this.componentPageSplit(c).total; },\n\
       componentPagesLabel(c){\n\
         const s = this.componentPageSplit(c);\n\
@@ -44966,9 +44863,6 @@ function registerMapComponents() {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -44993,7 +44887,6 @@ function registerMapComponents() {\n\
 \n\
 \n\
  \n\
- \n\
       componentTabs(c, tight){\n\
         const at = this.componentPaneOf(c);\n\
 \n\
@@ -45010,8 +44903,6 @@ function registerMapComponents() {\n\
           }).join('') + '</div>';\n\
       },\n\
       componentHead(c, i, n, tight){\n\
-        const base = window.linkedSwiper.head({ title: c.name }, i, n, 'component', { deck: true, tight });\n\
-        const cut = base.indexOf('</h2>') + 5;\n\
 \n\
 \n\
  \n\
@@ -45021,8 +44912,7 @@ function registerMapComponents() {\n\
           : c.source !== 'library'\n\
             ? '<span class=\"badge badge-sm badge-ghost gap-1 shrink-0\" data-title-tip=\"defined inline in ' + esc(c.path.split('#')[0]) + '\"><i class=\"ph ph-file-code\"></i>on-page</span>'\n\
             : '<span class=\"badge badge-sm badge-ghost gap-1 shrink-0\" data-title-tip=\"a piece inside a page: a control, a reader, or a view component\"><i class=\"ph ph-puzzle-piece\"></i>in a view</span>';\n\
-        return '<div class=\"flex min-w-0 flex-1 items-center gap-2\">' + base.slice(0, cut).replace('min-w-0 flex-1 truncate', 'min-w-0 truncate')\n\
-          + kind + '</div>' + this.componentTabs(c, tight) + base.slice(cut);\n\
+        return window.linkedSwiper.head({ title: c.name }, i, n, 'component', { deck: true, tight, after: kind, beside: this.componentTabs(c, tight) });\n\
       },\n\
       componentCard(c){\n\
         const pane = this.componentPaneOf(c);\n\
@@ -45073,7 +44963,7 @@ function registerMapComponents() {\n\
         const fileChip = (f, icon, label, extra) => {\n\
           const clean = String(f || '').split('#')[0];\n\
           return '<a class=\"' + chip + extra + ' hover:bg-base-300\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
-            + esc(window.RepoAddress.github.blob(this.hub(), useRef() || 'main', clean)) + '\" data-peek=\"' + esc(this.peek(clean) || '') + '\">' + icon + esc(label) + '</a>';\n\
+            + esc(this.hubUrl(clean)) + '\" data-peek=\"' + esc(this.peek(clean) || '') + '\">' + icon + esc(label) + '</a>';\n\
         };\n\
         const some = (items, f, cap = 14) => items.slice(0, cap).map(f).join('')\n\
           + (items.length > cap ? '<span class=\"' + tag + 'bg-base-200 text-base-content/60\" data-title-tip=\"' + esc(items.slice(cap).map(x => Array.isArray(x) ? x[0] : x).join(', ')) + '\">+' + (items.length - cap) + '</span>' : '');\n\
@@ -45118,7 +45008,7 @@ function registerMapComponents() {\n\
           + c.names.split(';').filter(Boolean).map(n => '<code class=\"font-mono text-base font-bold\">' + esc(n) + '()</code>').join('')\n\
           + '<span class=\"inline-flex items-center gap-1 text-sm tabular-nums text-base-content/60\">' + esc(c.lines.toLocaleString()) + ' lines</span>'\n\
           + (c.tested ? '' : '<span class=\"badge badge-sm badge-warning\" data-title-tip=\"no file under node/test/ names it\">untested</span>')\n\
-          + '<a href=\"' + esc(window.RepoAddress.github.blob(this.hub(), useRef() || 'main', c.path.split('#')[0])) + '\" target=\"_blank\" rel=\"noopener\" class=\"ml-auto self-center text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ph-github-logo\"></i></a></div>'\n\
+          + '<a href=\"' + esc(this.hubUrl(c.path.split('#')[0])) + '\" target=\"_blank\" rel=\"noopener\" class=\"ml-auto self-center text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ph-github-logo\"></i></a></div>'\n\
           + line('Takes', 'Options its host passes', some(c.options, code))\n\
           + line('Patterns', 'Layout patterns its markup declares',\n\
               some(c.codes, ([k, n]) => '<button type=\"button\" data-comp-def=\"pattern:' + esc(k) + '\" class=\"' + TONE.pattern + ' hover:bg-violet-500/20\">' + ICON.pattern + esc(k) + (n > 1 ? '<span class=\"tabular-nums text-base-content/60\">×' + n + '</span>' : '') + '</button>'))\n\
@@ -45171,9 +45061,6 @@ function registerMapComponents() {\n\
  \n\
 \n\
  \n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -45190,13 +45077,8 @@ function registerMapComponents() {\n\
             + '</div>' : '')\n\
           + '<div data-comp-frame=\"' + esc(url) + '\" class=\"relative min-h-0 flex-1 bg-base-100\"></div></div>';\n\
       },\n\
- \n\
- \n\
 \n\
- \n\
 \n\
- \n\
- \n\
       componentOverview(c){\n\
         return '<p class=\"mb-3 text-base ' + (c.gloss ? '' : 'text-warning/70') + '\">'\n\
           + esc(c.gloss || 'No description: the file has no description property and no sentence opens it') + '</p>'\n\
@@ -45210,7 +45092,7 @@ function registerMapComponents() {\n\
       componentSeenCount(c){\n\
         const units = new Map((this.patReg?.rows || []).map(u => [u.unit, u]));\n\
         const kind = this.patShot === 'phone' ? 'phone' : 'desk';\n\
-        return c.pages.map(id => units.get(id)).filter(u => u && this.patThumb(u, kind) && this.componentBoxes(c, u, kind).length).length\n\
+        return c.pages.map(id => units.get(id)).filter(u => u && this.patShotFile(u, kind) && this.componentBoxes(c, u, kind).length).length\n\
           + (this.componentSight(c, kind) ? 1 : 0);\n\
       },\n\
 \n\
@@ -45265,20 +45147,14 @@ function registerMapComponents() {\n\
  \n\
  \n\
  \n\
-\n\
  \n\
- \n\
-\n\
-\n\
       componentGallery(c){\n\
-        this.patShotsWanted();\n\
-        const units = new Map((this.patReg?.rows || []).map(u => [u.unit, u]));\n\
-        const all = c.pages.map(id => units.get(id)).filter(Boolean);\n\
-        if (!all.length) return '<p class=\"text-base text-base-content/50\">reading the pages…</p>';\n\
+        if (!this.patReg) return '<p class=\"text-base ' + (this.patErr ? 'text-error\">' + esc(this.patErr) : 'text-base-content/50\">reading the pages…') + '</p>';\n\
+        const all = c.pages.map(id => this.componentPageUnit(id));\n\
         const kind = this.patShot === 'phone' ? 'phone' : 'desk';\n\
-        const shot = all.filter(u => this.patThumb(u, kind)), bare = all.filter(u => !this.patThumb(u, kind));\n\
+        const shot = all.filter(u => this.patShotFile(u, kind)), bare = all.filter(u => !this.patShotFile(u, kind));\n\
         const seen = shot.filter(u => this.componentBoxes(c, u, kind).length), unseen = shot.filter(u => !this.componentBoxes(c, u, kind).length);\n\
-        const link = u => '<a class=\"min-w-0 truncate font-medium hover:text-primary\" href=\"' + esc(this.patAddr(u)) + '\">' + esc(u.label || u.unit) + '</a>';\n\
+        const link = u => '<a class=\"min-w-0 truncate font-medium hover:text-primary\" href=\"' + esc(this.componentPageHref(u)) + '\">' + esc(u.label || u.unit) + '</a>';\n\
         const sight = this.componentSight(c, kind);\n\
         const fact = u => factOf(this.componentBoxes(c, u, kind));\n\
         const factOf = boxes => {\n\
@@ -45291,7 +45167,7 @@ function registerMapComponents() {\n\
         const named = (label, tip, list) => list.length\n\
           ? '<div class=\"mt-3 first:mt-0\"><div class=\"mb-1.5 text-sm font-semibold text-base-content/60\" data-title-tip=\"' + esc(tip) + '\">' + esc(label)\n\
             + ' <span class=\"font-normal tabular-nums\">' + list.length + '</span></div><div class=\"flex flex-wrap gap-1.5\">'\n\
-            + list.map(u => '<a class=\"badge badge-outline hover:border-primary hover:text-primary\" href=\"' + esc(this.patAddr(u)) + '\">' + esc(u.label || u.unit) + '</a>').join('') + '</div></div>' : '';\n\
+            + list.map(u => '<a class=\"badge badge-outline hover:border-primary hover:text-primary\" href=\"' + esc(this.componentPageHref(u)) + '\">' + esc(u.label || u.unit) + '</a>').join('') + '</div></div>' : '';\n\
 \n\
  \n\
  \n\
@@ -45308,15 +45184,15 @@ function registerMapComponents() {\n\
         const figs = (sight ? [{\n\
             name: '<a class=\"min-w-0 truncate font-medium hover:text-primary\" href=\"' + esc(place ? this.componentDemoUrl(place) : '#') + '\" target=\"_blank\" rel=\"noopener\">' + esc(c.seenAs || 'Where the app shows it') + '</a>',\n\
             fact: factOf([b]),\n\
-            img: this.patBlobs['component|' + sight.file] || '',\n\
+            file: COMPONENT_SHOTS + sight.file,\n\
             marks: '<span class=\"pointer-events-none absolute rounded-sm border-2 border-emerald-600\" style=\"' + this.boxStyle(b) + '\"></span>',\n\
-          }] : []).concat(seen.map(u => ({ name: link(u), fact: fact(u), img: this.patThumb(u, kind), marks: this.shotMarks(u, kind, { comp: new Set(c.names.split(';')) }) })));\n\
+          }] : []).concat(seen.map(u => ({ name: link(u), fact: fact(u), file: this.patShotFile(u, kind), marks: this.shotMarks(u, kind, { comp: new Set(c.names.split(';')) }) })));\n\
         return (figs.length ? '<div class=\"flex flex-col gap-4\">' + figs.map((f, i) =>\n\
               '<figure class=\"m-0 flex min-w-0 flex-col\">'\n\
               + '<figcaption class=\"sticky -top-3 z-10 -mx-3.5 flex min-w-0 items-center gap-2 border-b border-base-200 bg-base-100 px-3.5 py-0.5 text-base\">'\n\
               + (figs.length > 1 ? '<span class=\"shrink-0 font-mono text-sm tabular-nums text-base-content/50\">' + (i + 1) + '/' + figs.length + '</span>' : '') + f.name + f.fact + '</figcaption>'\n\
               + '<div class=\"relative mt-2 ' + (kind === 'phone' ? 'sm:max-w-sm' : '') + '\">'\n\
-              + '<img src=\"' + esc(f.img) + '\" alt=\"\" loading=\"lazy\" class=\"block w-full rounded-lg border border-base-300\">'\n\
+              + '' + this.patImg(f.file, 'block w-full rounded-lg border border-base-300')\n\
               + f.marks + '</div></figure>').join('') + '</div>' : '')\n\
           + '<div class=\"' + (figs.length ? 'mt-4' : '') + '\">'\n\
           + this.COMPONENT_UNSEEN.map(g => named(g.label, g.tip, unseen.filter(u => this.componentWhy(c, u, kind) === g.key))).join('')\n\
@@ -45335,7 +45211,7 @@ function registerMapComponents() {\n\
         const tag = 'inline-flex items-center gap-1 rounded border px-1.5 pt-0 pb-1 text-sm ';\n\
         const grey = tag + 'border-base-300 bg-base-200/70 text-base-content/80';\n\
         const file = f => '<a class=\"inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" target=\"_blank\" rel=\"noopener\" href=\"'\n\
-          + esc(window.RepoAddress.github.blob(this.hub(), useRef() || 'main', f)) + '\" data-peek=\"' + esc(this.peek(f) || '') + '\"><i class=\"ph ph-table\"></i>' + esc(f.split('/').pop()) + '</a>';\n\
+          + esc(this.hubUrl(f)) + '\" data-peek=\"' + esc(this.peek(f) || '') + '\"><i class=\"ph ph-table\"></i>' + esc(f.split('/').pop()) + '</a>';\n\
         const head = (icon, name, code) => '<div class=\"flex items-baseline gap-2\"><i class=\"ph ' + icon + ' self-center text-lg\"></i><span class=\"text-base font-semibold\">' + esc(name)\n\
           + '</span>' + (code && code !== name ? '<code class=\"font-mono text-sm text-base-content/50\">' + esc(code) + '</code>' : '') + '</div>';\n\
         const foot = inner => '<div class=\"mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-base-200 pt-2 text-sm\">' + inner + '</div>';\n\
@@ -45371,30 +45247,32 @@ function registerMapComponents() {\n\
  \n\
         if (root && this._compDef?.anchor === anchor && this._compDef.tapped) return this.componentDefClose();\n\
         const [kind, ...rest] = anchor.dataset.compDef.split(':'), key = rest.join(':');\n\
-        if (!window.PanelTip) await gh.load('kits/panel-tip.js');\n\
 \n\
         const prior = this._compDef?.el.contains(anchor) ? this._compDef.el.getBoundingClientRect() : null;\n\
-        const r = prior ? { left: prior.left, top: prior.top - 6, bottom: prior.top - 6 } : anchor.getBoundingClientRect();\n\
-        this.componentDefClose();\n\
-        const el = document.createElement('div');\n\
-        const w = Math.min(380, innerWidth - 16);\n\
-        el.dataset.compDefPanel = '';\n\
-        el.className = 'fixed z-[90] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 text-sm shadow-xl';\n\
-        el.style.cssText = 'width:' + w + 'px;left:' + Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px;top:' + (r.bottom + 6) + 'px;max-height:' + Math.min(innerHeight - 16, 420) + 'px';\n\
- \n\
-\n\
-        el.innerHTML = '<div class=\"relative\">' + this.componentDefBody(kind, key) + '</div>';\n\
-        document.body.appendChild(el);\n\
-        const h = el.offsetHeight;\n\
-        if (r.bottom + 6 + h > innerHeight - 8) el.style.top = Math.max(8, r.top - 6 - h >= 8 ? r.top - 6 - h : innerHeight - 8 - h) + 'px';\n\
  \n\
  \n\
-        el.addEventListener('click', e => {\n\
+        await this.componentPanel(anchor, prior ? { left: prior.left, top: prior.top - 6, bottom: prior.top - 6 } : anchor, this.componentDefBody(kind, key), { width: 380, tapped: !!root }, e => {\n\
           const next = e.target.closest('[data-comp-def]'), to = e.target.closest('[data-comp-go]');\n\
           if (next) { e.stopPropagation(); this.componentDef(next, root); }\n\
           else if (to) { this.componentDefClose(); this.componentGo(to.dataset.compGo); }\n\
         });\n\
-        this._compDef = { el, anchor, tapped: !!root, wire: window.PanelTip.wire(el, { onClose: () => this.componentDefClose(), except: ['[data-comp-def]', '[data-comp-pages]'], label: 'component-def' }) };\n\
+      },\n\
+ \n\
+\n\
+\n\
+      async componentPanel(anchor, at, html, { width, tapped, align }, onClick){\n\
+        if (!window.PanelTip) await window.gh.load('kits/panel-tip.js');\n\
+        this.componentDefClose();\n\
+        const el = document.createElement('div');\n\
+        el.dataset.compDefPanel = '';\n\
+        el.className = 'fixed z-[90] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 text-sm shadow-xl';\n\
+        el.innerHTML = '<div class=\"relative\">' + html + '</div>';\n\
+        el.style.width = Math.min(width, innerWidth - 16) + 'px';\n\
+        document.body.appendChild(el);\n\
+        window.PanelTip.place(at, el, { width, maxHeight: 420, align, gutter: 8, gap: 6, apply: true });\n\
+        el.addEventListener('click', onClick);\n\
+        this._compDef = { el, anchor, tapped, wire: window.PanelTip.wire(el, { onClose: () => this.componentDefClose(),\n\
+          except: ['[data-comp-def]', '[data-comp-pages]'], stale: tapped ? 'geometry' : true, label: 'component' }) };\n\
       },\n\
       componentPagesBody(c){\n\
         const { held, holding } = this.componentPageSplit(c);\n\
@@ -45432,28 +45310,15 @@ function registerMapComponents() {\n\
         const comp = c || (this.componentsReg || []).find(x => x.path === anchor?.dataset?.compPages);\n\
         if (!comp) return;\n\
         if (c && this._compDef?.anchor === anchor && this._compDef.tapped) return this.componentDefClose();\n\
-        if (!window.PanelTip) await gh.load('kits/panel-tip.js');\n\
-        const r = anchor.getBoundingClientRect();\n\
-        this.componentDefClose();\n\
-        const el = document.createElement('div');\n\
-        const w = Math.min(400, innerWidth - 16);\n\
-        el.dataset.compDefPanel = '';\n\
-        el.className = 'fixed z-[90] overflow-y-auto rounded-lg border border-base-300 bg-base-100 p-3 text-sm shadow-xl';\n\
-        el.style.cssText = 'width:' + w + 'px;left:' + Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px;top:' + (r.bottom + 6) + 'px;max-height:' + Math.min(innerHeight - 16, 420) + 'px';\n\
-        el.innerHTML = '<div class=\"relative\">' + this.componentPagesBody(comp) + '</div>';\n\
-        document.body.appendChild(el);\n\
-        const h = el.offsetHeight;\n\
-        if (r.bottom + 6 + h > innerHeight - 8) el.style.top = Math.max(8, r.top - 6 - h >= 8 ? r.top - 6 - h : innerHeight - 8 - h) + 'px';\n\
-        el.addEventListener('click', e => { if (e.target.closest('a')) this.componentDefClose(); });\n\
-        this._compDef = { el, anchor, tapped: !!c, wire: window.PanelTip.wire(el, { onClose: () => this.componentDefClose(), except: ['[data-comp-def]', '[data-comp-pages]'], label: 'component-pages' }) };\n\
+        await this.componentPanel(anchor, anchor, this.componentPagesBody(comp), { width: 400, tapped: !!c, align: 'end' }, e => { if (e.target.closest('a')) this.componentDefClose(); });\n\
       },\n\
  \n\
 \n\
  \n\
  \n\
       componentDefHover(){\n\
-        if (this._compDefHover || !matchMedia('(hover: hover)').matches) return;\n\
-        this._compDefHover = true;\n\
+        if (this._compEnd || !matchMedia('(hover: hover)').matches) return;\n\
+        this._compEnd = new AbortController();\n\
         let opening = null, closing = null;\n\
         document.addEventListener('mouseover', e => {\n\
           const chip = e.target.closest?.('[data-comp-def]');\n\
@@ -45464,8 +45329,8 @@ function registerMapComponents() {\n\
           clearTimeout(opening); opening = null;\n\
           if (chip && chip !== this._compDef?.anchor) opening = setTimeout(() => this.componentDef(chip), 220);\n\
           else if (pages && pages !== this._compDef?.anchor) opening = setTimeout(() => this.componentPages(pages), 220);\n\
-          else if (!hit && !inPanel && this._compDef && !closing) closing = setTimeout(() => { closing = null; this.componentDefClose(); }, 260);\n\
-        });\n\
+          else if (!hit && !inPanel && this._compDef && !closing) closing = setTimeout(() => { closing = null; if (!this._compDef?.tapped) this.componentDefClose(); }, 260);\n\
+        }, { signal: this._compEnd.signal });\n\
       },\n\
       componentDefClose(){\n\
         const d = this._compDef;\n\
@@ -45478,15 +45343,15 @@ function registerMapComponents() {\n\
         const def = e.target.closest?.('[data-comp-def]');\n\
         if (def) { this.componentDef(def, root); return; }\n\
         const pane = e.target.closest?.('[data-comp-pane]');\n\
-        if (pane) { this.componentPane = pane.dataset.compPane; COMP_DECK.get(root)?.redraw?.(); return; }\n\
+        if (pane) { this.componentPane = pane.dataset.compPane; deck?.redraw(); return; }\n\
         const view = e.target.closest?.('[data-comp-view]');\n\
         if (view) {\n\
           this.componentDemoAt = { ...this.componentDemoAt, [view.dataset.compFor]: view.dataset.compView };\n\
-          for (const r of document.querySelectorAll('[data-components-root]')) COMP_DECK.get(r)?.redraw?.();\n\
+          deck?.redraw();\n\
           return;\n\
         }\n\
         const go = e.target.closest?.('[data-comp-go]');\n\
-        if (go) COMP_SWIPER.get(root)?.pick(go.dataset.compGo);\n\
+        if (go) this.componentGo(go.dataset.compGo);\n\
       },\n\
       get componentPick(){ return String(window.__app?.mapCtx?.component || ''); },\n\
       get componentPickKey(){\n\
@@ -45508,88 +45373,67 @@ function registerMapComponents() {\n\
         this.componentSel = key;\n\
         this.$nextTick(() => requestAnimationFrame(() => {\n\
           const root = this.$root.querySelector('[data-components-root]');\n\
-          const sw = root && COMP_SWIPER.get(root);\n\
+          const sw = root && this.stripAt(root);\n\
           if (sw) { sw.mount(); sw.show(key); }\n\
         }));\n\
       },\n\
       async componentMount(root){\n\
-        if (!root || !root.getClientRects().length || !this.componentRows.length) return;\n\
+        const rows = () => this.componentRows, pick = this.componentPickKey;\n\
         this.componentDefHover();\n\
-        const pick = this.componentPickKey;\n\
-        if (pick && this._compShown !== pick && this.componentRows.some(c => c.path === pick)) {\n\
+        if (pick && this._compShown !== pick && rows().some(c => c.path === pick)) {\n\
           this._compShown = pick;\n\
           this.componentSel = pick;\n\
-        } else if (!this.componentRows.some(c => c.path === this.componentSel)) {\n\
-          this.componentSel = this.componentRows[0].path;\n\
         }\n\
-        this.paneFit(root, 360);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = COMP_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.componentRows.find(c => c.path === id) || (this.componentsReg || []).find(c => c.path === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-components-list]'), detail: root.querySelector('[data-components-card]'),\n\
-          key: 'row', noun: 'component', dragSplitter: 'map-components', listMax: 'max-h-[24vh]',\n\
-          ids: () => this.componentRows.map(c => c.path), sel: () => this.componentSel,\n\
-          head: ({ i, n, tight }) => { const c = this.componentRows[i]; return c ? this.componentHead(c, i, n, tight) : ''; },\n\
-          body: (id, el) => { const c = byId(id); if (c) el.innerHTML = this.componentCard(c); },\n\
-          drawn: () => this.queueComponentFrames(),\n\
-          onPick: (id, via) => {\n\
-            this.componentSel = id;\n\
+        const fresh = !this.stripAt(root);\n\
+        const sw = await this.strip(root, { sel: 'componentSel', rows, id: c => c.path, floor: 360, name: c => ({ title: c.name }),\n\
+          head: ({ i, n, tight }) => rows()[i] ? this.componentHead(rows()[i], i, n, tight) : '',\n\
+          card: c => this.componentCard(c), drawn: () => this.queueComponentFrames(),\n\
+          picked: (id, via) => {\n\
             if (via === 'list' || via === 'deck') {\n\
               this._compShown = id;\n\
-              window.__app?.setMapCtx?.({ component: byId(id)?.name || '' });\n\
+              window.__app?.setMapCtx?.({ component: rows().find(c => c.path === id)?.name || '' });\n\
             }\n\
             this.queueComponentFrames();\n\
-            const d = COMP_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(this.componentRows.findIndex(c => c.path === id), 'instant');\n\
+            if (via !== 'deck') deck?.deck.go(rows().findIndex(c => c.path === id), 'instant');\n\
           },\n\
-          deck: () => {\n\
-            const rows = this.componentRows;\n\
-            const start = Math.max(0, rows.findIndex(c => c.path === this.componentSel));\n\
+          noun: 'component', splitter: 'map-components', listMax: 'max-h-[24vh]', deck: () => this.componentDeck(root) });\n\
+        if (sw && fresh) root.addEventListener('click', e => this.componentClick(e, root));\n\
+        this.queueComponentFrames();\n\
+      },\n\
  \n\
 \n\
+ \n\
+      componentDeck(root){\n\
+        const rows = this.componentRows, start = Math.max(0, rows.findIndex(c => c.path === this.componentSel));\n\
+        const tabs = i => {\n\
+          const el = document.createElement('div');\n\
+          el.className = 'flex flex-none items-center';\n\
 \n\
  \n\
-\n\
-\n\
- \n\
-            const tabs = i => {\n\
-              const el = document.createElement('div');\n\
-              el.className = 'flex flex-none items-center';\n\
- \n\
-\n\
-\n\
-              el.innerHTML = this.componentTabs(rows[i], 'dense');\n\
-              el.onclick = e => { const b = e.target.closest('[data-comp-pane]'); if (b) { this.componentPane = b.dataset.compPane; h?.redraw(); } };\n\
-              return el;\n\
-            };\n\
+          el.innerHTML = this.componentTabs(rows[i], 'dense');\n\
+          el.onclick = e => { const b = e.target.closest('[data-comp-pane]'); if (b) { this.componentPane = b.dataset.compPane; deck?.redraw(); } };\n\
+          return el;\n\
+        };\n\
 \n\
  \n\
-            let h = null;\n\
-            h = window.swipeDeck.open({\n\
-              count: rows.length, start, title: rows[start].name, icon: 'ph-puzzle-piece',\n\
-              index: i => ({ title: rows[i].name }),\n\
-              actions: [tabs(start)],\n\
-              render: (i, el) => { el.innerHTML = this.componentCard(rows[i]); el.onclick = e => this.componentClick(e, el); this.queueComponentFrames(); },\n\
-              onSlide: i => { sw.pick(rows[i].path); h?.setTitle(rows[i].name); h?.setActions([tabs(i)]); },\n\
-              onClose: () => { COMP_DECK.delete(root); this.queueComponentFrames(); },\n\
-            });\n\
-\n\
- \n\
-            h.redraw = () => {\n\
-              const at = h.deck.active();\n\
-              h.setActions([tabs(at)]);\n\
-              for (let j = at - 2; j <= at + 2; j++) h.deck.drop(j);\n\
-              for (let j = at - 1; j <= at + 1; j++) h.deck.build(j);\n\
-              this.queueComponentFrames();\n\
-            };\n\
-            COMP_DECK.set(root, h);\n\
-          },\n\
+        const h = window.swipeDeck.open({\n\
+          count: rows.length, start, title: rows[start].name, icon: 'ph-puzzle-piece',\n\
+          index: i => ({ title: rows[i].name }),\n\
+          actions: [tabs(start)],\n\
+          render: (i, el) => { el.innerHTML = this.componentCard(rows[i]); el.onclick = e => this.componentClick(e, el); this.queueComponentFrames(); },\n\
+          onSlide: i => { this.stripAt(root).pick(rows[i].path, 'deck'); deck?.setTitle(rows[i].name); deck?.setActions([tabs(i)]); },\n\
+          onClose: () => { deck = null; this.queueComponentFrames(); },\n\
         });\n\
-        COMP_SWIPER.set(root, sw);\n\
-        root.addEventListener('click', e => this.componentClick(e, root));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'components') this.paneFit(root, 360); });\n\
+ \n\
+\n\
+        h.redraw = () => {\n\
+          const at = h.deck.active();\n\
+          h.setActions([tabs(at)]);\n\
+          for (let j = at - 2; j <= at + 2; j++) h.deck.drop(j);\n\
+          for (let j = at - 1; j <= at + 1; j++) h.deck.build(j);\n\
+          this.queueComponentFrames();\n\
+        };\n\
+        deck = h;\n\
       },\n\
     };\n\
   });\n\
@@ -45603,14 +45447,10 @@ else document.addEventListener('alpine:init', registerMapComponents);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapContext() {\n\
   Alpine.data('mapContext', function () {\n\
     const {\n\
-      useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, mapQuestionGrid,\n\
+      useRef, CTX_MANIFEST, CTX_TOPICS, mapPillStrip, mapToolbar, ctxPrivRef, CTX_HOOKS, tipOn, tipPanel, mapQuestionGrid,\n\
       mapQuestionRow, mapQuestionOn, mapQuestionOff, treeOpener, squareRows,\n\
     } = window.MapUi;\n\
 \n\
@@ -45625,12 +45465,12 @@ function registerMapContext() {\n\
     };\n\
 \n\
     const CTX_CIRCLES = [\n\
-      { key: 'account', label: 'claude.ai account', priv: true },\n\
-      { key: 'environment', label: 'Cloud environment', priv: true },\n\
-      { key: 'user', label: 'User scope', priv: true },\n\
-      { key: 'plugin', label: 'Portable plugin', priv: false },\n\
-      { key: 'repo', label: 'Checked-out repos', priv: false },\n\
-      { key: 'session', label: 'The session', priv: false },\n\
+      { key: 'account', label: 'claude.ai account' },\n\
+      { key: 'environment', label: 'Cloud environment' },\n\
+      { key: 'user', label: 'User scope' },\n\
+      { key: 'plugin', label: 'Portable plugin' },\n\
+      { key: 'repo', label: 'Checked-out repos' },\n\
+      { key: 'session', label: 'The session' },\n\
     ];\n\
 \n\
 \n\
@@ -45672,13 +45512,9 @@ function registerMapContext() {\n\
  \n\
 \n\
  \n\
-    const ctxInspector = `<div id=\"map-ctx-tip\" x-ref=\"ctxTipPanel\" x-show=\"ctxTip\" x-cloak data-context-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"ctxTipRow ? ctxTipRow.title : 'Context source'\" tabindex=\"-1\"\n\
-                 @mouseenter=\"clearTimeout(_ctxTipTimer)\" @mouseleave=\"leaveCtxTip()\"\n\
-                 @keydown.escape.stop.prevent=\"closeCtxTip(true)\"\n\
-                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"ctxTipPosition\">\n\
-              <div x-html=\"ctxTipClose\"></div>\n\
+    const ctxTrigger = id => `data-context-tip-trigger ${tipOn('ctxTip', '{ id: ' + id + ' }')} aria-controls=\"map-ctx-tip\" :aria-expanded=\"ctxTip?.id === ${id}\"`;\n\
+    const ctxInspector = `<div id=\"map-ctx-tip\" ${tipPanel('ctxTip', 'ctxTipPanel')} data-context-tip-panel :aria-label=\"ctxTipRow ? ctxTipRow.title : 'Context source'\"\n\
+                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\">\n\
               <template x-if=\"ctxTipRow\">\n\
                 <div class=\"flex flex-col gap-4 min-w-0\" data-context-inspector>\n\
                   <div class=\"flex flex-col gap-1 min-w-0\">\n\
@@ -45732,9 +45568,9 @@ function registerMapContext() {\n\
                   <div x-show=\"ctxTipConnections.length\" class=\"flex flex-col gap-2 border-t border-base-300 pt-3\" data-context-connections>\n\
                     <template x-for=\"edge in ctxTipConnections\" :key=\"edge.key\">\n\
                       <div class=\"flex items-center gap-2 flex-wrap text-sm\" :data-context-connection=\"edge.key\">\n\
-                        <button type=\"button\" @click=\"showCtxTip(edge.from.id, _ctxTipAnchor, true)\" :aria-pressed=\"ctxTipRow.id === edge.from.id\" class=\"text-left hover:underline\" :class=\"ctxTipRow.id === edge.from.id ? 'font-semibold' : 'text-primary'\" x-text=\"edge.from.item\"></button>\n\
+                        <button type=\"button\" @click=\"showCtxTip(edge.from.id, tipAnchor('ctxTip'))\" :aria-pressed=\"ctxTipRow.id === edge.from.id\" class=\"text-left hover:underline\" :class=\"ctxTipRow.id === edge.from.id ? 'font-semibold' : 'text-primary'\" x-text=\"edge.from.item\"></button>\n\
                         <span class=\"text-xs text-base-content/60\" :data-title-tip=\"edge.gloss\"><span x-text=\"edge.kind\"></span> →</span>\n\
-                        <button type=\"button\" @click=\"showCtxTip(edge.to.id, _ctxTipAnchor, true)\" :aria-pressed=\"ctxTipRow.id === edge.to.id\" class=\"text-left hover:underline\" :class=\"ctxTipRow.id === edge.to.id ? 'font-semibold' : 'text-primary'\" x-text=\"edge.to.item\"></button>\n\
+                        <button type=\"button\" @click=\"showCtxTip(edge.to.id, tipAnchor('ctxTip'))\" :aria-pressed=\"ctxTipRow.id === edge.to.id\" class=\"text-left hover:underline\" :class=\"ctxTipRow.id === edge.to.id ? 'font-semibold' : 'text-primary'\" x-text=\"edge.to.item\"></button>\n\
                         <button type=\"button\" @click=\"openCtxConnectionBasis(edge)\" class=\"text-xs text-base-content/60 hover:text-primary hover:underline\" :aria-label=\"'Read basis: ' + edge.from.item + ' ' + edge.kind + ' ' + edge.to.item\">basis ↗</button>\n\
                       </div>\n\
                     </template>\n\
@@ -45752,24 +45588,21 @@ function registerMapContext() {\n\
             </div>`;\n\
 \n\
     return {\n\
-      init() {\n\
-        this.$watch('ctxTopic', () => this.syncCtxAddress());\n\
-        this.partOpened('context', this);\n\
-      },\n\
+      init() { this.$watch('ctxTopic', () => this.syncCtxAddress()); },\n\
  \n\
       addressed({ ctxtopic, ctxsource }) {\n\
         this.ctxSort = ctxSortFromAddress();\n\
         this.ctxTopic = ctxtopic || '';\n\
- \n\
- \n\
-        clearTimeout(this._ctxTipTimer); this._ctxTipRun++; this.ctxTip = null;\n\
+\n\
+\n\
+        this.ctxSpectraSelected = '';\n\
+        this.closeCtxTip();\n\
         this.ctxSpectraSelected = ctxsource || '';\n\
         this.ctxSpectraEnv = 'all';\n\
         this.openCtxTipFromAddress();\n\
       },\n\
       destroy() {\n\
         this.closeCtxTip();\n\
-        this._ctxTipWire?.detach();\n\
       },\n\
       tabLeft() { this.closeCtxTip(); },\n\
 \n\
@@ -45845,10 +45678,8 @@ function registerMapContext() {\n\
                                     <span class=\"self-center text-base-content/50\" aria-hidden=\"true\"><span class=\"sm:hidden\">↓</span><span class=\"hidden sm:inline\">→</span></span>\n\
                                   </div>\n\
                                 </template>\n\
-                                <button type=\"button\" data-context-tip-trigger :data-context-path-source=\"p.from.id\"\n\
-                                        @click=\"toggleCtxTip(p.from.id, $el)\" @mouseenter=\"hoverCtxTip(p.from.id, $el)\" @mouseleave=\"leaveCtxTip()\"\n\
-                                        @focus=\"if ($el.matches(':focus-visible')) hoverCtxTip(p.from.id, $el, true)\" @blur=\"leaveCtxTip()\"\n\
-                                        aria-haspopup=\"dialog\" aria-controls=\"map-ctx-tip\" :aria-expanded=\"ctxTip?.id === p.from.id\"\n\
+                                <button type=\"button\" :data-context-path-source=\"p.from.id\"\n\
+                                        ${ctxTrigger('p.from.id')}\n\
                                         class=\"flex-1 min-w-0 flex flex-col items-start text-left rounded-md border px-3 py-2\" :class=\"ctxTip?.id === p.from.id ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-200/30 hover:border-primary/50'\">\n\
                                   <span class=\"block text-xs text-base-content/60 mb-1\" x-text=\"ctxRoleLabel(p.from.role)\"></span>\n\
                                   <span class=\"text-base break-words\" x-text=\"p.from.item\"></span>\n\
@@ -45856,10 +45687,8 @@ function registerMapContext() {\n\
                                 <span class=\"flex sm:flex-col items-center justify-center gap-1 text-sm text-base-content/60 px-2 sm:w-20 sm:shrink-0\"><span x-text=\"p.kind\"></span><span aria-hidden=\"true\" class=\"sm:hidden\">↓</span><span aria-hidden=\"true\" class=\"hidden sm:inline\">→</span></span>\n\
                                 <div class=\"flex-1 min-w-0 flex flex-col gap-2\">\n\
                                   <template x-for=\"r in p.targets\" :key=\"r.id\">\n\
-                                    <button type=\"button\" data-context-tip-trigger :data-context-path-source=\"r.id\"\n\
-                                            @click=\"toggleCtxTip(r.id, $el)\" @mouseenter=\"hoverCtxTip(r.id, $el)\" @mouseleave=\"leaveCtxTip()\"\n\
-                                            @focus=\"if ($el.matches(':focus-visible')) hoverCtxTip(r.id, $el, true)\" @blur=\"leaveCtxTip()\"\n\
-                                            aria-haspopup=\"dialog\" aria-controls=\"map-ctx-tip\" :aria-expanded=\"ctxTip?.id === r.id\"\n\
+                                    <button type=\"button\" :data-context-path-source=\"r.id\"\n\
+                                            ${ctxTrigger('r.id')}\n\
                                             class=\"flex-1 min-w-0 flex flex-col items-start text-left rounded-md border px-3 py-2\" :class=\"ctxTip?.id === r.id ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-200/30 hover:border-primary/50'\">\n\
                                       <span class=\"block text-xs text-base-content/60 mb-1\" x-text=\"ctxRoleLabel(r.role)\"></span>\n\
                                       <span class=\"text-base break-words\" x-text=\"r.item\"></span>\n\
@@ -45904,9 +45733,7 @@ function registerMapContext() {\n\
                         <tr class=\"border-b border-base-200 align-top\" :data-context-source-row=\"m.id\" :class=\"ctxTip?.id === m.id ? 'bg-primary/10' : ''\">\n\
                           <td class=\"py-3 pr-3\">\n\
                             <button type=\"button\" data-context-tip-trigger :data-context-source=\"m.id\"\n\
-                                    @click=\"toggleCtxTip(m.id, $el)\" @mouseenter=\"hoverCtxTip(m.id, $el)\" @mouseleave=\"leaveCtxTip()\"\n\
-                                    @focus=\"if ($el.matches(':focus-visible')) hoverCtxTip(m.id, $el, true)\" @blur=\"leaveCtxTip()\"\n\
-                                    aria-haspopup=\"dialog\" aria-controls=\"map-ctx-tip\" :aria-expanded=\"ctxTip?.id === m.id\"\n\
+                                    ${ctxTrigger('m.id')}\n\
                                     class=\"text-left text-primary hover:underline break-words\" x-text=\"m.title\"></button>\n\
                             <div class=\"text-xs text-base-content/60 mt-1\" x-text=\"ctxRoleLabel(m.source.role) + (m.source.status === 'current' ? '' : ' · ' + m.source.status)\"></div>\n\
                             <div class=\"@3xl:hidden line-clamp-2 text-base text-base-content/70 mt-1\" x-text=\"m.gloss\"></div>\n\
@@ -45978,6 +45805,7 @@ function registerMapContext() {\n\
 \n\
       ctxReg: null,\n\
       ctxPrivate: null,\n\
+      ctxPrivateLoading: false,\n\
       ctxPrivateErr: '',\n\
       ctxLoading: false,\n\
       ctxErr: '',\n\
@@ -45993,56 +45821,31 @@ function registerMapContext() {\n\
  \n\
 \n\
       async loadContextReg(){\n\
-        if (this.ctxReg || this.ctxLoading) return;\n\
-        this.ctxLoading = true;\n\
-        this.ctxErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [src, top, connections] = await Promise.all([\n\
-            gh.get(CTX_MANIFEST), gh.get(CTX_TOPICS),\n\
-            Promise.allSettled([gh.get(CTX_LINKS), gh.get(CTX_HOOKS)])\n\
-          ]);\n\
-          const rows = window.Csv.rows(src.text).map(r => this.ctxRow(r, this.hub()));\n\
-          const topics = window.Csv.rows(top.text);\n\
+        await Promise.all([this.loadContextPrivate(), this.loadDocReads(), this.loadSkillsReg(), this.loadPropsReg(), this.readOnce('ctxReg', 'ctx', 'Context registry', async gh => {\n\
+          const text = async p => (await gh.get(p)).text;\n\
+          const connections = async () => {\n\
+            this.ctxConnectionsErr = '';\n\
+            try { return { links: window.Csv.rows(await text(CTX_LINKS)), hooks: JSON.parse(await text(CTX_HOOKS)).hooks || {} }; }\n\
+            catch (e) {\n\
+              this.ctxConnectionsErr = e?.status === 404 ? 'Connections unavailable for this revision.' : 'Connections unavailable: ' + (e?.message || e);\n\
+              this.noteOf(e, 'The sources\\' connections are left out');\n\
+              return { links: [], hooks: {} };\n\
+            }\n\
+          };\n\
+          const [src, top, linked] = await Promise.all([text(CTX_MANIFEST), text(CTX_TOPICS), connections()]);\n\
+          const rows = window.Csv.rows(src).map(r => this.ctxRow(r));\n\
           if (!rows.length) throw new Error('no context rows');\n\
-          window.SourcePeek?.seed(this.peek(CTX_MANIFEST), src.text);\n\
-          let links = [], hooks = {};\n\
-          this.ctxConnectionsErr = '';\n\
-          try {\n\
-            if (connections.some(r => r.status === 'rejected')) throw new Error('unavailable');\n\
-            links = window.Csv.rows(connections[0].value.text);\n\
-            hooks = JSON.parse(connections[1].value.text).hooks || {};\n\
-          } catch (e) {\n\
-            links = []; hooks = {};\n\
-            this.ctxConnectionsErr = 'Connections unavailable for this revision.';\n\
-          }\n\
-          this.ctxReg = { rows, topics, links, hooks };\n\
-        } catch (e) {\n\
-          this.ctxErr = 'Context registry load failed: ' + (e?.message || e);\n\
-        } finally { this.ctxLoading = false; }\n\
-        this.loadContextPrivate();\n\
-        this.loadDocReads();\n\
-        this.loadSkillsReg();\n\
-        this.loadPropsReg();\n\
+          window.SourcePeek?.seed(this.peek(CTX_MANIFEST), src);\n\
+          return { rows, topics: window.Csv.rows(top), ...linked };\n\
+        })]);\n\
         this.openCtxTipFromAddress();\n\
       },\n\
       async loadContextPrivate(){\n\
-        if (this.ctxPrivate || !this.hasToken()) return;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          const raw = (await reg.get(CTX_PRIVATE)).text;\n\
-          this.ctxPrivate = window.Csv.rows(raw).map(r => this.ctxRow(r, this.registry(), true));\n\
-        } catch (e) {\n\
-          this.ctxPrivate = [];\n\
-          this.ctxPrivateErr = 'The private half did not load (' + CTX_PRIVATE + ' in ' + this.registry() + '): ' + (e?.message || e);\n\
-        }\n\
+        if (this.hasToken()) await this.readOnce('ctxPrivate', 'ctxPrivate', 'The private half (' + CTX_PRIVATE + ' in ' + this.registry() + ')', async () =>\n\
+          window.Csv.rows((await new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() }).get(CTX_PRIVATE)).text).map(r => this.ctxRow(r)));\n\
       },\n\
  \n\
-\n\
- \n\
-      ctxRow(r, fromRepo, priv = false){\n\
-        return { ...r, priv, topicList: String(r.topics || '').split(';').map(s => s.trim()).filter(Boolean) };\n\
-      },\n\
+      ctxRow(r){ return { ...r, topicList: window.Csv.list(r.topics) }; },\n\
  \n\
 \n\
       ctxFile(r){\n\
@@ -46095,7 +45898,6 @@ function registerMapContext() {\n\
         window.__app?.setMapCtx?.({ ctxlens: '',\n\
           ctxsort: this.ctxSort === 'when' ? '' : this.ctxSort, ctxtopic: this.ctxTopic, ctxsource: this.ctxSpectraSelected });\n\
       },\n\
-      openCtxTopic(key){ this.openCtxDeliveryTopic(key); },\n\
  \n\
 \n\
       openCtxDeliveryTopic(key, select = false){\n\
@@ -46120,7 +45922,7 @@ function registerMapContext() {\n\
       },\n\
 \n\
 \n\
- \n\
+\n\
       ctxUsage(r){\n\
         const k = String(r.tally || '');\n\
         const kind = k.startsWith('startup:') ? 'startup' : k.startsWith('skill:') ? 'skill' : '';\n\
@@ -46128,12 +45930,6 @@ function registerMapContext() {\n\
         const record = cache?.[k.slice(kind.length + 1)];\n\
         return { kind, sessions: cache ? record?.sessions ?? 0 : null,\n\
           basis: kind === 'startup' ? 'At session start' : kind === 'skill' ? 'Skill invoked' : '' };\n\
-      },\n\
-      ctxTally(r){\n\
-        const u = this.ctxUsage(r);\n\
-        if (u.sessions === null) return '';\n\
-        return u.kind === 'skill' ? (u.sessions ? 'invoked in ' + u.sessions + ' sessions' : 'never invoked')\n\
-          : u.sessions ? u.sessions + ' sessions' : 'in no recorded session';\n\
       },\n\
       ctxUsageLabel(u){\n\
         return u.sessions === null ? (u.kind ? 'Not loaded' : '')\n\
@@ -46166,7 +45962,6 @@ function registerMapContext() {\n\
       },\n\
       ctxDate(iso){ return String(iso || '').slice(0, 10).replace(/-/g, '\\u2011'); },\n\
 \n\
-\n\
       get ctxSpectraMechanisms(){\n\
         return this.ctxAll.map(r => ({\n\
           id: r.id, source: r, title: r.item, env: r.assistant || 'claude',\n\
@@ -46193,13 +45988,11 @@ function registerMapContext() {\n\
  \n\
 \n\
       ctxVocabLabel(property, value, none){\n\
-        if (!value) return none;\n\
-        return (this.propsReg?.vocab || []).find(x => x.registry === 'context-sources'\n\
-          && x.property === property && x.value === value)?.label || value;\n\
+        return value ? this.vocabOf('context-sources', property, value, 'label') : none;\n\
       },\n\
       ctxSpectraAssistantLabel(env){ return { claude: 'Claude Code', gemini: 'Gemini', chatgpt: 'ChatGPT', codex: 'Codex', all: 'All assistants' }[env] || env; },\n\
       ctxMeasurement(r){\n\
-        return this.ctxTally(r) || (r.tally ? 'Measurements not loaded' : 'No joined tally');\n\
+        return !r.tally ? 'No joined tally' : this.docReadsErr || 'Measurements not loaded';\n\
       },\n\
       ctxRoleLabel(role){ return this.ctxVocabLabel('role', role, 'Role not classified'); },\n\
       ctxWhenLabel(when){ return CTX_MOMENTS.find(m => m.key === when)?.label || when || 'Not declared'; },\n\
@@ -46232,7 +46025,7 @@ function registerMapContext() {\n\
         const el = e.target.closest?.('[data-node]');\n\
         if (!el) return;\n\
         el.closest('[data-diagram]').setAttribute('data-lit-held', '');\n\
-        this.toggleCtxTip(el.getAttribute('data-node'), el);\n\
+        this.tipToggle('ctxTip', { id: el.getAttribute('data-node') }, el);\n\
       },\n\
       get ctxGroupedSources(){\n\
         return this.ctxQuestion ? this.ctxSourceTable.filter(m => m.topics.includes(this.ctxQuestion.topic))\n\
@@ -46298,16 +46091,13 @@ function registerMapContext() {\n\
       },\n\
 \n\
 \n\
- \n\
- \n\
       get ctxTipRow(){\n\
         const m = this.ctxTip && this.ctxSpectraMechanisms.find(x => x.id === this.ctxTip.id);\n\
         return m ? { ...m, usage: this.ctxUsage(m.source) } : null;\n\
       },\n\
       ctxRoleIcon(role){ return CTX_ROLE_ICONS[role] || 'ph-circle-dashed'; },\n\
       ctxVocab(property, value){\n\
-        return (this.propsReg?.vocab || []).find(x => x.registry === 'context-sources'\n\
-          && x.property === property && x.value === value) || null;\n\
+        return this.vocabOf('context-sources', property, value);\n\
       },\n\
  \n\
 \n\
@@ -46326,62 +46116,16 @@ function registerMapContext() {\n\
           return { ...sc, values: keys.map(v => ({ value: v, label: word(sc.key, v), on: v === own })), note: noteOf || '' };\n\
         });\n\
       },\n\
-      async showCtxTip(id, anchor, pinned){\n\
-        const run = ++this._ctxTipRun;\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (run !== this._ctxTipRun || !anchor?.isConnected || this.mapTab !== 'context') return;\n\
-        const panel = this.$refs.ctxTipPanel;\n\
-        if (!panel) return;\n\
-        if (!this._ctxTipWire && window.PanelTip) this._ctxTipWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeCtxTip(), except: ['[data-context-tip-trigger]'], label: 'Context source'\n\
-        });\n\
-        this._ctxTipAnchor = anchor;\n\
-\n\
-\n\
-        const vh = document.documentElement.clientHeight;\n\
-        const place = (t) => window.PanelTip ? window.PanelTip.place(anchor, t, { width: 720, maxHeight: Math.min(vh - 24, Math.round(vh * 0.8), 720), gutter: 12, edge: 12, gap: 6 }).style : '';\n\
-        this.ctxTipPosition = place(null);\n\
-        this.ctxTipClose = window.PanelTip?.closeHTML(pinned) || '';\n\
-        this.ctxTip = { id, pinned };\n\
-        if (pinned) { this.selectCtxSource(id); }\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._ctxTipRun || !this.ctxTip) return;\n\
-          panel.scrollTop = 0;\n\
-          this.ctxTipPosition = place(panel);\n\
-          if (pinned) panel.focus({ preventScroll: true });\n\
-        });\n\
-      },\n\
-      toggleCtxTip(id, anchor){\n\
-        clearTimeout(this._ctxTipTimer);\n\
-        if (this.ctxTip?.id === id && this.ctxTip.pinned) return this.closeCtxTip(true);\n\
-        return this.showCtxTip(id, anchor, true);\n\
-      },\n\
-      hoverCtxTip(id, anchor, focus = false){\n\
-        if (this._ctxTipReturning || this.ctxTip?.pinned) return;\n\
-        if (!focus && !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        clearTimeout(this._ctxTipTimer);\n\
-        this._ctxTipTimer = setTimeout(() => this.showCtxTip(id, anchor, false), 140);\n\
-      },\n\
-      leaveCtxTip(){\n\
-        clearTimeout(this._ctxTipTimer);\n\
-        if (!this.ctxTip) { this._ctxTipRun++; return; }\n\
-        if (!this.ctxTip.pinned) this._ctxTipTimer = setTimeout(() => this.closeCtxTip(), 220);\n\
-      },\n\
-      closeCtxTip(focus = false){\n\
-        const opener = this.$root?.querySelector?.('[data-diagram=\"map-context-moments\"]');\n\
-        if (opener) { opener.removeAttribute('data-lit-held'); this.litMark(opener); }\n\
-        clearTimeout(this._ctxTipTimer);\n\
-        this._ctxTipRun++;\n\
-        if (!this.ctxTip) return;\n\
-        const pinned = this.ctxTip.pinned;\n\
-        this.ctxTip = null;\n\
-        if (pinned && this.ctxSpectraSelected) { this.ctxSpectraSelected = ''; this.syncCtxAddress(); }\n\
-        if (focus && this._ctxTipAnchor?.isConnected) {\n\
-          this._ctxTipReturning = true;\n\
-          this._ctxTipAnchor.focus({ preventScroll: true });\n\
-          this._ctxTipReturning = false;\n\
-        }\n\
-      },\n\
+      TIPS: { ctxTip: { ref: 'ctxTipPanel', tabs: ['context'], except: '[data-context-tip-trigger]', label: 'Context source', width: 720,\n\
+        cap: vh => Math.min(Math.round(vh * 0.8), 720), same: (a, b) => a.id === b.id,\n\
+        opened: (part, tip) => { if (tip.pinned) part.selectCtxSource(tip.id); },\n\
+        closed: (part, tip) => {\n\
+          const opener = part.$root?.querySelector?.('[data-diagram=\"map-context-moments\"]');\n\
+          if (opener) { opener.removeAttribute('data-lit-held'); part.litMark(opener); }\n\
+          if (tip.pinned && part.ctxSpectraSelected) { part.ctxSpectraSelected = ''; part.syncCtxAddress(); }\n\
+        } } },\n\
+      showCtxTip(id, anchor){ return this.tipShow('ctxTip', { id }, anchor); },\n\
+      closeCtxTip(){ this.tipClose('ctxTip'); },\n\
  \n\
 \n\
       openCtxTipFromAddress(){\n\
@@ -46389,7 +46133,7 @@ function registerMapContext() {\n\
         if (!id || this.ctxTip) return;\n\
         this.$nextTick(() => {\n\
           const el = this.$root?.querySelector('[data-context-source=\"' + (window.CSS?.escape ? CSS.escape(id) : id) + '\"]');\n\
-          if (el) this.showCtxTip(id, el, true);\n\
+          if (el) this.showCtxTip(id, el);\n\
         });\n\
       },\n\
       openCtxConnectionBasis(edge){\n\
@@ -46398,9 +46142,7 @@ function registerMapContext() {\n\
           icon: 'ph-git-branch', key: 'context:connection', context: 'Connection basis'\n\
         });\n\
       },\n\
-      ctxTip: null, ctxTipClose: '', ctxTipPosition: '',\n\
-      _ctxTipTimer: null, _ctxTipRun: 0, _ctxTipWire: null,\n\
-      _ctxTipAnchor: null, _ctxTipReturning: false,\n\
+      ctxTip: null, ctxTipPosition: '',\n\
     };\n\
   });\n\
 }\n\
@@ -46413,10 +46155,6 @@ else document.addEventListener('alpine:init', registerMapContext);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapGlossary() {\n\
   Alpine.data('mapGlossary', function () {\n\
     const {\n\
@@ -46427,8 +46165,6 @@ function registerMapGlossary() {\n\
                        stats: 'docs/glossary/stats.csv', format: 'docs/glossary/README.md' };\n\
 \n\
     return {\n\
-      init() { this.partOpened('glossary', this); },\n\
-\n\
       tabReads() { return this.loadGlossary(); },\n\
 \n\
       tabSources({ add }) {\n\
@@ -46598,15 +46334,11 @@ else document.addEventListener('alpine:init', registerMapGlossary);\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapGrowth() {\n\
   Alpine.data('mapGrowth', function () {\n\
     const {\n\
       useRef, tally, selRef, mapPillStrip, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
-      repoStrip, GROWTH_READS, GROWTH_READS_REF,\n\
+      repoStrip, GROWTH_READS, GROWTH_READS_REF, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -46635,12 +46367,10 @@ function registerMapGrowth() {\n\
       { k: 'folder', n: 'Folder', of: r => r.g, ofFile: (f, d) => d.groups[f.g], name: v => v },\n\
     ];\n\
 \n\
+\n\
+\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-    const growthCache = new Map();\n\
+ \n\
     const growthMark = { key: '', set: null };\n\
 \n\
  \n\
@@ -46650,20 +46380,24 @@ function registerMapGrowth() {\n\
       : n >= 1000 ? (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k' : String(n);\n\
 \n\
     return {\n\
-      init() { this.partOpened('growth', this); },\n\
 \n\
       addressed({ growthrepo }) { this.selectGrowthRepo(growthrepo || ''); },\n\
 \n\
-      tabReads() {\n\
-        const P = [];\n\
-        this.growthSeen = true; P.push(this.loadEstateGrowth()); P.push(this.loadGrowth());\n\
-        return Promise.all(P);\n\
+      tabLeft() { this.closeGrowthPanel(); },\n\
+      destroy() { cancelAnimationFrame(this._growthRaf); this._growthBox?.disconnect(); },\n\
+\n\
+\n\
+\n\
+      async tabReads() {\n\
+        const list = this.loadEstateGrowth();\n\
+        if (this.growthRepo) await list;\n\
+        await Promise.all([list, this.loadGrowth()]);\n\
       },\n\
 \n\
       tabSources({ add, config }) {\n\
         const g = this.growthSubject;\n\
         add(g?.path || GROWTH_PAYLOAD, 'Measurement', '', g?.repo || this.hub(), g && g.repo !== this.hub() ? selRef(g.repo, g.path) : useRef());\n\
-        add(GROWTH_READS, 'Usage', 'Private session observations', this.registry());\n\
+        add(GROWTH_READS, 'Usage', 'Private session observations', this.registry(), GROWTH_READS_REF);\n\
         config();\n\
       },\n\
 \n\
@@ -46732,6 +46466,7 @@ function registerMapGrowth() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <div x-show=\"growthErr\" class=\"text-base text-error font-mono\" x-text=\"growthErr\"></div>\n\
+            <p x-show=\"growthReadsErr || growthReposErr\" class=\"text-sm text-error\" x-text=\"[growthReadsErr, growthReposErr].filter(Boolean).join(' ')\"></p>\n\
 \n\
             <div x-show=\"growthData\" class=\"flex flex-col gap-3 min-h-0\" data-growth-body\n\
                  x-effect=\"mapTab === 'growth' && growthData && [growthRepoItems.length] && $nextTick(() => growthMount($el))\">\n\
@@ -46827,11 +46562,8 @@ function registerMapGrowth() {\n\
 \n\
 \n\
 \n\
-            <div x-ref=\"growthTipPanel\" x-show=\"growthPanel\" x-cloak data-growth-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"growthPanel?.r ? growthPanel.r.p : 'What the chart shows'\" tabindex=\"-1\"\n\
-                 @keydown.escape.stop.prevent=\"closeGrowthPanel(true)\"\n\
-                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"growthPanelPosition\">\n\
+            <div ${tipPanel('growthPanel', 'growthTipPanel')} data-growth-tip-panel :aria-label=\"growthPanel?.r ? growthPanel.r.p : 'What the chart shows'\"\n\
+                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\">\n\
 \n\
 \n\
 \n\
@@ -46867,54 +46599,26 @@ function registerMapGrowth() {\n\
       `,\n\
 \n\
       GROWTH_SORTS, GROWTH_FACETS,\n\
-      growthSeen: false,\n\
       get growthRepoItems(){\n\
         return (this.estateGrowth || []).map(g => ({ key: g.repo, label: g.short, n: null, title: g.repo + ': ' + g.path }));\n\
       },\n\
 \n\
  \n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      estateGrowth: null,\n\
+      estateGrowth: null, growthReposLoading: false, growthReposErr: '',\n\
  \n\
 \n\
       growthRepo: window.__app?.mapCtx?.growthrepo || '',\n\
-      growthData: null, growthLoading: false, growthErr: '', growthReadsDoc: null,\n\
+      growthData: null, growthLoading: false, growthErr: '',\n\
+      growthReadsDoc: null, growthReadsLoading: false, growthReadsErr: '',\n\
       growthT: 0, growthPlaying: false, growthTrails: true,\n\
       growthFacet: { kind: '', folder: '' }, growthPicked: null, growthHovered: null,\n\
-      growthVisible: 0, growthSort: 'reads', growthDesc: true, growthColour: 'kind', growthPts: [],\n\
+      _growthRaf: 0, _growthBox: null,\n\
+      growthSort: 'reads', growthDesc: true, growthColour: 'kind', growthPts: [],\n\
       async loadEstateGrowth(){\n\
-        if (this.estateGrowth || !this.hasToken()) return;\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(path)).text);\n\
-          const rows = [];\n\
-          for (const [repo, e] of Object.entries(cache?.repos || {})) {\n\
-            const declared = e?.config?.growth;\n\
-            if (typeof declared !== 'string' || !declared.trim()) continue;\n\
-            rows.push({ repo, short: repo.split('/').pop(), path: declared.trim() });\n\
-          }\n\
- \n\
- \n\
-          rows.sort((a, b) => (a.repo === this.hub() ? -1 : b.repo === this.hub() ? 1 : 0)\n\
-                              || a.short.localeCompare(b.short));\n\
-          this.estateGrowth = rows;\n\
-          if (this.mapTab === 'growth') this.loadGrowth();\n\
-        } catch { this.estateGrowth = null; }\n\
+        if (this.hasToken()) await this.readOnce('estateGrowth', 'growthRepos', 'The repositories\\' list', () => this.reposDeclaring('growth'));\n\
       },\n\
 \n\
 \n\
@@ -46944,57 +46648,41 @@ function registerMapGrowth() {\n\
           : '../pages/doc-growth.html' + (q && '?' + q);\n\
       },\n\
 \n\
+\n\
  \n\
- \n\
-      loadGrowthReads(){\n\
-        if (!this._growthReads && this.hasToken()) this._growthReads = (async () => {\n\
-          try {\n\
-            const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: GROWTH_READS_REF });\n\
-            return JSON.parse((await reg.get(GROWTH_READS)).text);\n\
-          } catch { return null; }\n\
-        })();\n\
-        return this._growthReads || Promise.resolve(null);\n\
+      async loadGrowthReads(){\n\
+        if (this.hasToken()) await this.readOnce('growthReadsDoc', 'growthReads', 'Session counts', async () =>\n\
+          JSON.parse((await new window.GH({ token: window.TOKEN, repo: this.registry(), ref: GROWTH_READS_REF }).get(GROWTH_READS)).text));\n\
       },\n\
 \n\
-\n\
- \n\
  \n\
       async loadGrowth(){\n\
-        const sub = this.growthSubject, hub = this.hub();\n\
-        const repo = sub?.repo || hub, path = sub?.path || GROWTH_PAYLOAD;\n\
-        const ref = repo === hub ? useRef() : selRef(repo, path);\n\
-        const key = repo + '@' + ref + ':' + path;\n\
-        if (!this._growthResize) {\n\
-          this._growthResize = () => {\n\
-            const root = this.$root.querySelector('[data-growth-body]');\n\
-            if (this.mapTab === 'growth' && root) this.growthMount(root);\n\
-          };\n\
-          window.addEventListener('resize', this._growthResize);\n\
-        }\n\
-\n\
-        if (this.growthData && this.growthData._key === key) { this.$nextTick(() => this.growthDraw()); return; }\n\
-        this.growthLoading = true; this.growthErr = '';\n\
-        try {\n\
-          if (!window.DocGrowth) await gh.load('kits/doc-growth.js');\n\
-          const [raw, reads] = await Promise.all([\n\
-            growthCache.has(key) ? null : new window.GH({ token: window.TOKEN, repo, ref }).get(path),\n\
-            this.loadGrowthReads()]);\n\
-          if (raw) growthCache.set(key, JSON.parse(raw.text));\n\
-          const data = growthCache.get(key);\n\
-          data._key = key; data._repo = repo; data._ref = ref;\n\
-          if (!data.peak) window.DocGrowth.join(data, reads?.repos?.[repo] || null, reads?.from);\n\
-          this.growthReadsDoc = reads;\n\
-          this.growthPicked = null; this.growthHovered = null;\n\
+        const sub = this.growthSubject, hub = this.hub(), was = this.growthData;\n\
+        const repo = sub?.repo || hub, path = sub?.path || GROWTH_PAYLOAD, ref = selRef(repo, repo === hub ? '' : path);\n\
+        await this.readPick('growthData', 'growth', 'Growth payload', repo + '@' + ref + ':' + path, async () => {\n\
+          if (!window.DocGrowth) await window.gh.load('kits/doc-growth.js');\n\
+          const [file] = await Promise.all([new window.GH({ token: window.TOKEN, repo, ref }).get(path), this.loadGrowthReads()]);\n\
+          return this.growthJoin({ ...JSON.parse(file.text), _repo: repo, _ref: ref });\n\
+        });\n\
  \n\
-          this.growthFacet.folder = '';\n\
-          this.growthT = 0;\n\
-          this.growthData = data;\n\
+        if (this.growthData && !this.growthReadsDoc) await this.loadGrowthReads();\n\
+        const held = Alpine.raw(this.growthData);\n\
+        if (!held || held._repo !== (this.growthSubject?.repo || hub)) return;\n\
+        if (this.growthReadsDoc && !held._joined) this.growthData = this.growthJoin({ ...held });\n\
+        const data = this.growthData;\n\
+\n\
+        if (data === was) return void this.$nextTick(() => this.growthDraw());\n\
+        this.growthPicked = null; this.growthHovered = null;\n\
+ \n\
+        this.growthFacet.folder = '';\n\
+        this.growthT = 0;\n\
 \n\
 \n\
-          this.$nextTick(() => { this.growthT = data.frames.length - 1; this.$nextTick(() => this.growthDraw()); });\n\
-        } catch (e) {\n\
-          this.growthErr = 'Growth payload load failed: ' + (e?.message || e);\n\
-        } finally { this.growthLoading = false; }\n\
+        this.$nextTick(() => { this.growthT = data.frames.length - 1; this.$nextTick(() => this.growthDraw()); });\n\
+      },\n\
+      growthJoin(data){\n\
+        const reads = Alpine.raw(this.growthReadsDoc);\n\
+        return Object.assign(window.DocGrowth.join(data, reads?.repos?.[data._repo] || null, reads?.from), { _joined: !!reads });\n\
       },\n\
  \n\
  \n\
@@ -47018,7 +46706,6 @@ function registerMapGrowth() {\n\
         this.growthPts = window.DocGrowth.draw(cv, d, {\n\
           t: this.growthT, top: 36, titles: false, mark: this.growthMarked(), hue,\n\
           picked: this.growthPicked, hovered: this.growthHovered, trails: this.growthTrails });\n\
-        this.growthVisible = this.growthPts.length;\n\
       },\n\
       growthNear(ev){\n\
         const r = this.$refs.growthCv.getBoundingClientRect();\n\
@@ -47072,10 +46759,11 @@ function registerMapGrowth() {\n\
         if (this.growthT >= last) this.growthT = 0;\n\
         let prev = performance.now();\n\
         const tick = (now) => {\n\
-          this.growthT = Math.min(last, this.growthT + (now - prev) / 1000 * 4);\n\
+ \n\
+          if (this.growthPlaying) this.growthT = Math.min(last, this.growthT + (now - prev) / 1000 * 4);\n\
           prev = now;\n\
           this.growthDraw();\n\
-          if (this.growthT >= last || this.mapTab !== 'growth') { this.growthPlaying = false; return; }\n\
+          if (!this.growthPlaying || this.growthT >= last || this.mapTab !== 'growth') { this.growthPlaying = false; return; }\n\
           this._growthRaf = requestAnimationFrame(tick);\n\
         };\n\
         this._growthRaf = requestAnimationFrame(tick);\n\
@@ -47175,44 +46863,17 @@ function registerMapGrowth() {\n\
  \n\
       growthPanel: null,\n\
       growthPanelPosition: '',\n\
-      async showGrowthPanel(state, anchor){\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        const panel = this.$refs.growthTipPanel;\n\
-        if (!panel || !anchor?.isConnected || this.mapTab !== 'growth') return;\n\
-        if (!this._growthPanelWire && window.PanelTip) this._growthPanelWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeGrowthPanel(), except: ['[data-growth-tip-trigger]'], label: 'Growth'\n\
-        });\n\
-        this._growthPanelAnchor = anchor;\n\
-\n\
-\n\
-        const vh = document.documentElement.clientHeight;\n\
-        const place = (t) => window.PanelTip ? window.PanelTip.place(anchor, t, { width: 384, maxHeight: Math.min(vh - 24, 480), gutter: 12, edge: 12, gap: 6 }).style : '';\n\
-        this.growthPanelPosition = place(null);\n\
-        const run = this._growthPanelRun = (this._growthPanelRun || 0) + 1;\n\
-        this.growthPanel = state;\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._growthPanelRun || !this.growthPanel) return;\n\
-          this.growthPanelPosition = place(panel);\n\
-          panel.focus({ preventScroll: true });\n\
-        });\n\
-      },\n\
+      TIPS: { growthPanel: { ref: 'growthTipPanel', tabs: ['growth'], except: '[data-growth-tip-trigger]', label: 'Growth', width: 384, cap: () => 480,\n\
+        same: (a, b) => a.about ? !!b.about : a.r?.p === b.r?.p } },\n\
 \n\
 \n\
       openGrowthFile(r, i, anchor){\n\
-        if (this.growthPanel?.r?.p === r.p) return this.closeGrowthPanel(true);\n\
         const f = this.growthFile(r.p);\n\
         if (f && f !== this.growthPicked) { this.growthPicked = f; this.growthDraw(); }\n\
-        return this.showGrowthPanel({ r, i }, anchor);\n\
+        return this.tipToggle('growthPanel', { r, i }, anchor);\n\
       },\n\
-      openGrowthAbout(anchor){\n\
-        if (this.growthPanel?.about) return this.closeGrowthPanel(true);\n\
-        return this.showGrowthPanel({ about: true }, anchor);\n\
-      },\n\
-      closeGrowthPanel(focus = false){\n\
-        if (!this.growthPanel) return;\n\
-        this.growthPanel = null;\n\
-        if (focus && this._growthPanelAnchor?.isConnected) this._growthPanelAnchor.focus({ preventScroll: true });\n\
-      },\n\
+      openGrowthAbout(anchor){ return this.tipToggle('growthPanel', { about: true }, anchor); },\n\
+      closeGrowthPanel(){ this.tipClose('growthPanel'); },\n\
  \n\
  \n\
  \n\
@@ -47256,9 +46917,10 @@ function registerMapGrowth() {\n\
       growthMount(root){\n\
         if (!root || !root.getClientRects().length) return;\n\
         this.paneFit(root, 420);\n\
-        if (!this._growthBoxSeen && this.$refs.growthBox && window.ResizeObserver) {\n\
-          this._growthBoxSeen = true;\n\
-          new ResizeObserver(() => { if (this.mapTab === 'growth') this.growthDraw(); }).observe(this.$refs.growthBox);\n\
+        if (!this._growthBox && this.$refs.growthBox && window.ResizeObserver) {\n\
+          this._growthBox = new ResizeObserver(() => { if (this.mapTab === 'growth') this.growthDraw(); });\n\
+          this._growthBox.observe(this.$refs.growthBox);\n\
+          this.fitOnResize(root, 420);\n\
         }\n\
         this.growthDraw();\n\
       },\n\
@@ -47272,7 +46934,7 @@ function registerMapGrowth() {\n\
       },\n\
       get growthRanked(){\n\
         if (!this.growthData || !window.DocGrowth) return [];\n\
-        const key = this.growthData._key + '|' + this.growthSort + '|' + this.growthDesc;\n\
+        const key = this.growthData._key + '|' + this.growthData._joined + '|' + this.growthSort + '|' + this.growthDesc;\n\
         if (growthRankMemo.key !== key) {\n\
           const rows = window.DocGrowth.rank(this.growthData, { by: this.growthSort });\n\
           growthRankMemo.key = key;\n\
@@ -47300,8 +46962,7 @@ function registerMapGrowth() {\n\
       selectGrowthRepo(repo){\n\
         if (this.growthRepo === repo) return;\n\
         this.growthRepo = repo;\n\
-        this.growthSeen = true;\n\
-        this.loadGrowth().then(() => this.syncGrowthAddress());\n\
+        this.tapJob('growth of ' + (repo || this.hub()), () => this.loadGrowth()).then(() => this.syncGrowthAddress());\n\
       },\n\
     };\n\
   });\n\
@@ -47324,9 +46985,11 @@ function registerMapHarness() {\n\
   Alpine.data('mapHarness', function () {\n\
     const {\n\
       useRef, TOOLS_MANIFEST, esc, tally, mapStickGroup, treeOpener, mapToolbar, mapChip, mapChipOn,\n\
-      mapChipOff, ctxPrivRef, CTX_HOOKS, SCHED_TASKS, readSchedTasks, schedCron, schedNext, schedWords,\n\
-      schedLocal, schedWhen,\n\
+      mapChipOff, ctxPrivRef, CTX_HOOKS, SCHED_TASKS, readSchedTasks, schedCron, schedNext, schedPrev, schedWords,\n\
+      schedLocal, schedWhen, schedStamp, SCHED_DAYS, tipPanel, memo,\n\
     } = window.MapUi;\n\
+\n\
+    const kindsOf = memo(), tipRowOf = memo();\n\
 \n\
  \n\
  \n\
@@ -47421,7 +47084,7 @@ function registerMapHarness() {\n\
                             <div class=\"min-w-0 pl-3 border-l-2 border-primary/60\" :data-hook-script=\"h.name\">\n\
                               <div class=\"flex items-baseline gap-x-2 flex-wrap @max-2xl:flex-nowrap @max-2xl:whitespace-nowrap\">\n\
                                 <button type=\"button\" data-hook-tip-trigger :data-hook-file=\"h.path || h.name\"\n\
-                                        @click=\"toggleHookTip(h.path || h.name, $el)\"\n\
+                                        @click=\"tipToggle('hookTip', { path: h.path || h.name }, $el)\"\n\
                                         @mouseenter=\"hookLit = h.path || h.name\" @mouseleave=\"hookLit = ''\" :class=\"(hookLit || hookTip?.path) === (h.path || h.name) && 'bg-primary/15 rounded-sm'\"\n\
                                         aria-haspopup=\"dialog\" aria-controls=\"map-hook-tip\" :aria-expanded=\"hookTip?.path === (h.path || h.name)\"\n\
                                         class=\"text-primary hover:underline text-left break-all\" x-text=\"h.name\"></button>\n\
@@ -47434,7 +47097,7 @@ function registerMapHarness() {\n\
                                   <span class=\"flex items-baseline gap-x-2 flex-wrap @max-2xl:flex-nowrap min-w-0\">\n\
                                   <template x-for=\"r in h.runs\" :key=\"r.path\">\n\
                                     <button type=\"button\" data-hook-tip-trigger :data-hook-file=\"r.path\"\n\
-                                            @click=\"toggleHookTip(r.path, $el)\"\n\
+                                            @click=\"tipToggle('hookTip', { path: r.path }, $el)\"\n\
                                             @mouseenter=\"hookLit = r.path\" @mouseleave=\"hookLit = ''\" :class=\"(hookLit || hookTip?.path) === (r.path) && 'bg-primary/15 rounded-sm'\"\n\
                                         aria-haspopup=\"dialog\" aria-controls=\"map-hook-tip\" :aria-expanded=\"hookTip?.path === r.path\"\n\
                                             class=\"text-primary hover:underline text-left break-all\" x-text=\"r.path.split('/').pop()\"></button>\n\
@@ -47442,6 +47105,7 @@ function registerMapHarness() {\n\
                                   </span>\n\
                                 </div>\n\
                               </template>\n\
+                              <p x-show=\"h.path === HOOK_PATH && hookRulesErr\" class=\"text-sm text-error\" x-text=\"hookRulesErr\"></p>\n\
                               <template x-if=\"h.rules.length\">\n\
                                 <ol class=\"mt-1.5 @4xl:columns-2 gap-x-8 text-sm\" data-hook-rules>\n\
                                   <template x-for=\"r in h.rules\" :key=\"r.rule\">\n\
@@ -47466,17 +47130,9 @@ function registerMapHarness() {\n\
 \n\
 \n\
 \n\
- \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-    const hookInspector = `<div id=\"map-hook-tip\" x-ref=\"hookTipPanel\" x-show=\"hookTip\" x-cloak data-hook-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"hookTipRow ? hookTipRow.name : 'Hook file'\" tabindex=\"-1\"\n\
-                 @keydown.escape.stop.prevent=\"closeHookTip(true)\"\n\
-                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"hookTipPosition\">\n\
+    const hookInspector = `<div id=\"map-hook-tip\" ${tipPanel('hookTip', 'hookTipPanel')} data-hook-tip-panel :aria-label=\"hookTipRow ? hookTipRow.name : 'Hook file'\"\n\
+                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\">\n\
               <template x-if=\"hookTipRow\">\n\
                 <div class=\"flex flex-col gap-2.5 min-w-0\" data-hook-inspector>\n\
 \n\
@@ -47500,7 +47156,7 @@ function registerMapHarness() {\n\
                           <template x-for=\"x in stage\" :key=\"x.key\">\n\
                             <div class=\"min-w-0\">\n\
                               <template x-if=\"x.path && x.path !== hookTipRow.path\">\n\
-                                <button type=\"button\" data-hook-tip-trigger @click=\"showHookTip(x.path, _hookTipAnchor)\" class=\"text-primary hover:underline text-left break-all\" x-text=\"x.text\"></button>\n\
+                                <button type=\"button\" data-hook-tip-trigger @click=\"tipShow('hookTip', { path: x.path }, tipAnchor('hookTip'))\" class=\"text-primary hover:underline text-left break-all\" x-text=\"x.text\"></button>\n\
                               </template>\n\
                               <template x-if=\"x.path === hookTipRow.path\"><span class=\"font-semibold break-all\" x-text=\"x.text\"></span></template>\n\
                               <template x-if=\"!x.path\"><span class=\"text-base-content/60\" x-text=\"x.text\"></span></template>\n\
@@ -47543,10 +47199,10 @@ function registerMapHarness() {\n\
     const HARNESS_REACH = new WeakMap();\n\
 \n\
     return {\n\
-      init() { this.partOpened('harness', this); },\n\
 \n\
  \n\
       tokenReads() { if (['scheduled', 'events'].includes(this.mapTab)) return this.tabReads(this.mapTab); },\n\
+      tabLeft() { this.tipClose('hookTip'); },\n\
       tabAbout() {\n\
         if (this.mapTab === 'scheduled') return { notes: [\"Each task's timing is set in the registry's schedule column, except a Claude scheduled task's, which the account sets and the column copies. scheduled-tasks.yml runs hourly and starts each GitHub Actions task within the hour its schedule names; the Lenovo starts its own. The registry's times are UTC; this tab's are local.\"] };\n\
       },\n\
@@ -47555,11 +47211,11 @@ function registerMapHarness() {\n\
         const P = [];\n\
         switch (tab) {\n\
           case 'scheduled':\n\
-            P.push(this.loadScheduled()); P.push(this.loadToolsReg()); P.push(this.loadHookEvents()); break;\n\
+            P.push(this.loadScheduled(), this.loadToolsReg()); break;\n\
           case 'events':\n\
             P.push(this.loadMapKit()); P.push(this.loadHookEvents()); P.push(this.loadToolsReg()); break;\n\
           case 'harness':\n\
-            P.push(this.loadToolsReg()); P.push(this.loadHookEvents()); break;\n\
+            P.push(this.loadToolsReg()); break;\n\
         }\n\
         return Promise.all(P);\n\
       },\n\
@@ -47593,7 +47249,7 @@ function registerMapHarness() {\n\
             <div x-show=\"hookLoading || toolsLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
-            <div x-show=\"hookErr\" class=\"text-base text-error font-mono\" x-text=\"hookErr\"></div>\n\
+            <div x-show=\"hookErr || toolsErr\" class=\"text-base text-error font-mono\" x-text=\"[hookErr, toolsErr].filter(Boolean).join(' ')\"></div>\n\
             <div data-at=\"diagram-map-events-chain\" x-init=\"figMeasure('events', $el)\">${treeOpener('map-events-chain', 'eventsChainSvg', 'eventsChainTap')}</div>\n\
             ${hookInspector}\n\
             <template x-if=\"eventKinds\">\n\
@@ -47633,6 +47289,7 @@ function registerMapHarness() {\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
             <p x-show=\"schedErr\" class=\"text-sm text-base-content/60 border border-dashed border-base-300 rounded-lg p-3 mb-4\" x-text=\"schedErr\"></p>\n\
+            <p x-show=\"schedLeftOut\" class=\"text-sm text-warning mb-4\" :data-title-tip=\"schedLeftOut?.tip\" x-text=\"schedLeftOut?.text\"></p>\n\
             <div data-at=\"diagram-map-scheduled-day\" x-init=\"figMeasure('scheduled', $el)\">${treeOpener('map-scheduled-day', 'schedDayHtml', 'schedDayTap')}</div>\n\
             <template x-if=\"schedTasks\">\n\
               <div class=\"flex flex-col gap-8\" data-part=\"list\">\n\
@@ -47759,11 +47416,6 @@ function registerMapHarness() {\n\
             <div x-show=\"toolsErr\" class=\"text-base text-error font-mono\" x-text=\"toolsErr\"></div>\n\
             <template x-if=\"toolsReg\">\n\
               <div class=\"flex flex-col gap-4\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                 <div class=\"flex flex-col @3xl:flex-row gap-4\">\n\
 \n\
@@ -47999,6 +47651,7 @@ function registerMapHarness() {\n\
  \n\
       folderGh(dir){ return window.RepoAddress.github.tree(this.hub(), useRef(), dir); },\n\
 \n\
+      _toolShown: '',\n\
       get toolPick(){ return String(window.__app?.mapCtx?.tool || ''); },\n\
 \n\
  \n\
@@ -48027,9 +47680,13 @@ function registerMapHarness() {\n\
       schedStages: {},\n\
       schedState: null,\n\
       schedDaemon: null,\n\
-      schedRuns: {},\n\
+      schedRuns: null,\n\
+      schedRunsLoading: false,\n\
+      schedRunsErr: '',\n\
+      schedUnread: [],\n\
+      get schedLeftOut(){ return window.GH.leftOut(this.schedUnread, 'run record'); },\n\
       schedEdit: null,\n\
-      SCHED_DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],\n\
+      SCHED_DAYS,\n\
       schedLoading: false,\n\
       schedErr: '',\n\
       SCHED_FILES: [SCHED_TASKS, SCHED_STAGES],\n\
@@ -48046,29 +47703,26 @@ function registerMapHarness() {\n\
       },\n\
       SCHED_AUTHORITY: { observe: 'Reports only', refresh: 'May replace derived copies', ingest: 'May add data' },\n\
       async loadScheduled(){\n\
-        if (this.schedTasks || this.schedLoading) return;\n\
         if (!this.hasToken()) {\n\
           this.schedErr = 'The scheduled tasks registry lives in ' + this.registry() + ', which only a token reads.';\n\
           return;\n\
         }\n\
-        this.schedLoading = true;\n\
-        this.schedErr = '';\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          const bg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: SCHED_DAEMON_REF });\n\
-          const [tasks, stages, state, daemon] = await Promise.all([\n\
-            readSchedTasks(this.registry()), reg.get(SCHED_STAGES), reg.get(SCHED_STATE).catch(() => null), bg.get(SCHED_DAEMON).catch(() => null)]);\n\
-          const by = {};\n\
-          for (const st of window.Csv.rows(stages.text)) (by[st.task] ||= []).push(st);\n\
-          for (const k in by) by[k].sort((a, b) => +a.order - +b.order);\n\
-          this.schedStages = by;\n\
-          try { this.schedState = state ? JSON.parse(state.text) : null; } catch { this.schedState = null; }\n\
-          try { this.schedDaemon = daemon ? JSON.parse(daemon.text) : null; } catch { this.schedDaemon = null; }\n\
-          this.schedTasks = tasks;\n\
-          this.loadSchedRuns();\n\
-        } catch (e) {\n\
-          this.schedErr = 'The scheduled tasks registry did not load (' + SCHED_TASKS + ' in ' + this.registry() + '): ' + (e?.message || e);\n\
-        } finally { this.schedLoading = false; }\n\
+        await this.readOnce('schedTasks', 'sched', 'The scheduled tasks registry', () => this.readScheduled());\n\
+        if (this.schedTasks) await this.readOnce('schedRuns', 'schedRuns', 'The workflow runs', () => this.readSchedRuns());\n\
+      },\n\
+ \n\
+ \n\
+      async readScheduled(){\n\
+        const at = ref => new window.GH({ token: window.TOKEN, repo: this.registry(), ref });\n\
+        const reg = at(ctxPrivRef()), by = {}, run = { schedState: null, schedDaemon: null };\n\
+        const [tasks, stages, { unread }] = await Promise.all([readSchedTasks(this.registry()), reg.get(SCHED_STAGES),\n\
+          window.GH.readEach([['schedState', reg, SCHED_STATE], ['schedDaemon', at(SCHED_DAEMON_REF), SCHED_DAEMON]], async ([into, gh, path]) => {\n\
+            run[into] = JSON.parse((await window.GH.found(gh.get(path)))?.text || 'null');\n\
+          }, { where: 'Map: Scheduled', what: 'run record', id: x => x[2] })]);\n\
+        for (const st of window.Csv.rows(stages.text)) (by[st.task] ||= []).push(st);\n\
+        for (const k in by) by[k].sort((a, b) => +a.order - +b.order);\n\
+        Object.assign(this, run, { schedStages: by, schedUnread: unread });\n\
+        return tasks;\n\
       },\n\
       get schedGroups(){\n\
         const rows = this.schedTasks || [];\n\
@@ -48089,36 +47743,34 @@ function registerMapHarness() {\n\
         return ms.size * hs.size === 1 ? (first + 1440) % 1440 : 1440 + ms.size * hs.size;\n\
       },\n\
  \n\
- \n\
- \n\
 \n\
 \n\
-      async loadSchedRuns(){\n\
+ \n\
+      async readSchedRuns(){\n\
         const out = {};\n\
-        await Promise.all((this.schedTasks || []).filter(t => t.runner === 'hosted' && !this.schedRunsInside(t)).map(async t => {\n\
+        const { unread } = await window.GH.readEach(this.schedTasks.filter(t => t.runner === 'hosted' && !this.schedRunsInside(t)), async t => {\n\
           const a = window.RepoAddress.parse(t.entry);\n\
           if (!a?.ref) return;\n\
           const gh = new window.GH({ token: window.TOKEN, repo: a.repo, ref: a.ref });\n\
-          const name = a.path.split('/').pop();\n\
           const [runs, file] = await Promise.all([\n\
-            gh.req('actions/workflows/' + name + '/runs?per_page=1').catch(() => null),\n\
-            gh.get(a.path).catch(() => null)]);\n\
+            window.GH.found(gh.req('actions/workflows/' + a.path.split('/').pop() + '/runs?per_page=1')), window.GH.found(gh.get(a.path))]);\n\
           const block = (file?.text || '').match(/^on:\\s*\\n((?:[ \\t#].*\\n|\\s*\\n)*)/m)?.[1] || '';\n\
           out[t.id] = {\n\
             run: runs?.workflow_runs?.[0] || null,\n\
             events: [...block.matchAll(/^  ([a-z_]+):/gm)].map(x => x[1]),\n\
             branches: block.match(/push:[\\s\\S]*?branches:\\s*\\[([^\\]]*)\\]/)?.[1]?.trim() || '',\n\
           };\n\
-        }));\n\
-        this.schedRuns = out;\n\
+        }, { where: 'Map: Scheduled', what: 'run record', id: t => t.id });\n\
+        this.schedUnread = [...this.schedUnread, ...unread];\n\
+        return out;\n\
       },\n\
       schedRunsInside(t){ return /:\\.github\\/workflows\\/scheduled-tasks\\.yml$/.test(t.entry || ''); },\n\
  \n\
-      schedCron, schedNext, schedWords, schedLocal, schedWhen,\n\
+      schedCron, schedNext, schedPrev, schedWords, schedLocal, schedWhen,\n\
  \n\
  \n\
       schedAlso(t){\n\
-        const r = this.schedRuns[t.id], lines = [];\n\
+        const r = this.schedRuns?.[t.id], lines = [];\n\
         const EVENTS = { push: 'each push', repository_dispatch: 'a dispatch from another repo',\n\
                          pull_request: 'each pull request', workflow_run: 'another workflow finishing' };\n\
         const ev = (r?.events || []).filter(e => e !== 'workflow_dispatch' && e !== 'schedule')\n\
@@ -48150,7 +47802,7 @@ function registerMapHarness() {\n\
             : !/^\\d+$/.test(h) ? '' : dom === '*' && dow === '*' ? 'daily'\n\
             : dom === '*' && /^\\d$/.test(dow) ? 'weekly' : dow === '*' && /^\\d+$/.test(dom) && +dom <= 28 ? 'monthly' : '';\n\
           if (shape === 'hourly' && c.p[0] === '0') e.freq = 'hourly';\n\
-          else if (shape && shape !== 'hourly' && n.getMinutes() === 0) Object.assign(e, { freq: shape, read: { freq: shape, at: n }, hour: n.getHours(), dow: n.getDay(), dom: n.getDate() });\n\
+          else if (shape && shape !== 'hourly' && n.getMinutes() === 0 && (shape !== 'monthly' || n.getDate() <= 28)) Object.assign(e, { freq: shape, read: { freq: shape, at: n }, hour: n.getHours(), dow: n.getDay(), dom: n.getDate() });\n\
         }\n\
         this.schedEdit = e;\n\
       },\n\
@@ -48177,33 +47829,47 @@ function registerMapHarness() {\n\
       schedEditPreview(){\n\
         const cron = this.schedEditCron(), c = this.schedCron(cron), n = c && this.schedNext(c);\n\
         if (!c || !n) return { text: 'Not a five-field cron expression that fires.', warn: true };\n\
-        return { text: this.schedWords(c) + ' (' + cron + '); next ' + n.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ', ' + this.schedEdit.status + '.', warn: false };\n\
+ \n\
+        const day = this.schedEdit.freq === 'monthly' ? +c.p[2] : 1;\n\
+        if (day > 28 || Math.abs(day - this.schedEdit.dom) > 1 && this.schedEdit.freq === 'monthly')\n\
+          return { text: 'That time is in UTC on day ' + day + ', which moves from month to month. Pick another day or hour.', warn: true };\n\
+        return { text: this.schedWords(c) + ' (' + cron + '); next ' + schedStamp(n) + ', ' + this.schedEdit.status + '.', warn: false };\n\
       },\n\
       async schedSave(t){\n\
         const e = this.schedEdit, cron = this.schedEditCron(), c = this.schedCron(cron);\n\
         if (!e || !c) return;\n\
         e.busy = true; e.err = '';\n\
         try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
-          const cur = await gh.get(SCHED_TASKS, window.GH.FRESH);\n\
-          const lines = cur.text.split('\\n'), head = window.Csv.parseLine(lines[0]);\n\
-          const ci = head.indexOf('schedule'), si = head.indexOf('status');\n\
-          const at = lines.findIndex((l, i) => i > 0 && window.Csv.parseLine(l)[0] === t.id);\n\
-          if (ci < 0 || si < 0 || at < 0) throw new Error('the registry has no ' + t.id + ' row with schedule and status cells');\n\
-          const cells = window.Csv.parseLine(lines[at]);\n\
-          if (cells[ci] !== (t.schedule || '') || cells[si] !== (t.status || ''))\n\
-            throw new Error('the row changed since this tab read it; reopen the tab and try again');\n\
-          cells[ci] = cron; cells[si] = e.status;\n\
-          lines[at] = cells.map(v => /[\",\\n]/.test(v) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
-          await gh.req('contents/' + SCHED_TASKS, { method: 'PUT', body: JSON.stringify({\n\
-            message: 'Schedule ' + t.id + ': ' + this.schedWords(c) + ', ' + e.status + ' via Web Tools',\n\
-            content: this.b64(lines.join('\\n')), sha: cur.sha, branch: ctxPrivRef() }) });\n\
+          await this.tapJob('save a schedule', () => this.schedWrite(t, cron, e.status));\n\
           t.schedule = cron; t.status = e.status;\n\
           this.schedEdit = null;\n\
           window.Alpine?.store?.('toast')?.('check', t.id + ': ' + this.schedWords(c) + ', ' + t.status, 'alert-success', 2500);\n\
         } catch (err) {\n\
-          e.err = 'Not saved: ' + (err?.status === 409 ? 'the file changed since this tab read it; reopen the tab and try again' : (err?.message || err));\n\
+          let why = err?.message || String(err);\n\
+          if (err?.moved || err?.status === 409) {\n\
+            why = 'the row changed since this tab read it';\n\
+            try { this.schedTasks = await readSchedTasks(this.registry(), window.GH.FRESH); why += ' and has been read again; check it, then save'; }\n\
+            catch (x) { why += ', and it could not be read again: ' + (x?.message || x); }\n\
+          }\n\
+          e.err = 'Not saved: ' + why;\n\
         } finally { e.busy = false; }\n\
+      },\n\
+\n\
+ \n\
+      async schedWrite(t, cron, status){\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
+        const cur = await gh.get(SCHED_TASKS, window.GH.FRESH);\n\
+        const lines = cur.text.split('\\n'), head = window.Csv.parseLine(lines[0]);\n\
+        const ci = head.indexOf('schedule'), si = head.indexOf('status');\n\
+        const at = lines.findIndex((l, i) => i > 0 && window.Csv.parseLine(l)[0] === t.id);\n\
+        if (ci < 0 || si < 0 || at < 0) throw new Error('the registry has no ' + t.id + ' row with schedule and status cells');\n\
+        const cells = window.Csv.parseLine(lines[at]);\n\
+        if (cells[ci] !== (t.schedule || '') || cells[si] !== (t.status || '')) throw Object.assign(new Error('moved'), { moved: true });\n\
+        cells[ci] = cron; cells[si] = status;\n\
+        lines[at] = window.Csv.line(cells);\n\
+        await gh.req('contents/' + SCHED_TASKS, { method: 'PUT', body: JSON.stringify({\n\
+          message: 'Schedule ' + t.id + ': ' + this.schedWords(this.schedCron(cron)) + ', ' + status + ' via Web Tools',\n\
+          content: this.b64(lines.join('\\n')), sha: cur.sha, branch: ctxPrivRef() }) });\n\
       },\n\
       schedEntryPath(t){ return window.RepoAddress.parse(t.entry)?.path || t.entry || ''; },\n\
       schedEntryUrl(t){\n\
@@ -48218,42 +47884,26 @@ function registerMapHarness() {\n\
  \n\
       schedStarted(t){\n\
         const d = t.runner === 'daemon' && this.schedDaemon?.[t.id];\n\
-        return Date.parse((d ? d.fired : this.schedState?.tasks?.[t.id]?.last_run || this.schedRuns[t.id]?.run?.created_at) || '') || 0;\n\
+        return Date.parse((d ? d.fired : this.schedState?.tasks?.[t.id]?.last_run || this.schedRuns?.[t.id]?.run?.created_at) || '') || 0;\n\
       },\n\
       schedLate(t, now = Date.now()){\n\
         const c = t.status === 'on' && this.schedCron(t.schedule), last = c && this.schedStarted(t);\n\
         const due = last && this.schedPrev(c, new Date(now - 72e5));\n\
         return !!due && last < due.getTime();\n\
       },\n\
- \n\
-      schedPrev(c, from){\n\
-        const t = new Date(from);\n\
-        t.setUTCSeconds(0, 0);\n\
-        const day = d => c.sets[3].has(d.getUTCMonth() + 1) && ((c.anyDay || c.anyDow)\n\
-          ? c.sets[2].has(d.getUTCDate()) && c.sets[4].has(d.getUTCDay())\n\
-          : c.sets[2].has(d.getUTCDate()) || c.sets[4].has(d.getUTCDay()));\n\
-        for (let i = 0; i < 4000; i++) {\n\
-          if (!day(t)) { t.setUTCHours(0, -1, 0, 0); continue; }\n\
-          const ms = c.sets[1].has(t.getUTCHours()) ? [...c.sets[0]].filter(x => x <= t.getUTCMinutes()) : [];\n\
-          if (ms.length) { t.setUTCMinutes(Math.max(...ms)); return t; }\n\
-          t.setUTCMinutes(-1);\n\
-        }\n\
-        return null;\n\
-      },\n\
       schedLastRun(t){\n\
-        const when = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
         const d = t.runner === 'daemon' && this.schedDaemon?.[t.id];\n\
         if (d) {\n\
-          if (this.schedFailing(t)) return 'Failing' + (d.failures > 1 ? ', ' + d.failures + ' tries' : '') + (d.tried ? ', last tried ' + when(d.tried) : '')\n\
-            + (d.fired ? '; last completed start ' + when(d.fired) : '') + (d.error ? '. ' + d.error : '.');\n\
-          return d.fired ? 'Last completed start: ' + when(d.fired) + '.' : '';\n\
+          if (this.schedFailing(t)) return 'Failing' + (d.failures > 1 ? ', ' + d.failures + ' tries' : '') + (d.tried ? ', last tried ' + schedStamp(d.tried) : '')\n\
+            + (d.fired ? '; last completed start ' + schedStamp(d.fired) : '') + (d.error ? '. ' + d.error : '.');\n\
+          return d.fired ? 'Last completed start: ' + schedStamp(d.fired) + '.' : '';\n\
         }\n\
         const s = this.schedState?.tasks?.[t.id];\n\
-        if (s) return 'Last run ' + when(s.last_run) + ': ' + s.outcome + (s.failures ? ', failed ' + s.failures + ' in a row' : '') + '.';\n\
-        const run = this.schedRuns[t.id]?.run;\n\
+        if (s) return 'Last run ' + schedStamp(s.last_run) + ': ' + s.outcome + (s.failures ? ', failed ' + s.failures + ' in a row' : '') + '.';\n\
+        const run = this.schedRuns?.[t.id]?.run;\n\
         if (!run) return '';\n\
         const BY = { workflow_dispatch: 'a dispatch', schedule: 'its own cron', push: 'a push', repository_dispatch: 'another repo' };\n\
-        return 'Last run ' + when(run.created_at) + ', started by ' + (BY[run.event] || run.event)\n\
+        return 'Last run ' + schedStamp(run.created_at) + ', started by ' + (BY[run.event] || run.event)\n\
           + (run.conclusion && run.conclusion !== 'success' ? ': ' + run.conclusion : '') + '.';\n\
       },\n\
       schedReached(t, st){\n\
@@ -48264,37 +47914,33 @@ function registerMapHarness() {\n\
       toolsLoading: false,\n\
       toolsErr: '',\n\
       hookRules: null,\n\
+      hookRulesLoading: false,\n\
+      hookRulesErr: '',\n\
       hookEvents: null,\n\
-      hookTip: null, hookTipPosition: '', hookLit: '',\n\
-      _hookTipRun: 0, _hookTipWire: null, _hookTipAnchor: null,\n\
+      hookLit: '',\n\
+      hookTip: null, hookTipPosition: '',\n\
+      TIPS: { hookTip: { ref: 'hookTipPanel', tabs: ['events'], except: '[data-hook-tip-trigger]', label: 'Hook file', width: 384, cap: () => 480,\n\
+        same: (open, tip) => open.path === tip.path } },\n\
       hookLoading: false,\n\
       hookErr: '',\n\
-      async loadToolsReg(){\n\
-        if (this.toolsReg || this.toolsLoading) return;\n\
-        this.toolsLoading = true;\n\
-        this.toolsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(TOOLS_MANIFEST)).text;\n\
-          const parsed = { tools: window.Csv.rows(raw).map(t => ({\n\
-            ...t, lines: +t.lines || 0, callers: window.Csv.list(t.callers || ''),\n\
-            emits: t.emits === 'yes', named: t.named === 'yes', tested: t.tested === 'yes',\n\
-          })) };\n\
-          if (!parsed.tools.length) throw new Error('no tools block');\n\
-          window.SourcePeek?.seed(this.peek(TOOLS_MANIFEST), raw);\n\
-          this.toolsReg = parsed;\n\
- \n\
-\n\
-          try {\n\
-            const rulesRaw = (await gh.get(HOOK_RULES)).text;\n\
-            window.SourcePeek?.seed(this.peek(HOOK_RULES), rulesRaw);\n\
-            this.hookRules = window.Csv.rows(rulesRaw).map(r => ({\n\
-              ...r, sources: window.Csv.list(r.sources), outputs: window.Csv.list(r.outputs),\n\
+      loadToolsReg(){\n\
+        return Promise.all([\n\
+          this.readOnce('toolsReg', 'tools', 'Harness registry', async gh => {\n\
+            const raw = (await gh.get(TOOLS_MANIFEST)).text;\n\
+            const tools = window.Csv.rows(raw).map(t => ({\n\
+              ...t, lines: +t.lines || 0, callers: window.Csv.list(t.callers || ''),\n\
+              emits: t.emits === 'yes', named: t.named === 'yes', tested: t.tested === 'yes',\n\
             }));\n\
-          } catch { this.hookRules = null; }\n\
-        } catch (e) {\n\
-          this.toolsErr = 'Harness registry load failed: ' + (e?.message || e);\n\
-        } finally { this.toolsLoading = false; }\n\
+            if (!tools.length) throw new Error('no tools block');\n\
+            window.SourcePeek?.seed(this.peek(TOOLS_MANIFEST), raw);\n\
+            return { tools };\n\
+          }),\n\
+          this.readOnce('hookRules', 'hookRules', 'Commit rules', async gh => {\n\
+            const raw = (await gh.get(HOOK_RULES)).text;\n\
+            window.SourcePeek?.seed(this.peek(HOOK_RULES), raw);\n\
+            return window.Csv.rows(raw).map(r => ({ ...r, sources: window.Csv.list(r.sources), outputs: window.Csv.list(r.outputs) }));\n\
+          }),\n\
+        ]);\n\
       },\n\
  \n\
 \n\
@@ -48330,25 +47976,14 @@ function registerMapHarness() {\n\
       get harnessTriggers(){\n\
         const tools = this.toolsReg?.tools || [];\n\
         if (HARNESS_REACH.has(tools)) return HARNESS_REACH.get(tools);\n\
-        const by = new Map(tools.map(t => [t.path, t]));\n\
         const own = inv => AUTOMATION_TRIGGERS.find(x => x.routes && x.routes.some(r => routeMatch(inv, r)))?.k || '';\n\
-        const memo = new Map();\n\
-        const visit = (p, trail) => {\n\
-          if (memo.has(p)) return memo.get(p);\n\
-          if (trail.has(p)) return {};\n\
-          trail.add(p);\n\
-          const t = by.get(p), out = {};\n\
-          const k = t ? own(t.invocation) : '';\n\
-          if (k) out[k] = '';\n\
-          for (const c of t?.callers || []) {\n\
-            const up = c === 'node/test/' ? { events: '', hand: '' } : c.endsWith('.md') ? { hand: '' } : visit(c, trail);\n\
-            for (const key of Object.keys(up)) if (!(key in out)) out[key] = c;\n\
-          }\n\
-          trail.delete(p);\n\
-          memo.set(p, out);\n\
-          return out;\n\
-        };\n\
-        const reach = new Map(tools.map(t => [t.path, visit(t.path, new Set())]));\n\
+        const reach = new Map(tools.map(t => [t.path, Object.fromEntries([own(t.invocation)].filter(Boolean).map(k => [k, '']))]));\n\
+        const of = c => c === 'node/test/' ? { events: '', hand: '' } : c.endsWith('.md') ? { hand: '' } : reach.get(c) || {};\n\
+ \n\
+        for (let found = [0]; found.length;) {\n\
+          found = tools.flatMap(t => t.callers.flatMap(c => Object.keys(of(c)).filter(k => !(k in reach.get(t.path))).map(k => [t.path, k, c])));\n\
+          for (const [path, k, c] of found) reach.get(path)[k] ??= c;\n\
+        }\n\
         HARNESS_REACH.set(tools, reach);\n\
         return reach;\n\
       },\n\
@@ -48404,19 +48039,12 @@ function registerMapHarness() {\n\
         this.harnessInvoke = t.k === 'all' || this.harnessInvoke === t.k ? '' : t.k;\n\
         if (this.harnessInvoke === 'none' || !this.harnessDirFiles.length) this.harnessDir = this.harnessHome();\n\
       },\n\
-      async loadHookEvents(){\n\
-        if (this.hookEvents || this.hookLoading) return;\n\
-        this.hookLoading = true;\n\
-        this.hookErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
+      loadHookEvents(){\n\
+        return Promise.all([this.loadPropsReg(), this.readOnce('hookEvents', 'hook', 'Hook events', async gh => {\n\
           const [events, hooks] = await Promise.all([gh.get(HOOK_EVENTS), gh.get(CTX_HOOKS)]);\n\
           window.SourcePeek?.seed(this.peek(HOOK_EVENTS), events.text);\n\
-          this.hookEvents = { events: window.Csv.rows(events.text), hooks: JSON.parse(hooks.text).hooks || {} };\n\
-        } catch (e) {\n\
-          this.hookErr = 'Hook events load failed: ' + (e?.message || e);\n\
-        } finally { this.hookLoading = false; }\n\
-        this.loadPropsReg();\n\
+          return { events: window.Csv.rows(events.text), hooks: JSON.parse(hooks.text).hooks || {} };\n\
+        })]);\n\
       },\n\
  \n\
 \n\
@@ -48441,11 +48069,10 @@ function registerMapHarness() {\n\
                 : tools.filter(t => (t.callers || []).includes(path)).map(t => ({ path: t.path, role: t.role })) });\n\
           }\n\
         }\n\
-        const label = key => (this.propsReg?.vocab || []).find(v => v.registry === 'hook-events' && v.property === 'phase' && v.value === key)?.label || key;\n\
         const phases = [];\n\
         for (const e of this.hookEvents.events) {\n\
           let ph = phases.find(p => p.key === e.phase);\n\
-          if (!ph) phases.push(ph = { key: e.phase, label: label(e.phase), events: [], used: 0 });\n\
+          if (!ph) phases.push(ph = { key: e.phase, label: this.vocabOf('hook-events', 'phase', e.phase, 'label'), events: [], used: 0 });\n\
           const hooks = regs.filter(r => r.event === e.event);\n\
  \n\
  \n\
@@ -48458,9 +48085,9 @@ function registerMapHarness() {\n\
 \n\
 \n\
  \n\
-      get eventKinds(){\n\
-        const tools = this.toolsReg?.tools;\n\
-        if (!tools) return null;\n\
+      get eventKinds(){ return this.toolsReg && kindsOf([this.toolsReg, this.hookEvents, this.hookRules, this.propsReg], () => this.kindsNow()); },\n\
+      kindsNow(){\n\
+        const tools = this.toolsReg.tools;\n\
 \n\
  \n\
 \n\
@@ -48505,17 +48132,14 @@ function registerMapHarness() {\n\
         return (this.toolsReg?.tools || []).filter(t => 'events' in (reach.get(t.path) || {})).length;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
-      get hookTipRow(){\n\
-        const path = this.hookTip?.path;\n\
-        if (!path) return null;\n\
+      get hookTipRow(){ const path = this.hookTip?.path; return path ? tipRowOf([path, this.eventKinds], () => this.hookTipOf(path)) : null; },\n\
+      hookTipOf(path){\n\
         const t = (this.toolsReg?.tools || []).find(x => x.path === path);\n\
         const base = p => p.split('/').pop();\n\
         const regs = [];\n\
@@ -48542,40 +48166,9 @@ function registerMapHarness() {\n\
           role: (t?.role || '').replace(/^./, c => c.toUpperCase()).replace(/([^.])$/, '$1.'),\n\
         };\n\
       },\n\
-      async showHookTip(path, anchor){\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        const panel = this.$refs.hookTipPanel;\n\
-        if (!panel || !anchor?.isConnected || this.mapTab !== 'events') return;\n\
-        if (!this._hookTipWire && window.PanelTip) this._hookTipWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeHookTip(), except: ['[data-hook-tip-trigger]'], label: 'Hook file'\n\
-        });\n\
-        this._hookTipAnchor = anchor;\n\
-\n\
-\n\
-        const vh = document.documentElement.clientHeight;\n\
-        const place = (t) => window.PanelTip ? window.PanelTip.place(anchor, t, { width: 384, maxHeight: Math.min(vh - 24, 480), gutter: 12, edge: 12, gap: 6 }).style : '';\n\
-        this.hookTipPosition = place(null);\n\
-        const run = ++this._hookTipRun;\n\
-        this.hookTip = { path };\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._hookTipRun || !this.hookTip) return;\n\
-          this.hookTipPosition = place(panel);\n\
-          panel.focus({ preventScroll: true });\n\
-        });\n\
-      },\n\
-\n\
-      toggleHookTip(path, anchor){\n\
-        if (this.hookTip?.path === path) return this.closeHookTip(true);\n\
-        return this.showHookTip(path, anchor);\n\
-      },\n\
-      closeHookTip(focus = false){\n\
-        if (!this.hookTip) return;\n\
-        this.hookTip = null;\n\
-        if (focus && this._hookTipAnchor?.isConnected) this._hookTipAnchor.focus({ preventScroll: true });\n\
-      },\n\
       readHookTip(){\n\
         const path = this.hookTip?.path;\n\
-        this.closeHookTip();\n\
+        this.tipClose('hookTip');\n\
         if (path) this.openHookDeck({ path });\n\
       },\n\
       openHookDeck(h){\n\
@@ -48633,14 +48226,10 @@ else document.addEventListener('alpine:init', registerMapHarness);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapIcons() {\n\
   Alpine.data('mapIcons', function () {\n\
     const {\n\
-      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar,\n\
+      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar, tipOn, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -48657,8 +48246,12 @@ function registerMapIcons() {\n\
         return { key: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), lead, title, glyph: g ? g[1] : '' };\n\
       });\n\
 \n\
+ \n\
+    const iconDirs = new Set();\n\
+\n\
     return {\n\
-      init() { this.partOpened('icons', this); },\n\
+\n\
+      init() { this.$watch('workSources', () => this.iconsReg && this.loadIconAlts([])); },\n\
       tabLeft() { this.closeIconTip(); },\n\
 \n\
       tabReads() { return this.loadIcons(); },\n\
@@ -48692,8 +48285,8 @@ function registerMapIcons() {\n\
                       <span class=\"w-8 shrink-0 text-center\"><i x-show=\"s.users[0].m.ph\" class=\"ph text-2xl\" :class=\"s.users[0].m.ph\" aria-hidden=\"true\"></i><span x-show=\"s.users[0].m.emoji\" class=\"text-xl\" x-text=\"s.users[0].m.emoji\"></span></span>\n\
                       <span class=\"flex flex-wrap gap-x-4 gap-y-1 min-w-0 pt-0.5\">\n\
                         <template x-for=\"u in s.users\" :key=\"u.m.key\">\n\
-                          <button type=\"button\" data-icon-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-icon-tip\" :aria-expanded=\"iconTip?.m.key === u.m.key ? 'true' : 'false'\"\n\
-                                  @mouseenter=\"hoverIconTip(u.m, u.f, $el)\" @mouseleave=\"leaveIconTip()\" @focus=\"hoverIconTip(u.m, u.f, $el, true)\" @click=\"toggleIconTip(u.m, u.f, $el)\"\n\
+                          <button type=\"button\" data-icon-tip-trigger aria-controls=\"map-icon-tip\" :aria-expanded=\"iconTip?.m.key === u.m.key ? 'true' : 'false'\"\n\
+                                  ${tipOn('iconTip', '{ m: u.m, f: u.f }', '')}\n\
                                   class=\"text-left cursor-pointer hover:text-primary break-words rounded\" :class=\"iconTip?.m.key === u.m.key && 'bg-primary/10 ring-1 ring-primary/40'\"><span x-text=\"u.m.name\"></span> <span class=\"text-sm text-base-content/60\" x-text=\"u.f.label\"></span></button>\n\
                         </template></span>\n\
                     </div>\n\
@@ -48721,10 +48314,9 @@ function registerMapIcons() {\n\
                       <div class=\"flex flex-wrap content-start gap-1.5 min-w-0\">\n\
                         <template x-for=\"m in f.members\" :key=\"m.key\">\n\
                           <span class=\"inline-flex items-stretch min-w-0 rounded-md bg-base-200/60\" :class=\"m.gap && 'border border-dashed border-base-300 bg-transparent'\">\n\
-                          <button type=\"button\" data-part=\"item\" x-show=\"!m.gap\" data-icon-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-icon-tip\"\n\
+                          <button type=\"button\" data-part=\"item\" x-show=\"!m.gap\" data-icon-tip-trigger aria-controls=\"map-icon-tip\"\n\
                                   :aria-expanded=\"iconTip?.m.key === m.key ? 'true' : 'false'\"\n\
-                                  @mouseenter=\"hoverIconTip(m, f, $el)\" @mouseleave=\"leaveIconTip()\" @focus=\"hoverIconTip(m, f, $el, true)\"\n\
-                                  @click=\"toggleIconTip(m, f, $el)\"\n\
+                                  ${tipOn('iconTip', '{ m: m, f: f }', '')}\n\
                                   class=\"inline-flex items-center gap-1.5 rounded-md px-2 py-1 min-w-0 text-left cursor-pointer\"\n\
                                   :class=\"iconTip?.m.key === m.key ? 'bg-primary/10 ring-1 ring-primary/40' : 'hover:bg-base-300'\">\n\
                               <template x-if=\"m.html\"><span class=\"contents\" x-html=\"m.html\"></span></template>\n\
@@ -48745,8 +48337,8 @@ function registerMapIcons() {\n\
                           </button>\n\
                           <span x-show=\"m.gap\" class=\"px-2 py-1 text-base-content/60\" x-text=\"m.name + ', no drawn mark'\"></span>\n\
                           <template x-if=\"m.pair\">\n\
-                            <button type=\"button\" data-icon-tip-trigger aria-haspopup=\"dialog\" aria-controls=\"map-icon-tip\" :aria-label=\"m.name + ' glyph'\" :aria-expanded=\"iconTip?.m.key === m.pair.key ? 'true' : 'false'\"\n\
-                                    @mouseenter=\"hoverIconTip(m.pair, m.pair.f, $el)\" @mouseleave=\"leaveIconTip()\" @focus=\"hoverIconTip(m.pair, m.pair.f, $el, true)\" @click=\"toggleIconTip(m.pair, m.pair.f, $el)\"\n\
+                            <button type=\"button\" data-icon-tip-trigger aria-controls=\"map-icon-tip\" :aria-label=\"m.name + ' glyph'\" :aria-expanded=\"iconTip?.m.key === m.pair.key ? 'true' : 'false'\"\n\
+                                    ${tipOn('iconTip', '{ m: m.pair, f: m.pair.f }', '')}\n\
                                     class=\"inline-flex items-center px-2 border-l border-base-300 rounded-r-md cursor-pointer\" :class=\"iconTip?.m.key === m.pair.key ? 'bg-primary/10 ring-1 ring-primary/40' : 'hover:bg-base-300'\"><i class=\"ph text-xl\" :class=\"m.pair.ph\" aria-hidden=\"true\"></i></button>\n\
                           </template>\n\
                           </span>\n\
@@ -48765,13 +48357,8 @@ function registerMapIcons() {\n\
 \n\
 \n\
 \n\
-            <div id=\"map-icon-tip\" x-ref=\"iconTipPanel\" x-show=\"iconTip\" x-cloak data-icon-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"iconTip ? iconTip.m.name : 'Icon'\" tabindex=\"-1\"\n\
-                 @mouseenter=\"clearTimeout(_iconTipTimer)\" @mouseleave=\"leaveIconTip()\"\n\
-                 @keydown.escape.stop.prevent=\"closeIconTip(true)\"\n\
-                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"iconTipPosition\">\n\
-              <div x-html=\"iconTipClose\"></div>\n\
+            <div id=\"map-icon-tip\" ${tipPanel('iconTip', 'iconTipPanel')} data-icon-tip-panel :aria-label=\"iconTip ? iconTip.m.name : 'Icon'\"\n\
+                 class=\"fixed z-[82] rounded-xl border border-base-300 bg-base-100 shadow-lg p-4 overflow-y-auto overscroll-contain\">\n\
               <template x-if=\"iconTip\">\n\
                 <div class=\"flex flex-col gap-3 min-w-0\">\n\
                   <div class=\"flex items-center gap-3 min-w-0\">\n\
@@ -48907,93 +48494,78 @@ function registerMapIcons() {\n\
                     passage: this.iconCode('GLYPH.' + k + \" = '\" + g + \"'\\nGLOSS.\" + k + ' = ' + JSON.stringify(C.GLOSS[k] || '')) } })) : [];\n\
         },\n\
       },\n\
-      async loadIcons(){\n\
-        this.loadPropsReg();\n\
-        this.loadWorkDeclarations();\n\
-        this.loadConvRules();\n\
-        if (this.iconsReg || this.iconsLoading) return;\n\
-        this.iconsLoading = true;\n\
-        this.iconsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(ICON_FAMILIES)).text;\n\
-          const rows = window.Csv.rows(raw);\n\
+      loadIcons(){ return Promise.all([this.loadPropsReg(), this.loadWorkDeclarations(), this.loadConvRules(), this.loadIconFamilies()]); },\n\
+ \n\
+\n\
+ \n\
+      async loadIconFamilies(){\n\
+        await this.readOnce('iconsReg', 'icons', 'Icons', async gh => {\n\
+          const { text } = await gh.get(ICON_FAMILIES), rows = window.Csv.rows(text);\n\
           if (!rows.length) throw new Error('no icon families');\n\
-          window.SourcePeek?.seed(this.peek(ICON_FAMILIES), raw);\n\
-          this.iconsReg = rows;\n\
-          [...new Set(rows.map(f => f.doc).filter(d => d?.includes('#')))].forEach(d => this.loadIconDoc(gh, d));\n\
-          gh.get('docs/outposts.csv').then(j => { this.iconOutposts = window.Csv.rows(j.text); })\n\
-            .catch(e => window.__note?.(e, { where: 'map-icons.js', why: 'The outposts\\' titles are left out' }));\n\
-          const svg = path => gh.get(path).then(j => { this.iconSvgs = { ...this.iconSvgs,\n\
-            [path]: { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text), mask: /currentColor/.test(j.text),\n\
-                      desc: (j.text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' } }; })\n\
-            .catch(() => {});\n\
+          window.SourcePeek?.seed(this.peek(ICON_FAMILIES), text);\n\
+          return rows;\n\
+        });\n\
+        if (!this.iconsReg) return;\n\
+        const gh = this.hubGh(), where = 'Map: icons', GH = window.GH, rows = this.iconsReg;\n\
+        const csv = async p => window.Csv.rows((await gh.get(p)).text);\n\
+        const docs = GH.readEach([...new Set(rows.map(f => f.doc).filter(d => d?.includes('#') && !this.iconDocs[d]))], d => this.loadIconDoc(gh, d), { where, what: 'passage' });\n\
+        const wanted = rows.filter(f => !this.ICON_READERS[f.family] && !this.iconRead[f.family]);\n\
 \n\
  \n\
-          const pages = gh.get('pages/pages.csv')\n\
-            .then(j => new Map(window.Csv.rows(j.text).filter(p => p.href).map(p => ['pages/' + p.href, p]))).catch(() => new Map());\n\
-          await Promise.all(rows.filter(f => !this.ICON_READERS[f.family]).map(async f => {\n\
-            let list;\n\
-            try {\n\
-              if (f.source.endsWith('/')) {\n\
-                const dir = await gh.req('contents/' + f.source.slice(0, -1) + '?ref=' + encodeURIComponent(useRef()));\n\
-                list = dir.filter(d => d.type === 'file' && d.name.endsWith('.svg')).map(d => ({ name: d.name.slice(0, -4), icon: d.path }));\n\
+        const named = GH.readEach(['pages/pages.csv', 'docs/outposts.csv'].filter(() => !this.iconOutposts.length), async p => [p, await csv(p)], { where });\n\
+        const { got } = await GH.readEach(wanted, async f => [f.family, await this.iconMembers(gh, f, Object.fromEntries((await named).got)['pages/pages.csv'] || [])],\n\
+          { where, what: 'icon family', id: f => f.source });\n\
+        this.iconOutposts = Object.fromEntries((await named).got)['docs/outposts.csv'] || this.iconOutposts;\n\
+        this.iconRead = { ...this.iconRead, ...Object.fromEntries(wanted.map(f => [f.family, null])), ...Object.fromEntries(got) };\n\
+        const marks = Object.values(this.iconRead).flat().filter(m => m?.icon?.endsWith('.svg') && !m.repo);\n\
+        await Promise.all([docs, this.loadIconSvgs(marks.map(m => m.icon)), this.loadIconAlts(marks)]);\n\
+      },\n\
+      async iconMembers(gh, f, pages){\n\
+        if (f.source.endsWith('/')) {\n\
+          const dir = await gh.req('contents/' + f.source.slice(0, -1) + '?ref=' + encodeURIComponent(useRef()));\n\
+          const list = dir.filter(d => d.type === 'file' && d.name.endsWith('.svg')).map(d => ({ name: d.name.slice(0, -4), icon: d.path }));\n\
 \n\
 \n\
  \n\
-                if (f.family === 'repositories') list.unshift({ name: this.hub().split('/').pop(), icon: 'lib/favicon.svg', paint: 'mask' });\n\
-              } else if (f.source.endsWith('.svg')) list = [{ name: f.label, icon: f.source }];\n\
-              else {\n\
-                const text = (await gh.get(f.source)).text, pg = await pages;\n\
-                const rows = window.Csv.rows(text), lead = Math.max(0, Object.keys(rows[0] || {}).indexOf(f.name_column));\n\
-                list = rows.map(r => {\n\
-                  const v = r[f.icon_column] || '', at = this.iconRowAt(text, Object.values(r));\n\
-                  const name = r[f.name_column] || '', page = pg.get(name);\n\
-                  return { name: page?.title || name, note: page?.note || '', page: page ? name : '', word: v,\n\
-                           icon: v in this.ICON_WORDS ? this.ICON_WORDS[v] : v,\n\
-                           lead: Object.values(r).slice(0, lead).join('.'),\n\
-                           from: { path: f.source, key: at.key, line: at.line, passage: at.passage } };\n\
-                }).filter(m => m.icon);\n\
+          if (f.family === 'repositories') list.unshift({ name: this.hub().split('/').pop(), icon: 'lib/favicon.svg', paint: 'mask' });\n\
+          return list;\n\
+        }\n\
+        if (f.source.endsWith('.svg')) return [{ name: f.label, icon: f.source }];\n\
+        const { text } = await gh.get(f.source), pg = new Map(pages.filter(p => p.href).map(p => ['pages/' + p.href, p]));\n\
+        const rows = window.Csv.rows(text), lead = Math.max(0, Object.keys(rows[0] || {}).indexOf(f.name_column));\n\
+        const list = rows.map(r => {\n\
+          const v = r[f.icon_column] || '', at = this.iconRowAt(text, Object.values(r));\n\
+          const name = r[f.name_column] || '', page = pg.get(name);\n\
+          return { name: page?.title || name, note: page?.note || '', page: page ? name : '', word: v,\n\
+                   icon: v in this.ICON_WORDS ? this.ICON_WORDS[v] : v,\n\
+                   lead: Object.values(r).slice(0, lead).join('.'),\n\
+                   from: { path: f.source, key: at.key, line: at.line, passage: at.passage } };\n\
+        }).filter(m => m.icon);\n\
 \n\
  \n\
-                const twice = list.filter((m, i) => list.findIndex(o => o.name === m.name) !== i).map(m => m.name);\n\
-                list = list.map(({ lead: l, ...m }) => twice.includes(m.name) && l ? { ...m, sub: l } : m);\n\
-              }\n\
-            } catch { list = null; }\n\
-            this.iconRead = { ...this.iconRead, [f.family]: list };\n\
-            (list || []).filter(m => m.icon.endsWith('.svg')).forEach(m => svg(m.icon));\n\
-          }));\n\
+        const twice = list.filter((m, i) => list.findIndex(o => o.name === m.name) !== i).map(m => m.name);\n\
+        return list.map(({ lead: l, ...m }) => twice.includes(m.name) && l ? { ...m, sub: l } : m);\n\
+      },\n\
  \n\
 \n\
  \n\
 \n\
-          const dirOf = (icon) => icon.slice(0, icon.lastIndexOf('/') + 1);\n\
-          const listed = new Set();\n\
-          const alternatives = (dirs) => Promise.all([...new Set(dirs)].filter(dir => !listed.has(dir)).map(async dir => {\n\
-            listed.add(dir);\n\
-            let files;\n\
-            try { files = await gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())); } catch { return; }\n\
-            if (!Array.isArray(files)) return;\n\
-            const alts = {};\n\
-            for (const d of files.filter(d => d.type === 'file' && /^[^.]+\\.[^.]+\\.svg$/.test(d.name))) {\n\
-              const [name, option] = d.name.split('.');\n\
-              (alts[dir + name + '.svg'] ||= []).push({ path: d.path, option });\n\
-              svg(d.path);\n\
-            }\n\
-            this.iconAlts = { ...this.iconAlts, ...alts };\n\
-          }));\n\
-          await alternatives(Object.values(this.iconRead).flat()\n\
-            .filter(m => m?.icon?.endsWith('.svg') && !m.repo).map(m => dirOf(m.icon)));\n\
  \n\
-\n\
-\n\
-          const declared = () => ['projects', 'programs'].flatMap(k => this.ICON_READERS[k].call(this))\n\
-            .filter(m => m.repo === this.hub() && m.icon.endsWith('.svg')).map(m => dirOf(m.icon));\n\
-          alternatives(declared());\n\
-          this.$watch('workSources', () => alternatives(declared()));\n\
-        } catch (e) {\n\
-          this.iconsErr = 'Icons load failed: ' + (e?.message || e);\n\
-        } finally { this.iconsLoading = false; }\n\
+      async loadIconAlts(marks){\n\
+        const declared = ['projects', 'programs'].flatMap(k => this.ICON_READERS[k].call(this)).filter(m => m.repo === this.hub() && m.icon.endsWith('.svg'));\n\
+        const dirs = [...new Set([...marks, ...declared].map(m => m.icon.slice(0, m.icon.lastIndexOf('/') + 1)))].filter(d => !iconDirs.has(d));\n\
+        const gh = this.hubGh();\n\
+        const { got } = await window.GH.readEach(dirs, async dir => [dir, await window.GH.found(gh.req('contents/' + dir + 'alternatives?ref=' + encodeURIComponent(useRef())), [])],\n\
+          { where: 'Map: icons', what: 'folder of alternatives' });\n\
+        const alts = {};\n\
+        for (const [dir, files] of got) {\n\
+          iconDirs.add(dir);\n\
+          for (const d of files.filter(d => d.type === 'file' && /^[^.]+\\.[^.]+\\.svg$/.test(d.name))) {\n\
+            const [name, option] = d.name.split('.');\n\
+            (alts[dir + name + '.svg'] ||= []).push({ path: d.path, option });\n\
+          }\n\
+        }\n\
+        this.iconAlts = { ...this.iconAlts, ...alts };\n\
       },\n\
 \n\
  \n\
@@ -49013,10 +48585,9 @@ function registerMapIcons() {\n\
         const all = (this.iconsReg || []).map(f => {\n\
           const reader = this.ICON_READERS[f.family];\n\
           const read = reader ? reader.call(this) : this.iconRead[f.family];\n\
- \n\
 \n\
-\n\
-          return { ...f, unread: read === null, pending: f.source === '.web-tools.json' && (this.workLoading || !this.workSources),\n\
+          const pending = f.source === '.web-tools.json' ? this.workLoading || !this.workSources : f.family === 'conversation' ? this.convRulesLoading : !reader && read === undefined;\n\
+          return { ...f, unread: read === null && !pending, pending,\n\
             members: this.iconByValue(f, read || []).map((m, i) => ({ ...m, ...this.iconCalled(f, m), key: f.family + ':' + i, ...this.iconDraw(m),\n\
               alts: (!m.repo || m.repo === this.hub()) && this.iconAlts[m.icon] || [] })) };\n\
         });\n\
@@ -49110,89 +48681,36 @@ function registerMapIcons() {\n\
         return this.iconDocs[f.doc] || { href: this.hubUrl(path), peek: frag ? null : this.peek(path), label: this.iconDocLabel(path) };\n\
       },\n\
       async loadIconDoc(gh, doc){\n\
-        const [path, frag] = doc.split('#');\n\
-        try {\n\
-          const text = (await gh.get(path)).text, lines = text.split('\\n');\n\
-          let passage = '', href = this.hubUrl(path);\n\
-          if (/\\.md$/.test(path)) {\n\
-            const heads = lines.map((l, i) => ({ i, m: l.match(/^(#+)\\s+(.*)$/) })).filter(h => h.m);\n\
-            const h = heads.find(h => this.iconSlug(h.m[2]) === frag);\n\
-            if (!h) return;\n\
-            const next = heads.find(n => n.i > h.i && n.m[1].length <= h.m[1].length);\n\
-            passage = lines.slice(h.i, next ? next.i : undefined).join('\\n');\n\
-            href += '#' + frag;\n\
-          } else {\n\
-            const at = this.iconRowAt(text, frag);\n\
-            if (!at.line) return;\n\
-            passage = at.passage;\n\
-            href += '?plain=1#L' + at.line;\n\
-          }\n\
-          const key = this.peek(doc);\n\
-          window.SourcePeek?.seed(key, passage, 'markdown');\n\
-          this.iconDocs = { ...this.iconDocs, [doc]: { href, peek: key, label: this.iconDocLabel(path) } };\n\
-        } catch {}\n\
+        const [path, frag] = doc.split('#'), text = (await gh.get(path)).text, lines = text.split('\\n');\n\
+        let passage = '', href = this.hubUrl(path);\n\
+        if (/\\.md$/.test(path)) {\n\
+          const heads = lines.map((l, i) => ({ i, m: l.match(/^(#+)\\s+(.*)$/) })).filter(h => h.m);\n\
+          const h = heads.find(h => this.iconSlug(h.m[2]) === frag);\n\
+          if (!h) return;\n\
+          const next = heads.find(n => n.i > h.i && n.m[1].length <= h.m[1].length);\n\
+          passage = lines.slice(h.i, next ? next.i : undefined).join('\\n');\n\
+          href += '#' + frag;\n\
+        } else {\n\
+          const at = this.iconRowAt(text, frag);\n\
+          if (!at.line) return;\n\
+          passage = at.passage;\n\
+          href += '?plain=1#L' + at.line;\n\
+        }\n\
+        const key = this.peek(doc);\n\
+        window.SourcePeek?.seed(key, passage, 'markdown');\n\
+        this.iconDocs = { ...this.iconDocs, [doc]: { href, peek: key, label: this.iconDocLabel(path) } };\n\
       },\n\
  \n\
- \n\
-\n\
-\n\
       iconTip: null,\n\
       iconTipPosition: '',\n\
-      iconTipClose: '',\n\
-      _iconTipTimer: 0,\n\
-      _iconTipRun: 0,\n\
-      async showIconTip(m, f, anchor, pinned){\n\
-        const run = ++this._iconTipRun;\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (run !== this._iconTipRun || !anchor?.isConnected || this.mapTab !== 'icons') return;\n\
-        const panel = this.$refs.iconTipPanel;\n\
-        if (!panel) return;\n\
-        if (!this._iconTipWire && window.PanelTip) this._iconTipWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeIconTip(), except: ['[data-icon-tip-trigger]'], label: 'Icon'\n\
-        });\n\
-        this._iconTipAnchor = anchor;\n\
-\n\
-\n\
-        const vh = document.documentElement.clientHeight;\n\
-        const place = (t) => window.PanelTip ? window.PanelTip.place(anchor, t, { width: 384, maxHeight: Math.min(vh - 24, 560), gutter: 12, edge: 12, gap: 6 }).style : '';\n\
-        this.iconTipPosition = place(null);\n\
-        this.iconTipClose = window.PanelTip?.closeHTML(pinned) || '';\n\
-        this.iconTip = { m, f, pinned };\n\
-        const src = this.iconTipSource;\n\
-        if (src?.passage && src.peek) window.SourcePeek?.seed(src.peek, src.passage, 'markdown');\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._iconTipRun || !this.iconTip) return;\n\
-          this.iconTipPosition = place(panel);\n\
-          if (pinned) panel.focus({ preventScroll: true });\n\
-        });\n\
-      },\n\
-      toggleIconTip(m, f, anchor){\n\
-        clearTimeout(this._iconTipTimer);\n\
-        if (this.iconTip?.m.key === m.key && this.iconTip.pinned) return this.closeIconTip(true);\n\
-        return this.showIconTip(m, f, anchor, true);\n\
-      },\n\
-      hoverIconTip(m, f, anchor, focus = false){\n\
-        if (this._iconTipReturning || this.iconTip?.pinned) return;\n\
-        if (!focus && !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        clearTimeout(this._iconTipTimer);\n\
-        this._iconTipTimer = setTimeout(() => this.showIconTip(m, f, anchor, false), 140);\n\
-      },\n\
-      leaveIconTip(){\n\
-        clearTimeout(this._iconTipTimer);\n\
-        if (!this.iconTip) { this._iconTipRun++; return; }\n\
-        if (!this.iconTip.pinned) this._iconTipTimer = setTimeout(() => this.closeIconTip(), 220);\n\
-      },\n\
-      closeIconTip(focus = false){\n\
-        clearTimeout(this._iconTipTimer);\n\
-        this._iconTipRun++;\n\
-        if (!this.iconTip) return;\n\
-        this.iconTip = null;\n\
-        if (focus && this._iconTipAnchor?.isConnected) {\n\
-          this._iconTipReturning = true;\n\
-          this._iconTipAnchor.focus({ preventScroll: true });\n\
-          this._iconTipReturning = false;\n\
-        }\n\
-      },\n\
+      TIPS: { iconTip: { ref: 'iconTipPanel', tabs: ['icons'], except: '[data-icon-tip-trigger]', label: 'Icon', width: 384, cap: () => 560,\n\
+        same: (a, b) => a.m.key === b.m.key,\n\
+        opened: (part, { m }) => {\n\
+          const src = part.iconTipSource;\n\
+          if (src?.passage && src.peek) window.SourcePeek?.seed(src.peek, src.passage, 'markdown');\n\
+          if (m.alts?.length) part.loadIconSvgs(m.alts.map(a => a.path));\n\
+        } } },\n\
+      closeIconTip(){ this.tipClose('iconTip'); },\n\
  \n\
 \n\
 \n\
@@ -49230,17 +48748,10 @@ function registerMapIcons() {\n\
  \n\
 \n\
       searchIcon(v){ this.closeIconTip(); window.__app?.goSearch?.({ q: '\"' + v + '\"', mode: 'contents' }); },\n\
-      convRules: null,\n\
 \n\
-\n\
-\n\
-      async loadConvRules(){\n\
-        if (this.convRules || this._convRulesLoading) return;\n\
-        this._convRulesLoading = true;\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          this.convRules = conversationRules((await gh.get(CONV_DOC)).text);\n\
-        } catch {   } finally { this._convRulesLoading = false; }\n\
+      convRules: null, convRulesLoading: false, convRulesErr: '',\n\
+      loadConvRules(){\n\
+        return this.readOnce('convRules', 'convRules', 'Conversation rules', async gh => conversationRules((await gh.get(CONV_DOC)).text));\n\
       },\n\
     };\n\
   });\n\
@@ -49254,24 +48765,17 @@ else document.addEventListener('alpine:init', registerMapIcons);\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapKits() {\n\
   Alpine.data('mapKits', function () {\n\
     const {\n\
-      useRef, KITS_MANIFEST, esc, tally, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, segBars, swatch,\n\
+      KITS_MANIFEST, esc, tally, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, segBars, swatch,\n\
     } = window.MapUi;\n\
 \n\
     const KITS_BUILDER = 'node/build/kits-index.mjs';\n\
     const KITS_README = 'lib/kits/README.md';\n\
     const KITS_DEMOS = 'lib/kits/demos/';\n\
-    const KIT_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
-      init() { this.partOpened('kits', this); },\n\
-\n\
       tabReads() { return this.loadKitsReg(); },\n\
 \n\
       tabSources({ add }) {\n\
@@ -49289,7 +48793,7 @@ function registerMapKits() {\n\
                     <input type=\"search\" class=\"grow min-w-0 text-base\" placeholder=\"Kits by name, namespace or text\"\n\
                            data-find-input x-model=\"kitQ\" data-find-noun=\"kit\" :data-find-count=\"kitRows.length\">\n\
                   </label>\n\
-                  ${tally('kit', 'kitRows.length', 'kitTotals.kits')}\n\
+                  ${tally('kit', 'kitRows.length', 'kitsReg?.kits.length')}\n\
                   <button type=\"button\" x-show=\"kitRows.length\"\n\
                           @click=\"openKitDeck(kitRows[0])\"\n\
                           class=\"btn btn-square btn-sm max-sm:h-11 max-sm:w-11 btn-ghost hover:text-primary\"\n\
@@ -49345,7 +48849,7 @@ function registerMapKits() {\n\
  \n\
 \n\
       kitLoaderOf(path){ const p = String(path).split('/'); return p[0] === 'lib' && p.length > 2 ? p[0] + '/' + p[1] + '/' : p.length > 1 ? p[0] + '/' : p[0]; },\n\
-      kitLoaders(k){ return [...new Set(String(k.used_by || '').split(';').filter(Boolean).map(f => this.kitLoaderOf(f)))]; },\n\
+      kitLoaders(k){ return [...new Set(window.Csv.list(k.used_by).map(f => this.kitLoaderOf(f)))]; },\n\
       kitFolderName(f){ return ({ 'lib/alpineComponents/': 'Components', 'lib/kits/': 'Other kits', 'pages/': 'Pages', 'app/': 'App shell', 'lib/': 'Loader' })[f] || f; },\n\
       kitInPart(k, part){\n\
         const [folder, kind] = part.split('|');\n\
@@ -49371,24 +48875,18 @@ function registerMapKits() {\n\
         const k = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (k != null) this.kitLoader = this.kitLoader === k ? '' : k;\n\
       },\n\
-      async loadKitsReg(){\n\
-        if (this.kitsReg || this.kitsLoading) return;\n\
-        this.kitsLoading = true;\n\
-        this.kitsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(KITS_MANIFEST)).text;\n\
-          const kits = window.Csv.rows(raw).map(k => ({\n\
+      loadKitsReg(){\n\
+        return this.readOnce('kitsReg', 'kits', 'Kits registry', async gh => {\n\
+          const { text } = await gh.get(KITS_MANIFEST);\n\
+          const kits = window.Csv.rows(text).map(k => ({\n\
             ...k, lines: +k.lines || 0, users: +k.users || 0,\n\
             boot: k.boot === 'yes', demo: k.demo === 'yes', tested: k.tested === 'yes',\n\
             name: k.path.split('/').pop().replace(/\\.js$/, ''),\n\
           }));\n\
           if (!kits.length) throw new Error('no kit rows');\n\
-          window.SourcePeek?.seed(this.peek(KITS_MANIFEST), raw);\n\
-          this.kitsReg = { kits };\n\
-        } catch (e) {\n\
-          this.kitsErr = 'Kits registry load failed: ' + (e?.message || e);\n\
-        } finally { this.kitsLoading = false; }\n\
+          window.SourcePeek?.seed(this.peek(KITS_MANIFEST), text);\n\
+          return { kits };\n\
+        });\n\
       },\n\
  \n\
  \n\
@@ -49417,39 +48915,20 @@ function registerMapKits() {\n\
       },\n\
       get kitRows(){ return this.kitFound.filter(k => !this.kitLoader || this.kitInPart(k, this.kitLoader)); },\n\
       get kitIds(){ return this.kitRows.map(k => k.path).join(' '); },\n\
-      get kitTotals(){\n\
-        const rows = this.kitsReg?.kits || [];\n\
-        return {\n\
-          kits: rows.length,\n\
-          demos: rows.filter(k => k.demo).length,\n\
-          boot: rows.filter(k => k.boot).length,\n\
-          lines: rows.reduce((n, k) => n + k.lines, 0),\n\
-        };\n\
-      },\n\
       toggleKitFilter(key){ this.kitFilter = this.kitFilter === key ? '' : key; },\n\
-      kitDemoPath(k){ return KITS_DEMOS + k.name + '.html'; },\n\
- \n\
- \n\
-\n\
- \n\
-      kitDemoHref(k){\n\
-        const p = new URLSearchParams({ view: 'app', appRepo: this.hub(), appPath: this.kitDemoPath(k), appLabel: k.name });\n\
-        const ref = useRef();\n\
-        if (ref && ref !== 'main') p.set('appRef', ref);\n\
-        return '?' + p.toString();\n\
-      },\n\
+      kitDemoHref(k){ return this.hubAppHref(KITS_DEMOS + k.name + '.html', k.name); },\n\
 \n\
 \n\
       kitCard(k){\n\
-        const file = path => '<a class=\"link link-hover break-all\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(window.RepoAddress.github.blob(this.hub(), useRef() || 'main', path)) + '\" data-peek=\"' + esc(this.peek(path) || '') + '\">' + esc(path.split('/').pop()) + '</a>';\n\
+        const file = path => '<a class=\"link link-hover break-all\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(this.hubUrl(path)) + '\" data-peek=\"' + esc(this.peek(path) || '') + '\">' + esc(path.split('/').pop()) + '</a>';\n\
         const by = {};\n\
-        for (const f of String(k.used_by || '').split(';').filter(Boolean)) (by[this.kitLoaderOf(f)] ||= []).push(f);\n\
+        for (const f of window.Csv.list(k.used_by)) (by[this.kitLoaderOf(f)] ||= []).push(f);\n\
         return '<article class=\"flex flex-col gap-4 text-base leading-relaxed\" data-kit-card=\"' + esc(k.path) + '\">'\n\
           + '<p' + (k.gloss ? '' : ' class=\"text-warning\"') + '>' + esc(k.gloss || 'Its header comment does not open with a sentence.') + '</p>'\n\
           + '<div class=\"flex flex-wrap items-center gap-2\">'\n\
           + (k.demo ? '<a class=\"btn btn-sm btn-primary btn-soft\" href=\"' + esc(this.kitDemoHref(k)) + '\"><i class=\"ph ph-play\" aria-hidden=\"true\"></i>Run the demo</a>' : '')\n\
           + '<button type=\"button\" class=\"btn btn-sm\" data-kit-source=\"' + esc(k.path) + '\"><i class=\"ph ph-code\" aria-hidden=\"true\"></i>Read the source</button>'\n\
-          + '<a class=\"btn btn-sm btn-ghost\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(window.RepoAddress.github.blob(this.hub(), useRef() || 'main', k.path)) + '\"><i class=\"ph ph-github-logo\" aria-hidden=\"true\"></i>GitHub</a></div>'\n\
+          + '<a class=\"btn btn-sm btn-ghost\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(this.hubUrl(k.path)) + '\"><i class=\"ph ph-github-logo\" aria-hidden=\"true\"></i>GitHub</a></div>'\n\
           + '<dl class=\"grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2\"><dt class=\"text-base-content/60\">Namespace</dt><dd class=\"' + (k.namespace ? 'font-mono' : 'text-warning') + ' break-all\">' + esc(k.namespace ? 'window.' + k.namespace : 'none') + '</dd>'\n\
           + '<dt class=\"text-base-content/60\">Loaded</dt><dd>' + (k.boot ? 'on every page' : 'on request') + '</dd>'\n\
           + '<dt class=\"text-base-content/60\">Length</dt><dd class=\"tabular-nums\">' + k.lines.toLocaleString() + ' lines</dd>'\n\
@@ -49457,26 +48936,10 @@ function registerMapKits() {\n\
             || '<dt class=\"text-base-content/60\">Loaded by</dt><dd class=\"text-warning\">nothing</dd>')\n\
           + '</dl></article>';\n\
       },\n\
-      async kitMount(root){\n\
-        const rows = this.kitRows;\n\
-        if (!root || !rows.length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows.some(k => k.path === this.kitSel)) this.kitSel = rows[0].path;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = KIT_SWIPER.get(root);\n\
-        if (had) return void had.mount();\n\
-        const byId = id => this.kitRows.find(k => k.path === id);\n\
-        KIT_SWIPER.set(root, window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-kits-list]'), detail: root.querySelector('[data-kits-card]'),\n\
-          key: 'row', noun: 'kit', dragSplitter: 'map-kits', listMax: 'max-h-[min(26dvh,11rem)]',\n\
-          ids: () => this.kitRows.map(k => k.path), sel: () => this.kitSel,\n\
-          name: id => ({ title: byId(id)?.name || '' }), body: id => byId(id) ? this.kitCard(byId(id)) : '',\n\
-          drawn: el => { for (const b of el.querySelectorAll('[data-kit-source]')) b.onclick = () => this.openKitDeck(byId(b.dataset.kitSource)); },\n\
-          onPick: id => { this.kitSel = id; }, deck: () => this.openKitDeck(byId(this.kitSel)),\n\
-        }));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'kits') this.paneFit(root, 320); });\n\
+      kitMount(root){\n\
+        return this.strip(root, { sel: 'kitSel', rows: () => this.kitRows, id: k => k.path, name: k => ({ title: k.name }), card: k => this.kitCard(k),\n\
+          drawn: el => { for (const b of el.querySelectorAll('[data-kit-source]')) b.onclick = () => this.openKitDeck({ path: b.dataset.kitSource }); },\n\
+          noun: 'kit', splitter: 'map-kits', listMax: 'max-h-[min(26dvh,11rem)]', deck: () => this.openKitDeck({ path: this.kitSel }) });\n\
       },\n\
       openKitDeck(k){\n\
         const files = this.kitRows;\n\
@@ -49497,10 +48960,6 @@ else document.addEventListener('alpine:init', registerMapKits);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapLifetimes() {\n\
   Alpine.data('mapLifetimes', function () {\n\
     const {\n\
@@ -49530,8 +48989,6 @@ function registerMapLifetimes() {\n\
     ];\n\
 \n\
     return {\n\
-      init() { this.partOpened('lifetimes', this); },\n\
-\n\
       tabReads() { return this.loadLifetimes(); },\n\
 \n\
       tabSources({ add }) {\n\
@@ -49938,10 +49395,6 @@ else document.addEventListener('alpine:init', registerMapLifetimes);\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapModel() {\n\
   Alpine.data('mapModel', function () {\n\
     const {\n\
@@ -50161,8 +49614,6 @@ function registerMapModel() {\n\
     };\n\
 \n\
     return {\n\
-      init() { this.partOpened('model', this); },\n\
-\n\
       tabReads() {\n\
         const P = [];\n\
         P.push(this.loadPatterns());\n\
@@ -50398,8 +49849,6 @@ function registerMapOverview() {\n\
             </template>`;\n\
 \n\
     return {\n\
-      init() { this.partOpened('overview', this); },\n\
-\n\
       tabReads(tab) {\n\
         const P = [];\n\
         switch (tab) {\n\
@@ -51109,10 +50558,6 @@ else document.addEventListener('alpine:init', registerMapOverview);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapPeeves() {\n\
   Alpine.data('mapPeeves', function () {\n\
     const {\n\
@@ -51121,16 +50566,14 @@ function registerMapPeeves() {\n\
 \n\
     const PEEVES_SOURCE = 'lists/peeves.json';\n\
     const PEEVES_EVIDENCE = 'sessions/peeves/evidence.csv';\n\
-    const PEEVE_SWIPER = new WeakMap(), PEEVE_DECK = new WeakMap();\n\
 \n\
     return {\n\
-      init() {\n\
-        this.partOpened('peeves', this);\n\
-      },\n\
+\n\
 \n\
       addressed({ peeve }) {\n\
+        this.peeveQ = '';\n\
         this.peeveSel = peeve || null;\n\
-        this.peeveMount(this.$root.querySelector('[data-peeve-root]'));\n\
+        this.$nextTick(() => this.peeveMount(this.$root.querySelector('[data-peeve-root]')));\n\
       },\n\
       tabAbout() {\n\
         const p = this.peeveRows.find(p => p.id === this.peeveSel);\n\
@@ -51161,7 +50604,7 @@ function registerMapPeeves() {\n\
             <div x-show=\"peevesErr\" class=\"text-base text-error font-mono\" x-text=\"peevesErr\"></div>\n\
 \n\
             <div x-show=\"peeveRows.length\" data-peeve-root data-pattern=\"linked-swiper\" data-at=\"peeve-strip\"\n\
-                 x-effect=\"mapTab === 'peeves' && peeveIds && (propsReg, peeveQuotes, $nextTick(() => peeveMount($el)))\">\n\
+                 x-effect=\"mapTab === 'peeves' && peeveIds && (propsReg, peeveQuotes, peeveQuotesErr, $nextTick(() => peeveMount($el)))\">\n\
               <div data-peeve-list role=\"listbox\" aria-label=\"Peeves\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in peeveGroups\" :key=\"g.area\">\n\
                   <div role=\"group\" :aria-label=\"peeveVocab('area', g.area, 'label')\">\n\
@@ -51194,40 +50637,28 @@ function registerMapPeeves() {\n\
  \n\
  \n\
       peeveSel: (() => { try { const q = new URLSearchParams(location.search); return q.get('tab') === 'peeves' ? q.get('peeve') : null; } catch { return null; } })(),\n\
+ \n\
       peeveQuotes: null,\n\
+      peeveQuotesErr: '',\n\
       async loadPeeves(){\n\
-        if (this.peevesReg || this.peevesLoading) return;\n\
-        this.peevesLoading = true;\n\
-        this.peevesErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(PEEVES_LIST)).text;\n\
-          const rows = window.Csv.rows(raw).map(r => ({ ...r, n: +r.sessions || 0 }));\n\
+        await this.readOnce('peevesReg', 'peeves', 'Peeves', async gh => {\n\
+          const { text } = await gh.get(PEEVES_LIST);\n\
+          const rows = window.Csv.rows(text).map(r => ({ ...r, n: +r.sessions || 0 }));\n\
           for (const p of rows.filter(r => !r.merged_into))\n\
             p.n = Math.max(p.n, ...rows.filter(r => r.merged_into === p.id).map(r => +r.sessions || 0));\n\
           if (!rows.length) throw new Error('no peeves');\n\
-          window.SourcePeek?.seed(this.peek(PEEVES_LIST), raw);\n\
-          this.peevesReg = rows;\n\
-        } catch (e) {\n\
-          this.peevesErr = 'Peeves load failed: ' + (e?.message || e);\n\
-        } finally { this.peevesLoading = false; }\n\
-        this.loadPeeveQuotes();\n\
-      },\n\
-      async loadPeeveQuotes(){\n\
-        if (this.peeveQuotes || !this.hasToken()) return;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const by = {};\n\
+          window.SourcePeek?.seed(this.peek(PEEVES_LIST), text);\n\
+          return rows;\n\
+        });\n\
+        if (!this.hasToken()) return;\n\
+        await this.readOnce('peeveQuotes', 'peeveQuotes', 'Source quotes', async () => {\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' }), by = {};\n\
           for (const q of window.Csv.rows((await reg.get(PEEVES_EVIDENCE)).text))\n\
             (by[q.peeve] ||= []).push({ ...q, short: q.session.split('-').pop() });\n\
-          this.peeveQuotes = by;\n\
-        } catch { this.peeveQuotes = null; }\n\
+          return by;\n\
+        });\n\
       },\n\
-      peeveVocab(property, value, field){\n\
-        const row = (this.propsReg?.vocab || []).find(\n\
-          x => x.registry === 'peeves' && x.property === property && x.value === value);\n\
-        return row?.[field] || (field === 'label' ? value : '');\n\
-      },\n\
+      peeveVocab(property, value, field){ return this.vocabOf('peeves', property, value, field); },\n\
       get peeveMax(){ return Math.max(1, ...(this.peevesReg || []).map(p => p.n)); },\n\
       peeveSources(p){\n\
         const rows = (this.peevesReg || []).filter(r => r.id === p.id || r.merged_into === p.id);\n\
@@ -51307,7 +50738,7 @@ function registerMapPeeves() {\n\
           + '<p>' + esc(p.peeve) + '</p>'\n\
           + field('References', refs) + field('Looks like', esc(examples)) + field('Combined entries', merged)\n\
           + field('Checked by', esc(detectors))\n\
-          + field('Source quotes', quotes) + '</article>';\n\
+          + field('Source quotes', quotes || esc(this.peeveQuotesErr)) + '</article>';\n\
       },\n\
       peeveDrawn(el){\n\
         for (const a of el.querySelectorAll('[data-peeve-ref]')) a.addEventListener('click', async e => {\n\
@@ -51322,45 +50753,13 @@ function registerMapPeeves() {\n\
       syncPeeveAddress(){\n\
         if (this.mapTab === 'peeves') window.__app?.setMapCtx?.({ peeve: this.peeveSel || '' });\n\
       },\n\
-      async peeveMount(root){\n\
-        const rows = this.peeveRows;\n\
-        if (!root || !rows.length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
+      peeveMount(root){\n\
  \n\
-        if (!rows.some(p => p.id === this.peeveSel)) {\n\
-          const into = (this.peevesReg || []).find(r => r.id === this.peeveSel)?.merged_into;\n\
-          this.peeveSel = rows.some(p => p.id === into) ? into : rows[0].id;\n\
-        }\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = PEEVE_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.peeveRows.find(p => p.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-peeve-list]'), detail: root.querySelector('[data-peeve-card]'),\n\
-          key: 'row', noun: 'peeve', dragSplitter: 'map-peeves', listMax: 'max-h-[min(26dvh,11rem)]',\n\
-          ids: () => this.peeveRows.map(p => p.id), sel: () => this.peeveSel,\n\
-          name: id => ({ code: id, title: byId(id)?.name || '' }),\n\
-          body: id => byId(id) ? this.peeveCard(byId(id)) : '', drawn: el => this.peeveDrawn(el),\n\
-          onPick: (id, via) => {\n\
-            this.peeveSel = id;\n\
-            this.syncPeeveAddress();\n\
-            const d = PEEVE_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(this.peeveRows.findIndex(p => p.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const list = this.peeveRows;\n\
-            PEEVE_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(p => p.id === this.peeveSel)), title: 'Peeves', icon: 'ph-cat',\n\
-              index: i => ({ title: list[i].name }),\n\
-              render: (i, el) => { el.innerHTML = this.peeveCard(list[i]); this.peeveDrawn(el); },\n\
-              onSlide: i => sw.pick(list[i].id), onClose: () => PEEVE_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        PEEVE_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'peeves') this.paneFit(root, 320); });\n\
+        const into = (this.peevesReg || []).find(r => r.id === this.peeveSel)?.merged_into;\n\
+        if (into) this.peeveSel = into;\n\
+        return this.strip(root, { sel: 'peeveSel', rows: () => this.peeveRows, name: p => ({ code: p.id, title: p.name }),\n\
+          card: p => this.peeveCard(p), drawn: el => this.peeveDrawn(el), picked: () => this.syncPeeveAddress(),\n\
+          noun: 'peeve', splitter: 'map-peeves', listMax: 'max-h-[min(26dvh,11rem)]', deck: { title: 'Peeves', icon: 'ph-cat' } });\n\
       },\n\
       peeveQuoteHref(q){\n\
  \n\
@@ -51407,26 +50806,19 @@ else document.addEventListener('alpine:init', registerMapPeeves);\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapPolicy() {\n\
   Alpine.data('mapPolicy', function () {\n\
     const {\n\
-      useRef, tally, mapPillStrip, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
+      tally, mapPillStrip, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
     } = window.MapUi;\n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
     const HOUSE_POLICIES = 'docs/house-policies.md';\n\
     const QUALIFIED_WRITING = 'docs/QUALIFIED-WRITING.md';\n\
-    const POLICY_SWIPER = new WeakMap(), POLICY_DECK = new WeakMap();\n\
 \n\
     return {\n\
-      init() {\n\
-        this.partOpened('policy', this);\n\
-      },\n\
 \n\
  \n\
       addressed({ h }) {\n\
@@ -51435,10 +50827,10 @@ function registerMapPolicy() {\n\
         this.$nextTick(() => this.policyMount(this.$root.querySelector('[data-policy-root]')));\n\
       },\n\
 \n\
-      tabReads() { return this.loadPolicies(); },\n\
+      tabReads() { return Promise.all([this.loadPolicies(), this.loadQw()]); },\n\
 \n\
       tabSources({ add }) {\n\
-        add(HOUSE_POLICIES); add('node/build/policy-skills.mjs', 'Skills', 'Writes each entry as a skill in the h plugin');\n\
+        add(HOUSE_POLICIES); add(QUALIFIED_WRITING, 'Figure', 'Its rules, drawn on the Qualified writing card'); add('node/build/policy-skills.mjs', 'Skills', 'Writes each entry as a skill in the h plugin');\n\
       },\n\
 \n\
       template: `\n\
@@ -51475,7 +50867,7 @@ function registerMapPolicy() {\n\
 \n\
 \n\
             <div x-show=\"filteredPolicies.length\" data-policy-root data-pattern=\"linked-swiper\" data-at=\"policy-strip\"\n\
-                 x-effect=\"mapTab === 'policy' && policyIds && $nextTick(() => policyMount($el))\">\n\
+                 x-effect=\"mapTab === 'policy' && policyIds && (qwText, qwErr, $nextTick(() => policyMount($el)))\">\n\
               <div data-policy-list role=\"listbox\" aria-label=\"House policies\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"(p, i) in filteredPolicies\" :key=\"p.id\">\n\
                   <div>\n\
@@ -51509,19 +50901,17 @@ function registerMapPolicy() {\n\
 \n\
       policySel: (() => { try { const q = new URLSearchParams(location.search); return q.get('tab') === 'policy' ? q.get('h') : null; } catch { return null; } })(),\n\
 \n\
-      async loadPolicies(){\n\
-        if (this.policies || this.policiesLoading) return;\n\
-        this.policiesLoading = true;\n\
-        this.policiesErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const text = (await gh.get(HOUSE_POLICIES)).text;\n\
+      loadPolicies(){\n\
+        return this.readOnce('policies', 'policies', 'Policies', async gh => {\n\
+          const { text } = await gh.get(HOUSE_POLICIES);\n\
           window.SourcePeek?.seed(this.peek(HOUSE_POLICIES), text);\n\
-          this.policies = this.houseEntries(text);\n\
-        } catch (e) {\n\
-          this.policiesErr = 'Policies failed to load: ' + (e?.message || e);\n\
-        } finally { this.policiesLoading = false; }\n\
+          return this.houseEntries(text);\n\
+        });\n\
       },\n\
+      qwText: '',\n\
+      qwLoading: false,\n\
+      qwErr: '',\n\
+      loadQw(){ return this.readOnce('qwText', 'qw', 'The figure\\'s document', async gh => (await gh.get(QUALIFIED_WRITING)).text); },\n\
 \n\
  \n\
 \n\
@@ -51663,12 +51053,11 @@ function registerMapPolicy() {\n\
         return '<div data-diagram=\"map-qw-venn\" class=\"grid gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @xl:items-start\">'\n\
           + svg + '<ol class=\"flex flex-col gap-1\">' + rows + '</ol></div>';\n\
       },\n\
-      async qwFill(el){\n\
+      qwFill(el){\n\
         const box = el.querySelector('[data-qw-venn]');\n\
-        if (!box) return;\n\
-        this.qwText ||= new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() }).get(QUALIFIED_WRITING).then(r => r.text);\n\
-        try { box.innerHTML = this.qwDiagram(this.qwParse(await this.qwText)); }\n\
-        catch { this.qwText = null; box.remove(); return; }\n\
+        if (!box || (!this.qwText && !this.qwErr)) return;\n\
+        if (this.qwErr) return void (box.innerHTML = '<p class=\"text-base text-error\">' + window.esc(this.qwErr) + '</p>');\n\
+        box.innerHTML = this.qwDiagram(this.qwParse(this.qwText));\n\
         const mark = (n) => box.querySelectorAll('[data-qw]').forEach(x => {\n\
           const on = x.dataset.qw === n;\n\
           if (x.tagName === 'LI') x.classList.toggle('bg-base-200', on);\n\
@@ -51713,44 +51102,10 @@ function registerMapPolicy() {\n\
       syncPolicyAddress(){\n\
         if (this.mapTab === 'policy') window.__app?.setMapCtx?.({ h: this.policySel || '' });\n\
       },\n\
- \n\
-      async policyMount(root){\n\
-        const rows = this.filteredPolicies;\n\
-        if (!root || !rows.length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows.some(p => p.id === this.policySel)) this.policySel = rows[0].id;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = POLICY_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.filteredPolicies.find(p => p.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-policy-list]'), detail: root.querySelector('[data-policy-card]'),\n\
-          key: 'row', noun: 'policy', dragSplitter: 'map-policy',\n\
-          listMax: 'max-h-[min(26dvh,11rem)]',\n\
-          ids: () => this.filteredPolicies.map(p => p.id), sel: () => this.policySel,\n\
-          name: id => ({ title: byId(id)?.title || '' }),\n\
-          body: (id, el) => { const p = byId(id); if (p) this.policyFill(el, p); },\n\
-          onPick: (id, via) => {\n\
-            this.policySel = id;\n\
-            this.syncPolicyAddress();\n\
-            const d = POLICY_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(this.filteredPolicies.findIndex(p => p.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const list = this.filteredPolicies;\n\
-            POLICY_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(p => p.id === this.policySel)), title: 'House policies', icon: 'ph-tree-structure',\n\
-              index: i => ({ title: list[i].title }),\n\
-              render: (i, el) => { this.policyFill(el, list[i]); },\n\
-              onSlide: i => sw.pick(list[i].id),\n\
-              onClose: () => POLICY_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        POLICY_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'policy') this.paneFit(root, 320); });\n\
+      policyMount(root){\n\
+        return this.strip(root, { sel: 'policySel', rows: () => this.filteredPolicies, name: p => ({ title: p.title }),\n\
+          card: (p, el) => this.policyFill(el, p), picked: () => this.syncPolicyAddress(),\n\
+          noun: 'policy', splitter: 'map-policy', listMax: 'max-h-[min(26dvh,11rem)]', deck: { title: 'House policies', icon: 'ph-tree-structure' } });\n\
       },\n\
     };\n\
   });\n\
@@ -51784,7 +51139,6 @@ function registerMapProjects() {\n\
     const researchRepoStrip = repoStrip('researchRepoItems', 'researchRepo', \"researchRepo = r.key; researchProject = ''\");\n\
 \n\
     return {\n\
-      init() { this.partOpened('projects', this); },\n\
       tabAbout() {\n\
         return { notes: [this.mapTab === 'projects' && 'A project gathers related work. Its research keeps questions and findings.'] };\n\
       },\n\
@@ -53165,15 +52519,12 @@ else document.addEventListener('alpine:init', registerMapReach);\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 function registerMapRegistries() {\n\
   Alpine.data('mapRegistries', function () {\n\
     const {\n\
       REGISTRY_GLYPH, useRef, DOCS_MANIFEST, tally, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip,\n\
       mapStickGroup, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS, PAGES_CATALOG, mapChip, mapChipOn,\n\
-      mapChipOff, mapChipNone, repoStrip,\n\
+      mapChipOff, mapChipNone, repoStrip, tipOn, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -53192,7 +52543,7 @@ function registerMapRegistries() {\n\
  \n\
 \n\
  \n\
-    const primMemo = { r: undefined, e: undefined, all: [], index: new Map() };\n\
+    const primMemo = { r: undefined, e: undefined, all: [] };\n\
     const tableMemo = { census: undefined, r: undefined, e: undefined, all: [] };\n\
 \n\
  \n\
@@ -53202,10 +52553,7 @@ function registerMapRegistries() {\n\
       :class=\"primTone(${p})\" :style=\"markStyle(primMark(${p}))\" aria-hidden=\"true\"></span>`;\n\
 \n\
  \n\
-    const tableTipOn = (t, c) => `data-table-tip-trigger @click=\"toggleTableTip(${t}, ${c}, $el)\"\n\
-      @mouseenter=\"hoverTableTip(${t}, ${c}, $el)\" @mouseleave=\"leaveTableTip()\"\n\
-      @focus=\"if ($el.matches(':focus-visible')) hoverTableTip(${t}, ${c}, $el, true)\" @blur=\"leaveTableTip()\"\n\
-      aria-haspopup=\"dialog\" aria-controls=\"map-table-tip\" :aria-expanded=\"String(tableTipIs(${t}, ${c}))\"`;\n\
+    const tableTipOn = (t, c) => `data-table-tip-trigger ${tipOn('tableTip', `{ t: ${t}, c: ${c} }`)} aria-controls=\"map-table-tip\" :aria-expanded=\"String(tableTipIs(${t}, ${c}))\"`;\n\
  \n\
  \n\
 \n\
@@ -53216,14 +52564,10 @@ function registerMapRegistries() {\n\
       :class=\"regLit(${n}) ? 'bg-primary text-primary-content' : 'bg-base-300 text-base-content/70 hover:text-base-content'\"></button>`;\n\
 \n\
     return {\n\
-      init() { this.partOpened('registries', this); },\n\
-      destroy() {\n\
-        this.closeTableTip();\n\
-        this._tableTipWire?.detach();\n\
-        this._dataRun++;\n\
-      },\n\
+      destroy() { this._dataRun++; },\n\
       tabLeft() { this.closeTableTip(); },\n\
-      declarationsChanged() { this.refreshDataCensus(); this.refreshEstateColumns(); },\n\
+      declarationsChanged() { return this.tapJob('tables', () => Promise.all([this.refreshDataCensus(), this.refreshEstateColumns()])); },\n\
+      readTables(force) { return this.tapJob('tables', () => Promise.all([this.loadDataCensus(force), this.loadEstateColumns(force)])); },\n\
       tabAbout() {\n\
         if (this.mapTab !== 'registries' || !this.registryRows.length) return;\n\
         const t = this.registryTotals;\n\
@@ -53292,7 +52636,7 @@ function registerMapRegistries() {\n\
               <button type=\"button\" x-show=\"regCard\" :aria-expanded=\"String(regOpen)\" @click=\"regOpen = !regOpen\" data-at=\"registry-figure-toggle\"\n\
                       class=\"${mapChip}\" :class=\"regOpen ? '${mapChipOn}' : '${mapChipOff}'\">\n\
                 <i class=\"ph ph-list-numbers\" aria-hidden=\"true\"></i><span>Parts of a registry</span></button>\n\
-              <button type=\"button\" class=\"btn btn-ghost btn-sm\" @click=\"loadDataCensus(true); loadEstateColumns(true)\"\n\
+              <button type=\"button\" class=\"btn btn-ghost btn-sm\" @click=\"readTables(true)\"\n\
                       :disabled=\"dataLoading\" x-text=\"dataNeedsRetry ? 'Retry' : 'Refresh'\"></button>`,\n\
               repoStrip('dataRepoItems', 'dataScope', 'dataScope = r.key'))}\n\
 \n\
@@ -53574,20 +52918,15 @@ function registerMapRegistries() {\n\
                 </template>\n\
               </div>\n\
               <p x-show=\"!tableShown.length\" class=\"text-base text-base-content/50 py-5\">No matching tables.</p>\n\
-              <button type=\"button\" x-show=\"tableShown.length > dataLimit\" @click=\"dataLimit += 200\"\n\
-                      class=\"btn btn-ghost btn-sm mb-4\" x-text=\"'Show 200 more of ' + tableShown.length\"></button>\n\
+              <button type=\"button\" x-show=\"tableShown.length > dataLimit\" @click=\"dataLimit += TABLE_STEP\"\n\
+                      class=\"btn btn-ghost btn-sm mb-4\" x-text=\"'Show ' + TABLE_STEP + ' more of ' + tableShown.length\"></button>\n\
             </div>\n\
 \n\
 \n\
 \n\
 \n\
-            <div id=\"map-table-tip\" x-ref=\"tableTipPanel\" x-show=\"tableTip\" x-cloak data-table-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"tableTipTitle\" tabindex=\"-1\"\n\
-                 @mouseenter=\"clearTimeout(_tableTipTimer)\" @mouseleave=\"leaveTableTip()\"\n\
-                 @keydown.escape.stop.prevent=\"closeTableTip(true)\"\n\
-                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"tableTipPosition\">\n\
-              <div x-html=\"tableTipClose\"></div>\n\
+            <div id=\"map-table-tip\" ${tipPanel('tableTip', 'tableTipPanel')} data-table-tip-panel :aria-label=\"tableTipTitle\"\n\
+                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto overscroll-contain\">\n\
               <template x-for=\"c in (tableTip?.c ? [tableTip.c] : [])\" :key=\"'c:' + c.i\">\n\
                 <div class=\"flex flex-col gap-2 min-w-0\" data-table-tip-column>\n\
                   <div class=\"flex items-center gap-2 flex-wrap min-w-0\">\n\
@@ -53677,20 +53016,22 @@ function registerMapRegistries() {\n\
  \n\
       dataCensus: null,\n\
       dataLoading: false,\n\
-      dataErr: '',\n\
+      dataErr: [],\n\
       dataScope: '',\n\
       dataQ: '',\n\
-      dataLimit: 200,\n\
+\n\
+      TABLE_STEP: 40,\n\
+      dataLimit: 40,\n\
       _dataRun: 0,\n\
       get dataNeedsRetry(){\n\
-        return !!this.dataErr || (this.dataCensus || []).some(s => s.state === 'unavailable');\n\
+        return !!this.dataErr.length || (this.dataCensus || []).some(s => s.state === 'unavailable');\n\
       },\n\
       refreshDataCensus(){\n\
         this._dataRun++;\n\
         this.dataCensus = null;\n\
         this.dataLoading = false;\n\
-        this.dataErr = '';\n\
-        this.dataLimit = 200;\n\
+        this.dataErr = [];\n\
+        this.dataLimit = this.TABLE_STEP;\n\
         if (['data', 'registries'].includes(this.mapTab)) return this.loadDataCensus();\n\
       },\n\
       async loadDataCensus(force = false){\n\
@@ -53704,7 +53045,7 @@ function registerMapRegistries() {\n\
  \n\
         const fresh = window.GH.FRESH;\n\
         this.dataLoading = true;\n\
-        this.dataErr = '';\n\
+        this.dataErr = [];\n\
         const configs = new Map(), errors = [];\n\
         try {\n\
           try {\n\
@@ -53763,7 +53104,7 @@ function registerMapRegistries() {\n\
           }));\n\
           if (run !== this._dataRun) return;\n\
           this.dataCensus = sources;\n\
-          this.dataErr = errors.join(' · ');\n\
+          this.dataErr = errors;\n\
           if (this.dataScope && !sources.some(s => s.repo === this.dataScope)) this.dataScope = '';\n\
         } finally {\n\
           if (run === this._dataRun) this.dataLoading = false;\n\
@@ -53789,7 +53130,7 @@ function registerMapRegistries() {\n\
  \n\
  \n\
       get dataErrors(){\n\
-        return [...new Set([...[this.dataErr, this.estateColumnsErr].flatMap(e => e ? e.split(' · ') : []),\n\
+        return [...new Set([...this.dataErr, ...this.estateColumnsErr,\n\
           ...this.dataSources.filter(s => s.error).map(s => s.repo + ': ' + s.error)])];\n\
       },\n\
       dataStateLabel(s){\n\
@@ -53828,10 +53169,10 @@ function registerMapRegistries() {\n\
       primPick: '',\n\
       estateColumns: null,\n\
       estateColumnsLoading: false,\n\
-      estateColumnsErr: '',\n\
+      estateColumnsErr: [],\n\
       _colRun: 0,\n\
       primVocab(p){\n\
-        return (this.propsReg?.vocab || []).find(x => x.registry === 'properties' && x.property === 'column_primitive' && x.value === p) || {};\n\
+        return this.vocabOf('properties', 'column_primitive', p) || {};\n\
       },\n\
       primMark(p){\n\
         const v = this.primVocab(p).icon || '';\n\
@@ -53847,7 +53188,7 @@ function registerMapRegistries() {\n\
         this._colRun++;\n\
         this.estateColumns = null;\n\
         this.estateColumnsLoading = false;\n\
-        this.estateColumnsErr = '';\n\
+        this.estateColumnsErr = [];\n\
         if (['data', 'registries'].includes(this.mapTab)) return this.loadEstateColumns();\n\
       },\n\
       async loadEstateColumns(force = false){\n\
@@ -53855,7 +53196,7 @@ function registerMapRegistries() {\n\
         if (!this.hasToken()) { this.estateColumns = []; return; }\n\
         const run = ++this._colRun, token = window.TOKEN, fresh = window.GH.FRESH, hubRepo = this.hub();\n\
         this.estateColumnsLoading = true;\n\
-        this.estateColumnsErr = '';\n\
+        this.estateColumnsErr = [];\n\
         const errors = [], sources = [];\n\
         try {\n\
           try {\n\
@@ -53883,7 +53224,7 @@ function registerMapRegistries() {\n\
           }));\n\
           if (run !== this._colRun) return;\n\
           this.estateColumns = sources;\n\
-          this.estateColumnsErr = errors.join(' · ');\n\
+          this.estateColumnsErr = errors;\n\
         } finally {\n\
           if (run === this._colRun) this.estateColumnsLoading = false;\n\
         }\n\
@@ -53909,11 +53250,9 @@ function registerMapRegistries() {\n\
               mode: d.mode, deriver: d.deriver, values: d.values, gloss: d.gloss });\n\
         }\n\
         for (const s of e || []) out.push(...s.rows);\n\
-        const all = out.map(c => ({ ...c, uid: c.repo + ':' + c.file + '#' + c.column }));\n\
-        Object.assign(primMemo, { r, e, all, index: new Map(all.map(c => [c.uid, c])) });\n\
-        return all;\n\
+        Object.assign(primMemo, { r, e, all: out });\n\
+        return out;\n\
       },\n\
-      get primIndex(){ this.primAll; return primMemo.index; },\n\
  \n\
  \n\
 \n\
@@ -53987,11 +53326,9 @@ function registerMapRegistries() {\n\
       get tableGroups(){\n\
         const shown = this.tableShown.slice(0, this.dataLimit);\n\
         if (this.mapTab === 'registries') {\n\
-          const vocab = (this.propsReg?.vocab || []).filter(x => x.registry === 'registries' && x.property === 'key_primitive');\n\
           const order = new Map(this.registryRows.map((g, i) => [g.id, i]));\n\
           return ['locator', 'id'].map(k => {\n\
-            const v = vocab.find(x => x.value === k) || {};\n\
-            return { key: k, mark: k, label: v.label || k, gloss: v.gloss || '',\n\
+            return { key: k, mark: k, label: this.vocabOf('registries', 'key_primitive', k, 'label'), gloss: this.vocabOf('registries', 'key_primitive', k, 'gloss'),\n\
                      tables: shown.filter(t => t.reg.key_primitive === k).sort((a, b) => order.get(a.reg.id) - order.get(b.reg.id)) };\n\
           }).filter(g => g.tables.length);\n\
         }\n\
@@ -54024,78 +53361,22 @@ function registerMapRegistries() {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
-      tableTip: null, tableTipClose: '', tableTipPosition: '',\n\
-      _tableTipTimer: null, _tableTipRun: 0, _tableTipWire: null, _tableTipAnchor: null, _tableTipReturning: false,\n\
+      tableTip: null, tableTipPosition: '',\n\
+      TIPS: { tableTip: { ref: 'tableTipPanel', tabs: ['data', 'registries'], except: '[data-table-tip-trigger]', label: 'Table details',\n\
+        width: 440, cap: vh => Math.min(Math.round(vh * 0.7), 560), same: (a, b) => a.t.key === b.t.key && a.c?.i === b.c?.i, closed: part => { part.regPart = 0; } } },\n\
       tableTipIs(t, c){ return this.tableTip?.t.key === t.key && (this.tableTip.c?.i ?? null) === (c?.i ?? null); },\n\
       get tableTipTitle(){ return this.tableTip ? (this.tableTip.c?.name || this.tableTip.t.path) : ''; },\n\
-      async showTableTip(t, c, anchor, pinned){\n\
-        const run = ++this._tableTipRun;\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (run !== this._tableTipRun || !anchor.isConnected || !['data', 'registries'].includes(this.mapTab)) return;\n\
-        const panel = this.$refs.tableTipPanel;\n\
-        if (!panel) return;\n\
-        if (!this._tableTipWire && window.PanelTip) this._tableTipWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeTableTip(), except: ['[data-table-tip-trigger]'], label: 'Table details'\n\
-        });\n\
-        this._tableTipAnchor = anchor;\n\
-\n\
-\n\
-        const vh = document.documentElement.clientHeight;\n\
-        const place = (t) => window.PanelTip ? window.PanelTip.place(anchor, t, { width: 440, maxHeight: Math.min(vh - 24, Math.round(vh * 0.7), 560), gutter: 12, edge: 12, gap: 6 }).style : '';\n\
-        this.tableTipPosition = place(null);\n\
-        this.tableTipClose = window.PanelTip?.closeHTML(pinned) || '';\n\
-        this.tableTip = { t, c, pinned };\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._tableTipRun || !this.tableTip) return;\n\
-          panel.scrollTop = 0;\n\
-          this.tableTipPosition = place(panel);\n\
-\n\
-          if (pinned) requestAnimationFrame(() => panel.focus({ preventScroll: true }));\n\
-        });\n\
-      },\n\
-      toggleTableTip(t, c, anchor){\n\
-        clearTimeout(this._tableTipTimer);\n\
-        if (this.tableTipIs(t, c) && this.tableTip.pinned) return this.closeTableTip(true);\n\
-        return this.showTableTip(t, c, anchor, true);\n\
-      },\n\
-      hoverTableTip(t, c, anchor, focus = false){\n\
-        if (this._tableTipReturning || this.tableTip?.pinned) return;\n\
-        if (!focus && !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        clearTimeout(this._tableTipTimer);\n\
-        this._tableTipTimer = setTimeout(() => this.showTableTip(t, c, anchor, false), 140);\n\
-      },\n\
-      leaveTableTip(){\n\
-        clearTimeout(this._tableTipTimer);\n\
-        if (!this.tableTip) { this._tableTipRun++; return; }\n\
-        if (!this.tableTip.pinned) this._tableTipTimer = setTimeout(() => this.closeTableTip(), 220);\n\
-      },\n\
-      closeTableTip(focus = false){\n\
-        clearTimeout(this._tableTipTimer);\n\
-        this._tableTipRun++;\n\
-        this.tableTip = null;\n\
-        this.regPart = 0;\n\
-        if (focus && this._tableTipAnchor?.isConnected) {\n\
-          this._tableTipReturning = true;\n\
-          this._tableTipAnchor.focus({ preventScroll: true });\n\
-          this._tableTipReturning = false;\n\
-        }\n\
-      },\n\
+      closeTableTip(){ this.tipClose('tableTip'); },\n\
 \n\
  \n\
  \n\
 \n\
 \n\
-      async loadRegFig(){\n\
-        if (this.regFig || this.regFigLoading) return;\n\
-        this.regFigLoading = true;\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [docs, pages, tools] = await Promise.all([DOCS_MANIFEST, PAGES_CATALOG, TOOLS_GALLERY]\n\
-            .map(f => gh.get(f).then(r => window.Csv.rows(r.text))));\n\
-          this.regFig = { docs, pages, tools };\n\
-        } catch {   } finally { this.regFigLoading = false; }\n\
+      loadRegFig(){\n\
+        return this.readOnce('regFig', 'regFig', 'The registry card', async gh => {\n\
+          const [docs, pages, tools] = await Promise.all([DOCS_MANIFEST, PAGES_CATALOG, TOOLS_GALLERY].map(async f => window.Csv.rows((await gh.get(f)).text)));\n\
+          return { docs, pages, tools };\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -54172,15 +53453,14 @@ function registerMapRegistries() {\n\
         const a = this.regCard;\n\
         if (!a) return;\n\
         const c = a.part[n] ? a.t.cols.find(x => x.name === a.part[n]) : null;\n\
-        if (this.regPart === n && this.tableTipIs(a.t, c)) { this.regPart = 0; return this.closeTableTip(); }\n\
+        if (this.regPart === n && this.tableTipIs(a.t, c)) return this.closeTableTip();\n\
         this.regPart = n;\n\
-        clearTimeout(this._tableTipTimer);\n\
-        this.showTableTip(a.t, c, el, true);\n\
+        this.tipShow('tableTip', { t: a.t, c }, el);\n\
       },\n\
 \n\
 \n\
       async regShowInList(){\n\
-        if (!window.Land) await window.gh?.load?.('kits/land.js').catch(() => {});\n\
+        if (!window.Land) await window.gh?.load?.('kits/land.js').catch(e => this.noteOf(e, 'The row is shown without its mark'));\n\
         const find = () => [...document.querySelectorAll('[data-map-tables] [data-table=\"' + DOCS_MANIFEST + '\"]')].find(el => el.offsetParent);\n\
         const land = el => window.Land ? window.Land.mark(el) : el.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\
         if (!find()) {\n\
@@ -54214,8 +53494,6 @@ function registerMapRegistries() {\n\
         } catch { return null; }\n\
       },\n\
 \n\
-\n\
- \n\
  \n\
  \n\
       get registryRows(){\n\
@@ -54240,29 +53518,12 @@ function registerMapRegistries() {\n\
         });\n\
       },\n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
       legendFor(registryId){\n\
         const r = this.propsReg;\n\
         if (!r) return [];\n\
-        const vocab = r.vocab || [];\n\
         return r.properties.filter(p => p.registry === registryId).map(p => ({\n\
           ...p,\n\
- \n\
-\n\
- \n\
-          domain: (p.values || []).map(v => {\n\
-            const row = vocab.find(x => x.registry === registryId && x.property === p.property && x.value === v);\n\
-            return { value: v, label: row?.label || v, gloss: row?.gloss || '' };\n\
-          }),\n\
+          domain: (p.values || []).map(v => ({ value: v, label: this.vocabOf(registryId, p.property, v, 'label'), gloss: this.vocabOf(registryId, p.property, v, 'gloss') })),\n\
         }));\n\
       },\n\
       get registryLegend(){ return this.legendFor('registries'); },\n\
@@ -54277,10 +53538,6 @@ function registerMapRegistries() {\n\
           registries: rows.length,\n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
           computed: rows.filter(r => r.membership === 'computed').length,\n\
           curated: rows.filter(r => r.membership === 'curated').length,\n\
           inheriting: rows.filter(r => r.inherits).length,\n\
@@ -54289,10 +53546,6 @@ function registerMapRegistries() {\n\
 \n\
 \n\
           gated: rows.filter(r => this.hasGate(r)).length,\n\
- \n\
-\n\
-\n\
-\n\
           estate: rows.filter(r => r.span === 'estate').length,\n\
  \n\
           unrendered: rows.filter(r => !(r.renders_in || []).length).length,\n\
@@ -54311,10 +53564,6 @@ else document.addEventListener('alpine:init', registerMapRegistries);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapRelations() {\n\
   Alpine.data('mapRelations', function () {\n\
     const {\n\
@@ -54322,9 +53571,7 @@ function registerMapRelations() {\n\
     } = window.MapUi;\n\
 \n\
     return {\n\
-      init() { this.partOpened('relations', this); },\n\
-\n\
-      tabReads() { return this.loadPropsReg(); },\n\
+      tabReads() { return Promise.all([this.loadPropsReg(), this.loadMapKit()]); },\n\
 \n\
       tabSources({ add }) {\n\
         add(PROPS_DECLS, 'References'); add(PROPS_MANIFEST, 'Registries');\n\
@@ -54345,7 +53592,7 @@ function registerMapRelations() {\n\
             <div x-show=\"propsReg\" class=\"grid gap-x-10 gap-y-4 items-start @4xl:grid-cols-[auto_minmax(0,1fr)]\">\n\
               <div class=\"min-w-0 overflow-x-auto\" data-pattern=\"figure\" data-at=\"diagram-map-relations-matrix\"\n\
                    @click=\"relationsMatrixClick($event)\" x-html=\"relationsMatrixHtml\"></div>\n\
-              <div class=\"min-w-0\" data-pattern=\"figure\" data-diagram=\"map-relations\" x-init=\"relationsInit($el)\"\n\
+              <div class=\"min-w-0\" data-pattern=\"figure\" data-diagram=\"map-relations\" x-init=\"figMeasure('relations', $el)\"\n\
                    @click=\"relationsOpen($event)\" @keydown.enter=\"relationsOpen($event)\" x-html=\"relationsSvg\"></div>\n\
             </div>\n\
           </section>\n\
@@ -54360,14 +53607,14 @@ function registerMapRelations() {\n\
  \n\
 \n\
 \n\
-      relationsW: 0,\n\
-      relationsKit: false,\n\
+\n\
+      get relationEdges(){\n\
+        const byId = new Map((this.propsReg?.registries || []).map(r => [r.id, r]));\n\
+        return { byId, edges: (this.propsReg?.properties || []).filter(p => p.references && byId.has(p.registry) && byId.has(p.references))\n\
+          .map(p => ({ from: p.registry, column: p.property, to: p.references })) };\n\
+      },\n\
       get relationGroups(){\n\
-        const reg = this.propsReg;\n\
-        if (!reg) return [];\n\
-        const byId = new Map(reg.registries.map(r => [r.id, r]));\n\
-        const edges = reg.properties.filter(p => p.references && byId.has(p.registry) && byId.has(p.references))\n\
-          .map(p => ({ from: p.registry, column: p.property, to: p.references }));\n\
+        const { byId, edges } = this.relationEdges;\n\
         const ids = [...new Set(edges.flatMap(e => [e.from, e.to]))];\n\
         const link = new Map(ids.map(i => [i, new Set()]));\n\
         for (const e of edges) if (e.from !== e.to) { link.get(e.from).add(e.to); link.get(e.to).add(e.from); }\n\
@@ -54392,7 +53639,7 @@ function registerMapRelations() {\n\
       },\n\
  \n\
       get relationsSvg(){\n\
-        const D = this.relationsKit && window.Diagram, w = Math.round(this.relationsW);\n\
+        const D = this.mapKit && window.Diagram, w = Math.round(this.figW.relations || 0);\n\
         const g = D && w && this.relationGroups.find(x => x.nodes.some(n => n.id === this.relationsPicked.id));\n\
         if (!g) return '';\n\
         const columns = w >= 640;\n\
@@ -54429,14 +53676,10 @@ function registerMapRelations() {\n\
         return kind === 'r' ? { id: a } : kind === 'e' ? { id: a, from: a, to: b } : {};\n\
       },\n\
       get relationsMatrix(){\n\
-        const reg = this.propsReg;\n\
-        if (!reg) return null;\n\
-        const byId = new Map(reg.registries.map(r => [r.id, r]));\n\
-        const edges = reg.properties.filter(p => p.references && byId.has(p.registry) && byId.has(p.references))\n\
-          .map(p => ({ from: p.registry, column: p.property, to: p.references }));\n\
+        const { byId, edges } = this.relationEdges;\n\
         if (!edges.length) return null;\n\
-        const count = (ids, pick) => { const n = new Map(); for (const e of edges) if (e.from !== e.to) n.set(pick(e), (n.get(pick(e)) || 0) + 1); return n; };\n\
-        const outN = count(null, e => e.from), inN = count(null, e => e.to);\n\
+        const count = pick => { const n = new Map(); for (const e of edges) if (e.from !== e.to) n.set(pick(e), (n.get(pick(e)) || 0) + 1); return n; };\n\
+        const outN = count(e => e.from), inN = count(e => e.to);\n\
         const title = id => byId.get(id).title || id;\n\
         const order = (ids, n) => [...new Set(ids)].sort((x, y) => (n.get(y) || 0) - (n.get(x) || 0) || title(x).localeCompare(title(y)));\n\
         const rows = order(edges.map(e => e.from), outN), cols = order(edges.filter(e => e.from !== e.to).map(e => e.to), inN);\n\
@@ -54491,13 +53734,6 @@ function registerMapRelations() {\n\
       relationsMatrixClick(e){\n\
         const key = e.target.closest?.('[data-rel]')?.getAttribute('data-rel');\n\
         if (key) this.relationsPick = key;\n\
-      },\n\
-      async relationsInit(el){\n\
-        const read = () => { this.relationsW = el.clientWidth; };\n\
-        read();\n\
-        window.ResizeObserver && new ResizeObserver(read).observe(el);\n\
-        if (!window.Diagram) await window.gh?.load?.('kits/diagram.js').catch(() => {});\n\
-        this.relationsKit = !!window.Diagram;\n\
       },\n\
 \n\
       relationsOpen(e){\n\
@@ -55514,15 +54750,12 @@ else document.addEventListener('alpine:init', registerMapShowing);\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 function registerMapSkills() {\n\
   Alpine.data('mapSkills', function () {\n\
     const {\n\
       useRef, SET_MANIFEST, AGENTS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, esc, renderDoc, tally,\n\
       mapPillStrip, treeOpener, mapToolbar, PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone,\n\
-      squareRows, swatch, sk,\n\
+      squareRows, swatch, weekOf, weekRange, weekParts, weekLabel,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -55561,9 +54794,8 @@ function registerMapSkills() {\n\
             <i class=\"ph text-lg\" :class=\"l.i\" aria-hidden=\"true\"></i><span x-text=\"l.n\"></span></button>\n\
         </template>\n\
       </div>`;\n\
-\n\
-\n\
-    const HARNESS_SWIPER = new WeakMap(), HARNESS_DECK = new WeakMap(), HARNESS_FILES = new Map(), SKILL_OUTPUTS = new Map();\n\
+ \n\
+    const HARNESS_FILES = new Map(), SKILL_OUTPUTS = new Map();\n\
 \n\
 \n\
 \n\
@@ -55571,28 +54803,28 @@ function registerMapSkills() {\n\
  \n\
     const FLOW_KIND = { script: 'ph-code', skill: 'ph-book-open-text', agent: 'ph-robot', data: 'ph-table', doc: 'ph-file-text', record: 'ph-archive', page: 'ph-browser' };\n\
 \n\
+ \n\
+    let weeks = null, weeksOf = null;\n\
+\n\
     return {\n\
-      init() { this.partOpened('skills', this); },\n\
+      weekLabel,\n\
+\n\
+      _harnessEnd: null, _harnessFrames: 0, _itemShown: '',\n\
+      destroy() { this._harnessEnd?.abort(); clearTimeout(this._harnessFrames); },\n\
+\n\
+\n\
+      declarationsChanged() {\n\
+        this.readAgain('estateSkills', 'estateSkills'); this.readAgain('estateAgents', 'estateAgents');\n\
+        if (this.mapTab === 'skills') return this.loadEstateSkills();\n\
+        if (this.mapTab === 'agents') return this.loadEstateAgents();\n\
+      },\n\
       tabAbout() {\n\
         return this.mapTab === 'skills' ? { notes: [this.skillSetGloss(this.skillSet)] } : null;\n\
       },\n\
 \n\
       tabReads(tab) {\n\
-        const P = [];\n\
-        switch (tab) {\n\
-          case 'agents':\n\
-            P.push(this.loadAgentsReg()); P.push(this.loadEstateAgents()); P.push(this.loadWorkDeclarations()); break;\n\
- \n\
-\n\
- \n\
-          case 'skills':\n\
-            P.push(this.loadSkillsReg()); P.push(this.loadEstateSkills()); P.push(this.loadUpstreams()); P.push(this.loadSkillExtras());\n\
-            if (!this.manifest) P.push(this.loadManifest());\n\
- \n\
-\n\
-            P.push(this.loadDocReads()); break;\n\
-        }\n\
-        return Promise.all(P);\n\
+        return Promise.all(tab === 'agents' ? [this.loadAgentsReg(), this.loadEstateAgents(), this.loadWorkDeclarations()]\n\
+          : [this.loadSkillsReg(), this.loadEstateSkills(), this.loadUpstreams(), this.loadSkillExtras(), this.loadManifest(), this.loadDocReads()]);\n\
       },\n\
 \n\
       tabSources({ add, config, rows }) {\n\
@@ -55613,16 +54845,6 @@ function registerMapSkills() {\n\
       },\n\
 \n\
       template: `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -55669,6 +54891,7 @@ function registerMapSkills() {\n\
                 </div>\n\
 \n\
                 </div>\n\
+                <p x-show=\"skillsLeft\" class=\"text-sm text-error mb-3\" x-text=\"skillsLeft\" data-skills-left></p>\n\
 \n\
 \n\
 \n\
@@ -55693,7 +54916,7 @@ function registerMapSkills() {\n\
 \n\
                 <div x-show=\"skillLens === 'weeks'\" data-map-skill-weeks>\n\
                   <p x-show=\"!skillWeekly\" class=\"text-base text-base-content/50 py-4\"\n\
-                     x-text=\"hasToken() ? 'Loading the sessions cache…' : 'Sign in to see when each skill was invoked, from the sessions cache in web-tools-private.'\"></p>\n\
+                     x-text=\"docReadsErr || hasToken() && 'Loading the sessions cache…' || 'Sign in to see when each skill was invoked, from the sessions cache in web-tools-private.'\"></p>\n\
                   <template x-if=\"skillWeekly\">\n\
                     <div>\n\
                       <div class=\"${mapPillStrip} items-center gap-1.5 mb-3\" role=\"radiogroup\" aria-label=\"Order\">\n\
@@ -55828,6 +55051,7 @@ function registerMapSkills() {\n\
                   <div>\n\
                     <p x-show=\"!hasToken()\" class=\"text-base text-base-content/50\">Sign in to read other repos' own agents.</p>\n\
                     <p x-show=\"hasToken() && estateAgents && !estateAgents.length\" class=\"text-base text-base-content/50\">No repo declares an <code>agents</code> key yet.</p>\n\
+                    <p x-show=\"estateAgentsErr\" class=\"text-base text-error\" x-text=\"estateAgentsErr\"></p>\n\
                   </div>\n\
                 </template>\n\
 \n\
@@ -55849,7 +55073,7 @@ function registerMapSkills() {\n\
                            :class=\"[it.label ? '${harnessGroupRow}' : '${harnessItemRow}', agentTwin(it) ? 'bg-primary/5 ring-1 ring-inset ring-primary/40' : '']\">\n\
                         <span x-show=\"it.label\" class=\"min-w-0 truncate font-mono normal-case\" x-text=\"it.label\"></span>\n\
                         <span x-show=\"it.label\" class=\"text-base-content/40 tabular-nums\" x-text=\"it.n\"></span>\n\
-                        <img x-show=\"!it.label && agentIcons[it.id]\" :src=\"agentIcons[it.id] || ''\" alt=\"\" class=\"size-7 flex-none\">\n\
+                        <img x-show=\"agentIcon(it)\" :src=\"agentIcon(it)\" alt=\"\" class=\"size-7 flex-none\">\n\
                         <div x-show=\"!it.label\" class=\"min-w-0 flex-1\">\n\
                           <div class=\"flex items-baseline gap-2\">\n\
                             <span class=\"min-w-0 truncate font-mono text-base font-medium\" x-text=\"it.name\"></span>\n\
@@ -55869,13 +55093,6 @@ function registerMapSkills() {\n\
           </section>\n\
       `,\n\
 \n\
-\n\
-\n\
-      weekLabel(week, prev){\n\
-        const d = new Date(week + 'T00:00:00Z');\n\
-        const day = d.getUTCDate(), mon = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });\n\
-        return !prev || prev.slice(5, 7) !== week.slice(5, 7) ? mon + ' ' + day : String(day);\n\
-      },\n\
  \n\
       get programRows(){ return window.Programs?.rows(this.shownWorkSources) || []; },\n\
  \n\
@@ -55884,11 +55101,36 @@ function registerMapSkills() {\n\
       programImg(p){ return window.Programs?.iconSrc(p) || ''; },\n\
 \n\
  \n\
- \n\
 \n\
+ \n\
  \n\
       skillLens: 'cards',\n\
       skillWeekSort: 'total',\n\
+      get skillWeekly(){\n\
+        const from = this.docReads;\n\
+        if (from !== weeksOf) { weeksOf = from; weeks = from && this.foldSkillWeeks(from); }\n\
+        return weeks;\n\
+      },\n\
+      foldSkillWeeks({ rows, capped }){\n\
+        const n = {}, by = {}, days = [];\n\
+        for (const r of rows) {\n\
+          const day = String(r?.day || '').slice(0, 10);\n\
+          if (!/^\\d{4}-\\d\\d-\\d\\d$/.test(day)) continue;\n\
+          const wk = weekOf(day);\n\
+          days.push(day);\n\
+          n[wk] = (n[wk] || 0) + 1;\n\
+          for (const k of new Set((r.skillCalls || []).map(x => String(Array.isArray(x) ? x[0] : x).split(':').pop())))\n\
+            (by[k] ||= {})[wk] = (by[k][wk] || 0) + 1;\n\
+        }\n\
+        if (!days.length) return null;\n\
+        days.sort();\n\
+ \n\
+\n\
+        const cut = capped.map(k => (/(\\d{4}-\\d\\d-\\d\\d)-[^/]*$/.exec(k) || [])[1] || '').sort().pop() || '';\n\
+        const keys = weekRange(weekOf(days[0]), weekOf(days.at(-1))), now = weekOf(new Date().toISOString());\n\
+        return { by, sessions: rows.length, weeks: keys.map((wk, i) => ({ week: wk, n: n[wk] || 0,\n\
+          parts: weekParts(wk, keys[i - 1]), partial: (!!cut && wk <= weekOf(cut)) || wk === now })) };\n\
+      },\n\
       get skillWeekRows(){\n\
         const W = this.skillWeekly;\n\
         if (!W) return { used: [], unused: [] };\n\
@@ -55941,25 +55183,24 @@ function registerMapSkills() {\n\
 \n\
  \n\
 \n\
-      upstreams: null,\n\
-      async loadUpstreams(){\n\
-        if (this.upstreams) return;\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(UPSTREAM_SKILLS)).text;\n\
-          window.SourcePeek?.seed(this.peek(UPSTREAM_SKILLS), raw);\n\
-          this.upstreams = window.Csv.rows(raw);\n\
-        } catch (e) { this.upstreams = []; }\n\
+      upstreams: null, upstreamsLoading: false, upstreamsErr: '',\n\
+      loadUpstreams(){\n\
+        return this.readOnce('upstreams', 'upstreams', 'Outside skills', async gh => {\n\
+          const { text } = await gh.get(UPSTREAM_SKILLS);\n\
+          window.SourcePeek?.seed(this.peek(UPSTREAM_SKILLS), text);\n\
+          return window.Csv.rows(text);\n\
+        });\n\
+      },\n\
+ \n\
+      get skillsLeft(){\n\
+        return [this.showSkillSet('outside') && this.upstreamsErr, this.showSkillSet('estate') && this.estateSkillsErr,\n\
+          window.GH.leftOut?.(this.skillExtras?.unread)?.text].filter(Boolean).join(' ');\n\
       },\n\
 \n\
  \n\
 \n\
       shippedHere(r){ return r.status === 'adapted' || r.status === 'vendored'; },\n\
-      upstreamVocab(value, field){\n\
-        const row = (this.propsReg?.vocab || []).find(\n\
-          x => x.registry === 'upstream-skills' && x.property === 'status' && x.value === value);\n\
-        return row?.[field] || (field === 'label' ? value : '');\n\
-      },\n\
+      upstreamVocab(value, field){ return this.vocabOf('upstream-skills', 'status', value, field); },\n\
  \n\
 \n\
       upstreamHref(r){\n\
@@ -55973,8 +55214,9 @@ function registerMapSkills() {\n\
       },\n\
       agentsLoading: false,\n\
       agentsErr: '',\n\
-      agentIcons: {},\n\
-      estateAgents: null,\n\
+\n\
+      agentIcon(it){ return it.agent?.icon ? window.__app?.hubMarkSrc?.(it.agent.icon) || '' : ''; },\n\
+      estateAgents: null, estateAgentsLoading: false, estateAgentsErr: '',\n\
       AGENT_SETS: [\n\
         { key: 'critic', label: 'Critics', icon: 'ph-scales' },\n\
         { key: 'panel', label: 'Panel', icon: 'ph-users-three' },\n\
@@ -55987,60 +55229,28 @@ function registerMapSkills() {\n\
 \n\
 \n\
  \n\
-      async loadAgentsReg(){\n\
-        if (this.agentsReg || this.agentsLoading) return;\n\
-        this.agentsLoading = true;\n\
-        this.agentsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(AGENTS_MANIFEST)).text;\n\
-          const rows = window.Csv.rows(raw);\n\
+      loadAgentsReg(){\n\
+        return this.readOnce('agentsReg', 'agents', 'Agents', async gh => {\n\
+          const { text } = await gh.get(AGENTS_MANIFEST), rows = window.Csv.rows(text);\n\
           if (!rows.length) throw new Error('no agent roster');\n\
-          window.SourcePeek?.seed(this.peek(AGENTS_MANIFEST), raw);\n\
-          this.agentsReg = rows;\n\
- \n\
- \n\
- \n\
-          rows.filter(a => a.icon).forEach(a => gh.get(a.icon)\n\
-            .then(j => { this.agentIcons = { ...this.agentIcons,\n\
-              [a.id]: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text) }; })\n\
-            .catch(() => {}));\n\
-        } catch (e) {\n\
-          this.agentsErr = 'Agents load failed: ' + (e?.message || e);\n\
-        } finally { this.agentsLoading = false; }\n\
+          window.SourcePeek?.seed(this.peek(AGENTS_MANIFEST), text);\n\
+          return rows;\n\
+        });\n\
       },\n\
- \n\
 \n\
       async loadEstateAgents(){\n\
-        if (this.estateAgents || !this.hasToken()) return;\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(path)).text);\n\
-          const groups = [];\n\
-          for (const [repo, e] of Object.entries(cache?.repos || {})) {\n\
-            if (repo === this.hub()) continue;\n\
-            const raw = e?.config?.agents || [];\n\
-            if (!Array.isArray(raw) || !raw.length) continue;\n\
-            const agents = raw\n\
-              .map(a => (typeof a === 'string' ? { name: a } : a))\n\
-              .filter(a => a && a.name)\n\
-              .map(a => ({ name: String(a.name), repo, about: '', model: '' }))\n\
-              .sort((a, b) => a.name.localeCompare(b.name));\n\
-            if (agents.length) groups.push({ repo, short: repo.split('/').pop(), agents });\n\
-          }\n\
-          groups.sort((a, b) => a.short.localeCompare(b.short));\n\
-          this.estateAgents = groups;\n\
+        if (!this.hasToken() || this.estateAgents) return;\n\
+        await this.readOnce('estateAgents', 'estateAgents', 'The estate\\'s agents', async () =>\n\
+          (await this.estateDeclares(e => e?.config?.agents, (a, repo) => ({ name: a.name, repo, about: '', model: '' }))).map(({ rows, ...g }) => ({ ...g, agents: rows })));\n\
 \n\
  \n\
-          await Promise.all(this.estateAgents.flatMap(g => g.agents).map(async a => {\n\
-            const out = await window.SourcePeek?.read(this.estateAgentAddr(a));\n\
-            for (const f of out?.text ? window.SourcePeek.splitFrontmatter(out.text).fields : []) {\n\
-              if (f.key === 'description') a.about = f.value;\n\
-              if (f.key === 'model') a.model = f.value;\n\
-            }\n\
-          }));\n\
-        } catch { this.estateAgents = null; }\n\
+        await Promise.all((this.estateAgents || []).flatMap(g => g.agents).map(async a => {\n\
+          const out = await window.SourcePeek?.read(this.estateAgentAddr(a));\n\
+          for (const f of out?.text ? window.SourcePeek.splitFrontmatter(out.text).fields : []) {\n\
+            if (f.key === 'description') a.about = f.value;\n\
+            if (f.key === 'model') a.model = f.value;\n\
+          }\n\
+        }));\n\
       },\n\
 \n\
 \n\
@@ -56150,58 +55360,26 @@ function registerMapSkills() {\n\
         this[tab === 'skills' ? 'skillSel' : 'agentSel'] = key;\n\
         this.$nextTick(() => requestAnimationFrame(() => {\n\
           const root = this.$root.querySelector('[data-harness-root=\"' + tab + '\"]');\n\
-          const sw = root && HARNESS_SWIPER.get(root);\n\
+          const sw = root && this.stripAt(root);\n\
           if (sw) { sw.mount(); sw.show(key); }\n\
         }));\n\
       },\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
-      estateSkills: null,\n\
+      estateSkills: null, estateSkillsLoading: false, estateSkillsErr: '',\n\
       async loadEstateSkills(){\n\
-        if (this.estateSkills || !this.hasToken()) return;\n\
-        try {\n\
-          const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(path)).text);\n\
-          const groups = [];\n\
-          for (const [repo, e] of Object.entries(cache?.repos || {})) {\n\
-            if (repo === this.hub()) continue;\n\
-            const raw = e?.align?.skills || e?.config?.skills || [];\n\
-            if (!Array.isArray(raw) || !raw.length) continue;\n\
-            const skills = raw\n\
-              .map(s => (typeof s === 'string' ? { name: s } : s))\n\
-              .filter(s => s && s.name)\n\
-              .map(s => ({ name: String(s.name),\n\
-                           origin: s.origin === 'forked' ? 'forked' : 'local', repo }))\n\
-              .sort((a, b) => a.name.localeCompare(b.name));\n\
-            if (skills.length) groups.push({ repo, short: repo.split('/').pop(), skills });\n\
-          }\n\
-          groups.sort((a, b) => a.short.localeCompare(b.short));\n\
-          this.estateSkills = groups;\n\
-        } catch { this.estateSkills = null; }\n\
+        if (this.hasToken()) await this.readOnce('estateSkills', 'estateSkills', 'The estate\\'s skills', async () =>\n\
+          (await this.estateDeclares(e => e?.align?.skills || e?.config?.skills,\n\
+            (s, repo) => ({ name: s.name, origin: s.origin === 'forked' ? 'forked' : 'local', repo }))).map(({ rows, ...g }) => ({ ...g, skills: rows })));\n\
       },\n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
       get yoursAll(){\n\
         const plug = {};\n\
         for (const i of this.manifest?.items || []) {\n\
@@ -56243,7 +55421,6 @@ function registerMapSkills() {\n\
           set: 'outside', key: 'outside:' + r.id, name: r.id, group: r.group || '',\n\
           summary: r.rationale || '', by: r.author, loaded: r.status === 'referenced',\n\
           peek: this.upstreamSkillAddr(r), href: this.upstreamHref(r),\n\
-          where: r.pinned ? '@' + r.pinned : '',\n\
           badges: [{ label: this.upstreamVocab(r.status, 'label'),\n\
                      tone: ['vendored', 'referenced'].includes(r.status) ? 'badge-primary badge-outline' : 'badge-ghost',\n\
                      tip: this.upstreamVocab(r.status, 'gloss') }],\n\
@@ -56254,40 +55431,29 @@ function registerMapSkills() {\n\
       skillHit(r, { set = this.skillSet, group = this.skillGroup } = {}){\n\
         const q = this.skillQ.trim().toLowerCase();\n\
         return (set === 'all' || r.set === set)\n\
-            && (!group || (group === NO_GROUP ? !r.group : r.group === group))\n\
+            && (!group || this.skillGroupOf(r) === group)\n\
             && (!q || r.text.toLowerCase().includes(q));\n\
       },\n\
       get skillShown(){ return this.skillRowsAll.filter(r => this.skillHit(r)); },\n\
  \n\
+ \n\
 \n\
+ \n\
  \n\
       skillExtras: null,\n\
       async loadSkillExtras(){\n\
-        if (this.skillExtras) return;\n\
-        await window.gh?.load?.('kits/skill-outputs.js').catch(() => {});\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-        const read = p => gh.get(p).then(r => r.text).catch(() => '');\n\
-        const listOutputSkills = async () => {\n\
-          if (!this.hasToken()) return new Set();\n\
-          try {\n\
-            const pgh = new window.GH({ token: window.TOKEN, repo: this.registry() });\n\
-            const root = window.SkillOutputs?.ROOT || 'skill-outputs';\n\
-            const entries = await pgh.req('contents/' + root);\n\
-            const names = (Array.isArray(entries) ? entries : [])\n\
-              .filter(e => e.type === 'dir' && e.name && !e.name.startsWith('.'))\n\
-              .map(e => e.name);\n\
-            return new Set(names);\n\
-          } catch {\n\
-            return new Set();\n\
-          }\n\
-        };\n\
-        const [archive, pages, outputSkills, loader] = await Promise.all([read(SKILL_ARCHIVE), read(PAGES_CATALOG), listOutputSkills(), read('skills/default/SKILL.md')]);\n\
+        if (this.skillExtras && !this.skillExtras.unread.length) return;\n\
+        const load = window.gh?.load?.('kits/skill-outputs.js').catch(e => this.noteOf(e, 'Skill outputs are left out'));\n\
+        const gh = this.hubGh(), LOADER = 'skills/default/SKILL.md', OUTPUTS = 'skill-outputs';\n\
+        const { got, unread } = await window.GH.readEach([SKILL_ARCHIVE, PAGES_CATALOG, LOADER, ...(this.hasToken() ? [OUTPUTS] : [])], async p =>\n\
+          [p, p === OUTPUTS ? await window.GH.found(new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' }).req('contents/' + p), []) : (await gh.get(p)).text],\n\
+          { where: 'Map: skills' });\n\
+        await load;\n\
+        const { [SKILL_ARCHIVE]: archive = '', [PAGES_CATALOG]: pages = '', [LOADER]: loader = '', [OUTPUTS]: dirs = [] } = Object.fromEntries(got);\n\
         if (archive) window.SourcePeek?.seed(this.peek(SKILL_ARCHIVE), archive);\n\
-        const demos = {};\n\
-        for (const r of pages ? window.Csv.rows(pages) : [])\n\
-          if (r.top === 'skill-demos') demos[r.label] = r.title;\n\
-        this.skillExtras = { retired: archive ? window.Csv.rows(archive) : [], demos, outputSkills,\n\
- \n\
+        this.skillExtras = { unread, retired: window.Csv.rows(archive),\n\
+          demos: Object.fromEntries(window.Csv.rows(pages).filter(r => r.top === 'skill-demos').map(r => [r.label, r.title])),\n\
+          outputSkills: new Set(dirs.filter(e => e.type === 'dir' && !e.name.startsWith('.')).map(e => e.name)),\n\
           carried: new Set([...loader.matchAll(/\\.\\.\\/([\\w-]+)\\/SKILL\\.md/g)].map(m => m[1])) };\n\
       },\n\
 \n\
@@ -56301,13 +55467,6 @@ function registerMapSkills() {\n\
       skillDemo(name){ return this.skillExtras?.demos?.[name] || ''; },\n\
       skillHasOutputs(name){ return Boolean(this.skillExtras?.outputSkills?.has(name)); },\n\
       skillDemoPath(name){ return 'skills/' + name + '/demo.html'; },\n\
- \n\
-      skillDemoHref(name){\n\
-        const p = new URLSearchParams({ view: 'app', appRepo: this.hub(), appPath: this.skillDemoPath(name), appLabel: name });\n\
-        const ref = useRef();\n\
-        if (ref && ref !== 'main') p.set('appRef', ref);\n\
-        return '?' + p.toString();\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -56327,7 +55486,7 @@ function registerMapSkills() {\n\
                  band: this.skillBand(s), uses: this.skillUse(s.name)?.sessions || 0,\n\
                  use: s.set === 'yours' && this.skillUseLabel(s.name)\n\
                    ? { label: this.skillUseLabel(s.name), hint: this.skillUseHint(s.name) } : null,\n\
-                 demo: demo ? { title: demo, url: this.componentDemoUrl({ path: this.skillDemoPath(s.name) }), app: this.skillDemoHref(s.name) } : null,\n\
+                 demo: demo ? { title: demo, url: this.componentDemoUrl({ path: this.skillDemoPath(s.name) }), app: this.hubAppHref(this.skillDemoPath(s.name), s.name) } : null,\n\
 \n\
                  process: s.set === 'yours',\n\
                  hasOutputs: s.set === 'yours' && this.skillHasOutputs(s.name),\n\
@@ -56375,7 +55534,7 @@ function registerMapSkills() {\n\
         return squareRows({ rows, label: 'Skills by subject, each toned by the recorded sessions that invoked it',\n\
           legend: known ? '<span class=\"text-base-content/60\">sessions that invoked it, of the latest ' + this.docReadsSessions + '</span>'\n\
               + this.SKILL_USE.filter(b => counts[b.k] || b.min != null).map(b => swatch('border ' + b.tone, b.n, counts[b.k] || 0)).join('')\n\
-            : '<span class=\"text-base-content/60\">use needs a token</span>' });\n\
+            : '<span class=\"text-base-content/60\">' + (!this.hasToken() ? 'use needs a token' : esc(this.docReadsErr) || 'reading the sessions that invoked each') + '</span>' });\n\
       },\n\
       skillsUseTap(e){\n\
         const row = e.target.closest?.('[data-pick]')?.getAttribute('data-pick');\n\
@@ -56436,12 +55595,9 @@ function registerMapSkills() {\n\
 \n\
       harnessHead(it, i, n, noun, tight){\n\
         if (!it) return '';\n\
-        const base = window.linkedSwiper.head({ title: it.name, count: this.harnessPlace(it, i, n, noun) }, i, n, noun, { deck: true, tight });\n\
-        const cut = base.indexOf('</h2>') + 5, url = it.addr ? this.harnessBlob(it.addr) : it.href;\n\
-        const icon = it.addr ? 'ph-github-logo' : 'ph-arrow-square-out';\n\
-        return '<div class=\"flex min-w-0 flex-1 items-center gap-2\">' + base.slice(0, cut).replace('min-w-0 flex-1 truncate', 'min-w-0 truncate')\n\
-          + (url ? `<a href=\"${esc(url)}\" target=\"_blank\" rel=\"noopener\"${it.addr ? ` data-peek=\"${esc(it.addr)}\"` : ''} class=\"shrink-0 text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ${icon} text-lg\"></i></a>` : '')\n\
-          + '</div>' + base.slice(cut);\n\
+        const url = it.addr ? this.harnessBlob(it.addr) : it.href, icon = it.addr ? 'ph-github-logo' : 'ph-arrow-square-out';\n\
+        return window.linkedSwiper.head({ title: it.name, count: this.harnessPlace(it, i, n, noun) }, i, n, noun, { deck: true, tight, after:\n\
+          url ? `<a href=\"${esc(url)}\" target=\"_blank\" rel=\"noopener\"${it.addr ? ` data-peek=\"${esc(it.addr)}\"` : ''} class=\"shrink-0 text-base-content/40 hover:text-primary\" aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ${icon} text-lg\"></i></a>` : '' });\n\
       },\n\
 \n\
       harnessLabel(text){ return `<h3 class=\"text-sm font-semibold uppercase tracking-wide text-base-content/50\">${esc(text)}</h3>`; },\n\
@@ -56514,10 +55670,7 @@ function registerMapSkills() {\n\
  \n\
 \n\
       skillFlow(file){\n\
-        const ref = useRef(), key = this.hub() + '@' + ref + ':' + file;\n\
-        if (!SKILL_FLOW.has(key)) SKILL_FLOW.set(key, new window.GH({ token: window.TOKEN, repo: this.hub(), ref }).get(file)\n\
-          .then(r => JSON.parse(r.text)).catch(e => { SKILL_FLOW.delete(key); throw e; }));\n\
-        return SKILL_FLOW.get(key);\n\
+        return window.GH.once(SKILL_FLOW, this.hub() + '@' + useRef() + ':' + file, async () => JSON.parse((await this.hubGh().get(file)).text));\n\
       },\n\
       skillFlowHref(file){\n\
         const ref = useRef(), branch = ref && ref !== 'main';\n\
@@ -56582,10 +55735,10 @@ function registerMapSkills() {\n\
       },\n\
       harnessCard(el, it, tab){\n\
         el.innerHTML = tab === 'skills' ? this.skillCardHtml(it) : this.agentCardHtml(it);\n\
-        this.harnessFill(el, it);\n\
+        this.tapJob(it.name + ' card', () => this.harnessFill(el, it));\n\
       },\n\
       async harnessFill(el, it){\n\
-        this.skillProcessFill(el.querySelector('[data-skill-process]'));\n\
+        const steps = this.skillProcessFill(el.querySelector('[data-skill-process]'));\n\
         const doc = el.querySelector('[data-harness-doc]');\n\
         const a = it.addr ? window.RepoAddress?.parse(it.addr) : null;\n\
         if (doc && a) {\n\
@@ -56643,6 +55796,7 @@ function registerMapSkills() {\n\
             if (files.isConnected) files.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not list the folder: ' + (e?.message || e))}</span>`;\n\
           }\n\
         }\n\
+        await steps;\n\
       },\n\
       harnessOutputRowHtml(b){\n\
         const reg = this.registry();\n\
@@ -56668,8 +55822,8 @@ function registerMapSkills() {\n\
 \n\
 \n\
       harnessSkillOutputs(skill){\n\
-        const reg = this.registry(), key = reg + ':' + skill;\n\
-        if (!SKILL_OUTPUTS.has(key)) SKILL_OUTPUTS.set(key, (async () => {\n\
+        const reg = this.registry();\n\
+        return window.GH.once(SKILL_OUTPUTS, reg + ':' + skill, async () => {\n\
           await window.gh?.load?.('kits/skill-outputs.js');\n\
           const SO = window.SkillOutputs;\n\
           if (!SO) return [];\n\
@@ -56678,23 +55832,19 @@ function registerMapSkills() {\n\
           const dirs = SO.sortRunDirs((Array.isArray(listed) ? listed : []).filter(e => e.type === 'dir').map(e => e.name)).slice(0, 10);\n\
           return Promise.all(dirs.map(async folder => {\n\
             const base = SO.ROOT + '/' + skill + '/' + folder;\n\
-            try {\n\
-              const raw = await gh.get(base + '/' + SO.MANIFEST).then(r => r.text);\n\
-              return SO.normalizeManifest(raw, { skill, folder });\n\
-            } catch {\n\
-              const entries = await gh.req('contents/' + base).catch(() => []);\n\
-              const files = (Array.isArray(entries) ? entries : []).filter(e => e.type === 'file').map(e => e.name);\n\
-              return SO.normalizeManifest(null, { skill, folder, files });\n\
-            }\n\
+ \n\
+            const manifest = await window.GH.found(gh.get(base + '/' + SO.MANIFEST));\n\
+            if (manifest) return SO.normalizeManifest(manifest.text, { skill, folder });\n\
+            const files = (await gh.req('contents/' + base)).filter(e => e.type === 'file').map(e => e.name);\n\
+            return SO.normalizeManifest(null, { skill, folder, files });\n\
           }));\n\
-        })().catch(e => { SKILL_OUTPUTS.delete(key); throw e; }));\n\
-        return SKILL_OUTPUTS.get(key);\n\
+        });\n\
       },\n\
 \n\
 \n\
       harnessFiles(a){\n\
         const dir = a.path.replace(/\\/[^/]+$/, ''), key = a.repo + '@' + a.ref + ':' + dir;\n\
-        if (!HARNESS_FILES.has(key)) HARNESS_FILES.set(key, (async () => {\n\
+        return window.GH.once(HARNESS_FILES, key, async () => {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: a.repo, ref: a.ref || undefined });\n\
           const q = a.ref ? '?ref=' + encodeURIComponent(a.ref) : '';\n\
           const walk = async (d, depth) => {\n\
@@ -56707,8 +55857,7 @@ function registerMapSkills() {\n\
             return out;\n\
           };\n\
           return (await walk(dir, 0)).filter(p => p !== a.path).sort();\n\
-        })().catch(e => { HARNESS_FILES.delete(key); throw e; }));\n\
-        return HARNESS_FILES.get(key);\n\
+        });\n\
       },\n\
  \n\
 \n\
@@ -56752,53 +55901,24 @@ function registerMapSkills() {\n\
         clearTimeout(this._harnessFrames);\n\
         this._harnessFrames = setTimeout(() => this.harnessFrames(), 250);\n\
       },\n\
-\n\
       async harnessMount(root, tab){\n\
-        if (!root || !root.getClientRects().length) return;\n\
-        const skills = tab === 'skills', selKey = skills ? 'skillSel' : 'agentSel', noun = skills ? 'skill' : 'agent';\n\
+        const skills = tab === 'skills', sel = skills ? 'skillSel' : 'agentSel', noun = skills ? 'skill' : 'agent';\n\
         const rows = () => (skills ? this.skillItems : this.agentItems).filter(it => !it.label);\n\
-        if (!rows().length) return;\n\
-        if (!rows().some(it => it.id === this[selKey])) this[selKey] = rows()[0].id;\n\
-        this.paneFit(root, 360);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
         this.harnessClicks();\n\
-        const had = HARNESS_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueHarnessFrames(); return; }\n\
-        const byId = id => rows().find(it => it.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-harness-list]'), detail: root.querySelector('[data-harness-detail]'),\n\
-          key: 'row', noun, dragSplitter: 'map-' + tab, listMax: 'max-h-[min(30dvh,14rem)]',\n\
-          ids: () => rows().map(it => it.id), sel: () => this[selKey],\n\
-          name: id => ({ title: byId(id)?.name || '' }),\n\
+        let was = this[sel];\n\
+        await this.strip(root, { sel, rows, floor: 360, name: it => ({ title: it.name }),\n\
           head: ({ i, n, tight }) => this.harnessHead(rows()[i], i, n, noun, tight),\n\
-          body: (id, el) => { const it = byId(id); if (it) this.harnessCard(el, it, tab); },\n\
-          onPick: (id, via) => {\n\
-            const moved = this[selKey] !== id;\n\
-            this[selKey] = id;\n\
-            const it = byId(id);\n\
+          card: (it, el) => this.harnessCard(el, it, tab), decked: () => this.queueHarnessFrames(),\n\
+          picked: id => {\n\
 \n\
 \n\
 \n\
-            if (it) { this._itemShown = tab + '|' + id; window.__app?.setMapCtx?.({ [skills ? 'skill' : 'agent']: it.ctx, ...(skills && moved ? { step: '' } : {}) }); }\n\
-            const dk = HARNESS_DECK.get(root);\n\
-            if (dk && via !== 'deck') dk.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
+            const it = rows().find(x => x.id === id), moved = was !== id;\n\
+            was = id;\n\
+            if (it) { this._itemShown = tab + '|' + id; window.__app?.setMapCtx?.({ [noun]: it.ctx, ...(skills && moved ? { step: '' } : {}) }); }\n\
             this.queueHarnessFrames();\n\
           },\n\
-          deck: () => {\n\
-            const list = rows();\n\
-            HARNESS_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this[selKey])),\n\
-              title: skills ? 'Skills' : 'Agents', icon: skills ? 'ph-sparkle' : 'ph-robot',\n\
-              index: i => ({ title: list[i].name }),\n\
-              render: (i, el) => this.harnessCard(el, list[i], tab),\n\
-              onSlide: i => sw.pick(list[i].id, 'deck'),\n\
-              onClose: () => { HARNESS_DECK.delete(root); this.queueHarnessFrames(); },\n\
-            }));\n\
-            this.queueHarnessFrames();\n\
-          },\n\
-        });\n\
-        HARNESS_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === tab) this.paneFit(root, 360); });\n\
+          noun, splitter: 'map-' + tab, listMax: 'max-h-[min(30dvh,14rem)]', deck: { title: skills ? 'Skills' : 'Agents', icon: skills ? 'ph-sparkle' : 'ph-robot' } });\n\
         this.queueHarnessFrames();\n\
       },\n\
  \n\
@@ -56806,8 +55926,9 @@ function registerMapSkills() {\n\
 \n\
 \n\
       harnessClicks(){\n\
-        if (this._harnessClicks) return;\n\
-        this._harnessClicks = true;\n\
+        if (this._harnessEnd) return;\n\
+        this._harnessEnd = new AbortController();\n\
+        const { signal } = this._harnessEnd;\n\
         const stepAt = e => {\n\
           const host = e.target.closest?.('[data-skill-process]');\n\
           if (!host) return null;\n\
@@ -56818,7 +55939,7 @@ function registerMapSkills() {\n\
           if (e.key !== 'Enter' && e.key !== ' ') return;\n\
           const id = e.target.closest?.('[data-skill-process]') && window.Diagram?.keyAt(e);\n\
           if (id) { e.preventDefault(); this.skillStepPick(id); }\n\
-        });\n\
+        }, { signal });\n\
         document.addEventListener('click', e => {\n\
           const step = stepAt(e);\n\
           if (step) return this.skillStepPick(step);\n\
@@ -56830,13 +55951,13 @@ function registerMapSkills() {\n\
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;\n\
           if (bu && !window.__app?.goDocs) return;\n\
           e.preventDefault();\n\
-          for (const root of document.querySelectorAll('[data-harness-root]')) HARNESS_DECK.get(root)?.close?.();\n\
+          for (const root of document.querySelectorAll('[data-harness-root]')) this.stripAt(root)?.closeDeck();\n\
           if (bu) return window.__app.goDocs('default');\n\
           if (ag) return window.__app?.goMapItem?.('agents', ag.dataset.harnessAgent);\n\
           if (sk) return window.__app?.goMapItem?.('skills', sk.dataset.harnessSkill);\n\
           const p = this.programRows.find(r => r.name === pg.dataset.harnessProgram);\n\
           if (p) this.openProgram(p);\n\
-        });\n\
+        }, { signal });\n\
       },\n\
 \n\
  \n\
@@ -56850,18 +55971,14 @@ function registerMapSkills() {\n\
 \n\
       skillGroup: '',\n\
  \n\
-\n\
- \n\
-      get skillGroupOrder(){ return ['prose','documents','web','device','windows','session']; },\n\
- \n\
- \n\
  \n\
 \n\
+ \n\
+      get skillGroupOrder(){ return (this.propsReg?.vocab || []).filter(x => x.registry === 'skills' && x.property === 'group').map(x => x.value); },\n\
+      skillGroupOf(r){ return this.skillGroupOrder.includes(r.group) ? r.group : NO_GROUP; },\n\
       skillGroupVocab(value, field){\n\
         if (value === NO_GROUP) return field === 'label' ? 'Unsorted' : 'no subject declared yet; a repo declares its own';\n\
-        const row = (this.propsReg?.vocab || []).find(\n\
-          x => x.registry === 'skills' && x.property === 'group' && x.value === value);\n\
-        return row?.[field] || (field === 'label' ? value : '');\n\
+        return this.vocabOf('skills', 'group', value, field);\n\
       },\n\
       get skillSetOrder(){ return ['all', 'yours', 'estate', 'outside']; },\n\
       showSkillSet(key){ return this.skillSet === 'all' || this.skillSet === key; },\n\
@@ -56872,7 +55989,7 @@ function registerMapSkills() {\n\
 \n\
       skillSetGloss(key){\n\
         return {\n\
-          all: 'Every skill the estate holds or follows: yours, the ones other repos commit, and third parties. A dashed square is one no session loads.',\n\
+          all: 'Every skill the estate holds or follows: yours, the ones other repos commit, and third parties. A greyed name is one no session loads.',\n\
           yours: 'Created or adapted here, one folder each under skills/. The portable plugin installs every one in every session as /portable:<name>; a session without the plugin fetches one with /load-skill.',\n\
           estate: 'What a repo committed under its own .claude/skills/, declared in its own manifest and collected by the crawl. The hub aggregates; it does not go reading trees.',\n\
           outside: 'Written elsewhere. A referenced skill is supplied by the host and linked at a pinned commit; portable installs none of these.',\n\
@@ -56902,7 +56019,7 @@ function registerMapSkills() {\n\
         return [...this.skillGroupOrder, NO_GROUP]\n\
           .map(g => ({ key: g, label: this.skillGroupVocab(g, 'label'),\n\
                        gloss: this.skillGroupVocab(g, 'gloss'),\n\
-                       rows: rows.filter(r => g === NO_GROUP ? !r.group : r.group === g) }))\n\
+                       rows: rows.filter(r => this.skillGroupOf(r) === g) }))\n\
           .filter(s => s.rows.length);\n\
       },\n\
     };\n\
@@ -56918,13 +56035,7 @@ else document.addEventListener('alpine:init', registerMapSkills);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapTests() {\n\
-\n\
-  let testYamlLoading;\n\
 \n\
 \n\
  \n\
@@ -56940,21 +56051,11 @@ function registerMapTests() {\n\
   const CHECKING_AT_LOAD = (() => {\n\
     try { return new URLSearchParams(location.search).get(CHECKING_KEY) || ''; } catch { return ''; }\n\
   })();\n\
-  function testYaml(){\n\
-    if (window.jsyaml) return Promise.resolve(window.jsyaml);\n\
-    if (!testYamlLoading) testYamlLoading = new Promise((resolve, reject) => {\n\
-      const script = document.createElement('script');\n\
-      script.src = 'https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js';\n\
-      script.onload = () => window.jsyaml ? resolve(window.jsyaml) : reject(new Error('YAML reader unavailable'));\n\
-      script.onerror = () => { script.remove(); reject(new Error('YAML reader unavailable')); };\n\
-      document.head.appendChild(script);\n\
-    }).catch(e => { testYamlLoading = null; throw e; });\n\
-    return testYamlLoading;\n\
-  }\n\
+  const testYaml = async () => window.jsyaml || (await window.MapUi.script('https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js'), window.jsyaml);\n\
   Alpine.data('mapTests', function () {\n\
     const {\n\
       useRef, TESTS_MANIFEST, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip, mapStickGroup,\n\
-      treeOpener, mapToolbar, MAP_PANE, ctxPrivRef, SCHED_TASKS, readSchedTasks, schedWhen,\n\
+      treeOpener, mapToolbar, MAP_PANE, ctxPrivRef, SCHED_TASKS, readSchedTasks, schedWhen, tipOn, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -56970,33 +56071,20 @@ function registerMapTests() {\n\
     const TESTS_REACH = 'data/tests/reach.json';\n\
     const TESTS_LATEST = 'data/tests/latest.json';\n\
     const TESTS_BUILDER = 'node/build/tests-index.mjs';\n\
- \n\
- \n\
- \n\
-\n\
 \n\
     const KIND_ORDER = ['gate', 'behavior'];\n\
- \n\
- \n\
 \n\
 \n\
- \n\
 \n\
- \n\
-\n\
- \n\
- \n\
     const TESTS_EXPLAIN = 'data/checks-reading/explanations.csv';\n\
  \n\
     const KIND_TONE = { gate: 'bg-neutral', behavior: 'bg-base-content/40' };\n\
  \n\
-    const testTipTrigger = (kind, file) => `@click=\"toggleTestTip('${kind}', ${file}, $el)\"\n\
-                                @mouseenter=\"hoverTestTip('${kind}', ${file}, $el)\" @mouseleave=\"leaveTestTip()\"\n\
-                                @focus=\"if ($el.matches(':focus-visible')) hoverTestTip('${kind}', ${file}, $el, true)\" @blur=\"leaveTestTip()\"\n\
-                                aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" :aria-expanded=\"testTipIs('${kind}', ${file})\"`;\n\
+ \n\
+    const testTipTrigger = (kind, file = 'null') => `data-test-tip-trigger ${tipOn('testTip', `{ kind: ${kind}, file: ${file} }`)} aria-controls=\"map-test-tip\" :aria-expanded=\"testTipIs(${kind}, ${file})\"`;\n\
 \n\
 \n\
-    const testInfo = (kind, file, label) => `<button type=\"button\" data-test-tip-trigger ${testTipTrigger(kind, file)}\n\
+    const testInfo = (kind, file, label) => `<button type=\"button\" ${testTipTrigger(`'${kind}'`, file)}\n\
                                 :aria-label=\"${label}\"\n\
                                 class=\"-my-1 -ml-2 inline-flex shrink-0 items-center justify-center rounded-md size-8 max-sm:size-11 text-base-content/75 hover:bg-base-200 hover:text-primary\"\n\
                                 :class=\"testTipIs('${kind}', ${file}) && 'bg-primary/10 text-primary'\"><i class=\"ph ph-info text-base\" aria-hidden=\"true\"></i></button>`;\n\
@@ -57038,48 +56126,14 @@ function registerMapTests() {\n\
       pure: 'the function is called directly',\n\
     };\n\
     const METHOD_ORDER = ['kit', 'alpine', 'spawn', 'read', 'pure'];\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
     const RUNNER_HINT = {\n\
       suite: 'globbed by node --test, so CI runs it on every pull request',\n\
       browser: 'driven by a real browser, so it is named without .test. and node --test never globs it. It uses its own harness, which is why it reports no comparable test count and why the suite\\'s pass total does not speak for it',\n\
     };\n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
     const DIMENSIONS = [\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
       { key: 'kind', label: 'kind', question: 'what does this check claim', dot: true,\n\
         values: KIND_ORDER, of: t => t.kind, hint: (v, reg) => reg?.kinds?.[v] || '' },\n\
       { key: 'method', label: 'method', question: 'how does it reach its subject',\n\
@@ -57095,11 +56149,8 @@ function registerMapTests() {\n\
         this.$watch(() => useRef(), () => this.refreshTestObservations());\n\
         this._testObservationPop = () => { if (this.mapTab === 'tests') this.refreshTestObservations(); };\n\
         window.addEventListener('popstate', this._testObservationPop);\n\
-        this.partOpened('tests', this);\n\
       },\n\
       destroy() {\n\
-        this.closeTestTip();\n\
-        this._testTipWire?.detach();\n\
         this._testExecutionRun++;\n\
         this._testObservationRun++;\n\
         this._testReadingRun++;\n\
@@ -57108,16 +56159,19 @@ function registerMapTests() {\n\
       tabLeft() { this.closeTestTip(); },\n\
       declarationsChanged() { this.refreshTestExecution(); },\n\
       tabAbout() {\n\
-        if (!this.testExplain) return;\n\
+        if (!this.testExplain) return this.testExplainErr ? { notes: [this.testExplainErr] } : undefined;\n\
         const t = this.testExplainTotals, changed = this.testExplainChanged?.size || 0;\n\
         return { notes: [[`${t.attached} comparison explanations across ${t.files} files`,\n\
           this.testExplainAsOf && `read ${this.testExplainAsOf}`,\n\
           changed && `${changed} explained files changed since`,\n\
+          !this.testExplainChanged && 'which files changed since was not read',\n\
           `${t.unexplained} files not yet explained`,\n\
           t.rows !== t.attached && `${t.rows - t.attached} rows name no registry file`].filter(Boolean).join(' · ')] };\n\
       },\n\
 \n\
-      tabReads() { return Promise.all([this.loadTestsReg(), this.loadTestExecution(), this.loadTestObservations()]); },\n\
+      tabReads() {\n\
+        return Promise.all([this.loadTestsReg(), this.loadTestExplain(), this.loadTestExecution(), this.loadTestObservations(), this.loadEstateChecking()]);\n\
+      },\n\
 \n\
       tabSources({ add, config }) {\n\
         add(TESTS_MANIFEST); add(TESTS_AUTHORED, 'Data', 'What each check is and protects'); add(PROPS_VOCAB, 'Vocabulary', 'What each kind means'); add(TESTS_BUILDER, 'Builder'); add(TESTS_EXPLAIN, 'Comparison explanations', 'Covers a subset of checks');\n\
@@ -57132,22 +56186,11 @@ function registerMapTests() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <section x-show=\"mapTab==='tests'\" class=\"[&_button:enabled]:cursor-pointer\">\n\
             ${mapToolbar(`<div class=\"${mapPillStrip} items-center gap-1\" aria-label=\"Test inventory\">\n\
                       <template x-for=\"m in testMetrics\" :key=\"m.key\">\n\
-                        <button type=\"button\" data-test-tip-trigger :data-test-metric=\"m.key\"\n\
-                                @click=\"toggleTestTip(m.key, null, $el)\"\n\
-                                @mouseenter=\"hoverTestTip(m.key, null, $el)\" @mouseleave=\"leaveTestTip()\"\n\
-                                @focus=\"if ($el.matches(':focus-visible')) hoverTestTip(m.key, null, $el, true)\" @blur=\"leaveTestTip()\"\n\
+                        <button type=\"button\" :data-test-metric=\"m.key\" ${testTipTrigger('m.key')}\n\
                                 :aria-label=\"m.count.toLocaleString() + ' ' + m.label + ': about this count'\"\n\
-                                aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" :aria-expanded=\"testTipIs(m.key)\"\n\
                                 class=\"inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 text-base-content/75 hover:bg-base-200 hover:text-primary\"\n\
                                 :class=\"testTipIs(m.key) && 'bg-primary/10 text-primary'\">\n\
                           <i class=\"ph text-lg\" :class=\"m.icon\" aria-hidden=\"true\"></i>\n\
@@ -57172,13 +56215,8 @@ function registerMapTests() {\n\
             <div data-at=\"diagram-map-tests-kinds\">${treeOpener('map-tests-kinds', 'testsKindsHtml', 'testsKindsTap')}</div>\n\
 \n\
 \n\
-            <div id=\"map-test-tip\" x-ref=\"testTipPanel\" x-show=\"testTip\" x-cloak data-test-tip-panel\n\
-                 role=\"dialog\" :aria-label=\"testTipTitle\" tabindex=\"-1\"\n\
-                 @mouseenter=\"clearTimeout(_testTipTimer)\" @mouseleave=\"leaveTestTip()\"\n\
-                 @keydown.escape.stop.prevent=\"closeTestTip(true)\"\n\
-                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto overscroll-contain\"\n\
-                 :style=\"testTipPosition\">\n\
-              <div x-html=\"testTipClose\"></div>\n\
+            <div id=\"map-test-tip\" ${tipPanel('testTip', 'testTipPanel')} data-test-tip-panel :aria-label=\"testTipTitle\"\n\
+                 class=\"fixed z-[100] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto overscroll-contain\">\n\
               <template x-if=\"testTip\">\n\
                 <div class=\"flex flex-col gap-3 min-w-0\">\n\
                   <h3 class=\"text-base font-semibold break-words\" x-text=\"testTipTitle\"></h3>\n\
@@ -57259,11 +56297,6 @@ function registerMapTests() {\n\
                                 <template x-for=\"(n, i) in (t.test_names || [])\" :key=\"i\">\n\
                                   <li class=\"flex gap-2 text-sm text-base-content/75\">\n\
                                     <span class=\"min-w-0 break-words\" x-text=\"n\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                                     <span x-show=\"smokeSet(t).has(i)\"\n\
                                           class=\"badge badge-sm badge-warning shrink-0\"\n\
                                           data-title-tip=\"A boot check: it proves the component mounted and logged nothing, and nothing more.\">smoke</span>\n\
@@ -57300,15 +56333,6 @@ function registerMapTests() {\n\
 \n\
                 <div class=\"flex flex-col gap-2\" x-ref=\"testFilters\" data-test-filters>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <template x-for=\"d in testDimensions\" :key=\"d.key\">\n\
                     <div class=\"grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-2\" data-slot=\"frame:count-chips\">\n\
                       <span class=\"text-sm uppercase tracking-wide text-base-content/75\"\n\
@@ -57318,20 +56342,8 @@ function registerMapTests() {\n\
                         <button type=\"button\" @click=\"toggleDim(d.key, c.value)\" :data-title-tip=\"c.hint\"\n\
                                 class=\"flex items-center gap-1.5 px-2 py-1 rounded-md border transition-colors\"\n\
                                 :class=\"testPick[d.key] === c.value ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                           <span x-show=\"c.dot\" class=\"w-2 h-2 rounded-full shrink-0\" :class=\"c.dot\"></span>\n\
                           <span class=\"text-sm\" x-text=\"c.value\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                           <span class=\"flex items-center gap-2 text-xs tabular-nums text-base-content/75\">\n\
                             <span class=\"inline-flex items-center gap-1\" :data-title-tip=\"c.files + ' files'\">\n\
@@ -57368,10 +56380,6 @@ function registerMapTests() {\n\
                   <template x-for=\"grp in testGroups\" :key=\"grp.method\">\n\
                     <div class=\"min-w-0\">\n\
                       <h3 class=\"text-sm font-semibold uppercase tracking-wide text-base-content/75 mb-2 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
-\n\
-\n\
-\n\
-\n\
                         <span class=\"font-normal text-base-content/75\">method</span>\n\
                         <span x-text=\"grp.method\"></span>\n\
                         <span class=\"font-normal normal-case text-base-content/75\" data-part=\"summary\" x-text=\"'· ' + grp.hint\"></span>\n\
@@ -57387,20 +56395,12 @@ function registerMapTests() {\n\
                                         :data-title-tip=\"'Read ' + t.path + ' here'\" data-part=\"title\"\n\
                                         @click=\"openTestDeck(t)\" x-text=\"testTitle(t)\"></button>\n\
                                 <span class=\"badge badge-sm badge-ghost gap-1.5\" data-part=\"meta\"><span class=\"size-2 rounded-full\" :class=\"kindDot(t.kind)\"></span><span x-text=\"t.kind\"></span></span>\n\
-\n\
-\n\
-\n\
-\n\
                                 <span x-show=\"t.boot_smoke?.length\" class=\"badge badge-sm badge-warning tabular-nums\" data-part=\"meta\"\n\
                                       :data-title-tip=\"'Tests that only check the component mounts; open the count to see which'\"\n\
                                       x-text=\"t.boot_smoke?.length + ' smoke'\"></span>\n\
                                 </div>\n\
-                                <button type=\"button\" data-test-tip-trigger :data-test-count=\"t.path\"\n\
-                                        @click=\"toggleTestTip('file', t, $el)\"\n\
-                                        @mouseenter=\"hoverTestTip('file', t, $el)\" @mouseleave=\"leaveTestTip()\"\n\
-                                        @focus=\"if ($el.matches(':focus-visible')) hoverTestTip('file', t, $el, true)\" @blur=\"leaveTestTip()\"\n\
+                                <button type=\"button\" :data-test-count=\"t.path\" ${testTipTrigger(\"'file'\", 't')}\n\
                                         :aria-label=\"testCountLabel(t) + ' in ' + testTitle(t) + ': view details'\"\n\
-                                        aria-haspopup=\"dialog\" aria-controls=\"map-test-tip\" :aria-expanded=\"testTipIs('file', t)\"\n\
                                         class=\"inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 min-h-8 max-sm:min-h-11 shrink-0 text-sm tabular-nums text-base-content/75 hover:bg-base-200 hover:text-primary\"\n\
                                         :class=\"testTipIs('file', t) && 'bg-primary/10 text-primary'\">\n\
                                   <i class=\"ph text-base\" :class=\"t.test_count === null ? 'ph-browser' : 'ph-flask'\" aria-hidden=\"true\"></i>\n\
@@ -57429,6 +56429,7 @@ function registerMapTests() {\n\
                   <span class=\"font-semibold uppercase tracking-wide text-base-content/75\">In the estate</span>\n\
                   <p class=\"mt-1\">Sign in to read the checks other repos declare.</p>\n\
                 </div>\n\
+                <p x-show=\"estateCheckingErr\" class=\"text-base text-error font-mono\" x-text=\"estateCheckingErr\"></p>\n\
                 <div x-show=\"hasToken() && estateChecking && !estateChecking.length\" class=\"text-sm text-base-content/75\">\n\
                   <span class=\"font-semibold uppercase tracking-wide text-base-content/75\">In the estate</span>\n\
                   <p class=\"mt-1\">No other repository declares a dated reading of its checks yet.</p>\n\
@@ -57448,7 +56449,7 @@ function registerMapTests() {\n\
                           <div class=\"flex flex-col gap-4\">\n\
                             <p class=\"text-sm text-base-content/75\"\n\
                                x-text=\"checkingView(g).comparisons + ' comparisons under ' + checkingView(g).explained.length + ' files'\n\
-                                       + (checkingView(g).filesRead ? ' · ' + checkingView(g).filesRead + ' files in its reading' : '')\n\
+                                       + (!g.filesRead ? ' · its list of files was not read' : g.files.length ? ' · ' + g.files.length + ' files in its reading' : '')\n\
                                        + ' · unit: ' + (checkingView(g).units.join(', ') || 'unstated')\n\
                                        + (g.asOf ? ' · read ' + g.asOf : ' · read date undeclared')\n\
                                        + (g.changed && g.changed.size ? ' · ' + g.changed.size + ' explained files changed since' : '')\"></p>\n\
@@ -57467,11 +56468,11 @@ function registerMapTests() {\n\
                                         <span class=\"tabular-nums\" x-text=\"f.reading.stop_sites + ' stop sites'\"></span>\n\
                                       </span>\n\
                                     </template>\n\
-                                    <span x-show=\"!f.reading\" class=\"text-sm text-base-content/75\">not in this repo's reading</span>\n\
+                                    <span x-show=\"g.filesRead && !f.reading\" class=\"text-sm text-base-content/75\">not in this repo's reading</span>\n\
                                     <span x-show=\"g.changed && g.changed.has(f.path)\" class=\"badge badge-sm badge-warning\"\n\
                                     data-title-tip=\"This file's contents changed after its comparisons were written; the rows describe an older version\">changed since read</span>\n\
-                              <button type=\"button\" data-test-tip-trigger data-estate-test-details x-show=\"f.rows.length\"\n\
-                                      ${testTipTrigger('estate', 'f')}\n\
+                              <button type=\"button\" data-estate-test-details x-show=\"f.rows.length\"\n\
+                                      ${testTipTrigger(\"'estate'\", 'f')}\n\
                                       :aria-label=\"plural(f.rows.length, 'comparison') + ' for ' + f.path + ': view details'\"\n\
                                       class=\"max-sm:-ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 min-h-8 max-sm:min-h-11 text-sm tabular-nums hover:bg-base-200 hover:text-primary\"\n\
                                       :class=\"testTipIs('estate', f) ? 'bg-primary/10 text-primary' : 'text-base-content/75'\">\n\
@@ -57644,8 +56645,8 @@ function registerMapTests() {\n\
                     <p x-show=\"r.protects\" x-text=\"r.protects\"></p>\n\
                     <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm text-base-content/75\">\n\
                       <span class=\"inline-flex items-center gap-1 tabular-nums\" data-title-tip=\"Last observed cost\"><i class=\"ph ph-timer text-base-content/75\" aria-hidden=\"true\"></i><span class=\"sr-only\">Last observed cost: </span><span x-text=\"testObservedSeconds(r.cost_ms)\"></span></span>\n\
-                      <button type=\"button\" x-show=\"r.observed\" data-test-tip-trigger data-dep-open\n\
-                              ${testTipTrigger('deps', 'r')}\n\
+                      <button type=\"button\" x-show=\"r.observed\" data-dep-open\n\
+                              ${testTipTrigger(\"'deps'\", 'r')}\n\
                               :aria-label=\"plural(r.dependencies.length, 'observed dependency', 'observed dependencies') + ' of ' + r.path + ': view details'\"\n\
                               class=\"inline-flex items-center gap-1.5 rounded-md px-2 py-1 min-h-8 max-sm:min-h-11 tabular-nums hover:bg-base-200 hover:text-primary\"\n\
                               :class=\"testTipIs('deps', r) && 'bg-primary/10 text-primary'\">\n\
@@ -57782,25 +56783,13 @@ function registerMapTests() {\n\
         const run = ++this._testExecutionRun, authed = this.hasToken(), token = window.TOKEN;\n\
         this.testExecutionLoading = true;\n\
         this.testExecutionError = '';\n\
-        const errors = [], groups = [];\n\
-        const readConfig = async (repo, ref) => JSON.parse((await new window.GH({ repo, ref, token }).get('.web-tools.json', window.GH.FRESH)).text);\n\
+        const groups = [];\n\
         try {\n\
-          const sources = [];\n\
-          try { sources.push({ repo: this.hub(), ref: useRef(), config: await readConfig(this.hub(), useRef()) }); }\n\
-          catch (e) { errors.push('Web Tools declarations unavailable: ' + e.message); }\n\
-          const reading = authed ? this.loadLenovoJobs(force).catch(e => { errors.push(e.message); return []; }) : [];\n\
-          if (authed) {\n\
-            try {\n\
-              const cache = await readConfigsCache(this.registry(), token, force);\n\
-              await Promise.all(Object.entries(cache?.repos || {}).filter(([repo, e]) => repo !== this.hub() && e?.config?.estate === true)\n\
-                .map(async ([repo, e]) => {\n\
-                  const ref = selRef(repo, '.web-tools.json');\n\
-                  try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await readConfig(repo, ref) }); }\n\
-                  catch (err) { errors.push(repo + ' declarations unavailable: ' + err.message); }\n\
-                }));\n\
-            } catch (e) { errors.push('Other repositories unavailable: ' + e.message); }\n\
-          }\n\
-          for (const s of sources.sort((a, b) => (a.repo === this.hub() ? -1 : b.repo === this.hub() ? 1 : a.repo.localeCompare(b.repo)))) {\n\
+          const lenovo = [], reading = authed ? this.loadLenovoJobs(force).catch(e => { lenovo.push(e); return []; }) : [];\n\
+          const { sources, readErrors: errors } = await window.WorkDeclarations.readSources({ hub: this.hub(), hubRef: useRef(),\n\
+            registry: this.registry(), token, authed, force, selRef });\n\
+          for (const e of errors) this.noteOf(new Error(e), 'How checks run leaves it out');\n\
+          for (const s of sources) {\n\
             const declarations = s.config?.checking?.execution;\n\
             if (declarations === undefined) continue;\n\
             if (!Array.isArray(declarations)) { errors.push(s.repo + ' has an invalid execution declaration'); continue; }\n\
@@ -57814,6 +56803,7 @@ function registerMapTests() {\n\
                 }\n\
                 runs.push(this.executionRow(d, files.get(d.workflow)));\n\
               } catch (e) {\n\
+                this.noteOf(e, 'A workflow run shows no detail');\n\
                 errors.push(s.repo + ': ' + e.message);\n\
                 if (d && this.workPath(d.workflow) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(d.workflow))\n\
                   runs.push({ workflow: d.workflow, title: d.step || d.workflow, purpose: d.purpose || '', limits: d.limits || '', checks: [], error: e.message });\n\
@@ -57822,6 +56812,7 @@ function registerMapTests() {\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
           }\n\
           const jobs = await reading;\n\
+          for (const e of lenovo) { this.noteOf(e, 'The Lenovo jobs are left out'); errors.push(e.message); }\n\
           if (jobs.length) {\n\
             const own = groups.find(g => g.repo === this.registry());\n\
             if (own) own.jobs = jobs;\n\
@@ -57843,6 +56834,7 @@ function registerMapTests() {\n\
       testObservationLimit: 12,\n\
       _testObservationRun: 0,\n\
       _testObservationLoaded: false,\n\
+      _testObservationPop: null,\n\
       refreshTestObservations(){\n\
         this._testObservationRun++;\n\
         this._testObservationLoaded = false;\n\
@@ -57926,7 +56918,9 @@ function registerMapTests() {\n\
             const reach = this.testObservationRecord(await read(this.hub(), ref, TESTS_REACH));\n\
             if (current()) this.testReach = reach;\n\
           } catch (error) {\n\
-            if (current()) this.testObservationError = 'Observed reach unavailable: ' + error.message;\n\
+            if (!current()) return;\n\
+            this.testObservationError = 'Observed reach unavailable: ' + error.message;\n\
+            this.noteOf(error, 'Observed reach is left out');\n\
           }\n\
           if (!current()) return;\n\
           if (authed) {\n\
@@ -57939,7 +56933,9 @@ function registerMapTests() {\n\
               if (!this.testObservedSha(record)) throw new Error('Captured run source revision is missing');\n\
               if (current()) { this.testObservedRun = record; this.testObservedRecord = latest.record; }\n\
             } catch (error) {\n\
-              if (current()) this.testObservationPrivateError = 'Last observed cost unavailable: ' + error.message;\n\
+              if (!current()) return;\n\
+              this.testObservationPrivateError = 'Last observed cost unavailable: ' + error.message;\n\
+              this.noteOf(error, 'Last observed cost is left out');\n\
             }\n\
           }\n\
           if (current()) this._testObservationLoaded = true;\n\
@@ -57993,66 +56989,55 @@ function registerMapTests() {\n\
         return { path: query, total: (this.testsReg?.tests || []).filter(test => test.runner === 'suite').length,\n\
           linked: rows.filter(linked), retained: rows.filter(row => !linked(row)) };\n\
       },\n\
-      testTip: null, testTipClose: '', testTipPosition: '',\n\
-      _testTipTimer: null, _testTipRun: 0, _testTipWire: null,\n\
-      _testTipAnchor: null, _testTipReturning: false,\n\
+      testTip: null, testTipPosition: '',\n\
+      TIPS: { testTip: { ref: 'testTipPanel', tabs: ['tests'], except: '[data-test-tip-trigger]', label: 'Test counts', width: 480,\n\
+        cap: vh => Math.min(Math.round(vh * 0.7), 560),\n\
+        align: tip => ['deps', 'job', 'run', 'reach', 'cost', 'links'].includes(tip.kind) ? 'start' : 'end',\n\
+        same: (open, tip) => open.kind === tip.kind && (!tip.file || (tip.file.path ? open.file?.path === tip.file.path : Alpine.raw(open.file) === Alpine.raw(tip.file))) } },\n\
+      testsReg: null,\n\
       testsLoading: false,\n\
       testsErr: '',\n\
       testExplain: null,\n\
-      async loadTestsReg(){\n\
-        if (this.testsReg || this.testsLoading) return;\n\
-        this.testsLoading = true;\n\
-        this.testsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-\n\
- \n\
+      testExplainLoading: false,\n\
+      testExplainErr: '',\n\
+      testExplainAsOf: '',\n\
+      testExplainChanged: null,\n\
+      loadTestsReg(){\n\
+        return this.readOnce('testsReg', 'tests', 'Test registry', async gh => {\n\
           const [raw, rawAuthored, vocab] = await Promise.all([gh.get(TESTS_MANIFEST).then(r => r.text), gh.get(TESTS_AUTHORED).then(r => r.text),\n\
-            gh.get(PROPS_VOCAB).then(r => window.Csv.rows(r.text)).catch(() => [])]);\n\
+            gh.get(PROPS_VOCAB).then(r => window.Csv.rows(r.text)).catch(e => { this.noteOf(e, 'The kinds show without their meanings'); return []; })]);\n\
           const purpose = new Map(window.Csv.rows(rawAuthored).map(a => [a.path, a]));\n\
- \n\
- \n\
-\n\
-          const parsed = { tests: window.Csv.rows(raw).map(t => ({\n\
+          const tests = window.Csv.rows(raw).map(t => ({\n\
             ...t,\n\
             kind: purpose.get(t.path)?.kind || '',\n\
             protects: purpose.get(t.path)?.protects || '',\n\
+ \n\
             test_count: t.test_count === '' ? null : +t.test_count,\n\
             boot_smoke: t.test_count === '' ? null : window.Csv.list(t.boot_smoke).map(Number),\n\
             test_names: t.test_count === '' ? null : window.Csv.list(t.test_names),\n\
-          })), kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) };\n\
-          if (!parsed.tests.length) throw new Error('no tests block');\n\
+          }));\n\
+          if (!tests.length) throw new Error('no tests block');\n\
           window.SourcePeek?.seed(this.peek(TESTS_MANIFEST), raw);\n\
           window.SourcePeek?.seed(this.peek(TESTS_AUTHORED), rawAuthored);\n\
-          this.testsReg = parsed;\n\
-\n\
-\n\
- \n\
-          try {\n\
-            this.testExplain = this.foldComparisons(window.Csv.rows((await gh.get(TESTS_EXPLAIN)).text));\n\
-          } catch { this.testExplain = null; }\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-          try {\n\
-            const man = JSON.parse((await gh.get('.web-tools.json')).text);\n\
-            this.testExplainAsOf = man?.[CHECKING_KEY]?.as_of || '';\n\
-          } catch { this.testExplainAsOf = ''; }\n\
-          try { this.testExplainChanged = await this.changedSinceRead(gh, this.testExplain); }\n\
-          catch { this.testExplainChanged = null; }\n\
-        } catch (e) {\n\
-          this.testsErr = 'Test registry load failed: ' + (e?.message || e);\n\
-        } finally { this.testsLoading = false; }\n\
-        this.loadEstateChecking();\n\
+          return { tests, kinds: Object.fromEntries(vocab.filter(v => v.registry === 'tests-authored' && v.property === 'kind').map(v => [v.value, v.gloss])) };\n\
+        });\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
+      loadTestExplain(){\n\
+        return this.readOnce('testExplain', 'testExplain', 'Comparison explanations', async gh => {\n\
+          const [rows, asOf, now] = await Promise.all([gh.get(TESTS_EXPLAIN).then(r => window.Csv.rows(r.text)),\n\
+            gh.get('.web-tools.json').then(r => JSON.parse(r.text)?.[CHECKING_KEY]?.as_of || '')\n\
+              .catch(e => { this.noteOf(e, 'The comparisons show without their date'); return ''; }),\n\
+            this.treeOf(gh)]);\n\
+          const byPath = this.foldComparisons(rows);\n\
+          this.testExplainAsOf = asOf;\n\
+          this.testExplainChanged = now && this.changedSet(byPath, now);\n\
+          return byPath;\n\
+        });\n\
+      },\n\
  \n\
-\n\
       foldComparisons(rows){\n\
         const byPath = new Map();\n\
         for (const r of rows) {\n\
@@ -58060,21 +57045,15 @@ function registerMapTests() {\n\
           if (!byPath.has(r.script)) byPath.set(r.script, []);\n\
           byPath.get(r.script).push(r);\n\
         }\n\
-        return byPath.size ? byPath : null;\n\
+        return byPath;\n\
       },\n\
       explainOf(t){ return this.testExplain?.get(t.path) || []; },\n\
 \n\
       comparisonsOf(tip){ return !tip?.file ? [] : tip.kind === 'estate' ? tip.file.rows : this.explainOf(tip.file); },\n\
-      testExplainAsOf: '',\n\
-      testExplainChanged: null,\n\
 \n\
- \n\
- \n\
-      async changedSinceRead(gh, byPath){\n\
-        if (!byPath || !byPath.size) return new Set();\n\
-        const tree = await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + '?recursive=1');\n\
-        const now = new Map((tree?.tree || []).map(e => [e.path, e.sha]));\n\
-        return this.changedSet(byPath, now);\n\
+      async treeOf(gh){\n\
+        try { return new Map(((await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + '?recursive=1'))?.tree || []).map(e => [e.path, e.sha])); }\n\
+        catch (e) { this.noteOf(e, 'Files changed since their comparisons were written are not marked'); return null; }\n\
       },\n\
       changedSet(byPath, now){\n\
         const out = new Set();\n\
@@ -58108,9 +57087,8 @@ function registerMapTests() {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
       estateChecking: null,\n\
+      estateCheckingErr: '',\n\
       checkingSources(cache, query){\n\
         const out = [];\n\
         for (const [repo, e] of Object.entries(cache?.repos || {})) {\n\
@@ -58134,37 +57112,35 @@ function registerMapTests() {\n\
       },\n\
       async loadEstateChecking(){\n\
         if (this.estateChecking) return;\n\
-        const run = ++this._testReadingRun;\n\
+        const run = ++this._testReadingRun, authed = this.hasToken();\n\
         let query = CHECKING_AT_LOAD;\n\
         try { query = new URLSearchParams(location.search).get(CHECKING_KEY) || query; } catch {}\n\
-        if (!this.hasToken() && !query) return;\n\
-        let cache = null;\n\
-        if (this.hasToken()) {\n\
-          try {\n\
-            const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-            const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-            cache = JSON.parse((await reg.get(path)).text);\n\
-          } catch { cache = null; }\n\
-        }\n\
-        const groups = [];\n\
-        for (const src of this.checkingSources(cache, query)) {\n\
+        if (!authed && !query) return;\n\
+        this.estateCheckingErr = '';\n\
+        const failed = why => e => { this.noteOf(e, why); return null; };\n\
+        const cache = authed && await readConfigsCache(this.registry(), window.TOKEN).catch(e => {\n\
+          this.noteOf(e, 'The other repositories\\' checks are left out');\n\
+          if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + (e?.message || e);\n\
+          return null;\n\
+        });\n\
+        const groups = await Promise.all(this.checkingSources(cache, query).map(async src => {\n\
           const g = { repo: src.repo, short: src.repo.split('/').pop(), ref: src.ref, from: src.from, asOf: src.asOf || '',\n\
-                      filesPath: src.files, comparisonsPath: src.comparisons, files: [], byPath: null, changed: null, err: '' };\n\
+                      filesPath: src.files, comparisonsPath: src.comparisons, files: [], filesRead: true, byPath: null, changed: null, err: '' };\n\
+          const gh = new window.GH({ token: window.TOKEN, repo: src.repo, ref: src.ref });\n\
           try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: src.repo, ref: src.ref });\n\
-            g.byPath = this.foldComparisons(window.Csv.rows((await gh.get(src.comparisons)).text)) || new Map();\n\
-            if (src.files) {\n\
-              try { g.files = window.Csv.rows((await gh.get(src.files)).text).filter(f => f.path); }\n\
-              catch { g.files = []; }\n\
-            }\n\
-            if (!g.asOf) {\n\
-              try { g.asOf = JSON.parse((await gh.get('.web-tools.json')).text)?.[CHECKING_KEY]?.as_of || ''; } catch {}\n\
-            }\n\
-            try { g.changed = await this.changedSinceRead(gh, g.byPath); } catch { g.changed = null; }\n\
-          } catch (e) { g.err = e?.message || String(e); }\n\
-          groups.push(g);\n\
-        }\n\
-        if (run === this._testReadingRun) this.estateChecking = groups;\n\
+            const [rows, files, now, asOf] = await Promise.all([gh.get(src.comparisons).then(r => window.Csv.rows(r.text)),\n\
+              src.files ? gh.get(src.files).then(r => window.Csv.rows(r.text)).catch(failed('A repository\\'s own list of checks is left out')) : [],\n\
+              this.treeOf(gh),\n\
+              g.asOf || gh.get('.web-tools.json').then(r => JSON.parse(r.text)?.[CHECKING_KEY]?.as_of).catch(failed('A reading shows without its date'))]);\n\
+            g.byPath = this.foldComparisons(rows);\n\
+            g.files = (files || []).filter(f => f.path);\n\
+            g.filesRead = !!files;\n\
+            g.asOf = asOf || '';\n\
+            g.changed = now && this.changedSet(g.byPath, now);\n\
+          } catch (e) { g.err = e?.message || String(e); this.noteOf(e, 'A repository\\'s checks are left out'); }\n\
+          return g;\n\
+        }));\n\
+        if (run === this._testReadingRun && !this.estateCheckingErr) this.estateChecking = groups;\n\
       },\n\
 \n\
 \n\
@@ -58183,7 +57159,7 @@ function registerMapTests() {\n\
         const units = new Set(); let comparisons = 0;\n\
         for (const rows of g.byPath.values()) { comparisons += rows.length; for (const r of rows) if (r.unit) units.add(r.unit); }\n\
         return { explained, unexplained: rest.filter(x => !x.noStop), noCheck: rest.filter(x => x.noStop),\n\
-                 comparisons, units: [...units], filesRead: g.files.length };\n\
+                 comparisons, units: [...units] };\n\
       },\n\
 \n\
  \n\
@@ -58207,90 +57183,19 @@ function registerMapTests() {\n\
         return metric ? metric.count.toLocaleString() + ' ' + metric.label : '';\n\
       },\n\
 \n\
-      testTipIs(kind, file = null){\n\
-        if (this.testTip?.kind !== kind) return false;\n\
-        const at = this.testTip.file;\n\
-        return !file || (file.path ? at?.path === file.path : Alpine.raw(at) === Alpine.raw(file));\n\
-      },\n\
-      async showTestTip(kind, file, anchor, pinned){\n\
-        const run = ++this._testTipRun;\n\
-        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (run !== this._testTipRun || !anchor.isConnected || this.mapTab !== 'tests') return;\n\
-        const panel = this.$refs.testTipPanel;\n\
-        if (!panel) return;\n\
-        if (!this._testTipWire && window.PanelTip) this._testTipWire = window.PanelTip.wire(panel, {\n\
-          onClose: () => this.closeTestTip(), except: ['[data-test-tip-trigger]'], label: 'Test counts'\n\
-        });\n\
-        this._testTipAnchor = anchor;\n\
-\n\
- \n\
-        const vw = document.documentElement.clientWidth;\n\
-        const vh = window.PanelTip?.screenBottom(anchor) ?? document.documentElement.clientHeight;\n\
-        const r = anchor.getBoundingClientRect(), w = Math.min(480, vw - 24);\n\
-\n\
-        const x = ['deps', 'job', 'run', 'reach', 'cost', 'links'].includes(kind) ? r.left : r.right - w;\n\
-        this.testTipPosition = 'width:' + w + 'px;left:' + Math.max(12, Math.min(x, vw - w - 12))\n\
-          + 'px;top:12px;max-height:' + Math.min(vh - 24, Math.round(vh * 0.7), 560) + 'px';\n\
-        this.testTipClose = window.PanelTip?.closeHTML(pinned) || '';\n\
-        this.testTip = { kind, file, pinned };\n\
-        this.$nextTick(() => {\n\
-          if (run !== this._testTipRun || !this.testTip) return;\n\
-          panel.scrollTop = 0;\n\
-          const h = panel.getBoundingClientRect().height;\n\
-          const y = r.bottom + 6 + h <= vh - 12 ? r.bottom + 6\n\
-            : r.top - h - 6 >= 12 ? r.top - h - 6 : Math.max(12, vh - h - 12);\n\
-          this.testTipPosition += ';top:' + y + 'px';\n\
-\n\
-          if (pinned) requestAnimationFrame(() => panel.focus({ preventScroll: true }));\n\
-        });\n\
-      },\n\
-      toggleTestTip(kind, file, anchor){\n\
-        clearTimeout(this._testTipTimer);\n\
-        if (this.testTipIs(kind, file) && this.testTip.pinned) return this.closeTestTip(true);\n\
-        return this.showTestTip(kind, file, anchor, true);\n\
-      },\n\
-      hoverTestTip(kind, file, anchor, focus = false){\n\
-        if (this._testTipReturning || this.testTip?.pinned) return;\n\
-        if (!focus && !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        clearTimeout(this._testTipTimer);\n\
-        this._testTipTimer = setTimeout(() => this.showTestTip(kind, file, anchor, false), 140);\n\
-      },\n\
-      leaveTestTip(){\n\
-        clearTimeout(this._testTipTimer);\n\
- \n\
-        if (!this.testTip) { this._testTipRun++; return; }\n\
-        if (!this.testTip.pinned) this._testTipTimer = setTimeout(() => this.closeTestTip(), 220);\n\
-      },\n\
-      closeTestTip(focus = false){\n\
-        clearTimeout(this._testTipTimer);\n\
-        this._testTipRun++;\n\
-        this.testTip = null;\n\
-        if (focus && this._testTipAnchor?.isConnected) {\n\
-          this._testTipReturning = true;\n\
-          this._testTipAnchor.focus({ preventScroll: true });\n\
-          this._testTipReturning = false;\n\
-        }\n\
-      },\n\
+      testTipIs(kind, file = null){ return !!this.testTip && this.TIPS.testTip.same(this.testTip, { kind, file }); },\n\
+      showTestTip(kind, file, anchor, pinned){ return this.tipShow('testTip', { kind, file }, anchor, pinned); },\n\
+      closeTestTip(focus = false){ this.tipClose('testTip', focus); },\n\
       get testTotals(){\n\
         const rows = this.testsReg?.tests || [];\n\
         return {\n\
           files: rows.length,\n\
           test_count: rows.reduce((s, t) => s + (t.test_count || 0), 0),\n\
-          smoke: rows.reduce((s, t) => s + (t.boot_smoke?.length || 0), 0),\n\
           browser: rows.filter(t => t.test_count === null).length,\n\
         };\n\
       },\n\
 \n\
- \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
       get testDimensions(){\n\
         const rows = this.testsReg?.tests || [];\n\
         return DIMENSIONS.map(d => ({\n\
@@ -58406,15 +57311,8 @@ function registerMapTests() {\n\
           .map(method => ({ method, hint: METHOD_HINT[method] || '', tests: groups.get(method) }));\n\
       },\n\
       testTitle(t){ return t.path.replace('node/test/', '').replace(/\\.(test\\.)?mjs$/, ''); },\n\
-\n\
-\n\
  \n\
       get testShown(){ return this.testGroups.flatMap(g => g.tests); },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
 \n\
  \n\
       openTestDeck(t){\n\
@@ -58438,14 +57336,10 @@ else document.addEventListener('alpine:init', registerMapTests);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapThemes() {\n\
   Alpine.data('mapThemes', function () {\n\
     const {\n\
-      useRef, THEMES_GRAPH, esc, tally, mapToolbar, treeOpener, segBars, mapChip, mapChipOn, mapChipOff,\n\
+      useRef, THEMES_GRAPH, esc, tally, mapToolbar, treeOpener, segBars, mapChip, mapChipOn, mapChipOff, memo,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -58459,8 +57353,8 @@ function registerMapThemes() {\n\
  \n\
 \n\
  \n\
- \n\
-    const THEME_FILES = new Map(), THEME_SWIPER = new WeakMap(), THEME_DECK = new WeakMap();\n\
+\n\
+    const THEME_FILES = new Map(), themeKept = memo();\n\
 \n\
  \n\
     const THEME_SAME = 0.995;\n\
@@ -58612,7 +57506,6 @@ function registerMapThemes() {\n\
     };\n\
 \n\
     return {\n\
-      init() { this.partOpened('themes', this); },\n\
       tabAbout() {\n\
         return { notes: [this.themeGraph && `${this.themeGraph.scanned} Markdown files, runs of ${this.themeGraph.shingle} identical words; similar wording from cosine ${this.overlapCut}, passages of ${this.overlapShortWords} words or more.`] };\n\
       },\n\
@@ -58625,14 +57518,6 @@ function registerMapThemes() {\n\
       },\n\
 \n\
       template: `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -58705,11 +57590,6 @@ function registerMapThemes() {\n\
           </section>\n\
       `,\n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
       themeGraph: null,\n\
       themesLoading: false,\n\
       themesErr: '',\n\
@@ -58719,70 +57599,44 @@ function registerMapThemes() {\n\
       themeOnlyReview: false,\n\
 \n\
 \n\
- \n\
- \n\
-      async loadThemes(){\n\
-        if (this.themeGraph || this.themesLoading) return;\n\
-        this.themesLoading = true;\n\
-        this.themesErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = await gh.get(THEMES_GRAPH).then(r => r.text);\n\
-          window.SourcePeek?.seed(this.peek(THEMES_GRAPH), raw);\n\
-          const rows = window.Csv.rows(raw);\n\
+      loadThemes(){\n\
+        return this.readOnce('themeGraph', 'themes', 'Theme graph', async gh => {\n\
+          const { text } = await gh.get(THEMES_GRAPH), rows = window.Csv.rows(text);\n\
+          window.SourcePeek?.seed(this.peek(THEMES_GRAPH), text);\n\
           if (!rows.length) throw new Error('no edges');\n\
-          const g = {\n\
-            shingle: +rows[0].shingle, scanned: +rows[0].scanned,\n\
-            edges: rows.map(r => ({ a: r.a, b: r.b, w: +r.w, shingle: +r.shingle,\n\
-                                    rule: r.rule === 'true',\n\
-                                    quoted: window.Csv.list(r.quoted) })),\n\
-          };\n\
-          g.nodes = [...new Set(g.edges.flatMap(e => [e.a, e.b]))].sort();\n\
-          this.themeGraph = g;\n\
-        } catch (e) {\n\
-          this.themesErr = 'Theme graph load failed: ' + (e?.message || e);\n\
-        } finally { this.themesLoading = false; }\n\
+          return { shingle: +rows[0].shingle, scanned: +rows[0].scanned,\n\
+            edges: rows.map(r => ({ a: r.a, b: r.b, w: +r.w, shingle: +r.shingle, rule: r.rule === 'true', quoted: window.Csv.list(r.quoted) })) };\n\
+        });\n\
       },\n\
 \n\
 \n\
       overlap: null,\n\
+      overlapLoading: false,\n\
       overlapErr: '',\n\
 \n\
  \n\
  \n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
       overlapCut: 0.78,\n\
       overlapShortWords: 20,\n\
-      overlapShort: false,\n\
-      async loadOverlap(){\n\
-        if (this.overlap || this._overlapLoading) return;\n\
-        this._overlapLoading = true;\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [docs, rows] = await Promise.all([OVERLAP_DOCS, OVERLAP_MATCHES]\n\
-            .map(f => gh.get(f).then(r => window.Csv.rows(r.text))));\n\
-          this.overlap = {\n\
-            docs: Object.fromEntries(docs.map(d => [d.path, { sha: d.sha, words: +d.prose_words, shingles: +d.shingles }])),\n\
+      loadOverlap(){\n\
+        return this.readOnce('overlap', 'overlap', 'Overlap', async gh => {\n\
+          const [docs, rows] = await Promise.all([OVERLAP_DOCS, OVERLAP_MATCHES].map(async f => window.Csv.rows((await gh.get(f)).text)));\n\
+          return {\n\
+            docs: Object.fromEntries(docs.map(d => [d.path, { sha: d.sha, words: +d.prose_words }])),\n\
             rows: rows.map(r => ({ ...r, start: +r.start, end: +r.end, line: +r.line, words: +r.words,\n\
                                    target_start: +r.target_start, target_end: +r.target_end,\n\
                                    target_line: +r.target_line, target_words: +r.target_words, cosine: +r.cosine })),\n\
           };\n\
-          if (!this.themeGraph) this.loadThemes();\n\
-        } catch (e) {\n\
-          this.overlapErr = 'Overlap load failed: ' + (e?.message || e);\n\
-        } finally { this._overlapLoading = false; }\n\
+        });\n\
       },\n\
       get overlapPairs(){\n\
         if (!this.overlap) return [];\n\
         const D = this.overlap.docs, cut = this.overlapCut, by = {};\n\
         for (const r of this.overlap.rows) {\n\
           if (r.cosine < cut) continue;\n\
-          if (!this.overlapShort && Math.min(r.words, r.target_words) < this.overlapShortWords) continue;\n\
+          if (Math.min(r.words, r.target_words) < this.overlapShortWords) continue;\n\
           const [a, b] = [r.source, r.target].sort();\n\
           const q = (by[a + '\\n' + b] ||= { key: a + '\\n' + b, a, b, seen: new Set(), wordsA: 0, wordsB: 0, matches: [] });\n\
           const k = r.source + ':' + r.start;\n\
@@ -58799,8 +57653,7 @@ function registerMapThemes() {\n\
           q.matches = q.matches.filter(m => m.source === q.a || !fwd.has(m.target_start + ':' + m.start));\n\
           q.matches.sort((x, y) => (x.source === q.a ? 0 : 1) - (y.source === q.a ? 0 : 1) || y.cosine - x.cosine);\n\
           return { ...q, w: shared,\n\
-            semA: q.wordsA / (D[q.a]?.words || 1), semB: q.wordsB / (D[q.b]?.words || 1),\n\
-            litA: shared / (D[q.a]?.shingles || 1), litB: shared / (D[q.b]?.shingles || 1) };\n\
+            semA: q.wordsA / (D[q.a]?.words || 1), semB: q.wordsB / (D[q.b]?.words || 1) };\n\
         }).sort((x, y) => Math.max(y.semA, y.semB) - Math.max(x.semA, x.semB));\n\
       },\n\
 \n\
@@ -58869,7 +57722,9 @@ function registerMapThemes() {\n\
  \n\
       get themeRows(){ return this.themeOnlyReview ? this.themeAll.filter(r => r.review) : this.themeAll; },\n\
       get themeAll(){\n\
-        if (!this.themeGraph) return [];\n\
+        return this.themeGraph ? themeKept([this.themeGraph, this.overlap, this.themeTh, this.manifest], () => this.themeBuild()) : [];\n\
+      },\n\
+      themeBuild(){\n\
         const sims = this.overlap ? this.overlapPairs : [];\n\
         const groups = this.themeClusters.map(g => ({ id: 'g:' + g.files.join('|'), kind: 'g', files: g.files, n: g.n, words: g.words,\n\
           passages: g.passages, sims: sims.filter(p => g.files.includes(p.a) && g.files.includes(p.b)),\n\
@@ -58925,7 +57780,6 @@ function registerMapThemes() {\n\
         const groups = this.themeRows.filter(r => r.kind === 'g').length;\n\
         return { groups, pairs: this.themeRows.length - groups, review: this.themeAll.filter(r => r.review).length };\n\
       },\n\
-\n\
 \n\
 \n\
 \n\
@@ -58994,12 +57848,11 @@ function registerMapThemes() {\n\
  \n\
  \n\
       async themeLayout(r){\n\
-        const rec = {};\n\
-        for (const f of r.files) rec[f] = await this.themeFile(f);\n\
+        const rec = Object.fromEntries(await this.tapJob('themes card', () => Promise.all(r.files.map(async f => [f, await this.themeFile(f)]))));\n\
         const ok = f => rec[f] && !rec[f].err;\n\
         const runs = r.passages.flatMap((e, i) => e.quoted.map((q, k) => ({ id: i + '.' + k, q, i,\n\
           at: Object.fromEntries(e.files.map(f => [f, ok(f) && themeLocate(rec[f], q)]).filter(x => x[1])) })));\n\
-        const L = { files: r.files, len: Object.fromEntries(r.files.map(f => [f, (rec[f]?.text || '').length || 1])), runs, sims: [] };\n\
+        const L = { files: r.files, rec, len: Object.fromEntries(r.files.map(f => [f, (rec[f]?.text || '').length || 1])), runs, sims: [] };\n\
         const fresh = f => ok(f) && rec[f].sha === this.overlap?.docs[f]?.sha;\n\
         for (const m of r.sims.flatMap(p => p.matches)) {\n\
           if (m.cosine >= THEME_SAME || !fresh(m.source) || !fresh(m.target)) continue;\n\
@@ -59059,16 +57912,16 @@ function registerMapThemes() {\n\
         }\n\
       },\n\
  \n\
+ \n\
 \n\
-      themeFile(path){\n\
-        const key = useRef() + ':' + path;\n\
-        if (!THEME_FILES.has(key)) THEME_FILES.set(key, (async () => {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const text = (await gh.get(path)).text;\n\
-          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));\n\
-          return { text, sha: [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12) };\n\
-        })().catch(() => ({ text: '', err: true })));\n\
-        return THEME_FILES.get(key);\n\
+      async themeFile(path){\n\
+        try {\n\
+          return await window.GH.once(THEME_FILES, useRef() + ':' + path, async () => {\n\
+            const { text } = await this.hubGh().get(path);\n\
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));\n\
+            return { text, sha: [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12) };\n\
+          });\n\
+        } catch (e) { this.noteOf(e, path + ' is left out of the card'); return { text: '', err: e?.message || String(e) }; }\n\
       },\n\
  \n\
  \n\
@@ -59082,11 +57935,11 @@ function registerMapThemes() {\n\
         const L = await this.themeLayout(r);\n\
         this.themeDraw(card, L);\n\
         for (const n of card.querySelectorAll('[data-theme-run]')) {\n\
-          const i = +n.dataset.themeRun, f = n.dataset.themeFile, rec = await this.themeFile(f);\n\
+          const i = +n.dataset.themeRun, f = n.dataset.themeFile, rec = L.rec[f];\n\
           const runs = L.runs.filter(x => x.i === i);\n\
           const keys = fs => r.files.length > 2 && fs.length ? `<span class=\"inline-flex gap-0.5 mr-1 align-middle\">${fs.sort().map(x => themeKey(r.files.indexOf(x))).join('')}</span>` : '';\n\
-          n.innerHTML = themeExcerpts(rec.text, themePieces(runs, f, keys)).map(x => `<p class=\"text-base leading-7 whitespace-pre-wrap break-words\">${themeUnwrap(x)}</p>`).join('')\n\
-            + runs.filter(x => !x.at[f]).map(x => `<p class=\"text-base leading-7 text-base-content/70 break-words\">${keys(Object.keys(x.at))}<mark data-hit=\"${esc(x.id)}\" class=\"rounded-sm bg-primary/10 text-inherit\" data-title-tip-lead=\"The scan's words\" data-title-tip=\"The passage is not found as such in the file as it stands\">&hellip; ${esc(x.q)} &hellip;</mark></p>`).join('');\n\
+          n.innerHTML = (rec.err ? `<p class=\"text-base text-error\">${esc('Could not read ' + f + ': ' + rec.err)}</p>` : '') + themeExcerpts(rec.text, themePieces(runs, f, keys)).map(x => `<p class=\"text-base leading-7 whitespace-pre-wrap break-words\">${themeUnwrap(x)}</p>`).join('')\n\
+            + runs.filter(x => !x.at[f]).map(x => `<p class=\"text-base leading-7 text-base-content/70 break-words\">${keys(Object.keys(x.at))}<mark data-hit=\"${esc(x.id)}\" class=\"rounded-sm bg-primary/10 text-inherit\" data-title-tip-lead=\"The scan's words\" data-title-tip=\"${rec.err ? 'The file was not read' : 'The passage is not found as such in the file as it stands'}\">&hellip; ${esc(x.q)} &hellip;</mark></p>`).join('');\n\
         }\n\
         for (const m of card.querySelectorAll('[data-theme-match]')) {\n\
           const [a, as, ae, b, bs, be] = m.dataset.themeMatch.split('|');\n\
@@ -59097,7 +57950,7 @@ function registerMapThemes() {\n\
           if (!k) sec.remove(); else sec.querySelector('[data-theme-count]').textContent = k + ' similar passage' + (k > 1 ? 's' : '');\n\
         }\n\
         for (const n of card.querySelectorAll('[data-theme-cut]')) {\n\
-          const [path, a, b] = n.dataset.themeCut.split('|'), rec = await this.themeFile(path), start = +a, end = +b;\n\
+          const [path, a, b] = n.dataset.themeCut.split('|'), rec = L.rec[path] || await this.themeFile(path), start = +a, end = +b;\n\
           n.innerHTML = rec.err ? esc('(could not read ' + path + ')')\n\
             : rec.sha !== this.overlap?.docs[path]?.sha ? esc('(changed since the scan; rerun python/doc-overlap.py)')\n\
             : themeUnwrap(esc(rec.text.slice(start, end).trim()));\n\
@@ -59111,45 +57964,11 @@ function registerMapThemes() {\n\
           icon: 'ph-file-text', key: 'themes:' + path,\n\
           label: () => ({ title: path, subtitle: this.hub() + ' · ' + useRef() }) });\n\
       },\n\
-\n\
- \n\
-      themeFit(root){ this.paneFit(root, 320); },\n\
- \n\
- \n\
-      async themeMount(root){\n\
-        if (!root || !root.getClientRects().length || !this.themeRows.length) return;\n\
-        if (!this.themeRows.some(r => r.id === this.themeSel)) this.themeSel = this.themeRows[0].id;\n\
-        this.themeFit(root);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = THEME_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.themeRows.find(r => r.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-themes-list]'), detail: root.querySelector('[data-themes-card]'),\n\
-          key: 'row', noun: 'repeat', dragSplitter: 'map-themes',\n\
-          ids: () => this.themeRows.map(r => r.id), sel: () => this.themeSel,\n\
-          name: id => ({ title: byId(id) ? this.themeName(byId(id)) : '' }),\n\
-          body: (id, el) => { const r = byId(id); if (!r) return; el.innerHTML = this.themeCard(r); this.themeFill(el); },\n\
-          onPick: (id, via) => {\n\
-            this.themeSel = id;\n\
-            const d = THEME_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(this.themeRows.findIndex(r => r.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const rows = this.themeRows;\n\
-            THEME_DECK.set(root, window.swipeDeck.open({\n\
-              count: rows.length, start: Math.max(0, rows.findIndex(r => r.id === this.themeSel)), title: 'Themes', icon: 'ph-graph',\n\
-              index: i => ({ title: this.themeName(rows[i]) }),\n\
-              render: (i, el) => { el.innerHTML = this.themeCard(rows[i]); el.onclick = e => this.themeClick(e); el.onpointerover = e => this.themeHover(e); this.themeFill(el); },\n\
-              onSlide: i => sw.pick(rows[i].id),\n\
-              onClose: () => THEME_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        THEME_SWIPER.set(root, sw);\n\
-        root.addEventListener('click', e => this.themeClick(e));\n\
-        root.addEventListener('pointerover', e => this.themeHover(e));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'themes') this.themeFit(root); });\n\
+      themeMount(root){\n\
+        return this.strip(root, { sel: 'themeSel', rows: () => this.themeRows, name: r => ({ title: this.themeName(r) }),\n\
+          card: (r, el) => { el.innerHTML = this.themeCard(r); this.themeFill(el); },\n\
+          drawn: el => { el.onclick = e => this.themeClick(e); el.onpointerover = e => this.themeHover(e); },\n\
+          noun: 'repeat', splitter: 'map-themes', deck: { title: 'Themes', icon: 'ph-graph' } });\n\
       },\n\
     };\n\
   });\n\
@@ -59163,14 +57982,10 @@ else document.addEventListener('alpine:init', registerMapThemes);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapTools() {\n\
   Alpine.data('mapTools', function () {\n\
     const {\n\
-      useRef, esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
+      esc, tally, PROPS_VOCAB, treeOpener, mapToolbar, mapChip, mapChipOn, mapChipOff, mapPillStrip,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -59191,8 +58006,6 @@ function registerMapTools() {\n\
     const BASIS_MARK = { changelog: '', 'release-notes': '', 'changelog-mention': '≤', 'first-use': '', 'repo-history': '~', observed: '', documented: '' };\n\
 \n\
     return {\n\
-      init() { this.partOpened('tools', this); },\n\
-\n\
       tabReads() { return this.loadHarnessTools(); },\n\
 \n\
       tabSources({ add }) {\n\
@@ -59200,12 +58013,6 @@ function registerMapTools() {\n\
       },\n\
 \n\
       template: `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -59268,8 +58075,8 @@ function registerMapTools() {\n\
                       <template x-for=\"r in g.rows\" :key=\"r.name\">\n\
                         <div class=\"grid grid-cols-[auto_minmax(0,1fr)_auto] max-sm:grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 px-2 py-1 border-b border-base-200/70 hover:bg-base-200/40\" data-part=\"item\" :data-htool=\"r.harness + '+' + r.name\"\n\
                              :aria-current=\"htoolPick === r.harness + '+' + r.name ? 'true' : null\" :class=\"htoolPick === r.harness + '+' + r.name && 'ring-1 ring-primary rounded'\">\n\
-                          <i class=\"ph text-base text-base-content/40 mt-1 shrink-0\" :class=\"htoolVocab('harness-tools', 'family', r.family, 'icon') || 'ph-circle'\"\n\
-                             :data-title-tip=\"htoolVocab('harness-tools', 'family', r.family, 'label')\" aria-hidden=\"true\"></i>\n\
+                          <i class=\"ph text-base text-base-content/40 mt-1 shrink-0\" :class=\"vocabOf('harness-tools', 'family', r.family, 'icon') || 'ph-circle'\"\n\
+                             :data-title-tip=\"vocabOf('harness-tools', 'family', r.family, 'label')\" aria-hidden=\"true\"></i>\n\
                           <p class=\"min-w-0 text-base break-words\" data-part=\"title\">\n\
                             <button type=\"button\" class=\"text-left hover:text-primary cursor-pointer\" @click=\"openHtoolDeck(r)\" :data-title-tip=\"'Read ' + r.name + ' here'\" :data-htool-open=\"r.harness + '+' + r.name\"><span class=\"text-base-content/45 whitespace-nowrap\" x-text=\"htoolName(r)[0]\"></span><wbr><span class=\"font-medium\" x-text=\"htoolName(r)[1]\"></span></button>\n\
                             <span x-show=\"htoolBundle(r)\" class=\"badge badge-sm badge-ghost whitespace-nowrap\" x-text=\"htoolBundle(r)\"></span>\n\
@@ -59319,6 +58126,7 @@ function registerMapTools() {\n\
 \n\
 \n\
       htools: null,\n\
+      _htoolDeckList: '',\n\
       htoolsLoading: false,\n\
       htoolsErr: '',\n\
       htoolKind: 'tools',\n\
@@ -59378,24 +58186,15 @@ function registerMapTools() {\n\
           run: () => { this.htoolPick = first; this.$nextTick(() => this.$root.querySelector('[data-htool=\"' + CSS.escape(first) + '\"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); },\n\
           lines: [this.plural(hit.length, 'tool'), hit.map(t => t.name).join(', ')] });\n\
       },\n\
-      async loadHarnessTools(){\n\
-        if (this.htools || this.htoolsLoading) return;\n\
-        this.htoolsLoading = true;\n\
-        this.htoolsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [tools, limits] = await Promise.all([gh.get(HARNESS_TOOLS), gh.get(HARNESS_LIMITS)]);\n\
-          window.SourcePeek?.seed(this.peek(HARNESS_TOOLS), tools.text);\n\
-          window.SourcePeek?.seed(this.peek(HARNESS_LIMITS), limits.text);\n\
-          this.htools = { tools: window.Csv.rows(tools.text), limits: window.Csv.rows(limits.text) };\n\
-        } catch (e) {\n\
-          this.htoolsErr = 'Harness tools load failed: ' + (e?.message || e);\n\
-        } finally { this.htoolsLoading = false; }\n\
-        this.loadPropsReg();\n\
-      },\n\
-      htoolVocab(reg, property, value, field){\n\
-        const row = (this.propsReg?.vocab || []).find(x => x.registry === reg && x.property === property && x.value === value);\n\
-        return row?.[field] || (field === 'label' ? value : '');\n\
+      loadHarnessTools(){\n\
+        return Promise.all([this.loadPropsReg(), this.readOnce('htools', 'htools', 'Harness tools', async gh => {\n\
+          const [tools, limits] = await Promise.all([HARNESS_TOOLS, HARNESS_LIMITS].map(async p => {\n\
+            const { text } = await gh.get(p);\n\
+            window.SourcePeek?.seed(this.peek(p), text);\n\
+            return window.Csv.rows(text);\n\
+          }));\n\
+          return { tools, limits };\n\
+        })]);\n\
       },\n\
 \n\
  \n\
@@ -59418,8 +58217,8 @@ function registerMapTools() {\n\
         const tools = (this.htools?.tools || []).filter(t => !this.htoolHarness || t.harness === this.htoolHarness);\n\
         const order = (this.propsReg?.vocab || []).filter(v => v.registry === 'harness-tools' && v.property === 'family').map(v => v.value);\n\
         return (order.length ? order : [...new Set(tools.map(t => t.family))]).map(f => ({\n\
-          k: f, n: this.htoolVocab('harness-tools', 'family', f, 'label'), i: this.htoolVocab('harness-tools', 'family', f, 'icon') || 'ph-circle',\n\
-          gloss: this.htoolVocab('harness-tools', 'family', f, 'gloss'), count: tools.filter(t => t.family === f).length,\n\
+          k: f, n: this.vocabOf('harness-tools', 'family', f, 'label'), i: this.vocabOf('harness-tools', 'family', f, 'icon') || 'ph-circle',\n\
+          gloss: this.vocabOf('harness-tools', 'family', f, 'gloss'), count: tools.filter(t => t.family === f).length,\n\
         })).filter(f => f.count);\n\
       },\n\
 \n\
@@ -59441,10 +58240,10 @@ function registerMapTools() {\n\
       htoolDate(r){ return r.arrived ? (BASIS_MARK[r.basis] || '') + r.arrived : ''; },\n\
       htoolBasisTip(r, reg){\n\
         if (!r.basis) return 'No source gives a date';\n\
-        const gloss = this.htoolVocab(reg, 'basis', r.basis, 'gloss');\n\
-        return this.htoolVocab(reg, 'basis', r.basis, 'label') + (r.version ? ' ' + r.version : '') + (gloss ? ': ' + gloss : '');\n\
+        const gloss = this.vocabOf(reg, 'basis', r.basis, 'gloss');\n\
+        return this.vocabOf(reg, 'basis', r.basis, 'label') + (r.version ? ' ' + r.version : '') + (gloss ? ': ' + gloss : '');\n\
       },\n\
-      htoolHref(v){ return !v ? null : /^https?:/.test(v) ? v : window.RepoAddress.github.blob(this.hub(), 'main', v.split('#')[0]) + (v.includes('#') ? '#' + v.split('#')[1] : ''); },\n\
+      htoolHref(v){ return !v ? null : /^https?:/.test(v) ? v : this.hubUrl(v.split('#')[0]) + (v.includes('#') ? '#' + v.split('#')[1] : ''); },\n\
       htoolSession(r){ return r.first_use_session ? 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + r.first_use_session : null; },\n\
 \n\
  \n\
@@ -59455,16 +58254,8 @@ function registerMapTools() {\n\
         const kind = this.htoolKind, reg = kind === 'limits' ? 'harness-limits' : 'harness-tools';\n\
         const list = this.htoolGroups.flatMap(g => g.rows);\n\
         const key = r2 => r2.harness + '+' + r2.name;\n\
-        const start = Math.max(0, list.findIndex(x => key(x) === key(r)));\n\
-        this.htoolPick = key(r);\n\
-        if (this._htoolDeck && this._htoolDeckKind === kind && this._htoolDeckList === list.map(key).join('|')) {\n\
-          return this._htoolDeck.deck.go(start);\n\
-        }\n\
-        this._htoolDeck?.close?.();\n\
-        if (!window.swipeDeck && window.gh?.load) {\n\
-          try { await window.gh.load('kits/swipe-deck.js'); } catch {   }\n\
-        }\n\
-        if (!window.swipeDeck) return;\n\
+        const start = Math.max(0, list.findIndex(x => key(x) === key(r))), held = kind + ' ' + list.map(key).join('|');\n\
+        if (this.deckAt('tools') && this._htoolDeckList === held) return this.deckAt('tools').deck.go(start);\n\
         const esc = window.esc;\n\
         const hn = h => HARNESSES.find(x => x.k === h)?.n || h;\n\
         const title = x => kind === 'limits' ? x.name : this.htoolName(x)[1];\n\
@@ -59473,12 +58264,12 @@ function registerMapTools() {\n\
         const link = { href: this.htoolHref(src), icon: 'ph-github-logo', title: 'Open ' + src + ' on GitHub' };\n\
         const a = (href, text) => href ? '<a class=\"link link-primary break-words\" target=\"_blank\" rel=\"noopener\" href=\"' + esc(href) + '\">' + esc(String(text).replace(/^https?:\\/\\//, '')) + '</a>' : esc(text);\n\
         const row = (label, val) => val ? '<dt class=\"text-sm text-base-content/60 pt-0.5\">' + esc(label) + '</dt><dd class=\"min-w-0 text-base break-words\">' + val + '</dd>' : '';\n\
-        const basis = x => x.basis ? esc(this.htoolVocab(reg, 'basis', x.basis, 'label'))\n\
-          + (this.htoolVocab(reg, 'basis', x.basis, 'gloss') ? '<span class=\"block text-sm text-base-content/60\">' + esc(this.htoolVocab(reg, 'basis', x.basis, 'gloss')) + '</span>' : '') : '';\n\
+        const basis = x => x.basis ? esc(this.vocabOf(reg, 'basis', x.basis, 'label'))\n\
+          + (this.vocabOf(reg, 'basis', x.basis, 'gloss') ? '<span class=\"block text-sm text-base-content/60\">' + esc(this.vocabOf(reg, 'basis', x.basis, 'gloss')) + '</span>' : '') : '';\n\
         const render = (i, slide) => {\n\
           const x = list[i];\n\
-          const famIcon = this.htoolVocab(reg, 'family', x.family, 'icon') || 'ph-circle';\n\
-          const famGloss = this.htoolVocab(reg, 'family', x.family, 'gloss');\n\
+          const famIcon = this.vocabOf(reg, 'family', x.family, 'icon') || 'ph-circle';\n\
+          const famGloss = this.vocabOf(reg, 'family', x.family, 'gloss');\n\
           const fields = kind === 'limits'\n\
             ? row('Constrains', '<span class=\"badge badge-sm badge-ghost font-mono\">' + esc(x.subject) + '</span>')\n\
               + row('Recorded', esc(x.arrived || 'undated'))\n\
@@ -59487,7 +58278,7 @@ function registerMapTools() {\n\
               + row('Basis', basis(x))\n\
               + row('Evidence', x.evidence ? a(this.htoolHref(x.evidence), x.evidence) : '<span class=\"text-base-content/50\">none recorded</span>')\n\
               + row('Reasoning', x.prose ? a(this.htoolHref(x.prose), x.prose) : '')\n\
-            : row('Family', '<span class=\"inline-flex items-center gap-1.5\"><i class=\"ph ' + esc(famIcon) + '\" aria-hidden=\"true\"></i>' + esc(this.htoolVocab(reg, 'family', x.family, 'label')) + '</span>'\n\
+            : row('Family', '<span class=\"inline-flex items-center gap-1.5\"><i class=\"ph ' + esc(famIcon) + '\" aria-hidden=\"true\"></i>' + esc(this.vocabOf(reg, 'family', x.family, 'label')) + '</span>'\n\
                 + (famGloss ? '<span class=\"block text-sm text-base-content/60\">' + esc(famGloss) + '</span>' : ''))\n\
               + row('Arrived', x.arrived ? esc(this.htoolDate(x)) : '<span class=\"text-base-content/50\">undated</span>')\n\
               + row('Version', x.version ? '<span class=\"font-mono\">' + esc(x.version) + '</span>' : '')\n\
@@ -59500,21 +58291,17 @@ function registerMapTools() {\n\
             + '</div>';\n\
         };\n\
  \n\
- \n\
-        const token = this._htoolDeckToken = (this._htoolDeckToken || 0) + 1;\n\
         let handle = null;\n\
-        handle = window.swipeDeck.open({\n\
+        handle = await this.openDeck('tools', {\n\
           count: list.length, start,\n\
           title: title(list[start]), subtitle: sub(list[start]),\n\
           icon: kind === 'limits' ? 'ph-gauge' : 'ph-hammer', link,\n\
           index: i => ({ title: title(list[i]), subtitle: list[i].summary || '' }),\n\
           render,\n\
           onSlide: i => { handle?.setTitle(title(list[i])); handle?.setSubtitle(sub(list[i])); this.htoolPick = key(list[i]); },\n\
-          onClose: () => { if (this._htoolDeckToken === token) { this._htoolDeck = null; this.htoolPick = ''; } },\n\
+          onClose: () => { this.htoolPick = ''; },\n\
         });\n\
-        this._htoolDeck = handle;\n\
-        this._htoolDeckKind = kind;\n\
-        this._htoolDeckList = list.map(key).join('|');\n\
+        if (handle) { this._htoolDeckList = held; this.htoolPick = key(r); }\n\
         return handle;\n\
       },\n\
     };\n\
@@ -59752,9 +58539,6 @@ else document.addEventListener('alpine:init', registerMapTypes);\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 function registerMapUnits() {\n\
   Alpine.data('mapUnits', function () {\n\
     const {\n\
@@ -59847,12 +58631,49 @@ function registerMapUnits() {\n\
       answers: Object.fromEntries(mdTableRows(md, 'Answer').map(([k, reader, form, lands]) => [k, { reader, form, lands }])),\n\
       inbox: mdPara(md, 'An **inbox**'),\n\
     });\n\
-    const FORM_SWIPER = new WeakMap(), FORM_DECK = new WeakMap();\n\
+    const list = v => window.Csv.list(v || '');\n\
+\n\
+    const SEAL = { holds: 'ph-seal-check text-success', fails: 'ph-seal-warning text-warning', unchecked: 'ph-seal-question text-base-content/40',\n\
+                   contains: 'ph-seal text-base-content/40', declared: 'ph-seal text-info' };\n\
+    const HAND_TIP = 'its own code does a job a shared kit already does';\n\
+ \n\
+ \n\
+ \n\
+\n\
+    const bare = x => String(x).toLowerCase().replace(/[^a-z]/g, '');\n\
+    const callsKit = (call, kits) => kits.some(k => bare(call).startsWith(bare(k)));\n\
+\n\
+\n\
+    const shotSwitch = `<div class=\"join shrink-0\">\n\
+                      <template x-for=\"k in [{ k: 'desk', n: 'Desktop shots, 1280 wide', i: 'ph-desktop' }, { k: 'phone', n: 'Phone shots, 390 wide', i: 'ph-device-mobile' }]\" :key=\"k.k\">\n\
+                        <button type=\"button\" class=\"btn btn-sm btn-square join-item max-sm:h-11 max-sm:w-11\"\n\
+                                :class=\"patShot === k.k ? 'btn-neutral' : 'btn-ghost'\"\n\
+                                :aria-pressed=\"patShot === k.k\" :aria-label=\"k.n\" :data-title-tip=\"k.n\" @click=\"patShot = k.k\">\n\
+                          <i class=\"ph text-lg\" :class=\"k.i\"></i></button>\n\
+                      </template>\n\
+                    </div>`;\n\
+    const scopeChips = (gallery, at = '') => `<div class=\"${mapPillStrip} items-center gap-2\" data-slot=\"frame:count-chips\"${at && ` data-at=\"${at}\"`}>\n\
+                    <template x-for=\"r in patScopes\" :key=\"r.key\">\n\
+                      <button type=\"button\" @click=\"patScope = patScope === r.key ? '' : r.key\" :aria-pressed=\"patScope === r.key\"\n\
+                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
+                              :class=\"patScope === r.key ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
+                        <span class=\"badge badge-sm\" :class=\"r.tone\" x-text=\"patScopeCount(r, ${gallery})\"></span>\n\
+                        <span class=\"text-base\" x-text=\"r.label\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                    <span class=\"w-px self-stretch my-1 bg-base-300 shrink-0\" aria-hidden=\"true\"></span>\n\
+                    <template x-for=\"k in ${gallery ? 'patOnlyDefs' : \"patOnlyDefs.filter(x => x.k === 'hand')\"}\" :key=\"'only-' + k.k\">\n\
+                      <button type=\"button\" @click=\"patOnly = { ...patOnly, [k.k]: !patOnly[k.k] }\" :aria-pressed=\"patOnly[k.k]\"\n\
+                              :data-title-tip=\"k.tip\"\n\
+                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
+                              :class=\"patOnly[k.k] ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
+                        <span class=\"badge badge-sm\" :class=\"k.tone\" x-text=\"patOnlyCount(k.k, ${gallery})\"></span>\n\
+                        <span class=\"text-base\" x-text=\"k.label\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>`;\n\
 \n\
     return {\n\
-      init() {\n\
-        this.partOpened('units', this);\n\
-      },\n\
 \n\
       addressed({ form }) {\n\
         if (this.mapTab !== 'forms') return;\n\
@@ -59950,13 +58771,7 @@ function registerMapUnits() {\n\
             ${mapToolbar(`<div x-show=\"formRows.length\" class=\"flex items-center gap-3 min-w-0 w-full\">\n\
                     <span class=\"inline-flex items-baseline gap-1.5 min-w-0 truncate\">${tally('form', 'formTally.forms', 'formRowsAll.length').replace('max-sm:sr-only', '')}<span class=\"text-sm text-base-content/50 tabular-nums truncate\"\n\
                           x-text=\"'· ' + formTally.pages + (formTally.pages === 1 ? ' page' : ' pages')\"></span></span>\n\
-                    <div class=\"join shrink-0 ml-auto\">\n\
-                      <template x-for=\"k in [{ k: 'desk', n: 'Desktop shots, 1280 wide', i: 'ph-desktop' }, { k: 'phone', n: 'Phone shots, 390 wide', i: 'ph-device-mobile' }]\" :key=\"'fs-' + k.k\">\n\
-                        <button type=\"button\" class=\"btn btn-sm btn-square join-item max-sm:h-11 max-sm:w-11\"\n\
-                                :class=\"patShot === k.k ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                :aria-pressed=\"patShot === k.k\" :aria-label=\"k.n\" :data-title-tip=\"k.n\" @click=\"patShot = k.k\">\n\
-                          <i class=\"ph text-lg\" :class=\"k.i\"></i></button>\n\
-                      </template>\n\
+                    <div class=\"ml-auto\">${shotSwitch}\n\
                     </div>\n\
                   </div>`)}\n\
 \n\
@@ -59976,7 +58791,7 @@ function registerMapUnits() {\n\
             <div x-show=\"formsErr || patErr\" class=\"text-base text-error font-mono\" x-text=\"formsErr || patErr\"></div>\n\
             <p x-show=\"patNote && formRows.length\" class=\"text-sm text-warning/80 mb-2\" x-text=\"patNote\"></p>\n\
             <div x-show=\"formRows.length\" data-form-root data-pattern=\"linked-swiper\" data-at=\"form-strip\"\n\
-                 x-effect=\"mapTab === 'forms' && formIds && (patThumbs, patShot, patBlobs, patMarks, $nextTick(() => formsMount($el)))\">\n\
+                 x-effect=\"mapTab === 'forms' && formIds && (patThumbs, patShot, patMarks, $nextTick(() => formsMount($el)))\">\n\
               <div data-form-list role=\"listbox\" aria-label=\"Forms\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in formGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
@@ -60014,26 +58829,7 @@ function registerMapUnits() {\n\
 \n\
 \n\
           <section x-show=\"mapTab==='dimensions'\">\n\
-            ${mapToolbar(`<div class=\"${mapPillStrip} items-center gap-2\" data-slot=\"frame:count-chips\">\n\
-                    <template x-for=\"r in patScopes\" :key=\"'dim-' + r.key\">\n\
-                      <button type=\"button\" @click=\"patScope = patScope === r.key ? '' : r.key\" :aria-pressed=\"patScope === r.key\"\n\
-                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
-                              :class=\"patScope === r.key ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
-                        <span class=\"badge badge-sm\" :class=\"r.tone\" x-text=\"patScopeCount(r, false)\"></span>\n\
-                        <span class=\"text-base\" x-text=\"r.label\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-                    <span class=\"w-px self-stretch my-1 bg-base-300 shrink-0\" aria-hidden=\"true\"></span>\n\
-                    <template x-for=\"k in patOnlyDefs.filter(x => x.k === 'hand')\" :key=\"'dim-only-' + k.k\">\n\
-                      <button type=\"button\" @click=\"patOnly = { ...patOnly, [k.k]: !patOnly[k.k] }\" :aria-pressed=\"patOnly[k.k]\"\n\
-                              :data-title-tip=\"k.tip\"\n\
-                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
-                              :class=\"patOnly[k.k] ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
-                        <span class=\"badge badge-sm\" :class=\"k.tone\" x-text=\"patOnlyCount(k.k, false)\"></span>\n\
-                        <span class=\"text-base\" x-text=\"k.label\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-                  </div>\n\
+            ${mapToolbar(`${scopeChips(false)}\n\
                   <div class=\"join ${mapPillStrip}\">\n\
                     <template x-for=\"v in [{ k: 'dims', n: 'By dimension', i: 'ph-rows' }, { k: 'table', n: 'Table', i: 'ph-table' }]\" :key=\"v.k\">\n\
                       <button type=\"button\" class=\"btn btn-sm join-item gap-1.5\"\n\
@@ -60194,40 +58990,12 @@ function registerMapUnits() {\n\
 \n\
 \n\
           <section x-show=\"mapTab==='units'\" x-init=\"patTrack($el.closest('[data-pane]'))\">\n\
-            ${mapToolbar(`<div class=\"${mapPillStrip} items-center gap-2\" data-slot=\"frame:count-chips\" data-at=\"gallery-top\">\n\
-                    <template x-for=\"r in patScopes\" :key=\"r.key\">\n\
-                      <button type=\"button\" @click=\"patScope = patScope === r.key ? '' : r.key\" :aria-pressed=\"patScope === r.key\"\n\
-                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
-                              :class=\"patScope === r.key ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
-                        <span class=\"badge badge-sm\" :class=\"r.tone\" x-text=\"patScopeCount(r, true)\"></span>\n\
-                        <span class=\"text-base\" x-text=\"r.label\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-\n\
-\n\
-                    <span class=\"w-px self-stretch my-1 bg-base-300 shrink-0\" aria-hidden=\"true\"></span>\n\
-                    <template x-for=\"k in patOnlyDefs\" :key=\"'only-' + k.k\">\n\
-                      <button type=\"button\" @click=\"patOnly = { ...patOnly, [k.k]: !patOnly[k.k] }\" :aria-pressed=\"patOnly[k.k]\"\n\
-                              :data-title-tip=\"k.tip\"\n\
-                              class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors\"\n\
-                              :class=\"patOnly[k.k] ? 'border-primary bg-primary/10' : 'border-base-300 hover:bg-base-200'\">\n\
-                        <span class=\"badge badge-sm\" :class=\"k.tone\" x-text=\"patOnlyCount(k.k)\"></span>\n\
-                        <span class=\"text-base\" x-text=\"k.label\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-                  </div>\n\
+            ${mapToolbar(`${scopeChips(true, 'gallery-top')}\n\
 \n\
 \n\
 \n\
                   <div class=\"flex items-center gap-3 min-w-0 sm:ml-auto\">\n\
-                    <div class=\"join shrink-0\">\n\
-                      <template x-for=\"k in [{ k: 'desk', n: 'Desktop shots, 1280 wide', i: 'ph-desktop' }, { k: 'phone', n: 'Phone shots, 390 wide', i: 'ph-device-mobile' }]\" :key=\"k.k\">\n\
-                        <button type=\"button\" class=\"btn btn-sm btn-square join-item max-sm:h-11 max-sm:w-11\"\n\
-                                :class=\"patShot === k.k ? 'btn-neutral' : 'btn-ghost'\"\n\
-                                :aria-pressed=\"patShot === k.k\" :aria-label=\"k.n\" :data-title-tip=\"k.n\" @click=\"patShot = k.k\">\n\
-                          <i class=\"ph text-lg\" :class=\"k.i\"></i></button>\n\
-                      </template>\n\
-                    </div>\n\
+                    ${shotSwitch}\n\
                     ${tally('page', 'patShown.length', 'patRows.length')}\n\
                   </div>`)}\n\
 \n\
@@ -60314,7 +59082,7 @@ function registerMapUnits() {\n\
                         <i x-show=\"patDeclared(patCur.u)?.state === 'fails'\" class=\"ph ph-seal-warning text-base text-warning\"\n\
                            :data-title-tip=\"patDeclared(patCur.u)?.tip\"></i>\n\
                         <i x-show=\"patCur.u.hand_evidence\" class=\"ph ph-hand text-base text-warning\"\n\
-                           data-title-tip=\"its own code does a job a shared kit already does\"></i>\n\
+                           data-title-tip=\"${HAND_TIP}\"></i>\n\
                         <a x-show=\"/^[?]/.test(patAddr(patCur.u))\" :href=\"patAddr(patCur.u)\"\n\
                            class=\"text-base text-base-content/40 hover:text-primary\" data-title-tip=\"Open this view\">\n\
                           <i class=\"ph ph-arrow-square-out\"></i></a>\n\
@@ -60421,7 +59189,7 @@ function registerMapUnits() {\n\
                                     :class=\"patAt.code === g.code && patAt.n === i + 1 && '@max-2xl:text-primary'\" x-text=\"u.label\"></span>\n\
                               <span class=\"grow\"></span>\n\
                               <i x-show=\"u.hand_evidence\" class=\"ph ph-hand text-base text-warning shrink-0\"\n\
-                                 data-title-tip=\"its own code does a job a shared kit already does\"></i>\n\
+                                 data-title-tip=\"${HAND_TIP}\"></i>\n\
                               <i x-show=\"patDeclared(u)?.state === 'fails'\" class=\"ph ph-seal-warning text-base text-warning shrink-0\"\n\
                                  :data-title-tip=\"patDeclared(u)?.tip\"></i>\n\
                             </div>\n\
@@ -60474,7 +59242,7 @@ function registerMapUnits() {\n\
       patHeadH: 41,\n\
  \n\
       patDeckUnit: '',\n\
-      _patDeck: null,\n\
+      _patTrack: null,\n\
  \n\
 \n\
  \n\
@@ -60489,21 +59257,14 @@ function registerMapUnits() {\n\
       formSel: (() => { try { const q = new URLSearchParams(location.search); return q.get('tab') === 'forms' ? q.get('form') : null; } catch { return null; } })(),\n\
  \n\
       formJob: '',\n\
-      async loadForms(){\n\
-        this.loadPatterns();\n\
-        if (this.formsReg || this.formsLoading) return;\n\
-        this.formsLoading = true;\n\
-        this.formsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [md, subjects] = await Promise.all([FORMS_DOC, SUBJECTS].map(p => gh.get(p).then(r => r.text)));\n\
-          await sheetMarked().catch(() => {});\n\
-          this.formsReg = { readme: formsReadme(md), subjects: window.Csv.rows(subjects) };\n\
-        } catch (e) {\n\
-          this.formsErr = 'Forms load failed: ' + (e?.message || e);\n\
-        } finally { this.formsLoading = false; }\n\
+      loadForms(){\n\
+        return Promise.all([this.loadPatterns(), this.readOnce('formsReg', 'forms', 'Forms', async gh => {\n\
+          const [[md, subjects]] = await Promise.all([Promise.all([FORMS_DOC, SUBJECTS].map(async p => (await gh.get(p)).text)),\n\
+ \n\
+            sheetMarked().catch(e => this.noteOf(e, 'The README\\'s words show as written'))]);\n\
+          return { readme: formsReadme(md), subjects: window.Csv.rows(subjects) };\n\
+        })]);\n\
       },\n\
-      formSplit(v){ return String(v || '').split(';').map(x => x.trim()).filter(Boolean); },\n\
  \n\
       formPlain(s){ return String(s || '').replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/`/g, ''); },\n\
 \n\
@@ -60515,7 +59276,7 @@ function registerMapUnits() {\n\
       get formGroupsAll(){\n\
         const reg = this.formsReg, pat = this.patReg;\n\
         if (!reg || !pat) return [];\n\
-        const split = v => this.formSplit(v), rows = pat.rows, readme = reg.readme;\n\
+        const split = list, rows = pat.rows, readme = reg.readme;\n\
         const named = Object.values(readme.jobs).map(j => this.formPlain(j.forms)).join(' ; ');\n\
         const inJob = u => !this.formJob || split(u.job).includes(this.formJob);\n\
         const row = (o, units) => ({ ...o, all: units, units: units.filter(inJob) });\n\
@@ -60567,11 +59328,11 @@ function registerMapUnits() {\n\
       get formJobs(){\n\
         const pages = [...new Map(this.formRowsAll.flatMap(r => r.all.map(u => [u.unit, u]))).values()];\n\
         return (this.patReg?.codes || []).filter(c => c.axis === 'job').map(c => ({\n\
-          code: c.code, name: c.name, tip: c.gloss, n: pages.filter(u => this.formSplit(u.job).includes(c.code)).length }));\n\
+          code: c.code, name: c.name, tip: c.gloss, n: pages.filter(u => list(u.job).includes(c.code)).length }));\n\
       },\n\
       formJobsLine(units){\n\
         const n = {};\n\
-        for (const u of units) for (const j of this.formSplit(u.job)) n[j] = (n[j] || 0) + 1;\n\
+        for (const u of units) for (const j of list(u.job)) n[j] = (n[j] || 0) + 1;\n\
         const names = Object.fromEntries((this.patReg?.codes || []).filter(c => c.axis === 'job').map(c => [c.code, c.name]));\n\
         return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k, v]) => (names[k] || k) + ' ' + v).join(' · ');\n\
       },\n\
@@ -60582,10 +59343,10 @@ function registerMapUnits() {\n\
 \n\
         const kind = this.patShot === 'phone' ? 'phone' : 'desk';\n\
         const shots = r.units.map((u, i) => {\n\
-          const src = this.patThumb(u, kind);\n\
+          const file = this.patShotFile(u, kind);\n\
           return '<button type=\"button\" data-form-unit=\"' + i + '\" class=\"card bg-base-100 border border-base-300 hover:border-primary/60 shadow-sm overflow-hidden text-left min-w-0 transition-colors\">'\n\
             + '<div class=\"relative w-full overflow-hidden bg-base-200/40 border-b border-base-300 ' + (kind === 'phone' ? 'aspect-square' : 'aspect-[16/10]') + '\">'\n\
-            + (src ? '<div class=\"relative\"><img src=\"' + esc(src) + '\" alt=\"\" loading=\"lazy\" class=\"block w-full h-auto\">' + this.shotMarks(u, kind, { page: true }) + '</div>'\n\
+            + (file ? '<div class=\"relative\">' + this.patImg(file, 'block w-full h-auto') + this.shotMarks(u, kind, { page: true }) + '</div>'\n\
                    : '<div class=\"w-full h-full grid place-items-center text-base-content/25\"><i class=\"ph ph-image-broken text-3xl\"></i></div>')\n\
             + '</div><div class=\"px-3 py-1.5 text-sm truncate\">' + esc(u.label) + '</div></button>';\n\
         }).join('');\n\
@@ -60621,41 +59382,10 @@ function registerMapUnits() {\n\
       syncFormAddress(){\n\
         if (this.mapTab === 'forms') window.__app?.setMapCtx?.({ form: this.formSel || '' });\n\
       },\n\
-      async formsMount(root){\n\
-        const rows = this.formRows;\n\
-        if (!root || !rows.length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows.some(r => r.id === this.formSel)) this.formSel = rows[0].id;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = FORM_SWIPER.get(root);\n\
-        if (had) { had.mount(); this.queueComponentFrames(); return; }\n\
-        const byId = id => this.formRows.find(r => r.id === id);\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-form-list]'), detail: root.querySelector('[data-form-card]'),\n\
-          key: 'row', noun: 'form', dragSplitter: 'map-forms', listMax: 'max-h-[min(30dvh,13rem)]',\n\
-          ids: () => this.formRows.map(r => r.id), sel: () => this.formSel,\n\
-          name: id => ({ code: byId(id)?.group || '', title: byId(id)?.name || '' }),\n\
-          body: id => byId(id) ? this.formCard(byId(id)) : '', drawn: el => this.formDrawn(el),\n\
-          onPick: (id, via) => {\n\
-            this.formSel = id;\n\
-            this.syncFormAddress();\n\
-            const d = FORM_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(this.formRows.findIndex(r => r.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const list = this.formRows;\n\
-            FORM_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.formSel)), title: 'Forms', icon: 'ph-identification-card',\n\
-              index: i => ({ title: list[i].name }),\n\
-              render: (i, el) => { el.innerHTML = this.formCard(list[i]); this.formDrawn(el); },\n\
-              onSlide: i => sw.pick(list[i].id), onClose: () => FORM_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        FORM_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'forms') this.paneFit(root, 320); });\n\
+      formsMount(root){\n\
+        return this.strip(root, { sel: 'formSel', rows: () => this.formRows, name: r => ({ code: r.group, title: r.name }),\n\
+          card: r => this.formCard(r), drawn: el => this.formDrawn(el), picked: () => this.syncFormAddress(),\n\
+          noun: 'form', splitter: 'map-forms', listMax: 'max-h-[min(30dvh,13rem)]', deck: { title: 'Forms', icon: 'ph-identification-card' } });\n\
       },\n\
  \n\
 \n\
@@ -60772,13 +59502,9 @@ function registerMapUnits() {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
       patGroupsOf(axis, rows = this.patRows){\n\
         const order = (a, b) => (+a.app_ring - +b.app_ring) || a.label.localeCompare(b.label);\n\
-        const bare = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');\n\
         const defs = (this.patReg?.codes || []).filter(c => c.axis === axis);\n\
         const known = new Set(defs.map(c => c.code));\n\
         const extra = [...new Set(rows.flatMap(u => this.patCodesOf(u, axis)))]\n\
@@ -60786,9 +59512,8 @@ function registerMapUnits() {\n\
           .map(c => ({ axis, code: c, name: c, gloss: 'proposed by a reader, not yet a row of codes.csv', kits: '', proposed: true }));\n\
         const groups = [...defs, ...extra].map(c => {\n\
           const units = rows.filter(u => this.patCodesOf(u, axis).includes(c.code)).sort(order);\n\
-          const kits = String(c.kits || '').split(';').filter(Boolean);\n\
-          const drawn = units.filter(u => String(u.built_on || '').split(';')\n\
-            .some(b => kits.some(k => bare(b).startsWith(bare(k))))).length;\n\
+          const kits = list(c.kits);\n\
+          const drawn = units.filter(u => list(u.built_on).some(b => callsKit(b, kits))).length;\n\
           const declared = units.filter(u => u.inst?.declared === c.code);\n\
           return { ...c, units, kits: kits.join(', '), drawn,\n\
                    codeLabel: axis === 'ring' ? 'ring ' + c.code : c.code,\n\
@@ -60881,7 +59606,7 @@ function registerMapUnits() {\n\
       patPartsOf(code){\n\
         const def = (this.patReg?.codes || []).find(c => c.axis === 'body' && c.code === code);\n\
         const by = new Map((this.patReg?.parts || []).map(p => [p.part, p]));\n\
-        return String(def?.parts || '').split(';').filter(Boolean).map(s => {\n\
+        return list(def?.parts).map(s => {\n\
           const part = s.replace(/\\?$/, ''), p = by.get(part) || {};\n\
           return { part, name: p.name || part, gloss: p.gloss || '', optional: s.endsWith('?') };\n\
         });\n\
@@ -60889,7 +59614,7 @@ function registerMapUnits() {\n\
  \n\
  \n\
       patStray(i){\n\
-        return String(i?.stray || '').split(';').map(x => x.trim()).filter(x => x && !/is not a code with parts$/.test(x)).join('; ');\n\
+        return list(i?.stray).filter(x => !/is not a code with parts$/.test(x)).join('; ');\n\
       },\n\
 \n\
 \n\
@@ -60985,7 +59710,6 @@ function registerMapUnits() {\n\
 \n\
       patRelated(by, key){\n\
         const rows = this.patReg?.rows || [];\n\
-        const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);\n\
         const test = { body: (r) => r.body === key, call: (r) => list(r.built_on).includes(key),\n\
                        file: (r) => list(r.files).includes(key) }[by];\n\
         if (!test) return { list: [], title: '' };\n\
@@ -61023,14 +59747,12 @@ function registerMapUnits() {\n\
         const label = (t) => '<span class=\"shrink-0 whitespace-nowrap text-xs uppercase tracking-wide text-base-content/50\">' + esc(t) + '</span>';\n\
         const head = (t) => '<h3 class=\"text-sm uppercase tracking-wide text-base-content/50\">' + esc(t) + '</h3>';\n\
         const icon = (c, cls = 'text-base-content/60') => '<i class=\"ph ' + esc(c.icon || 'ph-dot-outline') + ' ' + cls + '\"></i>';\n\
-        const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);\n\
 \n\
  \n\
 \n\
         const color = Object.fromEntries((this.patReg?.dims || []).map(d => [d.dimension, d.color || '']));\n\
-        const slotList = (v) => String(v || '').split(';').map(x => x.trim()).filter(Boolean);\n\
-        const shownSlots = slotList(u.inst?.slots).filter(x => !x.endsWith('(hidden)'));\n\
-        const hiddenSlots = slotList(u.inst?.slots).filter(x => x.endsWith('(hidden)')).map(x => x.replace(/ \\(hidden\\)$/, ''));\n\
+        const shownSlots = list(u.inst?.slots).filter(x => !x.endsWith('(hidden)'));\n\
+        const hiddenSlots = list(u.inst?.slots).filter(x => x.endsWith('(hidden)')).map(x => x.replace(/ \\(hidden\\)$/, ''));\n\
         const slotState = (code) => !u.inst || !('slots' in u.inst) ? '' : shownSlots.includes(code) ? 'found'\n\
           : hiddenSlots.includes(code) ? 'hidden' : 'missing';\n\
         const SLOT_TIP = { found: 'declared in the markup and shown here', hidden: 'declared in the markup, hidden at this address',\n\
@@ -61080,9 +59802,6 @@ function registerMapUnits() {\n\
         const same = this.patRelated('body', u.body).list;\n\
         const wt = same.filter(r => r.repo === 'web-tools').length;\n\
         const decl = this.patDeclared(u);\n\
-        const SEAL = { holds: 'ph-seal-check text-success', fails: 'ph-seal-warning text-warning',\n\
-                       unchecked: 'ph-seal-question text-base-content/40', contains: 'ph-seal text-base-content/40',\n\
-                       declared: 'ph-seal text-info' };\n\
         const VERDICT = { holds: '<span class=\"text-success\">holds</span>', fails: '<span class=\"text-warning\">fails</span>',\n\
                           declared: 'has no behaviour to check',\n\
                           unchecked: 'is unchecked' };\n\
@@ -61098,7 +59817,7 @@ function registerMapUnits() {\n\
                 : 'Declared in its markup, and ' + VERDICT[decl.state])\n\
             + (evidence ? '<span class=\"text-base-content/50\">: ' + esc(evidence) + '</span>' : '') + '</span></div>'\n\
             + '<div class=\"flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs text-base-content/70\">'\n\
-            + String(u.inst.parts || '').split(';').map(x => x.trim().split(/\\s+/)).filter(x => x[0])\n\
+            + list(u.inst.parts).map(x => x.split(/\\s+/))\n\
                 .map(([part, n]) => { const p = partsBy.get(part) || {};\n\
                   return '<span' + tip(p.gloss) + '>' + esc(p.name || part) + ' <span class=\"tabular-nums text-base-content/40\">' + esc(n || '') + '</span></span>'; }).join('')\n\
             + '</div></div>'\n\
@@ -61154,16 +59873,13 @@ function registerMapUnits() {\n\
 \n\
         const rel = (by, key) => this.patRelated(by, key).list.length;\n\
         const calls = list(u.built_on);\n\
-        const kits = String(body.kits || '').split(';').filter(Boolean);\n\
-        const bare = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');\n\
-        const usesKit = kits.length && calls.some(b => kits.some(k => bare(b).startsWith(bare(k))));\n\
+        const kits = list(body.kits), isKit = c => callsKit(c, kits), usesKit = calls.some(isKit);\n\
         const kitLine = kits.length\n\
           ? 'A ' + esc(body.name) + ' has a shared kit, ' + esc(kits.join(', ')) + (usesKit ? ', and this unit calls it.' : ', and this unit does not call it.')\n\
           : 'No shared kit draws a ' + esc(body.name) + ', so each unit draws its own.';\n\
         const ev = String(u.hand_evidence || '').split(/[;,]\\s*/).filter(Boolean);\n\
 \n\
 \n\
-        const isKit = (c) => kits.some(k => bare(c).startsWith(bare(k)));\n\
         const drawn = '<section class=\"flex flex-col gap-2.5\">' + head('What draws it')\n\
           + (calls.length ? '<div class=\"flex flex-wrap gap-1.5\">' + calls.map(c => c === 'hand'\n\
               ? '<span class=\"inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning/10 text-sm\"><i class=\"ph ph-hand text-warning\"></i>its own code</span>'\n\
@@ -61197,13 +59913,8 @@ function registerMapUnits() {\n\
 \n\
       async openPatternDeck(units, start, context){\n\
         if (!units?.length) return;\n\
-        if (!window.swipeDeck && window.gh?.load) {\n\
-          try { await window.gh.load('kits/swipe-deck.js'); } catch {   }\n\
-        }\n\
-        if (!window.swipeDeck) return;\n\
-        this._patDeck?.close?.();\n\
         const at = (i) => units[Math.max(0, Math.min(i, units.length - 1))];\n\
-        const repoOf = (u) => u.repo === 'web-tools' ? this.hub() : 'mehrlander/' + u.repo;\n\
+        const repoOf = (u) => this.wholeRepo(u.repo);\n\
         const blob = (u, path, text, wrap = '') => {\n\
           const [file, line] = String(path).split(/:(?=\\d+$)/);\n\
  \n\
@@ -61220,11 +59931,11 @@ function registerMapUnits() {\n\
 \n\
  \n\
         const shots = (u) => {\n\
-          const d = this.patThumb(u, 'desk'), ph = this.patThumb(u, 'phone');\n\
+          const d = this.patShotFile(u, 'desk'), ph = this.patShotFile(u, 'phone');\n\
           if (!d && !ph) return '';\n\
  \n\
  \n\
-          const wrap = (src, kind, cls) => '<div class=\"relative min-w-0 ' + cls + '\"><img alt=\"\" class=\"block w-full rounded-lg border border-base-300\" src=\"' + esc(src) + '\">'\n\
+          const wrap = (file, kind, cls) => '<div class=\"relative min-w-0 ' + cls + '\">' + this.patImg(file, 'block w-full rounded-lg border border-base-300')\n\
             + this.shotMarks(u, kind, { page: true, labels: true }) + '</div>';\n\
           const desk = d ? wrap(d, 'desk', 'w-full @lg:w-auto @lg:flex-[4]') : '';\n\
           const phone = ph ? wrap(ph, 'phone', 'w-full max-w-[390px] @lg:w-auto @lg:flex-1') : '';\n\
@@ -61246,8 +59957,9 @@ function registerMapUnits() {\n\
           };\n\
         };\n\
         const sub = (u) => [context, 'ring ' + u.app_ring, u.repo].filter(Boolean).join(' · ');\n\
+ \n\
         let handle = null;\n\
-        handle = window.swipeDeck.open({\n\
+        handle = await this.openDeck('units', {\n\
           count: units.length,\n\
           start: Math.max(0, Math.min(start, units.length - 1)),\n\
           title: at(start).label,\n\
@@ -61277,9 +59989,8 @@ function registerMapUnits() {\n\
                               behavior: 'smooth' });\n\
             }\n\
           },\n\
-          onClose: () => { if (this._patDeck === handle) { this._patDeck = null; this.patDeckUnit = ''; } },\n\
+          onClose: () => { this.patDeckUnit = ''; },\n\
         });\n\
-        this._patDeck = handle;\n\
       },\n\
     };\n\
   });\n\
@@ -61293,29 +60004,14 @@ else document.addEventListener('alpine:init', registerMapUnits);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapViews() {\n\
   Alpine.data('mapViews', function () {\n\
     const {\n\
       useRef, esc, tally, mapToolbar,\n\
     } = window.MapUi;\n\
 \n\
-    const VIEW_SWIPER = new WeakMap();\n\
-\n\
     return {\n\
-      init() { this.partOpened('views', this); },\n\
-\n\
-      tabReads() {\n\
-        const P = [];\n\
-\n\
- \n\
- \n\
-        P.push(this.loadAppViews());\n\
-        return Promise.all(P);\n\
-      },\n\
+      tabReads() { return this.loadAppViews(); },\n\
 \n\
       tabSources({ add }) {\n\
         add('docs/app-routes.csv', 'Route declarations', '', this.hub(), this.viewsRef || useRef());\n\
@@ -61341,12 +60037,7 @@ function registerMapViews() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <section x-show=\"mapTab==='views'\" x-effect=\"mapTab === 'views' && authedHub && loadAppViews()\">\n\
+          <section x-show=\"mapTab==='views'\">\n\
             ${mapToolbar(`<div x-show=\"authedHub && viewRows.length\" class=\"flex items-center flex-wrap gap-x-3 gap-y-1 text-sm\">\n\
               ${tally('route', 'viewRows.length')}\n\
               <span x-show=\"viewsInFlight\" class=\"text-primary\" x-text=\"viewsInFlight + ' with an open pull request'\"></span>\n\
@@ -61365,9 +60056,6 @@ function registerMapViews() {\n\
             <div x-show=\"authedHub && viewsBusy && !viewRows.length\"\n\
                  class=\"text-base text-base-content/50 italic py-6\">Reading dates…</div>\n\
 \n\
-\n\
-\n\
-\n\
             <div x-show=\"authedHub && viewsError\"\n\
                  class=\"rounded-xl border border-warning/40 bg-warning/10 p-4 mb-4\">\n\
               <div class=\"flex items-start gap-2\">\n\
@@ -61383,17 +60071,6 @@ function registerMapViews() {\n\
                 <span x-text=\"viewsBusy ? 'Reading…' : 'Retry'\"></span>\n\
               </button>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -61454,23 +60131,6 @@ function registerMapViews() {\n\
       `,\n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -61481,12 +60141,11 @@ function registerMapViews() {\n\
       get routeBranchFiles(){ return window.__app?.routeBranchFiles || []; },\n\
       get routeJoinRef(){ return window.__app?.routeJoinRef || ''; },\n\
       get viewsRef(){ return window.__app?.routesRef || 'main'; },\n\
-      get authedHub(){ return !!window.TOKEN; },\n\
+      get authedHub(){ return this.hasToken(); },\n\
       agoShort(iso){ return this.agoOf(iso).replace(' ago', '').replace('just now', 'now'); },\n\
       viewTouches: {},\n\
       viewsBusy: false,\n\
       viewsLoadedAt: '',\n\
-      viewsTried: false,\n\
       viewsError: '',\n\
       viewSel: '',\n\
 \n\
@@ -61550,51 +60209,25 @@ function registerMapViews() {\n\
             : block('Files', ['<p>None of its own. Drawn in ' + '<code class=\"font-mono text-sm\">app/index.html</code></p>']))\n\
           + (r.tabs?.length ? block('Tabs', ['<div class=\"flex flex-wrap gap-1.5\">' + r.tabs.map(t => '<span class=\"badge badge-ghost\">' + esc(t) + '</span>').join('') + '</div>']) : '') + '</article>';\n\
       },\n\
-      async viewMount(root){\n\
-        const rows = this.viewStops.flatMap(s => s.rows);\n\
-        if (!root || !rows.length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows.some(r => r.key === this.viewSel)) this.viewSel = rows[0].key;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
-        const had = VIEW_SWIPER.get(root);\n\
-        if (had) return void had.mount();\n\
-        const list = () => this.viewStops.flatMap(s => s.rows), byId = id => list().find(r => r.key === id);\n\
-        const drawn = el => { for (const b of el.querySelectorAll('[data-view-open]')) b.onclick = () => this.openAppView(byId(b.dataset.viewOpen)); };\n\
-        VIEW_SWIPER.set(root, window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-views-list]'), detail: root.querySelector('[data-views-card]'),\n\
-          key: 'row', noun: 'view', dragSplitter: 'map-views', listMax: 'max-h-[min(38dvh,18rem)]',\n\
-          ids: () => list().map(r => r.key), sel: () => this.viewSel, name: id => ({ title: byId(id)?.label || '' }),\n\
-          body: id => byId(id) ? this.viewCard(byId(id)) : '', drawn, onPick: id => { this.viewSel = id; },\n\
-        }));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'views') this.paneFit(root, 320); });\n\
+      viewMount(root){\n\
+        const rows = () => this.viewStops.flatMap(s => s.rows);\n\
+        return this.strip(root, { sel: 'viewSel', rows, id: r => r.key, name: r => ({ title: r.label }), card: r => this.viewCard(r),\n\
+          drawn: el => { for (const b of el.querySelectorAll('[data-view-open]')) b.onclick = () => this.openAppView(rows().find(r => r.key === b.dataset.viewOpen)); },\n\
+          noun: 'view', splitter: 'map-views', listMax: 'max-h-[min(38dvh,18rem)]' });\n\
       },\n\
       get viewsWithoutCode(){ return this.viewRows.filter(r => !r.hasOwnCode).length; },\n\
 \n\
 \n\
       get viewsInFlight(){ return this.viewRows.filter(r => r.branches.length).length; },\n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
       async loadAppViews(force){\n\
-        if (!this.authedHub || this.viewsBusy) return;\n\
- \n\
- \n\
-        if (this.viewsTried && !force) return;\n\
-        this.viewsTried = true;\n\
-        if (!window.RouteJoin || !window.routeActivity) {\n\
-          try {\n\
-            await window.gh.load('kits/route-activity.js');\n\
-            await window.gh.load('kits/route-join.js');\n\
-          } catch { return; }\n\
-        }\n\
+        if (!this.authedHub || this.viewsBusy || (this.viewsLoadedAt && !force)) return;\n\
         this.viewsBusy = true;\n\
         this.viewsError = '';\n\
         try {\n\
+ \n\
+          if (!window.routeActivity) await window.gh.load('kits/route-activity.js', { retry: true });\n\
+          if (!window.RouteJoin) await window.gh.load('kits/route-join.js', { retry: true });\n\
           const ref = this.viewsRef;\n\
  \n\
 \n\
@@ -61618,6 +60251,7 @@ function registerMapViews() {\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
           this.viewsError = e?.message || String(e);\n\
+          this.noteOf(e, 'The views show no dates');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
 \n\
@@ -62038,10 +60672,6 @@ else document.addEventListener('alpine:init', registerMapWatch);\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
 function registerMapZoning() {\n\
   Alpine.data('mapZoning', function () {\n\
     const {\n\
@@ -62203,7 +60833,6 @@ function registerMapZoning() {\n\
     let zoneMemo = { stamp: null, out: [] };\n\
 \n\
     return {\n\
-      init() { this.partOpened('zoning', this); },\n\
       tokenReads() { if (this.mapTab === 'zoning') return this.tabReads('zoning'); },\n\
 \n\
       tabReads() { return Promise.all([this.loadDocCatalog(), this.loadCatGroupFiles(), this.loadCatMarks(), this.loadZoneMap()]); },\n\
@@ -62602,7 +61231,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
   const {\n\
     REGISTRY_GLYPH, useRef, SET_MANIFEST, DOCS_MANIFEST, AGENTS_MANIFEST, TOOLS_MANIFEST, SKILLS_MANIFEST,\n\
     COMPONENTS_MANIFEST, esc, selRef, PROPS_VOCAB, mapPillStrip, mapStick, PROPS_MANIFEST, PROPS_DECLS,\n\
-    MAP_PANE, TAB_LEDES,\n\
+    MAP_PANE, TAB_LEDES, readConfigsCache,\n\
   } = window.MapUi;\n\
 \n\
 \n\
@@ -62616,8 +61245,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     try { const q = new URLSearchParams(location.search); return q.get('view') === 'map' ? q.get('tab') : null; }\n\
     catch { return null; }\n\
   })();\n\
-  const dropConfigsShare = () => window.WorkDeclarations?.dropConfigsShare();\n\
- \n\
  \n\
  \n\
 \n\
@@ -62634,14 +61261,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     TABS: [\n\
       { k: 'connections', n: 'Connections', i: 'ph-graph' },\n\
       { k: 'structure', n: 'Overview', i: 'ph-map-trifold', m: 'overview' },\n\
-\n\
+ \n\
 \n\
       { k: 'reach', n: 'Estate', i: 'ph-globe-hemisphere-west' },\n\
       { k: 'research', n: 'Research', i: 'ph-magnifying-glass' },\n\
       { k: 'harness', n: 'Harness', i: 'ph-wrench' },\n\
       { k: 'model', n: 'Browser', i: 'ph-browser', m: 'browser' },\n\
-\n\
-\n\
       { k: 'data', n: 'Data', i: 'ph-database' },\n\
       { k: 'watch', n: 'Watch', i: 'ph-eye' },\n\
     ],\n\
@@ -62655,10 +61280,8 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
       structure: [\n\
         { k: 'structure', n: 'Structure', i: 'ph-layout' },\n\
         { k: 'overview', n: 'Contents', i: 'ph-list-dashes' },\n\
@@ -62673,8 +61296,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
         { k: 'estate', n: 'Repos', i: 'ph-cards' },\n\
         { k: 'projects', n: 'Projects', i: 'ph-folders' },\n\
         { k: 'outposts', n: 'Outposts', i: 'ph-flag-pennant', m: 'outposts' },\n\
@@ -62693,8 +61315,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
         { k: 'lenovo', n: 'Lenovo', i: 'ph-laptop' },\n\
  \n\
- \n\
-\n\
         { k: 'checkouts', n: 'Checkouts', i: 'ph-git-branch' },\n\
 \n\
 \n\
@@ -62704,7 +61324,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
         { k: 'session-processing', n: 'Session processing', i: 'ph-path' },\n\
         { k: 'set', n: 'Set', i: 'ph-flow-arrow' },\n\
         { k: 'tests', n: 'Tests', i: 'ph-flask' },\n\
- \n\
         { k: 'distribution', n: 'Distribution', i: 'ph-package' },\n\
         { k: 'agents', n: 'Agents', i: 'ph-robot' },\n\
         { k: 'peeves', n: 'Peeves', i: 'ph-cat' },\n\
@@ -62752,16 +61371,6 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
         { k: 'names', n: 'Emails', i: 'ph-at' },\n\
       ],\n\
     },\n\
-    SUBVIEW_PARENT: {\n\
-      links: 'connections', coverage: 'connections',\n\
-      exploration: 'research',\n\
-      scheduled: 'harness', events: 'harness', tools: 'harness', lenovo: 'harness', checkouts: 'harness', distribution: 'harness', records: 'harness', 'session-processing': 'harness', set: 'harness', tests: 'harness', agents: 'harness', peeves: 'harness', context: 'harness', lifetimes: 'harness',\n\
-      units: 'model', forms: 'model', patterns: 'model', diagrams: 'model', dimensions: 'model', views: 'model', kits: 'model', components: 'model', code: 'model', showing: 'model', fab: 'model', anatomy: 'model',\n\
-      overview: 'structure', aims: 'structure', icons: 'structure',\n\
-      registries: 'data', relations: 'data', attributes: 'data',\n\
-      estate: 'reach', projects: 'reach', outposts: 'reach',\n\
-      public: 'watch', names: 'watch',\n\
-    },\n\
  \n\
 \n\
  \n\
@@ -62772,11 +61381,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
       { k: 'registries', n: 'Registries', i: REGISTRY_GLYPH, host: 'data' },\n\
     ],\n\
 \n\
-\n\
  \n\
 \n\
- \n\
- \n\
+\n\
     DOCS: [\n\
       { k: 'skills', n: 'Skills', i: 'ph-sparkle' },\n\
       { k: 'growth', n: 'Growth', i: 'ph-chart-scatter' },\n\
@@ -62789,6 +61396,9 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     ],\n\
   };\n\
   const DOCS_KEYS = MAP_STRIP.DOCS.map(d => d.k);\n\
+ \n\
+  MAP_STRIP.SUBVIEW_PARENT = Object.fromEntries(Object.entries(MAP_STRIP.SUBVIEWS)\n\
+    .flatMap(([tab, views]) => views.flatMap(v => [v, ...MAP_STRIP.WITHIN.filter(w => w.host === v.k)]).filter(v => v.k !== tab).map(v => [v.k, tab])));\n\
 \n\
 \n\
 \n\
@@ -62805,8 +61415,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
  \n\
 \n\
+\n\
  \n\
 \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -62850,7 +61464,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
   };\n\
   const PART_OF = Object.fromEntries(Object.entries(MAP_PARTS).flatMap(([k, p]) => p.tabs.map(t => [t, k])));\n\
   const partSeat = key => `\n\
-          <template x-if=\"partSeated.${key}\"><div class=\"contents\" x-data=\"${MAP_PARTS[key].data}\" data-map-part=\"${key}\"><div class=\"contents\" x-html=\"template\"></div></div></template>`;\n\
+          <template x-if=\"partSeated.${key}\"><div class=\"contents\" x-data=\"${MAP_PARTS[key].data}\" x-init=\"partOpened('${key}', $data)\" data-map-part=\"${key}\"><div class=\"contents\" x-html=\"template\"></div></div></template>`;\n\
 \n\
  \n\
  \n\
@@ -62864,30 +61478,20 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
 \n\
  \n\
 \n\
-\n\
  \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
 \n\
  \n\
  \n\
- \n\
+\n\
   Alpine.data('map', function(opts = {}) {\n\
 \n\
 \n\
@@ -62896,14 +61500,12 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
     const parts = new Map(), opening = new Map(), seated = new Map();\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const TEXT_FIELDS = 'docs/text-fields.csv';\n\
+    const REREAD = opts.host ? 'Re-read this section' : 'Re-read this tab';\n\
+ \n\
+ \n\
+\n\
+    const reading = new Map(), runs = new Map(), picks = new Map(), opened = new Set(), strips = new Map(), fits = new Map(), tips = new Map(), decks = new Map();\n\
     const mapStickNav = mapStick + ' max-lg:top-0 max-lg:z-30 max-lg:pt-2 max-lg:-mt-2';\n\
  \n\
  \n\
@@ -63082,7 +61684,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
       mapKit: false,\n\
       async loadMapKit(){\n\
-        if (!window.Diagram?.tiles) await window.gh?.load?.('kits/diagram.js').catch(() => {});\n\
+        if (!window.Diagram?.tiles) await window.gh?.load?.('kits/diagram.js').catch(e => this.noteOf(e, 'The Map\\'s diagrams are left out'));\n\
         this.mapKit = !!window.Diagram?.tiles;\n\
       },\n\
 \n\
@@ -63122,6 +61724,15 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });\n\
       },\n\
       iconSvgs: {},\n\
+ \n\
+ \n\
+      async loadIconSvgs(paths){\n\
+        const gh = this.hubGh(), wanted = [...new Set(paths)].filter(p => !this.iconSvgs[p]);\n\
+        if (!wanted.length) return;\n\
+        const { got } = await window.GH.readEach(wanted, async p => [p, (await gh.get(p)).text], { where: 'Map: ' + this.mapTab, what: 'mark' });\n\
+        this.iconSvgs = { ...this.iconSvgs, ...Object.fromEntries(got.map(([p, text]) => [p, { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text),\n\
+          mask: /currentColor/.test(text), desc: (text.match(/<desc>([^<]*)<\\/desc>/) || [])[1] || '' }])) };\n\
+      },\n\
       ICON_WORDS,\n\
       FIG_INDENT,\n\
       FIG_DOT,\n\
@@ -63145,13 +61756,10 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         }\n\
         return { line: 0, key: vals[0], passage: '' };\n\
       },\n\
- \n\
- \n\
       get mapSourceTitle(){ return [...this.subviews, ...this.WITHIN].find(t => t.k === this.mapTab)?.n || 'Map'; },\n\
  \n\
  \n\
  \n\
-\n\
 \n\
       get about(){\n\
         const said = this.askPart('tabAbout') || {};\n\
@@ -63255,21 +61863,16 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (to.endsWith('/')) shell.openFolder(to.slice(0, -1)); else shell.openFile(to);\n\
       },\n\
       async loadTabLedes(){\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
+        const rows = async path => window.Csv.rows((await this.hubGh().get(path)).text);\n\
+        try { this.tabLedes = Object.fromEntries((await rows(TAB_LEDES)).map(r => [r.tab, r])); }\n\
+        catch (e) { this.tabLedes = {}; this.noteOf(e, 'The tabs\\' descriptions are left out of About'); }\n\
         try {\n\
-          const rows = window.Csv.rows((await gh.get(TAB_LEDES)).text);\n\
-          this.tabLedes = Object.fromEntries(rows.map(r => [r.tab, r]));\n\
-        } catch (e) { this.tabLedes = {}; }\n\
-\n\
- \n\
-        try {\n\
-          const [reg, docs] = await Promise.all([PROPS_MANIFEST, DOCS_MANIFEST]\n\
-            .map(f => gh.get(f).then(r => window.Csv.rows(r.text))));\n\
+          const [reg, docs] = await Promise.all([rows(PROPS_MANIFEST), rows(DOCS_MANIFEST)]);\n\
           const info = {};\n\
           for (const d of docs) if (d.subject) info[d.path] = d.subject;\n\
           for (const r of reg) if (r.gloss) info[r.path] = r.gloss;\n\
           this.refInfo = info;\n\
-        } catch (e) {   }\n\
+        } catch (e) { this.noteOf(e, 'A linked phrase in About shows its path as its tip'); }\n\
       },\n\
  \n\
  \n\
@@ -63288,24 +61891,11 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           Alpine.initTree(this.$el);\n\
           this.initMapSticky();\n\
         });\n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-        if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
+        if (!window.TitleTip) window.gh?.load?.('kits/title-tip.js').catch(e => this.noteOf(e, 'The Map\\'s legends show no tips'));\n\
         this.load();\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-        if (!this.host) window.ViewDeclarations?.declare?.('map', { refresh: [{\n\
-          label: 'Re-read this tab', kind: 're-read', default: true,\n\
-          run: () => window.__app?.remountMap?.(),\n\
-        }] });\n\
+        this.declareReread();\n\
         asJob(this.jobView() + ': tab ledes', 'arrival', () => this.loadTabLedes());\n\
         if (!this.host && arrivedTab && arrivedTab !== this.mapTab && this.drawsTab(arrivedTab) && !DOCS_KEYS.includes(arrivedTab)) this.mapTab = arrivedTab;\n\
  \n\
@@ -63320,10 +61910,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         });\n\
         this._dataRefresh = () => this.rereadDeclarations();\n\
         document.addEventListener('web-tools:configs-refreshed', this._dataRefresh);\n\
+        this._stripFit = () => { for (const [root, floor] of fits) this.paneFit(root, floor); };\n\
+        window.addEventListener('resize', this._stripFit);\n\
 \n\
 \n\
-\n\
+ \n\
         this.$watch(() => this.host === 'docs' ? window.__app?.docsTab : window.__app?.mapTab, (t) => {\n\
+          this.declareReread();\n\
           if (this.host && !DOCS_KEYS.includes(t)) return;\n\
           if (t && t !== this.mapTab) { this.leaveTab(); const fromOverview = this.markMapScroll(); this.mapTab = t; this.loadTab(t); this.resetMapScroll(fromOverview); }\n\
         });\n\
@@ -63333,10 +61926,32 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         this.$watch(() => window.__app?.mapAsked, asked => this.$nextTick(() => this.askPart('addressed', asked || {})));\n\
       },\n\
 \n\
+      _dataRefresh: null, _stripFit: null, _mapStickyCleanup: null,\n\
       destroy(){\n\
         this._mapStickyCleanup?.();\n\
         document.removeEventListener('web-tools:configs-refreshed', this._dataRefresh);\n\
+        window.removeEventListener('resize', this._stripFit);\n\
+        for (const s of strips.values()) s.destroy();\n\
+        for (const t of tips.values()) t.wire?.detach();\n\
+        window.ViewDeclarations?.forget(this.host || 'map', REREAD);\n\
         this._workRun++;\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      declareReread(){\n\
+        const V = window.ViewDeclarations, id = this.host || 'map';\n\
+        if (this.host && !DOCS_KEYS.includes(window.__app?.docsTab)) return V?.forget(id, REREAD);\n\
+        V?.declare(id, { refresh: [{ label: REREAD, kind: 're-read', default: true, run: () => this.reread() }] });\n\
+      },\n\
+      reread(){\n\
+        const el = this.$root;\n\
+        window.GH?.freshFor?.(8000);\n\
+        Alpine.destroyTree(el);\n\
+        Alpine.initTree(el);\n\
       },\n\
 \n\
 \n\
@@ -63416,7 +62031,6 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       setTab(tab){\n\
         if (tab === this.mapTab) return;\n\
 \n\
- \n\
 \n\
         if (tab === 'docs') return window.__app?.goDocs?.('documents');\n\
  \n\
@@ -63431,13 +62045,12 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         if (this.host === 'docs') window.__app?.goDocs?.(tab);\n\
         else window.__app?.goMapTab?.(tab);\n\
       },\n\
- \n\
 \n\
  \n\
+\n\
       loadTab(tab, cause = 'arrival'){\n\
-        if (!this._tabJobs) this._tabJobs = new Set();\n\
-        if (this._tabJobs.has(tab)) return this.tabLoads(tab);\n\
-        this._tabJobs.add(tab);\n\
+        if (opened.has(tab)) return this.tabLoads(tab);\n\
+        opened.add(tab);\n\
         return asJob(this.jobView() + ': ' + tab + ' tab', cause, () => this.tabLoads(tab));\n\
       },\n\
 \n\
@@ -63456,7 +62069,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         })().catch(e => { opening.delete(key); this.partFailed[key] = String(e?.message || e); throw e; }));\n\
         return opening.get(key);\n\
       },\n\
-\n\
+ \n\
       partOpened(key, part){\n\
         parts.set(key, part);\n\
         this.partMounted[key] = true;\n\
@@ -63476,7 +62089,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       rereadDeclarations(){\n\
-        dropConfigsShare();\n\
+        window.WorkDeclarations?.dropConfigsShare();\n\
         this.refreshWorkDeclarations();\n\
         this.eachPart(part => part.declarationsChanged?.());\n\
       },\n\
@@ -63491,13 +62104,239 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
       async tabLoads(tab){\n\
-        const key = PART_OF[tab], opened = key && await this.openPart(key).catch(() => null);\n\
-        return opened?.part.tabReads(tab);\n\
+        const key = PART_OF[tab];\n\
+\n\
+        const up = key && await this.openPart(key).catch(() => void opened.delete(tab));\n\
+        return up?.part.tabReads(tab);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      hubGh(){ return new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() }); },\n\
+\n\
+\n\
+      noteOf(e, why){ window.__note?.(e, { where: 'Map: ' + this.mapTab, why }); },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      readOnce(into, stem, what, read){\n\
+        if (this[into]) return Promise.resolve();\n\
+        if (reading.has(into)) return reading.get(into).done;\n\
+        const own = {}, now = () => reading.get(into) === own;\n\
+        reading.set(into, own);\n\
+        return own.done = (async () => {\n\
+          this[stem + 'Loading'] = true;\n\
+          this[stem + 'Err'] = '';\n\
+          try {\n\
+            const got = await read(this.hubGh());\n\
+            if (now()) this[into] = got;\n\
+          } catch (e) {\n\
+            if (now()) this[stem + 'Err'] = what + ' load failed: ' + (e?.message || e);\n\
+            opened.delete(this.mapTab);\n\
+            this.noteOf(e, what + ' did not load');\n\
+          } finally { if (now()) { this[stem + 'Loading'] = false; reading.delete(into); } }\n\
+        })();\n\
+      },\n\
+\n\
+      readAgain(into, stem){ reading.delete(into); this[stem + 'Loading'] = false; this[into] = null; },\n\
+ \n\
+ \n\
+ \n\
+      async readPick(into, stem, what, key, read){\n\
+        const run = (runs.get(into) || 0) + 1, now = () => runs.get(into) === run;\n\
+        runs.set(into, run);\n\
+        this[stem + 'Err'] = '';\n\
+        this[stem + 'Loading'] = this[into]?._key !== key;\n\
+        if (!this[stem + 'Loading']) return;\n\
+        try {\n\
+          const got = await window.GH.once(picks, into + ' ' + key, async () => Object.assign(await read(), { _key: key }));\n\
+          if (now()) this[into] = got;\n\
+        } catch (e) {\n\
+          if (now()) this[stem + 'Err'] = what + ' load failed: ' + (e?.message || e);\n\
+          this.noteOf(e, what + ' did not load');\n\
+        } finally { if (now()) this[stem + 'Loading'] = false; }\n\
+      },\n\
+\n\
+      tapJob(what, read){ return asJob(this.jobView() + ': ' + what, 'tap', read); },\n\
+ \n\
+\n\
+      async reposDeclaring(key){\n\
+        const cache = await readConfigsCache(this.registry(), window.TOKEN);\n\
+        return Object.entries(cache?.repos || {}).filter(([, e]) => typeof e?.config?.[key] === 'string' && e.config[key].trim())\n\
+          .map(([repo, e]) => ({ repo, short: repo.split('/').pop(), path: e.config[key].trim() }))\n\
+          .sort((a, b) => (b.repo === this.hub()) - (a.repo === this.hub()) || a.short.localeCompare(b.short));\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      async estateDeclares(listOf, row){\n\
+        const cache = await readConfigsCache(this.registry(), window.TOKEN);\n\
+        return Object.entries(cache?.repos || {}).filter(([repo, e]) => repo !== this.hub() && Array.isArray(listOf(e))).map(([repo, e]) => ({\n\
+          repo, short: repo.split('/').pop(),\n\
+          rows: listOf(e).map(x => typeof x === 'string' ? { name: x } : x).filter(x => x?.name).map(x => row({ ...x, name: String(x.name) }, repo))\n\
+            .sort((a, b) => a.name.localeCompare(b.name)),\n\
+        })).filter(g => g.rows.length).sort((a, b) => a.short.localeCompare(b.short));\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      async strip(root, o){\n\
+        const id = o.id || (r => r.id), rows = o.rows, find = x => rows().find(r => id(r) === x), at = x => rows().findIndex(r => id(r) === x);\n\
+        if (!root || !rows().length) return;\n\
+        await new Promise(requestAnimationFrame);\n\
+        if (!root.getClientRects().length || !rows().length) return;\n\
+        if (!find(this[o.sel])) this[o.sel] = id(rows()[0]);\n\
+        this.fitOnResize(root, o.floor || 320);\n\
+        const detail = root.querySelector('[data-part=\"detail\"]');\n\
+        try {\n\
+          if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
+        } catch (e) {\n\
+          detail.textContent = 'The cards could not be drawn: ' + (e?.message || e);\n\
+          return this.noteOf(e, 'A list\\'s cards are left out');\n\
+        }\n\
+        const had = strips.get(root);\n\
+        if (had) { had.mount(); return had; }\n\
+        let deck = null;\n\
+        const draw = (r, el, full) => { const html = o.card(r, el, full); if (typeof html === 'string') el.innerHTML = html; };\n\
+        const open = typeof o.deck === 'function' ? o.deck : () => {\n\
+          const list = rows();\n\
+          deck = window.swipeDeck.open({ ...o.deck, count: list.length, start: Math.max(0, at(this[o.sel])),\n\
+            index: i => ({ title: o.name(list[i]).title }),\n\
+            render: (i, el) => { draw(list[i], el, true); o.drawn?.(el, true); },\n\
+            onSlide: i => swiper.pick(id(list[i]), 'deck'), onClose: () => { deck = null; o.decked?.(); } });\n\
+          o.decked?.();\n\
+        };\n\
+        const swiper = window.linkedSwiper.attach({\n\
+          root, detail, list: root.querySelector('[data-part=\"list\"]'), key: 'row',\n\
+          noun: o.noun, dragSplitter: o.splitter, listMax: o.listMax, head: o.head,\n\
+          ids: () => rows().map(id), sel: () => this[o.sel],\n\
+          name: x => find(x) ? o.name(find(x)) : {},\n\
+          body: (x, el) => { if (find(x)) draw(find(x), el, false); }, drawn: el => o.drawn?.(el, false),\n\
+          onPick: (x, via) => {\n\
+            this[o.sel] = x;\n\
+            o.picked?.(x, via);\n\
+            if (deck && via !== 'deck') deck.deck.go(at(x), 'instant');\n\
+          },\n\
+          deck: o.deck && open,\n\
+        });\n\
+        swiper.closeDeck = () => deck?.close();\n\
+        strips.set(root, swiper);\n\
+        return swiper;\n\
+      },\n\
+      stripAt(root){ return strips.get(root) || null; },\n\
+ \n\
+ \n\
+ \n\
+      async openDeck(name, o){\n\
+        try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true }); }\n\
+        catch (e) {\n\
+          Alpine.store('toast')?.('warning', 'The cards did not open: ' + (e?.message || e), 'alert-error', 4000);\n\
+          return this.noteOf(e, 'The full screen cards did not open');\n\
+        }\n\
+\n\
+\n\
+        const before = decks.get(name);\n\
+        decks.delete(name);\n\
+        before?.drop();\n\
+        const own = window.swipeDeck.open({ ...o, replace: !!before, onClose: () => { if (decks.get(name) === own) { decks.delete(name); o.onClose?.(); } } });\n\
+        decks.set(name, own);\n\
+        return own;\n\
+      },\n\
+      deckAt(name){ return decks.get(name) || null; },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      TIPS: {},\n\
+      tipState(name){ if (!tips.has(name)) tips.set(name, { run: 0, timer: 0, wire: null, anchor: null, returning: false }); return tips.get(name); },\n\
+      async tipShow(name, state, anchor, pinned = true){\n\
+        const s = this.tipState(name), t = this.TIPS[name], run = ++s.run;\n\
+        clearTimeout(s.timer);\n\
+        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(e => this.noteOf(e, 'A panel opens where it stands in the page'));\n\
+        const panel = this.$refs[t.ref];\n\
+        if (run !== s.run || !panel || !anchor?.isConnected || !t.tabs.includes(this.mapTab)) return;\n\
+        s.wire ||= window.PanelTip?.wire(panel, { onClose: () => this.tipClose(name), except: [t.except], label: t.label,\n\
+          stale: () => this[name]?.pinned ? 'geometry' : true });\n\
+        s.anchor = anchor;\n\
+        const vh = document.documentElement.clientHeight;\n\
+        const place = el => { this[name + 'Position'] = window.PanelTip?.place(anchor, el, { width: t.width, maxHeight: Math.min(vh - 24, t.cap(vh)),\n\
+          align: t.align?.(state), gutter: 12, edge: 12, gap: 6 }).style || ''; };\n\
+        place(null);\n\
+        this[name] = { ...state, pinned };\n\
+        t.opened?.(this, this[name]);\n\
+        this.$nextTick(() => {\n\
+          if (run !== s.run || !this[name]) return;\n\
+          panel.scrollTop = 0;\n\
+          place(panel);\n\
+\n\
+          if (pinned) requestAnimationFrame(() => panel.focus({ preventScroll: true }));\n\
+        });\n\
+      },\n\
+      tipToggle(name, state, anchor){\n\
+        const open = this[name];\n\
+        return open?.pinned && this.TIPS[name].same(open, state) ? this.tipClose(name, true) : this.tipShow(name, state, anchor);\n\
+      },\n\
+      tipHover(name, state, anchor, focus = false){\n\
+        const s = this.tipState(name);\n\
+        if (s.returning || this[name]?.pinned) return;\n\
+        if (!focus && !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
+        clearTimeout(s.timer);\n\
+        s.timer = setTimeout(() => this.tipShow(name, state, anchor, false), 140);\n\
+      },\n\
+      tipAnchor(name){ return this.tipState(name).anchor; },\n\
+      tipStay(name){ clearTimeout(this.tipState(name).timer); },\n\
+      tipLeave(name){\n\
+        const s = this.tipState(name);\n\
+        clearTimeout(s.timer);\n\
+\n\
+        if (!this[name]) s.run++;\n\
+        else if (!this[name].pinned) s.timer = setTimeout(() => this.tipClose(name), 220);\n\
+      },\n\
+      tipClose(name, focus = false){\n\
+        const s = this.tipState(name), tip = this[name];\n\
+        clearTimeout(s.timer);\n\
+        s.run++;\n\
+        if (!tip) return;\n\
+        this[name] = null;\n\
+        this.TIPS[name].closed?.(this, tip);\n\
+        if (!focus || !s.anchor?.isConnected) return;\n\
+        s.returning = true;\n\
+        s.anchor.focus({ preventScroll: true });\n\
+        s.returning = false;\n\
       },\n\
 \n\
       hub(){ return window.PortableAlign?.HUB || 'mehrlander/web-tools'; },\n\
 \n\
       registry(){ return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
+ \n\
+      wholeRepo(name){ return name.includes('/') ? name : this.hub().split('/')[0] + '/' + name; },\n\
       hasToken(){ return !!window.__app?.hasToken?.(); },\n\
  \n\
 \n\
@@ -63530,79 +62369,37 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       },\n\
 \n\
  \n\
-      async loadManifest(){\n\
-        this.setLoading = true;\n\
-        this.setErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
- \n\
 \n\
  \n\
 \n\
-\n\
-\n\
-          const [set, harness, agents] = await Promise.all([\n\
-            gh.get(SET_MANIFEST),\n\
-            gh.get(TOOLS_MANIFEST).catch(() => null),\n\
-            gh.get(AGENTS_MANIFEST).catch(() => null),\n\
-          ]);\n\
-\n\
-\n\
+      loadManifest(){\n\
+        return this.readOnce('manifest', 'set', 'Manifest', async gh => {\n\
+          const roles = async (path, keep = () => true) => {\n\
+            try { return Object.fromEntries(window.Csv.rows((await gh.get(path)).text).filter(keep).map(r => [r.path, r.role])); }\n\
+            catch (e) { this.noteOf(e, 'The roles from ' + path + ' are left out'); return {}; }\n\
+          };\n\
+          const [set, harness, agents] = await Promise.all([gh.get(SET_MANIFEST), roles(TOOLS_MANIFEST), roles(AGENTS_MANIFEST, a => a.kind === 'definition')]);\n\
  \n\
           window.SourcePeek?.seed(this.peek(SET_MANIFEST), set.text);\n\
-          this.manifest = { items: window.Csv.rows(set.text) };\n\
-          this.harnessRoles = harness ? Object.fromEntries(\n\
-            window.Csv.rows(harness.text).map(t => [t.path, t.role])) : {};\n\
-          this.agentRoles = agents ? Object.fromEntries(\n\
-            window.Csv.rows(agents.text).filter(a => a.kind === 'definition').map(a => [a.path, a.role])) : {};\n\
-        } catch (e) {\n\
-          this.setErr = 'Manifest load failed: ' + (e?.message || e);\n\
-        } finally { this.setLoading = false; }\n\
+          this.harnessRoles = harness;\n\
+          this.agentRoles = agents;\n\
+          return { items: window.Csv.rows(set.text) };\n\
+        });\n\
       },\n\
  \n\
- \n\
-      setRole(it){ return it.role || this.harnessRoles?.[it.path] || this.agentRoles?.[it.path] || ''; },\n\
 \n\
-      weekOf(day){\n\
-        const d = new Date(String(day).slice(0, 10) + 'T00:00:00Z');\n\
-        d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);\n\
-        return d.toISOString().slice(0, 10);\n\
-      },\n\
- \n\
- \n\
-      weekRange(first, last){\n\
-        const out = [];\n\
-        for (let d = new Date(first + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= last; d.setUTCDate(d.getUTCDate() + 7))\n\
-          out.push(d.toISOString().slice(0, 10));\n\
-        return out;\n\
-      },\n\
- \n\
- \n\
-      weekParts(week, prev){\n\
-        const d = new Date(week + 'T00:00:00Z');\n\
-        return { mon: !prev || prev.slice(5, 7) !== week.slice(5, 7) ? d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) : '',\n\
-                 day: String(d.getUTCDate()) };\n\
-      },\n\
+      setRole(it){ return it.role || this.harnessRoles?.[it.path] || this.agentRoles?.[it.path] || ''; },\n\
       async openHubFile(path){\n\
         if (!window.__app || !path) return;\n\
         const source = this.deckSource(path);\n\
         await window.__app.ensureBrowser(source.repo, source.ref);\n\
         await window.__app.openFile(source.path);\n\
       },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
       agoOf(iso){ return window.GH?.ago?.(iso) || ''; },\n\
 \n\
 \n\
       FAB_PARTS: [{ k: 'tint', n: 'Colour' }, { k: 'glyph', n: 'Glyph' }, { k: 'badge', n: 'Badge' }, { k: 'planned', n: 'Planned' }],\n\
-\n\
  \n\
- \n\
- \n\
-\n\
  \n\
       markLead(el){\n\
         window.Land?.clear(el.closest('[data-deck-content]'));\n\
@@ -63654,6 +62451,9 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           if (run !== this._workRun) return;\n\
           this.workSources = sources;\n\
           this.workError = errors.join(' ');\n\
+        } catch (e) {\n\
+          if (run === this._workRun) this.workError = 'The declarations were not read: ' + (e?.message || e);\n\
+          this.noteOf(e, 'The estate\\'s declarations are left out');\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
       workPath(path){ return window.WorkDeclarations.workPath(path); },\n\
@@ -63673,6 +62473,13 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
       mapMark(key){ return window.__app?.hubMarkSrc?.('docs/favicons/map/' + key + '.svg') || ''; },\n\
+\n\
+\n\
+      hubAppHref(path, label){\n\
+        const p = new URLSearchParams({ view: 'app', appRepo: this.hub(), appPath: path, appLabel: label });\n\
+        if (useRef() !== 'main') p.set('appRef', useRef());\n\
+        return '?' + p;\n\
+      },\n\
       openProgram(p, tab){ window.__app?.goProgram?.(p.name, tab); },\n\
  \n\
 \n\
@@ -63689,51 +62496,32 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         return u.href;\n\
       },\n\
 \n\
- \n\
-      async loadPropsReg(){\n\
-        if (this.propsReg || this.propsLoading) return;\n\
-        this.propsLoading = true;\n\
-        this.propsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [rawReg, rawProp, rawVocab, rawText] = await Promise.all([\n\
-            gh.get(PROPS_MANIFEST).then(r => r.text),\n\
-            gh.get(PROPS_DECLS).then(r => r.text),\n\
-            gh.get(PROPS_VOCAB).then(r => r.text),\n\
-            gh.get(TEXT_FIELDS).then(r => r.text),\n\
-          ]);\n\
-          const registries = window.Csv.rows(rawReg).map(r => ({\n\
-            ...r,\n\
- \n\
- \n\
- \n\
-            file: r.path,\n\
-            renders_in: window.Csv.list(r.renders_in),\n\
-          }));\n\
-          const properties = window.Csv.rows(rawProp).map(p => ({\n\
-            ...p, values: p.values ? window.Csv.list(p.values) : null,\n\
-          }));\n\
-          const vocab = window.Csv.rows(rawVocab);\n\
 \n\
- \n\
 \n\
+      loadPropsReg(){\n\
+        return this.readOnce('propsReg', 'props', 'Registries', async gh => {\n\
+          const files = [PROPS_MANIFEST, PROPS_DECLS, PROPS_VOCAB, TEXT_FIELDS];\n\
+          const [reg, prop, vocab, prose] = await Promise.all(files.map(async p => {\n\
+            const { text } = await gh.get(p);\n\
+            window.SourcePeek?.seed(this.peek(p), text);\n\
+            return window.Csv.rows(text);\n\
+          }));\n\
+          if (!reg.length) throw new Error('no registries table');\n\
 \n\
           const kinds = new Map();\n\
-          for (const t of window.Csv.rows(rawText)) {\n\
-            kinds.set(t.field, { kind: t.field, gloss: t.gloss });\n\
-            for (const a of (t.instead_of || '').split(','))\n\
-              if (a.trim() && !kinds.has(a.trim()))\n\
-                kinds.set(a.trim(), { kind: t.field, gloss: t.gloss });\n\
-          }\n\
-          if (!registries.length) throw new Error('no registries table');\n\
-          window.SourcePeek?.seed(this.peek(PROPS_MANIFEST), rawReg);\n\
-          window.SourcePeek?.seed(this.peek(PROPS_DECLS), rawProp);\n\
-          window.SourcePeek?.seed(this.peek(PROPS_VOCAB), rawVocab);\n\
-          window.SourcePeek?.seed(this.peek(TEXT_FIELDS), rawText);\n\
-          this.propsReg = { registries, properties, vocab, kinds };\n\
-        } catch (e) {\n\
-          this.propsErr = 'Registries load failed: ' + (e?.message || e);\n\
-        } finally { this.propsLoading = false; }\n\
+          for (const t of prose) for (const name of [t.field, ...String(t.instead_of || '').split(',').map(a => a.trim())])\n\
+            if (name && !kinds.has(name)) kinds.set(name, { kind: t.field, gloss: t.gloss });\n\
+          return { vocab, kinds, properties: prop.map(p => ({ ...p, values: p.values ? window.Csv.list(p.values) : null })),\n\
+            registries: reg.map(r => ({ ...r, file: r.path, renders_in: window.Csv.list(r.renders_in) })) };\n\
+        });\n\
+      },\n\
+ \n\
+      fitOnResize(root, floor){ fits.set(root, floor); this.paneFit(root, floor); },\n\
+\n\
+ \n\
+      vocabOf(registry, property, value, field){\n\
+        const row = (this.propsReg?.vocab || []).find(x => x.registry === registry && x.property === property && x.value === value) || null;\n\
+        return field ? row?.[field] || (field === 'label' ? value : '') : row;\n\
       },\n\
  \n\
 \n\
@@ -63757,105 +62545,52 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
       docReads: null,\n\
+      docReadsLoading: false,\n\
+      docReadsErr: '',\n\
       async loadDocReads(){\n\
-        if (this.docReads || !this.hasToken()) return;\n\
-        try {\n\
-          const S = window.RepoSessionsCache;\n\
-          const path = S?.CACHE_PATH || 'state/sessions.json';\n\
+        if (!this.hasToken()) return;\n\
+        await this.readOnce('docReads', 'docReads', 'Sessions cache', async () => {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
-          const cache = JSON.parse((await reg.get(path)).text);\n\
-          const by = {};\n\
-          for (const a of (cache.docAttention || [])) by[a.path] = a;\n\
-          this.docReads = by;\n\
- \n\
- \n\
- \n\
-          const pres = {};\n\
-          for (const a of (cache.startupAttention || [])) pres[a.path] = a;\n\
-          this.docStartup = Object.keys(pres).length ? pres : null;\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-          const uses = {};\n\
-          for (const a of (cache.skillAttention || [])) uses[a.path] = a;\n\
-          this.skillUses = Object.keys(uses).length ? uses : null;\n\
+          const cache = JSON.parse((await reg.get(window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json')).text);\n\
+          const by = rows => rows?.length ? Object.fromEntries(rows.map(a => [a.path, a])) : null;\n\
+          this.docStartup = by(cache.startupAttention);\n\
+          this.skillUses = by(cache.skillAttention);\n\
           this.docReadsSessions = cache.count || 0;\n\
-\n\
  \n\
-\n\
-          const cut = Object.keys(cache.capped || {}).map(k => (/(\\d{4}-\\d\\d-\\d\\d)-[^/]*$/.exec(k) || [])[1] || '').sort().pop() || '';\n\
-          this.skillWeekly = this.foldSkillWeeks(cache.rows || [], cut);\n\
-        } catch {\n\
-\n\
-\n\
-          this.docReads = null;\n\
-        }\n\
+          return Object.freeze({ rows: cache.rows || [], capped: Object.keys(cache.capped || {}) });\n\
+        });\n\
       },\n\
       docReadsSessions: 0,\n\
  \n\
-\n\
+ \n\
       docStartup: null,\n\
 \n\
+ \n\
       skillUses: null,\n\
-      skillWeekly: null,\n\
-      foldSkillWeeks(rows, cut){\n\
-        const n = {}, by = {};\n\
-        let first = '', last = '';\n\
-        for (const r of rows) {\n\
-          const day = String(r?.day || '').slice(0, 10);\n\
-          if (!/^\\d{4}-\\d\\d-\\d\\d$/.test(day)) continue;\n\
-          const wk = this.weekOf(day);\n\
-          n[wk] = (n[wk] || 0) + 1;\n\
-          if (!first || day < first) first = day;\n\
-          if (day > last) last = day;\n\
-          for (const k of new Set((r.skillCalls || []).map(x => String(Array.isArray(x) ? x[0] : x).split(':').pop())))\n\
-            (by[k] ||= {})[wk] = (by[k][wk] || 0) + 1;\n\
-        }\n\
-        if (!first) return null;\n\
-        const keys = this.weekRange(this.weekOf(first), this.weekOf(last)), now = this.weekOf(new Date().toISOString());\n\
-        return { by, sessions: rows.length, weeks: keys.map((wk, i) => ({ week: wk, n: n[wk] || 0,\n\
-          parts: this.weekParts(wk, keys[i - 1]), partial: (!!cut && wk <= this.weekOf(cut)) || wk === now })) };\n\
-      },\n\
 \n\
 \n\
       plural(n, noun, many = noun + 's'){ return n + ' ' + (n === 1 ? noun : many); },\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
       skillsReg: null,\n\
       skillsLoading: false,\n\
       skillsErr: '',\n\
       skillQ: '',\n\
-      async loadSkillsReg(){\n\
-        if (this.skillsReg || this.skillsLoading) return;\n\
-        this.skillsLoading = true;\n\
-        this.skillsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const [raw] = await Promise.all([\n\
-            gh.get(SKILLS_MANIFEST).then(r => r.text),\n\
-            this.loadPropsReg(),\n\
-          ]);\n\
-          const rows = window.Csv.rows(raw);\n\
+      loadSkillsReg(){\n\
+        return this.readOnce('skillsReg', 'skills', 'Skills', async gh => {\n\
+          const [{ text }] = await Promise.all([gh.get(SKILLS_MANIFEST), this.loadPropsReg()]);\n\
+          const rows = window.Csv.rows(text);\n\
           if (!rows.length) throw new Error('no skills manifest');\n\
-          window.SourcePeek?.seed(this.peek(SKILLS_MANIFEST), raw);\n\
-          this.skillsReg = rows;\n\
-        } catch (e) {\n\
-          this.skillsErr = 'Skills load failed: ' + (e?.message || e);\n\
-        } finally { this.skillsLoading = false; }\n\
+          window.SourcePeek?.seed(this.peek(SKILLS_MANIFEST), text);\n\
+          return rows;\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -63878,34 +62613,24 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       componentSel: '',\n\
 \n\
 \n\
-      async loadComponentsReg(){\n\
+      loadComponentsReg(){\n\
         if (!this.patReg) this.loadPatterns();\n\
-        if (this.componentsReg || this.componentsLoading) return;\n\
-        this.componentsLoading = true;\n\
-        this.componentsErr = '';\n\
-        try {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-          const raw = (await gh.get(COMPONENTS_MANIFEST)).text;\n\
-          const rows = window.Csv.rows(raw).map(c => ({\n\
+        return this.readOnce('componentsReg', 'components', 'Components registry', async gh => {\n\
+          const { text } = await gh.get(COMPONENTS_MANIFEST);\n\
+          const list = window.Csv.list, rows = window.Csv.rows(text).map(c => ({\n\
             ...c, lines: +c.lines || 0, routes: +c.routes || 0, loads: +c.loads || 0, mounts: +c.mounts || 0,\n\
             patterns: +c.patterns || 0, tested: c.tested === 'yes',\n\
             source: c.source || 'library',\n\
-            name: c.path.includes('#')\n\
-              ? c.path.split('#').slice(1).join('#')\n\
-              : c.path.split('/').pop().replace(/\\.(?:js|html)$/, ''),\n\
-            views: window.Csv.list(c.views), mountedBy: window.Csv.list(c.mounted_by), pages: window.Csv.list(c.pages),\n\
-            kits: window.Csv.list(c.kits), events: window.Csv.list(c.events),\n\
-            leads: window.Csv.list(c.leads), options: window.Csv.list(c.options), hears: window.Csv.list(c.hears),\n\
-            parts: window.Csv.list(c.parts), setups: +c.setups || 0, seenAt: c.seen_at || '', seenAs: c.seen_label || '',\n\
-            codes: window.Csv.list(c.codes).map(x => { const [k, n] = x.split(':'); return [k, +n || 1]; }),\n\
+            name: c.path.includes('#') ? c.path.split('#').slice(1).join('#') : c.path.split('/').pop().replace(/\\.(?:js|html)$/, ''),\n\
+            views: list(c.views), mountedBy: list(c.mounted_by), pages: list(c.pages),\n\
+            kits: list(c.kits), events: list(c.events), leads: list(c.leads), options: list(c.options), hears: list(c.hears),\n\
+            parts: list(c.parts), setups: +c.setups || 0, seenAt: c.seen_at || '', seenAs: c.seen_label || '',\n\
+            codes: list(c.codes).map(x => { const [k, n] = x.split(':'); return [k, +n || 1]; }),\n\
           })).sort((a, b) => b.lines - a.lines);\n\
           if (!rows.length) throw new Error('no component rows');\n\
-          window.SourcePeek?.seed(this.peek(COMPONENTS_MANIFEST), raw);\n\
-          this.componentsReg = rows;\n\
-\n\
-        } catch (e) {\n\
-          this.componentsErr = 'Components registry load failed: ' + (e?.message || e);\n\
-        } finally { this.componentsLoading = false; }\n\
+          window.SourcePeek?.seed(this.peek(COMPONENTS_MANIFEST), text);\n\
+          return rows;\n\
+        });\n\
       },\n\
 \n\
  \n\
@@ -63919,6 +62644,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           : '../' + d.path + q + (d.frag ? '#' + d.frag : '');\n\
       },\n\
       componentFrames(){\n\
+        if (this.mapTab !== 'components') return;\n\
  \n\
  \n\
         const boxes = [...document.querySelectorAll('[data-comp-frame]')];\n\
@@ -125260,6 +123986,9 @@ return (async () => {\n\
   }\n\
 \n\
 \n\
+  const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
+\n\
+\n\
   function rows(text) {\n\
     const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
     if (!lines.length) return [];\n\
@@ -125292,7 +124021,7 @@ return (async () => {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/data-payload.js": "\n\
@@ -148584,7 +147313,7 @@ window.FabTraffic = {\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
   ]).catch((e) => { markedP = null; throw e; });\n\
 \n\
-  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
+  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": " \n\
@@ -152969,6 +151698,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -153111,13 +151842,15 @@ window.FabTraffic = {\n\
 \n\
 \n\
     const pill = name.pill != null && name.pill !== '';\n\
-    return `<h2 class=\"m-0 min-w-0 flex-1 text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
+    const h2 = `<h2 class=\"m-0 min-w-0 ${o.after ? '' : 'flex-1 '}text-base font-bold leading-snug ${pill ? 'flex items-center gap-1.5' : 'truncate'}\" data-title-tip=\"${esc(full)}\">`\n\
       + lead\n\
       + (pill\n\
         ? `<span class=\"min-w-0 truncate\">${esc(name.title)}</span>`\n\
           + `<span data-ls-pill class=\"badge badge-primary badge-sm flex-none px-1.5 font-mono font-medium tabular-nums\">${esc(name.pill)}</span>`\n\
         : esc(name.title))\n\
-      + `</h2>`\n\
+      + `</h2>`;\n\
+    return (o.after ? `<div class=\"flex min-w-0 flex-1 items-center gap-2\">${h2}${o.after}</div>` : h2)\n\
+      + (o.beside || '')\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
         + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
@@ -159132,12 +157865,20 @@ window.FabTraffic = {\n\
 \n\
 (function () {\n\
   const {\n\
-    useRef, esc, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS, UI_INSTANCES, UI_PRIVATE, UI_THUMBS,\n\
+    esc, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS, UI_INSTANCES, UI_PRIVATE, UI_THUMBS,\n\
     UI_THUMBS_PRIVATE,\n\
   } = window.MapUi;\n\
 \n\
+ \n\
+ \n\
+  const SHOTS = new Map(), asked = new Set();\n\
+\n\
   window.MapPatterns = {\n\
     members() {\n\
+ \n\
+      for (const file of asked) if (!SHOTS.has(file)) asked.delete(file);\n\
+      const queue = [];\n\
+      let reading = false;\n\
 \n\
       const SHOT_TABS = new Set(['units', 'patterns', 'dimensions', 'components', 'forms', 'model']);\n\
 \n\
@@ -159154,7 +157895,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
         patShot: '',\n\
-        patBlobs: {},\n\
+        patBlobs: Object.fromEntries(SHOTS),\n\
  \n\
 \n\
 \n\
@@ -159179,31 +157920,20 @@ window.FabTraffic = {\n\
           if (this.patAxis === 'answer') this.patAxis = 'job';\n\
           this.patOnly = { hand: false, phone: false };\n\
         },\n\
-        async loadPatterns(){\n\
-          if (this.patReg || this.patLoading) return;\n\
-          this.patLoading = true;\n\
-          this.patErr = '';\n\
-          this.patNote = '';\n\
-          try {\n\
-            const rowsOf = (gh, p) => gh.get(p).then(r => window.Csv.rows(r.text));\n\
-            const hub = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
+        loadPatterns(){\n\
+          return this.readOnce('patReg', 'pat', 'UI units', async hub => {\n\
+            const rowsOf = async (gh, p) => window.Csv.rows((await gh.get(p)).text);\n\
+            const home = new window.GH({ token: window.TOKEN, repo: UI_PRIVATE });\n\
 \n\
-\n\
-            const quiet = (gh, p) => rowsOf(gh, p).catch(() => []);\n\
-            const [dims, codes, units, coded, parts, inst] = await Promise.all([\n\
-              rowsOf(hub, UI_DIMS), rowsOf(hub, UI_CODES), rowsOf(hub, UI_UNITS), rowsOf(hub, UI_CODED),\n\
-              quiet(hub, UI_PARTS), quiet(hub, UI_INSTANCES)]);\n\
+ \n\
+ \n\
+            const [dims, codes, units, coded, more, priv] = await Promise.all([rowsOf(hub, UI_DIMS), rowsOf(hub, UI_CODES), rowsOf(hub, UI_UNITS), rowsOf(hub, UI_CODED),\n\
+              this.patFiles([UI_PARTS, UI_INSTANCES], p => rowsOf(hub, p)),\n\
+              this.hasToken() ? this.patFiles([UI_UNITS, UI_CODED, UI_INSTANCES], p => rowsOf(home, p), UI_PRIVATE + ':') : { left: '' }]);\n\
             if (!codes.length) throw new Error('no codes');\n\
-            let pUnits = [], pCoded = [], pInst = [];\n\
-            if (this.hasToken()) {\n\
-              try {\n\
-                const home = new window.GH({ token: window.TOKEN, repo: UI_PRIVATE });\n\
-                [pUnits, pCoded, pInst] = await Promise.all([rowsOf(home, UI_UNITS), rowsOf(home, UI_CODED), quiet(home, UI_INSTANCES)]);\n\
-              } catch (e) { this.patNote = 'budget-drs pages unread: ' + UI_PRIVATE + ' ' + UI_CODED + ' (' + (e?.message || e) + ')'; }\n\
-            } else this.patNote = 'budget-drs pages live in the private home repository and need a token';\n\
+            const { [UI_UNITS]: pUnits = [], [UI_CODED]: pCoded = [], [UI_INSTANCES]: pInst = [] } = priv;\n\
             const byUnit = new Map([...units, ...pUnits].map(u => [u.unit, u]));\n\
-            const byInst = new Map([...inst, ...pInst].map(r => [r.unit, r]));\n\
-            const split = (v) => String(v || '').split(';').map(x => x.trim()).filter(Boolean);\n\
+            const byInst = new Map([...(more[UI_INSTANCES] || []), ...pInst].map(r => [r.unit, r]));\n\
             const rows = [...coded, ...pCoded].map(c => {\n\
               const u = byUnit.get(c.unit) || {};\n\
               return {\n\
@@ -159214,73 +157944,86 @@ window.FabTraffic = {\n\
                 label: u.label || c.unit,\n\
                 repo: u.repo || c.unit.split(':')[0],\n\
                 app_ring: u.app_ring ?? '',\n\
-                frameList: split(c.frame),\n\
+                frameList: window.Csv.list(c.frame),\n\
                 phoneCode: String(c.phone || '').split(':')[0],\n\
                 inst: byInst.get(c.unit) || null,\n\
               };\n\
             });\n\
-            this.patReg = { dims, codes, rows, parts };\n\
             if (!this.patShot) this.patShot = window.matchMedia?.('(max-width: 639px)').matches ? 'phone' : 'desk';\n\
-            this.loadPatternThumbs(hub);\n\
-          } catch (e) {\n\
-            this.patErr = 'UI units load failed: ' + (e?.message || e);\n\
-          } finally { this.patLoading = false; }\n\
+            this.patNote = [this.hasToken() ? '' : 'budget-drs pages live in the private home repository and need a token', more.left, priv.left].filter(Boolean).join(' ');\n\
+            this.loadPatternThumbs();\n\
+            return { dims, codes, rows, parts: more[UI_PARTS] || [] };\n\
+          });\n\
         },\n\
 \n\
  \n\
-        async loadPatternThumbs(hub){\n\
-          const thumbs = {};\n\
-          const take = (rows, store) => {\n\
-            for (const r of rows) thumbs[r.unit] = { desk: r.desk, phone: r.phone, store };\n\
-          };\n\
-          if (!this.hasToken()) { this.patThumbs = thumbs; return; }\n\
-          let reg;\n\
-          try { reg = new window.GH({ token: window.TOKEN, repo: this.registry() }); } catch { this.patThumbs = thumbs; return; }\n\
-          try { take(window.Csv.rows((await reg.get(UI_THUMBS + 'thumbs.csv')).text), 'public'); } catch {}\n\
-          try { take(window.Csv.rows((await reg.get(UI_THUMBS_PRIVATE + 'thumbs.csv')).text), 'private'); } catch {}\n\
 \n\
+        async patFiles(paths, read, where = ''){\n\
+          const { got, unread } = await window.GH.readEach(paths, async p => { const v = await window.GH.found(read(p)); return v && [p, v]; },\n\
+            { where: 'kits/map-patterns.js', id: p => where + p });\n\
+          return { ...Object.fromEntries(got), left: window.GH.leftOut(unread, 'file')?.text || '' };\n\
+        },\n\
  \n\
  \n\
-          reg.get(UI_THUMBS + 'ui-unit-marks.json').then(r => { this.patMarks = JSON.parse(r.text); }).catch(() => {});\n\
-          this.patThumbs = thumbs;\n\
-\n\
  \n\
 \n\
-          const jobs = Object.entries(thumbs)\n\
-            .flatMap(([unit, t]) => ['desk', 'phone'].filter(k => t[k])\n\
-              .map(k => [unit + '|' + k, (t.store === 'public' ? UI_THUMBS : UI_THUMBS_PRIVATE) + t[k]]));\n\
-          try {\n\
-            this.componentShots = JSON.parse((await reg.get(UI_THUMBS + 'component-shots.json')).text);\n\
-            for (const c of Object.values(this.componentShots || {}))\n\
-              for (const k of ['desk', 'phone']) if (c?.[k]?.file) jobs.push(['component|' + c[k].file, UI_THUMBS + c[k].file]);\n\
-          } catch {}\n\
+        async loadPatternThumbs(){\n\
+          if (!this.hasToken()) return;\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' });\n\
+          const [PUBLIC, PRIVATE, MARKS, COMPONENTS] = [UI_THUMBS + 'thumbs.csv', UI_THUMBS_PRIVATE + 'thumbs.csv', UI_THUMBS + 'ui-unit-marks.json', UI_THUMBS + 'component-shots.json'];\n\
+          const { left, ...got } = await this.patFiles([PUBLIC, PRIVATE, MARKS, COMPONENTS], async p => {\n\
+            const { text } = await reg.get(p);\n\
+            return p.endsWith('.csv') ? window.Csv.rows(text) : JSON.parse(text);\n\
+          });\n\
+          this.patMarks = got[MARKS] || null;\n\
+          this.componentShots = got[COMPONENTS] || null;\n\
+          this.patThumbs = Object.fromEntries([[PUBLIC, UI_THUMBS], [PRIVATE, UI_THUMBS_PRIVATE]].flatMap(([p, dir]) =>\n\
+            (got[p] || []).map(r => [r.unit, { desk: r.desk && dir + r.desk, phone: r.phone && dir + r.phone }])));\n\
+          if (left) this.patNote = [this.patNote, left].filter(Boolean).join(' ');\n\
+        },\n\
+\n\
+\n\
+ \n\
+        patImage(file){\n\
+          if (file && !asked.has(file)) { asked.add(file); queue.push(file); this.patRead(); }\n\
+          return this.patBlobs[file] || '';\n\
+        },\n\
+        patImg(file, cls){ const src = this.patImage(file); return '<img data-pat-shot=\"' + esc(file) + '\"' + (src ? ' src=\"' + esc(src) + '\"' : '') + ' alt=\"\" loading=\"lazy\" class=\"' + cls + '\">'; },\n\
+        patRead(){\n\
+          if (reading) return;\n\
+          reading = true;\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: 'main' }), unread = [];\n\
           const run = async () => {\n\
-            for (let job = jobs.shift(); job; job = jobs.shift()) {\n\
-              const [key, file] = job;\n\
+            for (let file = queue.shift(); file; file = queue.shift()) {\n\
               try {\n\
-                const b = await reg.bytes(file);\n\
-                this.patBlobs[key] = URL.createObjectURL(new Blob([b.bytes], { type: 'image/jpeg' }));\n\
-              } catch {   }\n\
+                const url = URL.createObjectURL(new Blob([(await reg.bytes(file)).bytes], { type: 'image/jpeg' }));\n\
+                SHOTS.set(file, url);\n\
+                this.patBlobs[file] = url;\n\
+                for (const el of document.querySelectorAll('img[data-pat-shot=\"' + CSS.escape(file) + '\"]')) el.src = url;\n\
+              } catch (e) {\n\
+                unread.push({ id: file, error: e?.message || String(e) });\n\
+                this.noteOf(e, 'The shot ' + file + ' is left out');\n\
+              }\n\
             }\n\
           };\n\
-\n\
  \n\
-\n\
- \n\
-\n\
-          this._thumbStart = () => { this._thumbStart = null; return Promise.all(Array.from({ length: 6 }, run)); };\n\
-          if (this._thumbWanted) this._thumbStart();\n\
+          queueMicrotask(() => this.tapJob('page shots', () => Promise.all(Array.from({ length: 6 }, run))).finally(() => {\n\
+            reading = false;\n\
+            if (unread.length) this.patNote = window.GH.leftOut(unread, 'shot').text;\n\
+          }));\n\
         },\n\
  \n\
+        boxStyle(b){ return 'left:' + (b[0] * 100) + '%;top:' + (b[1] * 100) + '%;width:' + (b[2] * 100) + '%;height:' + (b[3] * 100) + '%'; },\n\
+ \n\
 \n\
-        patShotsWanted(){\n\
-          this._thumbWanted = true;\n\
-          if (this._thumbStart) this._thumbStart();\n\
-        },\n\
+\n\
+ \n\
+ \n\
+\n\
         shotMarks(u, kind, { page = false, comp = null, labels = false } = {}){\n\
           const o = this.patMarks?.[u?.unit]?.[kind === 'phone' ? 'phone' : 'desk'];\n\
           if (!o) return '';\n\
-          const at = b => 'left:' + (b[0] * 100) + '%;top:' + (b[1] * 100) + '%;width:' + (b[2] * 100) + '%;height:' + (b[3] * 100) + '%';\n\
+          const at = this.boxStyle;\n\
           const out = [];\n\
           if (page) for (const m of o.slots || []) {\n\
             const frame = m.k === 'frame';\n\
@@ -159296,14 +158039,11 @@ window.FabTraffic = {\n\
           return out.join('');\n\
         },\n\
 \n\
+        patShotFile(u, kind){ return this.patThumbs[u?.unit]?.[kind] || ''; },\n\
+\n\
 \n\
  \n\
-        patThumb(u, kind){\n\
-          if (!this._thumbWanted && SHOT_TABS.has(this.mapTab)) this.patShotsWanted();\n\
-          const t = this.patThumbs[u.unit];\n\
-          if (!t || !t[kind]) return '';\n\
-          return this.patBlobs[u.unit + '|' + kind] || '';\n\
-        },\n\
+        patThumb(u, kind){ return SHOT_TABS.has(this.mapTab) ? this.patImage(this.patShotFile(u, kind)) : ''; },\n\
 \n\
  \n\
         patAddr(u){\n\
@@ -159349,32 +158089,19 @@ window.FabTraffic = {\n\
   const REGISTRY_GLYPH = 'inline-block size-[1em] align-[-0.125em] bg-current [mask:url(data:image/svg+xml,'\n\
     + encodeURIComponent(REGISTRY_SVG) + ')_center/contain_no-repeat]';\n\
 \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  const useRef = () => {\n\
-    try { return window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use') || 'main'; }\n\
-    catch { return 'main'; }\n\
-  };\n\
+  const selRef = (repo, path) => window.GH?.refFor?.(repo, path) || 'main';\n\
+  const useRef = () => selRef('mehrlander/web-tools');\n\
 \n\
   const SET_MANIFEST = 'docs/portable.csv';\n\
  \n\
- \n\
-\n\
  \n\
   const ROUTES_MANIFEST = 'docs/routes.json';\n\
   const ROUTES_MODES = 'docs/routes-modes.csv';\n\
   const ROUTES_ROUTES = 'docs/routes-routes.csv';\n\
   const SHOWING_MECHANISMS = 'docs/showing-mechanisms.csv';\n\
-\n\
- \n\
- \n\
   const ROUTES_KINDS = 'docs/routes-kinds.csv';\n\
-\n\
  \n\
   const SUBJECTS = 'docs/subjects.csv';\n\
   const ROUTES_PASTE = 'docs/routes-paste.csv';\n\
@@ -159405,10 +158132,7 @@ window.FabTraffic = {\n\
 \n\
   const TOOLS_MANIFEST = 'docs/harness.csv';\n\
  \n\
- \n\
 \n\
-\n\
- \n\
   const SKILLS_MANIFEST = 'skills/manifest.csv';\n\
 \n\
 \n\
@@ -159455,45 +158179,26 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
+\n\
+  const guideRender = async () => { if (!window.GuideRender) await window.gh.load('kits/guide-render.js'); return window.GuideRender; };\n\
+  const sheetMarked = async () => (await guideRender()).needMarked();\n\
  \n\
-  let sheetMarkedP = null;\n\
+  const script = async src => (await guideRender()).script(src);\n\
 \n\
  \n\
-  const sheetScript = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const sheetMarked = () => sheetMarkedP ||= Promise.all([\n\
-    window.marked || sheetScript('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || sheetScript('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch(e => { sheetMarkedP = null; throw e; });\n\
- \n\
- \n\
-\n\
-  let mdDocP = null;\n\
-  const sheetMdDoc = () => mdDocP ||= window.mdDoc ? Promise.resolve()\n\
-    : (window.gh?.load\n\
-        ? window.gh.load('kits/src-doc.js')\n\
-            .then(() => window.gh.load('kits/md-doc.js')).catch(() => {})\n\
-        : Promise.resolve());\n\
+  const sheetMdDoc = async () => {\n\
+    if (window.mdDoc) return;\n\
+    await window.gh.load('kits/src-doc.js', { retry: true });\n\
+    await window.gh.load('kits/md-doc.js', { retry: true });\n\
+  };\n\
 \n\
  \n\
 \n\
  \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
-\n\
 \n\
   const csvToMarkdown = (text) => {\n\
     const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
@@ -159524,49 +158229,26 @@ window.FabTraffic = {\n\
       return 'source';\n\
     }\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-    const asCsv = kind === 'source' && /\\.csv$/i.test(path) && window.Csv?.parseLine;\n\
-    if (asCsv) { text = csvToMarkdown(text); kind = 'markdown'; }\n\
+    const table = /\\.csv$/i.test(path) && window.Csv ? csvToMarkdown(text) : null;\n\
+    if (table) { text = table; kind = 'markdown'; }\n\
     if (kind === 'markdown') {\n\
       try {\n\
         await sheetMarked();\n\
         await sheetMdDoc();\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-        const fenced = sp?.fenceFrontmatter ? sp.fenceFrontmatter(text) : text;\n\
-        if (window.mdDoc) { window.mdDoc.render(host, fenced, { addr }); return 'rendered'; }\n\
-        host.innerHTML = '<div class=\"prose prose-sm !max-w-none break-words prose-pre:bg-base-200 prose-pre:text-base-content\">'\n\
-          + window.markdownHtml(fenced) + '</div>';\n\
+        window.mdDoc.render(host, text, { addr });\n\
         return 'rendered';\n\
-      } catch {   }\n\
+      } catch (e) {\n\
+ \n\
+        window.__note?.(e, { where: 'kits/map-ui.js', why: path + ' shows as text' });\n\
+      }\n\
     }\n\
     const body = (kind === 'json' && sp?.jsonText) ? sp.jsonText(text) : text;\n\
     host.innerHTML = '<pre class=\"text-sm font-mono whitespace-pre-wrap m-0\">' + esc(body) + '</pre>';\n\
     return 'source';\n\
   }\n\
 \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -159582,19 +158264,14 @@ window.FabTraffic = {\n\
     skill:    ['ph ph-sparkle', 'skill'],\n\
     file:     ['ph ph-files', 'file'],\n\
     path:     ['ph ph-lightning', 'path'],\n\
-    csv:      ['ph ph-file-csv', 'CSV'],\n\
     table:    ['ph ph-table', 'table'],\n\
     registry: [REGISTRY_GLYPH, 'registry|registries'],\n\
     kit:      ['ph ph-toolbox', 'kit'],\n\
-    component: ['ph ph-puzzle-piece', 'component'],\n\
     route:    ['ph ph-signpost', 'view'],\n\
     project:  ['ph ph-folders', 'project'],\n\
-    program:  ['ph ph-gauge', 'program'],\n\
     peeve:    ['ph ph-cat', 'peeve'],\n\
-    pair:     ['ph ph-arrows-left-right', 'pair'],\n\
     group:    ['ph ph-equals', 'group'],\n\
     similar:  ['ph ph-approximate-equals', 'pair'],\n\
-    unit:     ['ph ph-squares-four', 'unit'],\n\
     page:     ['ph ph-squares-four', 'page'],\n\
     email:    ['ph ph-at', 'address|addresses'],\n\
     icon:     ['ph ph-shapes', 'icon'],\n\
@@ -159647,8 +158324,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const readConfigsCache = (...a) => window.WorkDeclarations.readConfigsCache(...a);\n\
-\n\
-  const selRef = (repo, path) => window.GH?.refFor?.(repo, path) || 'main';\n\
  \n\
  \n\
 \n\
@@ -159687,6 +158362,14 @@ window.FabTraffic = {\n\
      @mouseover=\"litHover($el, $event.target)\" @mouseleave=\"litHover($el)\" x-effect=\"nodeTip || litMark($el)\"`);\n\
  \n\
 \n\
+\n\
+ \n\
+  const tipOn = (name, state, on = `if ($el.matches(':focus-visible')) `) => `@click=\"tipToggle('${name}', ${state}, $el)\" @mouseenter=\"tipHover('${name}', ${state}, $el)\" @mouseleave=\"tipLeave('${name}')\"\n\
+     @focus=\"${on}tipHover('${name}', ${state}, $el, true)\" @blur=\"tipLeave('${name}')\" aria-haspopup=\"dialog\"`;\n\
+  const tipPanel = (name, ref) => `x-ref=\"${ref}\" x-show=\"${name}\" x-cloak role=\"dialog\" tabindex=\"-1\" :style=\"${name}Position\"\n\
+     @mouseenter=\"tipStay('${name}')\" @mouseleave=\"tipLeave('${name}')\" @keydown.escape.stop.prevent=\"tipClose('${name}', true)\"`;\n\
+ \n\
+\n\
  \n\
   const mapToolbar = (controls = '', filters = '', actions = '') => {\n\
     const f = typeof filters === 'string' ? { html: filters } : filters;\n\
@@ -159704,19 +158387,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const PEEVES_LIST = 'skills/peeves/peeves.csv';\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
  \n\
 \n\
   const PROPS_MANIFEST = 'docs/registries.csv';\n\
@@ -159929,21 +158599,22 @@ window.FabTraffic = {\n\
         const m = part.match(/^(\\*|\\d+)(?:-(\\d+))?(?:\\/(\\d+))?$/);\n\
         if (!m) return null;\n\
         const a = m[1] === '*' ? B[i][0] : +m[1];\n\
-        const b = m[2] ? +m[2] : (m[1] === '*' || m[3] ? B[i][1] : a);\n\
-        for (let v = a; v <= b; v += +(m[3] || 1)) out.add(i === 4 ? v % 7 : v);\n\
+        const b = m[2] ? +m[2] : (m[1] === '*' || m[3] ? B[i][1] : a), step = +(m[3] || 1);\n\
+        if (!step || a < B[i][0] || b > B[i][1] || b < a) return null;\n\
+        for (let v = a; v <= b; v += step) out.add(i === 4 ? v % 7 : v);\n\
       }\n\
       return out;\n\
     });\n\
     return sets.includes(null) ? null : { p, sets, anyDay: p[2] === '*', anyDow: p[4] === '*' };\n\
   };\n\
+  const schedDay = (c, d) => c.sets[3].has(d.getUTCMonth() + 1) && ((c.anyDay || c.anyDow)\n\
+    ? c.sets[2].has(d.getUTCDate()) && c.sets[4].has(d.getUTCDay())\n\
+    : c.sets[2].has(d.getUTCDate()) || c.sets[4].has(d.getUTCDay()));\n\
   const schedNext = (c, from = new Date()) => {\n\
     const t = new Date(from);\n\
     t.setUTCSeconds(0, 0); t.setUTCMinutes(t.getUTCMinutes() + 1);\n\
-    const day = (d) => c.sets[3].has(d.getUTCMonth() + 1) && ((c.anyDay || c.anyDow)\n\
-      ? c.sets[2].has(d.getUTCDate()) && c.sets[4].has(d.getUTCDay())\n\
-      : c.sets[2].has(d.getUTCDate()) || c.sets[4].has(d.getUTCDay()));\n\
     for (let i = 0; i < 4000; i++) {\n\
-      if (!day(t)) { t.setUTCHours(24, 0, 0, 0); continue; }\n\
+      if (!schedDay(c, t)) { t.setUTCHours(24, 0, 0, 0); continue; }\n\
       if (!c.sets[1].has(t.getUTCHours())) { t.setUTCHours(t.getUTCHours() + 1, 0, 0, 0); continue; }\n\
       const ms = [...c.sets[0]].filter(x => x >= t.getUTCMinutes());\n\
       if (ms.length) { t.setUTCMinutes(Math.min(...ms)); return t; }\n\
@@ -159951,6 +158622,20 @@ window.FabTraffic = {\n\
     }\n\
     return null;\n\
   };\n\
+ \n\
+  const schedPrev = (c, from) => {\n\
+    const t = new Date(from);\n\
+    t.setUTCSeconds(0, 0);\n\
+    for (let i = 0; i < 4000; i++) {\n\
+      if (!schedDay(c, t)) { t.setUTCHours(0, -1, 0, 0); continue; }\n\
+      const ms = c.sets[1].has(t.getUTCHours()) ? [...c.sets[0]].filter(x => x <= t.getUTCMinutes()) : [];\n\
+      if (ms.length) { t.setUTCMinutes(Math.max(...ms)); return t; }\n\
+      t.setUTCMinutes(-1);\n\
+    }\n\
+    return null;\n\
+  };\n\
+  const SCHED_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];\n\
+  const schedStamp = (at) => new Date(at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });\n\
   const schedWords = (c) => {\n\
     const [m, h, dom, mon, dow] = c.p;\n\
     const num = (x) => /^\\d+$/.test(x), pad = (x) => String(x).padStart(2, '0');\n\
@@ -159963,8 +158648,7 @@ window.FabTraffic = {\n\
     const at = ' at ' + pad(h) + ':' + pad(m) + ' UTC';\n\
     if (dom === '*' && dow === '*') return 'Daily' + at;\n\
     if (dom === '*' && /^\\d(,\\d)*$/.test(dow)) {\n\
-      const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
-      const ds = dow.split(',').map(d => DAYS[+d % 7]);\n\
+      const ds = dow.split(',').map(d => SCHED_DAYS[+d % 7] + 's');\n\
       return 'Weekly, ' + (ds.length > 1 ? ds.slice(0, -1).join(', ') + ' and ' + ds.at(-1) : ds[0]) + at;\n\
     }\n\
     if (dow === '*' && num(dom)) {\n\
@@ -159983,9 +158667,8 @@ window.FabTraffic = {\n\
 \n\
     const at = new Date(n); if (hs.length > 1) at.setUTCHours(hs[0]);\n\
     const shift = (at.getDay() - at.getUTCDay() + 7) % 7;\n\
-    const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
     const ld = c.anyDow ? [] : dow.map(d => (d + shift) % 7).sort((a, b) => a - b);\n\
-    const days = ld.length > 6 ? '' : ld.join() === '1,2,3,4,5' ? 'weekdays' : ld.map(d => DAYS[d]).join(', ');\n\
+    const days = ld.length > 6 ? '' : ld.join() === '1,2,3,4,5' ? 'weekdays' : ld.map(d => SCHED_DAYS[d] + 's').join(', ');\n\
     const M = (m) => new Date(2000, m - 1, 1).toLocaleString([], { month: 'short' });\n\
  \n\
     const first = mon.filter(m => !mon.includes(m === 1 ? 12 : m - 1)), last = mon.filter(m => !mon.includes(m === 12 ? 1 : m + 1));\n\
@@ -160012,21 +158695,55 @@ window.FabTraffic = {\n\
 \n\
     const n = t.status !== 'off' && c.p.slice(2).some(f => f !== '*') && c.sets[0].size * c.sets[1].size === 1 ? schedNext(c) : null;\n\
     return { words: schedLocal(c), warn: false,\n\
-             next: n ? 'next ' + n.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '' };\n\
+             next: n ? 'next ' + schedStamp(n) : '' };\n\
   };\n\
+\n\
+\n\
+\n\
+ \n\
+  const memo = () => {\n\
+    let had = null, out;\n\
+    return (inputs, build) => {\n\
+      if (!had || inputs.some((x, i) => !Object.is(x, had[i]))) { out = build(); had = inputs; }\n\
+      return out;\n\
+    };\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const weekOf = (day) => {\n\
+    const d = new Date(String(day).slice(0, 10) + 'T00:00:00Z');\n\
+    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);\n\
+    return d.toISOString().slice(0, 10);\n\
+  };\n\
+ \n\
+ \n\
+  const weekRange = (first, last) => {\n\
+    const out = [];\n\
+    for (let d = new Date(first + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= last; d.setUTCDate(d.getUTCDate() + 7)) out.push(d.toISOString().slice(0, 10));\n\
+    return out;\n\
+  };\n\
+ \n\
+ \n\
+\n\
+  const weekParts = (week, prev) => {\n\
+    const d = new Date(week + 'T00:00:00Z');\n\
+    return { day: String(d.getUTCDate()), mon: prev && prev.slice(5, 7) === week.slice(5, 7) ? '' : d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }) };\n\
+  };\n\
+  const weekLabel = (week, prev) => { const { mon, day } = weekParts(week, prev); return mon ? mon + ' ' + day : day; };\n\
 \n\
   window.MapUi = {\n\
     REGISTRY_GLYPH, useRef, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
     ROUTES_KINDS, SUBJECTS, ROUTES_PASTE, DOCS_MANIFEST, THEMES_GRAPH, CONV_DOC, TESTS_MANIFEST,\n\
     AGENTS_MANIFEST, TOOLS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, KITS_MANIFEST, COMPONENTS_MANIFEST,\n\
     OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, CTX_MANIFEST, CTX_TOPICS, LT_DATA, esc,\n\
-    sheetMarked, csvToMarkdown, renderDoc, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
+    sheetMarked, script, csvToMarkdown, renderDoc, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
     UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, readConfigsCache, selRef, PROPS_VOCAB,\n\
     mapPillStrip, mapStick, mapStickGroup, treeOpener, LIT, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS,\n\
     PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone, repoStrip, segBars, squareRows, swatch, GROWTH_READS,\n\
     GROWTH_READS_REF, ctxPrivRef, CTX_HOOKS, sk, MAP_PANE, openDetail, closeDetail, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
     mapQuestionOn, mapQuestionOff, C, FAB_SIGNALS, TAB_LEDES, figureFrame, SCHED_TASKS, readSchedTasks,\n\
-    schedCron, schedNext, schedWords, schedLocal, schedWhen,\n\
+    schedCron, schedNext, schedPrev, schedWords, schedStamp, SCHED_DAYS, schedLocal, schedWhen, tipOn, tipPanel, weekOf, weekRange, weekParts, weekLabel, memo,\n\
   };\n\
 })();\n\
 ",
@@ -163654,6 +162371,12 @@ window.FabTraffic = {\n\
 \n\
  \n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+ \n\
+  const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
+  const markYaml = (box, src) => {\n\
+    const pre = FRONTMATTER.test(String(src ?? '')) && box.querySelector('pre');\n\
+    if (pre) { pre.setAttribute('data-frontmatter', ''); pre.classList.add('whitespace-pre-wrap', 'break-words'); }\n\
+  };\n\
 \n\
 \n\
 \n\
@@ -163661,15 +162384,11 @@ window.FabTraffic = {\n\
   const asText = (src) => el('pre', { class: 'text-sm font-mono whitespace-pre-wrap m-0', text: src });\n\
   function html(source, o = {}) {\n\
     if (!window.marked) return '';\n\
-    let src = String(source ?? '');\n\
-    if (!window.markdownHtml.ready()) return asText(src).outerHTML;\n\
-    const fm = FRONTMATTER.exec(src);\n\
-    if (fm) src = '```\\n' + fm[1] + '\\n```\\n\\n' + src.slice(fm[0].length);\n\
-    const out = window.markdownHtml(src);\n\
+    if (!window.markdownHtml.ready()) return asText(String(source ?? '')).outerHTML;\n\
+    const out = window.markdownHtml(fenced(source));\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
-    const pre = fm && box.querySelector('pre');\n\
-    if (pre) { pre.setAttribute('data-frontmatter', ''); pre.classList.add('whitespace-pre-wrap', 'break-words'); }\n\
+    markYaml(box, source);\n\
     contain(box, CONTAIN_OPTS(o));\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
@@ -164004,15 +162723,16 @@ window.FabTraffic = {\n\
 \n\
   function render(host, source, o = {}) {\n\
     if (!host) return { box: null, sections: [] };\n\
-    const src = String(source ?? '');\n\
+    const src = fenced(source);\n\
     host.textContent = '';\n\
     if (!window.markdownHtml.ready()) {\n\
-      const pre = asText(src);\n\
+      const pre = asText(String(source ?? ''));\n\
       host.append(pre);\n\
       return { box: pre, sections: [] };\n\
     }\n\
     const box = el('div', { class: o.proseClass || PROSE });\n\
     box.innerHTML = window.markdownHtml(src);\n\
+    markYaml(box, source);\n\
  \n\
  \n\
  \n\
@@ -169881,6 +168601,7 @@ window.PageStorage = {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
 \n\
 \n\
@@ -169940,9 +168661,10 @@ window.PageStorage = {\n\
     const clear = () => { clearTimeout(fade); fade = null; };\n\
     const near = (t) => el.contains(t)\n\
       || (t.closest && except.some((sel) => t.closest(sel)));\n\
+    const mode = () => (typeof stale === 'function' ? stale() : stale);\n\
     const onOver = (ev) => {\n\
-      if (stale !== true) {\n\
-        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(stale) }); }\n\
+      if (mode() !== true) {\n\
+        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(mode()) }); }\n\
         return;\n\
       }\n\
       if (!shown(el)) return;\n\
@@ -169960,7 +168682,7 @@ window.PageStorage = {\n\
  \n\
  \n\
     const onScroll = (ev) => {\n\
-      if (!stale) return tell('scroll:off', el, { name });\n\
+      if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
       tell('scroll:close', el, { name });\n\
@@ -169968,7 +168690,7 @@ window.PageStorage = {\n\
     };\n\
     document.addEventListener('scroll', onScroll, true);\n\
     const onGone = (ev) => {\n\
-      if (!stale) return tell('gone:off', el, { name, via: ev && ev.type });\n\
+      if (!mode()) return tell('gone:off', el, { name, via: ev && ev.type });\n\
       if (!shown(el)) return;\n\
       tell('gone:close', el, { name, via: ev && ev.type });\n\
       clear(); onClose();\n\
@@ -203931,7 +202653,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
  \n\
@@ -204027,13 +202750,14 @@ ${body.outerHTML}\n\
         }));\n\
       } catch (e) { errors.push('Other repositories unavailable: ' + (e?.message || e)); }\n\
     }\n\
+    const readErrors = errors.slice();\n\
     for (const s of sources) {\n\
       const raw = s.config.research;\n\
       if (raw !== undefined && (!Array.isArray(raw) || raw.some(r => !validResearch(r))))\n\
         errors.push(s.repo + ' has an invalid research declaration.');\n\
     }\n\
     sources.sort((a, b) => (a.repo === hub ? -1 : b.repo === hub ? 1 : 0) || a.repo.localeCompare(b.repo));\n\
-    return { sources, errors };\n\
+    return { sources, errors, readErrors };\n\
   }\n\
 \n\
   window.WorkDeclarations = { SHARE_MS, LIFECYCLES, readConfigsCache, dropConfigsShare, workPath, validResearch, projects, research, readSources };\n\

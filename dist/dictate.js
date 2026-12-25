@@ -5606,7 +5606,8 @@ return (async () => {\n\
   //             the panel opened and close it 220ms later. Such a panel is a\n\
   //             title-tip by the house rule, and its ordinary departure is the\n\
   //             trigger's own leave; what it cannot see without these is a\n\
-  //             scroll, a resize or a blur.\n\
+  //             scroll, a resize or a blur. A function is asked at each event,\n\
+  //             for a panel that is hovered at one time and pinned at another.\n\
   //\n\
   // ── THE GUARDS, and why a leave event was never enough ─────────────────────\n\
   //\n\
@@ -5665,9 +5666,10 @@ return (async () => {\n\
     const clear = () => { clearTimeout(fade); fade = null; };\n\
     const near = (t) => el.contains(t)\n\
       || (t.closest && except.some((sel) => t.closest(sel)));\n\
+    const mode = () => (typeof stale === 'function' ? stale() : stale);\n\
     const onOver = (ev) => {\n\
-      if (stale !== true) {\n\
-        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(stale) }); }\n\
+      if (mode() !== true) {\n\
+        if (!saidOff) { saidOff = true; tell('over:off', el, { name, stale: String(mode()) }); }\n\
         return;\n\
       }\n\
       if (!shown(el)) return;\n\
@@ -5685,7 +5687,7 @@ return (async () => {\n\
     // INSIDE the panel-tip is excluded, since that is a reader reaching the rest of\n\
     // a long one. Resize and blur are the same fact arriving by other doors.\n\
     const onScroll = (ev) => {\n\
-      if (!stale) return tell('scroll:off', el, { name });\n\
+      if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
       tell('scroll:close', el, { name });\n\
@@ -5693,7 +5695,7 @@ return (async () => {\n\
     };\n\
     document.addEventListener('scroll', onScroll, true);\n\
     const onGone = (ev) => {\n\
-      if (!stale) return tell('gone:off', el, { name, via: ev && ev.type });\n\
+      if (!mode()) return tell('gone:off', el, { name, via: ev && ev.type });\n\
       if (!shown(el)) return;\n\
       tell('gone:close', el, { name, via: ev && ev.type });\n\
       clear(); onClose();\n\
@@ -7269,6 +7271,12 @@ return (async () => {\n\
   // style, and wraps: a skill's description is one long line, and a code\n\
   // block's own scroll hid all but its first words.\n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
+  // A line for a line, so a section's line numbers stay the file's.\n\
+  const fenced = (source) => String(source ?? '').replace(FRONTMATTER, (_, yaml) => '```\\n' + yaml + '\\n```\\n');\n\
+  const markYaml = (box, src) => {\n\
+    const pre = FRONTMATTER.test(String(src ?? '')) && box.querySelector('pre');\n\
+    if (pre) { pre.setAttribute('data-frontmatter', ''); pre.classList.add('whitespace-pre-wrap', 'break-words'); }\n\
+  };\n\
   // SANITIZED, with no way to ask for less: the parse is window.markdownHtml's\n\
   // (vanilla-bundle.js), since every caller lands the result by innerHTML on\n\
   // an origin whose localStorage holds a GitHub token. Without DOMPurify the\n\
@@ -7276,15 +7284,11 @@ return (async () => {\n\
   const asText = (src) => el('pre', { class: 'text-sm font-mono whitespace-pre-wrap m-0', text: src });\n\
   function html(source, o = {}) {\n\
     if (!window.marked) return '';\n\
-    let src = String(source ?? '');\n\
-    if (!window.markdownHtml.ready()) return asText(src).outerHTML;\n\
-    const fm = FRONTMATTER.exec(src);\n\
-    if (fm) src = '```\\n' + fm[1] + '\\n```\\n\\n' + src.slice(fm[0].length);\n\
-    const out = window.markdownHtml(src);\n\
+    if (!window.markdownHtml.ready()) return asText(String(source ?? '')).outerHTML;\n\
+    const out = window.markdownHtml(fenced(source));\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
-    const pre = fm && box.querySelector('pre');\n\
-    if (pre) { pre.setAttribute('data-frontmatter', ''); pre.classList.add('whitespace-pre-wrap', 'break-words'); }\n\
+    markYaml(box, source);\n\
     contain(box, CONTAIN_OPTS(o));\n\
     return bare ? box.innerHTML : box.outerHTML;\n\
   }\n\
@@ -7619,15 +7623,16 @@ return (async () => {\n\
 \n\
   function render(host, source, o = {}) {\n\
     if (!host) return { box: null, sections: [] };\n\
-    const src = String(source ?? '');\n\
+    const src = fenced(source);\n\
     host.textContent = '';\n\
     if (!window.markdownHtml.ready()) {\n\
-      const pre = asText(src);\n\
+      const pre = asText(String(source ?? ''));\n\
       host.append(pre);\n\
       return { box: pre, sections: [] };\n\
     }\n\
     const box = el('div', { class: o.proseClass || PROSE });\n\
     box.innerHTML = window.markdownHtml(src);\n\
+    markYaml(box, source);\n\
     // ATTACHED FIRST, then enhanced, and the order is load-bearing rather than\n\
     // stylistic: enhance() ends by declaring, declaring announces, and a\n\
     // listener's honest question is \"does this document hold a render now\".\n\
@@ -8179,7 +8184,7 @@ return (async () => {\n\
     window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
   ]).catch((e) => { markedP = null; throw e; });   // the next guide tries again\n\
 \n\
-  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
+  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
 })();\n\
 ",
   "lib/kits/standoff.js": "// The standoff annotation: its invariants, the six edits it admits, and the\n\
