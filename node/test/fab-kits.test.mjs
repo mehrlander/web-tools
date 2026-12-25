@@ -19,7 +19,7 @@ import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
 import { FAB_KITS, FLOOR_PARTS, FRAME, FabParts, KIT_FILES, PART_FILES } from './fab-source.mjs';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { facts, ownObject, partObject, property, walk } from './part-facts.mjs';
 
@@ -142,6 +142,18 @@ test('at rest it asks for no kit, and holds none of their markup', async () => {
     assert.equal(host.querySelectorAll('[data-fab-bottom-head] [data-floor-key]').length, keysOf('FLOOR_VIEWS').length, 'the footer names every tab');
     d.closeRadial(); d.noteViewportFit(); d.close();
     assert.deepEqual(kitsAsked(), [], 'a rest asks for nothing');
+  } finally { await gone(); }
+});
+
+// A renderer that starts Alpine for its own use can start it first (pages/toss-render.html).
+test('a mount Alpine reached before the launcher\'s file was in is started by the file', async () => {
+  Alpine.data('fab', () => ({}));   // what a mount holds when its component is not there
+  const { host, d, gone } = await mount();
+  try {
+    assert.equal(d.openDrawer, undefined);
+    runLib(window, FRAME);
+    await until(() => host.querySelector('[data-web-tools-fab] [data-fab-wrap]'), 'the launcher');
+    assert.equal(typeof Alpine.$data(host.firstElementChild).openDrawer, 'function');
   } finally { await gone(); }
 });
 

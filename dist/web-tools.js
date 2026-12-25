@@ -18026,8 +18026,11 @@ const registerFab = function() {\n\
     return own;\n\
   });\n\
 };\n\
-if (window.Alpine && window.Alpine.data) registerFab();\n\
-else document.addEventListener('alpine:init', registerFab);\n\
+if (window.Alpine && window.Alpine.data) {\n\
+  registerFab();\n\
+ \n\
+  for (const el of document.querySelectorAll('[x-data^=\"fab\"]')) if (el._x_dataStack && !el.hasAttribute('data-web-tools-fab')) { Alpine.destroyTree(el); Alpine.initTree(el); }\n\
+} else document.addEventListener('alpine:init', registerFab);\n\
 ",
   "lib/alpineComponents/file-browser.js": " \n\
 \n\
