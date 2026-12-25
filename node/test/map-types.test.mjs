@@ -73,3 +73,13 @@ test('the grid draws a control for every type', async () => {
   await tick();
   assert.equal(el.querySelectorAll('[data-at="document-grid"] [data-doc-type]').length, 4);
 });
+
+test('a file opens at its place among the files listed, each by its repository', () => {
+  const frame = Alpine.$data(el), was = frame.openFileDeck;
+  let deck;
+  frame.openFileDeck = (files, at, o) => { deck = { paths: files.map(f => f.path), at, title: o.label(files[at]).title }; };
+  types.dtPick('type', 'rule');
+  types.dtOpen(types.dtDocs.flatMap(d => d.parts)[1]);
+  frame.openFileDeck = was;
+  assert.deepEqual(plain(deck), { paths: ['rule.md', 'rule.md.1', 'rule.md.2'].map(p => 'mehrlander/a@main:' + p).concat('mehrlander/b@main:house.md'), at: 1, title: 'a/rule.md.1' });
+});
