@@ -8,18 +8,22 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body></body></html>`,
 });
 
+// An answer from GitHub takes longer than a frame. One inside the frame lets
+// Alpine's hide of the list land after its show.
+const frames = () => new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
 let DATED_FAILS = false;
 let CALLS = [];
 class FakeGH {
   constructor(conf = {}) { this.token = conf.token; this.repo = conf.repo || ''; this.ref = 'main'; }
   async branchesDated() {
     CALLS.push(['dated', this.repo]);
+    await frames();
     if (DATED_FAILS) throw new Error('graphql down');
     return [
       { name: 'claude/newer', ago: '2h', subject: 'newest work' },
@@ -43,15 +47,11 @@ const Alpine = await startAlpine(window, [
 Alpine.store('browser').gh = new FakeGH({ token: 't', repo: 'me/tools' });
 
 const host = window.__host;
-const el = window.document.createElement('div');
-el.setAttribute('x-data', `refPicker({ repo: () => window.__host.repo, ref: () => window.__host.ref,
+const { el, data: p } = await mount(window, `refPicker({ repo: () => window.__host.repo, ref: () => window.__host.ref,
                                        defaultRef: () => window.__host.defaultRef,
                                        onPick: (r) => window.__host.picked.push(r) })`);
-window.document.body.appendChild(el);
-Alpine.initTree(el);
-const tick = () => new Promise(r => setTimeout(r, 10));
-await tick();
-const p = Alpine.$data(el);
+// Scan again, whatever an earlier case left loaded.
+const scan = async () => { p.loadedFor = ''; await p.load(); await tick(); };
 
 test('the scope is read fresh, so a host switching repos moves the picker with it', async () => {
   assert.equal(p.repo, 'me/tools');
@@ -70,7 +70,7 @@ test('an unset ref reads as what unset MEANS, and off-default is marked', () => 
 });
 
 test('the scan runs once per repo, and again when the repo changes', async () => {
-  CALLS = [];
+  CALLS = []; p.loadedFor = '';
   await p.load();
   await p.load();
   assert.deepEqual([...CALLS], [['dated', 'me/tools']], 'a second load on the same repo is free');
@@ -81,12 +81,13 @@ test('the scan runs once per repo, and again when the repo changes', async () =>
 });
 
 test('the default branch is not repeated in the list; it has its own row', async () => {
-  p.loadedFor = ''; await p.load();
+  await scan();
   assert.deepEqual([...p.matches.map(b => b.name)], ['claude/newer', 'claude/older']);
   assert.ok(p.rows.some(b => b.name === 'main'), 'the scan still carries it');
 });
 
 test('the filter narrows the list; a name it holds is not also offered as typed', async () => {
+  await scan();
   p.typed = 'newer';
   assert.deepEqual([...p.matches.map(b => b.name)], ['claude/newer']);
   assert.equal(p.typedIsNew, false, 'offering "Use claude/newer" one line above the row itself is noise');
@@ -110,21 +111,31 @@ test('the default branch is handed back as an empty ref, never by name', () => {
 });
 
 test('a GraphQL failure degrades to the REST list and says so, rather than erroring', async () => {
-  DATED_FAILS = true;
-  p.loadedFor = ''; CALLS = [];
-  await p.load();
+  await scan();
+  p.toggle();
+  await until(() => /newer/.test(readerSees(el)), 'the rows');
+  assert.doesNotMatch(readerSees(el), /Undated/, 'a dated list says nothing of the kind');
+  p.toggle();
+  DATED_FAILS = true; CALLS = [];
+  await scan();
+  p.toggle();
   assert.equal(p.error, '', 'a poorer list is not a failure to report');
-  assert.equal(p.dated, false, 'but it is a fact the panel states under the rows');
+  assert.equal(p.dated, false, 'but it is a fact');
+  await until(() => /Undated and alphabetical/.test(readerSees(el)), 'the line under the rows that says so');
   assert.deepEqual([...CALLS.map(c => c[0])], ['dated', 'rest']);
   assert.ok(p.matches.length);
-  DATED_FAILS = false;
+  DATED_FAILS = false; p.open = false;
 });
 
-test('a branch prefix is dimmed rather than dropped, since two can share a tail', () => {
+test('a branch prefix is dimmed rather than dropped, since two can share a tail', async () => {
   assert.equal(p.prefix('claude/newer'), 'claude/');
   assert.equal(p.tail('claude/newer'), 'newer');
   assert.equal(p.prefix('main'), '');
   assert.equal(p.tail('main'), 'main');
+  await scan();
+  const [name] = [...el.querySelectorAll('[data-title-tip="newest work"]')];
+  assert.equal(name.textContent.trim(), 'claude/newer');
+  assert.deepEqual([...name.children].map((s) => [s.textContent, s.classList.contains('opacity-40')]), [['claude/', true], ['newer', false]]);
 });
 
 test('no repo means no list, and the trigger says so instead of offering one', async () => {

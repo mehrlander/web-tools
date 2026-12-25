@@ -3873,7 +3873,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -4865,7 +4865,7 @@
    "family": "kits/link-*",
    "lines": 630,
    "bytes": 37000,
-   "tests": 6,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -5674,7 +5674,7 @@
    "family": "shared:both",
    "lines": 990,
    "bytes": 51000,
-   "tests": 8,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -6286,7 +6286,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 140,
    "bytes": 5100,
-   "tests": 1,
+   "tests": 0,
    "bundle": {
     "app": {
      "raw": 5100,
@@ -7242,7 +7242,7 @@
    "family": "scripts:node/build",
    "lines": 140,
    "bytes": 6900,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:build:lib"
   },
   {

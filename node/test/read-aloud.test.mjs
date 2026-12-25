@@ -11,9 +11,9 @@
 // The chunker's own case is the reason this file exists. Its first version
 // matched sentences rather than splitting them and dropped every line whose
 // full stops were internal, so "the fix is in read-aloud.js." reached the queue
-// as "js." and the loss was invisible to anyone not listening closely. The last
-// two tests hold the property that catches that class outright: nothing goes in
-// that does not come out.
+// as "js." and the loss was invisible to anyone not listening closely. 'chunking
+// loses no word' and the long-line case after it hold the property that catches
+// that class outright: nothing goes in that does not come out.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
