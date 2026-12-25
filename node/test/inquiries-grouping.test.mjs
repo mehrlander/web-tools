@@ -90,7 +90,7 @@ test('a facet\'s values panel lists each value with its count, filter state, and
 });
 
 test('a row leaves off the program mark grouping by program says, and marks its connected sessions, keeper first', () => {
-  const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?data-part="summary"'))[0];
+  const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?(?=<div data-inq=|<div data-group-head|$)'))[0];
   const seat = (by) => {
     const m = mount(by);
     Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' }, emoji: { content: '🌱' },
@@ -105,10 +105,11 @@ test('a row leaves off the program mark grouping by program says, and marks its 
   assert.match(flat, /data-title-tip="content"/, 'the program mark');
   assert.doesNotMatch(flat, /data-lead-seat|data-lead-torch|ph-flashlight/, 'no torch');
   const marks = [...flat.matchAll(/data-row-card="session" data-who="([^"]*)" aria-label="([^"]*)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(marks, [['aaaa1111', 'Keeps the record: Content standing session'], ['bbbb2222', 'Addressed the record: A worker session']],
-    'the standing session first, then the session Gemini found');
+  assert.deepEqual(marks, [['aaaa1111', 'Keeps the record: Content standing session']], 'a mark for the standing session');
   assert.match(flat, /data-who="aaaa1111"[^>]*>[^<]*<span[^>]*>🌱<\/span>/, 'the standing session as its program emoji');
-  assert.match(flat, /data-who="bbbb2222"[^>]*>[^<]*<i class="ph ph-terminal-window/, 'another session as the non-standing mark');
+  assert.match(flat, /data-row-card="sessions" aria-label="1 other session addressed the record"[^>]*><i class="ph ph-terminal-window[^>]*><\/i>1<\/button>/,
+    'the sessions that are not standing are one mark and their number');
+  assert.match(seat(['status']).rowCardHtml(rows[0], 'sessions', false), /A worker session/, 'whose card names them');
   const byProg = rowOf(seat(['program']), 'a');
   assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
   const card = seat(['status']).rowCardHtml(rows[0], 'session', false, 'bbbb2222');
@@ -142,7 +143,11 @@ test('a row\'s counts are flair buttons that open cards, and its title runs to t
   const { c } = mount(['status']);
   const html = c.listHtml();
   const row = html.match(/<div data-inq="a"[\s\S]*?<\/div><\/div>/)[0];
-  assert.match(row, /<button type="button" data-row-card="questions" aria-label="2 questions"[^>]*>[\s\S]*?ph-question[\s\S]*?2<\/button>/);
+  const dots = row.match(/<button type="button" data-row-card="questions" aria-label="2 questions"[^>]*>([\s\S]*?)<\/button>/);
+  assert.equal(dots[1].match(/rounded-full/g).length, 2, 'a dot a question');
+  assert.match(row, />12\/05<\/span>/, 'the date the list is sorted by, not the opening date');
+  assert.ok(row.indexOf('data-part="title"') < row.indexOf('data-part="summary"') && row.indexOf('data-part="summary"') < row.indexOf('data-row-card'),
+    'the marks stand under the title, so they take no room from the name');
   assert.doesNotMatch(row, /data-title-tip="2 questions"/, 'a card, not a plain tooltip');
   assert.match(row, /data-part="summary"[^>]*>A</, 'the title');
   assert.match(row.match(/<div class="([^"]*)" data-part="summary"/)[1], /\bline-clamp-2\b/, 'clamped at two lines');

@@ -147,23 +147,25 @@ test('the list has one row per session, the latest compaction first, with a tab 
   assert.equal(once.querySelector('[role="tab"]'), null);
 });
 
-test("a tap on a row outside its tabs opens the session's first summary, a tap on a tab that one, and the head carries its number", async () => {
+test("a tap on a row outside its tabs opens the session's latest summary, a tap on a tab that one, and the head carries its number", async () => {
   const c = await listed(async () => { throw new Error('404'); });
   c.sel = B + '-20261107T130000Z';
   const { list, card } = mounted(c);
   const row = (g) => list.querySelector(`[data-cmp="${g}"]`);
-  const pill = () => card.querySelector('[data-ls="head"] [data-ls-pill]')?.textContent ?? '';
+  const count = () => card.querySelector('[data-ls="head"] [data-swipe-step] + span')?.textContent ?? '';
   assert.equal(row(B).querySelector('[role="tab"]:nth-child(3)').getAttribute('aria-selected'), 'true', "the open summary's tab is the active one");
   assert.equal(row(B).getAttribute('aria-selected'), 'true', 'and its row is tinted');
-  assert.equal(pill(), '3', "the card's head carries its compaction's number");
+  assert.equal(count(), '3/3', "the card's head counts its compaction within the session");
   tap(row(B).querySelector('[role="tab"]:nth-child(2)'));
   assert.equal(c.sel, B + '-20261105T032503Z');
   tap(row(B).querySelector('.truncate'));
-  assert.equal(c.sel, B + '-20261104T010000Z');
-  assert.equal(pill(), '1');
+  assert.equal(c.sel, B + '-20261107T130000Z', "the row carries the latest compaction's day, and opens that one");
+  assert.equal(count(), '3/3');
+  tap(row(B).querySelector('[role="tab"]:nth-child(1)'));
+  assert.equal(count(), '1/3');
   tap(row(C1));
   assert.equal(c.sel, C1 + '-20261106T133000Z');
-  assert.equal(pill(), '', 'a session compacted once has no number to give');
+  assert.equal(count(), '1/1');
 });
 
 test('a card is the chart\'s room and the summary, every section open under a heading that sticks, and nothing scrolls sideways', async () => {
@@ -273,4 +275,9 @@ test('a section heading counts the top-level items of its list, and a prose sect
   const noted = c.section({ n: 3, name: 'Files and Code Sections (referenced)', text: '   - a.md\n' });
   assert.deepEqual([...noted.firstElementChild.childNodes].map((x) => x.textContent), ['Files and Code Sections', '(1)', ' (referenced)'],
     "the count sits between the name and the writer's note");
+});
+
+test("a section head behind Markdown's heading marks is a section", () => {
+  const d = window.Compactions.parseDoc({ text: 'Summary:\n## 1. Primary Request and Intent\nDo it.\n## 2. Key Technical Concepts\n- one' });
+  assert.deepEqual(own(d.sections.map((s) => [s.n, s.text])), [[1, 'Do it.'], [2, '- one']]);
 });
