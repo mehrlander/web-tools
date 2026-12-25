@@ -556,7 +556,7 @@ test('notes that could not be read are not "No range notes yet"', async () => {
     assert.equal(failed.strip, said);
     assert.ok(failed.panel.endsWith(said), failed.panel);
     assert.match(failed.controls, /\[Could not read the range notes: 403/);
-    assert.deepEqual(noted, [['403: API rate limit exceeded', 'alpineComponents/viewer.js']]);
+    assert.deepEqual(noted, [['403: API rate limit exceeded', 'kits/viewer-sheet.js']]);
     // A note filed from another view reads the store again, and the failure goes.
     window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'mehrlander/web-tools-private', notes: [] } }));
     assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]').hidden, true);
