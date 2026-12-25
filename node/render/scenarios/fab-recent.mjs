@@ -14,7 +14,7 @@
 // shot of the header with Front selected.
 //
 // RECENT_SEEN=<n,n> marks those PR numbers as already rendered, so the shot
-// shows seen cards and up next moving on. RECENT_TAP=<n> renders card n's first
+// shows seen cards. RECENT_TAP=<n> renders card n's first
 // file and prints where the tap went: `recent-tap: <address>`.
 import { readFileSync } from 'node:fs';
 
@@ -59,7 +59,7 @@ export default async (page) => {
   }, null, { timeout: 15000 });
   const state = await page.evaluate(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    return { error: d.recentError, next: d.recentNext && d.recentNext.number,
+    return { error: d.recentError,
              cards: d.recentCards.map(c => c.repo.split('/').pop() + '#' + c.number + ' ' + c.files.join(',')) };
   });
   console.log('recent-rows: ' + JSON.stringify(state));
@@ -70,7 +70,7 @@ export default async (page) => {
     await page.evaluate(async (i) => {
       const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
       const c = d.recentCards[+i];
-      await d.openRecentFile(c, c.files[0]);
+      await d.openRecentRow({ key: c.key, repo: c.repo, branch: c.branch, path: c.files[0] });
     }, tap);
     await page.waitForTimeout(1500);
     console.log('recent-tap: ' + await page.evaluate(() => location.pathname + location.search + location.hash));
