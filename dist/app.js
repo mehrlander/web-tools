@@ -15072,7 +15072,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-          <div data-fab-bottom-head @pointerenter=\"floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\" @click=\"floorTap($event)\"\n\
+          <div data-fab-bottom-head @pointerenter=\"if ($event.pointerType !== 'touch') floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\" @click=\"floorTap($event)\"\n\
                class=\"relative z-10 shrink-0 flex items-stretch gap-1 pl-2 bg-blue-900 text-blue-50 select-none touch-pan-x cursor-ns-resize\"\n\
                :class=\"(!bottom &amp;&amp; footerOn ? 'h-6.5 pointer-coarse:h-7.5 text-sm ' : 'h-5.5 pointer-coarse:h-6.5 text-xs ') + (!bottom &amp;&amp; tuckNow ? 'pr-7' : 'pr-0.5')\">\n\
             <div role=\"separator\" tabindex=\"0\" aria-orientation=\"horizontal\" aria-label=\"Height of the floor panel\"\n\
@@ -16594,10 +16594,12 @@ const registerFab = function() {\n\
         this.bottomBuilt = true;\n\
         this._floorFiles(this.bottomLast);\n\
       },\n\
+ \n\
 \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
       _floorHeld: null,\n\
       floorPress(e) {\n\
         if (!this.kitIn.floor) {\n\
@@ -16605,10 +16607,9 @@ const registerFab = function() {\n\
           for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { this._floorHeld = null; }, { capture: true, once: true });\n\
         }\n\
         const tab = e.target.closest?.('[data-fab-bottom-tabs] [data-floor-key]')?.dataset.floorKey;\n\
-        if (!tab || this.floorDrawn?.[tab]) return;\n\
         this.bottomBuilt = true;\n\
-        this._floorFiles(tab);\n\
-        this._floorDraw(tab);\n\
+        this._floorFiles(tab || this.bottomLast);\n\
+        if (tab && !this.floorDrawn?.[tab]) this._floorDraw(tab);\n\
       },\n\
  \n\
 \n\
