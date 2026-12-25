@@ -26,6 +26,21 @@ test('Connections keeps repeated and reciprocal references, with missing paths o
   assert.equal(url('javascript:bad','external'),'');
 });
 
+test('An item counts each linked item once, by type, and a related pair counts once with both sides\' reasons', () => {
+  const m = read({schema:'connected-web-map/1', nodes:[
+    ['web-tools-private:inquiries/a.md','inquiry','A'],['web-tools-private:inquiries/b.md','inquiry','B'],['home:doc.md','file:md','Doc']],
+    links:[[0,1,1,'inquiry ## Related','direct','what B covers'],[1,0,1,'inquiry ## Related','direct','what A covers'],[0,2,2,'prose','direct',''],[0,2,2,'prose','direct',''],[0,0,2,'prose','direct',''],[1,2,2,'prose','direct','']],
+    isolated:[]});
+  const [a,b] = m.nodes;
+  assert.equal(a.linked,2);
+  assert.deepEqual(a.kinds,{Inquiries:1,Markdown:1});
+  assert.equal(m.neighbors(a).length,a.linked);
+  const pairs = m.related(new Map([[a.key,{}],[b.key,{}]]));
+  assert.equal(pairs.length,1);
+  assert.deepEqual(pairs[0].why,{[a.key]:'what B covers',[b.key]:'what A covers'});
+  assert.equal(m.related(new Map([[a.key,{}]])).length,0);
+});
+
 test('Map preserves its selection between graph and links, clearing the address outside Connections', async () => {
   const {shell,win} = makeShell({search:'?view=map&tab=links&groupby=type&matchwords=a%20b&focus=home%3Adoc.md'});
   win.TOKEN='fixture';

@@ -930,8 +930,8 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 670,
-   "bytes": 48861,
+   "lines": 874,
+   "bytes": 69881,
    "tests": 2,
    "bundle": {
     "app": {
@@ -3534,17 +3534,17 @@
    "path": "lib/kits/connection-index.js",
    "layer": "kit",
    "family": "alpineComponents/connections-map",
-   "lines": 213,
-   "bytes": 11834,
+   "lines": 252,
+   "bytes": 14201,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10927,
-     "gz": 3943
+     "raw": 12786,
+     "gz": 4508
     },
     "lib": {
-     "raw": 10927,
-     "gz": 3943
+     "raw": 12786,
+     "gz": 4508
     }
    }
   },
@@ -7795,8 +7795,8 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 979,
-   "bytes": 55151,
+   "lines": 983,
+   "bytes": 55482,
    "tests": 10,
    "invocation": "imported"
   },
@@ -11616,6 +11616,16 @@
   {
    "from": "lib/alpineComponents/connections-map.js",
    "to": "lib/kits/connection-index.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/connections-map.js",
+   "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/connections-map.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {

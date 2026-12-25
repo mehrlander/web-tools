@@ -114,7 +114,7 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
 // title-tip (data-title-tip). Each <title> still written under lib/ is named
 // here with the count of them and why it stands; a new one fails.
 const TITLES = {
-  'lib/alpineComponents/connections-map.js': [2, 'SVG: a chord\'s reference count, and a pair curve\'s label and count, which the ranked pair buttons beside the curves also give; each curve\'s tap selects its pair'],
+  'lib/alpineComponents/connections-map.js': [1, 'SVG: a pair curve\'s label and count, which the ranked pair buttons beside the curves also give; each curve\'s tap selects its pair'],
   'lib/kits/compression.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
   'lib/kits/peek.js': [1, 'the <title> of an HTML document the kit writes, not a diagram\'s'],
   'lib/kits/findings.js': [1, 'a placeholder in a comment that states the record'],
