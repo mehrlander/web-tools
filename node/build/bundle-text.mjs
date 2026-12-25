@@ -96,9 +96,9 @@ export const bundleText = (file) => texts.get(file)
   || texts.set(file, stripComments(stripModels(read(file)), file)).get(file);
 
 // The cache entries of a built bundle, as [{ path, entry }], `entry` being the
-// text the file adds to the build. lib/build.js writes each file as a template
-// literal, with every backtick and backslash inside it escaped.
-export const bundleEntries = (built) => [...built.matchAll(/^  "(lib\/[^"\\]+)": `(?:[^\\`]+|\\[^])*`,\n/gm)]
+// text the file adds to the build: a string literal that runs over the file's
+// lines (quote in lib/build.js).
+export const bundleEntries = (built) => [...built.matchAll(/^  "(lib\/[^"\\]+)": "(?:[^"\\]+|\\[^])*",\n/gm)]
   .map(m => ({ path: m[1], entry: m[0] }));
 
 // gh-api.js as emit() wants it. A comment marks where its bootstrap is cut, so
