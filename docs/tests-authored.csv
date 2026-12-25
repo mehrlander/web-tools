@@ -607,6 +607,7 @@ node/test/skill-lab-exemplars.test.mjs,behavior,"Skill Lab’s exemplars can mar
 node/test/skill-output-cli.test.mjs,behavior,"init, diff, and validate subcommands of python/skill-output.py for skill-output/1 bundles and show-diff HTML escaping"
 node/test/skill-outputs.test.mjs,behavior,"sortRunDirs, normalizeManifest, and outputHref for private skill-output bundles (HTML, JSON envelope, and Markdown entries)"
 node/test/skills-registry.test.mjs,gate,"skills/manifest.csv against skills/ both ways, so a skill cannot be added or removed without its row. The manifest is served to other repos by absolute URL and had no gate and no builder; its accuracy rested on memory."
+node/test/slow-frames.test.mjs,behavior,"npm run test:slow-frames still slows a jsdom window's frames, so a case that reads the page a frame early fails under it."
 node/test/source-bundles.test.mjs,behavior,"The source-bundle tables stop following the Git index and the declared folders, or stop failing on an incomplete README, a stale table or exclusion, or an authored file row naming no file."
 node/test/source-no-nul.test.mjs,gate,"No tracked text file holds a NUL byte, which makes ripgrep, the engine behind the agent's Grep tool, treat the file as binary and leave it out of every search without a word."
 node/test/source-peek-card.test.mjs,behavior,"The card over a file's address left on Loading for good, closed under a still pointer, opened by a tap, or showing one failed read until the page is reloaded."

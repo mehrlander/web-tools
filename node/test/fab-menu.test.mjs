@@ -79,7 +79,7 @@ async function mountPage(html) {
 // Wait for an x-show binding to settle, bounded. Alpine applies effects on its
 // own schedule and a test that counts flushes is measuring the scheduler.
 const shown = async (get) => {
-  for (let i = 0; i < 20 && (!get() || get().style.display === 'none'); i++) await tick(1);
+  await until(() => get() && get().style.display !== 'none', 'it to show');
   return get();
 };
 
@@ -463,9 +463,8 @@ test('Bridge registration can arrive after the drawer opens and disappear when c
   assert.equal(bridge.getAttribute('target'), '_blank');
   assert.match(bridge.getAttribute('rel'), /noopener/);
   doc.documentElement.removeAttribute('data-wt-bridge-registered-url');
-  for (let i = 0; i < 20 && bridge.style.display !== 'none'; i++) await tick(1);
+  await until(() => bridge.style.display === 'none', 'the shortcut to go');
   assert.equal(d.dockBridgeUrl, '');
-  assert.equal(bridge.style.display, 'none', 'clearing registration removes the shortcut');
   assert.equal(bridge.getAttribute('href'), null, 'clearing also removes its old destination');
 });
 
