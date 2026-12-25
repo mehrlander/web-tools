@@ -436,7 +436,7 @@ test('a floor tab whose own file cannot be read says so and is asked for again o
 test('an idle page that read the launcher by address reads the panel\'s file ahead of a tap, and draws none of it', async (t) => {
   const was = window.requestIdleCallback;
   t.after(() => { window.requestIdleCallback = was; delete window.__ghFiles; });
-  window.requestIdleCallback = fn => fn();
+  window.requestIdleCallback = fn => queueMicrotask(fn);
   for (const [inlined, wanted] of [[false, ['kits/fab-floor.js']], [true, []]]) {
     window.__ghFiles = { 'lib/alpineComponents/fab.js': { inlined } };
     const { host, d, gone } = await mount();
