@@ -33,7 +33,7 @@ test('one commit carries its files and stats', () => {
   const c = JSON.parse(R(API + '/' + head).body);
   assert.equal(c.sha, head);
   const git = (...a) => spawnSync('git', ['-C', repoRoot, ...a], { encoding: 'utf8' }).stdout;
-  assert.deepEqual(c.files.map(f => f.filename), git('show', '--name-only', '--no-renames', '--format=', head).split('\n').filter(Boolean));
+  assert.deepEqual(c.files.map(f => f.filename), git('show', '--name-only', '-z', '--format=', head).split('\0').filter(Boolean));
   assert.deepEqual(c.parents.map(p => p.sha), git('log', '-1', '--format=%P', head).split(/\s+/).filter(Boolean));
   assert.equal(c.stats.total, c.stats.additions + c.stats.deletions);
   assert.equal(c.stats.additions, c.files.reduce((n, f) => n + f.additions, 0));
