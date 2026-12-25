@@ -41,11 +41,11 @@ test('a resolution written in Tending leaves Activity\'s row and card at once', 
   assert.equal(repos.cardFindings('acme/widget'), 1);
   await tending.resolve(tending.findings.find(f => f.id === 'nf'));
   assert.equal(activity.rowFindings(row()).length, 0);
-  assert.equal(repos.cardFindings('acme/widget'), 0);
+  await until(() => repos.cardFindings('acme/widget') === 0, 'the card follows');
 });
 
 test('a reopening written in Tending puts it back', async () => {
   await tending.reopen(tending.findings.find(f => f.id === 'nf'));
   assert.equal(activity.rowFindings(row()).length, 1);
-  assert.equal(repos.cardFindings('acme/widget'), 1);
+  await until(() => repos.cardFindings('acme/widget') === 1, 'the card follows');
 });

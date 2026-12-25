@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createHash, webcrypto } from 'node:crypto';
-import { captureAlpineErrors, makeWindow, readerSees, repoRoot, runLib, tick, until, withBase64 } from './bootstrap.mjs';
+import { captureAlpineErrors, makeWindow, readerSees, repoRoot, runLib, tick, until, withBase64, withReads } from './bootstrap.mjs';
 
 const P = 'projects/wps';
 const { window, problems } = makeWindow({
@@ -68,10 +68,11 @@ window.GH = class {
     reads.push({ path: p, ref: this.ref, cache: opts.cache });
     await readGate?.(p, this.ref);
     if (t === undefined) { const e = new Error('Not Found'); e.status = 404; throw e; }
-    // The contents API decodes as UTF-8 and replaces what is not, as GH.get does.
-    return { text: typeof t === 'string' ? t : new TextDecoder().decode(t), sha: gitBlob(t) };
+    // Decoded as GH.get does: a byte order mark dropped, and what is not UTF-8 replaced.
+    return { text: new TextDecoder().decode(Buffer.from(t)), sha: gitBlob(t) };
   }
   async bytes(p) {
+    reads.push({ path: p, ref: this.ref });
     const t = snapshotAt(this.ref)[p];
     if (t === undefined) { const e = new Error('Not Found'); e.status = 404; throw e; }
     return { bytes: new Uint8Array(Buffer.from(t)), sha: gitBlob(t) };
@@ -141,6 +142,7 @@ window.GH = class {
 };
 window.GH.FRESH = { cache: 'no-store' };
 withBase64(window.GH);
+withReads(window);
 const shellCalls = [];
 window.__app = {
   powershellOutpostItem: '', powershellOutpostTab: '',
@@ -157,8 +159,9 @@ window.__app = {
   },
 };
 const saves = [], clip = [];
+let copies = true;
 window.io = { save: (data, name) => saves.push({ data, name }) };
-Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async t => { clip.push(t); } } });
+window.copy = { text: async t => { if (copies) clip.push(t); return copies; } };
 
 // Browser drafts live in the app's persistence kit; an in-memory collection
 // stands in, observable as `draftStore`.
@@ -270,13 +273,11 @@ test('a dropped copy becomes a browser check held by the view, stored nowhere an
   assert.equal(publications.length, 0, 'comparing writes nothing');
 });
 
-test('copy and download fetch the GitHub text and write nothing', async () => {
+test('copy fetches the GitHub text and writes nothing', async () => {
   await data.copyText();
   assert.match(toasts.at(-1)[1], /then Mark adopted\.$/, 'the toast names the action the file offers');
   assert.equal(clip[0], files[FORMS]);
-  await data.downloadText();
-  assert.deepEqual(saves[0], { data: files[FORMS], name: 'Forms.psm1' });
-  assert.equal(data.lastTransfer[FORMS], 'download');
+  assert.equal(data.lastTransfer[FORMS], 'copy');
   assert.equal(publications.length, 0, 'a transfer is not a placement');
 });
 
@@ -285,7 +286,7 @@ test('recording shows the exact row and adoption closure before publishing both 
   await settle();
   assert.ok(data.pending, 'the confirm is open');
   assert.equal(data.pending.row.kind, 'installed');
-  assert.equal(data.pending.row.method, 'download', 'the method names the transfer that preceded it');
+  assert.equal(data.pending.row.method, 'copy', 'the method names the transfer that preceded it');
   assert.equal(data.pending.row.blob_sha, gitBlob(files[FORMS]));
   assert.equal(data.pending.row.local_sha256, createHash('sha256').update(files[FORMS], 'utf8').digest('hex'));
   assert.match(el.textContent, /I placed this on the work computer/);
@@ -298,7 +299,7 @@ test('recording shows the exact row and adoption closure before publishing both 
   assert.equal(publications.length, 1);
   assert.deepEqual(publications[0].paths, [`${P}/data/observations.csv`, `${P}/data/outpost.json`]);
   const written = publications[0].snapshot[`${P}/data/observations.csv`];
-  assert.match(written, /,installed,a{40},[0-9a-f]{40},[0-9a-f]{64},,download,copied over at lunch\n$/);
+  assert.match(written, /,installed,a{40},[0-9a-f]{40},[0-9a-f]{64},,copy,copied over at lunch\n$/);
   assert.equal(data.pending, null);
   assert.equal(data.stateOf(FORMS).state, 'reported');
   assert.equal(data.item.pendingAdoption, null, 'the view reloads the manifest as well as its ledger');
@@ -334,7 +335,7 @@ test('the record survives a reload, and GitHub moving turns it into "changed sin
   await data.reload();
   await settle();
   assert.equal(data.stateOf(FORMS).state, 'changed');
-  assert.equal(data.lastTransfer[FORMS], undefined, 'a download of older bytes is not evidence of transferring the new file');
+  assert.equal(data.lastTransfer[FORMS], undefined, 'a copy of older bytes is not evidence of transferring the new file');
   assert.equal(data.stateOf(FORMS).label, 'GitHub changed since verification');
   data.select(FORMS); await settle();
   assert.match(el.querySelector('[data-status-line]').textContent, /^Shipped, newer than the adopted copy · last adopted \d{4}-\d{2}-\d{2}$/);
@@ -402,24 +403,24 @@ const deferred = () => {
   return { promise, resolve, reject };
 };
 
-test('an older file fetch cannot replace the new selection\'s text or busy state', async () => {
+test('an older file read cannot replace the new selection\'s text or its loading state', async () => {
   const profile = `${P}/app/Profile.ps1`, gate = deferred();
-  data.select(FORMS);
+  files[FORMS] += '# later\n'; advanceHead(); await data.reload();
   readGate = p => p === FORMS ? gate.promise : undefined;
-  const old = data.fetchText();
-  await tick(1);
-  data.select(profile);
-  assert.equal(data.textBusy, false);
-  await data.fetchText();
-  assert.equal(data.text, files[profile]);
-  gate.resolve();
-  await old;
-  readGate = null;
-  assert.equal(data.selected, profile);
-  assert.equal(data.text, files[profile]);
-  assert.equal(data.textBusy, false);
   data.select(FORMS);
-  assert.equal(await data.fetchText(), files[FORMS]);
+  await tick(1);
+  assert.equal(data.sourceState, 'loading');
+  data.select(profile);
+  await until(() => data.source === files[profile], 'the new selection to load');
+  gate.resolve();
+  readGate = null;
+  await settle();
+  assert.equal(data.selected, profile);
+  assert.equal(data.source, files[profile]);
+  assert.equal(data.sourceState, 'plain');
+  data.select(FORMS);
+  await until(() => data.source === files[FORMS], 'the first file to load when it is opened again');
+  files[FORMS] = files[FORMS].replace('# later\n', ''); advanceHead(); await data.reload();
 });
 
 test('no action places a file on the work computer: the transfer is a paste into the ISE', async () => {
@@ -428,12 +429,13 @@ test('no action places a file on the work computer: the transfer is a paste into
     ['install,changes,deck', 'deck']);
 });
 
-test('selection changes cancel pending copy, download, and installed-row preparation', async () => {
+test('selection changes cancel a pending copy and installed-row preparation', async () => {
   const profile = `${P}/app/Profile.ps1`;
-  for (const method of ['copyText', 'downloadText', 'askInstalled']) {
-    data.select(FORMS);
-    const gate = deferred(), copies = clip.length, downloads = saves.length;
+  for (const method of ['copyText', 'askInstalled']) {
+    const gate = deferred(), copies = clip.length;
     readGate = p => p === FORMS ? gate.promise : undefined;
+    files[FORMS] += '# ' + method + '\n'; advanceHead(); await data.reload();
+    data.select(FORMS);
     const pending = data[method]();
     await tick(1);
     data.select(profile);
@@ -441,9 +443,9 @@ test('selection changes cancel pending copy, download, and installed-row prepara
     await pending;
     readGate = null;
     assert.equal(clip.length, copies, method + ' does not copy stale text');
-    assert.equal(saves.length, downloads, method + ' does not download under the new filename');
     assert.equal(data.pending, null, method + ' does not associate old text hashes with the new file');
     assert.equal(data.lastTransfer[profile], undefined);
+    files[FORMS] = files[FORMS].replace('# ' + method + '\n', ''); advanceHead(); await data.reload();
   }
 });
 
@@ -483,7 +485,7 @@ test('a reload reads manifest, inventory, and ledger from the same revision even
   assert.ok(reads.slice(startRead).every(r => r.ref === beforeRevision));
   data.select(FORMS);
   assert.equal(data.target().ref, beforeRevision, 'comparison starts from the revision the view shows');
-  assert.equal(await data.fetchText(), before[FORMS]);
+  await until(() => data.source === before[FORMS], 'the text at the revision the view shows');
   await data.reload();
   assert.equal(data.revision, currentRevision);
   assert.equal(data.root, 'Changed outpost root');
@@ -520,12 +522,10 @@ test('empty repository files are cached and can be transferred without inventing
   const profile = `${P}/app/Profile.ps1`, original = files[profile];
   files[profile] = ''; advanceHead();
   await data.reload(); data.select(profile);
-  const start = reads.length;
-  assert.equal(await data.fetchText(), '');
-  assert.equal(await data.fetchText(), '');
-  assert.equal(reads.length - start, 1);
-  await data.downloadText();
-  assert.deepEqual(saves.at(-1), { data: '', name: 'Profile.ps1' });
+  const asked = () => requests.filter(r => r.path === 'git/blobs/' + gitBlob('')).length;
+  await data.copyText(); await data.copyText();
+  assert.equal(asked(), 1);
+  assert.equal(clip.at(-1), '');
   files[profile] = original; advanceHead();
   await data.reload();
 });
@@ -665,10 +665,10 @@ test('Changes shows what the work computer is known to hold against GitHub now, 
   data.setDetailTab('code'); await settle();
   await data.runAction(xaml, 'changes'); await settle();
   assert.equal(data.shownTab, 'changes'); assert.equal(data.changesMode, 'file');
-  // No evidence and nothing to guess: Code, with no note. A new file's
-  // pending box already says it is new; an assumed-synced file says nothing.
+  // No evidence and nothing to guess: Code. Changes says a new file has no
+  // earlier version, and says nothing of an assumed-synced one.
   data.select(ctl); await settle(); await settle();
-  assert.equal(data.baseline, null); assert.equal(data.shownTab, 'code'); assert.equal(data.baselineNote, '');
+  assert.equal(data.baseline, null); assert.equal(data.shownTab, 'code'); assert.match(data.baselineNote, /^This file is new to the work computer/);
   data.select(`${P}/app/Profile.ps1`); await settle(); await settle();
   assert.equal(data.baselineNote, '');
   assert.equal(requests.filter(r => r.method !== 'GET').length, writes, 'Changes writes nothing');
@@ -914,11 +914,11 @@ test('the PowerShell outpost view reads a Windows-1252 file as Windows-1252 and 
   files[ANSI] = Buffer.from([0x57, 0x69, 0x64, 0x74, 0x68, 0x29, 0xd7, 0x24, 0x28, 0x0d, 0x0a]);
   advanceHead(); await data.reload(); await settle();
   data.select(ANSI); await settle();
-  assert.equal(await data.fetchText(), 'Width)×$(\r\n');
+  await until(() => data.source === 'Width)×$(\r\n', 'the decoded text');
   assert.equal(data.textEncoding, 'windows-1252');
   assert.match(el.querySelector('[data-source]').textContent, /Windows-1252/);
   data.select(FORMS); await settle();
-  assert.equal(await data.fetchText(), files[FORMS]);
+  await until(() => data.source === files[FORMS], 'the UTF-8 file');
   assert.equal(data.textEncoding, '');
   delete files[ANSI]; advanceHead(); await data.reload(); await settle();
 });
@@ -1258,6 +1258,199 @@ test('Copy GitHub text leaves a byte-order mark off the clipboard, so a paste in
   } finally {
     files[PROFILE] = saved; advanceHead(); await data.reload();
   }
+});
+
+const refused = () => Object.assign(new Error('Server Error'), { status: 500 });
+const failing = path => p => { if (p === path) throw refused(); };
+const opened = async path => { data.select(path); await until(() => data.source, 'the file to open'); await settle(); };
+const inlineCard = () => Alpine.$data(el.querySelector('[data-source] [data-ps-file]'));
+
+test('a file saved with a byte order mark shows only the procedures that changed, and one recorded with the mark counts as adopted', async () => {
+  await useUnits();
+  const mp = `${P}/data/outpost.json`, ledger = `${P}/data/unit-observations.json`, saved = { manifest: files[mp], forms: files[FORMS] }, revision = 'b7'.repeat(20);
+  try {
+    const earlier = '\ufefffunction A { 1 }\nfunction B { 1 }\n';
+    snapshots.set(revision, { ...files, [FORMS]: earlier });
+    files[mp] = JSON.stringify({ ...JSON.parse(saved.manifest), unit_observations: ledger,
+      pending_adoption: [{ path: 'app/Modules/Forms/Forms.psm1', since: '2026-10-05', transfer: 'changed', limit: 'Not run' }] });
+    files[`${P}/data/observations.csv`] = 'date,path,kind,revision,blob_sha,local_sha256,match,method,note\n';
+    files[ledger] = '{"schema":1,"observations":[]}';
+    files[FORMS] = earlier.replace('B { 1 }', 'B { 2 }');
+    history = { path: FORMS, until: '2026-10-05T00:00:00Z', revision };
+    data.checks = []; advanceHead(); await data.reload(); await opened(FORMS);
+    await until(() => data.unitReview && data.adoption[FORMS], 'the unit review and the count');
+    assert.deepEqual([...data.visibleUnits.map(u => u.name)], ['B']);
+    assert.equal(data.adoption[FORMS].pending, 1, 'the list counts the same');
+    await data.takeCopy(data.target(), 'function A { 1 }\nfunction B { 2 }\n', 'clip', 'paste');
+    assert.equal(data.copyNote.title, 'This copy matches GitHub exactly.');
+    const hash = t => createHash('sha256').update(t).digest('hex'), Units = window.PowerShellUnits, K = window.PowerShellOutpost;
+    const review = await Units.compare('function A { 0 }\nfunction B { 2 }\n', 'function A { 1 }\nfunction B { 2 }\n');
+    const marked = [{ date: '2026-10-06T00:00:00Z', units: review.units.map(u => ({ name: u.name, kind: u.kind, after_sha256: hash('\ufeff' + u.after) })) }];
+    assert.equal((await K.adoption(review, marked)).adopted, 1);
+  } finally {
+    window.PowerShellUnits = null; history = null; delete files[ledger]; data.checks = [];
+    Object.assign(files, { [mp]: saved.manifest, [FORMS]: saved.forms }); advanceHead(); await data.reload();
+  }
+});
+
+test('a copy pasted while the earlier version is still being read stays the side compared from', async () => {
+  const mp = `${P}/data/outpost.json`, saved = { manifest: files[mp], profile: files[PROFILE] }, revision = 'c7'.repeat(20), gate = deferred();
+  try {
+    snapshots.set(revision, { ...files, [PROFILE]: 'profile before\n' });
+    const manifest = JSON.parse(saved.manifest);
+    manifest.pending_adoption = [{ path: 'app/Profile.ps1', transfer: 'changed', since: '2026-11-01', limit: 'Not run' }];
+    files[mp] = JSON.stringify(manifest); files[PROFILE] = 'profile after\n'; files[`${P}/data/observations.csv`] = 'date,path,kind,revision,blob_sha,local_sha256,match,method,note\n';
+    history = { path: PROFILE, until: '2026-11-01T00:00:00Z', revision };
+    data.select(''); advanceHead(); await data.reload();
+    const req = window.GH.prototype.req;
+    window.GH.prototype.req = async function (p, o) { if (p.includes('&path=')) await gate.promise; return req.call(this, p, o); };
+    data.select(PROFILE); await until(() => data.source, 'the file');
+    const pasted = data.takeCopy(data.target(), 'profile pasted\n', 'clip', 'paste');
+    data.checks = [{ id: 'x', path: PROFILE, checkedAt: new Date().toISOString(), content: 'profile pasted\n' }];
+    gate.resolve(); await pasted; await settle();
+    window.GH.prototype.req = req;
+    assert.equal(data.baseline.label, 'Pasted copy');
+    assert.equal(data.baselineBusy, false);
+  } finally {
+    history = null; data.checks = []; Object.assign(files, { [mp]: saved.manifest, [PROFILE]: saved.profile }); advanceHead(); await data.reload();
+  }
+});
+
+test('an action that fails says so where the reader is, and names its file', async () => {
+  await opened(FORMS);
+  const line = () => el.querySelector('[data-record-error]'), K = window.PowerShellOutpost, append = K.append;
+  // Mark adopted reads the file; when that fails there is no confirm to hold the reason.
+  files[FORMS] += '# unread\n'; readGate = failing(FORMS); advanceHead(); await data.reload();
+  await data.askInstalled(); await settle();
+  assert.equal(data.pending, null);
+  assert.match(readerSees(line()), /Server Error/);
+  await data.copyText();
+  assert.match(toasts.at(-1)[1], /^Forms\.psm1 was not copied: Server Error/);
+  assert.equal(data.err, '', 'and the line at the top is the load\'s alone');
+  readGate = null; files[FORMS] = files[FORMS].replace('# unread\n', ''); advanceHead(); await data.reload();
+  copies = false; await data.copyText(); copies = true;
+  assert.match(toasts.at(-1)[1], /^Copy failed/);
+  await data.copyText(); assert.match(toasts.at(-1)[1], /^GitHub text copied/);
+  // Two dropped files are refused in Changes, which opens on the message.
+  data.setDetailTab('outline'); await settle();
+  await data.compareDrop({ dataTransfer: { files: [{}, {}], getData: () => '' } }); await settle();
+  assert.equal(data.shownTab, 'changes');
+  assert.match(readerSees(el.querySelector('[data-compare-error]')), /Drop one copy/);
+  // A record that fails after the reader opened another file.
+  const gate = deferred(); K.append = () => gate.promise;
+  try {
+    await data.askInstalled(); const recording = data.confirmRecord();
+    await opened(PROFILE);
+    gate.reject(new Error('Conflict')); await recording; await settle();
+    assert.match(toasts.at(-1)[1], /^Forms\.psm1: Recording was not confirmed: Conflict/);
+    assert.equal(data.recordError, '', 'and nothing is said under the file now open');
+  } finally { K.append = append; }
+});
+
+test('a file opens on its own tab whichever pane the last one was left on', async () => {
+  await opened(FORMS); data.setDetailTab('outline'); await settle();
+  assert.equal(data.shownTab, 'outline');
+  await opened(PROFILE);
+  assert.equal(data.shownTab, data.ownTab);
+});
+
+test('Back during a reload is followed when the reload ends', async () => {
+  await opened(FORMS);
+  const at = item => '?item=' + encodeURIComponent(item);
+  window.history.replaceState(null, '', at(FORMS)); await data.reload();
+  const reload = data.reload();
+  window.history.pushState(null, '', at(PROFILE)); window.dispatchEvent(new window.PopStateEvent('popstate'));
+  await reload; await settle();
+  assert.equal(data.selected, PROFILE);
+  window.history.pushState(null, '', '?x=1');
+});
+
+test('the newest of two pastes is the one matched, and files that could not be read are counted and read again', async () => {
+  runLib(window, 'lib/kits/powershell-match.js');
+  files[FORMS] += '# match\n'; advanceHead(); await data.reload(); data.select(''); await settle();
+  try {
+    readGate = failing(FORMS);
+    const first = data.matchCopy('function Get-First { 1 }'), second = data.matchCopy('function Get-Second { 2 }');
+    await first; await second;
+    assert.equal(data.match.text, 'function Get-Second { 2 }');
+    assert.equal(data.match.unread, 1);
+    await until(() => /^1 file could not be read/.test(readerSees(el.querySelector('[data-match-unread]'))), 'the count of unread files');
+    readGate = null;
+    await data.matchCopy('function Get-Second { 2 }');
+    assert.equal(data.match.unread, 0, 'the short index was not kept');
+  } finally { readGate = null; data.match = null; window.PowerShellMatch = undefined; files[FORMS] = files[FORMS].replace('# match\n', ''); advanceHead(); await data.reload(); }
+});
+
+test('an edit the browser will not save stays with its file and the page says so', async () => {
+  const editors = fakeEditor(), W = window.PowerShellWorkspace, collection = window.persistence.collection, original = files[FORMS];
+  let finds = 0, full = false, unreadable = false;
+  window.persistence.collection = () => ({ ...collection(),
+    async find(match) { finds++; if (unreadable) throw new Error('storage is locked'); return collection().find(match); },
+    async put(record) { if (full) throw new Error('storage is full'); return collection().put(record); } });
+  try {
+    data.select(''); await settle(); await opened(FORMS); await until(() => inlineCard().ready, 'the editor');
+    const editor = editors.at(-1), type = t => editor.cfg.onChange(original + t);
+    inlineCard().setEditing(true);
+    finds = 0; for (let i = 0; i < 10; i++) type('# ' + i + '\n');
+    await until(() => inlineCard().saveState === 'Saved in this browser', 'the save');
+    assert.ok(finds <= 1, 'ten keys read the stored drafts ' + finds + ' times');
+    full = true; type('# kept\n');
+    await until(() => inlineCard().saveState === 'Save failed', 'the failed save');
+    assert.match(readerSees(el.querySelector('[data-unsaved]')), /could not save the draft of Forms\.psm1/);
+    assert.equal(inlineCard().canEdit, true, 'and the reader can go on');
+    await opened(PROFILE);
+    assert.equal(inlineCard().unsaved, ''); assert.equal(inlineCard().canEdit, true, 'the next file says nothing of it');
+    assert.match(readerSees(el.querySelector('[data-unsaved-drafts]')), /Forms\.psm1/, 'the page does');
+    await data.reload(); await opened(FORMS); await until(() => !inlineCard().loading, 'the file again');
+    assert.equal(inlineCard().text, original + '# kept\n');
+    full = false; inlineCard().setEditing(true); type('# saved\n');
+    await until(() => inlineCard().saveState === 'Saved in this browser', 'the next save'); await settle();
+    assert.equal(data.unsavedLine(), '');
+    // Drafts that cannot be read: the list stays, and nothing is typed over them.
+    unreadable = true; await data.loadDrafts(); await settle();
+    assert.equal(data.draftList.length, 1);
+    assert.match(readerSees(el.querySelector('[data-drafts-error]')), /could not be read.*storage is locked/);
+    assert.equal(inlineCard().canEdit, false);
+    unreadable = false; await opened(PROFILE); await until(() => inlineCard().canEdit, 'the next file to read them again');
+    assert.equal(data.draftsError, '');
+  } finally {
+    window.persistence.collection = collection; draftStore.clear(); await data.loadDrafts(); delete window.PowerShellEditor; data.select(''); await settle();
+  }
+});
+
+test('the file pane reads again after a failure, and makes one editor however quickly files are opened', async () => {
+  const editors = fakeEditor(), { create } = window.PowerShellEditor;
+  let gate = deferred(), asked = 0;
+  window.PowerShellEditor.create = async (...a) => { asked++; await gate.promise; return create(...a); };
+  try {
+    data.select(''); files[FORMS] += '# pane\n'; advanceHead(); await data.reload(); await settle();
+    readGate = failing(FORMS); data.select(FORMS);
+    await until(() => inlineCard().error, 'the failed read');
+    readGate = null; await data.reload(); await until(() => inlineCard().text === files[FORMS], 'the text after a reload');
+    assert.equal(inlineCard().error, '');
+    await opened(PROFILE); await opened(CTL);
+    gate.resolve(); await until(() => inlineCard().ready, 'the editor'); await settle();
+    assert.equal(editors.length, 1); assert.equal(editors[0].text, files[CTL]);
+    // An editor that does not load says so, and the next file tries again.
+    data.select(''); await settle(); gate = deferred(); asked = 0; data.select(FORMS); await until(() => asked, 'the editor to be asked for'); gate.reject(new Error('offline'));
+    await until(() => /editor did not load/.test(inlineCard().notice), 'the reason');
+    gate = deferred(); gate.resolve(); data.select(PROFILE); await until(() => inlineCard().ready, 'the editor on the next file');
+    // Theme keys: a XAML file whose Theme.xaml cannot be read says they were not checked.
+    const theme = `${P}/app/Forms/Theme.xaml`, xaml = `${P}/app/Forms/Bookmarks/Bookmarks.xaml`;
+    files[theme] = '<ResourceDictionary/>\n'; advanceHead(); await data.reload(); readGate = failing(theme);
+    data.select(xaml); await until(() => /theme keys were not checked/.test(inlineCard().notice), 'the theme line');
+    readGate = null; data.select(PROFILE); await settle(); data.select(xaml); await until(() => !inlineCard().loading, 'the file again'); await settle();
+    assert.equal(inlineCard().notice, '', 'and the next file reads the theme again');
+    delete files[theme];
+  } finally { readGate = null; delete window.PowerShellEditor; files[FORMS] = files[FORMS].replace('# pane\n', ''); advanceHead(); data.select(''); await data.reload(); }
+});
+
+test('a shut status menu draws nothing, a commit\'s files are not asked for fresh, and a date is the reader\'s day', async () => {
+  assert.equal(data.menuFor, ''); assert.equal(q('[data-status-menu] li').length, 0);
+  assert.deepEqual(requests.filter(r => r.cache === 'no-store' && /[0-9a-f]{40}/.test(r.path) && r.method === 'GET').map(r => r.path).filter(p => !/^git\/(commits|ref)/.test(p)), []);
+  const zone = process.env.TZ;
+  try { process.env.TZ = 'America/Los_Angeles'; assert.equal(data.when('2026-10-02T03:00:00Z'), '2026-10-01'); assert.equal(data.when('2026-10-02'), '2026-10-02'); }
+  finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });
 
 // The selected file's own tab rides the address as &itemtab=, beneath &item=.

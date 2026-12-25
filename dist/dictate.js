@@ -17541,7 +17541,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount,\n\
+    fmtBytes, fmtMs, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -29949,6 +29949,7 @@ if (boot) {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
       fileIndex: !!fileBox.value,\n\
+      fileIndexError: fileBox.error || '',\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\

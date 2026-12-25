@@ -174,6 +174,8 @@
   // Comma-separated parsing, shared. Loaded before the sessions cache, whose
   // title join reads the Dispatch export's CSV through it.
   await gh.load('kits/csv.js');
+  // A repository's .web-tools.json, read, cleaned and saved one way.
+  await gh.load('kits/repo-config.js');
   // Sessions-aggregate builders for the private cache (state/sessions.json).
   await gh.load('kits/closing-state.js');
   // The marks for the parts of a call (background, proposal, commentary,
@@ -2833,37 +2835,23 @@ function app(){ searchViewRedirect(); return {
     return new Set(list);
   },
   isRepoHidden(repo){ return this.estateHidden.includes(repo); },
-  // Flip one repo and write the registry back. The read is FRESH and its sha
-  // rides into a STRICT save, so a commit that landed after the read fails the
-  // save rather than being replaced by this edit of the older file. A read that
-  // fails for any reason but a 404 stops here: saving after it would replace
-  // the whole manifest with a stub holding only the hide list.
+  // Flip one repo and write the registry back (kits/repo-config.js).
   async toggleRepoHidden(repo){
     if (!this.hasToken() || !repo) return;
     this.closeRepoMenu();
     const hide = !this.isRepoHidden(repo);
     try {
       const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-      let cfg = {}, sha;
-      try {
-        const r = await reg.get('.web-tools.json', window.GH.FRESH);
-        sha = r.sha; cfg = JSON.parse(r.text);
-      } catch (e) {
-        if (e?.status !== 404) throw new Error('could not read .web-tools.json, so nothing was saved (' + (e?.message || e) + ')');
-      }
-      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg))
-        throw new Error('.web-tools.json is not a JSON object, so nothing was saved');
-      const list = (Array.isArray(cfg.hidden) ? cfg.hidden : []).filter(x => typeof x === 'string' && x !== repo);
-      if (hide) list.push(repo);
-      list.sort();
-      // An empty list is dropped rather than written as []: the field means
-      // "these are hidden", and a repo hiding nothing should read as a config
-      // that never mentioned hiding.
-      if (list.length) cfg.hidden = list; else delete cfg.hidden;
-      if (typeof reg.save !== 'function' && window.gh?.load) await window.gh.load('gh-store.js');
-      await reg.save('.web-tools.json', cfg,
-                     (hide ? 'Hide ' : 'Show ') + repo + ' on the estate via Web Tools',
-                     { sha, strict: true });
+      let list = [];
+      await window.RepoConfig.patch(reg, (cfg) => {
+        list = (Array.isArray(cfg.hidden) ? cfg.hidden : []).filter(x => typeof x === 'string' && x !== repo);
+        if (hide) list.push(repo);
+        list.sort();
+        // An empty list is dropped rather than written as []: the field means
+        // "these are hidden", and a repo hiding nothing should read as a config
+        // that never mentioned hiding.
+        if (list.length) cfg.hidden = list; else delete cfg.hidden;
+      }, (hide ? 'Hide ' : 'Show ') + repo + ' on the estate via Web Tools');
       this._hiddenOverride = list;
       this.estateHidden = [...list];
       await this.loadEstateSidebar();

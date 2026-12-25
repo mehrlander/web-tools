@@ -317,7 +317,7 @@ def consumers():
     copy is a second list to keep in step with the imports it describes.
 
     The third map is the pages that load a lib file by a relative <script src>
-    (pages/transform.html loads its workbench that way). ?use= is a loader
+    (pages/doc-growth.html loads its kit that way). ?use= is a loader
     convention, so it never reaches those; only a toss at the branch does."""
     out, tagged = {}, {}
     prebuilt = []

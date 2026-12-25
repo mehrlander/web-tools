@@ -643,10 +643,12 @@ test('a token change clears private collection state before the next account rea
   d.textPriorState = 'done';
   d.textPriorError = 'old error';
   const before = d._textPriorEpoch;
-  account.data.tokenInput = 'new-account';
+  // The shape GitHub gives a token: the account control turns away any other.
+  const typed = 'ghp_' + 'n'.repeat(36);
+  account.data.tokenInput = typed;
   await account.data.saveToken();
   await tick(1);
-  assert.equal(window.TOKEN, 'new-account', 'the app-wide credential follows the account control');
+  assert.equal(window.TOKEN, typed, 'the app-wide credential follows the account control');
   assert.deepEqual([memo, collection], [1, 1], 'neither GitHub\'s remembered answers nor the collection cross the boundary');
   assert.equal(reloads(), 1, 'saving an account reloads every private-data component at once');
   assert.equal(d.textPrior, null);

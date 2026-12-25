@@ -11,12 +11,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
 let factory = null;
 window.Alpine = { data: (name, f) => { if (name === 'compactions') factory = f; } };
 window.esc = (s) => String(s);
 runLib(window, 'lib/kits/linked-swiper.js');
+runLib(window, 'lib/kits/dated-store.js');
+runLib(window, 'lib/kits/session-usage.js');
+runLib(window, 'lib/kits/usage-chart.js');
+window.GH = {};
+// A client over a store that holds these files.
+const client = (files) => new (fakeGH({ files }).GH)({ repo: 'me/store', ref: 'main' });
 // The component keeps what it read at the top of its file, so each case loads it anew.
 test.beforeEach(() => {
   runLib(window, 'lib/alpineComponents/compactions.js');
@@ -72,19 +79,11 @@ test('a summary in another shape is drawn whole, and null sizes stay null', () =
 });
 
 test('the listing keeps .json files and names each by its file name without the extension', async () => {
-  const tree = {
-    'sessions/compactions': [{ type: 'dir', name: '2026', path: 'sessions/compactions/2026' }],
-    'sessions/compactions/2026': [{ type: 'dir', name: '11', path: 'sessions/compactions/2026/11' }],
-    'sessions/compactions/2026/11': [
-      { type: 'file', name: '2026-11-03-b2cdc8ac-20261105T032503Z.json', path: 'sessions/compactions/2026/11/2026-11-03-b2cdc8ac-20261105T032503Z.json', size: 900 },
-      { type: 'file', name: '2026-11-03-c0517ab1-20261103T133000Z.json', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T133000Z.json', size: 500 },
-      { type: 'file', name: '2026-11-03-c0517ab1-20261103T120000Z.md', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T120000Z.md', size: 5 },
-      { type: 'file', name: '2026-11-03-c0517ab1-20261103T120000Z.yaml', path: 'sessions/compactions/2026/11/2026-11-03-c0517ab1-20261103T120000Z.yaml', size: 5 },
-      { type: 'file', name: 'README.json', path: 'sessions/compactions/2026/11/README.json', size: 5 },
-    ],
-  };
   const c = factory(null);
-  c.gh = { ls: async (p) => tree[p] || [] };
+  const M = 'sessions/compactions/2026/11/';
+  c.gh = client({ [M + '2026-11-03-b2cdc8ac-20261105T032503Z.json']: 'x'.repeat(900), [M + '2026-11-03-c0517ab1-20261103T133000Z.json']: '{}',
+    [M + '2026-11-03-c0517ab1-20261103T120000Z.md']: '', [M + '2026-11-03-c0517ab1-20261103T120000Z.yaml']: '', [M + 'README.json']: '{}',
+    'sessions/compactions/README.json': '{}', 'sessions/usage/2026/11/2026-11-03-b2cdc8ac.json': '{}' });
   const rows = own(await c.list());
   assert.deepEqual(rows.map((r) => r.id), ['2026-11-03-b2cdc8ac-20261105T032503Z', '2026-11-03-c0517ab1-20261103T133000Z']);
   assert.equal(rows[0].path, 'sessions/compactions/2026/11/2026-11-03-b2cdc8ac-20261105T032503Z.json');
@@ -97,24 +96,18 @@ test("the Cost tab's compaction name is a listed id", async () => {
   runLib(U, 'lib/kits/session-usage.js');
   const name = U.SessionUsage.compactionName({ day: '2026-11-03', short: 'c0517ab1' }, '2026-11-03T13:30:00.000Z');
   const c = factory(null);
-  c.gh = { ls: async (p) => p === 'sessions/compactions' ? [{ type: 'dir', name: '2026', path: 'y' }]
-    : p === 'y' ? [{ type: 'dir', name: '11', path: 'm' }]
-    : [{ type: 'file', name: name + '.json', path: 'm/' + name + '.json', size: 1 }] };
+  c.gh = client({ ['sessions/compactions/2026/11/' + name + '.json']: '{}' });
   c.rows = await c.list();
   assert.ok(c.byId(name), name);
 });
 
-const TREE = {
-  'sessions/compactions': [{ type: 'dir', name: '2026', path: 'sessions/compactions/2026' }],
-  'sessions/compactions/2026': [{ type: 'dir', name: '11', path: 'sessions/compactions/2026/11' }],
-  'sessions/compactions/2026/11': ['2026-11-03-b2cdc8ac-20261105T032503Z', '2026-11-03-b2cdc8ac-20261107T130000Z',
-    '2026-11-03-b2cdc8ac-20261104T010000Z', '2026-11-06-c0517ab1-20261106T133000Z']
-    .map((n) => ({ type: 'file', name: n + '.json', path: 'sessions/compactions/2026/11/' + n + '.json', size: 1 })),
-};
+const TREE = Object.fromEntries(['2026-11-03-b2cdc8ac-20261105T032503Z', '2026-11-03-b2cdc8ac-20261107T130000Z',
+  '2026-11-03-b2cdc8ac-20261104T010000Z', '2026-11-06-c0517ab1-20261106T133000Z'].map((n) => ['sessions/compactions/2026/11/' + n + '.json', '{}']));
 const B = '2026-11-03-b2cdc8ac', C1 = '2026-11-06-c0517ab1';
-async function listed(get) {
+async function listed(get, files = TREE) {
   const c = factory(null);
-  c.gh = { ls: async (p) => TREE[p] || [], get };
+  c.gh = client(files);
+  if (get) c.gh.get = get;
   c.rows = await c.list();
   return c;
 }
@@ -204,14 +197,7 @@ test('a card is the chart\'s room and the summary, every section open under a he
 });
 
 test('the usage listing says which cards keep room for a chart, before any file is read', async () => {
-  const c = await listed(async () => { throw new Error('404'); });
-  const usage = {
-    'sessions/usage': [{ type: 'dir', name: '2026', path: 'sessions/usage/2026' }],
-    'sessions/usage/2026': [{ type: 'dir', name: '11', path: 'sessions/usage/2026/11' }],
-    'sessions/usage/2026/11': [{ type: 'file', name: B + '.json', path: 'sessions/usage/2026/11/' + B + '.json' }],
-  };
-  const ls = c.gh.ls;
-  c.gh.ls = async (p) => usage[p] || ls(p);
+  const c = await listed(null, { ...TREE, ['sessions/usage/2026/11/' + B + '.json']: '{}' });
   await c.listUsage();
   assert.equal(c.hasUsage(B), true);
   assert.equal(c.hasUsage(C1), false);
@@ -224,7 +210,7 @@ test('the usage listing says which cards keep room for a chart, before any file 
   assert.equal(room(B + '-20261107T130000Z').classList.contains('hidden'), false, 'a session with an extract keeps the chart\'s room');
   assert.match(room(B + '-20261104T010000Z').className, /min-h-\[82px\]/);
   assert.equal(room(C1 + '-20261106T133000Z').classList.contains('hidden'), true, 'a session without one keeps none');
-  c.gh.ls = async () => { throw new Error('offline'); };
+  c.gh.req = async () => { throw new Error('offline'); };
   await c.listUsage();
   assert.equal(c.hasUsage(C1), undefined, 'a failed listing leaves it unknown');
 });
@@ -279,4 +265,22 @@ test('a section heading counts the top-level items of its list, and a prose sect
 test("a section head behind Markdown's heading marks is a section", () => {
   const d = window.Compactions.parseDoc({ text: 'Summary:\n## 1. Primary Request and Intent\nDo it.\n## 2. Key Technical Concepts\n- one' });
   assert.deepEqual(own(d.sections.map((s) => [s.n, s.text])), [[1, 'Do it.'], [2, '- one']]);
+});
+
+test('a summary or a chart that could not be read is asked for again when its card is opened again', async () => {
+  const noted = [], path = 'sessions/compactions/2026/11/' + B + '-20261107T130000Z.json', usage = 'sessions/usage/2026/11/' + B + '.json';
+  window.__note = (e, about) => noted.push(about.why);
+  const files = { ...TREE, [path]: 502, [usage]: 502 }, c = await listed(null, files);
+  const id = B + '-20261107T130000Z', el = window.document.createElement('div');
+  window.document.body.append(el);
+  c.sel = id;
+  c.fill(id, el, false);
+  await until(() => /GitHub Error 502/.test(el.textContent), 'the failure');
+  await until(() => noted.length === 2, 'both notes');
+  files[path] = FILE; delete files[usage];
+  c.fill(id, el, false); c.read(id);
+  assert.match(el.textContent, /502/, 'a redraw asks nothing');
+  el.querySelector('button').click();
+  await until(() => /point 1/.test(el.textContent), 'the summary');
+  assert.equal(await until(() => window.Compactions.USAGE.has(B) && window.Compactions.USAGE.get(B) === null), true, 'and a session with no extract draws no chart');
 });

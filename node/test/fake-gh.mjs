@@ -150,8 +150,13 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
           if ((!repo || repo === r.repo) && entry(p, files[key]).sha === r.path.slice(10)) return file({ ...r, ref }, p, key);
         }
       }
-      if (r.method === 'GET' && r.path.startsWith('git/trees/') && r.query.recursive)
-        return { truncated: false, tree: Object.entries(tree({ ...r, ref: r.path.slice(10) })).map(([p, k]) => ({ ...entry(p, files[k]), type: 'blob', mode: '100644' })) };
+      if (r.method === 'GET' && r.path.startsWith('git/trees/') && r.query.recursive) {
+        // `main:docs` is the folder docs at main, its paths written from there.
+        const [ref, dir] = r.path.slice(10).split(/:(.*)/), under = dir ? dir + '/' : '';
+        const rows = Object.entries(tree({ ...r, ref })).filter(([p]) => p.startsWith(under));
+        if (dir && !rows.length) return refuse(404);
+        return { truncated: false, tree: rows.map(([p, k]) => ({ ...entry(p, files[k]), path: p.slice(under.length), type: 'blob', mode: '100644' })) };
+      }
     }
     unanswered.push(`${r.method} ${r.full}`);
     return refuse(404, `the fake GitHub has no answer for ${r.method} ${r.full}`);
