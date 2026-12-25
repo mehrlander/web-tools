@@ -25,6 +25,8 @@
 // row, a PR is left out, a document lists, the walkthrough or diff marks are
 // wrong, the page scrolls
 // sideways, or the tap reloads, closes the panel or does not go back.
+//
+// test:browser: app/index.html --width 390 --height 844 --touch
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';

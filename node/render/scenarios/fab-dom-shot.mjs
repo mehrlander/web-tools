@@ -5,6 +5,8 @@
 //   node node/render/screenshot.mjs pages/demos/sheet-modal-demo.html \
 //     --script node/render/scenarios/fab-dom-shot.mjs \
 //     --out node/.preview/fab-dom-shot-controls.png
+//
+// test:browser: pages/demos/sheet-modal-demo.html
 
 import path from 'node:path';
 

@@ -11,6 +11,8 @@
 //
 // peek.html is the point: it has no health readout and no reporting of its own.
 // If the fab files from here, it files from anywhere.
+//
+// test:browser: pages/peek.html --width 430 --touch
 
 export default async function (page) {
   await page.waitForSelector('[aria-label="Web-tools panel"]', { timeout: 20000 });
