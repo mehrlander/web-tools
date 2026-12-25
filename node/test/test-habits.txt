@@ -658,9 +658,7 @@ program-view.test.mjs
 progress-digest.test.mjs
   temp 3
 prompt-link.test.mjs
-  load 1
 proposition-caption.test.mjs
-  load 1, repo 1, temp 1
 propositions.test.mjs
   github 1, load 2, python 3, repo 1, source 1, temp 3
 public-browse.test.mjs
@@ -672,55 +670,47 @@ quick-find.test.mjs
 range-notes-kit.test.mjs
   load 1
 reach-figures.test.mjs
-  load 1
 read-aloud-deck.test.mjs
-  load 1, source 1, wait 2
+  wait 1
 read-aloud.test.mjs
   load 1
 reading-column.test.mjs
-  temp 1
 recent-renders.test.mjs
-  alpine 1, github 1, load 5, style 2, wait 9
+  style 2, wait 8
 reception-link.test.mjs
   temp 1
 record-deck.test.mjs
-  load 1, style 3, wait 2
+  style 3
 ref-picker.test.mjs
-  alpine 1, github 1, wait 2
+  github 1
 ref-switch.test.mjs
   alpine 1, github 2, wait 1
 refs-select.test.mjs
-  lift 1, load 3, source 4
+  load 3
 render-chromium.test.mjs
   temp 1
 reply-check.test.mjs
   repo 2, temp 1
 repo-activity-cache.test.mjs
-  load 2
 repo-address-python.test.mjs
-  load 1
 repo-address.test.mjs
-  load 2, source 5
 repo-checks.test.mjs
-  load 1
 repo-config-cache.test.mjs
-  load 1
 repo-mark.test.mjs
   github 1, load 2, source 1
 repo-sessions-cache.test.mjs
-  github 1, load 3
+  github 1
 report-layout.test.mjs
-  load 1
 review-page.test.mjs
-  alpine 1, github 1, load 1, wait 8
+  wait 4
 route-audit.test.mjs
   temp 1
 route-join.test.mjs
-  github 1, wait 1
+  wait 1
 routes-manifest.test.mjs
   source 4
 row-menu.test.mjs
-  style 6, wait 1
+  style 6
 run-methods.test.mjs
   load 1
 scanner-changed.test.mjs
@@ -826,7 +816,6 @@ shell-satellites.test.mjs
 shortcut-evidence.test.mjs
   load 1
 shorter-payload.test.mjs
-  load 1, source 5
 shot-store.test.mjs
   load 1, source 2
 showing-pick.test.mjs
@@ -834,29 +823,25 @@ showing-pick.test.mjs
 sibling-checkout.test.mjs
   repo 2, temp 1
 skill-lab-exemplars.test.mjs
-  load 2, source 19, style 6
+  load 1, source 15, style 6
 skill-output-cli.test.mjs
   repo 2, source 4, temp 1
 source-bundles.test.mjs
   repo 1, temp 1
 source-peek.test.mjs
-  load 1
 stage-courier.test.mjs
   github 1, wait 1
 stage.test.mjs
   github 8, layout 1, load 1, temp 2, wait 15
 standing-compact-window.test.mjs
-  temp 1
 standing-context.test.mjs
-  python 1, temp 1
+  temp 1
 standing-pass.test.mjs
-  python 3, repo 2, temp 2
 standing-sessions-hook.test.mjs
-  python 1, temp 2
+  temp 2
 standoff-kit.test.mjs
-  load 1, temp 2
+  temp 2
 standoff-map.test.mjs
-  load 1
 stat-cards.test.mjs
   temp 1
 state-feeds.test.mjs
@@ -876,9 +861,7 @@ state-view-progress.test.mjs
 state-workday.test.mjs
   github 1, source 3
 stranded-titles.test.mjs
-  temp 4
 stranded-triage.test.mjs
-  temp 2
 subject-channel.test.mjs
   load 1
 surface.test.mjs
@@ -912,7 +895,6 @@ tabular-explorer.test.mjs
 temp-folder.test.mjs
   temp 2
 tend-branches.test.mjs
-  repo 2, temp 1
 tending-lifecycle.test.mjs
   repo 2, temp 1, wait 1
 tending-view.test.mjs
