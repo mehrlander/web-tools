@@ -115,7 +115,9 @@ test('the app waits for nothing between its bundle and the last kit it loads', (
   assert.ok(from > 0 && paths.length > 40, paths.length + ' loads');
   assert.equal(paths[0], 'kits/search-groups.js', 'which app() reads the address by');
   const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  // own way: which files the built bundle carries
   assert.deepEqual(paths.filter(f => !app.includes('  "lib/' + f + '": ')), [], 'each is in the bundle, so none goes to the network');
+  // own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines
   for (const n of body.slice(from)) if (n.type !== 'ExpressionStatement') assert.doesNotMatch(src.slice(n.start, n.end), /\bawait\b/);
 });
 
