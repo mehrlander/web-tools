@@ -9,11 +9,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, tick, until, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { mountMap } from './map-fixture.mjs';
 
 // The address as the shell leaves it: a Context section is ?view=context.
-const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=comments&about=fab' });
+const { window } = makeWindow({ url: 'https://localhost/app/?view=context&tab=comments' });
 const { document } = window;
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
@@ -100,8 +100,7 @@ test('Context picks its usage up when a token lands after it opened', async () =
   assert.ok(!asked.some(a => a.path === 'state/sessions.json'), 'no token, no private read');
   token = true; window.TOKEN = 'ghp_test';
   m.app._authState = 'auth';
-  await tick(6);
-  assert.ok(m.data.docReads, 'the sessions cache is read');
+  await until(() => m.data.docReads, 'the sessions cache');
   assert.equal(m.data.docReadsSessions, 42);
   m.close(); token = false;
 });
@@ -112,13 +111,15 @@ test('a tab whose file fails to load says so, and tries again on Retry and on a 
   const loads = [], src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map-peeves.js'), 'utf8');
   window.gh = { load: async (p, o) => { if (!/map-peeves/.test(p)) return; loads.push(o); if (loads.length < 3) throw new Error('offline'); new window.Function(src)(); } };
   m.app.mapTab = 'peeves';
-  await tick(4);
+  await until(() => m.data.partBroken, 'the failure');
   assert.match(m.data.partWait, /^This tab could not be loaded: offline/);
-  m.el.querySelector('[data-map-part-wait] button').click(); await tick(4);
+  m.el.querySelector('[data-map-part-wait] button').click();
+  await until(() => loads.length > 1 && m.data.partBroken, 'the second failure');
   assert.equal(loads.length, 2, 'Retry asks again');
   assert.match(m.data.partWait, /offline/);
   m.app.mapTab = 'aims'; await tick(2);
-  m.app.mapTab = 'peeves'; await tick(4);
+  m.app.mapTab = 'peeves';
+  await until(() => m.part('peeves'), 'the tab');
   assert.equal(loads.length, 3);
   assert.ok(loads.every(o => o?.retry), 'each ask is a new try, since the loader answers from its own record of the last one');
   assert.equal(m.data.partWait, '');
@@ -208,8 +209,8 @@ test('Scheduled fills when a token lands after it opened', async () => {
   assert.match(m.part('harness').schedErr, /only a token reads/);
   asked.length = 0;
   token = true; window.TOKEN = 'ghp_test'; m.app._authState = 'auth';
-  await tick(6);
-  assert.ok(asked.some(a => /scheduled/.test(a.path)), 'the registry is asked for');
+  await until(() => asked.some(a => /scheduled/.test(a.path)), 'the registry to be asked for');
+  await until(() => !m.part('harness').schedLoading, 'its answer');
   assert.doesNotMatch(m.part('harness').schedErr, /only a token reads/);
   m.close(); [window.TOKEN, token] = held;
 });

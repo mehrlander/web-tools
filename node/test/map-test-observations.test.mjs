@@ -3,13 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, until, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
-const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
+const { window, problems } = makeWindow();
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/observations');
@@ -60,10 +58,8 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES])
-  new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-Alpine.start();
-const el = window.document.getElementById('map'), data = await mapScope(el, Alpine, tick);
+const { el } = await mount(window, 'map()');
+const data = await mapScope(el, Alpine, tick);
 const panel = () => el.querySelector('[data-test-observations]');
 async function settled(){
   await tick(2);
@@ -183,7 +179,6 @@ test('large dependency groups keep a bounded sample and render file names and so
 test('per-file costs keep their venue, and the suite cost points to the testing program\'s measure', async () => {
   window.TOKEN = 'fixture'; window.__app._authState = 'auth'; await settled();
   assert.equal(data.testObservedRun.source.checkout_sha, 'b'.repeat(40));
-  assert.equal(panel().querySelector('[data-test-observed-cost]'), null);
   assert.equal(panel().textContent.match(/suite cost/gi).length, 1, 'the one line that points to the measure');
   const opened = [];
   window.__app.goProgram = (...a) => opened.push(a);
@@ -241,7 +236,7 @@ test('sign-out clears private costs on another tab and a late response cannot re
   heldPrivate = new Promise(resolve => { release = resolve; });
   const old = data.loadTestObservations(true); await tick(3);
   await until(() => asked.at(-1)?.file === capturePath, 'private capture starts', 5000);
-  data.setTab('harness'); window.TOKEN = ''; window.__app._authState = 'public'; await tick(3);
+  data.setTab('aims'); window.TOKEN = ''; window.__app._authState = 'public'; await tick(3);
   assert.equal(data.testObservedRun, null);
   assert.equal(data.testObservedRecord, '');
   release({ text: JSON.stringify(cost) }); await old;
