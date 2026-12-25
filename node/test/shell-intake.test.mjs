@@ -526,18 +526,18 @@ test('plain text naming an app address is text, not a link', async () => {
 
 function withClipboard(result, { view = 'map' } = {}) {
   const { shell, toasts, win } = makeShell({ browserStore: { repo: '' }, win: { addEventListener: () => {} } });
-  const focused = [];
+  const focused = [], takes = [];
   win.io = { pasteItems: async () => {
     if (result instanceof Error) throw result;
     return result.length ? [{ kind: 'text', type: 'text/plain', text: 'ordinary text' }] : [];
   } };
   win.StageIntake = {
-    takeFlavors: async () => ({ added: result, offers: [] }),
+    takeFlavors: async (flavors) => { takes.push(flavors); return { added: result, offers: [] }; },
     focus: (it) => focused.push(it),
   };
   shell.view = view;
   shell.syncUrl = () => {};
-  return { shell, toasts, focused };
+  return { shell, toasts, focused, takes };
 }
 
 test('an empty clipboard is reported as information, not as an error', async () => {
@@ -629,10 +629,11 @@ test('a paste that lands routes to the Stage and opens the one item', async () =
 });
 
 test('a second tap while the first is still reading is dropped', async () => {
-  const { shell } = withClipboard([{ name: 'one.csv' }]);
+  const { shell, takes } = withClipboard([{ name: 'one.csv' }]);
   const a = shell.pasteAnywhere();
   const b = shell.pasteAnywhere();
   await Promise.all([a, b]);
+  assert.equal(takes.length, 1);
   assert.equal(shell.view, 'stage');
 });
 
@@ -674,15 +675,12 @@ test('pasteAnywhere survives as the fab handle, since it is what the scan looks 
   assert.equal(shell.view, 'stage', 'one implementation, and the fab is one of its triggers');
 });
 
-test('the long press is still the only chrome route: no second button in the markup', () => {
-  // The header carried one for a day and it came out (2026-08-19), leaving the
-  // menu row as the phone's only intake. Asserted because the failure mode is
-  // silent in both directions: a re-added button nobody decided on, or the
-  // handle the fab reaches for quietly renamed.
-  assert.equal(/<button @click="pasteAnywhere\(\)"/.test(page), false,
-    'a paste button in the chrome is a decision, not something to drift back in');
-  assert.match(page, /async pasteAnywhere\(\)/,
-    'and the call the fab scans for must still be here');
+test('no control in the page calls pasteAnywhere, which the FAB finds by name', () => {
+  // The header carried a button for a day and it came out (2026-08-19).
+  const doc = new jsdomPkg.JSDOM(page).window.document;
+  const all = (root) => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.localName === 'template' ? all(el.content) : [])]);
+  const calls = all(doc).filter(el => [...el.attributes].some(a => /pasteAnywhere/.test(a.value)));
+  assert.deepEqual(calls.map(el => el.outerHTML), [], 'a paste button in the page is a decision, not something to drift back in');
 });
 
 // ---- the parked paste arriving ----

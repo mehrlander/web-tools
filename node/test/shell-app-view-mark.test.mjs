@@ -18,7 +18,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, repoRoot, tick } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 import { makeShell, page, BASE_ICON, BASE_TOUCH_ICON, BASE_MOBILE_TITLE } from './shell.mjs';
 
 const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
@@ -136,11 +137,7 @@ test('a cold address link takes the page\'s title over the filename it invented'
 });
 
 test('an address with no declared label says so, and the five-key form says which', () => {
-  const { shell, win } = makeShell();
-  // The real grammar, not a stand-in: `labelFrom` hangs off the branch
-  // RepoAddress.parse picks, so a stub deciding that would be deciding the
-  // thing under test.
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+  const { shell } = makeShell();
   shell.appViews = [];
   const bare = shell.appViewFromUrl({ app: 'me/home:projects/x/app.html' });
   const five = shell.appViewFromUrl({ appRepo: 'me/home', appPath: 'a.html', appLabel: 'News' });
@@ -177,29 +174,38 @@ test('a canvas that fails leaves the tab alone rather than drawing a broken mark
     'the stable Web Tools tile survives when the app icon cannot be rasterized');
 });
 
-test('the listener is wired at init, not per frame load', () => {
-  // Source-level: init() runs against a browser this harness does not build.
-  // The claim is WHERE it is wired. Hanging it off the app-view iframe would
-  // register one listener per load and leak them for the page's lifetime.
-  assert.match(page, /window\.addEventListener\('toss-subject-mark', \(\) => this\.onSubjectMark\(\)\);/,
-    'one window-level listener, registered before any app view can load');
-  assert.ok(!/@load="adoptAppIcon/.test(page),
-    'nothing hangs off the frame; the announcement comes to us');
+test('the listener is wired at init, once, and not per frame load', async () => {
+  const { shell, win, listeners, fire } = makeShell();
+  shell.$watch = shell.ensureBrowser = shell.syncDeckFrame = shell.loadNew = shell.loadWaitingCount = shell.loadEstateSidebar = () => {};
+  globalThis.requestAnimationFrame = () => {};
+  win.GH = class {};
+  let heard = 0;
+  shell.onSubjectMark = () => { heard++; };
+  await shell.init();
+  fire('window', 'toss-subject-mark');
+  assert.equal(heard, 1);
+  shell.goAppView({ key: 'me/home:app.html', label: 'Budget DRS' });
+  assert.equal(listeners.window['toss-subject-mark'].length, 1, 'opening an app view adds no second listener');
 });
 
-test('toss-render hands the icon up undimmed, and clears the mark with the subject', () => {
-  assert.match(toss, /announceMark\(\{ icon: src \}\);\r?\n\s+const icon = await isCanonicalSubject/,
-    'the announcement is taken BEFORE the dimming, which is the whole point of it');
-  assert.match(toss, /w\.dispatchEvent\(new w\.CustomEvent\('toss-subject-mark'\)\)/,
-    'announced with the TARGET window\'s constructor, the way subject-channel does it');
-  // The title is announced on its own, ahead of the icon: gating the cheap
-  // fact on the expensive one would leave the tab unnamed for the fetch.
-  assert.match(toss, /if \(t && t !== seenTitle\) \{ seenTitle = t; announceMark\(\{ title: t \}\); \}/,
-    'the subject\'s <title> rides the same channel, separately');
-  assert.match(toss, /Object\.assign\((?:\r?\n)?\s*\{ icon: null, title: '' \}, w\.__tossSubjectMark, patch\)/,
-    'merged per host, so a title announced on load survives the icon landing later');
-  const setSubject = toss.match(/function setSubject\(s\) \{[\s\S]*?\n  \}/);
-  assert.ok(setSubject, 'setSubject was not found');
-  assert.match(setSubject[0], /clearMark\(\);/,
-    'the host\'s mark resets with ours, or it names the previous subject');
+test('toss-render hands the icon up undimmed, and clears the mark with the subject', async () => {
+  const host = makeWindow().window, heard = [];
+  host.addEventListener('toss-subject-mark', () => heard.push(host.__tossSubjectMark && { ...host.__tossSubjectMark }));
+  const { window: page } = makeWindow({ html: `<!doctype html><title>Budget lens</title><link rel="icon" href="${SVG}">` });
+  const frame = Object.assign(new page.EventTarget(), { contentDocument: page.document });
+  const own = [], waiting = [];
+  const setSubject = new Function('window', 'frame', 'setFavicon', 'dimIcon', 'iconDataUri', 'isCanonicalSubject', 'MutationObserver', 'CustomEvent', 'baseIcon', 'ICON_WATCH_MS',
+    'let cancelIconWatch = null;' + lift(toss, 'markHosts', 'announceMark', 'clearMark', 'adoptSubjectIcon', 'setSubject') + 'return setSubject;')(
+    { parent: host, dispatchEvent() {} }, frame, (icon) => own.push(icon), async (src) => 'dimmed ' + src,
+    () => new Promise((r) => waiting.push(r)), async () => false, page.MutationObserver, host.CustomEvent, 'base', 0);
+  setSubject({ repo: 'me/home', path: 'app.html' });
+  frame.dispatchEvent(new page.Event('load'));
+  assert.deepEqual(heard, [null, { icon: null, title: 'Budget lens' }], 'the title goes up before the icon is resolved');
+  waiting[0](SVG);
+  await tick();
+  assert.deepEqual(heard.at(-1), { icon: SVG, title: 'Budget lens' }, 'the icon goes up as the page drew it, and the title stays');
+  assert.deepEqual(own, ['base', 'dimmed ' + SVG], 'this tab takes the dimmed one');
+  setSubject(null);
+  assert.equal(host.__tossSubjectMark, null, 'the mark goes with its subject');
+  assert.equal(heard.at(-1), null, 'and the host is told');
 });

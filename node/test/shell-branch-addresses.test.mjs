@@ -16,23 +16,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { makeShell } from './shell.mjs';
+import { makeWindow, mount, startAlpine } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell, page } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
 const BRANCH = 'claude/some-branch';
 
-const withRepoAddress = (win = {}) => {
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-  return win;
-};
-
 test('?app=owner/repo@branch:path opens the page at the branch and lists it beside the declared one', async () => {
   const { shell } = makeShell({
     search: '?app=' + encodeURIComponent('me/home@' + BRANCH + ':pages/news.html'),
-    browserStore: { repo: '' }, win: withRepoAddress(),
+    browserStore: { repo: '' },
   });
   // main's manifest promotes the same page; the address names another ref.
   const declared = { repo: 'me/home', ref: '', path: 'pages/news.html', label: 'News',
@@ -55,13 +49,23 @@ test('?app=owner/repo@branch:path opens the page at the branch and lists it besi
     'an entry naming no ref says nothing about one');
 });
 
-test('the sidebar entry shows the ref an app view names', () => {
-  const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  const at = page.indexOf('x-for="v in sidebarAppViews"');
-  assert.ok(at > 0, 'the sidebar app-view list was not found');
-  const entry = page.slice(at, page.indexOf('</template>', at));
-  assert.match(entry, /:data-title-tip="appViewTitle\(v\)"/);
-  assert.match(entry, /x-show="v\.ref"[^>]*x-text="'@' \+ v\.ref"/);
+test('the sidebar entry shows the ref an app view names', async () => {
+  const { window } = makeWindow();
+  await startAlpine(window);
+  const { shell } = makeShell();
+  const view = { repo: 'me/home', path: 'pages/news.html', label: 'News', icon: 'ph-newspaper' };
+  shell.appViews = [{ ...view, ref: '', key: 'main' }];
+  shell.appView = { ...view, ref: BRANCH, key: 'branch' };
+  shell.init = () => {};
+  window.__shell = shell;
+  const list = [...new window.DOMParser().parseFromString(page, 'text/html').querySelectorAll('template')]
+    .find((t) => t.getAttribute('x-for')?.endsWith('in sidebarAppViews'));
+  const { el, done } = await mount(window, `<div x-data="window.__shell">${list.outerHTML}</div>`);
+  const rows = [...el.querySelectorAll('button')].map((b) => ({ tip: b.dataset.titleTip,
+    text: [...b.querySelectorAll('span')].filter((x) => x.style.display !== 'none').map((x) => x.textContent).join(' ') }));
+  done();
+  assert.deepEqual(rows.map((r) => r.text), ['News @' + BRANCH, 'News']);
+  assert.match(rows[0].tip, new RegExp('rendered at ' + BRANCH + '$'));
 });
 
 // A stand-in for the headless repo component (lib/alpineComponents/repo.js),
@@ -128,41 +132,21 @@ test('a repo row names no branch: it keeps the browsed ref, and opens any other 
   assert.deepEqual(calls, [['me/ledger', undefined]], 'another repo opens with no ref named');
 });
 
-// A GH stub for the crawl: the registry's config cache, per-repo manifests at
-// a ref, the account enumeration, and the registry save. Every construction
-// and every save is recorded.
-function fakeGH({ cache, manifests = {}, account = [] }, log) {
-  return class FakeGH {
-    constructor(opts) { this.opts = opts; log.push(opts); }
-    async save(p) { log.push({ save: p, repo: this.opts.repo }); }
-    async get(p) {
-      if (this.opts.repo === REGISTRY && p === 'state/configs.json')
-        return { text: JSON.stringify(cache) };
-      if (p === '.web-tools.json') {
-        const m = manifests[this.opts.repo + '@' + this.opts.ref];
-        if (m) return { text: JSON.stringify(m) };
-      }
-      const e = new Error('GitHub Error 404'); e.status = 404; throw e;
-    }
-    async repos() { return account.map(n => ({ full_name: n, private: true })); }
-  };
-}
-
 test('the config crawl reads every repo at main while the reader browses a branch, and commits', async () => {
-  const log = [];
   const { shell, win } = makeShell({
     browserStore: { repo: 'me/home', ref: BRANCH, defaultRef: 'main' },
   });
-  win.TOKEN = 'tok';
-  win.GH = fakeGH({
-    cache: { repos: {} },
-    account: ['me/home', 'me/ledger'],
-    manifests: {
-      'me/home@main': { estate: true },
-      'me/ledger@main': { estate: true },
-      ['me/home@' + BRANCH]: { estate: true, projects: ['projects/x'] },
+  const manifest = { estate: true };
+  const gh = fakeGH({
+    files: {
+      [REGISTRY + ':state/configs.json']: { repos: {} },
+      'me/home@main:.web-tools.json': manifest, 'me/ledger@main:.web-tools.json': manifest,
+      ['me/home@' + BRANCH + ':.web-tools.json']: { ...manifest, projects: ['projects/x'] },
     },
-  }, log);
+    answers: { '/user/repos': ['me/home', 'me/ledger'].map((full_name) => ({ full_name, private: true })) },
+  });
+  win.TOKEN = 'tok';
+  win.GH = gh.GH;
   const built = [];
   win.RepoConfigCache = {
     CACHE_PATH: 'state/configs.json',
@@ -172,12 +156,10 @@ test('the config crawl reads every repo at main while the reader browses a branc
     changedRepos: () => ['me/home'],
   };
   await shell.refreshConfigCache(true);
-  assert.equal(built.length, 1, 'the crawl ran');
-  const perRepoReads = log.filter(o => o.repo && o.repo !== REGISTRY && o.ref !== undefined);
-  assert.ok(perRepoReads.length >= 2, 'the crawl read the account repos');
-  for (const o of perRepoReads)
-    assert.equal(o.ref, 'main', 'crawl inputs never read the browsed branch');
-  assert.ok(log.some(o => o.save === 'state/configs.json' && o.repo === REGISTRY),
+  const at = (config) => ({ config, configName: '.web-tools.json' });
+  assert.deepEqual(built, [{ 'me/home': at(manifest), 'me/ledger': at(manifest) }], 'both manifests are main\'s');
+  assert.deepEqual([...new Set(gh.requests.map((r) => r.ref || 'main'))], ['main'], 'nothing is read from the browsed branch');
+  assert.deepEqual(gh.writes.map((w) => [w.repo, w.path]), [[REGISTRY, 'state/configs.json']],
     'the rebuilt cache commits to the registry');
 });
 

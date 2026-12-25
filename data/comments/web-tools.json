@@ -157825,29 +157825,7 @@
 
 ["comment","What the boot crawl does: the manifests are fixed and committed elsewhere.",[],[]],
 
-["comment",[
-"Source-level, because the chain runs inside init() against a browser this",
-"harness does not build. The claim is the ORDER (rebuild, then re-read) and",
-"the condition (only on a commit), which is what the save path has always",
-"done and the boot path did not.",
-"The chain moved from init() into the auth watcher on 2026-09-02 (one boot",
-"path instead of two); it now starts from the sidebar promise the watcher",
-"picked, so that is the anchor."
-],[],[]],
-
-["comment",[
-"As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic",
-"pane can name the calls it makes; the crawl inside is unchanged.",
-"Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's",
-"follow-up): a background tab runs the crawl when it is first shown."
-],[],[]],
-
-["comment",[
-"The boot chain is only as true as this return value. Every exit says",
-"something: a skip and an error must not read as a commit.",
-"refreshConfigCache is the single-flight wrapper since 2026-09-02 and",
-"_crawlConfigs the body; the early exits sit in both, the commit in the body."
-],[],[]]
+["comment","The shell's own init(), with the parts of the page this harness lacks left out.",[],[]]
 ]],
 ["node/test/shell-app-view-mark.test.mjs",[
 ["header",[
@@ -157892,26 +157870,9 @@
 
 ["comment","And it goes when the view does, rather than captioning the next screen.",[],[]],
 
-["comment",[
-"The real grammar, not a stand-in: `labelFrom` hangs off the branch",
-"RepoAddress.parse picks, so a stub deciding that would be deciding the",
-"thing under test."
-],[],[]],
-
 ["comment","The reader switched while the canvas was decoding.",[],[]],
 
-["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]],
-
-["comment",[
-"Source-level: init() runs against a browser this harness does not build.",
-"The claim is WHERE it is wired. Hanging it off the app-view iframe would",
-"register one listener per load and leak them for the page's lifetime."
-],[],[]],
-
-["comment",[
-"The title is announced on its own, ahead of the icon: gating the cheap",
-"fact on the expensive one would leave the tab unnamed for the fetch."
-],[],[]]
+["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]]
 ]],
 ["node/test/shell-branch-addresses.test.mjs",[
 ["header",[
@@ -157941,12 +157902,6 @@
 ],[],[]],
 
 ["comment","The cache says what main declares, which is what the estate rows read.",[],[]],
-
-["comment",[
-"A GH stub for the crawl: the registry's config cache, per-repo manifests at",
-"a ref, the account enumeration, and the registry save. Every construction",
-"and every save is recorded."
-],[],[]],
 
 ["comment",[
 "The crawl commits on the changed LIST rather than the boolean, so the run",
@@ -158052,6 +158007,10 @@
 
 ["comment","Not a restore: nothing moves.",[],[]],
 
+["comment","The page's header, sidebar, main and the two frames, without what they hold.",[],[]],
+
+["comment","x-show hides in a frame",[],[]],
+
 ["comment",[
 "Question 3: a slug takes a ref the way an address does, and a pinned",
 "address of a slugged page is written back in the slug form."
@@ -158100,10 +158059,8 @@
 ],[],[]],
 
 ["comment",[
-"Serves the two reads the hide path makes (the config cache, and the",
-"registry's own manifest) and records every save.",
-"`fail.read` makes the manifest read throw; `fail.text` serves that text in",
-"place of the manifest."
+"The hide path reads two files, the config cache and the registry's own",
+"manifest, and saves the second."
 ],[],[]],
 
 ["comment","The cache still says nothing is hidden: the crawl has not run.",[],[]],
@@ -158277,12 +158234,7 @@
 "built into the fab, and a contributed copy would show twice."
 ],[],[]],
 
-["comment",[
-"The header carried one for a day and it came out (2026-08-19), leaving the",
-"menu row as the phone's only intake. Asserted because the failure mode is",
-"silent in both directions: a re-added button nobody decided on, or the",
-"handle the fab reaches for quietly renamed."
-],[],[]],
+["comment","The header carried a button for a day and it came out (2026-08-19).",[],[]],
 
 ["comment","---- the parked paste arriving ----",[],[]],
 
@@ -158325,17 +158277,8 @@
 ]],
 ["node/test/shell-leave.test.mjs",[
 ["header",[
-"The app shell's way out of a frame, and the sidebar mark that no longer",
-"opens a menu. Both were held by the visit log's wiring test until the visit",
-"log (kits/visit-log.js) retired on 2026-12-15 with the fab's Visited floor",
-"page; these two checks are about the shell, so they stay."
-],[],[]],
-
-["comment",[
-"The app's mark led the trail and opened a menu (Dashboard, Home on main,",
-"Visited) until 2026-12-12. The mark is now the app switcher, which sits",
-"before the trail in the sidebar's top bar at every width; Home on main",
-"is the fab floor header's house button, and the Visited list is retired."
+"The app shell's way out of a frame, and the mark that leads its sidebar and",
+"its header: the app switcher."
 ],[],[]],
 
 ["comment","At the app level the trail names the app and goes to the dashboard.",[],[]],
