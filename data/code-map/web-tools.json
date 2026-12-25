@@ -429,7 +429,7 @@
    "family": "pages:loader",
    "lines": 120,
    "bytes": 4900,
-   "tests": 3,
+   "tests": 2,
    "boot": "loader"
   },
   {
@@ -1410,7 +1410,7 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 280,
+   "lines": 250,
    "bytes": 18000,
    "tests": 4,
    "bundle": {
@@ -1482,7 +1482,7 @@
    "family": "alpineComponents/idea-board",
    "lines": 520,
    "bytes": 34000,
-   "tests": 1,
+   "tests": 0,
    "bundle": {
     "app": {
      "raw": 28000,
@@ -2815,9 +2815,6 @@
      "gz": 4300
     }
    },
-   "emits": [
-    "web-tools:open-session"
-   ],
    "hears": [
     "notes:changed"
    ]
@@ -2909,17 +2906,17 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 3000,
-   "bytes": 210000,
+   "lines": 3400,
+   "bytes": 250000,
    "tests": 13,
    "bundle": {
     "app": {
-     "raw": 170000,
-     "gz": 41000
+     "raw": 190000,
+     "gz": 46000
     },
     "lib": {
-     "raw": 170000,
-     "gz": 41000
+     "raw": 190000,
+     "gz": 46000
     }
    },
    "reads": [
@@ -2960,16 +2957,16 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2000,
+   "lines": 2300,
    "bytes": 160000,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 120000,
+     "raw": 130000,
      "gz": 29000
     },
     "lib": {
-     "raw": 120000,
+     "raw": 130000,
      "gz": 29000
     }
    },
@@ -2978,6 +2975,9 @@
    ],
    "emits": [
     "web-tools:open-session"
+   ],
+   "hears": [
+    "notes:changed"
    ]
   },
   {
@@ -3088,17 +3088,17 @@
    "path": "lib/gh-store.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 200,
-   "bytes": 12000,
+   "lines": 160,
+   "bytes": 9100,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 5700,
-     "gz": 1800
+     "raw": 3900,
+     "gz": 1300
     },
     "lib": {
-     "raw": 5700,
-     "gz": 1800
+     "raw": 3900,
+     "gz": 1300
     }
    }
   },
@@ -3233,7 +3233,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 100,
    "bytes": 6000,
-   "tests": 5,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 3700,
@@ -3342,17 +3342,17 @@
    "path": "lib/kits/call-answer.js",
    "layer": "kit",
    "family": "kits/call-*",
-   "lines": 470,
-   "bytes": 30000,
-   "tests": 16,
+   "lines": 270,
+   "bytes": 16000,
+   "tests": 11,
    "bundle": {
     "app": {
-     "raw": 19000,
-     "gz": 6200
+     "raw": 9100,
+     "gz": 3100
     },
     "lib": {
-     "raw": 19000,
-     "gz": 6200
+     "raw": 9100,
+     "gz": 3100
     }
    }
   },
@@ -3362,7 +3362,7 @@
    "family": "kits/call-*",
    "lines": 39,
    "bytes": 2600,
-   "tests": 4,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 1800,
@@ -4667,7 +4667,7 @@
    "family": "shared:both",
    "lines": 460,
    "bytes": 26000,
-   "tests": 62,
+   "tests": 52,
    "bundle": {
     "app": {
      "raw": 19000,
@@ -4796,7 +4796,7 @@
    "family": "shared:both",
    "lines": 280,
    "bytes": 16000,
-   "tests": 21,
+   "tests": 18,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -5406,7 +5406,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 260,
-   "bytes": 13000,
+   "bytes": 14000,
    "tests": 32,
    "bundle": {
     "app": {
@@ -6731,7 +6731,7 @@
    "family": "shared:both",
    "lines": 480,
    "bytes": 29000,
-   "tests": 34,
+   "tests": 22,
    "bundle": {
     "app": {
      "raw": 18000,
@@ -11771,12 +11771,12 @@
   },
   {
    "from": "lib/alpineComponents/docs-held.js",
-   "to": "lib/kits/assistant-mark.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/docs-held.js",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/kits/assistant-mark.js",
    "kind": "loads"
   },
   {
@@ -12376,6 +12376,11 @@
   },
   {
    "from": "lib/alpineComponents/held-doc.js",
+   "to": "lib/alpineComponents/user-call-form.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/kits/call-answer.js",
    "kind": "loads"
   },
@@ -12441,7 +12446,7 @@
   },
   {
    "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -12452,11 +12457,6 @@
   {
    "from": "lib/alpineComponents/idea-board.js",
    "to": "lib/kits/dictate.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/guide-render.js",
    "kind": "loads"
   },
   {
@@ -12476,7 +12476,7 @@
   },
   {
    "from": "lib/alpineComponents/idea-board.js",
-   "to": "lib/kits/user-calls.js",
+   "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
   {
@@ -13141,7 +13141,7 @@
   },
   {
    "from": "lib/alpineComponents/matter-brief.js",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -13646,6 +13646,11 @@
   },
   {
    "from": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/gh-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/kits/branch-brief.js",
    "kind": "loads"
   },
@@ -13662,6 +13667,11 @@
   {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/kits/call-marks.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/kits/chat-render.js",
    "kind": "loads"
   },
   {
@@ -13687,6 +13697,11 @@
   {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/kits/last-write.js",
    "kind": "loads"
   },
   {
@@ -13722,6 +13737,11 @@
   {
    "from": "lib/alpineComponents/user-call-form.js",
    "to": "lib/kits/term-marks.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/user-call-form.js",
+   "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
   {
@@ -13881,17 +13901,22 @@
   },
   {
    "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/alpineComponents/held-doc.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
    "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/waiting.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
+   "to": "lib/alpineComponents/user-call-form.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/waiting.js",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/gh-store.js",
    "kind": "loads"
   },
   {
@@ -13926,6 +13951,11 @@
   },
   {
    "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/md-diff.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/notes.js",
    "kind": "loads"
   },
@@ -13937,6 +13967,11 @@
   {
    "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/title-tip.js",
    "kind": "loads"
   },
   {
@@ -14075,11 +14110,6 @@
    "kind": "loads"
   },
   {
-   "from": "lib/gh-store.js",
-   "to": "lib/kits/last-write.js",
-   "kind": "loads"
-  },
-  {
    "from": "lib/kits/annotate.js",
    "to": "lib/gh-store.js",
    "kind": "loads"
@@ -14181,7 +14211,7 @@
   },
   {
    "from": "lib/kits/call-answer.js",
-   "to": "lib/gh-store.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -14501,6 +14531,11 @@
   },
   {
    "from": "lib/kits/held-edits.js",
+   "to": "lib/alpineComponents/user-call-form.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/held-edits.js",
    "to": "lib/kits/call-answer.js",
    "kind": "loads"
   },
@@ -14766,11 +14801,6 @@
   },
   {
    "from": "lib/kits/new-material.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/kits/notes.js",
    "to": "lib/gh-store.js",
    "kind": "loads"
   },
@@ -15436,7 +15466,7 @@
   },
   {
    "from": "pages/image-board.html",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -15491,7 +15521,7 @@
   },
   {
    "from": "pages/inspection.html",
-   "to": "lib/kits/call-answer.js",
+   "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
   },
   {
@@ -17820,16 +17850,6 @@
    "from": "lib/alpineComponents/state-view.js",
    "to": "lib/alpineComponents/fab.js",
    "event": "web-tools:hard-refresh"
-  },
-  {
-   "from": "lib/alpineComponents/tending.js",
-   "to": "app/index.html",
-   "event": "web-tools:open-session"
-  },
-  {
-   "from": "lib/alpineComponents/tending.js",
-   "to": "lib/alpineComponents/estate.js",
-   "event": "web-tools:open-session"
   },
   {
    "from": "lib/alpineComponents/token-usage.js",
