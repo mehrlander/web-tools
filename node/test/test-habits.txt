@@ -258,7 +258,7 @@ fab-clock-idle.test.mjs
 fab-components.test.mjs
   github 1, wait 2
 fab-finds-page.test.mjs
-  alpine 1, wait 15
+  wait 1
 fab-floor-body.test.mjs
   wait 5
 fab-floor-branches.test.mjs
@@ -266,9 +266,9 @@ fab-floor-branches.test.mjs
 fab-floor-dock.test.mjs
   style 1, wait 9
 fab-floor-lists.test.mjs
-  alpine 1, layout 2, style 1, wait 14
+  layout 2, style 1, wait 13
 fab-guide.test.mjs
-  alpine 2, github 6, wait 7
+  github 6, wait 3
 fab-inline-surface.test.mjs
   alpine 1, style 1
 fab-kits.test.mjs
@@ -289,19 +289,19 @@ fab-page-pill.test.mjs
 fab-pages-review.test.mjs
   github 1, load 3, wait 3
 fab-prompts-page.test.mjs
-  alpine 1, wait 12
+  wait 1
 fab-questions-page.test.mjs
-  alpine 1, style 1, wait 11
+  style 1, wait 1
 fab-radial.test.mjs
   alpine 1, style 5, wait 1
 fab-search-page.test.mjs
-  alpine 1, github 3, wait 2
+  github 3, wait 1
 fab-select.test.mjs
   alpine 2, github 1, layout 1, style 1, wait 7
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
-  alpine 2, github 3, wait 1
+  alpine 1, github 3
 fab-subject-actions.test.mjs
   alpine 3, wait 1
 fab-text.test.mjs
@@ -334,11 +334,11 @@ findings-sync.test.mjs
 finds.test.mjs
   repo 2, temp 1
 floor-matter-address.test.mjs
-  alpine 1, github 2, load 1, wait 5
+  github 2, load 1
 floor-new-destinations.test.mjs
   github 1, load 4, style 2, wait 3
 floor-parts.test.mjs
-  alpine 1, github 4, wait 15
+  wait 3
 floor-session.test.mjs
   load 1, wait 2
 generated-merge.test.mjs
