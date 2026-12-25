@@ -71,6 +71,8 @@ test('changes() keeps one row per pull request with its pages as items, a page o
       targets: [{ kind: 'page', id: 'page:pages/b.html', repo: 'mehrlander/web-tools', path: 'pages/b.html', label: 'Index' },
                 { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
     { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
+    // Read twice, once before its last change: the later reading is the row.
+    { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-01T10:00:00Z', targets: [], walk: '' },
   ];
   const out = R.changes(open, { merged });
   const { rows } = out;

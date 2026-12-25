@@ -17,7 +17,6 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { parseCsv, writeCsv } from '../build/registries-load.mjs';
 
 const DRIVER = path.join(repoRoot, 'node/derived-csv-merge.mjs');
 const HEAD = 'path,subject,status,reach,words,maintenance,formerly';
@@ -175,6 +174,8 @@ test('every attributed path is a registry the driver can actually resolve', () =
   for (const p of attrs) {
     assert.ok(reg[p], `${p} carries the attribute but is not in docs/registries.csv`);
     assert.ok(reg[p].trim(), `${p} is a registry with no declared key, so the driver would refuse it`);
+    const now = readFileSync(path.join(repoRoot, p), 'utf8'), r = merge(now, now, now, p);
+    assert.equal(r.code, 0, r.err);
   }
 });
 
@@ -182,11 +183,9 @@ test('the driver writes each attributed file exactly as its deriver does', () =>
   // The driver rewrites the whole file when it resolves one, so its writer has
   // to agree with the generators' byte for byte. If it did not, every resolved
   // merge would land a whole-file reformat in the diff and then fight the next
-  // restamp. Both sides already use writeCsv from registries-load, and this is
-  // what holds them there.
+  // restamp. Three equal sides resolve to the file as it stood.
   for (const f of attributed()) {
     const orig = readFileSync(path.join(repoRoot, f), 'utf8');
-    const cols = orig.split(/\r?\n/)[0].split(',').map(c => c.replace(/^"|"$/g, ''));
-    assert.equal(writeCsv(parseCsv(orig), cols), orig, `${f} would be reformatted by a resolved merge`);
+    assert.equal(merge(orig, orig, orig, f).out, orig, `${f} would be reformatted by a resolved merge`);
   }
 });

@@ -348,8 +348,9 @@ test('the manual events are still separate, since they mean something else', () 
   // feeds should re-read. Folding the arrival kicks into it would put a full
   // estate reload behind every visit to this view.
   const { view, send } = stateListener();
-  ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'].forEach((ev, i) => assert.equal(send(ev), i + 1, ev));
-  view.destroy();
+  const heard = ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'].map((ev) => send(ev));
+  view.destroy();   // before any check, since a view left up holds the process open
+  assert.deepEqual(heard, [1, 2, 3]);
   assert.equal(send('configs-refreshed'), 3);
 });
 

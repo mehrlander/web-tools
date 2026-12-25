@@ -71,6 +71,9 @@ test('the format offers a stage kind, and the legend can name it', () => {
   demo.legend(mount, ['stage']);
   assert.equal(mount.textContent, demo.PROOF_META.stage.label);
   assert.ok(mount.querySelector('i').classList.contains(demo.PROOF_META.stage.icon));
+  mount.replaceChildren();
+  demo.legend(mount);
+  assert.ok(mount.textContent.includes(demo.PROOF_META.stage.label), 'a legend given no kinds names them all');
 });
 
 test('a stage snippet is handed an element to draw into', async () => {
@@ -130,7 +133,7 @@ test('what a snippet logs while it runs reaches its own box either way', async (
 test('a thrown snippet reports the error rather than failing silently', async () => {
   const { runBtn, log } = render({ kind: 'parent', code: `throw new Error('bang');` });
   runBtn.click();
-  await until(() => log().includes('bang'), 'the error');
+  await until(() => log().includes('✗bang'), 'the error, marked as one');
 });
 
 // Rule 3, as a layout rather than a cap. Held here because the alternative is

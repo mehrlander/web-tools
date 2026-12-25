@@ -25,7 +25,7 @@ test('mark marks each entity once, longest term first, draws nothing, and leaves
   const marks = [...el.querySelectorAll('[data-entity]')].map((n) => [n.dataset.entity, n.textContent]);
   assert.deepEqual(marks, [['follow-up', 'topic follow-up'], ['topic', 'topic'], ['key', 'the key']]);
   assert.equal(el.querySelector('[data-glue] [data-entity]'), null, 'a connective is not marked');
-  assert.equal(el.querySelector('[data-entity][class]'), null, 'a mark draws nothing: no underline, no question-mark cursor');
+  assert.equal(el.querySelector('[data-entity]:is([class], [style])'), null, 'a mark draws nothing: no underline, no question-mark cursor');
   assert.equal(el.querySelector('[data-field="size"]').textContent, 'How big is a topic?', 'the words read the same');
 });
 

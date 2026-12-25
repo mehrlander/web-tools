@@ -176,7 +176,8 @@ class StaticModel:
     def encode(self, texts, **k):
         return np.array([[t.split().count(w) for w in ("red", "blue", "green")] for t in texts])
 `);
-    put('a.md', 'red red red blue blue blue blue\n\ngreen\n');
+    const a = 'red red red blue blue blue blue 🌿\n\ngreen\n';
+    put('a.md', a);
     put('b.md', 'blue\n\ngreen green green\n');
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
     execFileSync('git', ['init', '-q', root], { env });
@@ -188,5 +189,6 @@ class StaticModel:
     assert.deepEqual(got.map(r => [r.source, r.line, r.target, r.target_line, r.cosine]), [
       ['a.md', '1', 'b.md', '1', '0.800'], ['a.md', '3', 'b.md', '3', '1.000'],
       ['b.md', '1', 'a.md', '1', '0.800'], ['b.md', '3', 'a.md', '3', '1.000']]);
+    assert.equal(a.slice(got[1].start, got[1].end), 'green', 'offsets count as a JavaScript string does');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

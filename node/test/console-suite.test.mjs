@@ -86,6 +86,7 @@ test('q: results dedupe in document order; visible=false passes everything in js
   const tds = w.q('tbody tr >> td');                        // 2 tds per row, shared parents walked once
   assert.equal(tds.length, 6);
   assert.equal(w.q('td >> up=table').length, 1, 'one table, met six times');
+  assert.equal(w.q('table, tbody >> td').length, 6, 'a cell inside both scopes counts once');
   assert.deepEqual([...w.q('td, th >> up=thead, tr')].length, 4);
   assert.deepEqual(texts(w.q('td >> visible=false')).length, 6);
   assert.equal(w.q('td >> visible').length, 0);             // layout is inert under jsdom

@@ -110,6 +110,8 @@ test('every program names itself, an icon and a folder whose README.md is its ch
 test('every watched path exists, and no file is listed by two programs', (t) => {
   // An entry ending in / covers everything under it, so two entries collide
   // when one equals the other or sits inside it, in the same repository.
+  assert.equal(JSON.stringify(RepoAddress.watches({ governs: ['docs/a.md', 'o/x:b.md'] }, 'o/r')),
+    '[{"repo":"o/r","path":"docs/a.md"},{"repo":"o/x","path":"b.md"}]', 'the paths are read under either name');
   const gaps = [], seen = [], skipped = new Set();
   const inside = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b));
   for (const { repo, root, e } of declared(t)) {

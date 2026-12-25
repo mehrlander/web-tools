@@ -124,6 +124,7 @@ test('svg renders distinct marks with appropriate stroke colors', () => {
   const codexSvg = assistantMark.svg('codex');
   assert.match(codexSvg, /stroke:#10a37f/);
   assert.ok(codexSvg.includes(assistantMark.PATH.codex));
+  assert.match(codexSvg, /stroke-width="1\.55"/, 'six loops at the others\' weight fill in');
   assert.ok(!assistantMark.PATH.codex.includes('A8,8'), 'codex is no longer a plain circle');
   const codexLoops = assistantMark.PATH.codex.split('M').filter(Boolean);
   assert.equal(codexLoops.length, 6, 'codex has 6 interlocked loops');

@@ -355,13 +355,15 @@ test('a live line is read at draw time, not at registration', () => {
 
 test('the trace keeps order, deltas and a bounded tail', () => {
   const w = boot({ search: '?probe=on' });
+  const now = performance.now;
   w.Probe.log('one', 'a');
-  w.Probe.log('two', 'b');
+  performance.now = () => now.call(performance) + 2000;
+  try { w.Probe.log('two', 'b'); } finally { performance.now = now; }
   const t = w.Probe.trace();
   assert.equal(t.at(-2).tag, 'one');
   assert.equal(t.at(-1).tag, 'two');
   assert.ok(t.at(-1).t >= t.at(-2).t, 'stamps must not go backwards');
-  assert.ok(t.at(-1).d >= 0, 'each entry carries its delta from the one before');
+  assert.ok(t.at(-1).d >= 2, 'each entry carries its delta from the one before');
   w.Probe.unhost();
   for (let i = 0; i < 500; i++) w.Probe.log('fill', i);
   assert.ok(w.Probe.trace().length <= 400, 'the retained trace is bounded');
