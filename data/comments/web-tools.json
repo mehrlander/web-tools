@@ -186927,11 +186927,12 @@
 ]],
 ["python/mcp-link-safe.py",[
 ["header",[
-"Report markdown links the GitHub MCP write path would defang.",
+"Report markdown links that a write from a Claude cloud session would defang.",
 "",
-"Writing markdown through the GitHub MCP (a PR body, an issue comment) wraps a",
-"long URL in backticks, so the link is stored as literal text and renders dead on",
-"GitHub and in every downstream reader. The trigger is length and only length:",
+"A PR body or an issue comment written from a cloud session, with `gh api` as",
+"well as through a GitHub connector, has its long URLs wrapped in backticks, so",
+"the link is stored as literal text and renders dead on GitHub and in every",
+"downstream reader. The trigger is length and only length:",
 "a URL of 150 characters or more is wrapped, 149 or fewer survives. The label",
 "does not count.",
 "",
