@@ -356,7 +356,7 @@
     // Again once the document is in, since swapping src or srcdoc lands focus
     // back on the top document. Twice rather than once because the element is
     // focusable before its content arrives and the two moments are different.
-    frame.addEventListener('load', focusFrame, { once: true });
+    frame.addEventListener('load', refocusFrame, { once: true });
   }
 
   // ── THE FRAME IS THE CONTENT, so give it the keyboard ─────────────────────
@@ -383,6 +383,28 @@
     const a = document.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || a.isContentEditable)) return;
     try { frame.focus(); } catch (e) {}
+    clickedIn = false;
+  }
+
+  // At load the frame is still the active element, but its new document has not
+  // got the keyboard, and focus() on the active element does not hand it over:
+  // a payload page (#gz=) heard no key until a click. Blurred first, it does.
+  //
+  // Only from the frame itself or from nowhere, since anything else is where
+  // the reader has gone since the reveal. And not where the frame has the
+  // keyboard already, which would take the caret out of a field in it: a page
+  // that can be read says so, and for a sealed one this window losing its focus
+  // after the reveal is the reader's click into the frame.
+  let clickedIn = false;
+  window.addEventListener('blur', () => { clickedIn = document.activeElement === frame; });
+  window.addEventListener('focus', () => { clickedIn = false; });
+  function refocusFrame() {
+    const a = document.activeElement;
+    if (a && a !== frame && a !== document.body) return;
+    if (clickedIn && document.hasFocus()) return;
+    try { if (frame.contentDocument?.hasFocus()) return; } catch (e) {}
+    if (a === frame) frame.blur();
+    focusFrame();
   }
 
   // ── Forced frame width: seeing a page at a shape the device is not ────────
@@ -2160,10 +2182,10 @@ document.addEventListener('click',function(e){
   if (framed) document.querySelector('body > [x-data^="fab"]')?.remove();
   if (!window.__tossTopMode) try {
     await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
-    if (!framed) {
-      await gh.load('alpineComponents/fab.js');
-      await gh.load('alpine-bundle.js');
-    }
+    if (!framed) await gh.load('alpineComponents/fab.js');
+    // Tossed by another renderer (__fabHosted), this one still needs Alpine:
+    // that renderer's drawer reads the tossRender actions through it.
+    if (!framed || window.__fabHosted) await gh.load('alpine-bundle.js');
   } catch (e) {
     console.warn('FAB toolbox failed to load; rendering still works.', e);
   }
