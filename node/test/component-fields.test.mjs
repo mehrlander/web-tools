@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const DIR = 'lib/alpineComponents';
 // How many fields a file may still write undeclared. A count only goes down.
