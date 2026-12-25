@@ -31165,7 +31165,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"flex flex-col gap-4 min-w-0\">\n\
               <div class=\"flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 min-w-0\" role=\"radiogroup\" aria-label=\"Floor tab\" data-part=\"filters\" data-at=\"anatomy-tabs\">\n\
                 <button type=\"button\" role=\"radio\" :aria-checked=\"String(!pick)\" @click=\"choose('')\" data-anatomy-tab=\"\"\n\
-                        class=\"${chip}\" :class=\"!pick ? '${chipOn}' : '${chipOff}'\"><i class=\"ph ph-table text-base\"></i>All tabs</button>\n\
+                        class=\"${chip}\" :class=\"!pick ? '${chipOn}' : '${chipOff}'\"><i class=\"ph ph-table text-base\"></i>All floor tabs</button>\n\
                 <template x-for=\"t in tabs\" :key=\"t.tab\">\n\
                   <button type=\"button\" role=\"radio\" :aria-checked=\"String(pick === t.tab)\" @click=\"choose(t.tab)\" :data-anatomy-tab=\"t.tab\"\n\
                           class=\"${chip}\" :class=\"pick === t.tab ? '${chipOn}' : '${chipOff}'\">\n\
@@ -42260,13 +42260,14 @@ else document.addEventListener('alpine:init', registerMapAims);\n\
 function registerMapAttributes() {\n\
   Alpine.data('mapAttributes', function () {\n\
     const {\n\
-      useRef, tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff,\n\
+      useRef, tally, selRef, PROPS_VOCAB, mapStickGroup, mapToolbar, repoStrip, mapChip, mapChipOn, mapChipOff, openDetail, closeDetail,\n\
     } = window.MapUi;\n\
 \n\
  \n\
     const attrCache = new Map();\n\
 \n\
     return {\n\
+      openDetail, closeDetail,\n\
       init() { this.partOpened('attributes', this); },\n\
 \n\
       tabReads() { return Promise.all([this.loadAttributes(), this.loadWorkDeclarations()]); },\n\
@@ -42305,8 +42306,8 @@ function registerMapAttributes() {\n\
             <p x-show=\"attrData && !attrData.at.length\" class=\"text-base text-base-content/50 py-4\">No .gitattributes in this repository.</p>\n\
 \n\
 \n\
-            <div class=\"grid gap-x-8 items-start\" :class=\"attrPick && '@4xl:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]'\">\n\
-            <div data-pattern=\"list\" data-part=\"list\" class=\"min-w-0\" :class=\"attrPick && '@max-4xl:hidden'\">\n\
+            <div class=\"grid gap-x-8 items-start @4xl:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]\">\n\
+            <div data-pattern=\"list\" data-part=\"list\" class=\"min-w-0\" :class=\"attrOpen && '@max-4xl:hidden'\">\n\
             <template x-for=\"b in attrBlocks\" :key=\"b.name\">\n\
               <div class=\"mb-8 min-w-0\" :data-at=\"'attr-' + b.name\">\n\
                 <h3 class=\"flex items-baseline gap-2 font-semibold pb-1 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
@@ -42318,13 +42319,13 @@ function registerMapAttributes() {\n\
                      class=\"ml-auto inline-flex items-center gap-1 text-sm font-normal text-base-content/60 hover:text-primary cursor-pointer\"><i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i>Defined in docs/vocabularies.csv</a></h3>\n\
                 <template x-for=\"v in b.values\" :key=\"v.key\">\n\
                   <div class=\"border-b border-base-200 min-w-0\" :data-at=\"'attr-' + v.key\">\n\
-                    <button type=\"button\" @click=\"attrOpen = attrOpen === v.key ? '' : v.key; attrWith = ''; attrLimit = 200\" :aria-pressed=\"String(attrOpen === v.key)\" data-part=\"item\"\n\
-                            class=\"grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-0.5 px-2 py-2.5 text-left cursor-pointer hover:bg-base-200/40\" :class=\"[attrOpen === v.key && 'bg-primary/10', !attrPick && '@3xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]']\">\n\
+                    <button type=\"button\" @click=\"attrOpen = v.key; attrWith = ''; attrLimit = 200; openDetail($el)\" :aria-pressed=\"String(attrPick?.key === v.key)\" data-part=\"item\"\n\
+                            class=\"grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-0.5 px-2 py-2.5 text-left cursor-pointer hover:bg-base-200/40\" :class=\"attrPick?.key === v.key && '@4xl:bg-primary/10'\">\n\
                       <span class=\"flex flex-col min-w-0\">\n\
                         <span class=\"font-medium\" x-text=\"v.label\"></span>\n\
                         <span x-show=\"v.spelled !== v.label\" class=\"font-mono text-sm text-base-content/50 break-all\" x-text=\"v.spelled\"></span></span>\n\
-                      <span class=\"font-mono tabular-nums\" :class=\"[v.files.length === attrShown ? 'text-base-content/40' : 'text-base-content', !attrPick && '@3xl:order-last']\" x-text=\"v.files.length === attrShown ? 'every file' : v.files.length.toLocaleString()\"></span>\n\
-                      <span class=\"col-span-2\" :class=\"[v.missing ? 'text-warning' : 'text-base-content/75', !attrPick && '@3xl:col-span-1']\" x-text=\"v.missing ? 'No definition in docs/vocabularies.csv' : attrBrief(v.definition)\"></span>\n\
+                      <span class=\"font-mono tabular-nums\" :class=\"v.files.length === attrShown ? 'text-base-content/40' : 'text-base-content'\" x-text=\"v.files.length === attrShown ? 'every file' : v.files.length.toLocaleString()\"></span>\n\
+                      <span class=\"col-span-2\" :class=\"v.missing ? 'text-warning' : 'text-base-content/75'\" x-text=\"v.missing ? 'No definition in docs/vocabularies.csv' : attrBrief(v.definition)\"></span>\n\
                     </button>\n\
                     <a x-show=\"b.builtIn && v.definition\" x-blob=\"peek('${PROPS_VOCAB}')\" class=\"mb-2 ml-2 inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary cursor-pointer\"><i class=\"ph ph-arrow-square-out\" aria-hidden=\"true\"></i>Value defined in docs/vocabularies.csv</a>\n\
                   </div>\n\
@@ -42333,17 +42334,16 @@ function registerMapAttributes() {\n\
             </template>\n\
             </div>\n\
             <template x-if=\"attrPick\">\n\
-              <div class=\"min-w-0 @4xl:sticky @4xl:top-2 @4xl:max-h-[calc(100dvh-12rem)] @4xl:overflow-y-auto\" data-part=\"detail\" data-at=\"attr-detail\">\n\
+              <div class=\"min-w-0 @4xl:sticky @4xl:top-2 @4xl:max-h-[calc(100dvh-12rem)] @4xl:overflow-y-auto\" :class=\"!attrOpen && '@max-4xl:hidden'\" data-part=\"detail\" data-at=\"attr-detail\">\n\
                 <div class=\"flex items-center gap-2 pb-2 border-b border-base-300 min-w-0\">\n\
-                  <button type=\"button\" class=\"btn btn-ghost btn-sm @4xl:hidden\" @click=\"attrOpen = ''\"><i class=\"ph ph-arrow-left text-base\" aria-hidden=\"true\"></i>Back</button>\n\
+                  <button type=\"button\" class=\"btn btn-ghost btn-sm @4xl:hidden\" @click=\"attrOpen = ''; closeDetail($el)\"><i class=\"ph ph-arrow-left text-base\" aria-hidden=\"true\"></i>Back</button>\n\
                   <span class=\"text-lg font-semibold min-w-0 truncate\" x-text=\"attrPick.label\"></span>\n\
                   <span class=\"ml-auto shrink-0 tabular-nums text-sm text-base-content/60\" x-text=\"attrPick.count.toLocaleString() + (attrPick.count === 1 ? ' file' : ' files')\"></span>\n\
-                  <button type=\"button\" class=\"btn btn-ghost btn-sm btn-square @max-4xl:hidden hover:text-primary\" aria-label=\"Close\" data-title-tip=\"Close\" @click=\"attrOpen = ''\"><i class=\"ph ph-x text-base\" aria-hidden=\"true\"></i></button>\n\
                 </div>\n\
                 <p x-show=\"attrBrief(attrPick.definition) !== attrPick.definition\" class=\"py-2 text-base-content/75\" x-text=\"attrPick.definition\"></p>\n\
 \n\
 \n\
-                <div x-show=\"attrPick.shared.length\" class=\"flex flex-wrap items-center gap-1.5 py-2\" data-at=\"attr-shared\">\n\
+                <div x-show=\"attrPick.shared.length\" class=\"flex items-center gap-1.5 py-2 overflow-x-auto whitespace-nowrap\" data-at=\"attr-shared\">\n\
                   <template x-for=\"o in attrPick.shared\" :key=\"o.k\">\n\
                     <button type=\"button\" class=\"${mapChip} cursor-pointer\" :aria-pressed=\"String(attrWith === o.k)\" @click=\"attrWith = attrWith === o.k ? '' : o.k\" :class=\"attrWith === o.k ? '${mapChipOn}' : '${mapChipOff}'\">\n\
                       <span class=\"font-mono\" x-text=\"o.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"o.n.toLocaleString()\"></span></button>\n\
@@ -42473,9 +42473,13 @@ function registerMapAttributes() {\n\
  \n\
       attrBrief(d){ const i = String(d || '').indexOf(': '); return i > 0 ? d.slice(0, i) + '.' : d; },\n\
 \n\
+ \n\
+\n\
 \n\
       get attrPick(){\n\
-        const blocks = this.attrOpen ? this.attrBlocks : [], v = blocks.flatMap(b => b.values).find(x => x.key === this.attrOpen);\n\
+        const blocks = this.attrBlocks;\n\
+        const v = blocks.flatMap(b => b.values).find(x => x.key === this.attrOpen)\n\
+          || [...(blocks[0]?.values || [])].sort((a, b) => a.files.length - b.files.length)[0];\n\
         if (!v) return null;\n\
         const shared = blocks.filter(b => !b.values.includes(v)).flatMap(b => b.values).flatMap(o => {\n\
           const set = new Set(o.files), n = v.files.filter(f => set.has(f)).length;\n\
@@ -42491,7 +42495,7 @@ function registerMapAttributes() {\n\
         const rules = [...by].map(([k, fs]) => { const r = v.slot.rules[k];\n\
           return { ...r, n: total[k], files: fs, sole: fs.length === 1 && fs[0] === (r.dir ? r.dir + '/' : '') + r.pattern.replace(/^\\//, '') ? fs[0] : '' };\n\
         }).sort((x, y) => x.dir.localeCompare(y.dir) || x.line - y.line);\n\
-        return { label: v.label, definition: v.definition, count: files.length, shared, rules };\n\
+        return { key: v.key, label: v.label, definition: v.definition, count: files.length, shared, rules };\n\
       },\n\
       get attrShown(){\n\
         const q = this.attrQ.trim().toLowerCase(), files = this.attrData?.files || [];\n\
@@ -57242,7 +57246,7 @@ function registerMapUnits() {\n\
     const {\n\
       useRef, SUBJECTS, esc, sheetMarked, tally, UI_CODES, UI_UNITS, UI_CODED, UI_PARTS, UI_DIMS,\n\
       UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, selRef, mapPillStrip,\n\
-      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk,\n\
+      mapStickGroup, mapToolbar, mapChip, mapChipOn, mapChipOff, mapChipNone, sk, openDetail, closeDetail,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -57559,7 +57563,7 @@ function registerMapUnits() {\n\
                               x-text=\"(d.used < d.defined ? d.used + ' of ' + d.defined : d.used) + ' codes'\"></span>\n\
                         <span class=\"min-w-0 flex-1 truncate border-l border-base-300 pl-2.5 text-sm text-base-content/60\" data-part=\"meta\"\n\
                               :data-title-tip=\"dimBasis(d).tip\"\n\
-                              x-text=\"dimBasis(d).label + ' · ' + (d.per_unit === 'one' ? 'one a page' : 'any number a page')\"></span>\n\
+                              x-text=\"dimBasis(d).label + ' · ' + (d.per_unit === 'one' ? 'one a page' : 'any number')\"></span>\n\
                         <button type=\"button\" x-show=\"dimGallery(d.dimension)\" @click=\"dimToGallery(d.dimension)\" data-part=\"links\"\n\
                                 class=\"btn btn-sm btn-ghost gap-1.5 max-sm:h-11 -my-1 max-sm:-my-2.5 shrink-0 hover:text-primary\"\n\
                                 :data-title-tip=\"d.dimension in patOnly ? 'Shots of the pages, ' + patOnlyDefs.find(k => k.k === d.dimension).label + ' only' : 'Shots of the pages, in sections by ' + d.name\">\n\
@@ -57568,7 +57572,7 @@ function registerMapUnits() {\n\
                       <ul class=\"flex flex-col mt-1\">\n\
                         <template x-for=\"g in d.groups\" :key=\"d.dimension + '|' + g.code\">\n\
                           <li class=\"border-b border-base-200 last:border-b-0\" data-part=\"item\">\n\
-                            <button type=\"button\" @click=\"dimPick = d.dimension + '|' + g.code\"\n\
+                            <button type=\"button\" @click=\"dimPick = d.dimension + '|' + g.code; openDetail($el)\"\n\
                                     :aria-pressed=\"String(dimPicked?.key === d.dimension + '|' + g.code)\" :data-at=\"'dim-' + d.dimension + '-' + g.code\"\n\
                                     class=\"w-full grid grid-cols-[minmax(0,1fr)_5rem_2rem] sm:grid-cols-[minmax(0,1fr)_9rem_2.5rem] items-center gap-3 py-1.5 pr-1.5 max-sm:py-2.5 text-left rounded hover:bg-base-200/60\"\n\
                                     :class=\"[!g.units.length && 'text-base-content/40', dimPicked?.key === d.dimension + '|' + g.code && '@4xl:bg-primary/10']\">\n\
@@ -57592,7 +57596,7 @@ function registerMapUnits() {\n\
                   <div class=\"flex flex-col gap-3 min-w-0 @4xl:sticky @4xl:top-2 @4xl:max-h-[calc(100dvh-12rem)] @4xl:overflow-y-auto @4xl:border-l @4xl:border-base-300 @4xl:pl-6\"\n\
                        :class=\"!dimPick && '@max-4xl:hidden'\" data-part=\"detail\" data-at=\"dim-detail\">\n\
                     <div class=\"flex items-center gap-2 min-w-0 border-b border-base-300 pb-1.5\">\n\
-                      <button type=\"button\" class=\"btn btn-ghost btn-sm @4xl:hidden\" @click=\"dimPick = ''\"><i class=\"ph ph-arrow-left text-base\" aria-hidden=\"true\"></i>Back</button>\n\
+                      <button type=\"button\" class=\"btn btn-ghost btn-sm @4xl:hidden\" @click=\"dimPick = ''; closeDetail($el)\"><i class=\"ph ph-arrow-left text-base\" aria-hidden=\"true\"></i>Back</button>\n\
                       <span class=\"min-w-0 truncate text-lg font-semibold\"><span class=\"font-normal text-base-content/60\" x-text=\"p.d.name + ': '\"></span><span x-text=\"p.g.name\"></span></span>\n\
                       <span class=\"ml-auto shrink-0 text-sm tabular-nums text-base-content/60\" x-text=\"plural(p.g.units.length, 'page')\"></span>\n\
                     </div>\n\
@@ -57948,6 +57952,7 @@ function registerMapUnits() {\n\
 \n\
       dimView: 'dims',\n\
       dimPick: '',\n\
+      openDetail, closeDetail,\n\
       dimSort: 'job',\n\
  \n\
 \n\
@@ -146744,6 +146749,18 @@ window.FabTraffic = {\n\
  \n\
  \n\
   const MAP_PANE = '[data-pane=\"map\"], [data-map-pane]';\n\
+\n\
+\n\
+\n\
+ \n\
+  const openDetail = el => {\n\
+    const pane = el.closest(MAP_PANE), list = el.closest('[data-part=\"list\"]'), top = pane?.scrollTop;\n\
+    if (pane && list) setTimeout(() => { if (!list.getClientRects().length) { pane._listTop = top; pane.scrollTop = 0; } });\n\
+  };\n\
+  const closeDetail = el => {\n\
+    const pane = el.closest(MAP_PANE);\n\
+    if (pane) setTimeout(() => { pane.scrollTop = pane._listTop || 0; });\n\
+  };\n\
   const MACHINES_CSV = 'docs/machines.csv';\n\
  \n\
 \n\
@@ -146926,7 +146943,7 @@ window.FabTraffic = {\n\
     UI_INSTANCES, UI_CODEBOOK, UI_PRIVATE, UI_THUMBS, UI_THUMBS_PRIVATE, readConfigsCache, selRef, PROPS_VOCAB,\n\
     mapPillStrip, mapStick, mapStickGroup, treeOpener, LIT, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS,\n\
     PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone, repoStrip, segBars, squareRows, swatch, GROWTH_READS,\n\
-    GROWTH_READS_REF, ctxPrivRef, CTX_HOOKS, sk, MAP_PANE, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
+    GROWTH_READS_REF, ctxPrivRef, CTX_HOOKS, sk, MAP_PANE, openDetail, closeDetail, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
     mapQuestionOn, mapQuestionOff, C, FAB_SIGNALS, TAB_LEDES, figureFrame, SCHED_TASKS, readSchedTasks,\n\
     schedCron, schedNext, schedWords, schedLocal, schedWhen,\n\
   };\n\

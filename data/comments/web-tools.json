@@ -32868,7 +32868,9 @@
 ],[],[]],
 
 ["comment",[
-"The picked value: its files under the line that decides each, and the",
+"The picked value, or until one is picked the first attribute's value",
+"fewest files carry, which a wide pane shows beside the list and a",
+"narrow one does not: its files under the line that decides each, and the",
 "values that divide them, those some of the files carry and some lack."
 ],[],[]]
 ]],
@@ -84041,6 +84043,13 @@
 "The pane that scrolls this component: the Map's, or in the Docs view the",
 "sections' (app/index.html, data-map-pane), which paneFit and the sticky",
 "headings measure against."
+],[],[]],
+
+["comment",[
+"A detail that takes its list's place in a narrow pane: openDetail, called",
+"as a row is picked, puts the detail's head in view where the list has gone,",
+"and closeDetail returns the pane to the row it was picked from. Beside a",
+"list that stays, neither moves the pane."
 ],[],[]],
 
 ["comment",[
