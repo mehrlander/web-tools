@@ -172427,11 +172427,6 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
       render: () => `<div data-page=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-page=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
           <div data-page=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
@@ -172734,20 +172729,14 @@ window.ViewerDocx = (ViewRegistry) => ({\n\
       }\n\
     },\n\
     docx: {\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
 \n\
 \n\
 \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -172977,18 +172966,6 @@ window.ViewerGrid = (ViewRegistry) => ({\n\
     xlsx: {\n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
       render: () => `<div data-xlsx=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-xlsx=\"tabs\" role=\"tablist\" class=\"tabs tabs-lift tabs-sm sm:tabs-md sm:[--tab-height:2.25rem] [&>.tab]:shrink-0 [&>.tab]:whitespace-nowrap hidden shrink-0 items-end px-2 pt-1.5 bg-base-200\"></div>\n\
         <div data-xlsx=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
@@ -173174,31 +173151,14 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       render: () => `<div data-pdf=\"root\" class=\"h-full w-full\">\n\
         <div data-pdf=\"stage\" class=\"h-full w-full relative bg-base-200\">\n\
@@ -173219,7 +173179,7 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
         const stale = () => !ctx.alive();\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
@@ -173227,18 +173187,14 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
           const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
           if (stale()) return;\n\
 \n\
-\n\
- \n\
-\n\
           if (!window.pdf) await ViewRegistry.loadLib('kits/pdf.js');\n\
           if (stale()) return;\n\
 \n\
 \n\
 \n\
+\n\
  \n\
- \n\
- \n\
- \n\
+\n\
           const look = await window.pdf.firstLook(bytes);\n\
           if (stale()) return;\n\
 \n\
@@ -173246,34 +173202,22 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
- \n\
           ctx?.report?.(`${window.Traffic.fmtBytes(size)}`);\n\
 \n\
 \n\
 \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
+ \n\
  \n\
  \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -173281,15 +173225,6 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -173302,8 +173237,7 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
  \n\
  \n\
  \n\
- \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -173394,12 +173328,9 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
           };\n\
 \n\
 \n\
-\n\
  \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
  \n\
  \n\
           let mount = null, at = 0;\n\
@@ -173423,10 +173354,6 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
           const addr = f.repo && f.name\n\
             ? f.repo + (f.ref ? '@' + f.ref : '') + ':' + f.name\n\
             : '';\n\
@@ -173440,8 +173367,7 @@ window.ViewerPdf = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
               l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
               i: 'ph-magnifying-glass-plus',\n\
               u: ViewRegistry.sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
@@ -173682,9 +173608,6 @@ window.ViewerPptx = (ViewRegistry) => ({\n\
  \n\
 \n\
 \n\
-\n\
- \n\
-\n\
       render: () => `<div data-slides=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-slides=\"stage\" class=\"flex-1 min-h-0 relative\">\n\
           <div data-slides=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
@@ -173754,7 +173677,8 @@ window.ViewerPptx = (ViewRegistry) => ({\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
   PPTX_RENDERER: 'https://cdn.jsdelivr.net/npm/@aiden0z/pptx-renderer@1.3.0/dist/aiden0z-pptx-renderer.browser.es.js',\n\
   CARLITO: 'https://cdn.jsdelivr.net/npm/@fontsource/carlito@5.3.0/files/carlito-latin-',\n\
@@ -173790,21 +173714,19 @@ window.ViewerPptx = (ViewRegistry) => ({\n\
 \n\
  \n\
 window.ViewerSheetDraw = (ViewRegistry) => ({\n\
- \n\
-\n\
 \n\
  \n\
  \n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\
   SHEET_PAD_X: 3,\n\
 \n\
+ \n\
+ \n\
   BORDER_CSS: {\n\
     hair: '1px solid', thin: '1px solid', medium: '2px solid', thick: '3px solid',\n\
     double: '3px double', dotted: '1px dotted', dashed: '1px dashed',\n\
@@ -174146,10 +174068,8 @@ window.ViewerSheetDraw = (ViewRegistry) => ({\n\
                      (c.rowSpan > 1 ? ` rowspan=\"${c.rowSpan}\"` : '');\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -175103,10 +175023,6 @@ window.ViewerSheet = (ViewRegistry) => ({\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
       render: () => `<div data-sheet=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-sheet=\"stage\" class=\"flex-1 min-h-0 relative isolate\">\n\
           <div data-sheet=\"msg\" class=\"absolute inset-0 grid place-items-center text-sm text-base-content/50\">\n\
@@ -175685,9 +175601,6 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
 \n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -175873,10 +175786,7 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
               'Refers to': d.reference,\n\
             }));\n\
 \n\
- \n\
- \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -176164,13 +176074,9 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
                       ${n ? '' : 'disabled'}>${cellLabel(kind, n)}</button>`;\n\
           };\n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
           const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
           const sheetNever = (name) => !!reception?.never?.includes(name);\n\
 \n\
@@ -176315,9 +176221,8 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
           const objectName = (o) => queriesIn(o).map(q => q.name).join(', ') || o.label;\n\
 \n\
  \n\
+ \n\
 \n\
- \n\
- \n\
  \n\
           const defaultKinds = (sh) => {\n\
             const have = SHEET_KINDS.filter(k => sh.counts[k.id]).map(k => k.id);\n\
@@ -176773,8 +176678,6 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
             };\n\
  \n\
  \n\
-\n\
-\n\
  \n\
             repaintExtract();\n\
           };\n\
