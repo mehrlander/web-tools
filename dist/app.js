@@ -42574,7 +42574,7 @@ function registerMapComments() {\n\
                        class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-2 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
                     <i class=\"ph shrink-0 text-base-content/40\" :class=\"'ph-file-code'\" aria-hidden=\"true\"></i>\n\
                     <span class=\"min-w-0 flex-1\">\n\
-                      <span class=\"block truncate text-base\"><span class=\"text-base-content/40\" x-text=\"r.dir\"></span><span class=\"font-medium\" x-text=\"r.base\"></span></span>\n\
+                      <span class=\"flex text-base\"><span class=\"min-w-0 truncate text-base-content/40\" x-text=\"r.dir\"></span><span class=\"max-w-full shrink-0 truncate font-medium\" x-text=\"r.base\"></span></span>\n\
                       <span x-show=\"cmtFacet.kind === 'header'\" class=\"block truncate text-base text-base-content/70\" x-text=\"cmtFacet.kind === 'header' ? cmtFirst(r) : ''\" data-cmt-first></span></span>\n\
                     <span x-show=\"cmtFacet.kind !== 'header'\" class=\"flex-none font-mono text-sm tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
                   </div>\n\
@@ -44581,7 +44581,7 @@ function registerMapGlossary() {\n\
                         <span class=\"text-sm leading-6 text-base-content/60\" x-text=\"s.domain\"></span>\n\
                         <span class=\"text-base\"><span :class=\"s.status === 'retired' && 'text-base-content/50 line-through'\" x-text=\"s.gloss\"></span>\n\
                           <span x-show=\"s.status === 'retired'\" class=\"whitespace-nowrap font-medium\" x-text=\"'→ ' + s.replaced_by\"></span>\n\
-                          <a x-show=\"s.home\" :href=\"s.home ? glossHome(s.home) : null\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer break-all font-mono text-xs text-base-content/50 hover:text-primary\" x-text=\"s.home\"></a></span>\n\
+                          <a x-show=\"s.home\" :href=\"s.home ? glossHome(s.home) : null\" target=\"_blank\" rel=\"noopener\" class=\"inline-block max-w-full cursor-pointer wrap-anywhere font-mono text-xs text-base-content/50 hover:text-primary\" x-text=\"s.home\"></a></span>\n\
                       </div>\n\
                     </template>\n\
                     <p x-show=\"t.note\" class=\"text-base text-base-content/70 sm:pl-32\" x-text=\"t.note\"></p>\n\
@@ -44859,8 +44859,8 @@ function registerMapGrowth() {\n\
                 <button type=\"button\" class=\"btn btn-sm btn-ghost btn-square max-sm:h-11 max-sm:w-11\" @click=\"growthPlay()\"\n\
                         :data-title-tip=\"growthPlaying ? 'Pause' : 'Play the history'\">\n\
                   <i class=\"ph text-lg\" :class=\"growthPlaying ? 'ph-pause' : 'ph-play'\"></i></button>\n\
-                <button type=\"button\" x-show=\"growthPicked\" @click=\"growthTrails = !growthTrails; growthDraw()\" :aria-pressed=\"growthTrails\"\n\
-                        class=\"btn btn-square btn-sm btn-ghost\" :class=\"growthTrails ? 'text-primary bg-primary/10' : 'text-base-content/50'\"\n\
+                <button type=\"button\" :disabled=\"!growthPicked\" @click=\"growthTrails = !growthTrails; growthDraw()\" :aria-pressed=\"growthTrails\"\n\
+                        class=\"btn btn-square btn-sm btn-ghost\" :class=\"!growthPicked ? 'invisible max-sm:hidden' : growthTrails ? 'text-primary bg-primary/10' : 'text-base-content/50'\"\n\
                         data-title-tip=\"Draw the picked file's path through its history\">\n\
                   <i class=\"ph ph-path text-lg\"></i></button>\n\
                 <div class=\"relative flex min-w-0 grow items-center\">\n\
@@ -44899,9 +44899,9 @@ function registerMapGrowth() {\n\
 \n\
 \n\
 \n\
-                      <button type=\"button\" class=\"block min-w-0 w-full truncate [direction:rtl] text-left text-base font-medium hover:text-primary\"\n\
+                      <button type=\"button\" class=\"flex min-w-0 w-full text-left text-base font-medium cursor-pointer hover:text-primary\"\n\
                               data-part=\"title\" data-growth-tip-trigger @click.stop=\"openGrowthFile(r, i, $el)\"\n\
-                              :aria-expanded=\"growthPanel?.r?.p === r.p\"><bdi x-text=\"r.p\"></bdi></button>\n\
+                              :aria-expanded=\"growthPanel?.r?.p === r.p\"><span class=\"min-w-0 truncate\" x-text=\"r.p.slice(0, r.p.lastIndexOf('/') + 1)\"></span><span class=\"max-w-full shrink-0 truncate\" x-text=\"r.p.slice(r.p.lastIndexOf('/') + 1)\"></span></button>\n\
                     </div>\n\
                     <span class=\"max-md:hidden text-sm text-base-content/60 truncate\" x-text=\"growthKindName(r.k)\"></span>\n\
                     <span class=\"max-md:hidden text-right text-sm tabular-nums text-base-content/60\" x-text=\"growthWords(r.w)\"></span>\n\
@@ -49386,7 +49386,7 @@ function registerMapPolicy() {\n\
  \n\
         const lines = (t) => { if (t.length <= 12) return [t]; const sp = [...t.matchAll(/ /g)].map(m => m.index);\n\
           const k = sp.reduce((a, b) => Math.abs(b - t.length / 2) < Math.abs(a - t.length / 2) ? b : a, sp[0]); return k == null ? [t] : [t.slice(0, k), t.slice(k + 1)]; };\n\
-        let svg = '<svg viewBox=\"0 0 960 ' + (640 + 60 * Math.max(0, sections.length - 3)) + '\" class=\"w-full h-auto\" font-family=\"inherit\" role=\"img\" aria-label=\"Qualified writing: clarity and precision\">'\n\
+        let svg = '<svg viewBox=\"0 0 960 ' + (640 + 60 * Math.max(0, sections.length - 3)) + '\" class=\"hidden w-full h-auto @md:block\" font-family=\"inherit\" role=\"img\" aria-label=\"Qualified writing: clarity and precision\">'\n\
           + '<circle cx=\"340\" cy=\"365\" r=\"265\" fill=\"#2563eb\" fill-opacity=\"0.08\" stroke=\"#2563eb\" stroke-width=\"3\"/>'\n\
           + '<circle cx=\"620\" cy=\"365\" r=\"265\" fill=\"#d97706\" fill-opacity=\"0.08\" stroke=\"#d97706\" stroke-width=\"3\"/>'\n\
           + '<text x=\"230\" y=\"44\" text-anchor=\"middle\" font-size=\"38\" font-weight=\"700\" fill=\"#1e3a8a\">Clarity</text>'\n\
@@ -49414,7 +49414,8 @@ function registerMapPolicy() {\n\
           for (const r of rules.filter(r => r.sec === 3 + j)) { svg += badge(r, x); x += 70 + r.name.length * 14; }\n\
         });\n\
         svg += '</svg>';\n\
-        const rows = rules.map(r => '<li data-qw=\"' + r.n + '\" class=\"flex items-baseline gap-3 rounded px-1 py-0.5\">'\n\
+ \n\
+        const rows = rules.map((r, i) => (r.sec === rules[i - 1]?.sec ? '' : '<li class=\"px-1 pt-2 font-semibold @md:hidden\" style=\"color:' + (head[r.sec] || '#334155') + '\">' + esc(sections[r.sec]) + '</li>') + '<li data-qw=\"' + r.n + '\" class=\"flex items-baseline gap-3 rounded px-1 py-0.5\">'\n\
           + '<span class=\"flex-none inline-flex size-6 items-center justify-center rounded-full text-sm font-bold text-white\" style=\"background:' + ink(r.sec) + '\">' + r.n + '</span>'\n\
           + '<span><b>' + esc(r.name) + '.</b> ' + esc(r.first) + '</span></li>').join('');\n\
         return '<div data-diagram=\"map-qw-venn\" class=\"grid gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @xl:items-start\">'\n\
@@ -56622,7 +56623,7 @@ function registerMapThemes() {\n\
           const on = !!ids && n.dataset.hit.split('\\n').some(i => ids.includes(i));\n\
           if (n.closest('svg')) n.classList.toggle('opacity-25', !!ids && !on);\n\
           else if (n.tagName === 'MARK') { n.classList.toggle('bg-primary/25', on); n.classList.toggle('bg-primary/10', !on); }\n\
-          else n.classList.toggle('bg-primary/10', on);\n\
+          else n.classList.toggle('bg-base-content/10', on);\n\
         }\n\
       },\n\
       themeHover(e){\n\
@@ -56675,7 +56676,7 @@ function registerMapThemes() {\n\
           const runs = L.runs.filter(x => x.i === i);\n\
           const keys = fs => r.files.length > 2 && fs.length ? `<span class=\"inline-flex gap-0.5 mr-1 align-middle\">${fs.sort().map(x => themeKey(r.files.indexOf(x))).join('')}</span>` : '';\n\
           n.innerHTML = themeExcerpts(rec.text, themePieces(runs, f, keys)).map(x => `<p class=\"text-base leading-7 whitespace-pre-wrap break-words\">${themeUnwrap(x)}</p>`).join('')\n\
-            + runs.filter(x => !x.at[f]).map(x => `<p class=\"text-base leading-7 text-base-content/70 break-words\">${keys(Object.keys(x.at))}<mark data-hit=\"${esc(x.id)}\" class=\"rounded-sm bg-primary/10 text-inherit\">&ldquo;${esc(x.q)}&rdquo;</mark></p>`).join('');\n\
+            + runs.filter(x => !x.at[f]).map(x => `<p class=\"text-base leading-7 text-base-content/70 break-words\">${keys(Object.keys(x.at))}<mark data-hit=\"${esc(x.id)}\" class=\"rounded-sm bg-primary/10 text-inherit\" data-title-tip-lead=\"The scan's words\" data-title-tip=\"The passage is not found as such in the file as it stands\">&hellip; ${esc(x.q)} &hellip;</mark></p>`).join('');\n\
         }\n\
         for (const m of card.querySelectorAll('[data-theme-match]')) {\n\
           const [a, as, ae, b, bs, be] = m.dataset.themeMatch.split('|');\n\
@@ -60083,7 +60084,7 @@ function registerMapZoning() {\n\
             + `<span class=\"min-w-0 leading-tight\"><span class=\"block truncate font-semibold ${z.tone.text}\">${esc(z.label)}</span><span class=\"block text-xs tabular-nums text-base-content/60\">${files(z.n)}</span></span></button></div>`;\n\
           const lot = (z, l, r) => {\n\
             const t = lotName(l, r.w, r.h);\n\
-            return `<button type=\"button\" data-node=\"${esc(l.key)}\" aria-label=\"${esc(l.label + ', ' + l.repo + ', ' + files(l.weight))}\" class=\"absolute cursor-pointer overflow-hidden rounded-sm border border-solid text-left hover:brightness-90 ${LIT} ${z.tone.lot}\" style=\"${box(r.x, r.y, r.w, r.h)}\">`\n\
+            return `<button type=\"button\" data-node=\"${esc(l.key)}\" aria-label=\"${esc(l.label + ', ' + l.repo + ', ' + files(l.weight))}\"${t?.count ? '' : ` data-title-tip-lead=\"${esc(l.label)}\" data-title-tip=\"${esc(l.repo + ', ' + files(l.weight))}\"`} class=\"absolute cursor-pointer overflow-hidden rounded-sm border border-solid text-left hover:brightness-90 ${LIT} ${z.tone.lot}\" style=\"${box(r.x, r.y, r.w, r.h)}\">`\n\
               + (t ? `<span class=\"absolute left-1 top-0.5 right-0 text-xs leading-[15px]\">${t.lead ? `<span class=\"mr-1 inline-flex align-[-1px]\">${mark(l.repo)}</span>` : ''}${esc(t.name).replace(/\\//g, '/<wbr>')}${t.count ? `<span class=\"block tabular-nums text-base-content/60\">${num(l.weight)}</span>` : ''}</span>` : '') + '</button>';\n\
           };\n\
           const fill = (z, x, y, w, h) => head(z, x, y, w) + window.treemap.squarify(z.lots, x, y + HD, w, h).map((r, i) => lot(z, z.lots[i], { x: r.x + 0.5, y: r.y + 0.5, w: Math.max(r.w - 1, 2), h: Math.max(r.h - 1, 2) })).join('');\n\

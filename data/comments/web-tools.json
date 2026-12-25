@@ -33585,8 +33585,8 @@
 ],[],[]],
 
 ["comment",[
-"One line: a path too long for it loses its start,",
-"so the file's own name stays in view. The name",
+"One line: a path too long for it has its folders",
+"cut, so the file's own name stays in view. The name",
 "opens the file's panel-tip, which reads it."
 ],[],[]],
 
@@ -34972,6 +34972,8 @@
 "each region's column: left x, heading baseline",
 "A long name takes two lines, broken at the space nearest its middle."
 ],[],[]],
+
+["comment","Too narrow for the circles, the sections head the list instead.",[],[]],
 
 ["comment",[
 "One card: the whole entry, its shortcuts first, each a button that",
