@@ -11,6 +11,7 @@ import { repoRoot } from '../repo-root.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/watch-feed.js'), 'utf8'))(win);
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/closing-state.js'), 'utf8'))(win);
 const W = win.WatchFeed;
 
 const commit = (sha, message, date) => ({ sha, commit: { message, committer: { date } } });
@@ -122,6 +123,20 @@ test('ask: what a closing state asks of the owner', () => {
   assert.equal(W.ask('merged', ''), 'quiet');
   assert.equal(W.ask('', ''), 'quiet');
   assert.deepEqual(W.ASKS, ['answer', 'look', 'merge', 'working', 'quiet']);
+});
+
+test('current: the later of the index\'s state and the companion\'s closing line', () => {
+  const row = { state: 'pending', ended: '2026-12-24T23:00:00Z' };
+  const last = (glyph, name, at) => ({ glyph, name, at, line: glyph + ' ' + name + ': see [the *draft*](https://x.y/z).' });
+  // Said after the index's last Stop: the companion's state holds.
+  assert.deepEqual(W.current(row, last('⚖', 'Choice needed', '2026-12-25T01:00:00Z')),
+    { key: 'choice', lead: 'Choice needed', line: 'see the draft.', at: '2026-12-25T01:00:00Z' });
+  // Said before it, and another state: the index's stands, with no line.
+  assert.deepEqual(W.current(row, last('🟣', 'Merged', '2026-12-24T22:00:00Z')),
+    { key: 'pending', lead: 'Pending', line: '', at: '' });
+  // The same state: the line is the session's own sentence for it.
+  assert.equal(W.current(row, last('🟡', 'Pending', '2026-12-24T22:59:00Z')).line, 'see the draft.');
+  assert.deepEqual(W.current(null, null), { key: '', lead: '', line: '', at: '' });
 });
 
 // The Sessions view's Gemini tab states the reading the session-start hook
