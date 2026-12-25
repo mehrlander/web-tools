@@ -51111,45 +51111,6 @@ function registerMapProjects() {\n\
       tally, mapToolbar, repoStrip,\n\
     } = window.MapUi;\n\
 \n\
- \n\
-    const researchControls = `<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\"><i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"researchQ\" data-find-noun=\"research account\" :data-find-count=\"researchRows.length\" placeholder=\"Research by title, path, repo or lifecycle\" class=\"grow min-w-0\"></label>\n\
-          <span x-show=\"mapTab !== 'exploration'\" class=\"contents\">${tally('probe', 'researchRows.length')}</span>\n\
-          <span x-show=\"mapTab === 'exploration'\" class=\"contents\">${tally('exploration', 'researchRows.length')}</span>\n\
-          <button x-show=\"researchProject\" type=\"button\" class=\"btn btn-sm btn-ghost max-w-full\" @click=\"researchProject = ''\" x-text=\"'Clear project: ' + (researchProject === '.' ? 'repository root' : researchProject)\"></button>\n\
-          <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"tapJob('declarations', () => readWork(true))\" :disabled=\"workLoading\">Refresh</button>`;\n\
-    const researchRepoStrip = repoStrip('researchRepoItems', 'researchRepo', \"researchRepo = r.key; researchProject = ''\");\n\
-\n\
-    const RESEARCH_LIST = `<p x-show=\"workLoading\" class=\"text-base-content/60\">Loading research…</p>\n\
-        <p x-show=\"workError\" x-text=\"workError\" class=\"text-error text-sm mb-3\" role=\"status\"></p>\n\
-        <p x-show=\"!hasToken()\" class=\"text-sm text-base-content/60 mb-4\">Showing Web Tools. Sign in to include your other repositories.</p>\n\
-        <p x-show=\"researchLeft\" class=\"text-warning text-sm mb-3\" :data-title-tip=\"researchLeft?.tip\" x-text=\"researchLeft?.text\"></p>\n\
-        <p x-show=\"!workLoading && !workError && !researchRows.length\" class=\"text-base-content/60\">No research accounts match this selection.</p>\n\
-        <div class=\"grid grid-cols-1 @lg:grid-cols-2 gap-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
-          <template x-for=\"r in researchRows\" :key=\"r.repo + ':' + r.path\">\n\
-            <article class=\"rounded-xl border border-base-300 p-4 min-w-0 flex flex-col gap-2\" data-part=\"item\" data-map-research>\n\
-              <div class=\"flex items-start gap-2 min-w-0\">\n\
-                <i class=\"ph text-lg mt-0.5 text-base-content/50 shrink-0\" :class=\"/README\\\\.md$/i.test(r.path) ? 'ph-folder-simple' : 'ph-file-text'\"></i>\n\
-                <button type=\"button\" @click=\"openResearchAccount(r)\" class=\"font-semibold text-primary text-left hover:underline min-w-0\" data-part=\"title\" x-text=\"r.label\"></button>\n\
-                <a x-show=\"r.kind === 'probe'\" :href=\"probeHref(r)\" class=\"ml-auto shrink-0 cursor-pointer text-base-content/50 hover:text-primary\" aria-label=\"Open the probe's page\" data-map-research-page><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
-              </div>\n\
-              <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/60\">\n\
-                <span data-part=\"meta\" x-text=\"r.repo.split('/').pop()\"></span>\n\
-                <span x-show=\"researchDate(r)\" class=\"tabular-nums\" data-part=\"meta\" x-text=\"researchDate(r)\"></span>\n\
-                <span x-show=\"r.lifecycle\" class=\"badge badge-sm badge-ghost\" data-part=\"meta\" data-map-research-lifecycle x-text=\"r.lifecycle\"></span>\n\
-                <a x-show=\"r.project\" :href=\"r.project ? workAppUrl(r.project, 'project') : ''\" class=\"text-primary hover:underline\" data-part=\"links\" x-text=\"r.project?.label\"></a>\n\
-              </div>\n\
-              <div x-show=\"researchParts(r).length\" class=\"flex flex-wrap gap-1.5\" data-part=\"links\" data-map-research-parts>\n\
-                <template x-for=\"p in researchParts(r)\" :key=\"p.key\">\n\
-                  <button type=\"button\" @click=\"openResearchPart(r, p)\" class=\"badge badge-ghost gap-1 hover:badge-primary\" :aria-label=\"'Open its ' + p.label\">\n\
-                    <i class=\"ph\" :class=\"p.icon\"></i><span class=\"tabular-nums\" x-text=\"p.files.length\"></span><span x-text=\"p.files.length === 1 ? p.one : p.label\"></span>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-              <p class=\"text-xs text-base-content/50 break-all\" data-part=\"meta\" x-text=\"r.path\"></p>\n\
-            </article>\n\
-          </template>\n\
-        </div>`;\n\
-\n\
     return {\n\
       tabAbout() {\n\
         return { notes: [this.mapTab === 'projects' && 'A project gathers related work. Its research keeps questions and findings.'] };\n\
@@ -51245,9 +51206,44 @@ function registerMapProjects() {\n\
               <p x-show=\"workSources && !workRows.length\" class=\"text-base text-base-content/50 py-4\">No workspace matches this search.</p>\n\
             </div>\n\
           </section>\n\
+\n\
           <section x-show=\"mapTab==='research' || mapTab==='exploration'\">\n\
-            ${mapToolbar(researchControls, researchRepoStrip)}\n\
-            ${RESEARCH_LIST}\n\
+            ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\"><i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"researchQ\" data-find-noun=\"research account\" :data-find-count=\"researchRows.length\" placeholder=\"Research by title, path, repo or lifecycle\" class=\"grow min-w-0\"></label>\n\
+          <span x-show=\"mapTab !== 'exploration'\" class=\"contents\">${tally('probe', 'researchRows.length')}</span>\n\
+          <span x-show=\"mapTab === 'exploration'\" class=\"contents\">${tally('exploration', 'researchRows.length')}</span>\n\
+          <button x-show=\"researchProject\" type=\"button\" class=\"btn btn-sm btn-ghost max-w-full\" @click=\"researchProject = ''\" x-text=\"'Clear project: ' + (researchProject === '.' ? 'repository root' : researchProject)\"></button>\n\
+          <button type=\"button\" class=\"btn btn-sm btn-ghost\" @click=\"tapJob('declarations', () => readWork(true))\" :disabled=\"workLoading\">Refresh</button>`,\n\
+              repoStrip('researchRepoItems', 'researchRepo', \"researchRepo = r.key; researchProject = ''\"))}\n\
+            <p x-show=\"workLoading\" class=\"text-base-content/60\">Loading research…</p>\n\
+            <p x-show=\"workError\" x-text=\"workError\" class=\"text-error text-sm mb-3\" role=\"status\"></p>\n\
+            <p x-show=\"!hasToken()\" class=\"text-sm text-base-content/60 mb-4\">Showing Web Tools. Sign in to include your other repositories.</p>\n\
+            <p x-show=\"researchLeft\" class=\"text-warning text-sm mb-3\" :data-title-tip=\"researchLeft?.tip\" x-text=\"researchLeft?.text\"></p>\n\
+            <p x-show=\"!workLoading && !workError && !researchRows.length\" class=\"text-base-content/60\">No research accounts match this selection.</p>\n\
+            <div class=\"grid grid-cols-1 @lg:grid-cols-2 gap-3\" data-pattern=\"card-grid\" data-part=\"list\">\n\
+              <template x-for=\"r in researchRows\" :key=\"r.repo + ':' + r.path\">\n\
+                <article class=\"rounded-xl border border-base-300 p-4 min-w-0 flex flex-col gap-2\" data-part=\"item\" data-map-research>\n\
+                  <div class=\"flex items-start gap-2 min-w-0\">\n\
+                    <i class=\"ph text-lg mt-0.5 text-base-content/50 shrink-0\" :class=\"/README\\\\.md$/i.test(r.path) ? 'ph-folder-simple' : 'ph-file-text'\"></i>\n\
+                    <button type=\"button\" @click=\"openResearchAccount(r)\" class=\"font-semibold text-primary text-left hover:underline min-w-0\" data-part=\"title\" x-text=\"r.label\"></button>\n\
+                    <a x-show=\"r.kind === 'probe'\" :href=\"probeHref(r)\" class=\"ml-auto shrink-0 cursor-pointer text-base-content/50 hover:text-primary\" aria-label=\"Open the probe's page\" data-map-research-page><i class=\"ph ph-arrow-square-out text-lg\"></i></a>\n\
+                  </div>\n\
+                  <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/60\">\n\
+                    <span data-part=\"meta\" x-text=\"r.repo.split('/').pop()\"></span>\n\
+                    <span x-show=\"researchDate(r)\" class=\"tabular-nums\" data-part=\"meta\" x-text=\"researchDate(r)\"></span>\n\
+                    <span x-show=\"r.lifecycle\" class=\"badge badge-sm badge-ghost\" data-part=\"meta\" data-map-research-lifecycle x-text=\"r.lifecycle\"></span>\n\
+                    <a x-show=\"r.project\" :href=\"r.project ? workAppUrl(r.project, 'project') : ''\" class=\"text-primary hover:underline\" data-part=\"links\" x-text=\"r.project?.label\"></a>\n\
+                  </div>\n\
+                  <div x-show=\"researchParts(r).length\" class=\"flex flex-wrap gap-1.5\" data-part=\"links\" data-map-research-parts>\n\
+                    <template x-for=\"p in researchParts(r)\" :key=\"p.key\">\n\
+                      <button type=\"button\" @click=\"openResearchPart(r, p)\" class=\"badge badge-ghost gap-1 hover:badge-primary\" :aria-label=\"'Open its ' + p.label\">\n\
+                        <i class=\"ph\" :class=\"p.icon\"></i><span class=\"tabular-nums\" x-text=\"p.files.length\"></span><span x-text=\"p.files.length === 1 ? p.one : p.label\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <p class=\"text-xs text-base-content/50 break-all\" data-part=\"meta\" x-text=\"r.path\"></p>\n\
+                </article>\n\
+              </template>\n\
+            </div>\n\
           </section>\n\
 \n\
 \n\

@@ -1964,7 +1964,7 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 310,
+   "lines": 280,
    "bytes": 22000,
    "tests": 0,
    "bundle": {

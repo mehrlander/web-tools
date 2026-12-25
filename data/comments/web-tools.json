@@ -34931,8 +34931,6 @@
 "MAP_PARTS) on a page that booted the hub (lib/entry.js)."
 ],[],[]],
 
-["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
-
 ["comment",[
 "── Projects, Probes and Exploration ────────────",
 "Search, repository scope, count and Refresh sit in the shared",
@@ -34957,6 +34955,8 @@
 "workspaces have one. On a narrow pane only the parts a",
 "row has are shown, each with its name."
 ],[],[]],
+
+["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
 
 ["comment",[
 "── Checkouts: the repository checkouts on the Lenovo ──────────",
@@ -165927,7 +165927,8 @@
 ["comment",[
 "One component's data object, off the page: its element is never attached, so",
 "no template is drawn, and every method but init and destroy only records its",
-"name. What is left is what the component declares, and what it calls on a re-read."
+"name, unless `real` names it. What is left is what the component declares, and",
+"what it calls on a re-read."
 ],[],[]],
 
 ["comment",[
