@@ -37629,12 +37629,6 @@ document.addEventListener('alpine:init', function() {\n\
     const NOTES_PATH = 'notes/notes.jsonl';\n\
  \n\
     const PING_SHOW = 10;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-    const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
  \n\
     const clip = (s, n = 60) => s.length > n ? s.slice(0, n - 1) + '…' : s;\n\
 \n\
@@ -40262,7 +40256,7 @@ document.addEventListener('alpine:init', function() {\n\
           const E = await this.errandsKit();\n\
           const reg = this.regGH(E.BRANCH);\n\
           const listing = async (dir) => {\n\
-            try { return (await reg.ls(dir, FRESH())).filter(f => f.type === 'file'); }\n\
+            try { return (await reg.ls(dir, window.GH.FRESH)).filter(f => f.type === 'file'); }\n\
             catch (e) { if (e?.status === 404) return []; throw e; }\n\
           };\n\
           const [requests, claims, results] = await Promise.all([E.DIR.req, 'errands/claims', E.DIR.res].map(listing));\n\
@@ -40274,7 +40268,7 @@ document.addEventListener('alpine:init', function() {\n\
           const text = async (path) => {\n\
             const sha = shas.get(path);\n\
             if (sha && typeof have.get(sha) === 'string') return have.get(sha);\n\
-            if (!sha) return (await reg.get(path, FRESH())).text;\n\
+            if (!sha) return (await reg.get(path, window.GH.FRESH)).text;\n\
             const t = new TextDecoder().decode(await reg._blobBytes(sha));\n\
             have.set(sha, t); fetched.push([sha, t]);\n\
             return t;\n\
@@ -40375,8 +40369,8 @@ document.addEventListener('alpine:init', function() {\n\
         try {\n\
           const E = await this.errandsKit();\n\
           const [roll, commits] = await Promise.all([\n\
-            window.GH.found(this.regGH(E.BRANCH).get('state/session-topics.json', FRESH())).then(f => f && JSON.parse(f.text)),\n\
-            reg.req('commits?path=sessions/' + new Date().getUTCFullYear() + '&per_page=1', FRESH()),\n\
+            window.GH.found(window.RepoSessionsCache.readSlimTopics(this.regGH(E.BRANCH))).then(t => t?.doc),\n\
+            reg.req('commits?path=sessions/' + new Date().getUTCFullYear() + '&per_page=1', window.GH.FRESH),\n\
           ]);\n\
           const lastTopicsAt = Object.values(roll?.sessions || {}).map(r => r.analyzed_at || '')\n\
             .filter(Boolean).sort().pop() || '';\n\
@@ -40452,7 +40446,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!c || c.closedAt) return;\n\
         try {\n\
           const E = await this.errandsKit();\n\
-          const got = await window.GH.found(this.regGH(E.BRANCH).get(E.DIR.res + '/' + c.id + '.json', FRESH()));\n\
+          const got = await window.GH.found(this.regGH(E.BRANCH).get(E.DIR.res + '/' + c.id + '.json', window.GH.FRESH));\n\
           if (!got) return;\n\
           const res = JSON.parse(got.text), outcome = E.resultState(res);\n\
           if (!outcome) return;\n\
@@ -60571,7 +60565,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           let merged = false;\n\
           if (c.pr) { const p = await g.req('pulls/' + c.pr[2]); merged = !!p.merged_at; state = merged ? 'on main' : p.state === 'closed' ? 'closed unmerged' : p.draft ? 'draft, not on main' : 'open, not on main'; }\n\
           else if (c.br) { const cmp = await g.req('compare/main...' + encodeURIComponent(c.br[2])); merged = !cmp.ahead_by; state = merged ? 'on main' : cmp.ahead_by + ' ahead, not on main'; }\n\
-          if (merged && c.path && !await window.GH.found(g.req('contents/' + c.path.split('/').map(encodeURIComponent).join('/') + '?ref=main'))) state = 'merged, path not on main';\n\
+          if (merged && c.path && !await window.GH.found(g.req('contents/' + window.GH.path(c.path) + '?ref=main'))) state = 'merged, path not on main';\n\
         } catch (e) {\n\
           state = e?.status === 404 ? 'not found' : 'unread';\n\
           if (state === 'unread') window.__note?.(e, { where: WHERE, why: 'Whether ' + c.code + ' is on main is not known' });\n\
@@ -64639,7 +64633,7 @@ ${DIFF_ROWS}\n\
 \n\
         const folder = this.dir.replace(/\\/$/, ''), of = new Map([\n\
           ['.web-tools.json', () => this.decl ? null : gh.get('.web-tools.json').then(r => JSON.parse(r.text))],\n\
-          [folder, () => folder && gh.req('contents/' + folder.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(this.addr.ref))]]);\n\
+          [folder, () => folder && gh.req('contents/' + window.GH.path(folder) + '?ref=' + encodeURIComponent(this.addr.ref))]]);\n\
         const got = {}, { unread } = await window.GH.readEach([...of.keys()], async (k) => { got[k] = await window.GH.found(of.get(k)()); },\n\
           { where: 'alpineComponents/probe-record.js', what: 'part' });\n\
         const cfg = got['.web-tools.json'], list = got[folder];\n\
@@ -94848,7 +94842,7 @@ const ViewRegistry = {\n\
           if (!window.mdDoc) { await gh.load('kits/src-doc.js'); await gh.load('kits/md-doc.js'); }\n\
           if (!window.mdDiff) await gh.load('kits/md-diff.js');\n\
           const repo = '/repos/' + f.repo;\n\
-          const at = (path, ref) => `${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`;\n\
+          const at = (path, ref) => `${repo}/contents/${window.GH.path(path)}?ref=${encodeURIComponent(ref)}`;\n\
           const base = ctx?.opts?.base || (await gh.req(repo)).default_branch || 'main';\n\
           const cmp = await gh.req(`${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(f.ref)}?per_page=1`);\n\
           const from = cmp?.merge_base_commit?.sha || base;\n\
@@ -105385,25 +105379,24 @@ return (async () => {\n\
     const cut = path.lastIndexOf('/');\n\
     if (cut > 0) {\n\
       try {\n\
-        const rows = await gh.ls(path.slice(0, cut), { ...FRESH(), ref: gh.ref });\n\
+        const rows = await gh.ls(path.slice(0, cut), { ...window.GH.FRESH, ref: gh.ref });\n\
         const hit = (rows || []).find(r => r.name === path.slice(cut + 1));\n\
         if (hit && hit.sha) return hit.sha;\n\
       } catch (e) { if (e?.status === 404) return null; }\n\
     }\n\
-    const cur = await gh.get(path, { ...FRESH(), ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
+    const cur = await gh.get(path, { ...window.GH.FRESH, ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
     return cur ? cur.sha : null;\n\
   }\n\
 \n\
  \n\
 \n\
   async function holds(gh, path, content) {\n\
-    try { const f = await gh.bytes(path, { ...FRESH(), ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
+    try { const f = await gh.bytes(path, { ...window.GH.FRESH, ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
     catch (e) { window.__note?.(e, { where: 'gh-store.js', why: 'Whether ' + path + ' was saved could not be checked' }); return ''; }\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;\n\
-  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
 \n\
@@ -105479,7 +105472,7 @@ return (async () => {\n\
   window.GH.prototype.append = async function(path, make, message) {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      const f = await window.GH.found(this.get(path, { ...window.GH.FRESH, ref: this.ref }));\n\
 \n\
       const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
       const text = make(cur?.text || '');\n\
@@ -105514,7 +105507,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message, opts = {}) {\n\
     let sha = opts.sha || null;\n\
     if (!sha) try {\n\
-      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), window.GH.FRESH);\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -116557,7 +116550,7 @@ return (async () => {\n\
     const enc = encodeURIComponent;\n\
     const file = key.match(/^([\\w.-]+):(.+)$/);\n\
     if (kind === 'inquiry' && file) return site + 'app/?view=inquiries&item=' + enc(file[2].split('/').pop().replace(/\\.md$/, ''));\n\
-    if (kind === 'user-call' && file) return site + 'pages/user-call.html#src=mehrlander/' + file[1] + ':' + file[2].split('/').map(enc).join('/');\n\
+    if (kind === 'user-call' && file) return site + 'pages/user-call.html#src=mehrlander/' + file[1] + ':' + window.GH.path(file[2]);\n\
  \n\
 \n\
     const program = kind === 'program' ? key.match(/^program:([\\w-]+)$/) : key.match(/^web-tools-private:programs\\/([\\w-]+)\\/README\\.md$/);\n\
@@ -139691,15 +139684,14 @@ window.FabTraffic = {\n\
  \n\
   async function load({ gh, weeks = 2 } = {}) {\n\
     if (!gh) return [];\n\
-    const FRESH = (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
     let names;\n\
     try {\n\
-      const ls = await gh.req('contents/' + DIR + '?ref=main', FRESH);\n\
+      const ls = await gh.req('contents/' + DIR + '?ref=main', window.GH.FRESH);\n\
       names = (Array.isArray(ls) ? ls : []).map(f => f.name).filter(n => /^\\d{4}-W\\d{2}\\.json$/.test(n));\n\
     } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
     names.sort().reverse();\n\
     const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); }\n\
+      try { return JSON.parse((await gh.get(DIR + '/' + n, window.GH.FRESH)).text); }\n\
       catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
     }));\n\
     return flatten(docs.filter(Boolean));\n\
@@ -145333,7 +145325,6 @@ window.FabTraffic = {\n\
 \n\
 (() => {\n\
   const DIR = 'lists';\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const DEFAULT_ICON = 'list-bullets';\n\
 \n\
   const CAPABILITIES = {\n\
@@ -145633,7 +145624,7 @@ window.FabTraffic = {\n\
  \n\
   async function fetchFile(reg, path) {\n\
     let got = null;\n\
-    try { const r = await reg.get(path, FRESH()); got = { text: r.text, sha: r.sha }; }\n\
+    try { const r = await reg.get(path, window.GH.FRESH); got = { text: r.text, sha: r.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(reg.repo, path, got && got.sha, reg.ref);\n\
     return !mine ? got : !mine.sha ? null : mine.text != null ? mine : got;\n\
@@ -145710,7 +145701,7 @@ window.FabTraffic = {\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
   async function discover(reg) {\n\
-    const entries = await window.GH.found(reg.req('contents/' + DIR, FRESH()), []);\n\
+    const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
@@ -155985,7 +155976,6 @@ window.FabTraffic = {\n\
   const needTransfer = () => (window.GH && window.GH.prototype.createPull) ? Promise.resolve()\n\
     : ghRef.load('gh-transfer.js');\n\
 \n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
 \n\
  \n\
  \n\
@@ -156766,7 +156756,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
+      const cur = await G.get(addr.path, { ...window.GH.FRESH, ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -156894,7 +156884,7 @@ window.FabTraffic = {\n\
     paint();\n\
 \n\
     const G = client(addr.repo, ref);\n\
-    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
+    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', window.GH.FRESH)\n\
       .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
@@ -156905,7 +156895,7 @@ window.FabTraffic = {\n\
 \n\
       state.checks = sum && sum.state === 'none' && age < 60_000 ? { state: 'pending' } : sum;\n\
       if (repairs && !state.repair) {\n\
-        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', FRESH()).catch(() => []);\n\
+        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', window.GH.FRESH).catch(() => []);\n\
         const hit = (recent || []).find(c => (c.commit?.message || '').startsWith('Refresh derived files after ' + sha7));\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
@@ -159607,12 +159597,11 @@ window.FabTraffic = {\n\
         },\n\
       };\n\
     }\n\
-    const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
  \n\
 \n\
     const read = async () => {\n\
       let got = null;\n\
-      try { got = await gh.get(PATH, FRESH()); } catch (e) { if (e?.status !== 404) throw e; }\n\
+      try { got = await gh.get(PATH, window.GH.FRESH); } catch (e) { if (e?.status !== 404) throw e; }\n\
       if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
       const mine = window.LastWrite?.ours(gh.repo, PATH, got && got.sha, gh.ref);\n\
       if (mine?.text != null) got = mine;\n\
@@ -159780,7 +159769,6 @@ window.FabTraffic = {\n\
 \n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const last = async () => {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     return window.LastWrite;\n\
@@ -159853,7 +159841,7 @@ window.FabTraffic = {\n\
 \n\
   async function read(gh) {\n\
     let got = { text: '', sha: null };\n\
-    try { const f = await gh.get(PATH, FRESH()); got = { text: f.text, sha: f.sha }; }\n\
+    try { const f = await gh.get(PATH, window.GH.FRESH); got = { text: f.text, sha: f.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(gh.repo, PATH, got.sha, gh.ref);\n\
     return mine?.text != null ? mine : got;\n\
@@ -165773,8 +165761,8 @@ ${body.outerHTML}\n\
     return text + written + '\\n';\n\
   };\n\
 \n\
-  const readObservations = async (gh, path, fresh) => {\n\
-    try { return await gh.get(path, fresh); }\n\
+  const readObservations = async (gh, path) => {\n\
+    try { return await gh.get(path, window.GH.FRESH); }\n\
     catch (e) { if (e?.status === 404) return null; throw e; }\n\
   };\n\
 \n\
@@ -165824,7 +165812,6 @@ ${body.outerHTML}\n\
     r = list[0];\n\
     const branch = gh.ref;\n\
     const written = partial ? JSON.stringify(partial) : list.map(line).join('\\n');\n\
-    const fresh = window.GH?.FRESH || { cache: 'no-store' };\n\
     const commitMessage = message || 'Record PowerShell outpost observation: ' + (partial ? 'selected changes' : r.kind) + ' '\n\
       + (list.length > 1 ? list.length + ' files' : r.path.split('/').pop()) + ' via Web Tools';\n\
 \n\
@@ -165834,7 +165821,7 @@ ${body.outerHTML}\n\
     client.ref = branch;\n\
     const reader = Object.create(client);\n\
     if (!manifestPath) {\n\
-      const cur = await readObservations(reader, path, fresh);\n\
+      const cur = await readObservations(reader, path);\n\
       const body = { message: commitMessage, content: window.GH.toBase64(observationsText(cur, written, r.date)), branch };\n\
       if (cur?.sha) body.sha = cur.sha;\n\
       const res = await client.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
@@ -165842,13 +165829,13 @@ ${body.outerHTML}\n\
     }\n\
 \n\
     if (manifestPath === path) throw new Error('The PowerShell outpost manifest and observations file must be different files.');\n\
-    const heads = 'heads/' + branch.split('/').map(encodeURIComponent).join('/'), refPath = 'git/ref/' + heads;\n\
-    const tip = await client.req(refPath, fresh);\n\
+    const heads = 'heads/' + window.GH.path(branch), refPath = 'git/ref/' + heads;\n\
+    const tip = await client.req(refPath, window.GH.FRESH);\n\
     const parent = tip?.object?.sha;\n\
     if (!parent) throw new Error('Could not read the tip of ' + branch + '.');\n\
     reader.ref = parent;\n\
     const [cur, mf, head] = await Promise.all([\n\
-      readObservations(reader, path, fresh), reader.get(manifestPath, fresh), client.req('git/commits/' + parent, fresh),\n\
+      readObservations(reader, path), reader.get(manifestPath, window.GH.FRESH), client.req('git/commits/' + parent, window.GH.FRESH),\n\
     ]);\n\
     const baseTree = head?.tree?.sha;\n\
     if (!baseTree) throw new Error('The branch commit carries no tree.');\n\
@@ -165856,7 +165843,7 @@ ${body.outerHTML}\n\
       const m = JSON.parse(mf.text);\n\
       if (m.unit_observations !== path || m.observations === path) throw new Error('The manifest does not declare this selected-change ledger.');\n\
       const sourceReader = Object.create(reader); sourceReader.ref = partial.revision;\n\
-      const source = await sourceReader.get(partial.path, fresh);\n\
+      const source = await sourceReader.get(partial.path, window.GH.FRESH);\n\
       if (source.sha !== partial.blob_sha) throw new Error('The recorded source does not match its pinned blob.');\n\
     }\n\
     const files = [{ path, text: partial ? unitObservationsText(cur, partial) : observationsText(cur, written, r.date) }];\n\
@@ -165878,7 +165865,7 @@ ${body.outerHTML}\n\
     const commit = await client.req('git/commits', { method: 'POST',\n\
       body: JSON.stringify({ message: commitMessage, tree: built.sha, parents: [parent] }) });\n\
     if (!commit?.sha) throw new Error('The observation commit write returned no sha.');\n\
-    const current = await client.req(refPath, fresh);\n\
+    const current = await client.req(refPath, window.GH.FRESH);\n\
     if (current?.object?.sha !== parent)\n\
       throw new Error('The branch moved while recording. Reload its observations and review before recording again.');\n\
     await client.req('git/refs/' + heads, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });\n\
@@ -166196,7 +166183,6 @@ ${body.outerHTML}\n\
 (() => {\n\
   const COLLECTION = 'wpsWorkspace.drafts';\n\
   const SHA = /^[0-9a-f]{40}$/;\n\
-  const fresh = () => window.GH?.FRESH || { cache: 'no-store' };\n\
   const fail = message => { throw new Error(message); };\n\
   const validPath = path => typeof path === 'string' && !!path\n\
     && !/^[\\/\\\\]|[\\\\:#?\\x00-\\x1f\\x7f]/.test(path)\n\
@@ -166341,12 +166327,12 @@ ${body.outerHTML}\n\
     const sourceRef = ref || gh.ref;\n\
     if (!validRef(sourceRef)) fail('A valid repository ref is required.');\n\
  \n\
-    const commit = await gh.req('commits/' + encodeURIComponent(sourceRef), fresh());\n\
+    const commit = await gh.req('commits/' + encodeURIComponent(sourceRef), window.GH.FRESH);\n\
     const revision = commit?.sha;\n\
     if (!SHA.test(revision || '')) fail('Could not resolve the repository revision.');\n\
     const reader = pinned(gh, revision);\n\
     const [file, response] = await Promise.all([\n\
-      reader.get(manifestPath, fresh()), gh.req('git/trees/' + revision + '?recursive=1', fresh()),\n\
+      reader.get(manifestPath, window.GH.FRESH), gh.req('git/trees/' + revision + '?recursive=1', window.GH.FRESH),\n\
     ]);\n\
     const tree = checkTree(response);\n\
     if (!window.PowerShellOutpost) fail('The PowerShell outpost kit is required.');\n\
@@ -166433,15 +166419,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
     const [meta, commit, response] = await Promise.all([\n\
-      gh.req('', fresh()), gh.req('git/commits/' + baseRevision, fresh()),\n\
-      gh.req('git/trees/' + baseRevision + '?recursive=1', fresh()),\n\
+      gh.req('', window.GH.FRESH), gh.req('git/commits/' + baseRevision, window.GH.FRESH),\n\
+      gh.req('git/trees/' + baseRevision + '?recursive=1', window.GH.FRESH),\n\
     ]);\n\
     if (!meta?.default_branch || branch === meta.default_branch) fail('The destination must be a new feature branch, not the default branch.');\n\
     if (commit?.sha !== baseRevision || !SHA.test(commit?.tree?.sha || '')) fail('GitHub did not confirm the base commit.');\n\
     const tree = checkTree(response);\n\
     if (tree.sha !== commit.tree.sha) fail('The source tree does not match the base commit.');\n\
     let exists = false;\n\
-    try { await gh.req('git/ref/heads/' + branch.split('/').map(encodeURIComponent).join('/'), fresh()); exists = true; }\n\
+    try { await gh.req('git/ref/heads/' + window.GH.path(branch), window.GH.FRESH); exists = true; }\n\
     catch (error) { if (error?.status !== 404) throw error; }\n\
     if (exists) fail('That branch already exists. Choose a new branch name.');\n\
     const entries = [];\n\
@@ -186839,7 +186825,7 @@ ${body.outerHTML}\n\
       loads.delete(key);\n\
     }\n\
     const readOptions = {\n\
-      ...(fresh ? (window.GH?.FRESH || { cache: 'no-store' }) : {}),\n\
+      ...(fresh ? window.GH.FRESH : {}),\n\
       ...(quiet ? { quiet: true } : {}),\n\
     };\n\
 \n\

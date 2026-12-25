@@ -1383,11 +1383,9 @@ function index(){
     },
     // The selected location narrowed by the name/title search; empty groups drop out.
     get filteredGroups(){
-      const q = this.q.trim().toLowerCase();
-      if (!q) return this.visibleGroups;
+      const hit = window.hasWords(this.q);
       return this.visibleGroups
-        .map(g => ({ ...g, items: g.items.filter(p =>
-          (p.label + ' ' + (p.title || '') + ' ' + (p.note || '')).toLowerCase().includes(q)) }))
+        .map(g => ({ ...g, items: g.items.filter(p => hit(p.label, p.title, p.note)) }))
         .filter(g => g.items.length);
     },
     watchShot(el, p){

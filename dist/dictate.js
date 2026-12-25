@@ -2488,25 +2488,24 @@ return (async () => {\n\
     const cut = path.lastIndexOf('/');\n\
     if (cut > 0) {\n\
       try {\n\
-        const rows = await gh.ls(path.slice(0, cut), { ...FRESH(), ref: gh.ref });\n\
+        const rows = await gh.ls(path.slice(0, cut), { ...window.GH.FRESH, ref: gh.ref });\n\
         const hit = (rows || []).find(r => r.name === path.slice(cut + 1));\n\
         if (hit && hit.sha) return hit.sha;\n\
       } catch (e) { if (e?.status === 404) return null; }\n\
     }\n\
-    const cur = await gh.get(path, { ...FRESH(), ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
+    const cur = await gh.get(path, { ...window.GH.FRESH, ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
     return cur ? cur.sha : null;\n\
   }\n\
 \n\
   // The blob sha of a file that holds this content, '' where it holds another or\n\
   // cannot be read, and then the save's own failure is what the caller hears.\n\
   async function holds(gh, path, content) {\n\
-    try { const f = await gh.bytes(path, { ...FRESH(), ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
+    try { const f = await gh.bytes(path, { ...window.GH.FRESH, ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
     catch (e) { window.__note?.(e, { where: 'gh-store.js', why: 'Whether ' + path + ' was saved could not be checked' }); return ''; }\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
-  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
     // The text a view drew may be the device's kept copy, so an edit of a file\n\
@@ -2582,7 +2581,7 @@ return (async () => {\n\
   window.GH.prototype.append = async function(path, make, message) {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      const f = await window.GH.found(this.get(path, { ...window.GH.FRESH, ref: this.ref }));\n\
       // An answer that lags behind this page's last write gives way to it.\n\
       const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
       const text = make(cur?.text || '');\n\
@@ -2617,7 +2616,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message, opts = {}) {\n\
     let sha = opts.sha || null;\n\
     if (!sha) try {\n\
-      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), window.GH.FRESH);\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -2681,7 +2680,6 @@ return (async () => {\n\
 // Attaches window.Lists, loaded via gh.load('kits/lists.js').\n\
 (() => {\n\
   const DIR = 'lists';\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const DEFAULT_ICON = 'list-bullets';\n\
 \n\
   const CAPABILITIES = {\n\
@@ -2981,7 +2979,7 @@ return (async () => {\n\
   // of an answer that lags behind it.\n\
   async function fetchFile(reg, path) {\n\
     let got = null;\n\
-    try { const r = await reg.get(path, FRESH()); got = { text: r.text, sha: r.sha }; }\n\
+    try { const r = await reg.get(path, window.GH.FRESH); got = { text: r.text, sha: r.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(reg.repo, path, got && got.sha, reg.ref);\n\
     return !mine ? got : !mine.sha ? null : mine.text != null ? mine : got;\n\
@@ -3058,7 +3056,7 @@ return (async () => {\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
   async function discover(reg) {\n\
-    const entries = await window.GH.found(reg.req('contents/' + DIR, FRESH()), []);\n\
+    const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
@@ -23098,7 +23096,7 @@ if (boot) {\n\
       loads.delete(key);\n\
     }\n\
     const readOptions = {\n\
-      ...(fresh ? (window.GH?.FRESH || { cache: 'no-store' }) : {}),\n\
+      ...(fresh ? window.GH.FRESH : {}),\n\
       ...(quiet ? { quiet: true } : {}),\n\
     };\n\
     // A failed read cannot tell the reader WHY. A 404 on a private repository\n\
@@ -23345,7 +23343,6 @@ if (boot) {\n\
   const needTransfer = () => (window.GH && window.GH.prototype.createPull) ? Promise.resolve()\n\
     : ghRef.load('gh-transfer.js');\n\
 \n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   // A commit, full or abbreviated: links pin one as a short sha (showing.py\n\
   // mints `@<12 hex>`), and a write cannot land on a commit. A branch named in\n\
   // nothing but hex would read as one too, which costs it the pencil only.\n\
@@ -24126,7 +24123,7 @@ if (boot) {\n\
       // Read where the edit started, not on a branch made a moment ago: a new\n\
       // branch is the same tree, and a read of it can be answered by a replica\n\
       // that has not heard of it yet. A second round is the branch's own.\n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
+      const cur = await G.get(addr.path, { ...window.GH.FRESH, ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -24254,7 +24251,7 @@ if (boot) {\n\
     paint();\n\
 \n\
     const G = client(addr.repo, ref);\n\
-    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
+    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', window.GH.FRESH)\n\
       .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
@@ -24265,7 +24262,7 @@ if (boot) {\n\
       // started; \"none\" only after a minute of silence.\n\
       state.checks = sum && sum.state === 'none' && age < 60_000 ? { state: 'pending' } : sum;\n\
       if (repairs && !state.repair) {\n\
-        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', FRESH()).catch(() => []);\n\
+        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', window.GH.FRESH).catch(() => []);\n\
         const hit = (recent || []).find(c => (c.commit?.message || '').startsWith('Refresh derived files after ' + sha7));\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
@@ -26559,7 +26556,6 @@ if (boot) {\n\
 \n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const last = async () => {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     return window.LastWrite;\n\
@@ -26632,7 +26628,7 @@ if (boot) {\n\
 \n\
   async function read(gh) {\n\
     let got = { text: '', sha: null };\n\
-    try { const f = await gh.get(PATH, FRESH()); got = { text: f.text, sha: f.sha }; }\n\
+    try { const f = await gh.get(PATH, window.GH.FRESH); got = { text: f.text, sha: f.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(gh.repo, PATH, got.sha, gh.ref);\n\
     return mine?.text != null ? mine : got;\n\
