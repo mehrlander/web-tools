@@ -288,7 +288,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
 });
 
 test('Distribution groups by delivery mode while every row keeps its artifact type and owner', () => {
-  const secs = data.setSections;
+  const secs = data.distSections;
   // [...] rebuilds the realm-crossed array on this side for deepEqual. The
   // fixture has one row in three delivery modes; kind is deliberately
   // orthogonal and therefore must not be the section heading.
@@ -299,9 +299,9 @@ test('Distribution groups by delivery mode while every row keeps its artifact ty
   assert.equal(data.kindLabel(manifest.items[0]), 'Skill');
   assert.equal(data.kindLabel(manifest.items[1]), 'Document');
   assert.equal(data.kindLabel(manifest.items[2]), 'Script');
-  assert.equal(data.setOwner(manifest.items[0]).tab, 'skills');
-  assert.equal(data.setOwner(manifest.items[1]).tab, 'docs');
-  assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
+  assert.equal(data.distOwner(manifest.items[0]).tab, 'skills');
+  assert.equal(data.distOwner(manifest.items[1]).tab, 'docs');
+  assert.equal(data.distOwner(manifest.items[2]).tab, 'harness');
 });
 
 test('plugin-internal scripts cross-reference their parent skill, not Automation', async () => {
@@ -316,12 +316,12 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
   try {
     for (const [path, skill] of supportFiles) {
       const item = { kind: 'script', path, title: path.split('/').at(-1) };
-      const owner = data.setOwner(item);
+      const owner = data.distOwner(item);
       assert.equal(owner.tab, 'skills', path);
       assert.equal(owner.set, 'yours', path);
       assert.equal(owner.query, skill, path);
 
-      await data.openSetOwner(item);
+      await data.openDistOwner(item);
       assert.equal(openedTab, 'skills', path);
       assert.equal(data.skillSet, 'yours', path);
       assert.equal(data.skillQ, skill, path);
@@ -334,7 +334,7 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
 
   // A repository script remains Automation-owned; only helpers nested inside
   // .claude/skills inherit a parent skill.
-  assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
+  assert.equal(data.distOwner(manifest.items[2]).tab, 'harness');
 });
 
 test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
@@ -390,11 +390,11 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
 });
 
 test('a Distribution bar filters by route from its name, and by route and type from a segment', () => {
-  const tap = node => data.setRoutesTap({ target: { closest: () => ({ getAttribute: () => node }) } });
-  const shown = () => [...data.setSections.flatMap(s => [...s.items])];
+  const tap = node => data.distRoutesTap({ target: { closest: () => ({ getAttribute: () => node }) } });
+  const shown = () => [...data.distSections.flatMap(s => [...s.items])];
   const first = manifest.items[0];
   tap(first.use + '|');
-  assert.deepEqual([data.setUse, data.setKind], [first.use, '']);
+  assert.deepEqual([data.distUse, data.distKind], [first.use, '']);
   assert.ok(shown().length && shown().every(i => i.use === first.use));
   tap(first.use + '|' + first.kind);
   assert.ok(shown().length && shown().every(i => i.use === first.use && i.kind === first.kind));
@@ -415,7 +415,7 @@ test('an outpost says when it was last read, and draws one path once', () => {
 });
 
 test('Distribution search spans the row name, path, command, and inherited role', () => {
-  const all = data.setSections.flatMap(s => [...s.items]);
+  const all = data.distSections.flatMap(s => [...s.items]);
   assert.equal(all.length, manifest.items.length);
 
   for (const [q, expected] of [
@@ -423,11 +423,11 @@ test('Distribution search spans the row name, path, command, and inherited role'
     ['CONVENTIONS.md', 'Working conventions'], // path
     ['sunset markers', 'sunset-scan.py'],       // inherited harness role
   ]) {
-    data.setQ = q;
-    const hits = data.setSections.flatMap(s => [...s.items]);
+    data.distQ = q;
+    const hits = data.distSections.flatMap(s => [...s.items]);
     assert.deepEqual([...hits.map(i => i.title)], [expected], q);
   }
-  data.setQ = '';
+  data.distQ = '';
 });
 
 

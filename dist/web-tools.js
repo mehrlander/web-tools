@@ -49168,7 +49168,7 @@ function registerMapReach() {\n\
   Alpine.data('mapReach', function () {\n\
     const {\n\
       useRef, readConfigsCache, SET_MANIFEST, OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, esc, tally,\n\
-      mapStickGroup, treeOpener, mapToolbar, segBars, ctxPrivRef, mapChip, mapChipOn, mapChipOff,\n\
+      mapStickGroup, treeOpener, mapToolbar, segBars, ctxPrivRef, mapChip, mapChipOn, mapChipOff, tipOn, tipPanel,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -49193,8 +49193,8 @@ function registerMapReach() {\n\
           <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
         <span :class=\"!rt.takers && 'hidden @3xl:block text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
       </button>`;\n\
-    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-        @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
+    const REACH_TIP = `data-reach-tip ${tipOn('reachTip', '{ repo: r.repo }')} :aria-expanded=\"String(reachTip?.repo === r.repo)\"`;\n\
+    const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" ${REACH_TIP}\n\
         class=\"flex items-center gap-2 min-w-0 w-full text-left text-base cursor-pointer hover:text-primary @3xl:hover:text-inherit @3xl:rounded-box @3xl:border @3xl:border-base-300 @3xl:bg-base-100 @3xl:px-3 @3xl:py-1.5 @3xl:hover:border-primary\">\n\
         <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
         <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
@@ -49262,8 +49262,7 @@ function registerMapReach() {\n\
                   <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
                     <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
                       <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1 @3xl:py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
-                              data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
-                              @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
+                              data-reach-hub ${REACH_TIP}>\n\
                         <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
                         <span class=\"text-lg font-semibold\" x-text=\"r.name\"></span>\n\
                       </button>\n\
@@ -49285,47 +49284,30 @@ function registerMapReach() {\n\
               </div>\n\
             </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-ref=\"reachTip\" x-show=\"reachTip\" role=\"dialog\" :aria-label=\"reachTipBody?.title || 'Node'\"\n\
-                 @mouseenter=\"clearTimeout(_reachTipT)\" @mouseleave=\"leaveReachTip()\"\n\
-                 class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 max-h-[min(70vh,32rem)] overflow-y-auto\"\n\
-                 :style=\"reachTip ? 'left:' + reachTip.x + 'px;top:' + reachTip.y + 'px;width:' + reachTip.w + 'px' + (reachTip.maxH ? ';max-height:' + reachTip.maxH + 'px' : '') : ''\">\n\
+            <div ${tipPanel('reachTip', 'reachTipPanel')} :aria-label=\"reachTipBody?.title || 'Repository'\"\n\
+                 class=\"fixed z-[60] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-sm leading-6 overflow-y-auto\">\n\
               <template x-if=\"reachTipBody\">\n\
                 <div class=\"flex flex-col gap-3\">\n\
-\n\
-\n\
                   <div class=\"flex items-center gap-2 min-w-0\">\n\
-                    <i class=\"ph text-xl shrink-0\" :class=\"reachTipBody.icon + (reachTipBody.kind === 'repo' ? ' text-primary' : ' text-base-content/60')\"></i>\n\
-                    <span class=\"text-base font-semibold truncate\" :class=\"reachTipBody.kind === 'repo' && 'font-mono'\" x-text=\"reachTipBody.title\"></span>\n\
+                    <i class=\"ph text-xl shrink-0 text-primary\" :class=\"reachTipBody.icon\"></i>\n\
+                    <span class=\"text-base font-semibold truncate font-mono\" x-text=\"reachTipBody.title\"></span>\n\
                     <span x-show=\"reachTipBody.badge\" class=\"font-mono text-xs text-base-content/50 shrink-0\" x-text=\"reachTipBody.badge\"></span>\n\
                     <div class=\"grow\"></div>\n\
-                    <template x-for=\"l in reachTipBody.links\" :key=\"l.label\">\n\
-                      <a :href=\"l.href || null\" :target=\"l.href ? '_blank' : null\" rel=\"noopener\" :aria-label=\"l.label\"\n\
-                         @click=\"l.go && ($event.preventDefault(), closeReachTip(), l.go())\"\n\
-                         class=\"shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer text-base-content/50 hover:text-primary hover:bg-base-200\">\n\
-                        <i class=\"ph text-base\" :class=\"l.icon\"></i><span x-show=\"l.text\" class=\"text-sm\" x-text=\"l.text\"></span></a>\n\
-                    </template>\n\
+                    <a :href=\"reachTipBody.href\" target=\"_blank\" rel=\"noopener\" aria-label=\"Open on GitHub\"\n\
+                       class=\"shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer text-base-content/50 hover:text-primary hover:bg-base-200\">\n\
+                      <i class=\"ph text-base\" :class=\"reachTipBody.locked ? 'ph-lock-simple' : 'ph-github-logo'\"></i></a>\n\
                   </div>\n\
 \n\
 \n\
 \n\
-\n\
-                  <template x-if=\"reachTipBody.kind === 'repo'\">\n\
-                    <div class=\"flex flex-col gap-2.5\">\n\
-                      <p x-show=\"reachTipBody.note\" class=\"text-base text-base-content/80\" x-text=\"reachTipBody.note\"></p>\n\
-                      <div x-show=\"reachTipBody.verdict || reachTipBody.checks.length\" class=\"flex flex-wrap items-center gap-1.5\">\n\
-                        <span x-show=\"reachTipBody.verdict\" class=\"badge badge-sm\" :class=\"reachTipBody.verdict === 'aligned' || reachTipBody.verdict === 'source' ? 'badge-success' : 'badge-warning'\" x-text=\"reachTipBody.verdict\"></span>\n\
-                        <template x-for=\"c in reachTipBody.checks\" :key=\"c.label\">\n\
-                          <span class=\"badge badge-sm gap-1\" :class=\"c.on ? 'badge-outline' : 'badge-ghost text-base-content/40'\">\n\
-                            <i class=\"ph text-xs\" :class=\"c.on ? 'ph-check' : 'ph-x'\"></i><span x-text=\"c.label\"></span></span>\n\
-                        </template>\n\
-                      </div>\n\
+                  <div class=\"flex flex-col gap-2.5\">\n\
+                    <p x-show=\"reachTipBody.note\" class=\"text-base text-base-content/80\" x-text=\"reachTipBody.note\"></p>\n\
+                    <div x-show=\"reachTipBody.verdict || reachTipBody.checks.length\" class=\"flex flex-wrap items-center gap-1.5\">\n\
+                      <span x-show=\"reachTipBody.verdict\" class=\"badge badge-sm\" :class=\"reachTipBody.verdict === 'aligned' || reachTipBody.verdict === 'source' ? 'badge-success' : 'badge-warning'\" x-text=\"reachTipBody.verdict\"></span>\n\
+                      <template x-for=\"c in reachTipBody.checks\" :key=\"c.label\">\n\
+                        <span class=\"badge badge-sm gap-1\" :class=\"c.on ? 'badge-outline' : 'badge-ghost text-base-content/40'\">\n\
+                          <i class=\"ph text-xs\" :class=\"c.on ? 'ph-check' : 'ph-x'\"></i><span x-text=\"c.label\"></span></span>\n\
+                          </div>\n\
                       <code x-show=\"reachTipBody.install\" class=\"self-start font-mono text-xs bg-base-200 rounded px-2 py-1\" x-text=\"reachTipBody.install\"></code>\n\
                       <div x-show=\"reachTipBody.facts.length\" class=\"flex flex-wrap gap-x-4 gap-y-1 text-sm text-base-content/60\">\n\
                         <template x-for=\"f in reachTipBody.facts\" :key=\"f.icon\">\n\
@@ -49346,25 +49328,25 @@ function registerMapReach() {\n\
                 <i class=\"ph ph-magnifying-glass opacity-40\"></i>\n\
                 <input type=\"search\" class=\"grow\"\n\
                        placeholder=\"Artifacts by title, path or command\"\n\
-                       data-find-input x-model=\"setQ\" data-find-noun=\"artifact\" :data-find-count=\"setTally.shown\">\n\
+                       data-find-input x-model=\"distQ\" data-find-noun=\"artifact\" :data-find-count=\"distTally.shown\">\n\
               </label>\n\
-              ${tally('artifact', 'setTally.shown', 'setTally.total', true)}\n\
-              <button type=\"button\" x-show=\"setUse || setKind\" @click=\"setUse = setKind = ''\" aria-label=\"Show every artifact\"\n\
+              ${tally('artifact', 'distTally.shown', 'distTally.total', true)}\n\
+              <button type=\"button\" x-show=\"distUse || distKind\" @click=\"distUse = distKind = ''\" aria-label=\"Show every artifact\"\n\
                       class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary text-primary text-sm\">\n\
-                <span x-text=\"setPicked\"></span><i class=\"ph ph-x\" aria-hidden=\"true\"></i></button>`)}\n\
+                <span x-text=\"distPicked\"></span><i class=\"ph ph-x\" aria-hidden=\"true\"></i></button>`)}\n\
 \n\
 \n\
 \n\
 \n\
             <div class=\"flex flex-wrap items-center gap-1.5 mb-2\" role=\"group\" aria-label=\"Artifact type\">\n\
-              <template x-for=\"k in setKinds\" :key=\"k.key\">\n\
-                <button type=\"button\" class=\"${mapChip}\" :class=\"setKind === k.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
-                        :aria-pressed=\"setKind === k.key\" @click=\"setKind = setKind === k.key ? '' : k.key\">\n\
+              <template x-for=\"k in distKinds\" :key=\"k.key\">\n\
+                <button type=\"button\" class=\"${mapChip}\" :class=\"distKind === k.key ? '${mapChipOn}' : '${mapChipOff}'\"\n\
+                        :aria-pressed=\"distKind === k.key\" @click=\"distKind = distKind === k.key ? '' : k.key\">\n\
                   <span class=\"inline-block size-2.5 rounded-sm\" :class=\"SET_KIND_TONE[k.key]\" aria-hidden=\"true\"></span>\n\
                   <span x-text=\"k.label\"></span><span class=\"tabular-nums opacity-70\" x-text=\"k.n\"></span></button>\n\
               </template>\n\
             </div>\n\
-            <div class=\"mb-6\" data-at=\"diagram-map-distribution-routes\">${treeOpener('map-distribution-routes', 'setRoutesHtml', 'setRoutesTap')}</div>\n\
+            <div class=\"mb-6\" data-at=\"diagram-map-distribution-routes\">${treeOpener('map-distribution-routes', 'distRoutesHtml', 'distRoutesTap')}</div>\n\
             <div x-show=\"setLoading\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
@@ -49377,7 +49359,7 @@ function registerMapReach() {\n\
 \n\
 \n\
             <div class=\"flex flex-col gap-6\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"sec in setSections\" :key=\"sec.key\">\n\
+              <template x-for=\"sec in distSections\" :key=\"sec.key\">\n\
                 <div>\n\
                   <div class=\"flex items-baseline gap-2 flex-wrap mb-1 pb-1 border-b border-base-300/70 ${mapStickGroup}\" data-part=\"group\" data-map-sticky=\"group\">\n\
                     <h3 class=\"text-base font-semibold\" x-text=\"sec.label\"></h3>\n\
@@ -49392,7 +49374,7 @@ function registerMapReach() {\n\
                         <div class=\"min-w-0 flex-1\">\n\
                           <button type=\"button\" class=\"block max-w-full text-base font-medium hover:text-primary text-left break-words\"\n\
                                   @click=\"openItem(it)\" data-part=\"title\" :data-title-tip=\"[it.command, it.path].filter(Boolean).join(' · ')\" x-text=\"it.title\"></button>\n\
-                          <p class=\"text-sm text-base-content/60 line-clamp-2\" data-part=\"summary\" x-show=\"setBlurb(it)\" x-text=\"setBlurb(it)\"></p>\n\
+                          <p class=\"text-sm text-base-content/60 line-clamp-2\" data-part=\"summary\" x-show=\"distBlurb(it)\" x-text=\"distBlurb(it)\"></p>\n\
                         </div>\n\
 \n\
 \n\
@@ -49400,15 +49382,15 @@ function registerMapReach() {\n\
                         <a :href=\"itemGh(it)\" :data-peek=\"it.kind === 'dir' ? null : peek(it.path)\"\n\
                            target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on GitHub\" aria-label=\"Open on GitHub\" data-part=\"actions\"\n\
                            class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary\"><i class=\"ph ph-github-logo\"></i></a>\n\
-                        <button type=\"button\" @click=\"openSetOwner(it)\" data-part=\"links\" class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary cursor-pointer\"\n\
-                                :aria-label=\"'Go to it in ' + setOwner(it).label\" :data-title-tip=\"'Go to it in ' + setOwner(it).label\"><i class=\"ph ph-arrow-right\"></i></button>\n\
+                        <button type=\"button\" @click=\"openDistOwner(it)\" data-part=\"links\" class=\"shrink-0 mt-0.5 text-base-content/50 hover:text-primary cursor-pointer\"\n\
+                                :aria-label=\"'Go to it in ' + distOwner(it).label\" :data-title-tip=\"'Go to it in ' + distOwner(it).label\"><i class=\"ph ph-arrow-right\"></i></button>\n\
                       </div>\n\
                     </template>\n\
                   </div>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
-            <p x-show=\"manifest && !setTally.shown\" class=\"text-base text-base-content/50 py-6\">\n\
+            <p x-show=\"manifest && !distTally.shown\" class=\"text-base text-base-content/50 py-6\">\n\
               No distribution entries match this search.</p>\n\
             <div x-show=\"setErr\" class=\"text-base text-error font-mono\" x-text=\"setErr\"></div>\n\
           </section>\n\
@@ -49516,36 +49498,38 @@ function registerMapReach() {\n\
           </section>\n\
       `,\n\
 \n\
-      setQ: '',\n\
+      distQ: '',\n\
 \n\
-      setUse: '',\n\
-      setKind: '',\n\
+      distUse: '',\n\
+      distKind: '',\n\
       reachRepos: null, reachLoading: false, reachErr: '',\n\
       reachPaths: [],\n\
       reachUse: 'plugin',\n\
-      reachTip: null, _reachTipT: null, _reachTipWired: false,\n\
-      setHit(it){\n\
-        if (this.setUse && it.use !== this.setUse) return false;\n\
-        if (this.setKind && it.kind !== this.setKind) return false;\n\
-        const q = this.setQ.trim().toLowerCase();\n\
+      reachTip: null, reachTipPosition: '',\n\
+      TIPS: { reachTip: { ref: 'reachTipPanel', tabs: ['reach'], except: '[data-reach-tip]', label: 'Repository', width: 440,\n\
+        cap: vh => Math.min(Math.round(vh * 0.7), 512), same: (a, b) => a.repo === b.repo } },\n\
+      distHit(it){\n\
+        if (this.distUse && it.use !== this.distUse) return false;\n\
+        if (this.distKind && it.kind !== this.distKind) return false;\n\
+        const q = this.distQ.trim().toLowerCase();\n\
         if (!q) return true;\n\
         return [it.title, it.path, it.command, this.setRole(it)]\n\
           .some(v => String(v || '').toLowerCase().includes(q));\n\
       },\n\
-      get setRows(){ return (this.manifest?.items || []).filter(it => this.setHit(it)); },\n\
-      get setSections(){\n\
+      get distRows(){ return (this.manifest?.items || []).filter(it => this.distHit(it)); },\n\
+      get distSections(){\n\
         const items = this.manifest?.items || [];\n\
-        const visible = this.setRows;\n\
-        return this.setRouteDefs\n\
+        const visible = this.distRows;\n\
+        return this.distRouteDefs\n\
           .map(d => ({ ...d,\n\
             total: items.filter(i => i.use === d.key).length,\n\
             items: visible.filter(i => i.use === d.key),\n\
           }))\n\
-          .filter(s => s.total && (!(this.setQ.trim() || this.setUse || this.setKind) || s.items.length));\n\
+          .filter(s => s.total && (!(this.distQ.trim() || this.distUse || this.distKind) || s.items.length));\n\
       },\n\
 \n\
 \n\
-      get setRouteDefs(){\n\
+      get distRouteDefs(){\n\
         return [\n\
           { key: 'plugin', label: 'Plugin package',\n\
             gloss: 'Copied with the installed plugin. A skill is typed as /portable:<name>.' },\n\
@@ -49559,8 +49543,8 @@ function registerMapReach() {\n\
             gloss: 'Fetched only when a task calls for it.' },\n\
         ];\n\
       },\n\
-      get setTally(){\n\
-        return { shown: this.setRows.length, total: (this.manifest?.items || []).length };\n\
+      get distTally(){\n\
+        return { shown: this.distRows.length, total: (this.manifest?.items || []).length };\n\
       },\n\
 \n\
  \n\
@@ -49572,7 +49556,7 @@ function registerMapReach() {\n\
         for (const it of this.manifest?.items || []) if (it.use) (by[it.use] ||= []).push(it);\n\
         const took = (this.reachRepos || []).filter(r => this.reachTook(r)).length;\n\
         return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
-          label: this.setRouteDefs.find(d => d.key === use)?.label || use,\n\
+          label: this.distRouteDefs.find(d => d.key === use)?.label || use,\n\
           takers: use === 'plugin' ? took : 0,\n\
           kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
         })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
@@ -49601,7 +49585,7 @@ function registerMapReach() {\n\
         });\n\
       },\n\
       get reachFilesHtml(){\n\
-        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.setRouteDefs.find(d => d.key === this.reachUse);\n\
+        const rt = this.reachRoutes.find(x => x.use === this.reachUse), def = this.distRouteDefs.find(d => d.key === this.reachUse);\n\
         if (!rt) return '';\n\
         return `<div class=\"flex flex-col gap-4 text-base\"><div class=\"flex items-start gap-3\"><div class=\"grow min-w-0\"><h3 class=\"text-xl font-semibold\">${esc(rt.label)}</h3><p>${esc(def?.gloss || '')}</p></div>`\n\
           + `<button type=\"button\" class=\"btn btn-sm shrink-0\" data-reach-dist>Open in Distribution</button></div>`\n\
@@ -49620,9 +49604,9 @@ function registerMapReach() {\n\
           id: o.id, title: o.title, from: String(o.declared || '').split(':')[0], declared: o.declared }));\n\
       },\n\
       openRoute(use){\n\
-        this.setUse = use;\n\
-        this.setKind = '';\n\
-        this.setQ = '';\n\
+        this.distUse = use;\n\
+        this.distKind = '';\n\
+        this.distQ = '';\n\
         this.setTab('distribution');\n\
       },\n\
 \n\
@@ -49633,18 +49617,15 @@ function registerMapReach() {\n\
       async loadReach(){\n\
         if (!this.manifest) this.loadManifest();\n\
 \n\
-        if ((this.reachRepos && !this.reachErr) || this.reachLoading) return;\n\
-        this.reachLoading = true;\n\
-        const lost = [];\n\
-        const token = window.TOKEN, hubRepo = this.hub();\n\
-        const configs = new Map(), aligns = new Map();\n\
-        try {\n\
+        if (this.reachErr) this.readAgain('reachRepos', 'reach');\n\
+        await this.readOnce('reachRepos', 'reach', 'Routes', async gh => {\n\
+          const lost = [], hubRepo = this.hub(), configs = new Map(), aligns = new Map();\n\
           try {\n\
-            configs.set(hubRepo, JSON.parse((await this.hubGh().get('.web-tools.json')).text));\n\
+            configs.set(hubRepo, JSON.parse((await gh.get('.web-tools.json')).text));\n\
           } catch (e) { configs.set(hubRepo, null); lost.push('Hub declaration unavailable: ' + window.GH.why(e)); }\n\
           if (this.hasToken()) {\n\
             try {\n\
-              const cache = await readConfigsCache(this.registry(), token);\n\
+              const cache = await readConfigsCache(this.registry(), window.TOKEN);\n\
               for (const [repo, entry] of Object.entries(cache?.repos || {}))\n\
                 if (repo !== hubRepo && entry?.config?.estate === true) {\n\
                   configs.set(repo, entry.config);\n\
@@ -49661,70 +49642,20 @@ function registerMapReach() {\n\
             if (o.from && !repos.some(r => r.repo === o.from))\n\
               repos.push({ repo: o.from, name: o.from.split('/')[1], hub: false, read: false,\n\
                            icon: '', order: 1000, vis: 'unknown', conf: null, align: null, pushed: '' });\n\
-          this.reachRepos = repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
           this.reachErr = lost.join(' ');\n\
 \n\
-          this.reachVisibility();\n\
-        } catch (e) {\n\
-          this.reachErr = 'Routes load failed: ' + window.GH.why(e);\n\
-        } finally { this.reachLoading = false; }\n\
+          this.$nextTick(() => this.reachVisibility());\n\
+          return repos.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));\n\
+        });\n\
         this.$nextTick(() => this.reachMeasure());\n\
       },\n\
-\n\
- \n\
- \n\
-\n\
-      reachTipIs(kind, key){ return !!(this.reachTip && this.reachTip.kind === kind && this.reachTip.key === key); },\n\
-      async wireReachTip(){\n\
-        if (this._reachTipWired) return;\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-        if (this._reachTipWired || !window.PanelTip || !this.$refs.reachTip) return;\n\
-        this._reachTipWired = true;\n\
-        window.PanelTip.wire(this.$refs.reachTip, { onClose: () => this.closeReachTip(), except: ['[data-reach-tip]', '.sd-overlay'], stale: false });\n\
-        const gone = () => { if (this.reachTip && !this.reachTip.pinned) this.closeReachTip(); };\n\
-        window.addEventListener('scroll', gone, { passive: true });\n\
-        window.addEventListener('resize', () => this.reachTip && this.closeReachTip());\n\
-      },\n\
-\n\
- \n\
-\n\
-      showReachTip(kind, key, el, pinned, under = false){\n\
-        const r = el.getBoundingClientRect();\n\
-        const w = Math.min(innerWidth >= 768 ? 440 : 360, innerWidth - 16);\n\
-        this.reachTip = { kind, key, pinned, w, x: Math.max(8, Math.min(r.left, innerWidth - w - 8)), y: r.bottom + 6,\n\
-                          maxH: under ? Math.max(160, innerHeight - 8 - (r.bottom + 6)) : 0 };\n\
-        this.$nextTick(() => {\n\
-          const t = this.$refs.reachTip;\n\
-          if (!t || !this.reachTip || under) return;\n\
-          const h = t.offsetHeight;\n\
-          if (r.bottom + 6 + h > innerHeight - 8) this.reachTip.y = Math.max(8, r.top - 6 - h >= 8 ? r.top - 6 - h : innerHeight - 8 - h);\n\
-        });\n\
-      },\n\
-      async toggleReachTip(kind, key, el, under = false){\n\
-        clearTimeout(this._reachTipT);\n\
-        await this.wireReachTip();\n\
-        if (this.reachTipIs(kind, key) && this.reachTip.pinned) return this.closeReachTip();\n\
-        this.showReachTip(kind, key, el, true, under);\n\
-      },\n\
-      hoverReachTip(kind, key, el){\n\
-        if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
-        if (this.reachTip?.pinned) return;\n\
-        clearTimeout(this._reachTipT);\n\
-        this._reachTipT = setTimeout(async () => { await this.wireReachTip(); this.showReachTip(kind, key, el, false); }, 160);\n\
-      },\n\
-      leaveReachTip(){\n\
-        clearTimeout(this._reachTipT);\n\
-        if (!this.reachTip || this.reachTip.pinned) return;\n\
-        this._reachTipT = setTimeout(() => this.closeReachTip(), 240);\n\
-      },\n\
-      closeReachTip(){ clearTimeout(this._reachTipT); this.reachTip = null; },\n\
  \n\
       get reachTipBody(){\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
         const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
-        const r = (this.reachRepos || []).find(x => x.repo === t.key) || {};\n\
+        const r = (this.reachRepos || []).find(x => x.repo === t.repo) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
         const views = (c.pages || []).filter(p => p?.appView).length;\n\
@@ -49743,11 +49674,11 @@ function registerMapReach() {\n\
           outposts && { icon: 'ph-flag-pennant', text: n('outpost', outposts) },\n\
           r.hub && items.length && { icon: 'ph-package', text: items.length + ' shipped' },\n\
         ].filter(Boolean);\n\
-        return { kind: 'repo', icon: r.icon || 'ph-git-branch', title: r.name || t.key,\n\
+        return { icon: r.icon || 'ph-git-branch', title: r.name || t.repo,\n\
                  badge: r.read ? '' : 'not read', note: c.note || '',\n\
                  verdict: r.hub ? 'source' : (a?.verdict || ''), checks,\n\
                  install: r.hub ? '/plugin install portable@web-tools' : '', facts,\n\
-                 links: [{ label: 'Open on GitHub', icon: r.vis === 'private' ? 'ph-lock-simple' : 'ph-github-logo', href: window.RepoAddress.github.repo(t.key) }] };\n\
+                 locked: r.vis === 'private', href: window.RepoAddress.github.repo(t.repo) };\n\
       },\n\
  \n\
 \n\
@@ -49799,21 +49730,21 @@ function registerMapReach() {\n\
       kindLabel(it){ return (KIND[it.kind] || KIND.doc).label; },\n\
  \n\
 \n\
-      setBlurb(it){\n\
+      distBlurb(it){\n\
         return this.setRole(it) || (it.kind === 'skill' && (this.skillsReg || []).find(s => s.name === it.title)?.description) || '';\n\
       },\n\
-      get setPicked(){\n\
-        return [this.setRouteDefs.find(d => d.key === this.setUse)?.label, this.setKind && KIND[this.setKind]?.label].filter(Boolean).join(', ');\n\
+      get distPicked(){\n\
+        return [this.distRouteDefs.find(d => d.key === this.distUse)?.label, this.distKind && KIND[this.distKind]?.label].filter(Boolean).join(', ');\n\
       },\n\
 \n\
 \n\
-      get setKinds(){\n\
+      get distKinds(){\n\
         const n = {}, all = {};\n\
-        for (const i of this.manifest?.items || []) { all[i.kind] = (all[i.kind] || 0) + 1; if (!this.setUse || i.use === this.setUse) n[i.kind] = (n[i.kind] || 0) + 1; }\n\
-        if (this.setKind) n[this.setKind] ||= 0;\n\
+        for (const i of this.manifest?.items || []) { all[i.kind] = (all[i.kind] || 0) + 1; if (!this.distUse || i.use === this.distUse) n[i.kind] = (n[i.kind] || 0) + 1; }\n\
+        if (this.distKind) n[this.distKind] ||= 0;\n\
         return Object.entries(n).map(([key, c]) => ({ key, n: c, label: this.kindLabel({ kind: key }) })).sort((a, b) => all[b.key] - all[a.key]);\n\
       },\n\
-      setOwner(it){\n\
+      distOwner(it){\n\
  \n\
  \n\
 \n\
@@ -49824,8 +49755,8 @@ function registerMapReach() {\n\
         return at.tab === 'skills' ? { tab: 'skills', label: 'Skills', set: 'yours', query: at.value || '' }\n\
           : { tab: at.tab, label: at.label };\n\
       },\n\
-      async openSetOwner(it){\n\
-        const owner = this.setOwner(it);\n\
+      async openDistOwner(it){\n\
+        const owner = this.distOwner(it);\n\
         if (owner.tab === 'skills') {\n\
           this.skillSet = owner.set;\n\
           this.skillQ = owner.query;\n\
@@ -49849,8 +49780,8 @@ function registerMapReach() {\n\
 \n\
  \n\
 \n\
-      get setFiles(){\n\
-        return this.setSections.flatMap(s => s.items).filter(i => i.kind !== 'dir');\n\
+      get distFiles(){\n\
+        return this.distSections.flatMap(s => s.items).filter(i => i.kind !== 'dir');\n\
       },\n\
       async openItem(it){\n\
         if (it.kind === 'dir') {\n\
@@ -49858,9 +49789,9 @@ function registerMapReach() {\n\
           await window.__app.ensureBrowser(this.hub(), '');\n\
           return window.__app.openFolder(it.path);\n\
         }\n\
-        const files = this.setFiles;\n\
+        const files = this.distFiles;\n\
         return this.openFileDeck(files, files.findIndex(f => f.path === it.path), {\n\
-          icon: 'ph-package', key: ['set', this.setUse, this.setKind, this.setQ.trim().toLowerCase()].join(':'), context: 'Distribution',\n\
+          icon: 'ph-package', key: ['set', this.distUse, this.distKind, this.distQ.trim().toLowerCase()].join(':'), context: 'Distribution',\n\
  \n\
  \n\
           label: (it2) => ({ title: it2.title || this.docTitle(it2), subtitle: this.setRole(it2),\n\
@@ -49898,29 +49829,29 @@ function registerMapReach() {\n\
       outpostRead: {},\n\
       accountObsErr: '',\n\
  \n\
-\n\
+ \n\
 \n\
 \n\
 \n\
       SET_KIND_TONE: { skill: 'bg-primary', script: 'bg-secondary', agent: 'bg-accent', doc: 'bg-info', dir: 'bg-neutral' },\n\
-      get setRoutesHtml(){\n\
+      get distRoutesHtml(){\n\
         const items = this.manifest?.items || [];\n\
         if (!items.length) return '';\n\
         const count = k => items.filter(i => i.kind === k).length;\n\
         const kinds = [...new Set(items.map(i => i.kind))].sort((a, b) => count(b) - count(a));\n\
-        const off = (use, kind) => (this.setUse && use !== this.setUse) || (this.setKind && kind !== this.setKind) ? ' opacity-25' : '';\n\
-        const rows = this.setRouteDefs.map(d => { const hit = items.filter(i => i.use === d.key);\n\
+        const off = (use, kind) => (this.distUse && use !== this.distUse) || (this.distKind && kind !== this.distKind) ? ' opacity-25' : '';\n\
+        const rows = this.distRouteDefs.map(d => { const hit = items.filter(i => i.use === d.key);\n\
           return { key: d.key + '|', label: d.label, tip: d.gloss, total: hit.length,\n\
             segs: kinds.map(k => ({ k, n: hit.filter(i => i.kind === k).length })).filter(g => g.n)\n\
               .map(g => ({ key: d.key + '|' + g.k, n: g.n, tone: (this.SET_KIND_TONE[g.k] || 'bg-base-300') + off(d.key, g.k),\n\
                            aria: d.label + ', ' + this.kindLabel({ kind: g.k }) + ', ' + g.n })) }; }).filter(r => r.total);\n\
         return segBars({ rows, label: 'Artifacts by delivery route, split by type' });\n\
       },\n\
-      setRoutesTap(e){\n\
+      distRoutesTap(e){\n\
         const k = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (!k) return;\n\
-        const [use, kind] = k.split('|'), same = this.setUse === use && this.setKind === kind;\n\
-        this.setUse = same ? '' : use; this.setKind = same ? '' : kind;\n\
+        const [use, kind] = k.split('|'), same = this.distUse === use && this.distKind === kind;\n\
+        this.distUse = same ? '' : use; this.distKind = same ? '' : kind;\n\
       },\n\
  \n\
       async loadOutposts(){\n\
@@ -51605,7 +51536,6 @@ function registerMapShowing() {\n\
  \n\
  \n\
     const SHOWING_FRAME = 'docs/showing.md';\n\
-    const SHOW_SWIPER = new WeakMap(), SHOW_DECK = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('showing', this); },\n\
@@ -51706,7 +51636,7 @@ function registerMapShowing() {\n\
             <div x-show=\"fabErr\" class=\"text-base text-error font-mono\" x-text=\"fabErr\"></div>\n\
             <div x-show=\"fabGroups.length\" data-fab-root data-pattern=\"linked-swiper\" data-at=\"fab-strip\"\n\
                  x-effect=\"mapTab === 'fab' && fabIds && (iconSvgs, $nextTick(() => showMount($el)))\">\n\
-              <div data-show-list role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
+              <div role=\"listbox\" aria-label=\"FAB signals\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"g in fabGroups\" :key=\"g.key\">\n\
                   <div role=\"group\" :aria-label=\"g.label\">\n\
                     <h3 class=\"sticky top-0 z-10 bg-base-200 px-2.5 py-1 text-sm font-semibold text-base-content/70\" x-text=\"g.label\"></h3>\n\
@@ -51722,7 +51652,7 @@ function registerMapShowing() {\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              <div data-show-card data-part=\"detail\"></div>\n\
+              <div data-part=\"detail\"></div>\n\
             </div>\n\
           </section>\n\
       `,\n\
@@ -52000,42 +51930,12 @@ function registerMapShowing() {\n\
           links: [this.showSrc(FAB_SIGNALS, s.key)] });\n\
       },\n\
  \n\
-      async showMount(root){\n\
-        const rows = () => this.fabRows;\n\
-        if (!root || !rows().length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!rows().some(r => r.id === this.fabSel)) this.fabSel = rows()[0].id;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        const had = SHOW_SWIPER.get(root);\n\
-        if (had) { had.mount(); return; }\n\
-        const group = id => this.fabGroups.find(g => g.rows.some(r => r.id === id));\n\
-        const sw = window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-show-list]'), detail: root.querySelector('[data-show-card]'),\n\
-          key: 'row', noun: 'signal', dragSplitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
-          ids: () => rows().map(r => r.id), sel: () => this.fabSel,\n\
-          name: id => ({ code: group(id)?.label || '', title: rows().find(r => r.id === id)?.title || '' }),\n\
-          body: id => this.fabCard(id),\n\
-          onPick: (id, via) => {\n\
-            this.fabSel = id;\n\
-            const d = SHOW_DECK.get(root);\n\
-            if (d && via !== 'deck') d.deck.go(rows().findIndex(r => r.id === id), 'instant');\n\
-          },\n\
-          deck: () => {\n\
-            const list = rows();\n\
-            SHOW_DECK.set(root, window.swipeDeck.open({\n\
-              count: list.length, start: Math.max(0, list.findIndex(r => r.id === this.fabSel)),\n\
-              title: 'FAB', icon: 'ph-sidebar-simple',\n\
-              index: i => ({ title: list[i].title }),\n\
+      showMount(root){\n\
+        return this.strip(root, { sel: 'fabSel', rows: () => this.fabRows, noun: 'signal', splitter: 'map-fab', listMax: 'max-h-[45dvh]',\n\
+          name: r => ({ code: this.fabGroups.find(g => g.rows.some(x => x.id === r.id))?.label || '', title: r.title || '' }),\n\
  \n\
-              render: (i, el) => { el.innerHTML = '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(list[i].title) + '</h2>' + this.fabCard(list[i].id); },\n\
-              onSlide: i => sw.pick(list[i].id, 'deck'), onClose: () => SHOW_DECK.delete(root),\n\
-            }));\n\
-          },\n\
-        });\n\
-        SHOW_SWIPER.set(root, sw);\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'fab') this.paneFit(root, 320); });\n\
+          card: (r, el, full) => (full ? '<h2 class=\"mb-4 text-xl font-semibold\" data-show-deck-title>' + window.esc(r.title) + '</h2>' : '') + this.fabCard(r.id),\n\
+          deck: { title: 'FAB', icon: 'ph-sidebar-simple' } });\n\
       },\n\
 \n\
 \n\
@@ -55983,9 +55883,9 @@ function registerMapTypes() {\n\
       dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
 \n\
       dtOpen(part){\n\
-        const owner = this.hub().split('/')[0], parts = this.dtDocs.flatMap(d => d.parts);\n\
-        return this.openFileDeck(parts.map(f => ({ path: owner + '/' + f.repo + '@main:' + f.path, local: f.repo + '/' + f.path })), parts.indexOf(part), {\n\
-          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '', label: f => ({ title: f.local }) });\n\
+        const parts = this.dtDocs.flatMap(d => d.parts);\n\
+        return this.openRepoFiles(parts, parts.indexOf(part), {\n\
+          icon: 'ph-file-text', key: ['types', this.dtAt, this.dtRepo, this.dtQ].join(':'), context: this.dtShown?.title || '' });\n\
       },\n\
       dtBlob(repo, path){ return path ? window.RepoAddress.github.blob(repo, 'main', path) : ''; },\n\
     };\n\
@@ -57760,7 +57660,6 @@ function registerMapWatch() {\n\
     const WATCH_BUILDER = 'sessions/tools/watch_scan.py';\n\
  \n\
     const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
-    const NAMES_SWIPER = new WeakMap();\n\
 \n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
@@ -57914,7 +57813,7 @@ function registerMapWatch() {\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\" data-at=\"email-strip\"\n\
                  x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
-              <div data-names-list role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
+              <div role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
                 <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
                   <div :data-row=\"d.domain\" data-part=\"item\" role=\"option\" :tabindex=\"d.domain === namesSel ? 0 : -1\" :aria-selected=\"String(d.domain === namesSel)\"\n\
                        class=\"cursor-pointer border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
@@ -57925,7 +57824,7 @@ function registerMapWatch() {\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              <div data-names-card data-part=\"detail\"></div>\n\
+              <div data-part=\"detail\"></div>\n\
             </div>\n\
             <p x-show=\"watchScan && !namesDomains.length\" class=\"text-base text-base-content/50 py-4\">No address matches.</p>\n\
           </section>\n\
@@ -58068,27 +57967,25 @@ function registerMapWatch() {\n\
         const all = [...new Set(m.hits.map(h => k === 'repo' ? String(h[1]).replace(/^mehrlander\\//, '').replace(/\\.$/, '') : k === 'session-link' ? String(h[1]).split('/').pop() : String(h[1])))];\n\
         return all.slice(0, 3).join(', ') + (all.length > 3 ? ' +' + (all.length - 3) : '');\n\
       },\n\
+ \n\
+\n\
       get watchModes(){\n\
         const files = this.watchPublic, since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
-        const marked = files.filter(f => f.marks);\n\
-        const modes = [{ key: 'marked', label: 'Marked', icon: 'ph-flag', n: marked.length }];\n\
-        for (const m of this.watchScan?.marks || [])\n\
-          modes.push({ key: m.key, label: m.label, icon: this.WATCH_MARK_ICON[m.key] || 'ph-dot',\n\
-            n: files.filter(f => f.marks?.[m.key]).length, mark: true });\n\
-        modes.push({ key: 'recent', label: 'Last 30 days', icon: 'ph-clock', n: files.filter(f => (f.date || '') >= since).length });\n\
-        modes.push({ key: 'images', label: 'Images', icon: 'ph-image', n: files.filter(f => f.kind === 'image').length });\n\
-        modes.push({ key: 'all', label: 'All', icon: 'ph-folders', n: files.length });\n\
+        const modes = [\n\
+          { key: 'marked', label: 'Marked', icon: 'ph-flag', hit: f => !!f.marks },\n\
+          ...(this.watchScan?.marks || []).map(m => ({ key: m.key, label: m.label, icon: this.WATCH_MARK_ICON[m.key] || 'ph-dot', mark: true, hit: f => !!f.marks?.[m.key] })),\n\
+          { key: 'recent', label: 'Last 30 days', icon: 'ph-clock', hit: f => (f.date || '') >= since },\n\
+          { key: 'images', label: 'Images', icon: 'ph-image', hit: f => f.kind === 'image' },\n\
+          { key: 'all', label: 'All', icon: 'ph-folders', hit: () => true },\n\
+        ].map(m => ({ ...m, n: files.filter(m.hit).length }));\n\
 \n\
  \n\
         const shown = modes.filter(m => m.n || m.mark || m.key === 'marked');\n\
         return shown.map((m, i) => ({ ...m, apart: !m.mark && !!shown[i - 1]?.mark }));\n\
       },\n\
       get watchFiles(){\n\
-        const q = this.watchQ.trim().toLowerCase(), mode = this.watchMode;\n\
-        const since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
-        return this.watchPublic.filter(f =>\n\
-          (mode === 'all' ? true : mode === 'marked' ? !!f.marks : mode === 'recent' ? (f.date || '') >= since\n\
-            : mode === 'images' ? f.kind === 'image' : !!f.marks?.[mode]) &&\n\
+        const q = this.watchQ.trim().toLowerCase(), hit = this.watchModes.find(m => m.key === this.watchMode)?.hit || (() => false);\n\
+        return this.watchPublic.filter(f => hit(f) &&\n\
           (!q || f.path.toLowerCase().includes(q) ||\n\
             Object.values(f.marks || {}).some(m => m.hits.some(h => String(h[1]).toLowerCase().includes(q)))))\n\
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.path.localeCompare(b.path));\n\
@@ -58154,23 +58051,9 @@ function registerMapWatch() {\n\
           + this.namesCut(d).map(c => '<p class=\"flex flex-wrap items-baseline gap-x-2 text-sm\"><span class=\"bg-warning/20 rounded px-1\">Only the first ' + c.kept + (c.total ? ' of ' + c.total : '') + ' matches scanned</span><span class=\"wrap-anywhere text-base-content/70\">' + esc(c.repo + ':' + c.path) + '</span></p>').join('')\n\
           + d.addrs.map(a => '<div class=\"min-w-0\"><div class=\"flex flex-wrap items-baseline gap-x-2\"><span class=\"wrap-anywhere font-medium\">' + esc(a.text) + '</span><span class=\"text-sm tabular-nums text-base-content/60\">' + this.plural(a.hits.length, 'place') + '</span></div>' + this.namesFiles(a).map(place).join('') + '</div>').join('') + '</article>';\n\
       },\n\
-      async namesMount(root){\n\
-        const list = () => this.namesDomains, byId = id => list().find(d => d.domain === id);\n\
-        if (!root || !list().length) return;\n\
-        await new Promise(requestAnimationFrame);\n\
-        if (!root.getClientRects().length) return;\n\
-        if (!byId(this.namesSel)) this.namesSel = list()[0].domain;\n\
-        this.paneFit(root, 320);\n\
-        if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
-        const had = NAMES_SWIPER.get(root);\n\
-        if (had) return void had.mount();\n\
-        NAMES_SWIPER.set(root, window.linkedSwiper.attach({\n\
-          root, list: root.querySelector('[data-names-list]'), detail: root.querySelector('[data-names-card]'),\n\
-          key: 'row', noun: 'domain', dragSplitter: 'map-names', listMax: 'max-h-[min(38dvh,18rem)]',\n\
-          ids: () => list().map(d => d.domain), sel: () => this.namesSel, name: id => ({ title: id }),\n\
-          body: id => byId(id) ? this.namesCard(byId(id)) : '', onPick: id => { this.namesSel = id; },\n\
-        }));\n\
-        window.addEventListener('resize', () => { if (this.mapTab === 'names') this.paneFit(root, 320); });\n\
+      namesMount(root){\n\
+        return this.strip(root, { sel: 'namesSel', rows: () => this.namesDomains, id: d => d.domain, name: d => ({ title: d.domain }),\n\
+          card: d => this.namesCard(d), noun: 'domain', splitter: 'map-names', listMax: 'max-h-[min(38dvh,18rem)]' });\n\
       },\n\
       namesRef(repo){ return String(this.watchScan?.sources?.[repo] || 'main').slice(0, 12); },\n\
     };\n\
@@ -58495,9 +58378,7 @@ function registerMapZoning() {\n\
       catFolderLabel(p){ const s = p.replace(/\\/$/, '').split('/').pop(); return s.charAt(0).toUpperCase() + s.slice(1); },\n\
  \n\
       zoneOpen(z, k){\n\
-        return this.openFileDeck(k.files.map(f => ({ path: this.wholeRepo(f.repo) + '@main:' + f.path, local: f.repo + '/' + f.path })), 0, {\n\
-          icon: CAT_ZONE[z.key].icon, key: 'zoning:' + z.key + ':' + k.key, context: z.label + ' · ' + k.label,\n\
-          label: f => ({ title: f.local }) });\n\
+        return this.openRepoFiles(k.files, 0, { icon: CAT_ZONE[z.key].icon, key: 'zoning:' + z.key + ':' + k.key, context: z.label + ' · ' + k.label });\n\
       },\n\
  \n\
  \n\
@@ -150043,6 +149924,10 @@ window.FabTraffic = {\n\
           actions.push({ icon: 'ph-dots-three-vertical', title: 'Reference and actions',\n\
             onClick: (_deck, btn) => this.openDeckMenu(btn) });\n\
           return actions;\n\
+        },\n\
+\n\
+        openRepoFiles(files, at, o){\n\
+          return this.openFileDeck(files.map(f => ({ path: this.wholeRepo(f.repo) + '@main:' + f.path, local: f.repo + '/' + f.path })), at, { label: f => ({ title: f.local }), ...o });\n\
         },\n\
 \n\
  \n\
