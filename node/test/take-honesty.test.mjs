@@ -128,3 +128,18 @@ test('a brief reads the page and its modules together, and names the one it coul
   assert.match(text, /kits\/b\.js` — unavailable: 403/);
   assert.ok(text.indexOf('source of lib/kits/a.js') < text.indexOf('source of lib/kits/c.js'));
 });
+
+test('a value the page read that a file cannot hold is left out of the zip and named', async () => {
+  const w = boot();
+  w.gh.get = async () => ({ text: '<html></html>' });
+  const loop = {}; loop.self = loop;
+  const b = await w.exporter.build({ path: 'pages/x.html', reads: [{ path: 'data/a.js', value: [1] }, { path: 'data/b.js', value: loop }] });
+  assert.deepEqual([...b.dropped], ['data/b.js']);
+  assert.deepEqual(Array.from(b.files, f => f.path), ['x.html', 'data/a.js']);
+});
+
+test('a kit the export could not load is named by its own reason', async () => {
+  const w = boot();
+  w.gh.load = async (p) => { throw new Error('403 on ' + p); };
+  await assert.rejects(() => w.exporter.page({ path: 'pages/x.html' }), /403 on kits\/io\.js/);
+});

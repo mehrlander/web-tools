@@ -3883,7 +3883,7 @@ window.copy.text = (text) => {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -3912,20 +3912,19 @@ window.copy.text = (text) => {\n\
 (() => {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
  \n\
@@ -4072,6 +4071,7 @@ window.copy.text = (text) => {\n\
  \n\
 \n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
 \n\
  \n\
 \n\
@@ -4103,7 +4103,7 @@ window.copy.text = (text) => {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -4314,12 +4314,15 @@ window.copy.text = (text) => {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-  function branch(text) {\n\
+ \n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -4355,11 +4358,10 @@ window.copy.text = (text) => {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -4385,13 +4387,13 @@ window.copy.text = (text) => {\n\
  \n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
 \n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+\n\
+\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+\n\
+\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
  \n\
  \n\
@@ -4414,7 +4416,7 @@ window.copy.text = (text) => {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -4497,7 +4499,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": " \n\
@@ -6733,7 +6735,6 @@ window.copy.text = (text) => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
  \n\
  \n\
@@ -6793,7 +6794,7 @@ window.copy.text = (text) => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -6825,19 +6826,11 @@ window.copy.text = (text) => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\

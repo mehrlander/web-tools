@@ -15746,7 +15746,7 @@ window.copy.text = (text) => {\n\
 //   loc        a Location-like { href, pathname, search } for the app's page\n\
 //   hub        the repo the app's own pages live in (DEFAULT_REPO)\n\
 //   appViews   the estate's declared app views, for a render link's slug\n\
-//   gesture    'drop' or 'paste'; a rule may apply to one only (RULES.gesture)\n\
+//   gesture    'drop' or 'paste': a dropped link with a #stage= stages\n\
 //   estate     the estate's repos (owner/name); a GitHub URL into one, or into\n\
 //              any mehrlander repo, opens in the app (the github rule)\n\
 //   branches   { 'owner/name': [branch names] } where the shell knows them,\n\
@@ -15775,20 +15775,19 @@ window.copy.text = (text) => {\n\
 (() => {\n\
   // THE RULES, IN ORDER. The first that answers wins, so a shape two rules\n\
   // could read goes to the earlier: a link to pages/session.html is a page\n\
-  // before it is a session id. `gesture` is which gesture a rule serves;\n\
-  // every rule serves both today, since a drop's link and a paste's text pass\n\
-  // through the same reading, and docs/routes-paste.csv's `gesture` column is\n\
-  // this field. `label` is the row's surface name there.\n\
+  // before it is a session id. A drop's link and a paste's text both pass\n\
+  // through every rule. `label` is the row's surface name in\n\
+  // docs/routes-paste.csv.\n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
   // The link a `text/uri-list` carries: its first line that is not a comment.\n\
@@ -15935,6 +15934,7 @@ window.copy.text = (text) => {\n\
   // A ref is a pin, main reading as none, as in the document rule. GitHub\n\
   // writes a ref and a path with one slash between; splitRef finds the end.\n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
   // `names` is the repo's branch names where the shell knows them\n\
   // (ctx.branches): the longest that the segments start with is the ref, so\n\
   // docs/skills.naming splits where the branch ends. Without them, a\n\
@@ -15966,7 +15966,7 @@ window.copy.text = (text) => {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -16177,12 +16177,15 @@ window.copy.text = (text) => {\n\
   // ── branch ───────────────────────────────────────────────────────────────\n\
   // A GitHub tree URL, `repo@branch` (the repo full or short, never with a\n\
   // ':', which would make it an address), or a bare branch with an assistant\n\
-  // prefix (kits/assistant-mark.js). The repo is returned as written.\n\
-  function branch(text) {\n\
+  // prefix (kits/assistant-mark.js). The repo is returned as written. Under\n\
+  // resolve(), which passes ctx, a GitHub URL into another repo stages, as the\n\
+  // github rule says.\n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -16218,11 +16221,10 @@ window.copy.text = (text) => {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -16247,14 +16249,14 @@ window.copy.text = (text) => {\n\
   //   view   the short name of the destination ('Repos', 'Sessions',\n\
   //          'Branch page'), for a button that opens it, or ''\n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
-  // An app view's name as the header writes it, by its ?view= key.\n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+  // An app view's name by its ?view= key: its label in docs/app-routes.csv,\n\
+  // listed here only where that is not the key with a capital.\n\
+  // link-route.test.mjs holds the two together.\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+  // The ?view= keys a view had before, or its address still writes, by the key\n\
+  // the app opens for each (parseUrl in app/index.html).\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
   // { where, view } for an app address: the view it opens and its subject,\n\
   // read from the address's own keys. A framed page is named for its file\n\
@@ -16277,7 +16279,7 @@ window.copy.text = (text) => {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -16360,7 +16362,7 @@ window.copy.text = (text) => {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": "// source-peek.js — the hover card behind an exact-file GitHub jump-over.\n\
@@ -18583,7 +18585,7 @@ window.copy.text = (text) => {\n\
   window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
-  "lib/kits/console.js": "// kits/console.js — console retention + filter + subscribe layer.\n\
+  "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\
 //\n\
 // gh-api.js already hooks console.{log,warn,error,info} at module top to\n\
 // push pre-stringified lines onto window.__consoleLogs (it stays minimal\n\
@@ -18594,9 +18596,8 @@ window.copy.text = (text) => {\n\
 //   console.subscribe(fn)        replays existing history, then streams new\n\
 //                                entries; returns an unsubscribe fn. A\n\
 //                                clear() delivers a sentinel { clear: true }.\n\
-//   console.filter({level,text}) query helper over history\n\
 //   console.clear()              also clears retained history + signals subs\n\
-//   window.consoleKit            { history, subscribe, filter, cap, truncated }\n\
+//   window.consoleKit            { history, subscribe, cap, truncated }\n\
 //\n\
 // History keeps the newest 1000 entries (consoleKit.cap). Each entry dropped\n\
 // past the cap adds one to consoleKit.truncated; clear() resets it to 0.\n\
@@ -18656,7 +18657,7 @@ window.copy.text = (text) => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -18688,19 +18689,11 @@ window.copy.text = (text) => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\

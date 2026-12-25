@@ -7719,7 +7719,8 @@ document.addEventListener('alpine:init', () => {\n\
           }\n\
           const mod = await import('https://cdn.jsdelivr.net/npm/tabulator-tables@6/+esm');\n\
           const Tabulator = mod.TabulatorFull || mod.Tabulator || mod.default;\n\
-          const { data, columns } = e.table || { data: e.args[0] };\n\
+          if (!e.args) throw new Error('what was logged could not be copied');\n\
+          const [data, columns] = e.args;\n\
 \n\
           const rows = Array.isArray(data)\n\
             ? data\n\
@@ -111012,16 +111013,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
 (() => {\n\
-  let modsPromise = null;\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
-\n\
   const URLS = {\n\
     merge: 'https://esm.sh/@codemirror/merge',\n\
     cm:    'https://esm.sh/codemirror',\n\
@@ -111034,36 +111028,12 @@ return (async () => {\n\
     md:    'https://esm.sh/@codemirror/lang-markdown',\n\
   };\n\
 \n\
-  const MAX_ATTEMPTS = 3;\n\
-  const RETRY_BASE_MS = 300;\n\
-  const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(URLS);\n\
-\n\
-    const loadOne = async (key) => {\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        try { return await import(URLS[key]); }\n\
-        catch (e) {\n\
-          lastErr = e;\n\
-          if (attempt < MAX_ATTEMPTS) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
-        }\n\
-      }\n\
-      throw lastErr;\n\
-    };\n\
-\n\
-    const settled = await Promise.allSettled(keys.map(loadOne));\n\
-    const got = {};\n\
-    const failed = [];\n\
-    settled.forEach((r, i) => {\n\
-      if (r.status === 'fulfilled') got[keys[i]] = r.value;\n\
-      else failed.push(URLS[keys[i]]);\n\
-    });\n\
-    if (failed.length) {\n\
-      throw new Error(`cm6-merge: ${failed.length}/${keys.length} module imports failed: ${failed.join(', ')}`);\n\
-    }\n\
-\n\
+  let going = null;\n\
+  const mods = () => going ||= load().catch(e => { going = null; throw e; });\n\
+  async function load() {\n\
+    if (!window.cm6) await window.gh.load('kits/cm6.js');\n\
+    const got = await window.cm6.load(URLS);\n\
     return {\n\
       MergeView: got.merge.MergeView,\n\
       unifiedMergeView: got.merge.unifiedMergeView,\n\
@@ -111079,7 +111049,7 @@ return (async () => {\n\
         md:   () => got.md.markdown({ extensions: FRONTMATTER }),\n\
       },\n\
     };\n\
-  })());\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -111167,38 +111137,35 @@ return (async () => {\n\
     return { view, destroy: () => view.destroy() };\n\
   }\n\
 \n\
-  window.cm6Merge = { split, unified, langFor, preload: mods };\n\
+  window.cm6Merge = { split, unified, langFor };\n\
 })();\n\
 ",
   "lib/kits/cm6.js": "\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
  \n\
-\n\
  \n\
  \n\
  \n\
 \n\
 \n\
  \n\
+\n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
@@ -111206,10 +111173,10 @@ return (async () => {\n\
 \n\
  \n\
  \n\
+\n\
+\n\
 \n\
 (() => {\n\
-  let modsPromise = null;\n\
-\n\
  \n\
 \n\
  \n\
@@ -111239,68 +111206,46 @@ return (async () => {\n\
   const RETRY_BASE_MS = 300;\n\
   const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
 \n\
-  const mods = () => modsPromise || (modsPromise = (async () => {\n\
-    const keys = Object.keys(CM6_URLS);\n\
-    const t0 = performance.now();\n\
-    loadStartedAt = Date.now();\n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
-    const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;\n\
-    const stallParam = params && params.get('cm6stall');\n\
-    const stalled = stallParam ? new Set(stallParam === 'all' ? keys : stallParam.split(',').map(s => s.trim())) : null;\n\
-    const forceFail = new Map();\n\
-    if (params && params.get('cm6fail')) params.get('cm6fail').split(',').forEach(s => {\n\
-      const [k, n] = s.split(':');\n\
-      forceFail.set(k.trim(), n === undefined ? Infinity : Number(n));\n\
-    });\n\
 \n\
+  async function load(urls, status = {}) {\n\
+    const keys = Object.keys(urls), t0 = performance.now(), ms = () => Math.round(performance.now() - t0);\n\
     const loadOne = async (key) => {\n\
-      const url = CM6_URLS[key];\n\
-      let lastErr;\n\
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n\
-        loadStatus[key] = { url, state: 'pending', attempt };\n\
+      const url = urls[key];\n\
+      for (let attempt = 1; ; attempt++) {\n\
+        status[key] = { url, state: 'pending', attempt };\n\
         try {\n\
-          if (forceFail.has(key) && attempt <= forceFail.get(key)) throw new Error(`cm6fail: forced (attempt ${attempt})`);\n\
           const m = await import(url);\n\
-          loadStatus[key] = { url, state: 'fulfilled', ms: Math.round(performance.now() - t0), attempt };\n\
+          status[key] = { url, state: 'fulfilled', ms: ms(), attempt };\n\
           return m;\n\
         } catch (e) {\n\
-          lastErr = e;\n\
-          const exhausted = attempt >= MAX_ATTEMPTS;\n\
-          loadStatus[key] = { url, state: exhausted ? 'rejected' : 'retrying', ms: Math.round(performance.now() - t0), attempt, reason: String((e && e.message) || e) };\n\
-          if (!exhausted) await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
+          const last = attempt >= MAX_ATTEMPTS;\n\
+          status[key] = { url, state: last ? 'rejected' : 'retrying', ms: ms(), attempt, reason: String((e && e.message) || e) };\n\
+          if (last) throw e;\n\
+          await sleep(RETRY_BASE_MS * attempt + Math.random() * 150);\n\
         }\n\
       }\n\
-      throw lastErr;\n\
     };\n\
-\n\
-    keys.forEach(k => { loadStatus[k] = { url: CM6_URLS[k], state: 'pending' }; });\n\
-    const settled = await Promise.allSettled(keys.map(k =>\n\
-      stalled && stalled.has(k)\n\
-        ? new Promise(() => {})\n\
-        : loadOne(k)\n\
-    ));\n\
-    const durationMs = Math.round(performance.now() - t0);\n\
-\n\
-    const got = {};\n\
-    const failedImports = [];\n\
-    settled.forEach((r, i) => {\n\
-      const key = keys[i];\n\
-      if (r.status === 'fulfilled') got[key] = r.value;\n\
-      else failedImports.push({ key, url: CM6_URLS[key], reason: String((r.reason && r.reason.message) || r.reason) });\n\
-    });\n\
+    const settled = await Promise.allSettled(keys.map(loadOne));\n\
+    const failedImports = keys.filter((k, i) => settled[i].status === 'rejected').map(key => ({ key, url: urls[key], reason: status[key].reason }));\n\
     if (failedImports.length) {\n\
-      const err = new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${durationMs}ms): ${failedImports.map(f => f.url).join(', ')}`);\n\
-      err.failedImports = failedImports;\n\
-      err.durationMs = durationMs;\n\
-      throw err;\n\
+      throw Object.assign(new Error(`cm6: ${failedImports.length}/${keys.length} module imports failed (${ms()}ms): ${failedImports.map(f => f.url).join(', ')}`),\n\
+        { failedImports, durationMs: ms() });\n\
     }\n\
+    return Object.fromEntries(keys.map((k, i) => [k, settled[i].value]));\n\
+  }\n\
 \n\
-    const { cm, state, view, commands, js, html } = got;\n\
+ \n\
+  const once = (fn) => {\n\
+    let going = null;\n\
+    return () => going ||= fn().catch(e => { going = null; throw e; });\n\
+  };\n\
+\n\
+  const mods = once(async () => {\n\
+    loadStartedAt = Date.now();\n\
+    const { cm, state, view, commands, js, html } = await load(CM6_URLS, loadStatus);\n\
     return {\n\
       EditorView: cm.EditorView,\n\
       minimalSetup: cm.minimalSetup,\n\
@@ -111314,7 +111259,7 @@ return (async () => {\n\
       javascript: js.javascript,\n\
       htmlLang: html.html,\n\
     };\n\
-  })());\n\
+  });\n\
 \n\
   const langExt = (m, lang) =>\n\
     lang === 'js' ? m.javascript() : lang === 'html' ? m.htmlLang() : [];\n\
@@ -111396,7 +111341,7 @@ return (async () => {\n\
   }\n\
 \n\
   window.cm6 = {\n\
-    create,\n\
+    create, load,\n\
     preload: mods,\n\
     loadStatus: () => ({\n\
       startedAt: loadStartedAt,\n\
@@ -112192,7 +112137,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
  \n\
  \n\
@@ -112252,7 +112196,7 @@ return (async () => {\n\
   const downstreamTable = console.table || console.log;\n\
   console.table = (data, columns) => {\n\
     const args = columns === undefined ? [data] : [data, columns];\n\
-    record('table', args, { kind: 'table', table: { data, columns } });\n\
+    record('table', args, { kind: 'table' });\n\
     return downstreamTable.apply(console, args);\n\
   };\n\
 \n\
@@ -112284,19 +112228,11 @@ return (async () => {\n\
     return () => subs.delete(fn);\n\
   };\n\
 \n\
-  console.filter = ({ level, text } = {}) => {\n\
-    const t = text ? text.toLowerCase() : '';\n\
-    return history.filter(e =>\n\
-      (!level || e.level === level) &&\n\
-      (!t || (e.msg || '').toLowerCase().includes(t)));\n\
-  };\n\
-\n\
   Object.defineProperty(console, 'history', { get: () => history, configurable: true });\n\
 \n\
   window.consoleKit = {\n\
     history,\n\
     subscribe: console.subscribe,\n\
-    filter: console.filter,\n\
     cap: CAP,\n\
     get truncated() { return truncated; }\n\
   };\n\
@@ -117807,23 +117743,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
   const ownPath = () => document.querySelector('[data-path]')?.dataset.path || '';\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.saveZip) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.saveZip) throw new Error('io.saveZip unavailable (kits/io.js failed to load)');\n\
+\n\
+\n\
+  const need = async (path, here) => {\n\
+    if (!here()) await window.gh.load(path);\n\
+    if (!here()) throw new Error(path + ' loaded but did not start');\n\
   };\n\
 \n\
-  const ensureBuildKit = async () => {\n\
-    if (window.buildKit) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('build.js'); } catch (e) {} }\n\
-    if (!window.buildKit) throw new Error('buildKit unavailable (build.js failed to load)');\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+  const gather = async (opts) => {\n\
+    const gh = opts.gh || window.gh;\n\
+    if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
+    const path = opts.path || ownPath();\n\
+    if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
+    const reads = [], dropped = [];\n\
+    for (const { path: p, value } of opts.reads || window.__reads || []) {\n\
+      try { JSON.parse(JSON.stringify(value)); reads.push({ path: p, value }); }\n\
+      catch (e) { dropped.push(p); }\n\
+    }\n\
+    return { gh, path, base: path.split('/').pop(), text: (await gh.get(path)).text, reads, dropped };\n\
   };\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   const bakeHtml = async (gh, html, opts = {}) => {\n\
-    await ensureBuildKit();\n\
+    await need('build.js', () => window.buildKit);\n\
     if (!window.buildKit.bakeable(html)) return { html, codeFiles: 0, chainless: true };\n\
     const { ghApiSrc, cache, bare } = await window.buildKit.collectCache(gh, { scripts: opts.scripts });\n\
     const buildJs = window.buildKit.emit({\n\
@@ -117858,36 +117809,20 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     relRefs,\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
     async build(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
- \n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-      const scripts = opts.scripts || undefined;\n\
-\n\
- \n\
-\n\
-\n\
-      const { text } = await gh.get(path);\n\
-      const base = path.split('/').pop();\n\
-\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
       let html = text, codeFiles = 0;\n\
-      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts }));\n\
+      if (opts.offline) ({ html, codeFiles } = await bakeHtml(gh, text, { scripts: opts.scripts }));\n\
 \n\
       const files = [{ path: base, data: html }];\n\
       for (const { path: p, value } of reads) files.push({ path: p, data: localForm(p, value) });\n\
 \n\
       const suffix = opts.offline ? '-offline.zip' : '-export.zip';\n\
       const filename = opts.filename || base.replace(/\\.html?$/i, '') + suffix;\n\
-      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), files };\n\
+      return { path, base, filename, offline: !!opts.offline, codeFiles, reads: reads.map(r => r.path), dropped, files };\n\
     },\n\
 \n\
 \n\
@@ -117900,28 +117835,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     async renderCopy(opts = {}) {\n\
-      const gh = opts.gh || window.gh;\n\
-      if (!gh?.get) throw new Error('window.gh required (gh.get fetches the pristine page source)');\n\
-\n\
-      const path = opts.path || ownPath();\n\
-      if (!path) throw new Error('No page path: pass opts.path or set a [data-path] element (the FAB carries it)');\n\
-\n\
-      const reads = opts.reads\n\
-        || (window.__reads ? window.__reads.map(r => ({ path: r.path, value: r.value })) : []);\n\
-\n\
-\n\
-\n\
-\n\
-      const data = {}, dropped = [];\n\
-      for (const { path: rp, value } of reads) {\n\
-        try { JSON.parse(JSON.stringify(value)); data[rp] = value; }\n\
-        catch (e) { dropped.push(rp); }\n\
-      }\n\
-\n\
-      const { text } = await gh.get(path);\n\
+      const { gh, path, base, text, reads, dropped } = await gather(opts);\n\
+      const data = Object.fromEntries(reads.map(r => [r.path, r.value]));\n\
       const baked = await bakeHtml(gh, text, { scripts: opts.scripts, data });\n\
       return {\n\
-        html: baked.html, path, base: path.split('/').pop(),\n\
+        html: baked.html, path, base,\n\
         codeFiles: baked.codeFiles, chainless: !!baked.chainless,\n\
         reads: Object.keys(data), dropped, bytes: baked.html.length,\n\
         cdnRefs: cdnRefs(baked.html),\n\
@@ -117933,10 +117851,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
     async page(opts = {}) {\n\
-      await ensureIo();\n\
+      await need('kits/io.js', () => window.io?.saveZip);\n\
       const b = await exporter.build(opts);\n\
       await window.io.saveZip(b.files, b.filename);\n\
-      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads };\n\
+      return { path: b.path, base: b.base, filename: b.filename, offline: b.offline, codeFiles: b.codeFiles, reads: b.reads, dropped: b.dropped };\n\
     }\n\
   };\n\
 \n\
@@ -130304,7 +130222,8 @@ window.FabTraffic = {\n\
     e.pendingSaved = pendingSaved;\n\
     return e;\n\
   };\n\
-  const open = async ({ target, text, name = '', source = 'paste', record = true,\n\
+  const open = (opts) => window.__job ? window.__job('file comparison', { cause: 'tap' }, () => compare(opts)) : compare(opts);\n\
+  const compare = async ({ target, text, name = '', source = 'paste', record = true,\n\
     revision = '', pendingRecord = null }) => {\n\
     if (!applies(target)) throw new Error('Choose a repository PowerShell or XAML file first.');\n\
     if (typeof text !== 'string' || !text.length) throw new Error('No text was supplied for comparison.');\n\
@@ -132843,7 +132762,8 @@ window.FabTraffic = {\n\
     } catch (e) { if (e && e.status === 404) return []; throw e; }\n\
     names.sort().reverse();\n\
     const docs = await Promise.all(names.slice(0, weeks).map(async n => {\n\
-      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); } catch { return null; }\n\
+      try { return JSON.parse((await gh.get(DIR + '/' + n, FRESH)).text); }\n\
+      catch (e) { window.__note?.(e, { where: 'kits/headlines.js', why: n + ' is left out of the headlines' }); return null; }\n\
     }));\n\
     return flatten(docs.filter(Boolean));\n\
   }\n\
@@ -136162,12 +136082,11 @@ window.FabTraffic = {\n\
     const href = reading?.opens && /^[/h]/.test(reading.opens) ? reading.opens.replace(/ \\(in the build it names\\)$/, '') : '';\n\
     return urlOf(href ? new URL(href, 'https://x.invalid').href : '') || urlOf(uri);\n\
   }\n\
- \n\
 \n\
-  const VIEW_KEYS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+ \n\
   function viewKey(u) {\n\
     const v = u?.searchParams.get('view') || '';\n\
-    return VIEW_KEYS[v] || v;\n\
+    return window.LinkRoute.viewKey(v);\n\
   }\n\
  \n\
 \n\
@@ -136237,7 +136156,9 @@ window.FabTraffic = {\n\
       return { ...out, title: id || 'Session', sub: /^session_/.test(id) ? 'claude.ai' : 'session record' };\n\
     }\n\
     if (raw && /^https?:$/.test(raw.protocol)) {\n\
-      const path = decodeURIComponent(raw.pathname).replace(/\\/$/, '');\n\
+      let path = raw.pathname;\n\
+      try { path = decodeURIComponent(path); } catch (e) {   }\n\
+      path = path.replace(/\\/$/, '');\n\
       return { ...out, noun: 'Web page', icon: 'ph-globe', img: raw.origin + '/favicon.ico', title: raw.host.replace(/^www\\./, ''), sub: clip(path, 80) };\n\
     }\n\
     return { ...out, noun: 'Text', icon: 'ph-text-aa', title: clip(uri, 80) };\n\
@@ -136306,39 +136227,48 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  async function resolve(uri, reading, env = {}) {\n\
+ \n\
+  const resolve = (uri, reading, env = {}) => {\n\
+    const run = () => read(uri, reading, env);\n\
+    return window.__job ? window.__job('dropped link', { cause: 'drop' }, run) : run();\n\
+  };\n\
+  async function read(uri, reading, env) {\n\
     const r = reading || { kind: 'other' }, k = r.kind || 'other';\n\
     const base = sketch(uri, r, env), raw = urlOf(uri);\n\
     const hub = env.hub || HUB, registry = env.registry || REGISTRY;\n\
-    const safe = async (fn, fallback) => { try { return (await fn()) ?? fallback; } catch (e) { return fallback; } };\n\
+    const missed = (e, why) => { window.__note?.(e, { where: 'kits/link-referent.js', why }); };\n\
+    const safe = async (fn) => {\n\
+      try { return await fn(); }\n\
+      catch (e) { missed(e, 'the card shows only what the address says'); return { ...base, state: { label: 'Not read', tone: 'warning' } }; }\n\
+    };\n\
     if (k === 'app address' || k === 'page') {\n\
       const u = appUrl(r, uri), key = viewKey(u), look = lookIdOf(raw) || lookIdOf(u), rec = recordOf(raw) || recordOf(u);\n\
-      const rows = await safe(() => env.routes?.(), []) || [];\n\
+      const rows = await Promise.resolve().then(() => env.routes?.()).catch(e => missed(e, 'the view is named by its key')) || [];\n\
       const row = key ? rows.find(x => x.key === key) : null;\n\
       if (row && base.chips[0] && base.noun !== 'View') base.chips[0] = { ...base.chips[0], label: row.label + ' view' };\n\
-      if (look && env.look) return safe(async () => fromLook(await env.look(look), base), base);\n\
+      if (look && env.look) return safe(async () => fromLook(await env.look(look), base));\n\
       if (rec?.kind === 'inquiry') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base), base) : base;\n\
+        return gh ? safe(async () => fromInquiry((await gh.get('inquiries/' + rec.id + '.md')).text, base)) : base;\n\
       }\n\
       if (rec?.kind === 'call') {\n\
         const gh = env.gh?.(registry, 'main');\n\
-        const read = async (p) => JSON.parse((await gh.get(p)).text);\n\
-        return gh ? safe(async () => fromCall(await read('user-calls/' + rec.id + '.json').catch(() => read('user-calls/closed/' + rec.id + '.json')), base), base) : base;\n\
+        const json = async (p) => JSON.parse((await gh.get(p)).text);\n\
+        return gh ? safe(async () => fromCall(await json('user-calls/' + rec.id + '.json').catch(() => json('user-calls/closed/' + rec.id + '.json')), base)) : base;\n\
       }\n\
       return fromView(row, base);\n\
     }\n\
     if (k === 'pull request' && r.repo && r.pr) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base), base) : base;\n\
+      return gh ? safe(async () => fromPull(await gh.req('pulls/' + r.pr), base)) : base;\n\
     }\n\
     if (k === 'repository file' && r.repo && r.path && !/\\.(png|jpe?g|gif|webp|pdf|zip|ico|woff2?)$/i.test(r.path)) {\n\
       const gh = env.gh?.(r.repo, r.ref || undefined);\n\
-      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base), base) : base;\n\
+      return gh ? safe(async () => fromFile(r.path, (await gh.get(r.path)).text, base)) : base;\n\
     }\n\
     if (k === 'repository' && r.repo && !r.path) {\n\
       const gh = env.gh?.(r.repo);\n\
-      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base), base) : base;\n\
+      return gh ? safe(async () => fromRepo(await gh.req('/repos/' + r.repo), base)) : base;\n\
     }\n\
     return base;\n\
   }\n\
@@ -136366,7 +136296,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -136395,20 +136325,19 @@ window.FabTraffic = {\n\
 (() => {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
 \n\
+ \n\
   const RULES = [\n\
-    { id: 'document', gesture: 'both', label: 'App link: repository document' },\n\
-    { id: 'app-address', gesture: 'both', label: 'App link: app address' },\n\
-    { id: 'repo-page', gesture: 'both', label: 'App link: Web Tools page' },\n\
-    { id: 'toss-link', gesture: 'both', label: 'App link: toss link' },\n\
-    { id: 'repo-address', gesture: 'both', label: 'App link: repo address' },\n\
-    { id: 'github', gesture: 'both', label: 'App link: GitHub URL' },\n\
-    { id: 'session', gesture: 'both', label: 'App link: Claude session' },\n\
-    { id: 'branch', gesture: 'both', label: 'App link: branch address' },\n\
-    { id: 'short-id', gesture: 'both', label: 'App link: bare short id' },\n\
+    { id: 'document', label: 'App link: repository document' },\n\
+    { id: 'app-address', label: 'App link: app address' },\n\
+    { id: 'repo-page', label: 'App link: Web Tools page' },\n\
+    { id: 'toss-link', label: 'App link: toss link' },\n\
+    { id: 'repo-address', label: 'App link: repo address' },\n\
+    { id: 'github', label: 'App link: GitHub URL' },\n\
+    { id: 'session', label: 'App link: Claude session' },\n\
+    { id: 'branch', label: 'App link: branch address' },\n\
+    { id: 'short-id', label: 'App link: bare short id' },\n\
   ];\n\
 \n\
  \n\
@@ -136555,6 +136484,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const OWNER = 'mehrlander';\n\
+  const ours = (repo, ctx) => repo.split('/')[0] === OWNER || (ctx.estate || []).includes(repo);\n\
 \n\
  \n\
 \n\
@@ -136586,7 +136516,7 @@ window.FabTraffic = {\n\
     const segs = u.pathname.split('/').filter(Boolean);\n\
     if (segs.length < 2) return null;\n\
     const repo = segs[0] + '/' + segs[1];\n\
-    if (segs[0] !== OWNER && !(ctx.estate || []).includes(repo)) return null;\n\
+    if (!ours(repo, ctx)) return null;\n\
     const appHref = (q, frag = '') => {\n\
       const search = '?' + bare(new URLSearchParams(q));\n\
       return { kind: 'app', href: dirs(loc).appDir + search + (frag ? '#' + frag : ''), here: pin(search) === pin(loc.search) };\n\
@@ -136797,12 +136727,15 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-  function branch(text) {\n\
+ \n\
+  function branch(text, ctx = null) {\n\
     const s = String(text || '').trim();\n\
     if (!s || /[\\r\\n]/.test(s)) return null;\n\
     const gm = s.match(/^https?:\\/\\/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/tree\\/(.+)$/i);\n\
-    if (gm) return { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
+    if (gm) return ctx && !ours(gm[1], ctx) ? null\n\
+      : { kind: 'branch', repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\\/$/, '') };\n\
     const em = s.match(/^([\\w.-]+(?:\\/[\\w.-]+)?)@([^:]+)$/);\n\
     if (em) {\n\
       const name = em[2].replace(/[?#].*$/, '').replace(/\\/$/, '');\n\
@@ -136838,11 +136771,10 @@ window.FabTraffic = {\n\
       'repo-address': () => repoAddress(text),\n\
       'github': () => u ? github(u, loc, c) : null,\n\
       'session': () => session(text),\n\
-      'branch': () => branch(text),\n\
+      'branch': () => branch(text, c),\n\
       'short-id': () => shortId(text),\n\
     };\n\
     for (const r of RULES) {\n\
-      if (r.gesture !== 'both' && r.gesture !== c.gesture) continue;\n\
       const got = read[r.id]();\n\
       if (got) return { rule: r.id, ...got };\n\
     }\n\
@@ -136868,13 +136800,13 @@ window.FabTraffic = {\n\
  \n\
   const KIND_OF_RULE = { 'app-address': 'app address', 'repo-page': 'page', 'toss-link': 'page', 'document': 'repository file' };\n\
 \n\
-  const VIEW_NAMES = {\n\
-    inquiries: 'Inquiries', tasks: 'Tasks', sessions: 'Sessions', branches: 'Branches', writes: 'Writes', chats: 'Chats',\n\
-    rendered: 'Rendered', 'token-usage': 'Token usage', state: 'State', tending: 'Tending', calls: 'Calls',\n\
-    docs: 'Context', context: 'Context', lists: 'Lists', repos: 'Repos', stage: 'Stage', tools: 'Content', search: 'Search',\n\
-    map: 'Map', program: 'Program', code: 'Code', pages: 'Pages', atlas: 'Atlas', config: 'Config', project: 'Project',\n\
-    here: 'This browser', public: 'Public', files: 'Files',\n\
-  };\n\
+\n\
+\n\
+  const VIEW_NAMES = { app: 'App view', docs: 'Context', here: 'This browser', public: 'Public browse', tools: 'Content', 'token-usage': 'Token usage' };\n\
+\n\
+\n\
+  const OLD_VIEWS = { context: 'docs', content: 'tools', usage: 'token-usage', looks: 'rendered', waiting: 'calls' };\n\
+  const viewKey = (v) => OLD_VIEWS[v] || v || '';\n\
   const cap = (s) => String(s || '').replace(/^./, c => c.toUpperCase());\n\
  \n\
  \n\
@@ -136897,7 +136829,7 @@ window.FabTraffic = {\n\
       if (page === 'pages/branch.html' && f.get('gh')) return say(name + ' page', f.get('gh'));\n\
       return say(page.includes('/') ? name + ' page' : 'App view ' + name);\n\
     }\n\
-    const v = q.get('view') || '';\n\
+    const v = viewKey(q.get('view'));\n\
     if (!v) return q.get('repo') ? { where: 'Repository page, ' + q.get('repo'), view: 'Repository page' } : { where: 'Web Tools landing', view: '' };\n\
     const name = (VIEW_NAMES[v] || cap(v)) + ' view';\n\
     if (v === 'program') return say(name, cap(q.get('program')));\n\
@@ -136980,7 +136912,7 @@ window.FabTraffic = {\n\
     return a.openLinkRoute(r);\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch, viewKey };\n\
 })();\n\
 ",
   "lib/kits/linked-swiper.js": " \n\
