@@ -20034,12 +20034,6 @@
 "prose cards and anything else that wants the record whole."
 ],[],[]],
 
-["comment","A row can outlast its record on main; the archive may hold it.",[],[]],
-
-["comment","A sharded head assembles from its shards (kits/session-record.js).",[],[]],
-
-["comment","An Antigravity prompt is shown without its wrapper.",[],[]],
-
 ["comment",[
 "── The prose, read on demand ──────────────────────────────────────",
 "A cache row carried the scroll back, the closing states and the",
@@ -44110,43 +44104,17 @@
 "is the same courtesy pages/session.html paid before the lift."
 ],[],[]],
 
-["comment",[
-"Records already read, keyed by store and path. Module scope, not component",
-"state, because the deck reuses one mount per slide and a record is a",
-"property of the session rather than of the visit: stepping back to a slide",
-"must not refetch it.",
-"",
-"A TTL at all, on a store whose records are written once and never revisited?",
-"For exactly one record: the LIVE session's, which is rewritten and",
-"republished on every Stop. Everything else is frozen and the expiry costs a",
-"conditional request nobody notices. Same minute branch-brief uses.",
-"[repo, path]"
-],[],[]],
-
-["comment",[
-"The store's own listing, for resolving a short id to a path. One recursive",
-"tree read names every record, so a deck of twenty sessions addressed by id",
-"pays for it once rather than twenty times. Keyed by repo, same expiry.",
-"repo"
-],[],[]],
-
-["comment",[
-"Records main no longer holds, by the same key as RECORDS: where `locate`",
-"found each in the archive. Same expiry, so a record that comes back to",
-"main is read there again.",
-"[repo, path] -> { at, place }"
-],[],[]],
+["comment","The records' one reader (kits/session-record.js), loaded on first use.",[],[]],
 
 ["comment",[
 "Gemini's topics file for a record (sessions/topics/ in the store, on the",
 "`background` branch the Lenovo daemon writes): the session's title,",
 "summary and agenda, and a summary of every turn. Read here rather than",
-"taken from the host, for two reasons. The host's copy is the rollup,",
-"state/session-topics.json, which carries no turns. And a deep link into",
-"the Sessions swiper opened it before the rollup was joined, so the slide",
-"had no summary and the header named the session by its branch, \"HEAD\"",
-"(reported 2026-10-22). Same memo, same expiry, as RECORDS.",
-"[repo, path]",
+"taken from the host, whose copy is the rollup, state/session-topics.json,",
+"which carries no turns and may not be joined yet when a link opens a slide."
+],[],[]],
+
+["comment",[
 "How long a slide's outline waits for that file before it is built without",
 "it. Built once with the summaries, not once bare and again when they land:",
 "a swiper builds three slides at a time, and on a phone the second build of",
@@ -45915,48 +45883,6 @@
 ],[],[]],
 
 ["comment","A record's serialized length, for one with no stored size (see rawSize).",[],[]],
-
-["comment",[
-"── The two module-scope reads ────────────────────────────────────────────",
-"Both are plain memos with the same expiry, kept out of the component for",
-"the reason stated at the top: the deck reuses one mount per slide, and",
-"what these answer is a property of the store rather than of the visit."
-],[],[]],
-
-["comment",[
-"The PROMISE is memoized, not the settled record, and the difference shows",
-"exactly where the deck lives: three slides mount at once and the reader's",
-"two neighbours are warmed on top, so several callers ask for the same path",
-"within a tick. Caching after the await lets every one of them miss and",
-"fetch, which is the shape of bug that looks like nothing until the store is",
-"private and every read is a rate-limited call."
-],[],[]],
-
-["comment","An archived record's chunks sit beside it, under the same blob ids.",[],[]],
-
-["comment","An Antigravity prompt without its wrapper (kits/session-record.js).",[],[]],
-
-["comment",[
-"Where an id or a record path is, over this module's own listing of main.",
-"An archived answer is kept, so reading its path reads the archive."
-],[],[]],
-
-["comment",[
-"A sharded record's head is assembled from its shards at the same ref",
-"(kits/session-record.js); a whole record is returned as read."
-],[],[]],
-
-["comment",[
-"Companion provenance identifies the stored blob, including packed",
-"records. Keep its identity and stored size after evidence hydration.",
-"For a sharded record the blob is the head's, and the size the whole",
-"record's."
-],[],[]],
-
-["comment",[
-"Neighbour warming and branch resolution need only the inline metadata.",
-"Opening the actual record shares one verified full-evidence decode."
-],[],[]],
 
 ["comment",[
 "The record reading, lent to a page that shows part of a session without",
@@ -98231,10 +98157,16 @@
 "rule is web-tools-private's sessions/tools/search.py, request_text: a prompt",
 "that opens with the wrapper, in an Antigravity record, and nothing else.",
 "",
+"READING ONE. `read(repo, path)` is the record whole, by whichever of the",
+"above it needs, with its packed evidence decoded (kits/session-evidence.js).",
+"",
 "Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js')."
 ],[],[]],
 
-["comment","shards read at once",[],[]],
+["comment",[
+"shards read at once",
+"how long a read is kept"
+],[],[]],
 
 ["comment","A shard file, which a listing of records must never take for a record.",[],[]],
 
@@ -98278,6 +98210,16 @@
 ],[],[]],
 
 ["comment",[
+"Every file on a repository's main. Past its limit GitHub cuts the list",
+"short and says so, and a list cut short cannot say a record is not there."
+],[],[]],
+
+["comment",[
+"The records' paths on main, kept a minute for the slides of a deck that",
+"each ask by id."
+],[],[]],
+
+["comment",[
 "The archive's records by identity path. One read per page: the tree is",
 "about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match."
 ],[],[]],
@@ -98292,8 +98234,8 @@
 ["comment",[
 "Where a session's record is: { repo, path, source, archived } and, for an",
 "archived one, the blob's { sha, size, gzip }; null when neither place has",
-"it. `paths` is the caller's own listing of main, where it keeps one;",
-"`archive: false` asks about main alone."
+"it. `archive: false` asks about main alone. An archived answer is kept, so",
+"`read` reads its path from the archive."
 ],[],[]],
 
 ["comment",[
@@ -98302,7 +98244,29 @@
 "and only an ungzipped copy has the blob id the record had on main."
 ],[],[]],
 
-["comment","What a page says while it reads one.",[],[]]
+["comment",[
+"The one reader. `evidence: false` leaves packed evidence packed, for a",
+"caller that wants the record's own fields. A record main no longer holds is",
+"read from the archive where `locate` has found it there, and with",
+"`archive: true` it is looked for.",
+"",
+"Kept a minute, since a live session's record is rewritten at every Stop,",
+"and let go when another is read after that: one can run to 57 MB. Marked",
+"__v_skip, which Alpine's reactivity leaves alone: nothing writes into a",
+"record, and a proxy for each object read out of the largest was hundreds of",
+"thousands of them."
+],[],[]],
+
+["comment",[
+"What its topics file compares itself with: the stored blob, which for a",
+"sharded record is the head's, and the whole record's size."
+],[],[]],
+
+["comment","An archived record's chunks sit beside it, under the same blob ids.",[],[]],
+
+["comment","What a page says while it reads one.",[],[]],
+
+["comment","The same for a path `locate` found in the archive, or '' for one on main.",[],[]]
 ]],
 ["lib/kits/session-render.js",[
 ["header",[
@@ -137539,6 +137503,8 @@
 "A pane mounts on its first visit. The shell here is a plain object, so setting",
 "its view wakes no watcher; the list panes are opened by hand."
 ],[],[]],
+
+["comment","Both keepers of a record: the page's rows, and the reader's own minute.",[],[]],
 
 ["comment","── The tab getter: two collapses, different shapes ─────────────────────────",[],[]],
 

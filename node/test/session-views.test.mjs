@@ -50,7 +50,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = Alpine;
 captureAlpineErrors(Alpine);
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
+new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
 Alpine.start();
 await tick(6);
 const el = window.document.getElementById('v');

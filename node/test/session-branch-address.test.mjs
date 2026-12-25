@@ -117,7 +117,7 @@ const Alpine = await startAlpine(window, ['lib/alpine-bundle.js']);
 // remount, and every read count below is about what ONE cold visit costs. So
 // each case gets a fresh evaluation, which is a fresh closure, and re-registers
 // `sessionBrief` over the previous one.
-const SRC = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
+const SRC = readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
 
 const mount = async (opts) => {
   new window.Function(SRC)();

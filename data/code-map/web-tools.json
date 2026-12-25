@@ -6198,17 +6198,17 @@
    "path": "lib/kits/session-record.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 250,
-   "bytes": 13000,
-   "tests": 5,
+   "lines": 320,
+   "bytes": 17000,
+   "tests": 16,
    "bundle": {
     "app": {
-     "raw": 8800,
-     "gz": 3200
+     "raw": 12000,
+     "gz": 4000
     },
     "lib": {
-     "raw": 8800,
-     "gz": 3200
+     "raw": 12000,
+     "gz": 4000
     }
    }
   },
@@ -11952,11 +11952,6 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/kits/session-evidence.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/session-export.js",
    "kind": "loads"
   },
@@ -13602,11 +13597,6 @@
   },
   {
    "from": "lib/alpineComponents/session-brief.js",
-   "to": "lib/kits/session-evidence.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/session-brief.js",
    "to": "lib/kits/session-export.js",
    "kind": "loads"
   },
@@ -14968,6 +14958,11 @@
   {
    "from": "lib/kits/session-record.js",
    "to": "lib/kits/gz-payload.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/session-record.js",
+   "to": "lib/kits/session-evidence.js",
    "kind": "loads"
   },
   {

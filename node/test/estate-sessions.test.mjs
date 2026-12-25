@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, startAlpine, tick as settle } from './bootstrap.mjs';
+import { makeWindow, repoRoot, runLib, startAlpine, tick as settle } from './bootstrap.mjs';
 
 // Alpine hands back reactive proxies, which are structurally equal to a plain
 // object but never reference-equal. Compare the plain shape.
@@ -124,6 +124,7 @@ const Alpine = await startAlpine(window, [
   // fixture loads what app/index.html loads rather than a second copy of the
   // rule.
   'lib/kits/branch-status.js',
+  'lib/kits/session-record.js',
   'lib/alpineComponents/estate.js',
 ]);
 
@@ -133,6 +134,8 @@ const data = Alpine.$data(window.document.getElementById('es'));
 Object.assign(data.openedPanes, { sessions: true, branches: true });
 await settle(4);
 const reg = () => new FakeGH({ repo: REGISTRY });
+// Both keepers of a record: the page's rows, and the reader's own minute.
+function forgetRecords(){ data._records = {}; runLib(window, 'lib/kits/session-record.js'); }
 
 const DAY = 864e5;
 const ago = (d) => new Date(Date.now() - d * DAY).toISOString();
@@ -272,7 +275,7 @@ test('a record that will not read reports it rather than opening an empty deck',
   OPENED = [];
   // The cache above is per-id and outlives a seed(), so this would otherwise
   // be served from the previous test's read and never reach the store at all.
-  data._records = {};
+  forgetRecords();
   await data.openSession(data.sessionRows[0]);
   assert.match(data.sessionDetailErr, /Could not open b8fae678/);
   assert.equal(data.sessionDetailLoading, false);
@@ -1462,7 +1465,6 @@ test('a row whose record left main opens the archived one', async () => {
   const source = 'claude-code/' + S.pathOf(row).replace(/^sessions\//, '');
   const { req } = FakeGH.prototype;
   const asked = [];
-  new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
   FakeGH.prototype.req = async function (p) {
     if (!/^git\/trees\/main/.test(p)) return req.call(this, p);
     asked.push(this.repo);

@@ -52,7 +52,7 @@ window.sessionExport = { index: () => ({ el: window.document.createElement('div'
 async function page(refused, o = {}) {
   refuse(refused); gh.requests.length = 0; notes.length = 0;
   window.BranchBrief.forget();
-  runLib(window, COMPONENT);
+  runLib(window, 'lib/kits/session-record.js', COMPONENT);
   window.document.body.replaceChildren();
   const { el, data: d } = await mount(window, 'sessionBrief', { props: { id: 'c0ffee01', repo: STORE, path: RECORD, record, pane: 'overview', ...o } });
   await until(() => !d.loading && (d.err || ((o.lent || d.work.loaded) && !d.callsLoading)), 'the page to finish reading');

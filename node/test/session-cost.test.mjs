@@ -61,7 +61,7 @@ window.Alpine = Alpine;
 for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
 }
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
+for (const p of ['lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']) {
   new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
 }
 Alpine.start();

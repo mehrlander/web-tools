@@ -30621,10 +30621,14 @@ if (boot) {\n\
 // rule is web-tools-private's sessions/tools/search.py, request_text: a prompt\n\
 // that opens with the wrapper, in an Antigravity record, and nothing else.\n\
 //\n\
+// READING ONE. `read(repo, path)` is the record whole, by whichever of the\n\
+// above it needs, with its packed evidence decoded (kits/session-evidence.js).\n\
+//\n\
 // Attaches to window.SessionRecord, loaded via gh.load('kits/session-record.js').\n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;   // shards read at once\n\
+  const TTL_MS = 60000;   // how long a read is kept\n\
   const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
@@ -30747,6 +30751,7 @@ if (boot) {\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
+  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
 \n\
   // GitHub answers 404 for a private repository the token does not cover, so\n\
   // that status is about access here, never about the session.\n\
@@ -30761,6 +30766,19 @@ if (boot) {\n\
     return err;\n\
   }\n\
 \n\
+  // Every file on a repository's main. Past its limit GitHub cuts the list\n\
+  // short and says so, and a list cut short cannot say a record is not there.\n\
+  async function filesOf(repo) {\n\
+    const tree = await asJob('files of ' + repo, () => clientOf(repo).req('git/trees/main?recursive=1'));\n\
+    if (tree?.truncated) throw new Error('GitHub cut the list of files in ' + repo + ' short, so whether it holds a session is not known');\n\
+    return tree?.tree || [];\n\
+  }\n\
+  // The records' paths on main, kept a minute for the slides of a deck that\n\
+  // each ask by id.\n\
+  const LISTS = new Map();\n\
+  const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
+    .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
+\n\
   // The archive's records by identity path. One read per page: the tree is\n\
   // about 0.9 MB of JSON. Its compactions/ and evidence/ files do not match.\n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -30768,9 +30786,8 @@ if (boot) {\n\
   function archived() {\n\
     if (held) return held;\n\
     const read = (async () => {\n\
-      const tree = await clientOf(ARCHIVE).req('git/trees/main?recursive=1');\n\
       const map = new Map();\n\
-      for (const n of tree?.tree || []) {\n\
+      for (const n of await filesOf(ARCHIVE)) {\n\
         const m = n.type === 'blob' && HELD.exec(n.path);\n\
         if (!m) continue;\n\
         // Frozen, so a reactive host reading a record's `_archive` gets this\n\
@@ -30787,21 +30804,20 @@ if (boot) {\n\
 \n\
   // Where a session's record is: { repo, path, source, archived } and, for an\n\
   // archived one, the blob's { sha, size, gzip }; null when neither place has\n\
-  // it. `paths` is the caller's own listing of main, where it keeps one;\n\
-  // `archive: false` asks about main alone.\n\
-  async function locate(idOrPath, { repo = STORE, paths = null, archive = true } = {}) {\n\
+  // it. `archive: false` asks about main alone. An archived answer is kept, so\n\
+  // `read` reads its path from the archive.\n\
+  async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const main = paths ? await paths()\n\
-      : ((await clientOf(repo).req('git/trees/main?recursive=1'))?.tree || [])\n\
-        .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path);\n\
-    const hit = match(main, name);\n\
+    const hit = match(await listing(repo), name);\n\
     if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
     if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
     let map;\n\
     try { map = await archived(); }\n\
     catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    return map.get(match([...map.keys()], name).path) || null;\n\
+    const place = map.get(match([...map.keys()], name).path) || null;\n\
+    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
+    return place;\n\
   }\n\
 \n\
   // An archived record, whole. Read by blob id, so a large file is one raw\n\
@@ -30817,19 +30833,71 @@ if (boot) {\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
     const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
-    const mark = (k, value) => Object.defineProperty(rec, k, { value });\n\
-    mark('_archive', place);\n\
-    if (!place.gzip) mark('_blob', place.sha);\n\
-    if (place.size) mark('_size', place.size);\n\
+    mark(rec, '_archive', place);\n\
+    if (!place.gzip) mark(rec, '_blob', place.sha);\n\
+    if (place.size) mark(rec, '_size', place.size);\n\
     return rec;\n\
+  }\n\
+\n\
+  // The one reader. `evidence: false` leaves packed evidence packed, for a\n\
+  // caller that wants the record's own fields. A record main no longer holds is\n\
+  // read from the archive where `locate` has found it there, and with\n\
+  // `archive: true` it is looked for.\n\
+  //\n\
+  // Kept a minute, since a live session's record is rewritten at every Stop,\n\
+  // and let go when another is read after that: one can run to 57 MB. Marked\n\
+  // __v_skip, which Alpine's reactivity leaves alone: nothing writes into a\n\
+  // record, and a proxy for each object read out of the largest was hundreds of\n\
+  // thousands of them.\n\
+  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
+  const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
+  const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
+\n\
+  async function readStored(repo, path, archive) {\n\
+    const place = kept(repo, path), g = clientOf(repo);\n\
+    if (place) return readArchived(place);\n\
+    let file;\n\
+    try { file = await g.get(path); }\n\
+    catch (e) {\n\
+      const at = archive && e?.status === 404 ? await locate(path, { repo }) : null;\n\
+      if (!at) throw e;\n\
+      return readStored(repo, at.path, false);\n\
+    }\n\
+    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+    // What its topics file compares itself with: the stored blob, which for a\n\
+    // sharded record is the head's, and the whole record's size.\n\
+    if (file.sha) mark(rec, '_blob', file.sha);\n\
+    const size = isSharded(head) ? head.record_bytes || file.size : file.size;\n\
+    return size ? mark(rec, '_size', size) : rec;\n\
+  }\n\
+  async function whole(rec, repo = STORE) {\n\
+    if (rec && Object.hasOwn(rec, 'evidence_encoding')) {\n\
+      if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
+      // An archived record's chunks sit beside it, under the same blob ids.\n\
+      rec = await window.SessionEvidence.decode(rec, !rec.evidence_encoding?.chunks ? {}\n\
+        : { load_chunk: window.SessionEvidence.chunkLoader(clientOf(rec._archive ? rec._archive.repo : repo)) });\n\
+    }\n\
+    return mark(ownerText(rec), '__v_skip', true);\n\
+  }\n\
+  async function read(repo, path, { evidence = true, archive = false } = {}) {\n\
+    const key = keyOf(repo, path);\n\
+    for (const [k, v] of RECORDS) if (Date.now() >= v.until) RECORDS.delete(k);\n\
+    const rec = await window.GH.once(RECORDS, key, () => asJob('record ' + nameOf(path).short,\n\
+      async () => mark(await readStored(repo, path, archive), '__v_skip', true)), { ttl: TTL_MS });\n\
+    try { return evidence ? await whole(rec, repo) : rec; }\n\
+    catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
   // What a page says while it reads one.\n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
+  // The same for a path `locate` found in the archive, or '' for one on main.\n\
+  const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
 \n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
-                           requestText, ownerText, locate, archived, readArchived, archiveLine };\n\
+                           requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
+                           whole, read };\n\
 })();\n\
 ",
   "lib/kits/gz-payload.js": "// The `#gz=` payload, in one place: text gzipped, then base64url, so a page,\n\
@@ -30883,6 +30951,212 @@ if (boot) {\n\
   const decodeJson = async (s) => JSON.parse(await decode(s));\n\
 \n\
   window.GzPayload = { encode, decode, encodeJson, decodeJson, gzip, gunzip, gunzipBytes, toB64url, fromB64url };\n\
+})();\n\
+",
+  "lib/kits/session-evidence.js": "// Lossless local-session evidence, inflated only when a full record is opened.\n\
+// Conversation prose and summary metadata remain readable without this step.\n\
+(() => {\n\
+  const FORMAT = 'local-evidence-gzip/1';\n\
+  const FIELDS = new Set(['source_items', 'source_revisions', 'calls', 'usage_ledger',\n\
+    'thinking', 'responses', 'events', 'tool_results', 'turns', 'source_metadata', 'source_catalog']);\n\
+  const KEYS = new Set(['format', 'fields', 'original_bytes', 'compressed_bytes', 'sha256']);\n\
+  const CHUNK_FORMAT = 'local-evidence-chunk/1';\n\
+  const CHUNK_BYTES = 16 * 1024 * 1024;\n\
+  const HEX = /^[a-f0-9]{64}$/;\n\
+  const CHUNK_PATH = /^sessions\\/evidence\\/([a-f0-9]{64})\\.json$/;\n\
+  const PENDING = new WeakMap();\n\
+\n\
+  function packedFields(record) {\n\
+    const fields = record?.evidence_encoding?.fields;\n\
+    return Array.isArray(fields) ? fields.filter(field => FIELDS.has(field)) : [];\n\
+  }\n\
+\n\
+  function exactKeys(value, keys) {\n\
+    return value && typeof value === 'object' && !Array.isArray(value)\n\
+      && Object.keys(value).length === keys.size && Object.keys(value).every(key => keys.has(key));\n\
+  }\n\
+\n\
+  function base64(value, label) {\n\
+    if (typeof value !== 'string' || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value))\n\
+      throw new Error(label + ' metadata is invalid.');\n\
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';\n\
+    if (value.endsWith('==') && (alphabet.indexOf(value.at(-3)) & 15)\n\
+        || value.endsWith('=') && !value.endsWith('==') && (alphabet.indexOf(value.at(-2)) & 3))\n\
+      throw new Error(label + ' base64 is not canonical.');\n\
+    return window.GzPayload.fromB64url(value);\n\
+  }\n\
+\n\
+  async function hash(bytes, algorithm = 'SHA-256') {\n\
+    const subtle = globalThis.crypto?.subtle || window.crypto?.subtle;\n\
+    if (!subtle) throw new Error('Session evidence verification is unavailable.');\n\
+    const digest = new Uint8Array(await subtle.digest(algorithm, bytes));\n\
+    return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');\n\
+  }\n\
+\n\
+  function rawBytes(value) {\n\
+    if (typeof value === 'string') return new TextEncoder().encode(value);\n\
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
+    if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);\n\
+    throw new Error('Session evidence chunk did not return raw bytes or text.');\n\
+  }\n\
+\n\
+  // Check object keys before JSON.parse can discard duplicates, including keys\n\
+  // that use different JSON escape spellings. Values remain native JSON data.\n\
+  function parseUnique(text) {\n\
+    let at = 0;\n\
+    const white = () => { while (/\\s/.test(text[at] || '') && at < text.length) at++; };\n\
+    function string(key = false) {\n\
+      const start = at++;\n\
+      let end = text.indexOf('\"', at);\n\
+      while (end >= 0) {\n\
+        let slash = end - 1;\n\
+        while (slash >= start && text[slash] === '\\\\') slash--;\n\
+        if ((end - 1 - slash) % 2 === 0) {\n\
+          at = end + 1;\n\
+          return key ? JSON.parse(text.slice(start, at)) : undefined;\n\
+        }\n\
+        end = text.indexOf('\"', end + 1);\n\
+      }\n\
+      throw new Error('Session evidence JSON contains an unfinished string.');\n\
+    }\n\
+    function value() {\n\
+      white();\n\
+      if (text[at] === '{') {\n\
+        at++; white();\n\
+        const keys = new Set();\n\
+        if (text[at] === '}') { at++; return; }\n\
+        while (at < text.length) {\n\
+          white();\n\
+          if (text[at] !== '\"') throw new Error('Session evidence JSON object key is invalid.');\n\
+          const key = string(true);\n\
+          if (keys.has(key)) throw new Error('Session evidence JSON contains a duplicate key.');\n\
+          keys.add(key); white();\n\
+          if (text[at++] !== ':') throw new Error('Session evidence JSON object is invalid.');\n\
+          value(); white();\n\
+          if (text[at] === '}') { at++; return; }\n\
+          if (text[at++] !== ',') throw new Error('Session evidence JSON object is invalid.');\n\
+        }\n\
+      } else if (text[at] === '[') {\n\
+        at++; white();\n\
+        if (text[at] === ']') { at++; return; }\n\
+        while (at < text.length) {\n\
+          value(); white();\n\
+          if (text[at] === ']') { at++; return; }\n\
+          if (text[at++] !== ',') throw new Error('Session evidence JSON array is invalid.');\n\
+        }\n\
+      } else if (text[at] === '\"') string();\n\
+      else {\n\
+        const start = at;\n\
+        while (at < text.length && !/[\\s,\\]}]/.test(text[at])) at++;\n\
+        if (at === start) throw new Error('Session evidence JSON value is invalid.');\n\
+      }\n\
+    }\n\
+    value(); white();\n\
+    if (at !== text.length) throw new Error('Session evidence JSON has trailing content.');\n\
+    return JSON.parse(text);\n\
+  }\n\
+\n\
+  function chunkLoader(client) {\n\
+    return async descriptor => {\n\
+      if (typeof descriptor?.blob !== 'string' || !/^[a-f0-9]{40}$/.test(descriptor.blob))\n\
+        throw new Error('Session evidence chunk blob identity is invalid.');\n\
+      const blob = await client.req('git/blobs/' + descriptor.blob);\n\
+      if (!blob || typeof blob.content !== 'string' || blob.sha && blob.sha !== descriptor.blob)\n\
+        throw new Error('Session evidence chunk blob identity does not match.');\n\
+      return window.GH.decodeBytes(blob.content);\n\
+    };\n\
+  }\n\
+\n\
+  async function chunkBytes(descriptor, load_chunk) {\n\
+    const path = CHUNK_PATH.exec(descriptor.path);\n\
+    const raw = rawBytes(await load_chunk(descriptor));\n\
+    if (await hash(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
+    const header = new TextEncoder().encode('blob ' + raw.byteLength + '\\0');\n\
+    const gitBytes = new Uint8Array(header.byteLength + raw.byteLength);\n\
+    gitBytes.set(header); gitBytes.set(raw, header.byteLength);\n\
+    if (await hash(gitBytes, 'SHA-1') !== descriptor.blob)\n\
+      throw new Error('Session evidence chunk Git blob identity does not match.');\n\
+    const sidecar = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(raw));\n\
+    if (!exactKeys(sidecar, new Set(['format', 'sha256', 'bytes', 'payload']))\n\
+        || sidecar.format !== CHUNK_FORMAT || sidecar.sha256 !== descriptor.sha256 || sidecar.bytes !== descriptor.bytes)\n\
+      throw new Error('Session evidence chunk metadata does not match.');\n\
+    const bytes = base64(sidecar.payload, 'Session evidence chunk');\n\
+    if (bytes.byteLength !== descriptor.bytes || await hash(bytes) !== descriptor.sha256)\n\
+      throw new Error('Session evidence chunk content checksum or size does not match.');\n\
+    return bytes;\n\
+  }\n\
+\n\
+  async function decode(record, options = {}) {\n\
+    if (!record || !Object.hasOwn(record, 'evidence_encoding')) return record;\n\
+    if (PENDING.has(record)) return PENDING.get(record);\n\
+    const promise = unpack(record, options);\n\
+    PENDING.set(record, promise);\n\
+    promise.catch(() => { if (PENDING.get(record) === promise) PENDING.delete(record); });\n\
+    return promise;\n\
+  }\n\
+\n\
+  async function unpack(record, { load_chunk } = {}) {\n\
+    const encoding = record.evidence_encoding;\n\
+    if (!encoding || encoding.format !== FORMAT) throw new Error('Unsupported session evidence encoding.');\n\
+    const inline = Object.hasOwn(encoding, 'payload'), chunked = Object.hasOwn(encoding, 'chunks');\n\
+    if (inline === chunked || !exactKeys(encoding, new Set([...KEYS, inline ? 'payload' : 'chunks'])))\n\
+      throw new Error('Session evidence metadata is invalid.');\n\
+    const fields = encoding.fields;\n\
+    if (!Array.isArray(fields) || !fields.length || new Set(fields).size !== fields.length\n\
+        || fields.some(field => !FIELDS.has(field) || Object.hasOwn(record, field)))\n\
+      throw new Error('Session evidence fields do not match the record.');\n\
+    if (!Number.isSafeInteger(encoding.original_bytes) || encoding.original_bytes < 1\n\
+        || !Number.isSafeInteger(encoding.compressed_bytes) || encoding.compressed_bytes < 1\n\
+        || !HEX.test(encoding.sha256 || ''))\n\
+      throw new Error('Session evidence metadata is invalid.');\n\
+    if (!window.GzPayload) {\n\
+      if (!window.gh?.load) throw new Error('Session evidence decompression is unavailable.');\n\
+      await window.gh.load('kits/gz-payload.js');\n\
+    }\n\
+    let compressed;\n\
+    if (inline) compressed = base64(encoding.payload, 'Session evidence');\n\
+    else {\n\
+      if (!Array.isArray(encoding.chunks) || !encoding.chunks.length)\n\
+        throw new Error('Session evidence chunk list is invalid.');\n\
+      let size = 0;\n\
+      for (const descriptor of encoding.chunks) {\n\
+        if (!exactKeys(descriptor, new Set(['path', 'sha256', 'bytes', 'blob']))\n\
+            || typeof descriptor.path !== 'string' || !CHUNK_PATH.test(descriptor.path)\n\
+            || typeof descriptor.sha256 !== 'string' || !HEX.test(descriptor.sha256)\n\
+            || typeof descriptor.blob !== 'string' || !/^[a-f0-9]{40}$/.test(descriptor.blob)\n\
+            || !Number.isSafeInteger(descriptor.bytes) || descriptor.bytes < 0 || descriptor.bytes > CHUNK_BYTES)\n\
+          throw new Error('Session evidence chunk descriptor is invalid.');\n\
+        size += descriptor.bytes;\n\
+      }\n\
+      if (!Number.isSafeInteger(size) || size !== encoding.compressed_bytes)\n\
+        throw new Error('Session evidence compressed size does not match.');\n\
+      if (typeof load_chunk !== 'function') throw new Error('Session evidence chunk loader is unavailable.');\n\
+      const parts = [];\n\
+      for (const descriptor of encoding.chunks) parts.push(await chunkBytes(descriptor, load_chunk));\n\
+      // A Blob preserves order and repeated parts without another full-sized\n\
+      // JavaScript concatenation buffer before the gzip stream is inflated.\n\
+      compressed = new Blob(parts);\n\
+    }\n\
+    if ((compressed.byteLength ?? compressed.size) !== encoding.compressed_bytes)\n\
+      throw new Error('Session evidence compressed size does not match.');\n\
+    const bytes = await window.GzPayload.gunzipBytes(compressed, { maxBytes: encoding.original_bytes });\n\
+    if (bytes.byteLength !== encoding.original_bytes)\n\
+      throw new Error('Session evidence original size does not match.');\n\
+    const actual = await hash(bytes);\n\
+    if (actual !== encoding.sha256) throw new Error('Session evidence checksum does not match.');\n\
+    const data = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(bytes));\n\
+    if (!data || Array.isArray(data) || typeof data !== 'object'\n\
+        || Object.keys(data).length !== fields.length\n\
+        || fields.some(field => !Object.hasOwn(data, field)))\n\
+      throw new Error('Session evidence payload fields do not match.');\n\
+    const descriptors = Object.getOwnPropertyDescriptors(record);\n\
+    delete descriptors.evidence_encoding;\n\
+    const full = Object.defineProperties({}, descriptors);\n\
+    for (const field of fields) full[field] = data[field];\n\
+    return full;\n\
+  }\n\
+\n\
+  window.SessionEvidence = { FORMAT, packedFields, decode, chunkLoader };\n\
 })();\n\
 ",
 };

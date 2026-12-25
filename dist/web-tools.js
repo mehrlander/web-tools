@@ -19218,40 +19218,9 @@ ${panel ? '' : `\n\
  \n\
  \n\
       async readRecord(row){\n\
-        if (!this._records[row.id]){\n\
-          const reg = this.regGH();\n\
-          const path = window.RepoSessionsCache.pathOf(row);\n\
-          let record;\n\
-          try { record = JSON.parse((await reg.get(path)).text); }\n\
-          catch (e) {\n\
-\n\
-            if (e?.status !== 404) throw e;\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            const place = await window.SessionRecord.locate(path, { repo: this.registry() });\n\
-            if (!place) throw e;\n\
-            record = place.archived ? await window.SessionRecord.readArchived(place)\n\
-              : JSON.parse((await reg.get(place.path)).text);\n\
-          }\n\
- \n\
-          if (record?.format === 'sharded/1') {\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            record = await window.SessionRecord.assemble(record, window.SessionRecord.fromClient(reg));\n\
-          }\n\
-          if (record && Object.hasOwn(record, 'evidence_encoding')) {\n\
-            if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
-            record = await window.SessionEvidence.decode(record, {\n\
-              load_chunk: window.SessionEvidence.chunkLoader(record._archive\n\
-                ? new window.GH({ token: window.TOKEN, repo: record._archive.repo, ref: 'main' }) : reg),\n\
-            });\n\
-          }\n\
-\n\
-          if (record?.engine === 'antigravity') {\n\
-            if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-            record = window.SessionRecord.ownerText(record);\n\
-          }\n\
-          this._records[row.id] = record;\n\
-        }\n\
-        return this._records[row.id];\n\
+        if (!window.SessionRecord) await gh.load('kits/session-record.js');\n\
+        return this._records[row.id] ||= await window.SessionRecord.read(this.registry(),\n\
+          window.RepoSessionsCache.pathOf(row), { archive: true });\n\
       },\n\
 \n\
  \n\
@@ -76980,36 +76949,17 @@ document.addEventListener('alpine:init', function() {\n\
   const WHERE = 'alpineComponents/session-brief.js';\n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  const RECORDS = new Map();\n\
-  const TTL_MS = 60000;\n\
-\n\
- \n\
- \n\
-\n\
-  const LISTINGS = new Map();\n\
-\n\
-\n\
-\n\
-\n\
-  const ARCHIVED = new Map();\n\
+  const kit = async () => { if (!window.SessionRecord) await window.gh.load('kits/session-record.js'); return window.SessionRecord; };\n\
+  const readRecord = async (repo, path, o) => (await kit()).read(repo, path, o);\n\
+  const locate = async (repo, idOrPath, o) => (await kit()).locate(idOrPath, { repo, ...o });\n\
 \n\
 \n\
  \n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
-  const TOPICS = new Map();\n\
+  const readTopics = async (repo, path) => JSON.parse((await new window.GH({ token: window.TOKEN, repo,\n\
+    ref: window.RepoSessionsCache?.TOPICS_REF || 'background' }).get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
  \n\
  \n\
  \n\
@@ -79227,7 +79177,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
           await this.ready();\n\
-          if (this.record) { this.record = await evidenceRecord(this.record, this.repo); this.settle(); return; }\n\
+          if (this.record) { this.record = await (await kit()).whole(this.record, this.repo); this.settle(); return; }\n\
 \n\
           if (this.branch && !this.path) { await this.resolveBranch(); this.settle(); return; }\n\
           let path = this.path || this.guessPath();\n\
@@ -79322,7 +79272,7 @@ document.addEventListener('alpine:init', function() {\n\
       async resolveBranch() {\n\
         const want = branchOf(this.branch);\n\
         if (!want) return '';\n\
-        const tree = await listing(this.repo);\n\
+        const tree = await (await kit()).listing(this.repo);\n\
         const paths = [...tree].sort().reverse();\n\
         const day = (p) => (p.match(/(\\d{4}-\\d{2}-\\d{2})-[0-9a-f]+\\.json$/) || [])[1] || '';\n\
 \n\
@@ -79347,7 +79297,7 @@ document.addEventListener('alpine:init', function() {\n\
             + ' A record is published when the session it describes stops, so a live one may not be here yet.'\n\
             + (unread.length ? ' ' + window.GH.leftOut(unread, 'record').text + ' (' + unread[0].error + ').' : ''));\n\
         }\n\
-        this.record = await evidenceRecord(best, this.repo);\n\
+        this.record = await (await kit()).whole(best, this.repo);\n\
         this.id = best.short || this.id;\n\
         return this.path;\n\
       },\n\
@@ -80903,88 +80853,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
-  function fresh(entry) { return entry && (Date.now() - entry.at) < TTL_MS; }\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-  async function evidenceRecord(record, repo, client) {\n\
-    if (!record || !Object.hasOwn(record, 'evidence_encoding')) return ownerText(record);\n\
-    if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
- \n\
-    if (record._archive) { repo = record._archive.repo; client = null; }\n\
-    const options = record.evidence_encoding?.chunks ? {\n\
-      load_chunk: window.SessionEvidence.chunkLoader(client || new window.GH({ token: window.TOKEN, repo: repo || STORE, ref: 'main' })),\n\
-    } : {};\n\
-    return ownerText(await window.SessionEvidence.decode(record, options));\n\
-  }\n\
-\n\
- \n\
-  async function ownerText(record) {\n\
-    if (record?.engine !== 'antigravity') return record;\n\
-    if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-    return window.SessionRecord.ownerText(record);\n\
-  }\n\
-\n\
- \n\
-\n\
-  async function locate(repo, idOrPath, { archive = true } = {}) {\n\
-    if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-    const place = await window.SessionRecord.locate(idOrPath, { repo, archive, paths: () => listing(repo) });\n\
-    if (place?.archived) ARCHIVED.set(JSON.stringify([repo, place.path]), { at: Date.now(), place });\n\
-    return place;\n\
-  }\n\
-\n\
-  async function readRecord(repo, path, { evidence = true } = {}) {\n\
-    const key = JSON.stringify([repo, path]);\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    const record = await window.GH.once(RECORDS, key, async () => {\n\
-      const kept = ARCHIVED.get(key);\n\
-      if (fresh(kept)) return inert(await window.SessionRecord.readArchived(kept.place));\n\
-      const f = await g.get(path);\n\
-      let rec = JSON.parse(f.text);\n\
- \n\
- \n\
-      let size = f.size;\n\
-      if (rec?.format === 'sharded/1') {\n\
-        size = rec.record_bytes || size;\n\
-        if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
-        rec = await window.SessionRecord.assemble(rec, window.SessionRecord.fromClient(g));\n\
-      }\n\
- \n\
- \n\
- \n\
- \n\
-      if (rec && typeof rec === 'object' && f.sha) Object.defineProperty(rec, '_blob', { value: f.sha });\n\
-      if (rec && typeof rec === 'object' && size) Object.defineProperty(rec, '_size', { value: size });\n\
-      return inert(rec);\n\
-    }, { ttl: TTL_MS });\n\
- \n\
- \n\
-    try { return evidence ? inert(await evidenceRecord(record, repo, g)) : record; }\n\
-    catch (error) { RECORDS.delete(key); throw error; }\n\
-  }\n\
-\n\
-  const readTopics = (repo, path) => window.GH.once(TOPICS, JSON.stringify([repo, path]), async () => {\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: window.RepoSessionsCache?.TOPICS_REF || 'background' });\n\
-    return JSON.parse((await g.get(path.replace(/^sessions\\//, 'sessions/topics/'))).text);\n\
-  }, { ttl: TTL_MS });\n\
-\n\
-  const listing = (repo) => window.GH.once(LISTINGS, repo, async () => {\n\
-    const g = new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-    const tree = await g.req('git/trees/main?recursive=1');\n\
-    return (tree.tree || [])\n\
-      .filter(n => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path))\n\
-      .map(n => n.path);\n\
-  }, { ttl: TTL_MS });\n\
-\n\
-\n\
- \n\
- \n\
  \n\
  \n\
  \n\
@@ -81029,10 +80897,7 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
 \n\
 \n\
-    archiveLine(path, repo = STORE) {\n\
-      const kept = ARCHIVED.get(JSON.stringify([repo, path]));\n\
-      return fresh(kept) ? window.SessionRecord.archiveLine(kept.place) : '';\n\
-    },\n\
+    archiveLine: (path, repo = STORE) => window.SessionRecord?.archiveLineAt(repo, path) || '',\n\
   };\n\
 \n\
  \n\
@@ -187008,10 +186873,14 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
+ \n\
+\n\
+\n\
 \n\
 (() => {\n\
   const FORMAT = 'sharded/1';\n\
   const POOL = 4;\n\
+  const TTL_MS = 60000;\n\
   const SHARD_PATH = /^sessions\\/shards\\//;\n\
   const STORE = 'mehrlander/web-tools-private';\n\
   const ARCHIVE = 'mehrlander/session-histories';\n\
@@ -187134,6 +187003,7 @@ ${body.outerHTML}\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
+  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
 \n\
  \n\
 \n\
@@ -187148,6 +187018,19 @@ ${body.outerHTML}\n\
     return err;\n\
   }\n\
 \n\
+\n\
+ \n\
+  async function filesOf(repo) {\n\
+    const tree = await asJob('files of ' + repo, () => clientOf(repo).req('git/trees/main?recursive=1'));\n\
+    if (tree?.truncated) throw new Error('GitHub cut the list of files in ' + repo + ' short, so whether it holds a session is not known');\n\
+    return tree?.tree || [];\n\
+  }\n\
+\n\
+\n\
+  const LISTS = new Map();\n\
+  const listing = (repo = STORE) => window.GH.once(LISTS, repo, async () => (await filesOf(repo))\n\
+    .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path), { ttl: TTL_MS });\n\
+\n\
  \n\
  \n\
   const HELD = /^[^/]+\\/(\\d{4}\\/\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-[0-9a-f]+\\.json)(\\.gz)?$/;\n\
@@ -187155,9 +187038,8 @@ ${body.outerHTML}\n\
   function archived() {\n\
     if (held) return held;\n\
     const read = (async () => {\n\
-      const tree = await clientOf(ARCHIVE).req('git/trees/main?recursive=1');\n\
       const map = new Map();\n\
-      for (const n of tree?.tree || []) {\n\
+      for (const n of await filesOf(ARCHIVE)) {\n\
         const m = n.type === 'blob' && HELD.exec(n.path);\n\
         if (!m) continue;\n\
 \n\
@@ -187176,19 +187058,18 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  async function locate(idOrPath, { repo = STORE, paths = null, archive = true } = {}) {\n\
+  async function locate(idOrPath, { repo = STORE, archive = true } = {}) {\n\
     const name = nameOf(idOrPath);\n\
     if (!name.short) return null;\n\
-    const main = paths ? await paths()\n\
-      : ((await clientOf(repo).req('git/trees/main?recursive=1'))?.tree || [])\n\
-        .filter((n) => n.type === 'blob' && /^sessions\\/\\d{4}\\/\\d{2}\\//.test(n.path)).map((n) => n.path);\n\
-    const hit = match(main, name);\n\
+    const hit = match(await listing(repo), name);\n\
     if (hit.path) return { repo, path: hit.path, source: hit.path, archived: false };\n\
     if (hit.many || !archive || repo !== STORE || !/^[0-9a-f]{6,}$/i.test(name.short)) return null;\n\
     let map;\n\
     try { map = await archived(); }\n\
     catch (e) { throw archiveError(`Session ${name.short} is not in ${STORE}, and the archive that may hold it, ${ARCHIVE}, could not be read:`, e); }\n\
-    return map.get(match([...map.keys()], name).path) || null;\n\
+    const place = map.get(match([...map.keys()], name).path) || null;\n\
+    if (place) ARCHIVED.set(keyOf(repo, place.path), { at: Date.now(), place });\n\
+    return place;\n\
   }\n\
 \n\
 \n\
@@ -187204,19 +187085,71 @@ ${body.outerHTML}\n\
       bytes = await window.GzPayload.gunzipBytes(bytes);\n\
     }\n\
     const rec = await assemble(JSON.parse(new TextDecoder().decode(bytes)), fromClient(g));\n\
-    const mark = (k, value) => Object.defineProperty(rec, k, { value });\n\
-    mark('_archive', place);\n\
-    if (!place.gzip) mark('_blob', place.sha);\n\
-    if (place.size) mark('_size', place.size);\n\
+    mark(rec, '_archive', place);\n\
+    if (!place.gzip) mark(rec, '_blob', place.sha);\n\
+    if (place.size) mark(rec, '_size', place.size);\n\
     return rec;\n\
+  }\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+  const RECORDS = new Map(), ARCHIVED = new Map();\n\
+  const keyOf = (repo, path) => JSON.stringify([repo, path]);\n\
+  const mark = (rec, k, value) => { if (rec && typeof rec === 'object' && !Object.hasOwn(rec, k) && Object.isExtensible(rec)) Object.defineProperty(rec, k, { value }); return rec; };\n\
+  const kept = (repo, path) => { const a = ARCHIVED.get(keyOf(repo, path)); return a && Date.now() - a.at < TTL_MS ? a.place : null; };\n\
+\n\
+  async function readStored(repo, path, archive) {\n\
+    const place = kept(repo, path), g = clientOf(repo);\n\
+    if (place) return readArchived(place);\n\
+    let file;\n\
+    try { file = await g.get(path); }\n\
+    catch (e) {\n\
+      const at = archive && e?.status === 404 ? await locate(path, { repo }) : null;\n\
+      if (!at) throw e;\n\
+      return readStored(repo, at.path, false);\n\
+    }\n\
+    const head = JSON.parse(file.text), rec = await assemble(head, fromClient(g));\n\
+ \n\
+ \n\
+    if (file.sha) mark(rec, '_blob', file.sha);\n\
+    const size = isSharded(head) ? head.record_bytes || file.size : file.size;\n\
+    return size ? mark(rec, '_size', size) : rec;\n\
+  }\n\
+  async function whole(rec, repo = STORE) {\n\
+    if (rec && Object.hasOwn(rec, 'evidence_encoding')) {\n\
+      if (!window.SessionEvidence) await window.gh.load('kits/session-evidence.js');\n\
+ \n\
+      rec = await window.SessionEvidence.decode(rec, !rec.evidence_encoding?.chunks ? {}\n\
+        : { load_chunk: window.SessionEvidence.chunkLoader(clientOf(rec._archive ? rec._archive.repo : repo)) });\n\
+    }\n\
+    return mark(ownerText(rec), '__v_skip', true);\n\
+  }\n\
+  async function read(repo, path, { evidence = true, archive = false } = {}) {\n\
+    const key = keyOf(repo, path);\n\
+    for (const [k, v] of RECORDS) if (Date.now() >= v.until) RECORDS.delete(k);\n\
+    const rec = await window.GH.once(RECORDS, key, () => asJob('record ' + nameOf(path).short,\n\
+      async () => mark(await readStored(repo, path, archive), '__v_skip', true)), { ttl: TTL_MS });\n\
+    try { return evidence ? await whole(rec, repo) : rec; }\n\
+    catch (e) { RECORDS.delete(key); throw e; }\n\
   }\n\
 \n\
 \n\
   const archiveLine = (place) => 'Reading from the archive'\n\
     + (place?.size ? ', ' + window.Traffic.fmtBytes(place.size) : '');\n\
 \n\
+  const archiveLineAt = (repo, path) => { const place = kept(repo, path); return place ? archiveLine(place) : ''; };\n\
+\n\
   window.SessionRecord = { FORMAT, STORE, ARCHIVE, isSharded, isShardPath, applyOps, assemble, fromClient,\n\
-                           requestText, ownerText, locate, archived, readArchived, archiveLine };\n\
+                           requestText, ownerText, listing, locate, archived, readArchived, archiveLine, archiveLineAt,\n\
+                           whole, read };\n\
 })();\n\
 ",
   "lib/kits/session-render.js": "\n\

@@ -87,7 +87,8 @@ test('an ambiguous prefix, a name that is no id, and another store never reach t
   const R = kit();
   assert.equal(await R.locate('cccc3333'), null);
   assert.equal(await R.locate('nosuch'), null);
-  assert.equal(await R.locate('4ffa8342', { repo: 'other/store', paths: async () => [] }), null);
+  files['other/store'] = {};
+  assert.equal(await R.locate('4ffa8342', { repo: 'other/store' }), null);
   assert.equal(await R.locate('4ffa8342', { archive: false }), null);
   assert.equal(asked(/session-histories/), 0);
 });
@@ -214,4 +215,12 @@ test('turn.html still offers a reload for a turn just asked, without reading the
   const p = await turn({ id: 'ffff1111', at: new Date().toISOString() });
   assert.deepEqual([p.pending, p.err], [true, '']);
   assert.equal(asked(/session-histories/), 0);
+});
+
+test('a list of files that GitHub cut short does not say a session has no record', async () => {
+  fresh();
+  const R = kit(), send = window.GH.prototype.req;
+  window.GH.prototype.req = async function (p, o) { const got = await send.call(this, p, o); return /recursive=1/.test(p) ? { ...got, truncated: true } : got; };
+  try { await assert.rejects(R.locate('4ffa8342'), /cut the list of files in .* short/); }
+  finally { window.GH.prototype.req = send; }
 });
