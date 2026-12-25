@@ -154,6 +154,7 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
 test('a merge card\'s body holds what ships, what stays loose and the effect, and no material twice', async () => {
   const c = CALLS[0];
   data.showAnswered = true; pick(c.id); data.markNear(); await tick(60);
+  assert.match(document.querySelector('[data-waiting-answered-toggle]').textContent, /\b1 answered\b/, 'the answered calls are counted');
   const card = el.querySelector('[data-waiting-detail-call][data-id="s1-merge-7"]');
   assert.ok(card, 'the card mounted');
   assert.equal(card.querySelector('[data-waiting-pr]'), null, 'the PR is in the header, not the body');
