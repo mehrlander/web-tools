@@ -693,8 +693,8 @@
    "path": "pages/turn.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 375,
-   "bytes": 22109,
+   "lines": 376,
+   "bytes": 22129,
    "tests": 13,
    "boot": "prebuild"
   },
@@ -777,8 +777,8 @@
    "path": "lib/alpineComponents/branch-brief.js",
    "layer": "component",
    "family": "alpineComponents/branch-brief",
-   "lines": 2247,
-   "bytes": 140070,
+   "lines": 2262,
+   "bytes": 141247,
    "tests": 14,
    "bundle": {
     "app": {
@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13504,
-   "bytes": 873214,
+   "lines": 13503,
+   "bytes": 873271,
    "tests": 55,
    "bundle": {
     "app": {
@@ -1324,16 +1324,16 @@
    "path": "lib/alpineComponents/floor-prompts.js",
    "layer": "component",
    "family": "alpineComponents/floor-prompts",
-   "lines": 361,
-   "bytes": 28262,
+   "lines": 360,
+   "bytes": 28130,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 16446,
+     "raw": 16444,
      "gz": 5060
     },
     "lib": {
-     "raw": 16446,
+     "raw": 16444,
      "gz": 5060
     }
    },
@@ -1390,16 +1390,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-threads",
    "lines": 194,
-   "bytes": 15003,
+   "bytes": 15035,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 9007,
-     "gz": 2667
+     "raw": 9039,
+     "gz": 2687
     },
     "lib": {
-     "raw": 9007,
-     "gz": 2667
+     "raw": 9039,
+     "gz": 2687
     }
    }
   },
@@ -1561,8 +1561,8 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 4112,
-   "bytes": 268680,
+   "lines": 4113,
+   "bytes": 268708,
    "tests": 17,
    "bundle": {
     "app": {
@@ -1791,17 +1791,17 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1198,
-   "bytes": 84489,
+   "lines": 1206,
+   "bytes": 84939,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 72758,
-     "gz": 18677
+     "raw": 73060,
+     "gz": 18774
     },
     "lib": {
-     "raw": 72758,
-     "gz": 18677
+     "raw": 73060,
+     "gz": 18774
     }
    },
    "reads": [
@@ -2423,7 +2423,7 @@
    "layer": "component",
    "family": "alpineComponents/powershell-outpost-view",
    "lines": 2499,
-   "bytes": 184374,
+   "bytes": 184369,
    "tests": 2,
    "bundle": {
     "app": {
@@ -3068,17 +3068,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 752,
-   "bytes": 37872,
+   "lines": 753,
+   "bytes": 37877,
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 19754,
-     "gz": 4949
+     "raw": 19760,
+     "gz": 4966
     },
     "lib": {
-     "raw": 19754,
-     "gz": 4949
+     "raw": 19760,
+     "gz": 4966
     }
    }
   },
@@ -3140,12 +3140,12 @@
    "path": "lib/kits/annotate.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 5251,
-   "bytes": 288474,
+   "lines": 5252,
+   "bytes": 288592,
    "tests": 7,
    "bundle": {
     "lib": {
-     "raw": 119189,
+     "raw": 119241,
      "gz": 31075
     }
    },
@@ -5860,7 +5860,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 102,
+   "tests": 103,
    "bundle": {
     "app": {
      "raw": 52,

@@ -673,6 +673,22 @@ test('the deck holds the reviewable files plus every open group, on either tab',
   });
 });
 
+// The masthead's deck leaves the generated files out, and the swiper shows
+// them, so a deck opened from the swiper pages the swiper's own files.
+test('the deck opened at a generated file opens that file', async () => {
+  const kept = window.fileDeck, keptCh = window.subjectChannel, opened = [];
+  window.fileDeck = { open: (o) => { opened.push(o); } };
+  window.subjectChannel = window.subjectChannel || {};
+  try {
+    assert.ok(!data.deckFiles.some(f => f.path === 'dist/web-tools.js'));
+    await data.openFileDeckAt('dist/web-tools.js');
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].files[opened[0].start].path, 'dist/web-tools.js');
+    await data.openFileDeckAt('not/on-this-branch.js');
+    assert.equal(opened.length, 1, 'a path the branch does not touch opens nothing');
+  } finally { window.fileDeck = kept; window.subjectChannel = keptCh; }
+});
+
 test('with nothing reviewable and every group shut there is nothing to read', async () => {
   // The old shape of this case: shut everything and the deck is empty and its
   // control is gone. It needs a branch with no reviewable section now, since

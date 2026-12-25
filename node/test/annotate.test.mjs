@@ -2890,15 +2890,26 @@ test('with nothing aimed the handoff is still the words plus the page', () => {
   A.disable();
 });
 
-test('an empty draft assembles to nothing worth carrying', () => {
+test('an empty draft assembles to nothing worth carrying, and the button refuses it', async () => {
   A.enable({ doc, subject: { title: 'x', url: '' } });
   const S = A._state;
   S.dict = { text: '   ', stop() {} };
   S.editing = false;
   S.items = []; S.selId = null; S.draft = null;
-  // The header may still render, but goDictate checks the whole string for
-  // words and refuses on the button rather than navigating to a blank page.
+  // The header still renders, so goDictate checks the words themselves and
+  // refuses on the button rather than carrying an address alone.
   assert.equal(A.handoffText().replace(/^On .*$/m, '').trim(), '');
+  const kept = window.dictateHandoff, puts = [];
+  window.dictateHandoff = { put: (text) => { puts.push(text); return false; } };
+  try {
+    const btn = doc.createElement('button');
+    await A.goDictate(btn);
+    await A.goDictate(btn, { note: '  ' });
+    assert.deepEqual(puts, [], 'no words, nothing handed over');
+    S.dict = { text: 'a thought', stop() {} };
+    await A.goDictate(btn);
+    assert.equal(puts.length, 1, 'words are');
+  } finally { window.dictateHandoff = kept; }
   A.disable();
 });
 

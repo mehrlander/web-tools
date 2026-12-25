@@ -14,10 +14,9 @@
 // the three clauses below are the ones that decide whether a link opens what it
 // says or something else:
 //
-//   - a path this branch does not touch opens NOTHING. openFileDeckAt falls
-//     back to index 0 on a miss, which is right for a tap on a row that exists
-//     and wrong for an address, which may be stale or mistyped: a deck of the
-//     wrong file reads as an answer to the question that was asked.
+//   - a path this branch does not touch opens NOTHING. An address may be
+//     stale or mistyped, and a deck of the wrong file reads as an answer to the
+//     question that was asked.
 //   - it fires ONCE, so closing the deck and returning to the list does not
 //     reopen what the reader just dismissed.
 //   - it needs the compare, and the compare is deferred on a hosted mount, so
