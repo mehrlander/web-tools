@@ -22,7 +22,7 @@ function declared() {
 
 function kit() {
   const ctx = { window: {} };
-  vm.runInNewContext(read('lib/kits/work-declarations.js'), ctx);
+  for (const kit of ['repo-address', 'work-declarations']) vm.runInNewContext(read('lib/kits/' + kit + '.js'), ctx);
   return ctx.window.WorkDeclarations;
 }
 

@@ -230,9 +230,9 @@ test('a subject is a link pill that opens where the thing lives', async () => {
   assert.equal(pill(REGISTRY + ':sessions/2026/10/2026-10-05-4b1d9c3e.json'),
     'ph-terminal-window | session 4b1d9c3e | https://mehrlander.github.io/web-tools/pages/session.html#id=4b1d9c3e | true');
   assert.match(pill(REGISTRY + ':user-calls/7e2c4a19-plain-row-labels.json'), /^ph-tray \| call plain-row-labels \| /);
-  assert.equal(pill(REGISTRY + ':lists/snag.json#a-slug'), 'ph-list-bullets | snag: a snag title | ?view=lists&tab=snag | false');
-  assert.equal(pill('o/tools:docs/SNAGS.md#a-slug'), 'ph-list-bullets | snag: a snag title | ?view=lists&tab=snag | false');
-  assert.equal(pill(REGISTRY + ':lists/jot.json#j1'), 'ph-list-bullets | jot: an idea | ?view=lists&tab=jot | false');
+  assert.equal(pill(REGISTRY + ':lists/snag.json#a-slug'), 'ph-list-bullets | snag: a snag title | https://mehrlander.github.io/web-tools/app/?view=lists&tab=snag | false');
+  assert.equal(pill('o/tools:docs/SNAGS.md#a-slug'), 'ph-list-bullets | snag: a snag title | https://mehrlander.github.io/web-tools/app/?view=lists&tab=snag | false');
+  assert.equal(pill(REGISTRY + ':lists/jot.json#j1'), 'ph-list-bullets | jot: an idea | https://mehrlander.github.io/web-tools/app/?view=lists&tab=jot | false');
 });
 
 // A list item's tab is this registry's. Before this check another repo's
@@ -243,7 +243,7 @@ test('a list item in another repo, or in no list here, links to its file and swi
   assert.equal(pill('o/r:lists/to-do.json#x'), 'ph-list-bullets | r to-do.json#x | https://github.com/o/r/blob/HEAD/lists/to-do.json#x | true | undefined');
   assert.equal(pill('o/r@feat/x:lists/snag.json#a-slug'), 'ph-list-bullets | r snag.json#a-slug | https://github.com/o/r/blob/feat/x/lists/snag.json#a-slug | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/no-such-list.json#x'), 'ph-list-bullets | registry no-such-list.json#x | https://github.com/me/registry/blob/HEAD/lists/no-such-list.json#x | true | undefined');
-  assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | ?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
+  assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | https://mehrlander.github.io/web-tools/app/?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
   window.__app.listsTab = 'note';
   data.openListItem(window.Notes.subject('o/r:lists/to-do.json#x'));
   assert.equal(window.__app.listsTab, 'note');

@@ -15,6 +15,7 @@ globalThis.window = window;
 let factory = null;
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };
 const run = (f) => new Function(readFileSync(path.join(repoRoot, 'lib', f), 'utf8'))();
+run('kits/repo-address.js');
 run('kits/kept-files.js');
 run('kits/inquiry-records.js');
 run('kits/user-calls.js');
@@ -67,11 +68,21 @@ test('a store that does not read is said above the list', async () => {
   const c = await view(new Error('GitHub Error 403'), [row('r1', ['z1'])]);
   assert.match(c.err, /User calls could not be read: GitHub Error 403/);
 });
-test('in another registry, a call is read by itself, and one whose answers did not read is marked', async () => {
-  const c = await view([], [row('r1', ['c1', 'c2']), row('r2', ['c3'])], { registry: 'me/registry', files: {
-    [CALL]: text, [ANSWERS]: 403, 'user-calls/c2.json': text.replace('c1', 'c2') } });
-  assert.equal(c.callsSaid(c.rows[0]).count, '1+');
+test('a closed call is read when its card opens; one that does not read is counted, and asked for again', async () => {
+  const files = { 'user-calls/c1.json': 500, 'user-calls/closed/c2.json': text.replace('c1', 'c2').replace('open', 'closed') };
+  const c = await view([], [row('r1', ['c1', 'c2']), row('r2', ['c3'])], { files });
   assert.equal(c.callsSaid(c.rows[1]), null, 'a call that is not there is not waiting');
+  c.paintCalls = () => {};
+  await c.loadClosed(c.rows[0]);
+  assert.equal(c.callsSaid(c.rows[0]).count, '?');
+  assert.deepEqual(c.callIdsOf(c.rows[0]), ['c1', 'c2']);
+  assert.doesNotMatch(c.callsPanel(c.rows[0]), /data-call="c1"/);
+  assert.match(c.callsPanel(c.rows[0]), /data-call="c2"/);
+  files['user-calls/c1.json'] = text.replace('open', 'closed');
+  window.UserCalls.clear();
+  await c.loadClosed(c.rows[0]);
+  assert.match(c.callsPanel(c.rows[0]), /data-call="c1"/);
+  assert.equal(c.callsSaid(c.rows[0]), null);
 });
 test('inquiry records that do not read are not shown as an empty list', async () => {
   const c = await view([], [], { files: {} });

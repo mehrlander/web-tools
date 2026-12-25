@@ -5,7 +5,7 @@
 // removable label, up to two facets, flat as none, all in the address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
@@ -23,18 +23,13 @@ const ACTIVITY = { 'mehrlander/web-tools': {
 
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
-window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', onAnswer: (id) => window.cfgAnswer(id) };
+window.cfg = { registry: () => 'me/store', select: () => {}, onAnswer: (id) => window.cfgAnswer(id) };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The Docs view's held items are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
-window.UserCallForm = { releaseCall: async (c) => {
-  released.push(c.id);
-  if (c.id === 'c7') throw new Error('the file moved');
-  return { answer: '1 confirmed' };
-} };
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; static ago = () => '2h ago'; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+window.GH = class { static FRESH = {}; static ago = () => '25d ago'; async get(path) { if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) }; throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -46,7 +41,12 @@ const MATTERS = [
     status: 'open', created: '2026-12-15T00:00:00Z', updated: '2026-12-15T00:00:00Z',
     releases: [{ id: 'c4' }], sessions: ['abcd1234'] },
 ];
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
+window.CallAnswer.releaseCall = async (c) => {
+  released.push(c.id);
+  if (c.id === 'c7') throw new Error('the file moved');
+  return { answer: '1 confirmed' };
+};
 window.Matters.list = async () => MATTERS;
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
@@ -91,8 +91,9 @@ test('the list opens grouped by matter: the title heads each group, its document
 test('a matter\'s copy button copies its title, page and each held document, a new one marked, and stays on the line', async () => {
   const c2 = CALLS.find((c) => c.id === 'c2');
   c2.new = true;
-  const copied = [], copy = window.copy;
-  window.copy = (t) => { copied.push(t); return t; };
+  const copied = [];
+  let allowed = false;
+  window.copy.text = async (t) => allowed && !!copied.push(t);
   try {
     await data.readMatters(); await tick();
     const forms = data.groups.find((g) => g.matter === 'forms-wording-aaaaaa');
@@ -111,12 +112,15 @@ test('a matter\'s copy button copies its title, page and each held document, a n
     assert.ok(btn, 'the head has the button');
     assert.equal(btn.dataset.titleTip, 'Copy reference to these edits');
     btn.click(); await tick();
+    assert.equal(data.copiedMatter, '', 'a browser that refuses the clipboard is not called copied');
+    allowed = true;
+    btn.click(); await tick();
     assert.deepEqual(copied, [data.matterReference(forms)], 'the reference is copied once');
     assert.equal(followed, 0, 'the matter link is not followed');
     assert.equal(data.copiedMatter, 'forms-wording-aaaaaa');
     assert.ok(head.querySelector('[data-docs-matter-copy] .ph-check'), 'the button shows it copied');
     assert.ok(el.querySelector('[data-docs-row="c1"]') && el.querySelector('[data-docs-row="c2"]'), 'the group stays open');
-  } finally { window.copy = copy; delete c2.new; data.copiedMatter = ''; }
+  } finally { delete window.io; delete c2.new; data.copiedMatter = ''; }
 });
 
 // Owner, 2026-12-22: "whether it's a net add or a net removal of content.
@@ -419,7 +423,7 @@ test('branch-free doc-release/1 records load as kind "release" with ref "" and g
     await data.load(true);
     const row = data.heldRows.find((r) => r.id === 'rel-bf');
     assert.ok(row, 'branch-free doc-release is in heldRows');
-    assert.equal(row.kind, 'release');
+    assert.equal(window.DocsHeld.kindOf(row.ref), 'release');
     assert.equal(row.ref, '');
     assert.equal(row.off, false);
     data.setGroup('branch');
@@ -489,6 +493,30 @@ test('direction, size and critic group the held rows from facts each row already
   }
 });
 
+test('Newest first is the order a reader sees: a marked row leads, then the latest filed', () => {
+  const r = (id, created, flags = []) => ({ id, path: id, call: { created }, flags, landed: null });
+  data.sort = 'new';
+  assert.deepEqual(Array.from(data.sortRows([r('a', '2026-01-01'), r('b', '2026-12-01'), r('c', '2025-01-01', [1])]), (x) => x.id), ['c', 'b', 'a']);
+});
+
+test('a file the row\'s own branch adds is not called ahead of main, nor is one whose branch could not be read, until a refresh asks again', async () => {
+  const c4 = CALLS.find((c) => c.id === 'c4'), was = c4.edits, get = window.GH.prototype.get, req = window.GH.prototype.req;
+  c4.edits = [{ from: 'a', to: 'see [the new page](../new.md)' }];
+  let asked = 0, answer = async () => { throw Object.assign(new Error('500'), { status: 500 }); };
+  window.GH.prototype.get = async function (path) { return path === 'state/docs.json' ? { text: JSON.stringify({ repos: { 'mehrlander/web-tools': { dirs: { 'skills/x': { 'SKILL.md': [5, 's'] } } } } }) } : get.call(this, path); };
+  window.GH.prototype.req = async function (path) { if (!path.startsWith('compare/')) throw new Error('no'); asked++; return answer(); };
+  const flags = () => data.heldRows.find((x) => x.id === 'c4').flags.length;
+  try {
+    await data.load(true);
+    await until(() => /which files a branch adds/.test(data.leftOut), 'the failure to be said');
+    assert.deepEqual([flags(), asked], [0, 1]);
+    answer = async () => ({ files: [] });
+    await data.load(true);
+    await until(() => flags() === 1, 'the flag, once the branch is known to lack it');
+    assert.equal(asked, 2);
+  } finally { c4.edits = was; Object.assign(window.GH.prototype, { get, req }); await data.load(true); }
+});
+
 test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
   CALLS[0].review = { runs: [{ verdict: 'fail' }, { verdict: 'fail' }] };
   await data.load(true);
@@ -552,7 +580,7 @@ test('readLanded() flushes landed and spots in batches while keeping results and
   const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
   window.GH = class {
     static FRESH = {};
-    static ago = () => '2h ago';
+    static ago = () => '25d ago';
     async get(p) {
       if (p === 'state/docs.json') return { text: JSON.stringify(INDEX) };
       if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };

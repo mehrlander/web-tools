@@ -229,3 +229,16 @@ test('every save and delete says which sha it replaced', async () => {
     ['me/registry', 'lists/todo.json', { was: 'cursha' }, 'main'],
   ]);
 });
+
+test('a save whose answer never came is saved where the file holds it, and failed where it does not', async () => {
+  const { gh, puts } = makeGH();
+  let held = null;
+  gh.req = async function (p, opts) { puts.push(JSON.parse(opts.body)); throw Object.assign(new Error('Network error'), { status: 0 }); };
+  gh.bytes = async () => { if (!held) throw Object.assign(new Error('gone'), { status: 0 }); return { bytes: new TextEncoder().encode(held), sha: 'landed' }; };
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/, 'nothing can say it landed');
+  held = 'theirs';
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/);
+  held = 'mine';
+  assert.equal((await gh.save('a.json', 'mine')).content.sha, 'landed');
+  assert.equal(puts.length, 3, 'never sent twice');
+});

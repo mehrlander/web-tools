@@ -59,7 +59,7 @@ window.MdSurface = { patch: (p, a, b) => JSON.stringify([p, a, b]) };
 window.__form = { src: STORE + ':user-calls/c0ffee03-useful.json' };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 2, 'the two changes to be drawn');
