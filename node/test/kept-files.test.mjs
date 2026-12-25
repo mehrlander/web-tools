@@ -7,10 +7,11 @@
 import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { until } from './bootstrap.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, 'lib', f), 'utf8');
 const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(read('gh-api.js')).toString('base64'));
@@ -76,7 +77,11 @@ const view = (win, paths = ABC) => {
   return v;
 };
 // A first visit, stored and left.
-const visited = async (paths = ABC) => { const v = view(await page(), paths); await v.read(); await soon(); calls = []; return v; };
+const visited = async (paths = ABC) => {
+  const v = view(await page(), paths); await v.read(); await soon();
+  for (const end = Date.now() + 2000; Date.now() < end; await soon(5)) { const s = await stored(); if (s && paths.every((p) => s.has(shaOf(git[p])))) break; }
+  calls = []; return v;
+};
 const stored = () => new Promise((res) => {
   const q = indexedDB.open(DB);
   q.onupgradeneeded = () => q.transaction.abort();
@@ -101,7 +106,7 @@ test('a second visit draws the kept copy before GitHub answers, asks one read an
   let answer; const waits = new Promise((r) => { answer = r; });
   broken = async () => { await waits; };
   const v = view(await page()), from = Date.now(), reading = v.read();
-  await soon();
+  await until(() => v.drew.length, 'the kept copy, while the read is out');
   assert.deepEqual(v.drew, [['kept', ...ABC]], 'drawn while the read is out');
   assert.deepEqual(v.on, git);
   assert.ok(v.at > 0 && v.at < from, 'with the time it was read');
@@ -265,18 +270,45 @@ test('signing out drops what the token read, and the copy is gone from the devic
   assert.equal(storage.has('wt:kept'), false);
 });
 
-test('signing out empties the older stores of private text too, and a new token does not', async () => {
-  // Every database a lib/ file keeps texts in by sha, and the app's own.
+// What is in each of these databases, as 1 or 0, after putting a private text in it.
+const stores = (win, names) => ({
+  fill: () => Promise.all(names.map((n) => win.UserCalls.shaStore(n).putMany([['s1', 'private']]))),
+  held: async () => (await Promise.all(names.map(async (n) => (await win.UserCalls.shaStore(n).getMany(['s1'])).size))).join(''),
+  async empty() {
+    let now;
+    for (const end = Date.now() + 8000; Date.now() < end && /1/.test(now = await this.held());) await soon(5);
+    assert.equal(now, '0'.repeat(names.length), names.join());
+  },
+});
+
+test('signing out deletes every web-tools- store, one no file names among them, and a new token deletes none', async () => {
+  const win = await page(), all = ['web-tools-' + randomUUID(), 'web-tools-user-calls', 'wt-program-paths'], mine = stores(win, all), others = stores(win, ['traffic-store', 'another-web-tools-page']);
+  await mine.fill(); await others.fill();
+  win.ghAuth.save('ghp_second_bbbb'); await soon();
+  assert.equal(await mine.held(), '111');
+  win.ghAuth.clear();
+  await mine.empty();
+  assert.equal(await others.held(), '11', 'a store of another name is left');
+});
+
+test('a sign-out made by a page without gh-auth.js deletes them as the next page loads', async () => {
+  const names = ['web-tools-' + randomUUID(), 'wt-program-paths'];
+  await visited();
+  await stores(window, names).fill();
+  storage.delete('ghToken');
+  await stores(await page(), names).empty();
+});
+
+test('where the browser does not list its databases, signing out deletes each one lib/ and the app name', async () => {
   const kits = readdirSync(path.join(repoRoot, 'lib'), { recursive: true }).filter((f) => /\.js$/.test(f)).map(read).filter((t) => t.includes('shaStore'));
   const named = [...new Set(kits.flatMap((t) => [...t.matchAll(/(?:shaStore\?\.\(|(?:DB|STORE) = |cache: )'((?:web-tools|wt)-[a-z-]+)'/g)].map((m) => m[1])))].filter((n) => n !== DB);
   named.push(/const DB = '(web-tools-[\w-]+)', STORE = 'png'/.exec(readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8'))[1]);
   assert.ok(named.length >= 10, 'found: ' + named);
-  const win = await page(), texts = async () => (await Promise.all(named.map(async (n) => (await win.UserCalls.shaStore(n).getMany(['s1'])).size))).join('');
-  for (const n of named) await win.UserCalls.shaStore(n).putMany([['s1', 'private']]);
-  win.ghAuth.save('ghp_second_bbbb'); await soon();
-  assert.equal(await texts(), '1'.repeat(named.length));
-  win.ghAuth.clear(); await soon();
-  assert.equal(await texts(), '0'.repeat(named.length), named.join());
+  setIdb({ open: (...a) => realIdb.open(...a), deleteDatabase: (n) => realIdb.deleteDatabase(n) });
+  const win = await page(), each = stores(win, named);
+  await each.fill();
+  win.ghAuth.clear();
+  await each.empty();
 });
 
 test('another token never sees the first one\'s copy, however the token was changed', async () => {
