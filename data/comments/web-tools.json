@@ -126444,7 +126444,11 @@
 "badge is green only when every list it is worked out from was read."
 ],[],[]],
 
-["comment","own way: that no second round follows",[],[]]
+["comment","own way: that no second round follows",[],[]],
+
+["comment","a thread keeps the topics outside the pick",[],[]],
+
+["comment","Its lit chip takes it off again.",[],[]]
 ]],
 ["node/test/estate-hub-lists.test.mjs",[
 ["header",[
@@ -127248,7 +127252,11 @@
 "A deck stacked on the list's deck is not the list's to step.",
 "(A session slide opens one of its own, session-brief.js.) Neither deck",
 "moves: the one on top is not stepped by the list behind it."
-],[],[]]
+],[],[]],
+
+["comment","── The strip, which an open from the list shows where its kit loads ─────────",[],[]],
+
+["comment","What the address is told, the link a copy leaves, and the kit, for these two alone.",[],[]]
 ]],
 ["node/test/estate-pane-search.test.mjs",[
 ["header",[
@@ -128443,7 +128451,17 @@
 ["comment",[
 "The count cell opens the node's branches as a deck; a stub's row does",
 "the same, having no session to read."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── The table a reader has on screen ─────────────────────────────────────────",
+"Tabulator's place is taken by one that draws the shown columns' cells with the",
+"formatters it is handed and answers a tap, which is what this repository gives it."
+],[],[]],
+
+["comment","the columns a reader starts with",[],[]],
+
+["comment","One session's every column, with none of them switched off.",[],[]]
 ]],
 ["node/test/estate-session-tree.test.mjs",[
 ["header",[
@@ -134999,6 +135017,15 @@
 
 ["comment","Tapped, the button opens the card.",[],[]]
 ]],
+["node/test/inquiries-view.test.mjs",[
+["header",[
+"alpineComponents/inquiries.js as the app mounts it: the list beside the record,",
+"over a fake GitHub holding the records, their user calls and the sessions index.",
+"The list's grouping and its words are inquiries-grouping.test.mjs's."
+],[],[]],
+
+["comment","The record's own page has its own suite (inquiry-page.test.mjs); here it shows what it was handed.",[],[]]
+]],
 ["node/test/inquiry-brief-reads.test.mjs",[
 ["header",[
 "alpineComponents/inquiry-brief.js mounted: what a card shows when its reads",
@@ -140015,6 +140042,16 @@
 "runs the script itself on a name that matches nothing, which exits before",
 "any browser is launched."
 ],["CLAUDE.md"],[]]
+]],
+["node/test/pages-view-filter.test.mjs",[
+["header",[
+"app/index.html: the Pages view and the find pill in the header, the two parts of the",
+"page a reader of the catalog uses together. Their own markup and code are taken from",
+"the page and mounted as it mounts them: folder chips, the filter typed in the header,",
+"the address they keep, the recent terms and a card's faces."
+],[],[]],
+
+["comment","own way: makeShell runs the script on a stand-in Alpine; these two are mounted in a real one",[],[]]
 ]],
 ["node/test/panel-tip-kit.test.mjs",[
 ["header",[
@@ -149674,7 +149711,17 @@
 ["comment",[
 "The catch around the whole build: one repo's malformed config empties every",
 "repo's row, and the menu says none are loaded."
-],[],[]]
+],[],[]],
+
+["comment",[
+"── What a reader does with a repository from the shell ──────────────────────",
+"The shell with a repository open, its files on a fake GitHub, and the headless repo",
+"component that opens another one standing in by its pickByName()."
+],[],[]],
+
+["comment","Another repository's settings are a dialog, and the open one is left alone.",[],[]],
+
+["comment","Checks that finish after another repository was opened are not shown on it.",[],[]]
 ]],
 ["node/test/shell-routing.test.mjs",[
 ["header",[
@@ -149988,7 +150035,11 @@
 
 ["comment","A value for each key that takes only certain ones; the rest take any text.",[],[]],
 
-["comment","Calls and Props always have an item in view, and stamp it.",[],[]]
+["comment","Calls and Props always have an item in view, and stamp it.",[],[]],
+
+["comment","less the mark an opened row leaves on its entry",[],[]],
+
+["comment","A pane off screen settling on a row leaves the address of the view that is on.",[],[]]
 ]],
 ["node/test/shell-satellites.test.mjs",[
 ["header",[
@@ -156505,7 +156556,19 @@
 
 ["comment","own way: in Node's own realm, not runLib's, since Alpine wraps what an array of another realm returns, and a wrapped row cannot go to a worker",[],[]],
 
-["comment","Its readers are marked when a tab is renamed or removed.",[],[]]
+["comment","Its readers are marked when a tab is renamed or removed.",[],[]],
+
+["comment","A drag, as the browser gives one: the chip taken up, then let go over a place.",[],[]],
+
+["comment","Moved to the rows, then dragged back among the columns not used.",[],[]],
+
+["comment","+ dim makes the table, and the fact table keeps the key alone.",[],[]],
+
+["comment","A pick by hand: dept does not fix the city, and the preview says so.",[],[]],
+
+["comment","Kept in the menu, and taken out of it.",[],[]],
+
+["comment","A file let go over the pane is read as a paste is.",[],[]]
 ]],
 ["node/test/treemap.test.mjs",[
 ["header",[
@@ -157038,6 +157101,10 @@
 
 ["comment","x-show applies on the next frame, so each check waits for it.",[],[]],
 
+["comment","Saved as the edit had it, it is a plain keep.",[],[]],
+
+["comment","Discarded after all, the words go with it.",[],[]],
+
 ["comment",[
 "The session page's Calls tab mounts a form inside its own scope, where",
 "Alpine writes a field no scope declares to the outermost one. Two forms",
@@ -157101,6 +157168,8 @@
 "request said to be clear when it is not, an answer said to be sent when it",
 "was not, and one matter's decisions put over another's."
 ],[],[]],
+
+["comment","A call of its own, so what one case answers another does not meet.",[],[]],
 
 ["comment","Decided in another tab after this form read the log.",[],[]]
 ]],
@@ -157222,7 +157291,9 @@
 ["comment",[
 "marked reads the closing fence of a leading YAML block as a heading's",
 "underline, so the fields drew as one large heading (owner's phone, 2026-12-24)."
-],[],[]]
+],[],[]],
+
+["comment","The deck below the card, as its head row says: the name of what is showing and its place.",[],[]]
 ]],
 ["node/test/user-call-matters.test.mjs",[
 ["header",[
@@ -157340,10 +157411,20 @@
 "names a call that can be read."
 ],[],[]],
 
+["comment","jsdom has none",[],[]],
+
+["comment","The notes marked as the one read now.",[],[]],
+
+["comment","Alpine shows a part on a timer and hides one at once, so the timers run out before the next tap.",[],[]],
+
 ["comment",[
 "Whether the drawn tree shows a decision closed: a closed decision's pill",
 "takes the muted ground, an open one its kind's tint."
-],[],[]]
+],[],[]],
+
+["comment","Gone before the page had drawn the note: nothing is left to scroll to.",[],[]],
+
+["comment","A tap on the note already read closes it.",[],[]]
 ]],
 ["node/test/user-calls-inquiry.test.mjs",[
 ["header",[
@@ -159399,7 +159480,11 @@
 "&session=<short> (2026-12-02): the session page's Calls tab links each call",
 "here, holding the session's calls alone; a chip names the session, opens its",
 "page in this tab, and drops the filter."
-],[],[]]
+],[],[]],
+
+["comment","── By the reader's own taps and keys ───────────────────────────────────────",[],[]],
+
+["comment","These calls alone in the view, on the first, and the view put back after.",[],[]]
 ]],
 ["node/test/wake-quiet-hint.test.mjs",[
 ["header",[
