@@ -1,6 +1,6 @@
 # Doc holds: the record format
 
-A **doc hold** is a record of proposed edits to an existing document, or of the full text of a new document. Each doc hold is an entry in the `documents` list of a [proposition](proposition.md) on web-tools-private's `main` branch. [`doc-hold.py`](../../skills/documentation/doc-hold.py) writes, validates, applies, and closes holds. The Web Tools app's Docs view displays held documents and records owner decisions beside them.
+A **doc hold** is a record of proposed edits to an existing document, or of the full text of a new document. Each doc hold is an entry in the `documents` list of a [proposition](proposition.md) on web-tools-private's `main` branch. [`doc-hold.py`](../../skills/documentation/doc-hold.py) writes, validates, applies, and closes holds. The Web Tools app's Props view displays held documents and records owner decisions beside them.
 
 ## Storage
 
@@ -84,7 +84,7 @@ A grant (`doc-hold-grant/1`) records the owner's authorization for one assistant
 
 `doc-hold.py decide` appends the delegate's decision to the proposition's decisions log as a line with `answer`, `decision` (`released` or `discarded`), `by` (the delegate), `grant` (the grant id), `note`, `at`, `file`, `document` and `draft`.
 
-`doc-hold.py apply <hold id>` reads the decisions log from the last line back. It acts on the first line of either of two kinds. A Docs view line has an `answer` and no `decision` field. Its `by` is the owner's GitHub login. A grant line has a `grant` field. For a grant line, `apply` stops unless all of these are true:
+`doc-hold.py apply <hold id>` reads the decisions log from the last line back. It acts on the first line of either of two kinds. A Props view line has an `answer` and no `decision` field. Its `by` is the owner's GitHub login. A grant line has a `grant` field. For a grant line, `apply` stops unless all of these are true:
 
 - the grant's `holds` lists the hold;
 - the grant's `drafts` gives the draft the hold has now;

@@ -655,8 +655,8 @@
    "path": "pages/text-lab.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1656,
-   "bytes": 91373,
+   "lines": 1674,
+   "bytes": 92483,
    "tests": 3,
    "boot": "loader"
   },
