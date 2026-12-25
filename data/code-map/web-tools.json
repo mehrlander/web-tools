@@ -2989,25 +2989,25 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 949,
-   "bytes": 48493,
+   "lines": 952,
+   "bytes": 48668,
    "tests": 53
   },
   {
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 305,
-   "bytes": 14297,
+   "lines": 309,
+   "bytes": 15130,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 9143,
-     "gz": 3227
+     "raw": 9848,
+     "gz": 3509
     },
     "lib": {
-     "raw": 9143,
-     "gz": 3227
+     "raw": 9848,
+     "gz": 3509
     }
    }
   },
