@@ -39,7 +39,7 @@ const BASE = [
   '- **Register.** Terse and dry.', '',
   'Middle paragraph.', '',
   '1. First step.',
-  '2. Second step,',
+  '2. Second  step,',
   '   continued here.',
   '3. Third step.', '',
   'Closing paragraph.', '',

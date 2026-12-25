@@ -152,9 +152,10 @@ test('leaving the window clears the counter rather than decrementing it', async 
   const { shell, fire } = wired();
   await fire('dragenter', dragEvt());
   await fire('dragenter', dragEvt());
-  assert.equal(shell._appDrag, 2, 'nested enters count');
+  await fire('dragenter', dragEvt());
+  assert.equal(shell._appDrag, 3, 'nested enters count');
   await fire('dragleave', { relatedTarget: {} });
-  assert.equal(shell._appDrag, 1);
+  assert.equal(shell._appDrag, 2);
   await fire('dragleave', { relatedTarget: null });
   assert.equal(shell._appDrag, 0,
     'an unbalanced enter/leave pair must not leave the cue standing');
@@ -759,11 +760,16 @@ test('a framed page is re-wired when its document changes, and a drop is taken o
   frame.on.load();
   w1.fire('drop', drop());
   assert.equal(taken.length, 2, 'a new page in the same Window is wired again, and the old listeners are gone');
+  w1.document = doc();
+  w1.ls.length = 0;
+  frame.on.load();
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 3, 'and where the new page took the old listeners with it');
   const w2 = win(doc());
   frame.contentWindow = w2;
   shell.wireFrame(frame);
   w2.fire('drop', drop());
-  assert.equal(taken.length, 3, 'a new Window is wired at the next scan, without waiting for load');
+  assert.equal(taken.length, 4, 'a new Window is wired at the next scan, without waiting for load');
 });
 
 // A link dropped on a framed page is the app's, unless the page keeps it: a

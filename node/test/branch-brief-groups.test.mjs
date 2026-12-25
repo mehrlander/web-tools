@@ -458,8 +458,8 @@ const classes = (el) => new Set(String(el.className || '').split(/\s+/).filter(B
 const R = (u) => 'roomy:' + u;
 
 test('standalone: the document is left alone, and the lock is roomy-only', () => {
-  assert.equal(window.document.body.style.overflow, '', 'the component never locks the document itself');
-  assert.equal(window.document.body.style.height, '');
+  for (const el of [window.document.documentElement, window.document.body])
+    assert.deepEqual([el.style.overflow, el.style.height], ['', ''], 'the component never locks the document itself');
 
   const root = window.document.querySelector('#m > div');
   const sections = root.lastElementChild;

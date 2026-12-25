@@ -232,8 +232,10 @@ test('without opts.html the kit renders with guide-render', async () => {
 });
 
 test("words cut from a block's end are struck inside its paragraph, not below it", async () => {
-  const { host } = await draw('Neither is declared. The reader tells.\n', 'Neither is declared.\n');
-  const del = host.querySelector('del');
-  assert.equal(del.textContent.trim(), 'The reader tells.');
-  assert.equal(del.parentElement.tagName, 'P', 'marked leaves a newline after </p>, and the cut used to land in it');
+  for (const gap of [' ', '\n']) {
+    const { host } = await draw(`Neither is declared.${gap}The reader tells.\n`, 'Neither is declared.\n');
+    const del = host.querySelector('del');
+    assert.equal(del.textContent.trim(), 'The reader tells.');
+    assert.equal(del.parentElement.tagName, 'P', 'marked leaves a newline after </p>, and the cut used to land in it');
+  }
 });

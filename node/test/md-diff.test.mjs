@@ -472,6 +472,8 @@ test('with `group`, a stretch of new paragraphs is one container, and reverting 
   assert.deepEqual(gs.map((g) => g.map((e) => e.kind)), [['added', 'added', 'added'], ['changed']],
     'the three added paragraphs are one group, the reworded one its own');
   assert.equal(mdDiff.revert(base, next, gs[0]), 'One.\n\nTwo, reworded here.\n');
+  assert.deepEqual(mdDiff.changes('Budget totals moved twice.\n\nOld closing words.\n', 'Totals arrive every other Monday morning.\n\nFresh ending.\n').map((e) => e.kind).sort(),
+    ['added', 'added', 'removed', 'removed'], 'one shared word does not pair two paragraphs');
   const host = mountHost();
   return mdDiff.render(host, base, next, { group: true }).then((h) => {
     assert.equal(host.querySelectorAll('.md-diff-change').length, 2);
