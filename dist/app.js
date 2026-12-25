@@ -33363,9 +33363,7 @@ document.addEventListener('alpine:init', function () {\n\
   };\n\
 \n\
 \n\
-  const prose = t => String(t || '').trim().split(/\\n\\s*\\n/).map(p => '<p>' + esc(p)\n\
-    .replace(/\\*\\*([^*]+)\\*\\*/g, '<strong class=\"font-semibold\">$1</strong>')\n\
-    .replace(/`([^`]+)`/g, '<code class=\"rounded bg-base-200 px-1 font-mono text-[0.9em]\">$1</code>')\n\
+  const prose = t => String(t || '').trim().split(/\\n\\s*\\n/).map(p => '<p>' + window.markdownHtml.line(p, { code: 'rounded bg-base-200 px-1 font-mono text-[0.9em]' })\n\
     .replace(/\\n/g, '<br>') + '</p>').join('');\n\
   const tokenNow = () => window.GH.token();\n\
 \n\
@@ -38805,15 +38803,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
  \n\
- \n\
 \n\
       noteHtml(note){\n\
-        const code = [];\n\
-        const inline = (p) => window.esc(p.replace(/`([^`]+)`/g, (_, c) => '\\u0000' + (code.push(c) - 1) + '\\u0000'))\n\
-          .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a href=\"$2\" target=\"_blank\" rel=\"noopener\" class=\"link link-hover text-primary\">$1</a>')\n\
-          .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
-          .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
-          .replace(/\\u0000(\\d+)\\u0000/g, (_, i) => '<code class=\"font-mono text-sm\">' + window.esc(code[i]) + '</code>');\n\
+        const inline = (p) => window.markdownHtml.line(p, { code: 'font-mono text-sm', a: 'link link-hover text-primary' });\n\
         const para = (lines) => '<p class=\"mb-2 last:mb-0 whitespace-pre-line\">' + inline(lines.join('\\n')) + '</p>';\n\
         const bullets = (lines) => '<ul class=\"list-disc pl-5 mb-2 last:mb-0\">'\n\
           + lines.map(l => '<li>' + inline(l.slice(2)) + '</li>').join('') + '</ul>';\n\
@@ -46616,7 +46608,7 @@ function registerMapOverview() {\n\
       },\n\
  \n\
       structureWhat(t){\n\
-        return window.esc(String(t || '')).replace(/`([^`]+)`/g, '<code class=\"font-mono text-sm\">$1</code>');\n\
+        return window.markdownHtml.line(t, { code: 'font-mono text-sm' });\n\
       },\n\
       loadFiguresReg(){\n\
         return this.readOnce('figuresReg', 'figures', 'Diagrams registry', async () => {\n\
@@ -47225,15 +47217,7 @@ function registerMapPolicy() {\n\
         return [...groups].map(([name, count]) => ({ name, title: name, count }));\n\
       },\n\
 \n\
-\n\
-\n\
-      policyInline(md){\n\
-        return window.esc(md || '')\n\
-          .replace(/`([^`]+)`/g, '<code class=\"text-xs bg-base-200 px-1 rounded\">$1</code>')\n\
-          .replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>')\n\
-          .replace(/\\*([^*\\s][^*]*)\\*/g, '<em>$1</em>')\n\
-          .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link link-primary\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>');\n\
-      },\n\
+      policyInline(md){ return window.markdownHtml.line(md, { code: 'text-xs bg-base-200 px-1 rounded' }); },\n\
 \n\
       get filteredPolicies(){\n\
         if (!this.policies) return [];\n\
@@ -72111,14 +72095,14 @@ document.addEventListener('alpine:init', function() {\n\
               <span class=\"shrink-0 leading-snug\" x-text=\"work.last && work.last.glyph\"></span>\n\
               <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\"\n\
                    :class=\"lastOpen ? '' : 'line-clamp-2'\"\n\
-                   x-html=\"work.last ? inlineMd(work.last.text) : ''\"></div>\n\
+                   x-html=\"work.last ? window.markdownHtml.line(work.last.text) : ''\"></div>\n\
             </div>\n\
             <template x-for=\"a in (now ? [] : work.asks)\" :key=\"a.key\">\n\
               <div class=\"shrink-0 flex gap-2 items-start text-base rounded-lg bg-base-200/60 px-3 py-2 cursor-pointer\"\n\
                    @click=\"if (!$event.target.closest('a')) lastOpen = !lastOpen\">\n\
                 <span class=\"shrink-0 leading-snug\" x-text=\"a.glyph\"></span>\n\
                 <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\" :class=\"lastOpen ? '' : 'line-clamp-2'\">\n\
-                  <span x-html=\"inlineMd('**' + a.title + '**' + (a.text ? ' ' + a.text : ''))\"></span>\n\
+                  <span x-html=\"window.markdownHtml.line('**' + a.title + '**' + (a.text ? ' ' + a.text : ''))\"></span>\n\
                   <a :href=\"a.prUrl\" target=\"_blank\" rel=\"noopener\"\n\
                      class=\"ml-1 font-mono text-sm opacity-60 whitespace-nowrap no-underline\"\n\
                      x-text=\"a.repoShort + ' #' + a.pr\"></a>\n\
@@ -74447,15 +74431,6 @@ document.addEventListener('alpine:init', function() {\n\
         return window.UserCallForm ? window.UserCallForm.linkOf(l, (p) =>\n\
           this.work.branches.find((x) => x.slug === p.slug && String(x.pr) === p.n)?.prState)\n\
           : { href: String(l?.ref || ''), label: l?.label || l?.ref || '', icon: 'ph-link', tone: 'border-base-300', peek: null, card: 0 };\n\
-      },\n\
-\n\
-\n\
-\n\
-      inlineMd(s) {\n\
-        return window.esc(String(s || ''))\n\
-          .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
-          .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
-          .replace(/(^|[^\\w])`([^`]+)`/g, '$1<code class=\"font-mono text-sm\">$2</code>');\n\
       },\n\
 \n\
 \n\
@@ -89570,9 +89545,7 @@ window.__trafficViewRegistered = true;\n\
   const md = (text) => window.markdownHtml(text || '', { inline: true });\n\
  \n\
 \n\
-  const tipText = (text) => window.esc(text)\n\
-    .replace(/\\*\\*([^*]+)\\*\\*/g, '<strong class=\"font-semibold\">$1</strong>')\n\
-    .replace(/`([^`]+)`/g, '<code class=\"rounded bg-base-200 px-1 font-mono text-[12px]\">$1</code>')\n\
+  const tipText = (text) => window.markdownHtml.line(text, { code: 'rounded bg-base-200 px-1 font-mono text-[12px]' })\n\
     .replace(/\\b(\\d{4}-\\d{2}-\\d{2})\\b/g, '<span class=\"whitespace-nowrap\">$1</span>');\n\
  \n\
  \n\
@@ -164174,16 +164147,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const CAPTION = /^`\\d{1,2}\\/\\d{1,2} [^`]+`.*$/m;\n\
- \n\
- \n\
-  const inline = (s) => {\n\
-    const codes = [];\n\
-    return window.esc(String(s || ''))\n\
-      .replace(/`([^`]+)`/g, (_, c) => '\\u0000' + (codes.push(c) - 1) + '\\u0000')\n\
-      .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a class=\"link\" href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>')\n\
-      .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
-      .replace(/\\u0000(\\d+)\\u0000/g, (_, i) => '<code class=\"font-mono text-xs\">' + codes[+i] + '</code>');\n\
-  };\n\
+  const inline = (s) => window.markdownHtml.line(s, { code: 'font-mono text-xs', a: 'link' });\n\
   function liftClose(md) {\n\
     let text = String(md || '');\n\
     const cap = text.match(CAPTION);\n\
@@ -179802,6 +179766,7 @@ window.loadAsset = (url) => {\n\
  \n\
 \n\
 \n\
+\n\
  \n\
 \n\
  \n\
@@ -179821,6 +179786,17 @@ window.markdownHtml.load = () => Promise.all([\n\
   window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
   window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
 ])\n\
+ \n\
+ \n\
+\n\
+window.markdownHtml.line = (text, { code = 'font-mono text-[0.9em]', a = 'link link-primary' } = {}) => {\n\
+  const spans = []\n\
+  return window.esc(String(text ?? '')).replace(/`([^`]+)`/g, (_, c) => '\\0' + (spans.push(c) - 1) + '\\0')\n\
+    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, `<a href=\"$2\" class=\"${a}\" target=\"_blank\" rel=\"noopener\">$1</a>`)\n\
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+    .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
+    .replace(/\\0(\\d+)\\0/g, (_, i) => `<code class=\"${code}\">${spans[i]}</code>`)\n\
+}\n\
 \n\
  \n\
 \n\

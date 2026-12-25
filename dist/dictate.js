@@ -14072,6 +14072,7 @@ window.loadAsset = (url) => {\n\
 //   markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it\n\
 //   markdownHtml.ready()                 -> whether both libraries are loaded\n\
 //   await markdownHtml.load()            -> loads them, where they are not\n\
+//   markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library\n\
 //\n\
 // `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
 // `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
@@ -14092,6 +14093,17 @@ window.markdownHtml.load = () => Promise.all([\n\
   window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
   window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
 ])\n\
+// `code`, [label](http…), **bold** and *italic* over escaped text, for a row or a\n\
+// tip drawn before the libraries could load. A code span is set aside first, so a\n\
+// mark inside one stays as written. `code` and `a` are their classes.\n\
+window.markdownHtml.line = (text, { code = 'font-mono text-[0.9em]', a = 'link link-primary' } = {}) => {\n\
+  const spans = []\n\
+  return window.esc(String(text ?? '')).replace(/`([^`]+)`/g, (_, c) => '\\0' + (spans.push(c) - 1) + '\\0')\n\
+    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, `<a href=\"$2\" class=\"${a}\" target=\"_blank\" rel=\"noopener\">$1</a>`)\n\
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+    .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
+    .replace(/\\0(\\d+)\\0/g, (_, i) => `<code class=\"${code}\">${spans[i]}</code>`)\n\
+}\n\
 \n\
 // ── branded HTML: a string value fill places as markup, not text ──\n\
 // html(markup) tags a String wrapper with a module-local symbol. It coerces to\n\

@@ -144,7 +144,7 @@
       </button>
       <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
         <span class="shrink-0" x-text="turn.closing?.glyph"></span>
-        <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] [&_a]:link" x-html="closingHtml"></span>
+        <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" x-html="closingHtml"></span>
       </div>
     </header>
 
@@ -265,11 +265,7 @@
         // A wake's prompt is the harness's envelope; its first line names it.
         return String(this.turn?.ask || '').replace(/^\s*<[^>]+>\s*/, '').trim() || '(no prompt captured)';
       },
-      get closingHtml() {
-        const s = window.esc(String(this.turn?.closing?.text || ''));
-        return s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      },
+      get closingHtml() { return window.markdownHtml.line(this.turn?.closing?.text, { a: 'link' }); },
       get sessionUrl() {
         // This turn's card on the session page, at the file in view here.
         return window.RepoAddress.session(this.short,

@@ -2268,6 +2268,7 @@ window.loadAsset = (url) => {\n\
  \n\
 \n\
 \n\
+\n\
  \n\
 \n\
  \n\
@@ -2287,6 +2288,17 @@ window.markdownHtml.load = () => Promise.all([\n\
   window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
   window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
 ])\n\
+ \n\
+ \n\
+\n\
+window.markdownHtml.line = (text, { code = 'font-mono text-[0.9em]', a = 'link link-primary' } = {}) => {\n\
+  const spans = []\n\
+  return window.esc(String(text ?? '')).replace(/`([^`]+)`/g, (_, c) => '\\0' + (spans.push(c) - 1) + '\\0')\n\
+    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, `<a href=\"$2\" class=\"${a}\" target=\"_blank\" rel=\"noopener\">$1</a>`)\n\
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+    .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
+    .replace(/\\0(\\d+)\\0/g, (_, i) => `<code class=\"${code}\">${spans[i]}</code>`)\n\
+}\n\
 \n\
  \n\
 \n\

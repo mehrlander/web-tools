@@ -35,6 +35,10 @@ const HELPERS = [
     seen: ["window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),", "await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src;"],
     not: ['<script src="https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js"></script>'],
     others: { 'lib/alpineComponents/viewer.js': 'a Word file needs DOMPurify alone' } },
+  { call: 'markdownHtml.line(text)', home: VANILLA, shape: /\*\\\*\/g, '<(strong|b)\b/,
+    seen: ["          .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')", ".replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>');"],
+    others: { 'lib/kits/inquiry-records.js': 'a record\'s links to its neighbors, and Markdown\'s escapes', 'lib/alpineComponents/floor-finds.js': 'bold alone, in the owner\'s own words',
+      'pages/links.html': 'keeps a relative link', 'pages/naming-study.html': 'as links.html' } },
   { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
     seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle' } },
   { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
@@ -116,4 +120,11 @@ test('the token a request may carry is the page\'s, else the saved one, and neve
     globalThis.window = {};
     assert.equal(RealGH.token(), '');
   } finally { globalThis.window = had; }
+});
+
+test('a line of Markdown is drawn with no library: four marks, a mark inside code left as written, and no other link', () => {
+  const line = (text, o) => runLib({}, VANILLA).markdownHtml.line(text, o);
+  assert.equal(line('**a** `lib/**/*.js` *b* <i>', { code: 'c' }), '<strong>a</strong> <code class="c">lib/**/*.js</code> <em>b</em> &lt;i&gt;');
+  assert.equal(line('[x](https://a.b/?c=1&d) [y](javascript:z)', { a: 'l' }), '<a href="https://a.b/?c=1&amp;d" class="l" target="_blank" rel="noopener">x</a> [y](javascript:z)');
+  assert.deepEqual([line(null), line('2 * 3 * 4')], ['', '2 * 3 * 4']);
 });
