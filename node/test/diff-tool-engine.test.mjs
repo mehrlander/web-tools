@@ -182,9 +182,9 @@ test('long inputs stay bounded: two 6000-line files', () => {
   const b = a.slice();
   b[2500] = 'line 2500 changed';
   b.splice(4000, 0, 'inserted');
-  const t0 = process.hrtime.bigint();
+  const t0 = process.cpuUsage();
   const ops = app.diffLines(a, b);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const ms = process.cpuUsage(t0).user / 1000;   // this process's own time, whatever else runs
   assert.deepEqual(reconstruct(ops, a, b).left, a);
   assert.deepEqual(reconstruct(ops, a, b).right, b);
   assert.equal(editCount(ops), 3);
@@ -240,9 +240,9 @@ test('word diff escapes markup rather than emitting it', () => {
 
 test('word diff bails out on a pathological line instead of hanging', () => {
   const long = Array.from({ length: 5000 }, (_, i) => 'w' + i).join(' ');
-  const t0 = process.hrtime.bigint();
+  const t0 = process.cpuUsage();
   const { lh, rh } = app.wordDiff(long, long + ' tail');
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const ms = process.cpuUsage(t0).user / 1000;   // this process's own time, whatever else runs
   assert.ok(!lh.includes('w-del') && !rh.includes('w-add'), 'over the cap the line is returned plain');
   assert.ok(ms < 300, `took ${ms.toFixed(0)}ms; the cap is not doing its job`);
 });

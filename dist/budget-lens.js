@@ -5160,9 +5160,8 @@ window.copy.legacy = copyLegacy\n\
 \n\
 \n\
  \n\
+ \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\

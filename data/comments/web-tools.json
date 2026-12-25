@@ -3923,8 +3923,8 @@
 "",
 "The fab's _go carries the same guard for the same reason and is the other",
 "copy. Two exist because the fab floats over pages that are not this app and",
-"the shell cannot require one to be mounted; the test holds both to the",
-"guard so neither can quietly lose it."
+"the shell cannot require one to be mounted. node/test/shell-leave.test.mjs",
+"holds this one; no test runs the fab's, which has no __tossLeave step."
 ],[],[]],
 
 ["comment",[
@@ -31720,13 +31720,10 @@
 "  registry directly, so an edit keeps writeBuiltIn's fresh read, its",
 "  pace, and its toast on failure.",
 "",
-"A COMMIT IS NEVER IMPLICIT. Enter or the check saves, Escape or the X",
-"discards, and nothing else writes: no commit on blur, none on a click",
-"elsewhere in the pane. Blur-to-save reads well on a desktop and badly",
-"everywhere else, since dismissing a phone keyboard, switching apps, or",
-"tapping the next row all blur the field, and each of those would have",
-"written whatever was half-typed. Leaving an edit open costs a reader",
-"one Escape; a silent write costs them the item.",
+"WHAT COMMITS: Enter, the check, or a click outside the edit; Escape or",
+"the X discards, and undo is the way back from a commit. Blur alone",
+"writes nothing, since dismissing a phone keyboard or switching apps",
+"blurs the field and would write whatever was half-typed.",
 "",
 "The guard every commit opens with, `this.editId !== it.id`, then only",
 "has to stop a second event landing on a slot that is already closed,",
@@ -44101,12 +44098,9 @@
 "is where a repo is described. Map keeps the SET and the TRANSPORT, the",
 "two things that belong to no single repo.",
 "",
-"Three live reads per repo (.claude/settings.json, CLAUDE.md,",
-".web-tools.json), graded by lib/kits/portable-align.js, which is pure and",
-"tested. Probed once per estate load and only for cards on screen, so",
-"this stays the cost it was when one tab carried it rather than",
-"multiplying by however many repos the dashboard shows."
-],["CLAUDE.md"],[]],
+"The row comes from the config cache, where the crawl left its grade, so",
+"a card reads nothing live."
+],[],[]],
 
 ["comment",[
 "A repo's own committed skills, from its manifest. A bare string is",
@@ -95162,10 +95156,8 @@
 
 ["comment",[
 "Rows with `title` set where the export names them. Returns new row objects",
-"rather than mutating: the carried-forward rows are the SAME objects the",
-"previous cache holds, and cacheChanged() compares this fold against that",
-"one afterwards, so mutating in place would edit the thing being compared",
-"and a new export would read as no change at all."
+"rather than mutating. buildCache hands it copies already (leanRow); the",
+"copy here keeps the rows of any other caller as they were."
 ],[],[]],
 
 ["comment","export unread: rows keep what they had",[],[]],
@@ -100460,9 +100452,8 @@
 ["comment",[
 "The bytes. python/annotate/audit-payload.py writes the same file with",
 "Python's json.dumps(indent=1, ensure_ascii=False) plus a trailing newline,",
-"and the two agree character for character; a test holds them there,",
-"because a disagreement makes every real change arrive inside a whole-file",
-"reformat."
+"and the two must agree character for character, or every real change",
+"arrives inside a whole-file reformat. No test compares them."
 ],[],[]],
 
 ["comment",[
@@ -103839,10 +103830,9 @@
 "Caller attribution needs the callers to tag themselves, and since",
 "2026-10-15 the work a page starts on its own does: it runs inside",
 "window.__job (gh-boot.js), and a row that job made carries its id (jobRows",
-"below). What is still NOT possible is inferring a caller from nothing: the",
-"scripts registry refused stack sniffing because gh-api.js runs loaded files",
-"as anonymous Function bodies, where a stack names nobody, and a row no job",
-"claims is reported by the view it went out under, not by a guessed owner.",
+"below). gh-boot.js also names the file that asked, from the stack, which",
+"works because gh-api.js gives each loaded file a sourceURL. A row with",
+"neither is reported by the view it went out under, not by a guessed owner.",
 "",
 "The method column is the axis that does separate something real, and it",
 "separates the thing that matters most: a write from a read."
@@ -125165,6 +125155,13 @@
 ],[],[]],
 
 ["comment",[
+"The kit is one instance, so a case that fails must not leave its card,",
+"microphone or draft to the next. The notes outlive the card, as they should."
+],[],[]],
+
+["comment","A pointer let go over the page: the kit reads the selection 10 ms after.",[],[]],
+
+["comment",[
 "The way into the keyboard, and the only one since the pencil was retired",
 "(2026-08-14): a double tap on the composer's read surface. jsdom has no",
 "layout, so hitsText answers false for every point and the pair lands on the",
@@ -125172,6 +125169,8 @@
 "needs it opened somewhere else taps on the text with hitsText stubbed, the",
 "way the double-tap test does."
 ],[],[]],
+
+["comment","Both taps at one instant, so a busy machine cannot part them.",[],[]],
 
 ["comment","\"quick brown fox\"",[],[]],
 
@@ -125353,18 +125352,9 @@
 ],[],[]],
 
 ["comment",[
-"Two things here take a turn of the loop rather than happening on the call.",
-"The deck builds its slides in a requestAnimationFrame, so the frame is one",
-"tick behind open(); and dismissing is a history navigation, so the overlay",
-"leaves on the popstate rather than on close(). Both are the container's real",
-"behaviour, so the test waits rather than reaching past them."
-],[],[]],
-
-["comment",[
-"AND ABSENCE IS POLLED, NOT SLEPT ON. A fixed wait passed alone and failed",
-"inside the full suite, where the loop is busier and the popstate lands",
-"later: the assertion was measuring the scheduler rather than the teardown.",
-"Bounded, so a reader that genuinely never goes still fails."
+"The deck builds its slides in a requestAnimationFrame, so the frame is a tick",
+"behind open(), and dismissing is a history navigation, so the overlay leaves",
+"on the popstate rather than on close()."
 ],[],[]],
 
 ["comment",[
@@ -125388,6 +125378,8 @@
 ["comment","A deck of one has nothing to page, so it says nothing about siblings.",[],[]],
 
 ["comment","And the words were handed over, which is the same carry the navigation makes.",[],[]],
+
+["comment","and turning the annotator off takes the reader with it",[],[]],
 
 ["comment",[
 "A host that can dock installs __deckPane and owns the frame and the",
@@ -125415,12 +125407,18 @@
 
 ["comment",[
 "Still here while the handoff is still sitting unread: a carry that never",
-"lands must not empty the room it left."
+"lands must not empty the room it left.",
+"past the first look, 150 ms on"
 ],[],[]],
 
 ["comment",[
 "The far end boots and takes it, which is the only signal that means the",
 "words are safe to drop here."
+],[],[]],
+
+["comment",[
+"nothing left standing from the test before",
+"The page's window, with an address the case can read: jsdom does not navigate."
 ],[],[]],
 
 ["comment",[
@@ -125505,8 +125503,6 @@
 "declarations and drops it. The frame writes `gridColumn` on the text cell",
 "as it lays out, which took the lock off silently until this test caught it."
 ],[],[]],
-
-["comment","The inline write that used to hold it happens anyway, and must not matter.",[],[]],
 
 ["comment",[
 "The listeners are on the SCROLL BOX, not on the painted span. A span",
@@ -125627,6 +125623,7 @@
 ],[],[]],
 
 ["comment",[
+"both taps at one instant",
 "The double took the WORD until 2026-08-13, which the long press already",
 "does and does better. The quick gesture is better spent on the mode",
 "switch, since reaching the pencil to fix one letter is the trip this",
@@ -125686,6 +125683,7 @@
 ["comment","An edit that shortens the text cannot leave the caret past its end.",[],[]],
 
 ["comment",[
+"both taps at one instant",
 "pointerdown already armed or disarmed the pin, and counting the pointerup",
 "as well made \"tap a pin, then tap the text\" a double, which now opens the",
 "keyboard on the gesture that is meant to move the edge. Measured in a real",
@@ -125876,12 +125874,12 @@
 "the one gesture for \"put it between these two\" hid its target and had a",
 "homonym. The pad is a relative pointer, so the finger is elsewhere.",
 "",
-"The DRAG is a real-browser fact (it maps a virtual point to an offset",
-"through caret-from-point, which jsdom does not implement), and is measured",
-"in node/render/scenarios/annotate-cursor-pad.mjs. What is asserted here",
-"is the wiring around it, including that a drag with no layout to read",
-"leaves the buffer exactly as it was rather than guessing."
+"How far a drag carries the point needs a layout, and is measured in",
+"node/render/scenarios/annotate-cursor-pad.mjs. Here the point is answered",
+"by a stub, and by nothing, which must leave the caret where it was."
 ],[],[]],
+
+["comment","A listener that throws reaches the window, not the one who dispatched.",[],[]],
 
 ["comment",[
 "The keyboard brings its own caret, so the pad goes in edit mode, with the",
@@ -125997,8 +125995,6 @@
 
 ["comment","\"quick brown fox\"",[],[]],
 
-["comment","the handler settles on a timer",[],[]],
-
 ["comment",[
 "AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating",
 "chip beside the text is built from the same offer pair the two aims use,",
@@ -126035,15 +126031,8 @@
 "does not. So the guard agreed inside one paragraph and disagreed the",
 "moment a selection crossed one.",
 "",
-"AND THIS ASSERTION CANNOT SEE THAT. jsdom's Selection.toString",
-"concatenates text nodes with no block breaks at all (\"First para",
-"here.HeadSecond\"), so both strings agree here and the broken guard passes",
-"this test: checked by running it against the old comparison, which failed",
-"nothing. The behavioral gate is the browser scenario",
-"(node/render/scenarios/annotate-drop-stage.mjs); what holds it HERE is",
-"the structural check below, that the comparison never goes through",
-"`String(sel)` again. Kept anyway, since it holds the same-passage rule",
-"for the single-block case that jsdom can answer for."
+"jsdom's selection has no such breaks; the staged-passage case below",
+"gives it some."
 ],[],[]],
 
 ["comment",[
@@ -126211,15 +126200,9 @@
 ],[],[]],
 
 ["comment",[
-"The comparison the case above cannot reach. Both sides have to come from",
-"targetForRange, so the strings are cut the same way; comparing a staged quote",
-"against the live selection's own text is the bug, not a style choice."
-],[],[]],
-
-["comment",[
-"The CODE, not the paragraph above it: that paragraph names the wrong",
-"comparison in order to warn about it, and matching prose would fail on the",
-"warning rather than on the bug."
+"A browser's selection spells the breaks between blocks and a quote does not,",
+"so a chip kept by comparing the two strings is rebuilt at every pointerup",
+"over two paragraphs. jsdom's selection has no breaks, so it is given some."
 ],[],[]],
 
 ["comment",[
@@ -131889,6 +131872,8 @@
 "named in its target's box rather than drawn."
 ],[],[]],
 
+["comment","flags is reached from poller too, a shorter way in.",[],[]],
+
 ["comment",[
 "A banded flow: each band's label once, every node once (an inner node",
 "inside its host's box), an edge to an inner node drawn to its host, and on",
@@ -131917,15 +131902,10 @@
 ]],
 ["node/test/dictate-handoff.test.mjs",[
 ["header",[
-"The composer-to-page handoff, and the text the annotator assembles for it.",
-"",
-"Two things matter and neither is that a string moved. First, take() is",
-"ONE-SHOT and expires: a draft abandoned mid-navigation must not seed the",
-"dictation page days later in the middle of a different thought, and a reload",
-"must not seed it a second time on top of whatever has been said since.",
-"Second, the address LEADS the assembled text, because a prompt aimed at a",
-"coding session is read from the top and where-to-look is the part nobody",
-"would type by hand."
+"The composer-to-page handoff. take() is ONE-SHOT and expires: a draft",
+"abandoned mid-navigation must not seed the dictation page days later in the",
+"middle of a different thought, and a reload must not seed it a second time on",
+"top of whatever has been said since."
 ],[],[]],
 
 ["comment",[
@@ -132851,8 +132831,6 @@
 "and stay in annotate.test.mjs."
 ],[],[]],
 
-["comment","Feed results the way the API does: a list of {t, final}.",[],[]],
-
 ["comment",[
 "A handle over a window carrying the stub, and over a fake clock. The kit",
 "takes both rather than reaching for globals: the window is what lets the",
@@ -132917,6 +132895,8 @@
 ],[],[]],
 
 ["comment","3000ms of quiet",[],[]],
+
+["comment","A recased word is still in the record as it was heard.",[],[]],
 
 ["comment",[
 "An edit through the setter clears the record, since the offsets it holds",
@@ -133549,6 +133529,8 @@
 "entries, ~576 MB) and could not finish. This is the regression guard."
 ],[],[]],
 
+["comment","this process's own time, whatever else runs",[],[]],
+
 ["comment",[
 "No shared line at all, and far past MYERS_CAP: the block must come back as",
 "one delete run plus one insert run, with the warning set."
@@ -133557,6 +133539,8 @@
 ["comment","Deterministic PRNG so a failure is reproducible from the seed.",[],[]],
 
 ["comment","── word-level diff inside a changed line ──────────────────────────────────",[],[]],
+
+["comment","this process's own time, whatever else runs",[],[]],
 
 ["comment","applyPatch reads neither the counts nor the new side's start, and git does.",[],[]],
 
