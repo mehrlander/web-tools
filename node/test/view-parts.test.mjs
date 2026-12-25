@@ -54,10 +54,12 @@ test('a place draws once however often it is asked, and one gone by then is left
   const html = '<i x-init="hit(\'drawn\')"></i>', here = place(), gone = place();
   v.drawPart(here, html); v.drawPart(here, html);
   v.drawPart(gone, html); gone.remove();
-  await tick(4);
+  // Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.
+  const later = async (what) => { v.drawPart(place(), `<i x-init="hit('${what}')"></i>`); await until(() => inits.includes(what), what); };
+  await later('second');
   v.drawPart(here, html);
-  await tick(4);
-  assert.deepEqual(inits, ['drawn']);
+  await later('third');
+  assert.deepEqual(inits, ['drawn', 'second', 'third']);
   assert.deepEqual([here.children.length, gone.children.length], [1, 0]);
 });
 
