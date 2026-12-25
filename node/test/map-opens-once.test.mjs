@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { readerSettles, repoRoot, runLib, until } from './bootstrap.mjs';
-import { committed, mapPage, REGISTRY } from './map-page.mjs';
+import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, Alpine, open } = await mapPage();
 window.markdownHtml.load = async () => {};   // Forms draws the README's words, and marked is on the network
@@ -37,19 +37,26 @@ const UI = committed(...['dimensions', 'codes', 'units', 'coded', 'parts', 'inst
 const FILES = { ...UI, ...committed('docs/tests.csv', 'docs/tests-authored.csv', 'data/checks-reading/explanations.csv', 'docs/harness.csv', 'docs/commit-rules.csv',
   'docs/hook-events.csv', 'skills/hooks/hooks.json', 'data/csv-census.csv', 'docs/docs.csv', 'pages/pages.csv', 'docs/tools.csv', 'docs/kits.csv', 'docs/components.csv',
   'docs/figures.csv', 'docs/app-routes.csv', 'docs/fab-signals.csv', 'skills/peeves/peeves.csv', 'lists/peeves.json', 'skills/manifest.csv', 'docs/upstream-skills.csv',
-  'archive/skills/archive.csv', 'skills/default/SKILL.md', 'docs/document-types.csv', 'docs/document-kinds.csv', 'docs/forms/README.md', 'docs/subjects.csv') };
+  'archive/skills/archive.csv', 'skills/default/SKILL.md', 'docs/document-types.csv', 'docs/document-kinds.csv', 'docs/icon-families.csv', 'docs/machines.csv', 'docs/forms/README.md', 'docs/subjects.csv') };
 // Two documents of every type, in two repositories, one of each archived.
 const TREE = { repos: ['one', 'two'], types: Object.fromEntries(FILES['mehrlander/web-tools:docs/document-types.csv'].split('\n').slice(1).filter(Boolean).map((l) => l.split(',')[0])
   .map((t) => [t, { docs: [[0, [['a/' + t + '.md', '', '', '', t + ' said']]], [1, [['b/' + t + '.md', 'archived', '', '', '']]]] }])) };
-const PRIVATE = { [REGISTRY + ':data/documents/tree.json']: TREE, [REGISTRY + ':data/documents/paths.csv']: 'type,path\n' };
+// A scan of the public repository: 300 files in 30 folders, 200 addresses at 40 domains.
+const MARKS = [{ key: 'email', label: 'Emails' }, { key: 'repo', label: 'Repositories' }], day = new Date().toISOString();
+const WATCH = { [REGISTRY + ':data/design/triggers.csv']: 'id,machine,path,starts,response,worst\n' + Array.from({ length: 30 }, (_, i) => `t${i},lenovo,Path ${i},A tick,,\n`).join(''),
+  [REGISTRY + ':state/watch.json']: { built: day, sources: {}, marks: MARKS,
+    public: { repo: HUB, files: Array.from({ length: 300 }, (_, i) => ({ path: `f${i % 30}/n${i}.md`, folder: 'f' + i % 30, date: day, marks: { email: { n: 1, hits: [[1, 'me@example.com']] } } })) },
+    names: { 'web-tools': Array.from({ length: 200 }, (_, i) => ({ path: `f${i % 30}/n${i}.md`, line: i, text: `p${i}@d${i % 40}.example`, domain: `d${i % 40}.example` })) } } };
+const SIGNED_IN = new Set(['types', 'watch', 'public', 'names']);
+const PRIVATE = { ...WATCH, [REGISTRY + ':data/documents/tree.json']: TREE, [REGISTRY + ':data/documents/paths.csv']: 'type,path\n' };
 const item = (m) => m.el.querySelector('[data-map-part] [data-part="item"], [data-map-part] [data-row]');
 
 test('no tab builds a long list for each of its rows', async () => {
   const over = [];
   for (const [tab, host, ready] of [['tests'], ['harness'], ['events'], ['data'], ['structure'], ['units'], ['dimensions'], ['patterns'], ['forms'], ['kits'], ['components'], ['peeves'],
-    ['skills', 'docs'], ['types', 'docs', '[data-doc-type]']]) {
+    ['skills', 'docs'], ['types', 'docs', '[data-doc-type]'], ['watch'], ['public'], ['names'], ['icons']]) {
     built.clear();
-    const m = await open(tab, { host: host || '', files: { ...FILES, ...(tab === 'types' ? PRIVATE : {}) }, token: tab === 'types' });
+    const m = await open(tab, { host: host || '', files: { ...FILES, ...PRIVATE }, token: SIGNED_IN.has(tab) });
     await until(() => ready ? m.el.querySelector(ready) : item(m), tab + ' to draw a row');
     await readerSettles(m.el, { quiet: 60 });
     for (const [k, n] of built) if (n > 40) over.push(`${tab}: ${k} was built ${n} times`);
