@@ -105,7 +105,8 @@ test('a run that refused requests says so on its line, and how to allow them; th
   const t = { renders: 1, counts: { local: 4, 'live-proxy': 0, 'live-anon': 0, blocked: 3 }, rate: null, anonRate: null };
   const plain = formatLine(t), noted = formatLine({ ...t, refused: 2 });
   assert.ok(noted.startsWith(plain + ' ('));
-  assert.match(noted, /\(2 requests .*404.*SHOT_LIVE_API=proxy.*SHOT_LIVE_API=1.*\)$/);
+  assert.match(noted, /\(2 requests .*404.*SHOT_LIVE_API=proxy.*\)$/);
+  assert.doesNotMatch(noted, /SHOT_LIVE_API=1/, 'the line does not offer the unguarded way');
   assert.match(formatLine({ ...t, refused: 1 }), /\(1 request with/);
   assert.deepEqual(parseLine(noted), t);
   const out = child(`t.noteRefused('https://api.github.com/a'); t.noteRefused('https://fonts.googleapis.com/x'); t.endRender();
@@ -114,6 +115,17 @@ test('a run that refused requests says so on its line, and how to allow them; th
   assert.match(out[0], /blocked=1 .*\(1 request /);
   assert.doesNotMatch(out[1], /\(/, 'a blocked write is not a refused read, and the note does not carry over');
   assert.deepEqual(child(`t.forwardTally(${JSON.stringify(noted)});`), [noted]);
+});
+
+test('a lowered live floor is on the line with its reason, and no reason can pass for a field', () => {
+  const t = { renders: 1, counts: { local: 4, 'live-proxy': 9, 'live-anon': 0, blocked: 3 }, rate: null, anonRate: null };
+  const floor = { floor: 8000, usual: 11500, reason: 'measure\nthe views, renders=7 rate=core:1/2' };
+  const line = formatLine({ ...t, refused: 2, floor });
+  assert.match(line, /\(live floor lowered to 8000 from 11500, reason: measure the views, renders 7 rate core:1\/2\)$/);
+  assert.deepEqual(parseLine(line), t);
+  const out = child(`t.noteFloor(${JSON.stringify(floor)}); t.endRender(); t.endRender();`);
+  assert.equal(out.length, 2);
+  for (const l of out) assert.match(l, /live floor lowered to 8000/, 'every line of the run says it');
 });
 
 test('liveFetch moves a refused write and a read past the budget floor from live-anon to blocked, offline', () => withLive('proxy', async () => {

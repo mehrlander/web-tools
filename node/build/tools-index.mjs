@@ -46,14 +46,18 @@
 //               only in prose or a comment has no caller: a mention is not a
 //               call. The Automation tab reads this to count a file under
 //               the triggers of whatever runs it, so a helper the commit
-//               hook calls counts as running on an event.
+//               hook calls counts as running on an event. A file that more
+//               than MANY_CALLERS run names their top folders (`node/`)
+//               instead: nearly every script imports node/repo-root.mjs, so
+//               naming them all would have every new script rewrite its row.
 //   emits       writes a file (a generator rather than a reader); for a
 //               workflow, runs `git push`, so its run lands a commit (added
 //               2026-10-07: the file-write patterns below never match YAML, so
 //               wsl-fetch.yml, which commits to main monthly, read as a reader)
 //   named       its path or basename appears in any tracked .md file
 //   tested      its basename appears in a file under node/test/
-//   layer, lines
+//   layer
+//   lines       file length, about (counts.mjs)
 //
 // node/test/ is deliberately absent: docs/tests.csv is that folder's registry,
 // and one file must not answer to two registries. Skill-bundle scripts under
@@ -70,6 +74,9 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
+import { keepCount, TENTH, QUARTER } from './counts.mjs';
+
+const MANY_CALLERS = 40;
 
 // Fixed here so a restamp cannot reorder the file.
 const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'emits', 'named', 'tested'];
@@ -262,7 +269,8 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
   for (const doc of files.filter(f => f.endsWith('.md'))) {
     for (const m of read(repoRoot, doc).matchAll(RUN)) if (known.has(m[1])) callers.get(m[1]).add(doc);
   }
-  return new Map([...callers].map(([p, c]) => [p, [...c].sort()]));
+  const top = (c) => (c === 'node/test/' ? c : c.split('/')[0] + '/');
+  return new Map([...callers].map(([p, c]) => [p, [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort()]));
 }
 
 /**
@@ -406,7 +414,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 
   for (const t of rows) {
     const d = derived.get(t.path);
-    const ordered = { path: t.path, role: t.role || '', ...d };
+    const ordered = { path: t.path, role: t.role || '', ...d, lines: keepCount(t.lines, d.lines, checkOnly ? QUARTER : TENTH) };
     for (const k of Object.keys(t)) delete t[k];
     Object.assign(t, ordered);
   }
