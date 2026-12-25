@@ -31,7 +31,7 @@
     const params = new URLSearchParams(location.search);
     if (!params.get('use') && !params.getAll('refs').some(v => /^mehrlander\/web-tools@[^:]+$/.test(v))) {
       document.head.append(Object.assign(document.createElement('link'), {
-        rel: 'modulepreload', href: '../dist/app.js'
+        rel: 'modulepreload', href: '../dist/app.js?v=2'
       }));
     }
   }
@@ -95,7 +95,9 @@
       const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
       try { await import(url); } finally { URL.revokeObjectURL(url); }
     } else {
-      await import('../dist/app.js');
+      // A browser keeps the bundle for ten minutes, and this page cannot run on one built
+      // before the files it names. Raise v, here and in the preload, when that is so again.
+      await import('../dist/app.js?v=2');
     }
   } catch (e) {
     // Until gh-auth.js has loaded nothing else can say so, and the page is

@@ -5,12 +5,17 @@
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
   // What was logged, as one line of text: an Error by its message and stack,
   // which JSON would print as {}. kits/console.js uses the same one.
+  // An element by its opening tag: Alpine hands one to console.warn with each expression
+  // that fails, and keeps on it the scope it runs in, which JSON would follow through
+  // everything the page holds.
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\/[^<]*>$/, '') : v.nodeName) : v);
   const text = window.__logText = (args) => args.map((a) => {
+    if (a && a.nodeType) return node('', a);
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
       const says = `${a.name || 'Error'}: ${a.message}`;
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
     }
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }
     catch (e) { return String(a); }
   }).join(' ');
   const keep = (level, msg, uncaught) => {
@@ -18196,7 +18201,7 @@ window.copy.text = (text) => {\n\
   const snapshot = args => {\n\
     try { return structuredClone(args); }\n\
     catch (e) {\n\
-      try { return JSON.parse(JSON.stringify(args)); }\n\
+      try { return JSON.parse(JSON.stringify(args, window.__logNode)); }\n\
       catch (e2) { return null; }\n\
     }\n\
   };\n\
@@ -21936,12 +21941,17 @@ window.copy.text = (text) => {\n\
   "lib/gh-api.js": "if (typeof window !== 'undefined' && !window.__consoleLogs) {\n\
   // What was logged, as one line of text: an Error by its message and stack,\n\
   // which JSON would print as {}. kits/console.js uses the same one.\n\
+  // An element by its opening tag: Alpine hands one to console.warn with each expression\n\
+  // that fails, and keeps on it the scope it runs in, which JSON would follow through\n\
+  // everything the page holds.\n\
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\\/[^<]*>$/, '') : v.nodeName) : v);\n\
   const text = window.__logText = (args) => args.map((a) => {\n\
+    if (a && a.nodeType) return node('', a);\n\
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {\n\
       const says = `${a.name || 'Error'}: ${a.message}`;\n\
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\\n' + a.stack;\n\
     }\n\
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }\n\
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }\n\
     catch (e) { return String(a); }\n\
   }).join(' ');\n\
   const keep = (level, msg, uncaught) => {\n\

@@ -29,6 +29,17 @@ test('an Error is kept by its message, in both records', () => {
   assert.match(window.__logText([Object.assign(new Error('boom'), { stack: 'at f (a.js:1:2)' })]), /^Error: boom\nat f /);
 });
 
+test('an element is kept by its opening tag, and not by the scope Alpine keeps on it', () => {
+  const el = window.document.createElement('i');
+  el.setAttribute('x-text', 'nope');
+  el.textContent = 'what it holds';
+  el._x_dataStack = [{ rows: [1, 2, 3], run() {} }];
+  con.warn('Alpine Expression Error: nope', el, { at: el });
+  assert.equal(last().msg, 'Alpine Expression Error: nope <i x-text="nope"> {"at":"<i x-text=\\"nope\\">"}');
+  assert.equal(window.__consoleLogs.at(-1).msg, last().msg);
+  assert.deepEqual(last().args, ['Alpine Expression Error: nope', '<i x-text="nope">', { at: '<i x-text="nope">' }]);
+});
+
 test('an uncaught error is kept once in each', () => {
   const was = window.consoleKit.history.length, had = window.__consoleLogs.length;
   window.dispatchEvent(new window.ErrorEvent('error', { message: 'bang' }));

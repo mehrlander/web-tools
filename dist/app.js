@@ -12,12 +12,17 @@
 if (typeof window !== 'undefined' && !window.__consoleLogs) {
  
 
+ 
+ 
+
+  const node = window.__logNode = (key, v) => (v && v.nodeType ? (v.nodeType === 1 ? v.cloneNode(false).outerHTML.replace(/<\/[^<]*>$/, '') : v.nodeName) : v);
   const text = window.__logText = (args) => args.map((a) => {
+    if (a && a.nodeType) return node('', a);
     if (a instanceof Error || (a && typeof a.stack === 'string' && 'message' in a)) {
       const says = `${a.name || 'Error'}: ${a.message}`;
       return !a.stack || a.stack.includes(says) ? a.stack || says : says + '\n' + a.stack;
     }
-    try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); }
+    try { return typeof a === 'object' && a !== null ? JSON.stringify(a, node) : String(a); }
     catch (e) { return String(a); }
   }).join(' ');
   const keep = (level, msg, uncaught) => {
@@ -89855,7 +89860,7 @@ return (async () => {\n\
   const snapshot = args => {\n\
     try { return structuredClone(args); }\n\
     catch (e) {\n\
-      try { return JSON.parse(JSON.stringify(args)); }\n\
+      try { return JSON.parse(JSON.stringify(args, window.__logNode)); }\n\
       catch (e2) { return null; }\n\
     }\n\
   };\n\
