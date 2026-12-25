@@ -18,13 +18,15 @@
 //   ADDR=pane   the file list, one deck deep
 //   ADDR=file   the file deck drilled on the named path, two decks deep
 //   ADDR=miss   a path this branch does not touch: one deck deep, nothing opened
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 export default async function (page, ctx) {
   const which = process.env.ADDR || 'file';
   await openList(page, ctx);
   await page.waitForTimeout(600);
 
+  await openEstateParts(page, 'decks');
   const out = await page.evaluate(async (which) => {
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const files = ['docs/CONVERSATION.md', 'lib/kits/file-deck.js', 'pages/branch.html'];

@@ -24,6 +24,7 @@
 // what proves the desktop path. DETAIL=1 taps the first row's branch name so
 // the full-viewport branch-detail takeover renders (pair with --width 390
 // --height 844 for the phone posture it was built for).
+import { openEstateParts } from '../estate-parts.mjs';
 const iso = (d) => new Date(Date.now() - d * 3600000).toISOString();
 
 const ACTIVITY = {
@@ -138,6 +139,7 @@ export default async (page) => {
     window.__app.estateConfigs = configs;
   }, CONFIGS);
   await page.waitForFunction(() => !!document.querySelector('[x-data^="estate"]'), null, { timeout: 15000 });
+  await openEstateParts(page, 'row');
   await page.evaluate(([activity, entries, todo, jots]) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     d.authed = true;

@@ -12,12 +12,14 @@
 // fetches the compare for the file names, so the compare is stubbed here: the
 // sandbox has no token, and what the shot is for is the card's three bands
 // together, not the network.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);
   await page.waitForTimeout(400);
 
+  await openEstateParts(page, 'row', 'card');
   await page.evaluate(() => {
     // The compare embeds a unified diff beside every file, which is what lets a
     // card row open without asking anybody, so the stub carries one too.

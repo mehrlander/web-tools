@@ -4,19 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow, runLib } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 
 const CLAUDE_KIT = 'lib/kits/claude-mark.js';
 const ASSISTANT_KIT = 'lib/kits/assistant-mark.js';
 
 const load = () => runLib(makeWindow().window, CLAUDE_KIT, ASSISTANT_KIT);
 // The estate component's own object, unmounted: its methods, before any read.
-const loadEstate = () => {
-  const window = load(), made = {};
-  window.Alpine = { data: (name, make) => { made[name] = make; } };
-  runLib(window, 'lib/kits/repo-mark.js', 'lib/alpineComponents/estate.js');
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  return made.estate();
-};
+const loadEstate = () => bareEstate(runLib(load(), 'lib/kits/repo-mark.js'));
 
 test('classify reads declarations and abstains when there are none', () => {
   const { assistantMark } = load();
@@ -179,8 +174,8 @@ test('gh-boot carries assistant-mark.js', () => {
     'assistant-mark.js must be loaded in the boot chain before components mount');
 });
 
-test('branchShort strips assistant prefixes and grok suffix', () => {
-  const estate = loadEstate(), branchShort = (name) => estate.branchShort(name);
+test('branchShort strips assistant prefixes and grok suffix', async () => {
+  const estate = await loadEstate(), branchShort = (name) => estate.branchShort(name);
 
   assert.equal(branchShort('claude/feature-name'), 'feature-name');
   assert.equal(branchShort('gemini/activity-assistant-attribution'), 'activity-assistant-attribution');
@@ -194,8 +189,8 @@ test('branchShort strips assistant prefixes and grok suffix', () => {
   assert.equal(branchShort('user/feature-test'), 'feature-test');
 });
 
-test('estate integration: branch author helpers and filtering', () => {
-  const estate = loadEstate();
+test('estate integration: branch author helpers and filtering', async () => {
+  const estate = await loadEstate();
   const rows = [
     { name: 'claude/foo', session: 'https://claude.ai/code/session_123', repo: 'me/tools' },
     { name: 'gemini/bar', repo: 'me/tools', session: 'https://claude.ai/code/session_456' },

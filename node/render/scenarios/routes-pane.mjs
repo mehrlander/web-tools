@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../../repo-root.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 
 function touchesFromGit() {
@@ -62,6 +63,7 @@ export default async (page) => {
     window.__app.view = 'routes';
   });
   await page.waitForTimeout(600);
+  await openEstateParts(page, 'row');
   await page.evaluate(async ({ touches, prs }) => {
     const d = window.Alpine.$data(document.querySelector('[x-data="estate()"]'));
     d.authed = true; d.loading = false;

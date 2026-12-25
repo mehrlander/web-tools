@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -41,9 +42,10 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', ...STATE_FILES,
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/branch-status.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The files of the registry's that a step read, by path or by sha, and a folder it listed.
 const asked = () => gh.requests.splice(0).map((r) => r.path.replace(/(blobs\/).+/, '$1')).filter((p) => /state|blobs/.test(p) && !/topics/.test(p));
 const land = async (key, doc, opts) => { gh.files['state/' + key + '.json'] = doc; await data.readCache(key, opts); };

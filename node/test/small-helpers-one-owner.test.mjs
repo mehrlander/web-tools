@@ -74,7 +74,7 @@ const HELPERS = [
       'lib/kits/traffic.js': 'node/render/scenarios and tests read it alone', 'lib/kits/table-stats.js': 'pages/pivot-concepts.html loads it by a script tag',
       'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no bundle', 'pages/word-select.html': 'a page with no library',
       'lib/kits/annotate.js': 'words between the count and the noun', 'pages/cat-map.html': 'the count is spelled out',
-      'lib/alpineComponents/estate.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone' } },
+      'lib/kits/estate-standing.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone' } },
 ];
 
 for (const { call, home, shape, seen, not = [], others = {} } of HELPERS) {

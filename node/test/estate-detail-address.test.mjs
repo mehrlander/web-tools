@@ -15,6 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, deckGeometry, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const SESS = 'https://claude.ai/code/session_01FEAT';
@@ -50,7 +51,7 @@ const Alpine = await startAlpine(window, [
   // mountDeck falls back to gh.load, which is not wired in a unit harness.
   'lib/kits/swipe-deck.js',
   'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 // A slide mounts the real branch view, which is a network-reading component
@@ -58,6 +59,7 @@ const Alpine = await startAlpine(window, [
 // slide is a name on a div.
 Alpine.data('branchBrief', (opts) => ({ opts, init(){ this.$el.textContent = opts.branch; } }));
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // The list comes from the activity cache, not from a stub over the getter:
 // `openRows` is a derived chain (openBranches over `activity`), and overriding

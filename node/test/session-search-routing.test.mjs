@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 import { makeShell } from './shell.mjs';
 
 test('Activity query and filters survive cold links, including a retired discussion=1, without changing branch-window grammar', async () => {
@@ -163,21 +164,15 @@ test('query-based session identities retain query-based finding', () => {
 
 test('only the active session slide may change the shared query', async () => {
   const { window } = makeWindow();
-  let factory, opened;
+  let opened;
   const stamps = [];
-  const Alpine = { data(_name, fn) { factory = fn; }, initTree() {} };
-  const gh = { load: async () => {} };
-  window.Alpine = Alpine;
+  window.gh = { load: async () => {} };
   window.__app = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
   window.swipeDeck = { open(opts) {
     opened = opts;
     return { deck: { onSlide() {} }, setTitle() {}, setSubtitle() {}, setLink() {} };
   } };
-  new Function('window', 'document', 'Alpine', 'gh', 'location',
-    readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8'))(
-    window, window.document, Alpine, gh, window.location);
-  window.document.dispatchEvent(new window.Event('alpine:init'));
-  const data = factory();
+  const data = await bareEstate(window);
   const rows = [{ id: 'aaa11111' }, { id: 'bbb22222' }];
   data.sessionDeck = { rows, i: 0, find: 'seed' };
   data._openCard = { find: 'seed', start: 0 };

@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot } from './bootstrap.mjs';
+import { ESTATE_FILES } from './estate-source.mjs';
 
 const KIT = 'lib/kits/repo-mark.js';
 const src = readFileSync(path.join(repoRoot, KIT), 'utf8');
@@ -187,8 +188,8 @@ test('the hub\'s drawn mark is a repository\'s default, and a manifest mark repl
 test('no render site brings back the bindings that drew a repository mark around the kit', () => {
   const sites = {
     'lib/alpineComponents/session-brief.js': [/:class="marks\[/, /:class="g\.icon"/],
-    'lib/alpineComponents/estate.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
-                                       /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],
+    ...Object.fromEntries(ESTATE_FILES.map((f) => [f, [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
+                                       /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/]])),
     // The Repos cards.
     'lib/alpineComponents/repos-view.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
                                            /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],

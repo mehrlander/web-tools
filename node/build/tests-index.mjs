@@ -109,6 +109,7 @@ const TEST_DIR = 'node/test';
 export const NOT_A_TEST = new Set([
   'at-end.mjs',
   'bootstrap.mjs',
+  'estate-source.mjs',
   'fab-source.mjs',
   'fake-browser.mjs',
   'fake-gh.mjs',

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow } from './bootstrap.mjs';
+import { bareEstate } from './estate-source.mjs';
 
 const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 
@@ -69,14 +70,14 @@ test("a program's standing session is named by its seat", () => {
   assert.equal(e.day, '2026-11-30');
 });
 
-test('the takeover and the Activity row both draw through the kit', () => {
+test('the takeover and the Activity row both draw through the kit', async () => {
   const w = load(), made = {};
   w.Alpine = { data: (name, fn) => { made[name] = fn; }, store() {}, directive() {}, magic() {} };
-  for (const f of ['branch-brief', 'estate']) w.eval(read(`lib/alpineComponents/${f}.js`));
+  w.eval(read('lib/alpineComponents/branch-brief.js'));
   w.document.dispatchEvent(new w.Event('alpine:init'));
   const brief = made.branchBrief({ repo: 'o/r', branch: 'b', sessionRows: () => ROWS });
   brief.brief = { sessions: URLS, sessionsExact: true };
-  const row = made.estate({});
+  const row = await bareEstate(w);
   row.sessionRows_ = ROWS;
   for (const out of [brief.sessionMarksHtml('btn', 'w-4'), row.branchSessionMarks({ sessions: URLS, sessionsExact: true })]) {
     const box = w.document.createElement('div');

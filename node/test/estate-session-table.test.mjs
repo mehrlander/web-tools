@@ -29,6 +29,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -77,11 +78,12 @@ const Alpine = await startAlpine(window, [
   // has nothing to do with the tab under test.
   'lib/kits/branch-status.js',
   'lib/kits/closing-state.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
 Object.assign(data.openedPanes, { sessions: true, branches: true });

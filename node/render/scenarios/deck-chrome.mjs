@@ -23,7 +23,7 @@
 //     active mark follows, because the card tells it to;
 //   - a swipe re-points the header at the file it landed on;
 //   - the github menu opens from the header and lands on screen.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);
