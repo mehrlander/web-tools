@@ -6198,6 +6198,9 @@
   .max-w-15 {
     max-width: calc(var(--spacing) * 15);
   }
+  .max-w-24 {
+    max-width: calc(var(--spacing) * 24);
+  }
   .max-w-28 {
     max-width: calc(var(--spacing) * 28);
   }
@@ -7790,6 +7793,9 @@
   .border-\[var\(--color-primary\)\] {
     border-color: var(--color-primary);
   }
+  .border-accent {
+    border-color: var(--color-accent);
+  }
   .border-accent\/60 {
     border-color: var(--color-accent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -7978,6 +7984,9 @@
   }
   .border-emerald-300 {
     border-color: var(--color-emerald-300);
+  }
+  .border-emerald-500 {
+    border-color: var(--color-emerald-500);
   }
   .border-emerald-500\/30 {
     border-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 30%, transparent);
@@ -11336,6 +11345,12 @@
       --tw-ring-color: color-mix(in oklab,var(--color-base-content) 22%,transparent);
     }
   }
+  .ring-\[color-mix\(in_oklab\,var\(--color-base-content\)_50\%\,transparent\)\] {
+    --tw-ring-color: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab,var(--color-base-content) 50%,transparent);
+    }
+  }
   .ring-\[color-mix\(in_oklab\,var\(--color-base-content\)_80\%\,transparent\)\] {
     --tw-ring-color: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
@@ -13355,6 +13370,9 @@
     .max-sm\:h-5 {
       height: calc(var(--spacing) * 5);
     }
+    .max-sm\:h-6 {
+      height: calc(var(--spacing) * 6);
+    }
     .max-sm\:h-11 {
       height: calc(var(--spacing) * 11);
     }
@@ -13418,6 +13436,10 @@
     .max-sm\:border-0 {
       border-style: var(--tw-border-style);
       border-width: 0px;
+    }
+    .max-sm\:border-y-\[5px\] {
+      border-block-style: var(--tw-border-style);
+      border-block-width: 5px;
     }
     .max-sm\:border-t {
       border-top-style: var(--tw-border-style);
@@ -13789,6 +13811,10 @@
     .sm\:whitespace-nowrap {
       white-space: nowrap;
     }
+    .sm\:ring-2 {
+      --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+      box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    }
     @layer daisyui.l1.l2 {
       .sm\:btn-sm {
         --fontsize: 0.75rem;
@@ -13798,6 +13824,9 @@
     }
     .sm\:\[--tab-height\:2\.25rem\] {
       --tab-height: 2.25rem;
+    }
+    .sm\:ring-inset {
+      --tw-ring-inset: inset;
     }
   }
   @media (width >= 48rem) {
@@ -14093,8 +14122,20 @@
     }
   }
   @container (width < 28rem) {
+    .\@max-md\:sticky {
+      position: sticky;
+    }
+    .\@max-md\:left-0 {
+      left: 0px;
+    }
+    .\@max-md\:z-\[1\] {
+      z-index: 1;
+    }
     .\@max-md\:hidden {
       display: none;
+    }
+    .\@max-md\:max-w-\[9\.5rem\] {
+      max-width: 9.5rem;
     }
     .\@max-md\:min-w-0 {
       min-width: 0px;
@@ -14107,6 +14148,17 @@
     }
     .\@max-md\:gap-x-2 {
       column-gap: calc(var(--spacing) * 2);
+    }
+    .\@max-md\:bg-\[color-mix\(in_oklab\,var\(--color-primary\)_10\%\,var\(--color-base-100\)\)\] {
+      background-color: var(--color-primary);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .\@max-md\:bg-\[color-mix\(in_oklab\,var\(--color-primary\)_10\%\,var\(--color-base-100\)\)\] {
+        background-color: color-mix(in oklab,var(--color-primary) 10%,var(--color-base-100));
+      }
+    }
+    .\@max-md\:bg-base-100 {
+      background-color: var(--color-base-100);
     }
   }
   @container (width < 24rem) {

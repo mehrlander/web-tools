@@ -833,17 +833,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 868,
-   "bytes": 63643,
+   "lines": 907,
+   "bytes": 66677,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 56688,
-     "gz": 16046
+     "raw": 58702,
+     "gz": 16636
     },
     "lib": {
-     "raw": 56688,
-     "gz": 16046
+     "raw": 58702,
+     "gz": 16636
     }
    },
    "reads": [
@@ -1066,19 +1066,22 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 252,
-   "bytes": 15865,
+   "lines": 267,
+   "bytes": 17035,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 13368,
-     "gz": 4533
+     "raw": 14207,
+     "gz": 4772
     },
     "lib": {
-     "raw": 13368,
-     "gz": 4533
+     "raw": 14207,
+     "gz": 4772
     }
-   }
+   },
+   "reads": [
+    "data/design/scheduled-tasks.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/docs-held.js",
@@ -1699,17 +1702,17 @@
    "path": "lib/alpineComponents/map-components.js",
    "layer": "component",
    "family": "alpineComponents/map-components",
-   "lines": 850,
-   "bytes": 64735,
+   "lines": 862,
+   "bytes": 66136,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 50779,
-     "gz": 12943
+     "raw": 51963,
+     "gz": 13176
     },
     "lib": {
-     "raw": 50779,
-     "gz": 12943
+     "raw": 51963,
+     "gz": 13176
     }
    },
    "reads": [
@@ -2101,17 +2104,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1353,
-   "bytes": 91603,
-   "tests": 0,
+   "lines": 1397,
+   "bytes": 95392,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 73638,
-     "gz": 18556
+     "raw": 76477,
+     "gz": 19353
     },
     "lib": {
-     "raw": 73638,
-     "gz": 18556
+     "raw": 76477,
+     "gz": 19353
     }
    },
    "reads": [
@@ -2220,17 +2223,17 @@
    "path": "lib/alpineComponents/map-units.js",
    "layer": "component",
    "family": "alpineComponents/map-units",
-   "lines": 1552,
-   "bytes": 115302,
-   "tests": 0,
+   "lines": 1546,
+   "bytes": 114414,
+   "tests": 1,
    "bundle": {
     "app": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92730,
+     "gz": 21915
     },
     "lib": {
-     "raw": 93600,
-     "gz": 22082
+     "raw": 92730,
+     "gz": 21915
     }
    },
    "reads": [
@@ -2532,17 +2535,17 @@
    "path": "lib/alpineComponents/records-map.js",
    "layer": "component",
    "family": "alpineComponents/records-map",
-   "lines": 235,
-   "bytes": 16397,
+   "lines": 241,
+   "bytes": 17503,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 15548,
-     "gz": 4275
+     "raw": 16312,
+     "gz": 4460
     },
     "lib": {
-     "raw": 15548,
-     "gz": 4275
+     "raw": 16312,
+     "gz": 4460
     }
    },
    "reads": [
@@ -3631,17 +3634,17 @@
    "path": "lib/kits/crosswalk.js",
    "layer": "kit",
    "family": "alpineComponents/records-map",
-   "lines": 65,
-   "bytes": 3109,
+   "lines": 70,
+   "bytes": 3527,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 1776,
-     "gz": 769
+     "raw": 1973,
+     "gz": 815
     },
     "lib": {
-     "raw": 1776,
-     "gz": 769
+     "raw": 1973,
+     "gz": 815
     }
    }
   },
@@ -4478,17 +4481,17 @@
    "path": "lib/kits/figure-lanes.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 676,
-   "bytes": 55926,
+   "lines": 699,
+   "bytes": 58451,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 48667,
-     "gz": 12882
+     "raw": 50526,
+     "gz": 13455
     },
     "lib": {
-     "raw": 48667,
-     "gz": 12882
+     "raw": 50526,
+     "gz": 13455
     }
    }
   },
@@ -6601,17 +6604,17 @@
    "path": "lib/kits/treemap.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 740,
-   "bytes": 35594,
+   "lines": 765,
+   "bytes": 36732,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 26761,
-     "gz": 8487
+     "raw": 27526,
+     "gz": 8732
     },
     "lib": {
-     "raw": 26761,
-     "gz": 8487
+     "raw": 27526,
+     "gz": 8732
     }
    }
   },
@@ -7283,7 +7286,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 300,
-   "bytes": 18698,
+   "bytes": 18694,
    "tests": 0,
    "invocation": "npm:code-map"
   },
@@ -7482,7 +7485,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 48,
+   "tests": 49,
    "invocation": "imported"
   },
   {
@@ -10490,7 +10493,7 @@
   },
   {
    "key": "loader",
-   "title": "Loader and boot",
+   "title": "Scaffolding",
    "kind": "loader",
    "layer": "scaffolding",
    "files": [
