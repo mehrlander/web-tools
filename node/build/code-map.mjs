@@ -148,7 +148,7 @@ for (const f of files) {
   if (f.startsWith('pages/')) assign.set(f, { key: 'pages:' + bootOf(f), kind: 'pages', title: BOOT_TITLE[bootOf(f)] });
   else if (L === 'entry') assign.set(f, { key: famKey(f), kind: 'entry', title: 'App shell' });
   else if (L === 'component') assign.set(f, { key: famKey(f), kind: 'household', title: base(f) });
-  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Loader and boot' });
+  else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Scaffolding' });
   else if (L === 'op') assign.set(f, { key: 'ops', kind: 'loader', title: 'Ops' });
 }
 const shared = [];
