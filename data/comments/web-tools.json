@@ -106895,7 +106895,9 @@
 "is in it."
 ],[],[]],
 
-["comment","The visible part of the pane, as normalized markup and as text.",[],[]]
+["comment","The visible part of the pane, as normalized markup and as text.",[],[]],
+
+["comment","innerText leaves out the rows the browser has not laid out yet (content-visibility), so the words are read node by node.",[],[]]
 ]],
 ["node/render/measure.mjs",[
 ["header",[
@@ -137428,7 +137430,9 @@
 "list or a table of 20 or more, or a tree, how often it gave a new one."
 ],[],[]],
 
-["comment","Two documents of every type, in two repositories, one of each archived.",[],[]]
+["comment","Two documents of every type, in two repositories, one of each archived.",[],[]],
+
+["comment","A scan of the public repository: 300 files in 30 folders, 200 addresses at 40 domains.",[],[]]
 ]],
 ["node/test/map-page.mjs",[
 ["header",[
