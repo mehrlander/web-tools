@@ -34299,7 +34299,11 @@
 "to Skills or Automation for the canonical description."
 ],["docs/portable.csv"],[]],
 
-["comment","A route: its name, what it carries, and who is recorded as taking it.",[],[]],
+["comment",[
+"A route: its name, what it carries, and who is recorded as taking it. In",
+"a narrow pane a route no repository is recorded as taking is one row, so",
+"the drawing ends within a phone's first screen (docs/diagrams.md)."
+],["docs/diagrams.md"],[]],
 
 ["comment",[
 "The locators, in the order the comparison runs: what should be there,",
@@ -36253,7 +36257,7 @@
 
 ["comment",[
 "Beside each other the two panes fill what the window leaves, each with",
-"its own scroll; on a phone they run at their own length."
+"its own scroll; on a phone the markup runs them at their own length."
 ],[],[]],
 
 ["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
@@ -148530,40 +148534,6 @@
 "definition, so the rendering copy is that string and nothing has to be built."
 ],[],[]]
 ]],
-["node/test/reply-check.test.mjs",[
-["header",[
-"skills/hooks/reply-check.py: the Stop hook that sends a reply back once.",
-"Both checks are code, so both directions are asserted: a ⚖️ closing line",
-"without its \"Recommended:\" clause goes back and one with it passes; a page",
-"committed since the owner's last message needs a render link. The limits",
-"are asserted too: a second stop in one turn passes, and any failure passes.",
-"The render-link check runs against a real git checkout one level below the",
-"working directory."
-],[],[]],
-
-["comment",[
-"The session the hook runs in: MINE, unless a test says otherwise. Set for",
-"every run, so the session running the suite never stands in for it."
-],[],[]],
-
-["comment",[
-"Between the message at 12:00 and the injected note and tool result after",
-"it, neither of which is the owner's."
-],[],[]],
-
-["comment",[
-"The owner's message at 12:00 and the page commit at 12:10 come from the",
-"tests above. A wake's entry is not the owner's, so a page committed before",
-"it at 12:17 still owes a link."
-],[],[]],
-
-["comment","The fix at 12:17 above is the newest page commit.",[],[]],
-
-["comment",[
-"A clone per case, so each checkout's reflog holds only its own history.",
-"`origin` stands in for the shared main another session commits to."
-],[],[]]
-]],
 ["node/test/repo-activity-cache.test.mjs",[
 ["header",[
 "repo-activity-cache.js — the pure activity-aggregate builders. Run the IIFE",
@@ -152672,9 +152642,7 @@
 ["comment",[
 "Default discovery: `hooks/hooks.json` in the plugin root, and the plugin",
 "root is the entry's source, not the repo root."
-],[],[]],
-
-["comment","Stop also carries the reply check (reply-check.test.mjs asserts its entry).",[],[]]
+],[],[]]
 ]],
 ["node/test/session-record.test.mjs",[
 ["header",[
@@ -181970,8 +181938,8 @@
 "web-tools-private, home and budget-drs; this script indexes the two tiers the record's",
 "Content position names, and nothing else:",
 "",
-"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related, a user",
-"          call's inquiry_record and materials, a note's about and finding.subjects, a find's",
+"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related and its",
+"          program, a user call's inquiry_record and materials, a note's about and finding.subjects, a find's",
 "          session and hits, the web-tools code map, the budget-drs lineage pipeline, and the",
 "          path columns of the registries in web-tools docs/registries.csv",
 "  tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and",
@@ -181982,7 +181950,7 @@
 "",
 "Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in",
 "generated files, a question's links to its own session, and tracker tags. Fields the",
-"record assigns to no tier (front matter keys, a user call's session and pr, Markdown",
+"record assigns to no tier (other front matter keys, a user call's session and pr, Markdown",
 "images) are left out too.",
 "",
 "Each edge keeps its field, so a view can filter by it, and its resolution: `direct` (the",
@@ -182021,6 +181989,8 @@
 ["docstring","(target id, target kind, resolution) for a link, or None to skip it.",[],[]],
 
 ["comment","---------- generated Markdown, by the survey's rule ----------",[],[]],
+
+["comment","The program an inquiry belongs to, by the program's charter.",[],[]],
 
 ["comment",[
 "A short introduction belongs to its thread. Do not infer",
@@ -184402,7 +184372,7 @@
 "whatever showing.py says no link reaches, such as a shell change to the",
 "top-level document or a file list it could not read), and, for a branch that",
 "changed a page (an .html file), showing.py's link for each page, so that a",
-"reply after a page change still has the render link reply-check.py asks for.",
+"reply after a page change can carry it.",
 "In the common case, a branch that changed no page and is fully pushed, it",
 "prints nothing. showing.py's other links and working notes print with --each",
 "and --notes.",
@@ -184429,7 +184399,7 @@
 
 ["comment","What showing.py prints when no link reaches a change; these pass through.",[],[]],
 
-["comment","A showing.py link line whose label is a page: what reply-check.py accepts.",[],[]],
+["comment","A showing.py link line whose label is a page.",[],[]],
 
 ["docstring",[
 "git(cwd, *args) for each (cwd, args) in calls, run side by side, since the",
@@ -188885,84 +188855,6 @@
 "literal cannot carry a `//` comment, and an HTML one would render",
 "into the page. lib/alpineComponents/viewer.js is that case.",
 "Every class attribute names `class`, in any case; most lines do not."
-],[],[]]
-]],
-["skills/hooks/reply-check.py",[
-["header",[
-"Stop hook: sends a reply back, once, when its closing line presents a call",
-"(⚖️) without the recommendation docs/CONVERSATION.md gives that line, or when this",
-"turn's commits changed a page and the reply gives no render link. Both checks",
-"are code; no model is called.",
-"",
-"HISTORY. web-tools #1006 (2026-10-20) ran a prompt hook: Haiku read each reply",
-"against twelve peeves and wrote the send-back, and its limits were",
-"instructions Haiku followed some of the time, so sessions were sent back up to",
-"five times in one turn. #1008 replaced it with this script and kept one Haiku",
-"question, whether a reply that waits on the owner puts a decision to them.",
-"That question went once CONVERSATION.md gave a call its own closing marker with",
-"a fixed recommendation clause, which code can check.",
-"",
-"THE MARKERS. ⚖️ Choice needed presents a call and carries the clause. A",
-"question the session has not yet assessed closes on ❇️ Ready to assess, which",
-"carries none. 🪧 Direction needed held that case until 2026-11-19, when",
-"CONVERSATION.md retired it. 🆚, which ⚖️ replaced on 2026-10-20, is checked as",
-"a call, for a session on the earlier conventions. A closing state whose whole",
-"lead is a link opens with `[`, so the check reads past it.",
-"",
-"THE TWO CHECKS.",
-"  Recommendation: the reply's last line starts with ⚖️ or 🆚, or with a link",
-"  whose text does, and has no \"Recommended:\" clause.",
-"  Render link: a commit of this session's, made since the owner's last message,",
-"  on the current branch of the working directory's checkout or of a checkout one",
-"  level below it, added or changed an .html file, and neither the reply nor any reply",
-"  written after the newest such commit has one of 🥏, 🔷, 📦,",
-"  \"No render link\", or a look link, known by its address (`look=`, `steps=`,",
-"  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look",
-"  link did not count, though CONVERSATION.md asks for one, and a session that",
-"  gave only those was sent back on every wake for a link already given.",
-"",
-"  Why after the newest commit, not this reply alone. A PR event or a finished",
-"  job wakes the session with an entry that is not the owner's, so the window",
-"  stays open from the owner's last message, and the wake's reply is one line",
-"  by convention (CONVERSATION.md, \"Wakes\"). Read alone, that line",
-"  was sent back for a link the reply before it had already given (web-tools",
-"  #1036, 2026-10-21). Read back to the newest page commit, a link already",
-"  given counts, and a wake that commits to a page again still owes a new one.",
-"",
-"  Whose commit. A pull brings in other sessions' commits, and on 2026-12-24",
-"  this check twice sent a reply back for pages other sessions had committed to",
-"  web-tools-private's main. The Claude-Session trailer names a commit's",
-"  session, and CLAUDE_CODE_REMOTE_SESSION_ID names this one. Where either is",
-"  missing, a commit counts when this checkout's reflog shows it was made here",
-"  and not fetched. A subagent's commits carry its parent's trailer, so they",
-"  count in a checkout this check reads.",
-"",
-"WHAT PASSES. A reply this hook already sent back in the same turn",
-"(stop_hook_active), and any run where something fails."
-],["docs/CONVERSATION.md"],[]],
-
-["docstring","Whether a reply gives a render link, a look link, or says there is none.",[],[]],
-
-["docstring",[
-"The timestamp of the owner's last message: a user entry that is not a",
-"tool result, an injected note or a compaction summary."
-],[],[]],
-
-["comment",[
-"Installed hooks are portable and can run without the public checkout.",
-"Inspect metadata only, stopping at a checkout instead of entering it."
-],[],[]],
-
-["docstring","This session's claude.ai id, less its cse_ or session_ prefix, or \"\".",[],[]],
-
-["docstring",[
-"The commits this checkout made, by its reflog: not one a pull, fetch or",
-"checkout brought in."
-],[],[]],
-
-["docstring",[
-"The pages this session's commits changed since `since`, and the commit",
-"time of the newest that changed one, in epoch seconds."
 ],[],[]]
 ]],
 ["skills/hooks/session-activity.py",[
