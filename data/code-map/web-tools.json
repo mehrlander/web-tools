@@ -3728,17 +3728,17 @@
    "path": "lib/kits/diagram-series.js",
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
-   "lines": 323,
-   "bytes": 26347,
+   "lines": 324,
+   "bytes": 26404,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 22470,
-     "gz": 7229
+     "raw": 22454,
+     "gz": 7234
     },
     "lib": {
-     "raw": 22470,
-     "gz": 7229
+     "raw": 22454,
+     "gz": 7234
     }
    }
   },
