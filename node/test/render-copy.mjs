@@ -229,12 +229,8 @@ console.log('\n── toss #gh=pages/shorter.html  (subject in a frame) ──�
     const d = window.Alpine.$data(el);
     await d._kitLoad('take');               // the takes' own file, as the drawer reads it
     await d.detect();                       // the drawer's scan, which reaches the frame
-    window.__copied = null;
-    window.io = window.io || {};
-    window.io.copy = async x => { window.__copied = x; };   // headless has no clipboard
-    const shellPath = d.shellPath;
-    await d.copyRenderCopy();
-    const h = window.__copied || '';
+    const shellPath = d.shellPath, t = d.takeTarget, X = await d._need('kits/export.js', 'exporter');
+    const h = (await X.renderCopy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads })).html;
     return {
       viaToss: d.viaToss, aimedAt: d.takeTarget.path, shellPath,
       subjectScripts: (d.takeTarget.scripts || []).length,

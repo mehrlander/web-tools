@@ -752,15 +752,13 @@ shell-leave.test.mjs
 shell-panes.test.mjs
   load 2
 shell-powershell-intake.test.mjs
-  alpine 2, load 3
+  alpine 1, load 1
 shell-projects.test.mjs
-  load 3, source 55
+  load 3, source 2
 shell-repos.test.mjs
-  github 2, source 12
+  source 1
 shell-routing.test.mjs
-  source 2
 shell-satellites.test.mjs
-  github 2, source 7
 shortcut-evidence.test.mjs
   load 1
 shorter-payload.test.mjs
@@ -779,9 +777,8 @@ source-bundles.test.mjs
   repo 1, temp 1
 source-peek.test.mjs
 stage-courier.test.mjs
-  github 1, wait 1
 stage.test.mjs
-  github 8, layout 1, load 1, temp 2, wait 15
+  github 8, layout 1, load 1, temp 1, wait 13
 standing-compact-window.test.mjs
 standing-context.test.mjs
   temp 1
@@ -814,25 +811,16 @@ subject-channel.test.mjs
 surface.test.mjs
   load 2
 swipe-deck-count.test.mjs
-  layout 2, load 1
 swipe-deck-download.test.mjs
-  layout 2, load 1, wait 2
 swipe-deck-immersive-taps.test.mjs
-  layout 2, load 1, wait 3
 swipe-deck-index.test.mjs
-  layout 2, load 1, wait 9
 swipe-deck-keys.test.mjs
-  layout 2, load 1, wait 2
 swipe-deck-slide-chrome.test.mjs
-  layout 2, load 1, wait 2
 swipe-deck-stack.test.mjs
-  layout 1, load 1, wait 29
 swipe-deck-start.test.mjs
-  layout 3, load 1, wait 1
+  layout 3
 swipe-deck-strip.test.mjs
-  load 1, wait 2
 swipe-deck-subheader.test.mjs
-  layout 2, load 1, wait 4
 swipe-deck-width.test.mjs
   style 4
 table-stats.test.mjs
@@ -935,7 +923,7 @@ view-declarations.test.mjs
 view-jobs.test.mjs
   github 1, load 2, wait 2
 view-models.test.mjs
-  load 1, source 7
+  load 1
 viewer-flush.test.mjs
   style 1
 viewer-host-modules.test.mjs
@@ -943,11 +931,10 @@ viewer-host-modules.test.mjs
 viewer-location.test.mjs
   github 1, style 1
 viewer-mount.test.mjs
-  github 2, load 2, wait 7
+  github 2
 viewer-ported.test.mjs
-  load 3, source 10, style 1
+  style 1
 viewer-table-controls.test.mjs
-  load 2
 viewer.test.mjs
   alpine 1, github 1, style 6
 waiting-answer.test.mjs

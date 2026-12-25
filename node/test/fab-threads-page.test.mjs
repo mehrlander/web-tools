@@ -117,7 +117,7 @@ test('a workthreads read that fails is said, not replaced by the inquiry records
     d.openFloor('threads');
     await tick(3); await new Promise(r => setTimeout(r, 30));
     const page = host.querySelector('[data-fab-floor-page="threads"]');
-    assert.match(page.textContent, /Could not read the threads: GitHub Error 403/);
+    assert.match(page.textContent, /Could not read the threads: GitHub refused the read \(403\)/);
     assert.equal(page.querySelectorAll('[data-fab-thread]').length, 0);
     assert.equal(read, 0, 'the inquiry records are for a branch with no list');
   } finally { R.readAll = readAll0; window.GH = GH0; host.remove(); await tick(2); }

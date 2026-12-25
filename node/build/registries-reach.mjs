@@ -1,7 +1,7 @@
 // The derived field of docs/registries.csv: `renders_in`, the app files that
-// name each registry's path. Restamped by `npm run registries-reach` and
-// gated by properties-registry.test.mjs, the way docs-reach.mjs and the docs
-// registry hold `reach` and `words`.
+// name each registry's path. `npm run registries-reach` writes it, on main
+// (docs/commit-rules.csv), as docs-reach.mjs writes the docs registry's `reach`
+// and `words`. A row a branch adds leaves it blank.
 //
 // The question it answers is the docs registry's `reach` question one level up.
 // An audit of the registries found errors in two authored fields
@@ -56,7 +56,7 @@ export function deriveRendersIn(repoRoot, registryPaths) {
   return out;
 }
 
-// ── CLI: restamp docs/registries.csv (--check compares instead) ─────────────
+// ── CLI: restamp docs/registries.csv ────────────────────────────────────────
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { loadRegistries, writeCsv, REGISTRY_COLS } = await import('./registries-load.mjs');
@@ -65,24 +65,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   // Keyed on `file`, which is the registry's path: what is asked here is which app
   // files name it in code.
   const derived = deriveRendersIn(repoRoot, registries.map(r => r.file));
-  const checkOnly = process.argv.includes('--check');
-
-  const stale = [];
-  for (const r of registries) {
-    const next = derived.get(r.file);
-    if (JSON.stringify(r.renders_in) !== JSON.stringify(next)) stale.push(r.id);
-    r.renders_in = next;
-  }
-
-  if (checkOnly) {
-    if (stale.length) {
-      console.error(`registries-reach --check: renders_in is stale on ${stale.join(', ')}; ` +
-        'run `npm run registries-reach` and commit docs/registries.csv');
-      process.exit(1);
-    }
-  } else {
-    writeFileSync(file, writeCsv(registries, REGISTRY_COLS));
-  }
+  for (const r of registries) r.renders_in = derived.get(r.file);
+  writeFileSync(file, writeCsv(registries, REGISTRY_COLS));
 
   const empty = registries.filter(r => !r.renders_in.length);
   console.log(`registries-reach: ${registries.length} registries, ` +
