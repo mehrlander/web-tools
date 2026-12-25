@@ -13848,7 +13848,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [[document.documentElement, true]], walk = null, timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -13891,13 +13891,21 @@ return (async () => {\n\
       };\n\
       return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
     };\n\
-    async function drain() {\n\
+    async function drain(deadline) {\n\
       timer = 0;\n\
-      const batch = queue; queue = [];\n\
-      for (const root of batch) {\n\
-        if (root.nodeType !== 1) continue;\n\
-        note(root);\n\
-        for (const el of root.querySelectorAll('[class]')) note(el);\n\
+      built ||= selectorClasses(link.sheet);\n\
+      // In the time the browser has to spare, and the rest at its next: on a page\n\
+      // still being drawn a whole pass would hold up what the reader is waiting for.\n\
+      const until = deadline?.timeRemaining ? performance.now() + Math.max(deadline.timeRemaining(), 4) : Infinity;\n\
+      for (let n = 0; walk || queue.length; n++) {\n\
+        if (!(n % 40) && performance.now() > until) return schedule();\n\
+        if (!walk) {\n\
+          const [root, inside] = queue.shift();\n\
+          if (root.nodeType !== 1) continue;\n\
+          note(root);\n\
+          if (inside && root.firstElementChild) walk = document.createTreeWalker(root, 1);\n\
+        } else if (walk.nextNode()) note(walk.currentNode);\n\
+        else walk = null;\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
@@ -13930,13 +13938,12 @@ return (async () => {\n\
     }\n\
     const observer = new MutationObserver((records) => {\n\
       for (const r of records) {\n\
-        if (r.type === 'attributes') queue.push(r.target);\n\
-        else for (const n of r.addedNodes) queue.push(n);\n\
+        if (r.type === 'attributes') queue.push([r.target, false]);\n\
+        else for (const n of r.addedNodes) queue.push([n, true]);\n\
       }\n\
       schedule();\n\
     });\n\
     const begin = () => {\n\
-      built = selectorClasses(link.sheet);\n\
       observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });\n\
       schedule();\n\
     };\n\
@@ -14059,6 +14066,63 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   const el = view.$el\n\
   el.innerHTML = html\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+}\n\
+\n\
+// ── viewParts: a component's parts in files of their own ──\n\
+//   const own = { …the component… }\n\
+//   return viewParts(own, 'alpineComponents/stage.js', {\n\
+//     reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })\n\
+// A part's file sets window[ns] to { members(shared), seats() }, as the launcher's\n\
+// kits do. openPart(key) runs the file the first time it is asked and lays the\n\
+// members on the component, so `this` is the component in every file. It answers\n\
+// whether the part is open, once its markup is drawn. seats() is that markup by\n\
+// name, and the component's template has the places:\n\
+//   <div class=\"contents\" x-html=\"partSeats.reader || ''\"></div>\n\
+// In the table:\n\
+//   needs  the parts whose members this one uses, opened with it\n\
+//   doors  its methods another file calls first: the call opens the part, then runs\n\
+//   rests  its methods with nothing to do until then\n\
+//   ahead  library files it will ask for itself, started beside its own\n\
+// A part that did not load is said in a toast, partErr[key] keeps why, and the next\n\
+// ask tries again. A member another file sets, or reads before the part is open,\n\
+// stays on the component.\n\
+window.viewParts = (own, where, table, shared) => {\n\
+  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+  const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
+  const open = async (key) => {\n\
+    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+    live().partErr[key] = ''\n\
+    for (const p of ahead) file(p).catch(() => {})   // the part says it, when it asks\n\
+    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
+    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
+    const part = window[ns]\n\
+    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
+      live()[name] = d.value   // through the reactive view, so what has read the name draws again\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    if (part.seats) {\n\
+      Object.assign(live().partSeats, part.seats())\n\
+      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    }\n\
+    return true\n\
+  }\n\
+  own.partSeats = {}\n\
+  own.partErr = {}\n\
+  own.openPart = (key) => {\n\
+    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
+      asks.delete(key)\n\
+      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
+      window.__note?.(e, { where, why: what + ' did not load' })\n\
+      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+      return false\n\
+    }))\n\
+    return asks.get(key)\n\
+  }\n\
+  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+    for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
+    for (const name of rests) own[name] = () => {}\n\
+  }\n\
+  return own\n\
 }\n\
 \n\
 // ── loadAsset: a library's script or stylesheet, by its address ──\n\

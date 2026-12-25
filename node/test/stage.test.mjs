@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sourceAndRemote, githubOver, scratchRepo } from './scratch-git.mjs';
 import { makeWindow, startAlpine, loadKit, mount, tick, until, deckGeometry, withBase64, GH_BASE64, repoRoot } from './bootstrap.mjs';
+import { STAGE_FILES, openStageParts } from './stage-source.mjs';
 
 const calls = [];
 const noRepo = async () => { throw Object.assign(new Error('GitHub Error 404'), { status: 404 }); };
@@ -118,10 +119,11 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/path-picker.js',
   'lib/alpineComponents/viewer.js',
   'lib/alpineComponents/drag-splitter.js',
-  'lib/alpineComponents/stage.js',
+  ...STAGE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('st'));
+await openStageParts(data);
 const store = Alpine.store('browser');
 store.gh = new FakeGH({ token: 't', repo: 'me/open' });
 const plain_ = (v) => JSON.parse(JSON.stringify(v));

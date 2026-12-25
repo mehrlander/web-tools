@@ -119,6 +119,16 @@ test('paths that could not be read leave a count of those that were, and no plot
   assert.deepEqual(noted, Array(2).fill('1 path could not be read: b.md'), 'once a read');
 });
 
+test('the changes run newest first over every watched path, and a commit to two of them is one row', async () => {
+  const at = h => new Date(Date.now() - h * 36e5).toISOString();
+  gh.answers.commits = r => r.query.path === 'docs/a.md' ? [commit('a2', 'Second', at(2)), commit('ab', 'Both', at(4))] : [commit('b1', 'First', at(1)), commit('b3', 'Third', at(3)), commit('ab', 'Both', at(4))];
+  await open({ tab: 'changes' });
+  const { data } = page, { rows } = data.commitsOf(data.page);
+  assert.deepEqual([...rows].map(r => r.subject), ['First', 'Second', 'Third', 'Both']);
+  assert.deepEqual([...rows.at(-1).paths].sort(), ['docs/a.md', 'docs/b.md']);
+  await until(() => /First.*Second.*Third.*Both/s.test(sees('[data-program-commits]')), 'the rows in that order');
+});
+
 test('a note written anywhere on the page reaches the Talk tab, on the reader\'s own day', async () => {
   await open({ tab: 'talk' });
   await until(() => page.el.querySelectorAll('[data-talk-thread]').length === 1, 'the thread');

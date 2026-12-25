@@ -19,7 +19,7 @@ window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&
 window.__app = { waitingCount: 0, hasToken: () => true };
 // GitHub: `gate`, what a listing waits on, and `down`, the status that refuses it.
 let gate = null, down = null, puts = [];
-const { GH, files } = fakeGH({ answers: { '/graphql': 404, 'git/trees/main:*': async (r) => {
+const { GH, files } = fakeGH({ answers: { 'POST /graphql': 404, 'git/trees/main:*': async (r) => {
   await gate?.wait;
   if (down != null) return down;
   const dir = r.path.slice('git/trees/main:'.length) + '/', at = Object.keys(files).filter((f) => f.startsWith(dir));
@@ -86,6 +86,29 @@ test('a call answered while the last rows are shown waits for the refresh, and s
     assert.equal(v.d.calls.find((x) => x.id === 'c2').open, false);
     await v.d.load(true);
     assert.equal(v.d.calls.find((x) => x.id === 'c2').open, false, 'the folder still answers as it was');
+  } finally { v.end(); }
+});
+
+test('Props draws its kept rows once, under the matters they are grouped by, and a refresh draws over the row that moved', async () => {
+  const ids = Array.from({ length: 30 }, (_, i) => 'aaaa1111-h' + i), props = "docsHeld({ list: 'props' })";
+  const matter = JSON.stringify({ schema: 'matter/1', id: 'm1', title: 'One matter', why: 'Why', status: 'open', created: '2026-12-01T00:00:00Z', updated: '2026-12-02T00:00:00Z', sessions: ['aaaa1111'], releases: ids.map((id) => ({ id })) });
+  await first(props, { 'matters/m1.json': matter, ...Object.fromEntries(ids.map((id) => ['doc-holds/' + id + '.json', hold(id)])) });
+  const v = await visit(props);
+  try {
+    const heads = new Set(), stop = Alpine.effect(() => { for (const g of v.d.groups) heads.add(g.label); });
+    await until(() => v.q('[data-docs-row]').length === 30, 'the kept rows');
+    assert.equal(v.text('[data-docs-asof]'), 'as of 2h ago');
+    assert.deepEqual([...heads], ['One matter'], 'no row is drawn outside its matter first');
+    const rows = v.q('[data-docs-row]'), over = new Set();
+    // The rows any element of which is built again.
+    const watch = new window.MutationObserver((list) => { for (const m of list) if ([...m.addedNodes].some((n) => n.nodeType === 1)) over.add(m.target.closest('[data-docs-row]')?.dataset.docsRow); });
+    watch.observe(v.el.querySelector('[data-docs-group]'), { subtree: true, childList: true });
+    files['doc-holds/' + ids[3] + '.json'] = hold(ids[3], { edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd e' }] });
+    gate.go();
+    await until(() => !v.d.loading && !v.text('[data-docs-asof]') && v.d.shown.find((r) => r.id === ids[3]).call.edits.length === 2, 'the refresh');
+    await tick(2); watch.disconnect(); Alpine.release(stop);
+    assert.deepEqual(v.q('[data-docs-row]'), rows, 'the same elements');
+    assert.deepEqual([...over], [ids[3]]);
   } finally { v.end(); }
 });
 

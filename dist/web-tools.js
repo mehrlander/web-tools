@@ -9317,7 +9317,8 @@ document.addEventListener('alpine:init', () => {\n\
   ];\n\
 \n\
  \n\
-  const PAGE = 200;\n\
+  const PAGE = 200, FIRST = 20;\n\
+  const NONE = Object.freeze({});\n\
   const HUB = 'mehrlander/web-tools';\n\
   const FLAGS = {\n\
     depends: { icon: 'ph-link-break', tone: 'text-warning', label: 'Links ahead of main' },\n\
@@ -9435,6 +9436,15 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const deltas = new WeakMap();\n\
   const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to, { links: true })); return deltas.get(e); };\n\
+ \n\
+  const same = (a, b, deep = 7) => {\n\
+    if (Object.is(a, b)) return true;\n\
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || deep < 0) return false;\n\
+    if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i], deep - 1));\n\
+    if ([a, b].some((x) => Object.prototype.toString.call(x) !== '[object Object]')) return false;\n\
+    const k = Object.keys(a);\n\
+    return k.length === Object.keys(b).length && k.every((x) => x in b && same(a[x], b[x], deep - 1));\n\
+  };\n\
  \n\
   function linkTargets(text, docPath, repo) {\n\
     const out = new Set(), dir = dirOf(docPath);\n\
@@ -9758,6 +9768,11 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
    const memo = { q: null, k: [] };\n\
+\n\
+\n\
+   let drawnGroups = new Map();\n\
+\n\
+   const covers = new WeakMap();\n\
  \n\
 \n\
 \n\
@@ -9774,7 +9789,8 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     checks: {},\n\
     sort: 'new',\n\
     picks: readPicks(),\n\
-    limit: PAGE,\n\
+    limit: FIRST,\n\
+    mattersIn: null,\n\
     by: readBy(),\n\
     dragScope: PROPS ? 'docs-held' : 'docs-list',\n\
     facetsReady: !!(window.ListFacets && window.PillDrag),\n\
@@ -9855,7 +9871,7 @@ ${ROWS('h')}\n\
             </section>\n\
           </template>\n\
 \n\
-          <button type=\"button\" x-show=\"more > 0\" @click=\"limit += PAGE\" data-docs-more\n\
+          <button type=\"button\" x-show=\"more > 0 && limit >= PAGE\" @click=\"limit += PAGE\" data-docs-more\n\
                   class=\"self-start flex items-center gap-1.5 px-1 py-1 text-sm text-base-content/60 cursor-pointer hover:text-primary\">\n\
             <i class=\"ph ph-caret-down\"></i><span x-text=\"'Show ' + Math.min(more, PAGE) + ' more of ' + more\"></span></button>\n\
         </div>\n\
@@ -9905,6 +9921,7 @@ ${ROWS('h')}\n\
       }).catch((e) => { this.error = 'Could not load the grouping: ' + (e?.message || e); });\n\
  \n\
       on(L0.ev + 'picks', () => { this.picks = readPicks(); this.limit = PAGE; this.reveal(); });\n\
+      this.$watch(() => this.shown.length > 0, (on) => on && this.growRows());\n\
       this.$watch(() => this.cfg.selected?.() || '', () => this.reveal());\n\
       this.reveal();\n\
  \n\
@@ -10083,9 +10100,11 @@ ${ROWS('h')}\n\
           if (!window[has]) await window.gh?.load?.(k);\n\
         this.authorsAt++;\n\
       });\n\
+      let mattersIn;\n\
+      if (PROPS) this.mattersIn = new Promise((r) => { mattersIn = r; });\n\
       const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh), holds = this.readHolds(fresh);\n\
       if (PROPS) {\n\
-        const rest = [this.readMatters(fresh), this.readActivity(fresh), programs, kits];\n\
+        const rest = [this.readMatters(fresh, mattersIn), this.readActivity(fresh), programs, kits];\n\
         await holds;\n\
         this.loading = false;\n\
         await indexed;\n\
@@ -10114,16 +10133,21 @@ ${ROWS('h')}\n\
     },\n\
     async readHolds(fresh) {\n\
       const from = Date.now();\n\
+      let last;\n\
       if (this.allCalls.length) this.asOfs.holds = this.holdsAt;\n\
       try {\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
         if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
         if (!window.CallAnswer) await window.gh?.load?.('kits/call-answer.js');\n\
 \n\
-        const kept = PROPS && !this.allCalls.length ? (all, at) => { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } : null;\n\
+\n\
+        const kept = PROPS && !this.allCalls.length ? (all, at) => {\n\
+          last = Promise.resolve(this.mattersIn).then(() => { if (!this.allCalls.length) { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } });\n\
+        } : null;\n\
         this.takeHolds(await window.DocReleases.list({ token: this.token, fresh, kept }));\n\
         this.asOfs.holds = 0; this.holdsAt = from;\n\
       } catch (e) {\n\
+        await last;\n\
         const some = this.allCalls.length;\n\
         this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + window.GH.why(e);\n\
         window.__note?.(e, { where: WHERE, why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
@@ -10143,7 +10167,7 @@ ${ROWS('h')}\n\
  \n\
 \n\
 \n\
-    async readMatters(fresh) {\n\
+    async readMatters(fresh, given = () => {}) {\n\
       const from = Date.now(), some = () => this.matters.length;\n\
       const take = (all) => {\n\
         this.unreadMatters = all.unread || [];\n\
@@ -10154,13 +10178,21 @@ ${ROWS('h')}\n\
       if (some()) this.asOfs.matters = this.mattersReadAt;\n\
       try {\n\
         if (!window.Matters) await window.gh?.load?.('kits/matters.js');\n\
-        take(window.Matters ? await window.Matters.list({ token: this.token, fresh, kept: some() ? null : (all, at) => { this.asOfs.matters = this.mattersReadAt = at; take(all); } }) : []);\n\
+        take(window.Matters ? await window.Matters.list({ token: this.token, fresh, kept: some() ? null : (all, at) => { this.asOfs.matters = this.mattersReadAt = at; take(all); given(); } }) : []);\n\
         this.mattersErr = '';\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
         this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
         window.__note?.(e, { where: WHERE, why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
-      }\n\
+      } finally { given(); }\n\
+    },\n\
+\n\
+    growRows() {\n\
+      requestAnimationFrame(() => setTimeout(() => {\n\
+        if (this.limit >= PAGE) return;\n\
+        this.limit = Math.min(PAGE, this.limit * 2);\n\
+        this.growRows();\n\
+      }));\n\
     },\n\
     get left() { return window.GH.leftOut([...this.unreadHolds, ...this.unreadMatters], 'record'); },\n\
     get lostNow() { return window.GH.leftOut(this.lost); },\n\
@@ -10176,7 +10208,14 @@ ${ROWS('h')}\n\
  \n\
  \n\
     matterEdits(mid, r) {\n\
-      const m = this.matterIdx.byId.get(mid), edits = r.call?.edits || [];\n\
+      const idx = this.matterIdx;\n\
+      let had = r.call && covers.get(r.call);\n\
+      if (had?.idx !== idx) { had = { idx, by: new Map() }; if (r.call) covers.set(r.call, had); }\n\
+      if (!had.by.has(mid)) had.by.set(mid, this.coveredBy(idx.byId.get(mid), r));\n\
+      return had.by.get(mid);\n\
+    },\n\
+    coveredBy(m, r) {\n\
+      const edits = r.call?.edits || [];\n\
       const which = m && window.Matters ? window.Matters.edits(m, r.id) : null;\n\
 \n\
 \n\
@@ -10184,13 +10223,17 @@ ${ROWS('h')}\n\
       if (!edits.length || which === null) return { head: '', lines: [], n: 0, tip: '' };\n\
       const nums = which.length ? which : [];\n\
       const head = nums.length === edits.length ? '' : nums.length + ' of ' + edits.length;\n\
-      const lines = nums.slice(0, 4).map((n) => {\n\
-        const text = clip(mdLine(edits[n - 1]?.to), 140);\n\
-        return { n, text: text || '(cut)', html: text ? mdHtml(edits[n - 1]?.to) : '(cut)', tip: edits[n - 1]?.why || '' };\n\
-      });\n\
-      if (nums.length > 4) lines.push({ n: '…', text: (nums.length - 4) + ' more', html: (nums.length - 4) + ' more', tip: '' });\n\
+      const linesOf = () => {\n\
+        const lines = nums.slice(0, 4).map((n) => {\n\
+          const text = clip(mdLine(edits[n - 1]?.to), 140);\n\
+          return { n, text: text || '(cut)', html: text ? mdHtml(edits[n - 1]?.to) : '(cut)', tip: edits[n - 1]?.why || '' };\n\
+        });\n\
+        if (nums.length > 4) lines.push({ n: '…', text: (nums.length - 4) + ' more', html: (nums.length - 4) + ' more', tip: '' });\n\
+        return lines;\n\
+      };\n\
+      let lines = null;\n\
       const tip = (nums.length === 1 ? '1 held edit' : nums.length + ' held edits') + (head ? ' of this document\\'s ' + edits.length : '') + ' in this matter; tap to list';\n\
-      return { head, lines, n: nums.length, tip };\n\
+      return { head, get lines() { return lines ||= linesOf(); }, n: nums.length, tip };\n\
     },\n\
 \n\
  \n\
@@ -10410,7 +10453,7 @@ ${ROWS('h')}\n\
       flush();\n\
       try { localStorage.setItem(LANDED_KEY, JSON.stringify(next)); } catch {}\n\
     },\n\
-    get sessionIndex() { return this.cfg.sessions?.() || {}; },\n\
+    get sessionIndex() { return this.cfg.sessions?.() || NONE; },\n\
     sessionOf(short) { return this.sessionIndex[short] || {}; },\n\
     readPrograms(fresh) {\n\
       return this.reading('the programs', async () => {\n\
@@ -10674,8 +10717,9 @@ ${ROWS('h')}\n\
 \n\
       const keep = PROPS && this.cfg.keep && window.__app?.propsSession ? this.cfg.keep : null;\n\
       const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
-      memo.k = k; memo.q = rows;\n\
-      return rows;\n\
+      const was = new Map(rows.length && memo.q ? memo.q.filter((r) => r.held).map((r) => [r.id, r]) : []);\n\
+      memo.k = k; memo.q = rows.map((r) => { const w = was.get(r.id); return w && same(w, r) ? w : r; });\n\
+      return memo.q;\n\
     },\n\
  \n\
  \n\
@@ -10759,7 +10803,15 @@ ${ROWS('h')}\n\
         if (!sel && g.rows.some((r) => r.id === id)) { sel = true; if (!rows.some((r) => r.id === id)) rows.push(g.rows.find((r) => r.id === id)); }\n\
         return { ...g, n: g.rows.length, rows };\n\
       };\n\
-      return gs.map(cut).filter((g) => (g.groups || g.rows).length);\n\
+      const drawn = new Map(), keep = (g) => {\n\
+        if (g.groups) g.groups = g.groups.map(keep);\n\
+        const w = drawnGroups.get(g.key), out = w && same(w, g) ? w : g;\n\
+        drawn.set(g.key, out);\n\
+        return out;\n\
+      };\n\
+      const out = gs.map(cut).filter((g) => (g.groups || g.rows).length).map(keep);\n\
+      drawnGroups = drawn;\n\
+      return out;\n\
     },\n\
     get more() { return this.shown.length - this.order.length; },\n\
 \n\
@@ -11513,6 +11565,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
+    const FIRST_ROWS = 12;\n\
     const MEMO = new Map();\n\
     const memo = (name, inputs, make) => {\n\
       const had = MEMO.get(name);\n\
@@ -11727,9 +11780,9 @@ document.addEventListener('alpine:init', function() {\n\
     const columnMenu = `\n\
                 <div class=\"dropdown dropdown-end ml-auto\">\n\
                   <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableCols.length\"></span></button>\n\
+                    <i class=\"ph ph-columns\"></i><span x-text=\"tableOpen ? tableCols.length : ''\"></span></button>\n\
                   <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableColumns\" :key=\"c.field\">\n\
+                    <template x-for=\"c in tableOpen ? tableColumns : []\" :key=\"c.field\">\n\
                       <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
                         <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
                         <span x-text=\"c.title\"></span></button></li>\n\
@@ -12245,7 +12298,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
-          <div x-effect=\"tab; $nextTick(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
+          <div x-effect=\"tab; requestAnimationFrame(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
 \n\
 \n\
@@ -14356,7 +14409,7 @@ ${panel ? '' : `\n\
                   ${branchRowBody()}\n\
                 </div>\n\
               </template>\n\
-              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE')}\n\
+              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
             </div>\n\
 \n\
 \n\
@@ -14540,7 +14593,7 @@ ${panel ? '' : `\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
-              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE')}\n\
+              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE', 'writeShowN >= LIST_PAGE && ')}\n\
             </div>\n\
           </div>\n\
           </template>\n\
@@ -14698,7 +14751,7 @@ ${panel ? '' : `\n\
                @pointerdown=\"stopSettle()\" @keydown=\"stopSettle()\"\n\
                class=\"fixed z-[56] w-fit overflow-y-auto\n\
                       rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"rowCardStyle\">\n\
+               :style=\"rowCard ? rowCardStyle : ''\">\n\
             <template x-if=\"rowCard\">\n\
               <div class=\"flex flex-col\">\n\
 \n\
@@ -15304,8 +15357,8 @@ ${panel ? '' : `\n\
  \n\
       LIST_PAGE: 60,\n\
       sessionShowN: 60,\n\
-      branchShowN: 60,\n\
-      writeShowN: 60,\n\
+      branchShowN: FIRST_ROWS,\n\
+      writeShowN: FIRST_ROWS,\n\
 \n\
  \n\
  \n\
@@ -15378,6 +15431,13 @@ ${panel ? '' : `\n\
             .find(e => e.offsetParent);\n\
           el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
+      },\n\
+      growRows(n){\n\
+        requestAnimationFrame(() => setTimeout(() => {\n\
+          if (this[n] >= this.LIST_PAGE) return;\n\
+          this[n] += FIRST_ROWS;\n\
+          this.growRows(n);\n\
+        }));\n\
       },\n\
       get sessionNodesShown(){ return this.sessionNodes.slice(0, this.sessionShowN); },\n\
       get openRowsShown(){ return this.openRows.slice(0, this.branchShowN); },\n\
@@ -15613,6 +15673,9 @@ ${panel ? '' : `\n\
                            this.sessionStateFilter, this.sessionLaunched, this.sessionTopic, this.branchScope,\n\
                            this.openRepoFilter, this.openAssistantFilter, this.writeKind].join('|'),\n\
                     () => { this.sessionShowN = this.branchShowN = this.writeShowN = this.LIST_PAGE; });\n\
+\n\
+        this.$watch(() => this.tab === 'branches' && this.openRows.length > 0, (on) => on && this.growRows('branchShowN'));\n\
+        this.$watch(() => this.tab === 'writes' && this.writeList.length > 0, (on) => on && this.growRows('writeShowN'));\n\
         this.$watch(() => [this.activityQuery, this.sessionDiscussion, this.sessionScope,\n\
                            this.sessionRepoFilter, this.sessionStateFilter, this.sessionLaunched].join('|'),\n\
                     () => this.stampSessionSearch());\n\
@@ -16060,6 +16123,9 @@ ${panel ? '' : `\n\
         if (busy) this[busy] = true;\n\
         try {\n\
           if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+\n\
+\n\
+          if (key !== 'configs') await window.__app?.appViewsReady;\n\
           this.drawCache(key);\n\
           await window.StateFiles.read(this.regGH(), path, opts);\n\
         } catch (e) {\n\
@@ -19601,13 +19667,11 @@ ${panel ? '' : `\n\
         const notes = this.noteItems;\n\
         if (findingsMemo && findingsMemo.notes === notes) return findingsMemo.list;\n\
         const list = window.Findings ? window.Findings.fold(notes).filter(f => f.open) : [];\n\
-        findingsMemo = { notes, list };\n\
+        findingsMemo = { notes, list, onBranch: window.Findings?.onBranch(list) };\n\
         return list;\n\
       },\n\
       rowFindings(r){\n\
-        if (!window.Findings) return [];\n\
-        const prs = [r.pr?.number, r.prLast?.number];\n\
-        return this.openFindings.filter(f => window.Findings.touchesBranch(f, r.repo, r.name, prs));\n\
+        return this.openFindings.length ? findingsMemo.onBranch(r.repo, r.name, [r.pr?.number, r.prLast?.number]) : [];\n\
       },\n\
  \n\
  \n\
@@ -19910,13 +19974,16 @@ ${panel ? '' : `\n\
 \n\
 \n\
       get branchScopes(){\n\
-        const all = this.queriedBranchRows, reach = this.sessionReach;\n\
+        const all = this.queriedBranchRows;\n\
  \n\
  \n\
         const owed = { unrecorded: !this.sessionRows_.length,\n\
                        found: !this.notesRead && !this.noteItems.length };\n\
-        return this.BRANCH_SCOPES.map(s => ({ ...s,\n\
-          count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+        return memo('branchScopes', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), this.branchWindow, Alpine.raw(this.sessionRows_),\n\
+          Alpine.raw(this.openFindings), owed.unrecorded, owed.found, Math.floor(Date.now() / 60000)], () => {\n\
+          const reach = owed.unrecorded ? null : this.sessionReach;\n\
+          return this.BRANCH_SCOPES.map(s => ({ ...s, count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+        });\n\
       },\n\
       get branchScopeGroups(){\n\
         const out = [];\n\
@@ -20247,12 +20314,16 @@ ${panel ? '' : `\n\
  \n\
 \n\
       get standingRows(){\n\
-        const nodes = new Map();\n\
+        const all = this.standingThreads, shell = window.__app;\n\
+        return memo('standingRows', [this.sessionTree, this.sessionGroups, Alpine.raw(all), Alpine.raw(shell?.sidebarPrograms), Alpine.raw(shell?.sidebarStanding),\n\
+          Alpine.raw(this.standingLast), this.standingKits, Math.floor(Date.now() / 60000)], () => this.buildStandingRows(all));\n\
+      },\n\
+      buildStandingRows(all){\n\
+        const nodes = new Map(), workers = this.sessionGroupCounts;\n\
         for (const n of this.sessionTree.nodes) {\n\
           const k = this.nodeSessionKey(n);\n\
           if (k && (!nodes.has(k) || n.kind === 'record')) nodes.set(k, n);\n\
         }\n\
-        const all = this.standingThreads, workers = this.sessionGroupCounts;\n\
         return this.standingAll.map(p => {\n\
           const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
           const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
@@ -24415,6 +24486,11 @@ const renew = (was, now) => {\n\
   for (const k of Object.keys(now)) { const v = renew(was[k], now[k]); if (window.Alpine.raw(v) !== window.Alpine.raw(was[k])) was[k] = v; }\n\
   return was;\n\
 };\n\
+ \n\
+\n\
+let wide = window.innerWidth;\n\
+window.addEventListener?.('resize', () => { wide = 0; });\n\
+const windowWidth = () => wide ||= window.innerWidth;\n\
 \n\
 \n\
 const whenIdle = (fn) => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn); else setTimeout(fn, 200); };\n\
@@ -27245,8 +27321,8 @@ const registerFab = function() {\n\
       _preDock: null,\n\
       get docked() { return !!this.lookSlot && !this.dockDrag; },\n\
       get menuLeft() {\n\
-        const cx = this.docked ? this.lookSlot.left + 28 : window.innerWidth - this.HOME - 28 + this.x;\n\
-        return cx < window.innerWidth / 2;\n\
+        const cx = this.docked ? this.lookSlot.left + 28 : windowWidth() - this.HOME - 28 + this.x;\n\
+        return cx < windowWidth() / 2;\n\
       },\n\
       get wrapStyle() {\n\
         const f = this.flip;\n\
@@ -33057,7 +33133,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -45799,7 +45875,7 @@ else document.addEventListener('alpine:init', registerMapHarness);\n\
 function registerMapIcons() {\n\
   Alpine.data('mapIcons', function () {\n\
     const {\n\
-      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar, tipOn, tipPanel,\n\
+      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar, tipOn, tipPanel, memo,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -45818,6 +45894,7 @@ function registerMapIcons() {\n\
 \n\
  \n\
     const iconDirs = new Set();\n\
+    const foundOf = memo();\n\
 \n\
     return {\n\
 \n\
@@ -45838,7 +45915,7 @@ function registerMapIcons() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='icons'\" data-map-icons aria-busy=\"true\" :aria-busy=\"mapTab === 'icons' && (iconsLoading || workLoading) ? 'true' : 'false'\">\n\
+          <section x-show=\"mapTab==='icons'\" x-effect=\"iconAll = iconEvery()\" data-map-icons aria-busy=\"true\" :aria-busy=\"mapTab === 'icons' && (iconsLoading || workLoading) ? 'true' : 'false'\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\">\n\
                 <i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"iconQ\" data-find-noun=\"icon\" :data-find-count=\"iconHits\" placeholder=\"Icons by name or glyph\" class=\"grow min-w-0\"></label>\n\
               ${tally('icon', 'iconDistinct')}\n\
@@ -46151,7 +46228,11 @@ function registerMapIcons() {\n\
         }\n\
         return /^ph-|\\[mask:/.test(v) ? { ph: v } : { emoji: v };\n\
       },\n\
-      get iconAll(){\n\
+ \n\
+ \n\
+ \n\
+      iconAll: [],\n\
+      iconEvery(){\n\
         const all = (this.iconsReg || []).map(f => {\n\
           const reader = this.ICON_READERS[f.family];\n\
           const read = reader ? reader.call(this) : this.iconRead[f.family];\n\
@@ -46165,7 +46246,7 @@ function registerMapIcons() {\n\
         const uses = new Map();\n\
         for (const f of all) for (const m of f.members) if (this.iconGlyph(m)) uses.set(this.iconGlyph(m), (uses.get(this.iconGlyph(m)) || 0) + 1);\n\
         for (const f of all) for (const m of f.members) m.uses = uses.get(this.iconGlyph(m)) || 0;\n\
-        return all;\n\
+        return Object.freeze(all);\n\
       },\n\
 \n\
 \n\
@@ -46220,8 +46301,12 @@ function registerMapIcons() {\n\
 \n\
 \n\
       get iconFamilies(){\n\
-        const q = this.iconQ.trim(), hit = window.hasWords(q);\n\
-        return this.iconAll.map(f => ({ ...f, members: f.members.filter(m => hit(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, m.rows || [])) }))\n\
+        const q = this.iconQ.trim(), all = this.iconAll;\n\
+        return foundOf([q, all], () => this.iconFound(q, all));\n\
+      },\n\
+      iconFound(q, all){\n\
+        const hit = window.hasWords(q);\n\
+        return all.map(f => ({ ...f, members: f.members.filter(m => hit(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, m.rows || [])) }))\n\
           .filter(f => !q || f.members.length);\n\
       },\n\
 \n\
@@ -57429,7 +57514,7 @@ else document.addEventListener('alpine:init', registerMapViews);\n\
 function registerMapWatch() {\n\
   Alpine.data('mapWatch', function () {\n\
     const {\n\
-      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff,\n\
+      esc, tally, mapToolbar, repoStrip, ctxPrivRef, MACHINES_CSV, mapChip, mapChipOn, mapChipOff, memo,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -57442,10 +57527,14 @@ function registerMapWatch() {\n\
  \n\
     const WATCH_GRID = 'grid grid-cols-1 gap-y-2 @4xl:grid-cols-[minmax(0,2fr)_1rem_minmax(0,0.9fr)_1rem_minmax(0,1.2fr)_minmax(0,0.9fr)_1.5rem] gap-x-4 items-start';\n\
 \n\
+    const modesOf = memo(), filesOf = memo(), foldersOf = memo(), domainsOf = memo();\n\
+\n\
     return {\n\
       init() { this.partOpened('watch', this); },\n\
 \n\
-      tabReads() { return this.loadWatch(); },\n\
+\n\
+      watchSeen: {},\n\
+      tabReads() { this.watchSeen[this.mapTab] = true; return this.loadWatch(); },\n\
 \n\
       tabSources({ add }) {\n\
         switch (this.mapTab) {\n\
@@ -57524,7 +57613,7 @@ function registerMapWatch() {\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && watchMode === 'images'\" class=\"grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"f in watchMode === 'images' ? watchFiles : []\" :key=\"f.path\">\n\
+              <template x-for=\"f in watchSeen.public && watchMode === 'images' ? watchFiles : []\" :key=\"f.path\">\n\
                 <a x-blob=\"watchScan.public.repo + '@' + watchRef + ':' + f.path\" class=\"flex flex-col gap-1 min-w-0 group\" data-part=\"item\">\n\
                   <img :src=\"watchRaw(f)\" loading=\"lazy\" alt=\"\" class=\"h-28 w-full object-contain bg-base-200/60 rounded border border-base-300 group-hover:border-primary\">\n\
                   <span class=\"text-xs truncate\" data-part=\"title\" x-text=\"f.path\"></span>\n\
@@ -57533,7 +57622,7 @@ function registerMapWatch() {\n\
               </template>\n\
             </div>\n\
             <div x-show=\"watchScan && watchMode !== 'images'\" class=\"flex flex-col gap-4\" data-pattern=\"list\" data-part=\"list\">\n\
-              <template x-for=\"g in watchMode === 'images' ? [] : watchFolders\" :key=\"watchMode + g.folder\">\n\
+              <template x-for=\"g in watchSeen.public && watchMode !== 'images' ? watchFolders : []\" :key=\"watchMode + g.folder\">\n\
                 <div>\n\
                   <div class=\"flex items-baseline gap-2 px-2 pb-1 mb-1.5 border-b border-base-300/70\" data-part=\"group\">\n\
                     <h3 class=\"text-base font-semibold font-mono min-w-0\">\n\
@@ -57558,7 +57647,7 @@ function registerMapWatch() {\n\
                         </span>\n\
                         <span class=\"font-mono text-xs text-base-content/60 text-right\" data-part=\"meta\" x-text=\"String(f.date || '').slice(0, 10)\"></span>\n\
                       </button>\n\
-                      <div x-show=\"watchOpen === f.path\" data-part=\"body\" class=\"pl-2 sm:pl-8 pr-2 pt-1 pb-3 flex flex-col gap-2\">\n\
+                      <template x-if=\"watchOpen === f.path\"><div data-part=\"body\" class=\"pl-2 sm:pl-8 pr-2 pt-1 pb-3 flex flex-col gap-2\">\n\
                         <template x-for=\"(m, k) in (f.marks || {})\" :key=\"k\">\n\
                           <div class=\"grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-sm\">\n\
                             <span class=\"col-span-2 flex items-center gap-1.5 text-base-content/50\"><i class=\"ph\" :class=\"WATCH_MARK_ICON[k]\"></i><span x-text=\"watchMarkLabel(k) + (m.n > m.hits.length ? ' · first ' + m.hits.length + ' of ' + m.n : '')\"></span></span>\n\
@@ -57571,7 +57660,7 @@ function registerMapWatch() {\n\
                             </template>\n\
                           </div>\n\
                         </template>\n\
-                      </div>\n\
+                      </div></template>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
@@ -57593,9 +57682,9 @@ function registerMapWatch() {\n\
             </div>\n\
             <p x-show=\"watchErr\" class=\"text-base text-error font-mono\" x-text=\"watchErr\"></p>\n\
             <div x-show=\"watchScan && namesDomains.length\" data-names-root data-pattern=\"linked-swiper\" data-at=\"email-strip\"\n\
-                 x-effect=\"mapTab === 'names' && namesIds && $nextTick(() => namesMount($el))\">\n\
+                 x-effect=\"mapTab === 'names' && watchSeen.names && namesIds && $nextTick(() => namesMount($el))\">\n\
               <div role=\"listbox\" aria-label=\"Domains\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"d in namesDomains\" :key=\"d.domain\">\n\
+                <template x-for=\"d in watchSeen.names ? namesDomains : []\" :key=\"d.domain\">\n\
                   <div :data-row=\"d.domain\" data-part=\"item\" role=\"option\" :tabindex=\"d.domain === namesSel ? 0 : -1\" :aria-selected=\"String(d.domain === namesSel)\"\n\
                        class=\"cursor-pointer border-b border-base-200 px-2.5 py-1 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
                     <div class=\"flex items-baseline gap-2\"><span class=\"text-base min-w-0 grow wrap-anywhere\" data-part=\"title\" x-text=\"d.domain\"></span>\n\
@@ -57653,7 +57742,7 @@ function registerMapWatch() {\n\
             this.hubRows(MACHINES_CSV).catch(e => { this.noteOf(e, 'Machines show by their keys'); return [[]]; })]);\n\
           this.watchMachines = machines[0];\n\
           this.watchTriggers = window.Csv.rows(rows.text);\n\
-          return JSON.parse(scan.text);\n\
+          return Object.freeze(JSON.parse(scan.text));\n\
         });\n\
       },\n\
  \n\
@@ -57750,7 +57839,8 @@ function registerMapWatch() {\n\
       },\n\
  \n\
 \n\
-      get watchModes(){\n\
+      get watchModes(){ return modesOf([this.watchScan], () => this.watchSets()); },\n\
+      watchSets(){\n\
         const files = this.watchPublic, since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
         const modes = [\n\
           { key: 'marked', label: 'Marked', icon: 'ph-flag', hit: f => !!f.marks },\n\
@@ -57764,12 +57854,14 @@ function registerMapWatch() {\n\
         const shown = modes.filter(m => m.n || m.mark || m.key === 'marked');\n\
         return shown.map((m, i) => ({ ...m, apart: !m.mark && !!shown[i - 1]?.mark }));\n\
       },\n\
-      get watchFiles(){\n\
+      get watchFiles(){ return filesOf([this.watchScan, this.watchMode, this.watchQ], () => this.watchFound()); },\n\
+      watchFound(){\n\
         const words = window.hasWords(this.watchQ), hit = this.watchModes.find(m => m.key === this.watchMode)?.hit || (() => false);\n\
         return this.watchPublic.filter(f => hit(f) && words(f.path, Object.values(f.marks || {}).flatMap(m => m.hits.map(h => h[1]))))\n\
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.path.localeCompare(b.path));\n\
       },\n\
-      get watchFolders(){\n\
+      get watchFolders(){ return foldersOf([this.watchFiles], () => this.watchByFolder()); },\n\
+      watchByFolder(){\n\
         const by = new Map();\n\
         for (const f of this.watchFiles) {\n\
           const k = f.folder || '(root)';\n\
@@ -57789,7 +57881,8 @@ function registerMapWatch() {\n\
         return [{ key: '', label: 'All', n: size(repos.flatMap(r => this.namesRows(r))) },\n\
           ...repos.map(k => ({ key: k, label: k, n: size(this.namesRows(k)) }))];\n\
       },\n\
-      get namesDomains(){\n\
+      get namesDomains(){ return domainsOf([this.watchScan, this.namesRepo, this.namesQ], () => this.namesByDomain()); },\n\
+      namesByDomain(){\n\
         const hit = window.hasWords(this.namesQ), by = new Map();\n\
         for (const repo of Object.keys(this.watchScan?.names || {})) {\n\
           if (this.namesRepo && repo !== this.namesRepo) continue;\n\
@@ -77571,1097 +77664,55 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-const DIFF_PROMPTS = [\n\
-  ['Tighten it', 'Read the edit above without losing any information. Where can this be tightened further? Point to specific sentences or phrases that could be cut, and say what would be lost or gained by cutting them.'],\n\
-  ['Fresh-eyes clarity', 'Read this as someone new to the topic. Where does it lose you, assume too much, or need more context?'],\n\
-  ['Consistency check', 'Does the edited version stay consistent with the original in tone, terminology, and claims? Flag anything that drifted.'],\n\
-  ['Fact and logic check', 'Check the edit for factual, numerical, or logical errors relative to the original. Call out anything that does not hold up.'],\n\
-  ['Was it worth it', 'Compare the two versions plainly. Does the edit make the document better, or just different? Would you have made this edit?'],\n\
-  ['Open critique', 'Give an unprompted, honest critique of this edit. What would you push back on?'],\n\
-];\n\
-\n\
-\n\
- \n\
- \n\
-const STAGE_VIEWS = ['unified', 'split', 'patch'];\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-const STAGE_MODES = ['diff', 'read'];\n\
-\n\
-window.StageLink = (() => {\n\
-  const VIEWS = STAGE_VIEWS;\n\
-  const MODES = STAGE_MODES;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-  const parseItem = (s) => {\n\
-    if (!window.RepoAddress) throw new Error('stage.js requires window.RepoAddress (load repo-address.js first)');\n\
-    return window.RepoAddress.parse(s);\n\
-  };\n\
-\n\
-\n\
-  const fmtRepo = (it) => it.repo + (it.ref ? '@' + it.ref : '');\n\
-  const fmtItem = (it) => fmtRepo(it) + ':' + it.path;\n\
-\n\
- \n\
-  const changeSlug = (branch) => (String(branch || '').replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
-\n\
-\n\
-\n\
-\n\
-  const PROMPTS_MAX = 24;\n\
-  const b64urlEnc = (s) => window.GH.toBase64url(s);\n\
-  const b64urlDec = (s) => window.GH.decode(s);\n\
-  const cleanPrompts = (list) => (Array.isArray(list) ? list : [])\n\
-    .map(p => ({ label: String(p && p.label || '').trim(), ask: String(p && p.ask || '').trim() }))\n\
-    .filter(p => p.label && p.ask)\n\
-    .slice(0, PROMPTS_MAX);\n\
-  const encodePrompts = (list) => {\n\
-    const clean = cleanPrompts(list);\n\
-    return clean.length ? b64urlEnc(JSON.stringify(clean)) : '';\n\
-  };\n\
-  const decodePrompts = (s) => {\n\
-    if (!s) return [];\n\
-    try { return cleanPrompts(JSON.parse(b64urlDec(s))); } catch { return []; }\n\
-  };\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-  const GZ_MAX = 24 * 1024;\n\
-\n\
- \n\
-\n\
-  const gzKit = async () => {\n\
-    if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');\n\
-    return window.GzPayload;\n\
-  };\n\
-\n\
- \n\
-\n\
-  const encodeLocals = async (locals) => {\n\
-    const list = (locals || [])\n\
-      .filter(it => it && it.isText && typeof it.text === 'string')\n\
-      .map(it => ({ name: it.name || 'pasted.txt', text: it.text }));\n\
-    if (!list.length) return '';\n\
-    const payload = await (await gzKit()).encodeJson(list);\n\
-    if (payload.length > GZ_MAX) {\n\
-      const e = new Error('the pasted files compress to ' + Math.round(payload.length / 1024)\n\
-        + 'K, over the ' + Math.round(GZ_MAX / 1024) + 'K a link can carry');\n\
-      e.overflow = true;\n\
-      throw e;\n\
-    }\n\
-    return payload;\n\
-  };\n\
-\n\
-  const decodeLocals = async (payload) => {\n\
-    if (!payload) return [];\n\
-    const parsed = await (await gzKit()).decodeJson(payload);\n\
-    if (Array.isArray(parsed)) {\n\
-      return parsed\n\
-        .filter(x => x && typeof x.text === 'string')\n\
-        .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
-    }\n\
-    if (parsed && (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1')) {\n\
-      return [{ name: changeSlug(parsed.proposed_branch || parsed.branch) + '.git-change.json', text: JSON.stringify(parsed, null, 2) }];\n\
-    }\n\
-    return [];\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-  const fragParams = (hash) => {\n\
- \n\
- \n\
-    let s = String(hash || '');\n\
-    const h = s.indexOf('#');\n\
-    if (h >= 0) s = s.slice(h + 1);\n\
-    const out = {};\n\
-    for (const part of s.split('&')) {\n\
-      const eq = part.indexOf('=');\n\
-      if (eq > 0) out[part.slice(0, eq)] = part.slice(eq + 1);\n\
-    }\n\
-    return out;\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-  const parseLink = (hash) => {\n\
-    const p = fragParams(hash);\n\
-    const items = [];\n\
-    if (p.stage != null) {\n\
- \n\
-      const spec = !p.stage.includes(':') && /%3A/i.test(p.stage) ? decodeURIComponent(p.stage) : p.stage;\n\
-      for (const group of spec.split(';')) {\n\
-\n\
-\n\
-        const g = parseItem(group);\n\
-        if (!g) continue;\n\
-        for (const seg of g.path.split(',')) {\n\
-          let path;\n\
-          try { path = decodeURIComponent(seg.trim()); } catch { continue; }\n\
-          if (path) items.push({ repo: g.repo, ref: g.ref, path });\n\
-        }\n\
-      }\n\
-    }\n\
- \n\
-\n\
- \n\
- \n\
-    let dest = '';\n\
-    if (p.dest != null) { try { dest = decodeURIComponent(p.dest); } catch { dest = p.dest; } }\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-    let cmp = '';\n\
-    if (p.cmp != null) { try { cmp = decodeURIComponent(p.cmp); } catch { cmp = p.cmp; } }\n\
-    const view = VIEWS.includes(p.view) ? p.view : '';\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    const dec = (v) => { try { return decodeURIComponent(v); } catch { return ''; } };\n\
-    const rawHash = String(hash || '');\n\
-    const at = rawHash.search(/(^|[#&])take=/);\n\
-    const take = at < 0 ? '' : dec(rawHash.slice(rawHash.indexOf('take=', at) + 5));\n\
-    const takeName = take && p.name != null ? dec(p.name) : '';\n\
-    return { items, prompts: decodePrompts(p.prompts), mode: MODES.includes(p.mode) ? p.mode : '',\n\
-             cmp, view,\n\
-             dest, gz: p.gz || '', take, takeName };\n\
-  };\n\
-  const parse = (hash) => parseLink(hash).items;\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-  const read = (loc) => {\n\
-    const l = loc || (typeof location !== 'undefined' ? location : {});\n\
-    if (!window.UrlParams) throw new Error('stage.js requires window.UrlParams (load url-params.js first)');\n\
-    if (window.UrlParams.source('stage', l) === 'search') {\n\
-      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
-    }\n\
-    const out = parseLink(String(l.hash || ''));\n\
-\n\
-\n\
-    if (!out.dest) {\n\
-      try {\n\
-        const de = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')).get('dest');\n\
-        if (de) out.dest = de;\n\
-      } catch { }\n\
-    }\n\
-    return out;\n\
-  };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  const mint = (items, base, opts) => {\n\
-    const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
-    const groups = new Map();\n\
-    for (const it of items) {\n\
-      const k = fmtRepo(it);\n\
-      if (!groups.has(k)) groups.set(k, []);\n\
-      groups.get(k).push(encodeURIComponent(it.path).replace(/%2F/gi, '/'));\n\
-    }\n\
-    const spec = [...groups.entries()].map(([k, ps]) => k + ':' + ps.join(',')).join(';');\n\
-    const enc = encodePrompts(o.prompts);\n\
-    const mode = MODES.includes(o.mode) ? '&mode=' + o.mode : '';\n\
- \n\
- \n\
- \n\
-    const cmp = (o.cmp && !/^local:/.test(o.cmp))\n\
-      ? '&cmp=' + encodeURIComponent(o.cmp).replace(/%2F/gi, '/')\n\
-                    .replace(/%40/gi, '@').replace(/%3A/gi, ':') : '';\n\
-    const view = VIEWS.includes(o.view) ? '&view=' + o.view : '';\n\
-    const gz = o.gz ? '&gz=' + o.gz : '';\n\
-\n\
- \n\
- \n\
-    const head = spec ? '#stage=' + spec : '#gz=' + o.gz;\n\
-    if (!spec && !o.gz) return (base || '') + '#stage=';\n\
-    return (base || '') + head + (spec ? gz : '') + (enc ? '&prompts=' + enc : '') + mode + cmp + view;\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-  const mintWithLocals = async (items, base, opts) => {\n\
-    const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
-    const refs = items.filter(it => !it.local);\n\
-    const gz = await encodeLocals(items.filter(it => it.local));\n\
-    return mint(refs, base, { ...o, gz });\n\
-  };\n\
-\n\
-  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem, fmtRepo, changeSlug,\n\
-           encodePrompts, decodePrompts, encodeLocals, decodeLocals, GZ_MAX, VIEWS, MODES };\n\
-})();\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-window.StageIntake = (() => {\n\
-\n\
- \n\
-  let seq = 0;\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const isGitChange = (text) => {\n\
-    if (typeof text !== 'string') return false;\n\
- \n\
-    const s = text.trim();\n\
-    if (!s.startsWith('{') || !s.endsWith('}') || !s.includes('git-change/1')) return false;\n\
-    try {\n\
-      const o = JSON.parse(s);\n\
-      return Boolean(o && (o.schema === 'git-change/1' || o.$schema === 'git-change/1') &&\n\
-        ((o.payload && o.payload.data) || o.bundle_base64));\n\
-    } catch {\n\
-      return false;\n\
-    }\n\
-  };\n\
-\n\
-  const nameForText = (text) => {\n\
-    if (isGitChange(text)) {\n\
-      try {\n\
-        const o = JSON.parse(text);\n\
-        return window.StageLink.changeSlug(o.proposed_branch || o.branch) + '.git-change.json';\n\
-      } catch {}\n\
-    }\n\
-    return new Date().toISOString().slice(0, 10) + '-paste.' + extForText(text);\n\
-  };\n\
-\n\
- \n\
- \n\
-  const extForText = (text) => {\n\
-    const full = String(text || '');\n\
-    const s = full.trimStart().slice(0, 400);\n\
-    const delim = delimiterOf(text);\n\
-    return /^(<!doctype html|<html)/i.test(s) ? 'html'\n\
-      : /^<\\?xml|^<[a-z][\\w:-]*[\\s>]/i.test(s) ? 'xml'\n\
-      : isGitChange(full) ? 'git-change.json'\n\
-      : isJson(full) ? 'json'\n\
-\n\
- \n\
-      : isRowsFn(s) ? 'js'\n\
- \n\
- \n\
-\n\
-      : isPowerShell(full) ? 'ps1'\n\
-      : delim === '\\t' ? 'tsv'\n\
-      : delim === ',' ? 'csv'\n\
-      : /^#{1,6}\\s|^---\\s*$/m.test(s) ? 'md'\n\
-      : 'txt';\n\
-  };\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const isJson = (text) => {\n\
-    const s = String(text || '').trim();\n\
-    if (!/^[{[]/.test(s)) return false;\n\
-    try { JSON.parse(s); return true; } catch { return false; }\n\
-  };\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-  const PS_SIGNALS = [\n\
-    /^[ \\t]*\\[CmdletBinding\\s*\\(/im,\n\
-    /^[ \\t]*\\[Parameter\\s*\\(/im,\n\
-    /^[ \\t]*param\\s*\\(/im,\n\
-    /^[ \\t]*(?:function|filter)\\s+[A-Za-z]+-[A-Za-z]/im,\n\
-\n\
- \n\
-    /\\$(?:_|PSItem|PSScriptRoot|PSCommandPath|PSVersionTable|ErrorActionPreference|args|true|false|null)\\b/i,\n\
-\n\
-    /\\$\\w+\\s+-(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|is|isnot)\\b/i,\n\
-\n\
-    /(?:^|[\\s|(={])(?:Get|Set|New|Remove|Add|Write|Read|Import|Export|Select|Where|ForEach|Out|Start|Stop|Test|Invoke|Join|Split|Convert|ConvertTo|ConvertFrom|Copy|Move|Rename|Format|Measure|Sort|Group|Clear|Update|Install|Register|Send|Resolve|Restore|Save|Show|Wait|Find|Enter|Exit|Push|Pop)-[A-Z][A-Za-z]+\\b/m,\n\
-  ];\n\
-  const isPowerShell = (text) => {\n\
-    const s = String(text || '');\n\
-    if (/^```/m.test(s)) return false;\n\
-    let n = 0;\n\
-    for (const re of PS_SIGNALS) if (re.test(s) && ++n > 1) return true;\n\
-    return false;\n\
-  };\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  const DELIMS = ['\\t', ','];\n\
-  const delimiterOf = (text) => {\n\
-    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
-    if (lines.length < 2 || lines.length > 5000) return '';\n\
-    for (const d of DELIMS) {\n\
-      const n = countOutsideQuotes(lines[0], d);\n\
-      if (n > 0 && lines.every(l => countOutsideQuotes(l, d) === n)) return d;\n\
-    }\n\
-    return '';\n\
-  };\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  const countOutsideQuotes = (line, d) => {\n\
-    let n = 0, quoted = false;\n\
-    for (let i = 0; i < line.length; i++) {\n\
-      const c = line[i];\n\
-      if (c === '\"') {\n\
-        if (quoted && line[i + 1] === '\"') { i++; continue; }\n\
-        quoted = !quoted;\n\
-      } else if (c === d && !quoted) n++;\n\
-    }\n\
-    return n;\n\
-  };\n\
-\n\
-\n\
-\n\
-  const isDelimited = (text) => delimiterOf(text) !== '';\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const isRowsFn = (s) =>\n\
-    /^(?:\\(\\s*rows\\s*(?:,[^)]*)?\\)|rows)\\s*=>/.test(s) ||\n\
-    /^(?:async\\s+)?function\\s*[\\w$]*\\s*\\(\\s*rows\\b/.test(s);\n\
-\n\
-\n\
- \n\
-  const EXT_FOR_MIME = {\n\
-    'text/html': 'html', 'text/plain': 'txt', 'text/rtf': 'rtf',\n\
-    'text/csv': 'csv', 'text/uri-list': 'txt', 'application/json': 'json',\n\
-    'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',\n\
-    'image/webp': 'webp', 'image/svg+xml': 'svg', 'application/pdf': 'pdf',\n\
-  };\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-  const flavorsOf = (cd) => {\n\
-    if (!cd) return [];\n\
-    const out = [], seen = new Set();\n\
-    for (const f of (cd.files || [])) {\n\
-      const type = f.type || 'application/octet-stream';\n\
-      seen.add(type);\n\
-      out.push({ kind: 'file', type, file: f, size: f.size });\n\
-    }\n\
-    for (const t of Array.from(cd.types || [])) {\n\
-      if (t === 'Files' || seen.has(t)) continue;\n\
-      if (!/^text\\//.test(t) && t !== 'application/json') continue;\n\
-      let text = '';\n\
-      try { text = cd.getData(t) || ''; } catch { continue; }\n\
-      if (!text) continue;\n\
-      seen.add(t);\n\
-      out.push({ kind: 'text', type: t, text, size: text.length });\n\
-    }\n\
-    return out;\n\
-  };\n\
-\n\
-\n\
- \n\
- \n\
-  const capture = (dt) => {\n\
-    if (!dt || dt.flavors) return dt;\n\
-    let text = '';\n\
-    try { text = dt.getData?.('text') || ''; } catch {   }\n\
-    return { files: Array.from(dt.files || []), text, flavors: flavorsOf(dt) };\n\
-  };\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-  const nameForFlavor = (fl) => {\n\
-    const stamp = new Date().toISOString().slice(0, 10);\n\
-    if (fl.kind === 'file') {\n\
-      const nm = String(fl.file?.name || '');\n\
-      if (nm && /\\.[a-z0-9]{1,8}$/i.test(nm) && !/^image\\.\\w+$/i.test(nm)) return nm;\n\
-      return stamp + '-paste.' + (EXT_FOR_MIME[fl.type] || 'bin');\n\
-    }\n\
-    if (fl.type === 'text/plain') return nameForText(fl.text);\n\
-    return stamp + '-paste.' + (EXT_FOR_MIME[fl.type] || 'txt');\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-  const textFromBytes = (name, bytes) => {\n\
-    if (!bytes || !bytes.length) return bytes ? '' : null;\n\
-    if (window.ViewRegistry?.mimeFor?.(extOf(name))) return null;\n\
-    try {\n\
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
-      return text.includes('\\u0000') ? null : text;\n\
-    } catch { return null; }\n\
-  };\n\
-\n\
-\n\
-\n\
-  const keyOf = (it) => it.local ? 'local:' + it.id : window.StageLink.fmtItem(it);\n\
-  const staged = () => Alpine.store('browser').stage || [];\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const nameOf = (it) => it.path || it.name;\n\
-  const freeName = (name, taken) => {\n\
-    if (!taken.has(name)) return name;\n\
-    const [, stem, ext] = /^(.*?)((?:\\.git-change|\\.note)?\\.[^./]+)?$/s.exec(name);\n\
-    let n = 2;\n\
-    while (taken.has(stem + '-' + n + (ext || ''))) n++;\n\
-    return stem + '-' + n + (ext || '');\n\
-  };\n\
-  const localNames = () => new Set(staged().filter(it => it.local).map(nameOf));\n\
-  const put = (fresh) => {\n\
-    const taken = localNames(), added = [], out = [];\n\
-    for (const it of fresh) {\n\
-      const twin = it.local && it.isText && [...staged(), ...added].find(x => x.local && x.text === it.text && nameOf(x) === nameOf(it));\n\
-      if (twin) { out.push(twin); continue; }\n\
-      if (it.local) { it.name = it.path = freeName(nameOf(it), taken); taken.add(it.name); }\n\
-      added.push(it); out.push(it);\n\
-    }\n\
-    if (added.length) Alpine.store('browser').stage = [...staged(), ...added];\n\
-    return out;\n\
-  };\n\
-\n\
-\n\
-\n\
-  const textItem = (name, text) => {\n\
-    const isGc = isGitChange(text) || String(name || '').endsWith('.git-change.json');\n\
-    return {\n\
-      local: true, id: ++seq, name, path: name,\n\
-      size: (text || '').length, type: isGc ? 'application/json' : 'text/plain',\n\
-      isText: true, text,\n\
-      isGitChange: isGc,\n\
-    };\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-  const NOTE_SUFFIX = '.note.md';\n\
-  const subjectPath = (it) => String((it && (it.path || it.name)) || '');\n\
-  const noteNameFor = (it) => subjectPath(it) + NOTE_SUFFIX;\n\
-  const isNote = (it) => !!(it && it.noteFor);\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-  const noteDoc = (it, body, today) => {\n\
-    const lines = ['---',\n\
-                   'about: ' + subjectPath(it).split('/').pop(),\n\
-                   'added: ' + (today || new Date().toISOString().slice(0, 10))];\n\
-    if (it && !it.local) lines.push('source: ' + keyOf(it));\n\
-    lines.push('---', '', String(body || '').trim(), '');\n\
-    return lines.join('\\n');\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const noteBody = (text) => {\n\
-    const s = String(text || '');\n\
-    const m = /^---\\n[\\s\\S]*?\\n---\\n?/.exec(s);\n\
-    return (m ? s.slice(m[0].length) : s).trim();\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
-  const take = (d) => {\n\
-    if (!d) return [];\n\
- \n\
- \n\
-    if (d.file || d.bytes || d.buf) {\n\
-      const bytes = d.bytes || (d.buf ? new Uint8Array(d.buf) : null);\n\
-      const text = textFromBytes(d.name, bytes);\n\
- \n\
-\n\
-\n\
-      return put([text === null\n\
-        ? { local: true, id: ++seq, name: d.name, path: d.name,\n\
-            size: d.size, type: d.type, isText: false, bytes, buf: d.buf }\n\
-        : { ...textItem(d.name, text), type: d.type || 'text/plain', size: d.size, bytes, buf: d.buf }]);\n\
-    }\n\
-    if (d.text != null) {\n\
-\n\
- \n\
-      const env = window.Errands?.envelope(d.text);\n\
-      if (env) {\n\
-        const f = window.Errands.envelopeFile(env);\n\
- \n\
-        Alpine.store('browser').stageErrand = env.errand;\n\
-        return put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
-      }\n\
- \n\
- \n\
-      const lines = String(d.text).split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\n\
-      const refs = lines.map(l => window.StageLink.parseItem(l)).filter(Boolean);\n\
-      if (lines.length && refs.length === lines.length) {\n\
-        const seen = new Set(staged().map(keyOf)), key = window.StageLink.fmtItem;\n\
-        return put(refs.filter(r => !seen.has(key(r)) && seen.add(key(r))));\n\
-      }\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      return put([{ ...textItem(d.name || nameForText(d.text), String(d.text)),\n\
-                    sniffed: d.sniffed ?? !d.name }]);\n\
-    }\n\
-    return [];\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
-  const takeFile = async (file, as) => {\n\
-    try {\n\
-      const buf = await file.arrayBuffer();\n\
-      return take({ file, name: as || file.name, size: file.size, type: file.type,\n\
-                    bytes: new Uint8Array(buf), buf });\n\
-    } catch {\n\
-      Alpine.store('toast')?.('warning', 'Could not read ' + (as || file.name), 'alert-error', 4000);\n\
-      return [];\n\
-    }\n\
-  };\n\
-\n\
- \n\
- \n\
-  const takeDrop = async (dt) => {\n\
-    const { files = [], text = '' } = capture(dt) || {};\n\
-    const out = [];\n\
-    for (const f of files) out.push(...await takeFile(f));\n\
-    return files.length || !text ? out : take({ text, size: text.length });\n\
-  };\n\
-\n\
-\n\
-\n\
-\n\
-  const takeFlavor = async (fl) => {\n\
-    if (!fl) return [];\n\
-    const name = fl.name || nameForFlavor(fl);\n\
-    if (fl.kind === 'file') return takeFile(fl.file, name);\n\
-    return take({ text: fl.text, size: fl.size, name, sniffed: fl.type === 'text/plain' && !fl.label });\n\
-  };\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const offerable = (flavors) => {\n\
-    const taken = localNames(), here = staged().filter(it => it.local);\n\
-    return (flavors || []).map(fl => {\n\
-      const own = nameForFlavor(fl);\n\
-      const again = fl.text != null && here.some(it => it.text === fl.text && nameOf(it) === own);\n\
-      const name = again ? own : freeName(own, taken);\n\
-      taken.add(name);\n\
-      return { ...fl, name };\n\
-    });\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-  const takePaste = async (cd, opts = {}) => {\n\
-    const { flavors = [] } = capture(cd) || {};\n\
-    if (!opts.editable || !flavors.length) return takeFlavors(flavors, opts);\n\
-\n\
-\n\
- \n\
-    const offers = offerable(flavors);\n\
-    if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-    return { added: [], offers, native: true };\n\
-  };\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-  const takeClipboard = async (opts = {}) => {\n\
-    if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet');\n\
-    return takeFlavors(await window.io.pasteItems(), opts);\n\
-  };\n\
-\n\
-\n\
- \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-  const takeFlavors = async (list, opts = {}) => {\n\
-    const flavors = (list || []).map(fl =>\n\
-      fl.kind === 'blob'\n\
-        ? { kind: 'file', type: fl.type, size: fl.size,\n\
-            file: new File([fl.blob], 'clipboard', { type: fl.type }) }\n\
-        : fl);\n\
-    if (!flavors.length) return { added: [], offers: [] };\n\
- \n\
- \n\
-    const offers = offerable(flavors), files = offers.filter(f => f.kind === 'file');\n\
-    const taken = files.length ? files : [offers.find(f => f.type === 'text/plain') || offers[0]];\n\
-    const added = [];\n\
-    for (const fl of taken) added.push(...await takeFlavor(fl));\n\
-    if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
-    return { added, offers };\n\
-  };\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-  const kinds = new WeakMap();\n\
-  const transformKindOf = (it) => {\n\
-    if (!it || !it.local) return '';\n\
-    const key = Alpine.raw?.(it) || it, had = kinds.get(key);\n\
-    if (had && had.name === it.name && had.text === it.text) return had.kind;\n\
-    const kind = kindOf(it);\n\
-    kinds.set(key, { name: it.name, text: it.text, kind });\n\
-    return kind;\n\
-  };\n\
-  const KIND_WORDS = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
-  const kindOf = (it) => {\n\
-    const ext = extOf(it.name);\n\
-    if (!it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(ext)) return 'workbook';\n\
-    if (!it.isText || typeof it.text !== 'string') return '';\n\
-    if (ext === 'js') return isRowsFn(it.text.trimStart().slice(0, 400)) ? 'fn' : '';\n\
-    if (ext === 'csv' || ext === 'tsv') return 'rows';\n\
-    if (ext !== 'json') return '';\n\
-    const s = it.text.trimStart();\n\
-    if (s[0] === '[') return window.ViewRegistry?.isRowArray?.(s) ? 'rows' : '';\n\
-    if (s[0] !== '{') return '';\n\
-    try {\n\
-      const o = JSON.parse(s);\n\
- \n\
-\n\
-      return Object.keys(o).some(k => (k === 'fn' || k.startsWith('fn_')) && typeof o[k] === 'string')\n\
-        ? 'bundle' : '';\n\
-    } catch { return ''; }\n\
-  };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-  const extOf = (name) => String(name || '').split('.').pop().toLowerCase();\n\
-  const MARKUP_EXT = new Set(['html', 'xml']);\n\
-  const isMarkup = (name) => MARKUP_EXT.has(extOf(name));\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-  const derivedName = (name, tag, ext) => {\n\
-    const s = String(name || 'paste');\n\
-    const dot = s.lastIndexOf('.');\n\
-    return (dot > 0 ? s.slice(0, dot) : s) + '-' + tag + '.' + (ext || 'md');\n\
-  };\n\
-\n\
-\n\
- \n\
-\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-  const RAW_TAG = '-markdown.md';\n\
-  const opensRaw = (name) => String(name || '').endsWith(RAW_TAG);\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-  const b64OfText = (text) => window.GH.toBase64(String(text || ''));\n\
-  const b64OfBytes = (bytes) => window.GH.toBase64(bytes);\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-  const B64_CHARS = /^[A-Za-z0-9+/\\-_]+={0,2}$/;\n\
-  const DATA_URI = /^data:([^;,]*)(;[^,]*)?;base64,/i;\n\
-\n\
- \n\
- \n\
-  const MAGIC = [\n\
-    [[0x89, 0x50, 0x4e, 0x47], 'png', 'image/png'],\n\
-    [[0xff, 0xd8, 0xff], 'jpg', 'image/jpeg'],\n\
-    [[0x47, 0x49, 0x46, 0x38], 'gif', 'image/gif'],\n\
-    [[0x25, 0x50, 0x44, 0x46], 'pdf', 'application/pdf'],\n\
-    [[0x50, 0x4b, 0x03, 0x04], 'zip', 'application/zip'],\n\
-  ];\n\
-  const sniffBytes = (bytes) => {\n\
-    for (const [sig, ext, mime] of MAGIC) {\n\
-      if (sig.every((b, i) => bytes[i] === b)) return { ext, mime };\n\
-    }\n\
-\n\
-    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) {\n\
-      return { ext: 'webp', mime: 'image/webp' };\n\
-    }\n\
-    return null;\n\
-  };\n\
-\n\
-  const base64Info = (input) => {\n\
-    let s = String(input || '').trim();\n\
-    let mime = '';\n\
-    const uri = s.match(DATA_URI);\n\
-    if (uri) { mime = (uri[1] || '').toLowerCase(); s = s.slice(uri[0].length); }\n\
-    s = s.replace(/\\s+/g, '');\n\
-    if (s.length < 16 || s.length % 4 !== 0 || !B64_CHARS.test(s)) return null;\n\
-    let bytes;\n\
-    try { bytes = window.GH.decodeBytes(s); } catch { return null; }\n\
- \n\
- \n\
-    try {\n\
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
-      if (!/\\u0000/.test(text)) return { bytes, text, mime: mime || 'text/plain', ext: extForText(text) };\n\
-    } catch {   }\n\
-    const hit = sniffBytes(bytes);\n\
-    const ext = mime ? (EXT_FOR_MIME[mime] || (hit && hit.ext)) : (hit && hit.ext);\n\
-    return ext ? { bytes, text: null, mime: mime || (hit && hit.mime) || '', ext } : null;\n\
-  };\n\
-  const looksBase64 = (text) => base64Info(text) !== null;\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  const mdOf = (html) => {\n\
-    if (!window.TurndownService) throw new Error('the markdown converter is not loaded yet');\n\
-    const td = new window.TurndownService({\n\
-      headingStyle: 'atx', hr: '---', bulletListMarker: '-',\n\
-      codeBlockStyle: 'fenced', linkStyle: 'inlined',\n\
-    });\n\
-    if (window.turndownPluginGfm) td.use(window.turndownPluginGfm.gfm);\n\
-    return td.turndown(String(html || '')).trim() + '\\n';\n\
-  };\n\
-\n\
- \n\
-\n\
  \n\
-\n\
-  const focus = (it) => { Alpine.store('browser').stageFocus = it ? keyOf(it) : ''; };\n\
 \n\
  \n\
-  const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
 \n\
-  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
-           keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
-           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
-           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
-           derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
-           b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
-})();\n\
-\n\
-\n\
  \n\
+const STAGE_PARTS = {\n\
+  errands: { path: 'kits/stage-errands.js', ns: 'StageErrands', what: 'The errands',\n\
+    doors: ['courierIntake', 'loadErrands', 'toggleErrands', 'errandFromStore'] },\n\
+  change: { path: 'kits/stage-change.js', ns: 'StageChange', what: 'The change package', ahead: ['kits/git-change.js'],\n\
+    doors: ['verifyGitChange', 'executeGitChangeApply'] },\n\
+  dictate: { path: 'kits/stage-dictate.js', ns: 'StageDictate', what: 'Dictation', ahead: ['kits/dictate.js'],\n\
+    doors: ['dictStart'], rests: ['dictCancel'] },\n\
+  paste: { path: 'kits/stage-paste.js', ns: 'StagePaste', what: 'The rest of the paste',\n\
+    doors: ['stageMd'] },\n\
+  transform: { path: 'kits/stage-transform.js', ns: 'StageTransform', what: 'The transform workbench',\n\
+    ahead: ['alpineComponents/transform-workbench.js', 'kits/swipe-deck.js'], doors: ['openTransform'] },\n\
+  reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', ahead: ['kits/swipe-deck.js', 'kits/subject-channel.js'],\n\
+    doors: ['readerAt'], rests: ['_rSyncChrome'] },\n\
+  compare: { path: 'kits/stage-compare.js', ns: 'StageCompare', what: 'The comparison', needs: ['reader'],\n\
+    doors: ['openCompare'], rests: ['_cmpDrop', 'invalidateDiff'] },\n\
+};\n\
 \n\
-\n\
-\n\
-const COURIER_CAPTURES = 'mehrlander/web-tools-private@main:courier/captures';\n\
- \n\
  \n\
-const ERRAND_BOOT = (() => {\n\
-  try { return new URLSearchParams(location.search).get('errand') || ''; } catch { return ''; }\n\
-})();\n\
-const COURIER_BOOT = (() => {\n\
-  try { return new URLSearchParams(location.search).get('courier') === '1'; } catch { return false; }\n\
-})();\n\
+const PART_SEAT = (seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
+                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-stage-part-error>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${STAGE_PARTS[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`;\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
   Alpine.data('stager', function() {\n\
- \n\
- \n\
- \n\
-    const onScreen = (name, text) => window.ViewRegistry.KIND({ name, ext: extOf(name), content: text }) === 'code'\n\
-      ? text.replace(/ {4}/g, '  ') : text;\n\
     const asJob = (name, cause, fn) => window.GH.job('Stage: ' + name, cause, fn);\n\
     const joinDir = (dir, name) => dir ? dir.replace(/\\/+$/, '') + '/' + name : name;\n\
 \n\
 \n\
-    const { take, takeFile, takeDrop, keyOf, textItem, nameForFlavor, extOf, KIND_WORDS } = window.StageIntake;\n\
-    const { fmtRepo, changeSlug } = window.StageLink;\n\
+    const { take, takeFile, takeDrop, keyOf, textItem, extOf, KIND_WORDS } = window.StageIntake;\n\
+    const { fmtRepo } = window.StageLink;\n\
 \n\
 \n\
- \n\
-    const COURIER_REPO = 'mehrlander/web-tools';\n\
-    const COURIER_POINTER = 'bookmarklets/courier-stage.js';\n\
-\n\
- \n\
-    const thumbs = new Map();\n\
- \n\
-\n\
- \n\
     const peekUrls = new Map();\n\
 \n\
 \n\
     let parsed = { text: '', env: null };\n\
     let found = { q: '', trees: null, hits: [] };\n\
 \n\
-    return {\n\
+    const own = {\n\
       description: 'The staged fileset as a main-area view: dropped local files and cross-repo refs in one stage, with view/remove per item and one send/save/mint deposit',\n\
 \n\
       template: `\n\
@@ -78724,143 +77775,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-ref=\"splitFrame\" class=\"stage-panes items-start\" data-pattern=\"tool\">\n\
 \n\
 \n\
             <div class=\"flex flex-col gap-2 min-w-0\">\n\
               <div class=\"flex flex-col gap-2\">\n\
-\n\
-\n\
-                <div x-show=\"courier\" x-cloak class=\"flex flex-col gap-1 border border-base-300 rounded-lg bg-base-200/40 p-2.5\">\n\
-                  <div class=\"flex items-center gap-1.5 font-semibold\">\n\
-                    <i class=\"ph ph-person-simple-walk text-lg\"></i>\n\
-                    <span>Courier</span>\n\
-                    <span class=\"font-mono text-base-content/60 truncate\" x-text=\"courier?.host\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"courier?.state === 'waiting'\" class=\"text-base-content/60\">Waiting for the page.</div>\n\
-                  <div x-show=\"courier && courier.state !== 'waiting'\" x-text=\"(courier?.links ?? 0) + ' links staged'\"></div>\n\
-                  <div x-show=\"courier?.errand\" class=\"flex items-center gap-1.5\">\n\
-                    <span class=\"badge badge-sm\" :class=\"{ 'badge-info': courier?.state === 'running', 'badge-success': courier?.state === 'ran', 'badge-error': courier?.state === 'failed' }\" x-text=\"courier?.state\"></span>\n\
-                    <span class=\"truncate\" x-text=\"courier?.errand?.title\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"courier?.note\" class=\"text-error font-mono text-sm break-all\" x-text=\"courier?.note\"></div>\n\
-\n\
-\n\
-                  <button x-show=\"courier && courier.state !== 'waiting'\" type=\"button\"\n\
-                          class=\"link link-primary text-sm w-fit flex items-center gap-1\"\n\
-                          @click=\"window.__app?.goHere('', null, 'page')\">\n\
-                    <i class=\"ph ph-database\"></i><span x-text=\"'What ' + (courier?.host || 'the page') + ' stores in this browser'\"></span></button>\n\
-                </div>\n\
-\n\
-                <div x-show=\"gitChangeItem\" class=\"border border-base-300 rounded-lg bg-base-100 p-3 flex flex-col gap-2.5\">\n\
-                  <div class=\"flex items-center justify-between gap-2 flex-wrap border-b border-base-200 pb-2\">\n\
-                    <a :href=\"window.RepoAddress.github.tree(gitChangeEnv?.repository || '', gitChangeEnv?.proposed_branch || '')\"\n\
-                       target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"link link-hover font-mono font-semibold flex items-center gap-1.5 text-base text-primary\"\n\
-                       data-title-tip=\"Open proposed branch on GitHub\">\n\
-                      <i class=\"ph ph-git-pull-request text-lg\"></i>\n\
-                      <span x-text=\"(gitChangeEnv?.repository || '—') + '@' + (gitChangeEnv?.proposed_branch || '—')\"></span>\n\
-                      <i class=\"ph ph-arrow-square-out text-xs opacity-60\"></i>\n\
-                    </a>\n\
-                    <div class=\"flex items-center gap-1.5\">\n\
-                      <span x-show=\"gitChangeVerified === 'verified'\" class=\"badge badge-success badge-sm gap-1 font-mono\" data-at=\"git-change-verified\"\n\
-                            :data-title-tip=\"'SHA-256 payload checksum matches (' + (gitChangeEnv?.payload?.sha256 || '') + '). Confirms transmission integrity against corruption, not authorship or safety.'\">\n\
-                        <i class=\"ph ph-shield-check\"></i>sha256 verified\n\
-                      </span>\n\
-                      <span x-show=\"gitChangeVerified === 'mismatch'\" class=\"badge badge-error badge-sm gap-1 font-mono\" data-at=\"git-change-mismatch\"\n\
-                            :data-title-tip=\"gitChangeVerificationError || 'Checksum mismatch: payload does not match declared SHA-256'\">\n\
-                        <i class=\"ph ph-warning-circle\"></i>sha256 mismatch\n\
-                      </span>\n\
-                      <span x-show=\"gitChangeVerified === 'unchecked'\" class=\"badge badge-warning badge-sm gap-1 font-mono\" data-at=\"git-change-unchecked\"\n\
-                            :data-title-tip=\"gitChangeVerificationError\">\n\
-                        <i class=\"ph ph-question\"></i>sha256 not checked\n\
-                      </span>\n\
-                      <span x-show=\"gitChangeVerified === 'verifying'\" class=\"badge badge-ghost badge-sm gap-1 font-mono\">\n\
-                        <i class=\"ph ph-circle-notch animate-spin\"></i>verifying…\n\
-                      </span>\n\
-                    </div>\n\
-                  </div>\n\
-\n\
-\n\
-                  <div class=\"flex items-center gap-3 text-xs font-mono flex-wrap\">\n\
-                    <div class=\"flex items-center gap-1\">\n\
-                      <span class=\"opacity-50\">base:</span>\n\
-                      <span class=\"font-semibold\" x-text=\"(gitChangeEnv?.base || '').slice(0, 10)\"></span>\n\
-                      <button type=\"button\" @click=\"copyGitChangeText(gitChangeEnv?.base, 'Base SHA copied')\" data-title-tip=\"Copy base SHA\" class=\"btn btn-ghost btn-xs w-4 h-4 p-0\">\n\
-                        <i class=\"ph ph-copy\"></i>\n\
-                      </button>\n\
-                    </div>\n\
-                    <span class=\"opacity-30\">→</span>\n\
-                    <div class=\"flex items-center gap-1\">\n\
-                      <span class=\"opacity-50\">expected tree:</span>\n\
-                      <span class=\"font-semibold text-primary\" x-text=\"(gitChangeEnv?.expected_tree || '').slice(0, 10)\"></span>\n\
-                      <button type=\"button\" @click=\"copyGitChangeText(gitChangeEnv?.expected_tree, 'Tree SHA copied')\" data-title-tip=\"Copy tree SHA\" class=\"btn btn-ghost btn-xs w-4 h-4 p-0\">\n\
-                        <i class=\"ph ph-copy\"></i>\n\
-                      </button>\n\
-                    </div>\n\
-                    <template x-if=\"gitChangeEnv?.commit?.author?.name\">\n\
-                      <div class=\"flex items-center gap-1 opacity-70\">\n\
-                        <span class=\"opacity-50\">by</span>\n\
-                        <span x-text=\"gitChangeEnv?.commit?.author?.name\"></span>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-\n\
-\n\
-                  <div class=\"flex flex-col gap-0.5 text-xs\">\n\
-                    <div class=\"font-semibold text-sm text-base-content\" x-text=\"gitChangeEnv?.commit?.subject || '—'\"></div>\n\
-                    <div x-show=\"gitChangeEnv?.commit?.body\" class=\"text-xs opacity-70 font-mono whitespace-pre-wrap max-h-24 overflow-y-auto\" x-text=\"gitChangeEnv?.commit?.body\"></div>\n\
-                  </div>\n\
-\n\
-\n\
-                  <div class=\"flex flex-col gap-1 text-xs\">\n\
-                    <div class=\"flex items-center justify-between opacity-50 font-mono\">\n\
-                      <span>Changed Files</span>\n\
-                      <span x-text=\"(gitChangeEnv?.changed_files || []).length + ' file(s)'\"></span>\n\
-                    </div>\n\
-                    <div class=\"max-h-28 overflow-y-auto border border-base-300 rounded p-1 font-mono text-xs flex flex-col gap-0.5 bg-base-200/30\">\n\
-                      <template x-for=\"f in (gitChangeEnv?.changed_files || [])\" :key=\"f.path\">\n\
-                        <div class=\"flex items-center gap-1.5 py-0.5 px-1 rounded hover:bg-base-200\">\n\
-                          <span class=\"badge badge-xs font-mono font-bold\"\n\
-                                :class=\"f.status === 'A' ? 'badge-success' : (f.status === 'D' ? 'badge-error' : 'badge-warning')\"\n\
-                                x-text=\"f.status || 'M'\"></span>\n\
-                          <span class=\"truncate\" x-text=\"f.path\"></span>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </div>\n\
-\n\
-\n\
-                  <div class=\"flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-base-200/60\">\n\
-                    <div class=\"flex items-center gap-1.5 flex-wrap\">\n\
-                      <button type=\"button\" @click=\"downloadGitChangeEnvelope()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Download envelope file\">\n\
-                        <i class=\"ph ph-download-simple\"></i>Envelope\n\
-                      </button>\n\
-                      <button type=\"button\" @click=\"downloadGitBundle()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Download thin Git bundle\">\n\
-                        <i class=\"ph ph-package\"></i>Bundle\n\
-                      </button>\n\
-                      <button type=\"button\" @click=\"copyGitChangeInstructions()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Copy fallback git CLI commands\">\n\
-                        <i class=\"ph\" :class=\"gitChangeInstructionsCopied ? 'ph-check text-success' : 'ph-terminal-window'\"></i>CLI\n\
-                      </button>\n\
-                      <button type=\"button\" @click=\"copyGitChangeStageLink()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Copy Stage URL link\">\n\
-                        <i class=\"ph\" :class=\"gitChangeLinkCopied ? 'ph-check text-success' : 'ph-link'\"></i>Stage link\n\
-                      </button>\n\
-                    </div>\n\
-                    <span class=\"text-xs opacity-50 font-mono italic\">Apply via Out below</span>\n\
-                  </div>\n\
-\n\
-\n\
-                  <div x-show=\"gitChangeApplyStatus || gitChangeApplyError || gitChangeLinkError\" class=\"text-xs font-mono pt-1\">\n\
-                    <span x-show=\"gitChangeApplyStatus\" class=\"text-info\" x-text=\"gitChangeApplyStatus\"></span>\n\
-                    <span x-show=\"gitChangeApplyError\" class=\"text-error\" x-text=\"gitChangeApplyError\"></span>\n\
-                    <span x-show=\"gitChangeLinkError\" class=\"text-warning\" x-text=\"gitChangeLinkError\"></span>\n\
-                  </div>\n\
-                </div>\n\
+                ${PART_SEAT('courier')}\n\
+                ${PART_SEAT('change', 'change', \"verifyGitChange()\")}\n\
 \n\
 \n\
 \n\
@@ -78923,17 +77844,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </button>\n\
                 </div>\n\
 \n\
-\n\
-                <div x-show=\"gitChangeItem\" class=\"flex items-center gap-4 flex-wrap text-xs pt-0.5\">\n\
-                  <label class=\"flex items-center gap-1.5 cursor-pointer\">\n\
-                    <input type=\"checkbox\" x-model=\"gitChangeCreateBranch\" class=\"checkbox checkbox-xs checkbox-primary\">\n\
-                    <span>Create branch if absent</span>\n\
-                  </label>\n\
-                  <label class=\"flex items-center gap-1.5 cursor-pointer\">\n\
-                    <input type=\"checkbox\" x-model=\"gitChangeOpenDraftPr\" class=\"checkbox checkbox-xs checkbox-primary\">\n\
-                    <span>Open draft PR</span>\n\
-                  </label>\n\
-                </div>\n\
+                ${PART_SEAT('changeOptions')}\n\
 \n\
 \n\
 \n\
@@ -78962,138 +77873,7 @@ document.addEventListener('alpine:init', function() {\n\
                   <span class=\"text-base font-mono opacity-60 truncate\" x-text=\"sendStatus\"></span>\n\
                 </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"errands.length || errandsOpen\" x-cloak class=\"flex flex-col gap-2 pt-2\"\n\
-                     data-pattern=\"list-detail\">\n\
-                  <div class=\"flex items-center gap-1.5 text-base font-semibold uppercase tracking-wide text-base-content/40\">\n\
-                    <i class=\"ph ph-moped text-lg\"></i><span>Errands</span>\n\
-                    <span x-show=\"errands.length\" class=\"opacity-70\" x-text=\"'· ' + errands.length\"></span>\n\
-                    <span x-show=\"errandsLoading\" class=\"loading loading-spinner loading-xs\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"errandsErr\" x-cloak class=\"text-base text-error font-mono\" x-text=\"errandsErr\"></div>\n\
-                  <div x-show=\"!errandsLoading &amp;&amp; !errandsErr &amp;&amp; !errands.length\" x-cloak\n\
-                       class=\"text-base opacity-60\">No errands are open.</div>\n\
-                  <div x-show=\"errands.length &gt; 1\" role=\"listbox\" aria-label=\"Open errands\" data-part=\"list\"\n\
-                       class=\"flex flex-col border border-base-300 rounded-lg bg-base-100 overflow-hidden\"\n\
-                       @keydown.arrow-down.prevent=\"errandStep(1); $nextTick(() => $el.querySelector('[aria-selected=true]')?.focus())\"\n\
-                       @keydown.arrow-up.prevent=\"errandStep(-1); $nextTick(() => $el.querySelector('[aria-selected=true]')?.focus())\">\n\
-                    <template x-for=\"e in errands\" :key=\"e.id\">\n\
-                      <button type=\"button\" role=\"option\" data-part=\"item\"\n\
-                              class=\"flex items-center gap-2 min-w-0 px-2.5 py-1.5 text-left border-b border-base-300 last:border-b-0 transition-colors\"\n\
-                              :class=\"e.id === errandShown?.id ? 'bg-base-200 text-primary' : 'hover:bg-base-200/50'\"\n\
-                              :aria-selected=\"String(e.id === errandShown?.id)\" :tabindex=\"e.id === errandShown?.id ? 0 : -1\"\n\
-                              @click=\"errandTab = e.id\">\n\
-                        <i class=\"ph text-lg shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
-                        <span class=\"truncate grow min-w-0\" x-text=\"e.title\" data-part=\"title\"></span>\n\
-                        <i x-show=\"errandGrade(e)?.level === 'green'\" class=\"ph ph-check-circle text-success shrink-0\" data-part=\"meta\"></i>\n\
-                        <span x-show=\"e.age\" class=\"text-sm opacity-60 shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-                  </div>\n\
-                  <template x-for=\"e in (errandShown ? [errandShown] : [])\" :key=\"e.id\">\n\
-                    <div class=\"border border-base-300 rounded-lg bg-base-100 p-2.5 flex flex-col gap-2\" data-part=\"detail\">\n\
-                      <div class=\"flex items-center gap-2 min-w-0\">\n\
-                        <i class=\"ph text-lg shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
-                        <span class=\"font-semibold truncate\" x-text=\"e.title\" data-part=\"title\"></span>\n\
-                        <span class=\"badge badge-ghost badge-sm shrink-0\" x-text=\"errandKind(e)\" data-part=\"meta\"></span>\n\
-                        <span x-show=\"e.age\" class=\"text-sm opacity-60 shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
-                      </div>\n\
-                      <div x-show=\"errandBody(e)\" class=\"text-base whitespace-pre-line\" x-text=\"errandBody(e)\" data-part=\"summary\"></div>\n\
-                      <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap font-mono text-sm opacity-60\" data-part=\"meta\">\n\
-                        <span x-show=\"e.repo\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
-                          <i class=\"ph ph-git-branch shrink-0\"></i><span class=\"truncate\" x-text=\"e.repo\"></span></span>\n\
-                        <span x-show=\"e.host\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
-                          <i class=\"ph ph-globe-simple shrink-0\"></i><span class=\"truncate\" x-text=\"e.host\"></span></span>\n\
-                        <span x-show=\"e.run?.venue\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
-                          <i class=\"ph ph-desktop shrink-0\"></i><span class=\"truncate\" x-text=\"e.run?.venue\"></span></span>\n\
-                        <a x-show=\"e.run\" :href=\"errandScriptUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
-                           class=\"inline-flex items-center gap-1.5 min-w-0 link link-hover\">\n\
-                          <i class=\"ph ph-file-code shrink-0\"></i><span class=\"truncate\" x-text=\"errandScriptPath(e)\"></span></a>\n\
-                        <span x-show=\"e.dest\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
-                          <i class=\"ph ph-tray-arrow-down shrink-0\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></span>\n\
-                      </div>\n\
-\n\
-                      <pre x-show=\"errandByHand(e) &amp;&amp; e.scriptText\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
-                           x-text=\"e.scriptText\"></pre>\n\
-                      <div x-show=\"e.scriptErr\" class=\"text-sm text-error font-mono\" x-text=\"e.scriptErr\"></div>\n\
-                      <div x-show=\"errandGrade(e)\" class=\"flex items-center gap-1.5 text-base\" data-part=\"meta\"\n\
-                           :class=\"{ 'text-success': errandGrade(e)?.level === 'green', 'text-warning': errandGrade(e)?.level === 'amber', 'opacity-60': errandGrade(e)?.level === 'red' }\">\n\
-                        <i class=\"ph shrink-0\" :class=\"{ 'ph-check-circle': errandGrade(e)?.level === 'green', 'ph-warning-circle': errandGrade(e)?.level === 'amber', 'ph-circle-dashed': errandGrade(e)?.level === 'red' }\"></i>\n\
-                        <span x-text=\"errandGrade(e)?.text\"></span>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
-                        <button x-show=\"errandIsRead(e)\" type=\"button\" @click=\"runErrand(e)\" :disabled=\"!!e.busy\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-play\"></i><span x-text=\"e.outcome ? 'Run again' : 'Run'\"></span></button>\n\
-                        <button x-show=\"errandByHand(e) &amp;&amp; e.run.method !== 'courier-bookmark'\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
-                                :disabled=\"!e.scriptText\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph\" :class=\"e.copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"e.run?.method === 'computer-use' ? 'Copy prompt' : 'Copy script'\"></span></button>\n\
-                        <a x-show=\"e.run?.method === 'courier-bookmark'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-arrow-square-out\"></i>Open the page</a>\n\
-                        <a x-show=\"e.run?.method === 'device-link'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
-                          <i class=\"ph ph-device-mobile\"></i>Open on this phone</a>\n\
-                        <a x-show=\"e.run?.method === 'step-form'\" :href=\"errandFormUrl(e)\" target=\"_blank\" rel=\"noopener\"\n\
-                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
-                          <i class=\"ph ph-list-checks\"></i>Open the form</a>\n\
-                        <span x-show=\"errandElsewhere(e)\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
-                          <i class=\"ph\" :class=\"errandElsewhere(e)?.[0]\"></i><span x-text=\"errandElsewhere(e)?.[1]\"></span></span>\n\
-                        <button x-show=\"!errandIsRead(e)\" type=\"button\" @click=\"aim(e.dest)\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-crosshair-simple\"></i>Aim here</button>\n\
-                        <a x-show=\"errandTaskUrl(e)\" :href=\"errandTaskUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
-                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-ticket\"></i>Task</a>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
-                        <input type=\"text\" x-model=\"e.message\" :disabled=\"!!e.busy\"\n\
-                               placeholder=\"a note on closing (required to decline)\"\n\
-                               class=\"input input-xs input-bordered grow min-w-40\">\n\
-                        <button type=\"button\" @click=\"completeErrand(e)\"\n\
-                                :disabled=\"!!e.busy || !errandGrade(e) || errandGrade(e).level === 'red'\"\n\
-                                class=\"btn btn-xs gap-1 font-normal\"\n\
-                                :class=\"errandGrade(e)?.level === 'green' ? 'btn-success' : 'btn-warning'\">\n\
-                          <i class=\"ph ph-check\"></i><span x-text=\"errandOkLabel(e)\"></span></button>\n\
-                        <button type=\"button\" @click=\"closeErrand(e, false)\" :disabled=\"!!e.busy\"\n\
-                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                          <i class=\"ph ph-prohibit\"></i>Decline</button>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
-\n\
-\n\
-                  <div x-show=\"pointer &amp;&amp; (errandsOpen || errands.some(x => x.run?.method === 'courier-bookmark'))\" x-cloak\n\
-                       class=\"flex items-center gap-1.5 flex-wrap pt-0.5\">\n\
-                    <a :href=\"pointer\" @click.prevent=\"copyPointer()\" draggable=\"true\"\n\
-                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\"\n\
-                       data-title-tip=\"Drag to your bookmarks bar to install, or tap to copy it for a new bookmark's URL\">\n\
-                      <i class=\"ph\" :class=\"pointerCopied ? 'ph-check' : 'ph-bookmark-simple'\"></i>Courier bookmarklet</a>\n\
-                    <a href=\"https://github.com/mehrlander/web-tools/blob/main/courier/README.md\"\n\
-                       target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
-                      <i class=\"ph ph-book-open\"></i>How it works</a>\n\
-                  </div>\n\
-                </div>\n\
+                ${PART_SEAT('errands', 'errands', \"courierIntake(); loadErrands()\")}\n\
               </div>\n\
             </div>\n\
 \n\
@@ -79177,159 +77957,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </button>\n\
                 </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"dictOpen\" x-cloak data-no-swipe x-ref=\"dictLayer\"\n\
-                     @pointerdown=\"dictLayerTap($event)\"\n\
-                     class=\"relative border border-base-300 rounded-lg p-2 flex flex-col gap-2\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div x-show=\"!dictEdit\" class=\"flex gap-1.5 items-stretch\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <div class=\"flex-1 min-w-0 min-h-[3.5rem] max-h-[10.5rem] overflow-y-auto text-lg leading-[1.75rem] px-1\"\n\
-                         @scroll=\"dictPaint()\">\n\
-                      <div class=\"whitespace-pre-wrap\" x-ref=\"dictBody\"\n\
-                           x-init=\"dictBind($el)\" @contextmenu.prevent></div>\n\
-                      <div x-show=\"!dictText && !dictInterim\" class=\"opacity-40 italic\">Listening…</div>\n\
-                    </div>\n\
-                    <div class=\"flex flex-col gap-1 w-12 shrink-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <template x-for=\"(m, i) in dictMarks\" :key=\"i\">\n\
-                        <button @pointerdown.prevent=\"dictMark(m)\"\n\
-                                class=\"btn btn-sm h-10 min-h-0 px-0 text-xl font-semibold\"\n\
-                                :class=\"m === 'stitch' ? 'btn-warning' : ''\"\n\
-                                :data-title-tip=\"m === 'stitch' ? 'Undo the sentence break the pause invented: the full stop goes and the capital comes down'\n\
-                                        : m === '¶' ? 'New paragraph' : 'Insert ' + m\">\n\
-                          <i x-show=\"m === 'stitch'\" class=\"ph ph-arrows-in-line-horizontal\"></i>\n\
-                          <span x-show=\"m !== 'stitch'\" x-text=\"m\"></span>\n\
-                        </button>\n\
-                      </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <button @pointerdown.prevent=\"dictSel ? dictDrop() : (dictShift = !dictShift)\"\n\
-                              class=\"btn btn-sm h-8 min-h-0 px-0 font-mono text-sm\"\n\
-                              :class=\"dictSel ? 'btn-info btn-outline' : (dictShift ? 'btn-warning' : '')\"\n\
-                              :data-title-tip=\"dictSel ? 'Drop the selection' : 'The other three marks'\"\n\
-                              x-text=\"dictSel ? '✕' : (dictShift ? 'abc' : '·!¶')\"></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <button @pointerdown.prevent=\"dictBack()\"\n\
-                              class=\"btn btn-sm btn-outline btn-error h-10 min-h-0 px-0\"\n\
-                              data-title-tip=\"Delete the last word\">\n\
-                        <i class=\"ph ph-backspace text-xl\"></i>\n\
-                      </button>\n\
-                    </div>\n\
-                  </div>\n\
-\n\
-\n\
-\n\
-                  <textarea x-show=\"dictEdit\" x-cloak x-ref=\"dictTa\" x-model=\"dictDraft\"\n\
-                            rows=\"3\" class=\"textarea textarea-bordered w-full text-lg leading-relaxed\"\n\
-                            placeholder=\"Type the note\"></textarea>\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex flex-wrap items-center gap-2\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click=\"dictToggle()\" :disabled=\"dictEdit\"\n\
-                            class=\"btn btn-square h-11 min-h-0 w-11\"\n\
-                            :class=\"dictEdit ? 'btn-ghost opacity-40' : (dictOn ? 'btn-error' : 'btn-ghost')\"\n\
-                            :data-title-tip=\"dictEdit ? 'Dictation is paused while you type'\n\
-                                             : (dictOn ? 'Recording. Tap to stop.' : 'Resume')\">\n\
-                      <i class=\"ph ph-microphone text-2xl\"></i>\n\
-                    </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click=\"dictEdit ? dictEditClose() : dictEditOpen()\"\n\
-                            class=\"btn h-11 min-h-0 gap-1.5\"\n\
-                            :class=\"dictEdit ? 'btn-success btn-outline px-3' : 'btn-ghost btn-square w-11'\"\n\
-                            :data-title-tip=\"dictEdit ? 'Done: back to dictation' : 'Type instead (opens the keyboard)'\">\n\
-                      <i class=\"ph text-2xl\" :class=\"dictEdit ? 'ph-check' : 'ph-pencil-simple'\"></i>\n\
-                      <span x-show=\"dictEdit\" class=\"text-base\">Done</span>\n\
-                    </button>\n\
-\n\
-\n\
-\n\
-\n\
-                    <label class=\"flex items-center gap-1.5 text-base\"\n\
-                           :class=\"!dictBreakable ? 'opacity-40' : (dictBreaks ? 'cursor-pointer' : 'opacity-60 cursor-pointer')\"\n\
-                           :data-title-tip=\"dictBreakable ? 'Break into paragraphs where you paused longest'\n\
-                                   : 'Needs the pause record, which typing replaces'\">\n\
-                      <input type=\"checkbox\" x-model=\"dictBreaks\" :disabled=\"!dictBreakable\"\n\
-                             class=\"checkbox checkbox-sm\">\n\
-                      <span>Breaks</span>\n\
-                    </label>\n\
-                    <div class=\"grow\"></div>\n\
-                    <button @click=\"dictStage()\"\n\
-                            :disabled=\"!dictText && !dictInterim && !dictDraft.trim()\"\n\
-                            class=\"btn btn-primary h-11 min-h-0 gap-1.5 px-4 text-base\">\n\
-                      <i class=\"ph ph-check text-xl\"></i>Stage\n\
-                    </button>\n\
-                  </div>\n\
-                  <div x-show=\"dictErr\" class=\"text-base text-error\" x-text=\"dictErr\"></div>\n\
-                </div>\n\
+                ${PART_SEAT('dictate', 'dictate', \"dictStart()\")}\n\
 \n\
 \n\
 \n\
@@ -79369,103 +77997,7 @@ document.addEventListener('alpine:init', function() {\n\
                   </div>\n\
                 </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"offers.length\" x-cloak\n\
-                     class=\"border border-primary/30 bg-primary/10 rounded-lg px-2.5 py-2 flex flex-col gap-1.5\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex items-center gap-1.5 text-base text-base-content/60\">\n\
-                    <i class=\"ph ph-clipboard-text text-primary\"></i>\n\
-                    <span>Paste received: select which to stage</span>\n\
-                    <div class=\"grow\"></div>\n\
-                    <button @click=\"dismissOffers()\" class=\"text-green-600 text-xl leading-none cursor-pointer\"\n\
-                            data-title-tip=\"Done: keep what is staged\" aria-label=\"Done\">\n\
-                      <i class=\"ph-fill ph-check-circle\"></i></button>\n\
-                  </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex flex-wrap gap-1\" x-effect=\"seedPeeks()\">\n\
-                    <template x-for=\"fl in offers\" :key=\"fl.name\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <div class=\"badge badge-lg h-auto gap-0 p-0\"\n\
-                           :class=\"[flavorStaged(fl) ? 'badge-primary' : 'badge-outline',\n\
-                                    fl.label ? 'border-dashed' : '']\">\n\
-                        <button @click=\"toggleFlavor(fl)\" :data-peek=\"peekKey(fl)\"\n\
-                                :data-title-tip=\"(flavorStaged(fl) ? 'Remove ' : 'Stage ') + fl.name + ' (' + fl.type + ')'\"\n\
-                                class=\"flex items-center gap-1.5 px-2.5 py-1 cursor-pointer\">\n\
-                          <i class=\"ph text-sm\" :class=\"flavorStaged(fl) ? 'ph-check' : 'ph-plus'\"></i>\n\
-                          <template x-if=\"flavorThumb(fl)\">\n\
-                            <img :src=\"flavorThumb(fl)\" alt=\"\"\n\
-                                 class=\"h-6 w-9 object-cover object-left-top rounded-sm border border-current/30 bg-base-100\">\n\
-                          </template>\n\
-                          <span class=\"font-mono\" x-text=\"flavorLabel(fl)\"></span>\n\
-                          <span class=\"opacity-50\" x-text=\"fmtSize(fl.size)\"></span>\n\
-                        </button>\n\
-                        <div class=\"dropdown dropdown-bottom dropdown-end self-stretch flex\">\n\
-                          <button tabindex=\"0\" :data-title-tip=\"'What to do with ' + fl.name\"\n\
-                                  class=\"flex items-center px-1.5 border-l cursor-pointer opacity-60 hover:opacity-100 focus:outline-none focus:opacity-100\"\n\
-                                  :class=\"flavorStaged(fl) ? 'border-primary-content/30' : 'border-current/30'\">\n\
-                            <i class=\"ph ph-dots-three-outline text-sm\"></i>\n\
-                          </button>\n\
-                          <ul tabindex=\"0\" class=\"dropdown-content menu menu-sm bg-base-100 rounded-box z-10 mt-1 w-52 p-1 shadow-lg border border-base-300\">\n\
-                            <template x-for=\"a in flavorActions(fl)\" :key=\"a.id\">\n\
-                              <li><a @click=\"runAction(fl, a); $el.blur()\" class=\"flex items-center gap-2\">\n\
-                                <i class=\"ph text-base\" :class=\"a.icon\"></i>\n\
-                                <span x-text=\"a.label\"></span>\n\
-                                <span class=\"grow\"></span>\n\
-                                <span class=\"opacity-50\" x-text=\"a.note || ''\"></span>\n\
-                              </a></li>\n\
-                            </template>\n\
-                          </ul>\n\
-                        </div>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-                </div>\n\
+                ${PART_SEAT('paste', 'paste', \"openPart('paste')\")}\n\
 \n\
 \n\
 \n\
@@ -79795,34 +78327,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
       reader: null,\n\
-      _rDeck: null,\n\
-      _cmpDeck: null,\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      _rChan: null,\n\
- \n\
- \n\
-\n\
-\n\
-      _rNotes: {},\n\
  \n\
 \n\
  \n\
@@ -79858,71 +78362,20 @@ document.addEventListener('alpine:init', function() {\n\
       _treeReads: {},\n\
       deepBusy: false,\n\
       diffA: 0, diffB: 0,\n\
- \n\
-\n\
- \n\
- \n\
-      _cmpDiffs: {},\n\
       _cmpPair: null,\n\
-      _cmpOpening: false,\n\
-      _cmpReplacing: false,\n\
-      _rSigOpen: null,\n\
-      _rReplacing: false,\n\
-      _rWatching: false,\n\
-      diffRows: null,\n\
-      diffStat: '',\n\
-      diffBusy: false,\n\
-      diffCopied: false,\n\
-      promptCopiedIdx: -1,\n\
       linkPrompts: [],\n\
       linkMode: '',\n\
       _linkCmp: '',\n\
       _dragDepth: 0,\n\
       _autoDiffed: false,\n\
-      _diffTextA: '', _diffTextB: '',\n\
-      _diffOps: null, _diffAl: null, _diffBl: null,\n\
       sending: false,\n\
       sendArmed: false,\n\
       resolvedDest: null,\n\
       _inboxCache: {},\n\
-\n\
       errandsOpen: false,\n\
-      errands: [],\n\
-      errandsLoading: false,\n\
-      errandsErr: '',\n\
-      errandFocus: ERRAND_BOOT,\n\
-      errandTab: '',\n\
- \n\
-\n\
- \n\
-      courier: null,\n\
-      pointer: '',\n\
-      pointerCopied: false,\n\
       sendStatus: '',\n\
       linkCopied: false,\n\
-\n\
-\n\
       dictOpen: false,\n\
-      dictOn: false,\n\
-      dictText: '',\n\
-      dictInterim: '',\n\
-      dictBreaks: true,\n\
-      dictErr: '',\n\
-      dictEdit: false,\n\
-      dictDraft: '',\n\
-      dictShift: false,\n\
-      dictArmed: null,\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      dictBeat: 0,\n\
-      _dict: null,\n\
-      _dictHost: null,\n\
-      _dictStyled: false,\n\
-      _dictResume: false,\n\
 \n\
 \n\
  \n\
@@ -80098,6 +78551,9 @@ document.addEventListener('alpine:init', function() {\n\
         };\n\
         this.$watch(() => this.gitChangeItem, checkGitChange);\n\
         checkGitChange();\n\
+        const pasteBar = () => { if (this.offers.length) this.openPart('paste'); };\n\
+        this.$watch(() => this.offers.length, pasteBar);\n\
+        pasteBar();\n\
 \n\
  \n\
 \n\
@@ -80116,22 +78572,9 @@ document.addEventListener('alpine:init', function() {\n\
         Alpine.store('toast')?.('warning', 'The text in this link could not be read: ' + (e?.message || e), 'alert-error', 8000);\n\
       },\n\
 \n\
- \n\
-      gitChangeVerified: 'idle',\n\
-      gitChangeVerificationError: '',\n\
-      gitChangeApplyArmed: false,\n\
-      gitChangeApplying: false,\n\
-      gitChangeApplyStatus: '',\n\
-      gitChangeApplyError: '',\n\
-      gitChangeCommitResult: null,\n\
-      gitChangePrCreated: null,\n\
-      gitChangeCreateBranch: true,\n\
-      gitChangeOpenDraftPr: true,\n\
-      gitChangeInstructionsCopied: false,\n\
-      gitChangeLinkCopied: false,\n\
-      gitChangeLinkError: '',\n\
-      _lastGitChangeDest: '',\n\
 \n\
+ \n\
+      _lastGitChangeDest: '',\n\
       get gitChangeItem() {\n\
         return this.items.find(it => it.isGitChange) || null;\n\
       },\n\
@@ -80146,37 +78589,6 @@ document.addEventListener('alpine:init', function() {\n\
         return parsed.env;\n\
       },\n\
 \n\
-      armGitChangeApply() {\n\
-        this.gitChangeApplyArmed = true;\n\
-        this.sendArmed = true;\n\
-      },\n\
-\n\
-      disarmGitChangeApply() {\n\
-        this.gitChangeApplyArmed = false;\n\
-        this.sendArmed = false;\n\
-      },\n\
-\n\
-      async verifyGitChange() {\n\
-        const env = this.gitChangeEnv;\n\
-        if (!env) {\n\
-          this.gitChangeVerified = 'idle';\n\
-          return;\n\
-        }\n\
-        this.gitChangeVerified = 'verifying';\n\
-        this.gitChangeVerificationError = '';\n\
-        let state = 'unchecked', why = '';\n\
-        try {\n\
-          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
-          if (!window.GitChange) throw new Error('kits/git-change.js did not load');\n\
-          state = 'mismatch';\n\
-          const res = await window.GitChange.verifyEnvelope(env);\n\
-          if (res.valid) state = 'verified'; else why = res.error || 'Checksum mismatch';\n\
-        } catch (e) { why = (state === 'unchecked' ? 'Not checked: ' : '') + (e.message || e); }\n\
-        if (env !== this.gitChangeEnv) return;\n\
-        this.gitChangeVerified = state;\n\
-        this.gitChangeVerificationError = why;\n\
-      },\n\
-\n\
  \n\
  \n\
       async copied(text, said, flag, icon = 'copy') {\n\
@@ -80188,165 +78600,6 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         if (!ok || said) Alpine.store('toast')?.(ok ? icon : 'warning', ok ? said : 'Copy failed', ok ? 'alert-success' : 'alert-error', ok ? 2500 : 5000);\n\
         return ok;\n\
-      },\n\
-\n\
-      copyGitChangeText(text, toastMsg) { return this.copied(text, toastMsg); },\n\
-\n\
-      downloadGitChangeEnvelope() {\n\
-        const it = this.gitChangeItem;\n\
-        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
-      },\n\
-\n\
-      downloadGitBundle() {\n\
-        const env = this.gitChangeEnv;\n\
-        if (!env?.payload?.data) return;\n\
-        try {\n\
-          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
-        } catch (e) {\n\
-          Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
-        }\n\
-      },\n\
-\n\
-      copyGitChangeInstructions() {\n\
-        const env = this.gitChangeEnv;\n\
-        if (!env) return;\n\
-        const branch = env.proposed_branch || 'feature-branch';\n\
-        const bundleFile = changeSlug(branch) + '.git-bundle';\n\
-        return this.copied(\n\
-`# Apply Git Change via CLI:\n\
-# 1. Download ${bundleFile}\n\
-# 2. In your local repository clone:\n\
-git fetch ${bundleFile} refs/heads/${branch}:${branch}\n\
-git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
-      },\n\
-\n\
-      async copyGitChangeStageLink() {\n\
-        const it = this.gitChangeItem;\n\
-        if (!it) return;\n\
-        this.gitChangeLinkError = '';\n\
-        try {\n\
-          await this.copied(await window.StageLink.mintWithLocals([it], location.origin + location.pathname), '', 'gitChangeLinkCopied');\n\
-        } catch (e) {\n\
-          this.gitChangeLinkError = e.message || 'Link too large for URL fragment';\n\
-          Alpine.store('toast')?.('warning', this.gitChangeLinkError, 'alert-warning', 4000);\n\
-        }\n\
-      },\n\
-\n\
-      async executeGitChangeApply(destOverride) {\n\
-        if (this.gitChangeApplying || this.sending) return;\n\
-        const env = this.gitChangeEnv;\n\
-        if (!env) return;\n\
-\n\
-        const gh = this.gh || Alpine.store('browser').gh;\n\
-        if (!gh || !gh.token) {\n\
-          Alpine.store('toast')?.('warning', 'GitHub authentication token required to apply changes', 'alert-error', 5000);\n\
-          return;\n\
-        }\n\
-\n\
-        this.gitChangeApplying = true;\n\
-        this.sending = true;\n\
-        this.gitChangeApplyStatus = this.sendStatus = 'Verifying change package...';\n\
-        this.gitChangeApplyError = '';\n\
-\n\
-        try {\n\
-          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js');\n\
-          if (!window.GitChange) throw new Error('GitChange kit unavailable');\n\
-\n\
-          const repo = destOverride?.repo || env.repository;\n\
-          const branch = destOverride?.ref || env.proposed_branch;\n\
-\n\
-          if (branch === 'main' || branch === 'master') {\n\
-            throw new Error('Refusing to write directly to default branch: ' + branch);\n\
-          }\n\
-\n\
-          const targetGh = (gh.repo === repo) ? gh : new gh.constructor({ token: gh.token, repo, ref: branch });\n\
-\n\
- \n\
-          const inspected = await window.GitChange.inspectChange(env, {\n\
-            baseTree: (await targetGh.req('git/commits/' + env.base)).tree.sha,\n\
-            fetchBaseTree: async (sha) => (await targetGh.req('git/trees/' + sha)).tree,\n\
-            fetchBaseBlob: (sha) => targetGh.req('git/blobs/' + sha),\n\
-          });\n\
-\n\
-          if (!targetGh.commitFiles && window.gh?.load) await window.gh.load('gh-transfer.js');\n\
-          if (!targetGh.commitFiles) throw new Error('gh-transfer.js not available');\n\
-\n\
-          this.gitChangeApplyStatus = this.sendStatus = 'Extracting changed files...';\n\
-          const filesToCommit = [];\n\
-          for (const f of inspected.changedFiles) {\n\
- \n\
-\n\
-            const obj = inspected.objects.get(f.sha);\n\
-            filesToCommit.push({\n\
-              path: f.path,\n\
-              mode: f.mode || '100644',\n\
-              sha: f.sha,\n\
-              bytes: obj?.data || null,\n\
-            });\n\
-          }\n\
-\n\
-          const commitMessage = env.commit?.message || env.commit?.subject || 'Apply git change';\n\
-\n\
-          this.gitChangeApplyStatus = this.sendStatus = 'Committing to ' + repo + '@' + branch + '...';\n\
-          const commitResult = await targetGh.commitFiles(filesToCommit, {\n\
-            branch,\n\
-            message: commitMessage,\n\
-            refuseDefaultBranch: true,\n\
-            requireBaseCommit: env.base,\n\
-            expectedTree: env.expected_tree,\n\
-            createBranchIfAbsent: this.gitChangeCreateBranch,\n\
-            baseCommit: env.base,\n\
-            onProgress: (done, total, path, phase) => {\n\
-              const msg = phase === 'ok' ? 'Uploaded ' + done + '/' + total + ' files' : 'Uploading ' + path + '...';\n\
-              this.gitChangeApplyStatus = this.sendStatus = msg;\n\
-            }\n\
-          });\n\
-\n\
-          this.gitChangeCommitResult = commitResult;\n\
-\n\
-          const done = commitResult.alreadyApplied\n\
-            ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
-            : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
-          this.gitChangeApplyStatus = this.sendStatus = done;\n\
-          if (commitResult.alreadyApplied) {\n\
-            Alpine.store('toast')?.('info', 'Branch ' + branch + ' is already up-to-date', 'alert-info', 4000);\n\
-          } else {\n\
-            Alpine.store('toast')?.('success', 'Applied commit ' + commitResult.sha.slice(0, 8) + ' to ' + branch, 'alert-success', 4000);\n\
-          }\n\
-\n\
-          if (this.gitChangeOpenDraftPr && targetGh.createPull) {\n\
-            this.gitChangeApplyStatus = this.sendStatus = 'Opening draft PR...';\n\
-            const prOpts = {\n\
-              title: env.draft_pr?.title || env.commit?.subject || ('Changes for ' + branch),\n\
-              body: env.draft_pr?.body || ('Automated git change handoff applied via Web Tools Stage.\\n\\n' + commitMessage),\n\
-              base: env.draft_pr?.base,\n\
-              head: branch,\n\
-              draft: true,\n\
-            };\n\
- \n\
-\n\
-            const pr = await targetGh.createPull(prOpts).catch(e => ({ failed: e?.message || String(e) }));\n\
-            if (pr.failed) {\n\
-              this.gitChangeApplyStatus = this.sendStatus = done;\n\
-              this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
-              Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
-            } else {\n\
-              this.gitChangePrCreated = pr;\n\
-              this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
-              if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
-            }\n\
-          }\n\
-\n\
-          this.gitChangeApplyArmed = false;\n\
-          this.sendArmed = false;\n\
-        } catch (err) {\n\
-          this.gitChangeApplyError = err.message || String(err);\n\
-          this.sendStatus = '';\n\
-          Alpine.store('toast')?.('warning', 'Apply failed: ' + this.gitChangeApplyError, 'alert-error', 6000);\n\
-        } finally {\n\
-          this.gitChangeApplying = false;\n\
-          this.sending = false;\n\
-        }\n\
       },\n\
 \n\
  \n\
@@ -80473,19 +78726,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         return out;\n\
       },\n\
 \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -80495,365 +78735,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         if (!text) return [];\n\
         if (this.localItems.some(it => it.text === text)) return [];\n\
         return window.StageIntake.take({ text, name: lk.takeName || undefined });\n\
-      },\n\
-\n\
-      courierIntake() {\n\
-        const opener = window.opener;\n\
-        if (!COURIER_BOOT || !opener) return;\n\
-        this.courier = { host: '', url: '', links: 0, errand: null, state: 'waiting', note: '' };\n\
-        const asks = new Map();\n\
-        window.addEventListener('message', (e) => {\n\
-          if (e.source !== opener) return;\n\
-          const d = e.data;\n\
-          if (!d || typeof d !== 'object') return;\n\
-          if (d.type === 'courier-page') {\n\
-            const reply = (msg) => opener.postMessage(msg, e.origin);\n\
-            this.courierLink(d, reply, e.origin, asks);\n\
-            this.courierPage(d, reply, e.origin);\n\
-          } else if (d.type === 'courier-ran') {\n\
-            const a = asks.get(d.id);\n\
-            if (!a) return this.courierRan(d);\n\
-            asks.delete(d.id);\n\
-            if (d.error) a.reject(new Error(String(d.error))); else a.resolve(String(d.text ?? ''));\n\
-          }\n\
-        });\n\
-        opener.postMessage({ type: 'courier-ready' }, '*');\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-      courierLink(d, reply, origin, asks) {\n\
-        let host = '';\n\
-        try { host = new URL(String(origin)).hostname; } catch { return; }\n\
-        if (!host) return;\n\
-        let seq = 0;\n\
-        window.__courier = {\n\
-          host, url: String(d.url || ''), title: String(d.title || ''),\n\
-          ask(code, request, ms = 30000) {\n\
-            return new Promise((resolve, reject) => {\n\
-              const id = 'ask-' + (++seq) + '-' + Date.now().toString(36);\n\
-              const t = setTimeout(() => { if (asks.delete(id)) reject(new Error('the page did not answer within ' + ms / 1000 + ' seconds')); }, ms);\n\
-              asks.set(id, { resolve: (v) => { clearTimeout(t); resolve(v); }, reject: (e) => { clearTimeout(t); reject(e); } });\n\
-              reply({ type: 'courier-run', id, code: String(code), errand: request || {} });\n\
-            });\n\
-          },\n\
-        };\n\
-        if (window.__app) window.__app.courierHost = host;\n\
-      },\n\
-\n\
-      async courierPage(d, reply, origin) {\n\
-        let host = '';\n\
-        try { host = new URL(String(origin)).hostname; } catch { return; }\n\
-        if (!host) return;\n\
-        const links = (Array.isArray(d.links) ? d.links : [])\n\
-          .map(l => ({ text: String(l?.text || '').replace(/\\s+/g, ' ').trim(), href: String(l?.href || '') }))\n\
-          .filter(l => /^https?:/i.test(l.href));\n\
-        const cell = (v) => v.replace(/\\|/g, '\\\\|');\n\
-        const sel = String(d.selection || '').trim();\n\
-        const md = [\n\
-          '# ' + (String(d.title || '').trim() || host),\n\
-          '',\n\
-          '- Page: ' + d.url,\n\
-          '- Collected: ' + new Date().toISOString(),\n\
-          '- Links: ' + links.length,\n\
-          ...(sel ? ['', '## Selection', '', ...sel.split('\\n').map(l => '> ' + l)] : []),\n\
-          '',\n\
-          '| Text | URL |',\n\
-          '| --- | --- |',\n\
-          ...links.map(l => '| ' + cell(l.text) + ' | ' + cell(l.href) + ' |'),\n\
-        ].join('\\n') + '\\n';\n\
-        const stamp = new Date().toISOString().slice(0, 10);\n\
-        this.courierStage([window.StageIntake.textItem(host + '-' + stamp + '-links.md', md)]);\n\
-        this.courier = { ...this.courier, host, url: String(d.url), links: links.length, state: 'staged' };\n\
-\n\
-\n\
-        if (!this.destSpec.trim()) this.aim(COURIER_CAPTURES);\n\
-        const errand = await this.courierErrandFor(host);\n\
-        if (!errand) return;\n\
-        this.courier = { ...this.courier, errand: { id: errand.id, title: errand.title, file: errand.file }, state: 'running' };\n\
-        if (errand.dest) this.aim(errand.dest);\n\
-        this.errandFocus = errand.id;\n\
-        this.errandTab = '';\n\
-        reply({ type: 'courier-run', id: errand.id, code: errand.code, errand: { id: errand.id, url: errand.url } });\n\
-      },\n\
-\n\
-      courierStage(fresh) {\n\
-        window.StageIntake.put(fresh);\n\
-      },\n\
-\n\
-      courierRan(d) {\n\
-        const e = this.courier?.errand;\n\
-        if (!e || d.id !== e.id) return;\n\
-        if (d.error) { this.courier = { ...this.courier, state: 'failed', note: String(d.error) }; return; }\n\
-        const name = e.file || e.id + '.md';\n\
-        this.courierStage([window.StageIntake.textItem(name, String(d.text ?? ''))]);\n\
-        this.courier = { ...this.courier, state: 'ran' };\n\
-      },\n\
-\n\
-\n\
- \n\
-      async courierErrandFor(host) {\n\
-        if (!this.errands.length) await this.loadErrands();\n\
-        const e = this.errands.find(x => x.run?.method === 'courier-bookmark' && x.host === host);\n\
-        if (!e) return null;\n\
-        const at = window.Errands.parseScript(e.run.script);\n\
-        try { return { ...e, code: (await this.srcGh(at.repo, at.ref).get(at.path)).text }; }\n\
-        catch (err) { this.courier = { ...this.courier, state: 'failed', note: 'Could not read ' + e.run.script + ': ' + err.message }; return null; }\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      async loadErrands() {\n\
-        const E = window.Errands;\n\
-        const repo = window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
-        this.errandsLoading = true;\n\
-        this.errandsErr = '';\n\
-        try {\n\
-          if (!E) throw new Error('the errands kit is not loaded');\n\
-          if (!Alpine.store('browser').gh?.token) throw new Error('Sign in to see errands: they live in the private registry.');\n\
-          const reg = this.srcGh(repo, E.BRANCH);\n\
-          const ls = async (dir) => {\n\
-            try { return (await reg.ls(dir)).filter(f => f.type === 'file').map(f => f.name); }\n\
-            catch (e) { if (e?.status === 404) return []; throw e; }\n\
-          };\n\
-          const out = [];\n\
-          await asJob('open errands', 'arrival', async () => {\n\
-            const [asked, answered] = await Promise.all([ls(E.DIR.req), ls(E.DIR.res)]);\n\
- \n\
-            const { got, unread } = await window.GH.readEach(E.pending(asked, answered),\n\
-              async name => {\n\
-                const f = await window.GH.found(reg.get(E.DIR.req + '/' + name));\n\
-                return f && { name, text: f.text };\n\
-              }, { where: 'alpineComponents/stage.js', what: 'errand' });\n\
-            this.errandsErr = unread.map(u => 'Could not read ' + u.id + ': ' + u.error).join('\\n');\n\
-            for (const { name, text } of got) {\n\
-              let raw;\n\
-              try { raw = JSON.parse(text); } catch { continue; }\n\
-              const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
-              if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
-            }\n\
-          });\n\
-          const focus = this.errandFocus;\n\
-          out.sort((x, y) => (y.id === focus) - (x.id === focus));\n\
-          this.errands = out.map(e => ({ ...e, outcome: null, grade: null, message: '', busy: false, armed: false,\n\
-                                         scriptText: '', scriptErr: '', copied: false,\n\
-                                         age: this.askAge(e.createdAt) }));\n\
-          for (const e of this.errands) if (e.run) this.loadErrandScript(e);\n\
-          if (focus) {\n\
-            this.errandsOpen = true;\n\
- \n\
- \n\
-            const f = this.errands.find(x => x.id === focus);\n\
-            if (f && this.errandIsRead(f)) await this.runErrand(f);\n\
-          }\n\
-        } catch (e) {\n\
-          this.errandsErr = String(e?.message || e);\n\
-        } finally { this.errandsLoading = false; }\n\
-        if (!this.pointer) {\n\
-          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
-          catch (e) { window.__note?.(e, { where: 'alpineComponents/stage.js', why: 'The courier bookmarklet is not offered' }); }\n\
-        }\n\
-      },\n\
-\n\
-      async toggleErrands() {\n\
-        this.errandsOpen = !this.errandsOpen;\n\
- \n\
- \n\
- \n\
-        const sh = window.__app;\n\
-        if (sh) { sh.stageTab = this.errandsOpen ? 'errands' : ''; sh.syncUrl?.(); }\n\
-        if (this.errandsOpen && !this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
-      },\n\
-\n\
-      errandIsRead(e) { return (window.Errands?.READS || []).includes(e?.action); },\n\
- \n\
-      errandKind(e) { return e?.action || e?.run?.method || 'note'; },\n\
-\n\
-\n\
-      get errandShown() {\n\
-        return this.errands.find(x => x.id === this.errandTab)\n\
-          || this.errands.find(x => x.id === this.errandFocus)\n\
-          || this.errands[0] || null;\n\
-      },\n\
-      errandStep(d) {\n\
-        const n = this.errands.length;\n\
-        if (n < 2) return;\n\
-        const i = this.errands.findIndex(x => x.id === this.errandShown?.id);\n\
-        this.errandTab = this.errands[(i + d + n) % n].id;\n\
-      },\n\
-      errandIcon(e) {\n\
-        if (e?.action) return { tree: 'ph-tree-structure', branches: 'ph-git-branch', fetch: 'ph-file-arrow-down' }[e.action] || 'ph-moped';\n\
- \n\
-        if (e?.run?.method === 'step-form') return 'ph-list-checks';\n\
-        if (e?.run) return ['console-enter', 'courier-bookmark'].includes(e.run.method) ? 'ph-globe-simple' : 'ph-terminal-window';\n\
-        return 'ph-hand-waving';\n\
-      },\n\
- \n\
-\n\
-      errandBody(e) {\n\
-        const note = String(e?.note || '');\n\
-        const [first, ...rest] = note.split('\\n');\n\
-        return (first.trim() === String(e?.title || '').trim() ? rest.join('\\n') : note).trim();\n\
-      },\n\
-      errandScriptPath(e) { return window.Errands?.parseScript(e?.run?.script)?.path || ''; },\n\
-      errandScriptUrl(e) {\n\
-        const at = window.Errands?.parseScript(e?.run?.script);\n\
-        return at ? window.RepoAddress.github.blob(at.repo, at.ref, at.path) : '';\n\
-      },\n\
-\n\
-      errandFormUrl(e) {\n\
-        let use = '';\n\
-        try { use = new URLSearchParams(location.search).get('use') || ''; } catch {}\n\
-        return window.Errands?.formUrl(e, { use }) || '';\n\
-      },\n\
-\n\
- \n\
-      errandByHand(e) {\n\
-        return !!e?.run && !['self-filed', 'job-log'].includes(window.Errands?.METHODS[e.run.method]?.outputReturn);\n\
-      },\n\
-      errandElsewhere(e) {\n\
-        const own = ' Nothing to do here. Decline to cancel.';\n\
-        return { 'workflow-run': ['ph-robot', 'Runs on a GitHub runner; nothing to do here.'],\n\
-                 'lenovo-daemon': ['ph-laptop', 'Runs on the Gemini Lenovo daemon.' + own],\n\
-                 'codex-errand': ['ph-laptop', 'Codex takes it when told to do its errands.' + own],\n\
-                 'claude-errand': ['ph-laptop', 'A Claude session takes it when told to look for errands.' + own],\n\
-                 'agent-ticket': ['ph-robot', 'An assistant takes it and opens a draft pull request.' + own],\n\
-        }[e?.run?.method] || null;\n\
-      },\n\
-      async loadErrandScript(e) {\n\
-        if (!this.errandByHand(e)) return;\n\
-        const at = window.Errands?.parseScript(e.run?.script);\n\
-        if (!at) return;\n\
-        try { e.scriptText = (await this.srcGh(at.repo, at.ref).get(at.path)).text; }\n\
-        catch (err) { e.scriptErr = 'Could not read the script: ' + (err?.message || err); }\n\
-      },\n\
- \n\
- \n\
-      async copyErrandScript(e) {\n\
-        if (!e.scriptText) return;\n\
-        if (!await this.copied(window.Errands.withErrandId(e.scriptText, e.run.method, e.id))) return;\n\
-        e.copied = true;\n\
-        setTimeout(() => { e.copied = false; }, 1500);\n\
-      },\n\
-\n\
- \n\
-      async errandFromStore() {\n\
-        const store = Alpine.store('browser'), id = store.stageErrand;\n\
-        if (!id) return;\n\
-        store.stageErrand = '';\n\
-        this.errandFocus = id;\n\
-        this.errandTab = '';\n\
-        if (!this.errandsOpen) await this.toggleErrands();\n\
-        else if (!this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
-        if (!this.errandsLoading && !this.errands.some(x => x.id === id)) {\n\
-          Alpine.store('toast')?.('warning', 'No open errand ' + id + ' for this result', 'alert-warning', 5000);\n\
-        }\n\
-      },\n\
-\n\
- \n\
- \n\
-      errandItems(e) {\n\
-        const mine = this.localItems.filter(it => it.errand && it.errand === e?.id);\n\
-        return mine.length ? mine : this.localItems.filter(it => !it.errand);\n\
-      },\n\
-      errandGrade(e) {\n\
-        const E = window.Errands;\n\
-        if (!E || !e) return null;\n\
-        if (this.errandIsRead(e)) return e.outcome ? E.verdict(e, e.outcome) : null;\n\
-        return E.verdict(e, { files: this.errandItems(e).map(it => ({ name: it.name, text: it.text || '' })) });\n\
-      },\n\
-      errandOkLabel(e) {\n\
-        if (this.errandIsRead(e)) return 'OK, send it back';\n\
-        const k = this.errandItems(e).length;\n\
-        return e.armed ? 'Tap again: send ' + k + ' to ' + e.dest : 'Send and close';\n\
-      },\n\
-\n\
-      async runErrand(e) {\n\
-        const E = window.Errands;\n\
-        if (!E || e.busy) return;\n\
-        e.busy = true;\n\
-        try {\n\
-          e.outcome = await E.fulfill(e, { GH: window.GH, token: Alpine.store('browser').gh?.token });\n\
-        } finally { e.busy = false; }\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-      async completeErrand(e) {\n\
-        if (e.busy) return;\n\
-        if (this.errandIsRead(e)) return this.closeErrand(e, true);\n\
-        if (!e.armed) {\n\
-          e.armed = true;\n\
-          setTimeout(() => { e.armed = false; }, 3000);\n\
-          return;\n\
-        }\n\
-        e.armed = false;\n\
-        const dest = this.parseDest(e.dest);\n\
-        if (!dest) return Alpine.store('toast')('warning', 'This errand names no repository to send to: ' + (e.dest || '(none)'), 'alert-error', 5000);\n\
-        e.busy = true;\n\
-        let sent = null;\n\
-        try { sent = await this.deposit(this.errandItems(e), dest); } finally { e.busy = false; }\n\
-        if (sent?.ok > 0 && !sent.failures.length) await this.closeErrand(e, true);\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-      async closeErrand(e, answered) {\n\
-        const E = window.Errands;\n\
-        const toast = Alpine.store('toast');\n\
-        if (!E || e.busy) return;\n\
-        const grade = this.errandGrade(e);\n\
-        const rec = E.close(e, { answered, message: e.message, grade: grade || undefined,\n\
-                                 data: answered && this.errandIsRead(e) ? e.outcome : undefined });\n\
-        if (!rec.ok) return toast('warning', rec.error, 'alert-error', 5000);\n\
-        e.busy = true;\n\
-        try {\n\
-          await this.srcGh(e.src.repo, E.BRANCH).save(e.src.res + '/' + e.src.name, rec,\n\
-            (answered ? 'Complete' : 'Decline') + ' errand ' + e.id + ' via the stage');\n\
-          this.errands = this.errands.filter(x => x.id !== e.id);\n\
-          toast('success', answered ? 'Errand done' : 'Errand declined', '', 3000);\n\
-        } catch (err) {\n\
-          toast('warning', 'Could not close the errand: ' + (err?.message || err), 'alert-error', 5000);\n\
-        } finally { e.busy = false; }\n\
-      },\n\
-\n\
- \n\
- \n\
-      askAge(iso) {\n\
-        if (!iso) return '';\n\
-        const then = Date.parse(iso);\n\
-        if (!Number.isFinite(then)) return '';\n\
-        const days = Math.floor((Date.now() - then) / 86400000);\n\
-        if (days < 1) return 'today';\n\
-        if (days === 1) return '1 day';\n\
-        return days + ' days';\n\
-      },\n\
-\n\
- \n\
-\n\
-      errandTaskUrl(e) {\n\
-        const addr = window.RepoAddress?.parse?.(e?.for || '');\n\
-        if (!addr) return '';\n\
-        return window.RepoAddress.github.blob(addr.repo, addr.ref || 'HEAD', addr.path);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      async copyPointer() {\n\
-        await this.copied(this.pointer, 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'pointerCopied', 'link');\n\
       },\n\
 \n\
  \n\
@@ -80994,7 +78875,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
 \n\
       tfBusy: false,\n\
-      _tfDeck: null,\n\
 \n\
  \n\
 \n\
@@ -81007,396 +78887,12 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
                        title: 'Open ' + t.item.name + ' in the transform workbench (' + KIND_WORDS[t.kind] + ')' }));\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      async openTransform(it) {\n\
-        if (this.tfBusy || !it) return;\n\
-        const toast = Alpine.store('toast');\n\
-        this.tfBusy = true;\n\
-        try {\n\
-          await this.loadTransformDeps();\n\
-          if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
-          if (!window.swipeDeck) throw new Error('the takeover kit is unavailable');\n\
-          const kind = window.StageIntake.transformKindOf(it);\n\
-          let host = null;\n\
-          const parent = window.swipeDeck.top();\n\
-          const opts = {\n\
-            count: 1,\n\
-            icon: 'ph-function',\n\
-            title: it.name,\n\
-            subtitle: KIND_WORDS[kind] || '',\n\
-\n\
- \n\
- \n\
-            slideScroll: false,\n\
- \n\
-            innerClass: 'h-full w-full min-w-0 p-2',\n\
-            render: (n, slide) => {\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-              slide.innerHTML = window.TransformWorkbench.panelHTML(\n\
-                \"{ persist: true, storageKey: 'app-transform', formerKey: 'show-repo-transform' }\");\n\
-              Alpine.initTree(slide);\n\
-              host = slide;\n\
-            },\n\
-            release: (n, el) => { el.replaceChildren(); },\n\
-            onClose: () => { this._tfDeck = null; },\n\
-          };\n\
-          this._tfDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
-\n\
-\n\
- \n\
-          let wb = null;\n\
-          for (let f = 0; f < 120 && !wb; f++) {\n\
-            await new Promise(r => requestAnimationFrame(r));\n\
-            wb = host?.querySelector('.tf-root')?.__workbench;\n\
-          }\n\
-          if (!wb) throw new Error('the workbench did not mount');\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-          if (kind === 'workbook') await this.loadWorkbookIntoBench(wb, it);\n\
-          else await wb.processText(String(it.text || '').trim());\n\
-        } catch (e) {\n\
-          this._tfDeck?.close?.();\n\
-          this._tfDeck = null;\n\
-          toast('warning', 'Transform: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
-        this.tfBusy = false;\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      async loadWorkbookIntoBench(wb, it) {\n\
-        const VR = window.ViewRegistry;\n\
-        if (!window.xlsxKit) await VR.loadLib('kits/xlsx.js');\n\
-        if (!window.XlsxExtract) await VR.loadLib('kits/xlsx-extract.js');\n\
-        const tables = window.XlsxExtract.sheetTables(await window.xlsxKit.readZip(it.bytes));\n\
-        const full = tables.filter(t => t.rows.length);\n\
-        if (!full.length) throw new Error(it.name + ' has no sheet with values in it');\n\
-        await wb.loadBatches(full.map(t => ({ name: t.name, rows: t.rows })), { label: it.name });\n\
-        const hidden = full.filter(t => t.hidden).map(t => t.name);\n\
-        const empty = tables.length - full.length;\n\
-        const bits = [window.plural(full.length, 'sheet')];\n\
-        if (hidden.length) bits.push('hidden: ' + hidden.join(', '));\n\
-        if (empty) bits.push(empty + ' empty left out');\n\
-        Alpine.store('toast')('info', 'Workbench: ' + bits.join('; '), 'alert-info', 5000);\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      async loadTransformDeps() {\n\
- \n\
-\n\
-        if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js');\n\
-        if (!window.TransformWorkbench) throw new Error('the workbench is not loaded');\n\
-        const assets = [];\n\
-        if (!window.Papa) assets.push('https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js');\n\
-        if (typeof window.Tabulator === 'undefined') assets.push(\n\
-          'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-          'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js');\n\
-        await Promise.all(assets.map(u => window.ViewRegistry.loadAsset(u)));\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-      flavorActions(fl) {\n\
-        const IN = window.StageIntake;\n\
-        const out = [];\n\
-        if (fl.kind === 'file') {\n\
-\n\
- \n\
-          out.push({ id: 'base64', icon: 'ph-brackets-curly', label: 'Base64' });\n\
-          return out;\n\
-        }\n\
-        out.push({ id: 'copy', icon: 'ph-copy', label: 'Copy', note: this.fmtSize(fl.size) });\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-        if (IN.isMarkup(fl.name)) out.push({ id: 'markdown', icon: 'ph-markdown-logo', label: 'Markdown' });\n\
-        out.push({ id: 'base64', icon: 'ph-brackets-curly', label: 'Base64' });\n\
- \n\
- \n\
- \n\
- \n\
-        const b64 = IN.base64Info(fl.text);\n\
-        if (b64) out.push({ id: 'unbase64', icon: 'ph-brackets-angle', label: 'Decoded', note: b64.ext });\n\
-        return out;\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-      async runAction(fl, a) {\n\
-        const IN = window.StageIntake;\n\
-\n\
-\n\
-\n\
-        try {\n\
-          if (a.id === 'copy') return await this.copyFlavor(fl);\n\
-          if (a.id === 'markdown') return await this.stageMd(fl);\n\
-          if (a.id === 'base64') {\n\
-            const b64 = fl.kind === 'file'\n\
-              ? IN.b64OfBytes(new Uint8Array(await fl.file.arrayBuffer()))\n\
-              : IN.b64OfText(fl.text);\n\
-            return this.landDerived({ name: IN.derivedName(fl.name, 'base64', 'txt'),\n\
-                                      text: b64, tag: 'base64' });\n\
-          }\n\
-          if (a.id === 'unbase64') {\n\
-            const b64 = IN.base64Info(fl.text);\n\
-            if (!b64) throw new Error('that is not base64 after all');\n\
-            const name = IN.derivedName(fl.name, 'decoded', b64.ext);\n\
-\n\
- \n\
- \n\
-            return this.landDerived(b64.text != null\n\
-              ? { name, text: b64.text, tag: 'decoded' }\n\
-              : { name, b64, tag: 'decoded' });\n\
-          }\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', a.label + ': ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      landDerived({ name, text, b64, tag, pill = true, focus = false }) {\n\
-        const IN = window.StageIntake;\n\
-        const added = b64\n\
-          ? IN.take({ bytes: b64.bytes, name, size: b64.bytes.length, type: b64.mime })\n\
-          : IN.take({ text, name });\n\
-        const it = added[0];\n\
-        if (!it) return null;\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-        if (focus) IN.focus(it);\n\
-        if (!pill) return it;\n\
-        const store = Alpine.store('browser'), at = { name: it.name, label: tag };\n\
-        if ((store.stageOffers || []).some(o => o.name === it.name)) return it;\n\
-        store.stageOffers = [...(store.stageOffers || []), b64\n\
-          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, file: new File([b64.bytes], it.name, { type: b64.mime }), ...at }\n\
-          : { kind: 'text', type: 'text/plain', text, size: text.length, ...at }];\n\
-        return it;\n\
-      },\n\
-\n\
-      copyFlavor(fl) { return this.copied(fl.text, 'Copied ' + fl.name, '', 'success'); },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      mdBusy: false,\n\
-      _mdText: null,\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-      async mdFor(fl) {\n\
-        this._mdText ??= new Map();\n\
-        const hit = this._mdText.get(fl.name);\n\
-        if (hit && hit.src === fl.text) return hit.md;\n\
-        this.mdBusy = true;\n\
-        try {\n\
-          await this.loadMarkdownDeps();\n\
-          const md = window.StageIntake.mdOf(fl.text);\n\
-          this._mdText.set(fl.name, { src: fl.text, md });\n\
-          return md;\n\
-        } finally { this.mdBusy = false; }\n\
-      },\n\
-      async stageMd(fl, opts) {\n\
-        const md = await this.mdFor(fl);\n\
-        this.landDerived({ name: window.StageIntake.derivedName(fl.name, 'markdown'),\n\
-                           text: md, tag: 'markdown', ...opts });\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      async loadMarkdownDeps() {\n\
-        if (window.TurndownService && window.turndownPluginGfm) return;\n\
-        await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js');\n\
-        await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js');\n\
-      },\n\
-\n\
 \n\
  \n\
  \n\
 \n\
       get offers() { return Alpine.store('browser').stageOffers || []; },\n\
       set offers(v) { Alpine.store('browser').stageOffers = v || []; },\n\
-      offer(flavors) {\n\
- \n\
- \n\
- \n\
-\n\
-        this.offers = window.StageIntake.offerable(flavors);\n\
-      },\n\
-      dismissOffers() {\n\
-        this.offers = [];\n\
-        for (const url of thumbs.values()) URL.revokeObjectURL(url);\n\
-        thumbs.clear();\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      peekKey(fl) { return fl.kind === 'file' ? '' : fl.name; },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-      flavorThumb(fl) {\n\
-        if (!fl || !this.isBitmap(fl)) return '';\n\
-        if (!fl.file) return '';\n\
-        if (!thumbs.has(fl.file)) thumbs.set(fl.file, URL.createObjectURL(fl.file));\n\
-        return thumbs.get(fl.file);\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      seedPeeks() {\n\
-        const IN = window.StageIntake, P = window.SourcePeek;\n\
-        if (!P) return;\n\
-        for (const fl of this.offers) {\n\
- \n\
-\n\
-\n\
- \n\
-          if (fl.kind !== 'file' && fl.text) {\n\
-            P.seed(fl.name, fl.text, IN.opensRaw(fl.name) ? 'source' : undefined);\n\
-          }\n\
-        }\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      flavorLabel(fl) {\n\
-        if (fl.label) return fl.label;\n\
-        return extOf(fl.name) || fl.type.split('/').pop();\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      flavorStaged(fl) {\n\
-        const name = fl?.name;\n\
-        return !!name && this.localItems.some(it => (it.path || it.name) === name);\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      async toggleFlavor(fl) {\n\
-        if (!fl) return;\n\
-        const name = fl.name || nameForFlavor(fl);\n\
-        const have = this.localItems.find(it => (it.path || it.name) === name);\n\
-        if (have) return this.rm(have);\n\
-        await window.StageIntake.takeFlavor(fl);\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      dataUri(it) {\n\
- \n\
-\n\
-\n\
-\n\
-        const mime = window.ViewRegistry?.mimeFor?.(extOf(it.name));\n\
-        if (!mime || !it.bytes) return '';\n\
-        return 'data:' + mime + ';base64,' + window.GH.toBase64(it.bytes);\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -81412,8 +78908,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
 \n\
- \n\
- \n\
  \n\
       startRename(it) {\n\
         if (!it || !it.local) return;\n\
@@ -81560,300 +79054,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           .join('/');\n\
       },\n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      async dictStart() {\n\
-        this.dictErr = '';\n\
-        try {\n\
-          if (!window.Dictate && window.gh?.load) await window.gh.load('kits/dictate.js');\n\
-          if (!window.Dictate) throw new Error('dictate kit unavailable');\n\
-          this._dict = window.Dictate.create({\n\
-            onText: (t) => { this.dictText = t; this.dictPaint(); },\n\
-            onInterim: (t) => { this.dictInterim = t; this.dictPaint(); },\n\
-            onState: () => { this.dictOn = !!(this._dict && this._dict.listening); },\n\
-            onError: (m) => { this.dictErr = m; },\n\
-          });\n\
-          this.dictText = ''; this.dictInterim = ''; this.dictArmed = null;\n\
-          this.dictOpen = true;\n\
-          this.dictPaint();\n\
-          this._dict.start();\n\
-        } catch (e) {\n\
-          Alpine.store('toast')('warning', 'Dictate: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
-      },\n\
-      dictToggle() { this._dict && this._dict.toggle(); },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      dictBind(host) {\n\
-        this._dictHost = host;\n\
-        const surface = host.parentElement || host;\n\
-        let timer = null, x = 0, y = 0, long = false, lastTap = 0, taps = 0;\n\
-        const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };\n\
- \n\
- \n\
- \n\
-        const toEnd = () => {\n\
-          this._dict.caretAt(this._dict.text.length);\n\
-          this.dictArmed = null;\n\
-          this.dictPaint();\n\
-        };\n\
-        const at = (cx, cy) => {\n\
-          const d = host.ownerDocument;\n\
-          const r = d.caretRangeFromPoint ? d.caretRangeFromPoint(cx, cy) : null;\n\
-          const p = !r && d.caretPositionFromPoint ? d.caretPositionFromPoint(cx, cy) : null;\n\
-          const node = r ? r.startContainer : p ? p.offsetNode : null;\n\
-          const off = r ? r.startOffset : p ? p.offset : 0;\n\
-          return node && window.Dictate ? window.Dictate.offsetAt(host, node, off) : null;\n\
-        };\n\
-        surface.addEventListener('pointerdown', (e) => {\n\
-          if (this.dictEdit || !this._dict) return;\n\
-          x = e.clientX; y = e.clientY; long = false;\n\
-          clear();\n\
-          timer = setTimeout(() => {\n\
-            timer = null; long = true;\n\
- \n\
-\n\
- \n\
-            if (!window.Dictate.hitsText(host, x, y)) return;\n\
-            const i = at(x, y);\n\
-            if (i == null) return;\n\
-            this._dict.selectWordAt(i);\n\
-            this.dictArmed = null;\n\
-            this.dictPaint();\n\
-          }, 450);\n\
-        });\n\
-        surface.addEventListener('pointermove', (e) => {\n\
-          if (timer && (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10)) clear();\n\
-        });\n\
-        surface.addEventListener('pointercancel', clear);\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        (this.$refs.dictLayer || surface).addEventListener('pointerup', (e) => {\n\
-          clear();\n\
-          if (this.dictEdit || !this._dict || long) return;\n\
-          const target = e.target;\n\
-          const pin = target?.closest?.('[data-edge],[data-d=\"nudge\"]');\n\
-          if (!pin && !surface.contains(target)) { taps = 0; return; }\n\
- \n\
-\n\
-          if (!pin && !window.Dictate.hitsText(host, e.clientX, e.clientY)) { taps = 0; toEnd(); return; }\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-          const t = Date.now();\n\
-          taps = (t - lastTap) < 300 ? taps + 1 : 1;\n\
-          lastTap = t;\n\
-          if (taps >= 3) {\n\
-            this._dict.select(0, this._dict.text.length);\n\
-            this.dictArmed = null; this.dictPaint(); return;\n\
-          }\n\
-          if (pin) return;\n\
- \n\
- \n\
- \n\
-          const i = at(e.clientX, e.clientY);\n\
-          if (i == null) { toEnd(); return; }\n\
-          if (taps === 2) { this._dict.selectWordAt(i); this.dictArmed = null; this.dictPaint(); return; }\n\
-          if (this.dictArmed) this._dict.moveEdge(this.dictArmed, i);\n\
-          else if (this._dict.range) { this._dict.caretAt(i); this.dictArmed = null; }\n\
-          else return;\n\
-          this.dictPaint();\n\
-        });\n\
-      },\n\
-\n\
- \n\
-      dictLayerTap(e) {\n\
-        const t = e.target;\n\
-        const dir = t?.getAttribute?.('data-nudge');\n\
-        if (dir && this._dict && this.dictArmed) {\n\
-          e.preventDefault(); e.stopPropagation();\n\
-          this._dict.nudge(this.dictArmed, +dir); this.dictPaint(); return;\n\
-        }\n\
-\n\
- \n\
- \n\
-        if (t?.getAttribute?.('data-disarm')) {\n\
-          e.preventDefault(); e.stopPropagation();\n\
-          this.dictArmed = null; this.dictPaint(); return;\n\
-        }\n\
-        const edge = t?.closest?.('[data-edge]');\n\
-        if (edge) {\n\
-          e.preventDefault(); e.stopPropagation();\n\
-          const which = edge.getAttribute('data-edge');\n\
-          this.dictArmed = this.dictArmed === which ? null : which;\n\
-          this.dictPaint();\n\
-        }\n\
-      },\n\
-      dictPaint() {\n\
-        this.dictBeat++;\n\
-        if (!this._dictHost || !window.Dictate?.paint) return;\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-        if (!this._dictStyled) {\n\
-          this._dictStyled = true;\n\
-          this._dictHost.setAttribute('style',\n\
-            (this._dictHost.getAttribute('style') || '') + window.Dictate.SUPPRESS);\n\
-        }\n\
-        window.Dictate.paint(this._dictHost, {\n\
-          text: this.dictText, interim: this.dictInterim,\n\
-          range: this._dict ? this._dict.range : null, armed: this.dictArmed,\n\
-          overlay: this.$refs.dictLayer,\n\
-        });\n\
-      },\n\
-      dictNudge(delta) {\n\
-        if (!this._dict || !this.dictArmed) return;\n\
-        this._dict.nudge(this.dictArmed, delta);\n\
-        this.dictPaint();\n\
-      },\n\
-      dictDrop() {\n\
-        if (!this._dict) return;\n\
-        this._dict.clearRange();\n\
-        this.dictArmed = null;\n\
-        this.dictPaint();\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-      get dictSel() { this.dictBeat; return !!(this._dict && this._dict.hasSelection); },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      get dictStitch() { this.dictBeat; return (this._dict && this._dict.stitchAim) === 'caret'; },\n\
-      get dictMarks() {\n\
-        if (this.dictSel) return ['AB', 'ab', 'Ab'];\n\
-        if (this.dictShift) return [';', '!', '¶'];\n\
-        return [this.dictStitch ? 'stitch' : '.', ',', '?'];\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      dictEditOpen() {\n\
-        if (!this._dict) return;\n\
-\n\
-\n\
-\n\
-\n\
-        this._dict.flush();\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-        this._dictResume = this.dictOn;\n\
-        this._dict.stop();\n\
-        this.dictDraft = this._dict.text;\n\
-        this.dictEdit = true;\n\
-        this.$nextTick(() => this.$refs.dictTa && this.$refs.dictTa.focus());\n\
-      },\n\
-      dictEditClose() {\n\
-        if (!this._dict) return;\n\
-        this._dict.text = this.dictDraft;\n\
-        this.dictEdit = false;\n\
-\n\
-\n\
-\n\
-        if (this._dictResume && this._dict.available()) this._dict.start();\n\
-        this._dictResume = false;\n\
-      },\n\
-      dictMark(m) {\n\
-        if (!this._dict) return;\n\
-        if (m === 'stitch') { this._dict.stitch(); this.dictPaint(); return; }\n\
-        const cased = { AB: 'upper', ab: 'lower', Ab: 'title' }[m];\n\
-        if (cased && this.dictSel) { this._dict.recase(cased); this.dictPaint(); return; }\n\
-        this._dict.punct(m);\n\
-        this.dictShift = false;\n\
-      },\n\
-      dictBack() { this._dict && this._dict.backWord(); },\n\
-\n\
-\n\
-      dictCancel() {\n\
-        if (this._dict) { this._dict.stop(); this._dict = null; }\n\
-        this.dictOpen = false; this.dictOn = false;\n\
-        this.dictText = ''; this.dictInterim = ''; this.dictErr = '';\n\
-        this.dictEdit = false; this.dictDraft = '';\n\
-        this.dictArmed = null; this._dictResume = false;\n\
-        this.dictPaint();\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      get dictBreakable() {\n\
-\n\
- \n\
-\n\
- \n\
-        if (this.dictEdit) return false;\n\
-        return !!this.dictText && !!(this._dict && this._dict.segments.length);\n\
-      },\n\
- \n\
-\n\
- \n\
-      dictStage() {\n\
-        if (!this._dict) return;\n\
-\n\
- \n\
-\n\
-        if (this.dictEdit) this._dict.text = this.dictDraft;\n\
-        else this._dict.flush();\n\
-        const text = this.dictBreaks ? this._dict.paragraphs() : this._dict.text;\n\
-        if (!text.trim()) return this.dictCancel();\n\
-        const before = this.items.length;\n\
-        this.onDropped({ text, size: text.length });\n\
-        this.dictCancel();\n\
-        const name = this.items[this.items.length - 1]?.name || 'the dictation';\n\
-        Alpine.store('toast')('success',\n\
-          this.items.length > before ? 'Staged ' + name : 'Staged the dictation', '', 3000);\n\
-      },\n\
-\n\
  \n\
 \n\
  \n\
@@ -81896,37 +79096,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       isBitmap(it) {\n\
         return /^image\\/(png|jpeg|gif|webp|bmp|avif)$/.test(window.ViewRegistry?.mimeFor?.(extOf(it.name)) || '');\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-      async keepEdit(it, png) {\n\
-        const toast = Alpine.store('toast');\n\
-        try {\n\
-          const IN = window.StageIntake;\n\
-          const bytes = new Uint8Array(await png.arrayBuffer());\n\
-          const stem = String(it.name).replace(/\\.[^.]+$/, '');\n\
-          const name = /-redacted$/.test(stem) ? stem + '.png' : IN.derivedName(it.name, 'redacted', 'png');\n\
-          const [fresh] = IN.take({ bytes, name, size: bytes.length, type: 'image/png' });\n\
-          if (!fresh) throw new Error('the edited image could not be staged');\n\
-          fresh.name = fresh.path = name;\n\
-          const note = this.noteOf(it);\n\
-          if (note) {\n\
-            note.noteFor = this.itemKey(fresh);\n\
-            note.name = note.path = IN.noteNameFor(fresh);\n\
-            note.text = IN.noteDoc(fresh, IN.noteBody(note.text));\n\
-            note.size = note.text.length;\n\
-          }\n\
-          this.rm(it);\n\
-          IN.focus(fresh);\n\
-          toast('success', 'Replaced ' + it.name + ' with ' + name, 'alert-success', 3000);\n\
-        } catch (e) {\n\
-          toast('warning', 'Keep the edit: ' + (e?.message || e), 'alert-error', 5000);\n\
-        }\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -81954,27 +79123,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-      readerStep(dir) {\n\
-        if (!this._rDeck) return;\n\
-        const core = this._rDeck.deck;\n\
-        const to = Math.max(0, Math.min(core.count - 1, core.active() + dir));\n\
-        core.go(to);\n\
-        if (this.reader) this.reader = { ...this.reader, i: to, name: this._rName(to), note: this._rNotes[to] || '' };\n\
-        this._rSyncChrome(to);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
@@ -81994,1025 +79146,9 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
  \n\
       cmpView: (typeof window !== 'undefined' && window.innerWidth >= 768) ? 'split' : 'unified',\n\
-\n\
-\n\
- \n\
-\n\
-      cmpContext: 3,\n\
-      cmpContexts: [0, 3, 8, 999],\n\
-\n\
- \n\
-      cmpViews: STAGE_VIEWS.map(key => ({\n\
-        unified: { key, label: 'Unified', icon: 'ph-rows' },\n\
-        split:   { key, label: 'Split',   icon: 'ph-columns' },\n\
-        patch:   { key, label: 'Patch',   icon: 'ph-file-text' },\n\
-      }[key])),\n\
-      setCmpView(key) {\n\
-        if (key === this.cmpView) return;\n\
-        this.cmpView = key;\n\
-        this._cmpRebuild();\n\
-      },\n\
-      setCmpContext(n) {\n\
-        if (n === this.cmpContext) return;\n\
-        this.cmpContext = n;\n\
-        this._cmpRebuild();\n\
-      },\n\
       compareIndex() {\n\
         if (!this.compareKey) return -1;\n\
         return this.items.findIndex(it => this.itemKey(it) === this.compareKey);\n\
-      },\n\
-      readerPair(at) {\n\
-        const n = this.items.length;\n\
-        if (n < 2) return null;\n\
-        const i = at == null ? (this.reader ? this.reader.i : 0) : at;\n\
-        const a = Math.max(0, Math.min(i, n - 1));\n\
-        const picked = this.compareIndex();\n\
- \n\
- \n\
-        const b = (picked >= 0 && picked !== a) ? picked : (a < n - 1 ? a + 1 : a - 1);\n\
-        return [a, b];\n\
-      },\n\
-      itemName(i) {\n\
-        const it = this.items[i];\n\
-        return it ? this.baseName(it.local ? (it.path || it.name) : it.path) : '';\n\
-      },\n\
-      readerPairLabel(at) {\n\
-        const pr = this.readerPair(at);\n\
-        if (!pr) return '';\n\
-        return this.itemName(pr[0]) + ' ↔ ' + this.itemName(pr[1]);\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      compareOptions(at) {\n\
-        const i = at == null ? (this.reader ? this.reader.i : 0) : at;\n\
-        const out = [];\n\
-        this.items.forEach((it, n) => {\n\
-          if (n === i) return;\n\
-          out.push({\n\
-            key: this.itemKey(it),\n\
-            label: this.itemName(n),\n\
-            note: it.local ? 'local' : fmtRepo(it),\n\
-          });\n\
-        });\n\
-        return out;\n\
-      },\n\
- \n\
- \n\
- \n\
-      compareWith(key) {\n\
-        this.compareKey = key || '';\n\
-        this.compareOpen = false;\n\
-        this._cmpRebuild();\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      async openCompare(at) {\n\
-        if (!this._rDeck || this.items.length < 2) return;\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-        if (this._cmpDeck || this._cmpOpening) return;\n\
-        this._cmpOpening = true;\n\
-        try { await this._openCompare(at); } finally { this._cmpOpening = false; }\n\
-      },\n\
-      async _openCompare(at) {\n\
-        const core = this._rDeck.deck;\n\
-        const i = at == null ? core.active() : Math.max(0, Math.min(this.items.length - 1, at));\n\
-\n\
-\n\
-        const diffs = {};\n\
-        let own = null;\n\
-        const opts = {\n\
-          count: this.items.length,\n\
-          start: i,\n\
-          icon: 'ph-git-diff',\n\
-          title: this.readerPairLabel(i),\n\
-\n\
-\n\
-\n\
-          index: (n) => ({ title: this.readerPairLabel(n) }),\n\
-          render: (n, slide) => this._cmpRender(n, slide),\n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-          release: (n, el) => { el.replaceChildren(); delete diffs[n]; },\n\
-          onClose: () => {\n\
-            if (Alpine.raw(this._cmpDeck) !== own) return;\n\
-            const landed = own ? own.deck.active() : null;\n\
-            this._cmpDeck = null; this._cmpDiffs = {}; this.compareOpen = false;\n\
-            if (this._cmpReplacing) return;\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-            if (landed != null && this._rDeck) {\n\
-              this._rDeck.deck.go(landed);\n\
-              this.reader = { ...this.reader, i: landed, name: this._rName(landed),\n\
-                               note: this._rNotes[landed] || '' };\n\
-              this._rSyncChrome(landed);\n\
-            }\n\
-          },\n\
-        };\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
-        if (!window.swipeDeck || !this._rDeck) return;\n\
-        this._cmpDiffs = diffs;\n\
-        this._cmpDeck = own = window.swipeDeck.drill(this._rDeck, opts);\n\
-        this._cmpDeck.deck.onSlide((n) => this._cmpSyncChrome(n));\n\
-        this._cmpSyncChrome(i);\n\
-      },\n\
-\n\
- \n\
-\n\
-      _cmpDrop() {\n\
-        if (!this._cmpDeck) return;\n\
-        this._cmpReplacing = true;\n\
-        try { this._cmpDeck.drop(); } finally { this._cmpReplacing = false; }\n\
-        this._cmpDeck = null; this._cmpDiffs = {};\n\
-      },\n\
-\n\
- \n\
- \n\
-      _cmpRebuild() {\n\
-        if (!this._cmpDeck) return;\n\
-        const core = this._cmpDeck.deck;\n\
-        for (let i = 0; i < core.count; i++) core.drop(i);\n\
-        const a = core.active();\n\
-        core.build(a - 1); core.build(a); core.build(a + 1);\n\
-        this._cmpSyncChrome(a);\n\
-      },\n\
-      _cmpSyncChrome(n) {\n\
-        const h = this._cmpDeck;\n\
-        if (!h) return;\n\
-\n\
- \n\
-\n\
-\n\
-        this._rPublishDiff(n);\n\
-        h.setTitle(this.readerPairLabel(n));\n\
-        const d = this._cmpDiffs[n];\n\
-        h.setSubtitle(d?.error ? 'not compared' : d?.stat || 'comparing');\n\
- \n\
-\n\
-\n\
-\n\
-        this._rSay(n);\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-      _rSig() { return this.items.map(x => this.itemKey(x)).join('\\n'); },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      _rSeq: 0,\n\
-      async readerAt(i, mode) {\n\
-        const seq = ++this._rSeq;\n\
-        if (!this.items[i]) { this._cmpDrop(); this._rDrop(); return; }\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        let replace = false;\n\
-        if (this._rDeck) {\n\
-          if (this._rSig() === this._rSigOpen) {\n\
-            this.reader = { ...this.reader, i, name: this._rName(i), note: this._rNotes[i] || '' };\n\
-            this._rDeck.deck.go(i);\n\
-            this._rSyncChrome(i);\n\
-            if (mode === 'diff') await this.openCompare(i);\n\
-            return;\n\
-          }\n\
-          this._cmpDrop();\n\
-          this._rDrop(true);\n\
-          replace = true;\n\
-        }\n\
-        this.reader = { i, name: this._rName(i), note: this._rNotes[i] || '' };\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
-        if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js');\n\
-        if (!window.swipeDeck || seq !== this._rSeq) return;\n\
-        const parent = window.swipeDeck.top();\n\
-        const opts = {\n\
-          count: this.items.length,\n\
-          start: i,\n\
-          replace,\n\
-          icon: 'ph-eye',\n\
-          title: this._rShortName(i),\n\
-          subtitle: this._rWhere(i),\n\
-\n\
-\n\
- \n\
- \n\
-          index: (n) => ({ title: this._rName(n), subtitle: this._rWhere(n) }),\n\
-          render: (n, slide) => this._rRender(n, slide),\n\
- \n\
- \n\
- \n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-\n\
- \n\
- \n\
- \n\
-          immersive: true,\n\
-          actions: this._rActions(i),\n\
-          release: (n, el) => { el.replaceChildren(); },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          onClose: () => {\n\
-            this._rDeck = null; this._rSigOpen = null; this._rNotes = {};\n\
-            if (this._rReplacing) return;\n\
-            this._cmpDrop();\n\
-            if (this._rChan) { this._rChan.release(); this._rChan = null; }\n\
-            this.compareKey = ''; this.compareOpen = false; this.reader = null;\n\
-          },\n\
-        };\n\
-        this._rSigOpen = this._rSig();\n\
-\n\
- \n\
- \n\
-        if (!this._rChan && window.subjectChannel) {\n\
-          this._rChan = window.subjectChannel.open({ keep: ['__deckNavigate'] });\n\
-          this._rChan.set('__deckNavigate', (spec) => this._rNavigate(spec));\n\
-        }\n\
-        this._rDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
-        this._rDeck.deck.onSlide((n) => {\n\
-          if (this.reader) this.reader = { ...this.reader, i: n, name: this._rName(n), note: this._rNotes[n] || '' };\n\
-          this._rSyncChrome(n);\n\
-        });\n\
-        this._rSay(i);\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-        this._rSyncChrome(i);\n\
-        if (mode === 'diff') await this.openCompare(i);\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-        if (!this._rWatching) {\n\
-          this._rWatching = true;\n\
-          this.$watch(() => this._rSig(), () => {\n\
-            if (!this._rDeck) return;\n\
-            const n = this.items.length;\n\
-            if (!n) { this._cmpDrop(); this._rDeck.close(); return; }\n\
-            const cmp = this._cmpDeck;\n\
-            const at = cmp ? cmp.deck.active() : this._rDeck.deck.active();\n\
-            this.readerAt(Math.max(0, Math.min(at, n - 1)), cmp ? 'diff' : '');\n\
-          });\n\
-        }\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      _rDrop(replacing) {\n\
-        if (!this._rDeck) return;\n\
-        this._rReplacing = !!replacing;\n\
-        try { this._rDeck.drop(); } finally { this._rReplacing = false; }\n\
-        this._rDeck = null; this._rSigOpen = null; this._rNotes = {};\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      _rShortName(i) {\n\
-        const p = this._rName(i);\n\
-        const cut = p.lastIndexOf('/');\n\
-        return cut < 0 ? p : p.slice(cut + 1);\n\
-      },\n\
-      _rName(i) {\n\
-        const it = this.items[i];\n\
-        if (!it) return '';\n\
-        return it.local ? (it.path || it.name) : it.path;\n\
-      },\n\
- \n\
-\n\
-\n\
-      _rWhere(i) {\n\
-        const it = this.items[i];\n\
-        if (!it) return '';\n\
-        return it.local ? 'local' : fmtRepo(it);\n\
-      },\n\
-      _rSyncChrome(n) {\n\
-        const h = this._rDeck;\n\
-        if (!h) return;\n\
-        h.setTitle(this._rShortName(n));\n\
-        h.setSubtitle(this._rWhere(n));\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-        const v = this._rViewer(n);\n\
-        const meta = v?.meta || document.querySelector(`[data-reader-slide=\"${n}\"]`)?.__redact?.meta;\n\
-        if (meta) h.setSubtitle(meta + ' · ' + this._rWhere(n));\n\
-        h.setActions(this._rActions(n));\n\
-        this._rSay(n);\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      _rSay(n) {\n\
-        const it = this.items[n];\n\
-        if (!it || !this._rChan) return;\n\
-        this._rChan.announce(it.local\n\
-          ? { local: true, label: this._rName(n), route: 'stage' }\n\
-          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      _rNavigate(spec) {\n\
-        if (!spec || !spec.repo || !spec.path) return false;\n\
-        const it = { repo: spec.repo, ref: spec.ref || '', path: spec.path };\n\
-        const key = window.StageLink.fmtItem(it);\n\
-        if (!this.items.some(x => this.itemKey(x) === key)) this.grab(it);\n\
-\n\
-\n\
- \n\
-\n\
-        this.$nextTick(() => {\n\
-          const i = this.items.findIndex(x => this.itemKey(x) === key);\n\
-          if (i >= 0) this.readerAt(i);\n\
-        });\n\
-        return true;\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      _rViewer(n) {\n\
-        return document.querySelector(`[data-reader-slide=\"${n}\"]`)?.__viewer || null;\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-      _rMenu(btn, rows) {\n\
-        this._rDeck?.deck?.menu(btn, rows, { width: 'w-44' });\n\
-      },\n\
-\n\
-      _rActions(n) {\n\
-        const out = [];\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-        if (this.items.length > 1) out.push({\n\
-          icon: 'ph-git-diff',\n\
-          title: 'Compare ' + this.readerPairLabel(n),\n\
-          onClick: () => this.openCompare(n),\n\
-        });\n\
-        const it = this.items[n];\n\
-        const kind = it && window.StageIntake.transformKindOf(it);\n\
-        if (kind) out.push({\n\
-          icon: 'ph-function',\n\
-          title: 'Open in the transform workbench ('\n\
-                 + KIND_WORDS[kind] + ')',\n\
-          onClick: () => this.openTransform(it),\n\
-        });\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        const IN = window.StageIntake;\n\
-        if (it && it.local && it.isText && IN.isMarkup(it.name)) out.push({\n\
-          icon: 'ph-markdown-logo',\n\
-          title: 'Convert ' + it.name + ' to markdown',\n\
-          onClick: () => this.stageMd(it, { pill: false, focus: true }).catch(e =>\n\
-            Alpine.store('toast')('warning', 'Markdown: ' + (e?.message || e), 'alert-error', 5000)),\n\
-        });\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-        const v = this._rViewer(n);\n\
-        if (v) {\n\
-          const slot = document.querySelector(`[data-reader-slide=\"${n}\"] [data-view-controls]`);\n\
-          if (slot && slot.childElementCount) out.push(slot);\n\
-\n\
-\n\
- \n\
-          const modes = v.availableModes || [];\n\
-\n\
-\n\
- \n\
-          if (modes.some(m => m.id === 'xlsx-structure') && v.mode !== 'xlsx-structure') {\n\
-            const share = document.createElement('button');\n\
-            share.type = 'button';\n\
-            share.className = 'btn btn-ghost btn-sm shrink-0 gap-1 px-2 font-normal';\n\
-            share.setAttribute('aria-label', 'Pick what to share');\n\
-            share.setAttribute('data-title-tip', 'Pick what to share');\n\
-            share.innerHTML = '<i class=\"ph ph-share-fat text-base\"></i><span class=\"hidden sm:inline\">Share</span>';\n\
-            share.addEventListener('click', () =>\n\
-              Promise.resolve(v.switchMode('xlsx-structure')).finally(() => this._rSyncChrome(n)));\n\
-            out.push(share);\n\
-          }\n\
-          if (modes.length > 1) {\n\
-            const cur = modes.find(m => m.id === v.mode);\n\
-            const btn = document.createElement('button');\n\
-            btn.type = 'button';\n\
-            btn.className = 'btn btn-ghost btn-sm shrink-0 gap-1 px-2 font-normal';\n\
-            btn.setAttribute('data-reader-modes', '');\n\
-            btn.setAttribute('aria-label', 'How to read this file: ' + (cur?.label || v.mode));\n\
-            btn.setAttribute('data-title-tip', 'How to read this file');\n\
-            btn.innerHTML = `<i class=\"ph ${v.modeIcon || 'ph-eye'} text-base\"></i>` +\n\
-              '<span></span><i class=\"ph ph-caret-down text-xs opacity-60\"></i>';\n\
-            btn.querySelector('span').textContent = cur?.label || v.mode;\n\
- \n\
-\n\
-            btn.addEventListener('click', () => this._rMenu(btn, modes.map(m => ({\n\
-              label: m.label, icon: m.icon, active: m.id === v.mode,\n\
-              onClick: () => Promise.resolve(v.switchMode(m.id)).finally(() => this._rSyncChrome(n)),\n\
-            }))));\n\
-            out.push(btn);\n\
-          }\n\
-          const urls = v.fileUrls || [];\n\
-          if (urls.length) out.push({\n\
-            icon: 'ph-arrow-square-out',\n\
-            title: 'Where else this file opens',\n\
-            onClick: (deck, btn) => this._rMenu(btn, urls.map(u => ({\n\
-              label: u.l, icon: u.i, href: u.u,\n\
-            }))),\n\
-          });\n\
-        }\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-        const slideEl = document.querySelector(`[data-reader-slide=\"${n}\"]`);\n\
-        const copyText = v?.binaryMode ? null : slideEl?.__copyText;\n\
-        if (typeof copyText === 'string' && copyText) out.push({\n\
-          icon: 'ph-copy', title: 'Copy the text of this file',\n\
-          onClick: () => this._rCopy(n, copyText),\n\
-        });\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-        const ed = slideEl?.__redact;\n\
-        if (ed && ed.view === 'text') {\n\
-          out.push({ icon: 'ph-image', title: 'Show the image', onClick: () => { ed.view = 'image'; } });\n\
-          out.push({ icon: 'ph-copy', title: 'Copy the text', onClick: () => ed.copy() });\n\
-        } else if (ed) {\n\
-          if (!ed.active) out.push({ icon: 'ph-text-aa', title: 'Show the text in the image', onClick: () => ed.showText() });\n\
-          const modes = { box: ['ph-rectangle', 'Cover with a rectangle'], crop: ['ph-crop', 'Crop the image'] };\n\
-          const [icon, name] = modes[ed.mode] || modes.box;\n\
-          out.push({\n\
-            icon: ed.active ? icon + ' text-primary' : 'ph-paint-brush',\n\
-            title: ed.active ? 'Editing: ' + name.toLowerCase() : 'Edit the image',\n\
-            onClick: (deck, btn) => this._rDeck?.deck?.menu(btn, [\n\
-              ...Object.entries(modes).map(([m, [i, label]]) => ({\n\
-                icon: i, label, active: ed.active && ed.mode === m,\n\
-                onClick: () => { ed.mode = m; ed.active = true; },\n\
-              })),\n\
-              ...(ed.active ? [{ icon: 'ph-x', label: 'Stop editing', onClick: () => { ed.active = false; } }] : []),\n\
-            ], { width: 'w-56' }),\n\
-          });\n\
-          if (ed.active && ed.mode === 'box' && ed.selBox) {\n\
-            out.push({ icon: ed.styleOpen ? 'ph-palette text-primary' : 'ph-palette', title: 'Style the selected box',\n\
-                       onClick: () => { ed.styleOpen = !ed.styleOpen; } });\n\
-            out.push({ icon: 'ph-trash text-error', title: 'Delete the selected box', onClick: () => ed.removeBox(ed.sel) });\n\
-          }\n\
-          out.push({ icon: 'ph-copy', title: 'Copy the image', onClick: () => ed.copy() });\n\
-          if (ed.changed) out.push({ icon: 'ph-check', title: 'Keep the edits: replace ' + (it?.name || ''), onClick: () => ed.apply() });\n\
-        }\n\
-        return out;\n\
-      },\n\
-      _rCopy(n, text) { return this.copied(text, 'Copied ' + this._rShortName(n), '', 'success'); },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      _rRender(i, slide) {\n\
-        const it = this.items[i];\n\
-        if (it?.local && !it.isText && it.bytes && this.isBitmap(it)) return this._rEdit(i, slide);\n\
-        const el = document.createElement('div');\n\
-        el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden p-3';\n\
- \n\
-\n\
-\n\
-        el.setAttribute('data-reader-slide', String(i));\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-        el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, \"\n\
-          + \"defaultMode: (f) => window.StageIntake.opensRaw(f.name) ? 'raw' : window.ViewRegistry.READ_MODE(f) })\");\n\
-        slide.append(el);\n\
-        window.Alpine.initTree(el);\n\
-        this._rDrive(i, el, slide);\n\
-      },\n\
- \n\
-\n\
- \n\
-      async _rDrive(i, el, slide) {\n\
-        const it = this.items[i];\n\
-        if (!it) return;\n\
-        const name = this._rName(i);\n\
-        const mark = (msg) => {\n\
-          this._rNotes[i] = msg;\n\
-          if (this.reader?.i === i) this.reader = { ...this.reader, note: msg };\n\
-        };\n\
-\n\
- \n\
-\n\
-\n\
-        const show = async (content, origin) => {\n\
-          mark('');\n\
-          await el.__viewer?.show(name, content, origin || null);\n\
-          if (this._rDeck && this._rDeck.deck.active() === i) this._rSyncChrome(i);\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-          if (!el.__metaWatch && window.Alpine?.effect) {\n\
-            el.__metaWatch = true;\n\
-            window.Alpine.effect(() => {\n\
-              const m = el.__viewer?.meta;\n\
-              if (!m || !el.isConnected) return;\n\
-              if (this._rDeck && this._rDeck.deck.active() === i) {\n\
-                this._rDeck.setSubtitle(m + ' · ' + this._rWhere(i));\n\
-              }\n\
-            });\n\
-          }\n\
-        };\n\
-        const note = (msg) => { mark(msg); el.remove(); slide.append(this._rNote(msg, name)); };\n\
-        if (it.local) {\n\
-          if (it.isText) { el.__copyText = it.text || ''; return show(onScreen(name, el.__copyText), { local: true }); }\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          const src = this.dataUri(it);\n\
-          if (src) return show(src, { local: true });\n\
-          return note('Binary (' + this.fmtSize(it.size) + '). Staged for copy, not preview.');\n\
-        }\n\
-        try {\n\
-          const { text } = await asJob('read a file', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path));\n\
-          el.__copyText = text;\n\
-          await show(onScreen(name, text), { repo: it.repo, ref: it.ref });\n\
-        } catch (e) {\n\
-          note('Could not load it: ' + (e.message || e));\n\
-        }\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      async _rEdit(i, slide) {\n\
-        const it = this.items[i];\n\
-        const name = this._rName(i);\n\
-        const el = document.createElement('div');\n\
-        el.className = 'h-full w-full min-w-0';\n\
-        el.setAttribute('data-reader-slide', String(i));\n\
-        slide.append(el);\n\
-        try {\n\
-          if (!window.Redact && window.gh?.load) await window.gh.load('kits/redact.js');\n\
-          if (!window.Redact) throw new Error('the editor did not load');\n\
-        } catch (e) {\n\
-          el.remove();\n\
-          slide.append(this._rNote('Could not open the editor: ' + (e.message || e), name));\n\
-          return;\n\
-        }\n\
-        if (!el.isConnected) return;\n\
-        const toast = Alpine.store('toast');\n\
-        const active = () => this._rDeck && this._rDeck.deck.active() === i;\n\
-        window.Redact.mount(el, {\n\
-          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(extOf(it.name)) || it.type || '' }),\n\
-          name: it.name,\n\
-          toast: (text, bad) => toast(bad ? 'warning' : 'success', text, bad ? 'alert-error' : 'alert-success', bad ? 5000 : 3000),\n\
-          onChange: () => { if (active()) this._rSyncChrome(i); },\n\
-          onDone: (png) => this.keepEdit(it, png),\n\
-        });\n\
-        if (active()) this._rSyncChrome(i);\n\
-      },\n\
-      _rNote(msg, name) {\n\
-        const H = window.swipeDeck.h;\n\
-        return H('div', { class: 'flex flex-col items-center justify-center h-full gap-2 p-8 text-center' },\n\
-          H('i', { class: 'ph ph-file-dashed text-4xl opacity-25' }),\n\
-          H('p', { class: 'text-base text-base-content/60' }, msg),\n\
-          H('p', { class: 'font-mono text-base text-base-content/40' }, name));\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-      async _cmpRender(i, slide) {\n\
-        const H = window.swipeDeck.h;\n\
-        const pr = this.readerPair(i);\n\
-        if (!pr) { slide.append(this._rNote('Stage two files to compare.', '')); return; }\n\
-        const [a, b] = pr;\n\
-\n\
- \n\
-        const mine = slide.__cmp = {};\n\
-        let d = null, error = '';\n\
-        try { d = await this._rDiff(a, b); } catch (e) { error = e?.message || String(e); }\n\
-\n\
-        if (!slide.isConnected || slide.__cmp !== mine) return;\n\
-        this._cmpDiffs[i] = d || { error };\n\
- \n\
- \n\
-\n\
-        this._cmpSyncChrome(this._cmpDeck?.deck.active() ?? i);\n\
-        const box = H('div', { class: 'flex flex-col h-full w-full min-w-0 overflow-auto p-3 gap-2' });\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-        const bar = H('div', { class: 'flex items-center gap-1.5 flex-wrap shrink-0' },\n\
-          H('span', { class: 'font-mono text-base truncate' }, this.itemName(a)),\n\
-          H('i', { class: 'ph ph-arrows-left-right opacity-40 shrink-0' }));\n\
-        const pickBtn = H('button', {\n\
-          class: 'flex items-center gap-1 min-w-0 rounded px-1 py-0.5 font-mono text-base '\n\
-               + 'hover:bg-base-200 transition-colors',\n\
-          'data-title-tip': 'Compare against another staged file',\n\
-        }, H('span', { class: 'truncate' }, this.itemName(b)),\n\
-           H('i', { class: 'ph shrink-0 text-xs opacity-50 '\n\
-                         + (this.compareOpen ? 'ph-caret-up' : 'ph-caret-down') }));\n\
-        pickBtn.addEventListener('click', () => {\n\
-          this.compareOpen = !this.compareOpen;\n\
-          this._cmpRebuild();\n\
-        });\n\
-        bar.append(pickBtn);\n\
- \n\
-\n\
-\n\
-        if (this.compareIndex() >= 0) {\n\
-          const clear = H('button', { class: 'btn btn-ghost btn-xs px-1 shrink-0',\n\
-                                      'data-title-tip': 'Back to the next file along' },\n\
-            H('i', { class: 'ph ph-x' }));\n\
-          clear.addEventListener('click', () => this.compareWith(''));\n\
-          bar.append(clear);\n\
-        }\n\
-        bar.append(H('span', { class: 'grow' }));\n\
-        if (d) {\n\
-\n\
-\n\
- \n\
-\n\
-          const patchView = this.cmpView === 'patch';\n\
-          const copy = H('button', { class: 'btn btn-ghost btn-sm gap-1',\n\
-            'data-title-tip': patchView ? 'Copy the unified patch' : 'Copy the compare as a tagged block' },\n\
-            H('i', { class: 'ph ph-copy' }), H('span', { class: 'hidden sm:inline' }, 'Copy'));\n\
- \n\
- \n\
-\n\
-          copy.addEventListener('click', async () => {\n\
-            if (!await this.copyDiff()) return;\n\
-            copy.firstChild.className = 'ph ph-check';\n\
-            setTimeout(() => { copy.firstChild.className = 'ph ph-copy'; }, 1200);\n\
-          });\n\
-          bar.append(copy);\n\
-        }\n\
- \n\
- \n\
-        const handoff = this._diffHandoffFor(a, b);\n\
-        if (handoff) bar.append(H('a', {\n\
-          class: 'btn btn-ghost btn-sm gap-1', href: handoff, target: '_blank', rel: 'noopener',\n\
-          'data-title-tip': 'Open this pair in the Diff page: split view, word-level highlighting, folding, a real patch',\n\
-        }, H('i', { class: 'ph ph-arrow-square-out' }), H('span', { class: 'hidden sm:inline' }, 'Open in Diff')));\n\
-        box.append(bar);\n\
-\n\
- \n\
- \n\
- \n\
-        if (this.compareOpen) {\n\
-          const list = H('div', { class: 'border border-base-300 rounded-lg overflow-hidden shrink-0 max-h-[45vh] overflow-y-auto' });\n\
-          const opts = this.compareOptions(i);\n\
-          if (!opts.length) {\n\
-            list.append(H('div', { class: 'px-2.5 py-2 text-base opacity-50' },\n\
-              'Nothing else is staged to compare against.'));\n\
-          }\n\
-          for (const o of opts) {\n\
-            const on = o.key === this.compareKey;\n\
-            const row = H('button', {\n\
-              class: 'w-full flex items-center gap-2 px-2.5 py-2 text-left border-t border-base-200 '\n\
-                   + 'first:border-t-0 transition-colors '\n\
-                   + (on ? 'bg-primary/10' : 'hover:bg-base-200'),\n\
-            }, H('i', { class: 'ph shrink-0 ' + (o.note === 'local' ? 'ph-file-dashed text-warning' : 'ph-file-code opacity-40') }),\n\
-               H('span', { class: 'min-w-0 flex-1' },\n\
-                 H('span', { class: 'block truncate font-mono text-base' + (on ? ' font-semibold' : '') }, o.label),\n\
-                 H('span', { class: 'block truncate text-sm opacity-50' }, o.note)),\n\
-               ...(on ? [H('i', { class: 'ph ph-check text-primary shrink-0' })] : []));\n\
-            row.addEventListener('click', () => this.compareWith(on ? '' : o.key));\n\
-            list.append(row);\n\
-          }\n\
-          box.append(list);\n\
-        }\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-        if (d) {\n\
-          const pill = H('div', { class: 'flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit shrink-0', role: 'tablist' });\n\
-          for (const v of this.cmpViews) {\n\
-            const on = v.key === this.cmpView;\n\
-            const b = H('button', {\n\
-              role: 'tab',\n\
-              class: 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-base font-medium transition-colors '\n\
-                   + (on ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'),\n\
-            }, H('i', { class: 'ph text-lg ' + v.icon }),\n\
-               H('span', { class: 'hidden sm:inline' }, v.label));\n\
-            b.addEventListener('click', () => this.setCmpView(v.key));\n\
-            pill.append(b);\n\
-          }\n\
-          box.append(pill);\n\
-\n\
-\n\
-\n\
-          if (this.cmpView === 'patch') {\n\
-            const ctx = H('div', { class: 'flex items-center gap-1.5 shrink-0 text-base' },\n\
-              H('span', { class: 'text-base-content/50' }, 'Context'));\n\
-            const grp = H('div', { class: 'flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5' });\n\
-            for (const n of this.cmpContexts) {\n\
-              const on = n === this.cmpContext;\n\
-              const b = H('button', {\n\
-                class: 'px-2 py-0.5 rounded-md font-mono transition-colors '\n\
-                     + (on ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'),\n\
-              }, n === 999 ? 'all' : String(n));\n\
-              b.addEventListener('click', () => this.setCmpContext(n));\n\
-              grp.append(b);\n\
-            }\n\
-            ctx.append(grp);\n\
-            box.append(ctx);\n\
-          }\n\
-        }\n\
-\n\
-        if (error) box.append(this._rNote('Could not compare them: ' + error, ''));\n\
-\n\
-\n\
- \n\
-        if (d && d.warn) box.append(H('div',\n\
-          { class: 'flex items-center gap-1.5 text-base text-warning shrink-0' },\n\
-          H('i', { class: 'ph ph-warning shrink-0' }), H('span', {}, d.warn)));\n\
-\n\
-        if (d && this.cmpView === 'unified') {\n\
-          const rows = H('div', { class: 'overflow-auto font-mono text-base leading-snug border border-base-300 rounded bg-base-200/40 whitespace-pre shrink-0' });\n\
-          for (const r of d.rows) rows.append(H('div', {\n\
-            class: 'px-2 ' + (r.t === 'add' ? 'bg-success/10 text-success' : r.t === 'del' ? 'bg-error/10 text-error' : 'text-base-content/50'),\n\
-          }, (r.t === 'add' ? '+ ' : r.t === 'del' ? '- ' : '  ') + r.line));\n\
-          box.append(rows);\n\
-        }\n\
-\n\
-        if (d && this.cmpView === 'split') box.append(this._cmpSplit(d));\n\
-\n\
-        if (d && this.cmpView === 'patch') {\n\
-          const text = window.textDiff.patch(d.ops, d.al, d.bl, {\n\
-            context: this.cmpContext, nameA: this.itemName(a), nameB: this.itemName(b),\n\
-          });\n\
-          const pre = H('div', { class: 'overflow-auto font-mono text-base leading-snug border border-base-300 rounded bg-base-200/40 whitespace-pre shrink-0' });\n\
-          if (!text) {\n\
-            pre.append(H('div', { class: 'px-2 py-1 opacity-50' }, 'The two sides are identical.'));\n\
-          } else {\n\
-            for (const r of window.textDiff.patchRows(text)) pre.append(H('div', {\n\
-              class: 'px-2 ' + (r.t === 'add' ? 'bg-success/10 text-success'\n\
-                              : r.t === 'del' ? 'bg-error/10 text-error'\n\
-                              : r.t === 'hunk' ? 'bg-info/10 text-info'\n\
-                              : r.t === 'meta' ? 'text-base-content/40' : 'text-base-content/50'),\n\
-            }, r.line || ' '));\n\
-          }\n\
-          box.append(pre);\n\
-        }\n\
-\n\
-        if (d) {\n\
-          const list = H('div', { class: 'border border-base-300 rounded-lg overflow-hidden shrink-0' });\n\
-          (this.diffPrompts || []).forEach((p, idx) => {\n\
-            const mark = H('i', { class: 'ph ph-copy opacity-40 shrink-0' });\n\
-            const btn = H('button', {\n\
-              class: 'w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left text-base hover:bg-base-200 border-t border-base-300 first:border-t-0',\n\
-              'data-title-tip': p.ask,\n\
-            }, H('span', { class: 'flex items-center gap-1.5 min-w-0' },\n\
-                 ...(p.bespoke ? [H('i', { class: 'ph ph-sparkle text-primary/70 shrink-0', 'data-title-tip': 'Tailored to this edit, carried on the link' })] : []),\n\
-                 H('span', { class: 'font-semibold truncate' }, p.label)),\n\
-               mark);\n\
-            btn.addEventListener('click', async () => {\n\
-              if (!await this.copyPrompt(p.ask, idx)) return;\n\
-              mark.className = 'ph ph-check text-success shrink-0';\n\
-              setTimeout(() => { mark.className = 'ph ph-copy opacity-40 shrink-0'; }, 1200);\n\
-            });\n\
-            list.append(btn);\n\
-          });\n\
-          box.append(list);\n\
-        }\n\
-        slide.append(box);\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-      _cmpSplit(d) {\n\
-        const H = window.swipeDeck.h;\n\
-        const grid = H('div', {\n\
-          class: 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-px overflow-auto '\n\
-               + 'font-mono text-base leading-snug border border-base-300 rounded bg-base-300/40 shrink-0',\n\
-        });\n\
-        const TINT = { add: 'bg-success/10 text-success', del: 'bg-error/10 text-error',\n\
-                       ctx: 'bg-base-100 text-base-content/50', none: 'bg-base-200/30' };\n\
-\n\
-\n\
- \n\
-        const MARK = { del: 'bg-error/30 rounded-sm', add: 'bg-success/30 rounded-sm' };\n\
- \n\
-\n\
-        const cell = (kind, parts) => H('div',\n\
-          { class: 'px-2 whitespace-pre-wrap break-words ' + TINT[kind] },\n\
-          ...(parts.length ? parts : [{ text: ' ', mark: '' }]).map(pt =>\n\
-            pt.mark ? H('span', { class: MARK[pt.mark] }, pt.text) : H('span', {}, pt.text)));\n\
-        const plain = (t) => [{ text: t == null ? '' : t, mark: '' }];\n\
-\n\
-        const ops = d.ops;\n\
-        for (let i = 0; i < ops.length;) {\n\
-          const op = ops[i];\n\
-          if (op.type === 'eq') {\n\
-            grid.append(cell('ctx', plain(d.al[op.a])), cell('ctx', plain(d.bl[op.b])));\n\
-            i++;\n\
-            continue;\n\
-          }\n\
-          const dels = [], adds = [];\n\
-          while (i < ops.length && ops[i].type === 'del') dels.push(d.al[ops[i++].a]);\n\
-          while (i < ops.length && ops[i].type === 'add') adds.push(d.bl[ops[i++].b]);\n\
-          for (let k = 0; k < Math.max(dels.length, adds.length); k++) {\n\
-            const L = k < dels.length ? dels[k] : null;\n\
-            const R = k < adds.length ? adds[k] : null;\n\
-\n\
-\n\
- \n\
-            const w = (L != null && R != null) ? window.textDiff.wordParts(L, R) : null;\n\
-            grid.append(\n\
-              L == null ? cell('none', plain('')) : cell('del', w ? w.lh : plain(L)),\n\
-              R == null ? cell('none', plain('')) : cell('add', w ? w.rh : plain(R)));\n\
-          }\n\
-        }\n\
-        return grid;\n\
       },\n\
 \n\
  \n\
@@ -83287,10 +79423,9 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         return roots;\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
       async copyLink() {\n\
         const toast = Alpine.store('toast');\n\
         const binaries = this.localItems.filter(it => !it.isText);\n\
@@ -83379,233 +79514,13 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
- \n\
-      diffLines(aText, bText) {\n\
-        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
-        const a = String(aText).split('\\n'), b = String(bText).split('\\n');\n\
-        return textDiff.rows(textDiff.lines(a, b), a, b);\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-      async diffSide(it) {\n\
-        if (!it) throw new Error('nothing selected');\n\
-        if (it.correspondenceText != null) return it.correspondenceText;\n\
-        if (it.local) {\n\
-          if (!it.isText) throw new Error(it.name + ' is binary');\n\
-          return it.text || '';\n\
-        }\n\
-        return this._cache[this.itemKey(it)] ?? (await asJob('read a file to compare', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path))).text;\n\
-      },\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      invalidateDiff() {\n\
-        this.diffRows = null;\n\
-        this.diffStat = '';\n\
-        this._diffTextA = '';\n\
-        this._diffTextB = '';\n\
-        this._diffOps = null; this._diffAl = null; this._diffBl = null;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      async _rDiff(a, b) {\n\
-        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
-        const itemA = this.items[a], itemB = this.items[b];\n\
-        const [textA, textB] = await Promise.all([\n\
-          this.diffSide(itemA),\n\
-          this.diffSide(itemB),\n\
-        ]);\n\
-        const paired = (itemA.local && !itemB.local && itemA.correspondenceFor === this.itemKey(itemB))\n\
-          || (itemB.local && !itemA.local && itemB.correspondenceFor === this.itemKey(itemA));\n\
-\n\
-\n\
-        const displayA = paired ? String(textA).replace(/\\r\\n?/g, '\\n') : String(textA);\n\
-        const displayB = paired ? String(textB).replace(/\\r\\n?/g, '\\n') : String(textB);\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-        const al = displayA.split('\\n'), bl = displayB.split('\\n');\n\
-        const ops = textDiff.lines(al, bl);\n\
-        const rows = textDiff.rows(ops, al, bl);\n\
-        if (!rows) throw new Error('files too large to diff');\n\
-        const add = rows.filter(r => r.t === 'add').length;\n\
-        const del = rows.filter(r => r.t === 'del').length;\n\
-        return { a, b, ops, al, bl, rows, textA, textB,\n\
-                 warn: textDiff.lastWarning || '',\n\
-                 stat: (add || del) ? ('+' + add + ' \\u2212' + del) : 'identical' };\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      _rPublishDiff(n) {\n\
-        const pr = this.readerPair(n);\n\
-        if (!pr) { this.diffA = 0; this.diffB = 0; this.invalidateDiff(); return; }\n\
-        this.diffA = pr[0];\n\
-        this.diffB = pr[1];\n\
-        const d = this._cmpDiffs[n];\n\
-        if (!d || d.error) { this.invalidateDiff(); return; }\n\
-        this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
-        this.diffRows = d.rows;\n\
-        this.diffStat = d.stat;\n\
-        this._diffTextA = d.textA;\n\
-        this._diffTextB = d.textB;\n\
-\n\
- \n\
- \n\
- \n\
-        this._diffOps = d.ops; this._diffAl = d.al; this._diffBl = d.bl;\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-      async runDiff() {\n\
-        if (this.diffBusy) return;\n\
-        this.diffBusy = true;\n\
-        try {\n\
-          const d = await this._rDiff(this.diffA, this.diffB);\n\
-          this.diffRows = d.rows;\n\
-          this.diffStat = d.stat;\n\
-          this._diffTextA = d.textA;\n\
-          this._diffTextB = d.textB;\n\
-        } catch (e) {\n\
-          this.diffRows = null;\n\
-          this.diffStat = '';\n\
-          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
-        }\n\
-        this.diffBusy = false;\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      _diffHandoffFor(ai, bi) {\n\
-        const a = this.items[ai], b = this.items[bi];\n\
-        if (!a || !b || a.local || b.local) return '';\n\
-        const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
-        return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
-      },\n\
-      get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
-\n\
- \n\
-\n\
-\n\
-      diffLabel(it) {\n\
-        if (!it) return '?';\n\
-        if (it.local) return '(local) ' + it.name;\n\
-        return it.repo + '@' + (it.ref || 'default') + ':' + it.path;\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      get diffDump() {\n\
-        if (!this.diffRows) return '';\n\
-        const a = this.diffLabel(this.items[this.diffA]);\n\
-        const b = this.diffLabel(this.items[this.diffB]);\n\
-        const lines = this.diffRows.map(r => (r.t === 'add' ? '+ ' : r.t === 'del' ? '- ' : '  ') + r.line);\n\
-        return '--- A: ' + a + '\\n+++ B: ' + b + '\\n\\n' + lines.join('\\n');\n\
-      },\n\
-\n\
-\n\
- \n\
-      get diffPatch() {\n\
-        if (!this.diffRows || !this._diffOps || !window.textDiff) return '';\n\
-        return textDiff.patch(this._diffOps, this._diffAl, this._diffBl, {\n\
-          context: this.cmpContext,\n\
-          nameA: this.itemName(this.diffA),\n\
-          nameB: this.itemName(this.diffB),\n\
-        });\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-      async copyDiff() {\n\
-        if (!this.diffRows) return false;\n\
-        return this.copied(this.cmpView === 'patch' ? this.diffPatch : this.diffDump, '', 'diffCopied');\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      get diffPrompts() {\n\
-        const bespoke = (this.linkPrompts || []).map(p => ({ label: p.label, ask: p.ask, bespoke: true }));\n\
-        const fixed = DIFF_PROMPTS.map(([label, ask]) => ({ label, ask, bespoke: false }));\n\
-        return [...bespoke, ...fixed];\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      async copyPrompt(ask, idx) {\n\
-        if (!this.diffRows) return false;\n\
-        const a = this.diffLabel(this.items[this.diffA]);\n\
-        const b = this.diffLabel(this.items[this.diffB]);\n\
-        const text = [\n\
-          'Reviewing an edit.',\n\
-          '',\n\
-          'A (' + a + '):',\n\
-          this._diffTextA,\n\
-          '',\n\
-          'B (' + b + '):',\n\
-          this._diffTextB,\n\
-          '',\n\
-          'DIFF:',\n\
-          this.diffDump,\n\
-          '',\n\
-          'REVIEW REQUEST: ' + ask,\n\
-        ].join('\\n');\n\
-        if (!await this.copied(text)) return false;\n\
-        this.promptCopiedIdx = idx;\n\
-        setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
-        return true;\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
       depositMessage(files, dest) {\n\
         const n = files.length;\n\
         const where = dest.repo + (dest.dir ? ':' + dest.dir : '');\n\
 \n\
- \n\
 \n\
- \n\
  \n\
         const subject = 'Add ' + window.plural(n, 'file') + ' to ' + where + ' via Web Tools';\n\
         const CAP = 20;\n\
@@ -83614,6 +79529,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         return subject + '\\n\\n' + lines.join('\\n') + '\\n';\n\
       },\n\
 \n\
+\n\
+ \n\
       async send() {\n\
         if (this.sending || !this.items.length) return;\n\
         const toast = Alpine.store('toast');\n\
@@ -83682,7 +79599,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         try {\n\
           return await asJob('send', 'tap', async () => {\n\
             const destGh = this.srcGh(dest.repo, dest.ref);\n\
-            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js');\n\
+            if (!destGh.commitFiles) await window.gh?.load('gh-transfer.js', { retry: true });\n\
             if (!destGh.commitFiles) throw new Error('gh-transfer.js did not load');\n\
             const files = [], failures = [];\n\
             for (const [i, it] of items.entries()) {\n\
@@ -83712,8 +79629,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           return null;\n\
         } finally { this.sending = false; }\n\
       },\n\
-\n\
     };\n\
+    return window.viewParts(own, 'alpineComponents/stage.js', STAGE_PARTS, { asJob });\n\
   });\n\
 });\n\
 ",
@@ -106385,7 +102302,7 @@ return (async () => {\n\
     vocabUrl = vocabUrl || link.getAttribute('data-app-css');\n\
     const missing = window.__appCssMissing = [];\n\
     const seen = new Set(), unknown = new Set();\n\
-    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [document.documentElement], timer = 0, done = false;\n\
+    let built = null, vocab = null, reading = null, elsewhere = null, refused = 0, queue = [[document.documentElement, true]], walk = null, timer = 0, done = false;\n\
     const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));\n\
     const schedule = () => { if (!timer && !done) timer = idle(drain); };\n\
     const note = (el) => {\n\
@@ -106428,13 +102345,21 @@ return (async () => {\n\
       };\n\
       return window.__job ? window.__job('stylesheet class check', { cause: 'arrival' }, run) : run();\n\
     };\n\
-    async function drain() {\n\
+    async function drain(deadline) {\n\
       timer = 0;\n\
-      const batch = queue; queue = [];\n\
-      for (const root of batch) {\n\
-        if (root.nodeType !== 1) continue;\n\
-        note(root);\n\
-        for (const el of root.querySelectorAll('[class]')) note(el);\n\
+      built ||= selectorClasses(link.sheet);\n\
+\n\
+ \n\
+      const until = deadline?.timeRemaining ? performance.now() + Math.max(deadline.timeRemaining(), 4) : Infinity;\n\
+      for (let n = 0; walk || queue.length; n++) {\n\
+        if (!(n % 40) && performance.now() > until) return schedule();\n\
+        if (!walk) {\n\
+          const [root, inside] = queue.shift();\n\
+          if (root.nodeType !== 1) continue;\n\
+          note(root);\n\
+          if (inside && root.firstElementChild) walk = document.createTreeWalker(root, 1);\n\
+        } else if (walk.nextNode()) note(walk.currentNode);\n\
+        else walk = null;\n\
       }\n\
       if (!unknown.size || done) return;\n\
       if (!vocab) {\n\
@@ -106467,13 +102392,12 @@ return (async () => {\n\
     }\n\
     const observer = new MutationObserver((records) => {\n\
       for (const r of records) {\n\
-        if (r.type === 'attributes') queue.push(r.target);\n\
-        else for (const n of r.addedNodes) queue.push(n);\n\
+        if (r.type === 'attributes') queue.push([r.target, false]);\n\
+        else for (const n of r.addedNodes) queue.push([n, true]);\n\
       }\n\
       schedule();\n\
     });\n\
     const begin = () => {\n\
-      built = selectorClasses(link.sheet);\n\
       observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });\n\
       schedule();\n\
     };\n\
@@ -108061,7 +103985,7 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
   const b64urlEnc = (s) => window.GH.toBase64url(s);\n\
 \n\
@@ -129311,7 +125235,7 @@ window.FabStage = {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
       stageOpen: '', stageTexts: {}, stageErr: '', stageBusy: false, stageDone: '',\n\
@@ -132994,7 +128918,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -133409,6 +129333,16 @@ window.FabTraffic = {\n\
     const want = new Set([repo + '@' + branch, ...prNumbers.filter(Boolean).map(n => repo + '#' + n)]);\n\
     return f.subjects.some(s => want.has(s));\n\
   }\n\
+\n\
+ \n\
+  function onBranch(fs) {\n\
+    const by = new Map();\n\
+    fs.forEach((f, i) => { for (const s of f.subjects) (by.get(s) || by.set(s, new Set()).get(s)).add(i); });\n\
+    return (repo, branch, prNumbers = []) => {\n\
+      const hits = [repo + '@' + branch, ...prNumbers.filter(Boolean).map(n => repo + '#' + n)].flatMap(k => [...by.get(k) || []]);\n\
+      return hits.length ? [...new Set(hits)].sort((a, b) => a - b).map(i => fs[i]) : [];\n\
+    };\n\
+  }\n\
   const touchesRepo = (f, repo) => f.subjects.some(s => repoOf(s) === repo);\n\
 \n\
  \n\
@@ -133426,7 +129360,7 @@ window.FabTraffic = {\n\
   }\n\
 \n\
   window.Findings = { KINDS, ORDER, kindOf, parse, repoOf, fold, sortOpen, sortClosed,\n\
-                      touchesBranch, touchesRepo, resolution, reopening };\n\
+                      touchesBranch, onBranch, touchesRepo, resolution, reopening };\n\
 })();\n\
 ",
   "lib/kits/format-id.js": " \n\
@@ -176607,6 +172541,2088 @@ ${body.outerHTML}\n\
   window.srcDoc = { ATTR, EVENT, declare, boxOf, stateOf, declaredIn, declaredAll, lineAt };\n\
 })();\n\
 ",
+  "lib/kits/stage-change.js": " \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+window.StageChange = {\n\
+  seats: () => ({\n\
+    change: `\n\
+\n\
+                <div x-show=\"gitChangeItem\" class=\"border border-base-300 rounded-lg bg-base-100 p-3 flex flex-col gap-2.5\">\n\
+                  <div class=\"flex items-center justify-between gap-2 flex-wrap border-b border-base-200 pb-2\">\n\
+                    <a :href=\"window.RepoAddress.github.tree(gitChangeEnv?.repository || '', gitChangeEnv?.proposed_branch || '')\"\n\
+                       target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"link link-hover font-mono font-semibold flex items-center gap-1.5 text-base text-primary\"\n\
+                       data-title-tip=\"Open proposed branch on GitHub\">\n\
+                      <i class=\"ph ph-git-pull-request text-lg\"></i>\n\
+                      <span x-text=\"(gitChangeEnv?.repository || '—') + '@' + (gitChangeEnv?.proposed_branch || '—')\"></span>\n\
+                      <i class=\"ph ph-arrow-square-out text-xs opacity-60\"></i>\n\
+                    </a>\n\
+                    <div class=\"flex items-center gap-1.5\">\n\
+                      <span x-show=\"gitChangeVerified === 'verified'\" class=\"badge badge-success badge-sm gap-1 font-mono\" data-at=\"git-change-verified\"\n\
+                            :data-title-tip=\"'SHA-256 payload checksum matches (' + (gitChangeEnv?.payload?.sha256 || '') + '). Confirms transmission integrity against corruption, not authorship or safety.'\">\n\
+                        <i class=\"ph ph-shield-check\"></i>sha256 verified\n\
+                      </span>\n\
+                      <span x-show=\"gitChangeVerified === 'mismatch'\" class=\"badge badge-error badge-sm gap-1 font-mono\" data-at=\"git-change-mismatch\"\n\
+                            :data-title-tip=\"gitChangeVerificationError || 'Checksum mismatch: payload does not match declared SHA-256'\">\n\
+                        <i class=\"ph ph-warning-circle\"></i>sha256 mismatch\n\
+                      </span>\n\
+                      <span x-show=\"gitChangeVerified === 'unchecked'\" class=\"badge badge-warning badge-sm gap-1 font-mono\" data-at=\"git-change-unchecked\"\n\
+                            :data-title-tip=\"gitChangeVerificationError\">\n\
+                        <i class=\"ph ph-question\"></i>sha256 not checked\n\
+                      </span>\n\
+                      <span x-show=\"gitChangeVerified === 'verifying'\" class=\"badge badge-ghost badge-sm gap-1 font-mono\">\n\
+                        <i class=\"ph ph-circle-notch animate-spin\"></i>verifying…\n\
+                      </span>\n\
+                    </div>\n\
+                  </div>\n\
+\n\
+\n\
+                  <div class=\"flex items-center gap-3 text-xs font-mono flex-wrap\">\n\
+                    <div class=\"flex items-center gap-1\">\n\
+                      <span class=\"opacity-50\">base:</span>\n\
+                      <span class=\"font-semibold\" x-text=\"(gitChangeEnv?.base || '').slice(0, 10)\"></span>\n\
+                      <button type=\"button\" @click=\"copyGitChangeText(gitChangeEnv?.base, 'Base SHA copied')\" data-title-tip=\"Copy base SHA\" class=\"btn btn-ghost btn-xs w-4 h-4 p-0\">\n\
+                        <i class=\"ph ph-copy\"></i>\n\
+                      </button>\n\
+                    </div>\n\
+                    <span class=\"opacity-30\">→</span>\n\
+                    <div class=\"flex items-center gap-1\">\n\
+                      <span class=\"opacity-50\">expected tree:</span>\n\
+                      <span class=\"font-semibold text-primary\" x-text=\"(gitChangeEnv?.expected_tree || '').slice(0, 10)\"></span>\n\
+                      <button type=\"button\" @click=\"copyGitChangeText(gitChangeEnv?.expected_tree, 'Tree SHA copied')\" data-title-tip=\"Copy tree SHA\" class=\"btn btn-ghost btn-xs w-4 h-4 p-0\">\n\
+                        <i class=\"ph ph-copy\"></i>\n\
+                      </button>\n\
+                    </div>\n\
+                    <template x-if=\"gitChangeEnv?.commit?.author?.name\">\n\
+                      <div class=\"flex items-center gap-1 opacity-70\">\n\
+                        <span class=\"opacity-50\">by</span>\n\
+                        <span x-text=\"gitChangeEnv?.commit?.author?.name\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+\n\
+\n\
+                  <div class=\"flex flex-col gap-0.5 text-xs\">\n\
+                    <div class=\"font-semibold text-sm text-base-content\" x-text=\"gitChangeEnv?.commit?.subject || '—'\"></div>\n\
+                    <div x-show=\"gitChangeEnv?.commit?.body\" class=\"text-xs opacity-70 font-mono whitespace-pre-wrap max-h-24 overflow-y-auto\" x-text=\"gitChangeEnv?.commit?.body\"></div>\n\
+                  </div>\n\
+\n\
+\n\
+                  <div class=\"flex flex-col gap-1 text-xs\">\n\
+                    <div class=\"flex items-center justify-between opacity-50 font-mono\">\n\
+                      <span>Changed Files</span>\n\
+                      <span x-text=\"(gitChangeEnv?.changed_files || []).length + ' file(s)'\"></span>\n\
+                    </div>\n\
+                    <div class=\"max-h-28 overflow-y-auto border border-base-300 rounded p-1 font-mono text-xs flex flex-col gap-0.5 bg-base-200/30\">\n\
+                      <template x-for=\"f in (gitChangeEnv?.changed_files || [])\" :key=\"f.path\">\n\
+                        <div class=\"flex items-center gap-1.5 py-0.5 px-1 rounded hover:bg-base-200\">\n\
+                          <span class=\"badge badge-xs font-mono font-bold\"\n\
+                                :class=\"f.status === 'A' ? 'badge-success' : (f.status === 'D' ? 'badge-error' : 'badge-warning')\"\n\
+                                x-text=\"f.status || 'M'\"></span>\n\
+                          <span class=\"truncate\" x-text=\"f.path\"></span>\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </div>\n\
+\n\
+\n\
+                  <div class=\"flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-base-200/60\">\n\
+                    <div class=\"flex items-center gap-1.5 flex-wrap\">\n\
+                      <button type=\"button\" @click=\"downloadGitChangeEnvelope()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Download envelope file\">\n\
+                        <i class=\"ph ph-download-simple\"></i>Envelope\n\
+                      </button>\n\
+                      <button type=\"button\" @click=\"downloadGitBundle()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Download thin Git bundle\">\n\
+                        <i class=\"ph ph-package\"></i>Bundle\n\
+                      </button>\n\
+                      <button type=\"button\" @click=\"copyGitChangeInstructions()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Copy fallback git CLI commands\">\n\
+                        <i class=\"ph\" :class=\"gitChangeInstructionsCopied ? 'ph-check text-success' : 'ph-terminal-window'\"></i>CLI\n\
+                      </button>\n\
+                      <button type=\"button\" @click=\"copyGitChangeStageLink()\" class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\" data-title-tip=\"Copy Stage URL link\">\n\
+                        <i class=\"ph\" :class=\"gitChangeLinkCopied ? 'ph-check text-success' : 'ph-link'\"></i>Stage link\n\
+                      </button>\n\
+                    </div>\n\
+                    <span class=\"text-xs opacity-50 font-mono italic\">Apply via Out below</span>\n\
+                  </div>\n\
+\n\
+\n\
+                  <div x-show=\"gitChangeApplyStatus || gitChangeApplyError || gitChangeLinkError\" class=\"text-xs font-mono pt-1\">\n\
+                    <span x-show=\"gitChangeApplyStatus\" class=\"text-info\" x-text=\"gitChangeApplyStatus\"></span>\n\
+                    <span x-show=\"gitChangeApplyError\" class=\"text-error\" x-text=\"gitChangeApplyError\"></span>\n\
+                    <span x-show=\"gitChangeLinkError\" class=\"text-warning\" x-text=\"gitChangeLinkError\"></span>\n\
+                  </div>\n\
+                </div>`,\n\
+    changeOptions: `\n\
+\n\
+                <div x-show=\"gitChangeItem\" class=\"flex items-center gap-4 flex-wrap text-xs pt-0.5\">\n\
+                  <label class=\"flex items-center gap-1.5 cursor-pointer\">\n\
+                    <input type=\"checkbox\" x-model=\"gitChangeCreateBranch\" class=\"checkbox checkbox-xs checkbox-primary\">\n\
+                    <span>Create branch if absent</span>\n\
+                  </label>\n\
+                  <label class=\"flex items-center gap-1.5 cursor-pointer\">\n\
+                    <input type=\"checkbox\" x-model=\"gitChangeOpenDraftPr\" class=\"checkbox checkbox-xs checkbox-primary\">\n\
+                    <span>Open draft PR</span>\n\
+                  </label>\n\
+                </div>`,\n\
+  }),\n\
+  members() {\n\
+    const { changeSlug } = window.StageLink;\n\
+    return {\n\
+ \n\
+      gitChangeVerified: 'idle',\n\
+      gitChangeVerificationError: '',\n\
+      gitChangeApplyArmed: false,\n\
+      gitChangeApplying: false,\n\
+      gitChangeApplyStatus: '',\n\
+      gitChangeApplyError: '',\n\
+      gitChangeCommitResult: null,\n\
+      gitChangePrCreated: null,\n\
+      gitChangeCreateBranch: true,\n\
+      gitChangeOpenDraftPr: true,\n\
+      gitChangeInstructionsCopied: false,\n\
+      gitChangeLinkCopied: false,\n\
+      gitChangeLinkError: '',\n\
+\n\
+      armGitChangeApply() {\n\
+        this.gitChangeApplyArmed = true;\n\
+        this.sendArmed = true;\n\
+      },\n\
+\n\
+      disarmGitChangeApply() {\n\
+        this.gitChangeApplyArmed = false;\n\
+        this.sendArmed = false;\n\
+      },\n\
+\n\
+      async verifyGitChange() {\n\
+        const env = this.gitChangeEnv;\n\
+        if (!env) {\n\
+          this.gitChangeVerified = 'idle';\n\
+          return;\n\
+        }\n\
+        this.gitChangeVerified = 'verifying';\n\
+        this.gitChangeVerificationError = '';\n\
+        let state = 'unchecked', why = '';\n\
+        try {\n\
+          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js', { retry: true });\n\
+          if (!window.GitChange) throw new Error('kits/git-change.js did not load');\n\
+          state = 'mismatch';\n\
+          const res = await window.GitChange.verifyEnvelope(env);\n\
+          if (res.valid) state = 'verified'; else why = res.error || 'Checksum mismatch';\n\
+        } catch (e) { why = (state === 'unchecked' ? 'Not checked: ' : '') + (e.message || e); }\n\
+        if (env !== this.gitChangeEnv) return;\n\
+        this.gitChangeVerified = state;\n\
+        this.gitChangeVerificationError = why;\n\
+      },\n\
+\n\
+      copyGitChangeText(text, toastMsg) { return this.copied(text, toastMsg); },\n\
+\n\
+      downloadGitChangeEnvelope() {\n\
+        const it = this.gitChangeItem;\n\
+        if (it?.text) window.io.save(it.text, it.name || 'change.git-change.json', 'application/json');\n\
+      },\n\
+\n\
+      downloadGitBundle() {\n\
+        const env = this.gitChangeEnv;\n\
+        if (!env?.payload?.data) return;\n\
+        try {\n\
+          window.io.save(window.GH.decodeBytes(env.payload.data), changeSlug(env.proposed_branch) + '.git-bundle');\n\
+        } catch (e) {\n\
+          Alpine.store('toast')?.('warning', 'Bundle download failed: ' + e.message, 'alert-error', 4000);\n\
+        }\n\
+      },\n\
+\n\
+      copyGitChangeInstructions() {\n\
+        const env = this.gitChangeEnv;\n\
+        if (!env) return;\n\
+        const branch = env.proposed_branch || 'feature-branch';\n\
+        const bundleFile = changeSlug(branch) + '.git-bundle';\n\
+        return this.copied(\n\
+`# Apply Git Change via CLI:\n\
+# 1. Download ${bundleFile}\n\
+# 2. In your local repository clone:\n\
+git fetch ${bundleFile} refs/heads/${branch}:${branch}\n\
+git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
+      },\n\
+\n\
+      async copyGitChangeStageLink() {\n\
+        const it = this.gitChangeItem;\n\
+        if (!it) return;\n\
+        this.gitChangeLinkError = '';\n\
+        try {\n\
+          await this.copied(await window.StageLink.mintWithLocals([it], location.origin + location.pathname), '', 'gitChangeLinkCopied');\n\
+        } catch (e) {\n\
+          this.gitChangeLinkError = e.message || 'Link too large for URL fragment';\n\
+          Alpine.store('toast')?.('warning', this.gitChangeLinkError, 'alert-warning', 4000);\n\
+        }\n\
+      },\n\
+\n\
+      async executeGitChangeApply(destOverride) {\n\
+        if (this.gitChangeApplying || this.sending) return;\n\
+        const env = this.gitChangeEnv;\n\
+        if (!env) return;\n\
+\n\
+        const gh = this.gh || Alpine.store('browser').gh;\n\
+        if (!gh || !gh.token) {\n\
+          Alpine.store('toast')?.('warning', 'GitHub authentication token required to apply changes', 'alert-error', 5000);\n\
+          return;\n\
+        }\n\
+\n\
+        this.gitChangeApplying = true;\n\
+        this.sending = true;\n\
+        this.gitChangeApplyStatus = this.sendStatus = 'Verifying change package...';\n\
+        this.gitChangeApplyError = '';\n\
+\n\
+        try {\n\
+          if (!window.GitChange && window.gh?.load) await window.gh.load('kits/git-change.js', { retry: true });\n\
+          if (!window.GitChange) throw new Error('GitChange kit unavailable');\n\
+\n\
+          const repo = destOverride?.repo || env.repository;\n\
+          const branch = destOverride?.ref || env.proposed_branch;\n\
+\n\
+          if (branch === 'main' || branch === 'master') {\n\
+            throw new Error('Refusing to write directly to default branch: ' + branch);\n\
+          }\n\
+\n\
+          const targetGh = (gh.repo === repo) ? gh : new gh.constructor({ token: gh.token, repo, ref: branch });\n\
+\n\
+ \n\
+          const inspected = await window.GitChange.inspectChange(env, {\n\
+            baseTree: (await targetGh.req('git/commits/' + env.base)).tree.sha,\n\
+            fetchBaseTree: async (sha) => (await targetGh.req('git/trees/' + sha)).tree,\n\
+            fetchBaseBlob: (sha) => targetGh.req('git/blobs/' + sha),\n\
+          });\n\
+\n\
+          if (!targetGh.commitFiles && window.gh?.load) await window.gh.load('gh-transfer.js', { retry: true });\n\
+          if (!targetGh.commitFiles) throw new Error('gh-transfer.js not available');\n\
+\n\
+          this.gitChangeApplyStatus = this.sendStatus = 'Extracting changed files...';\n\
+          const filesToCommit = [];\n\
+          for (const f of inspected.changedFiles) {\n\
+ \n\
+\n\
+            const obj = inspected.objects.get(f.sha);\n\
+            filesToCommit.push({\n\
+              path: f.path,\n\
+              mode: f.mode || '100644',\n\
+              sha: f.sha,\n\
+              bytes: obj?.data || null,\n\
+            });\n\
+          }\n\
+\n\
+          const commitMessage = env.commit?.message || env.commit?.subject || 'Apply git change';\n\
+\n\
+          this.gitChangeApplyStatus = this.sendStatus = 'Committing to ' + repo + '@' + branch + '...';\n\
+          const commitResult = await targetGh.commitFiles(filesToCommit, {\n\
+            branch,\n\
+            message: commitMessage,\n\
+            refuseDefaultBranch: true,\n\
+            requireBaseCommit: env.base,\n\
+            expectedTree: env.expected_tree,\n\
+            createBranchIfAbsent: this.gitChangeCreateBranch,\n\
+            baseCommit: env.base,\n\
+            onProgress: (done, total, path, phase) => {\n\
+              const msg = phase === 'ok' ? 'Uploaded ' + done + '/' + total + ' files' : 'Uploading ' + path + '...';\n\
+              this.gitChangeApplyStatus = this.sendStatus = msg;\n\
+            }\n\
+          });\n\
+\n\
+          this.gitChangeCommitResult = commitResult;\n\
+\n\
+          const done = commitResult.alreadyApplied\n\
+            ? 'Branch ' + branch + ' already has tree ' + env.expected_tree.slice(0, 8)\n\
+            : 'Committed ' + commitResult.sha.slice(0, 8) + ' to ' + branch;\n\
+          this.gitChangeApplyStatus = this.sendStatus = done;\n\
+          if (commitResult.alreadyApplied) {\n\
+            Alpine.store('toast')?.('info', 'Branch ' + branch + ' is already up-to-date', 'alert-info', 4000);\n\
+          } else {\n\
+            Alpine.store('toast')?.('success', 'Applied commit ' + commitResult.sha.slice(0, 8) + ' to ' + branch, 'alert-success', 4000);\n\
+          }\n\
+\n\
+          if (this.gitChangeOpenDraftPr && targetGh.createPull) {\n\
+            this.gitChangeApplyStatus = this.sendStatus = 'Opening draft PR...';\n\
+            const prOpts = {\n\
+              title: env.draft_pr?.title || env.commit?.subject || ('Changes for ' + branch),\n\
+              body: env.draft_pr?.body || ('Automated git change handoff applied via Web Tools Stage.\\n\\n' + commitMessage),\n\
+              base: env.draft_pr?.base,\n\
+              head: branch,\n\
+              draft: true,\n\
+            };\n\
+ \n\
+\n\
+            const pr = await targetGh.createPull(prOpts).catch(e => ({ failed: e?.message || String(e) }));\n\
+            if (pr.failed) {\n\
+              this.gitChangeApplyStatus = this.sendStatus = done;\n\
+              this.gitChangeApplyError = 'The draft pull request could not be opened: ' + pr.failed;\n\
+              Alpine.store('toast')?.('warning', done + ', but the draft pull request could not be opened: ' + pr.failed, 'alert-warning', 8000);\n\
+            } else {\n\
+              this.gitChangePrCreated = pr;\n\
+              this.gitChangeApplyStatus = this.sendStatus = done + ' (PR #' + pr.number + (pr.alreadyExists ? ' already exists)' : ' created)');\n\
+              if (!pr.alreadyExists) Alpine.store('toast')?.('git-pull-request', 'Opened draft PR #' + pr.number, 'alert-success', 5000);\n\
+            }\n\
+          }\n\
+\n\
+          this.gitChangeApplyArmed = false;\n\
+          this.sendArmed = false;\n\
+        } catch (err) {\n\
+          this.gitChangeApplyError = err.message || String(err);\n\
+          this.sendStatus = '';\n\
+          Alpine.store('toast')?.('warning', 'Apply failed: ' + this.gitChangeApplyError, 'alert-error', 6000);\n\
+        } finally {\n\
+          this.gitChangeApplying = false;\n\
+          this.sending = false;\n\
+        }\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/stage-compare.js": " \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+const DIFF_PROMPTS = [\n\
+  ['Tighten it', 'Read the edit above without losing any information. Where can this be tightened further? Point to specific sentences or phrases that could be cut, and say what would be lost or gained by cutting them.'],\n\
+  ['Fresh-eyes clarity', 'Read this as someone new to the topic. Where does it lose you, assume too much, or need more context?'],\n\
+  ['Consistency check', 'Does the edited version stay consistent with the original in tone, terminology, and claims? Flag anything that drifted.'],\n\
+  ['Fact and logic check', 'Check the edit for factual, numerical, or logical errors relative to the original. Call out anything that does not hold up.'],\n\
+  ['Was it worth it', 'Compare the two versions plainly. Does the edit make the document better, or just different? Would you have made this edit?'],\n\
+  ['Open critique', 'Give an unprompted, honest critique of this edit. What would you push back on?'],\n\
+];\n\
+window.StageCompare = {\n\
+  members({ asJob }) {\n\
+    const { fmtRepo } = window.StageLink;\n\
+    return {\n\
+      _cmpDeck: null,\n\
+ \n\
+\n\
+ \n\
+ \n\
+      _cmpDiffs: {},\n\
+      _cmpOpening: false,\n\
+      _cmpReplacing: false,\n\
+      diffRows: null,\n\
+      diffStat: '',\n\
+      diffBusy: false,\n\
+      diffCopied: false,\n\
+      promptCopiedIdx: -1,\n\
+      _diffTextA: '', _diffTextB: '',\n\
+      _diffOps: null, _diffAl: null, _diffBl: null,\n\
+\n\
+\n\
+ \n\
+\n\
+      cmpContext: 3,\n\
+      cmpContexts: [0, 3, 8, 999],\n\
+\n\
+ \n\
+      cmpViews: window.StageLink.VIEWS.map(key => ({\n\
+        unified: { key, label: 'Unified', icon: 'ph-rows' },\n\
+        split:   { key, label: 'Split',   icon: 'ph-columns' },\n\
+        patch:   { key, label: 'Patch',   icon: 'ph-file-text' },\n\
+      }[key])),\n\
+      setCmpView(key) {\n\
+        if (key === this.cmpView) return;\n\
+        this.cmpView = key;\n\
+        this._cmpRebuild();\n\
+      },\n\
+      setCmpContext(n) {\n\
+        if (n === this.cmpContext) return;\n\
+        this.cmpContext = n;\n\
+        this._cmpRebuild();\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      compareOptions(at) {\n\
+        const i = at == null ? (this.reader ? this.reader.i : 0) : at;\n\
+        const out = [];\n\
+        this.items.forEach((it, n) => {\n\
+          if (n === i) return;\n\
+          out.push({\n\
+            key: this.itemKey(it),\n\
+            label: this.itemName(n),\n\
+            note: it.local ? 'local' : fmtRepo(it),\n\
+          });\n\
+        });\n\
+        return out;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      compareWith(key) {\n\
+        this.compareKey = key || '';\n\
+        this.compareOpen = false;\n\
+        this._cmpRebuild();\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      async openCompare(at) {\n\
+        if (!this._rDeck || this.items.length < 2) return;\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+        if (this._cmpDeck || this._cmpOpening) return;\n\
+        this._cmpOpening = true;\n\
+        try { await this._openCompare(at); } finally { this._cmpOpening = false; }\n\
+      },\n\
+      async _openCompare(at) {\n\
+        const core = this._rDeck.deck;\n\
+        const i = at == null ? core.active() : Math.max(0, Math.min(this.items.length - 1, at));\n\
+\n\
+\n\
+        const diffs = {};\n\
+        let own = null;\n\
+        const opts = {\n\
+          count: this.items.length,\n\
+          start: i,\n\
+          icon: 'ph-git-diff',\n\
+          title: this.readerPairLabel(i),\n\
+\n\
+\n\
+\n\
+          index: (n) => ({ title: this.readerPairLabel(n) }),\n\
+          render: (n, slide) => this._cmpRender(n, slide),\n\
+          slideScroll: false,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+          release: (n, el) => { el.replaceChildren(); delete diffs[n]; },\n\
+          onClose: () => {\n\
+            if (Alpine.raw(this._cmpDeck) !== own) return;\n\
+            const landed = own ? own.deck.active() : null;\n\
+            this._cmpDeck = null; this._cmpDiffs = {}; this.compareOpen = false;\n\
+            if (this._cmpReplacing) return;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+            if (landed != null && this._rDeck) {\n\
+              this._rDeck.deck.go(landed);\n\
+              this.reader = { ...this.reader, i: landed, name: this._rName(landed),\n\
+                               note: this._rNotes[landed] || '' };\n\
+              this._rSyncChrome(landed);\n\
+            }\n\
+          },\n\
+        };\n\
+        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
+        if (!window.swipeDeck || !this._rDeck) return;\n\
+        this._cmpDiffs = diffs;\n\
+        this._cmpDeck = own = window.swipeDeck.drill(this._rDeck, opts);\n\
+        this._cmpDeck.deck.onSlide((n) => this._cmpSyncChrome(n));\n\
+        this._cmpSyncChrome(i);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      _cmpDrop() {\n\
+        if (!this._cmpDeck) return;\n\
+        this._cmpReplacing = true;\n\
+        try { this._cmpDeck.drop(); } finally { this._cmpReplacing = false; }\n\
+        this._cmpDeck = null; this._cmpDiffs = {};\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      _cmpRebuild() {\n\
+        if (!this._cmpDeck) return;\n\
+        const core = this._cmpDeck.deck;\n\
+        for (let i = 0; i < core.count; i++) core.drop(i);\n\
+        const a = core.active();\n\
+        core.build(a - 1); core.build(a); core.build(a + 1);\n\
+        this._cmpSyncChrome(a);\n\
+      },\n\
+      _cmpSyncChrome(n) {\n\
+        const h = this._cmpDeck;\n\
+        if (!h) return;\n\
+\n\
+ \n\
+\n\
+\n\
+        this._rPublishDiff(n);\n\
+        h.setTitle(this.readerPairLabel(n));\n\
+        const d = this._cmpDiffs[n];\n\
+        h.setSubtitle(d?.error ? 'not compared' : d?.stat || 'comparing');\n\
+ \n\
+\n\
+\n\
+\n\
+        this._rSay(n);\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+      async _cmpRender(i, slide) {\n\
+        const H = window.swipeDeck.h;\n\
+        const pr = this.readerPair(i);\n\
+        if (!pr) { slide.append(this._rNote('Stage two files to compare.', '')); return; }\n\
+        const [a, b] = pr;\n\
+\n\
+ \n\
+        const mine = slide.__cmp = {};\n\
+        let d = null, error = '';\n\
+        try { d = await this._rDiff(a, b); } catch (e) { error = e?.message || String(e); }\n\
+\n\
+        if (!slide.isConnected || slide.__cmp !== mine) return;\n\
+        this._cmpDiffs[i] = d || { error };\n\
+ \n\
+ \n\
+\n\
+        this._cmpSyncChrome(this._cmpDeck?.deck.active() ?? i);\n\
+        const box = H('div', { class: 'flex flex-col h-full w-full min-w-0 overflow-auto p-3 gap-2' });\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+        const bar = H('div', { class: 'flex items-center gap-1.5 flex-wrap shrink-0' },\n\
+          H('span', { class: 'font-mono text-base truncate' }, this.itemName(a)),\n\
+          H('i', { class: 'ph ph-arrows-left-right opacity-40 shrink-0' }));\n\
+        const pickBtn = H('button', {\n\
+          class: 'flex items-center gap-1 min-w-0 rounded px-1 py-0.5 font-mono text-base '\n\
+               + 'hover:bg-base-200 transition-colors',\n\
+          'data-title-tip': 'Compare against another staged file',\n\
+        }, H('span', { class: 'truncate' }, this.itemName(b)),\n\
+           H('i', { class: 'ph shrink-0 text-xs opacity-50 '\n\
+                         + (this.compareOpen ? 'ph-caret-up' : 'ph-caret-down') }));\n\
+        pickBtn.addEventListener('click', () => {\n\
+          this.compareOpen = !this.compareOpen;\n\
+          this._cmpRebuild();\n\
+        });\n\
+        bar.append(pickBtn);\n\
+ \n\
+\n\
+\n\
+        if (this.compareIndex() >= 0) {\n\
+          const clear = H('button', { class: 'btn btn-ghost btn-xs px-1 shrink-0',\n\
+                                      'data-title-tip': 'Back to the next file along' },\n\
+            H('i', { class: 'ph ph-x' }));\n\
+          clear.addEventListener('click', () => this.compareWith(''));\n\
+          bar.append(clear);\n\
+        }\n\
+        bar.append(H('span', { class: 'grow' }));\n\
+        if (d) {\n\
+\n\
+\n\
+ \n\
+\n\
+          const patchView = this.cmpView === 'patch';\n\
+          const copy = H('button', { class: 'btn btn-ghost btn-sm gap-1',\n\
+            'data-title-tip': patchView ? 'Copy the unified patch' : 'Copy the compare as a tagged block' },\n\
+            H('i', { class: 'ph ph-copy' }), H('span', { class: 'hidden sm:inline' }, 'Copy'));\n\
+ \n\
+ \n\
+\n\
+          copy.addEventListener('click', async () => {\n\
+            if (!await this.copyDiff()) return;\n\
+            copy.firstChild.className = 'ph ph-check';\n\
+            setTimeout(() => { copy.firstChild.className = 'ph ph-copy'; }, 1200);\n\
+          });\n\
+          bar.append(copy);\n\
+        }\n\
+ \n\
+ \n\
+        const handoff = this._diffHandoffFor(a, b);\n\
+        if (handoff) bar.append(H('a', {\n\
+          class: 'btn btn-ghost btn-sm gap-1', href: handoff, target: '_blank', rel: 'noopener',\n\
+          'data-title-tip': 'Open this pair in the Diff page: split view, word-level highlighting, folding, a real patch',\n\
+        }, H('i', { class: 'ph ph-arrow-square-out' }), H('span', { class: 'hidden sm:inline' }, 'Open in Diff')));\n\
+        box.append(bar);\n\
+\n\
+ \n\
+ \n\
+ \n\
+        if (this.compareOpen) {\n\
+          const list = H('div', { class: 'border border-base-300 rounded-lg overflow-hidden shrink-0 max-h-[45vh] overflow-y-auto' });\n\
+          const opts = this.compareOptions(i);\n\
+          if (!opts.length) {\n\
+            list.append(H('div', { class: 'px-2.5 py-2 text-base opacity-50' },\n\
+              'Nothing else is staged to compare against.'));\n\
+          }\n\
+          for (const o of opts) {\n\
+            const on = o.key === this.compareKey;\n\
+            const row = H('button', {\n\
+              class: 'w-full flex items-center gap-2 px-2.5 py-2 text-left border-t border-base-200 '\n\
+                   + 'first:border-t-0 transition-colors '\n\
+                   + (on ? 'bg-primary/10' : 'hover:bg-base-200'),\n\
+            }, H('i', { class: 'ph shrink-0 ' + (o.note === 'local' ? 'ph-file-dashed text-warning' : 'ph-file-code opacity-40') }),\n\
+               H('span', { class: 'min-w-0 flex-1' },\n\
+                 H('span', { class: 'block truncate font-mono text-base' + (on ? ' font-semibold' : '') }, o.label),\n\
+                 H('span', { class: 'block truncate text-sm opacity-50' }, o.note)),\n\
+               ...(on ? [H('i', { class: 'ph ph-check text-primary shrink-0' })] : []));\n\
+            row.addEventListener('click', () => this.compareWith(on ? '' : o.key));\n\
+            list.append(row);\n\
+          }\n\
+          box.append(list);\n\
+        }\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+        if (d) {\n\
+          const pill = H('div', { class: 'flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit shrink-0', role: 'tablist' });\n\
+          for (const v of this.cmpViews) {\n\
+            const on = v.key === this.cmpView;\n\
+            const b = H('button', {\n\
+              role: 'tab',\n\
+              class: 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-base font-medium transition-colors '\n\
+                   + (on ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'),\n\
+            }, H('i', { class: 'ph text-lg ' + v.icon }),\n\
+               H('span', { class: 'hidden sm:inline' }, v.label));\n\
+            b.addEventListener('click', () => this.setCmpView(v.key));\n\
+            pill.append(b);\n\
+          }\n\
+          box.append(pill);\n\
+\n\
+\n\
+\n\
+          if (this.cmpView === 'patch') {\n\
+            const ctx = H('div', { class: 'flex items-center gap-1.5 shrink-0 text-base' },\n\
+              H('span', { class: 'text-base-content/50' }, 'Context'));\n\
+            const grp = H('div', { class: 'flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5' });\n\
+            for (const n of this.cmpContexts) {\n\
+              const on = n === this.cmpContext;\n\
+              const b = H('button', {\n\
+                class: 'px-2 py-0.5 rounded-md font-mono transition-colors '\n\
+                     + (on ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'),\n\
+              }, n === 999 ? 'all' : String(n));\n\
+              b.addEventListener('click', () => this.setCmpContext(n));\n\
+              grp.append(b);\n\
+            }\n\
+            ctx.append(grp);\n\
+            box.append(ctx);\n\
+          }\n\
+        }\n\
+\n\
+        if (error) box.append(this._rNote('Could not compare them: ' + error, ''));\n\
+\n\
+\n\
+ \n\
+        if (d && d.warn) box.append(H('div',\n\
+          { class: 'flex items-center gap-1.5 text-base text-warning shrink-0' },\n\
+          H('i', { class: 'ph ph-warning shrink-0' }), H('span', {}, d.warn)));\n\
+\n\
+        if (d && this.cmpView === 'unified') {\n\
+          const rows = H('div', { class: 'overflow-auto font-mono text-base leading-snug border border-base-300 rounded bg-base-200/40 whitespace-pre shrink-0' });\n\
+          for (const r of d.rows) rows.append(H('div', {\n\
+            class: 'px-2 ' + (r.t === 'add' ? 'bg-success/10 text-success' : r.t === 'del' ? 'bg-error/10 text-error' : 'text-base-content/50'),\n\
+          }, (r.t === 'add' ? '+ ' : r.t === 'del' ? '- ' : '  ') + r.line));\n\
+          box.append(rows);\n\
+        }\n\
+\n\
+        if (d && this.cmpView === 'split') box.append(this._cmpSplit(d));\n\
+\n\
+        if (d && this.cmpView === 'patch') {\n\
+          const text = window.textDiff.patch(d.ops, d.al, d.bl, {\n\
+            context: this.cmpContext, nameA: this.itemName(a), nameB: this.itemName(b),\n\
+          });\n\
+          const pre = H('div', { class: 'overflow-auto font-mono text-base leading-snug border border-base-300 rounded bg-base-200/40 whitespace-pre shrink-0' });\n\
+          if (!text) {\n\
+            pre.append(H('div', { class: 'px-2 py-1 opacity-50' }, 'The two sides are identical.'));\n\
+          } else {\n\
+            for (const r of window.textDiff.patchRows(text)) pre.append(H('div', {\n\
+              class: 'px-2 ' + (r.t === 'add' ? 'bg-success/10 text-success'\n\
+                              : r.t === 'del' ? 'bg-error/10 text-error'\n\
+                              : r.t === 'hunk' ? 'bg-info/10 text-info'\n\
+                              : r.t === 'meta' ? 'text-base-content/40' : 'text-base-content/50'),\n\
+            }, r.line || ' '));\n\
+          }\n\
+          box.append(pre);\n\
+        }\n\
+\n\
+        if (d) {\n\
+          const list = H('div', { class: 'border border-base-300 rounded-lg overflow-hidden shrink-0' });\n\
+          (this.diffPrompts || []).forEach((p, idx) => {\n\
+            const mark = H('i', { class: 'ph ph-copy opacity-40 shrink-0' });\n\
+            const btn = H('button', {\n\
+              class: 'w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left text-base hover:bg-base-200 border-t border-base-300 first:border-t-0',\n\
+              'data-title-tip': p.ask,\n\
+            }, H('span', { class: 'flex items-center gap-1.5 min-w-0' },\n\
+                 ...(p.bespoke ? [H('i', { class: 'ph ph-sparkle text-primary/70 shrink-0', 'data-title-tip': 'Tailored to this edit, carried on the link' })] : []),\n\
+                 H('span', { class: 'font-semibold truncate' }, p.label)),\n\
+               mark);\n\
+            btn.addEventListener('click', async () => {\n\
+              if (!await this.copyPrompt(p.ask, idx)) return;\n\
+              mark.className = 'ph ph-check text-success shrink-0';\n\
+              setTimeout(() => { mark.className = 'ph ph-copy opacity-40 shrink-0'; }, 1200);\n\
+            });\n\
+            list.append(btn);\n\
+          });\n\
+          box.append(list);\n\
+        }\n\
+        slide.append(box);\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+      _cmpSplit(d) {\n\
+        const H = window.swipeDeck.h;\n\
+        const grid = H('div', {\n\
+          class: 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-px overflow-auto '\n\
+               + 'font-mono text-base leading-snug border border-base-300 rounded bg-base-300/40 shrink-0',\n\
+        });\n\
+        const TINT = { add: 'bg-success/10 text-success', del: 'bg-error/10 text-error',\n\
+                       ctx: 'bg-base-100 text-base-content/50', none: 'bg-base-200/30' };\n\
+\n\
+\n\
+ \n\
+        const MARK = { del: 'bg-error/30 rounded-sm', add: 'bg-success/30 rounded-sm' };\n\
+ \n\
+\n\
+        const cell = (kind, parts) => H('div',\n\
+          { class: 'px-2 whitespace-pre-wrap break-words ' + TINT[kind] },\n\
+          ...(parts.length ? parts : [{ text: ' ', mark: '' }]).map(pt =>\n\
+            pt.mark ? H('span', { class: MARK[pt.mark] }, pt.text) : H('span', {}, pt.text)));\n\
+        const plain = (t) => [{ text: t == null ? '' : t, mark: '' }];\n\
+\n\
+        const ops = d.ops;\n\
+        for (let i = 0; i < ops.length;) {\n\
+          const op = ops[i];\n\
+          if (op.type === 'eq') {\n\
+            grid.append(cell('ctx', plain(d.al[op.a])), cell('ctx', plain(d.bl[op.b])));\n\
+            i++;\n\
+            continue;\n\
+          }\n\
+          const dels = [], adds = [];\n\
+          while (i < ops.length && ops[i].type === 'del') dels.push(d.al[ops[i++].a]);\n\
+          while (i < ops.length && ops[i].type === 'add') adds.push(d.bl[ops[i++].b]);\n\
+          for (let k = 0; k < Math.max(dels.length, adds.length); k++) {\n\
+            const L = k < dels.length ? dels[k] : null;\n\
+            const R = k < adds.length ? adds[k] : null;\n\
+\n\
+\n\
+ \n\
+            const w = (L != null && R != null) ? window.textDiff.wordParts(L, R) : null;\n\
+            grid.append(\n\
+              L == null ? cell('none', plain('')) : cell('del', w ? w.lh : plain(L)),\n\
+              R == null ? cell('none', plain('')) : cell('add', w ? w.rh : plain(R)));\n\
+          }\n\
+        }\n\
+        return grid;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      diffLines(aText, bText) {\n\
+        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
+        const a = String(aText).split('\\n'), b = String(bText).split('\\n');\n\
+        return textDiff.rows(textDiff.lines(a, b), a, b);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      async diffSide(it) {\n\
+        if (!it) throw new Error('nothing selected');\n\
+        if (it.correspondenceText != null) return it.correspondenceText;\n\
+        if (it.local) {\n\
+          if (!it.isText) throw new Error(it.name + ' is binary');\n\
+          return it.text || '';\n\
+        }\n\
+        return this._cache[this.itemKey(it)] ?? (await asJob('read a file to compare', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path))).text;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      invalidateDiff() {\n\
+        this.diffRows = null;\n\
+        this.diffStat = '';\n\
+        this._diffTextA = '';\n\
+        this._diffTextB = '';\n\
+        this._diffOps = null; this._diffAl = null; this._diffBl = null;\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      async _rDiff(a, b) {\n\
+        if (!window.textDiff) throw new Error('text-diff kit not loaded');\n\
+        const itemA = this.items[a], itemB = this.items[b];\n\
+        const [textA, textB] = await Promise.all([\n\
+          this.diffSide(itemA),\n\
+          this.diffSide(itemB),\n\
+        ]);\n\
+        const paired = (itemA.local && !itemB.local && itemA.correspondenceFor === this.itemKey(itemB))\n\
+          || (itemB.local && !itemA.local && itemB.correspondenceFor === this.itemKey(itemA));\n\
+\n\
+\n\
+        const displayA = paired ? String(textA).replace(/\\r\\n?/g, '\\n') : String(textA);\n\
+        const displayB = paired ? String(textB).replace(/\\r\\n?/g, '\\n') : String(textB);\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+        const al = displayA.split('\\n'), bl = displayB.split('\\n');\n\
+        const ops = textDiff.lines(al, bl);\n\
+        const rows = textDiff.rows(ops, al, bl);\n\
+        if (!rows) throw new Error('files too large to diff');\n\
+        const add = rows.filter(r => r.t === 'add').length;\n\
+        const del = rows.filter(r => r.t === 'del').length;\n\
+        return { a, b, ops, al, bl, rows, textA, textB,\n\
+                 warn: textDiff.lastWarning || '',\n\
+                 stat: (add || del) ? ('+' + add + ' \\u2212' + del) : 'identical' };\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      _rPublishDiff(n) {\n\
+        const pr = this.readerPair(n);\n\
+        if (!pr) { this.diffA = 0; this.diffB = 0; this.invalidateDiff(); return; }\n\
+        this.diffA = pr[0];\n\
+        this.diffB = pr[1];\n\
+        const d = this._cmpDiffs[n];\n\
+        if (!d || d.error) { this.invalidateDiff(); return; }\n\
+        this._cmpPair = pr.map(i => this.itemKey(this.items[i]));\n\
+        this.diffRows = d.rows;\n\
+        this.diffStat = d.stat;\n\
+        this._diffTextA = d.textA;\n\
+        this._diffTextB = d.textB;\n\
+\n\
+ \n\
+ \n\
+ \n\
+        this._diffOps = d.ops; this._diffAl = d.al; this._diffBl = d.bl;\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      async runDiff() {\n\
+        if (this.diffBusy) return;\n\
+        this.diffBusy = true;\n\
+        try {\n\
+          const d = await this._rDiff(this.diffA, this.diffB);\n\
+          this.diffRows = d.rows;\n\
+          this.diffStat = d.stat;\n\
+          this._diffTextA = d.textA;\n\
+          this._diffTextB = d.textB;\n\
+        } catch (e) {\n\
+          this.diffRows = null;\n\
+          this.diffStat = '';\n\
+          Alpine.store('toast')('warning', 'Diff failed: ' + (e.message || e), 'alert-error', 5000);\n\
+        }\n\
+        this.diffBusy = false;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      _diffHandoffFor(ai, bi) {\n\
+        const a = this.items[ai], b = this.items[bi];\n\
+        if (!a || !b || a.local || b.local) return '';\n\
+        const q = new URLSearchParams({ a: this.itemKey(a), b: this.itemKey(b) });\n\
+        return new URL('../pages/diff-tool.html?' + q, location.href).href;\n\
+      },\n\
+      get diffHandoff() { return this._diffHandoffFor(this.diffA, this.diffB); },\n\
+\n\
+ \n\
+\n\
+\n\
+      diffLabel(it) {\n\
+        if (!it) return '?';\n\
+        if (it.local) return '(local) ' + it.name;\n\
+        return it.repo + '@' + (it.ref || 'default') + ':' + it.path;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      get diffDump() {\n\
+        if (!this.diffRows) return '';\n\
+        const a = this.diffLabel(this.items[this.diffA]);\n\
+        const b = this.diffLabel(this.items[this.diffB]);\n\
+        const lines = this.diffRows.map(r => (r.t === 'add' ? '+ ' : r.t === 'del' ? '- ' : '  ') + r.line);\n\
+        return '--- A: ' + a + '\\n+++ B: ' + b + '\\n\\n' + lines.join('\\n');\n\
+      },\n\
+\n\
+\n\
+ \n\
+      get diffPatch() {\n\
+        if (!this.diffRows || !this._diffOps || !window.textDiff) return '';\n\
+        return textDiff.patch(this._diffOps, this._diffAl, this._diffBl, {\n\
+          context: this.cmpContext,\n\
+          nameA: this.itemName(this.diffA),\n\
+          nameB: this.itemName(this.diffB),\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      async copyDiff() {\n\
+        if (!this.diffRows) return false;\n\
+        return this.copied(this.cmpView === 'patch' ? this.diffPatch : this.diffDump, '', 'diffCopied');\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      get diffPrompts() {\n\
+        const bespoke = (this.linkPrompts || []).map(p => ({ label: p.label, ask: p.ask, bespoke: true }));\n\
+        const fixed = DIFF_PROMPTS.map(([label, ask]) => ({ label, ask, bespoke: false }));\n\
+        return [...bespoke, ...fixed];\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      async copyPrompt(ask, idx) {\n\
+        if (!this.diffRows) return false;\n\
+        const a = this.diffLabel(this.items[this.diffA]);\n\
+        const b = this.diffLabel(this.items[this.diffB]);\n\
+        const text = [\n\
+          'Reviewing an edit.',\n\
+          '',\n\
+          'A (' + a + '):',\n\
+          this._diffTextA,\n\
+          '',\n\
+          'B (' + b + '):',\n\
+          this._diffTextB,\n\
+          '',\n\
+          'DIFF:',\n\
+          this.diffDump,\n\
+          '',\n\
+          'REVIEW REQUEST: ' + ask,\n\
+        ].join('\\n');\n\
+        if (!await this.copied(text)) return false;\n\
+        this.promptCopiedIdx = idx;\n\
+        setTimeout(() => { if (this.promptCopiedIdx === idx) this.promptCopiedIdx = -1; }, 1500);\n\
+        return true;\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/stage-dictate.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+window.StageDictate = {\n\
+  seats: () => ({\n\
+    dictate: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"dictOpen\" x-cloak data-no-swipe x-ref=\"dictLayer\"\n\
+                     @pointerdown=\"dictLayerTap($event)\"\n\
+                     class=\"relative border border-base-300 rounded-lg p-2 flex flex-col gap-2\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div x-show=\"!dictEdit\" class=\"flex gap-1.5 items-stretch\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <div class=\"flex-1 min-w-0 min-h-[3.5rem] max-h-[10.5rem] overflow-y-auto text-lg leading-[1.75rem] px-1\"\n\
+                         @scroll=\"dictPaint()\">\n\
+                      <div class=\"whitespace-pre-wrap\" x-ref=\"dictBody\"\n\
+                           x-init=\"dictBind($el)\" @contextmenu.prevent></div>\n\
+                      <div x-show=\"!dictText && !dictInterim\" class=\"opacity-40 italic\">Listening…</div>\n\
+                    </div>\n\
+                    <div class=\"flex flex-col gap-1 w-12 shrink-0\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <template x-for=\"(m, i) in dictMarks\" :key=\"i\">\n\
+                        <button @pointerdown.prevent=\"dictMark(m)\"\n\
+                                class=\"btn btn-sm h-10 min-h-0 px-0 text-xl font-semibold\"\n\
+                                :class=\"m === 'stitch' ? 'btn-warning' : ''\"\n\
+                                :data-title-tip=\"m === 'stitch' ? 'Undo the sentence break the pause invented: the full stop goes and the capital comes down'\n\
+                                        : m === '¶' ? 'New paragraph' : 'Insert ' + m\">\n\
+                          <i x-show=\"m === 'stitch'\" class=\"ph ph-arrows-in-line-horizontal\"></i>\n\
+                          <span x-show=\"m !== 'stitch'\" x-text=\"m\"></span>\n\
+                        </button>\n\
+                      </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <button @pointerdown.prevent=\"dictSel ? dictDrop() : (dictShift = !dictShift)\"\n\
+                              class=\"btn btn-sm h-8 min-h-0 px-0 font-mono text-sm\"\n\
+                              :class=\"dictSel ? 'btn-info btn-outline' : (dictShift ? 'btn-warning' : '')\"\n\
+                              :data-title-tip=\"dictSel ? 'Drop the selection' : 'The other three marks'\"\n\
+                              x-text=\"dictSel ? '✕' : (dictShift ? 'abc' : '·!¶')\"></button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <button @pointerdown.prevent=\"dictBack()\"\n\
+                              class=\"btn btn-sm btn-outline btn-error h-10 min-h-0 px-0\"\n\
+                              data-title-tip=\"Delete the last word\">\n\
+                        <i class=\"ph ph-backspace text-xl\"></i>\n\
+                      </button>\n\
+                    </div>\n\
+                  </div>\n\
+\n\
+\n\
+\n\
+                  <textarea x-show=\"dictEdit\" x-cloak x-ref=\"dictTa\" x-model=\"dictDraft\"\n\
+                            rows=\"3\" class=\"textarea textarea-bordered w-full text-lg leading-relaxed\"\n\
+                            placeholder=\"Type the note\"></textarea>\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"flex flex-wrap items-center gap-2\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click=\"dictToggle()\" :disabled=\"dictEdit\"\n\
+                            class=\"btn btn-square h-11 min-h-0 w-11\"\n\
+                            :class=\"dictEdit ? 'btn-ghost opacity-40' : (dictOn ? 'btn-error' : 'btn-ghost')\"\n\
+                            :data-title-tip=\"dictEdit ? 'Dictation is paused while you type'\n\
+                                             : (dictOn ? 'Recording. Tap to stop.' : 'Resume')\">\n\
+                      <i class=\"ph ph-microphone text-2xl\"></i>\n\
+                    </button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click=\"dictEdit ? dictEditClose() : dictEditOpen()\"\n\
+                            class=\"btn h-11 min-h-0 gap-1.5\"\n\
+                            :class=\"dictEdit ? 'btn-success btn-outline px-3' : 'btn-ghost btn-square w-11'\"\n\
+                            :data-title-tip=\"dictEdit ? 'Done: back to dictation' : 'Type instead (opens the keyboard)'\">\n\
+                      <i class=\"ph text-2xl\" :class=\"dictEdit ? 'ph-check' : 'ph-pencil-simple'\"></i>\n\
+                      <span x-show=\"dictEdit\" class=\"text-base\">Done</span>\n\
+                    </button>\n\
+\n\
+\n\
+\n\
+\n\
+                    <label class=\"flex items-center gap-1.5 text-base\"\n\
+                           :class=\"!dictBreakable ? 'opacity-40' : (dictBreaks ? 'cursor-pointer' : 'opacity-60 cursor-pointer')\"\n\
+                           :data-title-tip=\"dictBreakable ? 'Break into paragraphs where you paused longest'\n\
+                                   : 'Needs the pause record, which typing replaces'\">\n\
+                      <input type=\"checkbox\" x-model=\"dictBreaks\" :disabled=\"!dictBreakable\"\n\
+                             class=\"checkbox checkbox-sm\">\n\
+                      <span>Breaks</span>\n\
+                    </label>\n\
+                    <div class=\"grow\"></div>\n\
+                    <button @click=\"dictStage()\"\n\
+                            :disabled=\"!dictText && !dictInterim && !dictDraft.trim()\"\n\
+                            class=\"btn btn-primary h-11 min-h-0 gap-1.5 px-4 text-base\">\n\
+                      <i class=\"ph ph-check text-xl\"></i>Stage\n\
+                    </button>\n\
+                  </div>\n\
+                  <div x-show=\"dictErr\" class=\"text-base text-error\" x-text=\"dictErr\"></div>\n\
+                </div>`,\n\
+  }),\n\
+  members() {\n\
+    return {\n\
+      dictOn: false,\n\
+      dictText: '',\n\
+      dictInterim: '',\n\
+      dictBreaks: true,\n\
+      dictErr: '',\n\
+      dictEdit: false,\n\
+      dictDraft: '',\n\
+      dictShift: false,\n\
+      dictArmed: null,\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      dictBeat: 0,\n\
+      _dict: null,\n\
+      _dictHost: null,\n\
+      _dictStyled: false,\n\
+      _dictResume: false,\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      async dictStart() {\n\
+        this.dictErr = '';\n\
+        try {\n\
+          if (!window.Dictate && window.gh?.load) await window.gh.load('kits/dictate.js', { retry: true });\n\
+          if (!window.Dictate) throw new Error('dictate kit unavailable');\n\
+          this._dict = window.Dictate.create({\n\
+            onText: (t) => { this.dictText = t; this.dictPaint(); },\n\
+            onInterim: (t) => { this.dictInterim = t; this.dictPaint(); },\n\
+            onState: () => { this.dictOn = !!(this._dict && this._dict.listening); },\n\
+            onError: (m) => { this.dictErr = m; },\n\
+          });\n\
+          this.dictText = ''; this.dictInterim = ''; this.dictArmed = null;\n\
+          this.dictOpen = true;\n\
+          this.dictPaint();\n\
+          this._dict.start();\n\
+        } catch (e) {\n\
+          Alpine.store('toast')('warning', 'Dictate: ' + (e?.message || e), 'alert-error', 5000);\n\
+        }\n\
+      },\n\
+      dictToggle() { this._dict && this._dict.toggle(); },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      dictBind(host) {\n\
+        this._dictHost = host;\n\
+        const surface = host.parentElement || host;\n\
+        let timer = null, x = 0, y = 0, long = false, lastTap = 0, taps = 0;\n\
+        const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };\n\
+ \n\
+ \n\
+ \n\
+        const toEnd = () => {\n\
+          this._dict.caretAt(this._dict.text.length);\n\
+          this.dictArmed = null;\n\
+          this.dictPaint();\n\
+        };\n\
+        const at = (cx, cy) => {\n\
+          const d = host.ownerDocument;\n\
+          const r = d.caretRangeFromPoint ? d.caretRangeFromPoint(cx, cy) : null;\n\
+          const p = !r && d.caretPositionFromPoint ? d.caretPositionFromPoint(cx, cy) : null;\n\
+          const node = r ? r.startContainer : p ? p.offsetNode : null;\n\
+          const off = r ? r.startOffset : p ? p.offset : 0;\n\
+          return node && window.Dictate ? window.Dictate.offsetAt(host, node, off) : null;\n\
+        };\n\
+        surface.addEventListener('pointerdown', (e) => {\n\
+          if (this.dictEdit || !this._dict) return;\n\
+          x = e.clientX; y = e.clientY; long = false;\n\
+          clear();\n\
+          timer = setTimeout(() => {\n\
+            timer = null; long = true;\n\
+ \n\
+\n\
+ \n\
+            if (!window.Dictate.hitsText(host, x, y)) return;\n\
+            const i = at(x, y);\n\
+            if (i == null) return;\n\
+            this._dict.selectWordAt(i);\n\
+            this.dictArmed = null;\n\
+            this.dictPaint();\n\
+          }, 450);\n\
+        });\n\
+        surface.addEventListener('pointermove', (e) => {\n\
+          if (timer && (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10)) clear();\n\
+        });\n\
+        surface.addEventListener('pointercancel', clear);\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+        (this.$refs.dictLayer || surface).addEventListener('pointerup', (e) => {\n\
+          clear();\n\
+          if (this.dictEdit || !this._dict || long) return;\n\
+          const target = e.target;\n\
+          const pin = target?.closest?.('[data-edge],[data-d=\"nudge\"]');\n\
+          if (!pin && !surface.contains(target)) { taps = 0; return; }\n\
+ \n\
+\n\
+          if (!pin && !window.Dictate.hitsText(host, e.clientX, e.clientY)) { taps = 0; toEnd(); return; }\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+          const t = Date.now();\n\
+          taps = (t - lastTap) < 300 ? taps + 1 : 1;\n\
+          lastTap = t;\n\
+          if (taps >= 3) {\n\
+            this._dict.select(0, this._dict.text.length);\n\
+            this.dictArmed = null; this.dictPaint(); return;\n\
+          }\n\
+          if (pin) return;\n\
+ \n\
+ \n\
+ \n\
+          const i = at(e.clientX, e.clientY);\n\
+          if (i == null) { toEnd(); return; }\n\
+          if (taps === 2) { this._dict.selectWordAt(i); this.dictArmed = null; this.dictPaint(); return; }\n\
+          if (this.dictArmed) this._dict.moveEdge(this.dictArmed, i);\n\
+          else if (this._dict.range) { this._dict.caretAt(i); this.dictArmed = null; }\n\
+          else return;\n\
+          this.dictPaint();\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+      dictLayerTap(e) {\n\
+        const t = e.target;\n\
+        const dir = t?.getAttribute?.('data-nudge');\n\
+        if (dir && this._dict && this.dictArmed) {\n\
+          e.preventDefault(); e.stopPropagation();\n\
+          this._dict.nudge(this.dictArmed, +dir); this.dictPaint(); return;\n\
+        }\n\
+\n\
+ \n\
+ \n\
+        if (t?.getAttribute?.('data-disarm')) {\n\
+          e.preventDefault(); e.stopPropagation();\n\
+          this.dictArmed = null; this.dictPaint(); return;\n\
+        }\n\
+        const edge = t?.closest?.('[data-edge]');\n\
+        if (edge) {\n\
+          e.preventDefault(); e.stopPropagation();\n\
+          const which = edge.getAttribute('data-edge');\n\
+          this.dictArmed = this.dictArmed === which ? null : which;\n\
+          this.dictPaint();\n\
+        }\n\
+      },\n\
+      dictPaint() {\n\
+        this.dictBeat++;\n\
+        if (!this._dictHost || !window.Dictate?.paint) return;\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+        if (!this._dictStyled) {\n\
+          this._dictStyled = true;\n\
+          this._dictHost.setAttribute('style',\n\
+            (this._dictHost.getAttribute('style') || '') + window.Dictate.SUPPRESS);\n\
+        }\n\
+        window.Dictate.paint(this._dictHost, {\n\
+          text: this.dictText, interim: this.dictInterim,\n\
+          range: this._dict ? this._dict.range : null, armed: this.dictArmed,\n\
+          overlay: this.$refs.dictLayer,\n\
+        });\n\
+      },\n\
+      dictNudge(delta) {\n\
+        if (!this._dict || !this.dictArmed) return;\n\
+        this._dict.nudge(this.dictArmed, delta);\n\
+        this.dictPaint();\n\
+      },\n\
+      dictDrop() {\n\
+        if (!this._dict) return;\n\
+        this._dict.clearRange();\n\
+        this.dictArmed = null;\n\
+        this.dictPaint();\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      get dictSel() { this.dictBeat; return !!(this._dict && this._dict.hasSelection); },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      get dictStitch() { this.dictBeat; return (this._dict && this._dict.stitchAim) === 'caret'; },\n\
+      get dictMarks() {\n\
+        if (this.dictSel) return ['AB', 'ab', 'Ab'];\n\
+        if (this.dictShift) return [';', '!', '¶'];\n\
+        return [this.dictStitch ? 'stitch' : '.', ',', '?'];\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      dictEditOpen() {\n\
+        if (!this._dict) return;\n\
+\n\
+\n\
+\n\
+\n\
+        this._dict.flush();\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+        this._dictResume = this.dictOn;\n\
+        this._dict.stop();\n\
+        this.dictDraft = this._dict.text;\n\
+        this.dictEdit = true;\n\
+        this.$nextTick(() => this.$refs.dictTa && this.$refs.dictTa.focus());\n\
+      },\n\
+      dictEditClose() {\n\
+        if (!this._dict) return;\n\
+        this._dict.text = this.dictDraft;\n\
+        this.dictEdit = false;\n\
+\n\
+\n\
+\n\
+        if (this._dictResume && this._dict.available()) this._dict.start();\n\
+        this._dictResume = false;\n\
+      },\n\
+      dictMark(m) {\n\
+        if (!this._dict) return;\n\
+        if (m === 'stitch') { this._dict.stitch(); this.dictPaint(); return; }\n\
+        const cased = { AB: 'upper', ab: 'lower', Ab: 'title' }[m];\n\
+        if (cased && this.dictSel) { this._dict.recase(cased); this.dictPaint(); return; }\n\
+        this._dict.punct(m);\n\
+        this.dictShift = false;\n\
+      },\n\
+      dictBack() { this._dict && this._dict.backWord(); },\n\
+\n\
+\n\
+      dictCancel() {\n\
+        if (this._dict) { this._dict.stop(); this._dict = null; }\n\
+        this.dictOpen = false; this.dictOn = false;\n\
+        this.dictText = ''; this.dictInterim = ''; this.dictErr = '';\n\
+        this.dictEdit = false; this.dictDraft = '';\n\
+        this.dictArmed = null; this._dictResume = false;\n\
+        this.dictPaint();\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      get dictBreakable() {\n\
+\n\
+ \n\
+\n\
+ \n\
+        if (this.dictEdit) return false;\n\
+        return !!this.dictText && !!(this._dict && this._dict.segments.length);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      dictStage() {\n\
+        if (!this._dict) return;\n\
+\n\
+ \n\
+\n\
+        if (this.dictEdit) this._dict.text = this.dictDraft;\n\
+        else this._dict.flush();\n\
+        const text = this.dictBreaks ? this._dict.paragraphs() : this._dict.text;\n\
+        if (!text.trim()) return this.dictCancel();\n\
+        const before = this.items.length;\n\
+        this.onDropped({ text, size: text.length });\n\
+        this.dictCancel();\n\
+        const name = this.items[this.items.length - 1]?.name || 'the dictation';\n\
+        Alpine.store('toast')('success',\n\
+          this.items.length > before ? 'Staged ' + name : 'Staged the dictation', '', 3000);\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/stage-errands.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+const COURIER_CAPTURES = 'mehrlander/web-tools-private@main:courier/captures';\n\
+\n\
+ \n\
+const COURIER_REPO = 'mehrlander/web-tools';\n\
+const COURIER_POINTER = 'bookmarklets/courier-stage.js';\n\
+window.StageErrands = {\n\
+  seats: () => ({\n\
+    courier: `\n\
+\n\
+\n\
+                <div x-show=\"courier\" x-cloak class=\"flex flex-col gap-1 border border-base-300 rounded-lg bg-base-200/40 p-2.5\">\n\
+                  <div class=\"flex items-center gap-1.5 font-semibold\">\n\
+                    <i class=\"ph ph-person-simple-walk text-lg\"></i>\n\
+                    <span>Courier</span>\n\
+                    <span class=\"font-mono text-base-content/60 truncate\" x-text=\"courier?.host\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"courier?.state === 'waiting'\" class=\"text-base-content/60\">Waiting for the page.</div>\n\
+                  <div x-show=\"courier && courier.state !== 'waiting'\" x-text=\"(courier?.links ?? 0) + ' links staged'\"></div>\n\
+                  <div x-show=\"courier?.errand\" class=\"flex items-center gap-1.5\">\n\
+                    <span class=\"badge badge-sm\" :class=\"{ 'badge-info': courier?.state === 'running', 'badge-success': courier?.state === 'ran', 'badge-error': courier?.state === 'failed' }\" x-text=\"courier?.state\"></span>\n\
+                    <span class=\"truncate\" x-text=\"courier?.errand?.title\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"courier?.note\" class=\"text-error font-mono text-sm break-all\" x-text=\"courier?.note\"></div>\n\
+\n\
+\n\
+                  <button x-show=\"courier && courier.state !== 'waiting'\" type=\"button\"\n\
+                          class=\"link link-primary text-sm w-fit flex items-center gap-1\"\n\
+                          @click=\"window.__app?.goHere('', null, 'page')\">\n\
+                    <i class=\"ph ph-database\"></i><span x-text=\"'What ' + (courier?.host || 'the page') + ' stores in this browser'\"></span></button>\n\
+                </div>`,\n\
+    errands: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"errands.length || errandsOpen\" x-cloak class=\"flex flex-col gap-2 pt-2\"\n\
+                     data-pattern=\"list-detail\">\n\
+                  <div class=\"flex items-center gap-1.5 text-base font-semibold uppercase tracking-wide text-base-content/40\">\n\
+                    <i class=\"ph ph-moped text-lg\"></i><span>Errands</span>\n\
+                    <span x-show=\"errands.length\" class=\"opacity-70\" x-text=\"'· ' + errands.length\"></span>\n\
+                    <span x-show=\"errandsLoading\" class=\"loading loading-spinner loading-xs\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"errandsErr\" x-cloak class=\"text-base text-error font-mono\" x-text=\"errandsErr\"></div>\n\
+                  <div x-show=\"!errandsLoading &amp;&amp; !errandsErr &amp;&amp; !errands.length\" x-cloak\n\
+                       class=\"text-base opacity-60\">No errands are open.</div>\n\
+                  <div x-show=\"errands.length &gt; 1\" role=\"listbox\" aria-label=\"Open errands\" data-part=\"list\"\n\
+                       class=\"flex flex-col border border-base-300 rounded-lg bg-base-100 overflow-hidden\"\n\
+                       @keydown.arrow-down.prevent=\"errandStep(1); $nextTick(() => $el.querySelector('[aria-selected=true]')?.focus())\"\n\
+                       @keydown.arrow-up.prevent=\"errandStep(-1); $nextTick(() => $el.querySelector('[aria-selected=true]')?.focus())\">\n\
+                    <template x-for=\"e in errands\" :key=\"e.id\">\n\
+                      <button type=\"button\" role=\"option\" data-part=\"item\"\n\
+                              class=\"flex items-center gap-2 min-w-0 px-2.5 py-1.5 text-left border-b border-base-300 last:border-b-0 transition-colors\"\n\
+                              :class=\"e.id === errandShown?.id ? 'bg-base-200 text-primary' : 'hover:bg-base-200/50'\"\n\
+                              :aria-selected=\"String(e.id === errandShown?.id)\" :tabindex=\"e.id === errandShown?.id ? 0 : -1\"\n\
+                              @click=\"errandTab = e.id\">\n\
+                        <i class=\"ph text-lg shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
+                        <span class=\"truncate grow min-w-0\" x-text=\"e.title\" data-part=\"title\"></span>\n\
+                        <i x-show=\"errandGrade(e)?.level === 'green'\" class=\"ph ph-check-circle text-success shrink-0\" data-part=\"meta\"></i>\n\
+                        <span x-show=\"e.age\" class=\"text-sm opacity-60 shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                  </div>\n\
+                  <template x-for=\"e in (errandShown ? [errandShown] : [])\" :key=\"e.id\">\n\
+                    <div class=\"border border-base-300 rounded-lg bg-base-100 p-2.5 flex flex-col gap-2\" data-part=\"detail\">\n\
+                      <div class=\"flex items-center gap-2 min-w-0\">\n\
+                        <i class=\"ph text-lg shrink-0\" :class=\"errandIcon(e)\" data-part=\"meta\"></i>\n\
+                        <span class=\"font-semibold truncate\" x-text=\"e.title\" data-part=\"title\"></span>\n\
+                        <span class=\"badge badge-ghost badge-sm shrink-0\" x-text=\"errandKind(e)\" data-part=\"meta\"></span>\n\
+                        <span x-show=\"e.age\" class=\"text-sm opacity-60 shrink-0\" x-text=\"e.age\" data-part=\"meta\"></span>\n\
+                      </div>\n\
+                      <div x-show=\"errandBody(e)\" class=\"text-base whitespace-pre-line\" x-text=\"errandBody(e)\" data-part=\"summary\"></div>\n\
+                      <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap font-mono text-sm opacity-60\" data-part=\"meta\">\n\
+                        <span x-show=\"e.repo\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
+                          <i class=\"ph ph-git-branch shrink-0\"></i><span class=\"truncate\" x-text=\"e.repo\"></span></span>\n\
+                        <span x-show=\"e.host\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
+                          <i class=\"ph ph-globe-simple shrink-0\"></i><span class=\"truncate\" x-text=\"e.host\"></span></span>\n\
+                        <span x-show=\"e.run?.venue\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
+                          <i class=\"ph ph-desktop shrink-0\"></i><span class=\"truncate\" x-text=\"e.run?.venue\"></span></span>\n\
+                        <a x-show=\"e.run\" :href=\"errandScriptUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
+                           class=\"inline-flex items-center gap-1.5 min-w-0 link link-hover\">\n\
+                          <i class=\"ph ph-file-code shrink-0\"></i><span class=\"truncate\" x-text=\"errandScriptPath(e)\"></span></a>\n\
+                        <span x-show=\"e.dest\" class=\"inline-flex items-center gap-1.5 min-w-0\">\n\
+                          <i class=\"ph ph-tray-arrow-down shrink-0\"></i><span class=\"truncate\" x-text=\"e.dest\"></span></span>\n\
+                      </div>\n\
+\n\
+                      <pre x-show=\"errandByHand(e) &amp;&amp; e.scriptText\" class=\"font-mono text-sm bg-base-200 rounded p-2 max-h-96 overflow-auto whitespace-pre\" data-part=\"body\"\n\
+                           x-text=\"e.scriptText\"></pre>\n\
+                      <div x-show=\"e.scriptErr\" class=\"text-sm text-error font-mono\" x-text=\"e.scriptErr\"></div>\n\
+                      <div x-show=\"errandGrade(e)\" class=\"flex items-center gap-1.5 text-base\" data-part=\"meta\"\n\
+                           :class=\"{ 'text-success': errandGrade(e)?.level === 'green', 'text-warning': errandGrade(e)?.level === 'amber', 'opacity-60': errandGrade(e)?.level === 'red' }\">\n\
+                        <i class=\"ph shrink-0\" :class=\"{ 'ph-check-circle': errandGrade(e)?.level === 'green', 'ph-warning-circle': errandGrade(e)?.level === 'amber', 'ph-circle-dashed': errandGrade(e)?.level === 'red' }\"></i>\n\
+                        <span x-text=\"errandGrade(e)?.text\"></span>\n\
+                      </div>\n\
+                      <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
+                        <button x-show=\"errandIsRead(e)\" type=\"button\" @click=\"runErrand(e)\" :disabled=\"!!e.busy\"\n\
+                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph ph-play\"></i><span x-text=\"e.outcome ? 'Run again' : 'Run'\"></span></button>\n\
+                        <button x-show=\"errandByHand(e) &amp;&amp; e.run.method !== 'courier-bookmark'\" type=\"button\" @click=\"copyErrandScript(e)\"\n\
+                                :disabled=\"!e.scriptText\"\n\
+                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph\" :class=\"e.copied ? 'ph-check' : 'ph-copy'\"></i><span x-text=\"e.run?.method === 'computer-use' ? 'Copy prompt' : 'Copy script'\"></span></button>\n\
+                        <a x-show=\"e.run?.method === 'courier-bookmark'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
+                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph ph-arrow-square-out\"></i>Open the page</a>\n\
+                        <a x-show=\"e.run?.method === 'device-link'\" :href=\"e.url\" target=\"_blank\" rel=\"noopener\"\n\
+                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
+                          <i class=\"ph ph-device-mobile\"></i>Open on this phone</a>\n\
+                        <a x-show=\"e.run?.method === 'step-form'\" :href=\"errandFormUrl(e)\" target=\"_blank\" rel=\"noopener\"\n\
+                           class=\"btn btn-xs btn-primary gap-1 font-normal\">\n\
+                          <i class=\"ph ph-list-checks\"></i>Open the form</a>\n\
+                        <span x-show=\"errandElsewhere(e)\" class=\"inline-flex items-center gap-1.5 text-sm opacity-70\">\n\
+                          <i class=\"ph\" :class=\"errandElsewhere(e)?.[0]\"></i><span x-text=\"errandElsewhere(e)?.[1]\"></span></span>\n\
+                        <button x-show=\"!errandIsRead(e)\" type=\"button\" @click=\"aim(e.dest)\"\n\
+                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph ph-crosshair-simple\"></i>Aim here</button>\n\
+                        <a x-show=\"errandTaskUrl(e)\" :href=\"errandTaskUrl(e)\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
+                           class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph ph-ticket\"></i>Task</a>\n\
+                      </div>\n\
+                      <div class=\"flex items-center gap-1.5 flex-wrap\" data-part=\"actions\">\n\
+                        <input type=\"text\" x-model=\"e.message\" :disabled=\"!!e.busy\"\n\
+                               placeholder=\"a note on closing (required to decline)\"\n\
+                               class=\"input input-xs input-bordered grow min-w-40\">\n\
+                        <button type=\"button\" @click=\"completeErrand(e)\"\n\
+                                :disabled=\"!!e.busy || !errandGrade(e) || errandGrade(e).level === 'red'\"\n\
+                                class=\"btn btn-xs gap-1 font-normal\"\n\
+                                :class=\"errandGrade(e)?.level === 'green' ? 'btn-success' : 'btn-warning'\">\n\
+                          <i class=\"ph ph-check\"></i><span x-text=\"errandOkLabel(e)\"></span></button>\n\
+                        <button type=\"button\" @click=\"closeErrand(e, false)\" :disabled=\"!!e.busy\"\n\
+                                class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                          <i class=\"ph ph-prohibit\"></i>Decline</button>\n\
+                      </div>\n\
+                    </div>\n\
+                  </template>\n\
+\n\
+\n\
+                  <div x-show=\"pointer &amp;&amp; (errandsOpen || errands.some(x => x.run?.method === 'courier-bookmark'))\" x-cloak\n\
+                       class=\"flex items-center gap-1.5 flex-wrap pt-0.5\">\n\
+                    <a :href=\"pointer\" @click.prevent=\"copyPointer()\" draggable=\"true\"\n\
+                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\"\n\
+                       data-title-tip=\"Drag to your bookmarks bar to install, or tap to copy it for a new bookmark's URL\">\n\
+                      <i class=\"ph\" :class=\"pointerCopied ? 'ph-check' : 'ph-bookmark-simple'\"></i>Courier bookmarklet</a>\n\
+                    <a href=\"https://github.com/mehrlander/web-tools/blob/main/courier/README.md\"\n\
+                       target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"btn btn-xs btn-ghost border border-base-300 gap-1 font-normal\">\n\
+                      <i class=\"ph ph-book-open\"></i>How it works</a>\n\
+                  </div>\n\
+                </div>`,\n\
+  }),\n\
+  members({ asJob }) {\n\
+    return {\n\
+      errands: [],\n\
+      errandsLoading: false,\n\
+      errandsErr: '',\n\
+      errandFocus: window.StageLink.boot.errand,\n\
+      errandTab: '',\n\
+ \n\
+\n\
+ \n\
+      courier: null,\n\
+      pointer: '',\n\
+      pointerCopied: false,\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      courierIntake() {\n\
+        const opener = window.opener;\n\
+        if (!window.StageLink.boot.courier || !opener) return;\n\
+        this.courier = { host: '', url: '', links: 0, errand: null, state: 'waiting', note: '' };\n\
+        const asks = new Map();\n\
+        window.addEventListener('message', (e) => {\n\
+          if (e.source !== opener) return;\n\
+          const d = e.data;\n\
+          if (!d || typeof d !== 'object') return;\n\
+          if (d.type === 'courier-page') {\n\
+            const reply = (msg) => opener.postMessage(msg, e.origin);\n\
+            this.courierLink(d, reply, e.origin, asks);\n\
+            this.courierPage(d, reply, e.origin);\n\
+          } else if (d.type === 'courier-ran') {\n\
+            const a = asks.get(d.id);\n\
+            if (!a) return this.courierRan(d);\n\
+            asks.delete(d.id);\n\
+            if (d.error) a.reject(new Error(String(d.error))); else a.resolve(String(d.text ?? ''));\n\
+          }\n\
+        });\n\
+        opener.postMessage({ type: 'courier-ready' }, '*');\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      courierLink(d, reply, origin, asks) {\n\
+        let host = '';\n\
+        try { host = new URL(String(origin)).hostname; } catch { return; }\n\
+        if (!host) return;\n\
+        let seq = 0;\n\
+        window.__courier = {\n\
+          host, url: String(d.url || ''), title: String(d.title || ''),\n\
+          ask(code, request, ms = 30000) {\n\
+            return new Promise((resolve, reject) => {\n\
+              const id = 'ask-' + (++seq) + '-' + Date.now().toString(36);\n\
+              const t = setTimeout(() => { if (asks.delete(id)) reject(new Error('the page did not answer within ' + ms / 1000 + ' seconds')); }, ms);\n\
+              asks.set(id, { resolve: (v) => { clearTimeout(t); resolve(v); }, reject: (e) => { clearTimeout(t); reject(e); } });\n\
+              reply({ type: 'courier-run', id, code: String(code), errand: request || {} });\n\
+            });\n\
+          },\n\
+        };\n\
+        if (window.__app) window.__app.courierHost = host;\n\
+      },\n\
+\n\
+      async courierPage(d, reply, origin) {\n\
+        let host = '';\n\
+        try { host = new URL(String(origin)).hostname; } catch { return; }\n\
+        if (!host) return;\n\
+        const links = (Array.isArray(d.links) ? d.links : [])\n\
+          .map(l => ({ text: String(l?.text || '').replace(/\\s+/g, ' ').trim(), href: String(l?.href || '') }))\n\
+          .filter(l => /^https?:/i.test(l.href));\n\
+        const cell = (v) => v.replace(/\\|/g, '\\\\|');\n\
+        const sel = String(d.selection || '').trim();\n\
+        const md = [\n\
+          '# ' + (String(d.title || '').trim() || host),\n\
+          '',\n\
+          '- Page: ' + d.url,\n\
+          '- Collected: ' + new Date().toISOString(),\n\
+          '- Links: ' + links.length,\n\
+          ...(sel ? ['', '## Selection', '', ...sel.split('\\n').map(l => '> ' + l)] : []),\n\
+          '',\n\
+          '| Text | URL |',\n\
+          '| --- | --- |',\n\
+          ...links.map(l => '| ' + cell(l.text) + ' | ' + cell(l.href) + ' |'),\n\
+        ].join('\\n') + '\\n';\n\
+        const stamp = new Date().toISOString().slice(0, 10);\n\
+        this.courierStage([window.StageIntake.textItem(host + '-' + stamp + '-links.md', md)]);\n\
+        this.courier = { ...this.courier, host, url: String(d.url), links: links.length, state: 'staged' };\n\
+\n\
+\n\
+        if (!this.destSpec.trim()) this.aim(COURIER_CAPTURES);\n\
+        const errand = await this.courierErrandFor(host);\n\
+        if (!errand) return;\n\
+        this.courier = { ...this.courier, errand: { id: errand.id, title: errand.title, file: errand.file }, state: 'running' };\n\
+        if (errand.dest) this.aim(errand.dest);\n\
+        this.errandFocus = errand.id;\n\
+        this.errandTab = '';\n\
+        reply({ type: 'courier-run', id: errand.id, code: errand.code, errand: { id: errand.id, url: errand.url } });\n\
+      },\n\
+\n\
+      courierStage(fresh) {\n\
+        window.StageIntake.put(fresh);\n\
+      },\n\
+\n\
+      courierRan(d) {\n\
+        const e = this.courier?.errand;\n\
+        if (!e || d.id !== e.id) return;\n\
+        if (d.error) { this.courier = { ...this.courier, state: 'failed', note: String(d.error) }; return; }\n\
+        const name = e.file || e.id + '.md';\n\
+        this.courierStage([window.StageIntake.textItem(name, String(d.text ?? ''))]);\n\
+        this.courier = { ...this.courier, state: 'ran' };\n\
+      },\n\
+\n\
+\n\
+ \n\
+      async courierErrandFor(host) {\n\
+        if (!this.errands.length) await this.loadErrands();\n\
+        const e = this.errands.find(x => x.run?.method === 'courier-bookmark' && x.host === host);\n\
+        if (!e) return null;\n\
+        const at = window.Errands.parseScript(e.run.script);\n\
+        try { return { ...e, code: (await this.srcGh(at.repo, at.ref).get(at.path)).text }; }\n\
+        catch (err) { this.courier = { ...this.courier, state: 'failed', note: 'Could not read ' + e.run.script + ': ' + err.message }; return null; }\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      async loadErrands() {\n\
+        const E = window.Errands;\n\
+        const repo = window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
+        this.errandsLoading = true;\n\
+        this.errandsErr = '';\n\
+        try {\n\
+          if (!E) throw new Error('the errands kit is not loaded');\n\
+          if (!Alpine.store('browser').gh?.token) throw new Error('Sign in to see errands: they live in the private registry.');\n\
+          const reg = this.srcGh(repo, E.BRANCH);\n\
+          const ls = async (dir) => {\n\
+            try { return (await reg.ls(dir)).filter(f => f.type === 'file').map(f => f.name); }\n\
+            catch (e) { if (e?.status === 404) return []; throw e; }\n\
+          };\n\
+          const out = [];\n\
+          await asJob('open errands', 'arrival', async () => {\n\
+            const [asked, answered] = await Promise.all([ls(E.DIR.req), ls(E.DIR.res)]);\n\
+ \n\
+            const { got, unread } = await window.GH.readEach(E.pending(asked, answered),\n\
+              async name => {\n\
+                const f = await window.GH.found(reg.get(E.DIR.req + '/' + name));\n\
+                return f && { name, text: f.text };\n\
+              }, { where: 'kits/stage-errands.js', what: 'errand' });\n\
+            this.errandsErr = unread.map(u => 'Could not read ' + u.id + ': ' + u.error).join('\\n');\n\
+            for (const { name, text } of got) {\n\
+              let raw;\n\
+              try { raw = JSON.parse(text); } catch { continue; }\n\
+              const e = E.normalize(raw, { repo, res: E.DIR.res, name });\n\
+              if (e && E.validate(e).ok && !out.some(x => x.id === e.id)) out.push(e);\n\
+            }\n\
+          });\n\
+          const focus = this.errandFocus;\n\
+          out.sort((x, y) => (y.id === focus) - (x.id === focus));\n\
+          this.errands = out.map(e => ({ ...e, outcome: null, grade: null, message: '', busy: false, armed: false,\n\
+                                         scriptText: '', scriptErr: '', copied: false,\n\
+                                         age: this.askAge(e.createdAt) }));\n\
+          for (const e of this.errands) if (e.run) this.loadErrandScript(e);\n\
+          if (focus) {\n\
+            this.errandsOpen = true;\n\
+ \n\
+ \n\
+            const f = this.errands.find(x => x.id === focus);\n\
+            if (f && this.errandIsRead(f)) await this.runErrand(f);\n\
+          }\n\
+        } catch (e) {\n\
+          this.errandsErr = String(e?.message || e);\n\
+        } finally { this.errandsLoading = false; }\n\
+        if (!this.pointer) {\n\
+          try { this.pointer = (await this.srcGh(COURIER_REPO, 'main').get(COURIER_POINTER)).text.trim(); }\n\
+          catch (e) { window.__note?.(e, { where: 'kits/stage-errands.js', why: 'The courier bookmarklet is not offered' }); }\n\
+        }\n\
+      },\n\
+\n\
+      async toggleErrands() {\n\
+        this.errandsOpen = !this.errandsOpen;\n\
+ \n\
+ \n\
+ \n\
+        const sh = window.__app;\n\
+        if (sh) { sh.stageTab = this.errandsOpen ? 'errands' : ''; sh.syncUrl?.(); }\n\
+        if (this.errandsOpen && !this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
+      },\n\
+\n\
+      errandIsRead(e) { return (window.Errands?.READS || []).includes(e?.action); },\n\
+ \n\
+      errandKind(e) { return e?.action || e?.run?.method || 'note'; },\n\
+\n\
+\n\
+      get errandShown() {\n\
+        return this.errands.find(x => x.id === this.errandTab)\n\
+          || this.errands.find(x => x.id === this.errandFocus)\n\
+          || this.errands[0] || null;\n\
+      },\n\
+      errandStep(d) {\n\
+        const n = this.errands.length;\n\
+        if (n < 2) return;\n\
+        const i = this.errands.findIndex(x => x.id === this.errandShown?.id);\n\
+        this.errandTab = this.errands[(i + d + n) % n].id;\n\
+      },\n\
+      errandIcon(e) {\n\
+        if (e?.action) return { tree: 'ph-tree-structure', branches: 'ph-git-branch', fetch: 'ph-file-arrow-down' }[e.action] || 'ph-moped';\n\
+ \n\
+        if (e?.run?.method === 'step-form') return 'ph-list-checks';\n\
+        if (e?.run) return ['console-enter', 'courier-bookmark'].includes(e.run.method) ? 'ph-globe-simple' : 'ph-terminal-window';\n\
+        return 'ph-hand-waving';\n\
+      },\n\
+ \n\
+\n\
+      errandBody(e) {\n\
+        const note = String(e?.note || '');\n\
+        const [first, ...rest] = note.split('\\n');\n\
+        return (first.trim() === String(e?.title || '').trim() ? rest.join('\\n') : note).trim();\n\
+      },\n\
+      errandScriptPath(e) { return window.Errands?.parseScript(e?.run?.script)?.path || ''; },\n\
+      errandScriptUrl(e) {\n\
+        const at = window.Errands?.parseScript(e?.run?.script);\n\
+        return at ? window.RepoAddress.github.blob(at.repo, at.ref, at.path) : '';\n\
+      },\n\
+\n\
+      errandFormUrl(e) {\n\
+        let use = '';\n\
+        try { use = new URLSearchParams(location.search).get('use') || ''; } catch {}\n\
+        return window.Errands?.formUrl(e, { use }) || '';\n\
+      },\n\
+\n\
+ \n\
+      errandByHand(e) {\n\
+        return !!e?.run && !['self-filed', 'job-log'].includes(window.Errands?.METHODS[e.run.method]?.outputReturn);\n\
+      },\n\
+      errandElsewhere(e) {\n\
+        const own = ' Nothing to do here. Decline to cancel.';\n\
+        return { 'workflow-run': ['ph-robot', 'Runs on a GitHub runner; nothing to do here.'],\n\
+                 'lenovo-daemon': ['ph-laptop', 'Runs on the Gemini Lenovo daemon.' + own],\n\
+                 'codex-errand': ['ph-laptop', 'Codex takes it when told to do its errands.' + own],\n\
+                 'claude-errand': ['ph-laptop', 'A Claude session takes it when told to look for errands.' + own],\n\
+                 'agent-ticket': ['ph-robot', 'An assistant takes it and opens a draft pull request.' + own],\n\
+        }[e?.run?.method] || null;\n\
+      },\n\
+      async loadErrandScript(e) {\n\
+        if (!this.errandByHand(e)) return;\n\
+        const at = window.Errands?.parseScript(e.run?.script);\n\
+        if (!at) return;\n\
+        try { e.scriptText = (await this.srcGh(at.repo, at.ref).get(at.path)).text; }\n\
+        catch (err) { e.scriptErr = 'Could not read the script: ' + (err?.message || err); }\n\
+      },\n\
+ \n\
+ \n\
+      async copyErrandScript(e) {\n\
+        if (!e.scriptText) return;\n\
+        if (!await this.copied(window.Errands.withErrandId(e.scriptText, e.run.method, e.id))) return;\n\
+        e.copied = true;\n\
+        setTimeout(() => { e.copied = false; }, 1500);\n\
+      },\n\
+\n\
+ \n\
+      async errandFromStore() {\n\
+        const store = Alpine.store('browser'), id = store.stageErrand;\n\
+        if (!id) return;\n\
+        store.stageErrand = '';\n\
+        this.errandFocus = id;\n\
+        this.errandTab = '';\n\
+        if (!this.errandsOpen) await this.toggleErrands();\n\
+        else if (!this.errands.length && !this.errandsLoading) await this.loadErrands();\n\
+        if (!this.errandsLoading && !this.errands.some(x => x.id === id)) {\n\
+          Alpine.store('toast')?.('warning', 'No open errand ' + id + ' for this result', 'alert-warning', 5000);\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      errandItems(e) {\n\
+        const mine = this.localItems.filter(it => it.errand && it.errand === e?.id);\n\
+        return mine.length ? mine : this.localItems.filter(it => !it.errand);\n\
+      },\n\
+      errandGrade(e) {\n\
+        const E = window.Errands;\n\
+        if (!E || !e) return null;\n\
+        if (this.errandIsRead(e)) return e.outcome ? E.verdict(e, e.outcome) : null;\n\
+        return E.verdict(e, { files: this.errandItems(e).map(it => ({ name: it.name, text: it.text || '' })) });\n\
+      },\n\
+      errandOkLabel(e) {\n\
+        if (this.errandIsRead(e)) return 'OK, send it back';\n\
+        const k = this.errandItems(e).length;\n\
+        return e.armed ? 'Tap again: send ' + k + ' to ' + e.dest : 'Send and close';\n\
+      },\n\
+\n\
+      async runErrand(e) {\n\
+        const E = window.Errands;\n\
+        if (!E || e.busy) return;\n\
+        e.busy = true;\n\
+        try {\n\
+          e.outcome = await E.fulfill(e, { GH: window.GH, token: Alpine.store('browser').gh?.token });\n\
+        } finally { e.busy = false; }\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      async completeErrand(e) {\n\
+        if (e.busy) return;\n\
+        if (this.errandIsRead(e)) return this.closeErrand(e, true);\n\
+        if (!e.armed) {\n\
+          e.armed = true;\n\
+          setTimeout(() => { e.armed = false; }, 3000);\n\
+          return;\n\
+        }\n\
+        e.armed = false;\n\
+        const dest = this.parseDest(e.dest);\n\
+        if (!dest) return Alpine.store('toast')('warning', 'This errand names no repository to send to: ' + (e.dest || '(none)'), 'alert-error', 5000);\n\
+        e.busy = true;\n\
+        let sent = null;\n\
+        try { sent = await this.deposit(this.errandItems(e), dest); } finally { e.busy = false; }\n\
+        if (sent?.ok > 0 && !sent.failures.length) await this.closeErrand(e, true);\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      async closeErrand(e, answered) {\n\
+        const E = window.Errands;\n\
+        const toast = Alpine.store('toast');\n\
+        if (!E || e.busy) return;\n\
+        const grade = this.errandGrade(e);\n\
+        const rec = E.close(e, { answered, message: e.message, grade: grade || undefined,\n\
+                                 data: answered && this.errandIsRead(e) ? e.outcome : undefined });\n\
+        if (!rec.ok) return toast('warning', rec.error, 'alert-error', 5000);\n\
+        e.busy = true;\n\
+        try {\n\
+          await this.srcGh(e.src.repo, E.BRANCH).save(e.src.res + '/' + e.src.name, rec,\n\
+            (answered ? 'Complete' : 'Decline') + ' errand ' + e.id + ' via the stage');\n\
+          this.errands = this.errands.filter(x => x.id !== e.id);\n\
+          toast('success', answered ? 'Errand done' : 'Errand declined', '', 3000);\n\
+        } catch (err) {\n\
+          toast('warning', 'Could not close the errand: ' + (err?.message || err), 'alert-error', 5000);\n\
+        } finally { e.busy = false; }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      askAge(iso) {\n\
+        if (!iso) return '';\n\
+        const then = Date.parse(iso);\n\
+        if (!Number.isFinite(then)) return '';\n\
+        const days = Math.floor((Date.now() - then) / 86400000);\n\
+        if (days < 1) return 'today';\n\
+        if (days === 1) return '1 day';\n\
+        return days + ' days';\n\
+      },\n\
+\n\
+ \n\
+\n\
+      errandTaskUrl(e) {\n\
+        const addr = window.RepoAddress?.parse?.(e?.for || '');\n\
+        if (!addr) return '';\n\
+        return window.RepoAddress.github.blob(addr.repo, addr.ref || 'HEAD', addr.path);\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      async copyPointer() {\n\
+        await this.copied(this.pointer, 'Courier bookmarklet copied: paste it as a new bookmark\\'s URL', 'pointerCopied', 'link');\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/stage-handoff.js": " \n\
 \n\
 \n\
@@ -176629,7 +174645,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -176716,6 +174732,2217 @@ ${body.outerHTML}\n\
     },\n\
   };\n\
 })();\n\
+",
+  "lib/kits/stage-intake.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.StageIntake = (() => {\n\
+\n\
+ \n\
+  let seq = 0;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const isGitChange = (text) => {\n\
+    if (typeof text !== 'string') return false;\n\
+ \n\
+    const s = text.trim();\n\
+    if (!s.startsWith('{') || !s.endsWith('}') || !s.includes('git-change/1')) return false;\n\
+    try {\n\
+      const o = JSON.parse(s);\n\
+      return Boolean(o && (o.schema === 'git-change/1' || o.$schema === 'git-change/1') &&\n\
+        ((o.payload && o.payload.data) || o.bundle_base64));\n\
+    } catch {\n\
+      return false;\n\
+    }\n\
+  };\n\
+\n\
+  const nameForText = (text) => {\n\
+    if (isGitChange(text)) {\n\
+      try {\n\
+        const o = JSON.parse(text);\n\
+        return window.StageLink.changeSlug(o.proposed_branch || o.branch) + '.git-change.json';\n\
+      } catch {}\n\
+    }\n\
+    return new Date().toISOString().slice(0, 10) + '-paste.' + extForText(text);\n\
+  };\n\
+\n\
+ \n\
+ \n\
+  const extForText = (text) => {\n\
+    const full = String(text || '');\n\
+    const s = full.trimStart().slice(0, 400);\n\
+    const delim = delimiterOf(text);\n\
+    return /^(<!doctype html|<html)/i.test(s) ? 'html'\n\
+      : /^<\\?xml|^<[a-z][\\w:-]*[\\s>]/i.test(s) ? 'xml'\n\
+      : isGitChange(full) ? 'git-change.json'\n\
+      : isJson(full) ? 'json'\n\
+\n\
+ \n\
+      : isRowsFn(s) ? 'js'\n\
+ \n\
+ \n\
+\n\
+      : isPowerShell(full) ? 'ps1'\n\
+      : delim === '\\t' ? 'tsv'\n\
+      : delim === ',' ? 'csv'\n\
+      : /^#{1,6}\\s|^---\\s*$/m.test(s) ? 'md'\n\
+      : 'txt';\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const isJson = (text) => {\n\
+    const s = String(text || '').trim();\n\
+    if (!/^[{[]/.test(s)) return false;\n\
+    try { JSON.parse(s); return true; } catch { return false; }\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+  const PS_SIGNALS = [\n\
+    /^[ \\t]*\\[CmdletBinding\\s*\\(/im,\n\
+    /^[ \\t]*\\[Parameter\\s*\\(/im,\n\
+    /^[ \\t]*param\\s*\\(/im,\n\
+    /^[ \\t]*(?:function|filter)\\s+[A-Za-z]+-[A-Za-z]/im,\n\
+\n\
+ \n\
+    /\\$(?:_|PSItem|PSScriptRoot|PSCommandPath|PSVersionTable|ErrorActionPreference|args|true|false|null)\\b/i,\n\
+\n\
+    /\\$\\w+\\s+-(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|is|isnot)\\b/i,\n\
+\n\
+    /(?:^|[\\s|(={])(?:Get|Set|New|Remove|Add|Write|Read|Import|Export|Select|Where|ForEach|Out|Start|Stop|Test|Invoke|Join|Split|Convert|ConvertTo|ConvertFrom|Copy|Move|Rename|Format|Measure|Sort|Group|Clear|Update|Install|Register|Send|Resolve|Restore|Save|Show|Wait|Find|Enter|Exit|Push|Pop)-[A-Z][A-Za-z]+\\b/m,\n\
+  ];\n\
+  const isPowerShell = (text) => {\n\
+    const s = String(text || '');\n\
+    if (/^```/m.test(s)) return false;\n\
+    let n = 0;\n\
+    for (const re of PS_SIGNALS) if (re.test(s) && ++n > 1) return true;\n\
+    return false;\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+  const DELIMS = ['\\t', ','];\n\
+  const delimiterOf = (text) => {\n\
+    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
+    if (lines.length < 2 || lines.length > 5000) return '';\n\
+    for (const d of DELIMS) {\n\
+      const n = countOutsideQuotes(lines[0], d);\n\
+      if (n > 0 && lines.every(l => countOutsideQuotes(l, d) === n)) return d;\n\
+    }\n\
+    return '';\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  const countOutsideQuotes = (line, d) => {\n\
+    let n = 0, quoted = false;\n\
+    for (let i = 0; i < line.length; i++) {\n\
+      const c = line[i];\n\
+      if (c === '\"') {\n\
+        if (quoted && line[i + 1] === '\"') { i++; continue; }\n\
+        quoted = !quoted;\n\
+      } else if (c === d && !quoted) n++;\n\
+    }\n\
+    return n;\n\
+  };\n\
+\n\
+\n\
+\n\
+  const isDelimited = (text) => delimiterOf(text) !== '';\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+  const isRowsFn = (s) =>\n\
+    /^(?:\\(\\s*rows\\s*(?:,[^)]*)?\\)|rows)\\s*=>/.test(s) ||\n\
+    /^(?:async\\s+)?function\\s*[\\w$]*\\s*\\(\\s*rows\\b/.test(s);\n\
+\n\
+\n\
+ \n\
+  const EXT_FOR_MIME = {\n\
+    'text/html': 'html', 'text/plain': 'txt', 'text/rtf': 'rtf',\n\
+    'text/csv': 'csv', 'text/uri-list': 'txt', 'application/json': 'json',\n\
+    'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',\n\
+    'image/webp': 'webp', 'image/svg+xml': 'svg', 'application/pdf': 'pdf',\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+  const flavorsOf = (cd) => {\n\
+    if (!cd) return [];\n\
+    const out = [], seen = new Set();\n\
+    for (const f of (cd.files || [])) {\n\
+      const type = f.type || 'application/octet-stream';\n\
+      seen.add(type);\n\
+      out.push({ kind: 'file', type, file: f, size: f.size });\n\
+    }\n\
+    for (const t of Array.from(cd.types || [])) {\n\
+      if (t === 'Files' || seen.has(t)) continue;\n\
+      if (!/^text\\//.test(t) && t !== 'application/json') continue;\n\
+      let text = '';\n\
+      try { text = cd.getData(t) || ''; } catch { continue; }\n\
+      if (!text) continue;\n\
+      seen.add(t);\n\
+      out.push({ kind: 'text', type: t, text, size: text.length });\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+  const capture = (dt) => {\n\
+    if (!dt || dt.flavors) return dt;\n\
+    let text = '';\n\
+    try { text = dt.getData?.('text') || ''; } catch {   }\n\
+    return { files: Array.from(dt.files || []), text, flavors: flavorsOf(dt) };\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+  const nameForFlavor = (fl) => {\n\
+    const stamp = new Date().toISOString().slice(0, 10);\n\
+    if (fl.kind === 'file') {\n\
+      const nm = String(fl.file?.name || '');\n\
+      if (nm && /\\.[a-z0-9]{1,8}$/i.test(nm) && !/^image\\.\\w+$/i.test(nm)) return nm;\n\
+      return stamp + '-paste.' + (EXT_FOR_MIME[fl.type] || 'bin');\n\
+    }\n\
+    if (fl.type === 'text/plain') return nameForText(fl.text);\n\
+    return stamp + '-paste.' + (EXT_FOR_MIME[fl.type] || 'txt');\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const textFromBytes = (name, bytes) => {\n\
+    if (!bytes || !bytes.length) return bytes ? '' : null;\n\
+    if (window.ViewRegistry?.mimeFor?.(extOf(name))) return null;\n\
+    try {\n\
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
+      return text.includes('\\u0000') ? null : text;\n\
+    } catch { return null; }\n\
+  };\n\
+\n\
+\n\
+\n\
+  const keyOf = (it) => it.local ? 'local:' + it.id : window.StageLink.fmtItem(it);\n\
+  const staged = () => Alpine.store('browser').stage || [];\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const nameOf = (it) => it.path || it.name;\n\
+  const freeName = (name, taken) => {\n\
+    if (!taken.has(name)) return name;\n\
+    const [, stem, ext] = /^(.*?)((?:\\.git-change|\\.note)?\\.[^./]+)?$/s.exec(name);\n\
+    let n = 2;\n\
+    while (taken.has(stem + '-' + n + (ext || ''))) n++;\n\
+    return stem + '-' + n + (ext || '');\n\
+  };\n\
+  const localNames = () => new Set(staged().filter(it => it.local).map(nameOf));\n\
+  const put = (fresh) => {\n\
+    const taken = localNames(), added = [], out = [];\n\
+    for (const it of fresh) {\n\
+      const twin = it.local && it.isText && [...staged(), ...added].find(x => x.local && x.text === it.text && nameOf(x) === nameOf(it));\n\
+      if (twin) { out.push(twin); continue; }\n\
+      if (it.local) { it.name = it.path = freeName(nameOf(it), taken); taken.add(it.name); }\n\
+      added.push(it); out.push(it);\n\
+    }\n\
+    if (added.length) Alpine.store('browser').stage = [...staged(), ...added];\n\
+    return out;\n\
+  };\n\
+\n\
+\n\
+\n\
+  const textItem = (name, text) => {\n\
+    const isGc = isGitChange(text) || String(name || '').endsWith('.git-change.json');\n\
+    return {\n\
+      local: true, id: ++seq, name, path: name,\n\
+      size: (text || '').length, type: isGc ? 'application/json' : 'text/plain',\n\
+      isText: true, text,\n\
+      isGitChange: isGc,\n\
+    };\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  const NOTE_SUFFIX = '.note.md';\n\
+  const subjectPath = (it) => String((it && (it.path || it.name)) || '');\n\
+  const noteNameFor = (it) => subjectPath(it) + NOTE_SUFFIX;\n\
+  const isNote = (it) => !!(it && it.noteFor);\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+  const noteDoc = (it, body, today) => {\n\
+    const lines = ['---',\n\
+                   'about: ' + subjectPath(it).split('/').pop(),\n\
+                   'added: ' + (today || new Date().toISOString().slice(0, 10))];\n\
+    if (it && !it.local) lines.push('source: ' + keyOf(it));\n\
+    lines.push('---', '', String(body || '').trim(), '');\n\
+    return lines.join('\\n');\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const noteBody = (text) => {\n\
+    const s = String(text || '');\n\
+    const m = /^---\\n[\\s\\S]*?\\n---\\n?/.exec(s);\n\
+    return (m ? s.slice(m[0].length) : s).trim();\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const take = (d) => {\n\
+    if (!d) return [];\n\
+ \n\
+ \n\
+    if (d.file || d.bytes || d.buf) {\n\
+      const bytes = d.bytes || (d.buf ? new Uint8Array(d.buf) : null);\n\
+      const text = textFromBytes(d.name, bytes);\n\
+ \n\
+\n\
+\n\
+      return put([text === null\n\
+        ? { local: true, id: ++seq, name: d.name, path: d.name,\n\
+            size: d.size, type: d.type, isText: false, bytes, buf: d.buf }\n\
+        : { ...textItem(d.name, text), type: d.type || 'text/plain', size: d.size, bytes, buf: d.buf }]);\n\
+    }\n\
+    if (d.text != null) {\n\
+\n\
+ \n\
+      const env = window.Errands?.envelope(d.text);\n\
+      if (env) {\n\
+        const f = window.Errands.envelopeFile(env);\n\
+ \n\
+        Alpine.store('browser').stageErrand = env.errand;\n\
+        return put([{ ...textItem(f.name, f.text), errand: env.errand }]);\n\
+      }\n\
+ \n\
+ \n\
+      const lines = String(d.text).split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);\n\
+      const refs = lines.map(l => window.StageLink.parseItem(l)).filter(Boolean);\n\
+      if (lines.length && refs.length === lines.length) {\n\
+        const seen = new Set(staged().map(keyOf)), key = window.StageLink.fmtItem;\n\
+        return put(refs.filter(r => !seen.has(key(r)) && seen.add(key(r))));\n\
+      }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      return put([{ ...textItem(d.name || nameForText(d.text), String(d.text)),\n\
+                    sniffed: d.sniffed ?? !d.name }]);\n\
+    }\n\
+    return [];\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const takeFile = async (file, as) => {\n\
+    try {\n\
+      const buf = await file.arrayBuffer();\n\
+      return take({ file, name: as || file.name, size: file.size, type: file.type,\n\
+                    bytes: new Uint8Array(buf), buf });\n\
+    } catch {\n\
+      Alpine.store('toast')?.('warning', 'Could not read ' + (as || file.name), 'alert-error', 4000);\n\
+      return [];\n\
+    }\n\
+  };\n\
+\n\
+ \n\
+ \n\
+  const takeDrop = async (dt) => {\n\
+    const { files = [], text = '' } = capture(dt) || {};\n\
+    const out = [];\n\
+    for (const f of files) out.push(...await takeFile(f));\n\
+    return files.length || !text ? out : take({ text, size: text.length });\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+  const takeFlavor = async (fl) => {\n\
+    if (!fl) return [];\n\
+    const name = fl.name || nameForFlavor(fl);\n\
+    if (fl.kind === 'file') return takeFile(fl.file, name);\n\
+    return take({ text: fl.text, size: fl.size, name, sniffed: fl.type === 'text/plain' && !fl.label });\n\
+  };\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const offerable = (flavors) => {\n\
+    const taken = localNames(), here = staged().filter(it => it.local);\n\
+    return (flavors || []).map(fl => {\n\
+      const own = nameForFlavor(fl);\n\
+      const again = fl.text != null && here.some(it => it.text === fl.text && nameOf(it) === own);\n\
+      const name = again ? own : freeName(own, taken);\n\
+      taken.add(name);\n\
+      return { ...fl, name };\n\
+    });\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const takePaste = async (cd, opts = {}) => {\n\
+    const { flavors = [] } = capture(cd) || {};\n\
+    if (!opts.editable || !flavors.length) return takeFlavors(flavors, opts);\n\
+\n\
+\n\
+ \n\
+    const offers = offerable(flavors);\n\
+    if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
+    return { added: [], offers, native: true };\n\
+  };\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const takeClipboard = async (opts = {}) => {\n\
+    if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet');\n\
+    return takeFlavors(await window.io.pasteItems(), opts);\n\
+  };\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+  const takeFlavors = async (list, opts = {}) => {\n\
+    const flavors = (list || []).map(fl =>\n\
+      fl.kind === 'blob'\n\
+        ? { kind: 'file', type: fl.type, size: fl.size,\n\
+            file: new File([fl.blob], 'clipboard', { type: fl.type }) }\n\
+        : fl);\n\
+    if (!flavors.length) return { added: [], offers: [] };\n\
+ \n\
+ \n\
+    const offers = offerable(flavors), files = offers.filter(f => f.kind === 'file');\n\
+    const taken = files.length ? files : [offers.find(f => f.type === 'text/plain') || offers[0]];\n\
+    const added = [];\n\
+    for (const fl of taken) added.push(...await takeFlavor(fl));\n\
+    if (opts.offer !== false) Alpine.store('browser').stageOffers = offers;\n\
+    return { added, offers };\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const kinds = new WeakMap();\n\
+  const transformKindOf = (it) => {\n\
+    if (!it || !it.local) return '';\n\
+    const key = Alpine.raw?.(it) || it, had = kinds.get(key);\n\
+    if (had && had.name === it.name && had.text === it.text) return had.kind;\n\
+    const kind = kindOf(it);\n\
+    kinds.set(key, { name: it.name, text: it.text, kind });\n\
+    return kind;\n\
+  };\n\
+  const KIND_WORDS = { bundle: 'a saved bundle', rows: 'rows', fn: 'a transform', workbook: 'a workbook' };\n\
+  const kindOf = (it) => {\n\
+    const ext = extOf(it.name);\n\
+    if (!it.isText && it.bytes && window.ViewRegistry?.isWorkbook?.(ext)) return 'workbook';\n\
+    if (!it.isText || typeof it.text !== 'string') return '';\n\
+    if (ext === 'js') return isRowsFn(it.text.trimStart().slice(0, 400)) ? 'fn' : '';\n\
+    if (ext === 'csv' || ext === 'tsv') return 'rows';\n\
+    if (ext !== 'json') return '';\n\
+    const s = it.text.trimStart();\n\
+    if (s[0] === '[') return window.ViewRegistry?.isRowArray?.(s) ? 'rows' : '';\n\
+    if (s[0] !== '{') return '';\n\
+    try {\n\
+      const o = JSON.parse(s);\n\
+ \n\
+\n\
+      return Object.keys(o).some(k => (k === 'fn' || k.startsWith('fn_')) && typeof o[k] === 'string')\n\
+        ? 'bundle' : '';\n\
+    } catch { return ''; }\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+  const extOf = (name) => String(name || '').split('.').pop().toLowerCase();\n\
+  const MARKUP_EXT = new Set(['html', 'xml']);\n\
+  const isMarkup = (name) => MARKUP_EXT.has(extOf(name));\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+  const derivedName = (name, tag, ext) => {\n\
+    const s = String(name || 'paste');\n\
+    const dot = s.lastIndexOf('.');\n\
+    return (dot > 0 ? s.slice(0, dot) : s) + '-' + tag + '.' + (ext || 'md');\n\
+  };\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const RAW_TAG = '-markdown.md';\n\
+  const opensRaw = (name) => String(name || '').endsWith(RAW_TAG);\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+  const b64OfText = (text) => window.GH.toBase64(String(text || ''));\n\
+  const b64OfBytes = (bytes) => window.GH.toBase64(bytes);\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+  const B64_CHARS = /^[A-Za-z0-9+/\\-_]+={0,2}$/;\n\
+  const DATA_URI = /^data:([^;,]*)(;[^,]*)?;base64,/i;\n\
+\n\
+ \n\
+ \n\
+  const MAGIC = [\n\
+    [[0x89, 0x50, 0x4e, 0x47], 'png', 'image/png'],\n\
+    [[0xff, 0xd8, 0xff], 'jpg', 'image/jpeg'],\n\
+    [[0x47, 0x49, 0x46, 0x38], 'gif', 'image/gif'],\n\
+    [[0x25, 0x50, 0x44, 0x46], 'pdf', 'application/pdf'],\n\
+    [[0x50, 0x4b, 0x03, 0x04], 'zip', 'application/zip'],\n\
+  ];\n\
+  const sniffBytes = (bytes) => {\n\
+    for (const [sig, ext, mime] of MAGIC) {\n\
+      if (sig.every((b, i) => bytes[i] === b)) return { ext, mime };\n\
+    }\n\
+\n\
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) {\n\
+      return { ext: 'webp', mime: 'image/webp' };\n\
+    }\n\
+    return null;\n\
+  };\n\
+\n\
+  const base64Info = (input) => {\n\
+    let s = String(input || '').trim();\n\
+    let mime = '';\n\
+    const uri = s.match(DATA_URI);\n\
+    if (uri) { mime = (uri[1] || '').toLowerCase(); s = s.slice(uri[0].length); }\n\
+    s = s.replace(/\\s+/g, '');\n\
+    if (s.length < 16 || s.length % 4 !== 0 || !B64_CHARS.test(s)) return null;\n\
+    let bytes;\n\
+    try { bytes = window.GH.decodeBytes(s); } catch { return null; }\n\
+ \n\
+ \n\
+    try {\n\
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);\n\
+      if (!/\\u0000/.test(text)) return { bytes, text, mime: mime || 'text/plain', ext: extForText(text) };\n\
+    } catch {   }\n\
+    const hit = sniffBytes(bytes);\n\
+    const ext = mime ? (EXT_FOR_MIME[mime] || (hit && hit.ext)) : (hit && hit.ext);\n\
+    return ext ? { bytes, text: null, mime: mime || (hit && hit.mime) || '', ext } : null;\n\
+  };\n\
+  const looksBase64 = (text) => base64Info(text) !== null;\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+  const mdOf = (html) => {\n\
+    if (!window.TurndownService) throw new Error('the markdown converter is not loaded yet');\n\
+    const td = new window.TurndownService({\n\
+      headingStyle: 'atx', hr: '---', bulletListMarker: '-',\n\
+      codeBlockStyle: 'fenced', linkStyle: 'inlined',\n\
+    });\n\
+    if (window.turndownPluginGfm) td.use(window.turndownPluginGfm.gfm);\n\
+    return td.turndown(String(html || '')).trim() + '\\n';\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const focus = (it) => { Alpine.store('browser').stageFocus = it ? keyOf(it) : ''; };\n\
+\n\
+ \n\
+  const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
+\n\
+  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
+           keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
+           capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
+           delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
+           derivedName, opensRaw, mdOf, isMarkup, extForText,\n\
+           b64OfText, b64OfBytes, looksBase64, base64Info, sniffBytes };\n\
+})();\n\
+",
+  "lib/kits/stage-link.js": "\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+const STAGE_VIEWS = ['unified', 'split', 'patch'];\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+const STAGE_MODES = ['diff', 'read'];\n\
+\n\
+window.StageLink = (() => {\n\
+  const VIEWS = STAGE_VIEWS;\n\
+  const MODES = STAGE_MODES;\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+  const parseItem = (s) => {\n\
+    if (!window.RepoAddress) throw new Error('stage-link.js requires window.RepoAddress (load repo-address.js first)');\n\
+    return window.RepoAddress.parse(s);\n\
+  };\n\
+\n\
+\n\
+  const fmtRepo = (it) => it.repo + (it.ref ? '@' + it.ref : '');\n\
+  const fmtItem = (it) => fmtRepo(it) + ':' + it.path;\n\
+\n\
+ \n\
+  const changeSlug = (branch) => (String(branch || '').replace(/^[^/]+\\//, '') || 'change').replace(/[^a-zA-Z0-9._-]/g, '-');\n\
+\n\
+\n\
+\n\
+\n\
+  const PROMPTS_MAX = 24;\n\
+  const b64urlEnc = (s) => window.GH.toBase64url(s);\n\
+  const b64urlDec = (s) => window.GH.decode(s);\n\
+  const cleanPrompts = (list) => (Array.isArray(list) ? list : [])\n\
+    .map(p => ({ label: String(p && p.label || '').trim(), ask: String(p && p.ask || '').trim() }))\n\
+    .filter(p => p.label && p.ask)\n\
+    .slice(0, PROMPTS_MAX);\n\
+  const encodePrompts = (list) => {\n\
+    const clean = cleanPrompts(list);\n\
+    return clean.length ? b64urlEnc(JSON.stringify(clean)) : '';\n\
+  };\n\
+  const decodePrompts = (s) => {\n\
+    if (!s) return [];\n\
+    try { return cleanPrompts(JSON.parse(b64urlDec(s))); } catch { return []; }\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+  const GZ_MAX = 24 * 1024;\n\
+\n\
+ \n\
+\n\
+  const gzKit = async () => {\n\
+    if (!window.GzPayload) await window.gh.load('kits/gz-payload.js', { retry: true });\n\
+    return window.GzPayload;\n\
+  };\n\
+\n\
+ \n\
+\n\
+  const encodeLocals = async (locals) => {\n\
+    const list = (locals || [])\n\
+      .filter(it => it && it.isText && typeof it.text === 'string')\n\
+      .map(it => ({ name: it.name || 'pasted.txt', text: it.text }));\n\
+    if (!list.length) return '';\n\
+    const payload = await (await gzKit()).encodeJson(list);\n\
+    if (payload.length > GZ_MAX) {\n\
+      const e = new Error('the pasted files compress to ' + Math.round(payload.length / 1024)\n\
+        + 'K, over the ' + Math.round(GZ_MAX / 1024) + 'K a link can carry');\n\
+      e.overflow = true;\n\
+      throw e;\n\
+    }\n\
+    return payload;\n\
+  };\n\
+\n\
+  const decodeLocals = async (payload) => {\n\
+    if (!payload) return [];\n\
+    const parsed = await (await gzKit()).decodeJson(payload);\n\
+    if (Array.isArray(parsed)) {\n\
+      return parsed\n\
+        .filter(x => x && typeof x.text === 'string')\n\
+        .map(x => ({ name: String(x.name || 'pasted.txt'), text: x.text }));\n\
+    }\n\
+    if (parsed && (parsed.schema === 'git-change/1' || parsed.$schema === 'git-change/1')) {\n\
+      return [{ name: changeSlug(parsed.proposed_branch || parsed.branch) + '.git-change.json', text: JSON.stringify(parsed, null, 2) }];\n\
+    }\n\
+    return [];\n\
+  };\n\
+\n\
+\n\
+\n\
+\n\
+  const fragParams = (hash) => {\n\
+ \n\
+ \n\
+    let s = String(hash || '');\n\
+    const h = s.indexOf('#');\n\
+    if (h >= 0) s = s.slice(h + 1);\n\
+    const out = {};\n\
+    for (const part of s.split('&')) {\n\
+      const eq = part.indexOf('=');\n\
+      if (eq > 0) out[part.slice(0, eq)] = part.slice(eq + 1);\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const parseLink = (hash) => {\n\
+    const p = fragParams(hash);\n\
+    const items = [];\n\
+    if (p.stage != null) {\n\
+ \n\
+      const spec = !p.stage.includes(':') && /%3A/i.test(p.stage) ? decodeURIComponent(p.stage) : p.stage;\n\
+      for (const group of spec.split(';')) {\n\
+\n\
+\n\
+        const g = parseItem(group);\n\
+        if (!g) continue;\n\
+        for (const seg of g.path.split(',')) {\n\
+          let path;\n\
+          try { path = decodeURIComponent(seg.trim()); } catch { continue; }\n\
+          if (path) items.push({ repo: g.repo, ref: g.ref, path });\n\
+        }\n\
+      }\n\
+    }\n\
+ \n\
+\n\
+ \n\
+ \n\
+    let dest = '';\n\
+    if (p.dest != null) { try { dest = decodeURIComponent(p.dest); } catch { dest = p.dest; } }\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+    let cmp = '';\n\
+    if (p.cmp != null) { try { cmp = decodeURIComponent(p.cmp); } catch { cmp = p.cmp; } }\n\
+    const view = VIEWS.includes(p.view) ? p.view : '';\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+    const dec = (v) => { try { return decodeURIComponent(v); } catch { return ''; } };\n\
+    const rawHash = String(hash || '');\n\
+    const at = rawHash.search(/(^|[#&])take=/);\n\
+    const take = at < 0 ? '' : dec(rawHash.slice(rawHash.indexOf('take=', at) + 5));\n\
+    const takeName = take && p.name != null ? dec(p.name) : '';\n\
+    return { items, prompts: decodePrompts(p.prompts), mode: MODES.includes(p.mode) ? p.mode : '',\n\
+             cmp, view,\n\
+             dest, gz: p.gz || '', take, takeName };\n\
+  };\n\
+  const parse = (hash) => parseLink(hash).items;\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+  const read = (loc) => {\n\
+    const l = loc || (typeof location !== 'undefined' ? location : {});\n\
+    if (!window.UrlParams) throw new Error('stage-link.js requires window.UrlParams (load url-params.js first)');\n\
+    if (window.UrlParams.source('stage', l) === 'search') {\n\
+      return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
+    }\n\
+    const out = parseLink(String(l.hash || ''));\n\
+\n\
+\n\
+    if (!out.dest) {\n\
+      try {\n\
+        const de = new URLSearchParams(String(l.search || '').replace(/^\\?/, '')).get('dest');\n\
+        if (de) out.dest = de;\n\
+      } catch { }\n\
+    }\n\
+    return out;\n\
+  };\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+  const mint = (items, base, opts) => {\n\
+    const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
+    const groups = new Map();\n\
+    for (const it of items) {\n\
+      const k = fmtRepo(it);\n\
+      if (!groups.has(k)) groups.set(k, []);\n\
+      groups.get(k).push(encodeURIComponent(it.path).replace(/%2F/gi, '/'));\n\
+    }\n\
+    const spec = [...groups.entries()].map(([k, ps]) => k + ':' + ps.join(',')).join(';');\n\
+    const enc = encodePrompts(o.prompts);\n\
+    const mode = MODES.includes(o.mode) ? '&mode=' + o.mode : '';\n\
+ \n\
+ \n\
+ \n\
+    const cmp = (o.cmp && !/^local:/.test(o.cmp))\n\
+      ? '&cmp=' + encodeURIComponent(o.cmp).replace(/%2F/gi, '/')\n\
+                    .replace(/%40/gi, '@').replace(/%3A/gi, ':') : '';\n\
+    const view = VIEWS.includes(o.view) ? '&view=' + o.view : '';\n\
+    const gz = o.gz ? '&gz=' + o.gz : '';\n\
+\n\
+ \n\
+ \n\
+    const head = spec ? '#stage=' + spec : '#gz=' + o.gz;\n\
+    if (!spec && !o.gz) return (base || '') + '#stage=';\n\
+    return (base || '') + head + (spec ? gz : '') + (enc ? '&prompts=' + enc : '') + mode + cmp + view;\n\
+  };\n\
+\n\
+ \n\
+\n\
+ \n\
+  const mintWithLocals = async (items, base, opts) => {\n\
+    const o = Array.isArray(opts) ? { prompts: opts } : (opts || {});\n\
+    const refs = items.filter(it => !it.local);\n\
+    const gz = await encodeLocals(items.filter(it => it.local));\n\
+    return mint(refs, base, { ...o, gz });\n\
+  };\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+  const boot = (() => {\n\
+    try { const p = new URLSearchParams(location.search); return { errand: p.get('errand') || '', courier: p.get('courier') === '1' }; }\n\
+    catch { return { errand: '', courier: false }; }\n\
+  })();\n\
+\n\
+  return { parse, parseLink, read, mint, mintWithLocals, parseItem, fmtItem, fmtRepo, changeSlug,\n\
+           encodePrompts, decodePrompts, encodeLocals, decodeLocals, GZ_MAX, VIEWS, MODES, boot };\n\
+})();\n\
+",
+  "lib/kits/stage-paste.js": " \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.StagePaste = {\n\
+  seats: () => ({\n\
+    paste: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"offers.length\" x-cloak\n\
+                     class=\"border border-primary/30 bg-primary/10 rounded-lg px-2.5 py-2 flex flex-col gap-1.5\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"flex items-center gap-1.5 text-base text-base-content/60\">\n\
+                    <i class=\"ph ph-clipboard-text text-primary\"></i>\n\
+                    <span>Paste received: select which to stage</span>\n\
+                    <div class=\"grow\"></div>\n\
+                    <button @click=\"dismissOffers()\" class=\"text-green-600 text-xl leading-none cursor-pointer\"\n\
+                            data-title-tip=\"Done: keep what is staged\" aria-label=\"Done\">\n\
+                      <i class=\"ph-fill ph-check-circle\"></i></button>\n\
+                  </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"flex flex-wrap gap-1\" x-effect=\"seedPeeks()\">\n\
+                    <template x-for=\"fl in offers\" :key=\"fl.name\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <div class=\"badge badge-lg h-auto gap-0 p-0\"\n\
+                           :class=\"[flavorStaged(fl) ? 'badge-primary' : 'badge-outline',\n\
+                                    fl.label ? 'border-dashed' : '']\">\n\
+                        <button @click=\"toggleFlavor(fl)\" :data-peek=\"peekKey(fl)\"\n\
+                                :data-title-tip=\"(flavorStaged(fl) ? 'Remove ' : 'Stage ') + fl.name + ' (' + fl.type + ')'\"\n\
+                                class=\"flex items-center gap-1.5 px-2.5 py-1 cursor-pointer\">\n\
+                          <i class=\"ph text-sm\" :class=\"flavorStaged(fl) ? 'ph-check' : 'ph-plus'\"></i>\n\
+                          <template x-if=\"flavorThumb(fl)\">\n\
+                            <img :src=\"flavorThumb(fl)\" alt=\"\"\n\
+                                 class=\"h-6 w-9 object-cover object-left-top rounded-sm border border-current/30 bg-base-100\">\n\
+                          </template>\n\
+                          <span class=\"font-mono\" x-text=\"flavorLabel(fl)\"></span>\n\
+                          <span class=\"opacity-50\" x-text=\"fmtSize(fl.size)\"></span>\n\
+                        </button>\n\
+                        <div class=\"dropdown dropdown-bottom dropdown-end self-stretch flex\">\n\
+                          <button tabindex=\"0\" :data-title-tip=\"'What to do with ' + fl.name\"\n\
+                                  class=\"flex items-center px-1.5 border-l cursor-pointer opacity-60 hover:opacity-100 focus:outline-none focus:opacity-100\"\n\
+                                  :class=\"flavorStaged(fl) ? 'border-primary-content/30' : 'border-current/30'\">\n\
+                            <i class=\"ph ph-dots-three-outline text-sm\"></i>\n\
+                          </button>\n\
+                          <ul tabindex=\"0\" class=\"dropdown-content menu menu-sm bg-base-100 rounded-box z-10 mt-1 w-52 p-1 shadow-lg border border-base-300\">\n\
+                            <template x-for=\"a in flavorActions(fl)\" :key=\"a.id\">\n\
+                              <li><a @click=\"runAction(fl, a); $el.blur()\" class=\"flex items-center gap-2\">\n\
+                                <i class=\"ph text-base\" :class=\"a.icon\"></i>\n\
+                                <span x-text=\"a.label\"></span>\n\
+                                <span class=\"grow\"></span>\n\
+                                <span class=\"opacity-50\" x-text=\"a.note || ''\"></span>\n\
+                              </a></li>\n\
+                            </template>\n\
+                          </ul>\n\
+                        </div>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>`,\n\
+  }),\n\
+  members() {\n\
+    const { nameForFlavor, extOf } = window.StageIntake;\n\
+ \n\
+    const thumbs = new Map();\n\
+    return {\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      flavorActions(fl) {\n\
+        const IN = window.StageIntake;\n\
+        const out = [];\n\
+        if (fl.kind === 'file') {\n\
+\n\
+ \n\
+          out.push({ id: 'base64', icon: 'ph-brackets-curly', label: 'Base64' });\n\
+          return out;\n\
+        }\n\
+        out.push({ id: 'copy', icon: 'ph-copy', label: 'Copy', note: this.fmtSize(fl.size) });\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+        if (IN.isMarkup(fl.name)) out.push({ id: 'markdown', icon: 'ph-markdown-logo', label: 'Markdown' });\n\
+        out.push({ id: 'base64', icon: 'ph-brackets-curly', label: 'Base64' });\n\
+ \n\
+ \n\
+ \n\
+ \n\
+        const b64 = IN.base64Info(fl.text);\n\
+        if (b64) out.push({ id: 'unbase64', icon: 'ph-brackets-angle', label: 'Decoded', note: b64.ext });\n\
+        return out;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      async runAction(fl, a) {\n\
+        const IN = window.StageIntake;\n\
+ \n\
+\n\
+        try {\n\
+          if (a.id === 'copy') return await this.copyFlavor(fl);\n\
+          if (a.id === 'markdown') return await this.stageMd(fl);\n\
+          if (a.id === 'base64') {\n\
+            const b64 = fl.kind === 'file'\n\
+              ? IN.b64OfBytes(new Uint8Array(await fl.file.arrayBuffer()))\n\
+              : IN.b64OfText(fl.text);\n\
+            return this.landDerived({ name: IN.derivedName(fl.name, 'base64', 'txt'),\n\
+                                      text: b64, tag: 'base64' });\n\
+          }\n\
+          if (a.id === 'unbase64') {\n\
+            const b64 = IN.base64Info(fl.text);\n\
+            if (!b64) throw new Error('that is not base64 after all');\n\
+            const name = IN.derivedName(fl.name, 'decoded', b64.ext);\n\
+\n\
+ \n\
+ \n\
+            return this.landDerived(b64.text != null\n\
+              ? { name, text: b64.text, tag: 'decoded' }\n\
+              : { name, b64, tag: 'decoded' });\n\
+          }\n\
+        } catch (e) {\n\
+          Alpine.store('toast')('warning', a.label + ': ' + (e?.message || e), 'alert-error', 5000);\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      landDerived({ name, text, b64, tag, pill = true, focus = false }) {\n\
+        const IN = window.StageIntake;\n\
+        const added = b64\n\
+          ? IN.take({ bytes: b64.bytes, name, size: b64.bytes.length, type: b64.mime })\n\
+          : IN.take({ text, name });\n\
+        const it = added[0];\n\
+        if (!it) return null;\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+        if (focus) IN.focus(it);\n\
+        if (!pill) return it;\n\
+        const store = Alpine.store('browser'), at = { name: it.name, label: tag };\n\
+        if ((store.stageOffers || []).some(o => o.name === it.name)) return it;\n\
+        store.stageOffers = [...(store.stageOffers || []), b64\n\
+          ? { kind: 'file', type: b64.mime, size: b64.bytes.length, file: new File([b64.bytes], it.name, { type: b64.mime }), ...at }\n\
+          : { kind: 'text', type: 'text/plain', text, size: text.length, ...at }];\n\
+        return it;\n\
+      },\n\
+\n\
+      copyFlavor(fl) { return this.copied(fl.text, 'Copied ' + fl.name, '', 'success'); },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      mdBusy: false,\n\
+      _mdText: null,\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      async mdFor(fl) {\n\
+        this._mdText ??= new Map();\n\
+        const hit = this._mdText.get(fl.name);\n\
+        if (hit && hit.src === fl.text) return hit.md;\n\
+        this.mdBusy = true;\n\
+        try {\n\
+          await this.loadMarkdownDeps();\n\
+          const md = window.StageIntake.mdOf(fl.text);\n\
+          this._mdText.set(fl.name, { src: fl.text, md });\n\
+          return md;\n\
+        } finally { this.mdBusy = false; }\n\
+      },\n\
+      async stageMd(fl, opts) {\n\
+        const md = await this.mdFor(fl);\n\
+        this.landDerived({ name: window.StageIntake.derivedName(fl.name, 'markdown'),\n\
+                           text: md, tag: 'markdown', ...opts });\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      async loadMarkdownDeps() {\n\
+        if (window.TurndownService && window.turndownPluginGfm) return;\n\
+        await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js');\n\
+        await window.ViewRegistry.loadAsset('https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js');\n\
+      },\n\
+      offer(flavors) {\n\
+ \n\
+ \n\
+ \n\
+\n\
+        this.offers = window.StageIntake.offerable(flavors);\n\
+      },\n\
+      dismissOffers() {\n\
+        this.offers = [];\n\
+        for (const url of thumbs.values()) URL.revokeObjectURL(url);\n\
+        thumbs.clear();\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      peekKey(fl) { return fl.kind === 'file' ? '' : fl.name; },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      flavorThumb(fl) {\n\
+        if (!fl || !this.isBitmap(fl)) return '';\n\
+        if (!fl.file) return '';\n\
+        if (!thumbs.has(fl.file)) thumbs.set(fl.file, URL.createObjectURL(fl.file));\n\
+        return thumbs.get(fl.file);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      seedPeeks() {\n\
+        const IN = window.StageIntake, P = window.SourcePeek;\n\
+        if (!P) return;\n\
+        for (const fl of this.offers) {\n\
+ \n\
+\n\
+\n\
+ \n\
+          if (fl.kind !== 'file' && fl.text) {\n\
+            P.seed(fl.name, fl.text, IN.opensRaw(fl.name) ? 'source' : undefined);\n\
+          }\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      flavorLabel(fl) {\n\
+        if (fl.label) return fl.label;\n\
+        return extOf(fl.name) || fl.type.split('/').pop();\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      flavorStaged(fl) {\n\
+        const name = fl?.name;\n\
+        return !!name && this.localItems.some(it => (it.path || it.name) === name);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+      async toggleFlavor(fl) {\n\
+        if (!fl) return;\n\
+        const name = fl.name || nameForFlavor(fl);\n\
+        const have = this.localItems.find(it => (it.path || it.name) === name);\n\
+        if (have) return this.rm(have);\n\
+        await window.StageIntake.takeFlavor(fl);\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/stage-reader.js": "\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+window.StageReader = {\n\
+  members({ asJob }) {\n\
+    const { extOf, KIND_WORDS } = window.StageIntake;\n\
+    const { fmtRepo } = window.StageLink;\n\
+ \n\
+ \n\
+ \n\
+    const onScreen = (name, text) => window.ViewRegistry.KIND({ name, ext: extOf(name), content: text }) === 'code'\n\
+      ? text.replace(/ {4}/g, '  ') : text;\n\
+    return {\n\
+      _rDeck: null,\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      _rChan: null,\n\
+ \n\
+ \n\
+\n\
+\n\
+      _rNotes: {},\n\
+      _rSigOpen: null,\n\
+      _rReplacing: false,\n\
+      _rWatching: false,\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      dataUri(it) {\n\
+ \n\
+\n\
+\n\
+\n\
+        const mime = window.ViewRegistry?.mimeFor?.(extOf(it.name));\n\
+        if (!mime || !it.bytes) return '';\n\
+        return 'data:' + mime + ';base64,' + window.GH.toBase64(it.bytes);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+      async keepEdit(it, png) {\n\
+        const toast = Alpine.store('toast');\n\
+        try {\n\
+          const IN = window.StageIntake;\n\
+          const bytes = new Uint8Array(await png.arrayBuffer());\n\
+          const stem = String(it.name).replace(/\\.[^.]+$/, '');\n\
+          const name = /-redacted$/.test(stem) ? stem + '.png' : IN.derivedName(it.name, 'redacted', 'png');\n\
+          const [fresh] = IN.take({ bytes, name, size: bytes.length, type: 'image/png' });\n\
+          if (!fresh) throw new Error('the edited image could not be staged');\n\
+          fresh.name = fresh.path = name;\n\
+          const note = this.noteOf(it);\n\
+          if (note) {\n\
+            note.noteFor = this.itemKey(fresh);\n\
+            note.name = note.path = IN.noteNameFor(fresh);\n\
+            note.text = IN.noteDoc(fresh, IN.noteBody(note.text));\n\
+            note.size = note.text.length;\n\
+          }\n\
+          this.rm(it);\n\
+          IN.focus(fresh);\n\
+          toast('success', 'Replaced ' + it.name + ' with ' + name, 'alert-success', 3000);\n\
+        } catch (e) {\n\
+          toast('warning', 'Keep the edit: ' + (e?.message || e), 'alert-error', 5000);\n\
+        }\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      readerStep(dir) {\n\
+        if (!this._rDeck) return;\n\
+        const core = this._rDeck.deck;\n\
+        const to = Math.max(0, Math.min(core.count - 1, core.active() + dir));\n\
+        core.go(to);\n\
+        if (this.reader) this.reader = { ...this.reader, i: to, name: this._rName(to), note: this._rNotes[to] || '' };\n\
+        this._rSyncChrome(to);\n\
+      },\n\
+      readerPair(at) {\n\
+        const n = this.items.length;\n\
+        if (n < 2) return null;\n\
+        const i = at == null ? (this.reader ? this.reader.i : 0) : at;\n\
+        const a = Math.max(0, Math.min(i, n - 1));\n\
+        const picked = this.compareIndex();\n\
+ \n\
+ \n\
+        const b = (picked >= 0 && picked !== a) ? picked : (a < n - 1 ? a + 1 : a - 1);\n\
+        return [a, b];\n\
+      },\n\
+      itemName(i) {\n\
+        const it = this.items[i];\n\
+        return it ? this.baseName(it.local ? (it.path || it.name) : it.path) : '';\n\
+      },\n\
+      readerPairLabel(at) {\n\
+        const pr = this.readerPair(at);\n\
+        if (!pr) return '';\n\
+        return this.itemName(pr[0]) + ' ↔ ' + this.itemName(pr[1]);\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      _rSig() { return this.items.map(x => this.itemKey(x)).join('\\n'); },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      _rSeq: 0,\n\
+      async readerAt(i, mode) {\n\
+        const seq = ++this._rSeq;\n\
+        if (!this.items[i]) { this._cmpDrop(); this._rDrop(); return; }\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+        let replace = false;\n\
+        if (this._rDeck) {\n\
+          if (this._rSig() === this._rSigOpen) {\n\
+            this.reader = { ...this.reader, i, name: this._rName(i), note: this._rNotes[i] || '' };\n\
+            this._rDeck.deck.go(i);\n\
+            this._rSyncChrome(i);\n\
+            if (mode === 'diff') await this.openCompare(i);\n\
+            return;\n\
+          }\n\
+          this._cmpDrop();\n\
+          this._rDrop(true);\n\
+          replace = true;\n\
+        }\n\
+        this.reader = { i, name: this._rName(i), note: this._rNotes[i] || '' };\n\
+        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
+        if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js', { retry: true });\n\
+        if (!window.swipeDeck || seq !== this._rSeq) return;\n\
+        const parent = window.swipeDeck.top();\n\
+        const opts = {\n\
+          count: this.items.length,\n\
+          start: i,\n\
+          replace,\n\
+          icon: 'ph-eye',\n\
+          title: this._rShortName(i),\n\
+          subtitle: this._rWhere(i),\n\
+\n\
+\n\
+ \n\
+ \n\
+          index: (n) => ({ title: this._rName(n), subtitle: this._rWhere(n) }),\n\
+          render: (n, slide) => this._rRender(n, slide),\n\
+ \n\
+ \n\
+ \n\
+          slideScroll: false,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+\n\
+ \n\
+ \n\
+ \n\
+          immersive: true,\n\
+          actions: this._rActions(i),\n\
+          release: (n, el) => { el.replaceChildren(); },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+          onClose: () => {\n\
+            this._rDeck = null; this._rSigOpen = null; this._rNotes = {};\n\
+            if (this._rReplacing) return;\n\
+            this._cmpDrop();\n\
+            if (this._rChan) { this._rChan.release(); this._rChan = null; }\n\
+            this.compareKey = ''; this.compareOpen = false; this.reader = null;\n\
+          },\n\
+        };\n\
+        this._rSigOpen = this._rSig();\n\
+\n\
+ \n\
+ \n\
+        if (!this._rChan && window.subjectChannel) {\n\
+          this._rChan = window.subjectChannel.open({ keep: ['__deckNavigate'] });\n\
+          this._rChan.set('__deckNavigate', (spec) => this._rNavigate(spec));\n\
+        }\n\
+        this._rDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
+        this._rDeck.deck.onSlide((n) => {\n\
+          if (this.reader) this.reader = { ...this.reader, i: n, name: this._rName(n), note: this._rNotes[n] || '' };\n\
+          this._rSyncChrome(n);\n\
+        });\n\
+        this._rSay(i);\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+        this._rSyncChrome(i);\n\
+        if (mode === 'diff') await this.openCompare(i);\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+        if (!this._rWatching) {\n\
+          this._rWatching = true;\n\
+          this.$watch(() => this._rSig(), () => {\n\
+            if (!this._rDeck) return;\n\
+            const n = this.items.length;\n\
+            if (!n) { this._cmpDrop(); this._rDeck.close(); return; }\n\
+            const cmp = this._cmpDeck;\n\
+            const at = cmp ? cmp.deck.active() : this._rDeck.deck.active();\n\
+            this.readerAt(Math.max(0, Math.min(at, n - 1)), cmp ? 'diff' : '');\n\
+          });\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      _rDrop(replacing) {\n\
+        if (!this._rDeck) return;\n\
+        this._rReplacing = !!replacing;\n\
+        try { this._rDeck.drop(); } finally { this._rReplacing = false; }\n\
+        this._rDeck = null; this._rSigOpen = null; this._rNotes = {};\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      _rShortName(i) {\n\
+        const p = this._rName(i);\n\
+        const cut = p.lastIndexOf('/');\n\
+        return cut < 0 ? p : p.slice(cut + 1);\n\
+      },\n\
+      _rName(i) {\n\
+        const it = this.items[i];\n\
+        if (!it) return '';\n\
+        return it.local ? (it.path || it.name) : it.path;\n\
+      },\n\
+ \n\
+\n\
+\n\
+      _rWhere(i) {\n\
+        const it = this.items[i];\n\
+        if (!it) return '';\n\
+        return it.local ? 'local' : fmtRepo(it);\n\
+      },\n\
+      _rSyncChrome(n) {\n\
+        const h = this._rDeck;\n\
+        if (!h) return;\n\
+        h.setTitle(this._rShortName(n));\n\
+        h.setSubtitle(this._rWhere(n));\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+        const v = this._rViewer(n);\n\
+        const meta = v?.meta || document.querySelector(`[data-reader-slide=\"${n}\"]`)?.__redact?.meta;\n\
+        if (meta) h.setSubtitle(meta + ' · ' + this._rWhere(n));\n\
+        h.setActions(this._rActions(n));\n\
+        this._rSay(n);\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      _rSay(n) {\n\
+        const it = this.items[n];\n\
+        if (!it || !this._rChan) return;\n\
+        this._rChan.announce(it.local\n\
+          ? { local: true, label: this._rName(n), route: 'stage' }\n\
+          : { repo: it.repo, ref: it.ref || 'main', path: it.path, route: 'stage' });\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      _rNavigate(spec) {\n\
+        if (!spec || !spec.repo || !spec.path) return false;\n\
+        const it = { repo: spec.repo, ref: spec.ref || '', path: spec.path };\n\
+        const key = window.StageLink.fmtItem(it);\n\
+        if (!this.items.some(x => this.itemKey(x) === key)) this.grab(it);\n\
+\n\
+\n\
+ \n\
+\n\
+        this.$nextTick(() => {\n\
+          const i = this.items.findIndex(x => this.itemKey(x) === key);\n\
+          if (i >= 0) this.readerAt(i);\n\
+        });\n\
+        return true;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      _rViewer(n) {\n\
+        return document.querySelector(`[data-reader-slide=\"${n}\"]`)?.__viewer || null;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      _rMenu(btn, rows) {\n\
+        this._rDeck?.deck?.menu(btn, rows, { width: 'w-44' });\n\
+      },\n\
+\n\
+      _rActions(n) {\n\
+        const out = [];\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+        if (this.items.length > 1) out.push({\n\
+          icon: 'ph-git-diff',\n\
+          title: 'Compare ' + this.readerPairLabel(n),\n\
+          onClick: () => this.openCompare(n),\n\
+        });\n\
+        const it = this.items[n];\n\
+        const kind = it && window.StageIntake.transformKindOf(it);\n\
+        if (kind) out.push({\n\
+          icon: 'ph-function',\n\
+          title: 'Open in the transform workbench ('\n\
+                 + KIND_WORDS[kind] + ')',\n\
+          onClick: () => this.openTransform(it),\n\
+        });\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+        const IN = window.StageIntake;\n\
+        if (it && it.local && it.isText && IN.isMarkup(it.name)) out.push({\n\
+          icon: 'ph-markdown-logo',\n\
+          title: 'Convert ' + it.name + ' to markdown',\n\
+          onClick: () => this.stageMd(it, { pill: false, focus: true }).catch(e =>\n\
+            Alpine.store('toast')('warning', 'Markdown: ' + (e?.message || e), 'alert-error', 5000)),\n\
+        });\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+        const v = this._rViewer(n);\n\
+        if (v) {\n\
+          const slot = document.querySelector(`[data-reader-slide=\"${n}\"] [data-view-controls]`);\n\
+          if (slot && slot.childElementCount) out.push(slot);\n\
+\n\
+\n\
+ \n\
+          const modes = v.availableModes || [];\n\
+\n\
+\n\
+ \n\
+          if (modes.some(m => m.id === 'xlsx-structure') && v.mode !== 'xlsx-structure') {\n\
+            const share = document.createElement('button');\n\
+            share.type = 'button';\n\
+            share.className = 'btn btn-ghost btn-sm shrink-0 gap-1 px-2 font-normal';\n\
+            share.setAttribute('aria-label', 'Pick what to share');\n\
+            share.setAttribute('data-title-tip', 'Pick what to share');\n\
+            share.innerHTML = '<i class=\"ph ph-share-fat text-base\"></i><span class=\"hidden sm:inline\">Share</span>';\n\
+            share.addEventListener('click', () =>\n\
+              Promise.resolve(v.switchMode('xlsx-structure')).finally(() => this._rSyncChrome(n)));\n\
+            out.push(share);\n\
+          }\n\
+          if (modes.length > 1) {\n\
+            const cur = modes.find(m => m.id === v.mode);\n\
+            const btn = document.createElement('button');\n\
+            btn.type = 'button';\n\
+            btn.className = 'btn btn-ghost btn-sm shrink-0 gap-1 px-2 font-normal';\n\
+            btn.setAttribute('data-reader-modes', '');\n\
+            btn.setAttribute('aria-label', 'How to read this file: ' + (cur?.label || v.mode));\n\
+            btn.setAttribute('data-title-tip', 'How to read this file');\n\
+            btn.innerHTML = `<i class=\"ph ${v.modeIcon || 'ph-eye'} text-base\"></i>` +\n\
+              '<span></span><i class=\"ph ph-caret-down text-xs opacity-60\"></i>';\n\
+            btn.querySelector('span').textContent = cur?.label || v.mode;\n\
+ \n\
+\n\
+            btn.addEventListener('click', () => this._rMenu(btn, modes.map(m => ({\n\
+              label: m.label, icon: m.icon, active: m.id === v.mode,\n\
+              onClick: () => Promise.resolve(v.switchMode(m.id)).finally(() => this._rSyncChrome(n)),\n\
+            }))));\n\
+            out.push(btn);\n\
+          }\n\
+          const urls = v.fileUrls || [];\n\
+          if (urls.length) out.push({\n\
+            icon: 'ph-arrow-square-out',\n\
+            title: 'Where else this file opens',\n\
+            onClick: (deck, btn) => this._rMenu(btn, urls.map(u => ({\n\
+              label: u.l, icon: u.i, href: u.u,\n\
+            }))),\n\
+          });\n\
+        }\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+        const slideEl = document.querySelector(`[data-reader-slide=\"${n}\"]`);\n\
+        const copyText = v?.binaryMode ? null : slideEl?.__copyText;\n\
+        if (typeof copyText === 'string' && copyText) out.push({\n\
+          icon: 'ph-copy', title: 'Copy the text of this file',\n\
+          onClick: () => this._rCopy(n, copyText),\n\
+        });\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+        const ed = slideEl?.__redact;\n\
+        if (ed && ed.view === 'text') {\n\
+          out.push({ icon: 'ph-image', title: 'Show the image', onClick: () => { ed.view = 'image'; } });\n\
+          out.push({ icon: 'ph-copy', title: 'Copy the text', onClick: () => ed.copy() });\n\
+        } else if (ed) {\n\
+          if (!ed.active) out.push({ icon: 'ph-text-aa', title: 'Show the text in the image', onClick: () => ed.showText() });\n\
+          const modes = { box: ['ph-rectangle', 'Cover with a rectangle'], crop: ['ph-crop', 'Crop the image'] };\n\
+          const [icon, name] = modes[ed.mode] || modes.box;\n\
+          out.push({\n\
+            icon: ed.active ? icon + ' text-primary' : 'ph-paint-brush',\n\
+            title: ed.active ? 'Editing: ' + name.toLowerCase() : 'Edit the image',\n\
+            onClick: (deck, btn) => this._rDeck?.deck?.menu(btn, [\n\
+              ...Object.entries(modes).map(([m, [i, label]]) => ({\n\
+                icon: i, label, active: ed.active && ed.mode === m,\n\
+                onClick: () => { ed.mode = m; ed.active = true; },\n\
+              })),\n\
+              ...(ed.active ? [{ icon: 'ph-x', label: 'Stop editing', onClick: () => { ed.active = false; } }] : []),\n\
+            ], { width: 'w-56' }),\n\
+          });\n\
+          if (ed.active && ed.mode === 'box' && ed.selBox) {\n\
+            out.push({ icon: ed.styleOpen ? 'ph-palette text-primary' : 'ph-palette', title: 'Style the selected box',\n\
+                       onClick: () => { ed.styleOpen = !ed.styleOpen; } });\n\
+            out.push({ icon: 'ph-trash text-error', title: 'Delete the selected box', onClick: () => ed.removeBox(ed.sel) });\n\
+          }\n\
+          out.push({ icon: 'ph-copy', title: 'Copy the image', onClick: () => ed.copy() });\n\
+          if (ed.changed) out.push({ icon: 'ph-check', title: 'Keep the edits: replace ' + (it?.name || ''), onClick: () => ed.apply() });\n\
+        }\n\
+        return out;\n\
+      },\n\
+      _rCopy(n, text) { return this.copied(text, 'Copied ' + this._rShortName(n), '', 'success'); },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      _rRender(i, slide) {\n\
+        const it = this.items[i];\n\
+        if (it?.local && !it.isText && it.bytes && this.isBitmap(it)) return this._rEdit(i, slide);\n\
+        const el = document.createElement('div');\n\
+        el.className = 'flex flex-col h-full w-full min-w-0 overflow-hidden p-3';\n\
+ \n\
+\n\
+\n\
+        el.setAttribute('data-reader-slide', String(i));\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+        el.setAttribute('x-data', \"viewer({ bindStore: false, fill: true, identify: false, \"\n\
+          + \"defaultMode: (f) => window.StageIntake.opensRaw(f.name) ? 'raw' : window.ViewRegistry.READ_MODE(f) })\");\n\
+        slide.append(el);\n\
+        window.Alpine.initTree(el);\n\
+        this._rDrive(i, el, slide);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      async _rDrive(i, el, slide) {\n\
+        const it = this.items[i];\n\
+        if (!it) return;\n\
+        const name = this._rName(i);\n\
+        const mark = (msg) => {\n\
+          this._rNotes[i] = msg;\n\
+          if (this.reader?.i === i) this.reader = { ...this.reader, note: msg };\n\
+        };\n\
+\n\
+ \n\
+\n\
+\n\
+        const show = async (content, origin) => {\n\
+          mark('');\n\
+          await el.__viewer?.show(name, content, origin || null);\n\
+          if (this._rDeck && this._rDeck.deck.active() === i) this._rSyncChrome(i);\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+          if (!el.__metaWatch && window.Alpine?.effect) {\n\
+            el.__metaWatch = true;\n\
+            window.Alpine.effect(() => {\n\
+              const m = el.__viewer?.meta;\n\
+              if (!m || !el.isConnected) return;\n\
+              if (this._rDeck && this._rDeck.deck.active() === i) {\n\
+                this._rDeck.setSubtitle(m + ' · ' + this._rWhere(i));\n\
+              }\n\
+            });\n\
+          }\n\
+        };\n\
+        const note = (msg) => { mark(msg); el.remove(); slide.append(this._rNote(msg, name)); };\n\
+        if (it.local) {\n\
+          if (it.isText) { el.__copyText = it.text || ''; return show(onScreen(name, el.__copyText), { local: true }); }\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+          const src = this.dataUri(it);\n\
+          if (src) return show(src, { local: true });\n\
+          return note('Binary (' + this.fmtSize(it.size) + '). Staged for copy, not preview.');\n\
+        }\n\
+        try {\n\
+          const { text } = await asJob('read a file', 'tap', () => this.srcGh(it.repo, it.ref).get(it.path));\n\
+          el.__copyText = text;\n\
+          await show(onScreen(name, text), { repo: it.repo, ref: it.ref });\n\
+        } catch (e) {\n\
+          note('Could not load it: ' + (e.message || e));\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      async _rEdit(i, slide) {\n\
+        const it = this.items[i];\n\
+        const name = this._rName(i);\n\
+        const el = document.createElement('div');\n\
+        el.className = 'h-full w-full min-w-0';\n\
+        el.setAttribute('data-reader-slide', String(i));\n\
+        slide.append(el);\n\
+        try {\n\
+          if (!window.Redact && window.gh?.load) await window.gh.load('kits/redact.js', { retry: true });\n\
+          if (!window.Redact) throw new Error('the editor did not load');\n\
+        } catch (e) {\n\
+          el.remove();\n\
+          slide.append(this._rNote('Could not open the editor: ' + (e.message || e), name));\n\
+          return;\n\
+        }\n\
+        if (!el.isConnected) return;\n\
+        const toast = Alpine.store('toast');\n\
+        const active = () => this._rDeck && this._rDeck.deck.active() === i;\n\
+        window.Redact.mount(el, {\n\
+          blob: new Blob([it.bytes], { type: window.ViewRegistry?.mimeFor?.(extOf(it.name)) || it.type || '' }),\n\
+          name: it.name,\n\
+          toast: (text, bad) => toast(bad ? 'warning' : 'success', text, bad ? 'alert-error' : 'alert-success', bad ? 5000 : 3000),\n\
+          onChange: () => { if (active()) this._rSyncChrome(i); },\n\
+          onDone: (png) => this.keepEdit(it, png),\n\
+        });\n\
+        if (active()) this._rSyncChrome(i);\n\
+      },\n\
+      _rNote(msg, name) {\n\
+        const H = window.swipeDeck.h;\n\
+        return H('div', { class: 'flex flex-col items-center justify-center h-full gap-2 p-8 text-center' },\n\
+          H('i', { class: 'ph ph-file-dashed text-4xl opacity-25' }),\n\
+          H('p', { class: 'text-base text-base-content/60' }, msg),\n\
+          H('p', { class: 'font-mono text-base text-base-content/40' }, name));\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/stage-transform.js": " \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+window.StageTransform = {\n\
+  members() {\n\
+    const { KIND_WORDS } = window.StageIntake;\n\
+    return {\n\
+      _tfDeck: null,\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      async openTransform(it) {\n\
+        if (this.tfBusy || !it) return;\n\
+        const toast = Alpine.store('toast');\n\
+        this.tfBusy = true;\n\
+        try {\n\
+          await this.loadTransformDeps();\n\
+          if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js', { retry: true });\n\
+          if (!window.swipeDeck) throw new Error('the takeover kit is unavailable');\n\
+          const kind = window.StageIntake.transformKindOf(it);\n\
+          let host = null;\n\
+          const parent = window.swipeDeck.top();\n\
+          const opts = {\n\
+            count: 1,\n\
+            icon: 'ph-function',\n\
+            title: it.name,\n\
+            subtitle: KIND_WORDS[kind] || '',\n\
+\n\
+ \n\
+ \n\
+            slideScroll: false,\n\
+ \n\
+            innerClass: 'h-full w-full min-w-0 p-2',\n\
+            render: (n, slide) => {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+              slide.innerHTML = window.TransformWorkbench.panelHTML(\n\
+                \"{ persist: true, storageKey: 'app-transform', formerKey: 'show-repo-transform' }\");\n\
+              Alpine.initTree(slide);\n\
+              host = slide;\n\
+            },\n\
+            release: (n, el) => { el.replaceChildren(); },\n\
+            onClose: () => { this._tfDeck = null; },\n\
+          };\n\
+          this._tfDeck = parent ? window.swipeDeck.drill(parent, opts) : window.swipeDeck.open(opts);\n\
+\n\
+\n\
+ \n\
+          let wb = null;\n\
+          for (let f = 0; f < 120 && !wb; f++) {\n\
+            await new Promise(r => requestAnimationFrame(r));\n\
+            wb = host?.querySelector('.tf-root')?.__workbench;\n\
+          }\n\
+          if (!wb) throw new Error('the workbench did not mount');\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+          if (kind === 'workbook') await this.loadWorkbookIntoBench(wb, it);\n\
+          else await wb.processText(String(it.text || '').trim());\n\
+        } catch (e) {\n\
+          this._tfDeck?.close?.();\n\
+          this._tfDeck = null;\n\
+          toast('warning', 'Transform: ' + (e?.message || e), 'alert-error', 5000);\n\
+        }\n\
+        this.tfBusy = false;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      async loadWorkbookIntoBench(wb, it) {\n\
+        const VR = window.ViewRegistry;\n\
+        if (!window.xlsxKit) await VR.loadLib('kits/xlsx.js');\n\
+        if (!window.XlsxExtract) await VR.loadLib('kits/xlsx-extract.js');\n\
+        const tables = window.XlsxExtract.sheetTables(await window.xlsxKit.readZip(it.bytes));\n\
+        const full = tables.filter(t => t.rows.length);\n\
+        if (!full.length) throw new Error(it.name + ' has no sheet with values in it');\n\
+        await wb.loadBatches(full.map(t => ({ name: t.name, rows: t.rows })), { label: it.name });\n\
+        const hidden = full.filter(t => t.hidden).map(t => t.name);\n\
+        const empty = tables.length - full.length;\n\
+        const bits = [window.plural(full.length, 'sheet')];\n\
+        if (hidden.length) bits.push('hidden: ' + hidden.join(', '));\n\
+        if (empty) bits.push(empty + ' empty left out');\n\
+        Alpine.store('toast')('info', 'Workbench: ' + bits.join('; '), 'alert-info', 5000);\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      async loadTransformDeps() {\n\
+ \n\
+\n\
+        if (!window.TransformWorkbench && window.gh?.load) await window.gh.load('alpineComponents/transform-workbench.js', { retry: true });\n\
+        if (!window.TransformWorkbench) throw new Error('the workbench is not loaded');\n\
+        const assets = [];\n\
+        if (!window.Papa) assets.push('https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js');\n\
+        if (typeof window.Tabulator === 'undefined') assets.push(\n\
+          'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
+          'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js');\n\
+        await Promise.all(assets.map(u => window.ViewRegistry.loadAsset(u)));\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
 ",
   "lib/kits/standoff.js": " \n\
 \n\
@@ -192144,10 +192371,14 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
 \n\
           const stageRepo = reception ? String(reception.reception.repo || '').split('/').pop() : '';\n\
 \n\
-          const receptionBand = () => {\n\
+\n\
+          const receptionDest = () => {\n\
             const r = reception.reception;\n\
             const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
-            const dest = [r.repo, t.dest].filter(Boolean).join(':');\n\
+            return '→ ' + [r.repo, t.dest].filter(Boolean).join(':') + '/' + t.file;\n\
+          };\n\
+          const receptionBand = () => {\n\
+            const r = reception.reception;\n\
 \n\
  \n\
 \n\
@@ -192159,7 +192390,7 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
                 <button data-xs=\"ex-stage\" class=\"btn btn-xs btn-primary ml-auto\" disabled>\n\
                   <i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}</button>\n\
               </div>\n\
-              <div class=\"pt-1 font-mono text-xs opacity-70\">→ ${esc(dest)}/${esc(t.file)}</div>\n\
+              <div data-xs=\"ex-dest\" class=\"pt-1 font-mono text-xs opacity-70\">${esc(receptionDest())}</div>\n\
             </div>`;\n\
           };\n\
 \n\
@@ -192474,6 +192705,8 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
             };\n\
             const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
             if (list) { const top = list.scrollTop; list.innerHTML = listSurface(); list.scrollTop = top; }\n\
+            const dest = box.querySelector('[data-xs=\"ex-dest\"]');\n\
+            if (dest) dest.textContent = receptionDest();\n\
             const roster = box.querySelector('[data-xs=\"ex-roster\"]');\n\
             if (roster) roster.outerHTML = rosterSurface();\n\
             const kinds = box.querySelector('[data-xs=\"ov-kinds\"]');\n\
@@ -202938,6 +203171,63 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.viewParts = (own, where, table, shared) => {\n\
+  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+  const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
+  const open = async (key) => {\n\
+    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+    live().partErr[key] = ''\n\
+    for (const p of ahead) file(p).catch(() => {})\n\
+    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
+    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
+    const part = window[ns]\n\
+    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
+      live()[name] = d.value\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    if (part.seats) {\n\
+      Object.assign(live().partSeats, part.seats())\n\
+      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    }\n\
+    return true\n\
+  }\n\
+  own.partSeats = {}\n\
+  own.partErr = {}\n\
+  own.openPart = (key) => {\n\
+    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
+      asks.delete(key)\n\
+      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
+      window.__note?.(e, { where, why: what + ' did not load' })\n\
+      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+      return false\n\
+    }))\n\
+    return asks.get(key)\n\
+  }\n\
+  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+    for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
+    for (const name of rests) own[name] = () => {}\n\
+  }\n\
+  return own\n\
+}\n\
+\n\
 \n\
  \n\
 \n\
@@ -203221,6 +203511,7 @@ const __DEFER = {
   "lib/kits/repo-mark.js": [["RepoMark"],[]],
   "lib/kits/url-params.js": [["UrlParams"],[]],
   "lib/kits/csv.js": [["Csv"],[]],
+  "lib/kits/stage-intake.js": [["StageIntake"],[]],
   "lib/kits/map-ui.js": [["MapUi"],[]],
   "lib/kits/map-deck.js": [["MapDeck"],[]],
   "lib/kits/map-patterns.js": [["MapPatterns"],[]],
@@ -203276,6 +203567,7 @@ const __DEFER = {
   "lib/alpineComponents/research.js": [[],["research"]],
   "lib/alpineComponents/session-brief.js": [["SessionRecords"],["sessionBrief"]],
   "lib/alpineComponents/session-repos.js": [["SessionRepos"],["sessionRepos"]],
+  "lib/alpineComponents/stage.js": [[],["stager"]],
   "lib/alpineComponents/state-view.js": [[],["stateView"]],
   "lib/alpineComponents/tending.js": [[],["tending"]],
   "lib/alpineComponents/token-usage.js": [["TokenUsage"],["tokenUsage"]],
@@ -203349,6 +203641,8 @@ if (typeof window !== 'undefined') {
   await window.gh.load("kits/url-params.js");
   await window.gh.load("kits/repo-address.js");
   await window.gh.load("kits/csv.js");
+  await window.gh.load("kits/stage-link.js");
+  await window.gh.load("kits/stage-intake.js");
   await window.gh.load("kits/map-ui.js");
   await window.gh.load("kits/map-deck.js");
   await window.gh.load("kits/map-patterns.js");

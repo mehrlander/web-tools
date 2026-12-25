@@ -224,6 +224,13 @@ test('what moved since filing is counted in the header, which has no refresh of 
   await until(() => data.since['s1-close-two']?.at);
   assert.match(data.sinceLine(CALLS[1]), /: 1 of its 3 PRs was closed or merged\. 1 of its 3 PRs is still open\./,
     'a PR merged before the call is not news');
+  // A review after the call counts too, beside the old one that does not.
+  const held = gh.answers['pulls/7/reviews'];
+  gh.answers['pulls/7/reviews'] = [...held, { submitted_at: '2026-10-06T07:00:00Z', state: 'APPROVED', user: { login: 'new' }, body: '' }];
+  const again = () => { delete data.since[merge.id]; return data.loadSince(merge); };
+  await again();
+  assert.match(data.sinceLine(merge), /: 1 commit, 1 comment, 1 review on widget #7;/);
+  gh.answers['pulls/7/reviews'] = held; await again();
   assert.equal(data.prsLine(CALLS[1]), '1 of 3 PRs open');
   assert.deepEqual(headButtons(), ['Next', 'Open the branch in Activity', 'Previous', 'Swipe through these, full screen'], 'a reload is the refresh');
   assert.equal(head().querySelector('[data-waiting-gemini]'), null, 'asking Gemini is an action, so it is the footer\'s');

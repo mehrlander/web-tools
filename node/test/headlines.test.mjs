@@ -170,9 +170,8 @@ const stubMerged = (d) => {
   window.routeActivity = {
     routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
     viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
-  d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
   d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
-  d._repoPageTitles = async (repo) => repo === 'mehrlander/budget-drs' ? { 'app/view/app.html': 'Budget DRS' } : {};
+  window.RepoMark = { manifest: async (repo) => repo === 'mehrlander/budget-drs' ? { tone: 'emerald', pages: [{ path: 'app/view/app.html', title: 'Budget DRS' }] } : null };
   d._needGuideKit = async () => {};
   // The open source is recent-renders.test.mjs's; here it names the repos
   // the merged search covers and lists no open pull request.
@@ -360,12 +359,13 @@ test('a page pill is coloured by kind: a view the route chip\'s blue, a page of 
     github();
     d.loadNews = async () => {};
     SEARCH['mehrlander/budget-drs'] = { total_count: 1, items: [{ number: 7, title: 'CEM', body: '', pull_request: { merged_at: '2026-12-05T10:00:00Z' } }] };
-    FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'data/b.csv'];
+    FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'app/view/app.html', 'data/b.csv'];
     d.loadRecent = async () => { d._recentRepos = { 'mehrlander/budget-drs': {} }; };
     d.openFloor('new');
     await d.loadPages(true);
     const r = d.pageItems.find(x => x.kind === 'app');
     assert.equal(d.pageLabel(r), 'budget-drs · cem/x.html');
+    assert.ok(d.pageItems.some(x => d.pageLabel(x) === 'budget-drs · Budget DRS'), 'a page its manifest titles is listed by that title');
     assert.equal(r.tone, 'emerald');
   } finally { host.remove(); delete FILES['mehrlander/budget-drs#7']; delete SEARCH['mehrlander/budget-drs']; }
 });

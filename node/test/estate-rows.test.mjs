@@ -119,6 +119,19 @@ test('a card says what each count is, and a capped branch count is a floor', () 
   data.goSub = go; data.openRepoFilter = ''; data.branchScope = 'active'; data.activity = {};
 });
 
+test('a repo that has taken up part of the shared set names what it lacks, and its tip what it has', async () => {
+  await loadWith(CONFIG_MAP);
+  const was = repos.adopt;
+  const e = data.entries.find(x => x.repo === 'me/home'), got = { plugins: ['portable'], hasConfig: true };
+  try {
+    repos.adopt = x => x.repo === 'me/home' ? got : null;
+    assert.equal(repos.adoptMissing(e), 'marketplace, conventions');
+    assert.equal(repos.adoptTip(e), 'The shared set from web-tools: has plugins, config, lacks marketplace, conventions');
+    repos.adopt = () => ({});
+    assert.equal(repos.adoptTip(e), 'The shared set from web-tools: lacks marketplace, plugins, conventions, config');
+  } finally { repos.adopt = was; }
+});
+
 test('an ungrouped member forms the empty-name section', async () => {
   await loadWith({
     'me/home':  { estate: true, group: 'core', order: 0 },

@@ -19,7 +19,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // The estate component's source, for the pill-row join below. Read as text for
 // the same reason the shell is: the markup is a template string inside it, so
@@ -181,4 +182,34 @@ test('a Context tab opened by its address leaves the Documents list unread until
   assert.equal(shell.docsListSeen, false, 'the header button keeps the tab in view');
   shell.goDocs('list');
   assert.equal(shell.docsListSeen, true);
+});
+
+// ── What the page does ahead of the view, and after it ───────────────────
+test('the crawl files a view draws from are asked for before it is built, and none signed out', async () => {
+  for (const [search, token, files] of [['?view=sessions', 'tkn', ['configs', 'sessions', 'activity']], ['?view=branches', 'tkn', ['configs', 'activity']],
+    ['?view=repos', 'tkn', ['configs']], ['', 'tkn', ['configs']], ['?view=sessions', '', []]]) {
+    const { readAhead, win } = makeShell({ search });
+    const asked = [];
+    win.GH = fakeGH().GH;
+    win.GH.token = () => token;
+    win.StateFiles = { read: async (gh, file) => { asked.push(gh.repo + ' ' + file); } };
+    readAhead();
+    await until(() => asked.length >= files.length, 'the files of ' + search);
+    assert.deepEqual(asked, files.map((k) => 'mehrlander/web-tools-private state/' + k + '.json'), search + ' ' + token);
+  }
+});
+
+test('what the reader did not come for waits for the first row of a view that has rows, and for no other view', async () => {
+  let row = null;
+  const { shell, doc } = makeShell();
+  doc.querySelector = (sel) => (sel === 'main [data-part="item"]' ? row : null);
+  let up = false;
+  const waits = shell._awaitRows('sessions').then(() => { up = true; });
+  // own way: that nothing happens, over the real wait
+  await tick(4);
+  assert.equal(up, false, 'no row is drawn');
+  row = { checkVisibility: () => true };
+  await waits;
+  row = null;
+  assert.equal(await shell._awaitRows('map'), true, 'a view with none is not waited for');
 });

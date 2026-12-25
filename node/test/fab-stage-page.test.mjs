@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
+import { STAGE_FILES } from './stage-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 // Objects made in the jsdom window, compared as plain data.
 const plain = (o) => JSON.parse(JSON.stringify(o));
@@ -19,7 +20,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 const Alpine = await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
-  'lib/alpineComponents/drag-splitter.js', 'lib/alpineComponents/drop-zone.js', 'lib/alpineComponents/stage.js',
+  'lib/alpineComponents/drag-splitter.js', 'lib/alpineComponents/drop-zone.js', ...STAGE_FILES,
 ]);
 const { StageIntake, StageLink } = window;
 if (!Alpine.store('browser')) Alpine.store('browser', { stage: [], gh: null });

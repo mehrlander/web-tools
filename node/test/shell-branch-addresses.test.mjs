@@ -58,7 +58,9 @@ test('the sidebar entry shows the ref an app view names', async () => {
   shell.appView = { ...view, ref: BRANCH, key: 'branch' };
   shell.init = () => {};
   window.__app = shell;
-  const list = [...new window.DOMParser().parseFromString(page, 'text/html').querySelectorAll('template')]
+  // The sidebar's lists are in a template of their own.
+  const templates = (at) => [...at.querySelectorAll('template')].flatMap((t) => [t, ...templates(t.content)]);
+  const list = templates(new window.DOMParser().parseFromString(page, 'text/html'))
     .find((t) => t.getAttribute('x-for')?.endsWith('in sidebarAppViews'));
   const { el, done } = await mount(window, `<div x-data="window.__app">${list.outerHTML}</div>`);
   const rows = [...el.querySelectorAll('button')].map((b) => ({ tip: b.dataset.titleTip,
