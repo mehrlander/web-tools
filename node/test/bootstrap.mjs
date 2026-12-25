@@ -452,6 +452,14 @@ export async function until(read, what, ms = 8000) {
   }
 }
 
+// Taps the newest toast that offers an undo, and waits for the save it makes:
+// `saves` is the test's own list of them.
+export async function tapUndo(Alpine, saves) {
+  const n = saves.length;
+  [...Alpine.store('toasts')].filter((t) => t.action?.label === 'Undo').at(-1).action.run();
+  await until(() => saves.length > n, 'the undo to be saved');
+}
+
 // What a reader can see of a mounted element, for a test that asks whether two
 // states can be told apart: the text of everything not hidden by x-show,
 // `hidden` or the `hidden` class, with each tip and label. Two states that read

@@ -39218,9 +39218,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
  \n\
  \n\
@@ -39265,10 +39262,11 @@ document.addEventListener('alpine:init', function() {\n\
   };\n\
 \n\
   Alpine.data('listsView', function() {\n\
- \n\
 \n\
  \n\
-    let threadsMemo = null, foldMemo = null;\n\
+\n\
+\n\
+    let threadsMemo = null, foldMemo = null, aboutMemo = null;\n\
  \n\
 \n\
  \n\
@@ -39297,45 +39295,55 @@ document.addEventListener('alpine:init', function() {\n\
     const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
  \n\
     const clip = (s, n = 60) => s.length > n ? s.slice(0, n - 1) + '…' : s;\n\
- \n\
 \n\
 \n\
-    const editItem = (id, edit) => (items) => items.map(x => x.id === id ? edit({ ...x }) : x);\n\
+    const setFields = (id, fields) => (items) => items.map(x => {\n\
+      if (x.id !== id) return x;\n\
+      const next = { ...x, ...fields };\n\
+      for (const k of Object.keys(fields)) if (fields[k] === undefined) delete next[k];\n\
+      return next;\n\
+    });\n\
  \n\
-\n\
  \n\
-    const restoreItem = (before, id) => (items) => {\n\
-      const at = before.findIndex(x => x.id === id);\n\
-      if (at < 0) return items;\n\
-      if (items.some(x => x.id === id)) return items.map(x => x.id === id ? before[at] : x);\n\
+    const addItem = (row) => (items) => items.some(x => x.id === row.id) ? items : [...items, row];\n\
+ \n\
+    const putBack = (before, it) => (items) => {\n\
+      if (items.some(x => x.id === it.id)) return items;\n\
+      const at = before.findIndex(x => x.id === it.id);\n\
       const prev = at > 0 ? items.findIndex(x => x.id === before[at - 1].id) : -1;\n\
       const i = prev >= 0 ? prev + 1 : Math.min(at, items.length);\n\
-      return [...items.slice(0, i), before[at], ...items.slice(i)];\n\
+      return [...items.slice(0, i), it, ...items.slice(i)];\n\
     };\n\
+ \n\
 \n\
-\n\
+    const BUILT = {\n\
+      [TODO_PATH]: { tab: 'to-do', items: 'todoItems', busy: 'todoLoading', err: 'todoErr', noun: 'to-do' },\n\
+      [JOT_PATH]: { tab: 'jot', items: 'jotItems', busy: 'jotLoading', err: 'jotErr', noun: 'jot' },\n\
+      [PIN_PATH]: { tab: 'pin', items: 'pinItems', busy: 'pinLoading', err: 'pinErr', noun: 'pin' },\n\
+      [SNAG_PATH]: { tab: 'snag', items: 'snagItems', busy: 'snagLoading', err: 'snagErr', noun: 'snag' },\n\
+    };\n\
  \n\
  \n\
 \n\
-\n\
  \n\
+    const flight = {};\n\
+    const clients = {};\n\
+    const off = [], on = (target, name, fn) => { target.addEventListener(name, fn); off.push(() => target.removeEventListener(name, fn)); };\n\
  \n\
+    let editing = null;\n\
  \n\
 \n\
-\n\
-\n\
-\n\
+    const unsaved = new Map();\n\
  \n\
+    const rejoin = (was, now) => was && now ? was + ' ' + now : was || now || '';\n\
+\n\
+\n\
+\n\
 \n\
     const KIND = (s) => String(s || '').trim().toLowerCase()\n\
       .replace(/\\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 24);\n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
     const JOT_KIND_SEED = ['snag'];\n\
 \n\
  \n\
@@ -39347,9 +39355,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
 \n\
  \n\
 \n\
@@ -39424,7 +39429,7 @@ document.addEventListener('alpine:init', function() {\n\
     const iconButton = 'flex shrink-0 items-center justify-center gap-0.5 rounded-md p-2 transition-colors [@media(hover:none)]:min-h-10 [@media(hover:none)]:min-w-10 [@media(hover:none)]:text-lg';\n\
     const quiet = 'text-base-content/40 [@media(hover:none)]:text-base-content/60';\n\
 \n\
- \n\
+\n\
  \n\
 \n\
 \n\
@@ -39448,12 +39453,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
     const boardSig = (box, glyph) => `<div class=\"flex min-w-0 items-center gap-1.5 text-sm\">\n\
                 <span class=\"${box} shrink-0 flex items-center justify-center overflow-hidden rounded-full\" :class=\"boardMark(s) ? 'bg-base-200' : 'bg-primary/15'\" aria-hidden=\"true\">\n\
@@ -39464,6 +39463,16 @@ document.addEventListener('alpine:init', function() {\n\
                 <span x-show=\"s.kindLabel\" class=\"shrink-0 text-base-content/50\" x-text=\"'· ' + s.kindLabel\"></span>\n\
                 <span class=\"shrink-0 tabular-nums text-base-content/50\" :data-title-tip=\"s.at\" x-text=\"'· ' + (agoShort(s.at) || (s.at || '').slice(0, 10))\"></span></div>`;\n\
 \n\
+ \n\
+    const boardPic = (cls) => `<div>\n\
+                          <img x-show=\"boardImage(src) !== null\" :src=\"boardImage(src) || ''\" alt=\"\" class=\"${cls} max-w-full rounded-lg border border-base-300\">\n\
+                          <button x-show=\"boardImage(src) === null\" type=\"button\" @click=\"boardImages = { ...boardImages, [src]: undefined }\" class=\"${linkPill}\" :data-title-tip=\"src\">\n\
+                            <i class=\"ph ph-image-broken\"></i>Picture not read. Try again</button></div>`;\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
     const noteRow = () => `\n\
                 <div class=\"flex flex-col py-1.5\" :class=\"n.depth ? 'border-l-2 border-base-300 pl-2.5' : ''\"\n\
                      :style=\"'margin-left:' + Math.max(0, Math.min(n.depth, 4) - 1) + 'rem'\">\n\
@@ -39519,14 +39528,14 @@ document.addEventListener('alpine:init', function() {\n\
                     </div>\n\
                   </div>\n\
                   <template x-if=\"editId === it.id && formHere(deck)\">\n\
-                    <div class=\"flex flex-col gap-1\" @click.outside=\"outsideArmed && commitSnagEdit(it)\">\n\
+                    <div class=\"flex flex-col gap-1\" @click.outside=\"outsideArmed && commitEdit(it)\">\n\
                       <div class=\"flex items-start gap-1\">\n\
                         <textarea x-model=\"editDraft\" rows=\"1\"\n\
                                   x-init=\"$el.focus({ preventScroll: true }); $nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                  @keydown.enter.prevent=\"commitSnagEdit(it)\"\n\
+                                  @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                   @keydown.escape.prevent.stop=\"cancelEdit()\" @keydown.left.stop @keydown.right.stop\n\
                                   class=\"textarea textarea-bordered textarea-sm text-base flex-1 min-w-0 resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
-                        <button type=\"button\" @click=\"commitSnagEdit(it)\" data-title-tip=\"Save\" aria-label=\"Save\"\n\
+                        <button type=\"button\" @click=\"commitEdit(it)\" data-title-tip=\"Save\" aria-label=\"Save\"\n\
                                 class=\"${iconButton} ${quiet} -my-2 -mx-0.5 hover:text-primary\">\n\
                           <i class=\"ph ph-check\"></i></button>\n\
                         <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\" aria-label=\"Discard\"\n\
@@ -39553,43 +39562,48 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                  <form @submit.prevent=\"addSnagNote(it, $event.target)\"\n\
+                  <form @submit.prevent=\"addItemNote(SNAG_PATH, it)\"\n\
                         class=\"sticky bottom-0 z-10 mt-auto flex gap-2 border-t border-base-200 bg-base-100 py-2 pr-16\">\n\
-                    <input x-model=\"snagNoteDrafts[it.id]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this snag\"\n\
+                    <input x-model=\"itemNoteDrafts[itemAbout(SNAG_PATH, it)]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this snag\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\
-                    <button type=\"submit\" class=\"btn btn-primary btn-sm shrink-0\" :disabled=\"!snagNoteText(it) || !!snagNoteBusy\"\n\
+                    <button type=\"submit\" class=\"btn btn-primary btn-sm shrink-0\" :disabled=\"!itemNoteText(SNAG_PATH, it) || !!itemNoteBusy\"\n\
                             aria-label=\"Save the note\"><i class=\"ph ph-paper-plane-tilt\"></i></button>\n\
                   </form>\n\
                 </div>\n\
               </template>`;\n\
 \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-    const snagMenu = (of = 'cardId') => `\n\
-              <template x-for=\"it in snagFor(${of})\" :key=\"it.id\">\n\
+    const cardMenu = (one, items) => (of = 'cardId') => `\n\
+              <template x-for=\"it in ${one}(${of})\" :key=\"it.id\">\n\
                 <div class=\"relative -ml-4 flex-none\" :class=\"editId === it.id && 'invisible'\" data-part=\"actions\"\n\
                      x-data=\"{ menu: false }\" @click.outside=\"menu = false\">\n\
                   <button type=\"button\" @click=\"menu = !menu\" class=\"${iconButton} -my-2.5 text-base-content hover:text-primary\"\n\
                           data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
                   <template x-if=\"menu\">\n\
-                    <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
-                      <li><button type=\"button\" role=\"menuitem\" aria-label=\"Edit\" @click=\"menu = false; startSnagEdit(it)\"><i class=\"ph ph-pencil-simple\"></i>Edit</button></li>\n\
-                      <li><button type=\"button\" role=\"menuitem\" aria-label=\"Delete\" class=\"text-error\" @click=\"menu = false; deleteSnag(it)\"><i class=\"ph ph-trash\"></i>Delete</button></li>\n\
+                    <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${items}\n\
                     </ul>\n\
                   </template>\n\
                 </div>\n\
               </template>`;\n\
+    const editRows = (path) => menuItem('Edit', 'ph-pencil-simple', `startEdit(${path}, it)`) + menuItem('Delete', 'ph-trash', `deleteItem(${path}, it)`, 'text-error');\n\
+\n\
+    const snagMenu = cardMenu('snagFor', editRows('SNAG_PATH'));\n\
+    const jotMenu = cardMenu('jotFor', menuItem('Move to the to-do list', 'ph-list-checks', 'promoteJot(it)') + editRows('JOT_PATH'));\n\
+ \n\
+\n\
+\n\
+    const cardName = (one, name) => (of) => `\n\
+              <template x-for=\"it in ${one}(${of})\" :key=\"it.id\">\n\
+                <h2 class=\"m-0 min-w-0 flex-1 truncate text-base font-bold leading-snug\" x-text=\"${name}(it)\"></h2>\n\
+              </template>`;\n\
+    const snagHeadName = cardName('snagFor', 'snagName'), jotHeadName = cardName('jotFor', 'jotName');\n\
 \n\
  \n\
 \n\
@@ -39607,15 +39621,15 @@ document.addEventListener('alpine:init', function() {\n\
                     <div class=\"${cardText} leading-normal break-words whitespace-pre-line\" x-text=\"it.text\" data-part=\"body\"></div>\n\
                   </template>\n\
                   <template x-if=\"editId === it.id && formHere(deck)\">\n\
-                    <div class=\"flex flex-col gap-1\" @click.outside=\"outsideArmed && commitJotEdit(it)\">\n\
+                    <div class=\"flex flex-col gap-1\" @click.outside=\"outsideArmed && commitEdit(it)\">\n\
                       <div class=\"flex items-start gap-1\">\n\
                         <input x-model=\"editNote\" placeholder=\"kind\" aria-label=\"Kind\"\n\
                                autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\" autocomplete=\"off\"\n\
-                               @keydown.enter.prevent=\"commitJotEdit(it)\"\n\
+                               @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                @keydown.escape.prevent.stop=\"cancelEdit()\" @keydown.left.stop @keydown.right.stop\n\
                                class=\"input input-bordered input-sm w-28 shrink-0 font-mono text-base\">\n\
                         <span class=\"flex-1\"></span>\n\
-                        <button type=\"button\" @click=\"commitJotEdit(it)\" data-title-tip=\"Save\" aria-label=\"Save\"\n\
+                        <button type=\"button\" @click=\"commitEdit(it)\" data-title-tip=\"Save\" aria-label=\"Save\"\n\
                                 class=\"${iconButton} ${quiet} -my-2 -mx-0.5 hover:text-primary\">\n\
                           <i class=\"ph ph-check\"></i></button>\n\
                         <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\" aria-label=\"Discard\"\n\
@@ -39637,42 +39651,10 @@ document.addEventListener('alpine:init', function() {\n\
                     <input x-model=\"itemNoteDrafts[itemAbout(JOT_PATH, it)]\" placeholder=\"Note…\" autocomplete=\"off\" aria-label=\"A note about this jot\"\n\
                            @keydown.escape.prevent.stop=\"$el.blur()\" @keydown.left.stop @keydown.right.stop\n\
                            class=\"input input-bordered input-sm text-base flex-1 min-w-0\">\n\
-                    <button type=\"submit\" class=\"btn btn-primary btn-sm shrink-0\" :disabled=\"!itemNoteText(JOT_PATH, it) || !!snagNoteBusy\"\n\
+                    <button type=\"submit\" class=\"btn btn-primary btn-sm shrink-0\" :disabled=\"!itemNoteText(JOT_PATH, it) || !!itemNoteBusy\"\n\
                             aria-label=\"Save the note\"><i class=\"ph ph-paper-plane-tilt\"></i></button>\n\
                   </form>\n\
                 </div>\n\
-              </template>`;\n\
-\n\
-\n\
- \n\
-    const jotMenu = (of = 'cardId') => `\n\
-              <template x-for=\"it in jotFor(${of})\" :key=\"it.id\">\n\
-                <div class=\"relative -ml-4 flex-none\" :class=\"editId === it.id && 'invisible'\" data-part=\"actions\"\n\
-                     x-data=\"{ menu: false }\" @click.outside=\"menu = false\">\n\
-                  <button type=\"button\" @click=\"menu = !menu\" class=\"${iconButton} -my-2.5 text-base-content hover:text-primary\"\n\
-                          data-title-tip=\"More\" aria-label=\"More\" :aria-expanded=\"menu\"><i class=\"ph-bold ph-dots-three-vertical\"></i></button>\n\
-                  <template x-if=\"menu\">\n\
-                    <ul role=\"menu\" class=\"menu absolute right-0 top-full z-30 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">${\n\
-                      menuItem('Move to the to-do list', 'ph-list-checks', 'promoteJot(it)')\n\
-                      + menuItem('Edit', 'ph-pencil-simple', 'startJotEdit(it)')\n\
-                      + menuItem('Delete', 'ph-trash', 'deleteJot(it)', 'text-error')}\n\
-                    </ul>\n\
-                  </template>\n\
-                </div>\n\
-              </template>`;\n\
-\n\
- \n\
-\n\
-    const jotHeadName = (of = 'cardId') => `\n\
-              <template x-for=\"it in jotFor(${of})\" :key=\"it.id\">\n\
-                <h2 class=\"m-0 min-w-0 flex-1 truncate text-base font-bold leading-snug\" x-text=\"jotName(it)\"></h2>\n\
-              </template>`;\n\
-\n\
- \n\
- \n\
-    const snagHeadName = (of = 'cardId') => `\n\
-              <template x-for=\"it in snagFor(${of})\" :key=\"it.id\">\n\
-                <h2 class=\"m-0 min-w-0 flex-1 truncate text-base font-bold leading-snug\" x-text=\"snagName(it)\"></h2>\n\
               </template>`;\n\
 \n\
  \n\
@@ -39700,7 +39682,7 @@ document.addEventListener('alpine:init', function() {\n\
                    <div class=\"${pillStrip}\">\n\
                     <template x-for=\"p in notePills(root).slice(0, all ? undefined : 8)\" :key=\"p.about\">\n\
                       <a :href=\"p.href || null\" :target=\"p.out ? '_blank' : null\" :rel=\"p.out ? 'noopener' : null\"\n\
-                         @click=\"p.go && ($event.preventDefault(), p.go())\" class=\"${linkPill}\"\n\
+                         @click=\"p.go && !($event.metaKey || $event.ctrlKey || $event.shiftKey) && ($event.preventDefault(), p.go())\" class=\"${linkPill}\"\n\
                          :data-title-tip=\"p.about\">\n\
                         <i class=\"ph shrink-0\" :class=\"p.icon\"></i><span class=\"truncate\" x-text=\"p.label\"></span></a>\n\
                     </template>\n\
@@ -39755,16 +39737,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div class=\"mb-2.5 shrink-0\">\n\
               <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5 w-fit max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pr-6 max-sm:no-scrollbar max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]\"\n\
                    role=\"tablist\" data-slot=\"frame:tabs\">\n\
@@ -39804,12 +39776,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <section x-show=\"listOpen === 'pin' && !createdNew\" class=\"flex-1 min-h-0 flex flex-col\">\n\
 \n\
 \n\
@@ -39834,10 +39800,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
                   <button type=\"button\" @click.stop=\"togglePinPicker()\"\n\
                           data-title-tip=\"Pick a file from your repos\"\n\
                           class=\"btn btn-ghost btn-sm btn-square border border-base-300 shrink-0\">\n\
@@ -39858,11 +39820,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
               <template x-if=\"pinPickerWanted\">\n\
                 <div x-ref=\"pinPicker\" @path-pick=\"pinPicked($event.detail)\">\n\
                   <div x-data=\"pathPicker({ trigger: false, dense: true, gh: () => pinPickerGh(), roots: () => pinPickerRoots() })\"></div>\n\
@@ -39879,29 +39836,11 @@ document.addEventListener('alpine:init', function() {\n\
                          :data-title-tip=\"pinGroupTip(g).text\" :data-title-tip-lead=\"pinGroupTip(g).lead\" :data-title-tip-lead-icon=\"pinGroupTip(g).icon\"></div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <div class=\"grid grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-x-4 gap-y-0.5\">\n\
                       <template x-for=\"it in g.items\" :key=\"it.id\">\n\
                         <div class=\"flex items-start gap-2 px-2 py-1 rounded-lg transition-colors duration-75 hover:bg-base-200 group min-w-0\" data-part=\"item\">\n\
                           <i class=\"ph ph-push-pin text-base-content/30 group-hover:text-base-content/60 transition-colors duration-75 mt-0.5 shrink-0\"></i>\n\
                           <div class=\"flex-1 min-w-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -39913,38 +39852,26 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                             <template x-if=\"editId === it.id\">\n\
                               <div class=\"flex flex-col gap-1 py-0.5\"\n\
-                                   @click.outside=\"outsideArmed && commitPinEdit(it)\">\n\
+                                   @click.outside=\"outsideArmed && commitEdit(it)\">\n\
                                 <textarea x-model=\"editDraft\" rows=\"1\" placeholder=\"title\"\n\
                                           x-init=\"$el.focus(); $nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                          @keydown.enter.prevent=\"commitPinEdit(it)\"\n\
+                                          @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                           @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                           class=\"textarea textarea-bordered textarea-sm text-base w-full resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
                                 <textarea x-model=\"editNote\" rows=\"1\" placeholder=\"note\"\n\
                                           x-init=\"$nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                          @keydown.enter.prevent=\"commitPinEdit(it)\"\n\
+                                          @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                           @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                           class=\"textarea textarea-bordered textarea-sm text-base w-full resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
                                 <div class=\"flex items-center gap-1\">\n\
                                   <input x-model=\"editGroup\" placeholder=\"group\"\n\
                                          autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\" autocomplete=\"off\"\n\
-                                         @keydown.enter.prevent=\"commitPinEdit(it)\"\n\
+                                         @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                          @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                          class=\"input input-bordered input-sm flex-1 min-w-0 font-mono\">\n\
-                                  <button type=\"button\" @click=\"commitPinEdit(it)\" data-title-tip=\"Save\"\n\
+                                  <button type=\"button\" @click=\"commitEdit(it)\" data-title-tip=\"Save\"\n\
                                           class=\"btn btn-ghost btn-sm btn-square text-base-content/40 hover:text-primary\">\n\
                                     <i class=\"ph ph-check\"></i></button>\n\
                                   <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
@@ -39955,10 +39882,10 @@ document.addEventListener('alpine:init', function() {\n\
                               </div>\n\
                             </template>\n\
                           </div>\n\
-                          <button type=\"button\" @click=\"startPinEdit(it)\" x-show=\"editId !== it.id\"\n\
+                          <button type=\"button\" @click=\"startEdit(PIN_PATH, it)\" x-show=\"editId !== it.id\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-base-content/30 hover:text-primary transition-opacity duration-75 shrink-0\"\n\
                                   data-title-tip=\"Edit the title, note and group\"><i class=\"ph ph-pencil-simple\"></i></button>\n\
-                          <button type=\"button\" @click=\"deletePin(it)\" x-show=\"editId !== it.id\"\n\
+                          <button type=\"button\" @click=\"deleteItem(PIN_PATH, it)\" x-show=\"editId !== it.id\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-base-content/30 hover:text-error transition-opacity duration-75 shrink-0\"\n\
                                   data-title-tip=\"Unpin (the target stays where it lives)\"><i class=\"ph ph-push-pin-slash\"></i></button>\n\
                         </div>\n\
@@ -39966,7 +39893,7 @@ document.addEventListener('alpine:init', function() {\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
-                <p x-show=\"!pinItems.length\" class=\"text-base text-base-content/40 italic px-2 py-2\">\n\
+                <p x-show=\"!pinItems.length && !pinErr\" class=\"text-base text-base-content/40 italic px-2 py-2\">\n\
                   Nothing pinned. Paste an address above to keep a file at hand.\n\
                 </p>\n\
               </div>\n\
@@ -40025,108 +39952,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <template x-for=\"it in todoOpen\" :key=\"it.id\">\n\
                     <div class=\"flex items-center gap-2.5 px-2 py-2 border-b border-b-base-200 border-l-4 transition-colors duration-75 group first:rounded-t-lg\" data-part=\"item\"\n\
                          :class=\"isHot(it) ? 'border-l-error bg-error/10 hover:bg-red-100'\n\
                                            : 'border-l-transparent hover:bg-base-200'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -40138,23 +39967,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <template x-if=\"editId === it.id\">\n\
                         <div class=\"flex items-start gap-1 flex-1 min-w-0\"\n\
-                             @click.outside=\"outsideArmed && commitTodoEdit(it)\">\n\
+                             @click.outside=\"outsideArmed && commitEdit(it)\">\n\
                           <textarea x-model=\"editDraft\" rows=\"1\"\n\
                                     x-init=\"$el.focus(); $nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                    @keydown.enter.prevent=\"commitTodoEdit(it)\"\n\
+                                    @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                     @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                     class=\"textarea textarea-bordered textarea-sm text-base flex-1 min-w-0 resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
-                          <button type=\"button\" @click=\"commitTodoEdit(it)\" data-title-tip=\"Save\"\n\
+                          <button type=\"button\" @click=\"commitEdit(it)\" data-title-tip=\"Save\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-primary shrink-0\">\n\
                             <i class=\"ph ph-check\"></i></button>\n\
                           <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
@@ -40168,28 +39989,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <template x-if=\"editId !== it.id\">\n\
                        <div class=\"flex flex-wrap items-center gap-x-1 gap-y-1 flex-1 min-w-0\">\n\
-                        <span @click=\"startTodoEdit(it)\" class=\"text-base grow basis-40 min-w-0\"\n\
+                        <span @click=\"startEdit(TODO_PATH, it)\" class=\"text-base grow basis-40 min-w-0\"\n\
                               :class=\"isHot(it) && 'font-medium'\" x-text=\"it.text\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -40199,7 +40002,7 @@ document.addEventListener('alpine:init', function() {\n\
                         <span x-show=\"it.due\" class=\"p-2 -my-2 -mx-0.5 rounded-md relative shrink-0 flex items-center\">\n\
                           <span class=\"badge badge-sm font-mono whitespace-nowrap\"\n\
                                 :class=\"dueClass(it.due)\" x-text=\"dueLabel(it.due)\"></span>\n\
-                          <input type=\"date\" :value=\"it.due || ''\" @change=\"setDue(it, $event.target.value)\"\n\
+                          <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el)\" @keydown.enter.prevent=\"$el.blur()\"\n\
                                  :data-title-tip=\"'Due ' + it.due\"\n\
                                  class=\"absolute inset-0 w-full h-full opacity-0 cursor-pointer\">\n\
                         </span>\n\
@@ -40220,21 +40023,20 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
                       ${rowMenu(`\n\
                             <li><label class=\"relative\" role=\"menuitem\" :aria-label=\"it.due ? 'Change the due date' : 'Set a due date'\">\n\
                               <i class=\"ph ph-calendar-blank\"></i><span x-text=\"it.due ? 'Change the due date' : 'Set a due date'\"></span>\n\
-                              <input type=\"date\" :value=\"it.due || ''\" @change=\"setDue(it, $event.target.value)\" @blur=\"menu = false\"\n\
+                              <input type=\"date\" :value=\"it.due || ''\" @blur=\"dueFrom(it, $el); menu = false\" @keydown.enter.prevent=\"$el.blur()\"\n\
                                      class=\"absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer\"></label></li>\n\
                             <li><button type=\"button\" role=\"menuitem\" :aria-label=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\" @click=\"menu = false; toggleUrgent(it)\">\n\
                               <i :class=\"it.urgent ? 'ph-fill ph-flag text-error' : 'ph ph-flag'\"></i><span x-text=\"it.urgent ? 'Clear urgent' : 'Mark urgent'\"></span></button></li>`\n\
                         + menuItem('Notes', 'ph-chat-circle-text', 'noteOn(TODO_PATH, it)')\n\
-                        + menuItem('Edit', 'ph-pencil-simple', 'startTodoEdit(it)')\n\
-                        + menuItem('Delete', 'ph-trash', 'deleteTodo(it)', 'text-error'), 'editId !== it.id')}\n\
+                        + menuItem('Edit', 'ph-pencil-simple', 'startEdit(TODO_PATH, it)')\n\
+                        + menuItem('Delete', 'ph-trash', 'deleteItem(TODO_PATH, it)', 'text-error'), 'editId !== it.id')}\n\
                     </div>\n\
                   </template>\n\
                  </div>\n\
-                  <p x-show=\"!todoOpen.length && !todoDone.length\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
+                  <p x-show=\"!todoItems.length && !todoErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
                     Nothing on the list. Add something above.\n\
                   </p>\n\
 \n\
@@ -40249,20 +40051,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                         <template x-for=\"it in todoDone\" :key=\"it.id\">\n\
                           <div class=\"flex items-center gap-2.5 px-2 py-2 border-t border-t-base-200 border-l-4 border-l-transparent transition-colors duration-75 hover:bg-base-200 group last:rounded-b-lg\" data-part=\"item\">\n\
                             <label class=\"flex items-center p-2 -my-2 -mx-0.5 rounded-md cursor-pointer shrink-0\">\n\
@@ -40270,7 +40058,7 @@ document.addEventListener('alpine:init', function() {\n\
                                      class=\"checkbox checkbox-sm\">\n\
                             </label>\n\
                             <span class=\"text-base flex-1 line-through text-base-content/40\" x-text=\"it.text\"></span>\n\
-                            <button type=\"button\" @click=\"deleteTodo(it)\"\n\
+                            <button type=\"button\" @click=\"deleteItem(TODO_PATH, it)\"\n\
                                     class=\"p-2 -my-2 -mx-0.5 rounded-md opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-base-content/30 hover:text-error transition-opacity duration-75 shrink-0\"\n\
                                     data-title-tip=\"Delete\"><i class=\"ph ph-trash\"></i></button>\n\
                           </div>\n\
@@ -40290,11 +40078,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
             <section x-show=\"listOpen === 'jot' && !createdNew\" class=\"flex-1 min-h-0 flex flex-col\">\n\
               <div class=\"flex items-center gap-x-2 gap-y-1.5 flex-wrap mb-2\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -40369,7 +40152,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!jotLoading && !jotPile.length\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
+              <p x-show=\"!jotLoading && !jotPile.length && !jotErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
                 Nothing in the pile. Jot an idea above.\n\
               </p>\n\
               <div x-show=\"jotErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"jotErr\"></div>\n\
@@ -40476,19 +40259,10 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!snagLoading && !snagRows.length\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p x-show=\"!snagLoading && !snagRows.length && !snagErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"snagDraft.trim() ? 'No snag matches. + files this one.' : 'No snags yet. What tripped you goes above.'\"></p>\n\
               <div x-show=\"snagErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"snagErr\"></div>\n\
             </section>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -40578,11 +40352,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
                 <div class=\"flex flex-col\" data-pattern=\"list\" data-part=\"list\">\n\
                   <template x-for=\"it in createdRows(createdList)\" :key=\"it.id\">\n\
                     <div class=\"flex items-start gap-2 px-1.5 py-1.5 border-b border-base-200 last:border-b-0 transition-colors duration-75 hover:bg-base-200/60 group\"\n\
@@ -40596,16 +40365,16 @@ document.addEventListener('alpine:init', function() {\n\
                       </template>\n\
                       <template x-if=\"editId === it.id\">\n\
                         <div class=\"flex items-start gap-1 flex-1 min-w-0\"\n\
-                             @click.outside=\"outsideArmed && commitCreatedEdit(createdList, it)\">\n\
+                             @click.outside=\"outsideArmed && commitEdit(it)\">\n\
                           <div class=\"flex flex-col gap-1 flex-1 min-w-0\">\n\
                             <textarea x-model=\"editDraft\" rows=\"1\"\n\
                                       x-init=\"$el.focus(); $nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                      @keydown.enter.prevent=\"commitCreatedEdit(createdList, it)\"\n\
+                                      @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                       @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                       class=\"textarea textarea-bordered textarea-sm text-base w-full resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
                             <textarea x-model=\"editNote\" rows=\"1\" placeholder=\"note\"\n\
                                       x-init=\"$nextTick(() => grow($el))\" @input=\"grow($el)\"\n\
-                                      @keydown.enter.prevent=\"commitCreatedEdit(createdList, it)\"\n\
+                                      @keydown.enter.prevent=\"commitEdit(it)\"\n\
                                       @keydown.escape.prevent.stop=\"cancelEdit()\"\n\
                                       class=\"textarea textarea-bordered textarea-sm text-base w-full resize-none overflow-hidden leading-snug py-1 min-h-0\"></textarea>\n\
                             <div x-show=\"createdHas(createdList, 'kind') && createdKinds(createdList).length\"\n\
@@ -40619,13 +40388,13 @@ document.addEventListener('alpine:init', function() {\n\
                               </template>\n\
                             </div>\n\
                           </div>\n\
-                          <button type=\"button\" @click=\"commitCreatedEdit(createdList, it)\" data-title-tip=\"Save\"\n\
+                          <button type=\"button\" @click=\"commitEdit(it)\" data-title-tip=\"Save\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-primary shrink-0\">\n\
                             <i class=\"ph ph-check\"></i></button>\n\
                           <button type=\"button\" @click=\"cancelEdit()\" data-title-tip=\"Discard\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-error shrink-0\">\n\
                             <i class=\"ph ph-x\"></i></button>\n\
-                          <button type=\"button\" @click=\"deleteFromCreated(createdList, it)\" data-title-tip=\"Delete\"\n\
+                          <button type=\"button\" @click=\"deleteItem(createdList, it)\" data-title-tip=\"Delete\"\n\
                                   class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/40 hover:text-error shrink-0\">\n\
                             <i class=\"ph ph-trash\"></i></button>\n\
                         </div>\n\
@@ -40645,11 +40414,11 @@ document.addEventListener('alpine:init', function() {\n\
                                     class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/30 hover:text-primary transition-opacity duration-75 shrink-0 flex items-center gap-0.5\"\n\
                                     :class=\"itemNotes(createdList.path, it, listRepo(createdList)).length || createdOpenId === it.id ? '' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden'\"\n\
                                     data-title-tip=\"Notes about this item\" aria-label=\"Notes about this item\"><i class=\"ph ph-chat-circle-text\"></i><span x-show=\"itemNotes(createdList.path, it, listRepo(createdList)).length\" class=\"font-mono text-xs\" x-text=\"itemNotes(createdList.path, it, listRepo(createdList)).length\"></span></button>\n\
-                            <button type=\"button\" @click=\"startCreatedEdit(it)\" data-part=\"edit\"\n\
+                            <button type=\"button\" @click=\"startEdit(createdList, it)\" data-part=\"edit\"\n\
                                     class=\"p-2 -my-2 -mx-0.5 rounded-md text-base-content/30 hover:text-primary transition-opacity duration-75 shrink-0\"\n\
                                     :class=\"createdOpenId === it.id ? '' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden'\"\n\
                                     data-title-tip=\"Edit\" aria-label=\"Edit\"><i class=\"ph ph-pencil-simple\"></i></button>\n\
-                            <button type=\"button\" @click=\"deleteFromCreated(createdList, it)\"\n\
+                            <button type=\"button\" @click=\"deleteItem(createdList, it)\"\n\
                                     class=\"p-2 -my-2 -mx-0.5 rounded-md opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden text-base-content/30 hover:text-error transition-opacity duration-75 shrink-0\"\n\
                                     data-title-tip=\"Delete\" aria-label=\"Delete\"><i class=\"ph ph-trash\"></i></button>\n\
                           </div>\n\
@@ -40707,7 +40476,7 @@ document.addEventListener('alpine:init', function() {\n\
                       <button x-show=\"post.body && post.body.length > 160\" type=\"button\" @click=\"boardMore = { ...boardMore, [post.id]: !boardMore[post.id] }\"\n\
                               class=\"text-sm font-semibold text-primary hover:underline\" x-text=\"boardMore[post.id] ? 'Show less' : 'Show more'\"></button>\n\
                       <div x-show=\"(post.images || []).length\" class=\"mt-2 flex flex-wrap gap-2\">\n\
-                        <template x-for=\"src in post.images || []\" :key=\"src\"><img :src=\"boardImage(src)\" alt=\"\" class=\"max-h-72 max-w-full rounded-lg border border-base-300\"></template>\n\
+                        <template x-for=\"src in post.images || []\" :key=\"src\">${boardPic('max-h-72')}</template>\n\
                       </div>\n\
                       <div class=\"mt-1 -mx-2 flex items-center gap-1 text-sm text-base-content/60\" data-part=\"actions\">\n\
                         <button type=\"button\" @click=\"boardReplyOpen = boardReplyOpen === post.id ? '' : post.id; $nextTick(() => document.getElementById('board-reply-' + post.id)?.focus())\"\n\
@@ -40728,7 +40497,7 @@ document.addEventListener('alpine:init', function() {\n\
                             <template x-for=\"s in [boardSign(n)]\" :key=\"n.id + ':sig'\">${boardSig('size-5', 'text-xs')}</template>\n\
                             <p class=\"text-base whitespace-pre-wrap break-words\" x-text=\"n.text\"></p>\n\
                             <div x-show=\"(n.images || []).length\" class=\"flex flex-wrap gap-2\">\n\
-                              <template x-for=\"src in n.images || []\" :key=\"src\"><img :src=\"boardImage(src)\" alt=\"\" class=\"max-h-48 max-w-full rounded-lg border border-base-300\"></template>\n\
+                              <template x-for=\"src in n.images || []\" :key=\"src\">${boardPic('max-h-48')}</template>\n\
                             </div>\n\
                           </div>\n\
                         </template>\n\
@@ -40742,7 +40511,8 @@ document.addEventListener('alpine:init', function() {\n\
                       </form>\n\
                     </article>\n\
                   </template>\n\
-                  <p x-show=\"!boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
+                  <p x-show=\"boardKitReady && !boardPosts.length\" class=\"text-base text-base-content/50 py-4\">No posts yet. New post starts one.</p>\n\
+                  <p x-show=\"boardErr\" class=\"text-base text-error py-4\" x-text=\"boardErr\"></p>\n\
                 </div>\n\
               </div>\n\
             </section>\n\
@@ -40809,7 +40579,7 @@ document.addEventListener('alpine:init', function() {\n\
                     </div>\n\
                   </div>\n\
                 </template>\n\
-                <p x-show=\"!pingLoading && !pingItems.length\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
+                <p x-show=\"!pingLoading && !pingItems.length && !pingErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\">\n\
                   No pings yet. Ping Gemini above.\n\
                 </p>\n\
               </div>\n\
@@ -40885,11 +40655,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <div class=\"${rowMeta}\" data-part=\"meta\">\n\
                         <span class=\"flex min-w-0 flex-1 items-center gap-1\" :class=\"noteFinding(n) && '@max-md:flex-none'\">\n\
                           <i class=\"ph shrink-0\" :class=\"aboutPill(n.about).icon\"></i><span class=\"truncate\" :class=\"noteFinding(n) && '@max-md:hidden'\" x-text=\"aboutPill(n.about).label\"></span></span>\n\
@@ -40906,7 +40671,7 @@ document.addEventListener('alpine:init', function() {\n\
                 </div>\n\
                 <div data-part=\"detail\"></div>\n\
               </div>\n\
-              <p x-show=\"!noteLoading && !noteList.length\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
+              <p x-show=\"!noteLoading && !noteList.length && !noteErr\" class=\"text-base text-base-content/40 italic px-2 py-6 text-center\"\n\
                  x-text=\"noteThreads.length ? 'No notes of this kind.' : noteAbout.trim() ? 'No notes about ' + noteAbout.trim() + '.' : 'No notes yet.'\"></p>\n\
               <div x-show=\"noteErr\" class=\"text-base text-error font-mono mt-1\" x-text=\"noteErr\"></div>\n\
             </section>\n\
@@ -41020,8 +40785,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
  \n\
-        this.onNotes = (e) => { if (e.detail?.repo === this.registry()) this.noteItems = e.detail.notes; };\n\
-        window.addEventListener('notes:changed', this.onNotes);\n\
+        on(window, 'notes:changed', (e) => { if (e.detail?.repo === this.registry()) this.noteItems = e.detail.notes; });\n\
 \n\
         this.$watch(() => this.listTab, () => this.leaveList());\n\
 \n\
@@ -41032,14 +40796,15 @@ document.addEventListener('alpine:init', function() {\n\
           this._loadedToken = window.TOKEN;\n\
           this.reload();\n\
         });\n\
-        this.onConfigs = () => this.reload();\n\
-        document.addEventListener('web-tools:configs-refreshed', this.onConfigs);\n\
+        on(document, 'web-tools:configs-refreshed', () => this.reload());\n\
         this.$watch(() => this.tab, (t) => { if (t === 'lists' && this._stale) this.load('return'); });\n\
+        this.$watch(() => !!this.boardList && this.listTab, () => this.boardKit());\n\
         this.load();\n\
       },\n\
       destroy(){\n\
-        window.removeEventListener('notes:changed', this.onNotes);\n\
-        document.removeEventListener('web-tools:configs-refreshed', this.onConfigs);\n\
+        for (const stop of off) stop();\n\
+        clearTimeout(this.pingTimer); clearTimeout(this.daemonTimer);\n\
+        window.__jobDisarm?.('ping'); window.__jobDisarm?.('daemon');\n\
       },\n\
  \n\
  \n\
@@ -41052,10 +40817,8 @@ document.addEventListener('alpine:init', function() {\n\
         this.authed = this.hasToken();\n\
         if (!this.authed){\n\
 \n\
-          this.todoItems = [];\n\
-          this.jotItems = [];\n\
-          this.pingItems = [];\n\
-          this.pinItems = [];\n\
+          for (const b of Object.values(BUILT)) this[b.items] = [];\n\
+          this.pingItems = []; this.noteItems = []; this.createdLists = [];\n\
           return;\n\
         }\n\
         const reg = this.regGH();\n\
@@ -41134,7 +40897,7 @@ document.addEventListener('alpine:init', function() {\n\
         const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
         if (!MARKS_ASKED.has(key)) {\n\
           MARKS_ASKED.add(key);\n\
-          queueMicrotask(() => M.load(s).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+          queueMicrotask(() => asJob('Repository mark', 'draw', () => M.load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
         }\n\
         return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
       },\n\
@@ -41183,12 +40946,10 @@ document.addEventListener('alpine:init', function() {\n\
       noteErr: '',\n\
       replyTo: null,\n\
       replyDrafts: {},\n\
-\n\
-\n\
-      snagNoteDrafts: {},\n\
+ \n\
  \n\
       itemNoteDrafts: {},\n\
-      snagNoteBusy: false,\n\
+      itemNoteBusy: false,\n\
  \n\
       listDeck: '',\n\
 \n\
@@ -41211,11 +40972,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
       boardComposing: false, boardTitle: '', boardBody: '', boardFiles: [], boardBusy: false,\n\
-      boardReplyDrafts: {}, boardReplyOpen: '', boardMore: {}, boardTitles: {}, boardImages: {}, boardOwner: '', boardKitReady: false,\n\
+      boardReplyDrafts: {}, boardReplyOpen: '', boardMore: {}, boardTitles: {}, boardImages: {}, boardOwner: '', boardKitReady: false, boardLoading: false, boardErr: '',\n\
       createdOpenId: '',\n\
-\n\
-\n\
-      listSeq: {},\n\
       createdLoading: false,\n\
       createdErr: '',\n\
       createdErrTip: '',\n\
@@ -41236,30 +40994,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
  \n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
       editId: null,\n\
       editDraft: '',\n\
       editNote: '',\n\
       editGroup: '',\n\
       editKind: '',\n\
- \n\
-\n\
-      undoOffer: null,\n\
 \n\
 \n\
       outsideArmed: false,\n\
 \n\
- \n\
- \n\
 \n\
- \n\
  \n\
       TODO_PATH, JOT_PATH, PIN_PATH, SNAG_PATH, NOTES_PATH,\n\
 \n\
@@ -41281,91 +41026,33 @@ document.addEventListener('alpine:init', function() {\n\
       daemonTimer: null,\n\
 \n\
 \n\
-\n\
-      _regGH: null,\n\
-      _regKey: '',\n\
-\n\
-      _hubGH: null,\n\
-      _hubKey: '',\n\
-\n\
-\n\
       registry(){ return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
 \n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
       listUrl(path, repo = this.registry()){\n\
         return window.GithubLinks?.pathUrl?.(repo, path)\n\
           || window.RepoAddress.github.blob(repo, 'HEAD', path);\n\
       },\n\
       listPeek(path, repo = this.registry()){ return window.SourcePeek?.addr?.(repo, '', path) || null; },\n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
       seedList(path, value, repo){\n\
         window.SourcePeek?.seed(this.listPeek(path, repo), JSON.stringify(value, null, 2));\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      regGH(ref = 'main'){\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-        const key = this.registry() + '\\u0000' + (window.TOKEN || '');\n\
-        if (this._regKey !== key) {\n\
-          this._regKey = key;\n\
-          this._regGH = {};\n\
-        }\n\
-        if (!this._regGH[ref]) this._regGH[ref] = new window.GH({ token: window.TOKEN, repo: this.registry(), ref });\n\
-        return this._regGH[ref];\n\
+      clientFor(repo, ref = 'main'){\n\
+        const token = window.TOKEN;\n\
+        return clients[[repo, ref, token].join(' ')] ??= new window.GH({ token, repo, ref });\n\
       },\n\
- \n\
- \n\
-\n\
-\n\
+      regGH(ref){ return this.clientFor(this.registry(), ref); },\n\
       listRepo(list){ return list?.repo || this.registry(); },\n\
-      listGH(list){\n\
-        const repo = this.listRepo(list);\n\
-        if (repo === this.registry()) return this.regGH();\n\
-        const key = repo + '\\u0000' + (window.TOKEN || '');\n\
-        if (this._hubKey !== key) { this._hubKey = key; this._hubGH = new window.GH({ token: window.TOKEN, repo, ref: 'main' }); }\n\
-        return this._hubGH;\n\
-      },\n\
+      listGH(list){ return this.clientFor(this.listRepo(list)); },\n\
  \n\
  \n\
       listProposed(list){ return list?.header?.edit === 'propose'; },\n\
@@ -41378,95 +41065,148 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
+ \n\
+      writeList(at, change, message, check){\n\
+        return typeof at === 'string' ? this.writeBuiltIn(at, change, message, check) : this.mutateCreated(at, change, message, { check });\n\
+      },\n\
+      itemsOf(at){ return typeof at === 'string' ? this[BUILT[at].items] : at.items; },\n\
+      async saving(name, run){\n\
+        try {\n\
+          if (!this.hasToken()) throw new Error('sign in first');\n\
+          await run(await this.listsKit());\n\
+          return true;\n\
+        } catch (e) {\n\
+          Alpine.store('toast')?.('warning', name + ' save failed: ' + (e?.message || e), 'alert-error', 6000);\n\
+          return false;\n\
+        }\n\
+      },\n\
+ \n\
+ \n\
+      async writeBuiltIn(path, change, message, check){\n\
+        const f = flight[path] ??= { base: this.itemsOf(path), changes: [] };\n\
+        f.changes.push(change);\n\
+        this.showBuiltIn(path);\n\
+        const { title } = window.Lists?.BUILT_IN?.find(b => b.path === path) || { title: BUILT[path].noun };\n\
+        const ok = await this.saving(title, async (L) => {\n\
+          const res = await L.mutate(this.regGH(), path, (items) => { check?.(f.base = items); return change(items); }, message);\n\
+          f.base = res.items;\n\
+          this.seedList(path, res.value);\n\
+        });\n\
+        f.changes.splice(f.changes.indexOf(change), 1);\n\
+        this.showBuiltIn(path);\n\
+        if (!f.changes.length) delete flight[path];\n\
+        return ok;\n\
+      },\n\
+      showBuiltIn(path){ this[BUILT[path].items] = flight[path].changes.reduce((items, change) => change(items), flight[path].base); },\n\
+ \n\
+      async loadBuiltIn(path, reg){\n\
+        const b = BUILT[path];\n\
+        this[b.busy] = true;\n\
+        this[b.err] = '';\n\
+        try {\n\
+          const { items, text } = await (await this.listsKit()).read(reg, path);\n\
+          if (text) window.SourcePeek?.seed(this.listPeek(path), text);\n\
+          if (flight[path]) { flight[path].base = items; this.showBuiltIn(path); }\n\
+          else this[b.items] = items;\n\
+        } catch (e) { this[b.err] = 'Load failed: ' + (e?.message || e); }\n\
+        finally { this[b.busy] = false; }\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
 \n\
       offerUndo(label, restore){\n\
-        this.undoOffer = restore;\n\
         Alpine.store('toast')?.('arrow-counter-clockwise', label, 'alert-info', 8000,\n\
-          { label: 'Undo', run: () => this.takeUndo() });\n\
+          { label: 'Undo', run: async () => { if (!await restore()) this.offerUndo(label, restore); } });\n\
       },\n\
-      async takeUndo(){\n\
-        const restore = this.undoOffer;\n\
-        this.undoOffer = null;\n\
-        if (restore) await restore();\n\
+ \n\
+      nameIn(at, it, n){\n\
+        const words = '\"' + clip(it.text || it.title || it.target || '', n) + '\"';\n\
+        return typeof at === 'string' ? BUILT[at].noun + ' ' + words : words + ' in ' + at.title;\n\
+      },\n\
+      async deleteItem(at, it){\n\
+        if (this.editId === it.id) this.cancelEdit();\n\
+        const before = this.itemsOf(at).slice(), words = it.text || it.title || it.target || '', pin = at === PIN_PATH;\n\
+        const message = (pin ? 'Unpin \"' + clip(words) + '\"' : 'Delete ' + this.nameIn(at, it)) + ' via Web Tools';\n\
+        if (await this.writeList(at, items => items.filter(x => x.id !== it.id), message))\n\
+          this.offerUndo((pin ? 'Unpinned \"' : 'Deleted \"') + clip(words, 30) + '\"', () => this.writeList(at, putBack(before, it), 'Undo: ' + message));\n\
       },\n\
 \n\
  \n\
 \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
+      startEdit(at, it){\n\
+        this.closeOpenEdit();\n\
+        editing = { at, it: { ...it } };\n\
+        Object.assign(this, { editId: it.id, editDraft: it.text || it.title || '', editNote: (at === JOT_PATH ? it.kind : it.note) || '',\n\
+                              editGroup: it.group || '', editKind: KIND(it.kind) }, unsaved.get(it.id));\n\
+        if (at === SNAG_PATH) this.snagOpen = it.id;\n\
+        if (typeof at !== 'string') this.createdOpenId = it.id;\n\
+        this.armOutside();\n\
+      },\n\
+      cancelEdit(){ unsaved.delete(this.editId); this.editId = null; this.outsideArmed = false; },\n\
 \n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
+      editFields(at, it){\n\
+        const words = this.editDraft.trim() || it.text || it.title || '', note = this.editNote.trim();\n\
+        if (at === TODO_PATH) return { text: words };\n\
+        if (at === JOT_PATH) return { text: words, kind: KIND(note) };\n\
+        if (at === PIN_PATH) return { title: words, note, group: this.editGroup.trim() };\n\
+        if (at === SNAG_PATH) return { text: words, note };\n\
+        const kind = this.createdHas(at, 'kind') && this.editKind !== KIND(it.kind) ? KIND(this.editKind) : it.kind;\n\
+        return { text: words, note, kind: kind || '' };\n\
+      },\n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
+\n\
+      async commitEdit(it){\n\
+        if (this.editId !== it.id) return;\n\
+        const { editDraft, editNote, editGroup, editKind } = this, typed = { editDraft, editNote, editGroup, editKind };\n\
+        const { at, it: was } = editing, spot = this.editSpot, now = {};\n\
+        for (const [k, v] of Object.entries(this.editFields(at, was))) if (v !== (was[k] || '')) now[k] = v || undefined;\n\
+        this.editId = null;\n\
+        unsaved.delete(it.id);\n\
+        const keys = Object.keys(now);\n\
+        if (!keys.length) return;\n\
+        const words = was.text || was.title || was.target || now.title || '', to = now.text || now.title;\n\
+        const message = 'Edit ' + this.nameIn(at, { ...was, title: was.title || now.title }, 32) + (to && to !== words ? ' to \"' + clip(to, 32) + '\"' : '') + (now.kind ? ' [' + now.kind + ']' : '') + ' via Web Tools';\n\
+        const back = (item) => Object.fromEntries(keys.map(k => [k, item[k]]));\n\
+        const ok = await this.writeList(at, items => setFields(it.id, now)(addItem(was)(items)), message, items => {\n\
+          const x = items.find(x => x.id === it.id), k = x && keys.find(k => (x[k] || '') !== (was[k] || '') && (x[k] || '') !== (now[k] || ''));\n\
+          if (k) throw new Error('its ' + k + ' was changed elsewhere, to \"' + clip(x[k] || '', 80) + '\"');\n\
+        });\n\
+        if (ok) {\n\
+          this.offerUndo('Edited \"' + clip(words, 30) + '\"', () => this.writeList(at, setFields(it.id, back(was)), 'Undo: ' + message));\n\
+          return;\n\
+        }\n\
+        unsaved.set(it.id, typed);\n\
+        const here = this.itemsOf(at).find(x => x.id === it.id);\n\
+        if (here && !this.editId && this.editSpot === spot) this.startEdit(at, here);\n\
+      },\n\
+      get editSpot(){ return [this.tab, this.listOpen, this.snagOpen, this.jotPick, this.createdOpenId].join(); },\n\
  \n\
 \n\
 \n\
- \n\
- \n\
       armOutside(){\n\
         this.outsideArmed = false;\n\
         setTimeout(() => { this.outsideArmed = true; }, 0);\n\
       },\n\
 \n\
- \n\
- \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
       grow(el){\n\
         if (!el) return;\n\
         el.style.height = 'auto';\n\
@@ -41474,144 +41214,13 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
  \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      closeOpenEdit(){\n\
-        const id = this.editId;\n\
-        if (!id) return;\n\
-        const todo = this.todoItems.find(x => x.id === id);\n\
-        if (todo) { this.commitTodoEdit(todo); return; }\n\
-        const jot = this.jotItems.find(x => x.id === id);\n\
-        if (jot) { this.commitJotEdit(jot); return; }\n\
-        const pin = this.pinItems.find(x => x.id === id);\n\
-        if (pin) { this.commitPinEdit(pin); return; }\n\
-        const snag = this.snagItems.find(x => x.id === id);\n\
-        if (snag) { this.commitSnagEdit(snag); return; }\n\
-        for (const list of this.createdLists) {\n\
-          const it = list.items.find(x => x.id === id);\n\
-          if (it) { this.commitCreatedEdit(list, it); return; }\n\
-        }\n\
-        this.editId = null;\n\
-      },\n\
-      startTodoEdit(it){\n\
-        this.closeOpenEdit();\n\
-        this.editId = it.id; this.editDraft = it.text || ''; this.armOutside();\n\
-      },\n\
-      startJotEdit(it){\n\
-        this.closeOpenEdit();\n\
-        this.editId = it.id;\n\
-        this.editDraft = it.text || '';\n\
-        this.editNote = it.kind || '';\n\
-        this.armOutside();\n\
-      },\n\
-      startPinEdit(it){\n\
-        this.closeOpenEdit();\n\
-        this.editId = it.id;\n\
-        this.editDraft = it.title || '';\n\
-        this.editNote = it.note || '';\n\
-        this.editGroup = it.group || '';\n\
-        this.armOutside();\n\
-      },\n\
-      cancelEdit(){ this.editId = null; this.outsideArmed = false; },\n\
-\n\
-      async commitTodoEdit(it){\n\
-        if (this.editId !== it.id) return;\n\
-        const text = this.editDraft.trim();\n\
-        this.editId = null;\n\
-        if (!text || text === it.text || !this.hasToken()) return;\n\
-        const before = this.todoItems.slice();\n\
-        const was = it.text;\n\
-        const ok = await this.writeTodos(editItem(it.id, x => { x.text = text; return x; }),\n\
-          'Edit to-do \"' + clip(was, 32) + '\" to \"' + clip(text, 32) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Edited \"' + clip(was, 30) + '\"', () =>\n\
-          this.writeTodos(restoreItem(before, it.id), 'Undo the edit back to \"' + clip(was, 32) + '\" via Web Tools'));\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
+      closeOpenEdit(){ if (this.editId) this.commitEdit({ id: this.editId }); },\n\
 \n\
  \n\
 \n\
  \n\
  \n\
-      async commitJotEdit(it){\n\
-        if (this.editId !== it.id) return;\n\
-        const before = this.jotItems.slice();\n\
-        const was = it.text;\n\
-        const text = this.editDraft.trim();\n\
-        const kind = KIND(this.editNote);\n\
-        this.editId = null;\n\
-        if (!text || !this.hasToken()) return;\n\
-        if (text === it.text && kind === (it.kind || '')) return;\n\
-        const ok = await this.writeJots(\n\
-          editItem(it.id, x => { x.text = text; if (kind) x.kind = kind; else delete x.kind; return x; }),\n\
-          'Edit jot \"' + clip(was, 32) + '\" to \"' + clip(text, 32) + '\"'\n\
-            + (kind ? ' [' + kind + ']' : '') + ' via Web Tools');\n\
-        if (ok) this.offerUndo('Edited \"' + clip(was, 30) + '\"', () =>\n\
-          this.writeJots(restoreItem(before, it.id), 'Undo the edit back to \"' + clip(was, 32) + '\" via Web Tools'));\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      async commitPinEdit(it){\n\
-        if (this.editId !== it.id) return;\n\
-        const title = this.editDraft.trim();\n\
-        const note = this.editNote.trim();\n\
-        const group = this.editGroup.trim();\n\
-        this.editId = null;\n\
-        if (!title || !this.hasToken()) return;\n\
-        if (title === (it.title || '') && note === (it.note || '') && group === (it.group || '')) return;\n\
-        const before = this.pinItems.slice();\n\
-        const was = it.title || title;\n\
-        const ok = await this.writePins(editItem(it.id, x => {\n\
-          x.title = title;\n\
-          if (note) x.note = note; else delete x.note;\n\
-          if (group) x.group = group; else delete x.group;\n\
-          return x;\n\
-        }), 'Edit pin \"' + clip(title, 40) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Edited \"' + clip(was, 30) + '\"', () =>\n\
-          this.writePins(restoreItem(before, it.id), 'Undo the edit of \"' + clip(was, 40) + '\" via Web Tools'));\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      async loadTodos(reg){\n\
-        this.todoLoading = true;\n\
-        this.todoErr = '';\n\
-        try {\n\
-          const { items, text } = await (await this.listsKit()).read(reg, TODO_PATH);\n\
-          if (text) window.SourcePeek?.seed(this.listPeek(TODO_PATH), text);\n\
-          this.todoItems = items;\n\
-        } catch (e) {\n\
-          this.todoItems = [];\n\
-          if (e?.status !== 404) this.todoErr = 'Load failed: ' + (e.message || e);\n\
-        } finally { this.todoLoading = false; }\n\
-      },\n\
+      loadTodos(reg){ return this.loadBuiltIn(TODO_PATH, reg); },\n\
       async reloadTodos(){\n\
         if (!this.hasToken()) return;\n\
         const reg = this.regGH();\n\
@@ -41648,128 +41257,47 @@ document.addEventListener('alpine:init', function() {\n\
         return this.todoItems.filter(it => it.done)\n\
           .sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));\n\
       },\n\
+ \n\
+ \n\
       async addTodo(){\n\
         const text = this.todoDraft.trim();\n\
-        if (!text || !this.hasToken()) return;\n\
+        if (!text) return;\n\
+        const L = await this.listsKit();\n\
         this.todoDraft = '';\n\
-        const row = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                      text, done: false, created_at: new Date().toISOString() };\n\
-        await this.writeTodos(items => [...items, row], 'Add to-do via Web Tools');\n\
+        const row = { id: L.newId('t'), text, done: false, created_at: new Date().toISOString() };\n\
+        if (!await this.writeList(TODO_PATH, addItem(row), 'Add to-do via Web Tools')) this.todoDraft = rejoin(text, this.todoDraft);\n\
       },\n\
  \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
       async toggleTodo(it){\n\
-        if (!this.hasToken()) return;\n\
         const done = !it.done;\n\
-        const at = done ? new Date().toISOString() : null;\n\
         if (done) this.todoShowDone = true;\n\
-        await this.writeTodos(editItem(it.id, x => { x.done = done; x.done_at = at; return x; }),\n\
+        await this.writeList(TODO_PATH, setFields(it.id, { done, done_at: done ? new Date().toISOString() : null }),\n\
           (done ? 'Check off ' : 'Reopen ') + '\"' + clip(it.text) + '\" via Web Tools');\n\
       },\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
       async toggleUrgent(it){\n\
-        if (!this.hasToken()) return;\n\
         const urgent = !it.urgent;\n\
-        await this.writeTodos(editItem(it.id, x => { if (urgent) x.urgent = true; else delete x.urgent; return x; }),\n\
+        await this.writeList(TODO_PATH, setFields(it.id, { urgent: urgent || undefined }),\n\
           (urgent ? 'Flag \"' + clip(it.text) + '\" urgent'\n\
                   : 'Clear urgent on \"' + clip(it.text) + '\"') + ' via Web Tools');\n\
       },\n\
 \n\
- \n\
 \n\
+      dueFrom(it, el){\n\
+        if (el.validity?.badInput) el.value = it.due || '';\n\
+        else this.setDue(it, el.value);\n\
+      },\n\
  \n\
       async setDue(it, value){\n\
-        if (!this.hasToken()) return;\n\
         const v = /^\\d{4}-\\d{2}-\\d{2}$/.test(value || '') ? value : '';\n\
         if ((it.due || '') === v) return;\n\
-        await this.writeTodos(editItem(it.id, x => { if (v) x.due = v; else delete x.due; return x; }),\n\
+        await this.writeList(TODO_PATH, setFields(it.id, { due: v || undefined }),\n\
           (v ? 'Set \"' + clip(it.text) + '\" due ' + v\n\
              : 'Clear due date on \"' + clip(it.text) + '\"') + ' via Web Tools');\n\
       },\n\
-      async deleteTodo(it){\n\
-        if (!this.hasToken()) return;\n\
-        const before = this.todoItems.slice();\n\
-        const ok = await this.writeTodos(items => items.filter(x => x.id !== it.id),\n\
-          'Delete to-do \"' + clip(it.text) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Deleted \"' + clip(it.text, 30) + '\"', () =>\n\
-          this.writeTodos(restoreItem(before, it.id), 'Undo the delete of \"' + clip(it.text) + '\" via Web Tools'));\n\
-      },\n\
-\n\
- \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      async writeBuiltIn(path, field, change, message, label){\n\
-        const before = this[field];\n\
-        this[field] = change(before);\n\
-        const n = this.listSeq[path] = (this.listSeq[path] || 0) + 1;\n\
-        try {\n\
-          const L = await this.listsKit();\n\
-          const res = await L.mutate(this.regGH(), path, change, message);\n\
-          if (this.listSeq[path] === n) this[field] = res.items;\n\
-          this.seedList(path, res.value);\n\
-          return true;\n\
-        } catch (e) {\n\
-          if (this.listSeq[path] === n) this[field] = before;\n\
-          Alpine.store('toast')?.('warning', label + ' save failed: ' + (e?.message || e), 'alert-error', 6000);\n\
-          return false;\n\
-        }\n\
-      },\n\
-      writeTodos(change, message){ return this.writeBuiltIn(TODO_PATH, 'todoItems', change, message, 'To-do'); },\n\
-      writeJots(change, message){ return this.writeBuiltIn(JOT_PATH, 'jotItems', change, message, 'Jot'); },\n\
-      writePins(change, message){ return this.writeBuiltIn(PIN_PATH, 'pinItems', change, message, 'Pin'); },\n\
-      writeSnags(change, message){ return this.writeBuiltIn(SNAG_PATH, 'snagItems', change, message, 'Snag'); },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
  \n\
       async loadNotes(reg){\n\
         this.noteLoading = true;\n\
@@ -41778,7 +41306,6 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
           this.noteItems = await window.Notes.load(reg);\n\
         } catch (e) {\n\
-          this.noteItems = [];\n\
           this.noteErr = 'Load failed: ' + (e?.message || e);\n\
         } finally { this.noteLoading = false; }\n\
       },\n\
@@ -41859,8 +41386,11 @@ document.addEventListener('alpine:init', function() {\n\
         if (t.kind === 'call') return { ...pill, label: 'call ' + t.name.replace(/^[0-9a-f]{8}-/, ''),\n\
           href: window.UserCalls?.href({ _repo: t.repo, _ref: t.ref, _path: t.path }) || A.blob(t.repo, t.ref, t.path) };\n\
         const tab = t.kind === 'list' ? this.listTabOf(t) : '';\n\
-        if (tab) return { ...pill, label: this.aboutLabel(about), out: false,\n\
-                          href: '?view=lists&tab=' + encodeURIComponent(tab), go: () => this.openListItem(t) };\n\
+        if (tab) {\n\
+          const here = new URLSearchParams(location.search), q = new URLSearchParams({ view: 'lists', tab });\n\
+          for (const k of ['use', 'refs']) if (here.get(k)) q.set(k, here.get(k));\n\
+          return { ...pill, label: this.aboutLabel(about), out: false, href: '?' + q, go: () => this.openListItem(t) };\n\
+        }\n\
 \n\
 \n\
         if (t.kind === 'file' || t.kind === 'list') return { ...pill, label: repo + ' ' + t.path.split('/').pop() + (t.fragment ? '#' + t.fragment : ''),\n\
@@ -41885,8 +41415,7 @@ document.addEventListener('alpine:init', function() {\n\
       listTabOf(t){\n\
         if (!t.path.startsWith('lists/')) return 'snag';\n\
         if (this.createdLists.some(l => l.path === t.path && this.listRepo(l) === t.repo)) return this.listKey(t.path);\n\
-        if (t.repo !== this.registry()) return '';\n\
-        return { [TODO_PATH]: 'to-do', [JOT_PATH]: 'jot', [PIN_PATH]: 'pin', [SNAG_PATH]: 'snag' }[t.path] || '';\n\
+        return t.repo === this.registry() && BUILT[t.path]?.tab || '';\n\
       },\n\
 \n\
 \n\
@@ -41911,9 +41440,17 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
       itemNotes(path, it, repo){\n\
-        const abouts = this.itemAbouts(path, it, repo), notes = this.noteItems;\n\
-        if (!window.Notes || !abouts.length) return [];\n\
-        return window.Notes.threads(notes, a => abouts.includes(a)).flatMap(t => this.flatNotes(t));\n\
+        const own = this.itemAbouts(path, it, repo).map(a => this.threadsAbout(a));\n\
+        return (own.length > 1 ? own.flat().sort((a, b) => b.at.localeCompare(a.at)) : own.flat()).flatMap(t => this.flatNotes(t));\n\
+      },\n\
+      threadsAbout(about){\n\
+        const notes = this.noteItems;\n\
+        if (!window.Notes) return [];\n\
+        if (aboutMemo?.notes !== notes) {\n\
+          aboutMemo = { notes, by: new Map() };\n\
+          for (const t of window.Notes.threads(notes, () => true)) aboutMemo.by.set(t.about, [...(aboutMemo.by.get(t.about) || []), t]);\n\
+        }\n\
+        return aboutMemo.by.get(about) || [];\n\
       },\n\
 \n\
  \n\
@@ -41936,9 +41473,7 @@ document.addEventListener('alpine:init', function() {\n\
         const list = this.createdLists.find(l => l.path === t.path && this.listRepo(l) === t.repo);\n\
         if (list) return named(list.title, list.items);\n\
         if (t.repo !== this.registry()) return about;\n\
-        const own = { [JOT_PATH]: ['jot', this.jotItems], [TODO_PATH]: ['to-do', this.todoItems],\n\
-                      [SNAG_PATH]: ['snag', this.snagItems] }[t.path];\n\
-        return own ? named(...own) : about;\n\
+        return BUILT[t.path] ? named(BUILT[t.path].noun, this.itemsOf(t.path)) : about;\n\
       },\n\
 \n\
  \n\
@@ -41957,8 +41492,8 @@ document.addEventListener('alpine:init', function() {\n\
         requestAnimationFrame(() => el.form?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));\n\
       },\n\
       async writeNote(about, text, anchor){\n\
-        if (!this.hasToken()) return false;\n\
         try {\n\
+          if (!this.hasToken()) throw new Error('sign in first');\n\
           const reg = this.regGH();\n\
           const note = window.Notes.make({ about, text, anchor, author: await window.Notes.author(reg) });\n\
           this.noteItems = await window.Notes.append(reg, note);\n\
@@ -41976,7 +41511,7 @@ document.addEventListener('alpine:init', function() {\n\
         if (!text || !this.noteAboutOk) return;\n\
         const about = this.noteAbout.trim();\n\
         this.noteDraft = '';\n\
-        if (!await this.writeNote(about, text)) { this.noteDraft = text; return; }\n\
+        if (!await this.writeNote(about, text)) { this.noteDraft = rejoin(text, this.noteDraft); return; }\n\
         const top = this.noteThreads[0];\n\
         if (top && top.about === about && this.noteIds.includes(top.id)) this.noteOpen = top.id;\n\
       },\n\
@@ -41985,37 +41520,23 @@ document.addEventListener('alpine:init', function() {\n\
         if (!text) return;\n\
         this.replyTo = null;\n\
         delete this.replyDrafts[n.id];\n\
-        if (!await this.writeNote('note:' + n.id, text)) { this.replyTo = n.id; this.replyDrafts[n.id] = text; }\n\
+        if (await this.writeNote('note:' + n.id, text)) return;\n\
+        this.replyDrafts[n.id] = rejoin(text, this.replyDrafts[n.id]);\n\
+        this.replyTo ||= n.id;\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
       snagFlair(it){ return window.Lists?.flair ? window.Lists.flair(it) : []; },\n\
-      snagNoteText(it){ return (this.snagNoteDrafts[it.id] || '').trim(); },\n\
-      async addSnagNote(it, form){\n\
-        const text = this.snagNoteText(it);\n\
-        if (!text || this.snagNoteBusy) return;\n\
-        this.snagNoteBusy = true;\n\
-        const ok = await this.writeNote(this.itemAbout(SNAG_PATH, it), text);\n\
-        this.snagNoteBusy = false;\n\
-        if (!ok) return;\n\
-        if (this.snagNoteText(it) === text) delete this.snagNoteDrafts[it.id];\n\
-      },\n\
 \n\
+ \n\
  \n\
 \n\
       itemNoteText(path, it){ return (this.itemNoteDrafts[this.itemAbout(path, it)] || '').trim(); },\n\
       async addItemNote(path, it){\n\
         const about = this.itemAbout(path, it), text = this.itemNoteText(path, it);\n\
-        if (!text || this.snagNoteBusy) return;\n\
-        this.snagNoteBusy = true;\n\
+        if (!text || this.itemNoteBusy) return;\n\
+        this.itemNoteBusy = true;\n\
         const ok = await this.writeNote(about, text);\n\
-        this.snagNoteBusy = false;\n\
+        this.itemNoteBusy = false;\n\
         if (ok && this.itemNoteText(path, it) === text) delete this.itemNoteDrafts[about];\n\
       },\n\
 \n\
@@ -42028,8 +41549,9 @@ document.addEventListener('alpine:init', function() {\n\
       async loadListNames(){\n\
         try {\n\
           const L = await this.listsKit();\n\
-          this.listNamesDoc = JSON.parse((await this.regGH(L.NAMES_REF).get(L.NAMES_PATH)).text);\n\
-        } catch { this.listNamesDoc = null; }\n\
+          const got = await window.GH.found(this.regGH(L.NAMES_REF).get(L.NAMES_PATH));\n\
+          this.listNamesDoc = got && JSON.parse(got.text);\n\
+        } catch (e) { window.__note?.(e, { where: 'lists-view.js', why: 'the names given to list items' }); }\n\
         listDetails.jot?.swiper?.paint?.();\n\
       },\n\
  \n\
@@ -42037,18 +41559,7 @@ document.addEventListener('alpine:init', function() {\n\
       jotName(it){ return window.Lists?.givenName ? window.Lists.givenName(this.listNamesDoc, 'jot', it) : ''; },\n\
       get jotIds(){ return this.jotPile.map(r => r.id); },\n\
 \n\
-      async loadJots(reg){\n\
-        this.jotLoading = true;\n\
-        this.jotErr = '';\n\
-        try {\n\
-          const { items, text } = await (await this.listsKit()).read(reg, JOT_PATH);\n\
-          if (text) window.SourcePeek?.seed(this.listPeek(JOT_PATH), text);\n\
-          this.jotItems = items;\n\
-        } catch (e) {\n\
-          this.jotItems = [];\n\
-          if (e?.status !== 404) this.jotErr = 'Load failed: ' + (e.message || e);\n\
-        } finally { this.jotLoading = false; }\n\
-      },\n\
+      loadJots(reg){ return this.loadBuiltIn(JOT_PATH, reg); },\n\
       async reloadJots(){\n\
         if (!this.hasToken()) return;\n\
         const reg = this.regGH();\n\
@@ -42068,76 +41579,31 @@ document.addEventListener('alpine:init', function() {\n\
         for (const k of JOT_KIND_SEED) if (!(k in n)) n[k] = 0;\n\
         return Object.keys(n).sort((a, b) => (n[b] - n[a]) || a.localeCompare(b));\n\
       },\n\
- \n\
 \n\
-\n\
- \n\
 \n\
       async addJot(){\n\
-        const text = this.jotDraft.trim();\n\
-        if (!text || !this.hasToken()) return;\n\
-        const kind = KIND(this.jotKindDraft);\n\
+        const text = this.jotDraft.trim(), kind = KIND(this.jotKindDraft);\n\
+        if (!text) return;\n\
+        const L = await this.listsKit();\n\
         this.jotDraft = ''; this.jotKindDraft = ''; this.jotKindNew = false;\n\
-        const row = { id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                      text, ...(kind ? { kind } : {}), created_at: new Date().toISOString() };\n\
-        await this.writeJots(items => [...items, row],\n\
-          'Jot \"' + clip(text) + '\"' + (kind ? ' [' + kind + ']' : '') + ' via Web Tools');\n\
-      },\n\
-      async deleteJot(it){\n\
-        if (!this.hasToken()) return;\n\
-        const before = this.jotItems.slice();\n\
-        const ok = await this.writeJots(items => items.filter(x => x.id !== it.id),\n\
-          'Delete jot \"' + clip(it.text) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Deleted \"' + clip(it.text, 30) + '\"', () =>\n\
-          this.writeJots(restoreItem(before, it.id), 'Undo the delete of \"' + clip(it.text) + '\" via Web Tools'));\n\
+        const row = { id: L.newId('j'), text, ...(kind ? { kind } : {}), created_at: new Date().toISOString() };\n\
+        if (await this.writeList(JOT_PATH, addItem(row), 'Jot \"' + clip(text) + '\"' + (kind ? ' [' + kind + ']' : '') + ' via Web Tools')) return;\n\
+        this.jotDraft = rejoin(text, this.jotDraft);\n\
+        this.jotKindDraft ||= kind;\n\
       },\n\
 \n\
  \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
       async promoteJot(it){\n\
-        if (!this.hasToken()) return;\n\
         const text = (it.text || '').trim();\n\
         if (!text) return;\n\
-        const row = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                      text, done: false, created_at: new Date().toISOString() };\n\
-        const landed = await this.writeTodos(items => [...items, row], 'Promote jot \"' + clip(text, 40) + '\"'\n\
-          + (it.kind ? ' [' + it.kind + ']' : '') + ' to a to-do via Web Tools');\n\
-        if (!landed) return;\n\
-        await this.writeJots(items => items.filter(x => x.id !== it.id),\n\
-          'Clear \"' + clip(text, 40) + '\" from the jot pile, now a to-do, via Web Tools');\n\
+        const L = await this.listsKit();\n\
+        const row = { id: L.newId('t'), text, done: false, created_at: new Date().toISOString() };\n\
+        if (await this.writeList(TODO_PATH, addItem(row), 'Promote jot \"' + clip(text, 40) + '\"' + (it.kind ? ' [' + it.kind + ']' : '') + ' to a to-do via Web Tools'))\n\
+          await this.writeList(JOT_PATH, items => items.filter(x => x.id !== it.id), 'Clear \"' + clip(text, 40) + '\" from the jot pile, now a to-do, via Web Tools');\n\
       },\n\
 \n\
  \n\
@@ -42145,28 +41611,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      async loadSnags(reg){\n\
-        this.snagLoading = true;\n\
-        this.snagErr = '';\n\
-        try {\n\
-          const { items, text } = await (await this.listsKit()).read(reg, SNAG_PATH);\n\
-          if (text) window.SourcePeek?.seed(this.listPeek(SNAG_PATH), text);\n\
-          this.snagItems = items;\n\
-        } catch (e) {\n\
-          this.snagItems = [];\n\
-          if (e?.status !== 404) this.snagErr = 'Load failed: ' + (e.message || e);\n\
-        } finally { this.snagLoading = false; }\n\
-      },\n\
+      loadSnags(reg){ return this.loadBuiltIn(SNAG_PATH, reg); },\n\
       snagLast(it){ return (it.seen || []).at(-1) || (it.created_at || '').slice(0, 10); },\n\
 \n\
  \n\
@@ -42435,58 +41881,25 @@ document.addEventListener('alpine:init', function() {\n\
         for (const d of it.seen || []) n[d] = (n[d] || 0) + 1;\n\
         return Object.entries(n).map(([d, k]) => k > 1 ? d + ' ×' + k : d).join(', ');\n\
       },\n\
-      todayYmd(){\n\
-        const d = new Date();\n\
-        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');\n\
-      },\n\
+ \n\
  \n\
 \n\
       async addSnag(){\n\
         const text = this.snagDraft.trim();\n\
-        if (!text || !this.hasToken()) return;\n\
+        if (!text) return;\n\
         const L = await this.listsKit();\n\
-        const base = L.slug(text.split(/\\s+/).slice(0, 6).join(' ')) || 'snag';\n\
-        let id = base;\n\
-        for (let n = 2; this.snagItems.some(x => x.id === id); n++) id = base + '-' + n;\n\
-        const repo = this.snagRepo || window.__app?.DEFAULT_REPO || '';\n\
-        const row = { id, text, ...(repo ? { repo } : {}), seen: [this.todayYmd()], created_at: new Date().toISOString() };\n\
+        const base = L.slug(text.split(/\\s+/).slice(0, 6).join(' ')) || 'snag', repo = this.snagPickRepo, at = new Date();\n\
+        const row = { text, ...(repo ? { repo } : {}), seen: [at.toLocaleDateString('sv-SE')], created_at: at.toISOString() };\n\
+        const mine = (x) => x.created_at === row.created_at && x.text === text;\n\
+        const saved = this.writeList(SNAG_PATH, (items) => {\n\
+          let id = base;\n\
+          for (let n = 2; items.some(x => x.id === id && !mine(x)); n++) id = base + '-' + n;\n\
+          return items.some(mine) ? items : [...items, { id, ...row }];\n\
+        }, 'Snag \"' + clip(text) + '\" via Web Tools');\n\
         this.snagDraft = '';\n\
-\n\
-        this.snagOpen = id;\n\
-        const ok = await this.writeSnags(items => [...items, row], 'Snag \"' + clip(text) + '\" via Web Tools');\n\
-        if (!ok) this.snagDraft = text;\n\
-      },\n\
-      async deleteSnag(it){\n\
-        if (!this.hasToken()) return;\n\
-        const before = this.snagItems.slice();\n\
-        const ok = await this.writeSnags(items => items.filter(x => x.id !== it.id),\n\
-          'Delete snag \"' + clip(it.text) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Deleted \"' + clip(it.text, 30) + '\"', () =>\n\
-          this.writeSnags(restoreItem(before, it.id), 'Undo the delete of \"' + clip(it.text) + '\" via Web Tools'));\n\
-      },\n\
-      startSnagEdit(it){\n\
-        this.closeOpenEdit();\n\
-        this.editId = it.id;\n\
-        this.editDraft = it.text || '';\n\
-        this.editNote = it.note || '';\n\
-        this.snagOpen = it.id;\n\
-        this.armOutside();\n\
-      },\n\
- \n\
-\n\
-      async commitSnagEdit(it){\n\
-        if (this.editId !== it.id) return;\n\
-        const before = this.snagItems.slice();\n\
-        const was = it.text;\n\
-        const text = this.editDraft.trim();\n\
-        const note = this.editNote.trim();\n\
-        this.editId = null;\n\
-        if (!text || !this.hasToken()) return;\n\
-        if (text === it.text && note === (it.note || '')) return;\n\
-        const ok = await this.writeSnags(editItem(it.id, x => { x.text = text; if (note) x.note = note; else delete x.note; return x; }),\n\
-          'Edit snag \"' + clip(was, 32) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Edited \"' + clip(was, 30) + '\"', () =>\n\
-          this.writeSnags(restoreItem(before, it.id), 'Undo the edit of \"' + clip(was, 32) + '\" via Web Tools'));\n\
+        const first = this.snagOpen = this.snagItems.find(mine)?.id || '';\n\
+        if (!await saved) this.snagDraft = rejoin(text, this.snagDraft);\n\
+        else if (this.snagOpen === first) this.snagOpen = this.snagItems.find(mine)?.id || '';\n\
       },\n\
 \n\
  \n\
@@ -42512,7 +41925,9 @@ document.addEventListener('alpine:init', function() {\n\
         return window.Errands;\n\
       },\n\
       async loadPings({ quiet = false } = {}){\n\
-        if (!quiet) { this.pingLoading = true; this.pingErr = ''; }\n\
+        if (!quiet) this.pingLoading = true;\n\
+        const unread = [];\n\
+        const lost = (id, error) => { unread.push({ id, error }); window.__note?.(error, { where: 'lists-view.js', why: 'question ' + id }); };\n\
         try {\n\
           const E = await this.errandsKit();\n\
           const reg = this.regGH(E.BRANCH);\n\
@@ -42544,7 +41959,7 @@ document.addEventListener('alpine:init', function() {\n\
               try {\n\
                 const r = JSON.parse(await text(E.DIR.req + '/' + name));\n\
                 p = { id, prompt: String(r?.run?.args?.prompt ?? ''), createdAt: r.createdAt || '', open: true };\n\
-              } catch (e) { return null; }\n\
+              } catch (e) { lost(id, e); return null; }\n\
             }\n\
             const resultFile = resultFiles.get(name);\n\
             if (p.stage === 'answered' && p.reply != null && p.resultSha && p.resultSha === resultFile?.sha)\n\
@@ -42563,7 +41978,7 @@ document.addEventListener('alpine:init', function() {\n\
                        at: outcome === 'declined' ? res.closedAt || res.fulfilledAt || res.data?.updatedAt || ''\n\
                          : res.data?.updatedAt || res.closedAt || '',\n\
                        reply: bodies.find(value => typeof value === 'string' && value.trim()) || '' };\n\
-            } catch (e) { return { ...p, stage: p.reply != null ? 'reply' : 'thinking' }; }\n\
+            } catch (e) { lost(id, e); return { ...p, stage: p.reply != null ? 'reply' : 'thinking' }; }\n\
           }))).filter(Boolean);\n\
           try { if (store && fetched.length) await store.putMany(fetched); } catch {}\n\
           try { if (store) await store.keep(new Set(shas.values())); } catch {}\n\
@@ -42573,10 +41988,11 @@ document.addEventListener('alpine:init', function() {\n\
           const fresh = this.pingItems.filter(p => p.local && !listed.has(p.id));\n\
           this.pingItems = [...fresh, ...rows]\n\
             .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, PING_SHOW);\n\
-          this.armPingPoll();\n\
+          this.pingErr = window.GH.leftOut(unread, 'question')?.text || '';\n\
         } catch (e) {\n\
-          if (!quiet) this.pingErr = 'Load failed: ' + (e?.message || e);\n\
+          this.pingErr = 'Load failed: ' + (e?.message || e);\n\
         } finally { this.pingLoading = false; }\n\
+        this.armPingPoll();\n\
       },\n\
       armPingPoll(){\n\
         const open = this.pingItems.some(p => p.stage === 'sent' || p.stage === 'thinking' || p.stage === 'reply');\n\
@@ -42624,20 +42040,23 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
+\n\
       async loadDaemon(reg){\n\
         try {\n\
           const E = await this.errandsKit();\n\
           const [roll, commits] = await Promise.all([\n\
-            this.regGH(E.BRANCH).get('state/session-topics.json', FRESH()).then(f => JSON.parse(f.text)).catch(() => null),\n\
-            reg.req('commits?path=sessions/' + new Date().getUTCFullYear() + '&per_page=1', FRESH()).catch(() => []),\n\
+            window.GH.found(this.regGH(E.BRANCH).get('state/session-topics.json', FRESH())).then(f => f && JSON.parse(f.text)),\n\
+            reg.req('commits?path=sessions/' + new Date().getUTCFullYear() + '&per_page=1', FRESH()),\n\
           ]);\n\
           const lastTopicsAt = Object.values(roll?.sessions || {}).map(r => r.analyzed_at || '')\n\
             .filter(Boolean).sort().pop() || '';\n\
           const c = Array.isArray(commits) ? commits[0] : null;\n\
           this.daemon = { ...this.daemon, read: true, lastTopicsAt,\n\
                           lastRecordAt: c?.commit?.committer?.date || c?.commit?.author?.date || '' };\n\
-        } catch (e) {   }\n\
+        } catch (e) {\n\
+          this.daemon = { ...this.daemon, read: false };\n\
+          window.__note?.(e, { where: 'lists-view.js', why: 'whether the daemon is running' });\n\
+        }\n\
       },\n\
  \n\
       get daemonDot(){\n\
@@ -42703,39 +42122,21 @@ document.addEventListener('alpine:init', function() {\n\
         if (!c || c.closedAt) return;\n\
         try {\n\
           const E = await this.errandsKit();\n\
-          const res = JSON.parse((await this.regGH(E.BRANCH).get(E.DIR.res + '/' + c.id + '.json', FRESH())).text);\n\
-          const outcome = E.resultState(res);\n\
+          const got = await window.GH.found(this.regGH(E.BRANCH).get(E.DIR.res + '/' + c.id + '.json', FRESH()));\n\
+          if (!got) return;\n\
+          const res = JSON.parse(got.text), outcome = E.resultState(res);\n\
           if (!outcome) return;\n\
           this.daemon = { ...this.daemon, check: { ...c, ok: outcome !== 'failed', outcome,\n\
             closedAt: outcome === 'reply' ? '' : res.closedAt || new Date().toISOString(), host: res?.data?.host || '' } };\n\
-        } catch (e) {   }\n\
+        } catch (e) { window.__note?.(e, { where: 'lists-view.js', why: 'the daemon check' }); }\n\
       },\n\
 \n\
  \n\
  \n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
-      async loadPins(reg){\n\
-        this.pinLoading = true;\n\
-        this.pinErr = '';\n\
-        try {\n\
-          const { items, text } = await (await this.listsKit()).read(reg, PIN_PATH);\n\
-          if (text) window.SourcePeek?.seed(this.listPeek(PIN_PATH), text);\n\
-          this.pinItems = items;\n\
-        } catch (e) {\n\
-          this.pinItems = [];\n\
-          if (e?.status !== 404) this.pinErr = 'Load failed: ' + (e.message || e);\n\
-        } finally { this.pinLoading = false; }\n\
-      },\n\
+      loadPins(reg){ return this.loadBuiltIn(PIN_PATH, reg); },\n\
       async reloadPins(){\n\
         if (!this.hasToken()) return;\n\
         const reg = this.regGH();\n\
@@ -42756,35 +42157,23 @@ document.addEventListener('alpine:init', function() {\n\
         return groups;\n\
       },\n\
       async addPin(){\n\
-        const spec = this.pinDraft.trim();\n\
-        if (!spec || !this.hasToken()) return;\n\
-        const addr = window.RepoAddress?.parse?.(spec);\n\
-\n\
-\n\
-        if (!addr){ this.pinErr = 'Not an address (owner/repo[@ref]:path)'; return; }\n\
-        this.pinErr = '';\n\
-        const title = this.pinTitle.trim() || addr.path.replace(/\\/+$/, '').split('/').pop();\n\
+        const target = this.pinDraft.trim(), typed = this.pinTitle.trim();\n\
+        if (!target) return;\n\
+        const addr = window.RepoAddress?.parse?.(target);\n\
+        this.pinErr = addr ? '' : 'Not an address (owner/repo[@ref]:path)';\n\
+        if (!addr) return;\n\
+        const L = await this.listsKit();\n\
+        const title = typed || addr.path.replace(/\\/+$/, '').split('/').pop();\n\
         this.pinDraft = ''; this.pinTitle = '';\n\
-        const row = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),\n\
-                      target: spec, title, created_at: new Date().toISOString() };\n\
-        await this.writePins(items => [...items, row], 'Pin \"' + clip(title) + '\" via Web Tools');\n\
+        const row = { id: L.newId('p'), target, title, created_at: new Date().toISOString() };\n\
+        if (await this.writeList(PIN_PATH, addItem(row), 'Pin \"' + clip(title) + '\" via Web Tools')) return;\n\
+        this.pinDraft ||= target; this.pinTitle ||= typed;\n\
       },\n\
-      async deletePin(it){\n\
-        if (!this.hasToken()) return;\n\
-        const before = this.pinItems.slice();\n\
-        const ok = await this.writePins(items => items.filter(x => x.id !== it.id),\n\
-          'Unpin \"' + clip(it.title || it.target) + '\" via Web Tools');\n\
-        if (ok) this.offerUndo('Unpinned \"' + clip(it.title || it.target, 30) + '\"', () =>\n\
-          this.writePins(restoreItem(before, it.id), 'Undo the unpin of \"' + clip(it.title || it.target) + '\" via Web Tools'));\n\
-      },\n\
-\n\
 \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
       async listsKit(){\n\
         if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');\n\
@@ -42803,7 +42192,6 @@ document.addEventListener('alpine:init', function() {\n\
           const left = window.GH.leftOut(found.unread);\n\
           this.createdErr = left?.text || ''; this.createdErrTip = left?.tip || '';\n\
         } catch (e) {\n\
-          this.createdLists = [];\n\
           this.createdErr = 'Load failed: ' + (e?.message || e); this.createdErrTip = '';\n\
         } finally { this.createdLoading = false; }\n\
       },\n\
@@ -42830,21 +42218,23 @@ document.addEventListener('alpine:init', function() {\n\
         return this.createdLists.find(l => l.path === 'lists/board.json' && this.listRepo(l) === this.registry()) || null;\n\
       },\n\
       get boardOpen(){\n\
-        const l = this.boardList;\n\
-        if (l && !this.boardKitReady) this.boardKit();\n\
-        return !!l && this.listIsCreated && this.createdList === l;\n\
+        return !!this.boardList && this.createdList === this.boardList;\n\
       },\n\
       get boardTitleMax(){ return window.Board?.TITLE_MAX || 140; },\n\
       get boardPosts(){ return this.boardKitReady && this.boardList ? window.Board.posts(this.boardList.items) : []; },\n\
+\n\
       async boardKit(){\n\
-        if (this._boardLoading) return;\n\
-        this._boardLoading = true;\n\
+        if (!this.boardList || this.boardKitReady || this.boardLoading) return;\n\
+        this.boardLoading = true;\n\
         try {\n\
-          if (!window.Board && window.gh?.load) await window.gh.load('kits/board.js');\n\
-          if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
-          this.boardKitReady = !!window.Board;\n\
-          if (this.hasToken() && window.Notes) this.boardOwner = await window.Notes.author(this.regGH()).catch(() => '');\n\
-        } finally { this._boardLoading = false; }\n\
+          for (const k of ['Board', 'Notes']) if (!window[k]) await window.gh.load('kits/' + k.toLowerCase() + '.js');\n\
+          this.boardKitReady = true;\n\
+          this.boardErr = '';\n\
+          this.boardOwner = await window.Notes.author(this.regGH());\n\
+        } catch (e) {\n\
+          if (!this.boardKitReady) this.boardErr = 'Load failed: ' + (e?.message || e);\n\
+          window.__note?.(e, { where: 'lists-view.js', why: this.boardKitReady ? 'who is signed in' : 'the board' });\n\
+        } finally { this.boardLoading = false; }\n\
       },\n\
       boardTitleOf(post){ return window.Board?.title(post) || ''; },\n\
  \n\
@@ -42876,12 +42266,12 @@ document.addEventListener('alpine:init', function() {\n\
         if (!key) return '';\n\
         if (this.boardTitles[key] !== undefined) return this.boardTitles[key];\n\
         this.boardTitles[key] = '';\n\
-        (async () => {\n\
+        asJob('Lists: session title', 'draw', async () => {\n\
           if (!window.EstateSearch && window.gh?.load) await window.gh.load('kits/estate-search.js');\n\
           const rows = await window.EstateSearch.sessionsById({ id: key, registry: this.registry(), token: window.TOKEN, cap: 1 });\n\
           const t = rows[0]?.title || '';\n\
           if (t) this.boardTitles = { ...this.boardTitles, [key]: t };\n\
-        })().catch(() => {});\n\
+        }).catch(e => window.__note?.(e, { where: 'lists-view.js', why: 'the title of session ' + key }));\n\
         return '';\n\
       },\n\
       boardMark(s){\n\
@@ -42893,9 +42283,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       boardReplies(post){\n\
         if (!window.Notes || !this.boardList) return [];\n\
-        const about = window.Notes.listItem(this.registry(), 'lists/board.json', post.id);\n\
-        const flat = (ns) => ns.flatMap(n => [n, ...flat(n.replies || [])]);\n\
-        return flat(window.Notes.threads(this.noteItems, a => a === about)).sort((a, b) => a.at.localeCompare(b.at));\n\
+        return this.itemNotes('lists/board.json', post).sort((a, b) => a.at.localeCompare(b.at));\n\
       },\n\
       boardMarkdown(el, md){\n\
         if (!md) { el.replaceChildren(); return; }\n\
@@ -42905,17 +42293,21 @@ document.addEventListener('alpine:init', function() {\n\
           if (!window.chatRender) return;\n\
           await window.chatRender.ready();\n\
           el.replaceChildren(window.chatRender.markdown(md));\n\
-        })().catch(() => {});\n\
+        })().catch(e => window.__note?.(e, { where: 'lists-view.js', why: 'a post drawn as plain text' }));\n\
       },\n\
 \n\
-\n\
+ \n\
+ \n\
       boardImage(path){\n\
         if (this.boardImages[path] !== undefined) return this.boardImages[path];\n\
         this.boardImages[path] = '';\n\
-        this.regGH().bytes(path).then(r => {\n\
+        asJob('Lists: board image', 'draw', () => this.regGH().bytes(path)).then(r => {\n\
           const type = /\\.png$/i.test(path) ? 'image/png' : /\\.gif$/i.test(path) ? 'image/gif' : /\\.webp$/i.test(path) ? 'image/webp' : /\\.svg$/i.test(path) ? 'image/svg+xml' : 'image/jpeg';\n\
           this.boardImages = { ...this.boardImages, [path]: URL.createObjectURL(new Blob([r.bytes], { type })) };\n\
-        }).catch(() => {});\n\
+        }).catch(e => {\n\
+          this.boardImages = { ...this.boardImages, [path]: null };\n\
+          window.__note?.(e, { where: 'lists-view.js', why: path });\n\
+        });\n\
         return '';\n\
       },\n\
       async boardUpload(id, files){\n\
@@ -42942,7 +42334,7 @@ document.addEventListener('alpine:init', function() {\n\
           const body = this.boardBody.trim();\n\
           const post = { id, title: title.slice(0, this.boardTitleMax), ...(body ? { body } : {}), ...(images.length ? { images } : {}),\n\
                          author: this.boardAuthor(), created_at: new Date().toISOString().replace(/\\.\\d{3}Z$/, 'Z') };\n\
-          if (await this.mutateCreated(list, items => [...items, post], 'board: post ' + id + ' via Web Tools')) {\n\
+          if (await this.mutateCreated(list, addItem(post), 'board: post ' + id + ' via Web Tools')) {\n\
             this.boardTitle = ''; this.boardBody = ''; this.boardFiles = []; this.boardComposing = false;\n\
           }\n\
         } catch (e) {\n\
@@ -42961,15 +42353,13 @@ document.addEventListener('alpine:init', function() {\n\
       async boardPin(post){\n\
         const list = this.boardList;\n\
         if (!list) return;\n\
-        await this.mutateCreated(list, items => items.map(x => x.id !== post.id ? x\n\
-          : (({ pinned, ...rest }) => post.pinned ? rest : { ...rest, pinned: true })(x)),\n\
+        await this.mutateCreated(list, setFields(post.id, { pinned: post.pinned ? undefined : true }),\n\
           'board: ' + (post.pinned ? 'unpin ' : 'pin ') + post.id + ' via Web Tools');\n\
       },\n\
       async boardRetire(post){\n\
         const list = this.boardList;\n\
         if (!list || !confirm('Retire \"' + this.boardTitleOf(post) + '\"? It leaves the board and stays in the file.')) return;\n\
-        await this.mutateCreated(list, items => items.map(x => x.id !== post.id ? x\n\
-          : { ...x, done: true, done_at: new Date().toISOString().replace(/\\.\\d{3}Z$/, 'Z') }), 'board: retire ' + post.id + ' via Web Tools');\n\
+        await this.mutateCreated(list, setFields(post.id, { done: true, done_at: new Date().toISOString().replace(/\\.\\d{3}Z$/, 'Z') }), 'board: retire ' + post.id + ' via Web Tools');\n\
       },\n\
 \n\
  \n\
@@ -43018,8 +42408,7 @@ document.addEventListener('alpine:init', function() {\n\
                                       first: this.listIsLog(l) && !this.listIsLog(created[i - 1]) })),\n\
         ];\n\
       },\n\
-      get createdPick(){ return this.createdLists.find(l => this.listKey(l.path) === this.listOpen)?.path || ''; },\n\
-      get createdList(){ return this.createdLists.find(l => l.path === this.createdPick) || null; },\n\
+      get createdList(){ return this.createdLists.find(l => this.listKey(l.path) === this.listOpen) || null; },\n\
       createdHas(list, cap){ return !!list && list.capabilities.includes(cap); },\n\
 \n\
  \n\
@@ -43068,96 +42457,42 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
  \n\
-      async mutateCreated(list, change, message, to){\n\
-        try {\n\
-          const L = await this.listsKit();\n\
-          const res = to ? await L.move(this.listGH(list), list.path, to, change, message)\n\
-                         : await L.mutate(this.listGH(list), list.path, change, message);\n\
+ \n\
 \n\
-          const wasOpen = this.createdPick === list.path;\n\
-          if (to) list.path = to;\n\
-          Object.assign(list, L.describe(list.path, res.header), { header: res.header, items: res.items });\n\
+      async mutateCreated(list, change, message, { to, check } = {}){\n\
+        return this.saving(list.title, async (L) => {\n\
+          const seen = check ? (items, header) => { check(list.items = items); return change(items, header); } : change;\n\
+          const res = to ? await L.move(this.listGH(list), list.path, to, seen, message)\n\
+                         : await L.mutate(this.listGH(list), list.path, seen, message);\n\
+          const now = this.createdLists.find(l => l.path === list.path && this.listRepo(l) === this.listRepo(list)) || list;\n\
+\n\
+          const wasOpen = this.createdList === now;\n\
+          if (to) now.path = to;\n\
+          Object.assign(now, L.describe(now.path, res.header), { header: res.header, items: res.items });\n\
           if (to && wasOpen) this.goList(this.listKey(to), true);\n\
-          this.seedList(list.path, res.value, list.repo);\n\
-          return true;\n\
-        } catch (e) {\n\
-          Alpine.store('toast')?.('warning', list.title + ' save failed: ' + (e?.message || e), 'alert-error', 6000);\n\
-          return false;\n\
-        }\n\
+          this.seedList(now.path, res.value, now.repo);\n\
+        });\n\
       },\n\
- \n\
- \n\
       async addToCreated(){\n\
-        const list = this.createdList;\n\
-        const text = this.createdDraft.trim();\n\
-        if (!list || !text || !this.hasToken()) return;\n\
-        const note = this.createdNoteDraft.trim();\n\
-        this.createdDraft = ''; this.createdNoteDraft = '';\n\
+        const list = this.createdList, text = this.createdDraft.trim(), note = this.createdNoteDraft.trim();\n\
+        if (!list || !text) return;\n\
         const L = await this.listsKit();\n\
+        this.createdDraft = ''; this.createdNoteDraft = '';\n\
         const item = { id: L.newId('l'), text, ...(note ? { note } : {}), created_at: new Date().toISOString() };\n\
-        const ok = await this.mutateCreated(list, items => [...items, item],\n\
-          'Add \"' + clip(text) + '\" to ' + list.title + ' via Web Tools');\n\
-        if (!ok) { this.createdDraft = text; this.createdNoteDraft = note; }\n\
+        if (await this.writeList(list, addItem(item), 'Add \"' + clip(text) + '\" to ' + list.title + ' via Web Tools')) return;\n\
+        this.createdDraft = rejoin(text, this.createdDraft);\n\
+        this.createdNoteDraft = rejoin(note, this.createdNoteDraft);\n\
       },\n\
       async toggleCreatedDone(list, it){\n\
-        if (!this.hasToken()) return;\n\
         const done = !it.done;\n\
-        await this.mutateCreated(list, items => items.map(x => {\n\
-          if (x.id !== it.id) return x;\n\
-          const next = { ...x };\n\
-          if (done) { next.done = true; next.done_at = new Date().toISOString(); }\n\
-          else { delete next.done; delete next.done_at; }\n\
-          return next;\n\
-        }), (done ? 'Check off \"' : 'Reopen \"') + clip(it.text) + '\" in ' + list.title + ' via Web Tools');\n\
-      },\n\
-      async deleteFromCreated(list, it){\n\
-        if (!this.hasToken()) return;\n\
-        const before = list.items.slice();\n\
-        const ok = await this.mutateCreated(list, items => items.filter(x => x.id !== it.id),\n\
-          'Delete \"' + clip(it.text) + '\" from ' + list.title + ' via Web Tools');\n\
-        if (ok) this.offerUndo('Deleted \"' + clip(it.text, 30) + '\"', () =>\n\
-          this.mutateCreated(list, restoreItem(before, it.id), 'Undo the delete of \"' + clip(it.text) + '\" via Web Tools'));\n\
+        await this.writeList(list, setFields(it.id, done ? { done, done_at: new Date().toISOString() } : { done: undefined, done_at: undefined }),\n\
+          (done ? 'Check off ' : 'Reopen ') + this.nameIn(list, it) + ' via Web Tools');\n\
       },\n\
  \n\
 \n\
       toggleCreatedOpen(it){\n\
         this.createdOpenId = this.createdOpenId === it.id ? '' : it.id;\n\
-      },\n\
-      startCreatedEdit(it){\n\
-        this.closeOpenEdit();\n\
-        this.createdOpenId = it.id;\n\
-        this.editId = it.id;\n\
-        this.editDraft = it.text || '';\n\
-        this.editNote = it.note || '';\n\
-        this.editKind = KIND(it.kind);\n\
-        this.armOutside();\n\
-      },\n\
-\n\
- \n\
- \n\
-      async commitCreatedEdit(list, it){\n\
-        if (this.editId !== it.id) return;\n\
-        const before = list.items.slice();\n\
-        const was = it.text;\n\
-        const text = this.editDraft.trim();\n\
-        const note = this.editNote.trim();\n\
-\n\
-        const kind = this.createdHas(list, 'kind') ? KIND(this.editKind) : KIND(it.kind);\n\
-        this.editId = null;\n\
-        if (!text || !this.hasToken()) return;\n\
-        if (text === it.text && note === (it.note || '') && kind === KIND(it.kind)) return;\n\
-        const ok = await this.mutateCreated(list, items => items.map(x => {\n\
-          if (x.id !== it.id) return x;\n\
-          const next = { ...x, text };\n\
-          if (note) next.note = note; else delete next.note;\n\
-          if (kind) next.kind = kind; else delete next.kind;\n\
-          return next;\n\
-        }), 'Edit \"' + clip(was, 32) + '\" in ' + list.title + ' via Web Tools');\n\
-        if (ok) this.offerUndo('Edited \"' + clip(was, 30) + '\"', () =>\n\
-          this.mutateCreated(list, restoreItem(before, it.id), 'Undo the edit back to \"' + clip(was, 32) + '\" via Web Tools'));\n\
       },\n\
 \n\
 \n\
@@ -43169,11 +42504,16 @@ document.addEventListener('alpine:init', function() {\n\
         this.createdNewIcon = '';\n\
         this.$nextTick(() => this.$refs.createdNewTitle?.focus());\n\
       },\n\
+ \n\
+\n\
+      nameTaken(path, but){ return this.createdLists.find(l => l !== but && this.listKey(l.path) === this.listKey(path)); },\n\
       async createList(){\n\
         const title = this.createdNewTitle.trim();\n\
-        if (!title || !this.hasToken()) return;\n\
+        if (!title) return;\n\
         try {\n\
-          const L = await this.listsKit();\n\
+          if (!this.hasToken()) throw new Error('sign in first');\n\
+          const L = await this.listsKit(), there = this.nameTaken(L.pathFor(title));\n\
+          if (there) throw new Error('the list ' + there.title + ' in ' + this.repoShort(this.listRepo(there)) + ' has that name');\n\
           const list = await L.create(this.regGH(), { title, icon: this.createdNewIcon });\n\
           this.seedList(list.path, { ...list.header, items: [] });\n\
           this.createdLists = [...this.createdLists, list].sort((a, b) => a.title.localeCompare(b.title));\n\
@@ -43203,21 +42543,26 @@ document.addEventListener('alpine:init', function() {\n\
       async saveCreatedSettings(){\n\
         const list = this.createdList;\n\
         const title = this.createdSetTitle.trim();\n\
-        if (!list || !title || !this.hasToken()) return;\n\
+        if (!list || !title) return;\n\
         const L = await this.listsKit();\n\
         const icon = L.icon(this.createdSetIcon);\n\
         const done = this.createdSetDone;\n\
         const tag = this.createdSetKind;\n\
         const kinds = [...new Set(this.createdSetKinds.split(',').map(KIND).filter(Boolean))];\n\
         const hadKinds = (Array.isArray(list.header?.kinds) ? list.header.kinds : []).join(',');\n\
+\n\
+\n\
+\n\
+        const to = this.listProposed(list) ? '' : L.pathFor(title), moves = !!to && to !== list.path;\n\
+        const there = moves && this.nameTaken(to, list);\n\
+        if (there) {\n\
+          Alpine.store('toast')?.('warning', 'Not renamed: the list ' + there.title + ' in ' + this.repoShort(this.listRepo(there)) + ' has that name', 'alert-error', 6000);\n\
+          return;\n\
+        }\n\
         this.createdSetOpen = false;\n\
         if (title === list.title && icon === list.icon && done === this.createdHas(list, 'done')\n\
             && tag === this.createdHas(list, 'kind') && kinds.join(',') === hadKinds) return;\n\
         const was = list.title;\n\
-\n\
-\n\
-\n\
-        const to = this.listProposed(list) ? '' : L.pathFor(title);\n\
         const ok = await this.mutateCreated(list, (items, header) => {\n\
           const caps = (Array.isArray(header.capabilities) ? header.capabilities : []).filter(c => c !== 'done' && c !== 'kind');\n\
           if (done) caps.push('done');\n\
@@ -43228,18 +42573,19 @@ document.addEventListener('alpine:init', function() {\n\
           return { items, header: next };\n\
         }, (title === was ? 'Edit the list \"' + clip(title, 40) + '\"'\n\
                           : 'Rename the list \"' + clip(was, 32) + '\" to \"' + clip(title, 32) + '\"') + ' via Web Tools',\n\
-        to && to !== list.path ? to : undefined);\n\
+        { to: moves ? to : undefined });\n\
         if (ok) this.createdLists = [...this.createdLists].sort((a, b) => a.title.localeCompare(b.title));\n\
+        else if (this.createdList === list) this.createdSetOpen = true;\n\
       },\n\
 \n\
  \n\
       async deleteCreatedList(){\n\
         const list = this.createdList;\n\
-        if (!list || list.items.length || !this.hasToken()) return;\n\
+        if (!list || list.items.length) return;\n\
         try {\n\
           const L = await this.listsKit();\n\
           await L.remove(this.listGH(list), list.path, 'Delete the empty list \"' + clip(list.title, 40) + '\" via Web Tools');\n\
-          this.createdLists = this.createdLists.filter(l => l.path !== list.path);\n\
+          this.createdLists = this.createdLists.filter(l => l !== list);\n\
 \n\
           this.goList(this.createdLists[0] ? this.listKey(this.createdLists[0].path) : 'to-do');\n\
         } catch (e) {\n\
@@ -43284,12 +42630,12 @@ document.addEventListener('alpine:init', function() {\n\
         const gh = this.pinPickerGh();\n\
         if (gh && typeof gh.repos === 'function'){\n\
           try {\n\
-            const list = await gh.repos('', { quiet: true });\n\
+            const list = await asJob('Lists: repositories to pin from', 'open', () => gh.repos('', { quiet: true }));\n\
             for (const r of (list || [])){\n\
               const n = r.full_name;\n\
               if (n && !members.includes(n)) roots.push({ repo: n, ref: '', label: short(n) });\n\
             }\n\
-          } catch {}\n\
+          } catch (e) { window.__note?.(e, { where: 'lists-view.js', why: 'the other repositories to pick a pin from' }); }\n\
         }\n\
         return roots;\n\
       },\n\
