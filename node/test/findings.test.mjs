@@ -141,6 +141,15 @@ test('a branch row matches by the branch or by a pull request it heads', () => {
   assert.equal(F.touchesBranch(g, 'acme/widget', 'claude/other'), false);
 });
 
+test('a list of rows is given the findings each row would be, asked one at a time', () => {
+  const on = (id, ...subjects) => ({ ...ROOT, id, about: subjects[0], finding: { ...ROOT.finding, subjects } });
+  const all = F.fold([on('n1', 'acme/widget#12', 'acme/widget@claude/x'), on('n2', 'acme/widget@claude/x'), on('n3', 'acme/other#12'), on('n4', 'acme/widget#13')]);
+  assert.equal(all.length, 4);
+  const find = F.onBranch(all);
+  for (const row of [['acme/widget', 'claude/x', [12, undefined]], ['acme/widget', 'claude/x'], ['acme/widget', 'claude/y', [13, 12]], ['acme/other', 'claude/x', [12]], ['acme/none', 'main', []]])
+    assert.deepEqual([...find(...row).map((f) => f.id)], [...all.filter((f) => F.touchesBranch(f, ...row)).map((f) => f.id)], row.join(' '));
+});
+
 test('open findings read by kind, then newest', () => {
   const mk = (id, kind, at) => ({ id, at, kind, open: true });
   const order = F.sortOpen([mk('a', 'overlap', '2026-10-03'), mk('b', 'unreached', '2026-10-02'),
