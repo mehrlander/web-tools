@@ -84174,6 +84174,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       async _openCompare(at) {\n\
         const core = this._rDeck.deck;\n\
         const i = at == null ? core.active() : Math.max(0, Math.min(this.items.length - 1, at));\n\
+\n\
+\n\
+        const diffs = {};\n\
+        let own = null;\n\
         const opts = {\n\
           count: this.items.length,\n\
           start: i,\n\
@@ -84186,9 +84190,10 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           render: (n, slide) => this._cmpRender(n, slide),\n\
           slideScroll: false,\n\
           innerClass: 'h-full w-full min-w-0',\n\
-          release: (n, el) => { el.replaceChildren(); delete this._cmpDiffs[n]; },\n\
+          release: (n, el) => { el.replaceChildren(); delete diffs[n]; },\n\
           onClose: () => {\n\
-            const landed = this._cmpDeck ? this._cmpDeck.deck.active() : null;\n\
+            if (Alpine.raw(this._cmpDeck) !== own) return;\n\
+            const landed = own ? own.deck.active() : null;\n\
             this._cmpDeck = null; this._cmpDiffs = {}; this.compareOpen = false;\n\
             if (this._cmpReplacing) return;\n\
 \n\
@@ -84208,8 +84213,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         };\n\
         if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
         if (!window.swipeDeck || !this._rDeck) return;\n\
-        this._cmpDiffs = {};\n\
-        this._cmpDeck = window.swipeDeck.drill(this._rDeck, opts);\n\
+        this._cmpDiffs = diffs;\n\
+        this._cmpDeck = own = window.swipeDeck.drill(this._rDeck, opts);\n\
         this._cmpDeck.deck.onSlide((n) => this._cmpSyncChrome(n));\n\
         this._cmpSyncChrome(i);\n\
       },\n\
@@ -84227,7 +84232,6 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
       _cmpRebuild() {\n\
         if (!this._cmpDeck) return;\n\
-        this._cmpDiffs = {};\n\
         const core = this._cmpDeck.deck;\n\
         for (let i = 0; i < core.count; i++) core.drop(i);\n\
         const a = core.active();\n\
@@ -84820,7 +84824,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         let d = null, error = '';\n\
         try { d = await this._rDiff(a, b); } catch (e) { error = e?.message || String(e); }\n\
 \n\
-        if (!this._cmpDeck || slide.__cmp !== mine) return;\n\
+        if (!slide.isConnected || slide.__cmp !== mine) return;\n\
         this._cmpDiffs[i] = d || { error };\n\
  \n\
  \n\

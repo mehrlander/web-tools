@@ -237,6 +237,19 @@ test('changing the view while a neighbour loads draws that comparison once', asy
   assert.equal(bars.length, 2, 'one bar on each of the two slides built');
 });
 
+test('a comparison that ends late leaves the one opened after it alone', async () => {
+  store.stage = [local('a.md', 'a'), local('b.md', 'b'), local('c.md', 'c')];
+  await data.readerAt(0, 'diff');
+  await until(() => data._cmpDiffs[0]?.rows, 'the first comparison');
+  const first = data._cmpDeck;
+  data._cmpDeck = null;                     // Back was pressed, and its close is on the way
+  await data.openCompare(0);
+  await until(() => data._cmpDiffs[0]?.rows, 'the second');
+  first.drop();
+  assert.ok(data._cmpDeck && data._cmpDiffs[0]?.rows, 'it keeps its deck and what it drew');
+  data._cmpDrop();
+});
+
 test('Browse reads the branch a target names, once, and waits for its own tree only', async () => {
   gh.files['me/open@dev:only-on-dev.md'] = 'x'; gh.files['me/open@HEAD:main.md'] = 'x';
   store.config = { stage: { targets: ['me/open@dev:inbox'] } };
