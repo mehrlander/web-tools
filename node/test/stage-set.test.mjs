@@ -5,6 +5,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, mount, tick, until, deckGeometry } from './bootstrap.mjs';
+import { STAGE_FILES, openStageParts } from './stage-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -29,7 +30,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/url-params.js', 'lib/kits/gz-payload.js', 'lib/kits/errands.js',
   'lib/kits/text-diff.js', 'lib/kits/git-change.js', 'lib/kits/swipe-deck.js', 'lib/kits/subject-channel.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/viewer.js', 'lib/alpineComponents/drag-splitter.js',
-  'lib/alpineComponents/stage.js',
+  ...STAGE_FILES,
 ]);
 window.copy.text = async (t) => { if (refuseCopy) return false; clips.push(t); return true; };
 Alpine.store('toast', (icon, text) => { said.push(text); });
@@ -39,6 +40,7 @@ store.repo = 'me/open';
 window.__app = { REGISTRY_REPO: 'me/registry', estateRepos: [] };
 gh.files['mehrlander/web-tools:bookmarklets/courier-stage.js'] = 'javascript:0';
 const { el, data } = await mount(window, 'stager');
+await openStageParts(data);
 const IN = window.StageIntake;
 const local = (name, text) => IN.textItem(name, text);
 const names = () => store.stage.map((it) => it.path || it.name).join(' ');
@@ -148,10 +150,11 @@ test('an errand whose destination cannot be read stays open', async () => {
 
 test('a signed errand result pasted before the Stage was opened leads to its errand', async () => {
   gh.files['me/registry@background:errands/requests/late.json'] = { id: 'late', note: 'n', dest: 'me/dest:d' };
+  const was = data.errandFromStore; data.errandFromStore = () => {};   // the bench this file keeps open would take it first
   store.stageErrand = 'late';
   const m = await mount(window, 'stager');
-  try { assert.equal(m.data.errandFocus, 'late'); await until(() => m.data.errandShown?.id === 'late', 'its card'); }
-  finally { m.done(); }
+  try { await until(() => m.data.errandShown?.id === 'late', 'its card'); assert.deepEqual([m.data.errandFocus, m.data.errandsOpen], ['late', true]); }
+  finally { m.done(); data.errandFromStore = was; }
 });
 
 test('files that would land on one path are not sent', async () => {

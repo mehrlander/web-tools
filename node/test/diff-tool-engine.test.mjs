@@ -13,7 +13,7 @@
 // touches `this.$watch` only inside init(), so its normalization, patch and
 // state methods run against a bare object with no Alpine and no DOM.
 //
-// The kit is shared with the stage's Diff lens (lib/alpineComponents/stage.js),
+// The kit is shared with the Stage's comparison (lib/kits/stage-compare.js),
 // so these tests cover both consumers' engine.
 
 import { test } from 'node:test';

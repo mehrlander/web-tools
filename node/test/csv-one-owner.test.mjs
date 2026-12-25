@@ -13,7 +13,7 @@ const OWNER = 'lib/kits/csv.js';
 // Each file with a loop of its own, and why. The list may only shrink.
 const OTHERS = {
   'node/test/context-sources.test.mjs': "counts a line's fields and reads none",
-  'lib/alpineComponents/stage.js': 'counts the delimiters of a pasted grid and reads none',
+  'lib/kits/stage-intake.js': 'counts the delimiters of a pasted grid and reads none',
   'lib/alpineComponents/viewer.js': 'reads tabs, and fields that hold line breaks, which csv.js leaves out on purpose',
   'lib/kits/text-collection.js': 'its cells hold line breaks',
 };

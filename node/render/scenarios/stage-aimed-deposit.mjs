@@ -14,6 +14,6 @@ export default async (page) => {
     if (!window.io?.paste) await window.gh.load('kits/io.js');
     window.io.paste = async () => '<!doctype html>\n<html>\n<body>\n<h1>Dictation prototype</h1>\n</body>\n</html>\n';
   });
-  await page.click('button[title^="Paste the clipboard"]');
+  await page.click('button[data-title-tip^="Paste the clipboard"]');
   await page.waitForTimeout(600);
 };

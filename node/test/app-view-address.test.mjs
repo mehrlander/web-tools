@@ -184,7 +184,7 @@ test('the shell claims exactly three keys in the subject\'s fragment', () => {
   const w = { GH: withBase64({}), addEventListener() {} };
   const boot = globalThis.document;
   globalThis.document = { addEventListener() {} };
-  try { for (const k of ['url-params', 'repo-address', '../alpineComponents/stage']) loadKit(k, { window: w }); }
+  try { for (const k of ['url-params', 'repo-address', 'stage-link']) loadKit(k, { window: w }); }
   finally { globalThis.document = boot; }
   const link = w.StageLink.mint([{ repo: 'me/home', ref: '', path: 'a.md' }], 'https://x.example/', { prompts: [{ label: 'Ask', ask: 'Read this' }], mode: 'diff' });
   const got = w.StageLink.read({ hash: new URL(link).hash, search: '' });

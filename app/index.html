@@ -2214,7 +2214,7 @@ function app(){ searchViewRedirect(); return {
   hereNext: '',           // the address This browser returns to (?next=), a query or fragment of this page
   hereTab: 'token',       // This browser's tab: 'token' | 'stored' | 'page' (&tab=)
   hereItem: '',           // the stored item open in its detail (&item=): ls:<key> | idb:<database>/<store>
-  courierHost: '',        // the host of the page a courier bookmark opened this window from, once it has spoken (stage.js)
+  courierHost: '',        // the host of the page a courier bookmark opened this window from, once it has spoken (kits/stage-errands.js)
   authFail: null,         // the gh-auth failure record that sent the reader to This browser, if one did
   appFrameUp: false,      // the app view's page has drawn something (watchAppFrame)
   appFrameNonce: 0,       // bumped to reload the app view's frame at the same address (reloadAppFrame)
@@ -6147,7 +6147,7 @@ function app(){ searchViewRedirect(); return {
     };
   },
 
-  // A drop anywhere stages. What a dropped thing becomes is stage.js's
+  // A drop anywhere stages. What a dropped thing becomes is kits/stage-intake.js's
   // (window.StageIntake, for the bench, a paste and this); this owns the gesture and
   // where it goes afterwards.
   // Two drops it leaves: one over a form field, and one the Stage view already handled,
