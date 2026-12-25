@@ -114873,7 +114873,8 @@
 "Live GitHub API reads for a headless render, through the sandbox's agent",
 "proxy, which supplies the credentials. Used by screenshot.mjs when",
 "SHOT_LIVE_API=proxy, for the api.github.com reads no rule in cdn.mjs answers,",
-"and by route-audit.mjs, which sets that variable itself.",
+"by route-audit.mjs, which sets that variable itself, and by",
+"walkthrough-run.mjs, which renders the published site and always reads live.",
 "",
 "Why: Chromium in a render reaches the network directly and carries no usable",
 "token, so a private read fails, and a 401 or 403 sends the app to its token",
@@ -124072,6 +124073,174 @@
 "block that fires every time is a block nobody reads. They stay listed below",
 "(`api off` for a refused one), and the render-api line counts them."
 ],[],[]]
+]],
+["node/render/walkthrough-run.mjs",[
+["header",[
+"Opens a walkthrough as a phone reader would and reports each stop. Called by",
+"`python3 python/look-link.py test <id or link>`, which resolves an id to its",
+"link; that command is the one to run.",
+"",
+"  node node/render/walkthrough-run.mjs <link> [--out <dir>] [--wait <seconds>]",
+"",
+"THE PUBLISHED PAGE, NOT THIS TREE. The other tools here answer a page from",
+"the working tree, which is right for reviewing a change and wrong for this:",
+"a link is tested as its reader will open it, so the page comes from GitHub",
+"Pages. A branch's version of a page is tested by a link that names it, as its",
+"reader would open it: the toss link showing.py prints, framed or `?top`, or a",
+"page address with `?use=<ref>`. The card is looked for in every frame.",
+"",
+"PRIVATE READS WITHOUT A TOKEN IN THE BROWSER. The page gets a placeholder",
+"ghToken, which GitHub never sees: every api.github.com GET is answered here,",
+"with the page's Accept header, so the real credential stays outside the",
+"browser. In a cloud session live-proxy.mjs makes the read through the agent",
+"proxy; anywhere else `gh api` does, at a process per read. The Props view",
+"drew in 11 s the first way and 19 s the second (2026-12-25, 600 reads). A",
+"request that is not a GET is aborted, whatever its host. That includes",
+"GraphQL, so a page that prefers it is seen on its REST path. The per-file",
+"`token` GitHub puts in a private file's download_url is taken out. Reads are",
+"answered only while the site's own page is open. No budget guard runs, since",
+"a refused read would fail a good stop; the last line says what was spent,",
+"about 500 reads for a walkthrough that opens the app.",
+"",
+"/user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses",
+"/user/repos, and an error on either sends the app to its This browser view,",
+"so a refusal is replaced by the site owner's login and an empty list.",
+"",
+"401 AND 403 BECOME 404, as live-proxy.mjs answers them: the credential may",
+"not cover a repository the page reads, and passed on, the app takes the",
+"refusal for a bad token and leaves for its This browser view. The report",
+"names each such read, since a reader's own token may well be allowed it.",
+"",
+"ONE STOP is one card, the intro's included. Its page is settled when it has",
+"drawn something, shows no spinner and no aria-busy, its card has finished",
+"looking for its target, and either nothing has been in flight for QUIET ms",
+"or its text has held still for STILL ms. The second is for the app, which",
+"goes on reading for half a minute behind a view it has finished drawing. The",
+"way on is the card's own: the ringed control when the stop asks for a tap,",
+"then the forward arrow, and Go where a card stands for a stop on another",
+"page. Go is pressed twice at most, since a page that rewrites its address so",
+"that the kit no longer recognises it offers Go forever. A stop the card",
+"cannot reach is a failure, and is then opened by its own address so the",
+"stops after it are still tested.",
+"",
+"What comes before the in-page functions is free of a browser and is what",
+"node/test/walkthrough-run.test.mjs asserts."
+],[],[]],
+
+["comment",[
+"how long nothing may be in flight before a page counts as settled",
+"how long its text may not change, when reads are still in flight"
+],[],[]],
+
+["comment","an answer this large is read again rather than held",[],[]],
+
+["comment","* What names the run's folder: the stored id, or `link` for one that carries its steps.",[],[]],
+
+["comment","* `gh api -i` output as { status, headers, body }, or null when it holds no response.",[],[]],
+
+["comment","* The answer a page is given for an API GET, from GitHub's (null when there was none).",[],[]],
+
+["comment",[
+"*",
+"The address that opens a walkthrough at stop j (from 0), as the kit writes it.",
+"A toss link holds the framed page's fragment after an encoded #, with its &",
+"encoded too, so there the stop goes at the end of that."
+],[],[]],
+
+["comment","* A page address without the site's prefix or the walkthrough's own keys, a framed page's included.",[],[]],
+
+["comment","visible characters, beside the error itself, under which the error is the page",[],[]],
+
+["comment","the same, for an alert whose words do not say it is an error",[],[]],
+
+["comment","* Whether an alert a page shows is what the page came to, or one line among its content.",[],[]],
+
+["comment",[
+"The kit's own lines for a link it could not read (lib/kits/look.js, `miss`),",
+"drawn on an ordinary message card."
+],[],[]],
+
+["comment",[
+"*",
+"One stop's verdict, from what was read off the page. `seen` holds:",
+"  status, navError   the page load's HTTP status, or why it failed",
+"  look               { text, errors, busy, spinner } read from every frame, or null",
+"  card               the card (readCard, below), or null when none appeared; a",
+"                     lone landing's mark counts, since it shows no card",
+"  step               the step as the kit cleaned it: { page, at, say, tap, miss }",
+"  slow               the page had not settled within the wait",
+"  framed             the card is in a frame, as in a toss without ?top",
+"  reached            '' or why the card's own controls did not get here",
+"  tapped             '' or why the ringed control could not be tapped"
+],[],[]],
+
+["comment","Neither the steps nor the page says what this card is, so it is not passed.",[],[]],
+
+["comment",[
+"*",
+"What to say of the reads GitHub did not answer with 200. A 401 or 403 is this",
+"session's credential, not the page, so it is always said. A 404 is often a",
+"page looking for a file that need not exist, so it is said of a failed stop only."
+],[],[]],
+
+["comment","Whether an address holds the page a stop names, by its path alone.",[],[]],
+
+["comment","* The report as text: `run` is { name, link, stops, seconds, dir, sheet }.",[],[]],
+
+["comment","* 0 when every stop passed, else 1; a run that held no stop is not a pass.",[],[]],
+
+["comment","* The contact sheet's document: each shot under its number and verdict. `src` maps a shot to an image address.",[],[]],
+
+["comment",[
+"── in the page ───────────────────────────────────────────────────────────",
+"Each function below runs in a frame, so it may use nothing from this module."
+],[],[]],
+
+["comment","The card as the kit drew it (lib/kits/look.js, dockBody), or null.",[],[]],
+
+["comment","A lone landing with nothing to say marks its target and shows no card.",[],[]],
+
+["comment","The last is how a kit older than 2026-12-10 says it.",[],[]],
+
+["comment",[
+"The walkthrough's steps as the kit cleaned them, or null. A document on the",
+"toss's data route carries its own fragment after a second #. A branch's page",
+"may carry an older kit, which has fromHash alone."
+],[],[]],
+
+["comment","In sight: drawn, and at least partly inside the window.",[],[]],
+
+["comment","The card and the FAB are on every page, so neither counts as its content.",[],[]],
+
+["comment","* GitHub reads for the page, bounded, an answer under CACHE_UNDER bytes kept for the run.",[],[]],
+
+["comment","its page has gone",[],[]],
+
+["comment","a frame with no storage",[],[]],
+
+["comment","A tap on a link that opens a tab leaves the walkthrough where it is.",[],[]],
+
+["comment","the page left before its answer came",[],[]],
+
+["comment","Waits until the page and its card have settled on stop j, or the wait is up.",[],[]],
+
+["comment","A lone landing's mark fades by itself, so it is kept once seen.",[],[]],
+
+["comment",[
+"With no card, or one still on another stop, wait on a little: the kit",
+"reads a stored walkthrough before it draws."
+],[],[]],
+
+["comment",[
+"The way on, a tap first where the stop asks for one. A tap on the last",
+"stop is made too, since the tap is what that stop asks of its reader. A",
+"walkthrough of one tap draws no hand on its card, so there the ring is",
+"all that is checked."
+],[],[]],
+
+["comment","Taps the middle of the ringed control's visible part; '' when the card took it.",[],[]],
+
+["comment","Imported here, so the tests read this file without a browser installed.",[],[]]
 ]],
 ["node/repo-root.mjs",[
 ["header",[
@@ -141946,7 +142115,9 @@
 "against every page here that boots through lib/entry.js."
 ],[],[]],
 
-["comment","`run`, or a pre-build whose files carry no comments would leave each to the network.",[],[]]
+["comment","`run`, or a pre-build whose files carry no comments would leave each to the network.",[],[]],
+
+["comment","The whole of gh-boot.js, run on a page whose loads and reads are recorded.",[],[]]
 ]],
 ["node/test/gh-boot-pageboot.test.mjs",[
 ["header",[
@@ -144042,7 +144213,9 @@
 "against a stub window, so the rows are the ones a browser would hold."
 ],[],[]],
 
-["comment","A window whose clock and visibility the test moves by hand.",[],[]]
+["comment","A window whose clock and visibility the test moves by hand.",[],[]],
+
+["comment","The browser's paint reports, and the page's timers, as the test sends them.",[],[]]
 ]],
 ["node/test/local-merge-refresh.test.mjs",[
 ["header",[
@@ -144230,6 +144403,11 @@
 ["comment","The same link dropped again (openLinkRoute calls Look.arrive).",[],[]],
 
 ["comment","walkthroughUrl re-encodes the steps; the address changes, the walkthrough does not.",[],[]],
+
+["comment",[
+"A stop on another record of the same page arrives this way: the same",
+"steps, with only the page's own keys and the stop changed (2026-11-27)."
+],[],[]],
 
 ["comment","gh-boot.js, lifted out as gh-boot-look.test.mjs lifts it.",[],[]]
 ]],
@@ -144509,6 +144687,11 @@
 ],[],[]],
 
 ["comment",[
+"A baked page carries Phosphor's rules inline, so no link says so; the",
+"glyph its ::before draws does."
+],[],[]],
+
+["comment",[
 "A zero-height layer that clipped sideways drew nothing on an iPhone: the",
 "tint and the step's number were gone and only the fixed dock showed. With",
 "no clip, the page's width is kept by clamping each mark to it instead."
@@ -144590,7 +144773,30 @@
 
 ["comment","Steady frame with unchanged geometry: zero redundant writes.",[],[]],
 
-["comment","Moved frame: every read occurs before the first write.",[],[]]
+["comment","Moved frame: every read occurs before the first write.",[],[]],
+
+["comment",[
+"The app's shell puts its sidebar away as its boot route lands, so an",
+"opener clicked before that was undone, and the target ringed off-screen."
+],[],[]],
+
+["comment","Which parts of the marker are set moving for good, and how the page scrolls.",[],[]],
+
+["comment","past the ping a landed look step sends",[],[]],
+
+["comment","where the list would end, in a window 1024 wide",[],[]],
+
+["comment",[
+"The press blurs the field before its click lands; folding at the blur",
+"moved the button out from under the finger."
+],[],[]],
+
+["comment",[
+"The contents above the app's Map entry arrived after the walkthrough had",
+"centred it (2026-10-16)."
+],[],[]],
+
+["comment","past the landing's own scroll",[],[]]
 ]],
 ["node/test/machine-paths.test.mjs",[
 ["header",[
@@ -147078,6 +147284,8 @@
 ],[],[]],
 
 ["comment","The mount block, with its waits cut to nothing and its loads recorded.",[],[]],
+
+["comment","The mount block on a clock the test moves, so its waits are the real ones.",[],[]],
 
 ["comment","The toolbox script, run against a stub window with its import and gh stubbed.",[],[]],
 
@@ -164193,6 +164401,8 @@
 "must still say fifty."
 ],[],[]],
 
+["comment","The drawer's Scripts list redraws on 'loadedscripts' (kits/fab-inspect.js).",[],[]],
+
 ["comment","Two tabs add their own calls to the same two stores.",[],[]],
 
 ["comment","A week's bar is two hours, on the even hour, and sums the hours inside it.",[],[]],
@@ -166980,6 +167190,16 @@
 "A route with a narrow file of its own, read from the manifest so the test",
 "follows the CSV rather than a key copied out of it."
 ],[],[]]
+]],
+["node/test/walkthrough-run.test.mjs",[
+["header",[
+"The browser-free half of `python/look-link.py test`: how a target becomes a",
+"link, how a page's GitHub reads are answered, and how what was read off each",
+"stop becomes a verdict, a report and an exit code. The run itself opens the",
+"published site and is node/render/walkthrough-run.mjs's own to exercise."
+],[],[]],
+
+["comment","The app leaves for its This browser view on an error from either.",[],[]]
 ]],
 ["node/test/warn-governing-docs.test.mjs",[
 ["header",[
@@ -181704,6 +181924,12 @@
 ],[],[]],
 
 ["comment",[
+"A rendered document's relative links, resolved against the file they are",
+"written in, as GitHub resolves them, and not against this page's address.",
+"A #heading link gets its target: marked gives headings no id."
+],[],[]],
+
+["comment",[
 "Without this the page has no way to say anything. The boot chain runs",
 "before Alpine, and every element is inside the x-cloak root, so a rejected",
 "await left a blank white page carrying no clue as to which step failed."
@@ -186514,6 +186740,9 @@
 "    look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--branch B] [--pr N] [--dry-run]",
 "                                           store a walkthrough once and print its",
 "                                           short link, then the long one",
+"    look-link.py test ID|LINK [--out DIR] [--wait SECONDS]",
+"                                           open a walkthrough in a headless phone",
+"                                           and report every stop; exit 1 when one fails",
 "",
 "`save` reads the steps as JSON from a file, or from stdin when STEPS is '-' or",
 "left out, and commits them to the registry (REGISTRY, below) on main as",
@@ -186528,6 +186757,16 @@
 "given is this session's own. --dry-run prints both links and commits nothing.",
 "A failed save prints no success link on stdout; stderr labels the embedded",
 "fallback as not stored.",
+"",
+"`test` is the rendered check the others leave open. It opens the link as its",
+"reader would, on the published site with this session's GitHub access, goes",
+"through the stops by the card's own arrow or Go button, and says of each whether",
+"its page loaded and its target was found and marked. It saves a picture of each",
+"stop and a contact sheet of them all (node/.preview/walkthrough-<id>/, or --out).",
+"A bare id is opened on the page it was saved for, as main serves it. Any other",
+"link is opened as given, so a branch's page is tested by the toss link",
+"python/showing.py prints for it with --at \"look=<id>\".",
+"The browser half is node/render/walkthrough-run.mjs.",
 "",
 "`make` prints the fragment without its '#', ready for `npm run showing -- --at`,",
 "and names any anchor the page does not declare on stderr, exiting 1.",
@@ -186670,6 +186909,11 @@
 ["comment",[
 "A helper invoked by absolute path may belong to a different worktree.",
 "Prefer the caller's hub checkout; elsewhere use the helper's checkout."
+],[],[]],
+
+["docstring",[
+"The link a test opens: a stored id on the page it was saved for, else the",
+"link itself, whole or from the site root."
 ],[],[]]
 ]],
 ["python/mcp-link-safe.py",[

@@ -82,6 +82,6 @@ pages/pages.csv,140,8,32000,"[""top"",""group"",""label"",""title"",""href"",""t
 skills/default/cite-kinds.csv,18,9,5300,"[""kind"",""glyph"",""text"",""subject"",""id_form"",""defaults"",""template"",""example"",""gloss""]"
 skills/documentation/binding/runs.csv,12,9,1200,"[""date"",""target"",""units"",""words_before"",""words_after"",""floor_pct"",""achieved_pct"",""real_losses"",""caught_by""]"
 skills/file-retrieval/sources.csv,9,2,190,"[""source"",""glob""]"
-skills/hooks/doc-versions.csv,8,2,230,"[""document"",""version""]"
+skills/hooks/doc-versions.csv,10,2,290,"[""document"",""version""]"
 skills/manifest.csv,74,3,33000,"[""name"",""group"",""description""]"
 skills/peeves/peeves.csv,65,10,23000,"[""id"",""name"",""area"",""peeve"",""look_for"",""owner"",""detector"",""sessions"",""status"",""merged_into""]"

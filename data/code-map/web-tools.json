@@ -3159,7 +3159,7 @@
    "family": "kits/app-*",
    "lines": 220,
    "bytes": 11000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 6900,
@@ -4167,7 +4167,7 @@
    "family": "alpineComponents/fab",
    "lines": 700,
    "bytes": 39000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 31000,
@@ -5671,7 +5671,7 @@
    "family": "shared:both",
    "lines": 990,
    "bytes": 51000,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -7981,6 +7981,15 @@
    "invocation": "npm:shot"
   },
   {
+   "path": "node/render/walkthrough-run.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 540,
+   "bytes": 30000,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/repo-root.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -8085,7 +8094,7 @@
    "family": "scripts:node/testing",
    "lines": 260,
    "bytes": 14000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:test:observe"
   },
   {
@@ -8445,7 +8454,7 @@
    "family": "scripts:python",
    "lines": 780,
    "bytes": 37000,
-   "tests": 6,
+   "tests": 7,
    "invocation": "imported"
   },
   {
@@ -10902,7 +10911,8 @@
     "node/render/page-measures.mjs",
     "node/render/preview.mjs",
     "node/render/route-audit.mjs",
-    "node/render/screenshot.mjs"
+    "node/render/screenshot.mjs",
+    "node/render/walkthrough-run.mjs"
    ]
   },
   {
@@ -17219,6 +17229,21 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/live-proxy.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/sessions-crawl.mjs",
    "to": "node/gh-traffic.mjs",
    "kind": "calls"
@@ -17406,6 +17431,11 @@
   {
    "from": "python/glossary-stats.py",
    "to": "python/duplicated-claims.py",
+   "kind": "calls"
+  },
+  {
+   "from": "python/look-link.py",
+   "to": "node/checkout-setup.mjs",
    "kind": "calls"
   },
   {
