@@ -103821,16 +103821,17 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-    const panes = [], fits = Math.max(30, ((el.clientWidth || 700) - 60) / 8);\n\
+    const panes = [], talls = [], fits = Math.max(30, ((el.clientWidth || 700) - 60) / 8);\n\
     for (let i = 0; i < segs.length; i += PANE) {\n\
       const part = segs.slice(i, i + PANE);\n\
-      const tall = part.reduce((n, s) => n + 4 + 24 * (s.t === 'code' ? 1 : Math.ceil(s.text.length / fits)), -4);\n\
-      panes.push('<div data-cv-pane class=\"grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-1.5 gap-y-1 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-x-2\" style=\"content-visibility:auto;contain-intrinsic-size:auto ' + tall + 'px\">'\n\
+      talls.push(part.reduce((n, s) => n + 4 + 24 * (s.t === 'code' ? 1 : Math.ceil(s.text.length / fits)), -4));\n\
+      panes.push('<div data-cv-pane class=\"grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-1.5 gap-y-1 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-x-2 [content-visibility:auto] [contain-intrinsic-size:auto_var(--tall)]\">'\n\
         + part.map((s) => s.t === 'code' ? bar(s) : block(s)).join('') + '</div>');\n\
     }\n\
     el.innerHTML = '<div class=\"flex min-w-0 flex-col gap-2\" data-cv>'\n\
       + (o.counts === false ? '' : '<div class=\"flex items-center gap-3 text-sm text-base-content/50\">' + statsHtml(st) + '</div>')\n\
       + '<div class=\"flex min-w-0 flex-col gap-1\">' + panes.join('') + '</div></div>';\n\
+    el.querySelectorAll('[data-cv-pane]').forEach((p, i) => p.style.setProperty('--tall', talls[i] + 'px'));\n\
     const open = (btn, on) => {\n\
       const [a, b] = btn.dataset.cvCode.split('-').map(Number);\n\
       btn.setAttribute('aria-expanded', String(on));\n\

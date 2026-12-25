@@ -221,7 +221,7 @@ test('a long file is all on the page, in panes the browser skips until they are 
   assert.deepEqual([out.marks, out.blocks], [1, 100], 'a mark in the last comment is counted');
   const panes = [...el.querySelectorAll('[data-cv-pane]')];
   assert.ok(panes.length > 5);
-  for (const p of panes) assert.match(p.getAttribute('style'), /content-visibility:auto;contain-intrinsic-size:auto \d{3,4}px/);
+  for (const p of panes) { assert.ok(p.classList.contains('[content-visibility:auto]')); assert.match(p.style.getPropertyValue('--tall'), /^\d{3,4}px$/); }
   assert.deepEqual([...el.querySelectorAll('[data-cv-kind]')].map((b) => +b.textContent.match(/\d+/)[0]), [...Array(100).keys()], 'in file order');
   el.querySelectorAll('[data-cv-code]')[99].click();
   assert.equal(el.querySelector('pre').textContent, 'run(99);');
