@@ -661,7 +661,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 62,
+   "tests": 63,
    "boot": "loader",
    "routes": [
     "app"
@@ -5189,17 +5189,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2975,
-   "bytes": 160079,
+   "lines": 3013,
+   "bytes": 162243,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     },
     "lib": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     }
    },
    "reads": [
@@ -8777,7 +8777,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 556,
-   "bytes": 30897,
+   "bytes": 30898,
    "tests": 1,
    "invocation": "imported"
   },
