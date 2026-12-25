@@ -30486,29 +30486,11 @@
 
 ["comment","Hub, routes and repositories as one drawing, the picked route's files beside it.",[],[]],
 
-["comment",[
-"z-[60], under the swipe deck's z-[70]: a file opened from the",
-"panel covers it, and closing the deck finds it still pinned."
-],[],[]],
+["comment","What a repository holds, read in place, so the diagram stays in view.",[],[]],
 
 ["comment",[
-"The node panel-tip: what a node holds, read in place, so the",
-"diagram stays in view. Hover opens it where the pointer is",
-"fine; a click pins it, and on touch every tap does.",
-"kits/panel-tip.js owns the way out. A file row opens the",
-"swipe deck at that file; leaving the diagram is the quiet",
-"link at the panel's foot, never the default."
-],[],[]],
-
-["comment",[
-"One header for every kind: what it is, then its ways out,",
-"at the top rather than in a footer."
-],[],[]],
-
-["comment",[
-"A repository: the Repos card's grammar. Its one-line note,",
-"the alignment verdict and its checks as chips, and one row",
-"of icon counts."
+"The Repos card's grammar: its one-line note, the alignment",
+"verdict and its checks as chips, and one row of icon counts."
 ],[],[]],
 
 ["comment",[
@@ -30590,19 +30572,6 @@
 
 ["comment","Drawn first, styled second: a visibility read never holds the diagram.",[],[]],
 
-["comment",[
-"── The node panel-tip ───────────────────────────────────────────────",
-"Same contract as session-brief's branch panel-tip: hover opens it",
-"where the pointer is fine, a click or tap pins it, and",
-"kits/panel-tip.js closes it on Escape and a press outside."
-],[],[]],
-
-["comment",[
-"`under` keeps the panel beneath its anchor, shortened to the room left",
-"on screen and scrolling inside, where it would otherwise move above",
-"the anchor: the compact figure's panel must not cover the figure."
-],[],[]],
-
 ["comment","What a repository's panel shows: its manifest and alignment record.",[],[]],
 
 ["comment",[
@@ -30612,8 +30581,10 @@
 
 ["comment",[
 "A row opens the swipe deck the Distribution tab uses, over the route's",
-"files, at the one tapped; the panel stays pinned under it."
+"files, at the one tapped."
 ],[],[]],
+
+["comment","Where the account's list does not read, each repository is asked for itself.",[],[]],
 
 ["comment",[
 "Lines between boxes the grid already placed: the hub to each route, and",
@@ -30675,7 +30646,7 @@
 
 ["comment",[
 "Distribution (map-distribution-routes): a bar per delivery route, as",
-"setRouteDefs labels the `use` values, split by the artifact's `kind`.",
+"distRouteDefs labels the `use` values, split by the artifact's `kind`.",
 "A route's name filters the list to the route and a segment to that",
 "type on that route; tapping the same mark again clears it. What the",
 "filter leaves out fades here."
@@ -31130,11 +31101,11 @@
 
 ["comment","The machine boxes, in order, with their labels, icons and glosses: docs/machines.csv.",["docs/machines.csv"],[]],
 
-["comment","An older ref lacks these files; any other failure is said.",[],[]],
+["comment","An older ref lacks the last three files; any other failure is said.",[],[]],
 
-["comment","A ref older than the machines registry still draws, one bare box per machine.",[],[]],
+["comment","Without the machines registry the figure still draws, one bare box per machine.",[],[]],
 
-["comment","What each writer commits with, for its card; a ref older than the registry has none.",[],[]],
+["comment","What each writer commits with, for its card.",[],[]],
 
 ["comment","The intents are a lens on the diagram, so the diagram draws without them.",[],[]],
 
@@ -31238,26 +31209,8 @@
 ],[],[]],
 
 ["comment",[
-"`handles` is the toss's alone, so a blank cell is a link with no",
-"cases of its own rather than a gap; the card tests the string."
-],[],[]],
-
-["comment",[
-"Most cells here are blank on most rows, deliberately: aim is",
-"carried by one kind of eleven and kit by three, so an empty cell",
-"is \"this kind has none\" rather than a gap. Every x-show below tests",
-"the string, so the blanks render as absence."
-],[],[]],
-
-["comment",[
-"`path` is blank on the form-field row, which names a browser",
-"behavior rather than a file of ours; the template tests the string,",
-"so the row renders without a link rather than with a broken one."
-],[],[]],
-
-["comment",[
-"A drawn mark is read into iconSvgs, the store the Icons subview",
-"paints from, so a mark either view has read is not read twice."
+"Most cells of these tables are blank on purpose: an empty one is",
+"\"this kind has none\", and every x-show tests the string."
 ],[],[]],
 
 ["comment",[
@@ -33247,6 +33200,11 @@
 ],[],[]],
 
 ["comment",[
+"The sets of the strip. `hit` says which files a set holds, for its count",
+"and for the list alike."
+],[],[]],
+
+["comment",[
 "A mark at 0 stays: it says the check ran and found nothing.",
 "The first set that is not a mark starts a new stretch of the strip."
 ],[],[]],
@@ -33680,6 +33638,8 @@
 
 ["comment","A tab opens the route it names, its first subview's.",[],[]],
 
+["comment","What the open tab goes without, where the tab has no line of its own for it.",[],[]],
+
 ["comment",[
 "── Estate: the Repos grid ──────────────────────────────────────",
 "Its own component (lib/alpineComponents/repos-view.js), which",
@@ -33949,8 +33909,19 @@
 ],[],[]],
 
 ["comment",[
-"A caught failure, kept where the Traffic page lists them: `why` says",
-"what the page goes without."
+"A caught failure, kept where the Traffic page lists them and said on the",
+"tab: `why` says what the page goes without. Under the tab '' it is the",
+"Map's own, which About says, and Overview."
+],[],[]],
+
+["comment",[
+"A failure a member holds: said above the tab unless the tab shows that",
+"member itself."
+],[],[]],
+
+["comment",[
+"Several reads a tab can draw without: GH.readEach, each failure said.",
+"`member` is one that names them, for a tab that shows it."
 ],[],[]],
 
 ["comment",[
@@ -71229,7 +71200,7 @@
 "",
 "A repository document also has a place in the app: the Map tab that holds",
 "it (PLACES, below). place(path) names that tab for any path, and the Map's",
-"setOwner reads it; mapSearch(repo, path, hub) gives the Map address of the",
+"distOwner reads it; mapSearch(repo, path, hub) gives the Map address of the",
 "entry, or '' where the Map holds none, for a document page to link to",
 "(inquiries/record-addresses-j78nq4.md in web-tools-private,",
 "question 6).",
@@ -73831,6 +73802,8 @@
 "A link tapped in a slide, `from` being that slide's file: to the slide",
 "that shows it, else to a deck of its own over this one."
 ],[],[]],
+
+["comment","The same deck over files named by repository and path, on main.",[],[]],
 
 ["comment",[
 "ONE DECK FOR BOTH LISTS, and that is the point of the shape rather",
@@ -97244,11 +97217,6 @@
 "Several loaders of the Map read the config cache at once. The page holds one",
 "copy of it (kits/state-files.js), which GitHub names current at most a minute",
 "before it is given here, or now for a forced load. Nothing writes to it."
-],[],[]],
-
-["comment",[
-"The Map still asks for this (lib/alpineComponents/map.js). No copy outlives a",
-"token or a crawl of this page, so there is nothing to do."
 ],[],[]],
 
 ["comment",[
@@ -137073,16 +137041,20 @@
 "(first): the doc deck's rendition escapes through window.esc."
 ],[],[]],
 
-["comment",[
-"Standing equipment after repo-address, as in gh-boot: setOwner reads its",
-"placement rule (LinkRoute.place)."
-],[],[]]
+["comment","Standing equipment after repo-address, as in gh-boot.",[],[]],
+
+["comment","the sessions cache is read through these",[],[]]
 ]],
 ["node/test/map-frame.test.mjs",[
 ["header",[
 "What the Map gives every tab (lib/alpineComponents/map.js, \"What the Map",
 "gives a tab\"): one read, one list beside its cards, one panel. Each case is",
 "about the piece, through a tab that uses it, so a tab needs none of its own."
+],[],[]],
+
+["comment",[
+"jsdom stops its frames with the real clearInterval, so none may be waiting",
+"when the clock is taken over: that one would keep the process alive."
 ],[],[]],
 
 ["comment","GitHub lists folders beside the files.",[],[]]
@@ -137133,6 +137105,35 @@
 "A member written and not declared lands on the app's shell, which another",
 "tab, or another Map, then reads."
 ],[],[]]
+]],
+["node/test/map-one-file.test.mjs",[
+["header",[
+"A Map tab draws from several files. With one of them unread, the tab draws",
+"what the others gave, and says on the page or in About what is missing and",
+"why. This opens every tab docs/map-tabs.csv lists, finds what it reads, and",
+"opens it again with each of those files failing alone, so a new tab, or a new",
+"file on an old one, is held to it without a case of its own."
+],["docs/map-tabs.csv"],[]],
+
+["comment","The components the Map mounts and does not own.",[],[]],
+
+["comment","A table's first records are enough to draw, and a long one is slow to.",[],[]],
+
+["comment","Where a tab puts such words is looked at first, since a whole tab is slow to read.",[],[]],
+
+["comment",[
+"Overview reads only what the Map itself does, whatever the tab, so those",
+"files are tried there and on a tab whose sentence is about them."
+],[],[]],
+
+["comment","own way: what is waited for is that the tab asks for nothing more.",[],[]],
+
+["comment",[
+"Of a folder's drawings or documents, one stands for all, and a file many",
+"tabs read is tried on two of them: this is slow enough."
+],[],[]],
+
+["comment","A file kept from an earlier opening is not asked for again.",[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
 ["header",[
@@ -137189,7 +137190,8 @@
 "",
 "  const { window, gh, notes, refused, open } = await mapPage();",
 "  const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });",
-"  m.part   the tab's own component      m.frame  the Map around it",
+"  m.part   the tab's own component, null where the frame mounts one it does not own",
+"  m.frame  the Map around it",
 "  m.sees() what a reader can see        m.done() takes it down",
 "",
 "`open` starts from the committed files every tab reads (SHARED) and the ones",
