@@ -1001,6 +1001,8 @@
 "custom landing embeds. Full-bleed, beside Repos / Stage."
 ],[],[]],
 
+["comment","What is coming, until the page it names has drawn something.",[],[]],
+
 ["comment",[
 "Keyed on the address, so a new address is a new frame rather than a",
 "navigation of this one: a loaded frame's navigation adds a history",
@@ -1037,6 +1039,8 @@
 "frame's, so the declaration holds the groups alone."
 ],["data/ui-units/codebook.md"],[]],
 
+["comment","One line that scrolls sideways on a phone, wrapping above it.",[],[]],
+
 ["comment",[
 "data-find-input: the Pages view's own filter, so a bare",
 "keystroke narrows this list instead of opening the",
@@ -1063,6 +1067,8 @@
 ],[],[]],
 
 ["comment","App: live toss-render iframe",[],[]],
+
+["comment","Atlas: the same frame ?view=atlas fills the window with",[],[]],
 
 ["comment","Files: fileBrowser component",[],[]],
 
@@ -1750,6 +1756,7 @@
 "the stored item open in its detail (&item=): ls:<key> | idb:<database>/<store>",
 "the host of the page a courier bookmark opened this window from, once it has spoken (stage.js)",
 "the gh-auth failure record that sent the reader to This browser, if one did",
+"the app view's page has drawn something (watchAppFrame)",
 "bumped to reload the app view's frame at the same address (reloadAppFrame)",
 "boot routing has finished; an earlier auth failure waits for it (see init)",
 "true while restoring state from a popstate (see syncUrl)",
@@ -3779,6 +3786,12 @@
 ],[],[]],
 
 ["comment",[
+"A link into the same document scrolls the pane to that heading. The slug",
+"is matched here rather than written as an id, since a README's heading",
+"may be called what an element of this shell is."
+],[],[]],
+
+["comment",[
 "Resolve a relative href against a base folder into a repo-root path,",
 "folding ./ and ../ and dropping any query or fragment. Pure, so the",
 "resolution rules are testable. Returns '' for a hop that escapes the root."
@@ -4878,6 +4891,11 @@
 "Every route change passes through here, so this is the one place that",
 "reliably sees an app view being LEFT. A watcher on `view` would miss the",
 "boot case, where the shell arrives on a route without ever changing it."
+],[],[]],
+
+["comment",[
+"The open view's tab, brought into sight when the row is wider than the",
+"window. The arguments are what the calling effect re-runs on."
 ],[],[]],
 
 ["comment",[
@@ -6482,6 +6500,12 @@
 ],[],[]],
 
 ["comment",[
+"toss-render's own load comes before the page it fetches, so the frame stays",
+"clear until that page has a body, or toss-render shows something of its own",
+"(an error, a data file). Whatever happens, it shows within ten seconds."
+],[],[]],
+
+["comment",[
 "Run by an x-effect on <main>, which also catches a cold link whose",
 "manifest arrives after the route. The top window, as the FAB's bust-out",
 "does: when this app is itself tossed, its own location is the frame."
@@ -7354,7 +7378,8 @@
 "read token-gated as a data URL, since a private repo's thumb has no plain",
 "URL and an <img src> cannot carry auth. A tile with a cached shot defaults",
 "to it (a fast, clickable link); one without keeps its default, live for a",
-"page and the missing-shot face for an app. No token, no cache read."
+"page and the missing-shot face for an app. No token, no cache read.",
+"A face the reader has already picked stays; only a card at rest moves."
 ],[],[]],
 
 ["comment",[
@@ -7363,6 +7388,18 @@
 ],[],[]],
 
 ["comment","unreadable: keep the live default",[],[]],
+
+["comment",[
+"The pages directly in the folder, so named by what it matches:",
+"pages/ alone reads as the parent of the folders after it."
+],[],[]],
+
+["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
+
+["comment",[
+"A card is named by what the page calls itself. Its file name stands",
+"beside that only where the two say different things."
+],[],[]],
 
 ["comment",[
 "A catalog page carries its own target repo/path, so read it through",
@@ -7515,6 +7552,11 @@
 "README, so fetching one would have been work nothing rendered. The",
 "landing is the README everywhere now, and the gallery is its own view, so",
 "the carve-out has nothing left to protect."
+],[],[]],
+
+["comment",[
+"The masthead just above names the repo, so a first heading that only",
+"repeats it goes, as it does on a project's Overview."
 ],[],[]]
 ]],
 ["console/base.js",[
@@ -86059,6 +86101,11 @@
 "The class is on the pre rather than a `:has()` selector because",
 "`data-md-fence` is also set for a fence with no language, which gets no",
 "label and so needs no strip."
+],[],[]],
+
+["comment",[
+"The utilities place it in a box that is not a .guide-body, whose own",
+"rules (guide-render.js) outrank them where they reach."
 ],[],[]],
 
 ["comment",[
