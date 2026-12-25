@@ -154,7 +154,7 @@
    "family": "pages:standalone",
    "lines": 230,
    "bytes": 11000,
-   "tests": 1,
+   "tests": 2,
    "boot": "standalone"
   },
   {
@@ -369,7 +369,7 @@
    "family": "pages:loader",
    "lines": 490,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "boot": "loader"
   },
   {
@@ -903,17 +903,17 @@
    "path": "lib/alpineComponents/config.js",
    "layer": "component",
    "family": "alpineComponents/config",
-   "lines": 870,
-   "bytes": 54000,
+   "lines": 770,
+   "bytes": 48000,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 44000,
-     "gz": 8800
+     "raw": 39000,
+     "gz": 7900
     },
     "lib": {
-     "raw": 44000,
-     "gz": 8800
+     "raw": 39000,
+     "gz": 7900
     }
    },
    "reads": [
@@ -932,7 +932,7 @@
    "family": "alpineComponents/connections-map",
    "lines": 670,
    "bytes": 55000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 56000,
@@ -1128,7 +1128,7 @@
    "family": "alpineComponents/drop-zone",
    "lines": 160,
    "bytes": 7400,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 6000,
@@ -1963,17 +1963,17 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 380,
-   "bytes": 26000,
+   "lines": 310,
+   "bytes": 22000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 23000,
-     "gz": 6000
+     "raw": 19000,
+     "gz": 5000
     },
     "lib": {
-     "raw": 23000,
-     "gz": 6000
+     "raw": 19000,
+     "gz": 5000
     }
    },
    "reads": [
@@ -2247,11 +2247,11 @@
    "bundle": {
     "app": {
      "raw": 16000,
-     "gz": 4100
+     "gz": 4600
     },
     "lib": {
      "raw": 16000,
-     "gz": 4100
+     "gz": 4600
     }
    },
    "reads": [
@@ -2268,11 +2268,11 @@
    "bundle": {
     "app": {
      "raw": 28000,
-     "gz": 6700
+     "gz": 6800
     },
     "lib": {
      "raw": 28000,
-     "gz": 6700
+     "gz": 6800
     }
    },
    "reads": [
@@ -2748,7 +2748,7 @@
    "family": "alpineComponents/stage",
    "lines": 6200,
    "bytes": 360000,
-   "tests": 12,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 220000,
@@ -4629,15 +4629,15 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 100,
-   "bytes": 5200,
+   "bytes": 4600,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 2500,
+     "raw": 2300,
      "gz": 830
     },
     "lib": {
-     "raw": 2500,
+     "raw": 2300,
      "gz": 830
     }
    }
@@ -5055,7 +5055,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5877,17 +5877,17 @@
    "path": "lib/kits/repo-checks.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 320,
-   "bytes": 15000,
+   "lines": 270,
+   "bytes": 12000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8900,
-     "gz": 2500
+     "raw": 7200,
+     "gz": 2200
     },
     "lib": {
-     "raw": 8900,
-     "gz": 2500
+     "raw": 7200,
+     "gz": 2200
     }
    }
   },
@@ -6996,16 +6996,16 @@
    "layer": "scaffolding",
    "family": "loader",
    "lines": 230,
-   "bytes": 10000,
+   "bytes": 12000,
    "tests": 98,
    "bundle": {
     "app": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     },
     "lib": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     }
    }
   },
@@ -7195,7 +7195,7 @@
    "family": "scripts:node",
    "lines": 430,
    "bytes": 21000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:activity-refresh"
   },
   {
@@ -7681,7 +7681,7 @@
    "family": "scripts:node",
    "lines": 100,
    "bytes": 4100,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -7719,6 +7719,15 @@
    "bytes": 3000,
    "tests": 0,
    "invocation": "argv"
+  },
+  {
+   "path": "node/pr-wait.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 170,
+   "bytes": 8500,
+   "tests": 2,
+   "invocation": "npm:pr-wait"
   },
   {
    "path": "node/private-root.mjs",
@@ -7870,7 +7879,7 @@
    "family": "scripts:node/render",
    "lines": 100,
    "bytes": 6000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8003,9 +8012,9 @@
    "path": "node/sessions-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 390,
-   "bytes": 16000,
-   "tests": 1,
+   "lines": 270,
+   "bytes": 12000,
+   "tests": 2,
    "invocation": "npm:sessions-refresh"
   },
   {
@@ -8059,7 +8068,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 9600,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:job-times"
   },
   {
@@ -8077,7 +8086,7 @@
    "family": "scripts:node/testing",
    "lines": 180,
    "bytes": 10000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8176,7 +8185,7 @@
    "family": "scripts:python/annotate",
    "lines": 340,
    "bytes": 14000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8194,7 +8203,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3700,
-   "tests": 7,
+   "tests": 8,
    "invocation": "argv"
   },
   {
@@ -8275,7 +8284,7 @@
    "family": "scripts:python",
    "lines": 280,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:cite"
   },
   {
@@ -8419,7 +8428,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 27000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8455,7 +8464,7 @@
    "family": "scripts:python",
    "lines": 860,
    "bytes": 41000,
-   "tests": 7,
+   "tests": 8,
    "invocation": "imported"
   },
   {
@@ -8518,7 +8527,7 @@
    "family": "scripts:python",
    "lines": 550,
    "bytes": 25000,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8545,7 +8554,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -8554,7 +8563,7 @@
    "family": "scripts:python",
    "lines": 380,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:session-render-links"
   },
   {
@@ -8599,7 +8608,7 @@
    "family": "scripts:python",
    "lines": 270,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8689,7 +8698,7 @@
    "family": "scripts:python",
    "lines": 41,
    "bytes": 1500,
-   "tests": 0,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -8761,7 +8770,7 @@
    "family": "scripts:skills/hooks",
    "lines": 580,
    "bytes": 29000,
-   "tests": 7,
+   "tests": 9,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8849,8 +8858,8 @@
    "path": "skills/hooks/mcp-fail-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 41,
-   "bytes": 2300,
+   "lines": 22,
+   "bytes": 1200,
    "tests": 0,
    "invocation": "hook:PostToolUseFailure"
   },
@@ -8860,7 +8869,7 @@
    "family": "scripts:skills/hooks",
    "lines": 300,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8887,7 +8896,7 @@
    "family": "scripts:skills/hooks",
    "lines": 180,
    "bytes": 6700,
-   "tests": 2,
+   "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -9004,7 +9013,7 @@
    "family": "scripts:skills/hooks",
    "lines": 180,
    "bytes": 7900,
-   "tests": 2,
+   "tests": 3,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9031,7 +9040,7 @@
    "family": "scripts:skills/hooks",
    "lines": 420,
    "bytes": 20000,
-   "tests": 5,
+   "tests": 6,
    "invocation": "hook:SessionStart"
   },
   {
@@ -10814,6 +10823,7 @@
     "node/git-gh.mjs",
     "node/gold-set.mjs",
     "node/powershell-units.mjs",
+    "node/pr-wait.mjs",
     "node/private-root.mjs",
     "node/reception-link.mjs",
     "node/repo-root.mjs",
@@ -17271,12 +17281,22 @@
   },
   {
    "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
    "to": "node/render/live-proxy.mjs",
    "kind": "calls"
   },
   {
    "from": "node/sessions-crawl.mjs",
    "to": "node/gh-traffic.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sessions-crawl.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {

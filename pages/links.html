@@ -242,9 +242,14 @@
       // rule, since x-html injects this markup and a utility cannot reach it.
       render(md) {
         if (!md) return '';
-        const inline = s => s
-          .replace(/\[([^\]]+)\]\(([^)]+)\)/g,
-            '<a href="$2" target="_blank" rel="noopener" class="text-primary underline underline-offset-2 decoration-1">$1</a>')
+        // Escaped first, and a link keeps its address only on a web or mail scheme.
+        const link = (m, label, url) => {
+          const a = Object.assign(document.createElement('a'), { href: url });
+          return /^(https?|mailto):$/.test(a.protocol)
+            ? `<a href="${url}" target="_blank" rel="noopener" class="text-primary underline underline-offset-2 decoration-1">${label}</a>` : label;
+        };
+        const inline = s => window.esc(s)
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, link)
           .replace(/`([^`]+)`/g, '<code class="font-mono text-[.85em] opacity-70">$1</code>')
           .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
         return md.split('\n').map(l => {

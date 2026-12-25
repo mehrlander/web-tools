@@ -531,7 +531,7 @@ test('the cells reading is the serialized-workbook shape: address, formula, cach
   assert.deepEqual(at.B3, { Address: 'B3', Formula: '=SUM(B2:B2)', Value: '17' }, 'the master, with the = the exporter writes');
   assert.deepEqual(at.B4, { Address: 'B4', Formula: '=[fill 0] SUM(B2:B2)', Value: '34' },
     "a follower carries its master's text under the fill marker, as Get-WsDetail writes it");
-  assert.equal(it.note, "1 filled formula carry the master's text under a [fill N] marker".replace('formula carry', 'formula carry'));
+  assert.equal(it.note, "1 filled formula carries the master's text under a [fill N] marker");
   const notes = rowsOf(byName(take({ sheets: ['Notes'], kinds: ['cells'] }), 'Notes.cells.json'));
   assert.equal(notes.Dimension, 'A1:C3', "the file's own declaration wins over the computed extent");
   assert.deepEqual(notes.Cells, [{ Address: 'A1', Formula: '', Value: 'carried inline' }]);

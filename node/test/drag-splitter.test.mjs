@@ -168,4 +168,17 @@ test('destroy leaves the handle as it found it', () => {
   press(window, w.handle, 700);
   movePointer(window, 600);
   assert.equal(w.pct, 30, 'a destroyed splitter drags nothing');
+  for (const name of ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax'])
+    assert.equal(w.handle.getAttribute(name), null, name + ' would still announce a control');
+});
+
+test('destroy puts back the attributes the handle came with', () => {
+  const window = mount();
+  const handle = window.document.createElement('div');
+  handle.setAttribute('role', 'presentation');
+  handle.setAttribute('tabindex', '-1');
+  handle.setAttribute('aria-label', 'Edge');
+  window.document.body.append(handle);
+  window.dragSplitter.attach(handle, { label: 'Resize' }).destroy();
+  assert.deepEqual(['role', 'tabindex', 'aria-label', 'aria-valuenow'].map((n) => handle.getAttribute(n)), ['presentation', '-1', 'Edge', null]);
 });

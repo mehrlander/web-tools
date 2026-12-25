@@ -64,8 +64,8 @@ def classify(co, ref, main_files, main_blobs, basenames):
     if not mb:
         return "orphan", {}
     novel, residue = [], 0
-    for line in git(co, "diff", "--name-status", "--no-renames", mb, ref).splitlines():
-        st, path = line.split("\t", 1)
+    fields = iter(git(co, "diff", "--name-status", "-z", "--no-renames", mb, ref).split("\0")[:-1])
+    for st, path in zip(fields, fields):
         if st.startswith("D"):
             if path in main_files:
                 novel.append(path)          # the branch deleted what main keeps
@@ -113,7 +113,7 @@ def main(argv):
         if git(co, "rev-parse", "--is-shallow-repository").strip() == "true":
             raise SystemExit(f"branches.py: {co} is a shallow clone; run git fetch --unshallow origin there first")
         heads = {p.get("head") for p in (act.get(repo, {}).get("openPRs") or [])}
-        tree = [l.split("\t", 1) for l in git(co, "ls-tree", "-r", "origin/main").splitlines()]
+        tree = [l.split("\t", 1) for l in git(co, "ls-tree", "-r", "-z", "origin/main").split("\0") if l]
         main_files = {p for _, p in tree}
         main_blobs = {meta.split()[2] for meta, _ in tree}
         basenames = collections.Counter(os.path.basename(p) for p in main_files)

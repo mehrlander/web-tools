@@ -196,7 +196,9 @@ test('a renamed heading names both anchors and the links here that break', () =>
   const out = mdEdit.checks(s, next, { body: mdEdit.place(BODY, 0, s, next) });
   const anchor = out.find(c => c.id === 'anchor');
   assert.equal(anchor.text, 'Anchor #second becomes #final');
-  assert.equal(out.find(c => c.id === 'anchor-here').text, '1 link in this file point at #second');
+  assert.equal(out.find(c => c.id === 'anchor-here').text, '1 link in this file points at #second');
+  const twice = mdEdit.checks(s, next, { body: '[a](#second) and [b](#second)' });
+  assert.equal(twice.find(c => c.id === 'anchor-here').text, '2 links in this file point at #second');
 });
 
 test('links from other files to a renamed anchor come from the content index, confirmed by reading', async () => {

@@ -3,6 +3,7 @@
 // floor, and stops live reads once an answer's core figure falls below it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { budgetGuard, describe, floorFor } from '../render/live-budget.mjs';
 
 const quiet = () => {};
@@ -50,4 +51,28 @@ test('with no floor given, a run stops once 3,500 of the limit is used, and neve
   const unstarted = budgetGuard({ log: quiet });
   assert.equal(unstarted.note({ 'x-ratelimit-remaining': '12000', 'x-ratelimit-limit': '15000' }), false);
   assert.equal(unstarted.note({ 'x-ratelimit-remaining': '11000', 'x-ratelimit-limit': '15000' }), true, 'a guard never started takes the limit from the answer');
+});
+
+test('LIVE_FLOOR may raise the floor freely; a lower one needs a reason, and no value turns the guard off', () => {
+  assert.equal(floorFor(15000, { LIVE_FLOOR: '12000' }), 12000);
+  assert.equal(floorFor(15000, { LIVE_FLOOR: '11500' }), 11500);
+  assert.equal(floorFor(15000, { LIVE_FLOOR: '' }), 11500);
+  for (const LIVE_FLOOR of ['8000', '0', '-1'])
+    for (const LIVE_FLOOR_REASON of [undefined, '', '  '])
+      assert.throws(() => floorFor(15000, { LIVE_FLOOR, LIVE_FLOOR_REASON }), /below the usual floor of 11500.*LIVE_FLOOR_REASON/);
+  assert.throws(() => floorFor(15000, { LIVE_FLOOR: 'low', LIVE_FLOOR_REASON: 'x' }), /not a number/);
+  assert.equal(floorFor(15000, { LIVE_FLOOR: '8000', LIVE_FLOOR_REASON: 'the owner asked for it' }), 8000);
+});
+
+test('a run started with a lowered floor and no reason stops; with one, it prints the figure and the reason', () => {
+  const url = new URL('../render/live-budget.mjs', import.meta.url).href;
+  const run = (env) => spawnSync(process.execPath, ['--input-type=module', '-e', `import { budgetGuard } from ${JSON.stringify(url)};
+    const read = async () => ({ remaining: 9000, limit: 15000, reset: 0, who: null, probe: 'o/r' });
+    try { await budgetGuard({ read }).start(); } catch (e) { console.error(e.message); process.exit(2); }`],
+    { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: '', LIVE_FLOOR: '8000', LIVE_FLOOR_REASON: '', ...env } });
+  const bare = run({}), said = run({ LIVE_FLOOR_REASON: 'a reset is a minute away' });
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /LIVE_FLOOR=8000 is below the usual floor/);
+  assert.equal(said.status, 0, said.stderr);
+  assert.match(said.stderr, /LIVE_FLOOR sets the floor to 8000, reason: a reset is a minute away/);
 });
