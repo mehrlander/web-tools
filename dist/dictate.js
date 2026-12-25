@@ -14715,6 +14715,18 @@ window.copy.legacy = copyLegacy\n\
     return paths;\n\
   };\n\
 \n\
+  // Every whole text file directly in one folder, as [{ name, text }], in one\n\
+  // call where REST takes a call per file. Unlike folderTexts, a folder that is\n\
+  // not there, or a refused read, throws.\n\
+  proto.folderFiles = async function(path) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
+    const entries = data?.repository?.object?.entries;\n\
+    if (!entries) throw new Error('Folder not found: ' + path);\n\
+    return entries.filter(e => typeof e.object?.text === 'string' && !e.object.isTruncated)\n\
+      .map(e => ({ name: e.name, text: e.object.text }));\n\
+  };\n\
+\n\
   // The texts of a store's files that a caller has not kept, as a Map from blob\n\
   // sha to text: one read of the folder in place of one a file. `shas` are the\n\
   // ones wanted of `dir` at `ref`. The Map is empty for a few, which cost less\n\

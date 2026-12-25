@@ -29209,6 +29209,8 @@
 ],[],[]],
 
 ["comment",[
+"listed()'s last list and what it was built from",
+"whether this origin's storage has been read",
 "One viewer in one host, handed one item, as the Stage reader mounts its",
 "own (stage.js, _rRender). A card and a deck slide both come through here."
 ],[],[]],
@@ -29279,6 +29281,8 @@
 "found again."
 ],[],[]],
 
+["comment","Token, where a refused read lands, does not wait on the inventory.",[],[]],
+
 ["comment",[
 "An item the address moves to (Back, a link) is shown by moving the",
 "strip; a swipe moves the address the other way, in place."
@@ -29347,7 +29351,13 @@
 
 ["comment","syncUrl replaces in place while this is set",[],[]],
 
-["comment","The list's items in its own order, which is the strip's and the deck's.",[],[]],
+["comment",[
+"The list's items in its own order, which is the strip's and the deck's,",
+"built once per reading of the storage. Every row asks which item is",
+"shown, so building the list at each ask cost the square of its length:",
+"with 2,500 stored keys, over a minute and 4 GB, where Chrome ends the",
+"tab. Read off the raw rows, so no row is tracked item by item."
+],[],[]],
 
 ["comment",[
 "What a card shows: a localStorage value as lsShown names it, a store",
@@ -33961,23 +33971,7 @@
 "the same reading the scheduled-tasks workflow makes to decide whether it is due."
 ],[],[]],
 
-["comment",[
-"The registry's `schedule` is cron in UTC (web-tools-private README,",
-"\"Scheduled tasks\"). Parsed here as python/scheduled-tasks.py parses it, read into",
-"words for the shapes the registry uses, and stepped forward for the",
-"next firing, which is shown in the reader's own time."
-],[],[]],
-
-["comment",[
-"The same schedule in the reader's own time, which the day chart also",
-"draws in. A shape it does not name keeps schedWords' UTC reading."
-],[],[]],
-
-["comment","A cron day is a UTC day; the local one can be the day before or after.",[],[]],
-
-["comment","The months as one span, which may run over the new year.",[],[]],
-
-["comment","A task that starts every day says its next start in its schedule.",[],[]],
+["comment","The schedule's words and next start, from kits/map-ui.js.",[],[]],
 
 ["comment",[
 "The lines under the schedule: what else starts the task, what the",
@@ -36585,6 +36579,11 @@
 "opened after the address has moved on."
 ],[],[]],
 
+["comment",[
+"What the Lenovo's checks write to the registry repo: the newest result",
+"per check of a repository's main, and a folder of records per check."
+],[],[]],
+
 ["comment","What a person writes about each check, joined on path at load.",[],[]],
 
 ["comment",[
@@ -36764,6 +36763,23 @@
 "filters, or a schedule's cron lines. A dispatch's `inputs` are",
 "parameters, so they are left out."
 ],[],[]],
+
+["comment",[
+"The Lenovo's checking jobs, the scheduled tasks its daemon runs that",
+"only report, each with its latest result. A result comes from the",
+"record the check wrote, never from the daemon's starts. Three calls:",
+"the registry, the folder of main's results, and the one job whose",
+"record is a file its row names."
+],[],[]],
+
+["comment","a token that cannot read the registry repo",[],[]],
+
+["comment",[
+"What one job last found, by which record its `with` cell names. It",
+"throws where the record is missing or not in the shape it should be."
+],[],[]],
+
+["comment","The check cuts its description at 140 characters, a commit status's limit.",[],[]],
 
 ["comment","test path -> [comparison rows]; null while absent or unread",[],[]],
 
@@ -60590,6 +60606,12 @@
 ],[],[]],
 
 ["comment",[
+"Every whole text file directly in one folder, as [{ name, text }], in one",
+"call where REST takes a call per file. Unlike folderTexts, a folder that is",
+"not there, or a refused read, throws."
+],[],[]],
+
+["comment",[
 "The texts of a store's files that a caller has not kept, as a Map from blob",
 "sha to text: one read of the folder in place of one a file. `shas` are the",
 "ones wanted of `dir` at `ref`. The Map is empty for a few, which cost less",
@@ -74559,6 +74581,11 @@
 
 ["comment","a proxy may block GraphQL",[],[]],
 
+["comment",[
+"Once GitHub refuses a read (the token, or the hour's limit) it",
+"refuses the rest, so the lists not kept here are left for the next load."
+],[],[]],
+
 ["comment","`paths` too: the Branches page reads which merged PRs changed its page.",[],[]],
 
 ["comment",[
@@ -83966,7 +83993,30 @@
 "`rows` is an expression for the list's rows ({ key, depth, title, sub,",
 "tone, kids }), `title` one for the detail's heading, `detail` the",
 "detail's markup, drawn in both places."
-],[],[]]
+],[],[]],
+
+["comment",[
+"The scheduled tasks registry, read by the Scheduled tab and by the Tests",
+"tab's Lenovo jobs. It lives in the registry repo, so only a token reads it."
+],[],[]],
+
+["comment",[
+"The registry's `schedule` is cron in UTC (web-tools-private README,",
+"\"Scheduled tasks\"). Parsed here as python/scheduled-tasks.py parses it, read into",
+"words for the shapes the registry uses, and stepped forward for the",
+"next firing, which is shown in the reader's own time."
+],[],[]],
+
+["comment",[
+"The same schedule in the reader's own time, which the day chart also",
+"draws in. A shape it does not name keeps schedWords' UTC reading."
+],[],[]],
+
+["comment","A cron day is a UTC day; the local one can be the day before or after.",[],[]],
+
+["comment","The months as one span, which may run over the new year.",[],[]],
+
+["comment","A task that starts every day says its next start in its schedule.",[],[]]
 ]],
 ["lib/kits/mark-pad.js",[
 ["header",[
@@ -141934,7 +141984,9 @@
 "worth printing. Measured 2026-08-06 against mehrlander/home: 472 branches,",
 "the file on 38, so the undeclared version printed 434 lines describing an",
 "answer that was entirely correct."
-],[],[]]
+],[],[]],
+
+["comment","Compared as JSON: the kit runs in jsdom's realm.",[],[]]
 ]],
 ["node/test/gh-store.test.mjs",[
 ["header",[
@@ -142653,6 +142705,14 @@
 "Measured on github.com on 2026-10-15: its policy refuses the reader, and the",
 "list beneath the reason still said \"localStorage none\", a claim about storage",
 "nobody had read."
+],[],[]]
+]],
+["node/test/here-stored-size.test.mjs",[
+["header",[
+"alpineComponents/here-view.js with a browser that has stored a lot: every row",
+"asks which item is shown, so the list must be built once per reading and not",
+"once per ask. Asked per row, 2,500 keys took over a minute and 4 GB in",
+"Chrome, which ended the tab (2026-12-25)."
 ],[],[]]
 ]],
 ["node/test/hook-events.test.mjs",[
@@ -145199,6 +145259,12 @@
 ["header","Workflow-backed explanations preserve source revisions and private visibility.",[],[]],
 
 ["comment","Per segment, the way RepoAddress.github encodes every ref: the slash stays.",[],[]]
+]],
+["node/test/map-test-lenovo-jobs.test.mjs",[
+["header",[
+"The Lenovo's checking jobs under \"How checks run\": what each result says, and",
+"that one nobody could read never looks like a pass. Every record is made up."
+],[],[]]
 ]],
 ["node/test/map-test-observations.test.mjs",[
 ["header","Captured dependencies and process costs retain their own revision and venue.",[],[]]
@@ -151476,8 +151542,18 @@
 ],[],[]],
 
 ["comment",[
+"The session the hook runs in: MINE, unless a test says otherwise. Set for",
+"every run, so the session running the suite never stands in for it."
+],[],[]],
+
+["comment",[
 "The owner's message at 12:00 and the page commit at 12:10 come from the",
 "tests above. A wake's entry is not the owner's, so the window stays open."
+],[],[]],
+
+["comment",[
+"A clone per case, so each checkout's reflog holds only its own history.",
+"`origin` stands in for the shared main another session commits to."
 ],[],[]]
 ]],
 ["node/test/repo-activity-cache.test.mjs",[
@@ -162265,6 +162341,13 @@
 ["comment",[
 "The old gate: a page under the cap at a path the regex used to match is",
 "no longer refused, since the refusal is about size."
+],[],[]]
+]],
+["node/test/temp-folder.test.mjs",[
+["header",[
+"A test run leaves nothing in the system's temporary folder. runtime-command.cjs",
+"points each run at one folder of its own and removes it; this starts small runs",
+"and looks at what is left."
 ],[],[]]
 ]],
 ["node/test/tend-branches.test.mjs",[
@@ -191656,9 +191739,9 @@
 "THE TWO CHECKS.",
 "  Recommendation: the reply's last line starts with ⚖️ or 🆚, or with a link",
 "  whose text does, and has no \"Recommended:\" clause.",
-"  Render link: a commit made since the owner's last message, on the current",
-"  branch of the working directory's checkout or of a checkout one level below",
-"  it, added or changed an .html file, and neither the reply nor any reply",
+"  Render link: a commit of this session's, made since the owner's last message,",
+"  on the current branch of the working directory's checkout or of a checkout one",
+"  level below it, added or changed an .html file, and neither the reply nor any reply",
 "  written after the newest such commit has one of 🥏, 🔷, 📦,",
 "  \"No render link\".",
 "",
@@ -191669,6 +191752,14 @@
 "  was sent back for a link the reply before it had already given (web-tools",
 "  #1036, 2026-10-21). Read back to the newest page commit, a link already",
 "  given counts, and a wake that commits to a page again still owes a new one.",
+"",
+"  Whose commit. A pull brings in other sessions' commits, and on 2026-12-24",
+"  this check twice sent a reply back for pages other sessions had committed to",
+"  web-tools-private's main. The Claude-Session trailer names a commit's",
+"  session, and CLAUDE_CODE_REMOTE_SESSION_ID names this one. Where either is",
+"  missing, a commit counts when this checkout's reflog shows it was made here",
+"  and not fetched. A subagent's commits carry its parent's trailer, so they",
+"  count in a checkout this check reads.",
 "",
 "WHAT PASSES. A reply this hook already sent back in the same turn",
 "(stop_hook_active), and any run where something fails."
@@ -191684,9 +191775,16 @@
 "Inspect metadata only, stopping at a checkout instead of entering it."
 ],[],[]],
 
+["docstring","This session's claude.ai id, less its cse_ or session_ prefix, or \"\".",[],[]],
+
 ["docstring",[
-"The pages changed since `since`, and the commit time of the newest",
-"commit that changed one, in epoch seconds."
+"The commits this checkout made, by its reflog: not one a pull, fetch or",
+"checkout brought in."
+],[],[]],
+
+["docstring",[
+"The pages this session's commits changed since `since`, and the commit",
+"time of the newest that changed one, in epoch seconds."
 ],[],[]]
 ]],
 ["skills/hooks/session-activity.py",[

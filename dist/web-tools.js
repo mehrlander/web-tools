@@ -34166,6 +34166,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
     const mounted = new Set();\n\
     let storeCache = new Map();\n\
+    let built = {};\n\
+    let readHere = false;\n\
  \n\
  \n\
     const mountViewer = (host) => {\n\
@@ -34494,7 +34496,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.$nextTick(() => {\n\
           if (!this.$el.isConnected) return;\n\
           Alpine.initTree(this.$el);\n\
-          this.tab === 'page' ? this.loadPage() : this.loadStorage();\n\
+\n\
+          if (this.tab === 'page') this.loadPage(); else if (this.tab === 'stored') this.loadStorage();\n\
           if (!window.swipeDeck && window.gh?.load) window.gh.load('kits/swipe-deck.js').then(() => this.jump()).catch(() => {});\n\
         });\n\
         this.note = read(NOTE_KEY) || '';\n\
@@ -34508,7 +34511,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.$watch(() => window.__app?.hereItem, () => this.$nextTick(() => { this.jump(); this.reveal(); }));\n\
         this.$watch(() => window.__app?.hereTab, (t) => {\n\
           if (t === 'page' && this.source !== 'page') return this.loadPage();\n\
-          if (t === 'stored' && this.source !== 'here') return this.loadStorage();\n\
+          if (t === 'stored' && (this.source !== 'here' || !readHere)) return this.loadStorage();\n\
           if (t === 'stored' || t === 'page') this.$nextTick(() => { this.jump(); this.reveal(); });\n\
         });\n\
 \n\
@@ -34675,7 +34678,7 @@ document.addEventListener('alpine:init', function () {\n\
         this.noteDraft = v;\n\
         this.noteMsg = v ? 'saved' : 'removed';\n\
         setTimeout(() => { this.noteMsg = ''; }, 2000);\n\
-        this.loadStorage();\n\
+        if (this.tab === 'stored') this.loadStorage(); else readHere = false;\n\
       },\n\
 \n\
 \n\
@@ -34726,8 +34729,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
       get shownId() {\n\
-        const ids = this.items.map(it => it.id);\n\
-        return ids.includes(this.selId) ? this.selId : (ids[0] || '');\n\
+        const { list, at } = this.listed();\n\
+        return at.has(this.selId) ? this.selId : (list[0]?.id || '');\n\
       },\n\
       select(id) {\n\
         const sh = window.__app;\n\
@@ -34738,17 +34741,25 @@ document.addEventListener('alpine:init', function () {\n\
         try { sh.syncUrl(); } finally { sh._restoring = restoring; }\n\
       },\n\
 \n\
-      get items() {\n\
-        return [\n\
-          ...this.lsRows.map(r => ({ id: 'ls:' + r.key, title: r.key, meta: lsSub(r) })),\n\
-          ...this.dbs.flatMap(d => d.stores.map(st => ({\n\
+\n\
+\n\
+ \n\
+ \n\
+      listed() {\n\
+        const ls = Alpine.raw(this.lsRows), dbs = Alpine.raw(this.dbs), source = this.source;\n\
+        if (built.ls === ls && built.dbs === dbs && built.source === source) return built;\n\
+        const list = [\n\
+          ...ls.map(r => ({ id: 'ls:' + r.key, title: r.key, meta: lsSub(r) })),\n\
+          ...dbs.flatMap(d => d.stores.map(st => ({\n\
             id: 'idb:' + d.name + '/' + st.name, title: d.name + ' · ' + st.name,\n\
-            meta: this.plural(st.count, 'record') + (this.source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
+            meta: this.plural(st.count, 'record') + (source === 'page' && st.count > 500 ? ' · the first 500 shown' : ''),\n\
             db: d.name, store: st.name, keyPath: st.keyPath,\n\
           }))),\n\
         ];\n\
+        return built = { ls, dbs, source, list, at: new Map(list.map((it, i) => [it.id, i])) };\n\
       },\n\
-      get at() { return Math.max(0, this.items.findIndex(it => it.id === this.shownId)); },\n\
+      get items() { return this.listed().list; },\n\
+      get at() { return this.listed().at.get(this.shownId) ?? 0; },\n\
       get cur() { return this.items[this.at] || null; },\n\
       plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
  \n\
@@ -34896,6 +34907,7 @@ document.addEventListener('alpine:init', function () {\n\
         mounted.clear();\n\
         this.panels().forEach(p => p.replaceChildren());\n\
         this.source = 'here';\n\
+        readHere = true;\n\
         this.srcHost = this.host;\n\
         const rows = [];\n\
         this.lsErr = '';\n\
@@ -46582,12 +46594,12 @@ function registerMapHarness() {\n\
   Alpine.data('mapHarness', function () {\n\
     const {\n\
       useRef, TOOLS_MANIFEST, esc, tally, mapStickGroup, treeOpener, mapToolbar, mapChip, mapChipOn,\n\
-      mapChipOff, ctxPrivRef, CTX_HOOKS,\n\
+      mapChipOff, ctxPrivRef, CTX_HOOKS, SCHED_TASKS, readSchedTasks, schedCron, schedNext, schedWords,\n\
+      schedLocal, schedWhen,\n\
     } = window.MapUi;\n\
 \n\
  \n\
  \n\
-    const SCHED_TASKS = 'data/design/scheduled-tasks.csv';\n\
     const SCHED_STAGES = 'data/design/scheduled-task-stages.csv';\n\
     const SCHED_STATE = 'state/scheduled-tasks.json';\n\
  \n\
@@ -47280,14 +47292,14 @@ function registerMapHarness() {\n\
           const reg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: ctxPrivRef() });\n\
           const bg = new window.GH({ token: window.TOKEN, repo: this.registry(), ref: SCHED_DAEMON_REF });\n\
           const [tasks, stages, state, daemon] = await Promise.all([\n\
-            reg.get(SCHED_TASKS), reg.get(SCHED_STAGES), reg.get(SCHED_STATE).catch(() => null), bg.get(SCHED_DAEMON).catch(() => null)]);\n\
+            readSchedTasks(this.registry()), reg.get(SCHED_STAGES), reg.get(SCHED_STATE).catch(() => null), bg.get(SCHED_DAEMON).catch(() => null)]);\n\
           const by = {};\n\
           for (const st of window.Csv.rows(stages.text)) (by[st.task] ||= []).push(st);\n\
           for (const k in by) by[k].sort((a, b) => +a.order - +b.order);\n\
           this.schedStages = by;\n\
           try { this.schedState = state ? JSON.parse(state.text) : null; } catch { this.schedState = null; }\n\
           try { this.schedDaemon = daemon ? JSON.parse(daemon.text) : null; } catch { this.schedDaemon = null; }\n\
-          this.schedTasks = window.Csv.rows(tasks.text);\n\
+          this.schedTasks = tasks;\n\
           this.loadSchedRuns();\n\
         } catch (e) {\n\
           this.schedErr = 'The scheduled tasks registry did not load (' + SCHED_TASKS + ' in ' + this.registry() + '): ' + (e?.message || e);\n\
@@ -47326,105 +47338,8 @@ function registerMapHarness() {\n\
         this.schedRuns = out;\n\
       },\n\
       schedRunsInside(t){ return /:\\.github\\/workflows\\/scheduled-tasks\\.yml$/.test(t.entry || ''); },\n\
-\n\
  \n\
-\n\
-\n\
-      schedCron(expr){\n\
-        const p = String(expr || '').trim().split(/\\s+/);\n\
-        if (p.length !== 5) return null;\n\
-        const B = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];\n\
-        const sets = p.map((f, i) => {\n\
-          const out = new Set();\n\
-          for (const part of f.split(',')) {\n\
-            const m = part.match(/^(\\*|\\d+)(?:-(\\d+))?(?:\\/(\\d+))?$/);\n\
-            if (!m) return null;\n\
-            const a = m[1] === '*' ? B[i][0] : +m[1];\n\
-            const b = m[2] ? +m[2] : (m[1] === '*' || m[3] ? B[i][1] : a);\n\
-            for (let v = a; v <= b; v += +(m[3] || 1)) out.add(i === 4 ? v % 7 : v);\n\
-          }\n\
-          return out;\n\
-        });\n\
-        return sets.includes(null) ? null : { p, sets, anyDay: p[2] === '*', anyDow: p[4] === '*' };\n\
-      },\n\
-      schedNext(c, from = new Date()){\n\
-        const t = new Date(from);\n\
-        t.setUTCSeconds(0, 0); t.setUTCMinutes(t.getUTCMinutes() + 1);\n\
-        const day = (d) => c.sets[3].has(d.getUTCMonth() + 1) && ((c.anyDay || c.anyDow)\n\
-          ? c.sets[2].has(d.getUTCDate()) && c.sets[4].has(d.getUTCDay())\n\
-          : c.sets[2].has(d.getUTCDate()) || c.sets[4].has(d.getUTCDay()));\n\
-        for (let i = 0; i < 4000; i++) {\n\
-          if (!day(t)) { t.setUTCHours(24, 0, 0, 0); continue; }\n\
-          if (!c.sets[1].has(t.getUTCHours())) { t.setUTCHours(t.getUTCHours() + 1, 0, 0, 0); continue; }\n\
-          const ms = [...c.sets[0]].filter(x => x >= t.getUTCMinutes());\n\
-          if (ms.length) { t.setUTCMinutes(Math.min(...ms)); return t; }\n\
-          t.setUTCHours(t.getUTCHours() + 1, 0, 0, 0);\n\
-        }\n\
-        return null;\n\
-      },\n\
-      schedWords(c){\n\
-        const [m, h, dom, mon, dow] = c.p;\n\
-        const num = (x) => /^\\d+$/.test(x), pad = (x) => String(x).padStart(2, '0');\n\
-        const raw = 'cron ' + c.p.join(' ') + ' (UTC)';\n\
-        if (mon !== '*' || !num(m)) return raw;\n\
-        if (h === '*' && dom === '*' && dow === '*') return +m ? 'Hourly, at :' + pad(m) : 'Hourly';\n\
-        const step = h.match(/^\\*\\/(\\d+)$/);\n\
-        if (step && dom === '*' && dow === '*') return 'Every ' + step[1] + ' hours';\n\
-        if (!num(h)) return raw;\n\
-        const at = ' at ' + pad(h) + ':' + pad(m) + ' UTC';\n\
-        if (dom === '*' && dow === '*') return 'Daily' + at;\n\
-        if (dom === '*' && /^\\d(,\\d)*$/.test(dow)) {\n\
-          const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
-          const ds = dow.split(',').map(d => DAYS[+d % 7]);\n\
-          return 'Weekly, ' + (ds.length > 1 ? ds.slice(0, -1).join(', ') + ' and ' + ds.at(-1) : ds[0]) + at;\n\
-        }\n\
-        if (dow === '*' && num(dom)) {\n\
-          const n = +dom, suf = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');\n\
-          return 'Monthly, on the ' + n + suf + at;\n\
-        }\n\
-        return raw;\n\
-      },\n\
-\n\
-\n\
-      schedLocal(c){\n\
-        const n = this.schedNext(c);\n\
-        if (!n) return this.schedWords(c);\n\
-        const [ms, hs, dom, mon, dow] = c.sets.map(x => [...x].sort((a, b) => a - b));\n\
-        const hour = (h) => { const d = new Date(n); d.setUTCHours(h, 0, 0, 0); return d.toLocaleTimeString([], { hour: 'numeric' }); };\n\
-\n\
-        const at = new Date(n); if (hs.length > 1) at.setUTCHours(hs[0]);\n\
-        const shift = (at.getDay() - at.getUTCDay() + 7) % 7;\n\
-        const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
-        const ld = c.anyDow ? [] : dow.map(d => (d + shift) % 7).sort((a, b) => a - b);\n\
-        const days = ld.length > 6 ? '' : ld.join() === '1,2,3,4,5' ? 'weekdays' : ld.map(d => DAYS[d]).join(', ');\n\
-        const M = (m) => new Date(2000, m - 1, 1).toLocaleString([], { month: 'short' });\n\
- \n\
-        const first = mon.filter(m => !mon.includes(m === 1 ? 12 : m - 1)), last = mon.filter(m => !mon.includes(m === 12 ? 1 : m + 1));\n\
-        const months = mon.length === 12 ? '' : first.length === 1 ? (first[0] === last[0] ? M(first[0]) : M(first[0]) + ' to ' + M(last[0])) : mon.map(M).join(', ');\n\
-        const tail = months ? ', ' + months : '';\n\
-        if (ms.length * hs.length === 1) {\n\
-          const time = ' at ' + n.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-          if (!c.anyDay) return dom.length === 1 && c.anyDow && !shift ? this.schedWords({ ...c, p: ['0', '0', c.p[2], '*', '*'] }).replace(/ at .*/, '') + time + tail : this.schedWords(c);\n\
-          return (days ? days[0].toUpperCase() + days.slice(1) : 'Daily') + time + tail;\n\
-        }\n\
-        if (!c.anyDay) return this.schedWords(c);\n\
-        const gap = ms.length > 1 ? ms[1] - ms[0] : 60, even = ms.every((m, i) => m === ms[0] + i * gap) && 60 % gap === 0 && ms.length === 60 / gap;\n\
-        const run = hs.length === 24 || hs.every((h, i) => h === hs[0] + i);\n\
-        if (!even || !run) return this.schedWords(c);\n\
-        const every = gap === 60 ? 'Hourly' + (ms[0] ? ' at :' + String(n.getMinutes()).padStart(2, '0') : '') : 'Every ' + gap + ' minutes';\n\
-        return every + (hs.length < 24 ? ', ' + hour(hs[0]) + ' to ' + hour((hs.at(-1) + 1) % 24) : '') + (days ? ', ' + days : '') + tail;\n\
-      },\n\
-      schedWhen(t){\n\
-        if (!t.schedule) return t.runner === 'session-start'\n\
-          ? { words: 'When a Claude Code session starts, if due', next: '', warn: false }\n\
-          : { words: 'No schedule, so nothing starts it', next: '', warn: true };\n\
-        const c = this.schedCron(t.schedule);\n\
-        if (!c) return { words: 'Unreadable schedule: ' + t.schedule, next: '', warn: true };\n\
-\n\
-        const n = t.status !== 'off' && c.p.slice(2).some(f => f !== '*') && c.sets[0].size * c.sets[1].size === 1 ? this.schedNext(c) : null;\n\
-        return { words: this.schedLocal(c), warn: false,\n\
-                 next: n ? 'next ' + n.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '' };\n\
-      },\n\
+      schedCron, schedNext, schedWords, schedLocal, schedWhen,\n\
  \n\
  \n\
       schedAlso(t){\n\
@@ -55828,8 +55743,16 @@ function registerMapTests() {\n\
   Alpine.data('mapTests', function () {\n\
     const {\n\
       useRef, TESTS_MANIFEST, readConfigsCache, selRef, PROPS_VOCAB, mapPillStrip, mapStickGroup,\n\
-      treeOpener, mapToolbar, MAP_PANE,\n\
+      treeOpener, mapToolbar, MAP_PANE, ctxPrivRef, SCHED_TASKS, readSchedTasks, schedWhen,\n\
     } = window.MapUi;\n\
+\n\
+\n\
+\n\
+    const LENOVO_REF = 'background', LENOVO_MAIN = 'state/main-checks', LENOVO_CHECKS = 'state/lenovo-checks/';\n\
+    const RESULT_ICON = {\n\
+      pass: 'ph-check-circle text-success', fail: 'ph-x-circle text-error', warn: 'ph-warning text-warning',\n\
+      link: 'ph-folder-open text-base-content/75',\n\
+    };\n\
 \n\
 \n\
     const TESTS_AUTHORED = 'docs/tests-authored.csv';\n\
@@ -55977,6 +55900,7 @@ function registerMapTests() {\n\
       tabSources({ add, config }) {\n\
         add(TESTS_MANIFEST); add(TESTS_AUTHORED, 'Data', 'What each check is and protects'); add(PROPS_VOCAB, 'Vocabulary', 'What each kind means'); add(TESTS_BUILDER, 'Builder'); add(TESTS_EXPLAIN, 'Comparison explanations', 'Covers a subset of checks');\n\
         add(TESTS_REACH, 'Observed reach', 'Captured source revision');\n\
+        if (this.hasToken()) add(SCHED_TASKS, 'Private registry', \"The Lenovo's checking jobs\", this.registry(), ctxPrivRef());\n\
         if (this.hasToken()) add(TESTS_LATEST, 'Last observed cost', 'Captured run and venue', this.registry(), 'background');\n\
         config();\n\
       },\n\
@@ -56035,7 +55959,7 @@ function registerMapTests() {\n\
               <template x-for=\"g in testExecutionGroups\" :key=\"g.repo\">\n\
                 <div class=\"flex flex-col gap-3\">\n\
                   <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap\"><h4 class=\"text-sm font-semibold break-all\" x-text=\"g.repo + '@' + g.ref\"></h4>\n\
-                    <a :href=\"executionFileUrl(g, '.web-tools.json')\" class=\"text-sm link text-base-content/75\" target=\"_blank\" rel=\"noopener\">Repository declaration</a></div>\n\
+                    <a :href=\"executionFileUrl(g, g.declaredIn || '.web-tools.json')\" class=\"text-sm link text-base-content/75\" target=\"_blank\" rel=\"noopener\">Repository declaration</a></div>\n\
                   <template x-for=\"(r, i) in g.runs\" :key=\"i\">\n\
                     <article class=\"border border-base-300 rounded-lg p-3 flex flex-col gap-2 min-w-0\" data-test-run>\n\
                       <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap\">\n\
@@ -56056,6 +55980,25 @@ function registerMapTests() {\n\
                         <p class=\"text-sm\"><a :href=\"executionFileUrl(g, c.path)\" class=\"link break-all\" target=\"_blank\" rel=\"noopener\" x-text=\"c.path.split('/').pop()\"></a><span x-text=\"': ' + c.purpose\"></span></p>\n\
                       </template>\n\
                       <p class=\"text-sm text-base-content/75\" x-text=\"r.limits\"></p>\n\
+                    </article>\n\
+                  </template>\n\
+                  <template x-for=\"j in (g.jobs || [])\" :key=\"j.path\">\n\
+                    <article class=\"border border-base-300 rounded-lg p-3 flex flex-col gap-2 min-w-0\" :data-lenovo-job=\"j.path\">\n\
+                      <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap\">\n\
+                        <h5 class=\"font-medium\" x-text=\"j.path\"></h5>\n\
+                        <button type=\"button\" data-test-tip-trigger ${testTipTrigger('job', 'j')}\n\
+                                :aria-label=\"'About ' + j.path\"\n\
+                                class=\"-my-1 -ml-2 inline-flex items-center justify-center rounded-md size-8 max-sm:size-11 text-base-content/75 hover:bg-base-200 hover:text-primary\"\n\
+                                :class=\"testTipIs('job', j) && 'bg-primary/10 text-primary'\"><i class=\"ph ph-info text-base\" aria-hidden=\"true\"></i></button>\n\
+                        <a :href=\"j.sourceUrl\" class=\"text-sm link break-all\" target=\"_blank\" rel=\"noopener\" x-text=\"j.source\"></a>\n\
+                        <a x-show=\"j.resultsUrl\" :href=\"j.resultsUrl\" class=\"text-sm link\" target=\"_blank\" rel=\"noopener\">Results on GitHub</a>\n\
+                      </div>\n\
+                      <p class=\"break-words\" x-text=\"j.checks\"></p>\n\
+                      <p class=\"text-sm text-base-content/75\" x-text=\"j.when\"></p>\n\
+                      <p class=\"text-sm flex items-start gap-2 min-w-0\" data-lenovo-result>\n\
+                        <i class=\"ph text-lg shrink-0\" :class=\"j.icon\" aria-hidden=\"true\"></i>\n\
+                        <span class=\"min-w-0 break-words\"><span x-text=\"j.result\"></span><span x-show=\"j.at\" class=\"text-base-content/75 whitespace-nowrap\" :data-title-tip=\"j.at\" x-text=\"' · ' + agoOf(j.at)\"></span></span>\n\
+                      </p>\n\
                     </article>\n\
                   </template>\n\
                 </div>\n\
@@ -56222,6 +56165,7 @@ function registerMapTests() {\n\
                       </template>\n\
                     </div>\n\
                   </template>\n\
+                  <template x-if=\"testTip.kind === 'job'\"><p class=\"break-words\" data-lenovo-about x-text=\"testTip.file.about\"></p></template>\n\
                   <template x-if=\"testTip.kind === 'estate'\">\n\
                     <div class=\"flex flex-col gap-3 min-w-0\" data-test-comparisons>${testComparisons('comparisonsOf(testTip)')}</div>\n\
                   </template>\n\
@@ -56541,6 +56485,59 @@ function registerMapTests() {\n\
         return { ...d, title: (doc.name || d.workflow) + ' / ' + (job.name || d.job), checks: d.checks || [],\n\
           machine, triggers: events.join(', ') || 'undeclared', conditions: conditions.join('; '), command: steps[0].run.trim(), error: '' };\n\
       },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      async loadLenovoJobs(force){\n\
+        const opts = force ? window.GH.FRESH : {}, repo = this.registry();\n\
+        const rows = await readSchedTasks(repo, opts).catch(e => {\n\
+          if ([403, 404].includes(e?.status)) return [];\n\
+          throw new Error('Lenovo jobs unavailable: ' + (e?.message || e));\n\
+        });\n\
+        const bg = new window.GH({ token: window.TOKEN, repo, ref: LENOVO_REF });\n\
+        let mains;\n\
+        const readMains = () => mains ||= bg.folderFiles(LENOVO_MAIN);\n\
+        return Promise.all(rows.filter(t => t.runner === 'daemon' && t.authority === 'observe').map(async t => {\n\
+          const args = Object.fromEntries((t.with || '').split(';').map(p => [p.split('=')[0], p.slice(p.indexOf('=') + 1)]));\n\
+          const entry = window.RepoAddress.parse(t.entry), when = schedWhen(t).words;\n\
+          const result = await this.lenovoResult(args, readMains, file => bg.get(file, opts))\n\
+            .catch(e => ({ icon: 'warn', result: 'Result not read: ' + (e?.message || e) }));\n\
+          return { path: t.id, about: t.keeps, checks: 'Checks ' + t.watches + (args.run ? ' with ' + args.run : ''),\n\
+            source: entry?.path || t.entry, sourceUrl: entry?.ref ? window.RepoAddress.github.blob(entry.repo, entry.ref, entry.path) : null,\n\
+            when: ['Lenovo', when, t.status !== 'on' && t.status].filter(Boolean).join(' · '),\n\
+            resultsUrl: this.lenovoResultsUrl(args), ...result, icon: RESULT_ICON[result.icon] };\n\
+        }));\n\
+      },\n\
+      lenovoResultsUrl(args){\n\
+        const github = window.RepoAddress.github, repo = this.registry();\n\
+        return args.context ? github.tree(repo, LENOVO_REF, LENOVO_MAIN)\n\
+          : args.check ? github.tree(repo, LENOVO_REF, LENOVO_CHECKS + args.check)\n\
+          : args.out ? github.blob(repo, LENOVO_REF, args.out) : null;\n\
+      },\n\
+\n\
+\n\
+      async lenovoResult(args, readMains, readFile){\n\
+        const dated = (rec, at) => { if (!rec || isNaN(Date.parse(at))) throw new Error('its record is incomplete'); return at; };\n\
+        if (args.context) {\n\
+          const rec = (await readMains()).map(f => { try { return JSON.parse(f.text); } catch { return null; } })\n\
+            .find(r => r?.repo === args.repo && r.context === args.context);\n\
+          if (!rec) throw new Error('no record of ' + args.context + ' on ' + args.repo);\n\
+          const at = dated(rec.state && rec.sha, rec.checked), pass = rec.state === 'success';\n\
+ \n\
+          const said = (rec.description || '') + (rec.description?.length >= 140 ? '…' : '');\n\
+          return { at, icon: pass ? 'pass' : ['failure', 'error'].includes(rec.state) ? 'fail' : 'warn',\n\
+            result: (pass && said ? said : [rec.state, said].filter(Boolean).join(': ')) + ' · ' + rec.sha.slice(0, 7),\n\
+            ...(/^https:\\/\\/github\\.com\\//.test(rec.url || '') && { resultsUrl: rec.url }) };\n\
+        }\n\
+        if (args.check) return { icon: 'link', result: 'Result not read here: one record per commit, in Results on GitHub' };\n\
+        if (!args.out) throw new Error('the job names no record');\n\
+        const rec = JSON.parse((await readFile(args.out)).text), at = dated(rec?.summary?.files, rec?.checked_at);\n\
+        const found = Object.entries(rec.summary).filter(([k, n]) => k !== 'files' && n);\n\
+        return { at, icon: found.length ? 'warn' : 'pass', result: this.plural(rec.summary.files, 'file') + ': '\n\
+          + (found.map(([k, n]) => k.replaceAll('_', ' ') + ' ' + n).join(', ') || 'no differences') };\n\
+      },\n\
       async loadTestExecution(force = false){\n\
         if (!force && (this.testExecutionLoading || this._testExecutionLoaded)) return;\n\
         const run = ++this._testExecutionRun, authed = this.hasToken(), token = window.TOKEN;\n\
@@ -56552,6 +56549,7 @@ function registerMapTests() {\n\
           const sources = [];\n\
           try { sources.push({ repo: this.hub(), ref: useRef(), config: await readConfig(this.hub(), useRef()) }); }\n\
           catch (e) { errors.push('Web Tools declarations unavailable: ' + e.message); }\n\
+          const reading = authed ? this.loadLenovoJobs(force).catch(e => { errors.push(e.message); return []; }) : [];\n\
           if (authed) {\n\
             try {\n\
               const cache = await readConfigsCache(this.registry(), token, force);\n\
@@ -56583,6 +56581,12 @@ function registerMapTests() {\n\
               }\n\
             }\n\
             if (runs.length) groups.push({ repo: s.repo, ref: s.ref, runs });\n\
+          }\n\
+          const jobs = await reading;\n\
+          if (jobs.length) {\n\
+            const own = groups.find(g => g.repo === this.registry());\n\
+            if (own) own.jobs = jobs;\n\
+            else groups.push({ repo: this.registry(), ref: ctxPrivRef(), runs: [], jobs, declaredIn: SCHED_TASKS });\n\
           }\n\
           if (run !== this._testExecutionRun) return;\n\
           this.testExecutionGroups = groups;\n\
@@ -56960,7 +56964,7 @@ function registerMapTests() {\n\
         const vh = window.PanelTip?.screenBottom(anchor) ?? document.documentElement.clientHeight;\n\
         const r = anchor.getBoundingClientRect(), w = Math.min(480, vw - 24);\n\
 \n\
-        const x = kind === 'deps' ? r.left : r.right - w;\n\
+        const x = ['deps', 'job'].includes(kind) ? r.left : r.right - w;\n\
         this.testTipPosition = 'width:' + w + 'px;left:' + Math.max(12, Math.min(x, vw - w - 12))\n\
           + 'px;top:12px;max-height:' + Math.min(vh - 24, Math.round(vh * 0.7), 560) + 'px';\n\
         this.testTipClose = window.PanelTip?.closeHTML(pinned) || '';\n\
@@ -110381,6 +110385,18 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
+ \n\
+ \n\
+  proto.folderFiles = async function(path) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
+    const entries = data?.repository?.object?.entries;\n\
+    if (!entries) throw new Error('Folder not found: ' + path);\n\
+    return entries.filter(e => typeof e.object?.text === 'string' && !e.object.isTruncated)\n\
+      .map(e => ({ name: e.name, text: e.object.text }));\n\
+  };\n\
+\n\
+ \n\
 \n\
  \n\
 \n\
@@ -135713,10 +135729,15 @@ window.FabNew = {\n\
           const list = found.flatMap(f => ((f.s && f.s.items) || []).map(i => ({ ...i, repo: f.repo, pr: f.repo + '#' + i.number })));\n\
           const known = await this._mergedPaths(list, token);\n\
           const out = [];\n\
+ \n\
+\n\
+          let refused = false;\n\
           for (let i = 0; i < list.length; i += this.MERGED_FETCH) {\n\
             await Promise.all(list.slice(i, i + this.MERGED_FETCH).map(async (m) => {\n\
-              let paths;\n\
-              try { paths = known.get(m.pr) || await this._prFiles(m.pr, token); } catch (e) { return; }\n\
+              let paths = known.get(m.pr) || this._cachedPrFiles(m.pr);\n\
+              if (!paths && refused) return;\n\
+              try { paths ||= await this._prFiles(m.pr, token); }\n\
+              catch (e) { if ([401, 403, 429].includes(e?.status)) refused = true; return; }\n\
 \n\
               out.push({ pr: m.pr, repo: m.repo, number: m.number, at: m.at, title: m.title, walk: m.walk, summary: m.summary || '',\n\
                          paths, targets: this._mergedTargets(m.repo, paths, routes, R) });\n\
@@ -158009,6 +158030,111 @@ window.FabTraffic = {\n\
       </div>\n\
     </div>`;\n\
 \n\
+\n\
+\n\
+  const SCHED_TASKS = 'data/design/scheduled-tasks.csv';\n\
+  const readSchedTasks = async (repo, opts) =>\n\
+    window.Csv.rows((await new window.GH({ token: window.TOKEN, repo, ref: ctxPrivRef() }).get(SCHED_TASKS, opts)).text);\n\
+\n\
+ \n\
+\n\
+\n\
+  const schedCron = (expr) => {\n\
+    const p = String(expr || '').trim().split(/\\s+/);\n\
+    if (p.length !== 5) return null;\n\
+    const B = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];\n\
+    const sets = p.map((f, i) => {\n\
+      const out = new Set();\n\
+      for (const part of f.split(',')) {\n\
+        const m = part.match(/^(\\*|\\d+)(?:-(\\d+))?(?:\\/(\\d+))?$/);\n\
+        if (!m) return null;\n\
+        const a = m[1] === '*' ? B[i][0] : +m[1];\n\
+        const b = m[2] ? +m[2] : (m[1] === '*' || m[3] ? B[i][1] : a);\n\
+        for (let v = a; v <= b; v += +(m[3] || 1)) out.add(i === 4 ? v % 7 : v);\n\
+      }\n\
+      return out;\n\
+    });\n\
+    return sets.includes(null) ? null : { p, sets, anyDay: p[2] === '*', anyDow: p[4] === '*' };\n\
+  };\n\
+  const schedNext = (c, from = new Date()) => {\n\
+    const t = new Date(from);\n\
+    t.setUTCSeconds(0, 0); t.setUTCMinutes(t.getUTCMinutes() + 1);\n\
+    const day = (d) => c.sets[3].has(d.getUTCMonth() + 1) && ((c.anyDay || c.anyDow)\n\
+      ? c.sets[2].has(d.getUTCDate()) && c.sets[4].has(d.getUTCDay())\n\
+      : c.sets[2].has(d.getUTCDate()) || c.sets[4].has(d.getUTCDay()));\n\
+    for (let i = 0; i < 4000; i++) {\n\
+      if (!day(t)) { t.setUTCHours(24, 0, 0, 0); continue; }\n\
+      if (!c.sets[1].has(t.getUTCHours())) { t.setUTCHours(t.getUTCHours() + 1, 0, 0, 0); continue; }\n\
+      const ms = [...c.sets[0]].filter(x => x >= t.getUTCMinutes());\n\
+      if (ms.length) { t.setUTCMinutes(Math.min(...ms)); return t; }\n\
+      t.setUTCHours(t.getUTCHours() + 1, 0, 0, 0);\n\
+    }\n\
+    return null;\n\
+  };\n\
+  const schedWords = (c) => {\n\
+    const [m, h, dom, mon, dow] = c.p;\n\
+    const num = (x) => /^\\d+$/.test(x), pad = (x) => String(x).padStart(2, '0');\n\
+    const raw = 'cron ' + c.p.join(' ') + ' (UTC)';\n\
+    if (mon !== '*' || !num(m)) return raw;\n\
+    if (h === '*' && dom === '*' && dow === '*') return +m ? 'Hourly, at :' + pad(m) : 'Hourly';\n\
+    const step = h.match(/^\\*\\/(\\d+)$/);\n\
+    if (step && dom === '*' && dow === '*') return 'Every ' + step[1] + ' hours';\n\
+    if (!num(h)) return raw;\n\
+    const at = ' at ' + pad(h) + ':' + pad(m) + ' UTC';\n\
+    if (dom === '*' && dow === '*') return 'Daily' + at;\n\
+    if (dom === '*' && /^\\d(,\\d)*$/.test(dow)) {\n\
+      const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
+      const ds = dow.split(',').map(d => DAYS[+d % 7]);\n\
+      return 'Weekly, ' + (ds.length > 1 ? ds.slice(0, -1).join(', ') + ' and ' + ds.at(-1) : ds[0]) + at;\n\
+    }\n\
+    if (dow === '*' && num(dom)) {\n\
+      const n = +dom, suf = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');\n\
+      return 'Monthly, on the ' + n + suf + at;\n\
+    }\n\
+    return raw;\n\
+  };\n\
+\n\
+\n\
+  const schedLocal = (c) => {\n\
+    const n = schedNext(c);\n\
+    if (!n) return schedWords(c);\n\
+    const [ms, hs, dom, mon, dow] = c.sets.map(x => [...x].sort((a, b) => a - b));\n\
+    const hour = (h) => { const d = new Date(n); d.setUTCHours(h, 0, 0, 0); return d.toLocaleTimeString([], { hour: 'numeric' }); };\n\
+\n\
+    const at = new Date(n); if (hs.length > 1) at.setUTCHours(hs[0]);\n\
+    const shift = (at.getDay() - at.getUTCDay() + 7) % 7;\n\
+    const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];\n\
+    const ld = c.anyDow ? [] : dow.map(d => (d + shift) % 7).sort((a, b) => a - b);\n\
+    const days = ld.length > 6 ? '' : ld.join() === '1,2,3,4,5' ? 'weekdays' : ld.map(d => DAYS[d]).join(', ');\n\
+    const M = (m) => new Date(2000, m - 1, 1).toLocaleString([], { month: 'short' });\n\
+ \n\
+    const first = mon.filter(m => !mon.includes(m === 1 ? 12 : m - 1)), last = mon.filter(m => !mon.includes(m === 12 ? 1 : m + 1));\n\
+    const months = mon.length === 12 ? '' : first.length === 1 ? (first[0] === last[0] ? M(first[0]) : M(first[0]) + ' to ' + M(last[0])) : mon.map(M).join(', ');\n\
+    const tail = months ? ', ' + months : '';\n\
+    if (ms.length * hs.length === 1) {\n\
+      const time = ' at ' + n.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
+      if (!c.anyDay) return dom.length === 1 && c.anyDow && !shift ? schedWords({ ...c, p: ['0', '0', c.p[2], '*', '*'] }).replace(/ at .*/, '') + time + tail : schedWords(c);\n\
+      return (days ? days[0].toUpperCase() + days.slice(1) : 'Daily') + time + tail;\n\
+    }\n\
+    if (!c.anyDay) return schedWords(c);\n\
+    const gap = ms.length > 1 ? ms[1] - ms[0] : 60, even = ms.every((m, i) => m === ms[0] + i * gap) && 60 % gap === 0 && ms.length === 60 / gap;\n\
+    const run = hs.length === 24 || hs.every((h, i) => h === hs[0] + i);\n\
+    if (!even || !run) return schedWords(c);\n\
+    const every = gap === 60 ? 'Hourly' + (ms[0] ? ' at :' + String(n.getMinutes()).padStart(2, '0') : '') : 'Every ' + gap + ' minutes';\n\
+    return every + (hs.length < 24 ? ', ' + hour(hs[0]) + ' to ' + hour((hs.at(-1) + 1) % 24) : '') + (days ? ', ' + days : '') + tail;\n\
+  };\n\
+  const schedWhen = (t) => {\n\
+    if (!t.schedule) return t.runner === 'session-start'\n\
+      ? { words: 'When a Claude Code session starts, if due', next: '', warn: false }\n\
+      : { words: 'No schedule, so nothing starts it', next: '', warn: true };\n\
+    const c = schedCron(t.schedule);\n\
+    if (!c) return { words: 'Unreadable schedule: ' + t.schedule, next: '', warn: true };\n\
+\n\
+    const n = t.status !== 'off' && c.p.slice(2).some(f => f !== '*') && c.sets[0].size * c.sets[1].size === 1 ? schedNext(c) : null;\n\
+    return { words: schedLocal(c), warn: false,\n\
+             next: n ? 'next ' + n.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '' };\n\
+  };\n\
+\n\
   window.MapUi = {\n\
     REGISTRY_GLYPH, useRef, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS,\n\
     ROUTES_KINDS, SUBJECTS, ROUTES_PASTE, DOCS_MANIFEST, THEMES_GRAPH, CONV_DOC, TESTS_MANIFEST,\n\
@@ -158019,7 +158145,8 @@ window.FabTraffic = {\n\
     mapPillStrip, mapStick, mapStickGroup, treeOpener, LIT, mapToolbar, PEEVES_LIST, PROPS_MANIFEST, PROPS_DECLS,\n\
     PAGES_CATALOG, mapChip, mapChipOn, mapChipOff, mapChipNone, repoStrip, segBars, squareRows, swatch, GROWTH_READS,\n\
     GROWTH_READS_REF, ctxPrivRef, CTX_HOOKS, sk, MAP_PANE, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
-    mapQuestionOn, mapQuestionOff, C, FAB_SIGNALS, TAB_LEDES, figureFrame,\n\
+    mapQuestionOn, mapQuestionOff, C, FAB_SIGNALS, TAB_LEDES, figureFrame, SCHED_TASKS, readSchedTasks,\n\
+    schedCron, schedNext, schedWords, schedLocal, schedWhen,\n\
   };\n\
 })();\n\
 ",

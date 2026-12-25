@@ -1427,7 +1427,7 @@
    "family": "alpineComponents/here-view",
    "lines": 980,
    "bytes": 57000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 43000,
@@ -1806,7 +1806,6 @@
    },
    "reads": [
     "data/design/scheduled-task-stages.csv",
-    "data/design/scheduled-tasks.csv",
     "docs/commit-rules.csv",
     "docs/hook-events.csv",
     "state/scheduled-daemon.json",
@@ -2130,11 +2129,11 @@
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 79000,
+     "raw": 91000,
      "gz": 19000
     },
     "lib": {
-     "raw": 79000,
+     "raw": 91000,
      "gz": 19000
     }
    },
@@ -3074,11 +3073,11 @@
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 19000,
+     "raw": 21000,
      "gz": 4800
     },
     "lib": {
-     "raw": 19000,
+     "raw": 21000,
      "gz": 4800
     }
    }
@@ -3307,7 +3306,7 @@
    "family": "kits/browser-*",
    "lines": 58,
    "bytes": 2600,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 1600,
@@ -5053,20 +5052,21 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 580,
-   "bytes": 41000,
+   "lines": 680,
+   "bytes": 47000,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 21000,
-     "gz": 6900
+     "raw": 29000,
+     "gz": 9200
     },
     "lib": {
-     "raw": 21000,
-     "gz": 6900
+     "raw": 29000,
+     "gz": 9200
     }
    },
    "reads": [
+    "data/design/scheduled-tasks.csv",
     "data/ui-units/codebook.md",
     "data/ui-units/coded.csv",
     "data/ui-units/codes.csv",
@@ -8929,8 +8929,8 @@
    "path": "skills/hooks/reply-check.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 210,
-   "bytes": 9100,
+   "lines": 240,
+   "bytes": 11000,
    "tests": 1,
    "invocation": "hook:Stop"
   },

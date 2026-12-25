@@ -2700,6 +2700,18 @@ window.copy.legacy = copyLegacy\n\
   };\n\
 \n\
  \n\
+ \n\
+ \n\
+  proto.folderFiles = async function(path) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.folderTexts, { owner, name, at: this.readRef(path + '/') + ':' + path });\n\
+    const entries = data?.repository?.object?.entries;\n\
+    if (!entries) throw new Error('Folder not found: ' + path);\n\
+    return entries.filter(e => typeof e.object?.text === 'string' && !e.object.isTruncated)\n\
+      .map(e => ({ name: e.name, text: e.object.text }));\n\
+  };\n\
+\n\
+ \n\
 \n\
  \n\
 \n\
