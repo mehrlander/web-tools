@@ -7158,17 +7158,19 @@ return (async () => {\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths;\n\
+    let paths, folders;\n\
     try {\n\
       const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
       const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).filter((t) => t.type === 'blob').map((t) => t.path));\n\
+      paths = new Set((res.tree || []).map((t) => t.path));\n\
+      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
     } catch { return 0; }\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
       path, paths,\n\
-      href: (p, hash) => TOSS + '#data=' + at(p) + (hash || ''),\n\
+      // The data view reads a file, so a folder opens on GitHub.\n\
+      href: (p, hash) => folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
       open: ({ path: p, hash }) => {\n\
         try { if (window.top.__tossRoute) return window.top.__tossRoute('data', at(p) + (hash || '')); } catch { /* cross-origin top */ }\n\
         location.href = TOSS + '#data=' + at(p) + (hash || '');\n\

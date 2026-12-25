@@ -3890,7 +3890,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -5038,7 +5038,7 @@
    "family": "kits/map-*",
    "lines": 930,
    "bytes": 52000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 43000,

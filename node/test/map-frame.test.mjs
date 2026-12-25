@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeClock, tick, until } from './bootstrap.mjs';
+import { fakeClock, runLib, tick, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage } from './map-page.mjs';
 
 const GLOSS = committed('docs/glossary/terms.csv', 'docs/glossary/senses.csv', 'docs/glossary/stats.csv');
@@ -134,4 +134,73 @@ test('where the cards\' kit does not load, the column beside the list says so', 
     await until(() => /The cards could not be drawn: GitHub had a fault/.test(cards(m)?.textContent), 'the word in the column');
     assert.ok(notes.includes('A list\'s cards are left out'), notes.join());
   } finally { refused.clear(); window.linkedSwiper = kit; m.done(); }
+});
+
+// ── The file reader (lib/kits/map-deck.js) ─────────────────────────────────
+const HOME = 'mehrlander/home', page = (name) => '# ' + name + '\n\nSee [the folder](sub/) and [the next](two.md).\n';
+const READER = { 'docs/one.md': page('One'), 'docs/two.md': page('Two'), 'docs/three.md': page('Three'), 'docs/sub/x.md': '# X' };
+const reader = async () => {
+  window.marked ??= (await import('marked')).marked;
+  window.DOMPurify ??= (await import('dompurify')).default(window);
+  runLib(window, 'lib/kits/doc-kinds.js', 'lib/kits/md-doc.js');
+  const files = Object.fromEntries(Object.entries(READER).flatMap(([p, t]) => [[HUB + ':' + p, t], [HOME + ':' + p, t]]));
+  const m = await open('icons', { host: '', files: { ...committed('docs/icon-families.csv'), ...files } });
+  const heads = () => [...document.querySelectorAll('.sd-header')].map(h => h.textContent.trim());
+  const show = (paths, start, key) => m.frame.openFileDeck(paths.map(path => ({ path })), start, { icon: 'ph-file', key, label: f => ({ title: f.path.split('/').pop() }) });
+  const close = async () => { m.frame._deck?.close(); await until(() => !heads().length, 'the deck to close'); m.done(); };
+  return { m, heads, show, close };
+};
+
+test('a second list opened over a docked deck takes its place, and one tap of Back leaves', async () => {
+  const { m, heads, show } = await reader();
+  await show(['docs/one.md', 'docs/two.md'], 0, 'a');
+  await show(['docs/three.md'], 0, 'b');
+  assert.equal(heads().length, 1);
+  assert.match(heads()[0], /three\.md/);
+  assert.equal(m.frame._deckKey, 'b');
+  window.history.back();
+  await until(() => !heads().length, 'the deck to close');
+  assert.equal(m.frame._deck, null);
+  m.done();
+});
+
+test('a tapped row opens its own file though the open deck holds the list as it was before a filter', async () => {
+  const { m, show, close } = await reader();
+  await show(['docs/one.md', 'docs/two.md', 'docs/three.md'], 0, 'a');
+  await show(['docs/three.md'], 0, 'a');
+  assert.equal(m.frame.deckPath(), 'docs/three.md');
+  await close();
+  const { m: n, show: again, close: shut } = await reader();
+  await again(['docs/one.md'], 0, 'a');
+  await again(['docs/two.md', 'docs/three.md'], 1, 'a');
+  await until(() => n.frame.deckPath() === 'docs/three.md', 'the file, in a deck opened anew where the one before did not hold it');
+  await shut();
+});
+
+test('a document of any repository links its own files and folders, and copies its own address', async () => {
+  const { m, show, close } = await reader();
+  // GitHub lists folders beside the files.
+  gh.answers['git/trees/**'] = { tree: [...Object.keys(READER).map(path => ({ path, type: 'blob' })), { path: 'docs', type: 'tree' }, { path: 'docs/sub', type: 'tree' }] };
+  for (const [name, repo] of [['docs/one.md', HUB], [HUB + '@main:docs/one.md', HUB], [HOME + '@main:docs/one.md', HOME]]) {
+    await show([name], 0, name);
+    const links = await until(() => { const a = [...(m.frame.deckBox()?.querySelectorAll('a[href]') || [])]; return a.some(x => /github/.test(x.href)) && a; }, 'the links of ' + name);
+    const to = links.map(a => a.getAttribute('href')).filter(h => /docs\//.test(h));
+    assert.deepEqual(to, ['docs/sub', 'docs/two.md'].map(p => 'https://github.com/' + repo + '/blob/main/' + p), name);
+    assert.deepEqual([m.frame.docDeckAddr(name).path, m.frame.docDeckAddr(name).url], ['docs/one.md', 'https://github.com/' + repo + '/blob/main/docs/one.md']);
+  }
+  delete gh.answers['git/trees/**'];
+  await close();
+});
+
+test('a tree that did not read leaves the links as written, is noted, and is asked for by the next slide', async () => {
+  const { m, close } = await reader();
+  gh.answers['git/trees/**'] = 500;
+  const src = { repo: 'mehrlander/other', ref: 'main' };
+  try {
+    assert.equal((await m.frame.deckRepoPaths(src)).size, 0);
+    assert.ok(notes.some(n => /links of a document in mehrlander\/other/.test(n)), notes.join());
+  } finally { delete gh.answers['git/trees/**']; }
+  gh.files['mehrlander/other:a.md'] = 'x';
+  assert.ok((await m.frame.deckRepoPaths(src)).has('a.md'));
+  await close();
 });

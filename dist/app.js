@@ -61220,8 +61220,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
       agentsReg: null,\n\
       agentQ: '',\n\
@@ -145815,20 +145814,16 @@ window.FabTraffic = {\n\
 \n\
 \n\
 (function () {\n\
-  const {\n\
-    useRef, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES, SHOWING_MECHANISMS, ROUTES_KINDS,\n\
-    SUBJECTS, ROUTES_PASTE, DOCS_MANIFEST, THEMES_GRAPH, CONV_DOC, TESTS_MANIFEST, AGENTS_MANIFEST,\n\
-    TOOLS_MANIFEST, SKILLS_MANIFEST, SKILL_ARCHIVE, KITS_MANIFEST, COMPONENTS_MANIFEST, OUTPOSTS_MANIFEST,\n\
-    ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, CTX_MANIFEST, CTX_TOPICS, LT_DATA, esc, renderDoc,\n\
-  } = window.MapUi;\n\
+  const { useRef, esc, renderDoc } = window.MapUi;\n\
 \n\
   window.MapDeck = {\n\
     members() {\n\
       const docCache = new Map();\n\
+\n\
  \n\
-\n\
-\n\
       const repoPathCache = new Map();\n\
+      const shortRef = ref => /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref;\n\
+      const addressOf = src => src.repo + '@' + src.ref + ':' + src.path;\n\
 \n\
  \n\
 \n\
@@ -146314,15 +146309,13 @@ window.FabTraffic = {\n\
         _deckReading: null,\n\
 \n\
  \n\
-\n\
+ \n\
         deckSource(p){\n\
-          const a = window.RepoAddress.parse(p);\n\
-          return a?.ref ? { ...a, foreign: true }\n\
-                   : { repo: this.hub(), ref: useRef(), path: p, foreign: false };\n\
+          const a = window.RepoAddress.parse(p), src = a?.ref ? { repo: a.repo, ref: a.ref, path: a.path } : { repo: this.hub(), ref: useRef(), path: p };\n\
+          return { ...src, foreign: src.repo !== this.hub() || src.ref !== useRef() };\n\
         },\n\
         async docDeckText(path){\n\
-          const src = this.deckSource(path);\n\
-          const key = src.repo + '@' + src.ref + ':' + src.path;\n\
+          const src = this.deckSource(path), key = addressOf(src);\n\
           if (!docCache.has(key)) {\n\
             const gh = new window.GH({ token: window.TOKEN, repo: src.repo, ref: src.ref });\n\
             docCache.set(key, (await gh.get(src.path)).text);\n\
@@ -146334,51 +146327,19 @@ window.FabTraffic = {\n\
  \n\
 \n\
         docDeckAddr(path){\n\
-          const src = this.deckSource(path);\n\
-          if (!src.foreign) return { repo: this.hub(), ref: useRef(), path, url: this.hubUrl(path) };\n\
-          return { repo: src.repo, ref: src.ref, path: src.path,\n\
-                   url: window.RepoAddress.github.blob(src.repo, src.ref, src.path) };\n\
+          const { repo, ref, path: at } = this.deckSource(path);\n\
+          return { repo, ref, path: at, url: window.RepoAddress.github.blob(repo, ref, at) };\n\
         },\n\
- \n\
- \n\
  \n\
  \n\
 \n\
-        deckKnownPaths(path){\n\
-          const out = new Set([\n\
-            path, SET_MANIFEST, ROUTES_MANIFEST, ROUTES_MODES, ROUTES_ROUTES,\n\
-            ROUTES_KINDS, ROUTES_PASTE, SUBJECTS, SHOWING_MECHANISMS, DOCS_MANIFEST,\n\
-            THEMES_GRAPH, CONV_DOC,\n\
-            TESTS_MANIFEST, AGENTS_MANIFEST, TOOLS_MANIFEST, KITS_MANIFEST, COMPONENTS_MANIFEST, SKILLS_MANIFEST, CTX_MANIFEST, CTX_TOPICS, LT_DATA,\n\
-            OUTPOSTS_MANIFEST, ACCOUNT_SKILLS_MANIFEST, OUTPOSTS_DOC, SKILL_ARCHIVE,\n\
-          ].filter(Boolean));\n\
-          const add = rows => { for (const r of rows || []) if (r?.path) out.add(r.path); };\n\
-          add(this.manifest?.items);\n\
-          add(this.testsReg?.tests);\n\
-          add(this.toolsReg?.tools);\n\
-          add(this.kitsReg?.kits);\n\
-          add(this.componentsReg);\n\
-          add(this.skillsReg);\n\
-          add(this.agentsReg);\n\
-          add(this._deckFiles);\n\
-          return out;\n\
-        },\n\
-        async deckRepoPaths(path){\n\
-          const key = this.hub() + '@' + useRef();\n\
-          if (!repoPathCache.has(key)) {\n\
-            const seed = this.deckKnownPaths(path);\n\
-            repoPathCache.set(key, (async () => {\n\
-              try {\n\
-                const gh = new window.GH({ token: window.TOKEN, repo: this.hub(), ref: useRef() });\n\
-                const tree = await gh.req('git/trees/' + encodeURIComponent(gh.ref || useRef()) + '?recursive=1');\n\
-                for (const e of tree?.tree || []) if (e.type === 'blob' && e.path) seed.add(e.path);\n\
-              } catch {   }\n\
-              return seed;\n\
-            })());\n\
-          }\n\
-          const paths = await repoPathCache.get(key);\n\
-          for (const p of this.deckKnownPaths(path)) paths.add(p);\n\
-          return paths;\n\
+        async deckRepoPaths({ repo, ref }){\n\
+          try {\n\
+            return await window.GH.once(repoPathCache, repo + '@' + ref, async () => {\n\
+              const tree = await new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
+              return new Set((tree?.tree || []).map(e => e.path));\n\
+            });\n\
+          } catch (e) { this.noteOf(e, 'The links of a document in ' + repo + ' stay as written'); return new Set(); }\n\
         },\n\
         deckReading(path){ return this._deckReading?.[path] || 'rendered'; },\n\
         deckCanRender(path){ return /\\.(?:md|markdown|csv)$/i.test(path || ''); },\n\
@@ -146386,11 +146347,15 @@ window.FabTraffic = {\n\
           const generation = (host.__deckRenderGeneration || 0) + 1;\n\
           host.__deckRenderGeneration = generation;\n\
           const reading = this.deckReading(path);\n\
-          const text = await this.docDeckText(path);\n\
-          const foreign = this.deckSource(path).foreign;\n\
-          const paths = reading === 'rendered' && !foreign ? await this.deckRepoPaths(path) : new Set();\n\
-          const scratch = host.ownerDocument.createElement('div');\n\
-          const actual = await renderDoc(scratch, path, text, this.docDeckAddr(path), reading);\n\
+          const src = this.deckSource(path), scratch = host.ownerDocument.createElement('div');\n\
+          let text, actual, paths;\n\
+          await this.tapJob('reader, ' + src.path, async () => {\n\
+            text = await this.docDeckText(path);\n\
+            actual = await renderDoc(scratch, src.path, text, this.docDeckAddr(path), reading);\n\
+ \n\
+            const links = actual === 'rendered' && (!src.foreign || [...scratch.querySelectorAll('a[href]')].some(a => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href'))));\n\
+            paths = links ? await this.deckRepoPaths(src) : null;\n\
+          });\n\
 \n\
 \n\
  \n\
@@ -146400,13 +146365,13 @@ window.FabTraffic = {\n\
             this._deckReading = { ...(this._deckReading || {}), [path]: actual };\n\
             if (this.deckPath() === path) this._deck?.setActions?.(this.deckActions(path));\n\
           }\n\
-          if (actual === 'rendered' && !foreign) window.mdDoc?.linkRepoFiles?.(host, {\n\
-            path,\n\
+          if (paths) window.mdDoc?.linkRepoFiles?.(host, {\n\
+            path: src.path,\n\
             paths,\n\
-            href: (target, hash) => this.hubUrl(target) + (hash || ''),\n\
-            open: target => this.openDeckLink(target),\n\
+            href: (target, hash) => window.RepoAddress.github.blob(src.repo, src.ref, target) + (hash || ''),\n\
+            open: target => this.openDeckLink(target, src),\n\
           });\n\
-          if (actual === 'rendered' && !foreign) this.markDeckProposals(host, path, text).catch(() => {});\n\
+          if (actual === 'rendered' && !src.foreign) this.markDeckProposals(host, src.path, text).catch(() => {});\n\
           return host;\n\
         },\n\
 \n\
@@ -146418,17 +146383,16 @@ window.FabTraffic = {\n\
  \n\
         _slideReady: null,\n\
         renderDocSlide(d, slide, token = this._deckToken){\n\
-          slide.innerHTML =\n\
-            '<div data-deck-content><div class=\"flex justify-center py-10\">' +\n\
-            '<span class=\"loading loading-dots loading-md opacity-30\"></span></div></div>';\n\
-          const box = slide.querySelector('[data-deck-content]');\n\
-          const done = this.docDeckRead(box, d.path)\n\
-            .catch(e => {\n\
-              box.innerHTML = '<div class=\"text-base text-error font-mono py-4\">Load failed: '\n\
-                + esc(e?.message || e) + '</div>';\n\
-            })\n\
-            .then(() => box);\n\
-          (this._slideReady ||= new Map()).set(d.path, { token, promise: done });\n\
+          slide.innerHTML = '<div data-deck-content></div>';\n\
+          return this.fillSlide(slide.querySelector('[data-deck-content]'), d.path, token);\n\
+        },\n\
+        fillSlide(box, path, token){\n\
+          box.innerHTML = '<div class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>';\n\
+          const done = this.docDeckRead(box, path).catch(e => {\n\
+            box.innerHTML = '<div class=\"text-base text-error font-mono py-4\">Load failed: ' + esc(window.GH.why(e)) + '</div>';\n\
+            this.noteOf(e, path + ' is not shown');\n\
+          }).then(() => box);\n\
+          (this._slideReady ||= new Map()).set(path, { token, promise: done });\n\
           return done;\n\
         },\n\
         deckBox(){\n\
@@ -146443,15 +146407,7 @@ window.FabTraffic = {\n\
           this._deckReading = { ...(this._deckReading || {}), [path]: next };\n\
           this._deck?.setActions?.(this.deckActions(path));\n\
           const box = this.deckBox();\n\
-          if (!box) return;\n\
-          box.innerHTML = '<div class=\"flex justify-center py-10\">'\n\
-            + '<span class=\"loading loading-dots loading-md opacity-30\"></span></div>';\n\
-          const done = this.docDeckRead(box, path).catch(e => {\n\
-            box.innerHTML = '<div class=\"text-base text-error font-mono py-4\">Load failed: '\n\
-              + esc(e?.message || e) + '</div>';\n\
-          }).then(() => box);\n\
-          (this._slideReady ||= new Map()).set(path, { token: this._deckToken, promise: done });\n\
-          return done;\n\
+          return box && this.fillSlide(box, path, this._deckToken);\n\
         },\n\
         async landDeckHash(path, hash){\n\
           if (!hash) return;\n\
@@ -146462,18 +146418,20 @@ window.FabTraffic = {\n\
           const target = [...box.querySelectorAll('[id]')].find(el => el.id === id);\n\
           if (target) this.markLead(target);\n\
         },\n\
-        async openDeckLink(target){\n\
+\n\
+ \n\
+        async openDeckLink(target, from = this.deckSource('')){\n\
           if (!target?.path) return;\n\
-          const files = this._deckFiles || [];\n\
-          const at = files.findIndex(f => f.path === target.path);\n\
+          const want = { ...from, path: target.path }, name = from.foreign ? addressOf(want) : target.path;\n\
+          const at = (this._deckFiles || []).findIndex(f => addressOf(this.deckSource(f.path)) === addressOf(want));\n\
           if (at >= 0) {\n\
             this._deck?.deck?.build?.(at);\n\
             this._deck?.deck?.go?.(at);\n\
-            return this.landDeckHash(target.path, target.hash);\n\
+            return this.landDeckHash(this._deckFiles[at].path, target.hash);\n\
           }\n\
           const parent = this._deck;\n\
-          return this.openFileDeck([{ path: target.path }], 0, {\n\
-            icon: 'ph-file-text', key: 'linked:' + target.path,\n\
+          return this.openFileDeck([{ path: name }], 0, {\n\
+            icon: 'ph-file-text', key: 'linked:' + name,\n\
             context: 'Linked file', parent,\n\
             label: f => ({ title: this.docTitle(f), subtitle: f.path }),\n\
             hash: target.hash || '',\n\
@@ -146528,27 +146486,29 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
- \n\
  \n\
         async openFileDeck(files, start, o){\n\
           if (!files?.length) return;\n\
           const { icon, key, context = '', label, parent = null, hash = '' } = o || {};\n\
           start = Math.max(0, Math.min(start, files.length - 1));\n\
-          if (!parent && this._deck && this._deckKey === key) {\n\
-            this._deck.deck.go(start);\n\
+          const held = !parent && this._deck && this._deckKey === key ? this._deckFiles.findIndex(f => f.path === files[start].path) : -1;\n\
+          if (held >= 0) {\n\
+            this._deck.deck.go(held);\n\
             return hash ? this.landDeckHash(files[start].path, hash) : this._deck;\n\
           }\n\
           const previous = parent\n\
             ? { deck: this._deck, key: this._deckKey, files: this._deckFiles, token: this._deckToken }\n\
             : null;\n\
-          if (!parent) this._deck?.close();\n\
-          if (!window.swipeDeck && window.gh?.load) {\n\
-            try { await window.gh.load('kits/swipe-deck.js'); } catch {   }\n\
-          }\n\
+          if (!window.swipeDeck) await window.gh?.load?.('kits/swipe-deck.js', { retry: true }).catch(e => this.noteOf(e, 'A file opens in the Files view'));\n\
           if (!window.swipeDeck) return this.openHubFile(files[start].path);\n\
+\n\
+ \n\
+\n\
+          const before = !parent && !!this._deck;\n\
+          while (!parent && this._deck) { const deck = this._deck; deck.drop(); if (this._deck === deck) this._deck = null; }\n\
           const at = (i) => files[i] || {};\n\
           const lab = (i) => (label ? label(at(i), i) : null) || {};\n\
           const dirOf = (i) => {\n\
@@ -146599,7 +146559,7 @@ window.FabTraffic = {\n\
           };\n\
           handle = parent && window.swipeDeck.drill\n\
             ? window.swipeDeck.drill(parent, opts)\n\
-            : window.swipeDeck.open({ ...opts, back: !!parent });\n\
+            : window.swipeDeck.open({ ...opts, back: !!parent, replace: before });\n\
           this._deck = handle;\n\
           handle?.setActions?.(this.deckActions(at(start).path));\n\
           if (hash) queueMicrotask(() => this.landDeckHash(at(start).path, hash));\n\
@@ -146626,7 +146586,6 @@ window.FabTraffic = {\n\
           const i = this._deck?.deck?.active?.() ?? 0;\n\
           return this._deckFiles?.[i]?.path || '';\n\
         },\n\
-        deckAddress(path){ return this.hub() + '@' + useRef() + ':' + path; },\n\
 \n\
 \n\
 \n\
@@ -146639,18 +146598,18 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
         deckAddressHint(path){\n\
-          const ref = useRef();\n\
-          return '…@' + (/^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref) + ':' + path;\n\
+          const { ref, path: at } = this.deckSource(path);\n\
+          return '…@' + shortRef(ref) + ':' + at;\n\
         },\n\
         async deckCopy(text, said){\n\
           const toast = window.Alpine?.store?.('toast');\n\
           try {\n\
-            await navigator.clipboard.writeText(text);\n\
+            await navigator.clipboard.writeText(typeof text === 'function' ? await text() : text);\n\
             toast?.('check', said, 'alert-success', 2000);\n\
           } catch (e) {\n\
-            toast?.('warning', 'Could not copy: ' + (e?.message || e), 'alert-error', 4000);\n\
+            toast?.('warning', 'Could not copy: ' + window.GH.why(e), 'alert-error', 4000);\n\
           }\n\
         },\n\
         closeDeckMenu(){\n\
@@ -146663,19 +146622,18 @@ window.FabTraffic = {\n\
           const host = this._deck?.el;\n\
           const path = this.deckPath();\n\
           if (!host || !path) return;\n\
+          const src = this.docDeckAddr(path), full = addressOf(src);\n\
           const rows = [\n\
             { icon: 'ph-at', label: 'Copy address', hint: this.deckAddressHint(path),\n\
-              full: this.deckAddress(path),\n\
-              run: () => this.deckCopy(this.deckAddress(path), 'Address copied') },\n\
-            { icon: 'ph-file-text', label: 'Copy path', hint: path,\n\
-              run: () => this.deckCopy(path, 'Path copied') },\n\
+              full,\n\
+              run: () => this.deckCopy(full, 'Address copied') },\n\
+            { icon: 'ph-file-text', label: 'Copy path', hint: src.path,\n\
+              run: () => this.deckCopy(src.path, 'Path copied') },\n\
             { icon: 'ph-link', label: 'Copy GitHub link',\n\
-              hint: 'the blob at ' + (/^[0-9a-f]{40}$/.test(useRef()) ? useRef().slice(0, 7) : useRef()),\n\
-              run: () => this.deckCopy(this.hubUrl(path), 'Link copied') },\n\
+              hint: 'the blob at ' + shortRef(src.ref),\n\
+              run: () => this.deckCopy(src.url, 'Link copied') },\n\
             { icon: 'ph-copy', label: 'Copy contents', hint: 'the file as it reads here',\n\
-              run: async () => {\n\
-                await this.deckCopy(await this.docDeckText(path) || '', 'Contents copied');\n\
-              } },\n\
+              run: () => this.deckCopy(() => this.docDeckText(path), 'Contents copied') },\n\
             { icon: 'ph-arrow-right', label: 'Open in the files view',\n\
               hint: 'for history and editing', sep: true,\n\
               run: () => { this._deck?.close(); this.openHubFile(path); } },\n\
@@ -150969,17 +150927,19 @@ window.FabTraffic = {\n\
     const relative = [...root.querySelectorAll('a[href]')]\n\
       .some((a) => !/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(a.getAttribute('href')));\n\
     if (!relative) return 0;\n\
-    let paths;\n\
+    let paths, folders;\n\
     try {\n\
       const gh = new window.GH({ token: window.TOKEN, repo, ref });\n\
       const res = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-      paths = new Set((res.tree || []).filter((t) => t.type === 'blob').map((t) => t.path));\n\
+      paths = new Set((res.tree || []).map((t) => t.path));\n\
+      folders = new Set((res.tree || []).filter((t) => t.type === 'tree').map((t) => t.path));\n\
     } catch { return 0; }\n\
     if (!root.isConnected) return 0;\n\
     const at = (p) => repo + '@' + ref + ':' + p;\n\
     linkRepoFiles(root, {\n\
       path, paths,\n\
-      href: (p, hash) => TOSS + '#data=' + at(p) + (hash || ''),\n\
+ \n\
+      href: (p, hash) => folders.has(p) ? window.RepoAddress.github.tree(repo, ref, p) : TOSS + '#data=' + at(p) + (hash || ''),\n\
       open: ({ path: p, hash }) => {\n\
         try { if (window.top.__tossRoute) return window.top.__tossRoute('data', at(p) + (hash || '')); } catch {   }\n\
         location.href = TOSS + '#data=' + at(p) + (hash || '');\n\

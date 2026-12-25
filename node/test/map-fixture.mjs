@@ -9,6 +9,7 @@
 // #map component (null where the page has none), `asked` records every GH read,
 // and setting `docReads` serves state/doc-reads.json from then on.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tick, repoRoot } from './bootstrap.mjs';
@@ -63,6 +64,11 @@ export async function mountMap(window, Alpine) {
       if (p === 'state/sessions.json') return { text: JSON.stringify(sessions) };
       if (p === 'state/doc-reads.json' && fixture.docReads) return { text: JSON.stringify(fixture.docReads) };
       if (existsSync(path.join(repoRoot, p))) return { text: read(p) };
+      throw Object.assign(new Error('404'), { status: 404 });
+    }
+    // The tree a document's links are checked against.
+    async req(p) {
+      if (p.startsWith('git/trees/')) return { tree: execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0').filter(Boolean).map(path => ({ path, type: 'blob' })) };
       throw Object.assign(new Error('404'), { status: 404 });
     }
   };

@@ -38637,9 +38637,8 @@
 ["comment",[
 "── What one tab sets for another ─────────────────────────────────────",
 "Distribution opens Skills, Agents and Automation on a set, a search or",
-"a folder, and the file deck links a path any of these registries lists",
-"(kits/map-deck.js, deckKnownPaths). So the values live here, and the",
-"loader of each in the part that draws it."
+"a folder. So the values live here, and the loader of each in the part",
+"that draws it."
 ],[],[]],
 
 ["comment","── Components: docs/components.csv, the Kits tab's twin ───────────────",["docs/components.csv"],[]],
@@ -83316,9 +83315,8 @@
 
 ["comment",[
 "ref:path -> raw text",
-"One recursive tree per repository/ref, shared by every slide. A rendered",
-"document can then distinguish a repository file from code-shaped prose",
-"without turning every backticked filename into a speculative link."
+"One recursive tree per repository and ref, shared by every slide, so a",
+"rendered document links a name only where the repository has the file."
 ],[],[]],
 
 ["comment",[
@@ -83427,9 +83425,9 @@
 ],[],[]],
 
 ["comment",[
-"A deck slide's path is a hub path, or owner/repo@ref:path for a file",
-"in another repo (the Context tab's sources live in four). One parse,",
-"so the fetch, the copied address and the link pass agree on which."
+"A deck slide's path is a hub path, or owner/repo@ref:path. One parse, so",
+"the fetch, the copied address and the links agree on which file it is.",
+"`foreign`: not the hub's, at the ref this view runs at."
 ],[],[]],
 
 ["comment",[
@@ -83440,14 +83438,12 @@
 ],[],[]],
 
 ["comment",[
-"The registries are a useful immediate seed, but not the authority for",
-"whether a repository path exists: a skill can cite an unregistered",
-"sibling. The recursive tree fills that gap once per ref. Failure is",
-"non-fatal; authored links keep their ordinary GitHub href and inline",
-"code remains inert unless the paths already in hand prove the match."
+"Every path of a file's repository at its ref, folders too, so a link to",
+"one goes to GitHub's. A failed read leaves the links as written, and",
+"the next slide asks again."
 ],[],[]],
 
-["comment","a registry-seeded reader is still useful offline",[],[]],
+["comment","Another repository's paths are asked for only where a link needs them.",[],[]],
 
 ["comment",[
 "A lazy rendered pass may finish after the reader has asked for raw.",
@@ -83465,6 +83461,11 @@
 ],[],[]],
 
 ["comment","keep the authored id",[],[]],
+
+["comment",[
+"A link tapped in a slide, `from` being that slide's file: to the slide",
+"that shows it, else to a deck of its own over this one."
+],[],[]],
 
 ["comment",[
 "ONE DECK FOR BOTH LISTS, and that is the point of the shape rather",
@@ -83496,11 +83497,16 @@
 "RE-AIM RATHER THAN STACK. Docked, the list stays on screen and stays",
 "clickable, so a second tap is the ordinary case rather than the odd one,",
 "and opening a second deck over the first would bury the reader one Back",
-"press deeper for every row they looked at. Same list and a deck already",
-"open: go to that slide. `key` is what \"same list\" means, since the two",
-"tabs hand in different sets.",
-"A different key closes and reopens, which is the honest answer: the",
-"pager, the title and the swipe range all belong to the old set."
+"press deeper for every row they looked at. Where the open deck is of the",
+"same list (`key`) and holds the file, it goes to that slide. Any other",
+"list takes its place: the pager, the title and the swipe range all",
+"belong to the old set."
+],[],[]],
+
+["comment",[
+"Taken down in place, a linked file's deck before the one under it:",
+"close() goes Back in the history, which would arrive after the new",
+"deck has opened and close that one."
 ],[],[]],
 
 ["comment",[
@@ -83543,8 +83549,8 @@
 "thirty-three characters of hex and dropped `:docs/APP.md`, the only",
 "part that says WHICH FILE. Shortening the SHA was not enough on a",
 "phone; the owner and repo had to go too, and they are the third a",
-"reader of this menu already knows, since every row in the deck is this",
-"hub's. The leading ellipsis says the copied value is longer."
+"reader of this menu already knows. The leading ellipsis says the copied",
+"value is longer."
 ],[],[]],
 
 ["comment","the button toggles",[],[]],
@@ -86159,6 +86165,8 @@
 "the frame cannot navigate the top window, so the toss re-routes itself.",
 "Best effort: no GH client, no tree or no relative link, no change."
 ],[],["references/x.md"]],
+
+["comment","The data view reads a file, so a folder opens on GitHub.",[],[]],
 
 ["comment",[
 "── Cut ───────────────────────────────────────────────────────────────────",
@@ -145595,6 +145603,8 @@
 "once a test sets them, so the cache-only cases above run as they did."
 ],[],[]],
 
+["comment","The tree a document's links are checked against.",[],[]],
+
 ["comment",[
 "No window.__app in the test, so hasToken() is falsy and the token-gated",
 "adoption probe never runs; only the public set half loads."
@@ -145620,7 +145630,9 @@
 "What the Map gives every tab (lib/alpineComponents/map.js, \"What the Map",
 "gives a tab\"): one read, one list beside its cards, one panel. Each case is",
 "about the piece, through a tab that uses it, so a tab needs none of its own."
-],[],[]]
+],[],[]],
+
+["comment","GitHub lists folders beside the files.",[],[]]
 ]],
 ["node/test/map-names.test.mjs",[
 ["header",[
