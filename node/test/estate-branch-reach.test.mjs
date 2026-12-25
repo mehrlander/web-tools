@@ -96,3 +96,11 @@ test('the limits sum across repos, because the reading spans them', () => {
   assert.equal(data.branchReach.pending, 17);
   assert.equal(data.branchReach.horizon, 120);
 });
+
+test('a branch with no verdict is counted apart from one waiting on a re-check', () => {
+  // The line said "966 waiting" over a store where 349 rows had no verdict and
+  // the rest had one that was due another look.
+  data.activity = { 'acme/widget': repo({ pending: 3, branches: [{ name: 'a' }, { name: 'b', group: 'landed' }] }) };
+  assert.equal(data.branchReach.unscanned, 1);
+  assert.match(data.branchReachNote, /^1 without a verdict, 3 waiting on the next crawl$/);
+});
