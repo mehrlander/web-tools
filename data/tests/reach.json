@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "56c5bf98782de33c5952595267458e73f351fa36",
-    "head_sha": "56c5bf98782de33c5952595267458e73f351fa36",
+    "checkout_sha": "3311432168723c3a904ca8d0cdf092ce586d1f77",
+    "head_sha": "3311432168723c3a904ca8d0cdf092ce586d1f77",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-25T04:43:57.644Z",
+  "finished_at": "2026-12-25T05:08:00.884Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -1119,6 +1119,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -2513,11 +2514,13 @@
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/link-route.js",
         "lib/kits/repo-address.js",
         "lib/kits/search-groups.js",
         "lib/kits/traffic.js",
         "lib/kits/url-params.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/app-view-address.test.mjs",
         "node/test/bootstrap.mjs",
@@ -8416,6 +8419,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -9014,6 +9018,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -9069,6 +9074,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/look-covered-target.test.mjs",
@@ -10015,6 +10021,7 @@
         "lib/kits/csv.js",
         "node/build/components-index.mjs",
         "node/build/counts.mjs",
+        "node/build/docs-reach.mjs",
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/needles.mjs",
@@ -11004,6 +11011,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -11606,6 +11614,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -11662,6 +11671,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -18808,6 +18818,7 @@
         "docs/fab-signals.csv",
         "docs/favicons/fab/frisbee.svg",
         "lib/alpineComponents/fab.js",
+        "lib/alpineComponents/map-showing.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -21760,6 +21771,7 @@
         "node/render/fixtures/tree-web-tools.json",
         "node/render/fixtures/user-repos.json",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -22382,6 +22394,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -22438,6 +22451,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -24023,6 +24037,25 @@
       ]
     },
     {
+      "path": "node/test/git-reads.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/render/api-tally.mjs",
+        "node/render/cdn.mjs",
+        "node/render/git-reads.mjs",
+        "node/repo-root.mjs",
+        "node/test/git-reads.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFile",
+        "subprocess:execFileSync"
+      ]
+    },
+    {
       "path": "node/test/gitattributes.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -24644,6 +24677,7 @@
       "files": [
         "docs/harness-limits.csv",
         "docs/harness-tools.csv",
+        "lib/alpineComponents/map-tools.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -25445,7 +25479,7 @@
         "node/repo-root.mjs",
         "node/test/invocation.test.mjs",
         "skills/hooks/hooks.json",
-        "skills/writing-sprint/SKILL.md"
+        "skills/hooks/invocation.py"
       ],
       "directories": [],
       "missing": [],
@@ -26697,6 +26731,24 @@
       ]
     },
     {
+      "path": "node/test/live-reads-kept.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/render/api-tally.mjs",
+        "node/render/cdn.mjs",
+        "node/render/git-reads.mjs",
+        "node/render/live-budget.mjs",
+        "node/render/live-proxy.mjs",
+        "node/repo-root.mjs",
+        "node/test/live-reads-kept.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
+    },
+    {
       "path": "node/test/load-timing.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -26745,6 +26797,7 @@
         "lib/kits/claude-mark.js",
         "lib/kits/doc-kinds.js",
         "lib/kits/local-work.js",
+        "lib/kits/panel-tip.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
@@ -26797,13 +26850,52 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/fab.js",
+        "lib/gh-api.js",
+        "lib/kits/assistant-mark.js",
+        "lib/kits/claude-mark.js",
+        "lib/kits/doc-kinds.js",
+        "lib/kits/fab-crash.js",
+        "lib/kits/fab-data.js",
+        "lib/kits/fab-dock.js",
+        "lib/kits/fab-drawer.js",
+        "lib/kits/fab-drop.js",
+        "lib/kits/fab-finds.js",
+        "lib/kits/fab-guide.js",
+        "lib/kits/fab-inspect.js",
+        "lib/kits/fab-links.js",
+        "lib/kits/fab-new.js",
+        "lib/kits/fab-notes.js",
+        "lib/kits/fab-pad.js",
+        "lib/kits/fab-page.js",
+        "lib/kits/fab-peek.js",
+        "lib/kits/fab-probe.js",
+        "lib/kits/fab-refs.js",
+        "lib/kits/fab-ring.js",
+        "lib/kits/fab-search.js",
+        "lib/kits/fab-stage.js",
+        "lib/kits/fab-take.js",
+        "lib/kits/fab-text.js",
+        "lib/kits/fab-token.js",
+        "lib/kits/fab-traffic.js",
         "lib/kits/look.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/repo-mark.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/look-dock-floor.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/look-framed.test.mjs",
@@ -27310,18 +27402,37 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "docs/credentials.csv",
+        "docs/direct-to-main.csv",
+        "docs/intents.csv",
         "docs/machines.csv",
         "docs/machines.md",
         "docs/run-methods.csv",
+        "docs/writers.csv",
+        "lib/alpineComponents/fab.js",
         "lib/alpineComponents/map-set.js",
+        "lib/gh-api.js",
         "lib/kits/csv.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/errands.js",
+        "lib/kits/map-ui.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/machines.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/manifest-registry.test.mjs",
@@ -27581,7 +27692,8 @@
         "node/test/fab-source.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-source.mjs",
-        "pages/pages.csv"
+        "pages/pages.csv",
+        "skills/manifest.csv"
       ],
       "directories": [],
       "missing": [
@@ -31333,6 +31445,7 @@
         "node/render/fixtures/tree-web-tools.json",
         "node/render/fixtures/user-repos.json",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -31969,6 +32082,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -32025,6 +32139,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -35169,6 +35284,7 @@
         "node/render/fixtures/tree-web-tools.json",
         "node/render/fixtures/user-repos.json",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -35805,6 +35921,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -35861,6 +35978,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -38110,6 +38228,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -38713,6 +38832,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -38769,6 +38889,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -42367,6 +42488,7 @@
         "node/render/fab-surfaces.mjs",
         "node/render/fixtures/README.md",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -42963,6 +43085,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -43019,6 +43142,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -45842,6 +45966,7 @@
         "node/render/fixtures/tree-web-tools.json",
         "node/render/fixtures/user-repos.json",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -46462,6 +46587,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -46518,6 +46644,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -48023,6 +48150,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -48918,6 +49046,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -49517,6 +49646,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -49573,6 +49703,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -50282,6 +50413,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -50882,6 +51014,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -50938,6 +51071,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -51613,8 +51747,10 @@
         "lib/alpineComponents/data-view.js",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/viewer.js",
+        "lib/gh-api.js",
         "lib/kits/authored-tip.js",
         "lib/kits/code-doc.js",
+        "lib/kits/doc-kinds.js",
         "lib/kits/docx.js",
         "lib/kits/fab-crash.js",
         "lib/kits/fab-data.js",
@@ -51640,8 +51776,12 @@
         "lib/kits/fab-token.js",
         "lib/kits/fab-traffic.js",
         "lib/kits/md-doc.js",
+        "lib/kits/repo-address.js",
         "lib/kits/src-doc.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
         "node/test/fab-source.mjs",
         "node/test/routes-manifest.test.mjs",
         "pages/audit-render.html",
@@ -51655,7 +51795,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/row-menu.test.mjs",
@@ -53299,18 +53445,23 @@
         "app/index.html",
         "lib/kits/csv.js",
         "node/build/component-shots.mjs",
+        "node/build/diagram-shots.mjs",
         "node/build/kit-shim.mjs",
         "node/build/pages-shots.mjs",
         "node/build/registries-load.mjs",
+        "node/build/repo-pages-shots.mjs",
         "node/build/shot-store.mjs",
         "node/build/ui-recipes.mjs",
+        "node/build/ui-shots.mjs",
         "node/render/api-tally.mjs",
         "node/repo-root.mjs",
         "node/test/shot-store.test.mjs",
         "node/workspace-paths.mjs",
         "pages/pages.csv"
       ],
-      "directories": [],
+      "directories": [
+        "node/build"
+      ],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync",
@@ -54965,6 +55116,7 @@
         "node/render/fixtures/tree-web-tools.json",
         "node/render/fixtures/user-repos.json",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -55585,6 +55737,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -55641,6 +55794,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -58601,7 +58755,9 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/tending-lifecycle.test.mjs",
@@ -59062,6 +59218,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -59118,6 +59275,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -59622,14 +59780,26 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/alpineComponents/fab.js",
+        "lib/gh-api.js",
         "lib/gh-boot.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/fab-source.mjs",
         "node/test/theme-registration.test.mjs",
         "python/dead-opacity.py"
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/title-tip-kit.test.mjs",
@@ -60472,6 +60642,7 @@
         "node/render/fab-surfaces.mjs",
         "node/render/fixtures/README.md",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -61094,6 +61265,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -61150,6 +61322,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -62411,6 +62584,7 @@
         "node/render/fab-surfaces.mjs",
         "node/render/fixtures/errand-list.ps1",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -65989,6 +66163,7 @@
         "node/render/fab-parts.mjs",
         "node/render/fab-surfaces.mjs",
         "node/render/floor-timing.mjs",
+        "node/render/git-reads.mjs",
         "node/render/hops.mjs",
         "node/render/hover-latency.mjs",
         "node/render/live-budget.mjs",
@@ -66592,6 +66767,7 @@
         "node/test/git-attributes-kit.test.mjs",
         "node/test/git-change.test.mjs",
         "node/test/git-gh.test.mjs",
+        "node/test/git-reads.test.mjs",
         "node/test/gitattributes.test.mjs",
         "node/test/github-links.test.mjs",
         "node/test/glossary.test.mjs",
@@ -66648,6 +66824,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/live-budget.test.mjs",
+        "node/test/live-reads-kept.test.mjs",
         "node/test/load-timing.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
@@ -67341,6 +67518,12 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
+      ],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
       ]
     },
     {
@@ -68258,6 +68441,8 @@
       "files": [
         "lib/kits/look.js",
         "node/render/api-tally.mjs",
+        "node/render/cdn.mjs",
+        "node/render/git-reads.mjs",
         "node/render/live-budget.mjs",
         "node/render/live-proxy.mjs",
         "node/render/walkthrough-run.mjs",

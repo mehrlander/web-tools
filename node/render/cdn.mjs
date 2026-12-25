@@ -462,7 +462,7 @@ const commits = new Map();
 
 // SHOT_GIT_API's answers (see its call in resolveCdn). Returns null for a
 // request it does not own, so every other rule still applies.
-function gitEvidence(u, repoRoot) {
+function gitEvidence(u, repoRoot, headers = {}) {
   const m = /^\/repos\/([^/]+)\/([^/]+)\/(branches|compare|pulls|contents|commits)(?:\/(.*))?$/.exec(u.pathname);
   if (!m) return null;
   const [, owner, name, what, rest = ''] = m;
@@ -546,6 +546,10 @@ function gitEvidence(u, repoRoot) {
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
     if (found?.type === 'blob') {
+      // The raw media type answers the file itself, as GitHub does and as the
+      // sibling route in resolve() does.
+      if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || '')))
+        return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `git-api ${name} ${rel} @${ref} (raw)`, body: found.bytes };
       return json({ content: found.bytes.toString('base64'), encoding: 'base64', sha: found.sha,
                     size: found.bytes.length }, `${name} ${rel} @${ref}`);
     }
@@ -666,7 +670,7 @@ function resolve(rawUrl, repoRoot, ref, headers) {
   // this checkout's uncommitted code still runs.
   if (host === 'api.github.com' && process.env.SHOT_GIT_API) {
     const own = u.pathname === `/repos/${REPO}` || u.pathname.startsWith(`/repos/${REPO}/`);
-    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot);
+    const hit = process.env.SHOT_GIT_API === 'siblings' && own ? null : gitEvidence(u, repoRoot, headers);
     if (hit) return hit;
   }
 

@@ -3,7 +3,6 @@ app/index.html,23
 lib/alpineComponents/app-switch.js,2
 lib/alpineComponents/compactions.js,2
 lib/alpineComponents/config.js,1
-lib/alpineComponents/connections-map.js,1
 lib/alpineComponents/docs-held.js,8
 lib/alpineComponents/estate.js,15
 lib/alpineComponents/fab.js,2
@@ -57,7 +56,6 @@ lib/gh-transfer.js,1
 lib/kits/activity-crawl.js,10
 lib/kits/annotate.js,1
 lib/kits/call-answer.js,1
-lib/kits/chat-archive.js,1
 lib/kits/content-index.js,1
 lib/kits/doc-copies.js,3
 lib/kits/doc-index.js,1

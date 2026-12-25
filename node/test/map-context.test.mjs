@@ -264,6 +264,8 @@ test('Usage sorting keeps missing measurements distinct from zero and retains un
     state.setCtxSort('usage');
     assert.equal(state.ctxSpectraActive.id, 'plugin-default');
     assert.equal(window.__app.mapCtx.ctxsort, 'usage');
+    state.setCtxSort('when');
+    assert.equal(window.__app.mapCtx.ctxsort, '', 'the default order writes nothing in the address');
     assert.equal(window.__app.mapCtx.ctxlens, '', 'the retired grouping key is never written');
   } finally { close(); }
 });
@@ -368,8 +370,8 @@ test('Context ignores retired lens addresses, restores source/topic links and jo
     go('ctxlens=spectra&ctxsource=wt-claude');
     assert.equal(state.ctxQuestion, null); assert.equal(state.ctxSpectraActive.id, 'wt-claude');
     assert.equal(state.ctxTopic, '');
-    for (const [lens, sort] of [['overlaps', 'name'], ['measured', 'usage'],
-      ['circles', 'name'], ['when', 'name'], ['unknown', 'name']]) {
+    for (const [lens, sort] of [['overlaps', 'when'], ['measured', 'usage'],
+      ['circles', 'when'], ['when', 'when'], ['unknown', 'when']]) {
       go('ctxlens=' + lens + '&ctxsort=invalid&ctxtopic=writing-rules&ctxsource=plugin-writing');
       assert.equal(state.ctxSort, sort, lens + ' sort');
       assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
