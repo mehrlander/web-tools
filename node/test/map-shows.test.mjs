@@ -1,0 +1,665 @@
+// What a reader sees on each tab of the Map, over small made-up registries whose order, counts and labels are not the committed files': the rows and their order, each count, what a search or a filter leaves, one row's detail and what About says.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readerSees, tick, until } from './bootstrap.mjs';
+import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
+
+const { window, open } = await mapPage({ answers: { '/user/repos': ['home', 'yard', 'web-tools', 'den'].map((n) => ({ full_name: 'mehrlander/' + n, private: n !== 'web-tools', pushed_at: '2026-01-02T00:00:00Z' })) } });
+const { document } = window;
+window.CSS ??= { escape: (s) => String(s).replace(/[^\w-]/g, (c) => '\\' + c) };
+window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ width: 0, data: [0, 0, 0, 0], addColorStop() {} }) });
+const one = (s) => s.replace(/\s+/g, ' ').trim();
+// An element's words on one line, a tip that repeats its label once.
+const words = (el) => el ? one(readerSees(el)).replace(/(\[[^\]]*\]) (?=\1)/g, '') : '';
+const drawn = (el) => { for (; el; el = el.parentElement) if (el.style.display === 'none') return false; return true; };
+const hub = (files) => Object.fromEntries(Object.entries(files).map(([p, v]) => [HUB + ':' + p, v]));
+// A CSV written with | between its cells.
+const table = (text) => text.trim().split('\n').map((l) => l.split('|').map((c) => /[",]/.test(c) ? '"' + c.trim().replaceAll('"', '""') + '"' : c.trim()).join(',')).join('\n') + '\n';
+
+// An open tab. `reads` waits until each part of the text it is given, split at ' ... ', stands in the page after the part before it.
+async function see(tab, files, o = {}) {
+  const m = await open(tab, { host: '', ...o, files });
+  const reads = async (text, el = () => m.el) => {
+    const parts = one(text).split(' ... ');
+    const missing = () => { const s = words(el()); let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return p; at = i + p.length; } return ''; };
+    await until(() => !missing(), '', 15000).catch(() => {});
+    assert.equal(missing(), '', 'in order in: ' + words(el()));
+  };
+  const all = (sel) => [...m.el.querySelectorAll(sel)];
+  const rows = async (want, sel = '[data-part="item"] [data-part="title"]') => {
+    const now = () => all(sel).filter((e) => words(e)).map(words);
+    await until(() => now().join('\n') === want.join('\n'), '', 15000).catch(() => {});
+    assert.deepEqual(now(), want);
+  };
+  const type = (text) => { const i = m.el.querySelector('[data-find-input]'); i.value = text; i.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  const tap = async (sel, text = '') => { const b = await until(() => all(sel).find((e) => one(e.textContent).startsWith(text) && drawn(e)), 'a ' + sel + ' reading ' + text); b.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); return b; };
+  const choose = (sel, value) => { const s = m.el.querySelector(sel); s.value = value; s.dispatchEvent(new window.Event('change', { bubbles: true })); };
+  const button = (text) => tap('button', text);
+  // What a tap left for the next tick runs before the tab goes.
+  const done = async () => { await tick(2); m.done(); };
+  return { ...m, done, all, reads, rows, type, tap, choose, button, about: () => m.frame.about.notes[0], address: () => ({ ...window.__app.mapCtx }) };
+}
+// The deck on top: its head, then the words of the card it shows.
+const deck = () => {
+  const head = words([...document.querySelectorAll('.sd-header')].at(-1)), n = head.match(/(\d+) \/ \d+$/)?.[1];
+  return head + ' ' + words([...document.querySelectorAll('.sd-track')].at(-1)?.children[n - 1]);
+};
+const deckReads = async (text) => { await until(() => deck().includes(text), '', 15000).catch(() => {}); assert.ok(deck().includes(text), text + ' in: ' + deck()); };
+const deckShut = async () => { [...document.querySelectorAll('.sd-header')].at(-1).querySelector('[aria-label="Close"]').click(); await until(() => !document.querySelector('.sd-header'), 'the deck to close'); };
+const PEEVES = hub({ 'skills/peeves/peeves.csv': table(`id|name|area|peeve|look_for|owner|detector|sessions|status|merged_into
+A1|Slow start|code|It starts slowly.|a wait|docs/start.md (rule 1)|reader|3|active|
+A2|Loud colour|page-design|Too bright.|red text|home notes/tone.md; docs/start.md|lint|40|active|
+A3|Bare link|page-design|A link with no words.|a raw address||measure|9|active|
+A4|Red alone|page-design|Red for all.|all red|lib/tint.js|hook|55|active|A2
+A5|Quiet rule|code|Kept elsewhere.|x||reader|20|guidance|
+A6|Zebra order|code|Rows out of order.|a bad sort||reader|3|active|`) });
+const KITS = hub({ 'docs/kits.csv': table(`path|namespace|gloss|lines|boot|demo|users|used_by|tested
+lib/kits/ash.js|Ash|Draws ash.|1200|no|yes|2|pages/a.html;lib/alpineComponents/x.js|yes
+lib/kits/birch.js|Birch|Draws birch bark.|40|yes|no|3|pages/a.html;pages/b.html;app/index.html|no
+lib/kits/cedar.js|||7|no|no|0||yes
+lib/kits/dogwood.js|Dog|Draws ash too.|88|no|no|1|lib/kits/ash.js|no`) });
+const POLICY = hub({ 'docs/house-policies.md': `# Policies
+
+## Tools
+
+### Sharp tools · \`h:sharp\`, \`h:edge\`
+
+Keep them sharp.
+
+- Oil the blade.
+- Store it dry.
+
+A closing word.
+
+**Backed by:** the \`node/test/sharp.test.mjs\` check
+
+## Words
+
+### Plain words · \`h:plain\`
+
+Say it plainly.
+
+**Backed by:** [Qualified](https://x.test/docs/QUALIFIED-WRITING.md)
+
+### Short words · \`h:short\`
+
+Say less.
+
+### Kept words · \`h:kept\`
+
+Keep them.
+
+**Backed by:** [a peeve](https://x.test/app/?view=map&tab=peeves)
+`, 'docs/QUALIFIED-WRITING.md': '# Q\n\n## Reach\n\n1. **Name it.** Say what it is. And more.\n2. **Hold on.** Keep the point.\n\n## Weight\n\n3. **Weigh it.** Claim less.\n' });
+const SHOWING = hub({ 'docs/routes.json': { grammar: { form: '#<route>=<owner/repo>', note: 'How it is read.' }, renderer: 'pages/show.html', showing: { note: 'Three ways to show a change.' } },
+  'docs/showing-mechanisms.csv': table(`key|glyph|label|form|subject|opens|handles|use|reaches|misses|narrative
+toss|disc|Toss it|pages/show.html#gh=x|file;page|branch|page;merge|A branch changed|Private pages|Old browsers|Long story.
+live|diamond|Live page|https://x.test/a.html|page|tokenless||It has merged|Everyone|A branch||`),
+  'docs/routes-modes.csv': table(`param|form|carries|trust|sandbox|reach|note
+gh|#gh=<owner/repo>|address|trusted|same origin|a token|By address.
+src|?src=<owner/repo>|address|trusted|none|a token|The older one.
+<route>|#<route>=<x>|address|trusted|none|any|Per kind.`),
+  'docs/routes-routes.csv': table(`key|repo|ref|path|renders|doc|example
+memo|me/x|main|pages/memo.html|A memo.|docs/memo.md|a.json
+call|me/x|main|pages/call.html|A call.||b.json`),
+  'docs/routes-paste.csv': table(`surface|gesture|path|recognizes|becomes|declines_to|gate
+Stage: files|both|lib/kits/s.js|any file|A held file|Nothing|node/test/t.test.mjs
+Stage: a link|paste|lib/kits/l.js|a link|Its page|The words|
+the search box|paste|lib/kits/f.js|words|A search||`),
+  'docs/routes-kinds.csv': table(`kind|label|subject|detect|exclusive|view|route|shown_by|kit|unit|address|aim|aim_label|aim_hint|aim_icon
+memo|Memo|file|ext json||code|memo|toss;live|||||||
+sheet|Sheet|data|ext csv||table||live|lib/kits/csv.js||||||`),
+  'docs/subjects.csv': 'key,icon,label\nfile,ph-file,Any file\npage,ph-browser,A page\ndata,ph-table,Data\n' });
+const FAB = hub({ 'docs/fab-signals.csv': table(`key|facet|part|label|icon|tone|when|gloss|note|status
+badge-newer|version|badge|Newer copy|ph-arrow-up|info|a newer one is out|Reload for it||live
+glyph-sidebar|panel|glyph|Drawer|ph-sidebar||nothing else applies|Opens the drawer||live
+glyph-pad-aim|panel|glyph|Pad|ph-hand||the pad is out|Aims it|A note|live
+tint-default|version|tint|Home branch||primary|on main|The live copy||live
+badge-late|jobs|badge|Late job|ph-clock|warning|a job is late|Soon||planned`) });
+const THEMES = hub({ 'docs/themes.csv': table(`a|b|w|rule|quoted|shingle|scanned
+docs/a.md|docs/b.md|3|true|one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty|10|7
+skills/p/SKILL.md|skills/q/SKILL.md|30|true|red orange yellow green blue indigo violet black white grey pink brown gold silver bronze copper iron tin lead zinc nickel cobalt|10|7
+docs/a.md|notes/c.md|2|false|short run of ten words that nobody will ever see|10|7`),
+  'data/doc-overlap/docs.csv': 'path,sha,prose_words,passages,shingles\ndocs/a.md,1,100,2,9\nnotes/c.md,2,200,2,9\nnotes/d.md,3,50,1,9\nskills/p/SKILL.md,4,80,1,9\nskills/q/SKILL.md,5,80,1,9\n',
+  'data/doc-overlap/matches.csv': table(`source|start|end|line|words|hash|target|target_start|target_end|target_line|target_words|target_hash|cosine
+docs/a.md|0|9|1|25|x|notes/c.md|0|9|3|30|y|0.91
+notes/c.md|0|9|1|30|x|notes/d.md|0|9|2|40|y|0.81
+docs/a.md|12|20|4|22|x|notes/d.md|0|9|2|40|y|0.95
+docs/a.md|12|20|4|22|x|notes/c.md|12|20|5|44|y|0.71
+docs/a.md|30|40|9|9|x|notes/c.md|12|20|5|44|y|0.99`),
+  'docs/a.md': 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.\n', 'docs/b.md': 'Say: one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty!\n',
+  'notes/c.md': 'A note that is long enough to cut.\n', 'notes/d.md': 'Another note that is long enough.\n',
+  'skills/p/SKILL.md': 'Red orange yellow green blue indigo violet black white grey pink brown gold silver bronze copper iron tin lead zinc nickel cobalt.\n', 'skills/q/SKILL.md': 'Red orange yellow green blue indigo violet black white grey pink brown gold silver bronze copper iron tin lead zinc nickel cobalt.\n' });
+const eff = (state, label, more) => ({ state, label, ...more });
+const LIFE = hub({ 'docs/environment/lifetimes.json': {
+  evidence: { seen: { glyph: '●', label: 'measured' }, said: { glyph: '○', label: 'documented' } },
+  sources: { vm: { title: 'box.md', path: 'docs/box.md', anchor: 'vm' }, hook: { title: 'hook.sh', path: 'skills/hook.sh' } },
+  arrivals: { copy: { icon: 'ph-copy', word: 'copied in', gloss: 'at the start' }, made: { icon: 'ph-hammer', word: 'made here', gloss: 'by the session' } },
+  marks: { reverts: { icon: 'ph-arrow-u-up-left', word: 'reverts' }, saved: { icon: 'ph-floppy-disk', word: 'saved' } },
+  layers: [{ id: 'disk', name: 'Disk', icon: 'ph-hard-drive', lifetime: 'a week or so', span: [{ from: 1, to: 24, style: 'solid' }], ticks: [{ at: 24, label: 'a day', evidence: 'seen' }] },
+    { id: 'talk', name: 'Talk', icon: 'ph-chat', lifetime: 'for good', span: [{ from: 1, to: 'lasting', style: 'dashed' }], ticks: [] }],
+  events: [{ id: 'nap', name: 'Nap', icon: 'ph-moon', trigger: 'an idle hour', effects: { disk: eff('kept', 'untouched', { evidence: 'said', source: 'vm' }), talk: eff('partial', 'trimmed') } },
+    { id: 'wipe', name: 'Wipe', icon: 'ph-broom', trigger: 'a new box', effects: { disk: eff('lost', 'gone', { evidence: 'seen', source: 'hook' }), talk: eff('kept', 'still there', { evidence: 'said', source: 'vm' }) } }],
+  items: [{ id: 'clone', layer: 'disk', name: 'Clone', arrives: 'copy', from: 'GitHub', path: '~/repo', gloss: 'the checkout', reverts: 'to main', effects: { nap: eff('kept', 'as it was'), wipe: eff('lost', 'lost unless pushed', { badge: 'lost' }) } },
+    { id: 'notes', layer: 'disk', name: 'Notes', arrives: 'made', gloss: 'scratch', saved: 'to the log', effects: { nap: eff('partial', 'half kept', { badge: 'half' }), wipe: eff('lost', 'all gone', { badge: 'gone' }) } },
+    { id: 'chat', layer: 'talk', name: 'Chat', arrives: 'made', gloss: 'the words', effects: { nap: eff('kept', 'whole'), wipe: eff('kept', 'whole') } }],
+  levers: [{ goal: 'Keep a file', act: 'Push it', layer: 'disk' }, { goal: 'Keep a word', act: 'Say it', layer: 'talk' }],
+  week: { days: ['Mon', 'Tue'], lanes: [{ id: 'github', name: 'Hub' }, { id: 'a', name: 'First' }, { id: 'c', name: 'Third' }],
+    bars: [{ lane: 'a', from: 0, to: 1, label: 'work', ev: { nap: 'partial' } }, { lane: 'c', from: 1, to: 2, label: 'wait', kind: 'idle' }],
+    links: [{ from: 'github', to: 'a', at: 0.2, kind: 'seed', label: 'cloned' }, { from: 'a', to: 'github', at: 0.8, kind: 'push', label: 'pushed' }, { from: 'a', to: 'c', at: 1.1, kind: 'never', label: 'never shared', ev: { wipe: 'lost' } }],
+    marks: [{ lane: 'a', at: 0.5, kind: 'edit', label: 'edit' }] } } });
+const weeks = ['2026-01-01', '2026-01-08', '2026-01-15'];
+const GROWTH = { ...hub({ 'data/doc-growth/web-tools.json': { repo: HUB, branch: 'main', ext: '.md', days: 7, generated: '2026-01-15', frames: weeks, groups: ['(root)', 'docs', 'skills'],
+  files: [{ p: 'docs/a.md', g: 1, w: [10, 20, 1500], e: [1, 0, 4], born: 0, edits: 5, le: '2026-01-14' }, { p: 'docs/README.md', g: 1, w: [5, 5, 5], e: [1, 0, 0], born: 0, edits: 1, le: '2026-01-01' },
+    { p: 'skills/x/SKILL.md', g: 2, w: [null, 200, 210], e: [0, 2, 1], born: 1, edits: 3, le: '2026-01-12' }, { p: 'CLAUDE.md', g: 0, w: [40, 40, 44], e: [6, 1, 2], born: 0, edits: 9, le: '2026-01-13' }] } }),
+  [REGISTRY + ':state/configs.json']: { repos: {} }, [REGISTRY + '@background:state/doc-reads.json']: { from: '2026-01-05', to: '2026-01-20', sessions: 12, repos: { [HUB]: { 'docs/a.md': { opened: [1, 2, 9], context: [], via: {} }, 'CLAUDE.md': { opened: [2], context: [1, 2, 3], via: {} } } } } };
+const COMMENTS = hub({ 'data/comments/web-tools.json': { files: [['lib/one.js', [['header', ['one.js: Draws the first', 'thing.'], ['docs/A.md'], []], ['comment', 'A tidy loop over the rows it has.', [], []]]],
+  ['python/two.py', [['docstring', 'Two reads a loop of rows and hands each of them to the next one.', ['docs/A.md', 'notes/A.md'], []], ['comment', 'It is tidy first of all.', ['docs/B.md'], []], ['comment', 'And then the last one.', [], []]]], ['top.js', [['header', 'Top of it all.', [], []]]]] },
+  'lib/one.js': '// one.js: Draws the first\n// thing.\nlet a;\n\n// A tidy loop over the rows it has.\nlet b;\n', 'python/two.py': '"""Two reads a loop of rows and hands each of them to the next one."""\n# It is tidy first of all.\na = 1\n# And then the last one.\nb = 2\n', 'top.js': '// Top of it all.\n' });
+const HARNESS = hub({ 'docs/harness.csv': table(`path|role|layer|lines|invocation|callers|emits|named|tested
+skills/hooks/greet.py|greets a session|skills/hooks|20|hook:SessionStart||no|yes|yes
+python/count.py|counts the rows|python|90|cli|skills/hooks/greet.py|yes|yes|no
+python/zip.py||python|5|cli||no|no|no
+node/build/bundle.mjs|bundles it|node/build|300|npm:bundle|.githooks/pre-commit|yes|yes|yes
+.githooks/pre-commit|runs the rules|.githooks|12|git:pre-commit||no|yes|yes
+.claude/setup.sh|sets the box up|.claude|8|env:build||no|yes|no
+.github/workflows/test.yml|tests a request|.github/workflows|40|ci:pull_request+push||no|yes|no`),
+  'docs/commit-rules.csv': table(`order|rule|kind|sources|command|outputs|written|repair|description
+2|late|build|lib/|npm run late|dist/b.js|commit|yes|the late one
+1|early|generate|docs/a.csv|npm run early|docs/a.md|commit|yes|the early one`),
+  'docs/hook-events.csv': table(`event|phase|summary|version|released|basis
+Stop|turn|When it stops|1.0|2025-07-01|changelog
+SessionStart|session|When it starts|1.2|2025-08-02|changelog
+PreToolUse|tool|Before a tool|1.1|2025-06-03|changelog`),
+  'skills/hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'python3 ${ROOT}/hooks/greet.py' }] }], PreToolUse: [{ matcher: 'Bash|Edit', hooks: [{ type: 'command', command: 'python3 ${ROOT}/hooks/greet.py' }, { type: 'command', command: 'echo hi' }] }] } } });
+const DAY = (n) => new Date(Date.now() - n * 864e5).toISOString();
+const SKILLS = { ...hub({ 'skills/manifest.csv': table(`name|group|description
+zebra|web|Stripes a page. Use when it is plain.
+ant|device|Carries a crumb. Use when it is small.
+moth|web|Finds the light.
+default|session|Loads the rules.`),
+  'docs/portable.csv': table(`kind|command|path|title|role|use
+skill|/portable:zebra|skills/zebra/SKILL.md|zebra|stripes pages|plugin
+skill|/portable:default|skills/default/SKILL.md|default||plugin
+doc||docs/STYLE.md||the style|live`),
+  'docs/upstream-skills.csv': table(`id|author|upstream|status|pinned|digest|rationale|seen|ours|held|group
+joe/moth|Joe|joe/tools:skills/moth|adapted|abc|x|A good lamp.|2026-01-01|skills/moth||web
+amy/bee|Amy|amy/hive:skills/bee|referenced|def|y|Makes honey.|2026-01-02|||web
+bob/wasp|Bob|bob/nest:skills/wasp|held|ghi|z|Stings.|2026-01-03||outside/bob/wasp|device`),
+  'archive/skills/archive.csv': 'name,retired,reason,successor\ndodo,2026-02-01,Nobody called it.,moth\n', 'pages/pages.csv': 'href,title,label,top\nx.html,Zebra shown,zebra,skill-demos\n',
+  'skills/default/SKILL.md': '---\nname: default\n---\nRead ../ant/SKILL.md first.\n', 'skills/zebra/SKILL.md': '---\nname: zebra\n---\n# Zebra\n\nStripes.\n', 'skills/ant/SKILL.md': '# Ant\n' }),
+  [REGISTRY + ':state/configs.json']: { repos: { 'mehrlander/home': { config: { estate: true, skills: [{ name: 'fern', origin: 'local' }, { name: 'zebra', origin: 'forked' }] } } } },
+  [REGISTRY + ':skill-outputs']: 404 };
+const REGS = hub({ 'docs/registries.csv': table(`id|path|key|identity|membership|inherits|target|scope|span|fields|gate|key_primitive|title|gloss|renders_in
+pots|docs/pots.csv|path|path|computed||a pot|every pot|hub|governed|node/test/pots.test.mjs|locator|Pots|Every pot there is.|lib/pots.js
+kiln|docs/kiln.csv|name||curated||a firing: one|each firing|estate|governed|none|id|Kiln|Each firing.|
+docs|docs/docs.csv|path|path|computed||a document: one|every document|hub|governed|node/test/d.test.mjs|locator|Documents|Every document.|lib/docs.js;app/d.js
+glaze|docs/glaze.csv|path|path|curated|pots|a glaze|each glaze|hub|open|none|locator|Glazes|What covers a pot.|`),
+  'docs/properties.csv': table(`registry|property|mode|deriver|required|form|exclusive|values|references|column_primitive|gloss
+pots|size|computed|python/pots.py|value|column|yes|||value|how big
+pots|maker|recorded||value|column|yes||kiln|id|who threw it
+kiln|heat|recorded||counted|column|yes|low;high||value|how hot
+docs|subject|recorded||value|column|yes|||label|what it is about
+docs|state|computed|python/docs.py|value|column|yes|new;old||value|how old it is`),
+  'docs/vocabularies.csv': table(`registry|property|value|label|gloss|icon
+kiln|heat|low|Low|a slow fire|
+kiln|heat|high|High|a fierce fire|
+registries|key_primitive|id|Names|keyed by a name|
+registries|key_primitive|locator|Places|keyed by a place|
+properties|column_primitive|id|Name|names a thing|
+properties|column_primitive|value|Value|a fact|`),
+  'docs/text-fields.csv': 'field,audience,gloss,use_when,instead_of\n', 'docs/docs.csv': 'path,subject,state\ndocs/a.md,Ash,new\ndocs/b.md,Birch,old\n', 'pages/pages.csv': 'href,title\na.html,Ash\n', 'docs/tools.csv': 'icon,path\nph-x,pages/a.html\n',
+  '.web-tools.json': { estate: true, data: { census: 'data/csv-census.csv' } },
+  'data/csv-census.csv': 'path,rows,columns,bytes,headers\ndata/csv-census.csv,4,5,300,"[""path"",""rows"",""columns"",""bytes"",""headers""]"\ndocs/pots.csv,12,3,2048,"[""path"",""size"",""stray""]"\ndata/loose.csv,7,1,90,"[""only""]"\n' });
+const WATCH = { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: table(`id|machine|path|starts|direct|indirect|limits|runs|as|worst|response|response_note|checked|sources
+ping|lenovo|A ping errand|A request|Anyone|A note|A lock|A shell|you|Any command|accepted|Fine by me|2026-01-02|mehrlander/home:a.md
+fork|actions-hosted|A fork|A pull request|A stranger||A sandbox|A test|a bot|A wasted hour||||`),
+  [REGISTRY + ':state/watch.json']: { built: DAY(3), sources: { 'web-tools': 'origin/main', home: 'abcdef1234567890' }, marks: [{ key: 'repo', label: 'Private repo' }, { key: 'email', label: 'Address' }],
+    public: { repo: HUB, ref: 'main', files: [{ path: 'docs/a.md', folder: 'docs', date: DAY(2), kind: 'text', marks: { repo: { n: 4, hits: [[3, 'mehrlander/home.'], [4, 'mehrlander/den'], [5, 'mehrlander/lab'], [6, 'mehrlander/hut']] } } },
+      { path: 'pic.png', folder: '', date: DAY(1), kind: 'image' }, { path: 'docs/old.md', folder: 'docs', date: DAY(90), kind: 'text', marks: { email: { n: 1, hits: [[9, 'Ann@x.test']] } } }, { path: 'docs/plain.md', folder: 'docs', date: DAY(60), kind: 'text' }] },
+    names: { 'web-tools': [{ text: 'Ann@x.test', domain: 'x.test', path: 'docs/old.md', line: 9 }], home: [{ text: 'ann@x.test', domain: 'x.test', path: 'b.md', line: 2 }, { text: 'bob@x.test', domain: 'x.test', path: 'b.md', line: 3 }, { text: 'cy@a.test', domain: 'a.test', path: 'c.md', line: 1 }, { text: 'no@z.test', domain: 'z.test', path: 'state/watch.json', line: 1 }] },
+    names_total: { home: { 'b.md': 40 } } } };
+const TOOLS = hub({ 'docs/harness-tools.csv': table(`harness|name|family|summary|version|arrived|basis|evidence|first_use|first_use_session
+claude-code|Bash|built-in|Runs a command|1.0|2025-03-01|changelog|https://x.test/log|2026-01-01|aaaa1111
+codex|shell|built-in|Runs one there||2025-06-01|first-use|https://x.test/s|2026-02-01|bbbb2222
+claude-code|Fetch|connector|Gets a page|2.0|2026-01-05|changelog-mention|https://x.test/log||`),
+  'docs/harness-limits.csv': table(`harness|name|subject|summary|arrived|checked|retired|basis|evidence|prose
+claude-code|big-output|Bash|A long output is cut|2025-05-01|2025-06-01||observed|docs/a.md|docs/a.md#cut
+claude-code|slow-start|Bash|It starts slowly|2025-02-01|2025-02-01|2025-09-01|observed|docs/a.md|`) });
+const TYPES = { ...hub({ 'docs/document-types.csv': table(`type|kind|zone|title|gloss|unit|properties|held_in|contract|check
+memo|talk||Memo|Says one thing.|file|to;from|||
+map|place||Map|Shows a place.|file||||
+log|talk|stream|Log|One line a day.|entry||||`), 'docs/document-kinds.csv': 'kind,zone,title,gloss\nplace,garden,Places,Where things are.\ntalk,garden,Talk,What was said.\n' }),
+  [REGISTRY + ':data/documents/tree.json']: 404, [REGISTRY + ':data/documents/paths.csv']: 404 };
+const GLOSS = hub({ 'docs/glossary/terms.csv': table(`term|general|variants|cf|note
+kiln|qualify|oven;stove|clay|Hot.
+clay|yes|||
+bowl|qualify||kiln|`), 'docs/glossary/senses.csv': table(`term|sense|domain|gloss|home|status|replaced_by
+kiln|room|craft|a hot room|docs/a.md|current|
+kiln|firm|trade|a maker of bricks|docs/b.md|retired|works
+clay|soil|craft|wet earth|docs/a.md|current|
+bowl|dish|craft|a round pot|docs/a.md|current|`), 'docs/glossary/stats.csv': 'term,uses,files,areas,marked,importance,scanned\nkiln,12,3,2,0.1,1.5,40\nclay,30,9,4,0.2,5.5,40\nbowl,2,1,1,0,0.4,40\n' });
+const HOME = 'mehrlander/home', csv = (rows) => rows.map((r) => r.map((c) => /[",]/.test(c) ? '"' + c.replaceAll('"', '""') + '"' : c).join(',')).join('\n') + '\n';
+const UNITS = [['unit', 'at', 'repo', 'app_ring', 'host', 'kind', 'view', 'label', 'address', 'files'],
+  ['web-tools:map/one', 'aaa1111', 'web-tools', '0', 'Web Tools app', 'tab', 'map', 'Map: Set › One', '?view=map&tab=one', 'lib/map.js;lib/one.js'],
+  ['web-tools:map/two', 'aaa1111', 'web-tools', '0', 'Web Tools app', 'tab', 'map', 'Map: Two', '?view=map&tab=two', 'lib/map.js'],
+  ['web-tools:view/three', 'aaa1111', 'web-tools', '0', 'Web Tools app', 'view', 'three', 'Three', '?view=three', 'lib/three.js'],
+  ['web-tools:pages/four', 'aaa1111', 'web-tools', '3', '', 'page', '', 'Four', '', 'pages/four.html'],
+  ['web-tools:pages/five', 'aaa1111', 'web-tools', '3', '', 'page', '', 'Five', '', 'pages/five.html'],
+  ['web-tools:pages/six', 'aaa1111', 'web-tools', '3', '', 'page', '', 'Six', '', 'pages/six.html'],
+  ['web-tools:shell', 'aaa1111', 'web-tools', '0', 'Web Tools app', 'shell', '', 'Shell', '', 'app/index.html']];
+const CODED = [['unit', 'frame', 'body', 'phone', 'job', 'answer', 'built_on', 'hand_evidence', 'form', 'style', 'notes', 'confidence', 'coder', 'at'],
+  ['web-tools:map/one', 'tabs;lede;search', 'list-detail', 'stack', 'respond;explore', 'approval', 'map.js;linkedSwiper.attach', '', 'session', 'house', 'A list, drawn at one.js:12 and by lib/other.js; see gone.js.', 'high', 'reader-1', 'bbb2222'],
+  ['web-tools:map/two', '', 'list', 'same', 'explore', '', 'map.js;hand', 'lib/map.js:40; lib/map.js:55', 'memo?', 'own', '', '', '', ''],
+  ['web-tools:view/three', 'tabs', 'list', 'hide:sidebar', 'follow', '', '', '', '', 'house', 'Plain.', '', '', ''],
+  ['web-tools:pages/four', '', 'grid', 'switch', 'explore', '', 'tabulator', '', '', 'house', '', '', '', ''],
+  ['web-tools:pages/five', '', 'tool', 'takeover', 'make', '', '', '', '', 'house', '', '', '', ''],
+  ['web-tools:pages/six', '', 'tool', 'wrap-cost', 'make', '', '', '', '', 'house', '', '', '', ''],
+  ['web-tools:shell', '', 'host', 'squeeze', '', '', '', '', '', 'house', '', '', '', '']];
+const INSTANCES = [['unit', 'coded', 'declared', 'kit', 'parts', 'missing', 'stray', 'contract', 'slots'],
+  ['web-tools:map/one', 'list-detail', 'list-detail', '', 'list 1; item 3', '', '', 'holds: a pick redraws the card', 'tabs; lede (hidden)'],
+  ['web-tools:map/two', 'list', 'list', '', 'list 1', 'item', '', 'fails: no item', '']];
+const UFILES = { ...committed('data/ui-units/dimensions.csv', 'data/ui-units/codes.csv', 'data/ui-units/parts.csv'),
+  [HUB + ':data/ui-units/units.csv']: csv(UNITS), [HUB + ':data/ui-units/coded.csv']: csv(CODED), [HUB + ':data/ui-units/instances.csv']: csv(INSTANCES) };
+const COMPS = { ...UFILES, ...hub({ 'docs/components.csv': table(`path|names|source|gloss|lines|routes|views|leads|loads|mounts|mounted_by|pages|patterns|kits|events|options|hears|codes|parts|setups|seen_at|seen_label|tested
+lib/alpineComponents/pad.js|pad|library|A pad to write on.|300|2|three|three|1|1|app/index.html|web-tools:view/three|0|csv|saved|size|||list;item|||Three|yes
+lib/alpineComponents/bell.js|bell|library|Rings twice.|40|0||||1|lib/alpineComponents/pad.js||0||||||||||no
+app/index.html#row|row|shell|A row of facts.|90|1|map|map|0|1|app/index.html|web-tools:map/two|0||||||||||yes
+lib/alpineComponents/cup.js|cup|library|Holds a sip.|12|0|||0|0|||0||||||||||yes
+pages/four.html#dial|dial|page|Turns.|25|0|||0|1|pages/four.html|web-tools:pages/four|0||||||||||no`) }) };
+const SET = hub({ 'docs/writers.csv': table(`writer|name|kind|machine|credential|model|starts|started_by_writer|polls|sets_on|mode|write_kind|defined_in|gloss
+clock|The clock|process|lenovo|key|claude|time|||main|replace|authored|docs/clock.md|Ticks once a day.
+page|A page|person|||||clock|yes|branch;main|append;propose||docs/page.md|A form you fill in.
+box|A box|agent|anthropic-cloud|key||you;event|page;clock||local|replace|session|docs/box.md|Works in a box.`),
+  'docs/intents.csv': table(`intent|label|path|caveat|caveat_at|doc
+late|How is it late?|start:time;clock;dest:main|only at night|clock|docs/clock.md
+fill|How do I fill it?|clock;page;dest:branch|||docs/page.md`),
+  'docs/credentials.csv': table(`credential|label|kind|held_at|commits_as|gloss
+key|The one key|app|lenovo|Keyholder|Opens it.`),
+  'docs/direct-to-main.csv': table(`process|target_repo|path_pattern|writer|sync_discipline|gloss
+ticks|all|ticks/*.md|clock;box|push|A tick.`) });
+const CTX = { ...hub({ 'docs/context-sources.csv': table(`id|circle|item|repo|path|defined_in|link|arrives|when|reach|read|change|evidence|status|tally|topics|gloss|assistant|discretion|role
+tail|session|The tail|||in the harness||notice|event|some|no|vendor|none|current||rules|Comes last.|codex|reactive|automation
+rules|repo|The rules|mehrlander/web-tools|docs/rules.md|||instructions|start|every|yes|pr|receipt|current||rules;shape|What to do.|claude|injected|content
+kit|environment|A kit|mehrlander/web-tools|kit.sh|||install|build|every|yes|pr|receipt|current|||Sets it up.|claude|outside|configuration
+ask|plugin|An ask|mehrlander/web-tools|skills/ask/SKILL.md|||skill-listing|invoke|every|yes|pr|receipt|current||shape|Asks once.|all|instructed|content`),
+  'docs/context-topics.csv': table(`topic|label|verdict|gloss
+shape|What shapes it?|layered|Two of them do.
+rules|Who rules?|conflicting|They disagree.`),
+  'docs/context-links.csv': table(`from|to|kind|gloss
+kit|rules|installs|Puts them in place.
+rules|ask|names|Names the ask.`),
+  'skills/hooks/hooks.json': { hooks: {} }, 'skills/manifest.csv': 'name,group,description\nask,web,Asks.\n' }) };
+const CONFIGS = { ...hub({ '.web-tools.json': { estate: true, order: 2, icon: 'ph-wrench', pages: [{ appView: 'a' }, {}, { appView: 'b' }], projects: [{ path: 'projects/zinc', label: 'Zinc', icon: 'ph-flask', inbox: 'in' }, { path: 'projects/amber', label: 'Amber' }],
+    research: [{ path: 'projects/zinc/research/2026-01-02-tin/README.md', label: 'Tin', kind: 'probe', lifecycle: 'investigating' }, { path: 'research/lead/README.md', label: 'Lead', kind: 'exploration', lifecycle: 'concluded' }, { path: 'research/iron/README.md', label: 'Iron', kind: 'case-study' }] },
+  'docs/portable.csv': table(`kind|command|path|title|role|use
+skill|/portable:zebra|skills/zebra/SKILL.md|zebra|stripes pages|plugin
+dir||skills/hooks/|Hooks|what runs|plugin
+doc||docs/STYLE.md||the style|live
+skill||skills/ant/SKILL.md|ant||plugin
+script||python/cite.py|cite|prints a link|on-demand
+doc||docs/ADOPT.md|Adopt|the first step|adopt
+doc||docs/LIVE.md|Live|the news|live`),
+  'docs/outposts.csv': table(`id|title|gloss|declared|observed|reports|cadence|check|record|outpost_protocol|upkeep|doc
+shed|The shed|out the back|mehrlander/home:projects/shed/data/o.json|a copy pasted in|owner|weekly|mehrlander/web-tools:lib/kits/s.js|mehrlander/home:projects/shed/data/|by hand|review it|docs/shed.md
+attic|The attic|up the stairs|mehrlander/den:a.json|a list|outpost|daily|mehrlander/web-tools:lib/kits/a.js|mehrlander/den:|by link|tap it|docs/attic.md`),
+  'docs/account-skills.csv': 'name,origin\n', 'skills/manifest.csv': 'name,group,description\nant,web,Carries a crumb.\n' }),
+  [REGISTRY + ':state/configs.json']: { repos: { [HOME]: { config: { estate: true, order: 1, note: 'Where it is kept.', projects: [{ path: 'projects/shed', label: 'Shed' }], research: [{ path: 'research/gold.md', label: 'Gold', kind: 'probe' }], landing: 'index.html' }, align: { marketplace: true, plugins: ['portable@web-tools'], conventionsWired: false, verdict: 'partly' } },
+    'mehrlander/yard': { config: { estate: true, order: 1 }, align: { marketplace: false, plugins: [], conventionsWired: true, verdict: 'behind' } } } } };
+const PLACED = { ...TYPES, [REGISTRY + ':data/documents/paths.csv']: 'pattern,type\na/*,memo\nb/*,map\n',
+  [REGISTRY + ':data/documents/tree.json']: { repos: ['web-tools', 'home'], near: { talk: { example: 'a note to a friend', near_miss: 'a chart of the hall (Places)' } },
+    types: { memo: { docs: [[1, [['a/old.md', 'archived', '', 'An old one', '']]], [0, [['a/new.md', '', '', 'A new one', 'Says hello']]], [0, [['a/two.md', '', '', '', ''], ['a/two.b.md', '', '', '', '']]]] }, log: { docs: [[1, [['l/x.md', '', '', 'Days', '']]]] }, unsorted: { docs: [[0, [['odd.md', '', '', '', '']]]] } } } };
+test('Peeves lists the active ones by area, the area with most sessions first, and a merged one counts in the entry it joined', async () => {
+  const m = await see('peeves', PEEVES);
+  await m.reads(`4 peeves [Peeves by area, each as wide as its sessions] ... Pages [Loud colour, ~55 sessions] [Bare link, ~9 sessions] ... Code [Slow start, ~3 sessions] [Zebra order, ~3 sessions]
+    ... [Pages] Pages Loud colour [tone] ~55 sessions Bare link ~9 sessions [Code] Code Slow start [start] ~3 sessions Zebra order ~3 sessions
+    ... A2 Loud colour ... 1/4 ... Too bright. References tone · start · tint Looks like red text; all red Combined entries A4 Red alone Checked by Lint; Hook`);
+  assert.deepEqual(m.all('[data-row] [style*="width"]').map((b) => Math.round(parseFloat(b.style.width))), [100, 16, 5, 5], 'against the most of any');
+  await m.tap('[data-row="A6"]');
+  await m.reads('A6 Zebra order ... 4/4');
+  assert.equal(m.address().peeve, 'A6');
+  m.type('all red');
+  await m.reads('1 peeve ... A2 Loud colour');
+  await m.rows(['Loud colour']);
+  m.type('');
+  await m.reads('4 peeves ... /4');
+  await m.tap('[data-node="A3"]');
+  await m.reads('4 peeves ... A3 Bare link ... 2/4');
+  assert.equal(m.address().peeve, 'A3');
+  // The chart holds every peeve, so a tap reaches one the search hides.
+  m.type('all red');
+  await m.reads('A2 Loud colour [Read 1 peeve one at a time]');
+  await m.tap('[data-node="A6"]');
+  await m.reads('4 peeves ... A6 Zebra order ... 4/4');
+  assert.equal(m.address().peeve, 'A6');
+  await m.done();
+});
+
+test('Kits draws which folders load them, and a warning, a segment or a word leaves its kits', async () => {
+  const m = await see('kits', KITS);
+  await m.reads(`4 kits ... on every page 1 ... demo 1 ... nothing loads it 1 ... no gloss 1 ... untested 2 ... Kits loaded by On every page 1 On request 3
+    ... [pages/] Pages [1 kit loaded on every page, Pages] [1 kit loaded on request, Pages] 2 ... Components [1 kit loaded on request, Components] 1 ... App shell [1 kit loaded on every page, App shell] 1 ... Other kits [1 kit loaded on request, Other kits] 1 Nothing [1 kit loaded on request, Nothing] 1
+    ... [Loaded on request] ash Draws ash. ... [Loaded by 2 files] loaded by 2 1,200 lines [Loaded on every page] birch Draws birch bark. untested ... loaded by 3 40 lines ... cedar ... [Nothing loads it] loaded by 0 7 lines ... dogwood Draws ash too. untested ... [Loaded by 1 file] loaded by 1 88 lines
+    ... 1/4 ... Draws ash. Run the demo Read the source GitHub Namespace window.Ash Loaded on request Length 1,200 lines Pages 1 a.html Components 1 x.js`);
+  await m.button('untested');
+  await m.rows(['birch Draws birch bark.', 'dogwood Draws ash too.']);
+  await m.reads('2 of 4 kits ... Kits loaded by On every page 1 On request 1 ... Pages [1 kit loaded on every page, Pages] 1');
+  await m.tap('[data-node="lib/kits/|rest"]');
+  await m.rows(['dogwood Draws ash too.']);
+  await m.button('Loaded by Other kits, on request');
+  await m.button('untested');
+  m.type('ash');
+  await m.rows(['ash Draws ash.', 'dogwood Draws ash too.']);
+  await m.tap('[data-kit-source="lib/kits/ash.js"]');
+  await deckReads('Open lib/kits/ash.js on GitHub] 1 / 2');
+  await deckShut();
+  await m.done();
+});
+
+test('Policies stand under their groups with what backs each, and a group recounts the backing', async () => {
+  const m = await see('policy', POLICY);
+  await m.reads(`4 policies Group All 4 Tools 1 Words 3 Backing ... Every session 1 ... Check 1 ... Peeve 1 ... Document 0 ... None 1
+    ... Tools 1 [Backed by a check] Sharp tools h:sharp Words 3 [Backed by a document every session loads] Plain words h:plain [Names nothing that backs it] Short words h:short [Backed by peeves] Kept words h:kept
+    ... 1/4 ... /h:sharp ... /h:edge Keep them sharp. Oil the blade. Store it dry. A closing word. Backed by the node/test/sharp.test.mjs check`);
+  await m.button('Words');
+  await m.reads('3 of 4 policies ... Every session 1 ... Check 0 ... Peeve 1 ... Document 0 ... None 1 ... Plain words h:plain ... Short words h:short ... Kept words h:kept');
+  await m.button('None');
+  await m.reads('1 of 4 policy ... Short words h:short ... Say less.');
+  await m.button('None');
+  await m.reads('3 of 4 policies ... Short words ... /3');
+  await m.button('All');
+  await m.reads('4 policies ... Short words ... /4');
+  m.type('h:edge');
+  await m.reads('1 of 4 policy ... Sharp tools');
+  m.type('');
+  await m.reads('4 policies ... /4');
+  await m.tap('[data-row="kept"]');
+  await m.reads('Kept words ... 4/4 ... Keep them. Backed by a peeve');
+  assert.equal(m.address().h, 'kept');
+  await m.done();
+});
+
+test('Showing answers its three questions from the made-up rows, and a form or a page opens its card', async () => {
+  const m = await see('showing', SHOWING);
+  await m.reads(`Send a link Open a file Paste ... Toss it Use it when A branch changed Shows Private pages Can't show Old browsers Unmerged work No token needed: no
+    Address #gh= or ?src= #<route>= #<route>=<owner/repo> Reader pages #memo= #call= ... Live page Use it when It has merged Shows Everyone Can't show A branch Unmerged work: no No token needed`);
+  assert.equal(m.about(), 'Three ways to show a change.');
+  assert.ok(m.frame.mapSources.some((s) => s.path === 'pages/show.html' && s.role === 'Renderer'));
+  await m.button('Open a file');
+  await m.reads('Memo Links that show it 🥏 Toss it 🔷 Live page Opens as code, in memo.html ... Sheet Links that show it 🔷 Live page Opens as table');
+  await m.button('Paste');
+  await m.reads('Stage Files Picks up any file Turns into A held file A link Picks up a link Turns into Its page A place that reads a paste The search box Picks up words Turns into A search');
+  await m.button('Send a link');
+  for (const [form, card] of [['#gh= or ?src=', '4 / 13 #gh=<owner/repo>'], ['#<route>=<owner/repo>', '3 / 13 #<route>=<owner/repo>'], ['#call=', '8 / 13 #call=']]) {
+    await m.button(form);
+    await deckReads(card);
+    await deckShut();
+  }
+  await m.done();
+});
+
+test('FAB groups its signals by the part they change, a glyph in the order it is tried, and what is planned last', async () => {
+  const m = await see('fab', FAB);
+  await m.reads(`Colour Home branch ... Glyph, the first that applies Pad Drawer [Badge] Badge Newer copy [Planned] Planned Late job
+    ... Colour Home branch ... 1/5 ... The live copy Appears when On main`);
+  await m.tap('[data-fab-signal="glyph-pad-aim"]');
+  await m.reads('Pad ... 2/5 ... Aims it Appears when The pad is out Letting go A note');
+  await m.done();
+});
+
+test('Themes puts identical passages before similar wording, the longest and the closest first', async () => {
+  const m = await see('themes', THEMES, { host: 'docs' });
+  await m.reads(`2 groups 3 pairs ... To review 1 ... Identical words by folder ... skills [p/SKILL.md · q/SKILL.md, ~57 identical words] 57 docs [a.md · b.md, 20 identical words] 20
+    ... Identical passages ... p/SKILL.md · q/SKILL.md [to review] ~57 [docs/a.md · docs/b.md] a.md · b.md 20 Similar wording [docs/a.md · notes/d.md] a.md · d.md ≈ 1 [docs/a.md · notes/c.md] a.md · c.md = ~20 ≈ 1 [notes/c.md · notes/d.md] c.md · d.md ≈ 1
+    ... 1/5 ... Red orange yellow`);
+  assert.equal(m.about(), '7 Markdown files, runs of 10 identical words; similar wording from cosine 0.78, passages of 20 words or more.');
+  await m.tap('[data-node="' + m.all('[data-themes-list] [data-row]')[1].dataset.row + '"]');
+  await m.reads('a.md · b.md ... 2/5');
+  const slide = () => m.el.querySelector('.swiper-slide-active, [data-part="detail"]'), view = () => slide().querySelector('[data-theme-view][aria-checked="true"], [data-theme-view][aria-pressed="true"]');
+  const other = [...slide().querySelectorAll('[data-theme-view]')].find((b) => b !== view());
+  other.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await until(() => view()?.dataset.themeView === other.dataset.themeView, 'the other view of the passage');
+  await m.done();
+});
+
+test('Lifetimes tells what the picked event does to each layer and to what it holds, and the week it happens in', async () => {
+  const m = await see('lifetimes', LIFE);
+  const matrix = 'Event ... Disk ... Talk ... [an idle hour] Nap [Disk: untouched] [Talk: trimmed] ... [a new box] Wipe [Disk: gone] [Talk: still there] ... kept kept, partly lost new or replaced read untouched not measured ... copied in ... made here reverts saved ● measured ○ documented lasts may last';
+  await m.reads(matrix + ` ... Nap ... A week in one environment ... Mon Tue Hub First Third cloned work wait pushed never shared edit ... trigger an idle hour sources box.md
+    ... [a week or so] Disk [a week or so · a day (measured)] ... untouched [documented · box.md] ○ [made here: by the session] [scratch] Notes [saved: to the log] [half kept] half [Clone: as it was] Clone [for good] Talk [for good] ... trimmed [Chat: whole] Chat
+    ... Levers Keep a file Push it Keep a word Say it`);
+  await m.tap('[aria-label="Next event"]');
+  await m.reads(matrix + ` ... trigger a new box sources hook.sh ↗ box.md
+    ... Disk ... gone [measured · hook.sh] ● [copied in: copy of GitHub] [~/repo: the checkout] Clone [reverts: to main] [lost unless pushed] lost unless pushed [made here: by the session] [scratch] Notes ... [all gone] gone ... Talk ... still there [documented · box.md] ○ [Chat: whole] Chat`);
+  // The lanes in the order given, and only a link past the seed one stands between two of them.
+  const svg = m.el.querySelector('[data-diagram="map-lifetimes-week"] svg'), text = (t) => [...svg.querySelectorAll('text')].find((e) => e.textContent.trim() === t);
+  assert.deepEqual(['Hub', 'First', 'Third'].map((t) => +text(t).getAttribute('y')).map((y, i, a) => !i || y > a[i - 1]), [true, true, true]);
+  await m.done();
+});
+
+test('Growth ranks the documents by sessions, words or edits, and a file\'s panel gives its counts', async () => {
+  const m = await see('growth', GROWTH, { host: 'docs', token: true });
+  const table = (rows) => m.reads('Document Kind ... Words ... Edits ... Opened ' + rows);
+  await m.reads('4 documents ... Kind All 4 Instructions 1 Skill 1 README 1 Doc 1 ... Folder All 4 docs 2 (root) 1 skills 1 sessions that opened it ... words edits');
+  await m.reads('sessions from 2026-01-05 [Words and edits to this date; openings to 2026-01-20] 2026-01-15 opened to 01-20');
+  await table('docs/ a.md Doc 1.5k 5 3 CLAUDE.md Instructions 44 9 1 skills/x/ SKILL.md Skill 210 3 0 docs/ README.md README 5 1 0');
+  await m.button('Words');
+  await table('docs/ a.md Doc 1.5k 5 3 skills/x/ SKILL.md Skill 210 3 0 CLAUDE.md Instructions 44 9 1 docs/ README.md README 5 1 0');
+  await m.button('Words');
+  await table('docs/ README.md README 5 1 0 CLAUDE.md');
+  await m.button('Edits');
+  await table('CLAUDE.md Instructions 44 9 1 docs/ a.md Doc 1.5k 5 3');
+  await m.button('docs2');
+  await table('docs/ a.md Doc 1.5k 5 3 docs/ README.md README 5 1 0');
+  await m.reads('2 of 4 documents');
+  const name = await m.tap('[data-growth-tip-trigger][data-part="title"]', 'docs/a.md');
+  const panel = () => words(document.querySelector('[data-growth-tip-panel]'));
+  await until(() => panel().endsWith('a.md Doc · 1 of 2 in this order · last edited 2026-01-14 1,500 words · 5 edits in 2 weeks · opened in 3 sessions'), 'the panel', 15000).catch(() => assert.fail(panel()));
+  name.click();
+  await until(() => !panel(), 'the panel to close');
+  await m.done();
+});
+
+test('Comments lists the files with most blocks first, and a kind, a folder, a cited document or a word leaves theirs', async () => {
+  const m = await see('comments', COMMENTS, { host: 'docs' });
+  await m.reads(`3 files 6 comments Kind Header 2 Docstring 1 Inline 3 Folder python 3 lib 2 (root) 1 Cites [docs/A.md] docs/A.md 2 [docs/B.md] B.md 1 [notes/A.md] notes/A.md 1
+    [Files] python/ two.py 3 lib/ one.js 2 top.js 1 ... python/two.py ... 3 [Comments fill 60% of its non-blank lines] ... 1/3 ... 1 """ Two reads a loop of rows and hands each of them to the next one. 2 # It is tidy first of all. 3 a = 1`);
+  assert.equal(m.about(), '3 code files and 6 comment blocks in mehrlander/web-tools, as python/comment-blocks.py found them; 3 documents named.');
+  await m.button('Header');
+  await m.reads('2 files 2 comments ... Header 2 Docstring 1 Inline 3 Folder (root) 1 lib 1 ... lib/ one.js Draws the first thing. top.js Top of it all.');
+  await m.button('Header');
+  await m.button('lib');
+  await m.reads('1 file 2 comments ... [Files] lib/ one.js 2');
+  await m.button('lib');
+  await m.button('notes/A.md');
+  await m.reads('1 file 1 comment ... [Files] python/ two.py 1');
+  await m.done();
+});
+test('Automation counts the files by folder and by what starts them, and an event lists what it runs', async () => {
+  const m = await see('harness', HARNESS);
+  await m.reads(`6 of 7 files described ... All files 7 ... On demand 1 ... No route 1 ... Event ... Schedule ... All folders 7 [6 of 7 described] ... .claude 1 [1 of 1 described] ... .githooks 1 ... .github 1 ... workflows 1 ... node 1 ... build 1 ... python 2 [1 of 2 described] ... skills 1 ... hooks 1
+    ... node/ 1 ... node/build/ 1 [emits: writes a file] [Read node/build/bundle.mjs here] bundle.mjs npm:bundle [a file under node/test/ exercises it] tested bundles it`);
+  await m.button('python');
+  await m.reads('python/ 2 ... count.py cli counts the rows ... zip.py cli [no Markdown file names this file] not in docs');
+  await m.button('No route');
+  await m.reads('0 of 1 file described ... All folders 1 ... python 1 [0 of 1 described]');
+  await m.done();
+  const e = await see('events', HARNESS);
+  await e.reads(`Environment build 1 file on 1 event build · When the cloud environment is built, before any session starts .claude/setup.sh Claude Code 2 files on 2 events
+    turn 0 of 1 ... Stop · When it stops [Added in Claude Code 1.0, published 2025-07-01, per its changelog] · 1.0, Jul '25 Session 1 of 1 ... SessionStart · When it starts ... greet.py runs count.py
+    Tool calls 1 of 1 ... PreToolUse · Before a tool ... greet.py Bash · Edit runs count.py echo hi Bash · Edit Git 1 file on 1 event pre-commit · Before a commit is recorded .githooks/pre-commit
+    2 [build rule; runs when lib/ changes; runs npm run late; writes dist/b.js] late · the late one 1 [generate rule; runs when docs/a.csv changes; runs npm run early; writes docs/a.md] early · the early one
+    GitHub Actions 1 file on 2 events push · A push to the repository test.yml pull_request · A pull request opens or gets a new commit test.yml`);
+  await e.done();
+});
+
+test('Skills stand under their subjects, and a source, a subject or a word leaves its own', async () => {
+  const m = await see('skills', SKILLS, { token: true });
+  await m.reads(`8 skills ... Web [amy/bee] [moth] [zebra] 3 ... Device [ant] [bob/wasp] 2 ... Session [default] 1 ... Unsorted [fern] [zebra] 2 ... Source ... All 8 ... Yours 4 ... Estate 2 ... Third-party 2
+    ... Web 3 amy/bee Makes honey. moth zebra [Has a page] [has a page] stripes pages ... Device 2 ant bob/wasp Stings. ... Session 1 default ... Unsorted 2 fern home zebra home · forked ... Retired 1 dodo Nobody called it.
+    ... amy/bee ... 1/8 ... Referenced Amy Makes honey.`);
+  assert.equal(m.about(), 'Every skill the estate holds or follows: yours, the ones other repos commit, and third parties. A greyed name is one no session loads.');
+  await m.button('Yours');
+  await m.reads('4 skills ... Web [moth] [zebra] 2 ... Device [ant] 1 ... Session [default] 1 ... Web 2 moth zebra');
+  assert.match(m.about(), /^Created or adapted here, one folder each under skills\//);
+  m.type('stripes');
+  await m.reads('1 of 4 skill ... Web 1 zebra');
+  await m.done();
+});
+
+test('Registries counts its gaps and groups the tables by what their key is, each column by what it holds', async () => {
+  const m = await see('registries', REGS);
+  await m.reads(`4 of 6 tables Registries 4 no gate 2 no app surface 2 ... All columns 10 ... id 2 label 1 locator 3 ... value 3 ... undeclared 1
+    ... [keyed by a place] Places 3 tables pots.csv Pots 12 rows [Gated by node/test/pots.test.mjs] [Read by lib/pots.js] 1 path size stray maker docs.csv Documents not in a census [Gated by node/test/d.test.mjs] [Read by lib/docs.js, app/d.js] 2 path subject state glaze.csv Glazes not in a census no gate no app surface path [keyed by a name] Names 1 table kiln.csv Kiln not in a census no gate no app surface name heat`);
+  assert.equal(m.about(), '4 registries: 2 computed, 2 curated · 1 inheriting · 2 gated · 1 of 4 span the estate · 5 properties, 2 with a closed domain · 2 with no app surface');
+  await m.button('no gate');
+  await m.reads('2 of 6 tables ... Places 1 table glaze.csv ... Names 1 table kiln.csv');
+  await m.done();
+  const d = await see('data', REGS);
+  await d.reads(`6 tables Registries 4 ... All columns 16 ... id 2 label 1 locator 3 ... value 3 ... undeclared 7
+    docs 4 tables docs.csv ... glaze.csv ... kiln.csv ... pots.csv ... data 2 tables csv-census.csv 4 rows not a registry path rows columns bytes headers loose.csv 7 rows not a registry only`);
+  d.type('threw');
+  await d.reads('1 of 6 table ... pots.csv');
+  await d.done();
+});
+
+test('Watch shows each way in by machine, the public files by their marks and the addresses by domain', async () => {
+  const m = await see('watch', WATCH, { token: true });
+  await m.reads(`All 2 undecided 1 accepted 1 ... Lenovo Anyone [Text that reaches it] A note A ping errand Any command accepted Fine by me ... GitHub's runners A stranger A fork A wasted hour undecided`);
+  await m.done();
+  const p = await see('public', WATCH, { token: true });
+  await p.reads(`2 files web-tools, scanned 3 days ago at main Marked 2 Private repo 1 Address 1 Last 30 days 2 Images 1 All 4 docs 2 ... a.md [Private repo] home, den, lab +1 ... old.md [Address] Ann@x.test`);
+  await p.button('All');
+  await p.reads('4 files ... (root) 1 ... docs 3');
+  await p.done();
+  const n = await see('names', WATCH, { token: true });
+  await n.reads(`3 addresses Scanned 3 days ago [Repository] All 3 home 3 web-tools 1 [Domains] x.test 2 addresses web-tools, public home a.test 1 address home
+    ... x.test ... 1/2 ... Only the first 2 of 40 matches scanned home:b.md ann@x.test 2 places [Public] web-tools:docs/old.md L9 home:b.md L2 bob@x.test 1 place home:b.md L3`);
+  await n.button('web-tools');
+  await n.reads('1 address ... x.test 1 address web-tools, public');
+  await n.done();
+});
+
+test('Glossary gives each term its senses and what to read beside it, in the order asked for', async () => {
+  const m = await see('glossary', GLOSS, { host: 'docs' });
+  await m.reads(`3 terms plain sense safe 1 qualify 2 ... [Terms to read beside one another] kiln clay bowl
+    [2 uses of the word in 1 file and 1 top-level folder, in any sense; 0% in a defining form] bowl [Read beside] kiln craft a round pot docs/a.md
+    [30 uses of the word in 9 files and 4 top-level folders, in any sense; 20% in a defining form] clay [Read beside] kiln craft wet earth docs/a.md
+    [12 uses of the word in 3 files and 2 top-level folders, in any sense; 10% in a defining form] kiln [Read beside] bowl clay craft a hot room docs/a.md trade a maker of bricks → works docs/b.md Hot.`);
+  m.choose('select', 'uses');
+  await m.reads('in a defining form] clay ... in a defining form] kiln ... in a defining form] bowl');
+  await m.button('qualify');
+  await m.reads('2 of 3 terms ... in a defining form] kiln ... in a defining form] bowl');
+  await m.done();
+});
+
+test('Tools lists what each harness offers, the latest first, with where its date comes from', async () => {
+  const m = await see('tools', TOOLS);
+  await m.reads(`3 tools [Kind] Tools 3 Environment limits 2 [Harness] Claude Code 2 Codex 1 ... Built-in 2 [From an account connector or app, such as Gmail or a ChatGPT app.] Connector 1
+    Claude Code 2 [Connector] [Read Fetch here] Fetch Gets a page [Changelog mention 2.0: The earliest changelog line names or describes the tool without announcing it, so the date is an upper bound.] ≤2026-01-05
+    [Built-in] [Read Bash here] Bash Runs a command [First called 2026-01-01 in session aaaa1111] ... [Changelog 1.0: A Claude Code changelog line announces the tool; dated by that release's npm publish.] 2025-03-01
+    Codex 1 [Built-in] [Read shell here] shell Runs one there`);
+  await m.button('Codex');
+  await m.reads('1 of 3 tool ... Codex 1 ... shell');
+  await m.button('Codex');
+  await m.button('Environment limits');
+  await m.reads('2 limits ... big-output');
+  await m.done();
+});
+
+test('Components says what each draws and holds, and its card what it takes, places and sends', async () => {
+  const m = await see('components', COMPS);
+  await m.reads(`Kind All 5 ... app views 2 ... library pieces 2 ... on-page 1 Filter ... nothing loads it 1 ... untested 2 ... pages lines
+    [Draws 1 app view whole (three)] pad [holds 1 page] draws 1 300 [Draws 1 app view whole (map)] row [holds 1 page] draws 1 90 [Library piece · mounted by 1 file] bell untested [Mounted by pad. Go to it] in pad 40 ... dial untested ... 25 ... cup ... 12
+    ... whole view ... Summary ... Live ... 1/5 ... A pad to write on. ... Mounted by app/index.html pad() 300 lines ... Takes ... size ... Parts list item ... Mounts ... bell ... Draws the view ... three ... Dispatches saved ... Kits loaded csv`);
+  await m.button('library pieces');
+  await m.reads('bell ... cup');
+  await m.button('nothing loads it');
+  await m.reads('cup ... Holds a sip.');
+  await m.done();
+});
+
+test('Pages puts the coded pages in sections by job, and a code or a warning leaves its pages', async () => {
+  const m = await see('units', UFILES);
+  await m.reads(`7 web-tools ... 1 repeats a kit ... 4 own phone layout ... 7 pages ... Job All 7 ... Explore 3 ... Make 2 ... Follow 1 ... Respond 1 ... None 1
+    ... Body All 7 ... List 2 ... Tool 2 ... Grid 1 ... Host 1 ... List and detail 1 ... Frame All 7 ... Tabs 2 ... Lede 1 ... Search box 1 ... None 5
+    ... Explore 3 pages ... [tab, ring 0] Map: Set › One ?view=map&tab=one Web Tools [tab, ring 0] Map: Two [its own code does a job a shared kit already does] [Declares data-pattern="list". fails: no item] ?view=map&tab=two Web Tools [page, ring 3] Four pages/four.html web-tools
+    ... Make 2 pages ... Five ... Six ... Respond 1 page ... Map: Set › One ... Follow 1 page ... [view, ring 0] Three ... None 1 page ... [shell, ring 0] Shell app/index.html Web Tools No page is coded Read.`);
+  await m.tap('[data-at="chip-body-list"]');
+  await m.reads('2 of 7 pages ... Job All 2 ... Explore 1 ... Make 0 ... Follow 1 ... Follow 1 / 1 ... Three ... Explore 1 page ... Map: Two');
+  await m.button('1 repeats a kit');
+  await m.reads('1 page ... Explore 1 page ... Map: Two');
+  await m.done();
+});
+test('Writers draws each writer by its machine, and a pick or a question says what starts it and where its changes go', async () => {
+  const m = await see('set', SET);
+  await m.reads(`How do I… How is it late? fill it? ... [Process] The clock Claude Time main ... [Agent] A box You, An event, A page, The clock Local copy In a browser [Person] A page The clock Working branch, main`);
+  await m.tap('[data-part="item"]', 'The clock');
+  await m.reads(`The clock [Code decided what the commit contains, with no model deciding.] Process docs/clock.md Ticks once a day. Runs on lenovo Writes with The one key, committing as Keyholder Model Claude Started by Time Starts A page , A box Changes go to main ... In the Writes view Authored, the residual`);
+  await m.reads('Changes on main directly (docs/direct-to-main.csv) ticks ticks/*.md');
+  await m.button('A box');
+  await m.reads('A box ... Agent docs/box.md Works in a box. ... Started by You, An event Also started by A page , The clock Changes go to A local copy');
+  await m.tap('[data-intent="late"]');
+  await m.reads('The clock ... only at night');
+  // own way: a step off the path is dimmed, and nothing else on the row says so.
+  assert.deepEqual(m.all('[data-part="item"]').filter((r) => !/opacity-35/.test(r.className)).map((r) => words(r).match(/The clock|A box|A page/)[0]), ['The clock'], 'the path of the question');
+  assert.equal(m.address().setintent, 'late');
+  await m.done();
+});
+
+test('Context puts its sources at the moment each arrives, and a question or an assistant leaves its own', async () => {
+  const m = await see('context', CTX);
+  await m.reads(`All assistants Codex Claude Code ... Content 2 Automation 1 Configuration 1 ... Environment build [A kit] ... 1 ... Session start [The rules] ... 1 ... On an event [The tail] ... 1 ... When invoked [An ask] ... 1
+    ... Who rules? [two sources disagree, and either may win] conflicting What shapes it? [several sources on purpose, each a backstop for another] layered All sources 4
+    ... A kit Configuration Sets it up. Cloud environment · Environment build The rules Content What to do. Checked-out repos · Session start The tail Automation Comes last. The session · On an event An ask Content Asks once. Portable plugin · When invoked`);
+  await m.button('Codex');
+  await m.reads('Content 1 Automation 1 ... All sources 2');
+  await m.button('All assistants');
+  await m.tap('[data-context-question="shape"]');
+  await m.reads('What shapes it? ... Two of them do. ... The rules ... An ask');
+  assert.equal(m.address().ctxtopic, 'shape');
+  await m.done();
+});
+
+test('Projects, Probes, Routes, Distribution and Outposts tell what each repository holds and what the hub sends it', async () => {
+  const m = await see('projects', CONFIGS, { token: true, app: { goMapTab(t) { this.mapTab = t; } } });
+  await m.reads(`3 projects ... web-tools 2 projects 2 probes 1 exploration Zinc projects/zinc Inbox 1 probe Amber projects/amber home 1 project App 1 probe Shed projects/shed yard`);
+  m.type('amber');
+  await m.reads('1 project ... web-tools 2 projects ... Amber projects/amber');
+  m.type('');
+  await m.tap('button[data-map-part]', '1 probe');
+  await m.reads('1 research account Clear project: projects/zinc ... All 3 ... web-tools 2 ... home 1 ... yard 0 Tin [Open the probe\'s page] web-tools 2026-01-02 investigating Zinc');
+  await m.button('Clear project');
+  await m.reads('2 research accounts ... Tin ... Iron web-tools research/iron/README.md');
+  await m.done();
+  const r = await see('reach', CONFIGS, { token: true });
+  await r.reads(`web-tools Plugin package 2 skills 1 directory Enabled in 1 repositories Fetched live 2 documents Adopt once 1 document On demand 1 script Plugin enabled · 1 home [Private] Plugin not enabled · 1 yard [Private] No record · 1 den [Private]
+    Plugin package Copied with the installed plugin. A skill is typed as /portable:<name>. Open in Distribution 2 skills zebra ant 1 directory Hooks`);
+  await r.tap('[data-reach-route="live"]');
+  await r.reads('No record · 1 den [Private] Fetched live Read from the hub when the convention is needed. Open in Distribution 2 documents docs/STYLE.md Live');
+  await r.done();
+  const d = await see('distribution', CONFIGS, { token: true });
+  await d.reads(`7 artifacts [Artifact type] Document 3 Skill 2 Directory 1 Script 1 ... Plugin package [Plugin package, Skill, 2] [Plugin package, Directory, 1] 3 ... Fetched live [Fetched live, Document, 2] 2 ... Adopt once [Adopt once, Document, 1] 1 ... On demand [On demand, Script, 1] 1
+    Plugin package 3 ... zebra stripes pages ... Hooks what runs ... ant Carries a crumb. ... Fetched live 2 ... the style ... Live the news ... Adopt once 1 ... Adopt the first step ... On demand 1 ... cite prints a link`);
+  await d.button('Document');
+  await d.reads('3 of 7 artifacts ... Fetched live 2 ... Adopt once 1');
+  await d.done();
+  const o = await see('outposts', CONFIGS, { token: true });
+  await o.reads(`The shed [The document that owns this outpost: docs/shed.md] out the back [The home repository] home Not compared here you report weekly Declared home:projects/shed/data/o.json Observed a copy pasted in Check compares the two lib/kits/s.js Record home:projects/shed/data/ How files arrive by hand When it is behind review it
+    The attic ... up the stairs [The den repository] den Not compared here reports itself daily Declared den:a.json`);
+  await o.done();
+});
+
+test('Types counts the documents of each type by repository, and a pick lists them, the archived ones last', async () => {
+  const m = await see('types', PLACED, { host: 'docs', token: true });
+  await m.reads(`Garden ... Places Where things are. Map Shows a place. ... Talk What was said. Memo [archived] 1 Says one thing. [Memo in web-tools: 2] 2 [Memo in home: 0] 2 1 Log One line a day. [Log in web-tools: 0] [Log in home: 1] 1 1
+    ... Beside the tree Unsorted [Unsorted in web-tools: 1] 1 [Unsorted in home: 0] 1`);
+  await m.button('Talk');
+  await m.reads('Talk Garden ... What was said. ... a note to a friend ... a chart of the hall Places ... Memo 3 ... a/ new.md A new one. Says hello ... a/ two.md 2 ... a/ old.md [archived]');
+  await m.button('Memo');
+  await m.reads('Memo Garden · Talk ... Says one thing. ... to from ... All 3 ... web-tools 2 ... home 1');
+  m.type('days');
+  await m.reads('Memo Says one thing. ... 0 Log ... days [Documents] 1 [Repository] All 1 home 1 home/l/ x.md');
+  await m.done();
+});

@@ -6948,7 +6948,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </div>\n\
                     </template>\n\
                     <div x-show=\"!unlinked\" class=\"min-w-0 break-words\">\n\
-                      <span x-text=\"fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
+                      <span x-text=\"r.field && fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
                       <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"whyWords(r.why)\"></div>\n\
                     </div>\n\
                   </div>\n\
@@ -7081,8 +7081,9 @@ document.addEventListener('alpine:init', () => {\n\
         if (id !== null && index.overlap.pairs[id]) this.openPair(index.overlap.pairs[id]);\n\
       },\n\
       showResults() {\n\
+        const root = this.$root;\n\
         this.$nextTick(() => {\n\
-          const panel = this.$root.querySelector('[data-overlap-results]');\n\
+          const panel = root.querySelector('[data-overlap-results]');\n\
           if (panel && (panel.getBoundingClientRect().top > window.innerHeight*.6 || panel.getBoundingClientRect().top < 0))\n\
             panel.scrollIntoView({block:'center'});\n\
         });\n\
@@ -7258,9 +7259,9 @@ document.addEventListener('alpine:init', () => {\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
       turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
       ends(r) {\n\
-        if (this.unlinked) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
+        if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
-        return this.focused ? [both[r.a===index.byKey.get(this.focusKey) ? 1 : 0]] : both;\n\
+        return this.focused ? [both[r.a.key===this.focusKey ? 1 : 0]] : both;\n\
       },\n\
       refresh(page=0) {\n\
         if (!index) return;\n\
@@ -7288,7 +7289,7 @@ document.addEventListener('alpine:init', () => {\n\
           this.page = Math.max(0, Math.min(page, this.pages-1));\n\
           const slice = list.slice(this.page*size,(this.page+1)*size);\n\
           if (this.mode === 'connections') this.neighbors = slice;\n\
-          else this.rows = slice;\n\
+          else if (this.mode !== 'coverage' || this.unlinked) this.rows = slice;\n\
           return slice;\n\
         };\n\
  \n\
@@ -36239,7 +36240,8 @@ function registerMapPeeves() {\n\
       peevesAreasTap(e){\n\
         const id = e.target.closest?.('[data-node]')?.getAttribute('data-node');\n\
         if (!id) return;\n\
-        if (!this.peeveRows.some(p => p.id === id)) this.peeveQ = '';\n\
+\n\
+        if (!this.peeveRows.some(p => p.id === id)) { this.addressed({ peeve: id }); return this.syncPeeveAddress(); }\n\
         this.$nextTick(() => this.$root.querySelector('[data-peeve-list] [data-row=\"' + CSS.escape(id) + '\"]')?.click());\n\
       },\n\
     };\n\
@@ -40454,8 +40456,13 @@ function registerMapSkills() {\n\
           lines: [!this.skillUses ? '' : u ? 'Invoked in ' + u.sessions + ' of the latest ' + this.docReadsSessions + ' sessions, last ' + (u.last || '').slice(0, 10)\n\
             : this.skillBand(s)?.k === 'carried' ? 'Read with the default skill' : 'Not invoked in the latest ' + this.docReadsSessions + ' sessions', s.summary || ''].filter(Boolean),\n\
           run: () => { this.skillLens = 'cards';\n\
-            this.$nextTick(() => { const row = this.$root.querySelector('[data-harness-root=\"skills\"] [data-row=\"' + CSS.escape(s.key) + '\"]');\n\
-              row?.click(); row?.closest('[data-harness-root]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
+\n\
+            if (!this.skillItems.some(it => it.id === s.key)) {\n\
+              this.skillGroup = ''; this.skillSel = s.key; this._itemShown = 'skills|' + s.key;\n\
+              window.__app?.setMapCtx?.({ skill: this.skillItems.find(it => it.id === s.key)?.ctx || '', step: '' });\n\
+            }\n\
+            this.$nextTick(() => { const root = this.$root.querySelector('[data-harness-root=\"skills\"]');\n\
+              root.querySelector('[data-row=\"' + CSS.escape(s.key) + '\"]')?.click(); root.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } });\n\
       },\n\
       get skillItems(){\n\
         return itemsOf([this.skillRowsAll, this.skillSet, this.skillGroup, this.skillQ, this.skillUses, this.docReadsSessions, this.skillExtras, this.propsReg], () => this.skillItemsNow());\n\
@@ -40519,9 +40526,10 @@ function registerMapSkills() {\n\
       },\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
-        const img = this.programImg(p);\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
-          + (img ? `<img src=\"${esc(img)}\" alt=\"\" class=\"size-4\">` : `<i class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`)\n\
+          + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
       },\n\
       skillCardHtml(it){\n\

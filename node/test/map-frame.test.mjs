@@ -251,3 +251,82 @@ test('a tree that did not read leaves the links as written, is noted, and is ask
   assert.ok((await m.frame.deckRepoPaths(src)).has('a.md'));
   await close();
 });
+
+test('the menu on an open file copies its address, path, link or contents, and opens it in the Files view', async () => {
+  const { m, heads, show } = await reader();
+  const copied = [], said = [], went = [], was = { hasFocus: document.hasFocus, toast: window.Alpine.store('toast') };
+  let refuse = false;
+  window.copy.text = async (t) => !refuse && !!copied.push(t);
+  window.Alpine.store('toast', (icon, text) => { said.push(text); });
+  Object.assign(window.__app, { ensureBrowser: async (repo, ref) => { went.push(repo + '@' + ref); }, openFile: async (p) => { went.push(p); } });
+  await show(['docs/one.md', HOME + '@' + 'a'.repeat(40) + ':docs/two.md'], 0, 'a');
+  const menu = () => m.frame._deck.el.querySelector(':scope > .w-64');
+  const button = () => [...document.querySelectorAll('.sd-header button')].find((b) => /Reference and actions/.test(b.outerHTML));
+  const opened = async () => { button().click(); await new Promise(window.requestAnimationFrame); };
+  const choose = async (label) => { await opened(); const b = await until(() => [...menu()?.querySelectorAll('button') || []].find((x) => x.textContent.includes(label)), label); b.click(); assert.equal(menu(), null, 'the menu goes once ' + label + ' is chosen'); };
+  await choose('Copy address'); await choose('Copy path'); await choose('Copy GitHub link'); await choose('Copy contents');
+  await until(() => said.length === 4, 'the four copies');
+  assert.deepEqual(copied, [HUB + '@main:docs/one.md', 'docs/one.md', 'https://github.com/' + HUB + '/blob/main/docs/one.md', READER['docs/one.md']]);
+  assert.deepEqual(said, ['Address copied', 'Path copied', 'Link copied', 'Contents copied']);
+  refuse = true;
+  await choose('Copy path');
+  await until(() => said[4] === 'Could not copy: the browser refused it', 'the refusal');
+  await opened();
+  assert.match(menu().textContent, /…@main:docs\/one\.md/);
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(menu(), null);
+  assert.equal(heads().length, 1, 'Escape shuts the menu and leaves the file open');
+  await opened();
+  menu().dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  assert.ok(menu(), 'a press inside keeps it');
+  document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  assert.equal(menu(), null, 'a press outside shuts it');
+  m.frame._deck.deck.go(1);
+  await until(() => /two\.md/.test(heads()[0]), 'the second file');
+  await opened();
+  assert.match(menu().textContent, /…@aaaaaaa:docs\/two\.md/);
+  button().click();
+  assert.equal(menu(), null, 'a second press on the button shuts it');
+  await choose('Open in the files view');
+  await until(() => went.length === 2, 'the Files view');
+  assert.deepEqual(went, [HOME + '@' + 'a'.repeat(40), 'docs/two.md']);
+  await until(() => !heads().length, 'the deck to close');
+  window.Alpine.store('toast', was.toast);
+  m.done();
+});
+
+test('a link to a heading opens its file there, and a file that did not read says why', async () => {
+  const { m, heads, show, close } = await reader();
+  gh.files[HUB + ':docs/one.md'] = '# One\n\nSee [the end](far.md#the-end).\n';
+  gh.files[HUB + ':docs/far.md'] = '# Far\n\nText.\n\n## The end\n\nLast.\n';
+  gh.files[HUB + ':docs/gone.md'] = 500;
+  await show(['docs/one.md', 'docs/gone.md'], 0, 'a');
+  const marked = [];
+  const mark = m.frame.markLead;
+  m.frame.markLead = (el) => { marked.push(el.textContent.trim()); };
+  (await until(() => m.frame.deckBox()?.querySelector('a[data-repo-hash]'), 'the link')).click();
+  await until(() => /far\.md/.test(heads().at(-1)), 'the file linked');
+  await until(() => marked.length, 'the heading');
+  assert.match(marked[0], /The end/);
+  m.frame.markLead = mark;
+  window.history.back();
+  await until(() => m.frame.deckPath() === 'docs/one.md', 'the list again');
+  await until(() => heads().length === 1, 'one deck');
+  m.frame._deck.deck.go(1);
+  await until(() => /Load failed: GitHub had a fault/.test(m.frame.deckBox()?.textContent), 'the reason');
+  assert.ok(notes.includes('docs/gone.md is not shown'), notes.join());
+  await close();
+});
+
+test('where the reader\'s kit does not load, a file opens in the Files view', async () => {
+  const { m, show } = await reader();
+  const kit = window.swipeDeck, went = [];
+  delete window.swipeDeck;
+  refused.add('kits/swipe-deck.js');
+  Object.assign(window.__app, { ensureBrowser: async (repo) => { went.push(repo); }, openFile: async (p) => { went.push(p); } });
+  try {
+    await show(['docs/one.md', 'docs/two.md'], 1, 'a');
+    assert.deepEqual(went, [HUB, 'docs/two.md']);
+    assert.ok(notes.includes('A file opens in the Files view'), notes.join());
+  } finally { refused.clear(); window.swipeDeck = kit; m.done(); }
+});

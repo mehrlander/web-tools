@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8633,
    "bytes": 501184,
-   "tests": 125,
+   "tests": 127,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 125,
+   "tests": 127,
    "boot": "loader"
   },
   {
@@ -926,17 +926,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 938,
-   "bytes": 76035,
-   "tests": 4,
+   "lines": 939,
+   "bytes": 76242,
+   "tests": 5,
    "bundle": {
     "app": {
-     "raw": 77044,
-     "gz": 19676
+     "raw": 77121,
+     "gz": 19699
     },
     "lib": {
-     "raw": 77044,
-     "gz": 19676
+     "raw": 77121,
+     "gz": 19699
     }
    },
    "reads": [
@@ -1177,7 +1177,7 @@
    "family": "alpineComponents/fab",
    "lines": 4953,
    "bytes": 302130,
-   "tests": 74,
+   "tests": 75,
    "bundle": {
     "app": {
      "raw": 175663,
@@ -1899,17 +1899,17 @@
    "path": "lib/alpineComponents/map-peeves.js",
    "layer": "component",
    "family": "alpineComponents/map-peeves",
-   "lines": 251,
-   "bytes": 15890,
+   "lines": 252,
+   "bytes": 16051,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 15051,
-     "gz": 4878
+     "raw": 15104,
+     "gz": 4892
     },
     "lib": {
-     "raw": 15051,
-     "gz": 4878
+     "raw": 15104,
+     "gz": 4892
     }
    },
    "reads": [
@@ -2080,17 +2080,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1291,
-   "bytes": 91223,
+   "lines": 1297,
+   "bytes": 91834,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76817,
-     "gz": 19567
+     "raw": 77231,
+     "gz": 19704
     },
     "lib": {
-     "raw": 76817,
-     "gz": 19567
+     "raw": 77231,
+     "gz": 19704
     }
    },
    "reads": [
@@ -2289,7 +2289,7 @@
    "family": "alpineComponents/map",
    "lines": 1585,
    "bytes": 98330,
-   "tests": 40,
+   "tests": 42,
    "bundle": {
     "app": {
      "raw": 69400,
@@ -2817,7 +2817,7 @@
    "family": "alpineComponents/tools",
    "lines": 428,
    "bytes": 27887,
-   "tests": 122,
+   "tests": 123,
    "bundle": {
     "app": {
      "raw": 23390,
@@ -3615,7 +3615,7 @@
    "family": "shared:both",
    "lines": 84,
    "bytes": 3706,
-   "tests": 91,
+   "tests": 92,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -6999,7 +6999,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 84,
+   "tests": 85,
    "bundle": {
     "app": {
      "raw": 52647,
@@ -7179,7 +7179,7 @@
    "family": "kits/traffic-*",
    "lines": 855,
    "bytes": 43681,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 29748,
@@ -7752,7 +7752,7 @@
    "family": "loader",
    "lines": 431,
    "bytes": 21369,
-   "tests": 141,
+   "tests": 142,
    "bundle": {
     "app": {
      "raw": 13229,
@@ -7806,7 +7806,7 @@
    "family": "scripts:.githooks",
    "lines": 34,
    "bytes": 1470,
-   "tests": 7,
+   "tests": 8,
    "invocation": "git:pre-commit"
   },
   {
@@ -7923,7 +7923,7 @@
    "family": "scripts:.github/workflows",
    "lines": 283,
    "bytes": 14460,
-   "tests": 8,
+   "tests": 9,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -9102,7 +9102,7 @@
    "family": "scripts:python",
    "lines": 278,
    "bytes": 12254,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:cite"
   },
   {
@@ -9120,7 +9120,7 @@
    "family": "scripts:python",
    "lines": 328,
    "bytes": 12477,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:comment-blocks"
   },
   {

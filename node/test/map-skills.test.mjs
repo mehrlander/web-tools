@@ -128,6 +128,16 @@ test('Skills by use: a square says how often its skill was invoked and opens its
   press(box().querySelector('[data-pick="prose"]'));
   await until(() => !m.root().querySelector('[data-row="yours:gamma"]'), 'the rows of Prose');
   assert.deepEqual([...m.root().querySelectorAll('[data-row]')].map((r) => r.dataset.row), ['yours:alpha', 'yours:beta']);
+  // The squares of the other subjects are dimmed, and their cards still open.
+  await until(() => m.card('yours:alpha'), 'a card of Prose');
+  await tick(2);
+  press(box().querySelector('[data-node="yours:gamma"]'));
+  await until(() => words(tip()) === says.gamma, 'the panel');
+  press([...tip().querySelectorAll('button')].find((b) => /Show its card/.test(b.textContent)));
+  await until(() => m.root().querySelector('[data-row="yours:gamma"]')?.getAttribute('aria-selected') === 'true' && m.card('yours:gamma'), 'gamma\'s card');
+  assert.equal(window.__app.mapCtx.skill, 'gamma');
+  press(box().querySelector('[data-pick="prose"]'));
+  await until(() => !m.root().querySelector('[data-row="yours:gamma"]'), 'Prose again');
   press(box().querySelector('[data-pick="prose"]'));
   await until(() => m.root().querySelector('[data-row="yours:gamma"]'), 'every row');
   m.done();
@@ -165,6 +175,9 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   await until(() => m.part.agentsReg && m.part.estateAgents && m.part.programRows.length, 'the agents');
   const critic = await m.pick('portable:critic', /Read it all/);
   assert.equal(words(critic), 'Words Judges a text. preloads alpha model sonnet memory user tools Read, Grep Use when a text is done. Critic Read it all. File header name critic description Judges a text. Use when a text is done. model sonnet');
+  // The card stands as it was drawn, and the program's own icon takes the stock one's place once read.
+  const mark = (sel) => critic.isConnected && critic.querySelector('[data-harness-program] ' + sel);
+  await until(() => /<svg id="words"/.test(decodeURIComponent(mark('img')?.src)) && mark('i')?.style.display === 'none' && mark('img').style.display !== 'none', 'the program\'s own icon');
   // Held down, Ctrl leaves the link to the browser, which would open it in a tab.
   let taken = null;
   window.addEventListener('click', (e) => { taken = e.defaultPrevented; e.preventDefault(); }, { once: true });
@@ -182,7 +195,6 @@ test('an agent\'s card says when to use it, and its links open its skill, its pr
   press(sorter.querySelector('[data-harness-agent]'));
   assert.deepEqual(m.went, ['skills alpha', 'program words', 'agents ' + PLANS + ':sorter']);
   m.part.agentSet = 'critic';
-  await until(() => /<svg id="words"/.test(decodeURIComponent(m.card('portable:critic')?.querySelector('[data-harness-program] img')?.src)), 'the program\'s own icon');
   m.part.agentQ = 'nobody';
   await until(() => /Nothing in this tab matches/.test(m.sees()), 'the words');
   m.done();
