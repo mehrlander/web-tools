@@ -70,6 +70,9 @@ test('a pointer opens a panel and takes it away with it; a press keeps it until 
   const { part } = m, sym = { name: 'x' }, other = { name: 'y' };
   const button = document.createElement('button');
   m.el.append(button);
+  // jsdom stops its frames with the real clearInterval, so none may be waiting
+  // when the clock is taken over: that one would keep the process alive.
+  for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
   const clock = fakeClock(t, window);
   try {
     part.tipHover('iconTip', { f: {}, m: sym }, button);
