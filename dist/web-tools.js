@@ -197904,8 +197904,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
+\n\
  \n\
  \n\
+\n\
 \n\
 \n\
  \n\
@@ -197915,17 +197917,15 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
- \n\
 \n\
- \n\
+\n\
+\n\
+\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -198303,6 +198303,7 @@ function reconstructTokens(grammar) {\n\
  \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
  \n\
@@ -198364,12 +198365,13 @@ function groupByTemplate(strings, options = {}) {\n\
 \n\
     for (const m of available) assigned.add(m.index);\n\
 \n\
+    const { prefix, suffix } = tmpl;\n\
     const group = {\n\
-      template: renderBookend(tmpl.prefix, tmpl.suffix, delimiter),\n\
-      members: available.map(m => ({\n\
-        original: m.original,\n\
-        slots: [m.slotSegs.join(delimiter)],\n\
-      })),\n\
+      segs: [\n\
+        ...(prefix.length ? [prefix.join(delimiter) + delimiter] : []), SLOT,\n\
+        ...(suffix.length ? [delimiter + suffix.join(delimiter)] : []),\n\
+      ],\n\
+      members: available.map(m => ({ original: m.original, slots: [slotOf(m.slotSegs, delimiter)] })),\n\
       score: (available.length - 1) * litChars(tmpl.prefix, tmpl.suffix, delimiter),\n\
     };\n\
 \n\
@@ -198389,6 +198391,7 @@ function groupByTemplate(strings, options = {}) {\n\
       refineMultiSlot(group, maxSlots, delimiter);\n\
     }\n\
   }\n\
+  for (const group of groups) group.template = renderTemplate(group.segs);\n\
 \n\
   const ungrouped = entries\n\
     .filter(e => !assigned.has(e.index))\n\
@@ -198431,39 +198434,38 @@ function summarize(result) {\n\
   return lines.join('\\n');\n\
 }\n\
 \n\
+const SLOT = null;\n\
 \n\
  \n\
+const slotOf = (segs, delimiter) => segs.length ? segs.join(delimiter) : null;\n\
+\n\
+const renderTemplate = (segs) => {\n\
+  let k = 0;\n\
+  return segs.map(s => s === SLOT ? '${' + k++ + '}' : s).join('');\n\
+};\n\
+\n\
+\n\
 \n\
  \n\
  \n\
  \n\
+\n\
+\n\
 \n\
 \n\
  \n\
 function reconstruct(template, slots, delimiter = '.') {\n\
-  let result = template;\n\
- \n\
- \n\
- \n\
-  for (let i = slots.length - 1; i >= 0; i--) {\n\
-    const marker = '${' + i + '}';\n\
-    const val = slots[i];\n\
-    if (val === '') {\n\
-\n\
-      if (result.includes(delimiter + marker + delimiter)) {\n\
-        result = result.replace(delimiter + marker + delimiter, () => delimiter);\n\
-      } else if (result.includes(delimiter + marker)) {\n\
-        result = result.replace(delimiter + marker, '');\n\
-      } else if (result.includes(marker + delimiter)) {\n\
-        result = result.replace(marker + delimiter, '');\n\
-      } else {\n\
-        result = result.replace(marker, '');\n\
-      }\n\
-    } else {\n\
-      result = result.replace(marker, () => val);\n\
-    }\n\
-  }\n\
-  return result;\n\
+  const segs = Array.isArray(template) ? template\n\
+    : template.split(/\\$\\{\\d+\\}/).flatMap((lit, i) => i ? [SLOT, lit] : [lit]);\n\
+  let out = '', k = 0, skip = 0;\n\
+  segs.forEach((s, i) => {\n\
+    if (s !== SLOT) { out += s.slice(skip); skip = 0; return; }\n\
+    const v = slots[k++];\n\
+    if (v != null) out += v;\n\
+    else if (segs[i + 1]?.startsWith(delimiter)) skip = delimiter.length;\n\
+    else if (out.endsWith(delimiter)) out = out.slice(0, -delimiter.length);\n\
+  });\n\
+  return out;\n\
 }\n\
 \n\
 \n\
@@ -198570,14 +198572,6 @@ function litChars(prefix, suffix, delimiter) {\n\
   return parts.join(delimiter).length;\n\
 }\n\
 \n\
-function renderBookend(prefix, suffix, delimiter) {\n\
-  const parts = [];\n\
-  if (prefix.length > 0) parts.push(prefix.join(delimiter));\n\
-  parts.push('${0}');\n\
-  if (suffix.length > 0) parts.push(suffix.join(delimiter));\n\
-  return parts.join(delimiter);\n\
-}\n\
-\n\
 \n\
 \n\
 \n\
@@ -198592,7 +198586,7 @@ function refineCharBoundaries(group, minCharLen = 2) {\n\
   const slotValues = group.members.map(m => m.slots[0]);\n\
 \n\
 \n\
-  if (slotValues.some(v => v === '')) return;\n\
+  if (slotValues.some(v => !v)) return;\n\
 \n\
   let cpre = longestCommonPrefix(slotValues);\n\
   let csuf = longestCommonSuffix(slotValues);\n\
@@ -198610,9 +198604,8 @@ function refineCharBoundaries(group, minCharLen = 2) {\n\
 \n\
   if (cpre.length === 0 && csuf.length === 0) return;\n\
 \n\
- \n\
- \n\
-  group.template = group.template.replace('${0}', () => cpre + '${0}' + csuf);\n\
+  const at = group.segs.indexOf(SLOT);\n\
+  group.segs = [(group.segs[at - 1] ?? '') + cpre, SLOT, csuf + (group.segs[at + 1] ?? '')];\n\
 \n\
  \n\
   for (const m of group.members) {\n\
@@ -198635,9 +198628,11 @@ function longestCommonPrefix(strings) {\n\
 \n\
 function longestCommonSuffix(strings) {\n\
   if (strings.length === 0) return '';\n\
-  const reversed = strings.map(s => [...s].reverse().join(''));\n\
-  const rp = longestCommonPrefix(reversed);\n\
-  return [...rp].reverse().join('');\n\
+\n\
+ \n\
+  let n = 0;\n\
+  while (strings.every(s => n < s.length && s[s.length - 1 - n] === strings[0][strings[0].length - 1 - n])) n++;\n\
+  return n ? strings[0].slice(-n) : '';\n\
 }\n\
 \n\
  \n\
@@ -198655,7 +198650,7 @@ function refineMultiSlot(group, maxSlots, delimiter) {\n\
   const slotValues = group.members.map(m => m.slots[0]);\n\
 \n\
 \n\
-  if (slotValues.some(v => v === '')) return;\n\
+  if (slotValues.some(v => !v)) return;\n\
 \n\
   const segArrays = slotValues.map(v => v.split(delimiter));\n\
 \n\
@@ -198695,22 +198690,12 @@ function refineMultiSlot(group, maxSlots, delimiter) {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
-  const innerParts = [];\n\
-  for (let i = 0; i <= effectiveAnchors.length; i++) {\n\
-    innerParts.push('${' + i + '}');\n\
-    if (i < effectiveAnchors.length) {\n\
-      innerParts.push(effectiveAnchors[i]);\n\
-    }\n\
-  }\n\
-  const innerTemplate = innerParts.join(delimiter);\n\
- \n\
-  group.template = group.template.replace('${0}', () => innerTemplate);\n\
+  const at = group.segs.indexOf(SLOT);\n\
+  group.segs.splice(at, 1, SLOT, ...effectiveAnchors.flatMap(a => [delimiter + a + delimiter, SLOT]));\n\
 \n\
 \n\
   for (let m = 0; m < group.members.length; m++) {\n\
-    group.members[m].slots = finalAlignments[m].gaps.map(g => g.join(delimiter));\n\
+    group.members[m].slots = finalAlignments[m].gaps.map(g => slotOf(g, delimiter));\n\
   }\n\
 }\n\
 \n\
@@ -198784,8 +198769,6 @@ function alignToAnchors(segs, anchors) {\n\
 \n\
 \n\
 \n\
-const SLOT = null;\n\
-\n\
 \n\
 \n\
 \n\
@@ -198796,6 +198779,7 @@ const SLOT = null;\n\
  \n\
  \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -198854,8 +198838,9 @@ function groupByAlignment(records, options = {}) {\n\
       return { original: m.toks.join(''), slots };\n\
     });\n\
 \n\
+    const shape = segs.map(s => s.type === 'lit' ? s.tokens.join('') : SLOT);\n\
     groups.push({\n\
-      template: renderTemplate(segs),\n\
+      segs: shape, template: renderTemplate(shape),\n\
       members,\n\
       score: (members.length - 1) * litChars,\n\
     });\n\
@@ -198868,12 +198853,6 @@ function groupByAlignment(records, options = {}) {\n\
     .map((r) => r.toks.join(''));\n\
 \n\
   return { groups, ungrouped };\n\
-}\n\
-\n\
- \n\
-function reconstructAlign(template, slots) {\n\
-  let k = 0;\n\
-  return template.replace(/\\$\\{\\d+\\}/g, () => slots[k++]);\n\
 }\n\
 \n\
 \n\
@@ -198894,13 +198873,6 @@ function segments(tokens) {\n\
     }\n\
   }\n\
   return segs;\n\
-}\n\
-\n\
-function renderTemplate(segs) {\n\
-  let k = 0;\n\
-  let out = '';\n\
-  for (const s of segs) out += s.type === 'lit' ? s.tokens.join('') : '${' + (k++) + '}';\n\
-  return out;\n\
 }\n\
 \n\
 \n\
@@ -199122,7 +199094,8 @@ function recordsByAnchor(grammar) {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
  \n\
 \n\
@@ -199149,45 +199122,31 @@ function induce(text, options = {}) {\n\
 \n\
   const clean = text.split(NUL).join('');\n\
   const tokens = tokenize(clean, tokMode);\n\
-  const grammar = induceGrammar(tokens);\n\
+ \n\
+  let made = null;\n\
+  const grammar = () => made ??= induceGrammar(tokens);\n\
 \n\
   let records, usedStrategy = recordMode;\n\
   if (recordMode === 'anchor') {\n\
-    records = recordsByAnchor(grammar);\n\
+    records = recordsByAnchor(grammar());\n\
     if (!records || records.length < 2) { records = recordsByLines(tokens); usedStrategy = 'lines (anchor fallback)'; }\n\
   } else {\n\
     records = recordsByLines(tokens);\n\
   }\n\
 \n\
-  let result, fidelity;\n\
-  if (group === 'align') {\n\
-\n\
-    result = groupByAlignment(records, { threshold, minGroupSize });\n\
-    let pass = 0, total = 0;\n\
-    for (const g of result.groups) {\n\
-      for (const m of g.members) {\n\
-        total++;\n\
-        if (reconstructAlign(g.template, m.slots) === m.original) pass++;\n\
-      }\n\
-    }\n\
-    fidelity = { pass, total };\n\
-  } else {\n\
-\n\
-    const recordStrings = records.map((r) => r.join(NUL));\n\
-    result = groupByTemplate(recordStrings, { maxSlots, strategy, minGroupSize, delimiter: NUL });\n\
-    let pass = 0, total = 0;\n\
-    for (const g of result.groups) {\n\
-      for (const m of g.members) {\n\
-        total++;\n\
-        if (reconstruct(g.template, m.slots, NUL) === m.original) pass++;\n\
-      }\n\
-    }\n\
-    fidelity = { pass, total };\n\
+ \n\
+ \n\
+  const result = group === 'align' ? groupByAlignment(records, { threshold, minGroupSize })\n\
+    : groupByTemplate(records.map((r) => r.join(NUL)), { maxSlots, strategy, minGroupSize, delimiter: NUL });\n\
+  const failures = [], members = result.groups.flatMap((g) => g.members.map((m) => [g, m]));\n\
+  for (const [g, m] of members) {\n\
+    const rebuilt = reconstruct(g.segs, m.slots, NUL);\n\
+    if (rebuilt !== m.original) failures.push({ original: m.original, rebuilt });\n\
   }\n\
 \n\
   return {\n\
-    tokens, grammar, records, result,\n\
-    strategy: usedStrategy, group, fidelity,\n\
+    tokens, get grammar() { return grammar(); }, records, result, strategy: usedStrategy, group,\n\
+    fidelity: { pass: members.length - failures.length, total: members.length, failures },\n\
   };\n\
 }\n\
 \n\
@@ -199208,7 +199167,6 @@ window.wring = {\n\
   summarize,\n\
   reconstruct,\n\
   groupByAlignment,\n\
-  reconstructAlign,\n\
 \n\
   weightedIntervalSchedule,\n\
   mdlCost,\n\
