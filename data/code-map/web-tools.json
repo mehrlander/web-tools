@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8633,
    "bytes": 501184,
-   "tests": 123,
+   "tests": 125,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -292,7 +292,7 @@
    "family": "pages:prebuild",
    "lines": 875,
    "bytes": 54216,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild"
   },
   {
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 123,
+   "tests": 125,
    "boot": "loader"
   },
   {
@@ -661,7 +661,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 62,
+   "tests": 63,
    "boot": "loader",
    "routes": [
     "app"
@@ -2289,7 +2289,7 @@
    "family": "alpineComponents/map",
    "lines": 1585,
    "bytes": 98330,
-   "tests": 39,
+   "tests": 40,
    "bundle": {
     "app": {
      "raw": 69400,
@@ -3196,7 +3196,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 99,
    "bytes": 5975,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -3871,7 +3871,7 @@
    "family": "kits/doc-*",
    "lines": 92,
    "bytes": 5104,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 3261,
@@ -5189,17 +5189,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2975,
-   "bytes": 160079,
+   "lines": 3013,
+   "bytes": 162243,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     },
     "lib": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     }
    },
    "reads": [
@@ -5390,7 +5390,7 @@
    "family": "kits/md-*",
    "lines": 1032,
    "bytes": 56216,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 26841,
@@ -6049,7 +6049,7 @@
    "family": "shared:app",
    "lines": 585,
    "bytes": 38464,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 24509,
@@ -6697,7 +6697,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 137,
    "bytes": 5056,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 4977,
@@ -8777,7 +8777,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 556,
-   "bytes": 30897,
+   "bytes": 30898,
    "tests": 1,
    "invocation": "imported"
   },

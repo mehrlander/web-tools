@@ -100,7 +100,8 @@ test('Programs hold their inquiries, and a program, a pair of programs and the c
   await until(() => blocks().length === 3, 'all of them');
   await m.tap('1 related pairs between Code program and Testing');
   await m.shows(/^1 related pairs$/m);
-  assert.deepEqual([blocks().length, m.all('[data-pair]').length], [0, 1]);
+  await until(() => m.all('[data-pair]').length === 1, 'the pair');
+  assert.equal(blocks().length, 0);
   await m.tap('All programs');
 
   (await until(() => m.root.querySelector(`[data-inquiry="${alpha}"]`), 'the inquiry')).click();
@@ -222,6 +223,15 @@ test('Subjects show what they share: a subject, a line and an item each open the
   await m.shows(/^Third × Tools$/m); await m.shows(/^1 shared item$/m);
   await m.tap('Show all');
   await until(() => pairs().length === 2, 'all again');
+  // The row tapped goes with the list, and what the two share comes into view all the same.
+  const results = m.root.querySelector('[data-overlap-results]'), place = results.getBoundingClientRect;
+  results.getBoundingClientRect = () => ({ top: 5000 });
+  shown.length = 0;
+  m.all('[data-overlap-pair]').find((b) => /Third/.test(words(b))).click();
+  await until(() => shown.includes(results), 'the results of the pair');
+  results.getBoundingClientRect = place;
+  await m.tap('Show all');
+  await until(() => pairs().length === 2, 'and all once more');
 
   node(tools).click();
   await until(() => node(tools).getAttribute('aria-pressed') === 'true', 'the subject');
@@ -307,6 +317,8 @@ test('Links filter by state and by the record that states them, and an item\'s o
   await until(() => heads().length === 50, 'all again');
   window.__app.setMapCtx({ focus: script });
   await m.shows(/^Linked from$/m);
+  assert.deepEqual(heads().filter((h) => h[1] === 'x.csv').map((h) => h[0]).sort(), ['Linked from', 'Links to'], 'each way named from the item in focus');
+  assert.deepEqual(heads().filter((h) => h[0] === 'Links to').map((h) => h[1]), ['x.csv']);
   assert.ok(heads().some((h) => h[0] === 'Linked from' && h[1] === 'Tools'));
   await m.tap('Tools', '.btn-xs');
   await until(() => window.__app.mapCtx.subjectkey === tools, 'the subject it belongs to');
@@ -347,8 +359,6 @@ test('Gaps draw each repository by what is linked, and a part of a bar narrows t
   await until(() => /lone\.md$/.test(words(m.root.querySelector('[data-picked]'))), 'the file, in the Graph');
   assert.equal(window.__app.mapTab, 'connections');
   m.done();
-  // An unlinked file has no field and may have no README, and the columns of a link ask for both as they hide.
-  problems.push(...problems.splice(0).filter((p) => !/fieldWords\(r\.field\)|end\.node\.(name|key)/.test(p[1])));
 });
 
 test('An index that cannot be read says whether the token, GitHub or the file is at fault, and Retry reads it', async () => {
