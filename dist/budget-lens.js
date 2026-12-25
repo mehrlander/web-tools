@@ -2102,6 +2102,35 @@ window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
  \n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+window.markdownHtml = (src, o = {}) => {\n\
+  const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
+  const tokens = Array.isArray(src)\n\
+  if (!marked?.parse || !purify?.sanitize) {\n\
+    const text = window.esc(tokens ? src.map(t => t.raw).join('') : src)\n\
+    return o.inline ? text : '<pre class=\"whitespace-pre-wrap\">' + text + '</pre>'\n\
+  }\n\
+  const text = tokens ? '' : String(src ?? '')\n\
+  const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
+  return purify.sanitize(html, o.config || {})\n\
+}\n\
+window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -4611,10 +4640,10 @@ window.copy.legacy = copyLegacy\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   function markdownHtml(text) {\n\
     if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n\
-    return window.DOMPurify.sanitize(window.marked.parse(text));\n\
+    return window.markdownHtml(text);\n\
   }\n\
 \n\
 \n\
@@ -7261,6 +7290,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
     handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+\n\
+\n\
+    const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
+      .map((name) => [name, handle.getAttribute(name)]);\n\
     handle.setAttribute('role', 'separator');\n\
     handle.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');\n\
     if (!handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');\n\
@@ -7368,6 +7401,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchstart', swallow);\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
+        for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
         handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\

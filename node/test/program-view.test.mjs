@@ -27,6 +27,7 @@ import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 import { MAP_FILES } from './map-source.mjs';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
@@ -51,6 +52,7 @@ window.__app = Alpine.reactive({
 window.history.replaceState({}, '', '?view=program&program=surfacing&use=codex/program-preview');
 window.TOKEN = 'fixture-token';
 window.marked = marked;
+window.DOMPurify = createDOMPurify(window);
 // Every program is declared in web-tools-private (Programs.HOME); the site's
 // own manifest declares none.
 const hub = 'mehrlander/web-tools-private', site = 'mehrlander/web-tools', home = 'mehrlander/home';

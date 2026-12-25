@@ -39,6 +39,7 @@ window.GH = FakeGH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
 window.marked = { parse: (t) => t };
+window.DOMPurify = { sanitize: (h) => h };
 window.AssistantMark = { shortBranch: (b) => String(b || '').replace(/^claude\//, '') };
 window.__form = { src: STORE + ':user-calls/c0ffee02-mats.json' };
 

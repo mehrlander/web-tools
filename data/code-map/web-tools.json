@@ -154,7 +154,7 @@
    "family": "pages:standalone",
    "lines": 230,
    "bytes": 11000,
-   "tests": 1,
+   "tests": 2,
    "boot": "standalone"
   },
   {
@@ -369,7 +369,7 @@
    "family": "pages:loader",
    "lines": 490,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "boot": "loader"
   },
   {
@@ -5054,7 +5054,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -6995,16 +6995,16 @@
    "layer": "scaffolding",
    "family": "loader",
    "lines": 230,
-   "bytes": 10000,
+   "bytes": 12000,
    "tests": 98,
    "bundle": {
     "app": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     },
     "lib": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     }
    }
   },

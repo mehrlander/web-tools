@@ -5227,7 +5227,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   document.addEventListener('alpine:init', () => Alpine.data('compactions', (cfg = null) => ({\n\
-    description: 'Compactions: the sessions whose context was compacted, newest first, one opened beside or under the list: a tab per compaction, the session\\'s context chart, and the open summary with its plain-language sections first and its technical sections folded.',\n\
+    description: 'Compactions: the sessions whose context was compacted, newest first, one opened beside or under the list: a tab per compaction, the session\\'s context chart, and the open summary with every section open, the plain-language ones first and the technical ones last.',\n\
     cfg,\n\
 \n\
     loading: true, error: '', rows: [], sel: '',\n\
@@ -33069,8 +33069,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
           }\n\
           this.reading = ref;\n\
           const raw = String(got?.text ?? ''), md = raw.replace(FRONTMATTER, '');\n\
-          const clean = (h) => window.DOMPurify.sanitize(h);\n\
-          box.innerHTML = window.mdDoc?.html ? window.mdDoc.html(md, { proseClass: '', sanitize: clean }) : clean(window.marked.parse(md));\n\
+          box.innerHTML = window.mdDoc?.html ? window.mdDoc.html(md, { proseClass: '' }) : window.markdownHtml(md);\n\
           this.state = 'ready';\n\
           if (c.new) return;\n\
           const r = await window.HeldEdits.mark(box, md, { file: { repo: f.repo, ref, path: f.path }, call: c.id, held: !!this.branch && ref !== 'main',\n\
@@ -33099,8 +33098,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
             return;\n\
           }\n\
           const md = String(got?.text ?? '').replace(FRONTMATTER, '');\n\
-          const clean = (h) => window.DOMPurify.sanitize(h);\n\
-          box.innerHTML = window.mdDoc?.html ? window.mdDoc.html(md, { proseClass: '', sanitize: clean }) : clean(window.marked.parse(md));\n\
+          box.innerHTML = window.mdDoc?.html ? window.mdDoc.html(md, { proseClass: '' }) : window.markdownHtml(md);\n\
           this.state = 'ready';\n\
         } catch (e) {\n\
           this.state = 'error';\n\
@@ -57137,7 +57135,7 @@ function registerMapUnits() {\n\
     const inlineMd = (s, resolve) => {\n\
       if (!s) return '';\n\
       const d = document.createElement('div');\n\
-      d.innerHTML = window.marked?.parseInline ? window.marked.parseInline(s) : window.esc(s);\n\
+      d.innerHTML = window.markdownHtml(s, { inline: true });\n\
       for (const a of d.querySelectorAll('a[href]')) {\n\
         const h = a.getAttribute('href');\n\
         if (!/^(https?:|#)/.test(h) && resolve) a.setAttribute('href', resolve(h) || h);\n\
@@ -62159,6 +62157,8 @@ const registerPathPicker = function() {\n\
         const base = this.gh;\n\
         if (!base) { node.children = []; return; }\n\
         this.loading = true;\n\
+        this.error = '';\n\
+        node.unread = false;\n\
         try {\n\
  \n\
           const at = node.ref || base.constructor.refFor?.(node.repo) || '';\n\
@@ -62168,6 +62168,7 @@ const registerPathPicker = function() {\n\
           node.children = this.buildTree(res.tree || []);\n\
         } catch (e) {\n\
           node.children = [];\n\
+          node.unread = true;\n\
           this.error = 'Could not read ' + node.repo + ': ' + (e.message || e);\n\
         }\n\
         this.loading = false;\n\
@@ -62303,7 +62304,10 @@ const registerPathPicker = function() {\n\
         const root = this.$root;\n\
  \n\
  \n\
-        if (node.kind === 'repo' && !Array.isArray(node.children)) await this.loadRepo(node);\n\
+\n\
+ \n\
+        if (node.kind === 'repo') this.error = '';\n\
+        if (node.kind === 'repo' && (node.unread || !Array.isArray(node.children))) await this.loadRepo(node);\n\
         if (node.children) {\n\
           this.scope = [...this.scope, node];\n\
  \n\
@@ -66198,10 +66202,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
   let markedP = null;\n\
-  const loadMarked = () => markedP ||= window.marked ? Promise.resolve() :\n\
+  const loadMarked = () => markedP ||= window.markdownHtml.ready() ? Promise.resolve() :\n\
     new Promise((res, rej) => {\n\
       const s = document.createElement('script');\n\
-      s.src = 'https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js';\n\
+      s.src = 'https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js';\n\
       s.onload = res; s.onerror = () => { markedP = null; rej(new Error('marked failed to load')); };\n\
       document.head.appendChild(s);\n\
     });\n\
@@ -66230,7 +66234,7 @@ document.addEventListener('alpine:init', function() {\n\
   const inlineMd = (s, resolve, tag, plain) => {\n\
     if (!s) return '';\n\
     const d = document.createElement('div');\n\
-    d.innerHTML = window.marked?.parseInline ? window.marked.parseInline(s) : window.esc(s);\n\
+    d.innerHTML = window.markdownHtml(s, { inline: true });\n\
     for (const a of d.querySelectorAll('a[href]')) {\n\
       const h = a.getAttribute('href');\n\
       tag?.(a, h);\n\
@@ -71161,6 +71165,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
  \n\
@@ -71239,9 +71244,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -71604,8 +71609,9 @@ document.addEventListener('alpine:init', () => {\n\
         get newest() {\n\
           return window.RefSwitch.newestBranch(this.rows.filter(b => this.copyOf(b) !== 'unsanctioned'), this.defaultRef);\n\
         },\n\
-\n\
  \n\
+ \n\
+\n\
  \n\
  \n\
  \n\
@@ -76858,7 +76864,7 @@ document.addEventListener('alpine:init', function() {\n\
           try {\n\
             const gh = new window.GH({ token: window.TOKEN, repo: v.slug, ref: v.branch });\n\
             const text = (await gh.get(v.path)).text;\n\
-            v.html = window.marked ? window.marked.parse(text) : '';\n\
+            v.html = window.markdownHtml(text);\n\
           } catch { v.html = ''; }\n\
  \n\
           for (const el of this.$refs.viewCard?.querySelectorAll('[data-md]') || []) {\n\
@@ -94012,7 +94018,7 @@ window.__trafficViewRegistered = true;\n\
       await window.chatRender?.ready?.().catch(() => {});\n\
 \n\
 \n\
-      v.html = window.marked ? window.marked.parse(text.replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, '')) : '';\n\
+      v.html = window.markdownHtml(text.replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---\\r?\\n/, ''));\n\
     } catch { v.html = ''; }\n\
   }\n\
 \n\
@@ -96273,7 +96279,7 @@ window.__trafficViewRegistered = true;\n\
           const host = this._root?.querySelector('[data-talk-page]');\n\
           if (!host) return;\n\
           const esc = window.esc, runs = this.criticRuns(), edits = this.c?.edits || [];\n\
-          const md = (x) => (window.marked?.parseInline ? window.marked.parseInline(String(x || '')) : esc(x));\n\
+          const md = (x) => window.markdownHtml(x || '', { inline: true });\n\
           const plain = (x) => String(x || '').replace(/[*`]/g, '').replace(/\\s+/g, ' ').trim();\n\
           const name = (id) => peeves.get(id)?.name || '';\n\
           const pill = (text, tip, cls = 'badge-ghost', at = '') => '<span class=\"badge badge-sm shrink-0 ' + cls + '\"' + (tip ? ' data-title-tip=\"' + esc(tip) + '\"' : '') + at + '>' + text + '</span>';\n\
@@ -96309,7 +96315,7 @@ window.__trafficViewRegistered = true;\n\
             };\n\
             const outside = (r.preexisting || []).map((x) => finding({ peeve: x.peeve, edit: 0, clause: x.text }, 'p')).join('');\n\
             const report = r.report ? '<div hidden data-talk-report-body=\"' + i + '\" class=\"rounded bg-base-200/60 px-2 py-1.5 flex flex-col gap-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:text-xs\">'\n\
-              + (window.marked?.parse ? window.marked.parse(String(r.report)) : '<pre class=\"whitespace-pre-wrap\">' + esc(r.report) + '</pre>') + '</div>' : '';\n\
+              + window.markdownHtml(r.report) + '</div>' : '';\n\
             return '<section class=\"flex flex-col gap-2.5 text-sm leading-relaxed\" data-talk-run=\"' + i + '\">'\n\
               + '<h3 class=\"flex items-start gap-1.5 border-b border-base-300 pb-1\"><span class=\"flex min-w-0 flex-1 flex-wrap items-center gap-1.5\"><span class=\"text-base font-semibold\">Critic, run ' + (i + 1) + '</span>'\n\
               + verdict + facts + '</span>' + reply(run) + '</h3>' + report\n\
@@ -96447,7 +96453,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
         criticTrip(t, j, o = {}) {\n\
           const esc = window.esc;\n\
-          const md = (s) => (window.marked?.parseInline ? window.marked.parseInline(String(s || '')) : esc(s));\n\
+          const md = (s) => window.markdownHtml(s || '', { inline: true });\n\
           const name = peeves.get(t.peeve)?.name || '';\n\
           const href = peeveHref(t.peeve);\n\
 \n\
@@ -96488,7 +96494,7 @@ window.__trafficViewRegistered = true;\n\
  \n\
         criticCard(r, i) {\n\
           const esc = window.esc;\n\
-          const md = (s) => (window.marked?.parseInline ? window.marked.parseInline(String(s || '')) : esc(s));\n\
+          const md = (s) => window.markdownHtml(s || '', { inline: true });\n\
           const name = (id) => peeves.get(id)?.name || '';\n\
           const head = (t, icon) => '<h3 class=\"flex items-center gap-1.5 text-xs font-semibold text-base-content/60\"><i class=\"ph ' + icon + '\"></i>' + t + '</h3>';\n\
           const sec = (t, icon, body) => body ? '<section class=\"flex flex-col gap-2\">' + head(t, icon) + body + '</section>' : '';\n\
@@ -96499,7 +96505,7 @@ window.__trafficViewRegistered = true;\n\
           const cands = (r.candidates || []).length ? '<ul class=\"list-disc pl-5\">' + r.candidates.map((x) => '<li>' + md(x) + '</li>').join('') + '</ul>' : '';\n\
           const outside = (r.preexisting || []).map((x) => '<p class=\"text-base-content/70\"><span class=\"badge badge-sm font-mono badge-ghost mr-1.5\">' + esc(x.peeve) + '</span>' + md(x.text) + '</p>').join('');\n\
           const note = r.note ? '<p class=\"flex gap-1.5\" data-run-note><i class=\"ph ph-chat-text mt-1 shrink-0 text-base-content/60\"></i><span>' + md(r.note) + '</span></p>' : '';\n\
-          const report = window.marked?.parse ? window.marked.parse(String(r.report || '')) : '<pre class=\"whitespace-pre-wrap\">' + esc(r.report) + '</pre>';\n\
+          const report = window.markdownHtml(r.report);\n\
           return '<div class=\"text-sm leading-relaxed\" data-run-card=\"' + i + '\" data-run-of=\"' + esc(r.verdict) + '\">'\n\
             + '<div class=\"flex flex-col gap-4\" data-run-face=\"findings\">'\n\
             + (trips ? '<section class=\"flex flex-col gap-3\">' + trips + '</section>' : '') + note\n\
@@ -96581,7 +96587,7 @@ window.__trafficViewRegistered = true;\n\
         criticInferred() { return this.criticRuns().every((r) => (r.trips || []).every((t) => t.edit === undefined)); },\n\
         criticThreadCard(th) {\n\
           const esc = window.esc, runs = this.criticRuns();\n\
-          const md = (s) => (window.marked?.parseInline ? window.marked.parseInline(String(s || '')) : esc(s));\n\
+          const md = (s) => window.markdownHtml(s || '', { inline: true });\n\
           const multi = th.m && paras(th.e?.to).length > 1, whole = this.criticInferred();\n\
  \n\
           const at = new Map();\n\
@@ -97128,8 +97134,8 @@ const ViewRegistry = {\n\
  \n\
   esc: (s) => window.esc(s),\n\
   markdownHtml(md, isolateCss = false) {\n\
-    const clean = window.DOMPurify.sanitize(window.marked.parse(md), isolateCss\n\
-      ? { FORBID_TAGS: ['style'], FORBID_ATTR: ['style'] } : {});\n\
+    const clean = window.markdownHtml(md, { config: isolateCss\n\
+      ? { FORBID_TAGS: ['style'], FORBID_ATTR: ['style'] } : {} });\n\
     if (!isolateCss) return clean;\n\
     const template = document.createElement('template');\n\
     template.innerHTML = clean;\n\
@@ -99752,7 +99758,7 @@ const ViewRegistry = {\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
                   f.names.length > 5 ? ` and ${f.names.length - 5} more` : ''}${\n\
                   f.kind === 'column' ? ` · in ${plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
-                f.kind === 'author' ? '<span class=\"font-mono text-xs opacity-50\"> shared only with Comments</span>' : ''}</li>`).join('')}</ul>`;\n\
+                ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
  \n\
             const cells = hiddenCells(g);\n\
             const hiddenNote = hidden ? `${warn('hidden sheet', '', 'ph-eye-slash')}<span class=\"opacity-70\"> left out unless ticked</span>`\n\
@@ -112335,18 +112341,9 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
-\n\
-\n\
-  const clean = html => {\n\
-    if (window.DOMPurify) return window.DOMPurify.sanitize(html);\n\
-    const t = document.createElement('template');\n\
-    t.innerHTML = html;\n\
-    return window.esc ? window.esc(t.content.textContent) : h('div', {}, t.content.textContent).innerHTML;\n\
-  };\n\
-  const proseEl = (cls, html) => scrollTables(h('div', { class: cls, html: clean(html), 'data-flow': 'prose' }));\n\
-  const prose = md => proseEl(proseClass, marked.parse(md));\n\
+  const proseEl = (cls, md) => scrollTables(h('div', { class: cls, html: window.markdownHtml(md), 'data-flow': 'prose' }));\n\
+  const prose = md => proseEl(proseClass, md);\n\
 \n\
 \n\
  \n\
@@ -112438,7 +112435,7 @@ return (async () => {\n\
       id: 'preview', label: 'Preview', icon: 'ph-article',\n\
       test: b => ['md', 'markdown'].includes(b.lang),\n\
       build(host, getCode) {\n\
-        host.append(proseEl(proseClass + ' rounded-box border border-base-300 bg-base-100 px-4 py-3', marked.parse(getCode())));\n\
+        host.append(proseEl(proseClass + ' rounded-box border border-base-300 bg-base-100 px-4 py-3', getCode()));\n\
       },\n\
     },\n\
   ];\n\
@@ -112563,7 +112560,7 @@ return (async () => {\n\
     const flush = () => {\n\
       if (!run.length) return;\n\
       const seg = Object.assign(run, { links: tokens.links });\n\
-      const el = proseEl(proseClass, marked.parser(seg));\n\
+      const el = proseEl(proseClass, seg);\n\
 \n\
  \n\
 \n\
@@ -118295,6 +118292,10 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const read = () => clamp(Number(o.value ? o.value() : 50) || 0, minOf(), maxOf());\n\
 \n\
     handle.classList.add('drag-splitter', LEGACY, vert ? 'is-col' : 'is-row');\n\
+\n\
+\n\
+    const was = ['role', 'tabindex', 'aria-orientation', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax']\n\
+      .map((name) => [name, handle.getAttribute(name)]);\n\
     handle.setAttribute('role', 'separator');\n\
     handle.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');\n\
     if (!handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');\n\
@@ -118402,6 +118403,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         handle.removeEventListener('touchstart', swallow);\n\
         handle.removeEventListener('touchmove', swallow);\n\
         readout.remove();\n\
+        for (const [name, v] of was) v == null ? handle.removeAttribute(name) : handle.setAttribute(name, v);\n\
         handle.classList.remove('drag-splitter', LEGACY, 'is-col', 'is-row', 'is-dragging');\n\
       },\n\
     };\n\
@@ -135465,7 +135467,7 @@ window.FabTraffic = {\n\
     const empty = { html: '', targets: [], byAddr: {} };\n\
     if (!markdown || !marked || !parser || !purify) return empty;\n\
     let html = '';\n\
-    try { html = purify.sanitize(marked.parse(markdown)); } catch { return empty; }\n\
+    try { html = window.markdownHtml(markdown, { marked, DOMPurify: purify }); } catch { return empty; }\n\
     const resolve = o.resolve || (href => openTarget(href, o.knownRefs));\n\
     const doc = new parser().parseFromString(html, 'text/html');\n\
     const byFile = new Map(), targets = [], byAddr = {};\n\
@@ -135819,7 +135821,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
     const inert = (h) => { const t = document.createElement('template'); t.innerHTML = h; return t.content; };\n\
-    const rendered = (s) => inert(window.marked.parse(s));\n\
+    const rendered = (s) => inert(window.markdownHtml(s));\n\
     const shown = (s) => flat(rendered(s).textContent);\n\
     const free = (x) => !used.has(x) && !x.closest('[data-held-edit-box]');\n\
  \n\
@@ -145041,7 +145043,7 @@ window.FabTraffic = {\n\
           const D = window.mdDiff;\n\
           if (!D) return 0;\n\
           const flat = s => String(s || '').replace(/\\s+/g, ' ').trim();\n\
-          const shown = md => { const d = document.createElement('div'); d.innerHTML = window.marked.parse(md); return flat(d.textContent); };\n\
+          const shown = md => { const d = document.createElement('div'); d.innerHTML = window.markdownHtml(md); return flat(d.textContent); };\n\
           const blocks = [...D.blocks(text, { items: true }), ...D.blocks(text)];\n\
           const els = [...box.querySelectorAll('p, li, blockquote')];\n\
           const used = new Set();\n\
@@ -145395,7 +145397,7 @@ window.FabTraffic = {\n\
         showDeckApplied(e, holder, el, sha){\n\
           const body = document.createElement('div');\n\
           body.className = 'prose prose-sm !max-w-none';\n\
-          body.innerHTML = window.marked ? window.marked.parse(e.newMd) : '';\n\
+          body.innerHTML = window.markdownHtml(e.newMd);\n\
           const bar = document.createElement('div');\n\
           bar.className = 'flex items-center gap-2 text-[12px] opacity-70 mt-1';\n\
           bar.dataset.deckProposalApplied = '';\n\
@@ -150239,27 +150241,14 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-  const cleaner = (o) => {\n\
-    if (o.sanitize === false) return (h) => h;\n\
-    if (typeof o.sanitize === 'function') return o.sanitize;\n\
-    const p = window.DOMPurify;\n\
-    return p && typeof p.sanitize === 'function' ? (h) => p.sanitize(h) : null;\n\
-  };\n\
   const asText = (src) => el('pre', { class: 'text-sm font-mono whitespace-pre-wrap m-0', text: src });\n\
   function html(source, o = {}) {\n\
-    const marked = window.marked;\n\
-    if (!marked) return '';\n\
+    if (!window.marked) return '';\n\
     let src = String(source ?? '');\n\
-    const clean = cleaner(o);\n\
-    if (!clean) return asText(src).outerHTML;\n\
+    if (!window.markdownHtml.ready()) return asText(src).outerHTML;\n\
     const fm = FRONTMATTER.exec(src);\n\
     if (fm) src = '```\\n' + fm[1] + '\\n```\\n\\n' + src.slice(fm[0].length);\n\
-    const out = clean(marked.parse(src));\n\
+    const out = window.markdownHtml(src);\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     const pre = fm && box.querySelector('pre');\n\
@@ -150438,9 +150427,8 @@ window.FabTraffic = {\n\
 \n\
  \n\
   function redraw(box, src, o) {\n\
-    const marked = window.marked, clean = window.DOMPurify;\n\
-    if (!box || !marked || !clean) return false;\n\
-    box.innerHTML = clean.sanitize(marked.parse(String(src ?? '')));\n\
+    if (!box || !window.markdownHtml.ready()) return false;\n\
+    box.innerHTML = window.markdownHtml(src);\n\
     enhance(box, src, o);\n\
     return true;\n\
   }\n\
@@ -150600,15 +150588,14 @@ window.FabTraffic = {\n\
   function render(host, source, o = {}) {\n\
     if (!host) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    const marked = window.marked, clean = cleaner(o);\n\
     host.textContent = '';\n\
-    if (!marked || !clean) {\n\
+    if (!window.markdownHtml.ready()) {\n\
       const pre = asText(src);\n\
       host.append(pre);\n\
       return { box: pre, sections: [] };\n\
     }\n\
     const box = el('div', { class: o.proseClass || PROSE });\n\
-    box.innerHTML = clean(marked.parse(src));\n\
+    box.innerHTML = window.markdownHtml(src);\n\
  \n\
  \n\
  \n\
@@ -152032,7 +152019,7 @@ window.FabTraffic = {\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
         if (n) out.push({ id: 'anchor-here', level: 'warn',\n\
-                          text: n + (n === 1 ? ' link' : ' links') + ' in this file point at #' + from });\n\
+                          text: n + (n === 1 ? ' link in this file points at #' : ' links in this file point at #') + from });\n\
       }\n\
     }\n\
     const base = o.line || 1;\n\
@@ -152335,12 +152322,11 @@ window.FabTraffic = {\n\
 \n\
  \n\
   function preview(host, text) {\n\
-    const clean = window.DOMPurify;\n\
-    if (!window.mdDoc || !window.marked || !clean) {\n\
+    if (!window.mdDoc || !window.markdownHtml.ready()) {\n\
       host.replaceChildren(el('pre', { class: 'whitespace-pre-wrap text-sm', text }));\n\
       return host;\n\
     }\n\
-    host.innerHTML = window.mdDoc.html(text, { sanitize: (h) => clean.sanitize(h) });\n\
+    host.innerHTML = window.mdDoc.html(text);\n\
     return host;\n\
   }\n\
 \n\
@@ -153011,11 +152997,13 @@ window.FabTraffic = {\n\
   }\n\
 \n\
  \n\
- \n\
 \n\
  \n\
+\n\
+\n\
   function compose(md, planned) {\n\
-    let src = String(md ?? '').replace(/\\r\\n?/g, '\\n');\n\
+    let src = String(md ?? '');\n\
+    const eol = src.includes('\\r\\n') ? '\\r\\n' : '\\n';\n\
     const sorted = [...planned.blocks].sort((a, b) => b.block.start - a.block.start);\n\
     for (const b of sorted) {\n\
       const previous = b.chain[1]?.text;\n\
@@ -153024,7 +153012,7 @@ window.FabTraffic = {\n\
       const lead = /^\\s*/.exec(src.slice(start, end))[0].length;\n\
       start += lead;\n\
       while (end > start && /\\s/.test(src[end - 1])) end--;\n\
-      src = src.slice(0, start) + previous + src.slice(end);\n\
+      src = src.slice(0, start) + previous.replace(/\\r?\\n/g, eol) + src.slice(end);\n\
     }\n\
     return src;\n\
   }\n\
@@ -155095,11 +155083,12 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
  \n\
  \n\
   function compose(md, planned) {\n\
-    let src = String(md ?? '').replace(/\\r\\n?/g, '\\n');\n\
+    let src = String(md ?? '');\n\
+    const eol = src.includes('\\r\\n') ? '\\r\\n' : '\\n';\n\
     const sorted = [...planned.blocks].sort((a, b) => b.block.start - a.block.start);\n\
     for (const b of sorted) {\n\
       const rep = b.variants[b.pick]?.to?.text;\n\
@@ -155108,7 +155097,7 @@ window.FabTraffic = {\n\
       const lead = /^\\s*/.exec(src.slice(start, end))[0].length;\n\
       start += lead;\n\
       while (end > start && /\\s/.test(src[end - 1])) end--;\n\
-      src = src.slice(0, start) + rep + src.slice(end);\n\
+      src = src.slice(0, start) + rep.replace(/\\r?\\n/g, eol) + src.slice(end);\n\
     }\n\
     return src;\n\
   }\n\
@@ -161276,6 +161265,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
+ \n\
+\n\
 \n\
 \n\
  \n\
@@ -161296,7 +161287,7 @@ ${body.outerHTML}\n\
   const CELL = /^([A-Z]{1,3})(\\d+)$/;\n\
 \n\
  \n\
-  const fileKey = (repo, path) => `${repo}:${path}#`;\n\
+  const fileKey = (repo, path) => `${repo}:${String(path).replace(/[\\s#%]/g, encodeURIComponent)}#`;\n\
 \n\
 \n\
   function subject({ repo, path, sheet, address }) {\n\
@@ -161311,12 +161302,12 @@ ${body.outerHTML}\n\
     const s = String(about == null ? '' : about);\n\
     const m = /^([\\w.-]+\\/[\\w.-]+):([^#\\s]+)#([^!\\s]+)!([A-Z]{1,3}\\d+(?::[A-Z]{1,3}\\d+)?)$/.exec(s);\n\
     if (!m) return null;\n\
-    let sheet;\n\
-    try { sheet = decodeURIComponent(m[3]); } catch { return null; }\n\
+    let path, sheet;\n\
+    try { path = decodeURIComponent(m[2]); sheet = decodeURIComponent(m[3]); } catch { return null; }\n\
     const [a, b = a] = m[4].split(':');\n\
     const p = CELL.exec(a), q = CELL.exec(b);\n\
     const r1 = +p[2], r2 = +q[2], c1 = colOf(p[1]), c2 = colOf(q[1]);\n\
-    return { repo: m[1], path: m[2], sheet, address: m[4],\n\
+    return { repo: m[1], path, sheet, address: m[4],\n\
       r1: Math.min(r1, r2), r2: Math.max(r1, r2), c1: Math.min(c1, c2), c2: Math.max(c1, c2) };\n\
   }\n\
 \n\
@@ -162614,28 +162605,20 @@ ${body.outerHTML}\n\
       const i = rows.indexOf(o.startRow);\n\
       if (i >= 0) start = i;\n\
     }\n\
-    return open({\n\
+    const handle = open({\n\
       ...o, rows, columns: columns.length ? columns : undefined, start,\n\
       onClose: () => {\n\
         try {\n\
-          const handle = window.recordDeck._last;\n\
-          const i = handle ? handle.deck.active() : start;\n\
+          const i = handle.deck.active();\n\
           if (comps[i]) table.scrollToRow(comps[i], 'center', false).catch(() => {});\n\
         } catch {   }\n\
         o.onClose?.();\n\
       },\n\
     });\n\
+    return handle;\n\
   }\n\
 \n\
- \n\
- \n\
- \n\
- \n\
-  const api = {\n\
-    open: (o) => { const hd = open(o); api._last = hd; return hd; },\n\
-    fromGrid, deriveColumns, _last: null,\n\
-  };\n\
-  window.recordDeck = api;\n\
+  window.recordDeck = { open, fromGrid, deriveColumns };\n\
 })();\n\
 ",
   "lib/kits/repo-activity-cache.js": " \n\
@@ -173573,10 +173556,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
   function markdownHtml(text) {\n\
     if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n\
-    return window.DOMPurify.sanitize(window.marked.parse(text));\n\
+    return window.markdownHtml(text);\n\
   }\n\
 \n\
 \n\
@@ -186408,7 +186391,7 @@ ${body.outerHTML}\n\
         return [{\n\
           label: 'cells', ext: 'json',\n\
           text: JSON.stringify(sheet, null, 1),\n\
-          note: fills ? `${fills} filled formula${fills === 1 ? '' : 's'} carry the master's text under a [fill N] marker` : '',\n\
+          note: fills ? `${fills} filled ${fills === 1 ? 'formula carries' : 'formulas carry'} the master's text under a [fill N] marker` : '',\n\
         }];\n\
       },\n\
     },\n\
@@ -187502,7 +187485,8 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -187516,7 +187500,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -187743,6 +187727,16 @@ ${body.outerHTML}\n\
     }\n\
  \n\
 \n\
+    K.workbookNotes(xl).forEach((n, i) => {\n\
+      const names = [...new Set([n.title, n.text, ...(n.options || [])].flatMap(look))];\n\
+      if (!names.length) return;\n\
+      const kind = n.kind === 'comment' ? 'comment' : 'validation';\n\
+      findings.push({ id: `${kind}:${n.sheet}:${n.cell || i}`, kind, sheet: n.sheet, object: null, col: null, cell: n.cell || n.span,\n\
+                      header: '', label: kind === 'comment' ? 'comment text' : 'validation text', evidence: evidenceOf(names),\n\
+                      filled: 1, count: 1, names: names.slice(0, KEEP) });\n\
+    });\n\
+ \n\
+\n\
     const loose = textAt(result.el, '.authors.author').filter(a => !placed.has(a) && !/^tc=\\{/.test(a));\n\
     const people = attrAt(result.el, 'personList.person', '@displayName');\n\
     const props = [\n\
@@ -187765,6 +187759,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
   const CARRY = new Set(['values', 'raw', 'cells', 'formulas', 'merges', 'columns']);\n\
+ \n\
+  const NOTE_KIND = { author: 'comments', comment: 'comments', validation: 'validations' };\n\
 \n\
   function carried(found, picked) {\n\
     const kindsOf = (sheet) => {\n\
@@ -187777,7 +187773,7 @@ ${body.outerHTML}\n\
       if (f.kind === 'property') return false;\n\
       if (f.object) return hasObject(f.object);\n\
       const kinds = kindsOf(f.sheet);\n\
-      if (f.kind === 'author') return kinds.has('comments');\n\
+      if (NOTE_KIND[f.kind]) return kinds.has(NOTE_KIND[f.kind]);\n\
       return [...kinds].some(k => CARRY.has(k));\n\
     });\n\
   }\n\
@@ -187858,6 +187854,35 @@ window.grab = (root = document) => Object.fromEntries(\n\
 \n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+window.markdownHtml = (src, o = {}) => {\n\
+  const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
+  const tokens = Array.isArray(src)\n\
+  if (!marked?.parse || !purify?.sanitize) {\n\
+    const text = window.esc(tokens ? src.map(t => t.raw).join('') : src)\n\
+    return o.inline ? text : '<pre class=\"whitespace-pre-wrap\">' + text + '</pre>'\n\
+  }\n\
+  const text = tokens ? '' : String(src ?? '')\n\
+  const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
+  return purify.sanitize(html, o.config || {})\n\
+}\n\
+window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
 \n\
  \n\
 \n\
