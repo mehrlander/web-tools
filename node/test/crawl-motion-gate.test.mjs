@@ -128,56 +128,34 @@ test('a mark is stamped only for a repo this pass actually read', () => {
   assert.match(body, /fetched\[repo\] = entry;\r?\n\s*\/\/[\s\S]{0,400}?if \(pushedAt\.get\(repo\)\) cmarks\[repo\] = pushedAt\.get\(repo\);/);
 });
 
-// ── The sessions gate: the listing is the evidence ─────────────────────────
+// ── The sessions crawl has no gate ─────────────────────────────────────────
+// An arrival reads the committed cache and never crawls (2026-12-07), so the
+// crawl runs only on a Refresh, and a Refresh has to go and look. A gate on the
+// record listing stood here until 2026-12-25; no caller could reach it.
 
-// The gate is the shell's; the fold behind it is lib/kits/sessions-crawl.js,
-// shared with the headless runner since 2026-10-05.
-const sesGate = shellSrc.slice(shellSrc.indexOf('const fingerprint = listing.map'),
-                               shellSrc.indexOf("// The fold is the kit's (lib/kits/sessions-crawl.js)"));
-const sesKit = readFileSync(path.join(repoRoot, 'lib', 'kits', 'sessions-crawl.js'), 'utf8');
-
-test('the fingerprint covers path AND sha, or a rewrite reads as quiet', () => {
-  // A record edited in place keeps its path and changes its blob sha. Paths
-  // alone would gate that out and the cache would hold the old body forever.
-  assert.match(sesGate, /listing\.map\(e => e\.path \+ ':' \+ e\.sha\)/);
-});
-
-test('the gate sits ABOVE the cache read, which is its whole value', () => {
-  // Reading state/sessions.json to discover nothing moved costs 371 KB on every
-  // arrival, which is the expense the fifteen-minute clock was buying off.
-  // The cache is read inside the kit's fold, so the gate has to return before
-  // the shell calls it.
-  assert.ok(sesGate.length > 0, 'the gate is found');
-  assert.ok(shellSrc.indexOf('const fingerprint = listing.map')
-          < shellSrc.indexOf('return await C.fold({'),
-    'the fingerprint must be compared before the fold reads the cache');
-  assert.match(sesKit, /const base = await readFold\(S\.CACHE_PATH\);/);
-});
-
-test('a forced sessions pass never gates', () => {
-  assert.match(sesGate, /if \(!force && smarks\.listing === fingerprint\)/);
-  assert.match(shellSrc, /this\._sessionsCrawl = this\._crawlSessions\(force\)/, 'force is passed');
-  assert.match(shellSrc, /async _crawlSessions\(force = false\)/, 'force is received');
-});
-
-test('a gated pass still stamps `checked`, because it did check', () => {
-  // The floor above is a debounce; this is the reading it debounces. Leaving it
-  // unstamped would make "checked" mean "last committed", which is exactly the
-  // conflation the State view's two ages exist to keep apart.
-  assert.match(sesGate, /localStorage\.setItem\(this\._sessionsCheckKey/);
-});
-
-test('an incomplete fold leaves the store looking moved, which it is', () => {
-  // THE CLAUSE THIS GATE IS WRONG WITHOUT. `stale` can exceed SESSIONS_MAX_FETCH
-  // and a record whose blob read threw is not in `fetched` either; both stay
-  // stale for the next pass. Stamping the fingerprint anyway would tell that
-  // pass the store had not moved, and those records would never be read again:
-  // the cache would sit permanently short with every reading on screen saying
-  // it was current.
-  // The kit decides what complete means; the shell marks only on it.
-  assert.match(sesKit, /const deferred = Math\.max\(0, stale\.length - take\.length\);/);
-  assert.match(sesKit, /const complete = !deferred && Object\.keys\(fetched\)\.length === take\.length;/);
-  assert.match(shellSrc, /onBuilt: \(\{ complete \}\) => \{[\s\S]{0,200}?if \(complete\) this\._setMarks\(this\._sessionsMarkKey/);
+test('a Refresh folds the sessions again even when no record has moved', async () => {
+  const h = makeShell();
+  h.shell.hasToken = () => true;
+  h.win.RepoSessionsCache = {};
+  h.win.GH = class {};
+  let folds = 0;
+  h.win.SessionsCrawl = {
+    listRecords: async () => [{ path: 'sessions/a.json', sha: 's1' }],
+    fold: async ({ listing, onBuilt }) => { folds++; assert.equal(listing.length, 1); onBuilt({ complete: true }); return { committed: false }; },
+  };
+  const ls = new Map(), prevLs = globalThis.localStorage;
+  globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
+  try {
+    await h.shell.refreshSessionsCache(true);
+    assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0, 'the pass stamps `checked`');
+    await h.shell.refreshSessionsCache(true);
+    assert.equal(folds, 2, 'the same listing is folded again');
+    assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
+    assert.equal(folds, 2, 'an arrival does not crawl');
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
 });
 
 // ── Arrival ────────────────────────────────────────────────────────────────
