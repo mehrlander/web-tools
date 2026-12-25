@@ -9,6 +9,7 @@ import { excusesHold, linesMatching, sources } from './one-home.mjs';
 import { RealGH, runLib } from './bootstrap.mjs';
 
 const VANILLA = 'lib/vanilla-bundle.js';
+const PATHS = 'a path or a branch is matched as it is typed';
 const HELPERS = [
   { call: 'window.mountTemplate(this)', home: VANILLA, shape: /nextTick\(.*isConnected\b.*initTree\(/,
     seen: ['this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });'], not: ['Alpine.initTree(slide);'],
@@ -36,6 +37,15 @@ const HELPERS = [
     others: { 'lib/alpineComponents/viewer.js': 'a Word file needs DOMPurify alone' } },
   { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
     seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle' } },
+  { call: 'window.hasWords(q)(...texts)', home: VANILLA, shape: /(terms|words)\.every\(\(?\w+\)? => .*includes\(|\.toLowerCase\(\)\.includes\(q\)/,
+    seen: ['return terms.every(t => hay.includes(t));', "(!q || [k.name, k.gloss].some(v => String(v || '').toLowerCase().includes(q)))"],
+    others: { 'app/index.html': PATHS, 'lib/alpineComponents/map-attributes.js': PATHS, 'lib/alpineComponents/public-browse.js': PATHS,
+      'lib/alpineComponents/stage.js': PATHS, 'lib/alpineComponents/ref-picker.js': PATHS, 'lib/alpineComponents/ref-switch.js': PATHS,
+      'lib/alpineComponents/connections-map.js': 'reads its text once for every box and pair',
+      'lib/alpineComponents/map-comments.js': 'a phrase in quotes counts as one word',
+      'lib/alpineComponents/map-reach.js': 'being changed elsewhere; call hasWords', 'lib/kits/repo-sessions-cache.js': 'the sessions crawl runs it in Node',
+      'pages/citations.html': 'one field, a chapter number', 'pages/wsl-sync/pension-dash.html': 'a page with no library',
+      'pages/wsl-sync/pension-map.html': 'a page with no library' } },
   { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
     seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],
     not: ["label: n === 1 ? 'turn' : 'turns'"],
@@ -64,6 +74,12 @@ test('a checksum is the one node and git give', async () => {
   assert.equal(await RealGH.sha256(text), createHash('sha256').update(text).digest('hex'));
   assert.equal(await RealGH.sha256(bytes), await RealGH.sha256(text));
   assert.equal(await RealGH.gitSha(new TextEncoder().encode('hello\n')), 'ce013625030ba8dba906f756967f9e9ca394464a', 'as `git hash-object` says');
+});
+
+test('a row is found by every word typed, in any of its texts, any order and either case', () => {
+  const w = runLib({}, VANILLA), rows = [['Session search', 'pages/find.html'], ['Search', 'lib/a.js'], [null, undefined]];
+  const found = (q) => rows.filter((r) => w.hasWords(q)(r[0], [r[1]])).length;
+  assert.deepEqual(['', '  ', 'search', 'find SESSION', 'session  a.js', undefined].map(found), [3, 3, 2, 1, 0, 3]);
 });
 
 test('mountTemplate starts the markup on the next tick, and not for an element gone by then', () => {

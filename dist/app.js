@@ -6202,9 +6202,8 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
       get fieldGroups(){\n\
-        const q = this.fieldQ.trim().toLowerCase();\n\
-        const rows = (this.fields || []).filter(f => !q\n\
-          || f.key.toLowerCase().includes(q) || (f.summary || '').toLowerCase().includes(q));\n\
+        const hit = window.hasWords(this.fieldQ);\n\
+        const rows = (this.fields || []).filter(f => hit(f.key, f.summary));\n\
         const member = (f) => f.key.includes('.') || f.key.includes('[');\n\
         return [\n\
           { key: 'top', label: 'Top-level keys', rows: rows.filter(f => !member(f)) },\n\
@@ -7563,10 +7562,8 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         get filtered() {\n\
           const lvl = this.filterLevel;\n\
-          const q = this.search.trim().toLowerCase();\n\
-          return this.entries.filter(e =>\n\
-            (!lvl || e.level === lvl) &&\n\
-            (!q || (e.msg || '').toLowerCase().includes(q)));\n\
+          const hit = window.hasWords(this.search);\n\
+          return this.entries.filter(e => (!lvl || e.level === lvl) && hit(e.msg));\n\
         },\n\
 \n\
         entryKind(e) {\n\
@@ -7719,9 +7716,8 @@ document.addEventListener('alpine:init', () => {\n\
       return this.mode === 'sources' ? this.blob(HUB, SOURCES) : this.blob(this.registry, INVOCATIONS);\n\
     },\n\
     get shown() {\n\
-      const q = this.q.trim().toLowerCase();\n\
-      if (!q) return this.rows;\n\
-      return this.rows.filter(r => r.hay.includes(q));\n\
+      const hit = window.hasWords(this.q);\n\
+      return this.rows.filter(r => hit(r.hay));\n\
     },\n\
  \n\
     get groups() {\n\
@@ -7760,7 +7756,7 @@ document.addEventListener('alpine:init', () => {\n\
             id: r.id, circle: r.circle, title: r.item, repo: r.repo, path: r.path,\n\
             meta: [...new Set([r.arrives, r.when, r.reach && r.reach !== 'every' ? r.reach : ''].filter(Boolean))].join(' · '),\n\
             gloss: r.gloss, discretion: r.discretion, role: r.role,\n\
-            hay: [r.id, r.item, r.path, r.gloss, r.circle, r.arrives, r.when, r.role].join(' ').toLowerCase(),\n\
+            hay: [r.id, r.item, r.path, r.gloss, r.circle, r.arrives, r.when, r.role].join(' '),\n\
           }));\n\
         } else {\n\
           if (!window.TOKEN) { this.err = 'The invocations list is in ' + this.registry + ', which needs a token to read.'; return; }\n\
@@ -7769,7 +7765,7 @@ document.addEventListener('alpine:init', () => {\n\
           const { items } = await window.Lists.read(reg, INVOCATIONS);\n\
           this.rows = (items || []).map(it => ({\n\
             id: it.id, title: it.text || '', note: it.note || '', at: (it.created_at || '').slice(0, 10),\n\
-            hay: [it.text, it.note].join(' ').toLowerCase(),\n\
+            hay: [it.text, it.note].join(' '),\n\
           })).sort((a, b) => a.title.localeCompare(b.title));\n\
         }\n\
         this.loaded = true;\n\
@@ -14975,13 +14971,9 @@ ${panel ? '' : `\n\
  \n\
 \n\
       get queriedWriteRows(){\n\
-        const terms = this.activityQuery.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n\
-        if (!terms.length) return this.writeRows;\n\
-        return this.writeRows.filter(r => {\n\
-          const hay = [r.repo, r.sha, r.msg, r.author, r.kind?.label, r.kind?.key]\n\
-            .filter(Boolean).join(' ').toLowerCase();\n\
-          return terms.every(t => hay.includes(t));\n\
-        });\n\
+        if (!this.activityQuery.trim()) return this.writeRows;\n\
+        const hit = window.hasWords(this.activityQuery);\n\
+        return this.writeRows.filter(r => hit(r.repo, r.sha, r.msg, r.author, r.kind?.label, r.kind?.key));\n\
       },\n\
       get writeList(){\n\
         const rows = this.queriedWriteRows;\n\
@@ -17003,14 +16995,11 @@ ${panel ? '' : `\n\
         if (hitMemo && hitMemo.q === q && hitMemo.tree === tree\n\
             && hitMemo.revision === revision && hitMemo.discussion === discussion) return hitMemo.hits;\n\
         const said = new Set(discussion && this.discussionQuery === q ? this.discussionHits : []);\n\
-        const terms = q.toLowerCase().split(/\\s+/).filter(Boolean);\n\
-        const hits = new Set();\n\
+        const hits = new Set(), held = window.hasWords(q);\n\
         for (const n of Alpine.raw(tree).nodes){\n\
           const row = n.row && Alpine.raw(n.row);\n\
           if ([row, ...(n.reviews || [])].some(r => r && (match(r, q) || said.has(r.id)))) { hits.add(n.key); continue; }\n\
-          const hay = [n.id || '', ...(n.children || []).flatMap(b => [b.repo || '', b.name || ''])]\n\
-            .join(' ').toLowerCase();\n\
-          if (terms.every(t => hay.includes(t))) hits.add(n.key);\n\
+          if (held(n.id, (n.children || []).flatMap(b => [b.repo, b.name]))) hits.add(n.key);\n\
         }\n\
         hitMemo = { q, tree, hits, revision, discussion };\n\
         return hits;\n\
@@ -19113,12 +19102,8 @@ ${panel ? '' : `\n\
 \n\
 \n\
       branchMatches(r, q){\n\
-        const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-        if (!terms.length) return true;\n\
-        const pr = (p) => p ? ['#' + p.number, p.title || ''] : [];\n\
-        const hay = [r.repo, r.name, r.subject, ...pr(r.pr), ...pr(r.prLast)]\n\
-          .filter(Boolean).join(' ').toLowerCase();\n\
-        return terms.every(t => hay.includes(t));\n\
+        const pr = (p) => p ? ['#' + p.number, p.title] : [];\n\
+        return window.hasWords(q)(r.repo, r.name, r.subject, pr(r.pr), pr(r.prLast));\n\
       },\n\
       get queriedBranchRows(){\n\
         const q = this.activityQuery.trim();\n\
@@ -34605,9 +34590,8 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
     matcher() {\n\
-      const words = this.q.toLowerCase().split(/\\s+/).filter(Boolean);\n\
-      return (r) => !words.length || ((t) => words.every((w) => t.includes(w)))(\n\
-        (r.id + '\\n' + r.title + '\\n' + (TEXT.get(r.id) || '')).toLowerCase());\n\
+      const hit = window.hasWords(this.q);\n\
+      return (r) => hit(r.id, r.title, TEXT.get(r.id));\n\
     },\n\
  \n\
 \n\
@@ -38729,12 +38713,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
       get snagRows(){\n\
-        const words = this.snagDraft.toLowerCase().split(/\\s+/).filter(w => w.length > 2);\n\
-        const hit = it => {\n\
-          const hay = (it.id + ' ' + (it.name || '') + ' ' + it.text + ' ' + (it.note || '')).toLowerCase();\n\
-          return words.every(w => hay.includes(w));\n\
-        };\n\
-        return this.snagItems.filter(it => !words.length || hit(it))\n\
+        const hit = window.hasWords(this.snagDraft.split(/\\s+/).filter(w => w.length > 2).join(' '));\n\
+        return this.snagItems.filter(it => hit(it.id, it.name, it.text, it.note))\n\
           .sort((a, b) => this.snagLast(b).localeCompare(this.snagLast(a))\n\
                        || (b.created_at || '').localeCompare(a.created_at || ''));\n\
       },\n\
@@ -39994,8 +39974,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
     get talks() {\n\
-      const words = (this.activityQuery || '').toLowerCase().trim().split(/\\s+/).filter(Boolean);\n\
-      return (this.snapshot?.sessions || []).filter(s => words.every(w => [s.title, s.provider, s.id].join(' ').toLowerCase().includes(w)))\n\
+      const hit = window.hasWords(this.activityQuery);\n\
+      return (this.snapshot?.sessions || []).filter(s => hit(s.title, s.provider, s.id))\n\
         .sort((a, b) => String(b.ended || '').localeCompare(String(a.ended || '')));\n\
     },\n\
     kindOf(s) { return s.kind || 'unknown'; },\n\
@@ -42758,9 +42738,8 @@ function registerMapGlossary() {\n\
             : (b.stats?.[key] ?? -1) - (a.stats?.[key] ?? -1) || a.term.localeCompare(b.term));\n\
       },\n\
       get glossFound(){\n\
-        const q = this.glossQ.trim().toLowerCase();\n\
-        return (this.glossary?.terms || []).filter(t => !q || [t.term, ...t.variants, ...t.senses.map(s => s.gloss + ' ' + s.domain)]\n\
-          .some(x => x.toLowerCase().includes(q)));\n\
+        const hit = window.hasWords(this.glossQ);\n\
+        return (this.glossary?.terms || []).filter(t => hit(t.term, t.variants, t.senses.flatMap(s => [s.gloss, s.domain])));\n\
       },\n\
       glossCount(g){ return this.glossFound.filter(t => t.general === g).length; },\n\
       glossTone(g){ return this.GLOSS_GENERAL_TONE[g] || 'bg-base-200'; },\n\
@@ -45129,9 +45108,8 @@ function registerMapIcons() {\n\
 \n\
 \n\
       get iconFamilies(){\n\
-        const q = this.iconQ.trim().toLowerCase();\n\
-        const has = (...v) => v.some(x => String(x || '').toLowerCase().includes(q));\n\
-        return this.iconAll.map(f => ({ ...f, members: q ? f.members.filter(m => has(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, ...(m.rows || []))) : f.members }))\n\
+        const q = this.iconQ.trim(), hit = window.hasWords(q);\n\
+        return this.iconAll.map(f => ({ ...f, members: f.members.filter(m => hit(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, m.rows || [])) }))\n\
           .filter(f => !q || f.members.length);\n\
       },\n\
 \n\
@@ -45389,8 +45367,8 @@ function registerMapKits() {\n\
 \n\
  \n\
       get kitFound(){\n\
-        const q = this.kitQ.trim().toLowerCase();\n\
-        return (this.kitsReg?.kits || []).filter(k => this.kitHit(k) && (!q || [k.name, k.namespace, k.gloss].some(v => String(v || '').toLowerCase().includes(q))));\n\
+        const hit = window.hasWords(this.kitQ);\n\
+        return (this.kitsReg?.kits || []).filter(k => this.kitHit(k) && hit(k.name, k.namespace, k.gloss));\n\
       },\n\
       get kitRows(){ return this.kitFound.filter(k => !this.kitLoader || this.kitInPart(k, this.kitLoader)); },\n\
       get kitIds(){ return this.kitRows.map(k => k.path).join(' '); },\n\
@@ -46450,16 +46428,15 @@ function registerMapOverview() {\n\
 \n\
       overviewQ: '',\n\
       get overviewGroups(){\n\
-        const q = this.overviewQ.trim().toLowerCase();\n\
-        const has = x => (x || '').toLowerCase().includes(q);\n\
+        const q = this.overviewQ.trim(), hit = window.hasWords(q);\n\
         return this.TABS.map(t => ({\n\
           k: t.k, n: t.n, i: t.i, m: t.m,\n\
  \n\
           rows: (this.SUBVIEWS[t.k] || []).flatMap(v => [v, ...this.WITHIN.filter(w => w.host === v.k)]).map(v => {\n\
             const row = this.tabLedes?.[v.k] || {};\n\
             const here = v.k === 'overview';\n\
-            const files = q && !here ? this.overviewFiles(row).filter(has) : [];\n\
-            if (q && !files.length && ![t.n, v.n, row.gloss].some(has)) return null;\n\
+            const files = q && !here ? this.overviewFiles(row).filter(f => hit(f)) : [];\n\
+            if (q && !files.length && !hit(t.n, v.n, row.gloss)) return null;\n\
             return { k: v.k, n: v.n, i: v.i, m: v.m, gloss: row.gloss || '', files, here, within: !!v.host };\n\
           }).filter(Boolean),\n\
         })).filter(g => g.rows.length);\n\
@@ -46833,10 +46810,10 @@ function registerMapOverview() {\n\
       get diagramHits(){ return this.diagramGroups.reduce((n, g) => n + g.rows.length, 0); },\n\
       get diagramGroups(){\n\
         const groups = new Map();\n\
-        const q = this.diagramQ.trim().toLowerCase();\n\
+        const hit = window.hasWords(this.diagramQ);\n\
         for (const f of this.figuresReg?.rows || []) {\n\
           const at = this.diagramPlace(f);\n\
-          if (q && ![f.name, f.gloss, at.label, f.source, f.view, f.id].join('\\n').toLowerCase().includes(q)) continue;\n\
+          if (!hit(f.name, f.gloss, at.label, f.source, f.view, f.id)) continue;\n\
           if (!groups.has(at.key)) groups.set(at.key, { ...at, drawn: [], idle: [] });\n\
           groups.get(at.key)[f.drawn === 'no' ? 'idle' : 'drawn'].push(f);\n\
         }\n\
@@ -47094,10 +47071,9 @@ function registerMapPeeves() {\n\
         return [...new Set(this.peeveSources(p).map(r => r.owner).filter(Boolean))].join('; ');\n\
       },\n\
       get peeveRows(){\n\
-        const q = this.peeveQ.trim().toLowerCase();\n\
+        const hit = window.hasWords(this.peeveQ);\n\
         return (this.peevesReg || []).filter(p => !p.merged_into && p.status === 'active'\n\
-          && (!q || this.peeveSources(p).some(r => [r.id, r.name, r.area, r.peeve, r.look_for, r.owner]\n\
-            .some(v => String(v || '').toLowerCase().includes(q)))))\n\
+          && this.peeveSources(p).some(r => hit(r.id, r.name, r.area, r.peeve, r.look_for, r.owner)))\n\
           .sort((a, b) => this.peeveAreas.indexOf(a.area) - this.peeveAreas.indexOf(b.area) || b.n - a.n || a.name.localeCompare(b.name));\n\
       },\n\
 \n\
@@ -47388,12 +47364,11 @@ function registerMapPolicy() {\n\
 \n\
       get filteredPolicies(){\n\
         if (!this.policies) return [];\n\
-        const q = (this.policyQ || '').trim().toLowerCase();\n\
+        const hit = window.hasWords(this.policyQ);\n\
         return this.policies.filter(p =>\n\
           (this.policyGroup === 'all' || p.group === this.policyGroup) &&\n\
           (!this.policyBack || this.policyBacking(p.backing).icon === this.policyBack) &&\n\
-          (!q || [p.title, p.lede, p.backing, ...p.points, ...p.after, ...p.names.map(n => 'h:' + n)]\n\
-            .some(v => (v || '').toLowerCase().includes(q))));\n\
+          hit(p.title, p.lede, p.backing, p.points, p.after, p.names.map(n => 'h:' + n)));\n\
       },\n\
       get policyIds(){ return this.filteredPolicies.map(p => p.id).join(' '); },\n\
 \n\
@@ -47694,7 +47669,7 @@ function registerMapProjects() {\n\
 \n\
  \n\
       get workRows(){\n\
-        const q = this.workQ.trim().toLowerCase(), accounts = this.researchAccounts;\n\
+        const held = window.hasWords(this.workQ), accounts = this.researchAccounts;\n\
         const counts = rows => ({ probes: rows.filter(r => r.kind !== 'exploration').length,\n\
           explorations: rows.filter(r => r.kind === 'exploration').length });\n\
         return this.shownWorkSources.flatMap(s => {\n\
@@ -47706,7 +47681,7 @@ function registerMapProjects() {\n\
             inbox: folder(c.inbox), projects: projects.length, ...counts(own) };\n\
           const kids = projects.map(p => ({ ...p, kind: 'project', key: s.repo + ':' + p.path,\n\
             inbox: folder(raw[p.path]?.inbox), ...counts(own.filter(r => r.project?.path === p.path)) }));\n\
-          const hit = r => !q || (r.label + ' ' + r.path + ' ' + r.repo).toLowerCase().includes(q);\n\
+          const hit = r => held(r.label, r.path, r.repo);\n\
           const shown = kids.filter(hit);\n\
           return hit(root) || shown.length ? [root, ...(hit(root) && !shown.length ? kids : shown)] : [];\n\
         });\n\
@@ -47743,10 +47718,10 @@ function registerMapProjects() {\n\
           ...this.shownWorkSources.map(s => ({ key: s.repo, label: s.repo.split('/').pop(), n: n(s.repo), title: s.repo }))];\n\
       },\n\
       get researchRows(){\n\
-        const q = this.researchQ.trim().toLowerCase();\n\
+        const hit = window.hasWords(this.researchQ);\n\
         return this.researchAccounts.filter(r => this.researchOnTab(r) && (!this.researchRepo || r.repo === this.researchRepo) &&\n\
           (!this.researchProject || r.project?.path === this.researchProject) &&\n\
-          (r.label + ' ' + r.path + ' ' + r.repo + ' ' + (r.lifecycle || '')).toLowerCase().includes(q));\n\
+          hit(r.label, r.path, r.repo, r.lifecycle));\n\
       },\n\
  \n\
       researchOnTab(r){ return this.mapTab === 'exploration' ? r.kind === 'exploration' : r.kind !== 'exploration'; },\n\
@@ -49464,11 +49439,9 @@ function registerMapRegistries() {\n\
 \n\
  \n\
       get tableScoped(){\n\
-        const q = this.dataQ.trim().toLowerCase(), reg = this.mapTab === 'registries';\n\
-        const has = v => String(v || '').toLowerCase().includes(q);\n\
+        const hit = window.hasWords(this.dataQ), reg = this.mapTab === 'registries';\n\
         return this.tableAll.filter(t => (reg ? t.reg && (!this.regGap || this.regGapIs(t.reg, this.regGap)) : !this.dataScope || t.repo === this.dataScope)\n\
-          && (!q || has(t.repo) || has(t.path) || has(t.reg?.title) || has(t.reg?.gloss)\n\
-              || t.cols.some(c => has(c.name) || has(c.decl?.gloss) || has(c.decl?.origin))));\n\
+          && hit(t.repo, t.path, t.reg?.title, t.reg?.gloss, t.cols.flatMap(c => [c.name, c.decl?.gloss, c.decl?.origin])));\n\
       },\n\
       get tableShown(){ return this.primPick ? this.tableScoped.filter(t => t.cols.some(c => this.primIs(c, this.primPick) || c.joint?.primitive === this.primPick)) : this.tableScoped; },\n\
       get primCounts(){\n\
@@ -51304,8 +51277,7 @@ function registerMapSkills() {\n\
         return this.programRows.find(p => window.RepoAddress.watching(p.watches, this.hub(), a.path)) || null;\n\
       },\n\
       agentHit(...vals){\n\
-        const q = this.agentQ.trim().toLowerCase();\n\
-        return !q || vals.some(v => String(v || '').toLowerCase().includes(q));\n\
+        return window.hasWords(this.agentQ)(vals);\n\
       },\n\
       agentDefsOf(team){\n\
         return (this.agentsReg || []).filter(a => a.kind === 'definition' && a.team === team\n\
@@ -51473,10 +51445,9 @@ function registerMapSkills() {\n\
         return rows;\n\
       },\n\
       skillHit(r, { set = this.skillSet, group = this.skillGroup } = {}){\n\
-        const q = this.skillQ.trim().toLowerCase();\n\
         return (set === 'all' || r.set === set)\n\
             && (!group || this.skillGroupOf(r) === group)\n\
-            && (!q || r.text.toLowerCase().includes(q));\n\
+            && window.hasWords(this.skillQ)(r.text);\n\
       },\n\
       get skillShown(){ return this.skillRowsAll.filter(r => this.skillHit(r)); },\n\
  \n\
@@ -51504,9 +51475,8 @@ function registerMapSkills() {\n\
  \n\
       get retiredRows(){\n\
         if (this.skillGroup || !this.showSkillSet('yours')) return [];\n\
-        const q = this.skillQ.trim().toLowerCase();\n\
-        const rows = this.skillExtras?.retired || [];\n\
-        return q ? rows.filter(r => (r.name + ' ' + r.reason).toLowerCase().includes(q)) : rows;\n\
+        const hit = window.hasWords(this.skillQ);\n\
+        return (this.skillExtras?.retired || []).filter(r => hit(r.name, r.reason));\n\
       },\n\
       skillDemo(name){ return this.skillExtras?.demos?.[name] || ''; },\n\
       skillHasOutputs(name){ return Boolean(this.skillExtras?.outputSkills?.has(name)); },\n\
@@ -54243,10 +54213,10 @@ function registerMapTools() {\n\
 \n\
  \n\
       htoolBase(kind){\n\
-        const q = this.htoolQ.trim().toLowerCase();\n\
+        const hit = window.hasWords(this.htoolQ);\n\
         const rows = kind === 'limits' ? this.htools?.limits || [] : (this.htools?.tools || [])\n\
           .filter(t => !this.htoolFamily || t.family === this.htoolFamily);\n\
-        return rows.filter(r => !q || [r.name, r.summary, r.subject].some(v => String(v || '').toLowerCase().includes(q)));\n\
+        return rows.filter(r => hit(r.name, r.summary, r.subject));\n\
       },\n\
       get htoolKinds(){\n\
         return [{ k: 'tools', n: 'Tools', i: 'ph-hammer', count: this.htoolBase('tools').length },\n\
@@ -54622,8 +54592,8 @@ function registerMapTypes() {\n\
         return this.dtAt ? this.dtTypesOf(this.dtAt) : this.dtTree.flatMap(z => z.kinds.flatMap(k => k.types.map(t => t.type)));\n\
       },\n\
       dtHits(type){\n\
-        const docs = this.placed?.types[type]?.docs || [], words = this.dtQ.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n\
-        return words.length ? docs.filter(d => words.every(w => d.text.includes(w))) : docs;\n\
+        const docs = this.placed?.types[type]?.docs || [], hit = window.hasWords(this.dtQ);\n\
+        return docs.filter(d => hit(d.text));\n\
       },\n\
  \n\
       get dtTally(){\n\
@@ -56800,13 +56770,12 @@ function registerMapWatch() {\n\
         return shown.map((m, i) => ({ ...m, apart: !m.mark && !!shown[i - 1]?.mark }));\n\
       },\n\
       get watchFiles(){\n\
-        const q = this.watchQ.trim().toLowerCase(), mode = this.watchMode;\n\
+        const hit = window.hasWords(this.watchQ), mode = this.watchMode;\n\
         const since = new Date(Date.now() - 30 * 864e5).toISOString();\n\
         return this.watchPublic.filter(f =>\n\
           (mode === 'all' ? true : mode === 'marked' ? !!f.marks : mode === 'recent' ? (f.date || '') >= since\n\
             : mode === 'images' ? f.kind === 'image' : !!f.marks?.[mode]) &&\n\
-          (!q || f.path.toLowerCase().includes(q) ||\n\
-            Object.values(f.marks || {}).some(m => m.hits.some(h => String(h[1]).toLowerCase().includes(q)))))\n\
+          hit(f.path, Object.values(f.marks || {}).flatMap(m => m.hits.map(h => h[1]))))\n\
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.path.localeCompare(b.path));\n\
       },\n\
       get watchFolders(){\n\
@@ -56830,11 +56799,11 @@ function registerMapWatch() {\n\
           ...repos.map(k => ({ key: k, label: k, n: size(this.namesRows(k)) }))];\n\
       },\n\
       get namesDomains(){\n\
-        const q = this.namesQ.trim().toLowerCase(), by = new Map();\n\
+        const hit = window.hasWords(this.namesQ), by = new Map();\n\
         for (const repo of Object.keys(this.watchScan?.names || {})) {\n\
           if (this.namesRepo && repo !== this.namesRepo) continue;\n\
           for (const r of this.namesRows(repo)) {\n\
-            if (q && !r.text.toLowerCase().includes(q) && !r.path.toLowerCase().includes(q)) continue;\n\
+            if (!hit(r.text, r.path)) continue;\n\
             const addrs = by.get(r.domain) || by.set(r.domain, new Map()).get(r.domain), text = r.text.toLowerCase();\n\
             (addrs.get(text) || addrs.set(text, []).get(text)).push({ ...r, repo });\n\
           }\n\
@@ -63611,12 +63580,10 @@ ${DIFF_ROWS}\n\
  \n\
 \n\
     matchFinds(items, q){\n\
-      const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-      if (!terms.length) return [];\n\
-      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string').filter(it => {\n\
-        const hay = [it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing].filter(Boolean).join(' ').toLowerCase();\n\
-        return terms.every(t => hay.includes(t));\n\
-      }).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
+      if (!String(q || '').trim()) return [];\n\
+      const hit = window.hasWords(q);\n\
+      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string'\n\
+        && hit(it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing)).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
         day: String(it.created_at || '').slice(0, 10),\n\
         sessions: [...new Set([...String(it.note || '').matchAll(/session\\.html#(?:[^)\\s#]*&)?id=([0-9a-f]{6,})/gi)].map(m => m[1].toLowerCase()))] }))\n\
         .sort((a, b) => b.day.localeCompare(a.day));\n\
@@ -71347,9 +71314,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     rowOf(id) { return this.rows.find((r) => r.id === id) || null; },\n\
     get shown() {\n\
-      const words = this.q.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n\
-      return this.rows.filter((r) => this.keep(r)\n\
-        && words.every((w) => (r.label + ' ' + r.path + ' ' + r.repo + ' ' + (r.lifecycle || '')).toLowerCase().includes(w)));\n\
+      const hit = window.hasWords(this.q);\n\
+      return this.rows.filter((r) => this.keep(r) && hit(r.label, r.path, r.repo, r.lifecycle));\n\
     },\n\
     get ids() { return this.shown.map((r) => r.id); },\n\
 \n\
@@ -85355,12 +85321,12 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         return groups.sort((a, b) => a.group.localeCompare(b.group) || (a.order - b.order) || a.repo.localeCompare(b.repo));\n\
       },\n\
       get shownGroups(){\n\
-        const q = this.q.trim().toLowerCase();\n\
+        const hit = window.hasWords(this.q);\n\
         return this.groups\n\
           .filter(g => !this.pageRepo || g.repo === this.pageRepo)\n\
           .map(g => ({ ...g, rows: g.rows.filter(r => (!this.kind || (!r.undeclared && this.kindOf(r) === this.kind))\n\
             && (!this.onlyInferred || (!r.undeclared && r.kindInferred))\n\
-            && (!q || (r.title + ' ' + r.note + ' ' + r.repo + ' ' + r.path + ' ' + this.kindOf(r)).toLowerCase().includes(q))) }))\n\
+            && hit(r.title, r.note, r.repo, r.path, this.kindOf(r))) }))\n\
           .filter(g => g.rows.length);\n\
       },\n\
       get flat(){ return this.shownGroups.flatMap(g => g.rows); },\n\
@@ -106234,10 +106200,7 @@ return (async () => {\n\
  \n\
  \n\
   function matches(row, q) {\n\
-    const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!terms.length) return true;\n\
-    const hay = searchSegs(row).join(' ').toLowerCase();\n\
-    return terms.every(t => hay.includes(t));\n\
+    return window.hasWords(q)(searchSegs(row));\n\
   }\n\
 \n\
  \n\
@@ -114070,10 +114033,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
   function matchesEvery(text, q) {\n\
-    const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!terms.length) return true;\n\
-    const hay = String(text || '').toLowerCase();\n\
-    return terms.every(t => hay.includes(t));\n\
+    return window.hasWords(q)(text);\n\
   }\n\
  \n\
  \n\
@@ -134554,11 +134514,11 @@ window.FabTraffic = {\n\
   const apply = (box) => {\n\
     const list = box.__list;\n\
     if (!list?.isConnected) return;\n\
-    const terms = String(box.value || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
+    const typed = box.value.trim(), held = window.hasWords(typed);\n\
     const items = own(list, 'item');\n\
     let shown = 0;\n\
     for (const it of items) {\n\
-      const hit = !terms.length || terms.every(t => it.textContent.toLowerCase().includes(t));\n\
+      const hit = held(it.textContent);\n\
       if (it.hidden === hit) it.hidden = !hit;\n\
       if (hit) shown++;\n\
     }\n\
@@ -134571,15 +134531,15 @@ window.FabTraffic = {\n\
       while (at !== list && !items.some(it => at.contains(it))) at = at.parentElement;\n\
       const next = groups[i + 1];\n\
       const of = at === list ? (it) => after(g, it) && !(next && after(next, it)) : (it) => at.contains(it);\n\
-      const any = !terms.length || items.some(it => !it.hidden && of(it));\n\
+      const any = !typed || items.some(it => !it.hidden && of(it));\n\
       if (g.hidden === any) g.hidden = !any;\n\
     });\n\
     box.dataset.findCount = String(shown);\n\
  \n\
 \n\
-    const none = terms.length > 0 && shown === 0;\n\
+    const none = !!typed && shown === 0;\n\
     box.__empty.hidden = !none;\n\
-    if (none) box.__empty.textContent = 'No ' + box.dataset.findNoun.split('|')[1] + ' match \"' + box.value.trim() + '\".';\n\
+    if (none) box.__empty.textContent = 'No ' + box.dataset.findNoun.split('|')[1] + ' match \"' + typed + '\".';\n\
   };\n\
 \n\
   const make = (list) => {\n\
@@ -135387,14 +135347,13 @@ window.FabTraffic = {\n\
       + 'A fresh companion observation is needed to update coverage.';\n\
   }\n\
   function rows(snapshot, query = '') {\n\
-    const words = String(query).toLowerCase().trim().split(/\\s+/).filter(Boolean);\n\
+    const hit = window.hasWords(query);\n\
     return (Array.isArray(snapshot?.checkouts) ? snapshot.checkouts : []).filter(r =>\n\
-      isRepositoryCheckout(r) && words.every(w => [\n\
+      isRepositoryCheckout(r) && hit(\n\
         r.repo, r.path, r.displayName, r.branch, r.scope,\n\
         r.branchStatus?.title,\n\
         Number.isInteger(r.branchStatus?.number) ? '#' + r.branchStatus.number : '',\n\
-        ...(r.sessions || []).map(s => s.title),\n\
-      ].join(' ').toLowerCase().includes(w)))\n\
+        (r.sessions || []).map(s => s.title)))\n\
       .sort((a, b) => Number(Boolean(b.changed || b.untracked)) - Number(Boolean(a.changed || a.untracked)));\n\
   }\n\
   function isMain(row) {\n\
@@ -179846,6 +179805,20 @@ window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
  \n\
 window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.hasWords = (query) => {\n\
+  const words = String(query ?? '').toLowerCase().split(/\\s+/).filter(Boolean)\n\
+  return (...texts) => {\n\
+    if (!words.length) return true\n\
+    const text = texts.flat().join('\\n').toLowerCase()\n\
+    return words.every((w) => text.includes(w))\n\
+  }\n\
+}\n\
 \n\
 \n\
 \n\

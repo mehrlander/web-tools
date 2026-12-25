@@ -8305,11 +8305,9 @@ function gallery({ framed = true } = {}){
       return this.groups.filter(g => g.top === this.filter && g.items.length);
     },
     get filteredGroups(){
-      const q = this.q.trim().toLowerCase();
-      if (!q) return this.visibleGroups;
+      const hit = window.hasWords(this.q);
       return this.visibleGroups
-        .map(g => ({ ...g, items: g.items.filter(p =>
-          (p.label + ' ' + (p.title || '') + ' ' + (p.note || '')).toLowerCase().includes(q)) }))
+        .map(g => ({ ...g, items: g.items.filter(p => hit(p.label, p.title, p.note)) }))
         .filter(g => g.items.length);
     },
     CARD_FACES: [['shot', 'ph-image', 'Screenshot'], ['live', 'ph-play', 'Live preview'], ['html', 'ph-code', 'HTML source']],

@@ -13995,6 +13995,20 @@ window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 //   plural(3, 'branch', 'branches')  3 branches\n\
 window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
 \n\
+// ── hasWords: whether a row holds every word of what was typed ──\n\
+//   const hit = hasWords(q)\n\
+//   rows.filter((r) => hit(r.title, r.path))\n\
+// In any order, in any of the texts, and in either case. No word typed is held\n\
+// by every row.\n\
+window.hasWords = (query) => {\n\
+  const words = String(query ?? '').toLowerCase().split(/\\s+/).filter(Boolean)\n\
+  return (...texts) => {\n\
+    if (!words.length) return true\n\
+    const text = texts.flat().join('\\n').toLowerCase()\n\
+    return words.every((w) => text.includes(w))\n\
+  }\n\
+}\n\
+\n\
 // ── h: one element, its attributes and its children ──\n\
 //   h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')\n\
 // `text` and `html` fill it, `on…` with a function listens, and any other name\n\
@@ -29467,10 +29481,7 @@ if (boot) {\n\
   // WHICH segment to quote, and a segment holding all the terms is the honest\n\
   // one to show. Nothing is quoted when the terms are spread across fields.\n\
   function matchesEvery(text, q) {\n\
-    const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!terms.length) return true;\n\
-    const hay = String(text || '').toLowerCase();\n\
-    return terms.every(t => hay.includes(t));\n\
+    return window.hasWords(q)(text);\n\
   }\n\
   // What `clip` should centre on. It takes one needle, and a multi-term query\n\
   // has no single one, so the first term stands in: it is the one the reader\n\

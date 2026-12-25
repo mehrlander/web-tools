@@ -2188,6 +2188,20 @@ window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
  \n\
 window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
 \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.hasWords = (query) => {\n\
+  const words = String(query ?? '').toLowerCase().split(/\\s+/).filter(Boolean)\n\
+  return (...texts) => {\n\
+    if (!words.length) return true\n\
+    const text = texts.flat().join('\\n').toLowerCase()\n\
+    return words.every((w) => text.includes(w))\n\
+  }\n\
+}\n\
+\n\
 \n\
 \n\
 \n\
