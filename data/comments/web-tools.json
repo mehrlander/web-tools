@@ -29246,6 +29246,8 @@
 "a public read without a token."
 ],[],[]],
 
+["comment","A tab's lists are drawn from its first opening, not while another is read.",[],[]],
+
 ["comment",[
 "── Events: what runs when something happens ─────────────────",
 "One section per kind of event, in the order a change meets them:",
@@ -29360,6 +29362,11 @@
 ],[],[]],
 
 ["comment",[
+"At once: rows out of view are not laid out until they are near, so a",
+"smooth scroll past them stops short."
+],[],[]],
+
+["comment",[
 "── Scheduled: the estate's scheduled tasks ─────────────────────────────",
 "One row per task in the registry repo's data/design/scheduled-tasks.csv,",
 "grouped by the machine that runs it. A task the registry schedules",
@@ -29429,6 +29436,8 @@
 ],[],[]],
 
 ["comment","docs/commit-rules.csv rows, read beside the harness registry",["docs/commit-rules.csv"],[]],
+
+["comment","so Alpine reads its hundreds of rows as they are",[],[]],
 
 ["comment",[
 "The rail: every folder that holds a registry row, counts rolled up to",
@@ -30068,6 +30077,8 @@
 "its code spans drawn as code (structureWhat)."
 ],[],[]],
 
+["comment","A tab's list is drawn from its first opening, not while another is read.",[],[]],
+
 ["comment",[
 "── Structure ─────────────────────────────────────────────────",
 "The app as an org chart (inquiry app-structure-089kht): its",
@@ -30156,6 +30167,12 @@
 ["comment",[
 "The FAB registers its parts when it loads, which can trail the",
 "Map; wait a moment for it, then draw without it."
+],[],[]],
+
+["comment",[
+"The tree and the picked node's detail. The section's x-effect makes them",
+"again when anything they read changes, so all that is on the page shares",
+"one of each. Frozen, so Alpine reads them as they are."
 ],[],[]],
 
 ["comment",[
@@ -30779,6 +30796,8 @@
 "property chip record, each value of a closed domain with its gloss."
 ],[],[]],
 
+["comment","The list waits for its three reads, since each of them changes every row.",[],[]],
+
 ["comment",[
 "What a registry is, drawn from the toolbar's Parts of a registry: the list's",
 "own table object for docs/docs.csv, drawn with the list's marks",
@@ -30934,6 +30953,8 @@
 ],[],[]],
 
 ["comment","Registries whose file name another registry's repeats.",[],[]],
+
+["comment","so Alpine reads their two thousand columns as they are",[],[]],
 
 ["comment",[
 "Narrowed by the Registries chip, the repository and the query, not by",
@@ -31618,6 +31639,11 @@
 ],[],[]],
 
 ["comment",[
+"Every skill, and the strip's items: built once for each change in what",
+"they read, since the strip asks for its items at every step."
+],[],[]],
+
+["comment",[
 "── Retired skills, and the demos ─────────────────────────────────────",
 "Four small reads the list draws without: the archive, the pages",
 "catalog's skill pages, the default skill, whose links are the skills it",
@@ -31871,8 +31897,10 @@
 "Declared a List with named parts (data/ui-units/codebook.md,",
 "\"Declaring a pattern in markup\"); nothing at runtime reads the",
 "attributes. The chip rows above are the frame's filters.",
-"Each item's count opens its test names and comparison",
-"explanations in the shared panel. In the estate below is a separate list."
+"A group's items are one string (testRowHtml), as Inquiries",
+"draws its rows: 800 rows bound one by one took half of the",
+"tab's opening. Each item's count opens its test names and",
+"comparison explanations in the shared panel. In the estate below is a separate list."
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
@@ -31938,6 +31966,8 @@
 ],[],[]],
 
 ["comment","A blank count is a browser check's, whose unit is not test().",[],[]],
+
+["comment","so Alpine reads its hundreds of rows as they are",[],[]],
 
 ["comment",[
 "What each check compares, a detail under its row: the list stands",
@@ -32026,6 +32056,15 @@
 "Which of a row's assertions are boot checks, as a Set for the list to",
 "mark. Indices, because that is the level the property lives at."
 ],[],[]],
+
+["comment",[
+"One test file: its name, which reads it, its kind, its count, which",
+"opens the panel, and what it protects."
+],[],[]],
+
+["comment","A count's panel follows the pointer and the focus as tipOn's does.",[],[]],
+
+["comment","The count whose panel is open wears it.",[],[]],
 
 ["comment","The checks the filters leave, in the order on screen: what the deck pages.",[],[]],
 
@@ -32427,7 +32466,12 @@
 
 ["comment","The types whose documents are listed, in the grid's order.",[],[]],
 
-["comment","Per type, its documents by repository, the archived apart.",[],[]],
+["comment","A type's documents the search leaves, found once a search for them all.",[],[]],
+
+["comment",[
+"Per type, its documents by repository, the archived apart. Counted once",
+"a search, since each cell of the grid asks it."
+],[],[]],
 
 ["comment",[
 "The documents listed, by type: those with a summary first, so a type",
@@ -32485,6 +32529,8 @@
 ],[],[]],
 
 ["comment","A form link, or Back and Forward to one; none named is the first.",[],[]],
+
+["comment","A tab's lists are drawn from its first opening, not while another is read.",[],[]],
 
 ["comment",[
 "── UI / Patterns: the arrangements a unit's main region takes ──",
@@ -33912,6 +33958,11 @@
 
 ["comment","A subview strip can unmount before its nextTick runs.",[],[]],
 
+["comment",[
+"A tab drawn before its view is shown has no place yet, so it is",
+"revealed once the strip has a width."
+],[],[]],
+
 ["comment","A tab tap: render it, fetch what it needs, and stamp the URL.",[],[]],
 
 ["comment",[
@@ -34188,6 +34239,8 @@
 ],[],[]],
 
 ["comment","A prose column's kind, under each name the vocabulary gives it.",[],[]],
+
+["comment","a row asks it a value at a time",[],[]],
 
 ["comment","paneFit now, and as the window changes size while the Map is up.",[],[]],
 
@@ -137354,6 +137407,26 @@
 "The other direction, for the helpers only: opener() and treeOpener() say",
 "\"this is the tab's opener\", so the registry row must agree."
 ],[],[]]
+]],
+["node/test/map-opens-once.test.mjs",[
+["header",[
+"A Map tab opens in time for a reader on a slow phone only while it builds its",
+"lists for a drawing and not for a row, and draws no tab but the one opened.",
+"Types built its count of 6,700 documents 680 times to fill a grid, two",
+"seconds of work; Units drew Dimensions, Forms and Patterns out of sight."
+],[],[]],
+
+["comment",[
+"Forms draws the README's words, and marked is on the network",
+"Structure waits three seconds for fab.js"
+],[],[]],
+
+["comment",[
+"Every getter of the Map's parts, watched: `built` counts, for one that gives a",
+"list or a table of 20 or more, or a tree, how often it gave a new one."
+],[],[]],
+
+["comment","Two documents of every type, in two repositories, one of each archived.",[],[]]
 ]],
 ["node/test/map-page.mjs",[
 ["header",[
