@@ -175664,7 +175664,7 @@ window.StageLink = (() => {\n\
 \n\
   const read = (loc) => {\n\
     const l = loc || (typeof location !== 'undefined' ? location : {});\n\
-    if (!window.UrlParams) throw new Error('kits/stage-link.js requires window.UrlParams (load url-params.js first)');\n\
+    if (!window.UrlParams) throw new Error('stage-link.js requires window.UrlParams (load url-params.js first)');\n\
     if (window.UrlParams.source('stage', l) === 'search') {\n\
       return parseLink(String(l.search || '').replace(/^\\?/, '#'));\n\
     }\n\
