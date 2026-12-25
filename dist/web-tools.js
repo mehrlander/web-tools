@@ -7428,7 +7428,7 @@ document.addEventListener('alpine:init', () => {\n\
                       </div>\n\
                     </template>\n\
                     <div x-show=\"!unlinked\" class=\"min-w-0 break-words\">\n\
-                      <span x-text=\"fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
+                      <span x-text=\"r.field && fieldWords(r.field)\"></span> <span class=\"badge badge-sm\" x-show=\"stateWords[r.resolution]\" :class=\"r.resolution==='missing' && 'badge-warning'\" x-text=\"stateWords[r.resolution]\"></span>\n\
                       <div class=\"text-base-content/75 mt-1\" x-show=\"r.why\" x-text=\"whyWords(r.why)\"></div>\n\
                     </div>\n\
                   </div>\n\
@@ -7561,8 +7561,9 @@ document.addEventListener('alpine:init', () => {\n\
         if (id !== null && index.overlap.pairs[id]) this.openPair(index.overlap.pairs[id]);\n\
       },\n\
       showResults() {\n\
+        const root = this.$root;\n\
         this.$nextTick(() => {\n\
-          const panel = this.$root.querySelector('[data-overlap-results]');\n\
+          const panel = root.querySelector('[data-overlap-results]');\n\
           if (panel && (panel.getBoundingClientRect().top > window.innerHeight*.6 || panel.getBoundingClientRect().top < 0))\n\
             panel.scrollIntoView({block:'center'});\n\
         });\n\
@@ -7738,9 +7739,9 @@ document.addEventListener('alpine:init', () => {\n\
       openLinks() { window.__app.goMapTab('links'); },\n\
       turn(step) { this.refresh(this.page+step); if (this.showOverlaps) return this.showResults(); this.$root.scrollIntoView({block:'nearest'}); },\n\
       ends(r) {\n\
-        if (this.unlinked) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
+        if (!('field' in r)) return [{side:'File',node:r.a}].concat(r.b ? [{side:'Folder README',node:r.b}] : []);\n\
         const both = [{side:this.focused ? 'Linked from' : 'From',node:r.a},{side:this.focused ? 'Links to' : 'To',node:r.b,missing:r.resolution==='missing'}];\n\
-        return this.focused ? [both[r.a===index.byKey.get(this.focusKey) ? 1 : 0]] : both;\n\
+        return this.focused ? [both[r.a.key===this.focusKey ? 1 : 0]] : both;\n\
       },\n\
       refresh(page=0) {\n\
         if (!index) return;\n\
@@ -7768,7 +7769,7 @@ document.addEventListener('alpine:init', () => {\n\
           this.page = Math.max(0, Math.min(page, this.pages-1));\n\
           const slice = list.slice(this.page*size,(this.page+1)*size);\n\
           if (this.mode === 'connections') this.neighbors = slice;\n\
-          else this.rows = slice;\n\
+          else if (this.mode !== 'coverage' || this.unlinked) this.rows = slice;\n\
           return slice;\n\
         };\n\
  \n\
@@ -43958,9 +43959,10 @@ function registerMapSkills() {\n\
       },\n\
       harnessProgramChip(p){\n\
         if (!p) return '';\n\
-        const img = this.programImg(p);\n\
+\n\
+        const at = JSON.stringify({ repo: p.repo, ref: p.ref, iconFile: p.iconFile, label: p.label }), img = `programImg(${esc(at)})`;\n\
         return `<button type=\"button\" data-harness-program=\"${esc(p.name)}\" aria-label=\"${esc('Open the ' + p.label + ' program')}\" class=\"inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary\">`\n\
-          + (img ? `<img src=\"${esc(img)}\" alt=\"\" class=\"size-4\">` : `<i class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`)\n\
+          + `<img x-show=\"${img}\" :src=\"${img}\" alt=\"\" class=\"size-4\"><i x-show=\"!${img}\" class=\"ph ${esc(p.icon || 'ph-gauge')}\" aria-hidden=\"true\"></i>`\n\
           + `<span>${esc(p.label)}</span></button>`;\n\
       },\n\
       skillCardHtml(it){\n\
@@ -135461,11 +135463,41 @@ window.FabTraffic = {\n\
 \n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
 \n\
+ \n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
 \n\
  \n\
+  const TOOLS = 'mehrlander/web-tools';\n\
+  function offBranch(r) {\n\
+    const src = r.source;\n\
+    if (!src || !src.branch || src.branch === 'main' || src.repo !== TOOLS || !located()) return null;\n\
+    if (location.pathname === siteRoot() + 'pages/toss-render.html') return null;\n\
+    const running = (window.__refFor && window.__refFor(TOOLS)) || new URLSearchParams(location.search).get('use') || 'main';\n\
+    if (running === src.branch || /^[0-9a-f]{7,40}$/i.test(running)) return null;\n\
+    const u = new URL(location.href);\n\
+    u.searchParams.set('use', src.branch);\n\
+    return { branch: src.branch, running, href: walkthroughUrl('', r.steps, r.i, u) };\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function missOf(r) {\n\
+    const what = nameOf(r.steps[r.i]), off = offBranch(r);\n\
+    return (r.hidden ? `the walkthrough found ${what}, but it is hidden` : `the walkthrough couldn't find ${what}`)\n\
+      + (off ? `; it was made on the branch ${off.branch}, and this page is running ${off.running}.` : '.');\n\
+  }\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
     const where = docs().map((d, k) => {\n\
@@ -135478,12 +135510,14 @@ window.FabTraffic = {\n\
     const since = r.missed ? ((Date.now() - r.missed) / 1000).toFixed(1) : '0';\n\
     return [\n\
       'A walkthrough step failed and needs fixing: the walkthrough could not show its target.',\n\
+      `Why: ${missOf(r)}`,\n\
       `Walkthrough: ${r.look ? 'look=' + r.look : 'steps carried in the link'}`,\n\
       `Step: ${r.i + 1} of ${n}`,\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
       `Address: ${siteAt().href}`,\n\
+      `Branch it was made on: ${(r.source && r.source.branch) || 'none named'}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -135492,27 +135526,34 @@ window.FabTraffic = {\n\
     ].join('\\n');\n\
   }\n\
  \n\
- \n\
 \n\
-\n\
-\n\
-  function report(r) {\n\
-    r.reportText = r.reportText ? '' : reportOf(r);\n\
-    log(`step ${r.i + 1}: report ${r.reportText ? 'shown' : 'hidden'}`);\n\
-    redraw(r);\n\
-  }\n\
 \n\
 \n\
  \n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
   function reportArea(r) {\n\
+    const s = r.steps[r.i], at = siteAt();\n\
     const area = node('div', '', 'display:flex;align-items:flex-start;gap:4px;margin-top:8px;padding:8px 4px 8px 10px;' +\n\
       'border-radius:8px;background:var(--color-base-200,#f4f4f5);color:var(--color-base-content,#1f2937);');\n\
     area.dataset.lookReport = '';\n\
-    const pre = node('pre', '', 'flex:1;min-width:0;margin:0;max-height:10.5em;overflow:auto;' +\n\
-      'font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;' +\n\
-      'user-select:text;-webkit-user-select:text;');\n\
-    pre.textContent = r.reportText;\n\
+    const list = node('dl', '', 'flex:1;min-width:0;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;' +\n\
+      'font-size:13px;line-height:1.4;user-select:text;-webkit-user-select:text;');\n\
+    const row = (name, value) => {\n\
+      const dt = node('dt', '', 'margin:0;opacity:.7;'), dd = node('dd', '', 'margin:0;overflow-wrap:anywhere;');\n\
+      dt.textContent = name;\n\
+      dd.textContent = value;\n\
+      list.append(dt, dd);\n\
+      return dd;\n\
+    };\n\
+    row('Walkthrough', r.look || 'carried in the link');\n\
+    row('Anchor', s.at).dataset.lookAnchor = '';\n\
+    row('Says', s.say ? clip(s.say, 300) : '(nothing)');\n\
+    row('Page', clip(at.origin + at.pathname + at.search + rekey(at.hash, []), 300));\n\
     const acts = node('div', '', 'display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;');\n\
     const copy = node('button', '', GHOST + 'font-size:16px;padding:6px;opacity:.8;');\n\
     copy.type = 'button';\n\
@@ -135533,7 +135574,7 @@ window.FabTraffic = {\n\
       go.append(mark);\n\
       acts.append(go);\n\
     }\n\
-    area.append(pre, acts);\n\
+    area.append(list, acts);\n\
     return area;\n\
   }\n\
 \n\
@@ -135561,17 +135602,13 @@ window.FabTraffic = {\n\
     else if (el) say.textContent = s.say || (s.tap ? 'Tap the ringed control.' : '');\n\
     else if (nav.need >= 0) say.textContent = `This step needs step ${nav.need + 1} first.`;\n\
     else {\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
+ \n\
 \n\
-      const what = nameOf(s);\n\
-      if (r && r.searching) say.textContent = `Looking for ${what}\\u2026`;\n\
-      else say.textContent = hidden ? `This step didn't work: the walkthrough found ${what}, but it is hidden.`\n\
-        : `This step didn't work: the walkthrough couldn't find ${what}.`;\n\
+\n\
+      say.textContent = r && !r.searching ? `This step didn't work: ${missOf(r)}` : `Looking for ${nameOf(s)}\\u2026`;\n\
       lost = true;\n\
     }\n\
     let hand = null, skip = null;\n\
@@ -135659,35 +135696,32 @@ window.FabTraffic = {\n\
     }\n\
 \n\
  \n\
-\n\
-    const failed = lost && !!r && !r.searching;\n\
-    if (lost) {\n\
  \n\
-      if (failed && !r.reportText) {\n\
-        const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
-        next.dataset.lookNext = '';\n\
-        next.textContent = 'Tap Report to see what went wrong.';\n\
-        head.append(next);\n\
-      }\n\
+ \n\
+    const failed = lost && !!r && !r.searching;\n\
+    if (lost && !failed) {\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
       anchor.dataset.lookAnchor = '';\n\
       anchor.textContent = s.at;\n\
       head.append(anchor);\n\
     }\n\
     if (failed) {\n\
+      head.append(reportArea(r));\n\
       const acts = node('div', '', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;');\n\
-      const report = node('button', '', BTN + `background:${ERR};color:var(--color-error-content,#fff);display:inline-flex;align-items:center;gap:6px;`);\n\
-      report.type = 'button';\n\
-      report.dataset.report = '';\n\
-      report.title = 'Show what went wrong';\n\
-      report.setAttribute('aria-expanded', String(!!r.reportText));\n\
-      report.append(css(icon('ph-clipboard-text'), 'font-size:16px;'), 'Report');\n\
+      const off = offBranch(r);\n\
+      if (off) {\n\
+        const open = node('a', '', PRIMARY + 'text-decoration:none;display:inline-flex;align-items:center;gap:6px;');\n\
+        open.href = off.href;\n\
+        open.dataset.lookBranch = '';\n\
+        open.append(css(icon('ph-git-branch'), 'font-size:16px;'), 'Open on the branch');\n\
+        acts.append(open);\n\
+      }\n\
       const again = node('button', '', GHOST + OUTLINE + 'display:inline-flex;align-items:center;gap:6px;');\n\
       again.type = 'button';\n\
       again.dataset.again = '';\n\
       again.setAttribute('aria-label', 'Look again');\n\
       again.append(css(icon('ph-arrows-clockwise'), 'font-size:15px;'), 'Look again');\n\
-      acts.append(report, again);\n\
+      acts.append(again);\n\
       if (fabWindow()) {\n\
         const con = node('button', '', GHOST + 'font-size:18px;padding:6px;opacity:.6;');\n\
         con.type = 'button';\n\
@@ -135697,7 +135731,6 @@ window.FabTraffic = {\n\
         acts.append(con);\n\
       }\n\
       head.append(acts);\n\
-      if (r.reportText) head.append(reportArea(r));\n\
     }\n\
     if (r) {\n\
 \n\
@@ -136381,7 +136414,7 @@ window.FabTraffic = {\n\
       const was = r.dock.querySelector('[data-look-source]');\n\
       if (was) was.replaceWith(sourceLine(src));\n\
  \n\
-      const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
+      const area = r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
     job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
@@ -136551,7 +136584,6 @@ window.FabTraffic = {\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
     if (!r.sending) r.status = '';\n\
-    r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
     if (r.raised) { css(r.dock, 'top:auto;' + DOCK_BOTTOM); r.raised = false; }\n\
@@ -136857,7 +136889,6 @@ window.FabTraffic = {\n\
       else if (e.target.closest('[data-add]')) addDraft(r);\n\
       else if (drop) dropDraft(r, drop.dataset.drop);\n\
       else if (e.target.closest('[data-send]')) send(r);\n\
-      else if (e.target.closest('[data-report]')) report(r);\n\
       else if (e.target.closest('[data-again]')) {\n\
         log(`step ${r.i + 1}: asked to look again`);\n\
         step(r.i);\n\
@@ -136925,14 +136956,23 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
   async function copySpec(r, btn) {\n\
-    const pre = btn.closest('[data-look=\"spec\"],[data-look-report]')?.querySelector('pre');\n\
-    if (!pre) return;\n\
-    if (await window.copy.text(pre.textContent)) {\n\
+    const area = btn.closest('[data-look-report]');\n\
+    let pre = area ? null : btn.closest('[data-look=\"spec\"]')?.querySelector('pre');\n\
+    if (!area && !pre) return;\n\
+    const text = area ? reportOf(r) : pre.textContent;\n\
+    if (await window.copy.text(text)) {\n\
       btn.replaceChildren(icon('ph-check'));\n\
       setTimeout(() => { if (btn.isConnected) btn.replaceChildren(icon('ph-copy')); }, 1500);\n\
     } else {\n\
+      if (area) {\n\
+        pre = node('pre', '', 'flex:1;min-width:0;margin:0;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;' +\n\
+          'white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;');\n\
+        pre.textContent = text;\n\
+        area.querySelector('dl,pre')?.replaceWith(pre);\n\
+      }\n\
       const range = document.createRange();\n\
       range.selectNodeContents(pre);\n\
       const sel = getSelection();\n\

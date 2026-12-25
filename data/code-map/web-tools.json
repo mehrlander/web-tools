@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8633,
    "bytes": 501184,
-   "tests": 123,
+   "tests": 126,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -292,7 +292,7 @@
    "family": "pages:prebuild",
    "lines": 875,
    "bytes": 54216,
-   "tests": 0,
+   "tests": 1,
    "boot": "prebuild"
   },
   {
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 123,
+   "tests": 126,
    "boot": "loader"
   },
   {
@@ -661,7 +661,7 @@
    "family": "pages:loader",
    "lines": 2205,
    "bytes": 122874,
-   "tests": 62,
+   "tests": 63,
    "boot": "loader",
    "routes": [
     "app"
@@ -926,17 +926,17 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 938,
-   "bytes": 76035,
-   "tests": 4,
+   "lines": 939,
+   "bytes": 76242,
+   "tests": 5,
    "bundle": {
     "app": {
-     "raw": 77044,
-     "gz": 19676
+     "raw": 77121,
+     "gz": 19699
     },
     "lib": {
-     "raw": 77044,
-     "gz": 19676
+     "raw": 77121,
+     "gz": 19699
     }
    },
    "reads": [
@@ -1177,7 +1177,7 @@
    "family": "alpineComponents/fab",
    "lines": 4953,
    "bytes": 302130,
-   "tests": 74,
+   "tests": 75,
    "bundle": {
     "app": {
      "raw": 175663,
@@ -2080,17 +2080,17 @@
    "path": "lib/alpineComponents/map-skills.js",
    "layer": "component",
    "family": "alpineComponents/map-skills",
-   "lines": 1291,
-   "bytes": 91223,
+   "lines": 1292,
+   "bytes": 91439,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 76817,
-     "gz": 19567
+     "raw": 76936,
+     "gz": 19620
     },
     "lib": {
-     "raw": 76817,
-     "gz": 19567
+     "raw": 76936,
+     "gz": 19620
     }
    },
    "reads": [
@@ -2289,7 +2289,7 @@
    "family": "alpineComponents/map",
    "lines": 1585,
    "bytes": 98330,
-   "tests": 39,
+   "tests": 41,
    "bundle": {
     "app": {
      "raw": 69400,
@@ -3196,7 +3196,7 @@
    "family": "alpineComponents/lists-view",
    "lines": 99,
    "bytes": 5975,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 3532,
@@ -3871,7 +3871,7 @@
    "family": "kits/doc-*",
    "lines": 92,
    "bytes": 5104,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 3261,
@@ -5189,17 +5189,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2975,
-   "bytes": 160079,
+   "lines": 3013,
+   "bytes": 162243,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     },
     "lib": {
-     "raw": 107793,
-     "gz": 29788
+     "raw": 109156,
+     "gz": 30231
     }
    },
    "reads": [
@@ -5390,7 +5390,7 @@
    "family": "kits/md-*",
    "lines": 1032,
    "bytes": 56216,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 26841,
@@ -6049,7 +6049,7 @@
    "family": "shared:app",
    "lines": 585,
    "bytes": 38464,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 24509,
@@ -6697,7 +6697,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 137,
    "bytes": 5056,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 4977,
@@ -6999,7 +6999,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 84,
+   "tests": 85,
    "bundle": {
     "app": {
      "raw": 52647,
@@ -7179,7 +7179,7 @@
    "family": "kits/traffic-*",
    "lines": 855,
    "bytes": 43681,
-   "tests": 12,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 29748,
@@ -7752,7 +7752,7 @@
    "family": "loader",
    "lines": 431,
    "bytes": 21369,
-   "tests": 141,
+   "tests": 142,
    "bundle": {
     "app": {
      "raw": 13229,
@@ -8777,7 +8777,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 556,
-   "bytes": 30897,
+   "bytes": 30898,
    "tests": 1,
    "invocation": "imported"
   },
