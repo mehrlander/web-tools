@@ -4673,16 +4673,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 698,
-   "bytes": 58460,
+   "bytes": 58454,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     },
     "lib": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     }
    }
   },
