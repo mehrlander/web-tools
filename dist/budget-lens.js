@@ -2244,11 +2244,13 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+ \n\
+\n\
 \n\
 \n\
  \n\
@@ -2273,13 +2275,23 @@ window.viewParts = (own, where, table, shared) => {\n\
       if (d.get) Object.defineProperty(own, name, d)\n\
     }\n\
     if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats())\n\
+      Object.assign(live().partSeats, part.seats(shared))\n\
       await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
     }\n\
     return true\n\
   }\n\
   own.partSeats = {}\n\
   own.partErr = {}\n\
+ \n\
+\n\
+ \n\
+  own.drawPart = (el, html) => {\n\
+    if (html && !el.firstChild) queueMicrotask(() => {\n\
+      if (el.firstChild || !el.isConnected) return\n\
+      window.Alpine.mutateDom(() => { el.innerHTML = html })\n\
+      for (const child of [...el.children]) window.Alpine.initTree(child)\n\
+    })\n\
+  }\n\
   own.openPart = (key) => {\n\
     if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
       asks.delete(key)\n\
@@ -2296,6 +2308,11 @@ window.viewParts = (own, where, table, shared) => {\n\
   }\n\
   return own\n\
 }\n\
+\n\
+window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-effect=\"drawPart($el, partSeats.${seat})\"></div>${key && `\n\
+                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\
 \n\
 \n\
  \n\

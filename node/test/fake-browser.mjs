@@ -85,10 +85,19 @@ export function fakeSpeech(window) {
 // the clock is faked is not moved by it. A given window's animation frames come
 // from the faked clock as well: jsdom's own frame timer, once started under it,
 // would never run again in the file.
-const realImmediate = setImmediate;
+//
+// A clear goes to the clock the timer was started on. jsdom stops its frame
+// timer with Node's clearInterval, and a faked one left a timer started before
+// the clock was faked running for good, so the file's process never ended.
+const realImmediate = setImmediate, realClear = { clearTimeout, clearInterval };
+const RealTimer = (() => { const id = setTimeout(() => {}, 0); clearTimeout(id); return id.constructor; })();
 export function fakeClock(t, ...windows) {
   const names = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], frames = ['requestAnimationFrame', 'cancelAnimationFrame'];
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  for (const [k, real] of Object.entries(realClear)) {
+    const faked = globalThis[k];
+    globalThis[k] = (id) => (id instanceof RealTimer ? real : faked)(id);
+  }
   for (const w of windows) {
     const own = [...names, ...frames].map((k) => [k, w[k]]);
     for (const k of names) w[k] = globalThis[k];

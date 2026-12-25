@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
+import { fakeClock, makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -84,6 +84,18 @@ test('an app view names its route and the tab selected in its first strip', asyn
     d._pageIdentRead(); await tick(2);
     assert.equal(faces(host)[0], 'Lists', 'and with neither, the key, capitalized');
   } finally { host.remove(); strip.remove(); delete window.__app; }
+});
+
+test('a view the app opens with no tap is named once it is there', async (t) => {
+  const app = window.__app = window.Alpine.reactive({ view: 'landing', routeLabel: (k) => k, tabStrips: () => [], tabLabel: () => '' });
+  const { host } = await mountFab('app/index.html');
+  const time = fakeClock(t, window);   // the reading 1.5 s after the start is on the real one
+  try {
+    assert.equal(faces(host)[0], 'Landing');
+    app.view = 'program';
+    await time.advance(200);
+    assert.equal(faces(host)[0], 'Program', 'however long the app took to open it');
+  } finally { host.remove(); delete window.__app; }
 });
 
 test('a hosted app (?app=) is named by its own route after its mark, the file kept in the tip', async () => {
