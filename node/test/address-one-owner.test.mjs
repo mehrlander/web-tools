@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { linesMatching } from './one-home.mjs';
 
 const BUILT = /https:\/\/github\.com\/[^'"`\s]*(?:['"`]\s*\+|\$\{)|\+\s*['"`]https:\/\/github\.com\/|['"`]https:\/\/github\.com\/?['"`]\s*,/;
 const SHAPE = /@\((?!\?)[^\n]{0,30}:\(/;
@@ -41,12 +42,7 @@ const SKIP = /^(pages\/scratch\/|research\/|archive\/|dist\/|node\/test\/)/;
 test('only lib/kits/repo-address.js reads the owner/repo[@ref]:path grammar', () => {
   const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => f && !SKIP.test(f) && !(f in ALLOWED));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (SHAPE.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => SHAPE.test(line))(files);
   assert.deepEqual(offenders, [],
     'these lines parse the address with a regex of their own; use window.RepoAddress.parse (or parseRepo) instead');
 });
@@ -59,12 +55,7 @@ test('nor does anything split one on its @ and its colon by hand', () => {
   const SPLIT_OK = new Set(['pages/doc-growth.html', 'pages/delivery.html', 'lib/kits/brief.js', ...Object.keys(ALLOWED)]);
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f) && !SKIP.test(f) && !SPLIT_OK.has(f));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (/\.split\(\s*['"]@['"]\s*\)/.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => /\.split\(\s*['"]@['"]\s*\)/.test(line))(files);
   assert.deepEqual(offenders, [], 'these split an address by hand; use window.RepoAddress.parse (or parseRepo) instead');
 });
 
@@ -77,12 +68,7 @@ test('nor does anything build a github.com URL by hand', () => {
   const URL_OK = new Set([...Object.keys(ALLOWED), 'pages/guides/code-layers.html']);
   const files = execFileSync('git', ['ls-files', 'lib', 'pages', 'app'], { cwd: repoRoot, encoding: 'utf8' })
     .split('\n').filter((f) => /\.(js|html)$/.test(f) && !SKIP.test(f) && !URL_OK.has(f) && !f.startsWith('lib/ops/'));
-  const offenders = [];
-  for (const f of files) {
-    readFileSync(path.join(repoRoot, f), 'utf8').split('\n').forEach((line, i) => {
-      if (BUILT.test(line)) offenders.push(`${f}:${i + 1}`);
-    });
-  }
+  const offenders = linesMatching((line) => BUILT.test(line))(files);
   assert.deepEqual(offenders, [], 'these build a github.com URL by hand; use window.RepoAddress.github instead');
 });
 

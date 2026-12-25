@@ -7296,7 +7296,7 @@
    "family": "scripts:node/build",
    "lines": 180,
    "bytes": 8800,
-   "tests": 5,
+   "tests": 6,
    "invocation": "npm:artifacts:refresh"
   },
   {
@@ -7413,7 +7413,7 @@
    "family": "scripts:node/build",
    "lines": 19,
    "bytes": 820,
-   "tests": 9,
+   "tests": 11,
    "invocation": "imported"
   },
   {

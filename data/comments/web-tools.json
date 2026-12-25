@@ -124629,7 +124629,8 @@
 ["comment",[
 "The scan decides what a mark is from markup, so its shapes are tested on a",
 "throwaway checkout: a labelled icon outside a control is a mark, on its own",
-"tag or on a wrapper whose only child it is; anything tappable is not."
+"tag or on a wrapper whose only child it is; anything tappable is not. A",
+"button, a link and an action object each give the glyph with their label."
 ],[],[]]
 ]],
 ["node/test/activity-crawl.test.mjs",[
@@ -124947,8 +124948,9 @@
 "definition file in the hub, wherever the program is declared (web-tools or",
 "web-tools-private; RepoAddress.watches reads each list). Nothing records it",
 "twice, so the Agents tab and the program-files hook read one answer; this",
-"holds every definition to one. Where the hub declares no programs and no",
-"private checkout sits beside it, there is nothing to read, and it skips."
+"holds every definition to one. A definition the hub's own programs do not",
+"watch may be watched by a private one, so with no private checkout beside",
+"this one the case skips instead of failing."
 ],[],[]],
 
 ["comment",[
@@ -125023,6 +125025,8 @@
 ],[],[]],
 
 ["comment","Four sentences, one said twice, so a quote of it needs its context.",[],[]],
+
+["comment","Each case starts from the committed document and makes its own edit.",[],[]],
 
 ["comment","working file differs from the staged text",[],[]],
 
@@ -127313,6 +127317,8 @@
 ["comment","The switcher splits a row on commas without quoting.",[],[]]
 ]],
 ["node/test/assistant-mark.test.mjs",[
+["comment","The estate component's own object, unmounted: its methods, before any read.",[],[]],
+
 ["comment","`agent/` declares nothing, so it abstains unless a row names the branch",[],[]],
 
 ["comment","Gemini, Codex, and Grok take precedence even when an ancestor commit carries a Claude session URL",[],[]],
@@ -127336,6 +127342,8 @@
 ["comment","Human and unclassified are empty by default",[],[]],
 
 ["comment","Unless showHuman is requested",[],[]],
+
+["comment","The branches in the chosen scope, which the caches would give.",[],[]],
 
 ["comment","Branch attribution marks",[],[]],
 
@@ -127917,7 +127925,10 @@
 "anything, so a non-zero exit is an outcome here rather than a failure."
 ],[],[]],
 
-["comment","One line per case, so a failure names the shape rather than a line number.",[],[]],
+["comment",[
+"Every expression on a line of its own in one probe: scan() is the whole",
+"report, flagged() the expressions reported."
+],[],[]],
 
 ["comment",[
 "This is the half a looser scan gets wrong, and it is most of the tree.",
@@ -127941,9 +127952,11 @@
 ],[],[]],
 
 ["comment",[
-"An operator inside a call, an index, or a string does not divide the",
-"expression, so none of these is read as a chain with a bare tail."
+"An operator inside a call or an index does not divide the expression, so",
+"none of these is read as a chain with a bare tail."
 ],[],[]],
+
+["comment","A bracket inside a string opens nothing, so the && after it still divides.",[],[]],
 
 ["comment",[
 "`isStaging(row.repo, row.name)` and its kind are the noise a chain-ending",
@@ -129167,7 +129180,9 @@
 "left an apostrophe inside a single-quoted string in",
 "showing-selection-probe.mjs, and the broken file was committed and pushed",
 "with the suite green. A syntax check needs no browser, so it runs here."
-],[],[]]
+],[],[]],
+
+["comment","Most have a command of their own in package.json, which names them again.",[],[]]
 ]],
 ["node/test/browser-kind.test.mjs",[
 ["header",[
