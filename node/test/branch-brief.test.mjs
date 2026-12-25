@@ -567,7 +567,8 @@ test('assemble with prFallback marks state as landed and ahead as 0 while preser
   });
   assert.equal(b.state, 'landed');
   assert.equal(b.ahead, 0);
-  assert.equal(b.behind, 0);
+  assert.equal(b.behind, null, 'not measured here, so not said to be 0');
+  assert.equal(BB.assemble({ repo: 'a/b', branch: 'x', base: 'main', compare: {}, pull, prFallback: true, behind: 7 }).behind, 7);
   assert.equal(b.commitCount, 4);
   assert.equal(b.files.length, 1);
   assert.equal(b.commits.length, 2);

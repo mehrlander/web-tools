@@ -559,3 +559,12 @@ test('beyondHorizon counts what keep itself cut, so the cap can never be silent'
   assert.equal(out.rows.length, 5);
   assert.equal(out.beyondHorizon, 3);
 });
+
+test('a tip whose file list GitHub cut short is never called landed for what it left out', async () => {
+  const S = B;
+  const tree = (list, truncated = false) => ({ truncated, tree: list.map(([path, sha]) => ({ path, sha, type: 'blob' })) });
+  const gh = { compare: async () => ({ files: [{ filename: 'a.js' }, { filename: 'b.js' }], commits: [], ahead_by: 1, behind_by: 0 }),
+    req: async () => tree([], true) };
+  const row = await S.scanBranchLive(gh, { name: 'x', sha: 'tip', date: '2020-01-01T00:00:00Z' }, S.treeSets(tree([['a.js', '1']]).tree));
+  assert.deepEqual([row.nUnique, row.nLanded, row.group], [2, 0, 'stranded']);
+});

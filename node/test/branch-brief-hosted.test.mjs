@@ -418,7 +418,7 @@ test('the deck opens from a branch that has not read its diff', async () => {
   reset();
   await mount('feat/a');
   assert.equal(data.brief.pending, true, 'nothing has been read but the guide');
-  assert.equal(data.deckFiles.length, 0, 'so there is no list to have opened');
+  assert.equal(data.swipeFiles.length, 0, 'so there is no list to have opened');
 
   let opened = null;
   window.swipeDeck = { top: () => null };          // no parent: this is the standalone shape
@@ -610,3 +610,83 @@ test('autoCompare option triggers ensureCompare on mount', async () => {
   assert.equal(d.brief.pending, false);
 });
 
+
+// ── A read that fails, and what the page says ──────────────────────────────
+
+const page = () => window.document.getElementById('m');
+const sees = () => { const c = page().cloneNode(true); return [...c.querySelectorAll('[style*="display: none"], template')].forEach(e => e.remove()), c.textContent.replace(/\s+/g, ' '); };
+
+test('a failed read of the changed files can be asked for again', async () => {
+  window.BranchBrief.forget(); reset();
+  refused = /compare/;
+  let d;
+  try { d = await mount('feat/z'); } finally { refused = null; }
+  await until(() => /Could not read/.test(sees()), 'the failure on the page');
+  assert.doesNotMatch(sees(), /Reading the commits/, 'nothing is being read');
+  assert.ok(page().querySelector('[data-title-tip^="The diff is the expensive read"]'), 'the button stands');
+  reset();
+  await d.ensureCompare(); await settled(d); await tick();
+  assert.equal(calls.compare.length, 1, 'and reads');
+  assert.equal(d.brief.pending, false);
+});
+
+test('when the trees behind the verdict do not read, the page says which part is missing', async () => {
+  window.BranchBrief.forget(); reset();
+  const notes = [], was = window.__note;
+  window.__note = (e, at) => notes.push(at.why);
+  refused = /never/;
+  const req = window.GH.prototype.req;
+  window.GH.prototype.req = async function (p) { if (/^git\/trees/.test(p)) throw refusal(); return req.call(this, p); };
+  try {
+    const d = await mount('feat/a', { facts: null });
+    await d.ensureCompare(); await settled(d); await tick();
+    assert.match(page().querySelector('[data-branch-unread]').textContent, /which files are on main/);
+    assert.ok(notes.some(w => /Which files are on main is not shown/.test(w)));
+  } finally { window.GH.prototype.req = req; window.__note = was; refused = null; }
+});
+
+test('the counts stand for a branch that changes no view', async () => {
+  window.BranchBrief.forget(); reset();
+  await mount('feat/a', { facts: null });
+  assert.match(sees(), /ahead 2 behind 0/);
+});
+
+test('a lent verdict offers only the filter it can answer, and an emptied strip says why', async () => {
+  window.BranchBrief.forget(); reset();
+  const req = window.GH.prototype.req;
+  window.GH.prototype.req = async function (p) { if (/^git\/trees/.test(p)) throw refusal(); return req.call(this, p); };
+  try {
+    const d = await mount('feat/a', { facts: null, scan: { nUnique: 3, nLanded: 2, nMissing: 1, nDiffers: 0, missingPaths: ['feat/a.js'] } });
+    await d.ensureCompare(); await settled(d); await tick();
+    assert.equal(d.pathStateChips.map(c => c.key).join(), 'missing');
+    d.fileState = 'landed';
+    await tick();
+    await until(() => /no file here is landed on main/.test(sees()), 'why the strip is empty');
+    assert.equal(page().querySelector('[data-file-list-btn]').disabled, false, 'the filter can still be cleared');
+  } finally { window.GH.prototype.req = req; }
+});
+
+test('a deck that does not open says so', async () => {
+  window.BranchBrief.forget(); reset();
+  const d = await mount('feat/a', { facts: null });
+  const kept = [window.fileDeck, window.gh];
+  window.fileDeck = undefined; window.gh = { load: async () => { throw new Error('offline'); } };
+  try {
+    await d.openFileDeck(0); await tick();
+    assert.equal(d.error, 'The file deck did not open');
+    await until(() => /The file deck did not open/.test(sees()), 'the failure on the page');
+    assert.match(sees(), /offline|did not load/);
+  } finally { [window.fileDeck, window.gh] = kept; }
+});
+
+test('a pane named in the address is scrolled to, the files as well as the guide', async () => {
+  for (const pane of ['files', 'guide']) {
+    const gone = [], was = window.Element.prototype.scrollIntoView;
+    window.Element.prototype.scrollIntoView = function () { gone.push(this); };
+    try {
+      window.BranchBrief.forget();
+      await mount('feat/a', { pane });
+      await until(() => gone.length, pane + ' to be scrolled to');
+    } finally { window.Element.prototype.scrollIntoView = was; }
+  }
+});

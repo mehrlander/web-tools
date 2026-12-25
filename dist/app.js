@@ -1501,7 +1501,6 @@ document.addEventListener('alpine:init', function () {\n\
   "lib/alpineComponents/branch-brief.js": "\n\
 \n\
 \n\
- \n\
 \n\
 \n\
  \n\
@@ -1560,7 +1559,8 @@ document.addEventListener('alpine:init', function () {\n\
   }, { ttl: registryTtl() });\n\
 \n\
  \n\
-  let NOTES = null;\n\
+  const NOTES = new Map();\n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'arrival' }, fn) : fn());\n\
 \n\
  \n\
  \n\
@@ -1599,10 +1599,8 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
- \n\
-      registry: null, groupState: {},\n\
+      registry: null,\n\
  \n\
 \n\
       routeManifest: null,\n\
@@ -1621,13 +1619,8 @@ document.addEventListener('alpine:init', function () {\n\
       scan: null,\n\
       scanLoading: false, scanError: '',\n\
 \n\
- \n\
- \n\
+\n\
       fallbackFiles: [],\n\
-\n\
-\n\
-\n\
-      verdictNote: '',\n\
       fileState: o.fileState || '',\n\
       inbox: null,\n\
 \n\
@@ -1662,66 +1655,12 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <div class=\"mx-auto w-full flex flex-col px-4 pt-2 pb-2 gap-0.5\"\n\
              :class=\"framed ? 'h-full min-h-0 pb-0' : 'roomy:h-full roomy:min-h-0'\">\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div class=\"shrink-0 flex flex-col gap-0.5\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -1748,11 +1687,11 @@ document.addEventListener('alpine:init', function () {\n\
               </div>\n\
 \n\
               <div class=\"flex items-center gap-1 shrink-0 ml-auto\" x-show=\"!loading\">\n\
-                <button x-show=\"!loading && !!(brief?.pending || deckFiles.length)\"\n\
+                <button x-show=\"!loading && !!(brief?.pending || swipeFiles.length)\"\n\
                         @click=\"openFileDeck(0)\" :disabled=\"deckOpening\"\n\
                         class=\"btn btn-square btn-sm btn-ghost text-primary\"\n\
                         :data-title-tip=\"brief?.pending ? 'Read files one at a time'\n\
-                                               : 'Read ' + plural(deckFiles.length, 'file') + ' one at a time'\">\n\
+                                               : 'Read ' + plural(swipeFiles.length, 'file') + ' one at a time'\">\n\
                   <span x-show=\"deckOpening\" class=\"loading loading-spinner loading-xs\"></span>\n\
                   <i x-show=\"!deckOpening\" class=\"ph ph-cards-three text-lg max-sm:text-xl\"></i></button>\n\
 \n\
@@ -1786,44 +1725,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"!loading && hasLook\"\n\
+            <div x-show=\"!loading && !!brief\" data-look-row\n\
                  class=\"flex items-center gap-1.5 flex-nowrap min-w-0\n\
                         overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-              <i class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
+              <i x-show=\"hasLook\" class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
                  data-title-tip=\"What this branch changes, as something to open\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -1839,7 +1745,8 @@ document.addEventListener('alpine:init', function () {\n\
                     <span class=\"text-error ml-1\" x-text=\"'-' + fileTotals.deletions\"></span>\n\
                   </span>\n\
                   <span class=\"whitespace-nowrap text-xs opacity-45\"\n\
-                        x-show=\"brief && !brief.complete\">file list capped</span>\n\
+                        x-show=\"!!brief?.filesCapped || (!!brief && !brief.complete)\"\n\
+                        x-text=\"[brief?.filesCapped && 'first ' + brief.files.length + ' files', brief && !brief.complete && 'first ' + brief.commits.length + ' commits'].filter(Boolean).join(', ')\"></span>\n\
               </span>\n\
 \n\
 \n\
@@ -1898,29 +1805,6 @@ document.addEventListener('alpine:init', function () {\n\
           </div>\n\
 \n\
           <p x-show=\"left\" data-branch-unread class=\"shrink-0 text-sm text-error break-words\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
           <div class=\"flex flex-col gap-0.5\"\n\
                :class=\"framed ? 'flex-1 min-h-0'\n\
@@ -2010,7 +1894,7 @@ document.addEventListener('alpine:init', function () {\n\
                       <span class=\"text-xs uppercase tracking-wide opacity-60\">What this branch did</span>\n\
                       <span x-show=\"!unread.some(u => u.id === 'pull requests')\" class=\"text-xs opacity-45\">no pull request describes it</span>\n\
                     </div>\n\
-                    <div x-show=\"!!brief?.pending || filesLoading\" class=\"text-sm opacity-50 italic\">Reading the commits…</div>\n\
+                    <div x-show=\"filesLoading\" class=\"text-sm opacity-50 italic\">Reading the commits…</div>\n\
                     <div x-show=\"!!brief?.noBase\" class=\"text-sm opacity-50 italic\">\n\
                       No shared history with <span class=\"font-mono\" x-text=\"base\"></span>, so its commits cannot be compared.\n\
                     </div>\n\
@@ -2065,7 +1949,7 @@ document.addEventListener('alpine:init', function () {\n\
             </div>\n\
 \n\
 \n\
-            <div data-swipe-section x-show=\"!loading\"\n\
+            <div data-swipe-section x-ref=\"files\" x-show=\"!loading\"\n\
                  class=\"relative mt-1 rounded-lg border border-base-300 bg-base-100 flex flex-col min-h-0\"\n\
                  :class=\"framed ? 'flex-1 min-h-0 basis-1/2 max-h-[50%]'\n\
                                 : 'h-[80vh] roomy:h-auto roomy:flex-1 roomy:min-h-0 roomy:basis-1/2 roomy:max-h-[50%]'\">\n\
@@ -2077,7 +1961,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
               <div data-swipe-header class=\"relative flex items-center gap-1 max-sm:gap-0.5 shrink-0 pl-1 pr-1 py-1 bg-base-200 border-b border-base-300 rounded-t-lg\">\n\
                 <button type=\"button\" data-file-list-btn class=\"btn btn-sm btn-ghost btn-square shrink-0\"\n\
-                        @click=\"listOpen = !listOpen\" :disabled=\"!swipeFiles.length\"\n\
+                        @click=\"listOpen = !listOpen\" :disabled=\"!swipeFiles.length && !fileState\"\n\
                         :data-title-tip=\"listOpen ? 'Back to the file' : 'Files'\" :aria-expanded=\"String(listOpen)\">\n\
                   <i class=\"ph text-lg\" :class=\"listOpen ? 'ph-caret-up' : 'ph-list'\"></i></button>\n\
                 <span x-show=\"!swipeFiles[at]\" class=\"text-xs uppercase tracking-wide opacity-60\">Files</span>\n\
@@ -2224,10 +2108,11 @@ document.addEventListener('alpine:init', function () {\n\
                     <button type=\"button\" @click=\"setFileState(c.key)\"\n\
                             :data-title-tip=\"c.label + ': ' + c.hint\"\n\
                             class=\"rounded-full px-2 py-0.5 font-mono tabular-nums text-[11px] transition-colors\"\n\
-                            :class=\"[fileState === c.key ? c.on : c.off, c.exact ? '' : 'opacity-50']\">\n\
+                            :class=\"fileState === c.key ? c.on : c.off\">\n\
                       <span x-text=\"c.n\"></span> <span class=\"font-sans\" x-text=\"c.label\"></span></button>\n\
                   </template>\n\
                 </div>\n\
+                <p x-show=\"!!verdict?.truncated\" class=\"px-3 py-2 text-xs opacity-60 border-b border-base-200\">GitHub cut a list of this repository's files short, so a file it left out can read as missing.</p>\n\
                 <template x-for=\"(f, i) in swipeFiles\" :key=\"f.path\">\n\
                   <div>\n\
                     <div x-show=\"i === 0 || isReviewable(f.path) !== isReviewable(swipeFiles[i - 1].path)\"\n\
@@ -2290,6 +2175,7 @@ document.addEventListener('alpine:init', function () {\n\
                    class=\"flex-1 min-h-0 flex flex-col items-center p-4 overflow-y-auto text-xs font-mono\n\
                           before:content-[''] before:my-auto after:content-[''] after:my-auto\">\n\
                 <span class=\"opacity-40\" x-text=\"brief?.noBase ? 'no shared history with ' + base + ', so no diff to show'\n\
+                                                               : fileState ? 'no file here is ' + fileState + ' on ' + base\n\
                                                                : 'no files changed on this branch'\"></span>\n\
                 <span x-show=\"!!brief?.noBase && !!scanError\" class=\"mt-3 opacity-60\"\n\
                       x-text=\"'could not read its recent files: ' + scanError\"></span>\n\
@@ -2400,7 +2286,8 @@ document.addEventListener('alpine:init', function () {\n\
         this.errorRaw = raw;\n\
       },\n\
 \n\
-      async load() {\n\
+      load() { return job('Read the branch ' + this.branch, () => this._load()); },\n\
+      async _load() {\n\
         this.loading = true; this.error = ''; this.errorHint = ''; this.errorRaw = '';\n\
  \n\
 \n\
@@ -2470,7 +2357,7 @@ document.addEventListener('alpine:init', function () {\n\
           const r = await window.BranchBrief.readBrief(gh, { ...at, defer: o.facts?.ahead != null });\n\
           if (pass !== this._pass) return;\n\
           this._pulls = r.pulls; this.unread.push(...r.unread);\n\
-          this.brief = this.assemble({ compare: r.compare || null, noBase: !!r.noBase, prFallback: !!r.prFallback });\n\
+          this.brief = this.assemble(r);\n\
  \n\
 \n\
  \n\
@@ -2550,10 +2437,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-      assemble({ compare, noBase, prFallback }) {\n\
+      assemble({ compare, noBase, prFallback, behind }) {\n\
         return window.BranchBrief.assemble({\n\
           repo: this.repo, branch: this.branch, base: this.base,\n\
-          compare, noBase, pull: this._pulls[0] || o.pull || null, pulls: this._pulls,\n\
+          compare: compare || null, noBase: !!noBase, behind, pull: this._pulls[0] || o.pull || null, pulls: this._pulls,\n\
           authored: o.authored || null, facts: o.facts || null,\n\
           prFallback: !!prFallback,\n\
         });\n\
@@ -2577,18 +2464,18 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
         if (this._cmpPass === this._pass) return this._cmpWait;\n\
         this._cmpPass = this._pass;\n\
-        return (this._cmpWait = this._readCompare(this._pass));\n\
+        return (this._cmpWait = job('Read the changed files of ' + this.branch, () => this._readCompare(this._pass)));\n\
       },\n\
       _cmpWait: null,\n\
       async _readCompare(pass) {\n\
         this.filesLoading = true;\n\
         try {\n\
           const gh = new window.GH({ token: window.TOKEN, repo: this.repo, ref: this.branch });\n\
-          const { compare, noBase, prFallback } = await window.BranchBrief.readCompare(gh, {\n\
+          const r = await window.BranchBrief.readCompare(gh, {\n\
             repo: this.repo, branch: this.branch, base: this.base, pull: this._pulls?.[0] || o.pull || null,\n\
           });\n\
           if (pass !== this._pass) return;\n\
-          this.brief = this.assemble({ compare, noBase, prFallback });\n\
+          this.brief = this.assemble(r);\n\
  \n\
 \n\
           this.reportMeta();\n\
@@ -2599,7 +2486,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
           this.warmNeighbours();\n\
         } catch (e) {\n\
-          if (pass === this._pass) this.fail(e);\n\
+          if (pass === this._pass) { this.fail(e); this._cmpPass = -1; }\n\
         } finally {\n\
           if (pass === this._pass) this.filesLoading = false;\n\
         }\n\
@@ -2614,9 +2501,11 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-      async ensureScan() {\n\
-        if (this.scan || this.scanLoading) return;\n\
-        if (!window.BranchStatus || !this.base) return;\n\
+      ensureScan() {\n\
+        if (this.scan || this.scanLoading || !window.BranchStatus || !this.base) return;\n\
+        return job('Check which files are on ' + this.base, () => this._readScan());\n\
+      },\n\
+      async _readScan() {\n\
         const pass = this._pass;\n\
         this.scanLoading = true; this.scanError = '';\n\
         try {\n\
@@ -2655,7 +2544,10 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
                           truncated: base.truncated || tip.truncated };\n\
         } catch (e) {\n\
-          if (pass === this._pass) this.scanError = e?.message || String(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'Which files are on ' + this.base + ' is not shown' });\n\
+          if (pass !== this._pass) return;\n\
+          this.scanError = e?.message || String(e);\n\
+          if (!this.brief?.noBase) this.unread.push({ id: 'which files are on ' + this.base, error: e });\n\
         } finally {\n\
           if (pass === this._pass) this.scanLoading = false;\n\
         }\n\
@@ -2717,9 +2609,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
         return (window.BranchStatus?.PATH_STATES || [])\n\
-          .filter(st => n[st.key] > 0)\n\
-          .map(st => ({ ...st, n: n[st.key], off: cls[st.key][0], on: cls[st.key][1],\n\
-                        exact: !v.lent || st.key === 'missing' }));\n\
+          .filter(st => n[st.key] > 0 && (!v.lent || st.key === 'missing'))\n\
+          .map(st => ({ ...st, n: n[st.key], off: cls[st.key][0], on: cls[st.key][1] }));\n\
       },\n\
  \n\
 \n\
@@ -2744,14 +2635,6 @@ document.addEventListener('alpine:init', function () {\n\
         return this.fileState ? this.listFiles.length + '/' + all : (all || '');\n\
       },\n\
       setFileState(key) { this.fileState = this.fileState === key ? '' : key; },\n\
-      toggleVerdictNote(key) { this.verdictNote = this.verdictNote === key ? '' : key; },\n\
-      get verdictNoteText() {\n\
-        if (this.verdictNote === 'truncated')\n\
-          return 'GitHub truncated a tree listing for this repo, so a path it left out reads as missing here. '\n\
-               + 'The missing count is a ceiling rather than an answer.';\n\
-        if (this.verdictNote === 'error') return this.scanError;\n\
-        return '';\n\
-      },\n\
  \n\
 \n\
 \n\
@@ -3029,9 +2912,8 @@ document.addEventListener('alpine:init', function () {\n\
         if (!this.notesOn) return;\n\
         try {\n\
           if (!window.Notes && window.gh?.load) await window.gh.load('kits/notes.js');\n\
-          if (!NOTES || Date.now() - NOTES.at > registryTtl())\n\
-            NOTES = { at: Date.now(), list: await window.Notes.load(this.notesGH()) };\n\
-          if (pass === this._pass) this.notes = NOTES.list;\n\
+          const list = await window.GH.once(NOTES, 'all', () => window.Notes.load(this.notesGH()), { ttl: registryTtl() });\n\
+          if (pass === this._pass) this.notes = list;\n\
         } catch (e) { if (pass === this._pass) this.notesErr = 'Notes: ' + (e?.message || e); }\n\
       },\n\
       get branchAbout() { return this.repo + '@' + this.branch; },\n\
@@ -3052,7 +2934,7 @@ document.addEventListener('alpine:init', function () {\n\
           const gh = this.notesGH();\n\
           const note = window.Notes.make({ about: this.branchAbout, text, author: await window.Notes.author(gh) });\n\
           this.notes = await window.Notes.append(gh, note);\n\
-          NOTES = { at: Date.now(), list: this.notes };\n\
+          window.GH.once(NOTES, 'all', () => this.notes, { ttl: registryTtl(), fresh: true });\n\
         } catch (e) { this.noteDraft = text; this.notesErr = 'Note not saved: ' + (e?.message || e); }\n\
       },\n\
       get prUrl() { return window.RepoAddress.github.pull(this.repo, this.guidePr?.number || ''); },\n\
@@ -3128,7 +3010,7 @@ document.addEventListener('alpine:init', function () {\n\
         const dest = this.repo + '@' + this.branch + ':' + dir;\n\
         const u = 'https://mehrlander.github.io/web-tools/app/?view=stage&dest='\n\
           + encodeURIComponent(dest);\n\
-        const use = window.GH.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
+        const use = window.GH.refFor?.(ROUTES_REPO);\n\
         return use ? u + '&use=' + encodeURIComponent(use) : u;\n\
       },\n\
       get compareUrl() {\n\
@@ -3226,7 +3108,7 @@ document.addEventListener('alpine:init', function () {\n\
         return window.ContentRegistry.group(files, this.registry)\n\
           .map(g => ({ ...g, labeled: true }));\n\
       },\n\
-      groupOpen(g) { return this.groupState[g.mode] ?? !g.collapsed; },\n\
+      groupOpen(g) { return !g.collapsed; },\n\
 \n\
 \n\
 \n\
@@ -3289,27 +3171,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      get deckFiles() {\n\
-        const inList = this.fileGroups.filter(g => this.groupOpen(g)).flatMap(g => g.files);\n\
-        return [...this.reviewableFiles, ...inList];\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -3321,7 +3183,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
  \n\
  \n\
-      async openFileDeck(start, set) {\n\
+      async openFileDeck(start) {\n\
  \n\
 \n\
  \n\
@@ -3330,13 +3192,13 @@ document.addEventListener('alpine:init', function () {\n\
           this.deckOpening = true;\n\
           try { await this.ensureCompare(); } finally { this.deckOpening = false; }\n\
         }\n\
-        const files = set || this.deckFiles;\n\
+        const files = this.swipeFiles;\n\
         if (!files.length) return;\n\
         try {\n\
           if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js');\n\
           if (!window.subjectChannel && window.gh?.load) await window.gh.load('kits/subject-channel.js');\n\
           if (!window.fileDeck && window.gh?.load) await window.gh.load('kits/file-deck.js');\n\
-          if (!window.fileDeck) return;\n\
+          if (!window.fileDeck) throw new Error('kits/file-deck.js did not load');\n\
 \n\
 \n\
 \n\
@@ -3347,14 +3209,14 @@ document.addEventListener('alpine:init', function () {\n\
             subtitle: parent ? '' : this.branch,\n\
             parent,\n\
           });\n\
-        } catch (e) { console.warn('file deck:', e?.message || e); }\n\
+        } catch (e) {\n\
+          this.error = 'The file deck did not open'; this.errorHint = ''; this.errorRaw = e?.message || String(e);\n\
+          window.__note?.(e, { where: WHERE, why: this.error });\n\
+        }\n\
       },\n\
- \n\
-\n\
       openFileDeckAt(path) {\n\
-        const files = this.swipeFiles;\n\
-        const i = files.findIndex(f => f.path === path);\n\
-        if (i >= 0) return this.openFileDeck(i, files);\n\
+        const i = this.swipeFiles.findIndex(f => f.path === path);\n\
+        if (i >= 0) return this.openFileDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -3386,11 +3248,7 @@ document.addEventListener('alpine:init', function () {\n\
           if (idx < 0) return;\n\
           this.go(idx, true);\n\
           await this.openFileDeckAt(path);\n\
-        } catch (e) { console.warn('file from address:', e?.message || e); }\n\
-      },\n\
-      toggleGroup(mode) {\n\
-        const g = this.fileGroups.find(x => x.mode === mode);\n\
-        this.groupState[mode] = !(this.groupState[mode] ?? !(g?.collapsed));\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: path + ' was not opened from the address' }); }\n\
       },\n\
  \n\
 \n\
@@ -3452,24 +3310,6 @@ document.addEventListener('alpine:init', function () {\n\
                  open: false };\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      reviewCardOpts(f) {\n\
-        const { action, ...rest } = this.cardOpts(f);\n\
-        return { ...rest, open: true, read: true, fill: true };\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -3484,46 +3324,6 @@ document.addEventListener('alpine:init', function () {\n\
         return { ...rest, open: true, read: true, hosted: true, fill: true, stats: true,\n\
                  openOn: md ? 'mddiff' : this.isReviewable(f.path) ? '' : 'diff',\n\
                  onChrome: () => { this._chromeTick++; } };\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      clipOpen: {},\n\
-      clipTall: {},\n\
-      clipExpanded(key) { return !!this.clipOpen[key]; },\n\
-      toggleClip(key) { this.clipOpen = { ...this.clipOpen, [key]: !this.clipOpen[key] }; },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      watchClip(el, key) {\n\
-        if (!window.ResizeObserver) { this.clipTall = { ...this.clipTall, [key]: true }; return; }\n\
-        const set = () => {\n\
-          const tall = el.scrollHeight > el.clientHeight + 4;\n\
-          if (!!this.clipTall[key] !== tall) this.clipTall = { ...this.clipTall, [key]: tall };\n\
-        };\n\
-        const ro = new ResizeObserver(set);\n\
-        ro.observe(el);\n\
-        for (const c of el.children) ro.observe(c);\n\
-        this._clipObs = (this._clipObs || []).concat(ro);\n\
-        set();\n\
       },\n\
 \n\
  \n\
@@ -3623,10 +3423,6 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         const f = this.reviewableFiles[Math.min(this.at, this.reviewableFiles.length - 1)];\n\
         if (!f) return null;\n\
-\n\
- \n\
-\n\
- \n\
         return { repo: this.repo, ref: this.branch, path: f.path, route: 'deck',\n\
                  base: this.cmpBase, baseName: this.cmpBaseName };\n\
       },\n\
@@ -3684,9 +3480,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
       hostChrome() {\n\
         const set = o.chrome, sd = window.swipeDeck, A = window.Alpine;\n\
         if (!sd || !A?.effect) return;\n\
@@ -3708,7 +3501,7 @@ document.addEventListener('alpine:init', function () {\n\
             this.base && !/^(main|master)$/.test(this.base) ? 'vs ' + this.base : '',\n\
             this.codeRef !== 'main' ? 'running ' + this.codeRef : ''].filter(Boolean).join(' · ');\n\
           note.className = 'font-medium ' + ({ live: 'text-success', unrelated: 'text-warning' }[st] || 'text-base-content/70');\n\
-          const n = this.deckFiles.length;\n\
+          const n = this.swipeFiles.length;\n\
           cards.style.display = !this.loading && (this.brief?.pending || n) ? '' : 'none';\n\
           cards.disabled = !!this.deckOpening;\n\
           cards.replaceChildren(this.deckOpening ? spin : cardsIcon);\n\
@@ -3722,8 +3515,6 @@ document.addEventListener('alpine:init', function () {\n\
       destroy() {\n\
         if (this._chromeFx) { window.Alpine?.release?.(this._chromeFx); this._chromeFx = null; }\n\
         sd?.destroy(); sd = null;\n\
-        for (const ro of this._clipObs || []) ro.disconnect();\n\
-        this._clipObs = [];\n\
         this._gone = true;\n\
         this._offKeys?.();\n\
 \n\
@@ -110018,7 +109809,7 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-  function assemble({ repo, branch, base, compare, noBase, pull, pulls, authored, facts, prFallback } = {}) {\n\
+  function assemble({ repo, branch, base, compare, noBase, pull, pulls, authored, facts, prFallback, behind } = {}) {\n\
     const cmp = compare || null;\n\
     const pending = !cmp && !noBase;\n\
     const f = (pending && facts) ? facts : {};\n\
@@ -110035,8 +109826,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
     const shown = pull || (pulls && pulls[0]) || null;\n\
     const sessions = derived.sessions.length ? derived.sessions\n\
                    : (f.sessions?.length ? f.sessions : sessionsInBody(shown?.body));\n\
@@ -110060,8 +109849,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
       noBase: !!noBase,\n\
 \n\
  \n\
@@ -110070,7 +109857,7 @@ return (async () => {\n\
            : (noBase ? 'unrelated'\n\
            : (f.ahead == null ? '' : state({ ahead_by: f.ahead })))),\n\
       ahead: prFallback ? 0 : (cmp?.ahead_by ?? f.ahead ?? null),\n\
-      behind: prFallback ? 0 : (cmp?.behind_by ?? f.behind ?? null),\n\
+      behind: prFallback ? (behind ?? null) : (cmp?.behind_by ?? f.behind ?? null),\n\
 \n\
 \n\
       firstDate: derived.firstDate || f.firstDate || '',\n\
@@ -110079,6 +109866,8 @@ return (async () => {\n\
  \n\
 \n\
       complete: (cmp?.total_commits ?? commits.length) <= commits.length,\n\
+\n\
+      filesCapped: files.length >= 300,\n\
       commitCount: cmp ? (cmp.total_commits ?? commits.length) : null,\n\
       sessions,\n\
 \n\
@@ -110087,10 +109876,6 @@ return (async () => {\n\
       sessionsFrom,\n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
 \n\
 \n\
       sessionsExact: sessionsFrom === 'compare' ? derived.sessionsExact\n\
@@ -110170,7 +109955,7 @@ return (async () => {\n\
     const over = own.noBase || (own.compare.ahead_by === 0 && (pull?.merged_at || pull?.state === 'closed'));\n\
     if (!over || !pull?.base?.sha || !pull?.head?.sha) return own;\n\
     const compare = await window.GH.found(gh.compare(pull.base.sha, pull.head.sha));\n\
-    return compare && (compare.total_commits || compare.files?.length) ? kept(() => ({ compare, noBase: false, prFallback: true }), true) : own;\n\
+    return compare && (compare.total_commits || compare.files?.length) ? kept(() => ({ compare, noBase: false, prFallback: true, behind: own.compare?.behind_by ?? null }), true) : own;\n\
   }\n\
 \n\
  \n\
@@ -110226,9 +110011,9 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
+ \n\
+ \n\
 \n\
 (() => {\n\
 \n\
@@ -110273,10 +110058,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
   const PATH_STATES = [\n\
@@ -110293,12 +110074,15 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
+\n\
+\n\
+\n\
  \n\
   function pathStates(uniquePaths, tip, main) {\n\
     const out = new Map();\n\
     for (const p of new Set(uniquePaths || [])) {\n\
       const tipSha = tip.paths.get(p);\n\
+      if (tipSha === undefined && tip.short) continue;\n\
       out.set(p,\n\
         tipSha === undefined ? 'landed'\n\
         : (main.paths.get(p) === tipSha || main.blobs.has(tipSha)) ? 'landed'\n\
@@ -110452,7 +110236,8 @@ return (async () => {\n\
 \n\
  \n\
   function landedSignal(uniquePaths, tip, main) {\n\
-    return countStates(pathStates(uniquePaths, tip, main));\n\
+    const states = pathStates(uniquePaths, tip, main), nUnread = new Set(uniquePaths || []).size - states.size;\n\
+    return { ...countStates(states), ...(nUnread && { nUnique: states.size + nUnread, nUnread }) };\n\
   }\n\
 \n\
  \n\
@@ -110462,10 +110247,11 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-  function classify({ daysAgo, nUnique, nLanded, nMissing }, opts = {}) {\n\
+  function classify({ daysAgo, nUnique, nLanded, nMissing, nUnread = 0 }, opts = {}) {\n\
     const recentDays = opts.recentDays ?? RECENT_DAYS;\n\
     const landedPct = opts.landedPct ?? LANDED_PCT;\n\
     if (daysAgo <= recentDays) return 'active';\n\
+    if (nUnread) return 'stranded';\n\
     if (nUnique === 0 || nMissing === 0 || nLanded * 100 >= nUnique * landedPct) return 'landed';\n\
     return 'stranded';\n\
   }\n\
@@ -110493,19 +110279,13 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
- \n\
 \n\
 \n\
  \n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -110535,7 +110315,7 @@ return (async () => {\n\
  \n\
   async function defaultTree(gh, ref){\n\
     const t = await gh.req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
-    return { sets: treeSets(t.tree), truncated: !!t.truncated };\n\
+    return { sets: { ...treeSets(t.tree), short: !!t.truncated }, truncated: !!t.truncated };\n\
   }\n\
 \n\
 \n\
@@ -110560,13 +110340,6 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -110575,12 +110348,6 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
   async function recentHistory(gh, branch, opts = {}){\n\
     const commitCap = opts.commitCap ?? COMMIT_CAP;\n\
     const commits = await gh.req('commits?sha=' + encodeURIComponent(branch.name)\n\
@@ -110591,6 +110358,13 @@ return (async () => {\n\
     return { commits, files: d.files || [], compare: d };\n\
   }\n\
 \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
   async function scanBranchLive(gh, branch, main, opts = {}){\n\
     const def = opts.defaultRef || 'main';\n\
     const commitCap = opts.commitCap ?? COMMIT_CAP;\n\
@@ -110638,9 +110412,8 @@ return (async () => {\n\
  \n\
       if (fb.files.length) stats = fileStats(fb.files);\n\
     }\n\
-    const tipTree = await gh.req('git/trees/' + encodeURIComponent(branch.sha || branch.name) + '?recursive=1');\n\
-    const tip = treeSets(tipTree.tree);\n\
-    const s = landedSignal(unique, tip, main);\n\
+    const tip = await defaultTree(gh, branch.sha || branch.name);\n\
+    const s = landedSignal(unique, tip.sets, main);\n\
     const group = classify({ daysAgo: date ? daysAgo(date, now) : 999, ...s }, opts);\n\
     return {\n\
       noBase, date, firstDate, subject, aheadBy, behindBy, sessions, sessionsExact,\n\
@@ -110650,12 +110423,6 @@ return (async () => {\n\
       ...(changed || {}),\n\
     };\n\
   }\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -110728,6 +110495,10 @@ return (async () => {\n\
     return 2;\n\
   }\n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
   async function scanOlder(gh, opts = {}){\n\
     const older = opts.older || [];\n\
     const keep = opts.keep ?? older.length;\n\
