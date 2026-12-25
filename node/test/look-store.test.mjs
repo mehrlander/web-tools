@@ -352,7 +352,7 @@ function mountedList(GH) {
   let looks;
   w.Alpine = { data: (name, make) => { looks = make(); } };
   Object.assign(w, { GH, TOKEN: 't0ken' });
-  runLib(w, 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
   w.document.dispatchEvent(new w.Event('alpine:init'));
   return looks;
 }
@@ -366,7 +366,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   await list.start();
   const { rows } = list;
   assert.equal(list.error, '');
-  assert.equal(list.missed, 1, 'a file that does not parse is counted, not drawn');
+  assert.equal(list.left.text, '1 walkthrough could not be read: 261202-dddddd.json', 'a file that does not parse is named, not drawn');
   assert.deepEqual([...rows].map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
   assert.equal(rows[0].title, 'The new pill');
   assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=rendered#look=261201-bbbbbb');
@@ -375,12 +375,12 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   assert.equal(rows[0].steps, 2);
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
-  assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
+  assert.equal(rows[2].session, 'https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP', 'a claude.ai id opens on claude.ai');
 });
 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
   const { window: w } = makeWindow({ url: 'https://localhost/app/' });
-  runLib(w, 'lib/kits/page-reach.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
     { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
@@ -398,7 +398,7 @@ test('Rendered\'s By page rows link each change to its PR, the target at the mer
   assert.equal(c.href, 'https://github.com/mehrlander/web-tools/pull/9');
   assert.equal(c.pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abcdef123456:app/index.html&view=local');
   assert.equal(c.walk, c.pinned + '#look=261204-abc');
-  assert.equal(c.session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01AbCdEf');
+  assert.equal(c.session, 'https://claude.ai/code/session_01AbCdEfGh');
   assert.deepEqual([...local.shared.map(s => s.number)], [8], 'a shared change sits apart under a row that exists');
   assert.equal(local.shared[0].pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@111111111111:app/index.html&view=local');
   assert.equal(branch.changes.length, 0);

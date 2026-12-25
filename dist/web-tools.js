@@ -5213,6 +5213,7 @@ document.addEventListener('alpine:init', () => {\n\
     cfg,\n\
 \n\
     loading: true, error: '', rows: [], sel: '',\n\
+    _swiper: null,\n\
     get standalone() { return !this.cfg; },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
     get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
@@ -35553,6 +35554,7 @@ document.addEventListener('alpine:init', function () {\n\
   document.addEventListener('alpine:init', () => Alpine.data('inquiries', () => ({\n\
     description: 'Inquiries view: the inquiry records in inquiries/, seeds, drafts and open by default (closed and dropped excluded via the Status pill filter badge, any facet grouped or filtered in place), each by latest action, most recent first, each row giving its program, the sessions that addressed it, date of latest action, title, questions by state and open calls, beside the selected record rendered in full.',\n\
     rows: [], loading: true, err: '', errTip: '', ref: 'main', sel: '',\n\
+    _swiper: null,\n\
     asOf: 0,\n\
     _at: 0, _rev: '',\n\
     status: STATUS_DEFAULT, program: '', subject: '',\n\
@@ -42577,15 +42579,15 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
  \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -42601,11 +42603,10 @@ document.addEventListener('alpine:init', function() {\n\
 (() => {\n\
   const ROOT = 'looks';\n\
   const SITE = 'https://mehrlander.github.io/web-tools/';\n\
-  const READS = 6;\n\
-  const READ = new Map();\n\
+  const DB = 'web-tools-looks', WHERE = 'alpineComponents/looks.js';\n\
   const HUB = 'mehrlander/web-tools';\n\
   const MERGED = 60;\n\
-  const esc = (s) => window.esc ? window.esc(String(s ?? '')) : String(s ?? '').replace(/[&<>\"']/g, (c) => `&#${c.charCodeAt(0)};`);\n\
+  const esc = (s) => window.esc(String(s ?? ''));\n\
 \n\
  \n\
   const pageLink = (page, frag) => {\n\
@@ -42613,8 +42614,10 @@ document.addEventListener('alpine:init', function() {\n\
     return SITE + p + (p.includes('#') ? '&' : '#') + frag;\n\
   };\n\
   const shortLink = (rec) => pageLink(rec.page, 'look=' + encodeURIComponent(rec.id));\n\
-  const sessionHref = (session) => session\n\
-    ? SITE + 'pages/session.html#id=' + encodeURIComponent(String(session).replace(/^session_/, '').slice(0, 8)) : '';\n\
+\n\
+ \n\
+  const sessionHref = (session) => /^session_/.test(session || '') ? 'https://claude.ai/code/' + session\n\
+    : session ? SITE + 'pages/session.html#id=' + encodeURIComponent(String(session).slice(0, 8)) : '';\n\
  \n\
   const title = (rec) => String(rec.intro || (rec.steps || []).map((s) => s && s.say).find(Boolean) || rec.id || '').trim();\n\
 \n\
@@ -42706,7 +42709,9 @@ document.addEventListener('alpine:init', function() {\n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
-    loading: true, error: '', rows: [], missed: 0,\n\
+    loading: true, error: '', rows: [], left: null,\n\
+\n\
+    _swiper: null, _read: null, gh: null, hub: null, started: null,\n\
     pane: 'pages', pagesBusy: false, pagesError: '', pagesLeft: null, pageRows: [], sharedOnly: 0, prCount: 0, sel: '',\n\
     get panes() {\n\
       return [\n\
@@ -42715,7 +42720,8 @@ document.addEventListener('alpine:init', function() {\n\
       ];\n\
     },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+\n\
+    get token() { return window.__app?.hasToken?.() === false ? '' : window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
 \n\
     template: `\n\
       <div class=\"flex min-h-0 min-w-0 flex-1 flex-col gap-2\" data-looks>\n\
@@ -42740,6 +42746,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
+          <p x-show=\"!pagesBusy && (error || left)\" class=\"px-1 text-sm text-error\" x-text=\"error || left?.text\" :data-title-tip=\"left?.tip || null\" data-at=\"rendered-unread\"></p>\n\
           <div x-show=\"pagesLeft\" class=\"px-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-at=\"rendered-left\"></div>\n\
           <div x-show=\"pageRows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
             <div x-ref=\"root\">\n\
@@ -42773,7 +42780,7 @@ document.addEventListener('alpine:init', function() {\n\
             </li>\n\
           </template>\n\
         </ul>\n\
-        <p x-show=\"missed\" class=\"text-sm text-base-content/60\" x-text=\"missed + (missed === 1 ? ' file' : ' files') + ' could not be read.'\"></p>\n\
+        <p x-show=\"left\" class=\"text-sm text-base-content/60\" x-text=\"left?.text\" :data-title-tip=\"left?.tip || null\"></p>\n\
         </div>\n\
       </div>`,\n\
 \n\
@@ -42823,7 +42830,7 @@ document.addEventListener('alpine:init', function() {\n\
       this.pane = k;\n\
       if (!fromAddress) window.__app?.setRendered?.({ tab: k === 'walkthroughs' ? 'walkthroughs' : '', item: k === 'pages' ? this.sel : '' });\n\
       if (k !== 'pages') return;\n\
-      if (!this.pageRows.length && !this.pagesBusy) this.readPages();\n\
+      if (!this.pageRows.length && !this.pagesBusy) asJob('Rendered: pages', 'gesture', () => this.readPages());\n\
       else this.$nextTick(() => this.mount());\n\
     },\n\
     byId(id) { return this.pageRows.find((r) => r.id === id); },\n\
@@ -42856,13 +42863,12 @@ document.addEventListener('alpine:init', function() {\n\
       this.pagesBusy = true; this.pagesError = '';\n\
       try {\n\
         if (!this.token) throw new Error('Sign in with a GitHub token to read merged pull requests.');\n\
-        await Promise.all([this.started, this.deps()]);\n\
-        const R = window.PageReach;\n\
         const hub = this.hub = this.hub || new GH({ token: this.token, repo: HUB, ref: 'main' });\n\
         const [comp, kits, closed] = await Promise.all([\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
-          hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'),\n\
+          hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'), this.deps(),\n\
         ]);\n\
+        const R = window.PageReach;\n\
         const index = R.index(R.csv(comp.text), R.csv(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
@@ -42871,13 +42877,12 @@ document.addEventListener('alpine:init', function() {\n\
         if (unread.length && !files.size) throw new Error('What merged pull requests changed could not be read: ' + unread[0].error);\n\
         this.pagesLeft = GH.leftOut(unread, 'pull request');\n\
         const pulls = merged.filter((p) => files.has(window.Pulls.id(idOf(p)))).map((p) => ({ ...p, files: files.get(window.Pulls.id(idOf(p))) }));\n\
-        const out = pageRows(R, index, pulls, this.rows);\n\
         this.prCount = pulls.length;\n\
-        this.sharedOnly = out.sharedOnly;\n\
-        this.pageRows = out.rows;\n\
-        const at = window.__app?.renderedItem;\n\
-        this.sel = this.byId(at) ? at : (out.rows[0]?.id || '');\n\
-        this.$nextTick(() => this.mount());\n\
+        this._read = [R, index, pulls];\n\
+        this.drawPages();\n\
+        this.pagesBusy = false;\n\
+        await this.started;\n\
+        if (this.rows.length) this.drawPages();\n\
       } catch (e) {\n\
         this.pagesError = e?.message || String(e);\n\
       } finally {\n\
@@ -42885,12 +42890,21 @@ document.addEventListener('alpine:init', function() {\n\
       }\n\
     },\n\
 \n\
+    drawPages() {\n\
+      const out = pageRows(...this._read, this.rows);\n\
+      this.sharedOnly = out.sharedOnly;\n\
+      this.pageRows = out.rows;\n\
+      this.sel = [window.__app?.renderedItem, this.sel, out.rows[0]?.id].find((id) => this.byId(id)) || '';\n\
+      this.$nextTick(() => this.mount(true));\n\
+    },\n\
+\n\
 \n\
  \n\
-    mount() {\n\
+    mount(redraw) {\n\
       if (this.pane !== 'pages' || !this.pageRows.length || !this.$refs.list || !window.linkedSwiper) return;\n\
-      if (this._swiper) { this._swiper.paint?.(); return; }\n\
+      if (this._swiper && !redraw) { this._swiper.paint(); return; }\n\
       this.$refs.list.innerHTML = this.pageRows.map(rowHtml).join('');\n\
+      if (this._swiper) { this._swiper.mount(); return; }\n\
       this._swiper = linkedSwiper.attach({\n\
         root: this.$refs.root, list: this.$refs.list, detail: this.$refs.card, key: 'rnd',\n\
         ids: () => this.pageRows.map((r) => r.id), sel: () => this.sel,\n\
@@ -42904,38 +42918,30 @@ document.addEventListener('alpine:init', function() {\n\
       requestAnimationFrame(() => requestAnimationFrame(keep));\n\
     },\n\
 \n\
-    async list() {\n\
-      const dirs = (xs) => xs.filter((x) => x.type === 'dir' && /^\\d+$/.test(x.name)).map((x) => x.path);\n\
-      let top;\n\
-      try { top = await this.gh.ls(ROOT); } catch (e) { if (e?.status === 404) return []; throw e; }\n\
-      const years = dirs(top);\n\
-      const months = (await Promise.all(years.map((y) => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map((m) => this.gh.ls(m)))).flat();\n\
-      return files.filter((f) => f.type === 'file' && f.name.endsWith('.json') && f.sha);\n\
-    },\n\
 \n\
 \n\
-\n\
+ \n\
     async read() {\n\
-      const files = await this.list();\n\
-      const want = files.filter((f) => !READ.has(f.sha));\n\
-      let next = 0, missed = 0;\n\
-      const worker = async () => {\n\
-        while (next < want.length) {\n\
-          const f = want[next++];\n\
-          try {\n\
-            const b = await this.gh.req('git/blobs/' + f.sha);\n\
-            const rec = JSON.parse(window.GH.decode(b.content));\n\
-            READ.set(f.sha, { ...rec, id: rec.id || f.name.slice(0, -5) });\n\
-          } catch (e) {\n\
-            if (e?.status === 401 || e?.status === 403) throw e;\n\
-            missed++;\n\
-          }\n\
-        }\n\
-      };\n\
-      await Promise.all(Array.from({ length: Math.min(READS, want.length) }, worker));\n\
-      this.missed = missed;\n\
-      this.rows = files.map((f) => READ.get(f.sha)).filter(Boolean).sort(order).map(row);\n\
+      if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
+      const g = this.gh, store = window.UserCalls.shaStore(DB);\n\
+      const kept = (p) => p.catch((e) => { window.__note?.(e, { where: WHERE, why: 'This device keeps no walkthroughs, so each visit reads them again' }); });\n\
+      const tree = await GH.found(g.req('git/trees/main:' + ROOT + '?recursive=1', GH.FRESH));\n\
+      const files = (tree?.tree || []).filter((f) => f.type === 'blob' && f.path.endsWith('.json'));\n\
+      const texts = await kept(store.getMany(files.map((f) => f.sha))) || new Map(), months = new Map(), fresh = [];\n\
+      for (const f of files) if (!texts.has(f.sha)) {\n\
+        const m = f.path.slice(0, f.path.lastIndexOf('/'));\n\
+        months.set(m, [...(months.get(m) || []), f.sha]);\n\
+      }\n\
+      const add = (sha, text) => { texts.set(sha, text); fresh.push([sha, text]); };\n\
+      await Promise.all([...months].map(async ([m, shas]) => { for (const e of await g.folderTexts(ROOT + '/' + m, shas)) add(...e); }));\n\
+      const { got, unread } = await GH.readEach(files, async (f) => {\n\
+        if (!texts.has(f.sha)) add(f.sha, new TextDecoder().decode(await g._blobBytes(f.sha)));\n\
+        const rec = JSON.parse(texts.get(f.sha));\n\
+        return { ...rec, id: rec.id || f.path.split('/').pop().slice(0, -5) };\n\
+      }, { where: WHERE, what: 'walkthrough', id: (f) => f.path });\n\
+      this.left = GH.leftOut(unread, 'walkthrough');\n\
+      this.rows = got.sort(order).map(row);\n\
+      if (fresh.length) kept(store.putMany(fresh).then(() => store.keep(new Set(files.map((f) => f.sha)))));\n\
     },\n\
   })));\n\
 })();\n\
@@ -74962,6 +74968,7 @@ document.addEventListener('alpine:init', function() {\n\
   document.addEventListener('alpine:init', () => Alpine.data('research', () => ({\n\
     description: 'Research pane: the estate\\'s research declarations (probes, explorations and case studies), newest first, each row giving its kind, label, lifecycle, date, repository and project, filtered by kind, lifecycle and repository, beside the selected entry\\'s record: its question, method, findings as steps and the files beside it.',\n\
     rows: [], loading: true, err: '', sel: '',\n\
+    _swiper: null,\n\
     q: '', kind: '', life: '', repo: '',\n\
 \n\
     template: `\n\
