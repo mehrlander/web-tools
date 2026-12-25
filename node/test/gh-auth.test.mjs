@@ -242,23 +242,62 @@ test('looksLikeToken accepts GitHub token shapes and refuses the rest', () => {
   assert.ok(!ok('ghp_short'));
 });
 
-// ── The boot-failure screen ─────────────────────────────────────────────────
+// ── A page that did not start ───────────────────────────────────────────────
 
-// A script in the head can fail before the parser reaches <body>.
-test('a boot failure before the page has a body does not use up the screen for the next one', () => {
+const raise = (window, type, error) => window.dispatchEvent(
+  Object.assign(new window.Event(type), type === 'error' ? { error } : { reason: error }));
+const says = (window) => window.document.querySelector('[data-slot=boot-failed]')?.textContent.replace(/\s+/g, ' ').trim() || '';
+
+for (const type of ['error', 'unhandledrejection']) test(`an uncaught error before Alpine starts is said above the page (${type})`, () => {
+  const { window } = harness(), { document: doc } = window;
+  Object.defineProperty(doc, 'readyState', { value: 'complete' });   // as it is once a module script awaits anything
+  doc.body.innerHTML = '<main>the page</main>';
+  doc.body.setAttribute('x-cloak', '');
+  raise(window, type, new Error('kit <x> did not load'));
+  assert.match(says(window), /^This page did not start kit <x> did not load/);
+  assert.equal(doc.body.innerHTML, '<main>the page</main>', 'the page is not replaced');
+  assert.equal(doc.querySelector('[data-slot=boot-failed]').nextSibling, doc.body, 'and a hidden page does not hide the notice');
+  raise(window, type, new Error('a later one'));
+  assert.doesNotMatch(says(window), /a later one/, 'the first failure shown stays');
+  doc.querySelector('[name=close]').click();
+  assert.equal(says(window), '');
+});
+
+test('once Alpine has started, only a library file that did not load is said', () => {
+  const { window } = harness();
+  window.document.dispatchEvent(new window.Event('alpine:initialized'));
+  raise(window, 'error', new Error('a tap went wrong'));
+  raise(window, 'error', null);
+  assert.equal(says(window), '');
+  raise(window, 'unhandledrejection', Object.assign(new Error('Failed to load script lib/kits/x.js: 503'), { loading: 'lib/kits/x.js' }));
+  assert.match(says(window), /^Part of this page did not load Failed to load script lib\/kits\/x\.js: 503/);
+});
+
+test('bootDone says a page without Alpine has started', () => {
+  const { window } = harness();
+  window.ghAuth.bootDone();
+  raise(window, 'error', new Error('a tap went wrong'));
+  assert.equal(says(window), '');
+});
+
+test('the notice leaves a page that said so itself, and the token form, alone', async () => {
+  const own = harness();
+  own.window.document.body.innerHTML = '<div role="alert">This page could not start</div>';
+  raise(own.window, 'error', new Error('x'));
+  assert.equal(says(own.window), '');
   const h = harness();
-  const doc = h.window.document;
-  assert.equal(doc.readyState, 'loading', 'the screen is only for a page still loading');
-  const reject = message => h.window.dispatchEvent(
-    Object.assign(new h.window.Event('unhandledrejection'), { reason: new Error(message) }));
-  const body = doc.body;
-  body.setAttribute('x-cloak', '');
+  h.failWith({ status: 401 });
+  await assert.rejects(new h.window.GH().req('x'));
+  raise(h.window, 'error', new Error('GitHub Error 401'));
+  assert.equal(says(h.window), '');
+  assert.ok(h.window.document.getElementById('__ghAuthForm'));
+});
+
+test('an error before the page has a body is said once it has one', () => {
+  const { window } = harness(), { document: doc } = window, body = doc.body;
   body.remove();
-  reject('too early');
+  raise(window, 'error', new Error('too early'));
   doc.documentElement.append(body);
-  reject('kit <x> did not load');
-  assert.match(body.textContent, /Boot failed\s+kit <x> did not load/);
-  assert.equal(body.hasAttribute('x-cloak'), false, 'a page hidden until Alpine starts is shown');
-  reject('a later one');
-  assert.doesNotMatch(body.textContent, /a later one/, 'the first failure shown stays');
+  doc.dispatchEvent(new window.Event('DOMContentLoaded'));
+  assert.match(says(window), /too early/);
 });
