@@ -50,6 +50,27 @@ test('no line in the component tells the reader to press Refresh on a pane', () 
   assert.deepEqual(code.match(/.*(?:(?:[Pp]ress|[Tt]ap|[Cc]lick|[Hh]it|[Uu]se) Refresh|Refresh to |Refresh this pane|a Refresh|cache is cold|h throttle).*/g) || [], []);
 });
 
+test('the search box says what the open pane is searched by', async () => {
+  const box = () => window.document.querySelector('[aria-label="Search activity"]').getAttribute('placeholder');
+  for (const [view, hint] of [['sessions', 'Sessions by ask, branch or file'], ['branches', 'Branches by name, commit or PR'], ['writes', 'Commits by message, repo or SHA']]) {
+    window.__app.view = view;
+    await until(() => box() === hint, view);
+  }
+});
+
+test('the time scope\'s button counts the sessions in it', async () => {
+  const at = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+  const session = (id, hours) => ({ id, agent: '', day: at(hours).slice(0, 10), started: at(hours), ended: at(hours), repos: [], branches: [], mins: 1, ask: 'do a thing', state: 'ready' });
+  window.__app.view = 'sessions';
+  data.sessionRows_ = [session('aaa11111', 1), session('bbb22222', 2), session('ccc33333', 90)];
+  const count = (scope) => window.document.querySelector(`[data-scope="${scope}"] span:last-child`)?.textContent;
+  data.sessionScope = 'day';
+  await until(() => count('day') === '2', 'the day');
+  data.sessionScope = 'all';
+  await until(() => count('all') === '3', 'every one');
+  data.sessionRows_ = []; data.sessionScope = 'day';
+});
+
 test('the nesting note counts what the histogram shows', async () => {
   const at = new Date().toISOString();
   const branch = (name, sessions) => ({ name, date: at, subject: name, group: 'active', sha: name, sessions });

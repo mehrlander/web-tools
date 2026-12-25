@@ -274,6 +274,7 @@ test('a library that does not load costs only what needs it', async () => {
 
   const noParser = without('acorn');
   assert.equal(await noParser.compression.acorn.isJS('alert(1)'), null, 'neither yes nor no');
+  assert.deepEqual(noParser.notes, ['JavaScript is not told from text']);
   await assert.rejects(noParser.compression.text.process('alert(1)', { alg: 'gzip' }), /parser did not load/);
   assert.match((await noParser.compression.text.process('alert(1)', { alg: 'gzip', packed: 'data-url' })).output, /^data:/);
 });

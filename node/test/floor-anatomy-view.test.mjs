@@ -31,6 +31,11 @@ test('the anatomy draws every tab, says why it could not, and reads again', asyn
   el.querySelector('[data-anatomy-col="new"]').click();
   await tick(2);
   assert.equal(d.pick, 'new');
+  // A file of one path opens on GitHub; one named by a {placeholder} is many files.
+  const files = [...el.querySelectorAll('[data-anatomy-kind="file"] tbody tr')], opens = (r) => r.querySelector('a')?.getAttribute('href');
+  assert.ok(files.some(opens) && files.some((r) => /\{/.test(r.textContent)));
+  for (const r of files) assert.equal(!!opens(r), !/[{}]/.test(r.textContent), r.textContent.trim());
+  assert.match(opens(files.find(opens)), /^https:\/\/github\.com\/mehrlander\/[\w-]+\/blob\/main\//);
   const parts = new Set([...d.curRows].map((r) => r.part));
   for (const p of parts) assert.ok(d.anatomyFig.includes('>' + p + '<'), p + ' is in the flow');
 });

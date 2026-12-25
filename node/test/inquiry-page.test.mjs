@@ -390,6 +390,9 @@ test('the list keeps the record\'s order, and a wide frame opens on what waits o
   const qs = QS.replace('**Third.** Why?', '**Third.** Why? Route: *owner*.');
   const b = briefOf(withPositions(qs, '', '- 2026-12-03, question 1: "Take it."'));
   assert.deepEqual(b.rec.questions.filter((x) => b.waits(x)).map((x) => x.n), [3], 'a decided question no longer waits');
+  const next = (who) => briefOf(withPositions(qs, '', `- 2026-12-03, question 1: "Take it."\n\n## Progress log\n\n- 2026-12-04 09:00Z: Asked. Next: ${who} answers question 2.`));
+  const waiting = (x) => x.rec.questions.filter((qu) => x.waits(qu)).map((qu) => qu.n);
+  assert.deepEqual([waiting(next('the owner')), waiting(next('a worker'))], [[2, 3], [3]], 'the question the last entry leaves to the owner waits too');
   assert.deepEqual(b.rows().slice(0, 3).map((x) => x.n), [1, 2, 3]);
   assert.equal(b.at().key, '', 'a phone opens on the list');
   b.wide = true;
