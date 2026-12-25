@@ -9470,6 +9470,9 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
+\n\
+    repo: (v) => `\n\
+                    <span x-show=\"spansRepos(${v})\" class=\"inline-flex shrink-0\" x-html=\"spansRepos(${v}) ? markOf(r.repo) : ''\" :data-title-tip=\"r.repo\" role=\"img\" :aria-label=\"r.repo\" data-docs-repo></span>`,\n\
     title: (lead = '') => `\n\
                     <a :href=\"r.href\" target=\"_blank\" rel=\"noopener\" class=\"min-w-[6ch] shrink truncate cursor-pointer text-base hover:text-primary\" data-part=\"title\"\n\
                        :data-title-tip=\"r.question || r.path\" :data-title-tip-lead=\"r.question ? r.path : null\" :data-title-tip-repo=\"tipRepo(r.repo)\" @click=\"if (cfg.select && !($event.metaKey || $event.ctrlKey || $event.shiftKey)) { $event.preventDefault(); cfg.select(r.id); }\">${lead}<span x-text=\"shownName(r)\" data-docs-name></span></a>`,\n\
@@ -9486,8 +9489,11 @@ document.addEventListener('alpine:init', () => {\n\
                       <i class=\"ph text-base\" :class=\"LANDED.icon\" aria-hidden=\"true\"></i><span x-text=\"r.landed?.n\"></span></span>`,\n\
  \n\
 \n\
+\n\
+\n\
+\n\
     verdict: (cls = '') => `\n\
-                    <span x-show=\"r.held\" class=\"inline-flex items-center gap-0.5 ${cls}\" :class=\"r.verdict.tone\" :data-title-tip=\"r.verdict.tip\" :data-title-tip-lead=\"r.filed || null\" data-docs-verdict>\n\
+                    <span x-show=\"r.held\" class=\"inline-flex items-center gap-0.5 ${cls}\" :class=\"[r.verdict.tone, r.verdict.pass && 'invisible @max-sm:hidden']\" :data-title-tip=\"r.verdict.tip\" :data-title-tip-lead=\"r.filed || null\" data-docs-verdict>\n\
                       <i class=\"ph text-base\" :class=\"r.verdict.icon\"></i></span>`,\n\
 \n\
     held: `\n\
@@ -9496,7 +9502,7 @@ document.addEventListener('alpine:init', () => {\n\
                             class=\"inline-flex shrink-0 items-center text-base-content/50 cursor-pointer hover:text-primary\"><i class=\"ph ph-target text-base\"></i></button>`,\n\
  \n\
     delta: `\n\
-                    <span x-show=\"r.held\" class=\"whitespace-nowrap text-base tabular-nums\" :data-title-tip=\"r.delta.tip\" data-docs-delta>\n\
+                    <span x-show=\"r.held\" class=\"whitespace-nowrap text-base tabular-nums\" :data-title-tip=\"r.delta.tip + (r.verdict.pass ? '. ' + r.verdict.tip : '')\" :data-title-tip-lead=\"r.filed || null\" data-docs-delta>\n\
                       <span x-show=\"r.delta.isNew\" class=\"text-info\">new</span>\n\
                       <span x-show=\"!r.delta.isNew\" class=\"text-error\" x-text=\"'−' + r.delta.del\"></span>\n\
                       <span x-show=\"!r.delta.isNew\" class=\"text-success\" x-text=\"'+' + r.delta.add\"></span></span>`,\n\
@@ -9511,10 +9517,11 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
 \n\
+ \n\
     sessions: `\n\
                     <button type=\"button\" x-show=\"r.sessions.length\" @click.stop=\"openSessions(r)\" data-docs-sessions :data-n=\"r.sessions.length\"\n\
                             :aria-expanded=\"sessOpen === r.id ? 'true' : 'false'\" :data-title-tip=\"r.sessTip\" :aria-label=\"r.sessTip\"\n\
-                            class=\"inline-flex shrink-0 items-center gap-1 rounded text-base-content/50 cursor-pointer hover:text-base-content @max-sm:hidden\" :class=\"sessOpen === r.id && 'bg-primary/10'\">\n\
+                            class=\"inline-flex shrink-0 items-center gap-1 rounded text-base-content/50 cursor-pointer hover:text-base-content @max-sm:hidden\" :class=\"[sessOpen === r.id && 'bg-primary/10', r.sessions.length < 2 && 'invisible']\">\n\
                       <i class=\"ph ph-users text-sm\" aria-hidden=\"true\"></i>\n\
                       <span class=\"tabular-nums text-xs\" x-text=\"r.sessions.length\"></span></button>`,\n\
 \n\
@@ -9540,12 +9547,11 @@ document.addEventListener('alpine:init', () => {\n\
                     <span class=\"inline-flex shrink-0 items-center gap-0.5\" data-docs-authors\n\
                           :data-title-tip=\"r.authorTip\" :data-title-tip-lead=\"r.authors?.length > 1 ? 'File contributors' : null\" :aria-label=\"r.authorTip\" role=\"img\" x-html=\"r.authorMarks\"></span>`,\n\
 \n\
- \n\
- \n\
+\n\
 \n\
 \n\
     size: `\n\
-                    <span x-show=\"barOf(r).text\" class=\"shrink-0 whitespace-nowrap text-base tabular-nums text-base-content/50\" :class=\"r.held && '@max-sm:hidden'\" data-docs-size\n\
+                    <span x-show=\"!r.held && barOf(r).text\" class=\"shrink-0 whitespace-nowrap text-base tabular-nums text-base-content/50\" data-docs-size\n\
                           :data-title-tip=\"barOf(r).tip\" x-text=\"barOf(r).text\"></span>`,\n\
   };\n\
 \n\
@@ -9602,7 +9608,7 @@ document.addEventListener('alpine:init', () => {\n\
   const ROW = (v) => `\n\
                   <div class=\"grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-1.5\">\n\
                     <span class=\"flex h-6 items-center\">${P.kind()}</span>\n\
-                    <div class=\"flex min-w-0 items-center gap-2 overflow-hidden @max-sm:gap-1.5\" data-docs-meta data-at=\"docs-row-meta\">${P.title()}${P.held}${P.program}${P.byDefault}${P.authors}\n\
+                    <div class=\"flex min-w-0 items-center gap-2 overflow-hidden @max-sm:gap-1.5\" data-docs-meta data-at=\"docs-row-meta\">${P.repo(v)}${P.title()}${P.held}${P.program}${P.byDefault}${P.authors}\n\
                       <span class=\"flex-1\"></span>${P.landed}${P.flags}\n\
                       <template x-if=\"r.held\"><span class=\"shrink-0\">${P.delta}</span></template>${P.size}${P.edits(v)}${P.sessions}${P.verdict()}\n\
                     </div>\n\
@@ -10414,7 +10420,7 @@ ${ROWS('h')}\n\
     callFacts(c) {\n\
       const f = parse(c.file), runs = c.review?.runs || [], last = runs[runs.length - 1];\n\
       const verdict = !last ? { icon: 'ph-circle-dashed', tone: 'text-base-content/40', text: '', tip: 'No critic run recorded' }\n\
-        : last.verdict === 'pass' ? { icon: 'ph-check-circle', tone: 'text-success', text: runs.length > 1 ? '×' + runs.length : '',\n\
+        : last.verdict === 'pass' ? { icon: 'ph-check-circle', tone: 'text-success', pass: true, text: runs.length > 1 ? '×' + runs.length : '',\n\
                                       tip: 'The critic passed it, after ' + runs.length + (runs.length === 1 ? ' run' : ' runs') }\n\
         : { icon: 'ph-x-circle', tone: 'text-warning', text: runs.length > 1 ? '×' + runs.length : '',\n\
             tip: 'The critic\\'s last of ' + runs.length + (runs.length === 1 ? ' run' : ' runs') + ' was ' + (last.verdict || 'unrecorded') + '; the session answered its trips' };\n\
@@ -10522,6 +10528,9 @@ ${ROWS('h')}\n\
       return { w, kept: pct(main - del), del: pct(del), add: pct(add), segs, text: compact(main),\n\
                tip: main.toLocaleString('en-US') + ' words on main' + (del || add ? '; this call takes ' + del + ' out and puts ' + add + ' in' : '') };\n\
     },\n\
+\n\
+ \n\
+    spansRepos(g) { const rs = g?.rows || []; return rs.some((r) => r.repo !== rs[0].repo); },\n\
  \n\
     openSessions(r) { this.sessOpen = this.sessOpen === r.id ? '' : r.id; },\n\
 \n\
@@ -33848,6 +33857,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
       armed: false, busy: false, sendErr: '', done: false, _armT: 0,\n\
  \n\
       propHref: '',\n\
+      kindsIn: false,\n\
 \n\
       template: `\n\
         <div class=\"h-full min-h-0 flex flex-col\" data-held-doc :data-id=\"c?.id || (d && 'doc:' + d.repo + ':' + d.path)\">\n\
@@ -33863,17 +33873,25 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
 \n\
           <div x-show=\"!d\" class=\"shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-base-300 px-4 py-1.5 text-sm\" data-held-doc-strip>\n\
             <span x-show=\"pos\" class=\"font-mono text-xs text-base-content/50 tabular-nums\" x-text=\"pos\"></span>\n\
+\n\
+\n\
+            <span x-show=\"!!addr\" class=\"flex min-w-0 max-w-full items-center gap-1.5\" :data-title-tip=\"addr ? repo + ':' + addr.path : ''\" data-held-doc-name>\n\
+              <i x-show=\"!!kind\" class=\"ph shrink-0 text-base\" :class=\"kind && [kind.icon, kind.ink]\" role=\"img\" :aria-label=\"kind?.tip\"></i>\n\
+              <span class=\"min-w-0 truncate text-base font-medium\" x-text=\"kind?.name || addr?.path?.split('/').pop() || ''\"></span>\n\
+              <span class=\"hidden min-w-0 shrink-[3] truncate text-base-content/60 lg:inline\" x-text=\"addr ? repo.split('/').pop() + ':' + addr.path : ''\"></span></span>\n\
             <a x-show=\"!!c?.proposition\" :href=\"propHref || null\" target=\"_blank\" rel=\"noopener\"\n\
-               class=\"min-w-0 flex-1 basis-40 truncate cursor-pointer hover:text-primary\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
-              <span class=\"font-medium tabular-nums\" x-text=\"c?.proposition ? 'Proposition ' + c.proposition.n : ''\"></span>\n\
+               class=\"min-w-0 flex-1 basis-24 truncate cursor-pointer hover:text-primary\" data-title-tip-lead=\"Proposition\" :data-title-tip=\"c?.proposition?.title\" data-held-doc-proposition>\n\
+              <span class=\"tabular-nums text-base-content/70\" x-text=\"c?.proposition ? 'Proposition ' + c.proposition.n : ''\"></span>\n\
               <span class=\"text-base-content/70\" x-text=\"c?.proposition?.title || ''\"></span></a>\n\
             <span x-show=\"!!tally\" class=\"min-w-0 truncate text-base-content/60 tabular-nums\" x-text=\"tally\" data-held-doc-tally></span>\n\
             <div class=\"ml-auto flex items-center gap-1\">\n\
+              <a x-show=\"!!agent\" :href=\"agent || null\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-sm btn-ghost btn-square max-sm:hidden\" data-held-doc-agent\n\
+                 data-title-tip=\"Open the session that filed it\" aria-label=\"Open the session that filed it\" x-html=\"window.claudeMark?.svg?.({ cls: 'w-4 h-4 shrink-0' }) || '<i class=&quot;ph ph-chat-circle text-lg&quot;></i>'\"></a>\n\
               <button type=\"button\" x-show=\"!!o.strip?.deck\" @click=\"o.strip.deck('')\" class=\"btn btn-sm btn-ghost btn-square\" data-held-doc-deck\n\
                       data-title-tip=\"Swipe through the calls, each in its full form\" aria-label=\"Swipe through the calls, each in its full form\"><i class=\"ph ph-cards-three text-lg\"></i></button>\n\
               <button type=\"button\" x-show=\"!done\" @click=\"approve()\" :disabled=\"busy || state !== 'ready'\" data-held-doc-approve\n\
                       class=\"btn btn-sm\" :class=\"armed ? 'btn-warning gap-1.5' : 'btn-primary btn-square'\"\n\
-                      :data-title-tip=\"armed ? 'Tap again to approve' : approveTip\" :aria-label=\"armed ? 'Confirm' : 'Approve'\">\n\
+                      :data-title-tip=\"armed ? 'Tap again to approve ' + (addr?.path || 'the document') : approveTip\" :aria-label=\"armed ? 'Confirm' : 'Approve'\">\n\
                 <span x-show=\"busy\" class=\"loading loading-spinner loading-xs\"></span>\n\
                 <i x-show=\"!busy\" class=\"ph-bold ph-check text-base\"></i><span x-show=\"armed\" x-text=\"'Confirm'\"></span></button>\n\
               <span x-show=\"done\" class=\"inline-flex items-center gap-1 text-sm text-success\" data-held-doc-done><i class=\"ph-bold ph-check-circle\"></i>Approved</span>\n\
@@ -33899,8 +33917,14 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
  \n\
  \n\
       get addr() { return window.RepoAddress?.parse?.(String(this.c?.file || '').trim()) || null; },\n\
+\n\
+      get kind() {\n\
+        const dk = this.addr && this.kindsIn && window.DocKinds?.of(this.addr.path);\n\
+        return dk ? { name: dk.name, icon: dk.kind.icon, ink: window.DocKinds.cls(dk.kind.tone).ink, tip: dk.kind.one } : null;\n\
+      },\n\
       get branch() { return this.addr?.ref || ''; },\n\
       get repo() { return this.addr?.repo || ''; },\n\
+      get agent() { return o.strip?.agent?.() || ''; },\n\
       get pos() { return o.strip?.pos?.() || ''; },\n\
  \n\
  \n\
@@ -33918,6 +33942,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); this.render(); });\n\
+        Promise.resolve(window.DocKinds || window.gh?.load?.('kits/doc-kinds.js')).then(() => { this.kindsIn = !!window.DocKinds; }, () => {});\n\
         if (this.c?.proposition) Promise.resolve(window.Matters || window.gh?.load?.('kits/matters.js'))\n\
           .then(() => { this.propHref = window.Matters?.page?.({ id: String(this.c.proposition.n) }) || ''; }, () => {});\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
@@ -107209,6 +107234,8 @@ ${CARD}\n\
         const key = '__heldDoc_' + (FORM_SEQ++);\n\
         window[key] = { call: c,\n\
                         strip: { pos: () => { const i = this.rows.findIndex((x) => x.key === c.id); return i < 0 ? '' : (i + 1) + '/' + this.rows.length; },\n\
+                                 agent: () => this.agentHref(this.rows.find((x) => x.key === c.id) || null)\n\
+                                   || (c.session ? 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + c.session : ''),\n\
                                  go: (d) => this.go(this.at + d),\n\
                                  deck: (view = '') => this.openDeck(view, c.id) },\n\
                         onAnswer: (entry) => {\n\
