@@ -32,11 +32,14 @@
 // the app's own work with no network round trip, and byte counts are the
 // uncompressed bodies, not gzip on the wire.
 //
-// The GitHub API reads no local rule answers go live, behind
-// live-budget.mjs's guard, which reads the credential's remaining core calls
-// once before the run, refuses to start below LIVE_FLOOR (default 1,000) and
-// answers every further live read 404 locally once a live answer falls below
-// it. --live picks the credential:
+// The GitHub API reads no local rule answers go live, since a route whose
+// reads are refused draws less than a reader's does: this script sets
+// SHOT_LIVE_API (cdn.mjs) for its own run, from --live, whatever the shell
+// has. They go behind live-budget.mjs's guard, which reads the credential's
+// remaining core calls once before the run, refuses to start below its floor
+// (by default the limit less 3,500 calls; LIVE_FLOOR sets another count of
+// calls left) and answers every further live read 404 locally once a live
+// answer falls below it. --live picks the credential:
 //   proxy  the sandbox's agent proxy (live-proxy.mjs), which attaches its own
 //   token  this machine's own token, from GH_TOKEN, GITHUB_TOKEN or
 //          `gh auth token`; it is seeded where the app keeps it (localStorage
@@ -383,7 +386,7 @@ async function main() {
   const { launch } = await import('./chromium.mjs');
   const { liveFetch } = await import('./live-proxy.mjs');
   const { budgetGuard, readBudget } = await import('./live-budget.mjs');
-  const { noteApi, endRender } = await import('./api-tally.mjs');
+  const { reclassify, endRender } = await import('./api-tally.mjs');
   const log = (s) => console.error(s);
 
   const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'app-routes.csv'), 'utf8'));
@@ -399,19 +402,25 @@ async function main() {
   const withToken = (u, opts) => undiciFetch(u, { ...opts, headers: { ...opts.headers, authorization: 'Bearer ' + tok.token } });
   const read = mode === 'token' ? () => readBudget({ fetchImpl: withToken }) : () => readBudget();
   const guard = mode === 'off' ? null : budgetGuard({ read, log });
+  // cdn.mjs refuses an unanswered read unless this allows it; allowed, the read
+  // goes to the `live` hook below and nowhere else.
+  if (mode === 'off') delete process.env.SHOT_LIVE_API;
+  else process.env.SHOT_LIVE_API = mode === 'proxy' ? 'proxy' : '1';
+  if (mode === 'proxy') (await import('./cdn.mjs')).relayLiveReads();
   let budgetStart = null;
   if (guard) budgetStart = await guard.start();   // throws below the floor: nothing runs
   log(`route-audit: ${targets.length} route(s) × ${o.widths.length} width(s), live reads: ${mode}${tok ? ' (' + tok.from + ')' : ''}`);
 
-  // The live hook net-harness hands each API read no local rule answered.
+  // The live hook net-harness hands each API read no local rule answered. With
+  // --live off none arrives: cdn.mjs refuses them.
   let liveCalls = 0;
   const notFound = (message) => ({ status: 404, contentType: 'application/json', body: JSON.stringify({ message }) });
   const live = async (route, rec) => {
     const q = route.request(), url = q.url();
-    if (mode === 'off' || guard?.tripped) {
-      rec.kind = mode === 'off' ? 'blocked' : 'budget';
-      noteApi(url, 'blocked');
-      return route.fulfill(notFound('Not Found (route-audit: ' + (mode === 'off' ? 'live reads off' : 'below the live-read floor') + ')'));
+    if (guard.tripped) {
+      rec.kind = 'budget';
+      reclassify(url, 'blocked');   // resolveCdn counted it live-anon
+      return route.fulfill(notFound('Not Found (route-audit: below the live-read floor)'));
     }
     liveCalls++;
     if (mode === 'proxy') {
@@ -433,7 +442,7 @@ async function main() {
     // answered 403 besides.
     try {
       const resp = await route.fetch();
-      guard?.note(resp.headers());
+      guard.note(resp.headers());
       const status = resp.status();
       if (status === 401 || status === 403) {
         rec.kind = 'refused'; rec.status = status;

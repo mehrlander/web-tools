@@ -143,7 +143,7 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 const thrown = [];
 page.on('pageerror', e => { thrown.push(e.message); console.log(`  [pageerror] ${e.message}`); });
@@ -199,7 +199,8 @@ const state = () => page.evaluate(() => {
     ownBar: !!document.querySelector('[data-pdf="bar"]'),
     inHeader: [...document.querySelectorAll('[data-view-controls] *')].length,
     pagerFloats: !!document.querySelector('.viewer-pdf-pager [data-pdf="page"]'),
-    openRows: [...document.querySelectorAll('.dropdown-content a')]
+    // The rows that leave for somewhere: the other dropdown's switch the mode.
+    openRows: [...document.querySelectorAll('.dropdown-content a[target="_blank"]')]
       .map(a => (a.textContent || '').trim()).filter(Boolean),
     workbenchHref: [...document.querySelectorAll('.dropdown-content a')]
       .find(a => /workbench/i.test(a.textContent || ''))?.getAttribute('href') || '',
@@ -245,13 +246,13 @@ try {
   ok('and adds no button to the header either', s.inHeader === 0, String(s.inHeader));
   ok('and the position floats over the page', s.pagerFloats === true, JSON.stringify(s));
   ok('the pager reads page 1 of 2', s.label.replace(/\s/g, '') === '1/2', s.label);
-  // The handoff is a ROW in the open-elsewhere dropdown, beside GitHub, Raw
-  // and CDN, rather than a button of its own. A row can carry a word, which is
+  // The handoff is a ROW in the open-elsewhere dropdown, beside GitHub and
+  // Raw, rather than a button of its own. A row can carry a word, which is
   // what lets it say the page it will open.
   ok('the workbench is a row in the open-elsewhere list',
      s.openRows.some(t => /^Workbench/.test(t)), JSON.stringify(s.openRows));
   ok('beside the links true of any file',
-     ['GitHub', 'Raw', 'CDN'].every(l => s.openRows.includes(l)), JSON.stringify(s.openRows));
+     s.openRows.join() === 'GitHub,Raw,Workbench p1', JSON.stringify(s.openRows));
   ok('it carries this file\'s address',
      s.workbenchHref.includes(`#gh=${REPO}@main:${FIXTURE}`), s.workbenchHref);
   ok('and points at the workbench', s.workbenchHref.includes('/pages/pdf-inspect.html'), s.workbenchHref);

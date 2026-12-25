@@ -8,7 +8,8 @@
 // BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures
 // do not spend the account's hourly API limit; a cold capture is ~1,300 calls
 // without it, ~300 with it). The run reads the proxy credential's limit first
-// and stops relaying below LIVE_FLOOR (default 1,000; ../live-budget.mjs).
+// and stops relaying below the guard's floor (by default the limit less 3,500
+// calls; LIVE_FLOOR sets another; ../live-budget.mjs).
 // VIEWS (a JSON file of [{key, to}]) records each view after the shell has
 // booted: once the pass's first load settles, it navigates in the same
 // document to each `to` in turn and writes <pass>/views/<key>/run.json with
@@ -33,7 +34,8 @@ const OUT = path.join(process.env.OUT || '.', label + '-' + vp);
 
 const agent = new ProxyAgent(process.env.HTTPS_PROXY);
 // The relayed reads spend the agent proxy's credential: read its limit first,
-// refuse below LIVE_FLOOR (default 1,000), and stop relaying below it mid-run
+// refuse below the guard's floor (by default the limit less 3,500 calls), and
+// stop relaying below it mid-run
 // (node/render/live-budget.mjs).
 const guard = budgetGuard();
 try { await guard.start(); } catch (e) { console.error(e.message); process.exit(2); }

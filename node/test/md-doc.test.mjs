@@ -31,7 +31,8 @@ window.DOMPurify = createDOMPurify(window);
 // src-doc first: md-doc declares THROUGH kits/src-doc.js, which owns the
 // attribute, the property and the announcement for every kind that declares.
 new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/src-doc.js'), 'utf8'))(window, window.document);
-new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document);
+// The page's timers, so closing the window ends a pending flash.
+new Function('window', 'document', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/kits/md-doc.js'), 'utf8'))(window, window.document, window.setTimeout.bind(window));
 const mdDoc = window.mdDoc;
 
 const DOC = [

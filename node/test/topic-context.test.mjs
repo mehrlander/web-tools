@@ -135,6 +135,16 @@ test('a record that moved since the reading says so, and warns only past three h
     assert.match(msg, /from the record through 9:23am; the record has moved since, last at 9:54am:/);
     assert.doesNotMatch(msg, /passed over/);
   } finally { s.done(); }
+  // Two hours waiting, while Gemini read others: still under the three.
+  const u = scratch();
+  try {
+    const blob = u.record(ago(4 * HOUR));
+    u.topics(ago(210 * MIN), { [COMPANION]: companion({ blob, ended: ago(4 * HOUR), analyzed: ago(210 * MIN) }) });
+    u.record(ago(2 * HOUR));
+    u.otherRecord(ago(35 * MIN));
+    u.topics(ago(30 * MIN), { [OTHER]: '{}' });
+    assert.doesNotMatch(context(u.run()), /passed over/, 'two hours is no warning yet');
+  } finally { u.done(); }
   const t = scratch();
   try {
     const blob = t.record(ago(5 * HOUR));
@@ -226,10 +236,11 @@ test('corrections the companion has not taken in apply over it, later lines over
       [FIXES]: [line({ op: 'status', topic: 'Gamma', status: 'open', waits_on: 'owner', waiting: 'first' }),
         line({ op: 'rename', topic: 'Alpha', to: 'Alpha prime' }),
         line({ op: 'status', topic: 'Gamma', status: 'done' }),
+        line({ op: 'status', topic: 'Beta', status: 'open', waits_on: 'owner', waiting: 'a second look' }),
         line({ op: 'move', turns: [0, 1], topic: 'Delta' }),
         'not json'].join('\n') + '\n',
     });
-    assert.match(context(s.run()), /:\n- Alpha prime: open, waiting on the owner: sign off two calls\n- Beta: done\n- Gamma: done$/);
+    assert.match(context(s.run()), /:\n- Alpha prime: open, waiting on the owner: sign off two calls\n- Beta: open, waiting on the owner: a second look\n- Gamma: done$/);
   } finally { s.done(); }
   const t = scratch();
   try {

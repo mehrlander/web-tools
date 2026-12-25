@@ -101,3 +101,7 @@ test('a cross-repo address resolves to the named repository and path', () => {
   assert.equal(GL.pathUrl('mehrlander/web-tools', 'example/private-repo:inquiries/README.md', 'claude/x'),
     'https://github.com/example/private-repo/blob/HEAD/inquiries/README.md');
 });
+
+test('pathUrl takes the repo and the ref from a full address', () => {
+  assert.equal(GL.pathUrl('me/web-tools', 'me/private@topic:docs/a.md', 'other'), 'https://github.com/me/private/blob/topic/docs/a.md');
+});

@@ -96,6 +96,17 @@ test('every key a VIEWS row stamps is cleared before the next stamp', () => {
   }
 });
 
+// The map and docs rows stamp their keys out of a table, which the read above
+// cannot see: eleven of them were never cleared, so a form or a peeve picked on
+// the Map stayed in every later address (found 2026-12-24).
+test('every key a Map tab owns is cleared before the next stamp', () => {
+  const table = shellSrc.match(/\nconst MAP_CTX_TAB = \{([\s\S]*?)\};\n/);
+  const keys = [...table[1].matchAll(/([a-z]+): '/g)].map(m => m[1]);
+  assert.ok(keys.length > 20, 'MAP_CTX_TAB parsed suspiciously short: ' + keys.length);
+  const cleared = new Set(clearedKeys(shellSrc));
+  assert.deepEqual(keys.filter(k => !cleared.has(k)), []);
+});
+
 // The inverse is NOT asserted. VIEW_KEYS deliberately holds keys nothing
 // stamps: `file` and `path` are the retired Files view's, kept so a stale one
 // is cleared rather than carried, and `on` is the ?on= fallback that exists to
@@ -264,7 +275,11 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 10 to 9 with the retirement of tracker tasks: Tasks (?view=tasks) left
   // Activity with the tasks it listed.
-  assert.equal(flattened, 9, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 9 to 11 on 2026-12-24 (owner): Calls (?view=calls) left the header for a
+  // tab of Activity, keeping its key, and Props (?view=props), the held edits
+  // by proposition, left the Context view's list for one beside it.
+  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -379,8 +394,9 @@ test('the two sub-tab encodings, counted', () => {
   // comparison in the Program view, which opens without a program name.
   // 82 to 83 on 2026-12-23: Map › Harness › Session processing, the
   // Background program's second diagram (the owner).
-  // 83 to 82: the Project view's Board tab retired with tracker tasks.
-  assert.equal(params, 82, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 83 to 84 on 2026-12-24: the Docs view gained Types.
+  // 84 to 83: the Project view's Board tab retired with tracker tasks.
+  assert.equal(params, 83, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

@@ -20,6 +20,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { makeShell, page as shellSource } from './shell.mjs';
+import { MAP_FILES } from './map-source.mjs';
 
 // A finder box the router can find, focus, and write into. `rects` stands in
 // for getClientRects().length, which is how the router asks whether an element
@@ -269,7 +270,7 @@ const DECLARED = [
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
   // 16 to 17 on 2026-12-22: Diagrams, which finds a diagram by name, gloss or place.
   ['lib/alpineComponents/connections-map.js', "the Map's Connections search", 1],
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments and Diagrams searches", 17],
+  [MAP_FILES, "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names, Comments, Types and Diagrams searches", 18],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
@@ -282,7 +283,7 @@ const DECLARED = [
 
 test('every declared view search box carries the attribute', () => {
   for (const [rel, what, n] of DECLARED) {
-    const src = readFileSync(path.join(repoRoot, rel), 'utf8');
+    const src = [rel].flat().map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
     const found = (src.match(/<input\b[^>]*\bdata-find-input\b/g) || []).length;
     assert.equal(found, n, `${rel} should declare ${n} (${what}), found ${found}`);
   }
@@ -305,6 +306,6 @@ test('and nothing else does', () => {
     }
   };
   roots.forEach(r => walk(path.join(repoRoot, r)));
-  assert.deepEqual(hits.sort(), DECLARED.map(d => d[0]).sort(),
+  assert.deepEqual(hits.filter(h => !DECLARED.some(d => d[0].includes(h))).sort(), [],
     'a file grew data-find-input without being declared above; read the rule there first');
 });

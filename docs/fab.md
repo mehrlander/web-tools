@@ -99,7 +99,7 @@ A bottom panel leaves the page above it in view. Its swipeable pages:
 - **Search**, a search's results. A tapped result opens above the panel.
 - **Files**, one repository's folders, a level at a time.
 - **Threads**, each open inquiry record in web-tools-private's `inquiries/`.
-- **Matters**, the open matters in web-tools-private's `matters/`: why each documentation edit awaiting the owner's approval (a doc hold) was made.
+- **Matters**, the open [propositions](envelopes/proposition.md) in web-tools-private's `propositions/`: each proposed documentation change not yet landed or dropped.
 - **Standing**, [`pages/standing.html`](../pages/standing.html).
 - **Finds** and **Questions**, the newest 20 entries of web-tools-private's `lists/finds.json` and `lists/questions.json`.
 - **Stage**, the app's staged files.

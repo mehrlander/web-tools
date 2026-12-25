@@ -16,9 +16,10 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'icon-families.csv'), 'utf8'));
-const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+const src = mapSource();
 const readersBlock = src.match(/ICON_READERS:\s*\{([\s\S]*?)\r?\n {6}\},\r?\n/)?.[1] || '';
 const READERS = [...readersBlock.matchAll(/^ {8}'?([a-z-]+)'?\(\)\{/gm)].map(m => m[1]);
 const at = p => path.join(repoRoot, p);

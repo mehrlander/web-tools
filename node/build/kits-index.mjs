@@ -92,9 +92,15 @@ export function headlineOf(src, base) {
   return first;
 }
 
-/** The public namespace: the last top-level `window.<name> =` in the file. */
+/**
+ * The public namespace: the last top-level `window.<name> =` in the file. A file
+ * with no wrapper function writes it at the line's start; in one with a wrapper,
+ * the last at any indent is read.
+ */
 export function namespaceOf(src) {
   let last = '';
+  for (const m of src.matchAll(/^window\.([A-Za-z_$][\w$]*)\s*=[^=]/gm)) last = m[1];
+  if (last) return last;
   for (const m of src.matchAll(/^\s*(?:window|globalThis|root)\.([A-Za-z_$][\w$]*)\s*=[^=]/gm)) last = m[1];
   return last;
 }

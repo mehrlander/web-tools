@@ -1,6 +1,6 @@
 // The New badge folded into the floor New page (inquiry new-badge-k5o3y2,
 // question 7): each row of the page (PAGES_BODY in
-// lib/alpineComponents/fab.js) carries a Reviewed mark kept in the review
+// lib/kits/fab-new.js) carries a Reviewed mark kept in the review
 // store (kits/new-material.js), keyed on the row's last change; the page
 // counts the rows not yet reviewed (pagesUnreviewed, which the app header's
 // sparkle reads) and offers Mark all reviewed.
@@ -73,9 +73,34 @@ test('a New page row, one per pull request, is marked reviewed in the store, cou
     await tick(4);
     assert.equal(d.pagesUnreviewed.length, 2, 'the later push counts again');
 
+    // A write that fails leaves both rows unreviewed and says why.
+    const kept = d._newsStore;
+    d._newsStore = { kind: 'shared', add: async () => { throw new Error('offline'); } };
     await d.pagesReview(d.pagesUnreviewed);
+    assert.equal(d.pagesUnreviewed.length, 2, 'a mark that was not saved does not show as saved');
+    assert.match(d.newsError, /offline/);
+    // Two reviews at once: whichever write ends first, both marks stay, and a
+    // write that fails takes back its own alone.
+    const ends = {};
+    d._newsStore = { kind: 'shared', add: ([k]) => new Promise((ok, no) => { ends[k] = { ok: () => ok({ [k]: 't' }), no }; }) };
+    d.newsReviewed = {};
+    const both = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.ok();
+    await Promise.all(both);
+    assert.deepEqual(Object.keys(d.newsReviewed).sort(), ['a', 'b']);
+    d.newsReviewed = {};
+    const one = [d.newsAck([{ key: 'a' }]), d.newsAck([{ key: 'b' }])];
+    ends.b.ok(); await tick(2); ends.a.no(new Error('offline'));
+    await Promise.all(one);
+    assert.deepEqual(Object.keys(d.newsReviewed), ['b']);
+    d.newsReviewed = {};
+    d._newsStore = kept;
     await tick(2);
-    assert.equal(d.pagesUnreviewed.length, 0);
+
+    // Mark all reviewed, by its button, marks every row it counts.
+    line.querySelector('[data-fab-pages-review-all]').click();
+    await until(() => !d.newsBusy && d.pagesUnreviewed.length === 0, 'every row reviewed by one press');
+    await tick(2);
     assert.match(host.querySelector('[data-fab-pages-review]').textContent, /All reviewed/);
 
     // One pull request that changes two pages is one row with two pills. A

@@ -1,8 +1,12 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 
 namespace WebTools.Desktop;
 
-public record CollectedActivity(DateTimeOffset ObservedAt, LenovoSnapshot Snapshot, double SyncMilliseconds);
+public record CollectedActivity(DateTimeOffset ObservedAt, LenovoSnapshot Snapshot, double SyncMilliseconds)
+{
+    [JsonIgnore] public ErrandReader? ResultReader { get; init; }
+}
 
 // One owner of the readers and journal, independent of any browser or window.
 public sealed class ActivityCollector
@@ -23,6 +27,41 @@ public sealed class ActivityCollector
     public CollectedActivity? Latest => Volatile.Read(ref latest);
     public string? Error => Volatile.Read(ref error);
     public (int Status, int RetryAfterSeconds) RequestSync() => Volatile.Read(ref reader)?.RequestRetry() ?? (503, 0);
+
+    private bool CurrentResult(CollectedActivity selected, string id)
+    {
+        var current = Latest;
+        var job = selected.Snapshot.Activity.Errands.Find(job => job.Id == id);
+        return current is not null && ReferenceEquals(current.ResultReader, selected.ResultReader)
+            && current.Snapshot.Activity.Revision == selected.Snapshot.Activity.Revision
+            && job is not null && current.Snapshot.Activity.Errands.Any(candidate => candidate.Id == id
+                && candidate.State == job.State && candidate.UpdatedAt == job.UpdatedAt);
+    }
+
+    public async Task<(int Status, PhoneResult? Value)> ReadResult(string id, CancellationToken stop)
+    {
+        if (!Activity.ValidId(id)) return (400, null);
+        if (Latest is not { } selected || selected.ResultReader is not { } selectedReader) return (503, null);
+        if (PhoneActivity.Result(selected.Snapshot, id) is not { } result) return (404, null);
+        var files = await selectedReader.ResultFiles(selected.Snapshot.Activity, id, stop);
+        if (!CurrentResult(selected, id)) return (409, null);
+        return files.Value is { } catalog
+            ? (200, result with { Files = catalog.Files.Select(file => new PhoneResultFile(file.Name, file.Path, file.Bytes)).ToList() })
+            : (200, result with { FilesUnavailable = true });
+    }
+
+    public async Task<(int Status, ErrandOutputContent? Value)> ReadResultFile(string id, string path, bool download, CancellationToken stop)
+    {
+        if (!Activity.ValidId(id) || !ErrandOutputReader.ValidPath(path)) return (400, null);
+        if (Latest is not { } selected || selected.ResultReader is not { } selectedReader) return (503, null);
+        if (!selected.Snapshot.Activity.Errands.Any(job => job.Id == id
+            && job.State is "reply" or "complete" or "failed" or "declined")) return (404, null);
+        var files = await selectedReader.ResultFiles(selected.Snapshot.Activity, id, stop);
+        if (!CurrentResult(selected, id)) return (409, null);
+        if (files.Value is not { } catalog) return (files.Status, null);
+        var content = await selectedReader.ResultFile(catalog, path, download, stop);
+        return CurrentResult(selected, id) ? content : (409, null);
+    }
     // Raised after each completed scan, on the scan's own two-second cadence.
     public event Action<CollectedActivity>? Observed;
 
@@ -70,7 +109,7 @@ public sealed class ActivityCollector
                     var snapshot = new LenovoSnapshot(activity, daemon, applications, LenovoSignals.Places(root),
                         LenovoSignals.Downloads(), Environment.MachineName, settings.SeenThrough, current,
                         watch.Elapsed.TotalMilliseconds, cloud, events, updates, usage.Latest, sessionLinks.GeminiInstance);
-                    var collected = new CollectedActivity(now, snapshot, active.SyncMilliseconds);
+                    var collected = new CollectedActivity(now, snapshot, active.SyncMilliseconds) { ResultReader = active };
                     Volatile.Write(ref latest, collected);
                     Volatile.Write(ref error, null);
                     // An observer's failure never marks the scan as failed.

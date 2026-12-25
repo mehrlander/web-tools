@@ -17,11 +17,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { mapSource } from './map-source.mjs';
 
 const dir = path.join(repoRoot, 'data', 'doc-overlap');
 const docs = parseCsv(readFileSync(path.join(dir, 'docs.csv'), 'utf8'));
@@ -74,12 +77,12 @@ test('offsets cut the recorded text out of every file the scan still describes',
 });
 
 test('the Map reads the tables and keeps similar wording off the shingle dial', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
+  const src = mapSource();
   assert.match(src, /const OVERLAP_MATCHES = 'data\/doc-overlap\/matches\.csv'/);
   const pairs = src.slice(src.indexOf('get overlapPairs(){'), src.indexOf('get themeEdges(){'));
   assert.ok(pairs.length > 100, 'the Themes tab derives its similar-wording pairs');
   assert.doesNotMatch(pairs, /themeTh/, 'the shingle threshold must not apply to the embedding measure');
-  assert.match(src, /tab === 'themes'\) \{ P\.push\(this\.loadThemes\(\)\); P\.push\(this\.loadOverlap\(\)\); \}/, 'both measures load with the tab, since they share its list');
+  assert.match(src, /tabReads\(\) \{ return Promise\.all\(\[this\.loadThemes\(\), this\.loadOverlap\(\)\]\); \}/, 'both measures load with the tab, since they share its list');
   assert.match(src, /text\.slice\(start, end\)/, 'a card cuts passages by UTF-16 offset, as this test does');
 });
 
@@ -124,4 +127,40 @@ test('the gold set carries its labels in their domains, and the text each is abo
     }
   }
   assert.equal(named.size, stored.length, 'every stored passage belongs to a gold row');
+});
+
+// The generator itself, run on two small documents with a stand-in model that
+// counts words, so the vectors it returns have different lengths. It does its
+// arithmetic in numpy, which the suite does not install.
+const numpy = spawnSync('python3', ['-c', 'import numpy']).status === 0;
+
+test('the generator scores passages by their wording, whatever their length', { skip: !numpy && 'numpy not installed' }, () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'doc-overlap-'));
+  const put = (name, text) => { mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); writeFileSync(path.join(root, name), text); };
+  try {
+    for (const f of ['python/doc-overlap.py', 'python/duplicated-claims.py', 'python/annotate/segment.py']) {
+      mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      copyFileSync(path.join(repoRoot, f), path.join(root, f));
+    }
+    put('stand-in/huggingface_hub.py', 'def snapshot_download(*a, **k): return ""\n');
+    put('stand-in/model2vec.py', `import numpy as np
+class StaticModel:
+    @classmethod
+    def from_pretrained(cls, path): return cls()
+    def encode(self, texts, **k):
+        return np.array([[t.split().count(w) for w in ("red", "blue", "green")] for t in texts])
+`);
+    put('a.md', 'red red red blue blue blue blue\n\ngreen\n');
+    put('b.md', 'blue\n\ngreen green green\n');
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    execFileSync('git', ['init', '-q', root], { env });
+    execFileSync('git', ['-C', root, 'add', 'a.md', 'b.md'], { env });
+    const run = spawnSync('python3', [path.join(root, 'python/doc-overlap.py')],
+      { encoding: 'utf8', env: { ...env, PYTHONPATH: path.join(root, 'stand-in') } });
+    assert.equal(run.status, 0, run.stderr);
+    const got = parseCsv(readFileSync(path.join(root, 'data/doc-overlap/matches.csv'), 'utf8'));
+    assert.deepEqual(got.map(r => [r.source, r.line, r.target, r.target_line, r.cosine]), [
+      ['a.md', '1', 'b.md', '1', '0.800'], ['a.md', '3', 'b.md', '3', '1.000'],
+      ['b.md', '1', 'a.md', '1', '0.800'], ['b.md', '3', 'a.md', '3', '1.000']]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

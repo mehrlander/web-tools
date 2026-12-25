@@ -104,9 +104,9 @@
         "./agents/naming.md",
         "./agents/work-caster.md",
         "./agents/session-finder.md",
-        "./agents/petrarch.md",
         "./agents/bach.md",
-        "./agents/scheherazade.md"
+        "./agents/feynman.md",
+        "./agents/sortal-critic.md"
       ],
       "keywords": [
         "conventions",

@@ -370,6 +370,11 @@ test('assign places text by majority overlap', () => {
   assert.equal(placed.unplaced.length, 0);
   const m = pdf.lattice.toMatrix(placed);
   assert.deepEqual(plain(m), [['Agency', 'Amount'], ['DRS', '457,833']]);
+
+  // A cell of two lines whose pieces the page drew out of reading order.
+  const again = pdf.lattice.anchorGrid(table);
+  const jumbled = pdf.lattice.assign(again, [item('fund', 110, 682, 20), item('name', 140, 690, 20), item('Agency', 105, 690, 30)]);
+  assert.equal(plain(pdf.lattice.toMatrix(jumbled))[0][0], 'Agency name fund');
 });
 
 test('assign reports text that belongs to no cell', () => {

@@ -57,8 +57,13 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
+
+// The new tab's own load, which the page's routes above do not cover: what
+// matters is the address it goes to, so github.com itself is not asked.
+await page.context().route('https://github.com/**', route =>
+  route.fulfill({ status: 200, contentType: 'text/html', body: '<title>github.com</title>' }));
 
 try {
   await page.goto(`${origin}/app/index.html`, { waitUntil: 'domcontentloaded' });
@@ -117,7 +122,8 @@ try {
   ok('pressing the mark opens the file', !!popup,
      'no page opened: the card was hidden by the focus the press caused');
   if (popup) {
-    await popup.waitForLoadState('domcontentloaded').catch(() => {});
+    // The tab opens blank and navigates after, so its address is waited for.
+    await popup.waitForURL(BLOB, { timeout: 8000 }).catch(() => {});
     ok('and opens the address, not somewhere else', popup.url() === BLOB, popup.url());
     await popup.close();
   }

@@ -34,11 +34,17 @@
 // committed thumbnail. Its findings print in the log; the full record lands in
 // <png>.measures.json, and the phone-width view in <png>.phone.png.
 //
-// SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
-// through the sandbox's agent proxy, which supplies credentials, so a private
-// read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
-// It reads that credential's limit first and stops below LIVE_FLOOR (default
-// 1,000 remaining; node/render/live-budget.mjs).
+// A GitHub API request cdn.mjs has no rule for is answered 404 here and never
+// leaves, and the last line of the run says how many were. SHOT_LIVE_API=1 lets
+// them out as the page sent them, with no budget guard (cdn.mjs's header says
+// what that spends).
+//
+// SHOT_LIVE_API=proxy answers those reads through the sandbox's agent proxy,
+// which supplies credentials, so a private read works headless
+// (node/render/live-proxy.mjs; reads only, TLS checked).
+// It reads that credential's limit first and stops below the guard's floor (by
+// default the limit less 3,500 calls; LIVE_FLOOR sets another count of calls
+// left; node/render/live-budget.mjs).
 // cdn.mjs answers a sibling repository's reads from its checkout beside this
 // one, so a run that needs live web-tools-private data (the Sessions view's
 // store) also sets SHOT_SIBLINGS=none.
@@ -52,7 +58,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { relayLiveReads, resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
 import { armTally, watchPage } from './api-tally.mjs';
@@ -155,6 +161,7 @@ const errorLines = [];
 // A live run reads the agent proxy's credential first and refuses below the
 // floor; during the run the guard stops live reads below it (live-budget.mjs).
 const liveGuard = process.env.SHOT_LIVE_API === 'proxy' ? budgetGuard() : null;
+if (liveGuard) relayLiveReads();
 if (liveGuard) {
   try { await liveGuard.start(); } catch (e) { console.error(e.message); process.exit(2); }
 }
@@ -176,8 +183,8 @@ const ctx = await browser.newContext({
 // SHOT_TOKEN=1 opens the page as a signed-in reader: a stand-in token in
 // localStorage before any script runs, so a view that reads a private
 // repository draws it from the sibling checkout cdn.mjs answers with. The
-// stand-in is no credential, and nothing here sends it anywhere real: pair it
-// with SHOT_NO_LIVE_API=1, which answers the live API locally.
+// stand-in is no credential, and nothing here sends it anywhere real unless
+// SHOT_LIVE_API=1 lets the page's own requests out.
 if (process.env.SHOT_TOKEN) await ctx.addInitScript(() => {
   try { if (!localStorage.getItem('ghToken')) localStorage.setItem('ghToken', 'ghp_' + 'f'.repeat(36)); } catch {}
 });
@@ -304,10 +311,10 @@ if (preBuildPage) {
     warnings.push(`  run: npm run ${builder.replace('-', ':')}`);
   }
 }
-// Thrown JS only. A failed request is NOT warned on: this sandbox blocks the
-// GitHub API, so nearly every shot carries two or three of them, and a warning
-// block that fires every time is a block nobody reads. They stay listed below,
-// where a count is what they are worth.
+// Thrown JS only. A failed or refused request is NOT warned on: nearly every
+// shot of the app has GitHub API requests this run refuses, and a warning
+// block that fires every time is a block nobody reads. They stay listed below
+// (`api off` for a refused one), and the render-api line counts them.
 const thrown = errorLines.filter(l => /^\[(pageerror|fatal)\]/.test(l));
 if (thrown.length) warnings.push(`${thrown.length} thrown error(s): ${thrown[0].slice(0, 120)}`);
 

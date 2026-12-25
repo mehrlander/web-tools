@@ -35,9 +35,9 @@ test('MACHINES is exactly the machines run-methods.csv allows', () => {
 });
 
 test('the Set tab takes its machine boxes from the registry, not a list of its own', () => {
-  const map = read('lib/alpineComponents/map.js');
-  assert.ok(!/WRITERS_MACHINES/.test(map), 'map.js carries its own machine list again');
-  assert.ok(map.includes("'docs/machines.csv'"), 'map.js no longer reads docs/machines.csv');
+  const map = read('lib/alpineComponents/map-set.js');
+  assert.ok(!/WRITERS_MACHINES/.test(map), 'map-set.js carries its own machine list again');
+  assert.ok(/MACHINES_CSV/.test(map), 'map-set.js no longer reads docs/machines.csv');
 });
 
 test('docs/machines.md points at the registry it shares the subject with', () => {

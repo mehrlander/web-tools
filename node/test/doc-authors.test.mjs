@@ -89,7 +89,9 @@ test('bounded refresh accepts an ordinary diverged held branch and preserves a m
 
 test('main advances only after complete direct-path reads; force pushes and truncated pages keep the verified baseline', async () => {
   const prev = { version: 1, main: { sha: 'old', complete: true, files: { 'docs/a.md': ['claude'] } }, refs: {} };
-  const rewound = await A.refresh({ req: async () => ({ status: 'diverged', commits: [] }) }, 'new', prev);
+  const rewound = await A.refresh({ req: async p => p.startsWith('compare/')
+    ? { status: 'diverged', total_commits: 1, commits: [{ sha: 'new', parents: [{}] }] }
+    : { commit: { message: message('codex') }, parents: [{}], files: [{ filename: 'docs/a.md', status: 'modified' }] } }, 'new', prev);
   assert.deepEqual(rewound.authorship.main, prev.main);
   const gh = { req: async p => p.startsWith('compare/') ? { status: 'ahead', total_commits: 1, commits: [{ sha: 'new', parents: [{}] }] }
     : { commit: { message: message('codex') }, parents: [{}], files: Array.from({ length: 100 }, (_, i) => ({ filename: `docs/${i}.md` })) } };

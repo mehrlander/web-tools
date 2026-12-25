@@ -16,32 +16,48 @@
 // reason the claim was never caught being false. Adding a third traveling doc
 // (QUALIFIED-WRITING.md) is what made the gap worth closing rather than noting.
 //
+// It also writes skills/hooks/doc-versions.csv, the versions of each
+// document in the default skill, from docs/doc-versions.csv. It sits beside the
+// one hook that reads it, default-files-hint.py, and not in skills/default/,
+// whose files that hook and the app compare to see whether the skill changed.
+//
 // --check compares bytes and writes nothing, which is what
 // derived-artifacts.test.mjs runs.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { parseCsv, writeCsv } from './registries-load.mjs';
 
 
 // Every doc that ships inside the default skill. A doc added here must also be
 // linked as an absolute hub URL unless its target travels too: the
 // SHIPPED_TOGETHER check in portable-manifest.test.mjs holds that separately.
-export const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md'];
+export const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md', 'WORKING-MANDATE.md'];
 
-const src = (name) => path.join(repoRoot, 'docs', name);
-const dst = (name) => path.join(repoRoot, 'skills', 'default', name);
+const at = (p) => path.join(repoRoot, p);
+const VERSIONED = [...VENDORED.map((name) => `docs/${name}`), 'skills/default/SKILL.md', 'skills/documentation/SKILL.md'];
+
+/** Every version of each document in the default skill, the last in force. Two
+ *  branches that raise neighboring documents then merge without a conflict,
+ *  which one row per document would give them. */
+export const versions = (rows) => writeCsv(rows.filter((r) => VERSIONED.includes(r.document)), ['document', 'version']);
+
+const COPIES = [
+  ...VENDORED.map((name) => [`skills/default/${name}`, () => readFileSync(at(`docs/${name}`), 'utf8')]),
+  ['skills/hooks/doc-versions.csv', () => versions(parseCsv(readFileSync(at('docs/doc-versions.csv'), 'utf8')))],
+];
 
 const check = process.argv.includes('--check');
 const behind = [];
 
-for (const name of VENDORED) {
-  const want = readFileSync(src(name), 'utf8');
+for (const [copy, text] of COPIES) {
+  const want = text();
   let have = null;
-  try { have = readFileSync(dst(name), 'utf8'); } catch { /* not vendored yet */ }
+  try { have = readFileSync(at(copy), 'utf8'); } catch { /* not vendored yet */ }
   if (have === want) continue;
-  if (check) { behind.push(name); continue; }
-  writeFileSync(dst(name), want);
+  if (check) { behind.push(copy); continue; }
+  writeFileSync(at(copy), want);
 }
 
 if (check && behind.length) {

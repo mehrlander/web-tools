@@ -109,7 +109,12 @@ test('wire warns about nothing on a screen with no hover, since it draws nothing
   const real = window.console.warn;
   window.console.warn = (...a) => warnings.push(a[0]);
   try {
-    PanelTip.wire(pop, { onClose: () => {} }).detach();
+    let closed = 0;
+    const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    press($('#under'));
+    assert.equal(closed, 2, 'and Escape and a press outside still close it there');
+    w.detach();
   } finally {
     window.console.warn = real;
     pop.style.pointerEvents = '';
@@ -302,6 +307,25 @@ test('place: over the anchor when it does not fit under and there is more room a
   const r = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
   assert.equal(r.above, false);
   assert.equal(r.maxHeight, 768 - 8 - 124);
+});
+
+test('place: a tip stops above the floor panel\'s bar, unless it opens from inside the panel', () => {
+  const floor = window.document.createElement('div');
+  floor.setAttribute('data-fab-bottom', '');
+  window.document.body.append(floor);
+  const at = top => { floor.getBoundingClientRect = () => ({ top }); };
+  const a = { left: 100, top: 400, bottom: 420 }, tip = { offsetHeight: 330, scrollHeight: 330 };
+  try {
+    at(768);
+    assert.equal(PanelTip.place(a, tip, { width: 300 }).above, false, 'the bar put away takes no room');
+    at(738);
+    const p = PanelTip.place(a, tip, { width: 300 });
+    assert.equal(p.above, true, 'the tip no longer fits under');
+    const tall = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
+    assert.equal(tall.top + tall.maxHeight, 738 - 8);
+    at(300);
+    assert.equal(PanelTip.place(a, tip, { width: 300 }).maxHeight, 768 - 8 - 424, 'an anchor in the panel keeps the whole screen');
+  } finally { floor.remove(); }
 });
 
 test('place: with no tip yet it answers "under", and a caller\'s cap and alignment apply', () => {

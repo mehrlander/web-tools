@@ -75,7 +75,7 @@ test('byRelease and edits read which edits of a release each matter covers', () 
   assert.deepEqual(M.edits(GOOD, 'abcd1234-guide'), [1, 3]);
   assert.equal(M.edits(GOOD, 'abcd1234-new-doc'), null);
   assert.deepEqual(M.edits(GOOD, 'nope0000-x'), []);
-  assert.match(M.href(GOOD), /\?view=docs&group=matter&matter=guide-intro-a1b2c3$/);
+  assert.match(M.href(GOOD), /\?view=props&matter=guide-intro-a1b2c3$/);
 });
 
 // The live store, where this workspace has the registry checked out beside

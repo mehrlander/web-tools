@@ -35,7 +35,9 @@ section, and prints records with a score above 0, highest first.
              list by id
 --offline skips the pr and branch checks. After the open records, `state`
 lists each draft record with its program and the date and age of its last log
-entry.
+entry, then each seed, an idea logged before it is a question for an inquiry,
+with the same two. A seed is checked for nothing and names no next step, so
+`queue` and `pending` pass over it.
 
 A record's program: names a program in .web-tools.json; that program's
 `session`, its standing session, keeps the record. `pending` takes a session id
@@ -370,12 +372,12 @@ def keeper(r, progs):
     return ""
 
 
-def drafts(recs, today, session=None, progs=None):
-    """Draft records, the longest unlogged first; with session, only those its program's
+def drafts(recs, today, session=None, progs=None, status="draft"):
+    """Draft records, or those at another `status`, the longest unlogged first; with session, only those its program's
     standing session keeps."""
     rows = []
     for r in recs:
-        if r["front"].get("status") != "draft":
+        if r["front"].get("status") != status:
             continue
         if session is not None:
             who = keeper(r, progs)
@@ -641,8 +643,9 @@ def main():
         return
     rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)
+    seeds = drafts(recs, today, status="seed")
     if a.json:
-        print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return
+        print(json.dumps({"problems": rep, "drafts": drafted, "seeds": seeds}, indent=1)); return
     open_n = sum(r["front"].get("status") == "open" for r in recs)
     print(f"{open_n} open records, {len(rep)} with problems" + (" (offline: no pr or branch checks)" if a.offline else ""))
     for rid, probs in rep.items():
@@ -652,6 +655,10 @@ def main():
     print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
     for row in drafted:
         print(row["id"])
+        print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
+    print(f"{len(seeds)} seed{'' if len(seeds) == 1 else 's'}, ideas not yet inquiries")
+    for row in seeds:
+        print(f"{row['id']}: {row['title']}")
         print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
 
 

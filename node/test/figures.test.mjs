@@ -63,7 +63,7 @@ test('every Svg function, getter or method under lib/ has a figure row or a stat
   const names = [...new Set(found)];
   assert.ok(names.length >= 10, 'the scan found too few Svg definitions: ' + names.length);
   const missing = names.filter(n => !rows.has(n) && !NOT_DIAGRAMS[n]);
-  assert.deepEqual(missing, [], 'add a row to docs/figures.csv, or a reason to NOT_DIAGRAMS, for each');
+  assert.deepEqual(missing, [], 'add a row to docs/figures.csv, or a reason to NOT_DIAGRAMS, for each; docs/diagrams.md says how a diagram is registered and drawn');
   const stale = Object.keys(NOT_DIAGRAMS).filter(n => !names.includes(n));
   assert.deepEqual(stale, [], 'NOT_DIAGRAMS names a definition the scan no longer finds');
 });
@@ -92,6 +92,8 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
   const tagged = new Set(), unknown = [];
   for (const f of MARKUP) {
     const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    // The Map's opener() and treeOpener() (kits/map-ui.js) set the attribute from the id they are given.
+    for (const m of src.matchAll(/\b(?:opener|treeOpener)\('([a-z0-9-]+)'/g)) if (ids.has(m[1])) tagged.add(m[1]);
     if (!src.includes('data-diagram')) continue;
     // A literal value, in markup or in a setAttribute call.
     for (const m of src.matchAll(/(?<!:)data-diagram(?:=\\?"|',\s*')([a-z0-9-]+)/g)) {
@@ -100,7 +102,7 @@ test('every drawn figure carries data-diagram, and every data-diagram names a ro
     // A value chosen in code: the id, quoted, in a file that sets the attribute.
     for (const id of ids) if (src.includes(`'${id}'`)) tagged.add(id);
   }
-  assert.deepEqual(unknown, [], 'data-diagram names an id docs/figures.csv does not hold');
+  assert.deepEqual(unknown, [], 'data-diagram names an id docs/figures.csv does not hold; docs/diagrams.md says how a diagram is registered and drawn');
   const untagged = ROWS.filter(r => r.drawn === 'yes' && !tagged.has(r.id)).map(r => r.id);
   assert.deepEqual(untagged, [], 'a drawn row has no data-diagram element; tag it, or set drawn to no');
   const idle = ROWS.filter(r => r.drawn === 'no' && tagged.has(r.id)).map(r => r.id);

@@ -1,8 +1,8 @@
 order,rule,kind,sources,command,outputs,repair,description
 1,toss-inline,generate,lib/gh-api.js;lib/kits/repo-address.js;lib/kits/assistant-mark.js;docs/routes-routes.csv;pages/toss-render.html;node/build/toss-inline.mjs,npm run toss-inline,pages/toss-render.html,yes,"the toss renderer's copies of library code, written from their sources"
-2,pre-build,build,lib/;node/build/build-lib.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,"the full library and Budget Lens startup modules"
+2,pre-build,build,lib/;node/build/build-lib.mjs;node/build/bundle-text.mjs;node/build/registrations.mjs,npm run build:lib,dist/web-tools.js;dist/budget-lens.js,yes,the full library and Budget Lens startup modules
 3,dictate-build,build,lib/;pages/dictate.html,npm run build:dictate,dist/dictate.js,yes,the dictation page's own build
-4,app-build,build,lib/;app/index.html,npm run build:app,dist/app.js,yes,"the app's pre-build: only what app/index.html reaches"
+4,app-build,build,lib/;app/index.html;node/build/build-app.mjs;node/build/bundle-text.mjs;node/build/registrations.mjs,npm run build:app,dist/app.js,yes,the app's pre-build: only what app/index.html reaches
 5,app-css,build,lib/;app/index.html;dist/app.js;pages/branch.html;package.json;node/build/build-app-css.mjs,npm run build:app-css,dist/app.css;dist/app-css.json,yes,"the app's Tailwind utilities, compiled ahead of time"
 6,console-suite,build,console/base.js;console/mods/,npm run build:console,console/suite.js,yes,"the console base and its mods, as one paste"
 7,pages-catalogs,generate,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,npm run pages-index,pages/README.md;pages/index.html;pages/pages.csv,yes,the three page catalogs
@@ -11,23 +11,26 @@ order,rule,kind,sources,command,outputs,repair,description
 10,harness-census,generate,node;python;.claude;skills/hooks;.githooks;.github/workflows;package.json;node/build/tools-index.mjs;docs/commit-rules.csv;docs/harness.csv;*.md,npm run tools-index,docs/harness.csv,yes,the harness registry's computed columns
 11,kits-registry,generate,lib;pages;app;node/test;node/build/kits-index.mjs;docs/kits.csv,npm run kits-index,docs/kits.csv,yes,the kits registry
 12,components-registry,generate,lib;pages;app;node/test;docs/app-routes.csv;data/ui-units/units.csv;node/build/components-index.mjs;docs/components.csv,npm run components-index,docs/components.csv,yes,the components registry
-13,floor-anatomy,generate,lib/alpineComponents/fab.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
-14,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv;docs/components.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
-15,renders-in,generate,lib;pages;docs/registries.csv;node/build/registries-reach.mjs,npm run registries-reach,docs/registries.csv,yes,the registries' renders_in column
-16,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
-17,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
-18,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,"the glossary's usage counts and importance scores"
-19,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
-20,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md,yes,the default skill's copies of the documents it delivers
-21,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"
-22,peeves-csv,package,lists/peeves.json;node/build/peeves-csv.mjs,npm run peeves-csv,skills/peeves/peeves.csv,yes,the peeves list as CSV
-23,skill-flows,generate,skills/*/SKILL.md;node/build/skill-flows.mjs,npm run skill-flows,data/skill-flows,yes,"each skill's Process section as a flow/1 file, and the index of the skills drawn and not drawn"
-24,comment-blocks,generate,*.js;*.mjs;*.html;*.py;*.md;docs/*.csv,npm run comment-blocks,data/comments/web-tools.json,yes,every comment block in the code and the documents it names
-25,docs-readme,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-readme,docs/README.md,yes,the docs index
-26,docs-reach-again,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-reach,docs/docs.csv,yes,"docs/README.md's word count, after docs-readme rewrites it"
-27,csv-census,generate,*.csv;.web-tools.json;python/csv-census.py,python3 python/csv-census.py,data/csv-census.csv,yes,"the census of tracked CSVs, measured from the staged bytes"
-28,thumbnails,check,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,node node/build/pages-shots.mjs --stale,,yes,a changed page whose thumbnail did not change
-29,reading-columns,check,lib;pages;app;skills/hooks/reading-column.py,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
-30,sunset-markers,check,,python3 python/sunset-scan.py --strict,,yes,a SUNSET marker whose date has passed
-31,anchors,check,,python3 python/annotate/anchors.py --staged --strict,,no,a note or standoff that points into text this commit changes
-32,vendored,check,,python3 python/vendored-copies.py --staged,,no,a staged edit to a copy whose source is in another repository
+13,floor-anatomy,generate,lib/alpineComponents/fab.js;lib/alpineComponents/floor-*.js;lib/kits/fab-*.js;node/build/floor-anatomy.mjs,npm run floor-anatomy,docs/floor-anatomy.csv,yes,"the floor panel tabs' fields and bindings, from FLOOR_ANATOMY"
+14,view-models,generate,lib;app/index.html;pages/*.html;docs/app-routes.csv;node/build/view-models.mjs,npm run view-models,docs/view-models.csv;dist/view-models.json,yes,"each app view's declared data model, from the view-model literals beside ViewDeclarations.declare"
+15,code-map,generate,lib;pages/*.html;app/index.html;dist/app.js;dist/web-tools.js;node/build/code-map.mjs;node/test;docs/harness.csv;docs/app-routes.csv;docs/components.csv,npm run code-map,data/code-map/web-tools.json,yes,"the code map: source files, scripts and hooks, their families and edges"
+16,renders-in,generate,lib;pages;docs/registries.csv;node/build/registries-reach.mjs,npm run registries-reach,docs/registries.csv,yes,the registries' renders_in column
+17,lists-md,generate,lists/house-policies.json;node/build/lists-md.mjs,npm run lists-md,docs/house-policies.md,yes,the house policies as Markdown
+18,themes-graph,generate,*.md;python/duplicated-claims.py,npm run themes-graph,docs/themes.csv,yes,the graph of claims repeated across documents
+19,glossary-stats,generate,*.md;docs/glossary/terms.csv;python/glossary-stats.py;python/duplicated-claims.py,npm run glossary-stats,docs/glossary/stats.csv,yes,the glossary's usage counts and importance scores
+20,doc-versions,generate,docs/*.md;skills/*.md;docs/portable.csv;docs/doc-versions.csv;node/build/doc-versions.mjs,npm run doc-versions,docs/doc-versions.csv,yes,"a version 1 row for each newly indexed document, and the next version of each indexed document whose words changed"
+21,docs-reach,generate,skills;lib;pages;docs;node/build/docs-reach.mjs,npm run docs-reach,docs/docs.csv,yes,the documentation registry's reach and words columns
+22,plugin-copies,package,docs/CONVERSATION.md;docs/QUALIFIED-WRITING.md;docs/WORKING-MANDATE.md;node/build/vendor-docs.mjs,npm run vendor-docs,skills/default/CONVERSATION.md;skills/default/QUALIFIED-WRITING.md;skills/default/WORKING-MANDATE.md,yes,the default skill's copies of the documents it delivers
+23,hook-versions,package,docs/doc-versions.csv;node/build/vendor-docs.mjs,npm run vendor-docs,skills/hooks/doc-versions.csv,yes,"the versions of the default skill's documents, for the plugin hook that names them"
+24,policy-skills,package,docs/house-policies.md;node/build/policy-skills.mjs,npm run policy-skills,plugins/h/skills,yes,"the h plugin's skills, one per house policy"
+25,peeves-csv,package,lists/peeves.json;node/build/peeves-csv.mjs,npm run peeves-csv,skills/peeves/peeves.csv,yes,the peeves list as CSV
+26,skill-flows,generate,skills/*/SKILL.md;node/build/skill-flows.mjs,npm run skill-flows,data/skill-flows,yes,"each skill's Process section as a flow/1 file, and the index of the skills drawn and not drawn"
+27,comment-blocks,generate,*.js;*.mjs;*.html;*.py;*.md;docs/*.csv,npm run comment-blocks,data/comments/web-tools.json,yes,every comment block in the code and the documents it names
+28,docs-readme,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-readme,docs/README.md,yes,the docs index
+29,docs-reach-again,generate,docs/docs.csv;node/build/docs-readme.mjs,npm run docs-reach,docs/docs.csv,yes,"docs/README.md's word count, after docs-readme rewrites it"
+30,csv-census,generate,*.csv;.web-tools.json;python/csv-census.py,python3 python/csv-census.py,data/csv-census.csv,yes,"the census of tracked CSVs, measured from the staged bytes"
+31,thumbnails,check,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,node node/build/pages-shots.mjs --stale,,yes,a changed page whose thumbnail did not change
+32,reading-columns,check,lib;pages;app;skills/hooks/reading-column.py,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
+33,sunset-markers,check,,python3 python/sunset-scan.py --strict,,yes,a SUNSET marker whose date has passed
+34,anchors,check,,python3 python/annotate/anchors.py --staged --strict,,no,a note or standoff that points into text this commit changes
+35,vendored,check,,python3 python/vendored-copies.py --staged,,no,a staged edit to a copy whose source is in another repository

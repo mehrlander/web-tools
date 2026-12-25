@@ -11,8 +11,10 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { FRAME, mapSource } from './map-source.mjs';
 
-const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
+// The Map is a frame and its part files; a region of it is read from all of them.
+const read = (rel) => rel === FRAME ? mapSource() : readFileSync(path.join(repoRoot, rel), 'utf8');
 const csv = (rel) => parseCsv(read(rel));
 
 // The declarations, as the app makes them.
@@ -48,7 +50,7 @@ const ALLOWED = {
 // region that the view's Ctrl+F reaches, such as Activity's one query box above
 // its pane pills.
 const ACTIVITY_BOX = ['lib/alpineComponents/estate.js', 'x-model.debounce.150ms="activityQuery" data-find-input'];
-const MAP = 'lib/alpineComponents/map.js';
+const MAP = FRAME;
 const mapTab = (tab) => ({ file: MAP, at: `<section x-show="mapTab==='${tab}'` });
 const REGION = {
   'view/sessions/list': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip"`, box: ACTIVITY_BOX },
@@ -57,6 +59,7 @@ const REGION = {
   'view/chats': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" :class="tab==='chats'`, box: ACTIVITY_BOX },
   'view/sessions/local': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
   'view/pages': { file: 'app/index.html', at: `<div x-show="view==='pages'"` },
+  'view/props': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-h-0 min-w-0 flex flex-col" :class="tab==='props'` },
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },

@@ -7,10 +7,16 @@
 #   branchesDatedSessions
 #   branchSessions
 #   mergedFiles
+#   folderTexts
 #
 # Kept fields carry their full argument list, so a missing required argument
 # is still an error. Regenerate with `npm run graphql-schema` after editing a
 # query; node/test/graphql-schema.test.mjs validates against this file offline.
+type Blob implements GitObject & Node {
+  isTruncated: Boolean!
+  text: String
+}
+
 type Commit implements GitObject & Node {
   committedDate: DateTime!
   file(path: String!): TreeEntry
@@ -112,9 +118,16 @@ enum RefOrderField {
 type Repository implements Node {
   defaultBranchRef: Ref
   nameWithOwner: String!
+  object(expression: String, oid: GitObjectID): GitObject
   refs(after: String, before: String, direction: OrderDirection, first: Int, last: Int, orderBy: RefOrder, query: String, refPrefix: String!): RefConnection
 }
 
+type Tree implements GitObject & Node {
+  entries: [TreeEntry!]
+}
+
 type TreeEntry {
+  name: String!
+  object: GitObject
   oid: GitObjectID!
 }

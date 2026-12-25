@@ -5,15 +5,16 @@
 //
 // toss-render's empty state is the estate's "see what is on my clipboard"
 // tool, and its whole claim is that it routes by SHAPE rather than assuming
-// HTML. That claim is only testable from outside: every branch ends in a
-// mounted frame, and the difference between them is which document is in it.
-// So each case pastes a real payload and reads back what mounted.
+// HTML. That claim is only testable from outside: every branch ends in
+// something mounted, a frame or the renderer's own viewer (2198cc4e5; it was a
+// framed pages/data-view.html before). So each case pastes a real payload and
+// reads back what mounted.
 //
 // The routing table under test (renderInput in pages/toss-render.html):
 //   a github blob URL, or a bare owner/repo:path  -> address mode
 //   an http(s) URL                                -> the frame, pointed at it
 //   a whole HTML document                         -> the frame, rendering it
-//   anything else                                 -> pages/data-view.html
+//   anything else                                 -> the file viewer, inline
 //
 // The last row is the one that changed: CSV, JSON, markdown, logs, and prose
 // used to be mounted as HTML and shown as a wall of unstyled text.
@@ -55,14 +56,14 @@ const browser = await launchChromium({ args: ['--no-sandbox', '--ignore-certific
 const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
 
 // The whole working tree stands in for the contents API and the CDN, so a
-// pasted payload routed to data-view boots the real page and the real viewer.
+// pasted payload boots the real page and the real viewer.
 await page.route('**/*', route => {
   const url = route.request().url();
   if (url.startsWith(origin)) return route.continue();
   const r = resolveCdn(url, root, null);
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-  return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+  return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
 });
 page.on('pageerror', e => console.log(`  [pageerror] ${e.message}`));
 
@@ -79,32 +80,33 @@ async function paste(text) {
   await page.waitForTimeout(2600);
 }
 
-// What ended up on screen: the frame's document as the shell can see it, plus
-// the shell's own record of what it thinks it rendered. `mode` is the viewer's
+// What ended up on screen: the viewer in the renderer's own document, or else
+// the frame's document as the shell can see it, plus the shell's own record of what it thinks it rendered. `mode` is the viewer's
 // own state rather than a guess from the markup, which is the only way to say
 // what a file OPENED in as opposed to what it was offered.
 const rendered = () => page.evaluate(() => {
   const frame = document.getElementById('frame');
   const hidden = frame.classList.contains('hidden');
+  const host = document.getElementById('dv-viewer');
+  const viewer = !!host?.checkVisibility();
   let inner = null;
-  try {
+  if (viewer) {
+    const v = window.Alpine?.$data(host);
+    inner = { title: document.title, text: (host.innerText || '').slice(0, 400),
+              mode: v?.mode || null, name: v?.file || null,
+              modes: (v?.availableModes || []).map(m => m.id) };
+  } else try {
     const d = frame.contentDocument;
-    if (d) {
-      const host = d.getElementById('dv-viewer');
-      const v = host && frame.contentWindow.Alpine?.$data(host);
-      inner = { title: d.title, text: (d.body?.innerText || '').slice(0, 400),
-                mode: v?.mode || null, name: v?.file || null,
-                modes: (v?.availableModes || []).map(m => m.id) };
-    }
+    if (d) inner = { title: d.title, text: (d.body?.innerText || '').slice(0, 400) };
   } catch (e) { inner = { opaque: true }; }
-  return { hidden, subject: window.__tossSubject, title: document.title, inner };
+  return { hidden, viewer, subject: window.__tossSubject, title: document.title, inner };
 });
 
 // The subject a paste leaves behind: no repo, the renderer named as `via`.
 // Asserting the shape and not just "it rendered" is the point, since the bug
 // this replaced was the drawer reporting the renderer's address as the file.
-const inViewer = r => !r.hidden && r.subject?.local === true &&
-                      r.subject?.via?.path === 'pages/data-view.html';
+const inViewer = r => r.viewer && r.hidden && r.subject?.local === true &&
+                      r.subject?.via?.path === 'pages/toss-render.html';
 
 try {
   console.log('a CSV (was: a wall of text in a frame):');
@@ -132,22 +134,22 @@ try {
   ok('with the heading as text', /A heading/.test(r.inner?.text || ''), r.inner?.text?.slice(0, 120));
 
   console.log('markdown carrying script-shaped HTML (the sanitizer):');
-  // The reason data-view may render an untrusted paste same-origin at all.
+  // The reason the viewer may render an untrusted paste same-origin at all.
   // marked passes inline HTML through by design, and this document holds the
   // token, so the payload has to arrive inert.
   await paste('# Title\n\n<img src=x onerror="window.__pwned=1">\n\n<script>window.__pwned=1<\/script>\n');
   r = await rendered();
   const pwned = await page.evaluate(() => {
-    const d = document.getElementById('frame').contentDocument;
-    return { shell: !!window.__pwned, frame: !!(d && d.defaultView.__pwned),
-             onerror: !!d?.querySelector('img[onerror]'),
-             purify: !!d?.defaultView.DOMPurify };
+    return { shell: !!window.__pwned,
+             drawn: /Title/.test(document.getElementById('dv-viewer')?.innerText || ''),
+             onerror: !!document.querySelector('img[onerror]'),
+             purify: !!window.DOMPurify };
   });
   // Without this the case passes on the degrade path (escaped source) and
   // proves nothing about the sanitizer.
   ok('the sanitizer is the thing under test', pwned.purify === true, JSON.stringify(pwned));
-  ok('nothing ran in the frame', pwned.frame === false, JSON.stringify(pwned));
-  ok('nothing ran in the shell', pwned.shell === false, JSON.stringify(pwned));
+  ok('the markdown was drawn', pwned.drawn === true, JSON.stringify(pwned));
+  ok('nothing ran in the document it is drawn in', pwned.shell === false, JSON.stringify(pwned));
   ok('the handler is stripped, not just unfired', pwned.onerror === false, JSON.stringify(pwned));
 
   console.log('plain prose, the fallback:');
@@ -191,8 +193,9 @@ try {
   ok('it is marked local', r.subject?.local === true, JSON.stringify(r.subject));
   ok('and names the renderer as via', r.subject?.via?.repo === 'mehrlander/web-tools',
      JSON.stringify(r.subject));
-  ok('the frame stays reachable for the drawer', await page.evaluate(() => !!window.__tossFrame));
-  ok('and the tab says clipboard, not data-view', /clipboard/i.test(r.title), r.title);
+  ok('the viewer, not an empty frame, is what the drawer is handed',
+     await page.evaluate(() => !!window.__tossSurface?.root?.isConnected && !window.__tossFrame));
+  ok('and the tab names the renderer and the file, not data-view', /^Toss\b/.test(r.title) && !/data-view/i.test(r.title), r.title);
 
   console.log('the link stays copyable:');
   await paste('a,b\n1,2\n');

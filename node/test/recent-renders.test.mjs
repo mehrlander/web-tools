@@ -1,6 +1,6 @@
 // kits/recent-renders.js and the open half of the FAB floor panel's New page
 // (inquiry fab-sidebar-state-y2oe6d, question 10, and PAGES_BODY in
-// lib/alpineComponents/fab.js since 2026-12-08): rows from the activity
+// lib/kits/fab-new.js since 2026-12-08): rows from the activity
 // cache's open PRs, newest push first, pages before documents before data,
 // generated files left out; pages() merging them with merged PRs' pages, one
 // row per page; and a tap that hands the file to the showing rules.
@@ -100,6 +100,12 @@ test('changes() keeps one row per pull request with its pages as items, a page o
   assert.equal(R.summary('## What this PR does\n👁️‍🗨️ [Walkthrough](a#look=b)\n\nLine two.'), 'Line two.', 'the Walkthrough line is not the summary');
   assert.equal(R.summary('## What this PR does\n\n## Why\n'), '', 'an empty section has none');
   assert.equal(R.summary('no guide'), '');
+});
+
+test('changes() keeps every commit no pull request brought in as its own row, with the commit it opens at', () => {
+  const loose = (sha, at) => ({ pr: 'a/b@' + sha, repo: 'a/b', number: null, sha, at, title: sha, targets: [] });
+  const { rows } = R.changes({}, { merged: [loose('c1', '2026-12-08T10:00:00Z'), loose('c2', '2026-12-08T09:00:00Z')] });
+  assert.deepEqual(rows.map(r => [r.id, r.sha]), [['a/b@c1', 'c1'], ['a/b@c2', 'c2']]);
 });
 
 test('the New page reads the cache on opening, and a tap opens the showing rule\'s target', async () => {

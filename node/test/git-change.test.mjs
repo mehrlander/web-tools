@@ -435,3 +435,12 @@ for (const scenario of [
     }
   });
 }
+
+test('parseTree: tells a file, a folder, a link and a submodule apart', () => {
+  const entry = (mode, name) => Buffer.concat([Buffer.from(mode + ' ' + name + '\0'), Buffer.alloc(20, 1)]);
+  const rows = GitChange.parseTree(new Uint8Array(Buffer.concat([
+    entry('100644', 'a.txt'), entry('40000', 'dir'), entry('120000', 'link'), entry('160000', 'sub')])));
+  assert.deepEqual(Array.from(rows, r => [r.name, r.isBlob, r.isTree, r.isSymlink, r.isSubmodule]), [
+    ['a.txt', true, false, false, false], ['dir', false, true, false, false],
+    ['link', false, false, true, false], ['sub', false, false, false, true]]);
+});

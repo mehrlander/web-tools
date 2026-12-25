@@ -4,10 +4,9 @@
 // glyph whose label names another member's action, a retired glyph whose label
 // names the action that retired it, the leaving-the-app glyph on a link that
 // stays in the app, and a member glyph on a status mark (an icon outside any
-// control that names itself by role="img", an aria-label or a title-tip). The findings below were present when the family was
-// declared; they are listed, not fixed, so a page changes in its own pull
-// request. A new finding fails, and so does a listed one that is gone: delete
-// its line when the control is fixed.
+// control that names itself by role="img", an aria-label or a title-tip).
+// KNOWN lists the findings let stand; it has been empty since 2026-12-24. A new
+// finding fails, and so does a listed one that is gone.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,36 +18,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, parseCsvLine } from '../build/registries-load.mjs';
 import { scan, findings, loadFamily } from '../build/action-icons.mjs';
 
-const KNOWN = [
-  ["app/index.html", "ph-arrow-square-out", "other-action", "Open in the viewer"],
-  ["lib/alpineComponents/fab.js", "ph-x", "other-action", "'Go to ' + (defaultBranch || 'main')"],
-  ["lib/alpineComponents/fab.js", "ph-link-simple", "retired", "Copy a link that points at this component"],
-  ["lib/alpineComponents/fab.js", "ph-arrow-clockwise", "retired", "Hard refresh"],
-  ["lib/alpineComponents/here-view.js", "ph-arrows-out-simple", "retired", "Swipe through these, full screen"],
-  ["lib/alpineComponents/idea-board.js", "ph-arrows-out", "other-action", "Expand"],
-  ["lib/alpineComponents/map.js", "ph-clipboard-text", "other-action", "Copy as Markdown"],
-  ["lib/alpineComponents/map.js", "ph-link-simple", "retired", "Copy GitHub link"],
-  ["lib/alpineComponents/map.js", "ph-clipboard-text", "other-action", "Copy contents"],
-  ["lib/alpineComponents/map.js", "ph-arrow-square-out", "other-action", "Open in the files view"],
-  ["lib/alpineComponents/powershell-file.js", "ph-arrows-out-simple", "retired", "Open full screen"],
-  ["lib/alpineComponents/powershell-file.js", "ph-clipboard-text", "other-action", "Copy draft text"],
-  ["lib/alpineComponents/powershell-outpost-view.js", "ph-cards-three", "other-action", "Open full screen"],
-  ["lib/alpineComponents/program.js", "ph-arrow-clockwise", "retired", "Read again"],
-  ["lib/alpineComponents/state-view.js", "ph-arrow-clockwise", "retired", "Reload"],
-  ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the result"],
-  ["lib/alpineComponents/transform-workbench.js", "ph-download", "retired", "Download the bundle"],
-  ["lib/alpineComponents/user-call-form.js", "ph-pencil-simple", "status-mark", "Changed before run ' + o.after + '"],
-  ["lib/alpineComponents/viewer.js", "ph-clipboard-text", "other-action", "Copy all"],
-  ["lib/alpineComponents/viewer.js", "ph-clipboard-text", "other-action", "Copy notes (${on.length})"],
-  ["pages/dictate.html", "ph-clipboard-text", "other-action", "Copy"],
-  ["pages/dictate.html", "ph-clipboard-text", "other-action", "Copy"],
-  ["pages/shortcut-edit.html", "ph-clipboard-text", "other-action", "1 · Copy the cards"],
-  ["pages/sidecar.html", "ph-arrow-clockwise", "retired", "Read again"],
-  ["pages/standing.html", "ph-arrow-clockwise", "retired", "Read again"],
-  ["pages/stories/bookmarklets-story.html", "ph-link-simple", "retired", "MD Link"],
-  ["pages/swarm.html", "ph-arrow-clockwise", "retired", "Reload"],
-  ["pages/turn.html", "ph-arrow-clockwise", "retired", "Reload"],
-];
+const KNOWN = [];
 
 const family = loadFamily(repoRoot);
 const key = f => JSON.stringify([f.file, f.glyph, f.kind, f.label]);

@@ -97,7 +97,7 @@ async function open(url, { block = false } = {}) {
     const r = resolveCdn(url, root, null);
     if (r.kind === 'continue') return route.continue();
     if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
-    return route.fulfill({ status: 200, contentType: r.contentType, body: r.body });
+    return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(2500);
@@ -127,13 +127,14 @@ for (const c of CASES) {
     // Count the page's OWN chain first: the kit is loaded here by the test, so it
     // lands in the cache but is never booted by the copy.
     const before = (window.__loadedScripts || []).length;
+    const text = (document.body.innerText || '').trim().length;
     if (!window.exporter) await window.gh.load('kits/export.js');
     try {
       const r = await window.exporter.renderCopy({
         path: pagePath,
         reads: [{ path: readPath, value }],
       });
-      return { ...r, before };
+      return { ...r, before, text };
     } catch (e) { return { error: String(e.message || e) }; }
   }, { readPath: READ_PATH, value: SENTINEL, pagePath: c.page }).catch(e => ({ error: String(e) }));
 
@@ -197,7 +198,10 @@ for (const c of CASES) {
   check(`${c.page}: the copy booted from its inlined cache`, state.builtOffline === true);
   check(`${c.page}: it loaded the same module set`, state.scripts === liveScripts,
     `${state.scripts} of ${liveScripts}`);
-  check(`${c.page}: it rendered visible content`, state.text > 200, `${state.text} chars`);
+  // Against the live page, since how much a page says is its own business: the
+  // two hundred characters this once asked for are more than shorter.html has.
+  check(`${c.page}: it rendered what the live page shows`,
+    out.text > 100 && state.text >= out.text * 0.9, `${state.text} chars, live ${out.text}`);
   check(`${c.page}: read() resolved from the inlined data`,
     JSON.stringify(state.readBack) === JSON.stringify(SENTINEL), JSON.stringify(state.readBack).slice(0, 80));
   // Against the live page, not against zero. Some pages already error in this
@@ -220,11 +224,10 @@ console.log('\n── toss #gh=pages/shorter.html  (subject in a frame) ──�
 {
   const t = await open(`${origin}/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/shorter.html`);
   const r = await t.page.evaluate(async () => {
-    const el = [...document.querySelectorAll('[x-data]')].find(e => {
-      try { return 'takeGroups' in window.Alpine.$data(e); } catch { return false; }
-    });
+    const el = document.querySelector('[x-data^="fab"]');
     if (!el) return { error: 'no fab' };
     const d = window.Alpine.$data(el);
+    await d._kitLoad('take');               // the takes' own file, as the drawer reads it
     await d.detect();                       // the drawer's scan, which reaches the frame
     window.__copied = null;
     window.io = window.io || {};
@@ -271,11 +274,10 @@ console.log('\n── pages/toss-render.html  (#gz= payload) ──────�
   const b64 = gzipSync(Buffer.from(payload)).toString('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const t = await open(`${origin}/pages/toss-render.html#gz=${b64}`);
-  const seen = await t.page.evaluate(() => {
-    const el = [...document.querySelectorAll('[x-data]')].find(e => {
-      try { return 'takeGroups' in window.Alpine.$data(e); } catch { return false; }
-    });
+  const seen = await t.page.evaluate(async () => {
+    const el = document.querySelector('[x-data^="fab"]');
     const d = el ? window.Alpine.$data(el) : null;
+    await d?._kitLoad('take');
     return {
       stamped: typeof window.__tossPayload === 'string' && window.__tossPayload.length > 0,
       adopted: d ? d.payloadHtml : null,

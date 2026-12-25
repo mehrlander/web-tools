@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { loadMap, mapScope, mapSource } from './map-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -92,12 +93,12 @@ new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js')
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/work-declarations.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8'))();
+loadMap(window);
 Alpine.start();
 await tick(3);
 
 const el = window.document.getElementById('map');
-const data = Alpine.$data(el);
+const data = await mapScope(el, Alpine, tick);
 
 test('mounts with a token and no startup warnings', () => {
   assert.deepEqual(problems, []);
@@ -162,6 +163,28 @@ test('the payload source follows the selection rather than always naming the hub
   } finally { data.mapTab = tab; }
 });
 
+test('the chart loads the selected repo\'s payload, not the hub\'s', async () => {
+  const Real = window.GH, was = window.DocGrowth;
+  window.DocGrowth = { join() {} };
+  window.GH = class extends Real {
+    async get(p) {
+      if (!/doc-growth/.test(p)) return super.get(p);
+      asked.push({ repo: this.opts.repo, path: p });
+      return { text: JSON.stringify({ frames: ['2026-01-01'], peak: 1 }) };
+    }
+  };
+  // The drawing is doc-growth's own subject; what is loaded is this one's.
+  const draw = data.growthDraw;
+  data.growthDraw = () => {};
+  try {
+    data.growthRepo = 'mehrlander/home';
+    await data.loadGrowth();
+    assert.equal(data.growthErr, '');
+    assert.equal(data.growthData._repo, 'mehrlander/home');
+    assert.ok(asked.some(a => a.repo === 'mehrlander/home' && a.path === 'data/doc-growth.json'));
+  } finally { window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
+});
+
 test('a selection naming a repo the cache no longer carries falls back to the hub', () => {
   data.growthRepo = 'mehrlander/departed';
   assert.equal(data.growthSubject.repo, 'mehrlander/web-tools');
@@ -172,6 +195,9 @@ test('a selection naming a repo the cache no longer carries falls back to the hu
 // ── Skills ───────────────────────────────────────────────────────────────────
 
 test('the estate skills half reads each repo\'s own declaration, and skips the hub', async () => {
+  // The hub declares skills here, so leaving it out is a choice and not an
+  // empty row.
+  configs.repos['mehrlander/web-tools'].config.skills = ['tasks'];
   await data.loadEstateSkills();
   assert.deepEqual([...data.estateSkills.map(g => g.repo)], ['mehrlander/home'],
     "the hub's committed set IS the plugin, so counting it here would double it");
@@ -276,7 +302,7 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
   for (const key of data.skillSetOrder) {
     assert.ok(data.skillSetGloss(key).length > 40, key + ': the set says what it costs');
   }
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/map.js'), 'utf8');
+  const src = mapSource();
   assert.ok(!src.includes('Two sets, one search'),
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),

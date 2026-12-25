@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { fabSource } from './fab-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -648,8 +649,8 @@ test('the address grammar splits three ways, and refuses what is not one', async
 // be deferred until that lands. Read from the file rather than the built
 // bundle, since the bundle is a projection of it.
 test('every component the fab mounts, the fab loads, and the mount waits for it', () => {
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  const tpl = src.slice(src.indexOf('template: `'), src.indexOf('\n      `,'));
+  const src = fabSource();
+  const tpl = src;
 
   const mounted = [...new Set([...tpl.matchAll(/x-data="([a-zA-Z][a-zA-Z0-9]*)\(/g)].map(m => m[1]))];
   assert.ok(mounted.length, 'the template mounts at least one component');
@@ -673,7 +674,7 @@ test('every component the fab mounts, the fab loads, and the mount waits for it'
     'pickerReady is set by the load, not declared ready');
   // Keyed to `open`, not to toggle(): the drawer body is built off the flag,
   // so anything that opens the drawer another way must get the picker too.
-  assert.match(src, /\$watch\('open',[\s\S]{0,80}?ensurePicker\(\)/,
+  assert.match(src, /\$watch\('open',[\s\S]{0,120}?ensurePicker\(\)/,
     'and the flag going true is what asks for it');
 });
 
@@ -736,4 +737,29 @@ test('inside a toss, the ignored-version check reads the frame loader against th
     window.__tossSubject = null; window.__tossFrame = null;
     window.dispatchEvent(new window.CustomEvent('toss-subject'));
   }
+});
+
+// A framed page keeps a launcher off its controls by setting --fab-bottom on its
+// body, which the launcher out here does not inherit: toss-render.html reads it
+// and hands it up with the page's title and icon (announceMark).
+test('the disc rests where the framed page asks, over the footer, and at home once the page is gone', async () => {
+  const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
+  assert.match(toss, /getComputedStyle\(doc\.body\)\.getPropertyValue\('--fab-bottom'\)/);
+  assert.match(toss, /announceMark\(\{ foot \}\)/);
+  const { el, host } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"');
+  const d = Alpine.$data(el);
+  const told = async (mark) => { window.__tossSubjectMark = mark; window.dispatchEvent(new window.CustomEvent('toss-subject-mark')); await new Promise((r) => setTimeout(r, 160)); };
+  try {
+    window.__tossFrame = doc.createElement('iframe');
+    d.footerLift = 0;
+    await told({ icon: null, title: 'Dictate', foot: 'calc(0px + 8.5rem)' });
+    assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 0px\);/);
+    d.footerLift = 30;
+    assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 30px\);/);
+    d.bottom = 'threads';
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'), 'on the floor panel, not on the page behind it');
+    d.bottom = '';
+    await told(null);
+    assert.match(d.wrapStyle, /^--fab-bottom:54px;/);
+  } finally { delete window.__tossFrame; delete window.__tossSubjectMark; host.remove(); }
 });

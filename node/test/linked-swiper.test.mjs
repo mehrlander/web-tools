@@ -657,3 +657,35 @@ test('a card\'s chrome shows only while it is the shown card', async () => {
   await tick(5);
   assert.equal(s.card.querySelector('[data-ls-note]'), null);
 });
+
+test('a pick made while the strip still has a scroll to report stands', async () => {
+  const w = page();
+  let picked = false, s;
+  s = mountList(w, ['a', 'b', 'c'], { extra: {
+    // The neighbour is drawn just after the strip scrolls to its first card,
+    // and that scroll is reported on the next frame: pick between the two.
+    body: (id, el) => {
+      el.innerHTML = `<p>body ${id}</p>`;
+      if (id === 'b' && !picked) { picked = true; queueMicrotask(() => s.handle.pick('b')); }
+    },
+  } });
+  await tick(10);
+  assert.ok(picked, 'the neighbour card was drawn');
+  assert.deepEqual(s.picks, [['b', 'api']], 'the old card\'s scroll did not pick it back');
+  assert.deepEqual(selected(s.list), ['b']);
+});
+
+test('a card holding a swiper of its own: its arrows and door move only the inner one', async () => {
+  const window = page();
+  const decks = [];
+  const outer = mountList(window, ['s1', 's2'], { extra: { deck: () => decks.push('outer') } });
+  const inner = mountList(window, ['t1', 't2'], { extra: { deck: () => decks.push('inner') } });
+  await tick(2);
+  outer.card.append(inner.root);
+  inner.card.querySelector('[data-swipe-step="1"]').click();
+  await tick(2);
+  assert.equal(inner.sel(), 't2');
+  assert.equal(outer.sel(), 's1', 'the outer list stays on its row');
+  inner.card.querySelector('[data-swipe-cards]').click();
+  assert.deepEqual(decks, ['inner'], 'one deck opens, the inner one');
+});

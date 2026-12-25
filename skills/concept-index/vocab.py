@@ -73,10 +73,10 @@ def repo_files(root: Path):
     """Tracked files if this is a git checkout, else a walk. Used for both the
     prose corpus and the path list the check command resolves against."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files"],
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
                              capture_output=True, text=True, timeout=30)
         if out.returncode == 0 and out.stdout.strip():
-            return [p for p in out.stdout.splitlines() if p]
+            return [p for p in out.stdout.split("\0") if p]
     except Exception:
         pass
     return [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]

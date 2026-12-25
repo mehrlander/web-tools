@@ -158,7 +158,7 @@ test('every skill directory on disk is a manifest skill item', () => {
 // is written as an absolute hub URL. Thirteen such links were dead in the
 // vendored copies until 2026-08-05 (dead-links.py found them); this is the
 // gate that keeps the next one from shipping.
-const SHIPPED_TOGETHER = ['CONVERSATION.md'];
+const SHIPPED_TOGETHER = ['CONVERSATION.md', 'WORKING-MANDATE.md'];
 const MD_LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 
 test('the traveling docs link only to targets that travel with them', () => {
@@ -180,7 +180,7 @@ test('the traveling docs link only to targets that travel with them', () => {
 });
 
 // The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.
-const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md'];
+const VENDORED = ['CONVERSATION.md', 'QUALIFIED-WRITING.md', 'WORKING-MANDATE.md'];
 
 test('vendored copies in the default skill stay byte-identical to docs/', () => {
   for (const name of VENDORED) {

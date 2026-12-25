@@ -19,7 +19,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeWindow, readerSettles, repoRoot, startAlpine, tick } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -44,6 +46,7 @@ const data = Alpine.$data(doc.getElementById('v'));
 let plan = 'hold';
 let release = null;
 let started = 0;
+const seen = [];
 
 R.modules.unshift({
   id: 'probe', label: 'Probe', icon: 'ph-bug',
@@ -52,6 +55,7 @@ R.modules.unshift({
   render: () => '<div data-probe="root"></div>',
   after: async (f, ctx) => {
     started++;
+    seen.push(ctx);
     if (plan === 'throw') throw new Error('the bytes did not open');
     if (plan === 'hold') await new Promise(r => { release = r; });
     ctx.root.__probe = { name: f.name };
@@ -119,6 +123,23 @@ test('a module that gives up does not reject show()', async () => {
     'the failure was swallowed without a word');
 });
 
+test('a mount a later show() overtook is told it no longer holds the viewer', async () => {
+  // `alive` is what a module asks before it draws, after each wait of its own.
+  plan = 'hold';
+  release = null;
+  seen.length = 0;
+  const slow = data.show('slow.probe', 'x', { local: true });
+  await tick(6);
+  const free = release;
+  assert.equal(seen[0].alive(), true, 'the mount under way holds it');
+  plan = 'quick';
+  await data.show('quick.probe', 'x', { local: true });
+  assert.equal(seen[1].alive(), true);
+  assert.equal(seen[0].alive(), false, 'the earlier mount would draw over the file now shown');
+  free();
+  await slow;
+});
+
 // ── the workbook's first sheet ───────────────────────────────────────────────
 
 const wbData = Alpine.$data(doc.getElementById('wb'));
@@ -135,6 +156,7 @@ window.Tabulator = class {
   on(event, fn) { (this._handlers[event] ||= []).push(fn); setTimeout(() => fn(), 0); }
   getRows() { return []; }
 };
+const realLoadAsset = R.loadAsset;
 R.loadAsset = () => Promise.resolve();
 window.xlsxKit = {
   readZip: async () => ({ xl: { sheets: {
@@ -351,6 +373,33 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
   } finally { Object.assign(kit, was); }
 });
 
+test('an arrow into a merged block lands on that block, not on another beside it', () => {
+  const kit = window.xlsxKit, was = { ...kit };
+  const cell = (col, text, rowSpan = 1) => ({ col, text, rowSpan, colSpan: 1, numeric: false, style: null, raw: null, spillLeft: 0, spillRight: 0 });
+  const sheet = { merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }, { r1: 1, c1: 2, r2: 2, c2: 2 }],
+    rows: [{ row: 1, cells: { 0: 'Left', 1: 'x', 2: 'Right' } }, { row: 2, cells: { 1: 'y' } }] };
+  Object.assign(kit, {
+    colLetter: (n) => String.fromCharCode(65 + n), formulaText: () => '', formulaFor: () => '', cellFormat: () => null,
+    sheetLayout: () => ({ cols: [0, 1, 2].map(index => ({ index, width: 64 })), maxCol: 2, freeze: null, truncated: null, empty: false,
+      rows: [{ row: 1, height: 20, cells: [cell(0, 'Left', 2), cell(1, 'x'), cell(2, 'Right', 2)] }, { row: 2, height: 20, cells: [cell(1, 'y')] }] }),
+  });
+  const root = doc.createElement('div'), pane = doc.createElement('div');
+  try {
+    root.append(pane); doc.body.append(root);
+    root.getBoundingClientRect = () => ({ width: 300, height: 200, left: 0, right: 300, top: 0, bottom: 200 });
+    const drawn = R.drawSheet(sheet, {}, 'k');
+    pane.append(drawn);
+    const sel = R.mountSheetSelect(root, pane, () => ({ s: sheet, xl: {}, layout: drawn.__layout, name: 'Data' }));
+    const from = (a, key) => {
+      sel.select(pane.querySelector(`td[data-c="${a}"]`));
+      doc.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      return sel.range().address;
+    };
+    assert.equal(from('B2', 'ArrowRight'), 'C1:C2');
+    assert.equal(from('B2', 'ArrowLeft'), 'A1:A2');
+  } finally { root.remove(); window.xlsxKit = was; }
+});
+
 test('sheetEdge lands where Excel\'s Ctrl+arrow does', () => {
   // A line of eight: filled at 1, 2, 3 and 6.
   const on = new Set([1, 2, 3, 6]);
@@ -392,4 +441,98 @@ test('drawSheet draws an external link as an anchor and an internal one for loca
     assert.equal(a[1].getAttribute('data-goto'), "'Data'!A1");
     assert.equal(a[1].textContent, 'Data');
   } finally { kit.sheetLayout = was; }
+});
+
+test('Prism is told where its languages are as it arrives, and a pane draws without its autoloader', async () => {
+  const code = R.modules.find(m => m.id === 'code'), add = doc.head.appendChild;
+  const was = window.Prism;
+  let coloured = 0;
+  try {
+    doc.head.appendChild = (el) => {
+      window.Prism = { plugins: { autoloader: { languages_path: 'read off the script' } }, highlightAll: () => coloured++ };
+      el.onload();
+      return el;
+    };
+    await realLoadAsset.call(R, 'https://cdn.example/prism.min.js,prism-autoloader.min.js');
+    assert.equal(window.Prism.plugins.autoloader.languages_path, 'https://cdn.jsdelivr.net/npm/prismjs/components/');
+    // A core another script loaded, with no autoloader.
+    window.Prism = { plugins: {}, highlightAll: () => coloured++ };
+    code.after({ name: 'a.js', ext: 'js', content: 'let a;' }, { alive: () => false, root: doc.body });
+    assert.equal(coloured, 1);
+  } finally { doc.head.appendChild = add; window.Prism = was; }
+});
+
+// ── the range notes on a workbook ────────────────────────────────────────────
+// Notes other readers left on cells come from two kits fetched when the workbook
+// opens. When a fetch fails the sheet draws with no marks and no notes button,
+// which is how a workbook that cannot carry notes (a local file) draws. The
+// reader would take cells somebody annotated for cells nobody did.
+const NOTE_KITS = ['kits/range-notes.js', 'kits/notes.js'];
+window.xlsxKit.workbookNotes = () => [];   // the comments the file itself carries, read just before these
+async function workbook(file, load) {
+  const said = [], was = { gh: window.gh, toast: Alpine.store('toast'), token: window.TOKEN };
+  Alpine.store('toast', (...a) => said.push(a.slice(0, 2).join(' ')));
+  delete window.RangeNotes; delete window.Notes;
+  window.TOKEN = '';
+  window.gh = { load, req: async () => ({ content: window.btoa('PK') }) };   // the workbook itself reads
+  try {
+    await wbData.show('book.xlsx', XLSX_URI, file);
+    // The mode's header controls and its pane. The rest of the header names where
+    // the file lives, which a repo file and a local one differ in anyway.
+    return { controls: await readerSettles(wbData.controlSlot()),
+             pane: await readerSettles(wbRoot.querySelector('[data-sheet="root"]')), said };
+  } finally { window.gh = was.gh; window.TOKEN = was.token; Alpine.store('toast', was.toast); }
+}
+const run = (p) => { new window.Function(readFileSync(path.join(repoRoot, 'lib', p), 'utf8'))(); };
+
+test('a workbook from a repo offers its range notes, and a local one has none to offer', async () => {
+  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
+  assert.match((await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); })).controls, /range notes/i);
+  const local = await workbook({ local: true }, async () => {});
+  assert.doesNotMatch(local.controls + local.pane, /range notes/i);
+  assert.deepEqual(local.said, []);
+});
+
+test('a workbook whose range notes could not be loaded does not look like one that has none', async () => {
+  const none = await workbook({ local: true }, async () => {});
+  let refused = 0;
+  const failed = await workbook({ repo: 'me/one' }, async (p) => {
+    if (NOTE_KITS.includes(p) && ++refused) throw new Error('Failed to load script lib/' + p + ': 403: API rate limit exceeded');
+  });
+  assert.ok(refused, 'the workbook asked for the notes kits');
+  assert.match(failed.pane, /Alpha/, 'the workbook itself still opens');
+  assert.notDeepEqual(failed, none, 'the sheet reads the same as a file that cannot carry notes');
+});
+
+test('the strip under the sheet says the range notes kits did not load', async () => {
+  await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) throw new Error('403: API rate limit exceeded'); });
+  assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]:not([hidden])').textContent, 'Could not load the range notes: 403: API rate limit exceeded');
+});
+
+// The store itself: the kits are there and the notes file does not read. The
+// panel said "No range notes yet", and its button counted 0.
+test('notes that could not be read are not "No range notes yet"', async () => {
+  const wasGH = window.GH, noted = [];
+  let get = async () => { throw Object.assign(new Error('403: API rate limit exceeded'), { status: 403 }); };
+  window.GH = class { static decodeBytes = wasGH.decodeBytes; constructor(o) { this.repo = o.repo; this.ref = o.ref; } get(...a) { return get(...a); } };
+  window.__note = (e, at) => noted.push([e.message, at.where]);
+  const open = async () => {
+    const { controls } = await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); window.TOKEN = 'tkn'; });
+    const panel = wbRoot.querySelector('[data-sheet="range-notes"]'), strip = wbRoot.querySelector('[data-sheet="range-notes-strip"]');
+    return { controls, panel: panel.textContent, strip: strip.hidden ? '' : strip.textContent };
+  };
+  try {
+    const failed = await open(), said = 'Could not read the range notes: 403: API rate limit exceeded';
+    assert.equal(failed.strip, said);
+    assert.ok(failed.panel.endsWith(said), failed.panel);
+    assert.match(failed.controls, /\[Could not read the range notes: 403/);
+    assert.deepEqual(noted, [['403: API rate limit exceeded', 'alpineComponents/viewer.js']]);
+    // A note filed from another view reads the store again, and the failure goes.
+    window.dispatchEvent(new window.CustomEvent('notes:changed', { detail: { repo: 'mehrlander/web-tools-private', notes: [] } }));
+    assert.equal(wbRoot.querySelector('[data-sheet="range-notes-strip"]').hidden, true);
+    get = async () => { throw Object.assign(new Error('404'), { status: 404 }); };
+    const none = await open();
+    assert.match(none.panel, /No range notes yet/, 'a store with no notes file has none');
+    assert.equal(none.strip, '');
+  } finally { window.GH = wasGH; delete window.__note; }
 });
