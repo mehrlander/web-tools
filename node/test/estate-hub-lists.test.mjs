@@ -171,3 +171,14 @@ test('a folder that cannot be read is named, and the other repository\'s lists s
   await data.loadCreatedLists(new FakeGH({ repo: REGISTRY }));
   assert.equal(data.createdErr, '');
 });
+
+test('To-do, Jot, Snag and Pin say a dropped connection, and stay quiet for a list not begun', async () => {
+  const lists = [['loadTodos', 'todoErr'], ['loadJots', 'jotErr'], ['loadSnags', 'snagErr'], ['loadPins', 'pinErr']];
+  const reg = (status) => Object.assign(new FakeGH({ repo: REGISTRY }), { get: async () => { throw Object.assign(new Error('Failed to fetch'), { status }); } });
+  for (const [load, err] of lists) {
+    await data[load](reg(0));
+    assert.match(data[err], /Load failed: Failed to fetch/, load);
+    await data[load](reg(404));
+    assert.equal(data[err], '', load);
+  }
+});
