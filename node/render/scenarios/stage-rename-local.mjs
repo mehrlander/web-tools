@@ -15,8 +15,8 @@ export default async (page) => {
     if (!window.io?.paste) await window.gh.load('kits/io.js');
     window.io.paste = async () => '# Notes from the call\n\nThe stage is where this lands.\n';
   });
-  await page.click('button[title^="Paste the clipboard"]');
+  await page.click('button[data-title-tip^="Paste the clipboard"]');
   await page.waitForTimeout(600);
-  await page.click('button[title^="Rename"]');
+  await page.click('button[data-title-tip^="Rename"]');
   await page.waitForTimeout(400);
 };

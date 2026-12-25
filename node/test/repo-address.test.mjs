@@ -127,7 +127,7 @@ const CASES = ['me/proj:a.md', 'me/proj@feat/x:a/b.md', 'me.dash/a.b-c:x/y.json'
                'a/b@feat/x:p', 'bare/path.md', 'README.md', ''];
 
 test('both entry points return this module\'s answer, not their own', () => {
-  runLib(window, 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js');
+  runLib(window, 'lib/kits/data-payload.js', 'lib/kits/stage-link.js');
   const readers = {
     'DataPayload.parseSpec': window.DataPayload.parseSpec,
     'StageLink.parseItem': window.StageLink.parseItem,
@@ -165,7 +165,7 @@ test('a stage group still splits its comma list, through the shared parser', () 
 // with the module. A page that loads a delegating module without this one gets
 // a thrown error at first parse, so the order is checked rather than trusted.
 test('every page loading a delegating module loads repo-address.js first', () => {
-  const DELEGATES = ['kits/data-payload.js', 'kits/shorter-payload.js', 'alpineComponents/stage.js'];
+  const DELEGATES = ['kits/data-payload.js', 'kits/shorter-payload.js', 'kits/stage-link.js'];
   const loading = [];
   for (const rel of globSync(['pages/**/*.html', 'app/*.html'], { cwd: repoRoot })) {
     const src = readFileSync(path.join(repoRoot, rel), 'utf8');
@@ -186,7 +186,7 @@ test('the pre-build boots url-params.js and repo-address.js before the component
   // The app takes the bundle, whose components register and start Alpine
   // during the import, before the page's own chain runs. So the bundle has to
   // carry the grammar and the param read in its boot list, not just in its
-  // source cache: stage.js reads a stage link during init through both.
+  // source cache: the Stage reads its link during init through both.
   // The boot list, not the source cache: the cache is alphabetical and says
   // nothing about order of execution.
   const dist = readFileSync(path.join(repoRoot, 'dist/web-tools.js'), 'utf8');

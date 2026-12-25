@@ -19,20 +19,20 @@ export default async (page) => {
     window.SpeechRecognition = FakeSR;
   });
 
-  const mic = page.locator('button[title="Dictate a staged file"]');
+  const mic = page.locator('button[data-title-tip="Dictate a staged file"]');
   await mic.waitFor({ state: 'visible', timeout: 15000 });
   await mic.click();
   await page.waitForTimeout(800);
   await page.evaluate(() => window.__sr.say('This', true));
   await page.waitForTimeout(200);
 
-  await page.click('button[title^="Type instead"]');
+  await page.click('button[data-title-tip^="Type instead"]');
   await page.waitForTimeout(500);
 
   const row = await page.evaluate(() => {
     // Scoped by TITLE, not by the word Done: the app has other buttons whose
     // text contains it, and the first scenario picked one of those up.
-    const done = document.querySelector('button[title="Done: back to dictation"]');
+    const done = document.querySelector('button[data-title-tip="Done: back to dictation"]');
     const btns = [...document.querySelectorAll('button')];
     const m = btns.find(b => b.querySelector('.ph-microphone') && b.offsetParent !== null);
     return {

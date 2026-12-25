@@ -207,6 +207,7 @@ test('a repository that asks for the workbook gets it on the stage, and a sheet 
     assert.match(text(xs('ex-reception')), /^Budget plan me\/plan .*→ me\/plan:in\/FY26-plan\//);
     check('Summary');
     await until(() => !xs('ex-stage').disabled, 'the stage button');
+    assert.match(text(xs('ex-dest')), /\/ledger\.json$/, 'the file named is the one staged');
     xs('ex-stage').click();
     assert.deepEqual(aims, ['me/plan:in/FY26-plan']);
     assert.equal(staged[0].name, 'ledger.json');

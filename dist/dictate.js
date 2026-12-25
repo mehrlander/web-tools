@@ -14068,6 +14068,63 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
   view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
+// ── viewParts: a component's parts in files of their own ──\n\
+//   const own = { …the component… }\n\
+//   return viewParts(own, 'alpineComponents/stage.js', {\n\
+//     reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })\n\
+// A part's file sets window[ns] to { members(shared), seats() }, as the launcher's\n\
+// kits do. openPart(key) runs the file the first time it is asked and lays the\n\
+// members on the component, so `this` is the component in every file. It answers\n\
+// whether the part is open, once its markup is drawn. seats() is that markup by\n\
+// name, and the component's template has the places:\n\
+//   <div class=\"contents\" x-html=\"partSeats.reader || ''\"></div>\n\
+// In the table:\n\
+//   needs  the parts whose members this one uses, opened with it\n\
+//   doors  its methods another file calls first: the call opens the part, then runs\n\
+//   rests  its methods with nothing to do until then\n\
+//   ahead  library files it will ask for itself, started beside its own\n\
+// A part that did not load is said in a toast, partErr[key] keeps why, and the next\n\
+// ask tries again. A member another file sets, or reads before the part is open,\n\
+// stays on the component.\n\
+window.viewParts = (own, where, table, shared) => {\n\
+  const asks = new Map(), live = () => window.Alpine.reactive(own)\n\
+  const file = async (path) => window.gh?.load?.(path, { retry: true })\n\
+  const open = async (key) => {\n\
+    const { path, ns, needs = [], ahead = [] } = table[key]\n\
+    live().partErr[key] = ''\n\
+    for (const p of ahead) file(p).catch(() => {})   // the part says it, when it asks\n\
+    const [, ...up] = await Promise.all([file(path), ...needs.map(own.openPart)])\n\
+    if (up.includes(false)) throw new Error('a part it needs did not load')\n\
+    const part = window[ns]\n\
+    for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(part.members(shared)))) {\n\
+      live()[name] = d.value   // through the reactive view, so what has read the name draws again\n\
+      if (d.get) Object.defineProperty(own, name, d)\n\
+    }\n\
+    if (part.seats) {\n\
+      Object.assign(live().partSeats, part.seats())\n\
+      await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
+    }\n\
+    return true\n\
+  }\n\
+  own.partSeats = {}\n\
+  own.partErr = {}\n\
+  own.openPart = (key) => {\n\
+    if (!asks.has(key)) asks.set(key, open(key).catch((e) => {\n\
+      asks.delete(key)\n\
+      const why = live().partErr[key] = window.GH.why(e), what = table[key].what\n\
+      window.__note?.(e, { where, why: what + ' did not load' })\n\
+      window.Alpine.store('toast')?.('warning', what + ' did not load: ' + why, 'alert-error', 5000)\n\
+      return false\n\
+    }))\n\
+    return asks.get(key)\n\
+  }\n\
+  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+    for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
+    for (const name of rests) own[name] = () => {}\n\
+  }\n\
+  return own\n\
+}\n\
+\n\
 // ── loadAsset: a library's script or stylesheet, by its address ──\n\
 // One request however many ask, and another after a failure. It settles once a\n\
 // script has run, and rejects with the file's name.\n\
