@@ -21,6 +21,8 @@
 //
 //   npm run shot -- pages/audit-render.html --width 430 \
 //     --script node/render/scenarios/audit-pin-overlap.mjs
+//
+// test:browser: pages/audit-render.html --width 430
 
 const overlap = (a, b) => a.left < b.right && b.left < a.right
                        && a.top < b.bottom && b.top < a.bottom;

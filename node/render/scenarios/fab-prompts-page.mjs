@@ -10,6 +10,8 @@
 // The script throws where the page shows no prompt. It ends with the
 // panel-tip open on the first prompt that has a find near it, else one that
 // yielded a question.
+//
+// test:browser: app/index.html --width 1280 --height 800
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });

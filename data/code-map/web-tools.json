@@ -2836,17 +2836,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1465,
-   "bytes": 100134,
+   "lines": 1466,
+   "bytes": 100318,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 100119,
-     "gz": 21192
+     "raw": 100202,
+     "gz": 21230
     },
     "lib": {
-     "raw": 100119,
-     "gz": 21192
+     "raw": 100202,
+     "gz": 21230
     }
    },
    "hears": [
@@ -4673,16 +4673,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 698,
-   "bytes": 58460,
+   "bytes": 58454,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     },
     "lib": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     }
    }
   },
@@ -8839,9 +8839,9 @@
    "path": "node/testing/browser.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 170,
-   "bytes": 8618,
-   "tests": 11,
+   "lines": 185,
+   "bytes": 9677,
+   "tests": 12,
    "invocation": "npm:test:browser"
   },
   {

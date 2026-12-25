@@ -37137,6 +37137,8 @@
 
 ["comment","Placed again once its rows are drawn, by the height they give it.",[],[]],
 
+["comment","Its parts as well: rows that arrive later make it longer and leave its own box as it was.",[],[]],
+
 ["comment",[
 "Wide hosts (>= 640px) always lay columns side by side regardless of",
 "floor height; narrow hosts stack when tall (>= 480px) or split when short."
@@ -108419,7 +108421,9 @@
 "STATE=menu   the launcher's long-press menu, which must show no Dock row",
 "",
 "Each drop state also prints the address the drop wrote, so a run shows the",
-"?dock= and ?dockat= it left."
+"?dock= and ?dockat= it left.",
+"",
+"test:browser: app/index.html --query view=lists --width 1440 --height 900"
 ],[],[]]
 ]],
 ["node/render/scenarios/app-dock-head.mjs",[
@@ -108622,7 +108626,9 @@
 "`empty:hidden`, which is `:empty` and therefore false the moment the slot",
 "holds any child at all. The page passed a wrapper whose alert is `x-show`-ed",
 "on a verdict, so the slot always had a child, was never `:empty`, and drew an",
-"empty bordered band under the header for the whole session."
+"empty bordered band under the header for the whole session.",
+"",
+"test:browser: pages/approve.html --hash src=mehrlander/web-tools:approvals/2026-09-19-activity-cache-prose.request.json --width 390 --height 844"
 ],[],[]],
 
 ["comment",[
@@ -108738,7 +108744,9 @@
 "span, and says how many and which. What is asserted here is that the",
 "annotation stays whole through it: the units still tile, the count matches",
 "the units that disappeared, and each merge is its own patch entry, so undo",
-"walks back through the sequence rather than off it."
+"walks back through the sequence rather than off it.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment","One step of undo puts the shift back and leaves the merges standing.",[],[]],
@@ -108772,7 +108780,9 @@
 "because the sandbox happens to log nothing during boot.",
 "",
 "So this logs the worst arguments there are, from the earliest point a page",
-"script can reach, and then asserts the page is on screen and interactive."
+"script can reach, and then asserts the page is on screen and interactive.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment",[
@@ -108935,7 +108945,9 @@
 "after every pass is a driver nobody runs.",
 "",
 "`stop=menu` photographs the offer instead of the result: the candidates the",
-"page found, before anything has been decided."
+"page found, before anything has been decided.",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -109079,7 +109091,9 @@
 "of it. `audit-list.mjs` guards the same property for list items.",
 "",
 "The offsets are read off the render rather than typed, so this does not go",
-"stale when the payload is refreshed or the grain moves."
+"stale when the payload is refreshed or the grain moves.",
+"",
+"test:browser: pages/audit-render.html --width 900"
 ],[],[]],
 
 ["comment",[
@@ -109129,7 +109143,9 @@
 "no offsets.",
 "",
 "`stop=head` photographs the head insertion instead, the boundary that follows",
-"no unit and that the page could not address at all until insert arrived."
+"no unit and that the page could not address at all until insert arrived.",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -109234,7 +109250,9 @@
 "",
 "It taps through the real path (pointer coordinates on a painted span), since",
 "the placement reads `selPt` from the click and setting `sel` by hand would",
-"exercise the fallback branch instead of the one a reader hits."
+"exercise the fallback branch instead of the one a reader hits.",
+"",
+"test:browser: pages/audit-render.html --width 390"
 ],[],[]],
 
 ["comment",[
@@ -109287,7 +109305,9 @@
 "would pass through the defect it exists to catch.",
 "",
 "  npm run shot -- pages/audit-render.html --width 430 \\",
-"    --script node/render/scenarios/audit-pin-overlap.mjs"
+"    --script node/render/scenarios/audit-pin-overlap.mjs",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment","Walk candidates until one paints two pins whose boxes overlap.",[],[]],
@@ -109338,7 +109358,9 @@
 "recorded on pointerdown, so that phantom ran with no offset of its own: it",
 "spent the arming, and where an earlier tap had left an offset standing it",
 "placed the boundary at a point nobody had aimed at. A mouse always orders",
-"pointerdown before click, so a mouse driver sees none of it and passes."
+"pointerdown before click, so a mouse driver sees none of it and passes.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment",[
@@ -109486,7 +109508,9 @@
 "span that was dropped.",
 "",
 "  npm run shot -- pages/audit-render.html --width 430 \\",
-"    --script node/render/scenarios/audit-to-shorter.mjs"
+"    --script node/render/scenarios/audit-to-shorter.mjs",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -109510,7 +109534,9 @@
 "message, which is the half a screenshot cannot show.",
 "",
 "  npm run shot -- pages/audit-render.html --width 390 --height 844 \\",
-"    --script node/render/scenarios/audit-undo.mjs"
+"    --script node/render/scenarios/audit-undo.mjs",
+"",
+"test:browser: pages/audit-render.html --width 390 --height 844"
 ],[],[]],
 
 ["comment","A new operation after an undo truncates the tail.",[],[]],
@@ -110263,7 +110289,9 @@
 "node node/render/screenshot.mjs pages/toss-render.html",
 "  --hash \"gh=mehrlander/web-tools:pages/data-view.html#item=README.md\"",
 "  --script node/render/scenarios/data-view-item-tossed.mjs",
-"Run the full read/write checks through this entry as well as the redirect."
+"Run the full read/write checks through this entry as well as the redirect.",
+"",
+"test:browser: pages/toss-render.html --hash gh=mehrlander/web-tools:pages/data-view.html#item=README.md"
 ],["node/README.md"],[]]
 ]],
 ["node/render/scenarios/data-view-item.mjs",[
@@ -110271,7 +110299,9 @@
 "Exercise item addressing through the legacy entry's redirect into the direct viewer.",
 "node node/render/screenshot.mjs pages/data-view.html --hash \"item=README.md\"",
 "  --script node/render/scenarios/data-view-item.mjs",
-"The inline demo envelope supplies three files without a remote data fixture."
+"The inline demo envelope supplies three files without a remote data fixture.",
+"",
+"test:browser: pages/data-view.html --hash item=README.md"
 ],["node/README.md"],[]],
 
 ["comment","A new document avoids reusing item state or racing Toss's hash-change reload.",[],[]]
@@ -110533,7 +110563,9 @@
 "",
 "Still unverified, and not verifiable in this sandbox: the wire and the",
 "browser-local token. There is no ghToken here and api.github.com is",
-"unreachable, which is exactly why the route exists."
+"unreachable, which is exactly why the route exists.",
+"",
+"test:browser: pages/diff-tool.html"
 ],["node/render/fixtures/README.md"],[]],
 
 ["comment",[
@@ -111696,7 +111728,9 @@
 "So this drives the failure the device found. It logs far more than any page",
 "should, opens the drawer, and asserts the two properties that make the cost",
 "flat: nothing built while the console is closed, and the retained set",
-"bounded however much arrives."
+"bounded however much arrives.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment","Rebuild the drawer body from scratch, which is the walk that died.",[],[]],
@@ -111720,7 +111754,9 @@
 "",
 "  node node/render/screenshot.mjs pages/demos/sheet-modal-demo.html \\",
 "    --script node/render/scenarios/fab-dom-shot.mjs \\",
-"    --out node/.preview/fab-dom-shot-controls.png"
+"    --out node/.preview/fab-dom-shot-controls.png",
+"",
+"test:browser: pages/demos/sheet-modal-demo.html"
 ],[],[]],
 
 ["comment",[
@@ -111785,7 +111821,9 @@
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-finds-page.mjs",
 "",
 "The script throws where the page shows no find, no find shows a hit, or the",
-"newest find shows no index (F<n>)."
+"newest find shows no index (F<n>).",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-floor-page-cost.mjs",[
@@ -111980,7 +112018,9 @@
 "The script throws where a band is missing, a change makes more than one",
 "row, a PR is left out, a document lists, the walkthrough or diff marks are",
 "wrong, the page scrolls",
-"sideways, or the tap reloads, closes the panel or does not go back."
+"sideways, or the tap reloads, closes the panel or does not go back.",
+"",
+"test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]],
 
 ["comment","The branch's kit, over whatever copy the page's build carries.",[],[]],
@@ -112047,7 +112087,9 @@
 "",
 "The script throws where the page shows no prompt. It ends with the",
 "panel-tip open on the first prompt that has a find near it, else one that",
-"yielded a question."
+"yielded a question.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment","a scroll closes the panel-tip, so let it settle first",[],[]]
@@ -112063,7 +112105,9 @@
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-questions-page.mjs",
 "",
 "The script throws where the page shows no question. It ends with the",
-"panel-tip open on the first question asked more than once."
+"panel-tip open on the first question asked more than once.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -112152,7 +112196,9 @@
 "The trail belongs to the fab, so the reporting does too.",
 "",
 "peek.html is the point: it has no health readout and no reporting of its own.",
-"If the fab files from here, it files from anywhere."
+"If the fab files from here, it files from anywhere.",
+"",
+"test:browser: pages/peek.html --width 430 --touch"
 ],[],[]],
 
 ["comment","Stand in for the commit, and keep what it was handed.",[],[]],
@@ -112180,7 +112226,9 @@
 "room above it than RING_TRAVEL reaches the largest ring near the window's",
 "top. It throws where an item leaves the window, two items overlap, the",
 "stage or size read is not the one the travel should reach, or a veil or",
-"grid from the retired third stage is drawn."
+"grid from the retired third stage is drawn.",
+"",
+"test:browser: app/index.html --width 390 --height 844"
 ],[],[]],
 
 ["comment","Circles (stage 0) by their centres, labelled items by their boxes.",[],[]],
@@ -112225,7 +112273,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-search-page.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-page.mjs",
 "",
-"The script throws where the page shows no hit."
+"The script throws where the page shows no hit.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-search-session-scope.mjs",[
@@ -112244,7 +112294,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-search-session-scope.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-session-scope.mjs",
 "",
-"The script throws where the scoped list is not the scope's sessions."
+"The script throws where the scoped list is not the scope's sessions.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-stage-page.mjs",[
@@ -112263,7 +112315,9 @@
 "the comparison. FAB_STAGE_TAP=1 opens the page as above, then taps its",
 "Stage view card, so the shot shows the view above the panel.",
 "",
-"The script throws where the page does not open on the dropped file."
+"The script throws where the page does not open on the dropped file.",
+"",
+"test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-standing-page.mjs",[
@@ -112276,7 +112330,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-standing-page.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-standing-page.mjs",
 "",
-"The script throws where the page shows no row."
+"The script throws where the page shows no row.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -112379,7 +112435,9 @@
 "",
 "It also fails loudly rather than screenshotting a lie: if the subject's own",
 "resources are missing from the band, or the numbers come back identical to",
-"the shell's, the run throws."
+"the shell's, the run throws.",
+"",
+"test:browser: pages/toss-render.html"
 ],[],[]],
 
 ["comment",[
@@ -112507,7 +112565,9 @@
 "So the assertions are the three non-collisions rather than a position, which",
 "is what lets the corner move again without rewriting this file. The demo page",
 "is the fixture because it puts a fence inside the busiest chrome in the",
-"estate; a plain guide body is the easy case."
+"estate; a plain guide body is the easy case.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 390 --height 700"
 ],[],[]],
 
 ["comment",[
@@ -112787,7 +112847,9 @@
 "    --script node/render/scenarios/local-work.mjs --width 390 --height 844",
 "",
 "The registry is private, so a fake token opens the gate and GH.get answers",
-"state/local-work.json from `git show origin/background:` in the checkout."
+"state/local-work.json from `git show origin/background:` in the checkout.",
+"",
+"test:browser: app/index.html --query view=map&tab=checkouts --width 390 --height 844"
 ],[],[]],
 
 ["comment","The Sessions view draws its tabs only signed in, so the token comes first.",[],[]]
@@ -113213,7 +113275,9 @@
 "It reads both halves, because a fix that simply stopped loading Prism would",
 "pass a one-sided check. The demo's fence appears three times, once per",
 "reading of the change, and only the INLINE reading carries marks: the other",
-"two are the control and must still be coloured."
+"two are the control and must still be coloured.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 390 --height 700"
 ],[],[]],
 
 ["comment",[
@@ -113258,7 +113322,9 @@
 "count `1/3` and `2/3` and now reads the total and nothing else: `2/3` did not",
 "fit on a 16px circle and said what the block's own index badge already says.",
 "So the assertion moved to `data-md-diff-here`, which is the kit's statement",
-"of the same fact and is not paint."
+"of the same fact and is not paint.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 390 --height 700"
 ],[],[]],
 
 ["comment",[
@@ -113292,7 +113358,9 @@
 "duration with the distance. The fix asks the INPUT rather than the width, so",
 "there are two paths and each needs driving. `quick()` is read when a",
 "container is built, so the touch path can only be reached by stubbing",
-"matchMedia and rendering again, which is what the second half does."
+"matchMedia and rendering again, which is what the second half does.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 1100 --height 600"
 ],[],[]],
 
 ["comment","── The keys, on the claimed block ────────────────────────────────────────",[],[]],
@@ -113329,7 +113397,9 @@
 "So what is asserted is the invariant, not a simulated flick: the host box is",
 "one fixed height, it is the tallest reading's, and it does not move when the",
 "track does. A synthetic drag cannot reproduce a thumb's velocity curve, so a",
-"pass from one would mean nothing."
+"pass from one would mean nothing.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 390 --height 700"
 ],[],[]],
 
 ["comment","Move the track and let the deck's own scroll handling run.",[],[]],
@@ -113366,7 +113436,9 @@
 "a pass or a fail to mean anything. The honest check is that every slide of a",
 "change carries the rule, and that a deck which does NOT ask for it is",
 "unchanged, since the cost lands on a deck that is flicked through rather than",
-"stepped."
+"stepped.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 390 --height 700"
 ],[],[]]
 ]],
 ["node/render/scenarios/md-diff-start.mjs",[
@@ -113396,7 +113468,9 @@
 "            as a keyed x-for moves a row (owner report, 2026-12-16: the Held",
 "            tab's strip, regrouped when the matters arrive)",
 "",
-"Each must open on `inline`, with the lit stop naming the slide on screen."
+"Each must open on `inline`, with the lit stop naming the slide on screen.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 700 --height 900"
 ],[],[]],
 
 ["comment","Bring the blocks into one picture: the cases above the gap, then the one below.",[],[]]
@@ -113419,7 +113493,9 @@
 "Drawn in the viewer's own column (`prose prose-sm`, the classes the Changes",
 "mode gives its host) on the data view's page, so the typography measured is",
 "the typography a reader gets. MD_REDLINE_AT=<n> steps to that change before",
-"the shot, for looking at one."
+"the shot, for looking at one.",
+"",
+"test:browser: pages/data-view.html --width 500 --height 880 --touch"
 ],[],[]],
 
 ["comment","marked and DOMPurify, as the mode loads them",[],[]],
@@ -113461,7 +113537,9 @@
 "typing goes on, a selection deleted, and undo. Each step reads the kit's text,",
 "the redline's marks and the caret's offset, and the run fails on the first",
 "that is not what the step expects. MD_TRACK_STOP=<step> stops there for the",
-"shot."
+"shot.",
+"",
+"test:browser: pages/data-view.html --hash item=README.md --width 700 --height 700"
 ],["node/README.md"],[]],
 
 ["comment","1. A key over a selected word: the word is replaced, the reading becomes the redline.",[],[]],
@@ -113916,7 +113994,9 @@
 "    classic way that happens, and when it does every index past the wide",
 "    slide is wrong (swipe-deck's own note).",
 "The deck entry lives in the VIEWER HEADER now, beside copy and mode,",
-"rather than in a strip of the table mode's own."
+"rather than in a strip of the table mode's own.",
+"",
+"test:browser: pages/data-view.html --width 390 --height 844"
 ],[],[]]
 ]],
 ["node/render/scenarios/record-deck.mjs",[
@@ -113934,7 +114014,9 @@
 "warns about, where every index past the wide slide is wrong), and that the",
 "entry button is where a thumb can reach it.",
 "The deck entry lives in the VIEWER HEADER now, beside copy and mode,",
-"rather than in a strip of the table mode's own."
+"rather than in a strip of the table mode's own.",
+"",
+"test:browser: pages/data-view.html --hash data=mehrlander/web-tools:docs/showing-mechanisms.csv --width 390 --height 844"
 ],[],[]],
 
 ["comment",[
@@ -114945,7 +115027,9 @@
 "holds its slot.",
 "",
 "  npm run shot -- app/index.html --query view=stage \\",
-"    --script node/render/scenarios/stage-keyboard-mode.mjs"
+"    --script node/render/scenarios/stage-keyboard-mode.mjs",
+"",
+"test:browser: app/index.html --query view=stage"
 ],[],[]],
 
 ["comment",[
@@ -115484,14 +115568,14 @@
 "and that the srcdoc path could not have.",
 "",
 "  node node/render/screenshot.mjs pages/toss-render.html \\",
-"    --hash \"gh=mehrlander/web-tools:pages/data-view.html?src=docs/tools.csv#item=probe\" \\",
+"    --hash \"gh=mehrlander/web-tools:pages/annotate.html#item=probe\" \\",
 "    --script node/render/scenarios/toss-fragment.mjs",
 "",
 "The render harness impersonates the GitHub contents API for this repo from",
 "the working tree, so the address-mode fetch resolves with no token and the",
 "page under test is the branch's copy.",
 "",
-"Four assertions, printed as ASSERT lines for the caller to read:",
+"Checked, each printed as an ASSERT line, and any that fails is thrown:",
 "  1. address mode  — the frame's own location.hash is the addressed frag,",
 "                     read directly (allow-same-origin).",
 "  2. address click — a fragment-only anchor stays on the rendered blob even",
@@ -115499,8 +115583,10 @@
 "  3. payload mode  — a #gz= toss carrying a frag: the frame is opaque-origin,",
 "                     so the payload reports its hash out by postMessage.",
 "  4. control       — the same payload mounted as srcdoc sees an empty hash,",
-"                     which is why the blob: mount exists."
-],["docs/tools.csv"],[]],
+"                     which is why the blob: mount exists.",
+"",
+"test:browser: pages/toss-render.html --hash gh=mehrlander/web-tools:pages/annotate.html#item=probe"
+],[],[]],
 
 ["comment","1. Address mode: the initial URL already carried the frag.",[],[]],
 
@@ -115522,7 +115608,9 @@
 "",
 "Prints one line per stage: the heading shown, the walkthrough's message and",
 "the address's fragment. Exits by throwing where a document did not draw.",
-"SHAPE=data names the documents by #data= instead of #gh=."
+"SHAPE=data names the documents by #data= instead of #gh=.",
+"",
+"test:browser: pages/toss-render.html"
 ],[],[]],
 
 ["comment","Locators, since the document and the card each sit in a shadow root.",[],[]],
@@ -115548,8 +115636,11 @@
 "",
 "FIT_HEIGHTS lists the floor page heights to try (default 200,360,600);",
 "FIT_SHOTS, a folder, saves a screenshot of each page at each height there.",
-"Prints one `fit:` line of JSON per height and page, then `fit-summary:`.",
-"Not a node test: it needs the browser (node/README.md)."
+"Prints one `fit:` line of JSON per height and page, then `fit-summary:`, and",
+"throws where one does not fit.",
+"Not a node test: it needs the browser (node/README.md).",
+"",
+"test:browser: app/index.html --width 1280 --height 900"
 ],["node/README.md"],[]],
 
 ["comment",[
@@ -115657,7 +115748,9 @@
 "",
 "The workbook is named by XLSX_FIXTURE, so the shot can be taken against any",
 "file on disk without a binary landing in this repo. It falls back to nothing",
-"and the scenario says so rather than shooting the empty state silently."
+"and the scenario says so rather than shooting the empty state silently.",
+"",
+"test:browser: XLSX_FIXTURE=docs/examples/allotment-ledger.xlsx pages/xlsx-picker.html"
 ],[],[]],
 
 ["comment",[
@@ -115677,7 +115770,9 @@
 ["header",[
 "Horizontal overflow probe for pages/xlsx-picker.html: the manifest table is",
 "the one element wide enough to push the page sideways, and it is meant to",
-"scroll inside its own container rather than move the body."
+"scroll inside its own container rather than move the body.",
+"",
+"test:browser: XLSX_FIXTURE=docs/examples/allotment-ledger.xlsx pages/xlsx-picker.html --width 390"
 ],[],[]]
 ]],
 ["node/render/screenshot.mjs",[
@@ -120510,7 +120605,9 @@
 "with the suite green. A syntax check needs no browser, so it runs here."
 ],[],[]],
 
-["comment","Most have a command of their own in package.json, which names them again.",[],[]]
+["comment","Most have a command of their own in package.json, which names them again.",[],[]],
+
+["comment","What a script takes from a script beside it, which may hold the throw.",[],[]]
 ]],
 ["node/test/browser-kind.test.mjs",[
 ["header",[
@@ -161350,7 +161447,13 @@
 "`.test.`, which is what keeps `npm test` free of browsers; the shared helpers",
 "tests-index.mjs already names are left out. A new check is therefore run",
 "without being listed anywhere. The two checks that live beside their tools",
-"are in ELSEWHERE. A script that is not a check here says so in its own header:",
+"are in ELSEWHERE. A screenshot script (node/render/scenarios/) that throws when",
+"what it looks at is wrong is a check too, once its header says how to open its",
+"page, in the words `npm run shot` takes, after any variable it reads:",
+"",
+"  // test:browser: pages/data-view.html --width 390",
+"",
+"A script that is not a check here says so in its own header:",
 "",
 "  // test:browser: skip, <why>",
 "",

@@ -20,6 +20,8 @@
 // one fixed height, it is the tallest reading's, and it does not move when the
 // track does. A synthetic drag cannot reproduce a thumb's velocity curve, so a
 // pass from one would mean nothing.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 390 --height 700
 export default async function (page) {
   const seen = await page.evaluate(async () => {
     const box = document.querySelector('.md-diff-change');

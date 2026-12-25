@@ -22,6 +22,8 @@
 // is what lets the corner move again without rewriting this file. The demo page
 // is the fixture because it puts a fence inside the busiest chrome in the
 // estate; a plain guide body is the easy case.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 390 --height 700
 export default async function (page) {
   const out = await page.evaluate(() => {
     const box = [...document.querySelectorAll('.md-diff-change')].find((x) => x.querySelector('pre'));
