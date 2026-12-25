@@ -261,7 +261,8 @@ test('the id the router names is the id the finder carries', async () => {
 // That is the same property the one-view-at-a-time rule rests on, one level
 // down; it is NOT the overlay case, where both boxes are laid out at once.
 const DECLARED = [
-  ['app/index.html', 'the Pages filter and the project Docs path filter', 2],
+  ['lib/alpineComponents/gallery.js', 'the Pages filter', 1],
+  ['lib/alpineComponents/project-view.js', 'the project Docs path filter', 1],
   ['lib/alpineComponents/estate.js', "the Activity query, one box above the pane pills", 1],
   // Overview, Distribution, Docs Inventory, Skills, Agents and Peeves are
   // sibling mapTab sections. x-show leaves only the selected section with client

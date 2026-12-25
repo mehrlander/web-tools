@@ -361,47 +361,16 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      screen, and ?header= and ?sidebar= set how much of this frame a link opens with. -->
 <body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find-at)]:bg-[rgb(249_115_22/0.6)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
 
-<!-- NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock pads below,
-     the FAB, and the floor panel (lib/alpineComponents/fab.js). A link dropped on the
-     rest of the page is staged, as the floor panel does (wireAppDrop, pageLinkDrop).
-     The owner, 2026-12-08: "have the docking reception panels respond and the fab
-     respond and not have the whole page respond".
-     THE DOCK PADS (viewDragStart) show while a header tab or a link is dragged over the
-     app: Dock beside at the right edge, Dock below just above the floor panel's
-     targets. Beside needs sm, as the dock does (dockBeside). dropPads places them clear
-     of the FAB's disc and ears, of the floor panel's targets and of each other. They
-     stand above the FAB's layer, whose invisible hit area between the ears they may
-     meet. -->
-<div x-show="dockZonesOn" x-cloak data-dock-zones class="pointer-events-none fixed inset-0 z-[2147482950]">
-  <template x-for="z in dockPads" :key="z.at">
-    <div :data-dock-zone="z.at" :style="z.style" :aria-label="z.label"
-         class="pointer-events-auto absolute rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-transform duration-75 motion-reduce:transition-none"
-         :class="_dockZone === z.at ? 'border-solid border-primary bg-primary text-primary-content scale-110 shadow-[0_0_20px_var(--color-primary)]' : 'border-dashed border-primary bg-base-100 text-primary shadow-md'"
-         @dragenter="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
-         @dragover="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
-         @dragleave="dockZoneLeave($event)" @drop="dockZoneDrop($event, z.at)">
-      <i class="ph text-3xl leading-none pointer-events-none" :class="z.icon"></i>
-      <span class="pointer-events-none text-xs font-medium leading-tight" x-text="z.label"></span>
-    </div>
-  </template>
-</div>
+<!-- NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock pads
+     (lib/kits/shell-dock.js), the FAB, and the floor panel (lib/alpineComponents/fab.js).
+     A link dropped on the rest of the page is staged, as the floor panel does
+     (wireAppDrop, pageLinkDrop). The owner, 2026-12-08: "have the docking reception
+     panels respond and the fab respond and not have the whole page respond". -->
+<div class="contents" x-effect="drawPart($el, partSeats.pads)"></div>
 
-<div x-show="correspondencePending" x-cloak @keydown.escape.window="correspondencePending = null"
-     class="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4" role="dialog"
-     aria-modal="true" aria-label="Choose repository file for comparison">
-  <div class="bg-base-100 rounded-xl shadow-xl w-full max-w-xl p-5 flex flex-col gap-3">
-    <h2 class="text-lg font-semibold">Which repository file?</h2>
-    <button @click="chooseCorrespondence('selected')" class="btn btn-outline justify-start min-w-0 h-auto py-2 text-left">
-      <span class="min-w-0 break-all font-mono text-xs" x-text="correspondencePending?.selected ? correspondencePending.selected.repo + '@' + (correspondencePending.selected.ref || 'default') + ':' + correspondencePending.selected.path : ''"></span>
-      <span class="text-base-content/50">open file</span>
-    </button>
-    <button @click="chooseCorrespondence('declared')" class="btn btn-outline justify-start min-w-0 h-auto py-2 text-left">
-      <span class="min-w-0 break-all font-mono text-xs" x-text="correspondencePending?.declared ? correspondencePending.declared.repo + '@' + (correspondencePending.declared.ref || 'default') + ':' + correspondencePending.declared.path : ''"></span>
-      <span class="text-base-content/50"># @file</span>
-    </button>
-    <button @click="correspondencePending = null" class="btn btn-ghost self-end">Cancel</button>
-  </div>
-</div>
+<!-- A copy that names one file while another is open asks which it is of
+     (lib/kits/shell-intake.js). -->
+<div class="contents" x-effect="drawPart($el, partSeats.whichFile)"></div>
 
 <!-- z-[95], above the swipe deck (70), the FAB drawer (75), menus (80), the peek (85)
      and the deck's sign tip (90): a toast is the newest thing on screen, and
@@ -1500,6 +1469,11 @@ const DECLARED = new WeakMap();
 const SHELL_PARTS = {
   crawls: { path: 'kits/shell-crawls.js', ns: 'ShellCrawls', what: 'The refresh of the stored copies',
     doors: ['refreshConfigs', 'refreshConfigCache', 'refreshActivityCache', 'refreshSessionsCache', 'refreshActivity', 'refreshSessions', 'refreshActivityGroup'] },
+  intake: { path: 'kits/shell-intake.js', ns: 'ShellIntake', what: 'What takes a drop, a paste or a link',
+    doors: ['takeAppDrop', 'takeDropped', 'takeHanded', 'pageLinkDrop', 'noteLinkDrag', 'wireFrame', 'takePaste', 'takeClipboard',
+      'takeCorrespondence', 'takeCorrespondenceFile', 'openLinkRoute', 'openBranchSpec'], rests: ['endLinkDrag'] },
+  dock: { path: 'kits/shell-dock.js', ns: 'ShellDock', what: 'The dock', needs: ['intake'],
+    doors: ['measureDropRoom', 'dockFrameLoad'], rests: ['viewDragStart', 'viewDragEnd', 'tabDragStart'] },
 };
 
 // The shell: which repository and view are on screen.
@@ -4567,12 +4541,18 @@ function app(){
   },
 
   // A paste by a tap, from the launcher's long-press menu, which finds this method by
-  // name: iOS Safari raises no paste event without a focused field. Nothing is awaited
-  // before takeClipboard, or the tap's activation is spent. pasteBusy stops a second
-  // tap staging the clipboard twice.
+  // name: iOS Safari raises no paste event without a focused field. The clipboard is read
+  // here, before anything is awaited, or the tap's activation is spent. pasteBusy stops a
+  // second tap staging the clipboard twice.
   pasteBusy: false,
-  correspondencePending: null,
-  correspondenceFileError: '',
+  async pasteAnywhere(){
+    if (this.pasteBusy) return;
+    this.pasteBusy = true;
+    const intake = this.captureCorrespondence();
+    const read = (async () => { if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet'); return window.io.pasteItems(); })();
+    read.catch(() => {});   // takeClipboard says it
+    try { await this.takeClipboard(read, intake); } finally { this.pasteBusy = false; }
+  },
   get selectedCorrespondence(){
     // The PowerShell outpost view's selected file takes a page-wide paste or drop the way
     // an open Files result does: the view names the file, so a work copy
@@ -4602,81 +4582,6 @@ function app(){
   captureCorrespondence(){
     return { selected: this.selectedCorrespondence, ...this.correspondenceContext() };
   },
-  correspondenceText(data){
-    return data.getData('text/plain') || data.getData('text') || '';
-  },
-  async takeCorrespondence(text, { name = '', source = 'paste', intake = this.captureCorrespondence() } = {}){
-    const K = window.FileCorrespondence;
-    if (!K || typeof text !== 'string' || !text.length) return false;
-    let path;
-    try { path = K.declaration(text); }
-    catch (e) { Alpine.store('toast')('warning', e.message, 'alert-error', 5000); return true; }
-    const selected = intake.selected;
-    // On the Outpost tab with no file open, pasted PowerShell goes to the
-    // matcher, which finds the file it most resembles, rather than to the Stage.
-    if (!path && !selected && this.view === 'project' && this.projectPane === 'outpost' && window.PowerShellMatch?.looksLike?.(text)) {
-      const host = document.querySelector('[x-data^="powershellOutpostView"]');
-      const view = host && Alpine.$data?.(host);
-      if (view?.matchCopy) { await view.matchCopy(text, { name, source }); return true; }
-    }
-    if (!path && !selected) return false;
-    const declared = path ? { repo: intake.repo, ref: intake.ref, path } : null;
-    if (declared && !K.applies(declared)) return false;
-    if (declared && selected && !K.same(declared, selected)) {
-      this.correspondencePending = { text, name, source, selected, declared, intake };
-      return true;
-    }
-    await this.openCorrespondence(declared || selected, text, name, source, intake);
-    return true;
-  },
-  async chooseCorrespondence(which){
-    const pending = this.correspondencePending;
-    this.correspondencePending = null;
-    if (pending && ['selected', 'declared'].includes(which))
-      await this.openCorrespondence(pending[which], pending.text, pending.name, pending.source, pending.intake);
-  },
-  async openCorrespondence(target, text, name, source, intake = null){
-    try {
-      // The PowerShell outpost view compares a copy in memory and shows it in
-      // its own Changes view; nothing is saved to the browser and the Stage
-      // does not open. Every other surface keeps the stored check below.
-      if (this.view === 'project' && this.projectPane === 'outpost') {
-        const host = document.querySelector('[x-data^="powershellOutpostView"]');
-        const view = host && Alpine.$data?.(host);
-        if (view?.takeCopy && await view.takeCopy(target, text, name, source)) return;
-      }
-      const result = await window.FileCorrespondence.open({ target, text, name, source });
-      this.goStage();
-      Alpine.store('toast')('git-diff', result.record.observation + (result.saved ? ' Check saved in this browser.' : ''),
-                            result.saved ? 'alert-info' : 'alert-warning', 5000);
-    } catch (e) { this.correspondenceFailure(e); }
-  },
-  correspondenceFailure(e){
-    if (e?.retained) this.goStage();
-    const detail = e?.retained
-      ? e.pendingSaved
-        ? 'The text is on the Stage. '
-        : 'The text is on the Stage, but this browser did not store it. '
-      : '';
-    Alpine.store('toast')('warning', 'Compare: ' + detail + (e?.message || e), 'alert-error', 8000);
-  },
-  async takeCorrespondenceFile(file, source = 'drop', encoding = 'auto', intake = this.captureCorrespondence()){
-    if (!file) return false;
-    const codeFile = /\.(?:ps1|psm1|psd1|ps1xml|xaml|txt)$/i.test(file.name);
-    // Only a code file is a work copy. A screenshot, a JSON file or any other
-    // arrival is Stage intake, whether or not a file is selected.
-    if (!codeFile) return false;
-    this.correspondenceFileError = '';
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const text = window.FileCorrespondence.decodeBytes(bytes, encoding);
-      return this.takeCorrespondence(text, { name: file.name, source, intake });
-    } catch (e) {
-      this.correspondenceFileError = 'Could not read comparison file: ' + (e?.message || e);
-      Alpine.store('toast')('warning', this.correspondenceFileError, 'alert-error', 8000);
-      return true;
-    }
-  },
   // What the FAB parked on another page, staged and shown. Quiet when there is nothing.
   // The kit is loaded here, since most boots have nothing to collect.
   async drainStageHandoff(){
@@ -4694,37 +4599,6 @@ function app(){
       Alpine.store('toast')?.('warning', 'The parked paste did not arrive: ' +
         (e?.message || e), 'alert-error', 5000);
     }
-  },
-
-  async pasteAnywhere(){
-    if (this.pasteBusy) return;
-    const toast = Alpine.store('toast');
-    this.pasteBusy = true;
-    try {
-      if (!window.io?.pasteItems) throw new Error('the clipboard kit is not loaded yet');
-      const intake = this.captureCorrespondence();
-      const flavors = await window.io.pasteItems();
-      const plain = flavors.find(f => f.kind === 'text' && f.type === 'text/plain');
-      if (!flavors.some(f => f.kind === 'blob' || f.kind === 'file') && plain) {
-        if (await this.pasteRoute({ items: [], getData: type => type === 'text/plain' ? plain.text : '' })) return;
-        if (await this.takeCorrespondence(plain.text, { source: 'clipboard', intake })) return;
-      }
-      const { added } = await window.StageIntake.takeFlavors(flavors);
-      if (!added.length) {
-        // Reported as information, not as an error: see the note on the bench's
-        // pasteIn(), which this is the other trigger for. Tapping Paste with an
-        // empty clipboard is the ordinary case, and the red alert it used to
-        // raise read as a broken button.
-        toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);
-      } else if (this.view !== 'stage') {
-        this.stageFloor(added);
-      } else {
-        toast('success', added.length > 1 ? 'Staged ' + added.length + ' refs'
-                                          : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);
-      }
-    } catch (e) {
-      toast('warning', 'Paste: ' + (e?.message || e), 'alert-error', 5000);
-    } finally { this.pasteBusy = false; }
   },
 
   // Leaving the view closes the deck over it, since the sidebar and the header are live
@@ -4845,10 +4719,11 @@ function app(){
       // A link is taken as its target says (fabDropChoice), or, off every target,
       // staged (pageLinkDrop), the tab staying where it is. Files and dragged text
       // stage wherever they land.
-      if (this.dragIsLink(e.dataTransfer)) {
+      const drop = window.StageIntake.capture(e.dataTransfer);   // the browser empties it at the first wait
+      if (this.dragIsLink(drop)) {
         const how = this.fabDropChoice(e.target);
-        if (!how) await this.pageLinkDrop(e.dataTransfer);
-        else await this.takeAppDrop(e.dataTransfer, how, { floor: true });
+        if (!how) await this.pageLinkDrop(drop);
+        else await this.takeAppDrop(drop, how, { floor: true });
         // The floor panel, risen for this drag and holding for the drop,
         // goes down unless the Stage page has opened in it.
         this._fabData()?.floorRelease?.();
@@ -4856,51 +4731,9 @@ function app(){
       }
       // A file or dragged text let go over the launcher stages onto the
       // floor panel's Stage page rather than leaving for the Stage view.
-      await this.takeAppDrop(e.dataTransfer, 'go', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
+      await this.takeAppDrop(drop, 'go', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
     });
     this.wireFrames();
-  },
-
-  // What a drop does. `how` is what the FAB said of a link (fabDropChoice): 'go', the
-  // default, opens a Web Tools address here and stages the rest; 'stage' stages it
-  // whatever it is; 'open' leaves the app for the link; 'info' opens the FAB's
-  // reception card, with what the address says (LinkRoute.describe) and what the estate
-  // holds (dropLookup), whose buttons come back through takeDropped; 'page:<id>' hands
-  // it to the page that declared that button (kits/fab-drop.js, deliverDrop).
-  // A DataTransfer empties once its event ends, so each reads it before any await.
-  // `floor` lands what stages on the floor panel's Stage page and leaves the view.
-  async takeAppDrop(dt, how = 'go', { floor = false } = {}){
-    if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }
-    if (how === 'info' || how.startsWith('page:')) {
-      const drop = this.dropRead(dt), fab = this._fabData();
-      // A page's button whose page no longer listens: the page's default.
-      if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) await this.pageLinkDrop(dt); return; }
-      if (fab?.receiveDrop) {
-        const route = this.linkRoute(drop.uri, 'drop');
-        const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;
-        fab.receiveDrop({ ...drop, reading, lookup: this.dropLookup(route, reading), referent: this.dropReferent(drop.uri, reading) });
-        return;
-      }
-      how = 'go';
-    }
-    const drop = window.StageIntake.capture(dt);   // the browser empties it at the first wait
-    const route = how === 'stage' ? null : this.droppedRoute(dt);
-    if (route) { await this.openLinkRoute(route); return; }
-    if (how !== 'stage') {
-      const intake = this.captureCorrespondence();
-      const files = Array.from(dt.files || []);
-      const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
-      if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
-      if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
-    }
-    const added = await window.StageIntake.takeDrop(drop);
-    if (!added.length) return;
-    // On the Stage view the bench takes it; anywhere else, on the launcher
-    // or not, the floor panel's Stage page opens on it (stageFloor). One
-    // file opens on itself, since seeing it is the reason to drop it. A
-    // batch lands and stays listed.
-    if (this.view === 'stage') { if (added.length === 1) window.StageIntake.focus(added[0]); return; }
-    this.stageFloor(added);
   },
 
   // A link dropped on a framed page reaches that window and not this one, so the app
@@ -4921,91 +4754,6 @@ function app(){
       new View.MutationObserver(rs => { if (!addsFrame(rs)) return; clearTimeout(t); t = setTimeout(scan, 150); })
         .observe(doc.documentElement, { childList: true, subtree: true });
     } catch (e) {}
-  },
-  // By the frame's document and not its window: a page that loads over about:blank may
-  // keep the Window object, and whether its listeners survive is for each engine. The
-  // listeners an earlier wiring left are removed first, so that no drop is handled
-  // twice.
-  wireFrame(f){
-    if (!f.__appDropTake) {
-      f.__appDropTake = () => {
-        try {
-          const w = f.contentWindow, d = w?.document;
-          if (w && this.frameReachedApp(f, w)) return;
-          if (!w || !d || w.__appDropDoc === d) return;
-          w.__appDropOff?.();
-          w.__appDropDoc = d;
-          w.__appDropOff = this.wireFrameDrop(w);
-          this.wireFrames(d);
-        } catch (e) {}
-      };
-      f.addEventListener('load', f.__appDropTake);
-    }
-    f.__appDropTake();
-  },
-  // A framed page may forward to an address of this app (pages/session.html does),
-  // which would load the app inside itself. The app opens that address instead, one
-  // entry on, and drops the app view. A frame the app pointed at itself, such as the
-  // dock's, is left alone. kits/link-route.js reads the same forwards for a dropped
-  // link (PAGE_FORWARDS).
-  appPathIs(p){
-    const dir = location.pathname.replace(/index\.html$/, '');
-    return p === dir || p === dir + 'index.html';
-  },
-  frameReachedApp(f, w){
-    let at;
-    try { at = new URL(w.location.href); } catch (e) { return false; }
-    if (at.origin !== location.origin || !this.appPathIs(at.pathname)) return false;
-    if (f.hasAttribute?.('data-dock-frame')) return false;
-    try {
-      const src = f.getAttribute?.('src');
-      const s = src && new URL(src, f.ownerDocument?.baseURI || location.href);
-      if (s && s.origin === location.origin && this.appPathIs(s.pathname)) return false;
-    } catch (e) {}
-    try { w.stop?.(); } catch (e) {}
-    const href = at.pathname + at.search + at.hash;
-    console.info('[web-tools] a framed page navigated to the app; routing there:', href);
-    this.appView = null;
-    history.pushState(null, '', href);
-    this.restoreFromUrl();
-    return true;
-  },
-  // Returns a function that removes the listeners it added.
-  wireFrameDrop(w){
-    const Ctl = w.AbortController || AbortController, ctl = new Ctl(), on = { signal: ctl.signal };
-    const kept = (e) => e.defaultPrevented || this.dropClaimed(e);
-    const link = (e) => this.dragIsLink(e.dataTransfer);
-    const clear = () => { this._frameDrag = false; this._dragLink = false; };
-    w.addEventListener('dragover', (e) => {
-      // A header tab over a frame: taken without acting (viewDragStart).
-      if (this._ownViewDrag) { e.preventDefault(); return; }
-      // The FAB lights over a page that keeps its drops too: it is the drop
-      // target that stays the app's wherever the page underneath stands. Its
-      // hint stands down while the page's own zone is the one lit.
-      if (link(e)) this.noteLinkDrag(kept(e));
-      // Recomputed on every dragover, so the cue gives way as the pointer
-      // enters a zone that takes the drag and returns as it leaves.
-      if (!link(e) || kept(e)) { this._frameDrag = false; return; }
-      e.preventDefault();
-      this._frameDrag = true;
-      this._dragLink = true;
-    }, on);
-    // A null relatedTarget is the pointer leaving this frame's window.
-    w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); }, on);
-    w.addEventListener('drop', (e) => {
-      clear();
-      this.endLinkDrag();
-      if (this._ownViewDrag) { e.preventDefault(); return; }
-      if (!link(e)) return;
-      // Where a page keeps a link drop, the console says which page, so the
-      // pages with their own handling can be found and coordinated.
-      if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }
-      // Anywhere else on the page takes the page's default (pageLinkDrop),
-      // as a drop on the app's own page does.
-      e.preventDefault();
-      this.pageLinkDrop(e.dataTransfer);
-    }, on);
-    return () => ctl.abort();
   },
 
   // A page zone says which drops it takes with `data-own-drop`: `files`, `link`
@@ -5028,30 +4776,6 @@ function app(){
     const zone = t.closest('[data-own-drop]');
     return !!zone && this.dropTakes(zone.getAttribute?.('data-own-drop'), e.dataTransfer);
   },
-
-  // A link drag in flight, announced for the FAB, which lights as a target and sits
-  // above any framed page. A drag that leaves without a drop fires nothing reliable, so
-  // the announcement lapses once dragover, repeated about every 350 ms, stops.
-  // `quiet` says that a zone or a field takes the drag where the pointer is, so the
-  // FAB's hint stands down.
-  noteLinkDrag(quiet = false){
-    clearTimeout(this._linkDragT);
-    this._linkDragT = setTimeout(() => this.endLinkDrag(), 700);
-    if (this._linkDragOn && this._linkDragQuiet === !!quiet) return;
-    this._linkDragOn = true;
-    this._linkDragQuiet = !!quiet;
-    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet } }));
-    // After the announcement, so the launcher has decided whether it glides
-    // to the centre (measureDropRoom reads its dropShift).
-    this.measureDropRoom();
-  },
-  endLinkDrag(){
-    clearTimeout(this._linkDragT);
-    if (!this._linkDragOn) return;
-    this._linkDragOn = false;
-    this._linkDragQuiet = false;
-    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
-  },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
   // `data-fab-drop` 'info', the floor panel (open, risen, or its rise strip)
   // 'stage', the ears 'go' and 'open', and a page's own ear 'page:<id>'; the
@@ -5062,11 +4786,6 @@ function app(){
     const how = el?.getAttribute?.('data-fab-drop') || '';
     return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
   },
-  // A link dropped on no target is staged, as a drop in the floor panel is. The one
-  // place for a page or a view to declare another default (the owner, 2026-12-17: "at
-  // some point or on specific pages the behavior might diverge").
-  pageDropHow(){ return 'stage'; },
-  pageLinkDrop(dt){ return this.takeAppDrop(dt, this.pageDropHow(), { floor: true }); },
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing
   // else, so a target can say a link is coming but not which.
@@ -5081,13 +4800,6 @@ function app(){
   },
   linkRoute(text, gesture){
     return window.LinkRoute?.resolve(text, this.linkContext(gesture)) || null;
-  },
-  // A link drop as plain data, { uri, text }, read while its event runs.
-  dropRead(dt){
-    let uri = '', text = '';
-    try { uri = window.LinkRoute?.firstUri(dt?.getData('text/uri-list')) || ''; } catch (e) {}
-    try { text = dt?.getData('text/plain') || ''; } catch (e) {}
-    return { uri, text: text || uri };
   },
   // A link handed in by the address, percent-encoded and ending at the first '&'.
   // `#go=<link>`, which the FAB mints on a page outside the app (kits/fab-drop.js,
@@ -5104,87 +4816,6 @@ function app(){
     if (m[1] === 'go') history.replaceState(history.state, '', location.pathname + location.search + (m[3] ? '#' + m[3] : ''));
     return { link: link.trim(), how: m[1] };
   },
-  // The card needs the launcher, which may still be mounting at boot; for
-  // up to five seconds the link waits for it, and then goes as #go= would.
-  async takeHanded({ link, how }){
-    if (how === 'info') {
-      if (await waitFor(() => this._fabData()?.receiveDrop, 5000, 100)) return this.takeAppDrop(this.handedDrop(link), 'info');
-    }
-    return this.takeDropped({ uri: link }, 'go');
-  },
-  handedDrop(uri, text = ''){
-    return { types: ['text/uri-list', 'text/plain'], files: [], items: [],
-      getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
-  },
-  // The reception card's actions (kits/fab-drop.js, dropCardDo): the drop
-  // it holds, read at release, taken as a drop on that ear would have been,
-  // so what stages lands on the floor panel's Stage page.
-  async takeDropped({ uri = '', text = '' } = {}, how = 'go'){
-    await this.takeAppDrop(this.handedDrop(uri, text), ['stage', 'open'].includes(how) ? how : 'go', { floor: true });
-  },
-  // OPEN: the browser goes to the dropped link itself, in this tab, so Back
-  // returns to the app. Only a web address goes; a drop is not a user
-  // activation, so a new tab would meet the popup blocker.
-  navigateAway(uri){
-    if (/^https?:\/\//i.test(uri || '')) { location.assign(uri); return true; }
-    notify('Only a web address can be opened', 'alert-warning', 'warning');
-    return false;
-  },
-  // What the estate holds for a dropped link, for the reception card (kits/fab-drop.js,
-  // receiveDrop, says the answer's shape): a session in the sessions cache, a branch
-  // among the names the activity cache lists. Any other kind answers 'none'.
-  async dropLookup(route, reading){
-    const agent = route?.kind === 'session' ? route.agent : '';
-    let short = route?.kind === 'session-short' ? route.id : '';
-    if (!agent && !short && reading?.kind === 'session' && route?.kind === 'app') {
-      try { short = new URL(route.href, location.href).searchParams.get('item') || ''; } catch (e) {}
-    }
-    if (agent || short) {
-      const { row, why } = await this.findSession(agent ? (r => r.agent && r.agent.includes(agent)) : (r => r.id === short));
-      if (row) return { state: 'found', source: 'the sessions cache', rows: this.sessionFacts(row) };
-      return this.sessionUnpublished(agent || short, why);
-    }
-    if (route?.kind === 'branch') {
-      const b = this.placeBranch(route), names = b && (this.branchNames || {})[b.repo];
-      if (!b || !Array.isArray(names)) return { state: 'none' };
-      return names.includes(b.name)
-        ? { state: 'found', source: 'the activity cache, ' + b.repo, rows: [['Branch', b.name]] }
-        : { state: 'missing', note: 'Not among the branches the activity cache lists for ' + b.repo };
-    }
-    return { state: 'none' };
-  },
-  // What a dropped link refers to, for the reception card's subject
-  // (kits/link-referent.js says the shape). The app supplies the reads. null where the
-  // kit cannot load.
-  async dropReferent(uri, reading){
-    try { if (!window.LinkReferent) await window.gh.load('kits/link-referent.js'); } catch (e) { return null; }
-    const LR = window.LinkReferent;
-    if (!LR) return null;
-    // A walkthrough's record is read through lib/kits/look.js, which boots
-    // only on an address that runs one.
-    if (LR.lookIdOf(new URL(uri, location.href)) && !window.Look?.record) { try { await window.gh.load('kits/look.js'); } catch (e) {} }
-    return LR.resolve(uri, reading, {
-      hub: this.ROUTES_REPO, registry: this.REGISTRY_REPO,
-      gh: (repo, ref) => window.GH ? new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }) : null,
-      look: window.Look?.record ? (id) => window.Look.record(id) : null,
-      routes: () => this.dropRoutes(),
-      viewIcon: (key) => this.viewIconOf(key),
-    });
-  },
-  // docs/app-routes.csv's rows, read once a page: the Map's manifest when it
-  // is loaded, else the file itself from the hub's main.
-  async dropRoutes(){
-    if (this.routeManifest?.routes) return this.routeManifest.routes;
-    if (!this._dropRoutes) this._dropRoutes = window.GH.job('Names of the views', 'tap', async () => {
-      const gh = new window.GH({ token: window.TOKEN || '', repo: this.ROUTES_REPO, ref: 'main' });
-      return window.Csv.rows((await gh.get('docs/app-routes.csv')).text);
-    }).catch(e => {
-      window.__note?.(e, { where: 'app/index.html', why: 'A dropped link is not described by its view' });
-      this._dropRoutes = null;
-      return [];
-    });
-    return this._dropRoutes;
-  },
   // The icon the app draws for a ?view= key: the finder's row for it, else
   // its own mark (both in kits/app-views.js), else the header's entry that
   // holds it, else ''.
@@ -5193,102 +4824,18 @@ function app(){
     const own = nav.find(n => n.view === key), row = (window.AppViews?.ROWS || []).find(r => r.id === key);
     return row?.icon || window.AppViews?.ICONS?.[key] || own?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
   },
-  // A session's claude.ai address, when the id is the full one.
-  sessionElsewhere(id){
-    return /^session_/i.test(id || '') ? { link: window.RepoAddress.session(id), linkLabel: 'Open on claude.ai' } : {};
-  },
-  sessionUnpublished(id, why){
-    return { ...(why ? { state: 'unchecked', note: why } : { state: 'missing', note: 'No published record yet; records appear when a session stops.' }), ...this.sessionElsewhere(id) };
-  },
-  // A sessions-cache row as the card's rows (kits/repo-sessions-cache.js
-  // writes the row): title, record id, dates, length, state and repos.
-  sessionFacts(row){
-    const when = (t) => String(t || '').replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, 'Z');
-    const m = Number(row.mins) || 0;
-    const span = m >= 1440 ? Math.floor(m / 1440) + ' d ' + Math.floor(m % 1440 / 60) + ' h'
-      : m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m ? m + ' min' : '';
-    // A record carries a title once the dated export names it; until then
-    // the opening ask's first line says what the session was for.
-    return [
-      row.title ? ['Title', row.title] : ['Ask', String(row.ask || '').split('\n')[0].slice(0, 120)],
-      ['Record', row.id], ['Started', when(row.started)], ['Ended', when(row.ended)], ['Length', span],
-      ['State', row.state || ''], ['Repos', (row.attached || []).join(', ')],
-    ].filter(([, v]) => v);
-  },
-  // Open a route the way look:route opens a walkthrough's next stop: push the
-  // entry, so Back returns to where the link was handed over, then route
-  // through the one dispatch boot and popstate share. Returns whether the
-  // link was taken.
-  async openLinkRoute(r){
-    if (!r) return false;
-    if (r.kind === 'app') {
-      if (!r.here) { location.assign(r.href); return true; }
-      history.pushState(null, '', r.href);
-      await this.restoreFromUrl();
-      // A walkthrough the link carries starts, even when its keys are the
-      // ones a finished run left in the address, which the kit's own watch on
-      // the address takes as no change (lib/kits/look.js, follow). Before the
-      // kit has loaded there is no Look; gh-boot loads it for the push above.
-      window.Look?.arrive?.();
-      return true;
-    }
-    if (r.kind === 'address') return this.openAddress(r.addr);
-    if (r.kind === 'session') return await this.openSessionByAgent(r.agent);
-    if (r.kind === 'session-short') {
-      if (await this.openSessionByShort(r.id, { report: r.report && !r.fallback })) return true;
-      return this.openLinkRoute(r.fallback);
-    }
-    if (r.kind === 'branch') {
-      const b = this.placeBranch(r);
-      return b ? this.openBranchSpec(b.repo, b.name) : false;
-    }
-    return false;
-  },
-  // The route a drop carries, read synchronously: a DataTransfer's data is
-  // readable only while its event is dispatching, so nothing may await before
-  // this, and a drop that resolves to null goes on to the Stage untouched.
-  droppedRoute(dt){
-    if (!this.dragIsLink(dt)) return null;
-    return this.linkRoute(window.LinkRoute?.firstUri(dt.getData('text/uri-list')), 'drop');
-  },
-  // A paste anywhere stages, over the drop's intake. The one paste listener of the app:
-  // whoever reads the clipboard first owns the offer of its other flavors, and window
-  // listeners run in the order they were registered, so a second could not see that
-  // this one took it.
-  // A paste into a field is left to the field. What the field cannot hold is offered on
-  // the Stage alone, where there is a bar to say so.
+
+  // The one paste listener of the app: whoever reads the clipboard first owns the offer of
+  // its other flavors, and window listeners run in the order they were registered, so a
+  // second could not see that this one took it. A field keeps its paste: nothing is
+  // prevented, and what it cannot hold goes to the Stage where that is the view.
   wireAppPaste(){
-    window.addEventListener('paste', async (e) => {
-      const cd = e.clipboardData;
-      if (!cd || !window.StageIntake) return;
-      const onStage = this.view === 'stage';
-      // A FIELD KEEPS ITS PASTE. Nothing is preventDefault'ed on this path, so
-      // the field pastes natively; what it cannot hold goes to the bar when
-      // the bar is on screen to receive it.
-      if (isEditable(e.target)) {
-        if (onStage) await window.StageIntake.takePaste(cd, { editable: true });
-        return;
-      }
-      e.preventDefault();
-      const intake = this.captureCorrespondence();
-      const paste = window.StageIntake.capture(cd);   // the browser empties it at the first wait
-      // AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and
-      // only ever declined into it: pasteRoute answers false for everything it
-      // does not recognise, so the staging path below is unchanged for every
-      // paste that is not one of the four shapes it names.
-      //
-      // Reading text/plain here does not break the one-reader contract above.
-      // That contract is about who TAKES the flavors and owns the offer bar;
-      // getData on a DataTransfer consumes nothing, and this path ends in a
-      // navigation with no bar to populate.
-      if (await this.pasteRoute(cd)) return;
-      const files = Array.from(cd.files || []);
-      const hasFileItems = Array.from(cd.items || []).some(item => item.kind === 'file');
-      if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'paste', 'auto', intake)) return;
-      if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(cd, intake), { intake })) return;
-      const { added } = await window.StageIntake.takePaste(paste);
-      if (!added.length || onStage) return;
-      this.stageFloor(added);
+    window.addEventListener('paste', (e) => {
+      if (!e.clipboardData || !window.StageIntake) return;
+      const field = isEditable(e.target);
+      if (!field) e.preventDefault();
+      else if (this.view !== 'stage') return;
+      return this.takePaste(window.StageIntake.capture(e.clipboardData), field, this.captureCorrespondence());
     });
   },
 
@@ -5402,130 +4949,6 @@ function app(){
         box.dispatchEvent(new Event('input', { bubbles: true }));
       });
     });
-  },
-
-  // A pasted address opens what it names, by the rules a dropped link has. Text of more
-  // than one line, or with a file beside it, is content.
-  async pasteRoute(cd){
-    if ([...(cd.items || [])].some(i => i.kind === 'file')) return false;
-    const text = (cd.getData('text/plain') || '').trim();
-    if (!text || /[\r\n]/.test(text)) return false;
-    return await this.openLinkRoute(this.linkRoute(text, 'paste'));
-  },
-
-  // Open a session by the id claude.ai gives it, or by its record's short id.
-  // `report` says whose a miss is: a full id, a bracketed one or a session page link
-  // is this estate's own shape, so the miss is explained; a bare short id may be a
-  // commit's, so the miss declines to the Stage.
-  openSessionByAgent(id){ return this.openSession(id, r => r.agent && r.agent.includes(id), true); },
-  openSessionByShort(id, { report = false } = {}){ return this.openSession(id, r => r.id === id, report); },
-  async openSession(id, match, report){
-    const { row, why } = await this.findSession(match);
-    if (row) return this.openSessionRow(row);
-    if (!report) return false;
-    if (this.receiveUnpublished(id, why)) return true;
-    Alpine.store('toast')?.('warning', 'Session ' + id + (why ? ' was not found: ' + why
-      : ' has no record in the sessions cache. A session publishes one when it stops, and only with the sessions store checked out.'), 'alert-warning', 6000);
-    return true;
-  },
-  // A SESSION WITH NO RECORD, reached by Go, a paste or a link: the floor
-  // panel's reception card says it is not published yet and offers it on
-  // claude.ai, in place of an error banner (the owner, 2026-12-11). The toast
-  // stays for a page with no launcher.
-  receiveUnpublished(id, why){
-    const fab = this._fabData();
-    if (!fab?.receiveDrop) return false;
-    const full = /^session_/i.test(id), uri = full ? window.RepoAddress.session(id) : id;
-    fab.receiveDrop({ uri, text: uri,
-      reading: { kind: 'session', opens: 'its deck in Sessions (' + id + ')' },
-      lookup: this.sessionUnpublished(id, why) });
-    return true;
-  },
-
-  // One session among the estate's rows, else in the sessions cache. `why` says what
-  // kept it from being read.
-  async findSession(match){
-    const row = dataOf('estate')?.allSessionRows?.find(match);
-    if (row) return { row };
-    if (!this.hasToken()) return { why: 'The sessions cache needs a GitHub token to read' };
-    try {
-      const { doc } = await window.GH.job('Look up a session', 'tap', () => window.StateFiles.read(this.registry(), this.cachePath('sessions')));
-      return { row: (doc?.rows || []).find(match) };
-    } catch (e) {
-      window.__note?.(e, { where: 'app/index.html', why: 'A session was not looked up' });
-      return { why: 'The sessions cache could not be read: ' + window.GH.why(e) };
-    }
-  },
-
-  // Through sessionSpec, which the address is stamped from and an estate that is
-  // not mounted yet opens; the event is for one that is.
-  openSessionRow(row){
-    this.sessionSpec = row.id;
-    this.goSessions();
-    document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: row.id, day: row.day } }));
-    return true;
-  },
-
-  // A branch address with its repo placed, { repo, name } or null. A short repo name
-  // resolves when exactly one estate repo carries it; a bare assistant branch takes
-  // the repo of the estate row that holds it, else the browser's repo.
-  placeBranch({ repo, name }){
-    if (!name) return null;
-    if (!repo) {
-      const hit = dataOf('estate')?.allBranchRows?.find(r => r.name === name);
-      return { repo: hit ? hit.repo : (Alpine.store('browser')?.repo || this.DEFAULT_REPO), name };
-    }
-    if (!repo.includes('/')) {
-      const m = this.estateRepos.filter(r => (r.repo.split('/')[1] || '').toLowerCase() === repo.toLowerCase());
-      if (m.length === 1) repo = m[0].repo;
-    }
-    return repo.includes('/') ? { repo, name } : null;
-  },
-
-  // Open a branch in the deck. Through detailSpec, which the address is stamped from
-  // and an estate not mounted yet opens; the event is for one that is.
-  openBranchSpec(repo, name){
-    this.detailSpec = repo + '@' + name;
-    this.goBranches();
-    document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail', {
-      detail: { repo, name }
-    }));
-    return true;
-  },
-
-  // Open what an address names: the app view the estate promotes at that path, with the
-  // address's `?query`; a document of a format in docs/formats.csv in that format's
-  // page (kits/format-id.js); the file otherwise.
-  async openFormat(addr){
-    try {
-      if (!window.FormatId) await window.gh.load('kits/format-id.js');
-      const use = new URLSearchParams(location.search).get('use') || 'main';
-      const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
-      const [text, registry] = await window.GH.job('The page for a document', 'tap', () => Promise.all([
-        read(addr.repo, addr.ref || 'main', addr.path),
-        read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
-      ]));
-      const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));
-      const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));
-      if (!t) return false;
-      const url = new URL('../' + t, location.href);
-      if (use !== 'main') url.searchParams.set('use', use);
-      return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));
-    } catch (e) {
-      window.__note?.(e, { where: 'app/index.html', why: addr.path + ' opens as a file' });
-      return false;
-    }
-  },
-  async openAddress(addr){
-    await this.appViewsReady;
-    const key = addr.repo + (addr.ref ? '@' + addr.ref : '') + ':' + addr.path;
-    const v = this.appViews.find(x => x.key === key);
-    if (v) { this.goAppView(addr.query ? { ...v, query: addr.query } : v); return true; }
-    if (/\.(json|surface)$/.test(addr.path) && await this.openFormat(addr)) return true;
-    await this.ensureBrowser(addr.repo, addr.ref || undefined);
-    if (Alpine.store('browser').repo !== addr.repo) return false;
-    this.openFile(addr.path);
-    return true;
   },
 
   // Public browse: the estate-level no-token file browser (lazy mount). An
@@ -6112,7 +5535,6 @@ function app(){
   dockQuery: '',
   dockTabLabel: '',
   _dockSrc: '',
-  _dockReplay: null,
   DOCK_PCT: 38,
   dockPct: 38,
   _dockMounted: '',
@@ -6334,171 +5756,10 @@ function app(){
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
     return p;
   },
-
-  // Dragging a view into the dock. A header tab whose view can dock is draggable: it
-  // carries the view's address as a link, for another window or app, and its key under
-  // VIEW_DRAG, for this page. Two pads show while a tab or a link is over the app
-  // (dockPads).
-  // A pad takes only what can dock (dropDock). Any other link is left to the window's
-  // drop (wireAppDrop). A tab dropped off the pads does nothing: the drop is taken
-  // without acting, since the browser would otherwise navigate to it.
-  VIEW_DRAG: 'application/x-web-tools-view',
   _viewDrag: '',
   _ownViewDrag: false,
   _dockZone: '',
-  _dockZoneTop: 0,
   get dockZonesOn(){ return !!this._viewDrag || ((this._appDrag > 0 || this._frameDrag) && this._dragLink && !this._zoneDrag); },
-  // The room the pads have, read at the start of a drag and again when the FAB's hint
-  // changes: _dockVw and _dockVh, the window; _dockZoneTop, the header's foot;
-  // _floorTop, the top of the floor panel's targets, or, for a link drag, of where the
-  // panel would rise to (fab.js, floorRise); _fabKeep, the boxes the FAB's disc and
-  // ears take (kits/fab-drop.js, dropKeeps), empty where no FAB shows.
-  _fabKeep: [],
-  _floorTop: 0,
-  _dockVw: 0,
-  _dockVh: 0,
-  measureDropRoom(){
-    const W = this._dockVw = window.innerWidth, H = this._dockVh = window.innerHeight;
-    this._dockZoneTop = document.querySelector('header')?.offsetHeight || 0;
-    this._fabKeep = [];
-    this._floorTop = H;
-    try {
-      const f = this._fabData();
-      const floor = document.querySelector('[data-fab-bottom]')?.getBoundingClientRect();
-      const top = floor && floor.height ? Math.min(H, Math.round(floor.top)) : H;
-      const vp = document.querySelector('[data-fab-bottom-viewport]')?.getBoundingClientRect();
-      if (f?.bottom || !f?.linkDrop || this._viewDrag || this._ownViewDrag || !vp?.height) this._floorTop = top;
-      else {
-        f._bottomRead?.();
-        this._floorTop = Math.min(top, Math.round(vp.bottom - vp.height * (f.bottomPct || 0) / 100));
-      }
-      const wrap = document.querySelector('[data-fab-wrap]');
-      const r = wrap?.querySelector('[role=button]')?.getBoundingClientRect();
-      if (!r || !r.width) return;
-      const centred = !!f?.dropShift && !!f?.linkDrop && !f?.linkQuiet;
-      const x = centred ? W / 2 : r.left + r.width / 2, y = centred ? H / 2 : r.top + r.height / 2;
-      const reach = (Number(wrap.getAttribute('data-drop-reach')) || r.width / 2) + 12;
-      const ks = f?.linkDrop && f?.dropKeeps || [{ l: -reach, t: -reach, r: reach, b: reach }];
-      this._fabKeep = ks.map(k => ({ l: Math.round(x + k.l), t: Math.round(y + k.t), r: Math.round(x + k.r), b: Math.round(y + k.b) }));
-    } catch (e) {}
-  },
-  get dockPads(){
-    return this.dropPads({ W: this._dockVw || window.innerWidth, H: this._dockVh || window.innerHeight,
-      top: this._dockZoneTop, floorTop: this._floorTop || (this._dockVh || window.innerHeight), keep: this._fabKeep });
-  },
-  // Where the pads sit, in px of the window (shell-intake.test.mjs). Each is 12px clear
-  // of the window's edges, the header, the floor panel's targets, the other pad and the
-  // FAB's boxes (keep). Below goes first, centered above the floor targets, else the
-  // nearest clear place along that row, then up. Beside takes the right edge, nearest
-  // its middle, and is left out under sm. A pad with no clear place is left out.
-  PAD: { w: 112, h: 80 },
-  dropPads({ W, H, top = 0, floorTop = H, keep = [] }){
-    const pad = 12, gap = 12, step = 8, { w, h } = this.PAD;
-    const lo = top + pad, hi = Math.min(H - pad, floorTop - gap);
-    const placed = [];
-    const clear = (l, t) => {
-      const r = l + w, b = t + h;
-      if (l < pad || r > W - pad || t < lo || b > hi) return false;
-      return ![...(keep || []), ...placed].some(p => l < p.r + gap && r + gap > p.l && t < p.b + gap && b + gap > p.t);
-    };
-    const near = (c, min, max) => {
-      const out = [];
-      for (let d = 0; c - d >= min || c + d <= max; d += step) {
-        if (c - d >= min) out.push(Math.round(c - d));
-        if (d && c + d <= max) out.push(Math.round(c + d));
-      }
-      return out;
-    };
-    const out = [];
-    const put = (at, icon, label, l, t) => {
-      placed.push({ l, t, r: l + w, b: t + h });
-      out.push({ at, icon, label, box: { l, t, r: l + w, b: t + h },
-        style: `left:${l}px;top:${t}px;width:${w}px;height:${h}px` });
-    };
-    below: for (let t = hi - h; t >= lo; t -= step)
-      for (const l of near((W - w) / 2, pad, W - pad - w))
-        if (clear(l, t)) { put('below', 'ph-square-split-vertical', 'Dock below', l, t); break below; }
-    if (W >= 640) {
-      const l = W - pad - w;
-      for (const t of near(Math.round((lo + hi - h) / 2), lo, hi - h))
-        if (clear(l, t)) { put('side', 'ph-square-split-horizontal', 'Dock beside', l, t); break; }
-    }
-    return out;
-  },
-  dragIsView(dt){ return Array.from(dt?.types || []).includes(this.VIEW_DRAG); },
-  viewDragStart(e, key){
-    const dt = e.dataTransfer;
-    if (!dt || !this.dockDefOf(key, '')) { e.preventDefault(); return; }
-    const q = new URLSearchParams({ view: key });
-    const use = new URLSearchParams(location.search).get('use');
-    if (use) q.set('use', use);
-    this._tabDrag = null;
-    this._beginViewDrag(dt, key, new URL(location.pathname + '?' + q.toString(), location.href).href);
-  },
-  _beginViewDrag(dt, key, href){
-    dt.setData(this.VIEW_DRAG, key);
-    dt.setData('text/uri-list', href);
-    dt.setData('text/plain', href);
-    dt.effectAllowed = 'copyLink';
-    this.measureDropRoom();
-    // A tick late: a page that changes under the pointer inside dragstart can
-    // cancel the drag in Chromium.
-    this._ownViewDrag = true;
-    setTimeout(() => { this._viewDrag = key; });
-  },
-  viewDragEnd(){
-    this._ownViewDrag = false;
-    this._tabDrag = null;
-    this._viewDrag = '';
-    this._dockZone = '';
-    this._appDrag = 0;
-    this._frameDrag = false;
-    this._zoneDrag = false;
-    this._dragLink = false;
-  },
-  dockZoneLeave(e){
-    if (!e.currentTarget.contains(e.relatedTarget)) this._dockZone = '';
-  },
-  dockZoneDrop(e, at){
-    this._dockZone = '';
-    const d = this.dropDock(e.dataTransfer);
-    if (!d) return;
-    e.preventDefault();
-    const before = this._dockSrc;
-    this._dockReplay = d.replay || null;
-    this.setDock(d.key, at, d.query);
-    // The same frame already open: no load will come to run the replay.
-    if (d.replay && this._dockSrc === before) {
-      const w = document.querySelector('[data-dock-frame]')?.contentWindow;
-      if (w) this._dockRunReplay(w);
-    }
-  },
-  // What a drop docks, { key, query, replay }, or null. A tab of a view's own strip
-  // docks the view as it stands and then replays the tab (tabDragStart); a header tab
-  // docks its view bare; a link docks when it is this app's and names a view that can
-  // dock with its keys. A link with a fragment does not: the frame's address has no
-  // room for it.
-  dropDock(dt){
-    if (!dt) return null;
-    if (this._tabDrag && this.dragIsView(dt)) return this._tabDrag;
-    const own = this.dragIsView(dt) ? dt.getData(this.VIEW_DRAG) : '';
-    if (own) return this.dockDefOf(own, '') ? { key: own, query: '' } : null;
-    const r = this.droppedRoute(dt);
-    if (r?.kind !== 'app' || !r.here) return null;
-    let u;
-    try { u = new URL(r.href, location.href); } catch { return null; }
-    if (u.hash) return null;
-    const key = viewKeyOf(u.searchParams.get('view') || ''), query = this._dockKeys(u.searchParams);
-    return this.dockDefOf(key, query) ? { key, query } : null;
-  },
-
-  // A view's own tabs into the dock, wired once for every strip in <main>: a
-  // role="tablist" marked data-slot="frame:tabs" or "frame:subtabs". What a tab sets is
-  // not read from it: the dock opens the view as it stands and presses the same tab
-  // there, found by its strip's place and its label. The frame then reports its address
-  // (dockFrameMoved). A tab its view does not stamp docks too, but a reload does not
-  // return to it.
-  _tabDrag: null,
   // The two slots a strip fills (data/ui-units/codebook.md): a view's tabs,
   // and a second row of tabs under one of them.
   TAB_STRIPS: '[data-slot="frame:tabs"], [data-slot="frame:subtabs"]',
@@ -6509,18 +5770,15 @@ function app(){
     };
     // Set as the pointer arrives, before any press, since a drag starts only
     // from an element already draggable.
+    let asked = false;
     document.addEventListener('pointerover', (e) => {
       const h = hit(e.target);
       if (h) h.tab.draggable = !!this.dockDefOf(this.view, this._dockKeys(location.search));
+      // The drag's data is written as it starts, so its file is asked for ahead.
+      if (!asked && (h || e.target.closest?.('[data-nav][draggable="true"]'))) { asked = true; this.openPart('dock'); }
     });
     document.addEventListener('dragstart', (e) => { const h = hit(e.target); if (h) this.tabDragStart(e, h); });
     document.addEventListener('dragend', (e) => { if (hit(e.target)) this.viewDragEnd(); });
-  },
-  tabDragStart(e, { tab, strip }){
-    const key = this.view, query = this._dockKeys(location.search);
-    if (!e.dataTransfer || !this.dockDefOf(key, query)) { e.preventDefault(); return; }
-    this._tabDrag = { key, query, replay: { strip: this.tabStrips(document).indexOf(strip), label: this.tabLabel(tab) } };
-    this._beginViewDrag(e.dataTransfer, key, location.href);
   },
   tabStrips(doc){
     return [...doc.querySelectorAll(this.TAB_STRIPS.split(', ').map(x => 'main ' + x).join(', '))].filter(s => s.getClientRects().length);
@@ -6532,68 +5790,6 @@ function app(){
     const c = el.cloneNode(true);
     c.querySelectorAll('.badge, .font-mono, .tabular-nums, [aria-hidden="true"]').forEach(n => n.remove());
     return c.textContent.replace(/\s+/g, ' ').trim();
-  },
-  // Press the dragged tab in the docked frame, once its strip has rendered.
-  async _dockRunReplay(w){
-    const r = this._dockReplay;
-    this._dockReplay = null;
-    if (!r) return;
-    const find = () => {
-      try {
-        const strips = this.tabStrips(w.document);
-        for (const s of strips[r.strip] ? [strips[r.strip], ...strips] : strips) {
-          const t = [...s.querySelectorAll('[role="tab"]')].find(t => t.getClientRects().length && this.tabLabel(t) === r.label);
-          if (t) return t;
-        }
-      } catch {}
-      return null;
-    };
-    let tab = null;
-    await waitFor(() => !!(tab = find()), 15000, 100);
-    if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
-  },
-  // The docked frame loaded: follow its address from now on, and press a
-  // pending tab. Same-origin, so the frame's history is reachable; the hook
-  // sits on its History object, flagged there, so a reload hooks it once.
-  dockFrameLoad(f){
-    let w;
-    try { w = f.contentWindow; void w.location.search; } catch { return; }
-    const H = w.history, shell = this;
-    if (!H.__dockHooked) {
-      for (const m of ['pushState', 'replaceState']) {
-        const orig = H[m];
-        H[m] = function (...a) { const out = orig.apply(this, a); queueMicrotask(() => shell.dockFrameMoved(w)); return out; };
-      }
-      w.addEventListener('popstate', () => this.dockFrameMoved(w));
-      H.__dockHooked = true;
-    }
-    this.dockFrameMoved(w);
-    this._dockRunReplay(w);
-  },
-  // The frame moved: its view and keys become the dock's, without reloading
-  // it, and the dock header names the tab now selected in its first strip
-  // (Map's Overview row, not its second row).
-  dockFrameMoved(w){
-    if (!this.dockDef?.frame) return;
-    let q;
-    try { q = new URLSearchParams(w.location.search); } catch { return; }
-    const key = viewKeyOf(q.get('view') || ''), query = this._dockKeys(q);
-    if (this.DOCKS[key] || !this.dockDefOf(key, query)) return;
-    if (key !== this.dock || query !== this.dockQuery) {
-      this.dock = key;
-      this.dockQuery = query;
-      this._dockStamp();
-    }
-    clearTimeout(this._dockLabelT);
-    this._dockLabelT = setTimeout(() => { this.dockTabLabel = this._frameTabLabel(w); }, 300);
-  },
-  _frameTabLabel(w){
-    try {
-      const strip = this.tabStrips(w.document)[0];
-      const on = strip && [...strip.querySelectorAll('[role="tab"]')]
-        .find(t => t.getAttribute('aria-selected') === 'true' && t.getClientRects().length);
-      return on ? this.tabLabel(on) : '';
-    } catch { return ''; }
   },
 
   // Swiping between the header's views, on touch. The pane on screen follows the
@@ -6723,7 +5919,7 @@ function app(){
     if (Alpine.store('browser').repo === repo) this.goLanding();
   },
   };
-  return window.viewParts(own, 'app/index.html', SHELL_PARTS, { waitFor, notify });
+  return window.viewParts(own, 'app/index.html', SHELL_PARTS, { waitFor, notify, dataOf, viewKeyOf });
 }
 
 </script>

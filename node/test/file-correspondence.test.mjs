@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash, webcrypto } from 'node:crypto';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell } from './shell.mjs';
+import { capture, makeShell } from './shell.mjs';
 
 const source = readFileSync(path.join(repoRoot, 'lib/kits/file-correspondence.js'), 'utf8');
 const target = { repo: 'mehrlander/home', ref: 'main', path: 'projects/wps/app/Modules/Forms/Forms.psm1' };
@@ -51,7 +51,7 @@ function harness(storage = new Map()) {
     },
   }) };
   let localId = 0;
-  win.StageIntake = { capture: (dt) => dt,
+  win.StageIntake = { capture,
     textItem: (name, text) => ({ local: true, id: ++localId, name, text, isText: true }),
     keyOf: it => it.local ? 'local:' + it.id : it.repo + '@' + it.ref + ':' + it.path,
     takePaste: async () => ({ added: [] }),

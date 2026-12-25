@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import jsdomPkg from 'jsdom';
 import { repoRoot } from '../repo-root.mjs';
-import { makeShell, page } from './shell.mjs';
+import { capture, makeShell, page } from './shell.mjs';
 
 // A shell with its window listeners captured by type, plus a StageIntake stand-in
 // recording what it was asked to do. The intake's real behavior is stage.test.mjs's
@@ -27,7 +27,7 @@ function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   win.dispatchEvent = (e) => { (win.announced ||= []).push(e.detail?.active); return true; };
   const { shell, history, location, toasts } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
-  win.StageIntake = { capture: (dt) => dt,
+  win.StageIntake = { capture,
     takePaste: async (cd, opts) => { calls.push({ kind: 'takePaste', cd, opts }); return { added, offers: [] }; },
     takeDrop: async (dt) => { calls.push({ kind: 'takeDrop', dt }); return added; },
     focus: (it) => { calls.push({ kind: 'focus', it }); },
@@ -539,7 +539,7 @@ function withClipboard(result, { view = 'map' } = {}) {
     if (result instanceof Error) throw result;
     return result.length ? [{ kind: 'text', type: 'text/plain', text: 'ordinary text' }] : [];
   } };
-  win.StageIntake = { capture: (dt) => dt,
+  win.StageIntake = { capture,
     takeFlavors: async (flavors) => { takes.push(flavors); return { added: result, offers: [] }; },
     focus: (it) => focused.push(it),
   };
@@ -701,7 +701,7 @@ function withParked(flavors, { added = [{ name: 'one.md' }], view = 'landing' } 
   const focused = [];
   const calls = [];
   win.StageHandoff = { drain: () => flavors };
-  win.StageIntake = { capture: (dt) => dt,
+  win.StageIntake = { capture,
     takeFlavors: async (fl) => { calls.push(fl); return { added, offers: [] }; },
     focus: (it) => focused.push(it),
   };

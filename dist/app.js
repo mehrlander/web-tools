@@ -158640,6 +158640,860 @@ window.ShellCrawls = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/shell-dock.js": " \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+window.ShellDock = {\n\
+  seats: () => ({\n\
+    pads: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      <div x-show=\"dockZonesOn\" x-cloak data-dock-zones class=\"pointer-events-none fixed inset-0 z-[2147482950]\">\n\
+        <template x-for=\"z in dockPads\" :key=\"z.at\">\n\
+          <div :data-dock-zone=\"z.at\" :style=\"z.style\" :aria-label=\"z.label\"\n\
+               class=\"pointer-events-auto absolute rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-transform duration-75 motion-reduce:transition-none\"\n\
+               :class=\"_dockZone === z.at ? 'border-solid border-primary bg-primary text-primary-content scale-110 shadow-[0_0_20px_var(--color-primary)]' : 'border-dashed border-primary bg-base-100 text-primary shadow-md'\"\n\
+               @dragenter=\"if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }\"\n\
+               @dragover=\"if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }\"\n\
+               @dragleave=\"dockZoneLeave($event)\" @drop=\"dockZoneDrop($event, z.at)\">\n\
+            <i class=\"ph text-3xl leading-none pointer-events-none\" :class=\"z.icon\"></i>\n\
+            <span class=\"pointer-events-none text-xs font-medium leading-tight\" x-text=\"z.label\"></span>\n\
+          </div>\n\
+        </template>\n\
+      </div>`,\n\
+  }),\n\
+  members({ waitFor, viewKeyOf }) {\n\
+    return {\n\
+      _dockReplay: null,\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      VIEW_DRAG: 'application/x-web-tools-view',\n\
+      _dockZoneTop: 0,\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      _fabKeep: [],\n\
+      _floorTop: 0,\n\
+      _dockVw: 0,\n\
+      _dockVh: 0,\n\
+      measureDropRoom(){\n\
+        const W = this._dockVw = window.innerWidth, H = this._dockVh = window.innerHeight;\n\
+        this._dockZoneTop = document.querySelector('header')?.offsetHeight || 0;\n\
+        this._fabKeep = [];\n\
+        this._floorTop = H;\n\
+        try {\n\
+          const f = this._fabData();\n\
+          const floor = document.querySelector('[data-fab-bottom]')?.getBoundingClientRect();\n\
+          const top = floor && floor.height ? Math.min(H, Math.round(floor.top)) : H;\n\
+          const vp = document.querySelector('[data-fab-bottom-viewport]')?.getBoundingClientRect();\n\
+          if (f?.bottom || !f?.linkDrop || this._viewDrag || this._ownViewDrag || !vp?.height) this._floorTop = top;\n\
+          else {\n\
+            f._bottomRead?.();\n\
+            this._floorTop = Math.min(top, Math.round(vp.bottom - vp.height * (f.bottomPct || 0) / 100));\n\
+          }\n\
+          const wrap = document.querySelector('[data-fab-wrap]');\n\
+          const r = wrap?.querySelector('[role=button]')?.getBoundingClientRect();\n\
+          if (!r || !r.width) return;\n\
+          const centred = !!f?.dropShift && !!f?.linkDrop && !f?.linkQuiet;\n\
+          const x = centred ? W / 2 : r.left + r.width / 2, y = centred ? H / 2 : r.top + r.height / 2;\n\
+          const reach = (Number(wrap.getAttribute('data-drop-reach')) || r.width / 2) + 12;\n\
+          const ks = f?.linkDrop && f?.dropKeeps || [{ l: -reach, t: -reach, r: reach, b: reach }];\n\
+          this._fabKeep = ks.map(k => ({ l: Math.round(x + k.l), t: Math.round(y + k.t), r: Math.round(x + k.r), b: Math.round(y + k.b) }));\n\
+        } catch (e) {}\n\
+      },\n\
+      get dockPads(){\n\
+        return this.dropPads({ W: this._dockVw || window.innerWidth, H: this._dockVh || window.innerHeight,\n\
+          top: this._dockZoneTop, floorTop: this._floorTop || (this._dockVh || window.innerHeight), keep: this._fabKeep });\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      PAD: { w: 112, h: 80 },\n\
+      dropPads({ W, H, top = 0, floorTop = H, keep = [] }){\n\
+        const pad = 12, gap = 12, step = 8, { w, h } = this.PAD;\n\
+        const lo = top + pad, hi = Math.min(H - pad, floorTop - gap);\n\
+        const placed = [];\n\
+        const clear = (l, t) => {\n\
+          const r = l + w, b = t + h;\n\
+          if (l < pad || r > W - pad || t < lo || b > hi) return false;\n\
+          return ![...(keep || []), ...placed].some(p => l < p.r + gap && r + gap > p.l && t < p.b + gap && b + gap > p.t);\n\
+        };\n\
+        const near = (c, min, max) => {\n\
+          const out = [];\n\
+          for (let d = 0; c - d >= min || c + d <= max; d += step) {\n\
+            if (c - d >= min) out.push(Math.round(c - d));\n\
+            if (d && c + d <= max) out.push(Math.round(c + d));\n\
+          }\n\
+          return out;\n\
+        };\n\
+        const out = [];\n\
+        const put = (at, icon, label, l, t) => {\n\
+          placed.push({ l, t, r: l + w, b: t + h });\n\
+          out.push({ at, icon, label, box: { l, t, r: l + w, b: t + h },\n\
+            style: `left:${l}px;top:${t}px;width:${w}px;height:${h}px` });\n\
+        };\n\
+        below: for (let t = hi - h; t >= lo; t -= step)\n\
+          for (const l of near((W - w) / 2, pad, W - pad - w))\n\
+            if (clear(l, t)) { put('below', 'ph-square-split-vertical', 'Dock below', l, t); break below; }\n\
+        if (W >= 640) {\n\
+          const l = W - pad - w;\n\
+          for (const t of near(Math.round((lo + hi - h) / 2), lo, hi - h))\n\
+            if (clear(l, t)) { put('side', 'ph-square-split-horizontal', 'Dock beside', l, t); break; }\n\
+        }\n\
+        return out;\n\
+      },\n\
+      dragIsView(dt){ return Array.from(dt?.types || []).includes(this.VIEW_DRAG); },\n\
+      viewDragStart(e, key){\n\
+        const dt = e.dataTransfer;\n\
+        if (!dt || !this.dockDefOf(key, '')) { e.preventDefault(); return; }\n\
+        const q = new URLSearchParams({ view: key });\n\
+        const use = new URLSearchParams(location.search).get('use');\n\
+        if (use) q.set('use', use);\n\
+        this._tabDrag = null;\n\
+        this._beginViewDrag(dt, key, new URL(location.pathname + '?' + q.toString(), location.href).href);\n\
+      },\n\
+      _beginViewDrag(dt, key, href){\n\
+        dt.setData(this.VIEW_DRAG, key);\n\
+        dt.setData('text/uri-list', href);\n\
+        dt.setData('text/plain', href);\n\
+        dt.effectAllowed = 'copyLink';\n\
+        this.measureDropRoom();\n\
+\n\
+ \n\
+        this._ownViewDrag = true;\n\
+        setTimeout(() => { this._viewDrag = key; });\n\
+      },\n\
+      viewDragEnd(){\n\
+        this._ownViewDrag = false;\n\
+        this._tabDrag = null;\n\
+        this._viewDrag = '';\n\
+        this._dockZone = '';\n\
+        this._appDrag = 0;\n\
+        this._frameDrag = false;\n\
+        this._zoneDrag = false;\n\
+        this._dragLink = false;\n\
+      },\n\
+      dockZoneLeave(e){\n\
+        if (!e.currentTarget.contains(e.relatedTarget)) this._dockZone = '';\n\
+      },\n\
+      dockZoneDrop(e, at){\n\
+        this._dockZone = '';\n\
+        const d = this.dropDock(e.dataTransfer);\n\
+        if (!d) return;\n\
+        e.preventDefault();\n\
+        const before = this._dockSrc;\n\
+        this._dockReplay = d.replay || null;\n\
+        this.setDock(d.key, at, d.query);\n\
+ \n\
+        if (d.replay && this._dockSrc === before) {\n\
+          const w = document.querySelector('[data-dock-frame]')?.contentWindow;\n\
+          if (w) this._dockRunReplay(w);\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      dropDock(dt){\n\
+        if (!dt) return null;\n\
+        if (this._tabDrag && this.dragIsView(dt)) return this._tabDrag;\n\
+        const own = this.dragIsView(dt) ? dt.getData(this.VIEW_DRAG) : '';\n\
+        if (own) return this.dockDefOf(own, '') ? { key: own, query: '' } : null;\n\
+        const r = this.droppedRoute(dt);\n\
+        if (r?.kind !== 'app' || !r.here) return null;\n\
+        let u;\n\
+        try { u = new URL(r.href, location.href); } catch { return null; }\n\
+        if (u.hash) return null;\n\
+        const key = viewKeyOf(u.searchParams.get('view') || ''), query = this._dockKeys(u.searchParams);\n\
+        return this.dockDefOf(key, query) ? { key, query } : null;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      _tabDrag: null,\n\
+      tabDragStart(e, { tab, strip }){\n\
+        const key = this.view, query = this._dockKeys(location.search);\n\
+        if (!e.dataTransfer || !this.dockDefOf(key, query)) { e.preventDefault(); return; }\n\
+        this._tabDrag = { key, query, replay: { strip: this.tabStrips(document).indexOf(strip), label: this.tabLabel(tab) } };\n\
+        this._beginViewDrag(e.dataTransfer, key, location.href);\n\
+      },\n\
+\n\
+      async _dockRunReplay(w){\n\
+        const r = this._dockReplay;\n\
+        this._dockReplay = null;\n\
+        if (!r) return;\n\
+        const find = () => {\n\
+          try {\n\
+            const strips = this.tabStrips(w.document);\n\
+            for (const s of strips[r.strip] ? [strips[r.strip], ...strips] : strips) {\n\
+              const t = [...s.querySelectorAll('[role=\"tab\"]')].find(t => t.getClientRects().length && this.tabLabel(t) === r.label);\n\
+              if (t) return t;\n\
+            }\n\
+          } catch {}\n\
+          return null;\n\
+        };\n\
+        let tab = null;\n\
+        await waitFor(() => !!(tab = find()), 15000, 100);\n\
+        if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();\n\
+      },\n\
+\n\
+ \n\
+\n\
+      dockFrameLoad(f){\n\
+        let w;\n\
+        try { w = f.contentWindow; void w.location.search; } catch { return; }\n\
+        const H = w.history, shell = this;\n\
+        if (!H.__dockHooked) {\n\
+          for (const m of ['pushState', 'replaceState']) {\n\
+            const orig = H[m];\n\
+            H[m] = function (...a) { const out = orig.apply(this, a); queueMicrotask(() => shell.dockFrameMoved(w)); return out; };\n\
+          }\n\
+          w.addEventListener('popstate', () => this.dockFrameMoved(w));\n\
+          H.__dockHooked = true;\n\
+        }\n\
+        this.dockFrameMoved(w);\n\
+        this._dockRunReplay(w);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      dockFrameMoved(w){\n\
+        if (!this.dockDef?.frame) return;\n\
+        let q;\n\
+        try { q = new URLSearchParams(w.location.search); } catch { return; }\n\
+        const key = viewKeyOf(q.get('view') || ''), query = this._dockKeys(q);\n\
+        if (this.DOCKS[key] || !this.dockDefOf(key, query)) return;\n\
+        if (key !== this.dock || query !== this.dockQuery) {\n\
+          this.dock = key;\n\
+          this.dockQuery = query;\n\
+          this._dockStamp();\n\
+        }\n\
+        clearTimeout(this._dockLabelT);\n\
+        this._dockLabelT = setTimeout(() => { this.dockTabLabel = this._frameTabLabel(w); }, 300);\n\
+      },\n\
+      _frameTabLabel(w){\n\
+        try {\n\
+          const strip = this.tabStrips(w.document)[0];\n\
+          const on = strip && [...strip.querySelectorAll('[role=\"tab\"]')]\n\
+            .find(t => t.getAttribute('aria-selected') === 'true' && t.getClientRects().length);\n\
+          return on ? this.tabLabel(on) : '';\n\
+        } catch { return ''; }\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/shell-intake.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+window.ShellIntake = {\n\
+  seats: () => ({\n\
+    whichFile: `\n\
+      <div x-show=\"correspondencePending\" x-cloak @keydown.escape.window=\"correspondencePending = null\"\n\
+           class=\"fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4\" role=\"dialog\"\n\
+           aria-modal=\"true\" aria-label=\"Choose repository file for comparison\">\n\
+        <div class=\"bg-base-100 rounded-xl shadow-xl w-full max-w-xl p-5 flex flex-col gap-3\">\n\
+          <h2 class=\"text-lg font-semibold\">Which repository file?</h2>\n\
+          <button @click=\"chooseCorrespondence('selected')\" class=\"btn btn-outline justify-start min-w-0 h-auto py-2 text-left\">\n\
+            <span class=\"min-w-0 break-all font-mono text-xs\" x-text=\"correspondencePending?.selected ? correspondencePending.selected.repo + '@' + (correspondencePending.selected.ref || 'default') + ':' + correspondencePending.selected.path : ''\"></span>\n\
+            <span class=\"text-base-content/50\">open file</span>\n\
+          </button>\n\
+          <button @click=\"chooseCorrespondence('declared')\" class=\"btn btn-outline justify-start min-w-0 h-auto py-2 text-left\">\n\
+            <span class=\"min-w-0 break-all font-mono text-xs\" x-text=\"correspondencePending?.declared ? correspondencePending.declared.repo + '@' + (correspondencePending.declared.ref || 'default') + ':' + correspondencePending.declared.path : ''\"></span>\n\
+            <span class=\"text-base-content/50\"># @file</span>\n\
+          </button>\n\
+          <button @click=\"correspondencePending = null\" class=\"btn btn-ghost self-end\">Cancel</button>\n\
+        </div>\n\
+      </div>`,\n\
+  }),\n\
+  members({ waitFor, notify, dataOf }) {\n\
+    return {\n\
+      correspondencePending: null,\n\
+      correspondenceFileError: '',\n\
+      correspondenceText(data){\n\
+        return data.getData('text/plain') || data.getData('text') || '';\n\
+      },\n\
+      async takeCorrespondence(text, { name = '', source = 'paste', intake = this.captureCorrespondence() } = {}){\n\
+        const K = window.FileCorrespondence;\n\
+        if (!K || typeof text !== 'string' || !text.length) return false;\n\
+        let path;\n\
+        try { path = K.declaration(text); }\n\
+        catch (e) { Alpine.store('toast')('warning', e.message, 'alert-error', 5000); return true; }\n\
+        const selected = intake.selected;\n\
+\n\
+ \n\
+        if (!path && !selected && this.view === 'project' && this.projectPane === 'outpost' && window.PowerShellMatch?.looksLike?.(text)) {\n\
+          const host = document.querySelector('[x-data^=\"powershellOutpostView\"]');\n\
+          const view = host && Alpine.$data?.(host);\n\
+          if (view?.matchCopy) { await view.matchCopy(text, { name, source }); return true; }\n\
+        }\n\
+        if (!path && !selected) return false;\n\
+        const declared = path ? { repo: intake.repo, ref: intake.ref, path } : null;\n\
+        if (declared && !K.applies(declared)) return false;\n\
+        if (declared && selected && !K.same(declared, selected)) {\n\
+          this.correspondencePending = { text, name, source, selected, declared, intake };\n\
+          return true;\n\
+        }\n\
+        await this.openCorrespondence(declared || selected, text, name, source, intake);\n\
+        return true;\n\
+      },\n\
+      async chooseCorrespondence(which){\n\
+        const pending = this.correspondencePending;\n\
+        this.correspondencePending = null;\n\
+        if (pending && ['selected', 'declared'].includes(which))\n\
+          await this.openCorrespondence(pending[which], pending.text, pending.name, pending.source, pending.intake);\n\
+      },\n\
+      async openCorrespondence(target, text, name, source, intake = null){\n\
+        try {\n\
+\n\
+\n\
+ \n\
+          if (this.view === 'project' && this.projectPane === 'outpost') {\n\
+            const host = document.querySelector('[x-data^=\"powershellOutpostView\"]');\n\
+            const view = host && Alpine.$data?.(host);\n\
+            if (view?.takeCopy && await view.takeCopy(target, text, name, source)) return;\n\
+          }\n\
+          const result = await window.FileCorrespondence.open({ target, text, name, source });\n\
+          this.goStage();\n\
+          Alpine.store('toast')('git-diff', result.record.observation + (result.saved ? ' Check saved in this browser.' : ''),\n\
+                                result.saved ? 'alert-info' : 'alert-warning', 5000);\n\
+        } catch (e) { this.correspondenceFailure(e); }\n\
+      },\n\
+      correspondenceFailure(e){\n\
+        if (e?.retained) this.goStage();\n\
+        const detail = e?.retained\n\
+          ? e.pendingSaved\n\
+            ? 'The text is on the Stage. '\n\
+            : 'The text is on the Stage, but this browser did not store it. '\n\
+          : '';\n\
+        Alpine.store('toast')('warning', 'Compare: ' + detail + (e?.message || e), 'alert-error', 8000);\n\
+      },\n\
+      async takeCorrespondenceFile(file, source = 'drop', encoding = 'auto', intake = this.captureCorrespondence()){\n\
+        if (!file) return false;\n\
+        const codeFile = /\\.(?:ps1|psm1|psd1|ps1xml|xaml|txt)$/i.test(file.name);\n\
+ \n\
+ \n\
+        if (!codeFile) return false;\n\
+        this.correspondenceFileError = '';\n\
+        try {\n\
+          const bytes = new Uint8Array(await file.arrayBuffer());\n\
+          const text = window.FileCorrespondence.decodeBytes(bytes, encoding);\n\
+          return this.takeCorrespondence(text, { name: file.name, source, intake });\n\
+        } catch (e) {\n\
+          this.correspondenceFileError = 'Could not read comparison file: ' + (e?.message || e);\n\
+          Alpine.store('toast')('warning', this.correspondenceFileError, 'alert-error', 8000);\n\
+          return true;\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+      async takeClipboard(read, intake){\n\
+        const toast = Alpine.store('toast');\n\
+        try {\n\
+          const flavors = await read;\n\
+          const plain = flavors.find(f => f.kind === 'text' && f.type === 'text/plain');\n\
+          if (!flavors.some(f => f.kind === 'blob' || f.kind === 'file') && plain) {\n\
+            if (await this.pasteRoute({ items: [], getData: type => type === 'text/plain' ? plain.text : '' })) return;\n\
+            if (await this.takeCorrespondence(plain.text, { source: 'clipboard', intake })) return;\n\
+          }\n\
+          const { added } = await window.StageIntake.takeFlavors(flavors);\n\
+          if (!added.length) {\n\
+ \n\
+ \n\
+ \n\
+ \n\
+            toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);\n\
+          } else if (this.view !== 'stage') {\n\
+            this.stageFloor(added);\n\
+          } else {\n\
+            toast('success', added.length > 1 ? 'Staged ' + added.length + ' refs'\n\
+                                              : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);\n\
+          }\n\
+        } catch (e) {\n\
+          toast('warning', 'Paste: ' + (e?.message || e), 'alert-error', 5000);\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      async takeAppDrop(dt, how = 'go', { floor = false } = {}){\n\
+        if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }\n\
+        if (how === 'info' || how.startsWith('page:')) {\n\
+          const drop = this.dropRead(dt), fab = this._fabData();\n\
+\n\
+          if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) await this.pageLinkDrop(dt); return; }\n\
+          if (fab?.receiveDrop) {\n\
+            const route = this.linkRoute(drop.uri, 'drop');\n\
+            const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;\n\
+            fab.receiveDrop({ ...drop, reading, lookup: this.dropLookup(route, reading), referent: this.dropReferent(drop.uri, reading) });\n\
+            return;\n\
+          }\n\
+          how = 'go';\n\
+        }\n\
+        const drop = window.StageIntake.capture(dt);\n\
+        const route = how === 'stage' ? null : this.droppedRoute(dt);\n\
+        if (route) { await this.openLinkRoute(route); return; }\n\
+        if (how !== 'stage') {\n\
+          const intake = this.captureCorrespondence();\n\
+          const files = Array.from(dt.files || []);\n\
+          const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');\n\
+          if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;\n\
+          if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;\n\
+        }\n\
+        const added = await window.StageIntake.takeDrop(drop);\n\
+        if (!added.length) return;\n\
+ \n\
+\n\
+ \n\
+ \n\
+        if (this.view === 'stage') { if (added.length === 1) window.StageIntake.focus(added[0]); return; }\n\
+        this.stageFloor(added);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      wireFrame(f){\n\
+        if (!f.__appDropTake) {\n\
+          f.__appDropTake = () => {\n\
+            try {\n\
+              const w = f.contentWindow, d = w?.document;\n\
+              if (w && this.frameReachedApp(f, w)) return;\n\
+              if (!w || !d || w.__appDropDoc === d) return;\n\
+              w.__appDropOff?.();\n\
+              w.__appDropDoc = d;\n\
+              w.__appDropOff = this.wireFrameDrop(w);\n\
+              this.wireFrames(d);\n\
+            } catch (e) {}\n\
+          };\n\
+          f.addEventListener('load', f.__appDropTake);\n\
+        }\n\
+        f.__appDropTake();\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      appPathIs(p){\n\
+        const dir = location.pathname.replace(/index\\.html$/, '');\n\
+        return p === dir || p === dir + 'index.html';\n\
+      },\n\
+      frameReachedApp(f, w){\n\
+        let at;\n\
+        try { at = new URL(w.location.href); } catch (e) { return false; }\n\
+        if (at.origin !== location.origin || !this.appPathIs(at.pathname)) return false;\n\
+        if (f.hasAttribute?.('data-dock-frame')) return false;\n\
+        try {\n\
+          const src = f.getAttribute?.('src');\n\
+          const s = src && new URL(src, f.ownerDocument?.baseURI || location.href);\n\
+          if (s && s.origin === location.origin && this.appPathIs(s.pathname)) return false;\n\
+        } catch (e) {}\n\
+        try { w.stop?.(); } catch (e) {}\n\
+        const href = at.pathname + at.search + at.hash;\n\
+        console.info('[web-tools] a framed page navigated to the app; routing there:', href);\n\
+        this.appView = null;\n\
+        history.pushState(null, '', href);\n\
+        this.restoreFromUrl();\n\
+        return true;\n\
+      },\n\
+ \n\
+      wireFrameDrop(w){\n\
+        const Ctl = w.AbortController || AbortController, ctl = new Ctl(), on = { signal: ctl.signal };\n\
+        const kept = (e) => e.defaultPrevented || this.dropClaimed(e);\n\
+        const link = (e) => this.dragIsLink(e.dataTransfer);\n\
+        const clear = () => { this._frameDrag = false; this._dragLink = false; };\n\
+        w.addEventListener('dragover', (e) => {\n\
+ \n\
+          if (this._ownViewDrag) { e.preventDefault(); return; }\n\
+ \n\
+ \n\
+ \n\
+          if (link(e)) this.noteLinkDrag(kept(e));\n\
+\n\
+\n\
+          if (!link(e) || kept(e)) { this._frameDrag = false; return; }\n\
+          e.preventDefault();\n\
+          this._frameDrag = true;\n\
+          this._dragLink = true;\n\
+        }, on);\n\
+\n\
+        w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); }, on);\n\
+        w.addEventListener('drop', (e) => {\n\
+          clear();\n\
+          this.endLinkDrag();\n\
+          if (this._ownViewDrag) { e.preventDefault(); return; }\n\
+          if (!link(e)) return;\n\
+ \n\
+ \n\
+          if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }\n\
+\n\
+ \n\
+          e.preventDefault();\n\
+          this.pageLinkDrop(e.dataTransfer);\n\
+        }, on);\n\
+        return () => ctl.abort();\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      noteLinkDrag(quiet = false){\n\
+        clearTimeout(this._linkDragT);\n\
+        this._linkDragT = setTimeout(() => this.endLinkDrag(), 700);\n\
+        if (this._linkDragOn && this._linkDragQuiet === !!quiet) return;\n\
+        this._linkDragOn = true;\n\
+        this._linkDragQuiet = !!quiet;\n\
+        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet } }));\n\
+\n\
+\n\
+        this.measureDropRoom();\n\
+      },\n\
+      endLinkDrag(){\n\
+        clearTimeout(this._linkDragT);\n\
+        if (!this._linkDragOn) return;\n\
+        this._linkDragOn = false;\n\
+        this._linkDragQuiet = false;\n\
+        window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));\n\
+      },\n\
+ \n\
+\n\
+\n\
+      pageDropHow(){ return 'stage'; },\n\
+      pageLinkDrop(dt){ return this.takeAppDrop(dt, this.pageDropHow(), { floor: true }); },\n\
+\n\
+      dropRead(dt){\n\
+        let uri = '', text = '';\n\
+        try { uri = window.LinkRoute?.firstUri(dt?.getData('text/uri-list')) || ''; } catch (e) {}\n\
+        try { text = dt?.getData('text/plain') || ''; } catch (e) {}\n\
+        return { uri, text: text || uri };\n\
+      },\n\
+ \n\
+\n\
+      async takeHanded({ link, how }){\n\
+        if (how === 'info') {\n\
+          if (await waitFor(() => this._fabData()?.receiveDrop, 5000, 100)) return this.takeAppDrop(this.handedDrop(link), 'info');\n\
+        }\n\
+        return this.takeDropped({ uri: link }, 'go');\n\
+      },\n\
+      handedDrop(uri, text = ''){\n\
+        return { types: ['text/uri-list', 'text/plain'], files: [], items: [],\n\
+          getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      async takeDropped({ uri = '', text = '' } = {}, how = 'go'){\n\
+        await this.takeAppDrop(this.handedDrop(uri, text), ['stage', 'open'].includes(how) ? how : 'go', { floor: true });\n\
+      },\n\
+\n\
+\n\
+\n\
+      navigateAway(uri){\n\
+        if (/^https?:\\/\\//i.test(uri || '')) { location.assign(uri); return true; }\n\
+        notify('Only a web address can be opened', 'alert-warning', 'warning');\n\
+        return false;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      async dropLookup(route, reading){\n\
+        const agent = route?.kind === 'session' ? route.agent : '';\n\
+        let short = route?.kind === 'session-short' ? route.id : '';\n\
+        if (!agent && !short && reading?.kind === 'session' && route?.kind === 'app') {\n\
+          try { short = new URL(route.href, location.href).searchParams.get('item') || ''; } catch (e) {}\n\
+        }\n\
+        if (agent || short) {\n\
+          const { row, why } = await this.findSession(agent ? (r => r.agent && r.agent.includes(agent)) : (r => r.id === short));\n\
+          if (row) return { state: 'found', source: 'the sessions cache', rows: this.sessionFacts(row) };\n\
+          return this.sessionUnpublished(agent || short, why);\n\
+        }\n\
+        if (route?.kind === 'branch') {\n\
+          const b = this.placeBranch(route), names = b && (this.branchNames || {})[b.repo];\n\
+          if (!b || !Array.isArray(names)) return { state: 'none' };\n\
+          return names.includes(b.name)\n\
+            ? { state: 'found', source: 'the activity cache, ' + b.repo, rows: [['Branch', b.name]] }\n\
+            : { state: 'missing', note: 'Not among the branches the activity cache lists for ' + b.repo };\n\
+        }\n\
+        return { state: 'none' };\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      async dropReferent(uri, reading){\n\
+        try { if (!window.LinkReferent) await window.gh.load('kits/link-referent.js'); } catch (e) { return null; }\n\
+        const LR = window.LinkReferent;\n\
+        if (!LR) return null;\n\
+\n\
+ \n\
+        if (LR.lookIdOf(new URL(uri, location.href)) && !window.Look?.record) { try { await window.gh.load('kits/look.js'); } catch (e) {} }\n\
+        return LR.resolve(uri, reading, {\n\
+          hub: this.ROUTES_REPO, registry: this.REGISTRY_REPO,\n\
+          gh: (repo, ref) => window.GH ? new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }) : null,\n\
+          look: window.Look?.record ? (id) => window.Look.record(id) : null,\n\
+          routes: () => this.dropRoutes(),\n\
+          viewIcon: (key) => this.viewIconOf(key),\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+      async dropRoutes(){\n\
+        if (this.routeManifest?.routes) return this.routeManifest.routes;\n\
+        if (!this._dropRoutes) this._dropRoutes = window.GH.job('Names of the views', 'tap', async () => {\n\
+          const gh = new window.GH({ token: window.TOKEN || '', repo: this.ROUTES_REPO, ref: 'main' });\n\
+          return window.Csv.rows((await gh.get('docs/app-routes.csv')).text);\n\
+        }).catch(e => {\n\
+          window.__note?.(e, { where: 'kits/shell-intake.js', why: 'A dropped link is not described by its view' });\n\
+          this._dropRoutes = null;\n\
+          return [];\n\
+        });\n\
+        return this._dropRoutes;\n\
+      },\n\
+\n\
+      sessionElsewhere(id){\n\
+        return /^session_/i.test(id || '') ? { link: window.RepoAddress.session(id), linkLabel: 'Open on claude.ai' } : {};\n\
+      },\n\
+      sessionUnpublished(id, why){\n\
+        return { ...(why ? { state: 'unchecked', note: why } : { state: 'missing', note: 'No published record yet; records appear when a session stops.' }), ...this.sessionElsewhere(id) };\n\
+      },\n\
+ \n\
+ \n\
+      sessionFacts(row){\n\
+        const when = (t) => String(t || '').replace('T', ' ').replace(/:\\d\\d(\\.\\d+)?Z$/, 'Z');\n\
+        const m = Number(row.mins) || 0;\n\
+        const span = m >= 1440 ? Math.floor(m / 1440) + ' d ' + Math.floor(m % 1440 / 60) + ' h'\n\
+          : m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m ? m + ' min' : '';\n\
+ \n\
+\n\
+        return [\n\
+          row.title ? ['Title', row.title] : ['Ask', String(row.ask || '').split('\\n')[0].slice(0, 120)],\n\
+          ['Record', row.id], ['Started', when(row.started)], ['Ended', when(row.ended)], ['Length', span],\n\
+          ['State', row.state || ''], ['Repos', (row.attached || []).join(', ')],\n\
+        ].filter(([, v]) => v);\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      async openLinkRoute(r){\n\
+        if (!r) return false;\n\
+        if (r.kind === 'app') {\n\
+          if (!r.here) { location.assign(r.href); return true; }\n\
+          history.pushState(null, '', r.href);\n\
+          await this.restoreFromUrl();\n\
+ \n\
+\n\
+ \n\
+ \n\
+          window.Look?.arrive?.();\n\
+          return true;\n\
+        }\n\
+        if (r.kind === 'address') return this.openAddress(r.addr);\n\
+        if (r.kind === 'session') return await this.openSessionByAgent(r.agent);\n\
+        if (r.kind === 'session-short') {\n\
+          if (await this.openSessionByShort(r.id, { report: r.report && !r.fallback })) return true;\n\
+          return this.openLinkRoute(r.fallback);\n\
+        }\n\
+        if (r.kind === 'branch') {\n\
+          const b = this.placeBranch(r);\n\
+          return b ? this.openBranchSpec(b.repo, b.name) : false;\n\
+        }\n\
+        return false;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      droppedRoute(dt){\n\
+        if (!this.dragIsLink(dt)) return null;\n\
+        return this.linkRoute(window.LinkRoute?.firstUri(dt.getData('text/uri-list')), 'drop');\n\
+      },\n\
+\n\
+ \n\
+      async takePaste(paste, field, intake){\n\
+        if (field) return window.StageIntake.takePaste(paste, { editable: true });\n\
+        const onStage = this.view === 'stage';\n\
+\n\
+ \n\
+\n\
+\n\
+        if (await this.pasteRoute(paste)) return;\n\
+        const { files } = paste, hasFileItems = paste.items.some(item => item.kind === 'file');\n\
+        if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'paste', 'auto', intake)) return;\n\
+        if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(paste, intake), { intake })) return;\n\
+        const { added } = await window.StageIntake.takePaste(paste);\n\
+        if (!added.length || onStage) return;\n\
+        this.stageFloor(added);\n\
+      },\n\
+\n\
+ \n\
+\n\
+      async pasteRoute(cd){\n\
+        if ([...(cd.items || [])].some(i => i.kind === 'file')) return false;\n\
+        const text = (cd.getData('text/plain') || '').trim();\n\
+        if (!text || /[\\r\\n]/.test(text)) return false;\n\
+        return await this.openLinkRoute(this.linkRoute(text, 'paste'));\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      openSessionByAgent(id){ return this.openSession(id, r => r.agent && r.agent.includes(id), true); },\n\
+      openSessionByShort(id, { report = false } = {}){ return this.openSession(id, r => r.id === id, report); },\n\
+      async openSession(id, match, report){\n\
+        const { row, why } = await this.findSession(match);\n\
+        if (row) return this.openSessionRow(row);\n\
+        if (!report) return false;\n\
+        if (this.receiveUnpublished(id, why)) return true;\n\
+        Alpine.store('toast')?.('warning', 'Session ' + id + (why ? ' was not found: ' + why\n\
+          : ' has no record in the sessions cache. A session publishes one when it stops, and only with the sessions store checked out.'), 'alert-warning', 6000);\n\
+        return true;\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      receiveUnpublished(id, why){\n\
+        const fab = this._fabData();\n\
+        if (!fab?.receiveDrop) return false;\n\
+        const full = /^session_/i.test(id), uri = full ? window.RepoAddress.session(id) : id;\n\
+        fab.receiveDrop({ uri, text: uri,\n\
+          reading: { kind: 'session', opens: 'its deck in Sessions (' + id + ')' },\n\
+          lookup: this.sessionUnpublished(id, why) });\n\
+        return true;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      async findSession(match){\n\
+        const row = dataOf('estate')?.allSessionRows?.find(match);\n\
+        if (row) return { row };\n\
+        if (!this.hasToken()) return { why: 'The sessions cache needs a GitHub token to read' };\n\
+        try {\n\
+          const { doc } = await window.GH.job('Look up a session', 'tap', () => window.StateFiles.read(this.registry(), this.cachePath('sessions')));\n\
+          return { row: (doc?.rows || []).find(match) };\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/shell-intake.js', why: 'A session was not looked up' });\n\
+          return { why: 'The sessions cache could not be read: ' + window.GH.why(e) };\n\
+        }\n\
+      },\n\
+\n\
+ \n\
+\n\
+      openSessionRow(row){\n\
+        this.sessionSpec = row.id;\n\
+        this.goSessions();\n\
+        document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: row.id, day: row.day } }));\n\
+        return true;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+      placeBranch({ repo, name }){\n\
+        if (!name) return null;\n\
+        if (!repo) {\n\
+          const hit = dataOf('estate')?.allBranchRows?.find(r => r.name === name);\n\
+          return { repo: hit ? hit.repo : (Alpine.store('browser')?.repo || this.DEFAULT_REPO), name };\n\
+        }\n\
+        if (!repo.includes('/')) {\n\
+          const m = this.estateRepos.filter(r => (r.repo.split('/')[1] || '').toLowerCase() === repo.toLowerCase());\n\
+          if (m.length === 1) repo = m[0].repo;\n\
+        }\n\
+        return repo.includes('/') ? { repo, name } : null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+      openBranchSpec(repo, name){\n\
+        this.detailSpec = repo + '@' + name;\n\
+        this.goBranches();\n\
+        document.dispatchEvent(new CustomEvent('web-tools:open-branch-detail', {\n\
+          detail: { repo, name }\n\
+        }));\n\
+        return true;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      async openFormat(addr){\n\
+        try {\n\
+          if (!window.FormatId) await window.gh.load('kits/format-id.js');\n\
+          const use = new URLSearchParams(location.search).get('use') || 'main';\n\
+          const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);\n\
+          const [text, registry] = await window.GH.job('The page for a document', 'tap', () => Promise.all([\n\
+            read(addr.repo, addr.ref || 'main', addr.path),\n\
+            read(this.DEFAULT_REPO, use, 'docs/formats.csv'),\n\
+          ]));\n\
+          const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));\n\
+          const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));\n\
+          if (!t) return false;\n\
+          const url = new URL('../' + t, location.href);\n\
+          if (use !== 'main') url.searchParams.set('use', use);\n\
+          return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/shell-intake.js', why: addr.path + ' opens as a file' });\n\
+          return false;\n\
+        }\n\
+      },\n\
+      async openAddress(addr){\n\
+        await this.appViewsReady;\n\
+        const key = addr.repo + (addr.ref ? '@' + addr.ref : '') + ':' + addr.path;\n\
+        const v = this.appViews.find(x => x.key === key);\n\
+        if (v) { this.goAppView(addr.query ? { ...v, query: addr.query } : v); return true; }\n\
+        if (/\\.(json|surface)$/.test(addr.path) && await this.openFormat(addr)) return true;\n\
+        await this.ensureBrowser(addr.repo, addr.ref || undefined);\n\
+        if (Alpine.store('browser').repo !== addr.repo) return false;\n\
+        this.openFile(addr.path);\n\
+        return true;\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/skill-outputs.js": " \n\
  \n\
 \n\
@@ -161991,11 +162845,15 @@ window.StageIntake = (() => {\n\
 \n\
  \n\
  \n\
+\n\
   const capture = (dt) => {\n\
     if (!dt || dt.flavors) return dt;\n\
     let text = '';\n\
     try { text = dt.getData?.('text') || ''; } catch {   }\n\
-    return { files: Array.from(dt.files || []), text, flavors: flavorsOf(dt) };\n\
+    const flavors = flavorsOf(dt);\n\
+    return { files: Array.from(dt.files || []), text, flavors, types: Array.from(dt.types || []),\n\
+      items: Array.from(dt.items || [], ({ kind, type }) => ({ kind, type })),\n\
+      getData: (t) => (t === 'text' || t === 'text/plain' ? text : flavors.find((f) => f.kind === 'text' && f.type === t)?.text || '') };\n\
   };\n\
 \n\
  \n\

@@ -12,10 +12,15 @@ import path from 'node:path';
 import { repoRoot, runLib, withMarkdown, withReads, withTraffic } from './bootstrap.mjs';
 
 // The shell's parts: its SHELL_PARTS table.
+export const partFiles = () => Object.values(SHELL_PARTS()).map((p) => 'lib/' + p.path);
 export const SHELL_PARTS = () => new Function('return ' + /^const SHELL_PARTS = (\{[^]*?\n\});/m.exec(page)[1])();
 
 // The views with a file of their own that the shell mounts in its scope.
 export const SHELL_VIEWS = ['alpineComponents/repo-front.js', 'alpineComponents/project-view.js'];
+
+// What a drop or a paste carried, out of its event (kits/stage-intake.js), for a stand-in
+// of the rest of that kit.
+export const { capture } = runLib({}, 'lib/kits/stage-intake.js').StageIntake;
 
 export const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
 

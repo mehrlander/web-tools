@@ -12820,6 +12820,10 @@
     --tw-shadow: 0 0 16px var(--tw-shadow-color, var(--color-info));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .shadow-\[0_0_20px_var\(--color-primary\)\] {
+    --tw-shadow: 0 0 20px var(--tw-shadow-color, var(--color-primary));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .shadow-\[0_0_24px_var\(--color-info\)\] {
     --tw-shadow: 0 0 24px var(--tw-shadow-color, var(--color-info));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
