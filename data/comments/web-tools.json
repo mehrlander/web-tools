@@ -126140,6 +126140,8 @@
 "a timer of the same length set later fires later, however busy the machine."
 ],[],[]],
 
+["comment","jsdom gives a range no rectangle, and a selection without one is not offered.",[],[]],
+
 ["comment",[
 "The way into the keyboard, and the only one since the pencil was retired",
 "(2026-08-14): a double tap on the composer's read surface. jsdom has no",
@@ -126973,8 +126975,6 @@
 "a phone is where the platform puts its own callout: covered, or gone with",
 "the selection the next tap collapsed. The card says what it has instead."
 ],[],[]],
-
-["comment","jsdom has no layout",[],[]],
 
 ["comment","\"quick brown fox\"",[],[]],
 
@@ -132083,6 +132083,8 @@
 ],[],[]],
 
 ["comment","The view's own listeners, over a document of its own, counting its re-reads.",[],[]],
+
+["comment","own way: a bare document and Alpine, since the case reads the listeners the view adds",[],[]],
 
 ["comment",[
 "The cheap pass reads localStorage only. Calling load() on every kick would",

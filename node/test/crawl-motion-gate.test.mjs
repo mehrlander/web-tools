@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -109,8 +110,7 @@ function configShell(pushed, cached = {}) {
   });
   h.win.GH = h.gh.GH;
   h.win.TOKEN = 'tkn';
-  for (const kit of ['repo-config-cache', 'crawl-runs'])
-    new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(h.win);
+  runLib(h.win, 'lib/kits/repo-config-cache.js', 'lib/kits/crawl-runs.js');
   // One crawl past the floor: the repositories whose manifest it read.
   h.crawl = async (force = false) => {
     h.gh.reads.length = 0;
@@ -320,6 +320,7 @@ function stateListener() {
   const document = new EventTarget(), shown = new EventTarget();
   document.addEventListener('alpine:init', () => {}, { once: true });
   const win = { addEventListener: shown.addEventListener.bind(shown), removeEventListener: shown.removeEventListener.bind(shown) };
+  // own way: a bare document and Alpine, since the case reads the listeners the view adds
   new Function('window', 'document', 'Alpine', viewSrc)(win, document, { data: (name, f) => { if (name === 'stateView') make = f; } });
   document.dispatchEvent(new Event('alpine:init'));
   const view = make();

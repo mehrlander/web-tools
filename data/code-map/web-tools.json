@@ -3620,7 +3620,7 @@
    "family": "shared:app",
    "lines": 89,
    "bytes": 4300,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 1500,
@@ -5920,7 +5920,7 @@
    "family": "kits/repo-*",
    "lines": 120,
    "bytes": 6600,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 2500,

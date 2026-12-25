@@ -8,7 +8,7 @@ alpine-load.test.mjs
   source 1
 anchors.test.mjs
 annotate.test.mjs
-  github 2, layout 6, wait 3
+  github 2, layout 1, wait 3
 app-dock.test.mjs
   layout 1
 app-look-address.test.mjs

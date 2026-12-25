@@ -45,6 +45,12 @@ const release = () => {
   doc.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
   return new Promise((done) => setTimeout(done, 10));
 };
+// jsdom gives a range no rectangle, and a selection without one is not offered.
+const rangesDrawn = (t) => {
+  const P = window.Range.prototype, was = P.getBoundingClientRect;
+  P.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+  t.after(() => { P.getBoundingClientRect = was; });
+};
 
 // The way into the keyboard, and the only one since the pencil was retired
 // (2026-08-14): a double tap on the composer's read surface. jsdom has no
@@ -2155,115 +2161,107 @@ test('element mode stages from a tap, with no mouse having moved first', () => {
   assert.equal(A._state.draft.target.selector, '#p1');
 });
 
-test('the card recognizes a selection and offers it, and the offer outlives the tap', async () => {
+test('the card recognizes a selection and offers it, and the offer outlives the tap', async (t) => {
   // The only way to note selected text was a chip floating beside it, which on
   // a phone is where the platform puts its own callout: covered, or gone with
   // the selection the next tap collapsed. The card says what it has instead.
-  const rect = { width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 };
-  const prev = window.Range.prototype.getBoundingClientRect;
-  window.Range.prototype.getBoundingClientRect = () => rect;   // jsdom has no layout
-  try {
-    A.enable({ doc, subject: { title: 'x', url: '' } });
-    A.clear();
-    const S = A._state;
-    assert.equal(S.selBar.style.display, 'none', 'nothing selected, nothing offered');
+  rangesDrawn(t);
+  A.enable({ doc, subject: { title: 'x', url: '' } });
+  A.clear();
+  const S = A._state;
+  assert.equal(S.selBar.style.display, 'none', 'nothing selected, nothing offered');
 
-    const p1 = doc.getElementById('p1').firstChild;
-    const r = doc.createRange();
-    r.setStart(p1, 4);
-    r.setEnd(p1, 19);                       // "quick brown fox"
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(r);
-    await release();
+  const p1 = doc.getElementById('p1').firstChild;
+  const r = doc.createRange();
+  r.setStart(p1, 4);
+  r.setEnd(p1, 19);                       // "quick brown fox"
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  await release();
 
-    assert.equal(S.selBar.style.display, 'flex', 'the card shows what it recognized');
-    assert.match(S.selQuote.textContent, /quick brown fox/, 'and quotes it back');
-    assert.equal(A.staged.type, 'text');
+  assert.equal(S.selBar.style.display, 'flex', 'the card shows what it recognized');
+  assert.match(S.selQuote.textContent, /quick brown fox/, 'and quotes it back');
+  assert.equal(A.staged.type, 'text');
 
-    // AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating
-    // chip beside the text is built from the same offer pair the two aims use,
-    // so its ✕ drops the passage, the bar and the chip together. Before
-    // 2026-08-31 the chip had no ✕ at all: it vanished on its own when the
-    // browser dropped the highlight while the bar kept the stage, which is one
-    // stage answering a tap two ways.
-    const chip = doc.querySelector('[data-annotate-offer]');
-    assert.ok(chip, 'the floating chip is an offer pair');
-    assert.deepEqual([...chip.querySelectorAll('button')].map(b => b.textContent),
-      ['+ note', '✕'], 'take it, or let it go');
+  // AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating
+  // chip beside the text is built from the same offer pair the two aims use,
+  // so its ✕ drops the passage, the bar and the chip together. Before
+  // 2026-08-31 the chip had no ✕ at all: it vanished on its own when the
+  // browser dropped the highlight while the bar kept the stage, which is one
+  // stage answering a tap two ways.
+  const chip = doc.querySelector('[data-annotate-offer]');
+  assert.ok(chip, 'the floating chip is an offer pair');
+  assert.deepEqual([...chip.querySelectorAll('button')].map(b => b.textContent),
+    ['+ note', '✕'], 'take it, or let it go');
 
-    // A SECOND POINTERUP OVER THE SAME LIVE SELECTION LEAVES THE CHIP ALONE.
-    // It used to tear it down and build an identical one, which is what made
-    // the tap meant to dismiss the chip rebuild it instead: iOS collapses a
-    // selection as the tap's default action, after this handler has already
-    // run, so the handler sees the passage still selected and re-offers it.
-    await release();
-    assert.equal(doc.querySelector('[data-annotate-offer]'), chip,
-      'the same passage must keep the same chip, not get a twin');
+  // A SECOND POINTERUP OVER THE SAME LIVE SELECTION LEAVES THE CHIP ALONE.
+  // It used to tear it down and build an identical one, which is what made
+  // the tap meant to dismiss the chip rebuild it instead: iOS collapses a
+  // selection as the tap's default action, after this handler has already
+  // run, so the handler sees the passage still selected and re-offers it.
+  await release();
+  assert.equal(doc.querySelector('[data-annotate-offer]'), chip,
+    'the same passage must keep the same chip, not get a twin');
 
-    // The tap that reaches the card is the tap most likely to have collapsed
-    // the selection, so the stage has to survive it.
-    sel.removeAllRanges();
-    await release();
-    assert.equal(S.selBar.style.display, 'flex', 'a collapsed selection leaves the offer standing');
+  // The tap that reaches the card is the tap most likely to have collapsed
+  // the selection, so the stage has to survive it.
+  sel.removeAllRanges();
+  await release();
+  assert.equal(S.selBar.style.display, 'flex', 'a collapsed selection leaves the offer standing');
 
-    // BUT THE CHIP GOES WITH THE SELECTION, and it does not need a pointerup to
-    // notice. A chip pointing at text that is no longer selected still refuses
-    // pointerdown, which is how it came to swallow the next tap.
-    assert.equal(doc.querySelector('[data-annotate-offer]'), null,
-      'the chip belongs to the selection, not to the stage');
+  // BUT THE CHIP GOES WITH THE SELECTION, and it does not need a pointerup to
+  // notice. A chip pointing at text that is no longer selected still refuses
+  // pointerdown, which is how it came to swallow the next tap.
+  assert.equal(doc.querySelector('[data-annotate-offer]'), null,
+    'the chip belongs to the selection, not to the stage');
 
-    const again = doc.getElementById('p1').firstChild;
-    const r2 = doc.createRange();
-    r2.setStart(again, 4); r2.setEnd(again, 19);
-    sel.removeAllRanges(); sel.addRange(r2);
-    await release();
-    const fresh = doc.querySelector('[data-annotate-offer]');
-    assert.ok(fresh, 'a fresh selection offers again');
+  const again = doc.getElementById('p1').firstChild;
+  const r2 = doc.createRange();
+  r2.setStart(again, 4); r2.setEnd(again, 19);
+  sel.removeAllRanges(); sel.addRange(r2);
+  await release();
+  const fresh = doc.querySelector('[data-annotate-offer]');
+  assert.ok(fresh, 'a fresh selection offers again');
 
-    // ACROSS A BLOCK BOUNDARY, which is where the first version of this guard
-    // failed: it compared the staged quote against `String(sel)`, and in a
-    // BROWSER those are not the same string, since a selection's text carries
-    // block breaks and `exact` is cut from the annotator's text index, which
-    // does not. So the guard agreed inside one paragraph and disagreed the
-    // moment a selection crossed one.
-    //
-    // jsdom's selection has no such breaks; the staged-passage case below
-    // gives it some.
-    const wide = doc.createRange();
-    wide.setStart(doc.getElementById('p1').firstChild, 4);
-    wide.setEnd(doc.getElementById('p2').firstChild, 20);
-    sel.removeAllRanges(); sel.addRange(wide);
-    await release();
-    const spanning = doc.querySelector('[data-annotate-offer]');
-    assert.ok(spanning, 'a selection across blocks is offered');
-    assert.notEqual(spanning, fresh, 'and it is a different passage, so a new chip');
-    await release();
-    assert.equal(doc.querySelector('[data-annotate-offer]'), spanning,
-      'a repeat pointerup over the same multi-block selection keeps its chip');
+  // ACROSS A BLOCK BOUNDARY, which is where the first version of this guard
+  // failed: it compared the staged quote against `String(sel)`, and in a
+  // BROWSER those are not the same string, since a selection's text carries
+  // block breaks and `exact` is cut from the annotator's text index, which
+  // does not. So the guard agreed inside one paragraph and disagreed the
+  // moment a selection crossed one.
+  //
+  // jsdom's selection has no such breaks; the staged-passage case below
+  // gives it some.
+  const wide = doc.createRange();
+  wide.setStart(doc.getElementById('p1').firstChild, 4);
+  wide.setEnd(doc.getElementById('p2').firstChild, 20);
+  sel.removeAllRanges(); sel.addRange(wide);
+  await release();
+  const spanning = doc.querySelector('[data-annotate-offer]');
+  assert.ok(spanning, 'a selection across blocks is offered');
+  assert.notEqual(spanning, fresh, 'and it is a different passage, so a new chip');
+  await release();
+  assert.equal(doc.querySelector('[data-annotate-offer]'), spanning,
+    'a repeat pointerup over the same multi-block selection keeps its chip');
 
-    sel.removeAllRanges(); sel.addRange(r2);
-    await release();
-    sel.removeAllRanges();
-    doc.dispatchEvent(new window.Event('selectionchange', { bubbles: true }));
-    assert.equal(doc.querySelector('[data-annotate-offer]'), null,
-      'selectionchange alone clears it, with no pointer event behind it');
+  sel.removeAllRanges(); sel.addRange(r2);
+  await release();
+  sel.removeAllRanges();
+  doc.dispatchEvent(new window.Event('selectionchange', { bubbles: true }));
+  assert.equal(doc.querySelector('[data-annotate-offer]'), null,
+    'selectionchange alone clears it, with no pointer event behind it');
 
-    const go = [...S.selBar.querySelectorAll('button')].find(b => b.textContent === '+ note');
-    click(go);
-    assert.equal(S.draft.target.type, 'text');
-    assert.equal(S.draft.target.quote.exact, 'quick brown fox');
-    assert.equal(S.selBar.style.display, 'none', 'and the offer is spent, not repeated');
-    assert.equal(A.staged, null);
-    A.disable();
-  } finally {
-    window.Range.prototype.getBoundingClientRect = prev;
-  }
+  const go = [...S.selBar.querySelectorAll('button')].find(b => b.textContent === '+ note');
+  click(go);
+  assert.equal(S.draft.target.type, 'text');
+  assert.equal(S.draft.target.quote.exact, 'quick brown fox');
+  assert.equal(S.selBar.style.display, 'none', 'and the offer is spent, not repeated');
+  assert.equal(A.staged, null);
 });
 
-test('selecting the whole document is not offered, and takes the last chip away', async () => {
-  const prev = window.Range.prototype.getBoundingClientRect;
-  window.Range.prototype.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+test('selecting the whole document is not offered, and takes the last chip away', async (t) => {
+  rangesDrawn(t);
   const chip = async (range) => {
     const sel = window.getSelection();
     sel.removeAllRanges(); sel.addRange(range);
@@ -2281,7 +2279,6 @@ test('selecting the whole document is not offered, and takes the last chip away'
   } finally {
     window.getSelection().removeAllRanges();
     A.disable();
-    window.Range.prototype.getBoundingClientRect = prev;
   }
 });
 
@@ -2703,9 +2700,8 @@ test('a note being edited is not also a row underneath it', () => {
 // A browser's selection spells the breaks between blocks and a quote does not,
 // so a chip kept by comparing the two strings is rebuilt at every pointerup
 // over two paragraphs. jsdom's selection has no breaks, so it is given some.
-test('the staged-passage guard never compares against the raw selection string', async () => {
-  const prev = window.Range.prototype.getBoundingClientRect;
-  window.Range.prototype.getBoundingClientRect = () => ({ width: 40, height: 12, left: 10, right: 50, top: 20, bottom: 32 });
+test('the staged-passage guard never compares against the raw selection string', async (t) => {
+  rangesDrawn(t);
   const sel = window.getSelection();
   try {
     A.enable({ doc, subject: { title: 'x', url: '' } });
@@ -2723,7 +2719,6 @@ test('the staged-passage guard never compares against the raw selection string',
   } finally {
     delete sel.toString;
     sel.removeAllRanges();
-    window.Range.prototype.getBoundingClientRect = prev;
   }
 });
 

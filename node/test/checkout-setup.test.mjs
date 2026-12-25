@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const SETUP = path.join(repoRoot, 'node', 'checkout-setup.mjs');
 const NPM_CLI = [
@@ -284,18 +285,16 @@ test('readiness rejects a hook Git cannot execute', { skip: process.platform ===
 
 test('Claude startup hooks delegate their separate halves to the shared entry point', { skip: process.platform === 'win32' }, () => {
   // Each hook runs with stand-ins that write down how they were called.
-  const box = mkdtempSync(path.join(tmpdir(), 'startup-hooks-'));
-  try {
-    const log = path.join(box, 'log');
-    for (const name of ['node', 'npm', 'git']) write(box, `bin/${name}`, `#!/bin/sh\necho ${name} "$@" >> ${shellQuote(log)}\n`, true);
-    const env = { ...process.env, PATH: path.join(box, 'bin') + path.delimiter + process.env.PATH, CLAUDE_PROJECT_DIR: '/project', CLAUDE_CODE_REMOTE: 'true' };
-    for (const hook of ['session-githooks.sh', 'session-start.sh']) {
-      const r = run('bash', [path.join(repoRoot, '.claude', 'hooks', hook)], box, env);
-      assert.equal(r.status, 0, output(r));
-    }
-    assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
-      'node /project/node/checkout-setup.mjs --root /project --git-only --quiet',
-      'node /project/node/checkout-setup.mjs --root /project --dependencies-only --quiet',
-    ]);
-  } finally { rmSync(box, { recursive: true, force: true }); }
+  const box = scratch('startup-hooks-');
+  const log = path.join(box, 'log');
+  for (const name of ['node', 'npm', 'git']) write(box, `bin/${name}`, `#!/bin/sh\necho ${name} "$@" >> ${shellQuote(log)}\n`, true);
+  const env = { ...process.env, PATH: path.join(box, 'bin') + path.delimiter + process.env.PATH, CLAUDE_PROJECT_DIR: '/project', CLAUDE_CODE_REMOTE: 'true' };
+  for (const hook of ['session-githooks.sh', 'session-start.sh']) {
+    const r = run('bash', [path.join(repoRoot, '.claude', 'hooks', hook)], box, env);
+    assert.equal(r.status, 0, output(r));
+  }
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+    'node /project/node/checkout-setup.mjs --root /project --git-only --quiet',
+    'node /project/node/checkout-setup.mjs --root /project --dependencies-only --quiet',
+  ]);
 });
