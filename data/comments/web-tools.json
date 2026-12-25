@@ -1268,6 +1268,8 @@
 "skill's parts beside the selected one."
 ],[],[]],
 
+["comment","A tab opened from an address can sit past the strip's edge: scroll the strip alone.",[],[]],
+
 ["comment",[
 "The Tending view: findings from tending passes, kept as notes in the",
 "registry's notes store (lib/kits/findings.js), each linked to the",
@@ -13868,14 +13870,34 @@
 ],[],[]],
 
 ["comment",[
+"`does` is the hook's relation to a part: it tells a session to load the",
+"part, watches the part for changes, or imports it as code."
+],[],[]],
+
+["comment",[
 "In load order. `copyOf` names the original a byte copy is written from",
 "(docs/commit-rules.csv, rule plugin-copies); `skill` marks a part that is",
-"a skill of its own, loaded by path."
+"a skill of its own, loaded by path; `read` marks a part SKILL.md has the",
+"session read, which the list hangs from it."
 ],["docs/commit-rules.csv"],[]],
 
 ["comment","Whether a document is an original the default skill ships a copy of.",[],[]],
 
-["comment","Back and forward: the shell rewrites docsDefaultItem from the address.",[],[]]
+["comment","an original's path -> the id of the hold with edits to it",[],[]],
+
+["comment","A row stays marked while its original is open.",[],[]],
+
+["comment",[
+"The four parts SKILL.md has a session read hang from it on a",
+"rail; the citation files hooks import stand apart below."
+],[],[]],
+
+["comment","Back and forward: the shell rewrites docsDefaultItem from the address.",[],[]],
+
+["comment",[
+"Below lg there is no reader beside the list, so a tap opens the file in",
+"the swipe deck, over the parts, and closing it returns to the row."
+],[],[]]
 ]],
 ["lib/alpineComponents/demos/branch-brief.html",[
 ["header",[
@@ -14674,6 +14696,8 @@
 
 ["comment","The held list shows at once as this device last read it.",[],[]],
 
+["comment","The Docs list has no row until its index is read, so it is loading till then.",[],[]],
+
 ["comment",[
 "The slower reads fill rows and flags in as they land; the held",
 "rows draw first."
@@ -14845,7 +14869,9 @@
 "Two or more contributors overlap as a cascade of bare marks, with no",
 "disc behind them (owner, 2026-12-16: \"more overlapped not all the",
 "white background\"); the tip, opened by a tap, names them all.",
-"Owner, 2026-12-16: three marks in a row wrapped the line at phone width."
+"Owner, 2026-12-16: three marks in a row wrapped the line at phone width.",
+"An unknown contributor draws no mark: most files have one, so a mark",
+"would set none apart. The tip and the Author filter still name it."
 ],[],[]],
 
 ["comment",[
@@ -14924,8 +14950,8 @@
 ],[],[]],
 
 ["comment",[
-"The page of rows drawn: held ones first, then by repo and path, the",
-"selected row always among them."
+"The page of rows drawn: the first `limit` in the groups' order, the",
+"selected row always among them. A head counts its whole group (n)."
 ],[],[]],
 
 ["comment",[
@@ -15007,6 +15033,8 @@
 ],[],[]],
 
 ["comment","Matters largest first, \"No matter\" last.",[],[]],
+
+["comment","The Docs list opens on the hub's documents.",[],[]],
 
 ["comment","The hub's folders first, then each repo's together.",[],[]]
 ]],
@@ -29238,7 +29266,8 @@
 
 ["comment",[
 "A registry row that is not Markdown (a CSV, a JSON file) reads",
-"as its text."
+"as its text.",
+"A CSV reads as a table, up to a length a browser draws at once."
 ],[],[]],
 
 ["comment","The chips' decisions so far, in the form's own words.",[],[]],
@@ -33128,7 +33157,16 @@
 "every one of them; a quoted phrase is one word. Kept per payload and query."
 ],[],[]],
 
+["comment","Cites is the lookup itself, set to a document, so its pick rides in ?about=.",[],[]],
+
+["comment","A header's first sentence, less the file's own name where it opens with it.",[],[]],
+
 ["comment","Each facet's values, counted under the query and the other facet.",[],[]],
+
+["comment",[
+"The documents comments name, most cited first, counted under Kind and",
+"Folder and, unless a document is itself the lookup, under the words typed."
+],[],[]],
 
 ["comment",[
 "A row per file holding a block the lookup reaches, most blocks first.",
@@ -33140,6 +33178,8 @@
 "each docstring and comment in place and the code folded between them,",
 "with the lookup's words or document marked and the first mark in view."
 ],[],[]],
+
+["comment","The file's comments that match, of all it has, as the list counts them.",[],[]],
 
 ["comment","What a card marks: the typed words, or the document looked up.",[],[]],
 
@@ -33678,11 +33718,9 @@
 ],[],[]],
 
 ["comment",[
-"── Comments: the comment blocks and docstrings in code ──────────",
-"A row is a code file and its card is the file read through its",
-"comments, the code folded between them. Typed words narrow the",
-"files to those whose comments hold them; a document path narrows",
-"them to those whose comments name it."
+"A row is a term, toned as in the sets above, with a line for each",
+"of its senses. A retired word is struck and points to the",
+"word that replaced it."
 ],[],[]],
 
 ["comment","Glossary: docs/glossary/ read whole on first visit.",[],[]],
@@ -33691,6 +33729,11 @@
 "── Glossary ──────────────────────────────────────────────────────────",
 "Three files joined by term: terms.csv and senses.csv are authored,",
 "stats.csv is python/glossary-stats.py's measurement of them."
+],[],[]],
+
+["comment",[
+"A pointer reads both ways: \"beside\" is a term's own `cf` and the",
+"terms whose `cf` names it."
 ],[],[]],
 
 ["comment",[
@@ -33754,15 +33797,6 @@
 "the list's rows, chips and dots all read them on every render."
 ],[],[]],
 
-["comment",[
-"The file panel's scatter: every listed file as a dot at its edits",
-"(across) and the sessions that opened it (up), on the chart's own",
-"log(1 + n) scales against the same peaks (kits/doc-growth.js), so a dot",
-"sits where its bubble does at the last sample. The panel's own file is",
-"the one dot in the accent, drawn last with a ring of the surface; each",
-"dot's title-tip names its file."
-],[],[]],
-
 ["comment","A count of words in thousands or millions.",[],[]],
 
 ["comment","A Growth link, or Back and Forward to one; the hub is written as none.",[],[]],
@@ -33777,10 +33811,10 @@
 "it is read, and swelling as it grows (kits/doc-growth.js, as",
 "pages/doc-growth.html does full page). The list holds the same",
 "three counts as of the last sample, each column head an order.",
-"A pick in either marks the file in both: a row picked rings its",
-"bubble and draws its trail, and a bubble picked scrolls the",
-"list to its row. Each row opens in the file deck, as",
-"Inventory's rows do.",
+"A pick in either marks the file in both: a row tapped rings its",
+"bubble, draws its trail and opens the file's panel, whose deck",
+"icon reads the file, and a bubble picked scrolls the list to its",
+"row.",
 "",
 "The filter row narrows the list by what a file is and by its",
 "folder; the chart keeps every file and colours",
@@ -33805,10 +33839,11 @@
 ["comment",[
 "The chart. Over it, above the plot (the kit leaves the",
 "room): the y axis's title with what it counts one tap away,",
-"the size key, and the colour box, a tap stepping through",
-"Kind, Folder and one colour. The axis titles are set here",
-"rather than in the canvas's small print."
+"and the size key. The axis titles are set here rather than",
+"in the canvas's small print."
 ],[],[]],
+
+["comment","Where the session records start: before it no file has an opening to show.",[],[]],
 
 ["comment",[
 "The list, one line a row, in a box of its own height, under",
@@ -33821,8 +33856,8 @@
 ],[],[]],
 
 ["comment",[
-"One line: a path too long for it loses its start,",
-"so the file's own name stays in view. The name",
+"One line: a path too long for it has its folders",
+"cut, so the file's own name stays in view. The name",
 "opens the file's panel-tip, which reads it."
 ],[],[]],
 
@@ -33841,9 +33876,8 @@
 "right, as the Routes tab's node panel-tip has them: the",
 "file deck's icon, which reads the file in place (the deck's",
 "own header carries its GitHub mark, so this panel does not).",
-"Then what it is and where it stands in the list; where it",
-"falls among the listed files by edits and by the sessions",
-"that opened it; and the counts in a line."
+"Then what it is and where it stands in the list, and the",
+"counts in a line; the chart rings its bubble."
 ],[],[]],
 
 ["comment",[
@@ -33934,11 +33968,9 @@
 "list's own box so the page does not move."
 ],[],[]],
 
-["comment","A row picked rings its bubble and draws its trail; picked again, it lets go.",[],[]],
-
 ["comment",[
 "A row under the mouse lights its bubble, with the same tip a hover",
-"on the chart shows. Touch has no hover, so a tap only picks."
+"on the chart shows."
 ],[],[]],
 
 ["comment",[
@@ -33954,8 +33986,7 @@
 ],[],[]],
 
 ["comment",[
-"Every value a facet can take, whatever the other facets pick: each",
-"kind the kit names, and each folder the ranking holds. The count is",
+"Every value the ranking holds, whatever the other facets pick. The count is",
 "taken under the other facets' picks, so a value can read 0."
 ],[],[]],
 
@@ -33967,6 +33998,13 @@
 ],[],[]],
 
 ["comment","A value's hue as CSS, or '' for the neutral the chart gives the rest.",[],[]],
+
+["comment","Where on the slider the session records start, in percent.",[],[]],
+
+["comment",[
+"The last sample counts every recorded session, so where the records run",
+"past its date, their own last date; '' elsewhere."
+],[],[]],
 
 ["comment",[
 "The axis titles, the kit's; the payload is read first, so they",
@@ -33997,9 +34035,7 @@
 ["comment",[
 "What the file panel shows, worked out once per render: the path split",
 "into folder and name, a line saying what the file is, where it sits in",
-"the list's order and when it was last edited, a scatter of the",
-"listed files by edits and by sessions that opened them with this one",
-"marked (where the payload counts openings), and its counts."
+"the list's order and when it was last edited, and its counts."
 ],[],[]],
 
 ["comment","A head sorts by its column; the sorting head again turns the order round.",[],[]],
@@ -35325,15 +35361,16 @@
 ["comment",[
 "What carries a policy, read from the targets its Backed-by line links:",
 "a document every session loads (the four the default skill loads), a",
-"check (a test or an npm command), or a document read when opened. The",
-"first that applies names it; a policy with no line has none."
+"check (a test or an npm command), a peeve, or a document read when",
+"opened. The first that applies names it; a policy with no line has none."
 ],[],[]],
 
 ["comment",[
 "The qualified-writing diagram, drawn from QUALIFIED-WRITING.md itself so",
 "it cannot drift from it: the document's three sections are the regions",
 "of a clarity and precision Venn (the first is clarity's alone, the",
-"second the overlap, the third precision's alone), and each numbered",
+"second the overlap, the third precision's alone; a later one stands",
+"below both circles), and each numbered",
 "rule is a badge in its region and a row under the diagram, in the",
 "rule's own first sentence. A badge and its row mark each other."
 ],["docs/QUALIFIED-WRITING.md"],[]],
@@ -35343,7 +35380,12 @@
 "A long name takes two lines, broken at the space nearest its middle."
 ],[],[]],
 
-["comment","One card: the whole entry, the shortcuts first since they are its address.",[],[]],
+["comment","Too narrow for the circles, the sections head the list instead.",[],[]],
+
+["comment",[
+"One card: the whole entry, its shortcuts first, each a button that",
+"copies the form a session takes."
+],[],[]],
 
 ["comment",[
 "Stamped on a pick only, so a bare ?tab=policy is not rewritten with the",
@@ -36617,16 +36659,8 @@
 
 ["comment",[
 "The set control: where a skill comes from, which decides",
-"how it reaches a session. It and the subjects are both",
-"chip rows, each led by its name, so the coarser cut reads",
-"first rather than as a tab. Each button's title is its",
-"set's rule."
-],[],[]],
-
-["comment",[
-"The subjects: what a skill is FOR, authored on the roster and",
-"on the upstream registry. Unsorted appears while any skill in",
-"view has no subject, which is the estate's today."
+"how it reaches a session. The subjects are the strip's row",
+"labels above. Each button's title is its set's rule."
 ],[],[]],
 
 ["comment",[
@@ -36711,10 +36745,9 @@
 ],[],[]],
 
 ["comment",[
-"The tail on a skill row. Silent when the fold is absent, and explicit",
-"when it is present and the skill is not in it: those are \"not measured\"",
-"and \"never fired\", and a blank for both would collapse the one number",
-"this tab exists to show. A skill nobody invokes is the finding."
+"The use beside a skill's square on its card, with what it was counted",
+"over: the cache keeps its newest sessions, so a skill missing from it",
+"may have been invoked earlier. Blank when the cache is unread."
 ],[],[]],
 
 ["comment",[
@@ -36824,7 +36857,7 @@
 "Until 2026-10-13 each set rendered its own way because each source",
 "carries different fields: Yours as cards, the estate as name chips",
 "under their repo, third parties as status cards. They now share one",
-"card, and the differences ride on it as badges. A dashed card is one no",
+"card, and the differences ride on it as badges. A dashed square is one no",
 "session loads (a retired skill, or a third party only watched, held or",
 "declined); a solid one is a skill some session can reach.",
 "",
@@ -36849,6 +36882,8 @@
 "Two small reads, each optional: a failed fetch leaves the Retired group",
 "and the demo badges off rather than taking the tab down with it."
 ],[],[]],
+
+["comment","The skills whose files the default skill reads beside its own.",[],[]],
 
 ["comment",[
 "A retired skill has no subject and belongs to Yours, so a subject chip",
@@ -36878,9 +36913,19 @@
 ["comment",[
 "The tab's opening diagram: a row per subject, a square per skill in",
 "view, toned by the recorded sessions that invoked it, most used first.",
-"The rows are skillSections, the list's own, so the two filters and the",
-"search narrow both. With no token the use is unread and every square is",
-"blank, which the legend says. Phone behaviour: a row's squares wrap."
+"The rows are skillSections, the list's own, so the Source filter and the",
+"search narrow both. A row's label is its subject's filter: the rows not",
+"picked stay, dimmed. With no token the use is unread and every square is",
+"blank, which the legend says. Phone behaviour: a row's squares wrap.",
+"The part tones are mixed with the page, not transparent, so a dimmed row",
+"fades them evenly."
+],[],[]],
+
+["comment","Not a count of calls: read by the default skill, and no session loads it.",[],[]],
+
+["comment",[
+"The counter counts what the headline counts: the retired skills, last in",
+"the list, are numbered as a set of their own."
 ],[],[]],
 
 ["comment",[
@@ -36916,6 +36961,11 @@
 ["comment",[
 "Blank lines stand in for the header moved, so a copied line",
 "reference still points at the file's own line."
+],[],[]],
+
+["comment",[
+"A skill opens on its trigger text whole, and its header keeps",
+"what neither that nor the card's title has said."
 ],[],[]],
 
 ["comment",[
@@ -37000,7 +37050,8 @@
 
 ["comment",[
 "Sections by subject, in the reading order, then Unsorted; within one,",
-"Yours first, then the estate, then third parties, each in source order."
+"the skills most sessions invoked first, then those the default skill",
+"reads, then by name, and last those no session loads."
 ],[],[]]
 ]],
 ["lib/alpineComponents/map-tests.js",[
@@ -37451,6 +37502,8 @@
 
 ["comment","The mark of a repeat to review first, on a row and on a run (themeReview).",[],[]],
 
+["comment","A similar passage's id, one on the map and in the card's text.",[],[]],
+
 ["comment","A name that says nothing alone: a SKILL.md is its skill's folder.",[],[]],
 
 ["comment",[
@@ -37467,12 +37520,19 @@
 "A passage's runs in one file as excerpts, each run marked: runs closer",
 "than a few hundred characters share an excerpt, so no context shows",
 "twice, and an excerpt reaches out to its paragraph, at most 200",
-"characters each side."
+"characters each side.",
+"A span is [start, end, its runs' ids, the chips to print before it]."
 ],[],[]],
 
 ["comment",[
 "Markdown wraps a paragraph across lines; the card reads it as one, and",
 "keeps the breaks before a list item, a heading or a table row."
+],[],[]],
+
+["comment",[
+"A file's runs cut where one starts or ends inside another, so each piece",
+"is marked once, under the files that carry it. `keys` turns those files",
+"into chips, printed where the set changes."
 ],[],[]],
 
 ["comment","Whether a span of a file overlaps a run placed in it (themeLayout).",[],[]],
@@ -37482,7 +37542,7 @@
 "Where a repeat sits in each of its files, in three views a card switches",
 "between (themeView), every card at once. Ribbons and Bars give each file",
 "a bar as long as the file against the longest, its runs in the accent",
-"and its similar passages in grey; Ribbons join a repeat's place in one",
+"and its similar passages in grey, each one flat tone; Ribbons join a repeat's place in one",
 "file to its place in the next. Dot plot gives a pair of files that",
 "share a repeat a square, one file across and the other down, so a repeat",
 "that kept its place lies on the diagonal and one that moved lies off it.",
@@ -37493,6 +37553,11 @@
 ],[],[]],
 
 ["comment","The switch's segments, chosen and not, as lensSwitch draws them.",[],[]],
+
+["comment",[
+"One flat tone a kind: a translucent one darkens where two runs overlap",
+"and reads as a third kind."
+],[],[]],
 
 ["comment",[
 "A span as drawn: never narrower than half a percent of the bar, so a",
@@ -37552,7 +37617,7 @@
 
 ["comment",[
 "The threshold is state, not a constant, because which groups exist",
-"is a function of it. Twelve is about a paragraph in common."
+"is a function of it: the longest passage two files share, in words."
 ],[],[]],
 
 ["comment",[
@@ -37579,6 +37644,14 @@
 ],[],[]],
 
 ["comment",[
+"An edge in words. Its `w` counts the overlapping ten-word windows two",
+"files share, which is nine fewer than the words of each passage. The",
+"scan quotes the three longest passages; the windows they do not",
+"account for are taken as further passages of the shortest one's length,",
+"and the total is marked with a ~ (`about`)."
+],[],[]],
+
+["comment",[
 "Union-find over whatever survives the threshold. A group is what the",
 "dial makes, which is why the dial is the first control on the tab.",
 "Groups sort by their heaviest repeat, the order a reader fixes them in."
@@ -37600,18 +37673,20 @@
 
 ["comment",[
 "Every row of the list: the groups the dial makes, then each pair",
-"similar in wording that no group holds. A pair whose only matches are",
+"similar in wording that no group holds, with the words of any",
+"identical passage the dial leaves out beside its ≈. A pair whose only matches are",
 "identical text shares runs below the dial: that is a run, not a",
 "paraphrase, so it waits for the dial rather than listing here."
 ],[],[]],
 
 ["comment",[
-"The tab's opening diagram: a bar per top folder, a segment per group of",
-"files that share an identical run, as wide as the group's number in the",
-"list. A group whose files sit in two folders is counted in both and has",
-"a tone of its own. The slider makes the groups, so it redraws the bars.",
+"The tab's opening diagram: a bar per folder, or per set of folders a",
+"group's files sit in, and a segment per group, as wide as the group's",
+"number in the list; each group is drawn once, so the totals add up. The",
+"slider makes the groups, so it redraws the bars.",
 "Pairs similar only in wording have a cosine and no shared run, so they",
-"are left out. Phone behaviour: unchanged, a row a folder."
+"are left out. Phone behaviour: two sets to a row, so the list and the",
+"card below keep the room."
 ],[],[]],
 
 ["comment","The rows with a label heading each measure, as the list draws them.",[],[]],
@@ -37630,12 +37705,19 @@
 "whole, and whatever docs/portable.csv lists."
 ],["docs/portable.csv"],[]],
 
+["comment","Files of one name are told apart by the folders they differ in.",[],[]],
+
 ["comment",[
 "A card: the files, numbered for the map and each opening in the",
 "reader; the map with its view switch; the shared runs, cut from the",
 "first file that carries them (themeFill puts the text and the map",
 "in); then each pair's similar passages side by side where the card is",
 "wide, less any that is identical text."
+],[],[]],
+
+["comment",[
+"Which files of a passage carry how many of the same words: one figure",
+"where every pair shares as much, else one a pair."
 ],[],[]],
 
 ["comment",[
@@ -37652,7 +37734,9 @@
 
 ["comment",[
 "A click on a card: a view's name redraws every card's map in that",
-"view, in the strip and in the deck alike; a file's name opens it."
+"view, in the strip and in the deck alike; a file's name opens it.",
+"A block of the map, a ribbon and a marked passage light the others that",
+"show the same text; a tap on the map also brings the text into view."
 ],[],[]],
 
 ["comment","the first view again next visit",[],[]],
@@ -38533,10 +38617,12 @@
 "column lists the prefixes it covers, ';'-joined; a row without one is",
 "read as its folder path. A row with neither marks no file. Each zone",
 "has a glyph, its editing rule, a tone for its panel and its lots, and",
-"the marks that draw the rule on the zoning map, in this order: one",
-"file changed again and again; files added, a later one correcting an",
-"earlier; a file for one job, then shelved or deleted; a script writing",
-"files from a source."
+"the kinds that agree with it (`own`), for the marks below."
+],[],[]],
+
+["comment",[
+"A kind that is a file's own edit marking and is named for one zone's",
+"rule: in any other zone the marking and the folder's zone disagree."
 ],[],[]],
 
 ["comment",[
@@ -38567,8 +38653,8 @@
 ],["docs/vocabularies.csv"],[]],
 
 ["comment",[
-"The zoning map's two shapes, in px: its width as laid out, the least",
-"width it is shown at (a name must fit there), and its height."
+"The zoning map's shapes, in px: its width as laid out, which is the",
+"least width it is shown at (a name must fit there), and its height."
 ],[],[]],
 
 ["comment",[
@@ -38578,6 +38664,8 @@
 "whole or left out."
 ],[],[]],
 
+["comment","the repository's mark, where it fits",[],[]],
+
 ["comment","The zoning map's lots, once per zoneView.",[],[]],
 
 ["comment","The zones' rows, once per catalog, group-files and marks read.",[],[]],
@@ -38585,13 +38673,12 @@
 ["comment",[
 "Zoning: the documentation by zone, then desk, then kind (owner,",
 "2026-12-16). Each zone a tinted, bordered panel (CAT_ZONE) with",
-"its glyph, label and file count, its editing rule in a",
-"title-tip. Inside it a panel per desk that keeps files there,",
+"its glyph, label, file count and editing rule. One zone shows at a time, the one picked by its name",
+"or by a lot on the map. Inside it a panel per desk that keeps files there,",
 "its avatar (catFace) and name said once, and an Unstaffed panel",
 "for the kinds no desk keeps. Inside a desk its kind rows with",
 "counts; a kind that straddles zones shows in each with the",
-"zone's share of it, and hovering one marks the others (zoneHot).",
-"A kind row opens its files in that zone in the deck."
+"zone's share of it. A kind row opens its files in that zone in the deck."
 ],[],[]],
 
 ["comment",[
@@ -38632,6 +38719,13 @@
 "files in every zone, and `split` names its counts elsewhere."
 ],[],[]],
 
+["comment","The zone whose desks show: the one picked, else the map's first.",[],[]],
+
+["comment",[
+"Files a desk keeps by folder are named by the folder, since",
+"their kind in the band is only what is left over."
+],[],[]],
+
 ["comment","A kind row's files in its zone, in the deck; k is a kind row or a lot.",[],[]],
 
 ["comment",[
@@ -38649,9 +38743,10 @@
 "The zoning map: a lot per folder, its area true to its files at one",
 "scale, inside its zone. Stream fills the left column; Garden and",
 "Generated share the right; the zones left over are a strip below,",
-"their lots squares at the same scale. A zone's header draws its",
-"editing rule (CAT_ZONE's marks). On a phone it is a taller shape of",
-"the same map; from @3xl, a wide one (ZONE_MAP). A lot too small for",
+"their lots squares at the same scale. A zone's name",
+"picks it, and its desks show under the map. On a phone it is a taller",
+"shape of the same map; wider panes draw it at their own width",
+"(ZONE_MAP). A named lot carries its repository's mark. A lot too small for",
 "its folder's name has the name in its accessible name and its tip."
 ],[],[]],
 
@@ -38659,6 +38754,8 @@
 "A strip lot's name stands beside it, its last part on up to two",
 "lines, while the zone has three lots or fewer."
 ],[],[]],
+
+["comment","A repository's mark (kits/repo-mark.js), read once per repository.",[],[]],
 
 ["comment","The bands in the catalog's order, flattened from its three groups.",[],[]],
 
@@ -58898,6 +58995,7 @@
 "the Docs tab has been opened, so its list stays mounted",
 "what the Docs list (alpineComponents/docs-held.js) takes from here",
 "the documentation call ids in the Docs list's order",
+"how many documents the Docs list's picks leave; null while it reads them",
 "a document an address named, picked once the Docs list draws it",
 "the list's share of the view, in %: h stacked, w side by side; null is the default layout",
 "the reader picked a tab, so loading stops choosing",
@@ -68359,9 +68457,15 @@
 ],[],[]],
 
 ["comment",[
+"The file from its first line to its last, the comment lines filled, in",
+"cells that each cover the same number of lines."
+],[],[]],
+
+["comment",[
 "A two-column grid: the line number in a gutter, then the comment as a",
-"comment (monospace, a rule down its side, its marker under the number)",
-"or the code it folds as one faint line."
+"comment (a rule down its side, its marker under the number)",
+"or the code it folds as one faint line. With o.kind, the comments of",
+"other kinds are dimmed."
 ],[],[]]
 ]],
 ["lib/kits/compression.js",[
@@ -71951,6 +72055,11 @@
 ],[],[]],
 
 ["comment",[
+"A value outside those three takes this one while it is the filter's pick,",
+"when every file outside the pick is faint: hue slot 3."
+],[],[]],
+
+["comment",[
 "What a file is, from its path alone, so the same split holds in every",
 "repository. The first test that matches wins, so a README inside an",
 "archive is archive and a task's folder outranks its name. Instruction",
@@ -71999,7 +72108,7 @@
 "s: { t, groups, picked, hovered, trails, mark, hue, top, titles }",
 "`titles: false` leaves the axis titles to the host, which can set them",
 "in type the canvas's small print cannot match.",
-"`hue(f)` gives a file's hue slot (0 to 2), or -1 for the neutral \"other\";",
+"`hue(f)` gives a file's hue slot (0 to 2, or 3 for PICKED), or -1 for the neutral \"other\";",
 "without it, the three `groups` each take a hue. `mark`, a Set of paths,",
 "draws every file outside it faint, whatever its hue."
 ],[],[]],
@@ -72019,10 +72128,17 @@
 "largest radius the plot allows."
 ],[],[]],
 
+["comment",[
+"Files no session has opened have a band of their own along the foot, so",
+"a row of them reads apart from one session and none is cut by the axis."
+],[],[]],
+
 ["comment","the big ghosted date, Rosling's clock",[],[]],
 
+["comment","where each file stands at the sample in view",[],[]],
+
 ["comment",[
-"grid: 0, 1, 3, 10, 30, … and the peak itself. The lines go under the",
+"grid: 0, 1, 3, 10, 30, … and the largest count drawn. The lines go under the",
 "bubbles and the numbers over them, so a large bubble near an axis",
 "does not hide its scale."
 ],[],[]],
@@ -84831,7 +84947,8 @@
 "long as the row's total against the largest, split into segments that",
 "each answer a tap (data-node). A row with a `key` answers a tap on its",
 "label too. rows: [{ key, label, tip, total, count, segs:",
-"[{ key, n, tone, aria }] }]; legend is markup drawn above."
+"[{ key, n, tone, aria }] }]; legend is markup drawn above. `wide` gives",
+"the labels more room and sets the rows in two columns on a phone."
 ],[],[]],
 
 ["comment",[
@@ -84840,7 +84957,8 @@
 "carries an icon or nothing; its name is its accessible name and the tip",
 "its tap opens. `spine` marks the rows with a dot down the left edge and",
 "joins the first `spine` of them by a line, for rows that follow one another",
-"in time. A row's squares wrap on a phone."
+"in time. A row's squares wrap on a phone. A row with `pick` has a button for",
+"a label (data-pick, pressed when `on`), and `dim` fades its squares."
 ],[],[]],
 
 ["comment",[
@@ -134960,7 +135078,9 @@
 ["comment",[
 "A resolver fixture: these contributors come from indexed file evidence,",
 "independently of the open call and its filing session."
-],[],[]]
+],[],[]],
+
+["comment","past the largest group, so every group is drawn",[],[]]
 ]],
 ["node/test/document-types.test.mjs",[
 ["header",[

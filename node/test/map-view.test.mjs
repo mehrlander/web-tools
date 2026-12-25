@@ -107,8 +107,8 @@ test('Themes lists the dial\'s groups, then the pairs only similar in wording', 
   try {
     data.themeTh = 12;
     data.themeGraph = { shingle: 10, scanned: 5, edges: [
-      { a: 'a.md', b: 'b.md', w: 20, quoted: ['one two three'] },
-      { a: 'c.md', b: 'd.md', w: 5, quoted: ['four five six'] } ] };
+      { a: 'a.md', b: 'b.md', w: 3, quoted: ['one two three four five six seven eight nine ten eleven twelve'] },
+      { a: 'c.md', b: 'd.md', w: 2, quoted: ['one two three four five six seven eight nine ten eleven'] } ] };
     data.overlap = { docs: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map(f => [f + '.md', { words: 100, shingles: 90 }])),
       rows: [row('a.md', 'b.md', 0.9), row('c.md', 'd.md', 1), row('a.md', 'e.md', 0.8), row('a.md', 'e.md', 0.79, 10)] };
     assert.deepEqual(Array.from(data.themeRows, r => r.id), ['g:a.md|b.md', 's:a.md\ne.md']);
@@ -128,9 +128,9 @@ test('Themes marks a repeat to review: a rule, in files that all leave the repo'
     data.themeTh = 12;
     data.manifest = { items: [{ path: 'docs/SHIPPED.md' }] };
     data.themeGraph = { shingle: 10, scanned: 6, edges: [
-      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this'] },
-      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that'] },
-      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description'] } ] };
+      { a: 'docs/SHIPPED.md', b: 'skills/x/SKILL.md', w: 20, rule: true, quoted: ['you must do this before each of the other steps in the list'] },
+      { a: 'docs/LOCAL.md', b: 'skills/y/SKILL.md', w: 18, rule: true, quoted: ['you must do that before each of the other steps in the list'] },
+      { a: 'skills/z/SKILL.md', b: 'skills/w/SKILL.md', w: 15, rule: false, quoted: ['a description of each of the other steps in the list of them'] } ] };
     data.overlap = { docs: {}, rows: [] };
     assert.deepEqual(Array.from(data.themeRows, r => r.review), [true, false, false],
       'a rule in shipped files only; a rule with one local copy, or a shipped description, is not');

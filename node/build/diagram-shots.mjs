@@ -75,7 +75,6 @@ const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.quer
 const LIVE = 'It draws from session files the app reads through the live GitHub API, which a headless run keeps off unless it is started with SHOT_LIVE_API=proxy.';
 const LIVE_ON = process.env.SHOT_LIVE_API === 'proxy';
 const RECIPES = {
-  'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.
   'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
   'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
