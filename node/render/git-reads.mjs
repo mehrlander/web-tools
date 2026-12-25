@@ -69,9 +69,10 @@ export function gitReader({ own = repoRoot, fetchRefs = true } = {}) {
     if (!/^[\w./-]+$/.test(ref) || /^-|\.\./.test(ref)) return null;
     const at = 'refs/git-reads/' + (ref === 'HEAD' ? 'HEAD_' : ref);
     if (fetchRefs) {
-      // A branch this shallow checkout has never held comes at its tip alone.
+      // A branch this shallow checkout has never held comes at its tip alone. HEAD is
+      // main, which it holds: fetched at its tip, main would lose its history here.
       const tip = /^true/.test(String(await run(root, ['rev-parse', '--is-shallow-repository'])))
-        && !await object(root, 'refs/remotes/origin/' + ref) && !await object(root, at);
+        && !await object(root, 'refs/remotes/origin/' + (ref === 'HEAD' ? 'main' : ref)) && !await object(root, at);
       if (!await run(root, ['fetch', '-q', '--no-tags', '--no-write-fetch-head', ...(tip ? ['--depth=1'] : []), 'origin', `+${ref}:${at}`])) return null;
     }
     return (await object(root, (fetchRefs ? at : 'refs/remotes/origin/' + ref) + '^{commit}'))?.sha || null;
