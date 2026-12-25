@@ -86,7 +86,7 @@ export const withBase64 = (fake) => {
 // and the real code reads it. A note goes to `w.__note`.
 const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once'];
 export function withReads(w) {
-  const own = new Function('globalThis', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')({ window: w }, RealGH);
+  const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
   const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });

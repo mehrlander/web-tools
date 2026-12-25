@@ -772,7 +772,7 @@ class GH {
       try { return await read(x); }
       catch (e) {
         unread[i] = { id: id(x), error: GH.why(e) };
-        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
@@ -23252,7 +23252,7 @@ export default class GH {\n\
       try { return await read(x); }\n\
       catch (e) {\n\
         unread[i] = { id: id(x), error: GH.why(e) };\n\
-        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });\n\
         return null;\n\
       }\n\
     }));\n\

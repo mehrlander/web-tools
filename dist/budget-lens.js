@@ -769,7 +769,7 @@ class GH {
       try { return await read(x); }
       catch (e) {
         unread[i] = { id: id(x), error: GH.why(e) };
-        if (where) globalThis.window?.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
+        if (where) window.__note?.(e, { where, why: 'The ' + what + ' ' + id(x) + ' is left out' });
         return null;
       }
     }));
