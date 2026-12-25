@@ -5,7 +5,7 @@
 // address selects opens its repo's documents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 const CALLS = [{ id: 'c1', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md',
   base: 'main', question: 'Apply?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }] }];
@@ -20,7 +20,7 @@ const CSV = 'path,subject,words\ndocs/forms/README.md,"forms, the README",120\nd
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
 let selected = '';
-window.cfg = { list: 'docs', activity: () => ({}), registry: () => 'me/store', selected: () => selected };
+window.cfg = { list: 'docs', registry: () => 'me/store', select: () => {}, selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The held edits are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
@@ -33,6 +33,7 @@ window.DocAuthors = { resolve: (_index, repo, path) => {
 } };
 window.GH = class {
   static FRESH = {};
+  static ago = () => '1d ago';
   constructor(o) { this.repo = o.repo; }
   async get(path) {
     if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
@@ -43,7 +44,7 @@ window.GH = class {
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/csv.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -146,4 +147,19 @@ test('multi-contributor grouping repeats membership but the review strip visits 
   assert.equal(data.order.filter((id) => id === app.id).length, 1);
   assert.equal(data.order.length, data.shown.length);
   data.setBy(['repo', 'folder']);
+});
+
+test('the documents are drawn while the held records are still being read, and only then not loading', async () => {
+  const list = window.DocReleases.list;
+  let land;
+  window.DocReleases.list = () => new Promise((r) => { land = () => r(CALLS); });
+  data.docRows = [];
+  try {
+    const read = data.load(true);
+    await until(() => data.docRows.length, 'the documents');
+    await until(() => !data.loading, 'the spinner to go');
+    land();
+    await read;
+    assert.equal(data.calls.length, CALLS.length);
+  } finally { window.DocReleases.list = list; }
 });

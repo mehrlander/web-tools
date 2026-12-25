@@ -39,7 +39,7 @@ const SESSIONS = { 11111111: { ask: 'Tighten the code layers page', agent: 'sess
 const reads = [];
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
-window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', sessions: () => SESSIONS };
+window.cfg = { select: () => {}, registry: () => 'me/store', sessions: () => SESSIONS };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // The Docs view's held items are doc-release records (kits/doc-releases.js).
 window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
@@ -49,9 +49,11 @@ window.DocAuthors = { resolve: (_index, _repo, path, ref) => ({
 }) };
 window.GH = class {
   static FRESH = {};
+  static ago = () => '9d ago';
   constructor(o) { this.repo = o.repo; this.ref = o.ref; }
   async get(path) {
     if (path === 'state/docs.json') return { text: JSON.stringify(INDEX) };
+    if (path === 'state/activity.json') return { text: JSON.stringify({ repos: ACTIVITY }) };
     if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/code-layers.md') { reads.push(path); return { text: MAIN }; }
     if (this.repo === 'mehrlander/web-tools' && this.ref === 'main' && path === 'docs/small.md') { reads.push(path); return { text: 'one\n' }; }
     throw Object.assign(new Error('no'), { status: 404 });
@@ -60,7 +62,7 @@ window.GH = class {
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'blob' } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
-  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));

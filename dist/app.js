@@ -8589,75 +8589,51 @@ document.addEventListener('alpine:init', () => {\n\
   "lib/alpineComponents/docs-held.js": "\n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
 \n\
 \n\
- \n\
-\n\
 \n\
  \n\
- \n\
 \n\
- \n\
 \n\
- \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
-\n\
-\n\
 \n\
  \n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 \n\
 \n\
 \n\
- \n\
 \n\
- \n\
 \n\
- \n\
- \n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -8666,70 +8642,37 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
 \n\
- \n\
 \n\
 \n\
  \n\
 \n\
 \n\
- \n\
  \n\
 \n\
 \n\
 \n\
- \n\
 \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
  \n\
-\n\
  \n\
 \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
+ \n\
 \n\
  \n\
 \n\
 \n\
- \n\
  \n\
- \n\
- \n\
- \n\
 \n\
- \n\
  \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 (() => {\n\
   const FOLDER = 'docs/';\n\
  \n\
@@ -8740,8 +8683,6 @@ document.addEventListener('alpine:init', () => {\n\
   const STAGED = new Set(['mehrlander/web-tools']);\n\
   const HELD_PRE = 'claude/docs-';\n\
   const PAGES = 'https://mehrlander.github.io/web-tools/pages/';\n\
-\n\
- \n\
 \n\
 \n\
   const LISTS = {\n\
@@ -8809,20 +8750,6 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   const PAGE = 200;\n\
   const HUB = 'mehrlander/web-tools';\n\
-\n\
-  const csvRows = (text) => {\n\
-    const out = []; let row = [], f = '', q = false;\n\
-    for (let i = 0; i < text.length; i++) {\n\
-      const ch = text[i];\n\
-      if (q) { if (ch === '\"') { if (text[i + 1] === '\"') { f += '\"'; i++; } else q = false; } else f += ch; }\n\
-      else if (ch === '\"') q = true;\n\
-      else if (ch === ',') { row.push(f); f = ''; }\n\
-      else if (ch === '\\n') { row.push(f); out.push(row); row = []; f = ''; }\n\
-      else if (ch !== '\\r') f += ch;\n\
-    }\n\
-    if (f || row.length) { row.push(f); out.push(row); }\n\
-    return out;\n\
-  };\n\
   const FLAGS = {\n\
     depends: { icon: 'ph-link-break', tone: 'text-warning', label: 'Links ahead of main' },\n\
   };\n\
@@ -8862,7 +8789,7 @@ document.addEventListener('alpine:init', () => {\n\
     for (const e of edits || []) {\n\
       const from = flat(e?.from), i = from ? m.indexOf(from) : -1;\n\
       if (i < 0) continue;\n\
-      const d = wordDelta(e.from, e.to);\n\
+      const d = deltaOf(e);\n\
       if (!d.del && !d.add) continue;\n\
       const before = i ? m.slice(0, i).trim().split(' ').length : 0;\n\
       out.push([Math.round(1000 * before / n) / 1000, d.del, d.add]);\n\
@@ -8921,9 +8848,6 @@ document.addEventListener('alpine:init', () => {\n\
   const compact = (n) => (n == null ? '' : n < 1000 ? String(n) : n < 9950 ? (n / 1000).toFixed(1) + 'k' : Math.round(n / 1000) + 'k');\n\
 \n\
  \n\
-\n\
-\n\
-  const ASKED = new Set();\n\
   const NO_FLAGS = Object.freeze([]);\n\
   const NO_VERDICT = Object.freeze({ icon: '', tone: '', text: '', tip: '' });\n\
   const NO_DELTA = Object.freeze({ del: 0, add: 0, isNew: false, main: null, tip: '' });\n\
@@ -8939,35 +8863,11 @@ document.addEventListener('alpine:init', () => {\n\
   const kindOf = (ref) => (!ref ? 'release' : folderPrefix(ref) ? 'folder' : ref.startsWith(HELD_PRE) ? 'held' : 'other');\n\
 \n\
   const folderBranch = (dir) => FOLDER + (dir ? dir.replace(/\\//g, '.') : 'root');\n\
-\n\
-  const branchLabel = (ref) => {\n\
-    const pre = folderPrefix(ref);\n\
-    if (pre) { const f = ref.slice(pre.length); return f === 'root' ? '/' : f.replace(/\\./g, '/') + '/'; }\n\
-    if (ref.startsWith(HELD_PRE)) return ref.slice(HELD_PRE.length);\n\
-    return ref;\n\
-  };\n\
   const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');\n\
   const words = (t) => String(t || '').split(/\\s+/).filter(Boolean);\n\
- \n\
 \n\
-  function wordDelta(from, to) {\n\
-    const a = words(from), b = words(to);\n\
-    if (a.length * b.length > 250000) return { del: a.length, add: b.length };\n\
-    const m = a.length, n = b.length, row = new Uint16Array(n + 1);\n\
-    for (let i = 1; i <= m; i++) {\n\
-      let prev = 0;\n\
-      for (let j = 1; j <= n; j++) {\n\
-        const keep = row[j];\n\
-        row[j] = a[i - 1] === b[j - 1] ? prev + 1 : Math.max(row[j], row[j - 1]);\n\
-        prev = keep;\n\
-      }\n\
-    }\n\
-    const same = row[n];\n\
-    return { del: m - same, add: n - same };\n\
-  }\n\
- \n\
   const deltas = new WeakMap();\n\
-  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, wordDelta(e.from, e.to)); return deltas.get(e); };\n\
+  const deltaOf = (e) => { if (!deltas.has(e)) deltas.set(e, window.CallAnswer.wordDelta(e.from, e.to)); return deltas.get(e); };\n\
  \n\
   function linkTargets(text, docPath, repo) {\n\
     const out = new Set(), dir = dirOf(docPath);\n\
@@ -8985,12 +8885,11 @@ document.addEventListener('alpine:init', () => {\n\
     }\n\
     return [...out];\n\
   }\n\
-  const ago = (iso) => {\n\
-    const ms = Date.now() - Date.parse(iso || '');\n\
-    if (!isFinite(ms)) return '';\n\
-    const h = ms / 36e5;\n\
-    return h < 1 ? Math.max(1, Math.round(ms / 6e4)) + 'm' : h < 48 ? Math.round(h) + 'h' : Math.round(h / 24) + 'd';\n\
-  };\n\
+  const ago = (iso) => window.GH.ago(iso).replace(' ago', '').replace('just now', 'now');\n\
+\n\
+\n\
+  const ADDED = new Map();\n\
+  const WHERE = 'alpineComponents/docs-held.js';\n\
 \n\
   const CONTROLS = `\n\
 \n\
@@ -9124,7 +9023,7 @@ document.addEventListener('alpine:init', () => {\n\
                     <span x-show=\"spansRepos(${v})\" class=\"inline-flex shrink-0\" x-html=\"spansRepos(${v}) ? markOf(r.repo) : ''\" :data-title-tip=\"r.repo\" role=\"img\" :aria-label=\"r.repo\" data-docs-repo></span>`,\n\
     title: (lead = '') => `\n\
                     <a :href=\"r.href\" target=\"_blank\" rel=\"noopener\" class=\"min-w-[6ch] shrink truncate cursor-pointer text-base hover:text-primary\" data-part=\"title\"\n\
-                       :data-title-tip=\"r.question || r.path\" :data-title-tip-lead=\"r.question ? r.path : null\" :data-title-tip-repo=\"tipRepo(r.repo)\" @click=\"if (cfg.select && !($event.metaKey || $event.ctrlKey || $event.shiftKey)) { $event.preventDefault(); cfg.select(r.id); }\">${lead}<span x-text=\"shownName(r)\" data-docs-name></span></a>`,\n\
+                       :data-title-tip=\"r.question || r.path\" :data-title-tip-lead=\"r.question ? r.path : null\" :data-title-tip-repo=\"tipRepo(r.repo)\" @click=\"if (!($event.metaKey || $event.ctrlKey || $event.shiftKey)) { $event.preventDefault(); cfg.select(r.id); }\">${lead}<span x-text=\"shownName(r)\" data-docs-name></span></a>`,\n\
 \n\
     flags: `\n\
                     <template x-for=\"f in r.flags\" :key=\"f.key\">\n\
@@ -9240,17 +9139,6 @@ document.addEventListener('alpine:init', () => {\n\
                       </template>\n\
                     </div>\n\
                   </template>`;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
@@ -9267,7 +9155,7 @@ document.addEventListener('alpine:init', () => {\n\
               <template x-for=\"r in ${v}.rows\" :key=\"r.id\">\n\
                 <div class=\"min-w-0 border-b border-base-200 py-1 pr-1 rounded-sm\" data-part=\"item\"\n\
                      :data-docs-row=\"r.id\" :data-key=\"(r.held ? 'call:' : '') + r.id\" :data-held=\"r.held ? 'yes' : 'no'\" tabindex=\"-1\" @click=\"tapRow($event, r)\"\n\
-                     :class=\"[cfg.select && 'cursor-pointer', ${v}.level ? 'pl-10' : ${v}.facet ? 'pl-6' : 'pl-1', isPicked(r) ? 'bg-primary/10' : 'hover:bg-base-200/50']\" :aria-current=\"isPicked(r) ? 'true' : null\">\n\
+                     :class=\"['cursor-pointer', ${v}.level ? 'pl-10' : ${v}.facet ? 'pl-6' : 'pl-1', isPicked(r) ? 'bg-primary/10' : 'hover:bg-base-200/50']\" :aria-current=\"isPicked(r) ? 'true' : null\">\n\
 ${ROW(v)}\n\
                   <template x-if=\"${v}.inMatter && r.held && editsOpen === r.id\">\n\
                     <div class=\"mt-1 mb-1 ml-[1.625rem] flex min-w-0 flex-col gap-0.5 rounded-lg bg-base-200/60 px-2.5 py-2 text-sm text-base-content/80\" data-docs-matter-edits data-at=\"docs-matter-edits\"\n\
@@ -9304,12 +9192,20 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
 \n\
    const memo = { q: null, k: [] };\n\
+ \n\
+\n\
+\n\
+   let watchers = {}, matterMaps = { of: null };\n\
+\n\
+   const asked = new Set(), off = [];\n\
+   const on = (name, fn) => { document.addEventListener(name, fn); off.push(() => document.removeEventListener(name, fn)); };\n\
+   let copiedT = 0;\n\
    return {\n\
     cfg, PROPS, PAGE, LANDED,\n\
     loading: true, error: '',\n\
-    calls: [], allCalls: [], docIndex: null, authorsIndex: null, authorsAt: 0, branchHas: {}, hubDocs: null, programs: {}, programsAt: 0, progs: {}, activity: null,\n\
+    calls: [], allCalls: [], docIndex: null, authorsIndex: null, authorsAt: 0, branchHas: {}, hubDocs: null, programsAt: 0, progs: {}, activity: null,\n\
     docRows: Object.freeze([]),\n\
-    checks: {}, checksBusy: false, _onGroup: null, _onPicks: null, _onMatter: null,\n\
+    checks: {},\n\
     sort: 'new',\n\
     picks: readPicks(),\n\
     limit: PAGE,\n\
@@ -9321,12 +9217,11 @@ ${SESSIONS('ml-[1.625rem]')}\n\
     rel: {}, relErr: {},\n\
  \n\
 \n\
- \n\
 \n\
-    landed: {}, spots: {}, sessIdx: {}, sessOpen: '',\n\
+    landed: {}, spots: {}, sessOpen: '',\n\
  \n\
-\n\
-    unreadHolds: [], unreadMatters: [], mattersErr: '',\n\
+ \n\
+    unreadHolds: [], unreadMatters: [], mattersErr: '', lost: [],\n\
  \n\
     asOfs: { holds: 0, matters: 0 }, holdsAt: 0, mattersReadAt: 0,\n\
     matters: [], focusMatter: (PROPS && window.__app?.propsMatter) || '',\n\
@@ -9340,7 +9235,7 @@ ${SESSIONS('ml-[1.625rem]')}\n\
       <div class=\"@container flex min-w-0 flex-col gap-2\" data-docs-held>\n\
         <p x-show=\"!loading && !token\" class=\"text-base text-base-content/60\">Documentation is listed from the private registry: add a token on Repos.</p>\n\
         <div x-show=\"error\" class=\"alert alert-error px-3 py-2\"><i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span></div>\n\
-        <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"left?.tip || null\" data-docs-unread></p>\n\
+        <p x-show=\"leftOut\" class=\"text-sm text-error break-words\" x-text=\"leftOut\" :data-title-tip=\"leftTip || null\" data-docs-unread></p>\n\
 \n\
 <!--CONTROLS-->\n\
         <p x-show=\"!loading && token && !shown.length && !(PROPS && !calls.length && (error || leftOut))\" class=\"text-base text-base-content/60\"\n\
@@ -9372,7 +9267,6 @@ ${SESSIONS('ml-[1.625rem]')}\n\
 \n\
           <template x-for=\"g in groups\" :key=\"g.key\">\n\
             <section class=\"min-w-0\" :data-docs-group=\"g.facet ? g.key : null\">\n\
-\n\
 \n\
 \n\
 \n\
@@ -9413,12 +9307,12 @@ ${ROWS('h')}\n\
                                 window.PanelTip || window.gh?.load?.('kits/panel-tip.js')]);\n\
       kits.then(() => {\n\
         if (!this.facetsReady) { this.by = readBy(); this.facetsReady = true; }\n\
-        this._offDrag = window.PillDrag.on(this.dragScope, { drop: (d) => this.dropPill(d), tag: (d) => window.ListFacets.tag(this.by, d, (k) => this.facetLabel(k)),\n\
-                                                            still: (d, el) => window.ListFacets.peek(this.dragScope, d.key, el, { pinned: true }) });\n\
+        off.push(window.PillDrag.on(this.dragScope, { drop: (d) => this.dropPill(d), tag: (d) => window.ListFacets.tag(this.by, d, (k) => this.facetLabel(k)),\n\
+                                                            still: (d, el) => window.ListFacets.peek(this.dragScope, d.key, el, { pinned: true }) }));\n\
  \n\
 \n\
- \n\
-        this._offPeek = window.ListFacets.peekOn(this.dragScope, (k) => {\n\
+\n\
+        off.push(window.ListFacets.peekOn(this.dragScope, (k) => {\n\
           const f = facetOf(k), L = window.ListFacets;\n\
           if (!f) return null;\n\
           const pairs = L.facetCounts(this.queried, FACETS, k, this.picks);\n\
@@ -9442,23 +9336,20 @@ ${ROWS('h')}\n\
             onNone: () => this.setPick(k, '!*'),\n\
             onReset: () => this.setPick(k, ''),\n\
           };\n\
-        });\n\
+        }));\n\
       }).catch((e) => { this.error = 'Could not load the grouping: ' + (e?.message || e); });\n\
  \n\
-      this._onPicks = () => { this.picks = readPicks(); this.limit = PAGE; this.reveal(); };\n\
-      document.addEventListener(L0.ev + 'picks', this._onPicks);\n\
+      on(L0.ev + 'picks', () => { this.picks = readPicks(); this.limit = PAGE; this.reveal(); });\n\
       this.$watch(() => this.cfg.selected?.() || '', () => this.reveal());\n\
       this.reveal();\n\
  \n\
 \n\
-      this._onGroup = (e) => {\n\
+      on(L0.ev + 'group', (e) => {\n\
         const v = e.detail?.group;\n\
         if (v && v !== 'inquiry' && this.facetsReady) this.by = window.ListFacets.read(v, FACETS, L0.by);\n\
-      };\n\
-      document.addEventListener(L0.ev + 'group', this._onGroup);\n\
+      });\n\
  \n\
-      this._onMatter = (e) => this.showMatter(e.detail?.matter || '');\n\
-      document.addEventListener(L0.ev + 'matter', this._onMatter);\n\
+      on(L0.ev + 'matter', (e) => this.showMatter(e.detail?.matter || ''));\n\
       if (this.cfg.onRows) this.$watch(() => (this.loading ? '' : this.shown.length) + '\\n' + this.order.join('\\n'), () => this.cfg.onRows(this.order, this.loading ? null : this.shown.length));\n\
 \n\
 \n\
@@ -9481,7 +9372,7 @@ ${ROWS('h')}\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -9506,7 +9397,7 @@ ${ROWS('h')}\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -9615,39 +9506,63 @@ ${ROWS('h')}\n\
       asJob(PROPS ? 'Props: held docs' : 'Context: documents', 'arrival', () => this.load());\n\
     },\n\
 \n\
+\n\
+ \n\
+\n\
     async load(fresh = false) {\n\
       if (!this.token) { this.loading = false; return; }\n\
-      this.loading = true; this.error = '';\n\
+      this.loading = true; this.error = ''; this.lost = [];\n\
+      if (fresh) { asked.clear(); ADDED.clear(); this.branchHas = {}; }\n\
+      const kits = this.reading('who wrote each document', async () => {\n\
+        for (const [has, k] of [['ClaudeMark', 'kits/claude-mark.js'], ['AssistantMark', 'kits/assistant-mark.js'], ['DocAuthors', 'kits/doc-authors.js']])\n\
+          if (!window[has]) await window.gh?.load?.(k);\n\
+        this.authorsAt++;\n\
+      });\n\
+      const indexed = this.readDocIndex(fresh), programs = this.readPrograms(fresh), holds = this.readHolds(fresh);\n\
+      if (PROPS) {\n\
+        const rest = [this.readMatters(fresh), this.readActivity(fresh), programs, kits];\n\
+        await holds;\n\
+        this.loading = false;\n\
+        await indexed;\n\
+        await Promise.all([this.readLanded(fresh), ...rest]);\n\
+        return;\n\
+      }\n\
+      await Promise.all([indexed, programs, kits, this.readHubDocs(fresh)]);\n\
+      this.buildDocRows();\n\
+      this.loading = false;\n\
+      await holds;\n\
+    },\n\
+ \n\
+\n\
+    async reading(what, fn) {\n\
+      try { return await fn(); }\n\
+      catch (e) {\n\
+        this.lost = [...this.lost.filter((x) => x.id !== what), { id: what, error: window.GH.why(e) }];\n\
+        window.__note?.(e, { where: WHERE, why: 'Not read: ' + what });\n\
+      }\n\
+    },\n\
+\n\
+    async registryJson(path, fresh) {\n\
+      const g = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
+      const got = await window.GH.found(g.get(path, fresh ? window.GH.FRESH : {}));\n\
+      return got ? JSON.parse(got.text) : {};\n\
+    },\n\
+    async readHolds(fresh) {\n\
       const from = Date.now();\n\
       if (this.allCalls.length) this.asOfs.holds = this.holdsAt;\n\
       try {\n\
         if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js');\n\
-        if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js').catch(() => {});\n\
-        if (PROPS) this.readMatters(fresh);\n\
+        if (!window.DocReleases) await window.gh?.load?.('kits/doc-releases.js');\n\
+        if (!window.CallAnswer) await window.gh?.load?.('kits/call-answer.js');\n\
 \n\
         const kept = PROPS && !this.allCalls.length ? (all, at) => { this.asOfs.holds = this.holdsAt = at; this.takeHolds(all); } : null;\n\
-        this.takeHolds(window.DocReleases ? await window.DocReleases.list({ token: this.token, fresh, kept }) : []);\n\
+        this.takeHolds(await window.DocReleases.list({ token: this.token, fresh, kept }));\n\
         this.asOfs.holds = 0; this.holdsAt = from;\n\
       } catch (e) {\n\
-        const why = window.GH.why(e), some = this.allCalls.length;\n\
-        this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + why;\n\
-        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
+        const some = this.allCalls.length;\n\
+        this.error = (some ? 'Could not refresh the held documents: ' : 'The held documents could not be read: ') + window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why: some ? 'The held documents are shown as last read' : PROPS ? 'The list of held documents is empty' : 'No document is marked as held' });\n\
       }\n\
-\n\
-      if (PROPS) this.loading = false;\n\
-\n\
-\n\
-      const indexed = this.readDocIndex(fresh);\n\
-      const authors = Promise.all([window.ClaudeMark || (window.gh && window.gh.load('kits/claude-mark.js')),\n\
-                                  window.AssistantMark || (window.gh && window.gh.load('kits/assistant-mark.js')),\n\
-                                  window.DocAuthors || (window.gh && window.gh.load('kits/doc-authors.js'))])\n\
-        .catch(() => {})\n\
-        .then(() => { this.authorsAt++; });\n\
-      Promise.all([indexed, PROPS ? null : this.readHubDocs(fresh), authors])\n\
-        .then(() => this.readPrograms(fresh)).then(() => PROPS || this.buildDocRows()).finally(() => { this.loading = false; });\n\
-      if (PROPS) indexed.then(() => this.readLanded(fresh));\n\
-      if (PROPS && !this.cfg.activity) this.readActivity(fresh);\n\
-      if (!this.cfg.sessions) this.readSessions(fresh);\n\
     },\n\
  \n\
     takeHolds(all) {\n\
@@ -9679,16 +9594,19 @@ ${ROWS('h')}\n\
         this.asOfs.matters = 0; this.mattersReadAt = from;\n\
       } catch (e) {\n\
         this.mattersErr = (some() ? 'Could not refresh the matters: ' : 'The matters could not be read: ') + window.GH.why(e);\n\
-        window.__note?.(e, { where: 'alpineComponents/docs-held.js', why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
+        window.__note?.(e, { where: WHERE, why: some() ? 'The matters are shown as last read' : 'Every held document is listed under No matter' });\n\
       }\n\
     },\n\
     get left() { return window.GH.leftOut([...this.unreadHolds, ...this.unreadMatters], 'record'); },\n\
-    get leftOut() { return [this.mattersErr, this.left?.text].filter(Boolean).join(' · '); },\n\
+    get lostNow() { return window.GH.leftOut(this.lost); },\n\
+    get leftOut() { return [this.mattersErr, this.left?.text, this.lostNow?.text].filter(Boolean).join(' · '); },\n\
+    get leftTip() { return [this.left?.tip, this.lostNow?.tip].filter(Boolean).join('\\n'); },\n\
  \n\
     get asOf() { const at = [this.asOfs.holds, this.asOfs.matters].filter(Boolean); return at.length ? Math.min(...at) : 0; },\n\
     get matterIdx() {\n\
-      const idx = new Map(this.matters.map((m) => [m.id, m]));\n\
-      return { byId: idx, byRelease: window.Matters ? window.Matters.byRelease(this.matters) : new Map() };\n\
+      const of = this.matters;\n\
+      if (matterMaps.of !== of) matterMaps = { of, byId: new Map(of.map((m) => [m.id, m])), byRelease: window.Matters ? window.Matters.byRelease(of) : new Map() };\n\
+      return matterMaps;\n\
     },\n\
  \n\
  \n\
@@ -9751,11 +9669,12 @@ ${ROWS('h')}\n\
       try { r = a.linkRoute(href, 'drop'); } catch (err) {}\n\
       if (r && r.kind === 'app' && r.here) { e.preventDefault(); a.openLinkRoute(r); }\n\
     },\n\
-    copyMatter(g) {\n\
-      window.copy(this.matterReference(g));\n\
+    async copyMatter(g) {\n\
+      if (!window.io) await window.gh.load('kits/io.js');\n\
+      if (!await window.io.copy(this.matterReference(g))) { Alpine.store('toast')?.('warning', 'Not copied: the browser refused the clipboard', 'alert-error', 5000); return; }\n\
       this.copiedMatter = g.matter;\n\
-      clearTimeout(this._copiedT);\n\
-      this._copiedT = setTimeout(() => { if (this.copiedMatter === g.matter) this.copiedMatter = ''; }, 1600);\n\
+      clearTimeout(copiedT);\n\
+      copiedT = setTimeout(() => { if (this.copiedMatter === g.matter) this.copiedMatter = ''; }, 1600);\n\
     },\n\
 \n\
 \n\
@@ -9791,13 +9710,12 @@ ${ROWS('h')}\n\
     },\n\
 \n\
  \n\
-    async readHubDocs(fresh) {\n\
-      try {\n\
+    readHubDocs(fresh) {\n\
+      return this.reading(\"the hub's documents\", async () => {\n\
         const g = new window.GH({ token: this.token, repo: HUB, ref: 'main' });\n\
-        const [head, ...rows] = csvRows((await g.get('docs/docs.csv', fresh ? window.GH.FRESH : {})).text);\n\
-        const pi = head.indexOf('path'), wi = head.indexOf('words');\n\
-        this.hubDocs = rows.filter((r) => r[pi]).map((r) => ({ path: r[pi], words: wi < 0 || r[wi] === '' ? null : Number(r[wi]) }));\n\
-      } catch { this.hubDocs = null; }\n\
+        const got = await window.GH.found(g.get('docs/docs.csv', fresh ? window.GH.FRESH : {}));\n\
+        this.hubDocs = got && window.Csv.rows(got.text).filter((r) => r.path).map((r) => ({ path: r.path, words: r.words ? Number(r.words) : null }));\n\
+      });\n\
     },\n\
  \n\
 \n\
@@ -9806,14 +9724,14 @@ ${ROWS('h')}\n\
       const add = (repo, path, words) => {\n\
         const base = path.split('/').pop(), dk = window.DocKinds?.of(path), dir = dirOf(path);\n\
         out.push(Object.freeze({\n\
-          id: 'doc:' + repo + ':' + path, held: false, repo, ref: '', path, dir, home: '', off: false, base,\n\
+          id: 'doc:' + repo + ':' + path, held: false, repo, ref: '', path, dir, off: false, base,\n\
           name: dk ? dk.name : base, byDir: !!(dk?.kind.byDir && dir.split('/').pop() === dk.name),\n\
           mark: dk ? Object.freeze({ id: dk.kind.id, icon: dk.kind.icon, ...window.DocKinds.cls(dk.kind.tone),\n\
                                      tip: dk.kind.one.charAt(0).toUpperCase() + dk.kind.one.slice(1) }) : null,\n\
           top: repo.split('/')[1] + ':' + (path.includes('/') ? path.split('/')[0] + '/' : '/'),\n\
           program: this.programOf(repo, path), words, flags: NO_FLAGS, verdict: NO_VERDICT, delta: NO_DELTA,\n\
-          landed: null, sessions: NO_SESSIONS, sessKinds: '', sessTip: '', ...this.contributorsOf(repo, path),\n\
-          question: '', created: '', age: '', supersedes: '',\n\
+          landed: null, sessions: NO_SESSIONS, sessTip: '', ...this.contributorsOf(repo, path),\n\
+          question: '',\n\
           href: window.RepoAddress?.github?.blob?.(repo, 'main', path) || '',\n\
         }));\n\
       };\n\
@@ -9828,39 +9746,31 @@ ${ROWS('h')}\n\
     },\n\
 \n\
     programOf(repo, path) {\n\
-      const RA = window.RepoAddress;\n\
-      if (!RA?.watching) return '';\n\
-      for (const ps of Object.values(this.programs)) {\n\
-        for (const p of ps || []) if (p.watches.some((w) => w.repo === repo) && RA.watching(p.watches, repo, path)) return p.name;\n\
-      }\n\
-      return '';\n\
+      return watchers[repo]?.find((p) => window.RepoAddress.watching(p.watches, repo, path))?.name || '';\n\
     },\n\
-    async readActivity(fresh) {\n\
-      try {\n\
-        const reg = new window.GH({ token: this.token, repo: this.cfg.registry?.() || 'mehrlander/web-tools-private', ref: 'main' });\n\
-        this.activity = JSON.parse((await reg.get('state/activity.json', fresh ? window.GH.FRESH : {})).text).repos || null;\n\
-      } catch { this.activity = null; }\n\
+    readActivity(fresh) {\n\
+      return this.reading('pull request states', async () => { this.activity = (await this.registryJson('state/activity.json', fresh)).repos || null; });\n\
     },\n\
- \n\
-\n\
 \n\
 \n\
 \n\
     branchAdds(repo, ref, path) {\n\
-      const k = repo + '@' + ref, v = this.branchHas[k];\n\
-      if (v === undefined && !ASKED.has(k)) {\n\
-        ASKED.add(k);\n\
-        const enc = window.RepoAddress?.github?.enc || encodeURIComponent;\n\
-        new window.GH({ token: this.token, repo }).req('compare/main...' + enc(ref), { quiet: true })\n\
-          .then((c) => (c.files || []).filter((x) => x.status === 'added' || x.status === 'renamed').map((x) => x.filename), () => [])\n\
-          .then((added) => { this.branchHas = { ...this.branchHas, [k]: added }; });\n\
+      const k = repo + '@' + ref, added = this.branchHas[k];\n\
+      if (!asked.has(k)) {\n\
+        asked.add(k);\n\
+        this.reading('which files a branch adds', async () => {\n\
+          const got = await window.GH.once(ADDED, k, () => asJob('Props: branch comparison', 'draw', async () => {\n\
+            const c = await new window.GH({ token: this.token, repo }).req('compare/main...' + (window.RepoAddress?.github?.enc || encodeURIComponent)(ref), { quiet: true });\n\
+            return (c.files || []).filter((x) => x.status === 'added' || x.status === 'renamed').map((x) => x.filename);\n\
+          }));\n\
+          this.branchHas = { ...this.branchHas, [k]: got };\n\
+        });\n\
       }\n\
-      return Array.isArray(v) && v.includes(path);\n\
+      return added && added.includes(path);\n\
     },\n\
-    async readDocIndex(fresh) {\n\
-      try {\n\
-        const reg = new window.GH({ token: this.token, repo: this.cfg.registry?.() || 'mehrlander/web-tools-private', ref: 'main' });\n\
-        const j = JSON.parse((await reg.get('state/docs.json', fresh ? window.GH.FRESH : {})).text);\n\
+    readDocIndex(fresh) {\n\
+      return this.reading('the document index', async () => {\n\
+        const j = await this.registryJson('state/docs.json', fresh);\n\
         const idx = {};\n\
         for (const [repo, e] of Object.entries(j.repos || {})) {\n\
           const m = new Map();\n\
@@ -9875,15 +9785,15 @@ ${ROWS('h')}\n\
           idx[repo] = m;\n\
         }\n\
         this.authorsIndex = Object.freeze(j);\n\
-        this.docIndex = idx;\n\
-      } catch { this.docIndex = null; this.authorsIndex = null; }\n\
+        this.docIndex = j.repos ? idx : null;\n\
+      });\n\
     },\n\
  \n\
  \n\
  \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
     async readLanded(fresh) {\n\
       let kept = {};\n\
       try { kept = JSON.parse(localStorage.getItem(LANDED_KEY) || '{}') || {}; } catch {}\n\
@@ -9912,8 +9822,9 @@ ${ROWS('h')}\n\
         if (spotsDirty) { this.spots = { ...this.spots, ...batchSpots }; batchSpots = {}; spotsDirty = false; }\n\
       };\n\
       const one = async ([k, d, sha]) => {\n\
-        let text;\n\
-        try { text = (await new window.GH({ token: this.token, repo: d.repo, ref: 'main' }).get(d.path)).text; } catch { return; }\n\
+        const got = await this.reading(d.path, () => window.GH.found(new window.GH({ token: this.token, repo: d.repo, ref: 'main' }).get(d.path)));\n\
+        if (!got) return;\n\
+        const text = got.text;\n\
         const calls = {}, spotsForDoc = {};\n\
         for (const c of d.calls) {\n\
           calls[c.id] = landedEdits(text, c.edits);\n\
@@ -9930,73 +9841,39 @@ ${ROWS('h')}\n\
       flush();\n\
       try { localStorage.setItem(LANDED_KEY, JSON.stringify(next)); } catch {}\n\
     },\n\
- \n\
- \n\
-\n\
-    async readSessions(fresh) {\n\
-      try {\n\
-        const reg = new window.GH({ token: this.token, repo: this.cfg.registry?.() || 'mehrlander/web-tools-private', ref: 'main' });\n\
-        const m = JSON.parse((await reg.get('state/session-menu.json', fresh ? window.GH.FRESH : {})).text);\n\
-        const idx = {};\n\
-        for (const row of [...(m.recent || []), ...Object.values(m.branches || {})]) {\n\
-          if (Array.isArray(row) && row[0] && !idx[row[0]]) idx[row[0]] = { ask: row[2] || '', agent: /^session_/.test(row[3] || '') ? row[3] : '' };\n\
-        }\n\
-        this.sessIdx = idx;\n\
-      } catch {\n\
-\n\
-      }\n\
-    },\n\
-    get sessionIndex() { return (this.cfg.sessions ? this.cfg.sessions() : this.sessIdx) || {}; },\n\
+    get sessionIndex() { return this.cfg.sessions?.() || {}; },\n\
     sessionOf(short) { return this.sessionIndex[short] || {}; },\n\
-    async readPrograms(fresh) {\n\
+    readPrograms(fresh) {\n\
+      return this.reading('the programs', async () => {\n\
+        const repo = this.cfg.registry(), config = await this.registryJson('.web-tools.json', fresh), next = {};\n\
+        for (const p of (config.programs || []).filter((x) => x && x.name)) {\n\
+          for (const w of window.RepoAddress.watches(p, repo)) {\n\
+            const ps = next[w.repo] ||= [], mine = ps.find((x) => x.name === p.name);\n\
+            if (mine) mine.watches.push(w); else ps.push({ name: p.name, watches: [w] });\n\
+          }\n\
+        }\n\
+        watchers = next;\n\
  \n\
-      const repos = [this.cfg.registry?.() || 'mehrlander/web-tools-private'];\n\
-      await Promise.all(repos.map(async (repo) => {\n\
-        try {\n\
-          const g = new window.GH({ token: this.token, repo, ref: 'main' });\n\
-          const j = JSON.parse((await g.get('.web-tools.json', fresh ? window.GH.FRESH : {})).text);\n\
-          this.programs[repo] = (j.programs || []).filter((p) => p && p.name)\n\
-            .map((p) => ({ name: p.name, watches: window.RepoAddress.watches(p, repo) }));\n\
- \n\
-          if (window.Programs) this.progs = { ...this.progs, ...Object.fromEntries(window.Programs.rows([{ repo, ref: 'main', config: j }]).map((x) => [x.name, x])) };\n\
-        } catch { this.programs[repo] = null; }\n\
-      }));\n\
-      this.programsAt++;\n\
+        if (window.Programs) this.progs = Object.fromEntries(window.Programs.rows([{ repo, ref: 'main', config }]).map((x) => [x.name, x]));\n\
+        this.programsAt++;\n\
+      });\n\
     },\n\
-\n\
  \n\
-    async readChecks(one) {\n\
-      this.checksBusy = true;\n\
-      const prs = one ? [one] : this.prList();\n\
-      await Promise.all(prs.map(async ({ repo, head }) => {\n\
-        try {\n\
-          const g = new window.GH({ token: this.token, repo });\n\
-          const runs = (await g.req('commits/' + encodeURIComponent(head) + '/check-runs?per_page=50', window.GH.FRESH))?.check_runs || [];\n\
-          const bad = runs.filter((r) => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(r.conclusion));\n\
-          const going = runs.filter((r) => r.status !== 'completed').length;\n\
-          this.checks = { ...this.checks, [repo + '@' + head]: !runs.length ? 'none' : bad.length ? 'fail:' + bad.length : going ? 'running' : 'pass' };\n\
-        } catch { this.checks = { ...this.checks, [repo + '@' + head]: 'error' }; }\n\
-      }));\n\
-      this.checksBusy = false;\n\
+    async readChecks({ repo, head }) {\n\
+      let got = 'error';\n\
+      try { got = await asJob('Props: check runs', 'tap', () => window.CallAnswer.checksOf(new window.GH({ token: this.token, repo }), head, window.GH.FRESH)); }\n\
+      catch (e) { window.__note?.(e, { where: WHERE, why: 'The checks on ' + head }); }\n\
+      this.checks = { ...this.checks, [repo + '@' + head]: got };\n\
     },\n\
 \n\
 \n\
     prOf(repo, ref) {\n\
-      const a = (this.cfg.activity ? this.cfg.activity() : this.activity)?.[repo];\n\
+      const a = this.activity?.[repo];\n\
       if (!a) return { known: false };\n\
       const open = (a.openPRs || []).find((p) => p.head === ref);\n\
       const last = (a.branchPRs || []).find((p) => p.head === ref);\n\
       return { known: true, open, last };\n\
     },\n\
-    prList() {\n\
-      const seen = new Map();\n\
-      for (const c of this.calls) {\n\
-        const f = parse(c.file), p = this.prOf(f.repo, f.ref);\n\
-        if (p.open) seen.set(f.repo + '@' + f.ref, { repo: f.repo, head: f.ref });\n\
-      }\n\
-      return [...seen.values()];\n\
-    },\n\
-    get prCount() { return this.prList().length; },\n\
  \n\
     get heldRows() {\n\
       const byDoc = new Map(), callsOf = new Map();\n\
@@ -10014,7 +9891,7 @@ ${ROWS('h')}\n\
         return refs ? refs[0] : '';\n\
       };\n\
       return this.calls.map((c) => {\n\
-        const f = parse(c.file), kind = kindOf(f.ref), flags = [];\n\
+        const f = parse(c.file), flags = [];\n\
 \n\
 \n\
         const fresh = !!c.new || (this.docIndex?.[f.repo] && !this.docIndex[f.repo].has(f.path));\n\
@@ -10027,8 +9904,9 @@ ${ROWS('h')}\n\
             for (const t of linkTargets(e.to, f.path, f.repo)) {\n\
               if (!/\\.(md|markdown)$/i.test(t) || mainDocs.has(t) || t === f.path) continue;\n\
               const h = holder(f.repo, t);\n\
- \n\
-              if ((f.ref && h === f.ref) || (f.ref && this.branchAdds(f.repo, f.ref, t))) continue;\n\
+\n\
+\n\
+              if (f.ref && (h === f.ref || this.branchAdds(f.repo, f.ref, t) !== false)) continue;\n\
               missing.push(t + (h ? ' (held on ' + h + ')' : ' (not on main)'));\n\
             }\n\
           }\n\
@@ -10061,17 +9939,13 @@ ${ROWS('h')}\n\
 \n\
 \n\
         const byDir = !!(dk?.kind.byDir && dir.split('/').pop() === dk.name);\n\
-        const supersedes = (String(c.why || '').match(/supersedes\\s+([\\w-]+)/) || [])[1] || '';\n\
         return {\n\
-          id: c.id, call: c, held: true, repo: f.repo, ref: f.ref, path: f.path, kind, name, base, mark, byDir, dir, home, off,\n\
+          id: c.id, call: c, held: true, repo: f.repo, ref: f.ref, path: f.path, name, base, mark, byDir, dir, off,\n\
           matterIds: (this.matterIdx.byRelease.get(c.id) || []).map((x) => x.matter.id),\n\
           program: this.programOf(f.repo, f.path), words: mainWords ?? null, ...this.contributorsOf(f.repo, f.path, f.ref || 'main'),\n\
-          dirLabel: dir ? dir + '/' : '',\n\
           top: f.repo.split('/')[1] + ':' + (f.path.includes('/') ? f.path.split('/')[0] + '/' : '/'),\n\
-          question: c.question || '', created: String(c.created || '').slice(0, 16).replace('T', ' '),\n\
-          age: ago(c.created), filed: c.created ? 'Filed ' + String(c.created).slice(0, 10) + ', ' + ago(c.created) + ' ago' : '', flags, verdict, delta, supersedes, landed: own.landed,\n\
-\n\
-          sessions, sessKinds: [...new Map(sessions.map((x) => [x.key, x.mark])).values()].join(''),\n\
+          question: c.question || '', filed: c.created ? 'Filed ' + String(c.created).slice(0, 10) + ', ' + ago(c.created) + ' ago' : '', flags, verdict, delta, landed: own.landed,\n\
+          sessions,\n\
           sessTip: sessions.length === 1 ? 'Held by ' + sessions[0].who + ' session ' + (sessions[0].short || '(none named)')\n\
             : 'Held by ' + sessions.length + ' sessions: ' + sessions.map((x) => x.who + ' ' + (x.short || '?')).join(', '),\n\
           href: window.DocReleases?.href?.(c) || '',\n\
@@ -10142,7 +10016,7 @@ ${ROWS('h')}\n\
         || '<i class=\"ph ph-question text-base text-base-content/40\" aria-hidden=\"true\"></i>';\n\
     },\n\
     contributorsOf(repo, path, ref = 'main') {\n\
-      const activity = (this.cfg.activity ? this.cfg.activity() : this.activity)?.[repo];\n\
+      const activity = this.activity?.[repo];\n\
       const sha = activity?.openPRs?.find((p) => p.head === ref)?.headSha\n\
         || activity?.scan?.branches?.find((b) => b.name === ref)?.sha || '';\n\
       const found = window.DocAuthors?.resolve?.(this.authorsIndex, repo, path, ref, { sha });\n\
@@ -10205,15 +10079,14 @@ ${ROWS('h')}\n\
  \n\
  \n\
     tapRow(ev, r) {\n\
-      if (!this.cfg.select || ev.defaultPrevented || ev.target.closest('a, button, input, [role=\"region\"]')) return;\n\
+      if (ev.defaultPrevented || ev.target.closest('a, button, input, [role=\"region\"]')) return;\n\
       if (String(window.getSelection?.() || '')) return;\n\
       this.cfg.select(r.id);\n\
     },\n\
 \n\
     pickCall(id) {\n\
       this.sessOpen = '';\n\
-      if (this.cfg.select) this.cfg.select(id);\n\
-      else { const c = this.calls.find((x) => x.id === id); const h = c && window.UserCalls?.href?.(c); if (h) window.open(h, '_blank', 'noopener'); }\n\
+      this.cfg.select(id);\n\
     },\n\
  \n\
  \n\
@@ -10226,14 +10099,12 @@ ${ROWS('h')}\n\
  \n\
 \n\
     get queried() {\n\
-      const q = String(this.cfg.query?.() || '').trim().toLowerCase();\n\
-      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, q, window.__app?.propsSession || '',\n\
+      const k = [this.calls, this.docRows, this.docIndex, this.branchHas, this.activity, this.programsAt, window.__app?.propsSession || '',\n\
                  this.landed, this.sessionIndex, this.allCalls, this.authorsIndex, this.authorsAt, this.matters];\n\
       if (memo.q && k.every((x, i) => x === memo.k[i])) return memo.q;\n\
 \n\
       const keep = PROPS && this.cfg.keep && window.__app?.propsSession ? this.cfg.keep : null;\n\
-      let rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
-      if (q) rows = rows.filter((r) => (r.repo + ' ' + r.ref + ' ' + r.path + ' ' + r.question).toLowerCase().includes(q));\n\
+      const rows = this.rows.filter((r) => !window.__app?.isRepoHidden?.(r.repo) && (!keep || (r.held && keep(r.call))));\n\
       memo.k = k; memo.q = rows;\n\
       return rows;\n\
     },\n\
@@ -10279,11 +10150,6 @@ ${ROWS('h')}\n\
       if (this.picks.author && row && L && !row.authors.some((a) => L.isValueIncluded(this.picks.author, a))) this.picks = { ...this.picks, author: '' };\n\
     },\n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
     programMark(name) {\n\
       const p = this.progs[name], src = p ? window.Programs?.iconSrc(p) : '';\n\
@@ -10297,6 +10163,9 @@ ${ROWS('h')}\n\
 \n\
  \n\
     tipRepo(repo) { this.markOf(repo); return repo; },\n\
+\n\
+ \n\
+ \n\
     markOf(repo) {\n\
       const sh = window.__app, row = sh?.estateRepos?.find((x) => x.repo === repo) || { repo };\n\
       const m = typeof sh?.repoMarkHtml === 'function' ? sh.repoMarkHtml(row, { cls: 'text-sm' }) : '';\n\
@@ -10341,11 +10210,8 @@ ${ROWS('h')}\n\
       return r.dir.slice(r.dir.indexOf('/') + 1) + '/' + leaf;\n\
     },\n\
     destroy() {\n\
-      document.removeEventListener(L0.ev + 'group', this._onGroup);\n\
-      document.removeEventListener(L0.ev + 'matter', this._onMatter);\n\
-      document.removeEventListener(L0.ev + 'picks', this._onPicks);\n\
-      this._offDrag?.();\n\
-      this._offPeek?.();\n\
+      for (const stop of off.splice(0)) stop?.();\n\
+      clearTimeout(copiedT);\n\
     },\n\
  \n\
     get depth() { return window.ListFacets?.DEPTH || 2; },\n\
@@ -10392,11 +10258,11 @@ ${ROWS('h')}\n\
       const S = window.__app;\n\
       if (S && S.view === L0.view && S[L0.group] !== this.group) { S[L0.group] = this.group; S.syncUrl?.(); }\n\
     },\n\
- \n\
 \n\
     toggleGroup(key) { if (this.facetsReady) this.setBy(window.ListFacets.toggle(this.by, key)); },\n\
 \n\
     swapGroup(i, key) { if (this.facetsReady) this.setBy(window.ListFacets.swap(this.by, i, key)); },\n\
+ \n\
     setGroup(v) { if (this.facetsReady) this.setBy(window.ListFacets.read(v, FACETS, L0.by)); },\n\
  \n\
 \n\
@@ -10438,9 +10304,11 @@ ${ROWS('h')}\n\
       this.rel[g.key] = { ...this.rel[g.key], busy: false };\n\
     },\n\
 \n\
+\n\
     sortRows(list) {\n\
+      const filed = (r) => String(r.call?.created || ''), marked = (r) => +!!(r.flags.length || r.landed);\n\
       return list.sort(this.sort === 'small' ? (a, b) => this.sizeOf(a) - this.sizeOf(b) || a.path.localeCompare(b.path)\n\
-        : (a, b) => b.flags.length + !!b.landed - a.flags.length - !!a.landed || a.path.localeCompare(b.path));\n\
+        : (a, b) => marked(b) - marked(a) || filed(b).localeCompare(filed(a)) || a.path.localeCompare(b.path));\n\
     },\n\
  \n\
     prHead(repo, p) {\n\
@@ -10511,11 +10379,11 @@ ${ROWS('h')}\n\
     },\n\
  \n\
     check(ck) {\n\
-      return !ck ? null\n\
-        : ck === 'pass' ? { icon: 'ph-check', tone: 'text-success', text: '', tip: 'Checks passing' }\n\
+      const n = parseInt(ck, 10);\n\
+      return ck === 'passing' ? { icon: 'ph-check', tone: 'text-success', text: '', tip: 'Checks passing' }\n\
         : ck === 'running' ? { icon: 'ph-circle-notch', tone: 'text-base-content/60', text: '', tip: 'Checks running' }\n\
-        : ck.startsWith('fail') ? { icon: 'ph-x', tone: 'text-error', text: ck.split(':')[1], tip: ck.split(':')[1] + ' checks failing' }\n\
-        : ck === 'none' ? { icon: 'ph-minus', tone: 'text-base-content/40', text: '', tip: 'No checks on the head commit' }\n\
+        : n ? { icon: 'ph-x', tone: 'text-error', text: String(n), tip: n + ' checks failing' }\n\
+        : ck === 'no checks' ? { icon: 'ph-minus', tone: 'text-base-content/40', text: '', tip: 'No checks on the head commit' }\n\
         : ck === 'error' ? { icon: 'ph-warning', tone: 'text-warning', text: '', tip: 'Checks could not be read; tap to try again' }\n\
         : { icon: 'ph-seal-question', tone: 'text-base-content/40', text: '', tip: 'Tap to read this pull request\\'s checks' };\n\
     },\n\
@@ -10543,7 +10411,7 @@ ${ROWS('h')}\n\
                    rows: g.groups ? g.rows : this.sortRows(g.rows), groups: g.groups ? dress(g.groups, level + 1, key, g.key, within) : null,\n\
                    size: g.rows.reduce((n, r) => n + this.sizeOf(r), 0) };\n\
         });\n\
-        if (gs[0]?.key === 'held' || DERIVED_HEAD[gs[0]?.key]) return out;\n\
+        if (DERIVED_HEAD[gs[0]?.key]) return out;\n\
 \n\
         if (gs[0]?.key === 'matter') return out.sort((a, b) => !a.matter - !b.matter || b.rows.length - a.rows.length || a.label.localeCompare(b.label));\n\
  \n\
@@ -10560,7 +10428,7 @@ ${ROWS('h')}\n\
    };\n\
   }));\n\
 \n\
-  window.DocsHeld = { parse, kindOf, folderBranch, branchLabel, wordDelta, linkTargets, landedEdits, editSpots, compact, mdLine };\n\
+  window.DocsHeld = { parse, kindOf, folderBranch, linkTargets, landedEdits, editSpots, compact, mdLine };\n\
 })();\n\
 ",
   "lib/alpineComponents/drag-splitter.js": " \n\
@@ -40985,7 +40853,8 @@ document.addEventListener('alpine:init', function() {\n\
         if (!this.boardList || this.boardKitReady || this.boardLoading) return;\n\
         this.boardLoading = true;\n\
         try {\n\
-          for (const k of ['Board', 'Notes']) if (!window[k]) await window.gh.load('kits/' + k.toLowerCase() + '.js');\n\
+          if (!window.Board) await window.gh.load('kits/board.js');\n\
+          if (!window.Notes) await window.gh.load('kits/notes.js');\n\
           this.boardKitReady = true;\n\
           this.boardErr = '';\n\
           this.boardOwner = await window.Notes.author(this.regGH());\n\
@@ -108681,6 +108550,107 @@ return (async () => {\n\
   }\n\
 \n\
   window.AuthoredTip = { KIND, tip, when };\n\
+})();\n\
+",
+  "lib/kits/board.js": "\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+(() => {\n\
+  const PATH = 'lists/board.json';\n\
+  const TITLE_MAX = 140;\n\
+  const AGENT_ICONS = 'https://mehrlander.github.io/web-tools/skills/agents/icons/';\n\
+  const HEX8 = /^[0-9a-f]{8}$/;\n\
+\n\
+  const isBoard = (path) => String(path || '') === PATH;\n\
+  const title = (it) => String((it && (it.title || it.text)) || '').trim();\n\
+\n\
+\n\
+ \n\
+  function author(it) {\n\
+    const a = it && Object.prototype.hasOwnProperty.call(it, 'author') ? it.author : it;\n\
+    if (a && typeof a === 'object') return { session: a.session || '', short: a.short || '', persona: a.persona || '', name: a.name || '', title: a.title || '' };\n\
+    const s = String(a || '').trim();\n\
+    const tag = s.match(/^[a-z]+:([0-9a-f]{8})$/);\n\
+    return { session: '', short: tag ? tag[1] : '', persona: '', name: s, title: '' };\n\
+  }\n\
+\n\
+\n\
+  const noteAuthor = (n) => ({ ...author(n.author), session: n.session || '', persona: n.persona || '', short: n.short || author(n.author).short, title: n.title || '' });\n\
+\n\
+  const today = () => new Date().toISOString().slice(0, 10);\n\
+  const live = (it, day) => it && !it.done && title(it) && (!it.until || String(it.until).slice(0, 10) >= day);\n\
+\n\
+  function posts(items, day = today()) {\n\
+    return (items || []).filter(it => live(it, day)).sort((a, b) =>\n\
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.created_at || '').localeCompare(String(a.created_at || '')));\n\
+  }\n\
+\n\
+  function sessionHref(who) {\n\
+    if (HEX8.test(who.short || '')) return 'https://mehrlander.github.io/web-tools/pages/session.html#id=' + who.short;\n\
+    if (/^session_[A-Za-z0-9]+$/.test(who.session || '')) return 'https://claude.ai/code/' + who.session;\n\
+    return '';\n\
+  }\n\
+\n\
+  function signer(raw, ctx = {}) {\n\
+    let who = raw && raw.persona !== undefined && raw.short !== undefined ? raw : author(raw);\n\
+ \n\
+\n\
+ \n\
+    const alias = !who.session && !who.short && !who.persona && ctx.signers && ctx.signers[who.name];\n\
+    if (alias) who = { ...who, ...author({ author: alias }), name: who.name };\n\
+    const programs = ctx.programs || [];\n\
+    const persona = who.persona || '';\n\
+    const agent = persona.match(/^portable:([a-z0-9-]+)$/);\n\
+    const href = sessionHref(who);\n\
+    if (agent) {\n\
+      const n = agent[1];\n\
+      return { name: n.charAt(0).toUpperCase() + n.slice(1).replace(/-/g, ' '), kind: 'agent', kindLabel: 'agent', persona, img: AGENT_ICONS + n + '.svg', program: null, href };\n\
+    }\n\
+    const prog = programs.find(p => p.name === persona) || (who.session ? programs.find(p => p.session && p.session === who.session) : null);\n\
+    if (prog) return { name: prog.label || prog.name, kind: 'program', kindLabel: 'standing', persona: prog.name, img: '', program: prog.row || prog, href };\n\
+    if (ctx.owner && (who.name === ctx.owner || persona === 'owner')) return { name: ctx.owner, kind: 'owner', kindLabel: 'owner', persona: 'owner', img: '', program: null, href };\n\
+    const name = who.title || persona || (who.short ? 'Session ' + who.short : who.session ? 'Session ' + who.session.replace(/^session_/, '').slice(0, 8) : who.name || 'Unknown');\n\
+    return { name, kind: 'unmarked', kindLabel: who.short || who.session ? 'worker' : 'older reply', persona, img: '', program: null, href };\n\
+  }\n\
+\n\
+  window.Board = { PATH, TITLE_MAX, isBoard, title, author, noteAuthor, posts, signer, sessionHref };\n\
 })();\n\
 ",
   "lib/kits/branch-brief.js": "\n\

@@ -29,11 +29,11 @@ GH.ago = () => '2h ago';
 window.GH = GH;
 const holds = (now) => { for (const f in files) delete files[f]; Object.assign(files, now); };
 window.UserCallForm = { linkOf: (l) => ({ href: l.ref, label: l.ref, icon: 'ph-link' }) };
-window.CallAnswer = { prOf: () => null, logPath: (c, p) => p.replace(/\.json$/, '.answers.jsonl'),
-  postAnswer: async ({ repo, path, entry }) => { puts.push(path); const text = JSON.stringify(entry) + '\n'; window.LastWrite.wrote(repo, path, { was: null, sha: blobSha(text), text }); } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/last-write.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js',
-  'lib/kits/propositions.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/inquiries.js']);
+  'lib/kits/propositions.js', 'lib/kits/matters.js', 'lib/kits/doc-releases.js', 'lib/kits/call-answer.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/inquiries.js']);
+Object.assign(window.CallAnswer, { prOf: () => null, logPath: (c, p) => p.replace(/\.json$/, '.answers.jsonl'),
+  postAnswer: async ({ repo, path, entry }) => { puts.push(path); const text = JSON.stringify(entry) + '\n'; window.LastWrite.wrote(repo, path, { was: null, sha: blobSha(text), text }); } });
 const KITS = ['UserCalls', 'DocReleases', 'Matters', 'Propositions'];
 
 // A visit: a view mounted, the kits forgetting what this page has read and the
