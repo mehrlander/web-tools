@@ -98856,15 +98856,19 @@ const ViewRegistry = {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
+  _rows: { content: null, is: false },\n\
   isRowArray(content) {\n\
+    if (this._rows.content === content) return this._rows.is;\n\
     const s = String(content || '').trimStart();\n\
-    if (s[0] !== '[') return false;\n\
-    try {\n\
+    let is = false;\n\
+    if (s[0] === '[') try {\n\
       const v = JSON.parse(s);\n\
-      return Array.isArray(v) && v.length > 0 &&\n\
-             v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
-    } catch { return false; }\n\
+      is = Array.isArray(v) && v.length > 0 && v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
+    } catch {   }\n\
+    this._rows = { content, is };\n\
+    return is;\n\
   },\n\
 \n\
 \n\
@@ -100082,17 +100086,9 @@ const ViewRegistry = {\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
         try {\n\
-          const { xl, sheets, size } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const pane = document.createElement('div');\n\
@@ -100310,20 +100306,12 @@ const ViewRegistry = {\n\
 \n\
         try {\n\
 \n\
-          const [{ xl, sheets, size }] = await Promise.all([\n\
+          const [{ xl, sheets }] = await Promise.all([\n\
             ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg)),\n\
             window.rowMenu ? null : ViewRegistry.loadLib('kits/row-menu.js').catch(() => {}),\n\
           ]);\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const target = document.createElement('div');\n\
@@ -100489,7 +100477,7 @@ const ViewRegistry = {\n\
         const esc = ViewRegistry.esc;\n\
 \n\
         try {\n\
-          const { xl, sheets, size, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           const K = window.xlsxKit;\n\
           const queries = xl.powerQuery?.sections || [];\n\
@@ -100517,7 +100505,7 @@ const ViewRegistry = {\n\
           const left = (e, what) => window.__note?.(e, { where: 'alpineComponents/viewer.js', why: what + ' of ' + f.name + ' is not shown' });\n\
           if (P) {\n\
             const lists = await Promise.race([\n\
-              P.loadLists().catch(() => null),\n\
+              P.loadLists().catch(e => { left(e, 'Whom the text names'); return null; }),\n\
               new Promise(r => setTimeout(() => r(null), 8000)),\n\
             ]);\n\
             if (stale()) return;\n\
@@ -100566,10 +100554,6 @@ const ViewRegistry = {\n\
             g.hiddenCols.length && `${g.hiddenCols.length === 1 ? 'column' : 'columns'} ${g.hiddenCols.slice(0, 8).join(', ')}${g.hiddenCols.length > 8 ? ', …' : ''}`,\n\
           ].filter(Boolean).join(' · ');\n\
 \n\
-\n\
- \n\
-          host?.report(window.Traffic.fmtBytes(size));\n\
-\n\
  \n\
  \n\
 \n\
@@ -100578,19 +100562,7 @@ const ViewRegistry = {\n\
  \n\
           let pick = 0;\n\
           let headerRow = 1;\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-          const profileRows = () => {\n\
-            const s = sheets[pick]?.s;\n\
-            if (!s) return [];\n\
-            if (X) return X.profileRows(s, xl, headerRow);\n\
-            return K.profileColumns(s, xl, { headerRow: headerRow || null })\n\
-              .map(c => ({ Column: c.letter, Header: c.header, Role: c.role, Kind: c.kind }));\n\
-          };\n\
+          const profileRows = () => sheets[pick] ? K.profileRows(sheets[pick].s, xl, headerRow) : [];\n\
 \n\
  \n\
 \n\
@@ -101238,7 +101210,7 @@ const ViewRegistry = {\n\
             const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
               found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
-                  f.names.length > 5 ? ` and ${f.names.length - 5} more` : ''}${\n\
+                  f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
                   f.kind === 'column' ? ` · in ${plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
                 ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
  \n\
@@ -102442,9 +102414,15 @@ const ViewRegistry = {\n\
         { reader: true });\n\
     }\n\
     const xl = result.xl;\n\
-    const sheets = Object.entries(xl.sheets)\n\
-      .map(([key, s]) => ({ key, s }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+    const sheets = window.xlsxKit.sheetsInOrder(xl);\n\
+\n\
+\n\
+    const queries = xl.powerQuery?.sections?.length || 0;\n\
+    host?.report([\n\
+      queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
+      `${window.Traffic.fmtBytes(size)}`,\n\
+      xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
+    ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
 \n\
     return { xl, sheets, size, result };\n\
@@ -139036,7 +139014,7 @@ window.FabTraffic = {\n\
     a.href = URL.createObjectURL(blob);\n\
     a.download = filename;\n\
     a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
   const pickFile = (accept) => new Promise((resolve, reject) => {\n\
@@ -163457,12 +163435,9 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (() => {\n\
-  const colOf = (letters) => [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
-  const colLetter = (c) => {\n\
-    let s = '';\n\
-    for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+\n\
+  const colOf = (letters) => window.xlsxKit.colIndex(letters);\n\
+  const colLetter = (c) => window.xlsxKit.colLetter(c);\n\
   const CELL = /^([A-Z]{1,3})(\\d+)$/;\n\
 \n\
  \n\
@@ -187968,16 +187943,25 @@ ${body.outerHTML}\n\
 \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
+ \n\
   const autoColor = (chart, i) => {\n\
     const palette = chart.autoColors?.length ? chart.autoColors : EXCEL_PALETTE;\n\
     return palette[i % palette.length];\n\
   };\n\
   const seriesColor = (chart, s, i) => s.color || autoColor(chart, s.index ?? i);\n\
-  const variesByPoint = chart => !!chart.varyColors && chart.series.length === 1;\n\
+  const isPie = chart => ['pie', 'doughnut'].includes(chart.subType);\n\
+  const variesByPoint = chart => !!chart.varyColors && (isPie(chart) || chart.series.length === 1);\n\
   const pointColor = (chart, s, i, c) => s.pointColors?.[c] ||\n\
     (variesByPoint(chart) ? autoColor(chart, c) : seriesColor(chart, s, i));\n\
+\n\
+\n\
+\n\
+  function categoriesOf(chart) {\n\
+    const named = chart.series[0]?.categories || [];\n\
+    const n = Math.max(named.length, ...chart.series.map(s => s.values.length));\n\
+    return Array.from({ length: n }, (_, c) => named[c] || (named.length ? '' : String(c + 1)));\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -187985,7 +187969,7 @@ ${body.outerHTML}\n\
   function legendItems(chart) {\n\
     const first = chart.series[0];\n\
     if (variesByPoint(chart)) {\n\
-      return (first.categories || []).map((cat, c) => ({ label: cat ?? '', color: pointColor(chart, first, 0, c) }));\n\
+      return categoriesOf(chart).map((label, c) => ({ label, color: pointColor(chart, first, 0, c) }));\n\
     }\n\
     return chart.series.map((s, i) => ({\n\
       label: s.name, color: seriesColor(chart, s, i),\n\
@@ -188131,47 +188115,59 @@ ${body.outerHTML}\n\
     return { min, max };\n\
   }\n\
 \n\
-  function renderSvg(chart, width = 480, height = 280, opts = {}) {\n\
+\n\
+\n\
+\n\
+  function axes(chart, width, height, m, legend, horizontal = false) {\n\
+    const { min, max } = valueExtent(chart);\n\
+    const scale = axisTicks(chart.valueAxis, min, max);\n\
+    if (!scale) return null;\n\
+    const { left, top } = m, pw = width - left - m.right, ph = height - top - m.bottom;\n\
+    const flip = horizontal === !!chart.valueAxis?.reversed;\n\
+    const at = (v) => (horizontal ? left : top)\n\
+      + (flip ? scale.max - v : v - scale.min) / (scale.max - scale.min) * (horizontal ? pw : ph);\n\
+    const zero = Math.round(at(Math.max(scale.min, Math.min(scale.max, 0))));\n\
+    const across = (p, stroke) => `<line ${horizontal ? `x1=\"${p}\" y1=\"${top}\" x2=\"${p}\" y2=\"${top + ph}\"`\n\
+      : `x1=\"${left}\" y1=\"${p}\" x2=\"${left + pw}\" y2=\"${p}\"`} stroke=\"${stroke}\" stroke-width=\"1\" />`;\n\
+    const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
+    scale.ticks.forEach(t => {\n\
+      const p = Math.round(at(t));\n\
+      if (chart.valueAxis?.gridlines !== false) parts.push(across(p, '#bfbfbf'));\n\
+      parts.push(`<text ${horizontal ? `x=\"${p}\" y=\"${top + ph + 16}\" text-anchor=\"middle\"` : `x=\"${left - 8}\" y=\"${p + 4}\" text-anchor=\"end\"`} font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
+    });\n\
+    parts.push(across(zero, '#808080'));\n\
+    const end = () => [...parts, legend.draw(top, ph, height), axisTitles(chart, left, top, pw, ph, horizontal, legend.left), '</svg>'].join('\\n');\n\
+    return { parts, at, zero, pw, ph, end };\n\
+  }\n\
+\n\
+  function renderSvg(chart, width = 480, height = 280) {\n\
     const reason = chart?.unsupported?.[0] ||\n\
       (chart?.grouping && !['standard', 'clustered'].includes(chart.grouping) &&\n\
         !(stacked(chart) && ['bar', 'column'].includes(chart.subType)) ? `${chart.grouping} grouping` : '') ||\n\
-      (chart && !['column', 'bar', 'line', 'pie', 'doughnut'].includes(chart.subType) ? `${chart.subType} charts` : '');\n\
+      (chart && !['column', 'bar', 'line'].includes(chart.subType) && !isPie(chart) ? `${chart.subType} charts` : '');\n\
     if (reason) return unavailable(chart, width, height, reason);\n\
     if (!chart || !chart.series?.length) {\n\
       return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#666\">No chart data</text></svg>`;\n\
     }\n\
 \n\
-    const categories = chart.series[0]?.categories || [];\n\
+    const categories = categoriesOf(chart);\n\
     const N = categories.length;\n\
     const titleHeight = titleHeightOf(chart);\n\
     const legend = legendLayout(chart, width, titleHeight);\n\
 \n\
+    const badAxis = () => unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
+\n\
 \n\
     if (chart.subType === 'column') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 67 : 45) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top + Math.min(outsideRoom(chart, N, false), height * 0.2);\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotW = pw / (N || 1);\n\
@@ -188199,7 +188195,7 @@ ${body.outerHTML}\n\
         });\n\
 \n\
         const labelX = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         const words = catText.split(' ');\n\
         if (words.length >= 2 && (catText.length > 10 || slotW < 90)) {\n\
           const mid = Math.ceil(words.length / 2);\n\
@@ -188210,43 +188206,24 @@ ${body.outerHTML}\n\
         } else {\n\
           parts.push(`<text x=\"${labelX}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         }\n\
-        parts.push(`<line x1=\"${labelX}\" y1=\"${Math.round(yZero)}\" x2=\"${labelX}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<line x1=\"${labelX}\" y1=\"${yZero}\" x2=\"${labelX}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
 \n\
     if (chart.subType === 'bar') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
-      const maxCatLen = Math.max(...categories.map(c => String(c || '').length), 5);\n\
+      const maxCatLen = Math.max(...categories.map(c => c.length), 5);\n\
       const leftMargin = Math.max(90, Math.min(160, maxCatLen * 6.8 + 16)) + (chart.categoryAxis?.title ? 22 : 0) + legend.left;\n\
       const rightMargin = 20 + legend.right + Math.min(outsideRoom(chart, N, true), width * 0.3);\n\
       const bottomMargin = (chart.valueAxis?.title ? 62 : 40) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const x = (val) => leftMargin + (chart.valueAxis?.reversed ? scale.max - val : val - scale.min) / (scale.max - scale.min) * pw;\n\
-      const xZero = x(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const px = Math.round(x(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${px}\" y1=\"${topMargin}\" x2=\"${px}\" y2=\"${topMargin + ph}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${px}\" y=\"${topMargin + ph + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${Math.round(xZero)}\" y1=\"${topMargin}\" x2=\"${Math.round(xZero)}\" y2=\"${topMargin + ph}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend, true);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: x, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotH = ph / (N || 1);\n\
@@ -188276,55 +188253,36 @@ ${body.outerHTML}\n\
         });\n\
 \n\
         const labelY = topMargin + (renderIdx + 0.5) * slotH;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         parts.push(`<text x=\"${leftMargin - 8}\" y=\"${labelY + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         parts.push(`<line x1=\"${leftMargin - 4}\" y1=\"${labelY}\" x2=\"${leftMargin}\" y2=\"${labelY}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, true, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
     if (chart.subType === 'line') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 57 : 35) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const slotW = pw / (N || 1);\n\
       for (let c = 0; c < N; c++) {\n\
         const lx = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c] || '')}</text>`);\n\
-        parts.push(`<line x1=\"${lx}\" y1=\"${Math.round(yZero)}\" x2=\"${lx}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c])}</text>`);\n\
+        parts.push(`<line x1=\"${lx}\" y1=\"${yZero}\" x2=\"${lx}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       chart.series.forEach((s, sIdx) => {\n\
         const color = seriesColor(chart, s, sIdx);\n\
-        const pts = [], commands = [];\n\
+        const pts = [], commands = [], labels = [];\n\
         let segmentStart = true;\n\
         for (let c = 0; c < N; c++) {\n\
           let value = s.values[c];\n\
@@ -188335,89 +188293,64 @@ ${body.outerHTML}\n\
           const px = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
           const py = y(value);\n\
           pts.push({ x: px, y: py });\n\
+          const text = labelText(s, c);\n\
+          if (text) labels.push(labelSvg(text, px, py - labelSize(text).h / 2 - 6, 'middle'));\n\
           commands.push(`${segmentStart ? 'M' : 'L'} ${px} ${py}`);\n\
           segmentStart = false;\n\
         }\n\
         const line = s.noLine ? '' : `<path data-chart-series=\"${sIdx}\" d=\"${commands.join(' ')}\" fill=\"none\" stroke=\"${color}\" stroke-width=\"${s.lineWidth ?? 3}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />`;\n\
         const markers = pts.map(p => markerSvg(s.marker, sIdx, p.x, p.y, color)).join('');\n\
-        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph));\n\
+        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph), ...labels);\n\
       });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
-    if (chart.subType === 'pie' || chart.subType === 'doughnut') {\n\
-      const series = chart.series[0];\n\
-      const values = series?.values || [];\n\
-      const total = values.reduce((a, b) => a + b, 0) || 1;\n\
-      const isDoughnut = chart.subType === 'doughnut';\n\
+    const topMargin = titleHeight + 10 + legend.top;\n\
+    const bottomMargin = 20 + legend.bottom;\n\
+    const leftMargin = 20 + legend.left;\n\
+    const rightMargin = 20 + legend.right;\n\
 \n\
-      const topMargin = titleHeight + 10 + legend.top;\n\
-      const bottomMargin = 20 + legend.bottom;\n\
-      const leftMargin = 20 + legend.left;\n\
-      const rightMargin = 20 + legend.right;\n\
+    const pw = width - leftMargin - rightMargin;\n\
+    const ph = height - topMargin - bottomMargin;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
+    const cx = leftMargin + pw / 2;\n\
+    const cy = topMargin + ph / 2;\n\
+    const r = Math.min(pw, ph) / 2 * 0.9;\n\
+    const hole = chart.subType === 'doughnut' ? r * 0.55 : 0;\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)], labels = [];\n\
 \n\
-      const cx = leftMargin + pw / 2;\n\
-      const cy = topMargin + ph / 2;\n\
-      const r = Math.min(pw, ph) / 2 * 0.9;\n\
-      const rInner = isDoughnut ? r * 0.55 : 0;\n\
 \n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
 \n\
-      let currentAngle = -Math.PI / 2;\n\
-      values.forEach((v, idx) => {\n\
-        const sliceAngle = (v / total) * (Math.PI * 2);\n\
-        const startAngle = currentAngle;\n\
-        const endAngle = currentAngle + sliceAngle;\n\
-        currentAngle = endAngle;\n\
-\n\
-        const x1 = cx + r * Math.cos(startAngle);\n\
-        const y1 = cy + r * Math.sin(startAngle);\n\
-        const x2 = cx + r * Math.cos(endAngle);\n\
-        const y2 = cy + r * Math.sin(endAngle);\n\
-        const largeArc = sliceAngle > Math.PI ? 1 : 0;\n\
-\n\
-        let d;\n\
-        if (isDoughnut) {\n\
-          const ix1 = cx + rInner * Math.cos(startAngle);\n\
-          const iy1 = cy + rInner * Math.sin(startAngle);\n\
-          const ix2 = cx + rInner * Math.cos(endAngle);\n\
-          const iy2 = cy + rInner * Math.sin(endAngle);\n\
-          d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1} ${iy1} Z`;\n\
-        } else {\n\
-          d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;\n\
-        }\n\
-        parts.push(`<path d=\"${d}\" fill=\"${pointColor(chart, series, 0, idx)}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+ \n\
+    const point = (rad, a) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;\n\
+    const arc = (rad, a, b) => [(a + b) / 2, b].map(to => `A ${rad} ${rad} 0 0 ${b > a ? 1 : 0} ${point(rad, to)}`).join(' ');\n\
+    const rings = hole ? chart.series : chart.series.slice(0, 1);\n\
+    const band = (r - hole) / rings.length;\n\
+    rings.forEach((series, i) => {\n\
+      const inner = hole + i * band, outer = inner + band;\n\
+      const values = series.values.map(v => Math.max(0, v || 0));\n\
+      const total = values.reduce((a, b) => a + b, 0);\n\
+      let from = -Math.PI / 2;\n\
+      values.forEach((v, c) => {\n\
+        if (!v) return;\n\
+        const a = from, b = from += v / total * Math.PI * 2;\n\
+        const d = `M ${point(outer, a)} ${arc(outer, a, b)} L ${inner ? `${point(inner, b)} ${arc(inner, b, a)}` : `${cx} ${cy}`} Z`;\n\
+        const color = pointColor(chart, series, i, c);\n\
+        parts.push(`<path d=\"${d}\" fill=\"${color}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+        const text = labelText(series, c), rad = inner ? (inner + outer) / 2 : outer * 0.7;\n\
+        if (text) labels.push(labelSvg(text, cx + rad * Math.cos((a + b) / 2), cy + rad * Math.sin((a + b) / 2), 'middle', ink(color)));\n\
       });\n\
+    });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
-    }\n\
-\n\
-    return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\">Unsupported Chart</text></svg>`;\n\
+    parts.push(...labels);\n\
+    parts.push(legend.draw(topMargin, ph, height));\n\
+    parts.push(`</svg>`);\n\
+    return parts.join('\\n');\n\
   }\n\
 \n\
-  const api = {\n\
-    EXCEL_PALETTE,\n\
-    niceTicks,\n\
-    formatValue,\n\
-    renderSvg,\n\
-  };\n\
-\n\
-  if (typeof window !== 'undefined') {\n\
-    window.xlsxChartKit = api;\n\
-  }\n\
-  if (typeof module !== 'undefined' && module.exports) {\n\
-    module.exports = api;\n\
-  }\n\
+  window.xlsxChartKit = { EXCEL_PALETTE, niceTicks, formatValue, renderSvg };\n\
 })();\n\
 ",
   "lib/kits/xlsx-extract.js": " \n\
@@ -188464,7 +188397,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -188487,9 +188419,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => kit().sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
 \n\
 \n\
@@ -188518,12 +188448,7 @@ ${body.outerHTML}\n\
     for (const r of s.rows || []) {\n\
       for (const [idx, v] of Object.entries(r.cells || {})) {\n\
         const col = Number(idx);\n\
-        const f = r.formulas?.[idx];\n\
-        const si = r.shared?.[idx];\n\
-        let formula = '';\n\
-        if (typeof f === 'string') formula = '=' + f;\n\
-        else if (f === true) formula = si != null ? `=[fill ${si}] ${s.sharedFormulas?.[si] ?? ''}`.trimEnd() : '=';\n\
-        cells.push({ Address: at(col, r.row), Formula: formula, Value: v == null ? '' : String(v) });\n\
+        cells.push({ Address: at(col, r.row), Formula: kit().formulaText(s, r, idx), Value: v == null ? '' : String(v) });\n\
         if (r.row < r1) r1 = r.row;\n\
         if (r.row > r2) r2 = r.row;\n\
         if (col < c1) c1 = col;\n\
@@ -188540,11 +188465,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
-  const rowCells = (r) => r?.cells || {};\n\
-\n\
-  const notesFor = (xl, name, want) => kit().workbookNotes(xl)\n\
-    .filter(n => n.sheet === name && (want === 'comment' ? n.kind === 'comment' : n.kind !== 'comment'));\n\
+  const notesMemo = new WeakMap();\n\
+  const notesFor = (xl, name, want) => {\n\
+    if (!notesMemo.has(xl)) notesMemo.set(xl, kit().workbookNotes(xl));\n\
+    return notesMemo.get(xl).filter(n => n.sheet === name && (n.kind === 'comment') === (want === 'comment'));\n\
+  };\n\
 \n\
  \n\
  \n\
@@ -188653,7 +188578,7 @@ ${body.outerHTML}\n\
               Row: r.row,\n\
               Column: kit().colLetter(col),\n\
               Formula: typeof f === 'string' ? f : '',\n\
-              Value: rowCells(r)[idx] ?? null,\n\
+              Value: r.cells?.[idx] ?? null,\n\
             });\n\
           }\n\
         }\n\
@@ -188715,7 +188640,7 @@ ${body.outerHTML}\n\
             Anchor: at(m.c1, m.r1),\n\
             Rows: m.r2 - m.r1 + 1,\n\
             Columns: m.c2 - m.c1 + 1,\n\
-            Value: anchor ? (rowCells(anchor)[m.c1] ?? null) : null,\n\
+            Value: anchor?.cells?.[m.c1] ?? null,\n\
           };\n\
         }),\n\
       }],\n\
@@ -188782,7 +188707,7 @@ ${body.outerHTML}\n\
         return cols.size;\n\
       },\n\
       parts: ({ s, xl, headerRow }) => [{\n\
-        rows: profileRows(s, xl, headerRow),\n\
+        rows: kit().profileRows(s, xl, headerRow),\n\
       }],\n\
     },\n\
     {\n\
@@ -188795,7 +188720,7 @@ ${body.outerHTML}\n\
       id: 'records', label: 'Pivot records', scope: 'workbook', view: 'table',\n\
       gloss: 'the rows behind a pivot, one table per cache',\n\
       count: (result) => caches(result.xl)\n\
-        .reduce((n, part) => n + (kit().pivotRecords(result.xl, part)?.total || 0), 0),\n\
+        .reduce((n, part) => n + recordsOf(result.xl, part).total, 0),\n\
       parts: ({ result, maxRows }) => caches(result.xl).map(part => {\n\
         const got = kit().pivotRecords(result.xl, part, { limit: maxRows });\n\
         const src = result.xl.pivotCaches[part]?.source;\n\
@@ -188836,27 +188761,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => kit().pivotRecords(xl, p));\n\
-\n\
- \n\
- \n\
-\n\
-  function profileRows(sheet, xl, headerRow) {\n\
-    const hr = headerRow === undefined ? 1 : headerRow;\n\
-    return kit().profileColumns(sheet, xl, { headerRow: hr || null }).map(c => ({\n\
-      Column: c.letter,\n\
-      Header: c.header,\n\
-      Role: c.role,\n\
-      Kind: c.kind,\n\
-      Filled: c.filled,\n\
-      Blank: c.blank,\n\
-      Computed: c.computed,\n\
-      Distinct: c.distinct,\n\
-      Min: c.min ?? '',\n\
-      Max: c.max ?? '',\n\
-      'Most common': c.top.slice(0, 4).map(t => `${t.value} (${t.count})`).join(', '),\n\
-    }));\n\
-  }\n\
+  const recordsOf = (xl, part) => xl.pivotRecords?.[xl.pivotCaches[part].recordsPart];\n\
+  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => recordsOf(xl, p));\n\
 \n\
  \n\
 \n\
@@ -189257,7 +189163,7 @@ ${body.outerHTML}\n\
     return { dest: fill(r?.dest), file: fill(r?.file) || `${stemName}.extract.json` };\n\
   }\n\
 \n\
-  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected, profileRows,\n\
+  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected,\n\
                          sheetTables, receptions, receptionTarget };\n\
 })();\n\
 ",
@@ -189289,28 +189195,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
-  const colLetter = (n) => {\n\
-    let s = '';\n\
-    for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+  const colLetter = (n) => window.xlsxKit.colLetter(n);\n\
 \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => window.xlsxKit.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
-\n\
- \n\
-  const resolve = (from, target) => {\n\
-    const t = String(target || '');\n\
-    if (t.startsWith('/')) return t.slice(1);\n\
-    const out = [];\n\
-    for (const seg of (from.slice(0, from.lastIndexOf('/') + 1) + t).split('/')) {\n\
-      if (seg === '' || seg === '.') continue;\n\
-      if (seg === '..') out.pop(); else out.push(seg);\n\
-    }\n\
-    return out.join('/');\n\
-  };\n\
+  const resolve = (from, target) => window.xlsxKit.normalizePath(from, target);\n\
 \n\
   const fileName = (path) => decodeURIComponent(String(path || '').split(/[\\\\/]/).pop() || path || '');\n\
   const lower = (s) => String(s || '').toLowerCase();\n\
@@ -189655,7 +189544,7 @@ ${body.outerHTML}\n\
         rows: rows.length, cols: width, shape,\n\
         headerRow: hdr, header, labels, records: below,\n\
         formulas: s.formulas || 0,\n\
-        comments: (s.comments || xl.comments?.[key] || []).length,\n\
+        comments: (s.comments || []).length,\n\
         validations: (s.validations || []).length,\n\
         merges: (s.merges || []).length,\n\
 \n\
@@ -189769,11 +189658,12 @@ ${body.outerHTML}\n\
 \n\
   let listsP = null;\n\
 \n\
-  const loadLists = () => listsP ??= Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
+  const readLists = () => Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
     fetch(AT + p).then(r => {\n\
       if (!r.ok) throw new Error(`name lists: HTTP ${r.status} for ${p}`);\n\
       return r.json();\n\
-    })))))\n\
+    })))));\n\
+  const loadLists = () => listsP ??= (window.__job ? window.__job('Load the name lists', { cause: 'tap' }, readLists) : readLists())\n\
     .then(([first, surnames, words]) => makeLists(first.flat(), surnames.flat(), words.flat()))\n\
     .catch(e => { listsP = null; throw e; });\n\
 \n\
@@ -189799,26 +189689,30 @@ ${body.outerHTML}\n\
  \n\
   const COMMON = 1000;\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
   const tokens = (text) => {\n\
     const out = [];\n\
-    for (const m of text.matchAll(/([A-Za-z][A-Za-z'’-]*)(\\.)?|(,)|[^\\sA-Za-z,]/g)) {\n\
-      if (m[1]) out.push(m[2] ? (m[1].length === 1 ? m[1] + '.' : '|') : m[1]);\n\
-      else out.push(m[3] ? ',' : '|');\n\
+    for (const m of text.normalize('NFC').matchAll(/(\\p{L}[\\p{L}'’-]*)(\\.)?|(,)|[^\\s\\p{L},]/gu)) {\n\
+      if (!m[1]) out.push(m[3] ? ',' : '|');\n\
+      else if (m[2] && m[1].length > 1) out.push(m[1], '|');\n\
+      else out.push(m[1] + (m[2] || ''));\n\
     }\n\
     return out;\n\
   };\n\
 \n\
+ \n\
+  const plain = (w) => w && w.normalize('NFD').replace(/\\p{M}/gu, '');\n\
+\n\
   function namesIn(value, lists) {\n\
     const text = String(value ?? '');\n\
     const out = [...new Set(text.match(EMAIL) || [])];\n\
-    if (!lists || !/[A-Za-z]{2}/.test(text)) return out;\n\
+    if (!lists || !/\\p{L}{2}/u.test(text)) return out;\n\
     const parts = (w) => w.toLowerCase().replace(/['’]/g, '').split('-');\n\
     const word = (w) => parts(w).every(p => lists.words.has(p));\n\
     const usable = (w) => w && w.length >= 2 && TOKEN.test(w) && !/['’]s$/i.test(w) && !STOP.has(w.toLowerCase());\n\
-    const pair = (f, l) => {\n\
+    const pair = (first, last) => {\n\
+      const f = plain(first), l = plain(last);\n\
       if (!usable(f) || !usable(l) || NOT_FIRST.has(f.toLowerCase())) return false;\n\
       if ((f === f.toUpperCase()) !== (l === l.toUpperCase())) return false;\n\
  \n\
@@ -189859,6 +189753,7 @@ ${body.outerHTML}\n\
  \n\
   const GROUP = 3;\n\
 \n\
+ \n\
   const KEEP = 50;\n\
 \n\
   function columnHits(values, look) {\n\
@@ -189914,9 +189809,7 @@ ${body.outerHTML}\n\
       return seen.get(s);\n\
     };\n\
     const findings = [];\n\
-    const sheets = Object.entries(xl.sheets || {})\n\
-      .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9));\n\
+    const sheets = K.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
     for (const { s, name } of sheets) {\n\
       for (const c of sheetColumns(s, look)) {\n\
@@ -189925,7 +189818,7 @@ ${body.outerHTML}\n\
           const names = distinct(hits);\n\
           findings.push({ id: `column:${name}:${c.letter}`, kind: 'column', sheet: name, object: null,\n\
                           col: c.letter, cell: null, header: c.header, label: '', evidence: evidenceOf(names),\n\
-                          count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                          count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
         } else for (const h of hits) {\n\
           const ref = c.letter + h.row;\n\
           findings.push({ id: `cell:${name}:${ref}`, kind: 'cell', sheet: name, object: null, col: null,\n\
@@ -189946,7 +189839,7 @@ ${body.outerHTML}\n\
         const names = distinct(hits);\n\
         findings.push({ id: `records:${part}:${field}`, kind: 'column', sheet: src?.sheet || null,\n\
                         object: `records:${part}`, col: field, cell: null, header: field, label: '',\n\
-                        evidence: evidenceOf(names), count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                        evidence: evidenceOf(names), count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
       }\n\
     }\n\
 \n\
@@ -189971,7 +189864,7 @@ ${body.outerHTML}\n\
       const kind = n.kind === 'comment' ? 'comment' : 'validation';\n\
       findings.push({ id: `${kind}:${n.sheet}:${n.cell || i}`, kind, sheet: n.sheet, object: null, col: null, cell: n.cell || n.span,\n\
                       header: '', label: kind === 'comment' ? 'comment text' : 'validation text', evidence: evidenceOf(names),\n\
-                      filled: 1, count: 1, names: names.slice(0, KEEP) });\n\
+                      filled: 1, count: 1, total: names.length, names: names.slice(0, KEEP) });\n\
     });\n\
  \n\
 \n\
@@ -190028,7 +189921,7 @@ ${body.outerHTML}\n\
       Field: f.header || f.label || '',\n\
       Evidence: f.evidence.join(', '),\n\
       Count: f.kind === 'column' ? `${f.count} of ${f.filled}` : String(f.count),\n\
-      Names: f.names.join('; '),\n\
+      Names: f.names.join('; ') + ((f.total || 0) > f.names.length ? ` and ${f.total - f.names.length} more` : ''),\n\
     }));\n\
   }\n\
 \n\

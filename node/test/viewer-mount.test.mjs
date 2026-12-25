@@ -164,6 +164,7 @@ window.xlsxKit = {
     s2: { name: 'Beta', index: 1, cellCount: 1 },
     s3: { name: 'Gamma', index: 2, cellCount: 1 },
   } } }),
+  sheetsInOrder: (xl) => Object.entries(xl.sheets).map(([key, s]) => ({ key, s })),
   sheetRows: (s) => [{ sheet: s.name }],
   // Enough shape for drawSheet to build a one-cell table; the kit's own tests
   // hold the layout itself.

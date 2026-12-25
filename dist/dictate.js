@@ -24123,7 +24123,7 @@ if (boot) {\n\
     a.href = URL.createObjectURL(blob);\n\
     a.download = filename;\n\
     a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
   const pickFile = (accept) => new Promise((resolve, reject) => {\n\

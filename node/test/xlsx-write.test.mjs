@@ -561,3 +561,28 @@ test('verify catches a table that contradicts itself', async () => {
 test('rebuild refuses to write a workbook with no sheets', async () => {
   await assert.rejects(() => W.rebuild(bytes, []), /keep at least one sheet/);
 });
+
+test('two pivots on one cache name it once, and the package checks out', async () => {
+  const z = await JSZip.loadAsync(bytes);
+  const one = await z.file('xl/pivotTables/pivotTable1.xml').async('string');
+  z.file('xl/pivotTables/pivotTable2.xml', one.replace('FixturePivot', 'SecondPivot').replace('A8:C10', 'E8:G10'));
+  z.file('xl/pivotTables/_rels/pivotTable2.xml.rels', await z.file('xl/pivotTables/_rels/pivotTable1.xml.rels').async('string'));
+  const host = Object.keys(z.files).find(p => /worksheets\/_rels/.test(p) && z.files[p]._data && /sheet1/.test(p));
+  z.file(host, rels(rel('rId1', `${R}/pivotTable`, '../pivotTables/pivotTable1.xml'), rel('rId2', `${R}/pivotTable`, '../pivotTables/pivotTable2.xml')));
+  z.file('[Content_Types].xml', (await z.file('[Content_Types].xml').async('string')).replace('</Types>',
+    '<Override PartName="/xl/pivotTables/pivotTable2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"/></Types>'));
+  const out = await W.rebuild(await z.generateAsync({ type: 'uint8array' }), ['Source Data', 'Report']);
+  assert.deepEqual(out.manifest.checks.problems, []);
+  const back = await K.readZip(out.bytes);
+  assert.deepEqual(Object.values(back.xl.pivotTables).map(p => p.name).sort(), ['FixturePivot', 'SecondPivot']);
+});
+
+test('a defined name points at a dropped sheet only when it names that sheet', async () => {
+  const r = await K.readZip(bytes);
+  const plan = (reference, drop) => W.plan({ ...r, xl: { ...r.xl, definedNames: [{ name: 'N', reference }],
+    sheets: Object.fromEntries(Object.entries(r.xl.sheets).map(([k, s]) => [k, s.name === 'Notes' ? { ...s, name: drop } : s])) } },
+    [], ['Source Data', 'Report']).definedNames[0].danglesOn;
+  assert.equal(plan('MyData!$A$1', 'Data'), null);
+  assert.equal(plan('Data!$A$1', 'Data'), 'Data');
+  assert.equal(plan("'O''Neil'!$A$1", "O'Neil"), "O'Neil");
+});

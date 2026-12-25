@@ -2986,11 +2986,11 @@
    "family": "alpineComponents/xlsx-picker",
    "lines": 190,
    "bytes": 7900,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "lib": {
-     "raw": 6100,
-     "gz": 1900
+     "raw": 5500,
+     "gz": 1600
     }
    }
   },
@@ -6901,11 +6901,11 @@
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 29000,
+     "raw": 26000,
      "gz": 6800
     },
     "lib": {
-     "raw": 29000,
+     "raw": 26000,
      "gz": 6800
     }
    }
@@ -6984,7 +6984,7 @@
    "family": "kits/xlsx-*",
    "lines": 3500,
    "bytes": 180000,
-   "tests": 6,
+   "tests": 8,
    "bundle": {
     "lib": {
      "raw": 120000,
@@ -16538,6 +16538,11 @@
    "from": "pages/xlsx-picker.html",
    "to": "lib/entry.js",
    "kind": "imports"
+  },
+  {
+   "from": "pages/xlsx-picker.html",
+   "to": "lib/kits/io.js",
+   "kind": "loads"
   },
   {
    "from": "pages/xlsx-picker.html",

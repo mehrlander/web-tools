@@ -100983,15 +100983,19 @@ const ViewRegistry = {\n\
  \n\
 \n\
  \n\
+\n\
  \n\
+  _rows: { content: null, is: false },\n\
   isRowArray(content) {\n\
+    if (this._rows.content === content) return this._rows.is;\n\
     const s = String(content || '').trimStart();\n\
-    if (s[0] !== '[') return false;\n\
-    try {\n\
+    let is = false;\n\
+    if (s[0] === '[') try {\n\
       const v = JSON.parse(s);\n\
-      return Array.isArray(v) && v.length > 0 &&\n\
-             v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
-    } catch { return false; }\n\
+      is = Array.isArray(v) && v.length > 0 && v.every(r => r && typeof r === 'object' && !Array.isArray(r));\n\
+    } catch {   }\n\
+    this._rows = { content, is };\n\
+    return is;\n\
   },\n\
 \n\
 \n\
@@ -102209,17 +102213,9 @@ const ViewRegistry = {\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
         try {\n\
-          const { xl, sheets, size } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const pane = document.createElement('div');\n\
@@ -102437,20 +102433,12 @@ const ViewRegistry = {\n\
 \n\
         try {\n\
 \n\
-          const [{ xl, sheets, size }] = await Promise.all([\n\
+          const [{ xl, sheets }] = await Promise.all([\n\
             ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg)),\n\
             window.rowMenu ? null : ViewRegistry.loadLib('kits/row-menu.js').catch(() => {}),\n\
           ]);\n\
           if (stale()) return;\n\
           if (!sheets.length) return fail('That workbook has no worksheets.');\n\
-\n\
- \n\
- \n\
-          const queries = xl.powerQuery?.sections?.length || 0;\n\
-          host?.report([\n\
-            queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
-            `${window.Traffic.fmtBytes(size)}`,\n\
-          ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
           msg.remove();\n\
           const target = document.createElement('div');\n\
@@ -102616,7 +102604,7 @@ const ViewRegistry = {\n\
         const esc = ViewRegistry.esc;\n\
 \n\
         try {\n\
-          const { xl, sheets, size, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
+          const { xl, sheets, result } = await ViewRegistry.openWorkbook(f, host, ViewRegistry.progressInto(msg));\n\
           if (stale()) return;\n\
           const K = window.xlsxKit;\n\
           const queries = xl.powerQuery?.sections || [];\n\
@@ -102644,7 +102632,7 @@ const ViewRegistry = {\n\
           const left = (e, what) => window.__note?.(e, { where: 'alpineComponents/viewer.js', why: what + ' of ' + f.name + ' is not shown' });\n\
           if (P) {\n\
             const lists = await Promise.race([\n\
-              P.loadLists().catch(() => null),\n\
+              P.loadLists().catch(e => { left(e, 'Whom the text names'); return null; }),\n\
               new Promise(r => setTimeout(() => r(null), 8000)),\n\
             ]);\n\
             if (stale()) return;\n\
@@ -102693,10 +102681,6 @@ const ViewRegistry = {\n\
             g.hiddenCols.length && `${g.hiddenCols.length === 1 ? 'column' : 'columns'} ${g.hiddenCols.slice(0, 8).join(', ')}${g.hiddenCols.length > 8 ? ', …' : ''}`,\n\
           ].filter(Boolean).join(' · ');\n\
 \n\
-\n\
- \n\
-          host?.report(window.Traffic.fmtBytes(size));\n\
-\n\
  \n\
  \n\
 \n\
@@ -102705,19 +102689,7 @@ const ViewRegistry = {\n\
  \n\
           let pick = 0;\n\
           let headerRow = 1;\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-          const profileRows = () => {\n\
-            const s = sheets[pick]?.s;\n\
-            if (!s) return [];\n\
-            if (X) return X.profileRows(s, xl, headerRow);\n\
-            return K.profileColumns(s, xl, { headerRow: headerRow || null })\n\
-              .map(c => ({ Column: c.letter, Header: c.header, Role: c.role, Kind: c.kind }));\n\
-          };\n\
+          const profileRows = () => sheets[pick] ? K.profileRows(sheets[pick].s, xl, headerRow) : [];\n\
 \n\
  \n\
 \n\
@@ -103365,7 +103337,7 @@ const ViewRegistry = {\n\
             const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
               found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
-                  f.names.length > 5 ? ` and ${f.names.length - 5} more` : ''}${\n\
+                  f.names.length > 5 ? ` and ${(f.total || f.names.length) - 5} more` : ''}${\n\
                   f.kind === 'column' ? ` · in ${plural(f.count, 'cell')}` : ''}</span>` : ''}${\n\
                 ['author', 'comment', 'validation'].includes(f.kind) ? `<span class=\"font-mono text-xs opacity-50\"> shared only with ${f.kind === 'validation' ? 'Validations' : 'Comments'}</span>` : ''}</li>`).join('')}</ul>`;\n\
  \n\
@@ -104569,9 +104541,15 @@ const ViewRegistry = {\n\
         { reader: true });\n\
     }\n\
     const xl = result.xl;\n\
-    const sheets = Object.entries(xl.sheets)\n\
-      .map(([key, s]) => ({ key, s }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+    const sheets = window.xlsxKit.sheetsInOrder(xl);\n\
+\n\
+\n\
+    const queries = xl.powerQuery?.sections?.length || 0;\n\
+    host?.report([\n\
+      queries ? `${queries} quer${queries === 1 ? 'y' : 'ies'}` : null,\n\
+      `${window.Traffic.fmtBytes(size)}`,\n\
+      xl.unread?.length ? `not shown: ${xl.unread.join(', ')}` : null,\n\
+    ].filter(Boolean).join('\\u00a0\\u00b7 '));\n\
 \n\
 \n\
     return { xl, sheets, size, result };\n\
@@ -109649,20 +109627,31 @@ ${CARD}\n\
     Alpine.data('xlsxPicker', () => ({\n\
       file: null,\n\
       read: null,\n\
-      partNames: [],\n\
       plan: null,\n\
       keep: [],\n\
-      grafts: [],\n\
+      without: [],\n\
       busy: '',\n\
       error: '',\n\
       result: null,\n\
       elapsed: 0,\n\
       dragging: false,\n\
+      _run: 0,\n\
+\n\
+ \n\
+\n\
+\n\
+      begin(busy) {\n\
+        const run = ++this._run;\n\
+        Object.assign(this, { busy, error: '', result: null });\n\
+        return () => run === this._run;\n\
+      },\n\
 \n\
       get ready() { return !!this.plan && !this.busy; },\n\
       get canBuild() { return this.ready && this.keep.length > 0; },\n\
       get sheets() { return this.plan?.sheets ?? []; },\n\
       get available() { return (this.plan?.grafts ?? []).filter(g => g.available); },\n\
+ \n\
+      get grafts() { return this.available.map(g => g.id).filter(id => !this.without.includes(id)); },\n\
       get refused() {\n\
  \n\
  \n\
@@ -109686,33 +109675,26 @@ ${CARD}\n\
       },\n\
 \n\
       async open(f) {\n\
-        this.reset();\n\
-        this.busy = 'reading';\n\
+        const mine = this.begin('reading');\n\
+        Object.assign(this, { file: null, read: null, plan: null, keep: [], without: [], elapsed: 0 });\n\
         try {\n\
           const bytes = new Uint8Array(await f.arrayBuffer());\n\
-          const JSZipLib = window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
-          const zip = await JSZipLib.loadAsync(bytes);\n\
-          this.partNames = Object.keys(zip.files).filter(p => !zip.files[p].dir).sort();\n\
-          this.read = await window.xlsxKit.readZip(bytes);\n\
-          this.file = { name: f.name, bytes };\n\
+          const read = await window.xlsxKit.readZip(bytes);\n\
+          if (!mine()) return;\n\
  \n\
  \n\
-          this.keep = Object.values(this.read.xl.sheets)\n\
-            .sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(s => s.name);\n\
+          const keep = window.xlsxKit.sheetsInOrder(read.xl).map(({ s }) => s.name).filter(Boolean);\n\
+          if (!keep.length) throw new Error('it holds no sheets');\n\
+          Object.assign(this, { read, keep, file: { name: f.name, bytes } });\n\
           this.replan();\n\
-          this.grafts = this.available.map(g => g.id);\n\
         } catch (e) {\n\
-          this.error = /zip|End of|corrupt/i.test(e.message)\n\
-            ? `${f.name} did not open as a workbook. A .xlsx is a ZIP, so a truncated or renamed file fails here.`\n\
-            : e.message;\n\
-        } finally {\n\
-          this.busy = '';\n\
+          if (mine()) this.failed(e, `${f.name} did not open as a workbook`);\n\
         }\n\
       },\n\
 \n\
-      reset() {\n\
-        Object.assign(this, { file: null, read: null, partNames: [], plan: null,\n\
-                              keep: [], grafts: [], error: '', result: null, elapsed: 0 });\n\
+      failed(e, what) {\n\
+        Object.assign(this, { busy: '', error: `${what}: ${e.message}` });\n\
+        window.__note?.(e, { where: 'alpineComponents/xlsx-picker.js', why: what });\n\
       },\n\
 \n\
  \n\
@@ -109732,41 +109714,33 @@ ${CARD}\n\
         this.replan();\n\
       },\n\
 \n\
+\n\
       replan() {\n\
         if (!this.read) return;\n\
-        this.result = null;\n\
-        this.plan = window.xlsxWriteKit.plan(this.read, this.partNames, this.keep);\n\
- \n\
-\n\
-        const live = new Set(this.available.map(g => g.id));\n\
-        this.grafts = this.grafts.filter(id => live.has(id));\n\
+        this.begin('');\n\
+        this.plan = window.xlsxWriteKit.plan(this.read, this.read.partNames, this.keep);\n\
       },\n\
 \n\
       toggleGraft(id) {\n\
-        this.grafts = this.grafts.includes(id) ? this.grafts.filter(g => g !== id) : [...this.grafts, id];\n\
-        this.result = null;\n\
+        this.without = this.without.includes(id) ? this.without.filter(g => g !== id) : [...this.without, id];\n\
+        this.begin('');\n\
       },\n\
 \n\
  \n\
 \n\
       async build() {\n\
         if (!this.canBuild) return;\n\
-        this.busy = 'rebuilding';\n\
-        this.error = '';\n\
-        this.result = null;\n\
+        const mine = this.begin('rebuilding');\n\
         const started = Date.now();\n\
  \n\
  \n\
  \n\
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));\n\
         try {\n\
-          this.result = await window.xlsxWriteKit.rebuild(this.file.bytes, this.keep, { grafts: this.grafts });\n\
-          this.elapsed = Date.now() - started;\n\
+          const result = await window.xlsxWriteKit.rebuild(this.file.bytes, this.keep, { grafts: this.grafts });\n\
+          if (mine()) Object.assign(this, { result, elapsed: Date.now() - started, busy: '' });\n\
         } catch (e) {\n\
-          this.error = e.message;\n\
-          this.__stack = e.stack;\n\
-        } finally {\n\
-          this.busy = '';\n\
+          if (mine()) this.failed(e, 'The rebuild stopped');\n\
         }\n\
       },\n\
 \n\
@@ -109777,31 +109751,19 @@ ${CARD}\n\
 \n\
       save() {\n\
         if (!this.result) return;\n\
-        this.offer(new Blob([this.result.bytes], { type: this.result.mime }), this.outName);\n\
+        window.io.save(this.result.bytes, this.outName, this.result.mime);\n\
       },\n\
 \n\
       saveManifest() {\n\
         if (!this.result) return;\n\
         const text = window.xlsxWriteKit.manifestText(this.result.manifest);\n\
-        this.offer(new Blob([text], { type: 'text/markdown' }), this.outName.replace(/\\.xls[xm]$/, '-manifest.md'));\n\
-      },\n\
-\n\
-      offer(blob, name) {\n\
-        const url = URL.createObjectURL(blob);\n\
-        const a = Object.assign(document.createElement('a'), { href: url, download: name });\n\
-        document.body.append(a);\n\
-        a.click();\n\
-        a.remove();\n\
-        setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
+        window.io.save(text, this.outName.replace(/\\.xls[xm]$/, '-manifest.md'), 'text/markdown');\n\
       },\n\
 \n\
 \n\
 \n\
  \n\
-\n\
-\n\
  \n\
-\n\
 \n\
       get manifest() { return this.result?.manifest ?? null; },\n\
       get suffix() { return this.result?.suffix ?? 'xlsx'; },\n\
@@ -150193,7 +150155,7 @@ window.FabTraffic = {\n\
     a.href = URL.createObjectURL(blob);\n\
     a.download = filename;\n\
     a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 150);\n\
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
   const pickFile = (accept) => new Promise((resolve, reject) => {\n\
@@ -177878,12 +177840,9 @@ ${body.outerHTML}\n\
  \n\
 \n\
 (() => {\n\
-  const colOf = (letters) => [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
-  const colLetter = (c) => {\n\
-    let s = '';\n\
-    for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+\n\
+  const colOf = (letters) => window.xlsxKit.colIndex(letters);\n\
+  const colLetter = (c) => window.xlsxKit.colLetter(c);\n\
   const CELL = /^([A-Z]{1,3})(\\d+)$/;\n\
 \n\
  \n\
@@ -206575,16 +206534,25 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
+ \n\
   const autoColor = (chart, i) => {\n\
     const palette = chart.autoColors?.length ? chart.autoColors : EXCEL_PALETTE;\n\
     return palette[i % palette.length];\n\
   };\n\
   const seriesColor = (chart, s, i) => s.color || autoColor(chart, s.index ?? i);\n\
-  const variesByPoint = chart => !!chart.varyColors && chart.series.length === 1;\n\
+  const isPie = chart => ['pie', 'doughnut'].includes(chart.subType);\n\
+  const variesByPoint = chart => !!chart.varyColors && (isPie(chart) || chart.series.length === 1);\n\
   const pointColor = (chart, s, i, c) => s.pointColors?.[c] ||\n\
     (variesByPoint(chart) ? autoColor(chart, c) : seriesColor(chart, s, i));\n\
+\n\
+\n\
+\n\
+  function categoriesOf(chart) {\n\
+    const named = chart.series[0]?.categories || [];\n\
+    const n = Math.max(named.length, ...chart.series.map(s => s.values.length));\n\
+    return Array.from({ length: n }, (_, c) => named[c] || (named.length ? '' : String(c + 1)));\n\
+  }\n\
 \n\
  \n\
  \n\
@@ -206592,7 +206560,7 @@ return (async () => {\n\
   function legendItems(chart) {\n\
     const first = chart.series[0];\n\
     if (variesByPoint(chart)) {\n\
-      return (first.categories || []).map((cat, c) => ({ label: cat ?? '', color: pointColor(chart, first, 0, c) }));\n\
+      return categoriesOf(chart).map((label, c) => ({ label, color: pointColor(chart, first, 0, c) }));\n\
     }\n\
     return chart.series.map((s, i) => ({\n\
       label: s.name, color: seriesColor(chart, s, i),\n\
@@ -206738,47 +206706,59 @@ return (async () => {\n\
     return { min, max };\n\
   }\n\
 \n\
-  function renderSvg(chart, width = 480, height = 280, opts = {}) {\n\
+\n\
+\n\
+\n\
+  function axes(chart, width, height, m, legend, horizontal = false) {\n\
+    const { min, max } = valueExtent(chart);\n\
+    const scale = axisTicks(chart.valueAxis, min, max);\n\
+    if (!scale) return null;\n\
+    const { left, top } = m, pw = width - left - m.right, ph = height - top - m.bottom;\n\
+    const flip = horizontal === !!chart.valueAxis?.reversed;\n\
+    const at = (v) => (horizontal ? left : top)\n\
+      + (flip ? scale.max - v : v - scale.min) / (scale.max - scale.min) * (horizontal ? pw : ph);\n\
+    const zero = Math.round(at(Math.max(scale.min, Math.min(scale.max, 0))));\n\
+    const across = (p, stroke) => `<line ${horizontal ? `x1=\"${p}\" y1=\"${top}\" x2=\"${p}\" y2=\"${top + ph}\"`\n\
+      : `x1=\"${left}\" y1=\"${p}\" x2=\"${left + pw}\" y2=\"${p}\"`} stroke=\"${stroke}\" stroke-width=\"1\" />`;\n\
+    const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
+    scale.ticks.forEach(t => {\n\
+      const p = Math.round(at(t));\n\
+      if (chart.valueAxis?.gridlines !== false) parts.push(across(p, '#bfbfbf'));\n\
+      parts.push(`<text ${horizontal ? `x=\"${p}\" y=\"${top + ph + 16}\" text-anchor=\"middle\"` : `x=\"${left - 8}\" y=\"${p + 4}\" text-anchor=\"end\"`} font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
+    });\n\
+    parts.push(across(zero, '#808080'));\n\
+    const end = () => [...parts, legend.draw(top, ph, height), axisTitles(chart, left, top, pw, ph, horizontal, legend.left), '</svg>'].join('\\n');\n\
+    return { parts, at, zero, pw, ph, end };\n\
+  }\n\
+\n\
+  function renderSvg(chart, width = 480, height = 280) {\n\
     const reason = chart?.unsupported?.[0] ||\n\
       (chart?.grouping && !['standard', 'clustered'].includes(chart.grouping) &&\n\
         !(stacked(chart) && ['bar', 'column'].includes(chart.subType)) ? `${chart.grouping} grouping` : '') ||\n\
-      (chart && !['column', 'bar', 'line', 'pie', 'doughnut'].includes(chart.subType) ? `${chart.subType} charts` : '');\n\
+      (chart && !['column', 'bar', 'line'].includes(chart.subType) && !isPie(chart) ? `${chart.subType} charts` : '');\n\
     if (reason) return unavailable(chart, width, height, reason);\n\
     if (!chart || !chart.series?.length) {\n\
       return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#666\">No chart data</text></svg>`;\n\
     }\n\
 \n\
-    const categories = chart.series[0]?.categories || [];\n\
+    const categories = categoriesOf(chart);\n\
     const N = categories.length;\n\
     const titleHeight = titleHeightOf(chart);\n\
     const legend = legendLayout(chart, width, titleHeight);\n\
 \n\
+    const badAxis = () => unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
+\n\
 \n\
     if (chart.subType === 'column') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 67 : 45) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top + Math.min(outsideRoom(chart, N, false), height * 0.2);\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotW = pw / (N || 1);\n\
@@ -206806,7 +206786,7 @@ return (async () => {\n\
         });\n\
 \n\
         const labelX = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         const words = catText.split(' ');\n\
         if (words.length >= 2 && (catText.length > 10 || slotW < 90)) {\n\
           const mid = Math.ceil(words.length / 2);\n\
@@ -206817,43 +206797,24 @@ return (async () => {\n\
         } else {\n\
           parts.push(`<text x=\"${labelX}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         }\n\
-        parts.push(`<line x1=\"${labelX}\" y1=\"${Math.round(yZero)}\" x2=\"${labelX}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<line x1=\"${labelX}\" y1=\"${yZero}\" x2=\"${labelX}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
 \n\
     if (chart.subType === 'bar') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
-      const maxCatLen = Math.max(...categories.map(c => String(c || '').length), 5);\n\
+      const maxCatLen = Math.max(...categories.map(c => c.length), 5);\n\
       const leftMargin = Math.max(90, Math.min(160, maxCatLen * 6.8 + 16)) + (chart.categoryAxis?.title ? 22 : 0) + legend.left;\n\
       const rightMargin = 20 + legend.right + Math.min(outsideRoom(chart, N, true), width * 0.3);\n\
       const bottomMargin = (chart.valueAxis?.title ? 62 : 40) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const x = (val) => leftMargin + (chart.valueAxis?.reversed ? scale.max - val : val - scale.min) / (scale.max - scale.min) * pw;\n\
-      const xZero = x(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const px = Math.round(x(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${px}\" y1=\"${topMargin}\" x2=\"${px}\" y2=\"${topMargin + ph}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${px}\" y=\"${topMargin + ph + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${Math.round(xZero)}\" y1=\"${topMargin}\" x2=\"${Math.round(xZero)}\" y2=\"${topMargin + ph}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend, true);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: x, pw, ph } = plot;\n\
 \n\
       const S = chart.series.length;\n\
       const slotH = ph / (N || 1);\n\
@@ -206883,55 +206844,36 @@ return (async () => {\n\
         });\n\
 \n\
         const labelY = topMargin + (renderIdx + 0.5) * slotH;\n\
-        const catText = categories[c] || '';\n\
+        const catText = categories[c];\n\
         parts.push(`<text x=\"${leftMargin - 8}\" y=\"${labelY + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(catText)}</text>`);\n\
         parts.push(`<line x1=\"${leftMargin - 4}\" y1=\"${labelY}\" x2=\"${leftMargin}\" y2=\"${labelY}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       parts.push(...labels);\n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, true, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
     if (chart.subType === 'line') {\n\
-      const { min, max } = valueExtent(chart);\n\
-      const scale = axisTicks(chart.valueAxis, min, max);\n\
-      if (!scale) return unavailable(chart, width, height, 'Axis bounds or tick spacing');\n\
       const leftMargin = (chart.valueAxis?.title ? 80 : 60) + legend.left;\n\
       const rightMargin = 20 + legend.right;\n\
       const bottomMargin = (chart.categoryAxis?.title ? 57 : 35) + legend.bottom;\n\
       const topMargin = titleHeight + 10 + legend.top;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
-\n\
-      const y = (val) => topMargin + (chart.valueAxis?.reversed ? val - scale.min : scale.max - val) / (scale.max - scale.min) * ph;\n\
-      const yZero = y(Math.max(scale.min, Math.min(scale.max, 0)));\n\
-\n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
-\n\
-      const fmt = chart.valueAxis?.formatCode || chart.series[0]?.formatCode || '';\n\
-      scale.ticks.forEach(t => {\n\
-        const py = Math.round(y(t));\n\
-        if (chart.valueAxis?.gridlines !== false) parts.push(`<line x1=\"${leftMargin}\" y1=\"${py}\" x2=\"${leftMargin + pw}\" y2=\"${py}\" stroke=\"#bfbfbf\" stroke-width=\"1\" />`);\n\
-        parts.push(`<text x=\"${leftMargin - 8}\" y=\"${py + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#333333\">${esc(formatValue(t, fmt))}</text>`);\n\
-      });\n\
-\n\
-      parts.push(`<line x1=\"${leftMargin}\" y1=\"${Math.round(yZero)}\" x2=\"${leftMargin + pw}\" y2=\"${Math.round(yZero)}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+      const plot = axes(chart, width, height, { left: leftMargin, right: rightMargin, top: topMargin, bottom: bottomMargin }, legend);\n\
+      if (!plot) return badAxis();\n\
+      const { parts, at: y, zero: yZero, pw, ph } = plot;\n\
 \n\
       const slotW = pw / (N || 1);\n\
       for (let c = 0; c < N; c++) {\n\
         const lx = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
-        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c] || '')}</text>`);\n\
-        parts.push(`<line x1=\"${lx}\" y1=\"${Math.round(yZero)}\" x2=\"${lx}\" y2=\"${Math.round(yZero) + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
+        parts.push(`<text x=\"${lx}\" y=\"${height - bottomMargin + 16}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333333\">${esc(categories[c])}</text>`);\n\
+        parts.push(`<line x1=\"${lx}\" y1=\"${yZero}\" x2=\"${lx}\" y2=\"${yZero + 4}\" stroke=\"#808080\" stroke-width=\"1\" />`);\n\
       }\n\
 \n\
       chart.series.forEach((s, sIdx) => {\n\
         const color = seriesColor(chart, s, sIdx);\n\
-        const pts = [], commands = [];\n\
+        const pts = [], commands = [], labels = [];\n\
         let segmentStart = true;\n\
         for (let c = 0; c < N; c++) {\n\
           let value = s.values[c];\n\
@@ -206942,89 +206884,64 @@ return (async () => {\n\
           const px = leftMargin + ((chart.categoryAxis?.reversed ? N - 1 - c : c) + 0.5) * slotW;\n\
           const py = y(value);\n\
           pts.push({ x: px, y: py });\n\
+          const text = labelText(s, c);\n\
+          if (text) labels.push(labelSvg(text, px, py - labelSize(text).h / 2 - 6, 'middle'));\n\
           commands.push(`${segmentStart ? 'M' : 'L'} ${px} ${py}`);\n\
           segmentStart = false;\n\
         }\n\
         const line = s.noLine ? '' : `<path data-chart-series=\"${sIdx}\" d=\"${commands.join(' ')}\" fill=\"none\" stroke=\"${color}\" stroke-width=\"${s.lineWidth ?? 3}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />`;\n\
         const markers = pts.map(p => markerSvg(s.marker, sIdx, p.x, p.y, color)).join('');\n\
-        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph));\n\
+        parts.push(plotMark(line + markers, leftMargin, topMargin, pw, ph), ...labels);\n\
       });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(axisTitles(chart, leftMargin, topMargin, pw, ph, false, legend.left));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
+      return plot.end();\n\
     }\n\
 \n\
  \n\
-    if (chart.subType === 'pie' || chart.subType === 'doughnut') {\n\
-      const series = chart.series[0];\n\
-      const values = series?.values || [];\n\
-      const total = values.reduce((a, b) => a + b, 0) || 1;\n\
-      const isDoughnut = chart.subType === 'doughnut';\n\
+    const topMargin = titleHeight + 10 + legend.top;\n\
+    const bottomMargin = 20 + legend.bottom;\n\
+    const leftMargin = 20 + legend.left;\n\
+    const rightMargin = 20 + legend.right;\n\
 \n\
-      const topMargin = titleHeight + 10 + legend.top;\n\
-      const bottomMargin = 20 + legend.bottom;\n\
-      const leftMargin = 20 + legend.left;\n\
-      const rightMargin = 20 + legend.right;\n\
+    const pw = width - leftMargin - rightMargin;\n\
+    const ph = height - topMargin - bottomMargin;\n\
 \n\
-      const pw = width - leftMargin - rightMargin;\n\
-      const ph = height - topMargin - bottomMargin;\n\
+    const cx = leftMargin + pw / 2;\n\
+    const cy = topMargin + ph / 2;\n\
+    const r = Math.min(pw, ph) / 2 * 0.9;\n\
+    const hole = chart.subType === 'doughnut' ? r * 0.55 : 0;\n\
+    const parts = [openSvg(width, height), titleSvg(chart, width)], labels = [];\n\
 \n\
-      const cx = leftMargin + pw / 2;\n\
-      const cy = topMargin + ph / 2;\n\
-      const r = Math.min(pw, ph) / 2 * 0.9;\n\
-      const rInner = isDoughnut ? r * 0.55 : 0;\n\
 \n\
-      const parts = [openSvg(width, height), titleSvg(chart, width)];\n\
 \n\
-      let currentAngle = -Math.PI / 2;\n\
-      values.forEach((v, idx) => {\n\
-        const sliceAngle = (v / total) * (Math.PI * 2);\n\
-        const startAngle = currentAngle;\n\
-        const endAngle = currentAngle + sliceAngle;\n\
-        currentAngle = endAngle;\n\
-\n\
-        const x1 = cx + r * Math.cos(startAngle);\n\
-        const y1 = cy + r * Math.sin(startAngle);\n\
-        const x2 = cx + r * Math.cos(endAngle);\n\
-        const y2 = cy + r * Math.sin(endAngle);\n\
-        const largeArc = sliceAngle > Math.PI ? 1 : 0;\n\
-\n\
-        let d;\n\
-        if (isDoughnut) {\n\
-          const ix1 = cx + rInner * Math.cos(startAngle);\n\
-          const iy1 = cy + rInner * Math.sin(startAngle);\n\
-          const ix2 = cx + rInner * Math.cos(endAngle);\n\
-          const iy2 = cy + rInner * Math.sin(endAngle);\n\
-          d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1} ${iy1} Z`;\n\
-        } else {\n\
-          d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;\n\
-        }\n\
-        parts.push(`<path d=\"${d}\" fill=\"${pointColor(chart, series, 0, idx)}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+ \n\
+    const point = (rad, a) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;\n\
+    const arc = (rad, a, b) => [(a + b) / 2, b].map(to => `A ${rad} ${rad} 0 0 ${b > a ? 1 : 0} ${point(rad, to)}`).join(' ');\n\
+    const rings = hole ? chart.series : chart.series.slice(0, 1);\n\
+    const band = (r - hole) / rings.length;\n\
+    rings.forEach((series, i) => {\n\
+      const inner = hole + i * band, outer = inner + band;\n\
+      const values = series.values.map(v => Math.max(0, v || 0));\n\
+      const total = values.reduce((a, b) => a + b, 0);\n\
+      let from = -Math.PI / 2;\n\
+      values.forEach((v, c) => {\n\
+        if (!v) return;\n\
+        const a = from, b = from += v / total * Math.PI * 2;\n\
+        const d = `M ${point(outer, a)} ${arc(outer, a, b)} L ${inner ? `${point(inner, b)} ${arc(inner, b, a)}` : `${cx} ${cy}`} Z`;\n\
+        const color = pointColor(chart, series, i, c);\n\
+        parts.push(`<path d=\"${d}\" fill=\"${color}\" stroke=\"#ffffff\" stroke-width=\"1\" />`);\n\
+        const text = labelText(series, c), rad = inner ? (inner + outer) / 2 : outer * 0.7;\n\
+        if (text) labels.push(labelSvg(text, cx + rad * Math.cos((a + b) / 2), cy + rad * Math.sin((a + b) / 2), 'middle', ink(color)));\n\
       });\n\
+    });\n\
 \n\
-      parts.push(legend.draw(topMargin, ph, height));\n\
-      parts.push(`</svg>`);\n\
-      return parts.join('\\n');\n\
-    }\n\
-\n\
-    return `<svg class=\"xl-chart\" data-diagram=\"viewer-xlsx-chart\" viewBox=\"0 0 ${width} ${height}\" width=\"${width}\" height=\"${height}\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"${width/2}\" y=\"${height/2}\" text-anchor=\"middle\">Unsupported Chart</text></svg>`;\n\
+    parts.push(...labels);\n\
+    parts.push(legend.draw(topMargin, ph, height));\n\
+    parts.push(`</svg>`);\n\
+    return parts.join('\\n');\n\
   }\n\
 \n\
-  const api = {\n\
-    EXCEL_PALETTE,\n\
-    niceTicks,\n\
-    formatValue,\n\
-    renderSvg,\n\
-  };\n\
-\n\
-  if (typeof window !== 'undefined') {\n\
-    window.xlsxChartKit = api;\n\
-  }\n\
-  if (typeof module !== 'undefined' && module.exports) {\n\
-    module.exports = api;\n\
-  }\n\
+  window.xlsxChartKit = { EXCEL_PALETTE, niceTicks, formatValue, renderSvg };\n\
 })();\n\
 ",
   "lib/kits/xlsx-extract.js": " \n\
@@ -207071,7 +206988,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
  \n\
  \n\
  \n\
@@ -207094,9 +207010,7 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => kit().sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
 \n\
 \n\
@@ -207125,12 +207039,7 @@ return (async () => {\n\
     for (const r of s.rows || []) {\n\
       for (const [idx, v] of Object.entries(r.cells || {})) {\n\
         const col = Number(idx);\n\
-        const f = r.formulas?.[idx];\n\
-        const si = r.shared?.[idx];\n\
-        let formula = '';\n\
-        if (typeof f === 'string') formula = '=' + f;\n\
-        else if (f === true) formula = si != null ? `=[fill ${si}] ${s.sharedFormulas?.[si] ?? ''}`.trimEnd() : '=';\n\
-        cells.push({ Address: at(col, r.row), Formula: formula, Value: v == null ? '' : String(v) });\n\
+        cells.push({ Address: at(col, r.row), Formula: kit().formulaText(s, r, idx), Value: v == null ? '' : String(v) });\n\
         if (r.row < r1) r1 = r.row;\n\
         if (r.row > r2) r2 = r.row;\n\
         if (col < c1) c1 = col;\n\
@@ -207147,11 +207056,11 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
-  const rowCells = (r) => r?.cells || {};\n\
-\n\
-  const notesFor = (xl, name, want) => kit().workbookNotes(xl)\n\
-    .filter(n => n.sheet === name && (want === 'comment' ? n.kind === 'comment' : n.kind !== 'comment'));\n\
+  const notesMemo = new WeakMap();\n\
+  const notesFor = (xl, name, want) => {\n\
+    if (!notesMemo.has(xl)) notesMemo.set(xl, kit().workbookNotes(xl));\n\
+    return notesMemo.get(xl).filter(n => n.sheet === name && (n.kind === 'comment') === (want === 'comment'));\n\
+  };\n\
 \n\
  \n\
  \n\
@@ -207260,7 +207169,7 @@ return (async () => {\n\
               Row: r.row,\n\
               Column: kit().colLetter(col),\n\
               Formula: typeof f === 'string' ? f : '',\n\
-              Value: rowCells(r)[idx] ?? null,\n\
+              Value: r.cells?.[idx] ?? null,\n\
             });\n\
           }\n\
         }\n\
@@ -207322,7 +207231,7 @@ return (async () => {\n\
             Anchor: at(m.c1, m.r1),\n\
             Rows: m.r2 - m.r1 + 1,\n\
             Columns: m.c2 - m.c1 + 1,\n\
-            Value: anchor ? (rowCells(anchor)[m.c1] ?? null) : null,\n\
+            Value: anchor?.cells?.[m.c1] ?? null,\n\
           };\n\
         }),\n\
       }],\n\
@@ -207389,7 +207298,7 @@ return (async () => {\n\
         return cols.size;\n\
       },\n\
       parts: ({ s, xl, headerRow }) => [{\n\
-        rows: profileRows(s, xl, headerRow),\n\
+        rows: kit().profileRows(s, xl, headerRow),\n\
       }],\n\
     },\n\
     {\n\
@@ -207402,7 +207311,7 @@ return (async () => {\n\
       id: 'records', label: 'Pivot records', scope: 'workbook', view: 'table',\n\
       gloss: 'the rows behind a pivot, one table per cache',\n\
       count: (result) => caches(result.xl)\n\
-        .reduce((n, part) => n + (kit().pivotRecords(result.xl, part)?.total || 0), 0),\n\
+        .reduce((n, part) => n + recordsOf(result.xl, part).total, 0),\n\
       parts: ({ result, maxRows }) => caches(result.xl).map(part => {\n\
         const got = kit().pivotRecords(result.xl, part, { limit: maxRows });\n\
         const src = result.xl.pivotCaches[part]?.source;\n\
@@ -207443,27 +207352,8 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => kit().pivotRecords(xl, p));\n\
-\n\
- \n\
- \n\
-\n\
-  function profileRows(sheet, xl, headerRow) {\n\
-    const hr = headerRow === undefined ? 1 : headerRow;\n\
-    return kit().profileColumns(sheet, xl, { headerRow: hr || null }).map(c => ({\n\
-      Column: c.letter,\n\
-      Header: c.header,\n\
-      Role: c.role,\n\
-      Kind: c.kind,\n\
-      Filled: c.filled,\n\
-      Blank: c.blank,\n\
-      Computed: c.computed,\n\
-      Distinct: c.distinct,\n\
-      Min: c.min ?? '',\n\
-      Max: c.max ?? '',\n\
-      'Most common': c.top.slice(0, 4).map(t => `${t.value} (${t.count})`).join(', '),\n\
-    }));\n\
-  }\n\
+  const recordsOf = (xl, part) => xl.pivotRecords?.[xl.pivotCaches[part].recordsPart];\n\
+  const caches = (xl) => Object.keys(xl.pivotCaches || {}).filter(p => recordsOf(xl, p));\n\
 \n\
  \n\
 \n\
@@ -207864,7 +207754,7 @@ return (async () => {\n\
     return { dest: fill(r?.dest), file: fill(r?.file) || `${stemName}.extract.json` };\n\
   }\n\
 \n\
-  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected, profileRows,\n\
+  window.XlsxExtract = { KIND, SELECTED_KIND, KINDS, survey, catalog, extract, extractSelected,\n\
                          sheetTables, receptions, receptionTarget };\n\
 })();\n\
 ",
@@ -207896,28 +207786,11 @@ return (async () => {\n\
 \n\
  \n\
 (() => {\n\
-  const colLetter = (n) => {\n\
-    let s = '';\n\
-    for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+  const colLetter = (n) => window.xlsxKit.colLetter(n);\n\
 \n\
-  const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
-    .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
+  const sheetsOf = (xl) => window.xlsxKit.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
-\n\
- \n\
-  const resolve = (from, target) => {\n\
-    const t = String(target || '');\n\
-    if (t.startsWith('/')) return t.slice(1);\n\
-    const out = [];\n\
-    for (const seg of (from.slice(0, from.lastIndexOf('/') + 1) + t).split('/')) {\n\
-      if (seg === '' || seg === '.') continue;\n\
-      if (seg === '..') out.pop(); else out.push(seg);\n\
-    }\n\
-    return out.join('/');\n\
-  };\n\
+  const resolve = (from, target) => window.xlsxKit.normalizePath(from, target);\n\
 \n\
   const fileName = (path) => decodeURIComponent(String(path || '').split(/[\\\\/]/).pop() || path || '');\n\
   const lower = (s) => String(s || '').toLowerCase();\n\
@@ -208262,7 +208135,7 @@ return (async () => {\n\
         rows: rows.length, cols: width, shape,\n\
         headerRow: hdr, header, labels, records: below,\n\
         formulas: s.formulas || 0,\n\
-        comments: (s.comments || xl.comments?.[key] || []).length,\n\
+        comments: (s.comments || []).length,\n\
         validations: (s.validations || []).length,\n\
         merges: (s.merges || []).length,\n\
 \n\
@@ -208376,11 +208249,12 @@ return (async () => {\n\
 \n\
   let listsP = null;\n\
 \n\
-  const loadLists = () => listsP ??= Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
+  const readLists = () => Promise.all(SOURCES.map(group => Promise.all(group.map(p =>\n\
     fetch(AT + p).then(r => {\n\
       if (!r.ok) throw new Error(`name lists: HTTP ${r.status} for ${p}`);\n\
       return r.json();\n\
-    })))))\n\
+    })))));\n\
+  const loadLists = () => listsP ??= (window.__job ? window.__job('Load the name lists', { cause: 'tap' }, readLists) : readLists())\n\
     .then(([first, surnames, words]) => makeLists(first.flat(), surnames.flat(), words.flat()))\n\
     .catch(e => { listsP = null; throw e; });\n\
 \n\
@@ -208406,26 +208280,30 @@ return (async () => {\n\
  \n\
   const COMMON = 1000;\n\
 \n\
-\n\
-\n\
+ \n\
  \n\
   const tokens = (text) => {\n\
     const out = [];\n\
-    for (const m of text.matchAll(/([A-Za-z][A-Za-z'’-]*)(\\.)?|(,)|[^\\sA-Za-z,]/g)) {\n\
-      if (m[1]) out.push(m[2] ? (m[1].length === 1 ? m[1] + '.' : '|') : m[1]);\n\
-      else out.push(m[3] ? ',' : '|');\n\
+    for (const m of text.normalize('NFC').matchAll(/(\\p{L}[\\p{L}'’-]*)(\\.)?|(,)|[^\\s\\p{L},]/gu)) {\n\
+      if (!m[1]) out.push(m[3] ? ',' : '|');\n\
+      else if (m[2] && m[1].length > 1) out.push(m[1], '|');\n\
+      else out.push(m[1] + (m[2] || ''));\n\
     }\n\
     return out;\n\
   };\n\
 \n\
+ \n\
+  const plain = (w) => w && w.normalize('NFD').replace(/\\p{M}/gu, '');\n\
+\n\
   function namesIn(value, lists) {\n\
     const text = String(value ?? '');\n\
     const out = [...new Set(text.match(EMAIL) || [])];\n\
-    if (!lists || !/[A-Za-z]{2}/.test(text)) return out;\n\
+    if (!lists || !/\\p{L}{2}/u.test(text)) return out;\n\
     const parts = (w) => w.toLowerCase().replace(/['’]/g, '').split('-');\n\
     const word = (w) => parts(w).every(p => lists.words.has(p));\n\
     const usable = (w) => w && w.length >= 2 && TOKEN.test(w) && !/['’]s$/i.test(w) && !STOP.has(w.toLowerCase());\n\
-    const pair = (f, l) => {\n\
+    const pair = (first, last) => {\n\
+      const f = plain(first), l = plain(last);\n\
       if (!usable(f) || !usable(l) || NOT_FIRST.has(f.toLowerCase())) return false;\n\
       if ((f === f.toUpperCase()) !== (l === l.toUpperCase())) return false;\n\
  \n\
@@ -208466,6 +208344,7 @@ return (async () => {\n\
  \n\
   const GROUP = 3;\n\
 \n\
+ \n\
   const KEEP = 50;\n\
 \n\
   function columnHits(values, look) {\n\
@@ -208521,9 +208400,7 @@ return (async () => {\n\
       return seen.get(s);\n\
     };\n\
     const findings = [];\n\
-    const sheets = Object.entries(xl.sheets || {})\n\
-      .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9));\n\
+    const sheets = K.sheetsInOrder(xl).map(({ key, s }) => ({ key, s, name: s.name || key }));\n\
 \n\
     for (const { s, name } of sheets) {\n\
       for (const c of sheetColumns(s, look)) {\n\
@@ -208532,7 +208409,7 @@ return (async () => {\n\
           const names = distinct(hits);\n\
           findings.push({ id: `column:${name}:${c.letter}`, kind: 'column', sheet: name, object: null,\n\
                           col: c.letter, cell: null, header: c.header, label: '', evidence: evidenceOf(names),\n\
-                          count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                          count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
         } else for (const h of hits) {\n\
           const ref = c.letter + h.row;\n\
           findings.push({ id: `cell:${name}:${ref}`, kind: 'cell', sheet: name, object: null, col: null,\n\
@@ -208553,7 +208430,7 @@ return (async () => {\n\
         const names = distinct(hits);\n\
         findings.push({ id: `records:${part}:${field}`, kind: 'column', sheet: src?.sheet || null,\n\
                         object: `records:${part}`, col: field, cell: null, header: field, label: '',\n\
-                        evidence: evidenceOf(names), count: hits.length, filled, names: names.slice(0, KEEP) });\n\
+                        evidence: evidenceOf(names), count: hits.length, filled, total: names.length, names: names.slice(0, KEEP) });\n\
       }\n\
     }\n\
 \n\
@@ -208578,7 +208455,7 @@ return (async () => {\n\
       const kind = n.kind === 'comment' ? 'comment' : 'validation';\n\
       findings.push({ id: `${kind}:${n.sheet}:${n.cell || i}`, kind, sheet: n.sheet, object: null, col: null, cell: n.cell || n.span,\n\
                       header: '', label: kind === 'comment' ? 'comment text' : 'validation text', evidence: evidenceOf(names),\n\
-                      filled: 1, count: 1, names: names.slice(0, KEEP) });\n\
+                      filled: 1, count: 1, total: names.length, names: names.slice(0, KEEP) });\n\
     });\n\
  \n\
 \n\
@@ -208635,7 +208512,7 @@ return (async () => {\n\
       Field: f.header || f.label || '',\n\
       Evidence: f.evidence.join(', '),\n\
       Count: f.kind === 'column' ? `${f.count} of ${f.filled}` : String(f.count),\n\
-      Names: f.names.join('; '),\n\
+      Names: f.names.join('; ') + ((f.total || 0) > f.names.length ? ` and ${f.total - f.names.length} more` : ''),\n\
     }));\n\
   }\n\
 \n\
@@ -208695,7 +208572,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -208705,18 +208581,6 @@ return (async () => {\n\
 \n\
 (() => {\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-  let jszipMod;\n\
-  const loadZip = async () => {\n\
-    if (typeof JSZip !== 'undefined') return JSZip;\n\
-    jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
-    return jszipMod;\n\
-  };\n\
-\n\
 \n\
 \n\
 \n\
@@ -208726,14 +208590,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
   let writerMod;\n\
   const hasWorkbook = (m) => m && typeof m.Workbook === 'function';\n\
   const loadWriter = async () => {\n\
@@ -208745,22 +208601,7 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-  const resolveTarget = (fromPart, target) => {\n\
-    const t = String(target || '');\n\
-    if (!t || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(t)) return null;\n\
-    if (t.startsWith('/')) return t.slice(1);\n\
-    const out = fromPart.split('/').slice(0, -1);\n\
-    for (const seg of t.split('/')) {\n\
-      if (seg === '' || seg === '.') continue;\n\
-      if (seg === '..') out.pop(); else out.push(seg);\n\
-    }\n\
-    return out.join('/');\n\
-  };\n\
+  const resolveTarget = (fromPart, target) => window.xlsxKit.normalizePath(fromPart, target);\n\
 \n\
   const relsPathFor = (part) => {\n\
     const i = part.lastIndexOf('/');\n\
@@ -208878,10 +208719,8 @@ return (async () => {\n\
 \n\
 \n\
     const definedNames = (xl.definedNames || []).map((d) => {\n\
-      const hit = dropped.find(s => {\n\
-        const n = s.name;\n\
-        return d.reference?.includes(`'${n}'!`) || d.reference?.includes(`${n}!`);\n\
-      });\n\
+      const named = new Set(window.xlsxKit.cellRefs(d.reference).map(r => r.sheet));\n\
+      const hit = dropped.find(s => named.has(s.name));\n\
       return { ...d, danglesOn: hit ? hit.name : null };\n\
     });\n\
 \n\
@@ -208977,7 +208816,7 @@ return (async () => {\n\
  \n\
         const owner = {};\n\
         for (const [from, rels] of Object.entries(xl.relationships || {})) {\n\
-          const m = /^xl\\/worksheets\\/(sheet\\d+)\\.xml$/.exec(from);\n\
+          const m = /^xl\\/worksheets\\/([^/]+)\\.xml$/.exec(from);\n\
           if (!m) continue;\n\
           for (const r of rels) {\n\
             const t = resolveTarget(from, r.target);\n\
@@ -209074,7 +208913,7 @@ return (async () => {\n\
     if (!kit) throw new Error('xlsx-write: kits/xlsx.js must be loaded first (it is the reader).');\n\
 \n\
     const bytes = input instanceof ArrayBuffer ? new Uint8Array(input) : input;\n\
-    const ZipLib = await loadZip();\n\
+    const ZipLib = await window.xlsxKit.loadZip();\n\
     const srcZip = await ZipLib.loadAsync(bytes);\n\
     const partNames = Object.keys(srcZip.files).filter(p => !srcZip.files[p].dir).sort();\n\
 \n\
@@ -209102,13 +208941,6 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
  \n\
  \n\
     const lastTab = Math.max(0, wb.worksheets.length - 1);\n\
@@ -209247,8 +209079,10 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+ \n\
             const cacheRel = await addRel('xl/workbook.xml', piv.cachePart);\n\
             if (!cacheRel.ok) { note(g.id, false, `${piv.name}: ${cacheRel.why}`); continue; }\n\
+            if (cacheRel.id == null) { done.push(piv.name); continue; }\n\
             let wbx = await out.file('xl/workbook.xml').async('string');\n\
             const cacheId = /cacheId=\"(\\d+)\"/.exec(await srcZip.file(piv.part).async('string'))?.[1] ?? '0';\n\
             if (!/<pivotCaches>/.test(wbx)) {\n\
@@ -209378,8 +209212,7 @@ return (async () => {\n\
       count: (xl, keys) => sheetSum(xl, keys, s => s.hyperlinks?.length || 0),\n\
       note: 'The lossy one, measured across the OFM forms. The writer models a hyperlink as a property of a cell, so two links anchored on the same top-left cell collapse to one, and a link carrying only a location fragment (an in-workbook anchor) is dropped. Ordinary one-cell links to a URL survive.' },\n\
     { id: 'comments', label: 'Cell comments', by: 'writer', scope: 'sheet',\n\
-      count: (xl, keys) => (keys ?? Object.keys(xl.sheets))\n\
-        .reduce((a, k) => a + (xl.comments?.[k]?.length || 0), 0) },\n\
+      count: (xl, keys) => sheetSum(xl, keys, s => s.comments?.length || 0) },\n\
     { id: 'images', label: 'Sheet images', by: 'writer', scope: 'sheet',\n\
       count: (xl, keys) => sheetSum(xl, keys, s => s.images?.length || 0) },\n\
     { id: 'cols', label: 'Column width runs', by: 'writer', scope: 'sheet',\n\
@@ -209503,7 +209336,7 @@ return (async () => {\n\
 \n\
   async function buildManifest({ read, plan: p, bytes, written, carried, log, suffix }) {\n\
     const kit = window.xlsxKit;\n\
-    const ZipLib = await loadZip();\n\
+    const ZipLib = await window.xlsxKit.loadZip();\n\
     const srcParts = p.partNames;\n\
     const keptKeys = p.kept.map(s => s.key);\n\
     let after = null, outParts = [], checks = null;\n\
@@ -209633,7 +209466,7 @@ return (async () => {\n\
 \n\
 \n\
   async function verify(input) {\n\
-    const ZipLib = await loadZip();\n\
+    const ZipLib = await window.xlsxKit.loadZip();\n\
     const zip = await ZipLib.loadAsync(input);\n\
     const names = Object.keys(zip.files).filter(p => !zip.files[p].dir);\n\
     const has = new Set(names);\n\
@@ -209757,29 +209590,15 @@ return (async () => {\n\
     return { ok: problems.length === 0, problems, parts: names.length, sheets: sheetCount };\n\
   }\n\
 \n\
-  window.xlsxWriteKit = { plan, rebuild, verify, manifestText, FEATURES, GRAFTS,\n\
-                          resolveTarget, relsPathFor, closure, ownership };\n\
+  window.xlsxWriteKit = { plan, rebuild, verify, manifestText };\n\
 })();\n\
 ",
   "lib/kits/xlsx.js": "\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
@@ -209811,21 +209630,33 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
 \n\
 \n\
 \n\
 \n\
 \n\
  \n\
-\n\
  \n\
+\n\
 (() => {\n\
   let jszipMod;\n\
   const loadZip = async () => {\n\
     if (typeof JSZip !== 'undefined') return JSZip;\n\
-    jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
-    return jszipMod;\n\
+    const load = async () => jszipMod ??= await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm').then(m => m.default);\n\
+    return jszipMod || (window.__job ? window.__job('Load JSZip', { cause: 'tap' }, load) : load());\n\
   };\n\
+\n\
+\n\
+  const byPart = (a, b) => a.localeCompare(b, 'en', { numeric: true });\n\
+\n\
+\n\
+  const sheetsInOrder = (xl) => Object.entries(xl?.sheets || {}).map(([key, s]) => ({ key, s }))\n\
+    .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || byPart(a.key, b.key));\n\
 \n\
  \n\
   const colLetter = (n) => {\n\
@@ -209868,16 +209699,26 @@ return (async () => {\n\
   const directChildren = (node, name) => [...node.children].filter(c => c.nodeName === name);\n\
   const directChild = (node, name) => directChildren(node, name)[0];\n\
 \n\
+ \n\
+ \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
   const tag = (node) => node.localName || String(node.nodeName).replace(/^.*:/, '');\n\
   const kidsNamed = (node, name) => [...(node?.children || [])].filter(c => tag(c) === name);\n\
   const kidNamed = (node, name) => kidsNamed(node, name)[0];\n\
+\n\
+ \n\
+\n\
+  const relId = (node, name = 'id') =>\n\
+    [...(node?.attributes || [])].find(a => a.prefix && a.localName === name)?.value || node?.getAttribute(name) || null;\n\
+\n\
+\n\
+ \n\
+\n\
+  const PREFIXED = /<([\\w.-]+):(?:worksheet|workbook|sst|styleSheet|comments|table|pivotTableDefinition|pivotCacheDefinition|pivotCacheRecords|calcChain|connections)[\\s>]/;\n\
+  const unprefixed = (xml) => {\n\
+    const p = PREFIXED.exec(xml.slice(0, 4096))?.[1];\n\
+    return p ? xml.replace(new RegExp('(</?)' + p.replace(/[.]/g, '\\\\.') + ':', 'g'), '$1') : xml;\n\
+  };\n\
 \n\
  \n\
  \n\
@@ -209894,8 +209735,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-  const unescapeXlsx = (s) => String(s ?? '')\n\
-    .replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)));\n\
+  const unescapeXlsx = (s) => !s || !s.includes('_x') ? String(s ?? '') : String(s).replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)));\n\
 \n\
 \n\
 \n\
@@ -209926,9 +209766,8 @@ return (async () => {\n\
   const richText = (node) =>\n\
     node ? [...node.getElementsByTagName('t')]\n\
       .filter(t => t.parentNode?.nodeName !== 'rPh')\n\
-      .map(t => t.textContent ?? '').join('')\n\
+      .map(t => unescapeXlsx(t.textContent)).join('')\n\
     : '';\n\
-  const inlineText = richText;\n\
 \n\
  \n\
 \n\
@@ -209971,6 +209810,7 @@ return (async () => {\n\
     const c = s.charCodeAt(at + len);\n\
     return c === 32 || c === 62 || c === 47 || c === 9 || c === 10 || c === 13;\n\
   };\n\
+ \n\
  \n\
   const T_RUN = /<t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/t>/g;\n\
   const textRuns = (s) => {\n\
@@ -210355,7 +210195,6 @@ return (async () => {\n\
 \n\
  \n\
   function* analyzeSteps(parts, opts) {\n\
-    const viaDom = opts?.dom === true;\n\
     const entries = Array.isArray(parts) ? parts : Object.entries(parts);\n\
     const total = entries.reduce((n, [, x]) => n + (x?.length || 0), 0) || 1;\n\
     let done = 0;\n\
@@ -210368,7 +210207,7 @@ return (async () => {\n\
       sheets: {},\n\
       strings: [],\n\
       styles: new Set(),\n\
-      comments: {},\n\
+      unread: [],\n\
       relationships: {},\n\
       workbookSheets: [],\n\
       numFmts: {},\n\
@@ -210420,10 +210259,9 @@ return (async () => {\n\
       else if (c.sheets !== ALL_SHEETS) sheets?.forEach(s => c.sheets.add(s));\n\
     };\n\
 \n\
-    const sheetOf = (fn) => {\n\
-      const n = fn.match(/sheet(\\d+)\\.xml$/)?.[1];\n\
-      return n && `sheet${n}`;\n\
-    };\n\
+\n\
+\n\
+    const sheetOf = (fn) => /(?:^|\\/)worksheets\\/([^/]+)\\.xml$/.exec(fn)?.[1];\n\
 \n\
  \n\
     const census = (key) => (el[key] ??= { count: 0, attr: {}, text: new Set() });\n\
@@ -210452,7 +210290,6 @@ return (async () => {\n\
         if (!m[4]) stack.push({ name: m[2], rec, end: m.index + m[0].length, child: false });\n\
       }\n\
     };\n\
-\n\
 \n\
 \n\
 \n\
@@ -210571,7 +210408,7 @@ return (async () => {\n\
           const si = f != null && fa?.t === 'shared' ? (fa.si ?? null) : null;\n\
           if (si != null && f) sheet.sharedFormulas[si] = f;\n\
           cols.set(idx, {\n\
-            shared: t === 's', raw: t === 'inlineStr' ? (is ?? '') : (v ?? ''),\n\
+            shared: t === 's', raw: t === 'inlineStr' ? unescapeXlsx(is) : (v ?? ''),\n\
             type: t, style: ca.s || null,\n\
             formula: f != null ? (f || true) : false,\n\
             sharedId: si,\n\
@@ -210626,26 +210463,31 @@ return (async () => {\n\
           } else censusFragment(`${fn}::sst.si`, inner);\n\
           i = se < 0 ? xml.length : se + 5;\n\
         }\n\
-        xl.strings.push(text);\n\
+        xl.strings.push(unescapeXlsx(text));\n\
         if ((xl.strings.length & 16383) === 0) yield at(i);\n\
       }\n\
       return true;\n\
     }\n\
 \n\
-    function* walkPart(fn, xmlString) {\n\
+    function* walkPart(fn, xml) {\n\
+ \n\
+ \n\
+      let xmlString = unprefixed(xml.includes('\\r') ? xml.replace(/\\r\\n?/g, '\\n') : xml);\n\
+      const viaDom = opts?.dom === true || xmlString.includes('<![CDATA[');\n\
       if (!viaDom && /sharedStrings\\.xml$/i.test(fn) && (yield* scanSharedStrings(fn, xmlString))) return;\n\
 \n\
  \n\
 \n\
-      const cells = !viaDom && /worksheets\\/sheet\\d+\\.xml$/.test(fn) ? splitSheetData(xmlString) : null;\n\
+      const cells = !viaDom && sheetOf(fn) ? splitSheetData(xmlString) : null;\n\
       if (cells) xmlString = cells.rest;\n\
       let root;\n\
       let doc;\n\
       try {\n\
         doc = new DOMParser().parseFromString(xmlString, 'text/xml');\n\
         root = doc.documentElement;\n\
-        if (!root || doc.getElementsByTagName('parsererror').length) return;\n\
+        if (!root || doc.getElementsByTagName('parsererror').length) throw new Error('not XML');\n\
       } catch {\n\
+        xl.unread.push(fn);\n\
         return;\n\
       }\n\
       if (/charts?\\/chart\\d*\\.xml$/i.test(fn)) {\n\
@@ -210675,8 +210517,8 @@ return (async () => {\n\
       if (fn.includes('.rels')) {\n\
         if (fn.includes('workbook.xml.rels')) touch(fn, 'workbook-rels', ALL_SHEETS);\n\
         else {\n\
-          const sn = fn.match(/sheet(\\d+)\\.xml\\.rels/)?.[1];\n\
-          if (sn) touch(fn, 'sheet-rels', [`sheet${sn}`]);\n\
+          const sn = sheetOf(fn.replace('/_rels/', '/').replace(/\\.rels$/, ''));\n\
+          if (sn) touch(fn, 'sheet-rels', [sn]);\n\
           else touch(fn, 'relationships', ALL_SHEETS);\n\
         }\n\
       }\n\
@@ -210699,7 +210541,7 @@ return (async () => {\n\
 \n\
 \n\
           conditionalFormats: [], validations: [], drawingRid: null, images: [],\n\
-          commentRid: null, comments: [],\n\
+          comments: [],\n\
 \n\
           hyperlinks: [],\n\
         });\n\
@@ -210724,30 +210566,18 @@ return (async () => {\n\
 \n\
             const t = c.getAttribute('t');\n\
             const raw = t === 'inlineStr'\n\
-              ? inlineText(directChild(c, 'is'))\n\
+              ? richText(directChild(c, 'is'))\n\
               : directChild(c, 'v')?.textContent ?? '';\n\
 \n\
 \n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
             const f = directChild(c, 'f');\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
             const si = f && f.getAttribute('t') === 'shared' ? f.getAttribute('si') : null;\n\
             if (si != null && f.textContent) sheet.sharedFormulas[si] = f.textContent;\n\
             cols.set(idx, {\n\
@@ -210848,16 +210678,9 @@ return (async () => {\n\
  \n\
  \n\
         if (node.nodeName === 'drawing' && path.endsWith('worksheet.drawing')) {\n\
-          sheet.drawingRid = node.getAttribute('r:id') ||\n\
-            node.getAttributeNS?.('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || null;\n\
+          sheet.drawingRid = relId(node);\n\
         }\n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        if (node.nodeName === 'legacyDrawing') sheet.commentRid = 'by-type';\n\
 \n\
  \n\
  \n\
@@ -210868,7 +210691,7 @@ return (async () => {\n\
         if (node.nodeName === 'hyperlink' && path.endsWith('hyperlinks.hyperlink')) {\n\
           sheet.hyperlinks.push({\n\
             ranges: parseSqref(node.getAttribute('ref') || ''),\n\
-            rid: node.getAttribute('r:id') || node.getAttribute('id') || null,\n\
+            rid: relId(node),\n\
             location: unescapeXlsx(node.getAttribute('location') || '') || null,\n\
             tooltip: unescapeXlsx(node.getAttribute('tooltip') || '') || null,\n\
             href: null,\n\
@@ -211012,12 +210835,9 @@ return (async () => {\n\
 \n\
  \n\
             const blip = [...node.getElementsByTagName('*')].find(e => tag(e) === 'blip');\n\
-            const embed = blip && (blip.getAttribute('r:embed') ||\n\
-              blip.getAttributeNS?.('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed'));\n\
+            const embed = relId(blip, 'embed');\n\
             const chartEl = [...node.getElementsByTagName('*')].find(e => tag(e) === 'chart');\n\
-            const chartRid = chartEl && (chartEl.getAttribute('r:id') ||\n\
-              chartEl.getAttributeNS?.('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ||\n\
-              chartEl.getAttribute('id'));\n\
+            const chartRid = relId(chartEl);\n\
             const nv = [...node.getElementsByTagName('*')].find(e => tag(e) === 'cNvPr');\n\
             const name = nv?.getAttribute('name') || nv?.getAttribute('descr') || '';\n\
             const baseAnchor = {\n\
@@ -211075,15 +210895,13 @@ return (async () => {\n\
 \n\
 \n\
       if (/comments?\\d*\\.xml$/.test(fn) && !/threaded/i.test(fn)) {\n\
-        const n = fn.match(/comments?(\\d+)/)?.[1];\n\
-        touch(fn, 'comments', n ? [`sheet${n}`] : ALL_SHEETS);\n\
+        touch(fn, 'comments', ALL_SHEETS);\n\
         if (node.nodeName === 'author') {\n\
           (xl.commentAuthors[fn] ??= []).push(node.textContent || '');\n\
         }\n\
         if (node.nodeName === 'comment') {\n\
           const ref = node.getAttribute('ref');\n\
           if (ref) {\n\
-            (xl.comments[`sheet${n || '1'}`] ??= []).push(ref);\n\
             (xl.commentParts[fn] ??= []).push({\n\
               ref,\n\
               authorId: Number(node.getAttribute('authorId') || 0) || 0,\n\
@@ -211261,7 +211079,7 @@ return (async () => {\n\
 \n\
       if (fn.endsWith('workbook.xml') && path.endsWith('pivotCaches.pivotCache')) {\n\
         const id = node.getAttribute('cacheId');\n\
-        const rid = node.getAttribute('r:id') || node.getAttribute('id') || '';\n\
+        const rid = relId(node) || '';\n\
         if (id && rid) xl.pivotCacheRefs[id] = rid;\n\
       }\n\
 \n\
@@ -211269,7 +211087,8 @@ return (async () => {\n\
         touch(fn, 'calc-chain', ALL_SHEETS);\n\
         if (node.nodeName === 'c') {\n\
           const r = node.getAttribute('r');\n\
-          if (r) xl.calcChain.push({ cell: r, sheetIndex: node.getAttribute('i') || '0' });\n\
+\n\
+          if (r) xl.calcChain.push({ cell: r, sheetId: node.getAttribute('i') || xl.calcChain.at(-1)?.sheetId || '' });\n\
         }\n\
       }\n\
 \n\
@@ -211292,10 +211111,7 @@ return (async () => {\n\
         xl.workbookSheets.push({\n\
           name: node.getAttribute('name') || '',\n\
           sheetId: node.getAttribute('sheetId') || '',\n\
- \n\
- \n\
-\n\
-          rid: node.getAttribute('r:id') || node.getAttribute('id') || '',\n\
+          rid: relId(node) || '',\n\
  \n\
  \n\
  \n\
@@ -211334,7 +211150,7 @@ return (async () => {\n\
       if (connectedFiles.has(key.split('::')[0])) connectedPaths.add(key);\n\
     }\n\
 \n\
-    const allSheetNames = Object.keys(xl.sheets).sort();\n\
+    const allSheetNames = Object.keys(xl.sheets).sort(byPart);\n\
     for (const c of Object.values(conns)) {\n\
       if (c.sheets === ALL_SHEETS) c.sheets = new Set(allSheetNames);\n\
     }\n\
@@ -211344,33 +211160,20 @@ return (async () => {\n\
       conns[sharedStringsFile].sheets = new Set(used.length ? used : allSheetNames);\n\
     }\n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
     const relsById = Object.fromEntries(\n\
       (xl.relationships['xl/workbook.xml'] || []).filter(r => r.id).map(r => [r.id, r.target]));\n\
+    for (const s of Object.values(xl.sheets)) Object.assign(s, { name: null, sheetId: null, index: null, visibility: null });\n\
     xl.workbookSheets.forEach((ws, index) => {\n\
-\n\
-      const target = relsById[ws.rid] || `worksheets/sheet${ws.sheetId}.xml`;\n\
-      const key = sheetOf(target.replace(/^\\//, ''));\n\
-      const sheet = key && xl.sheets[key];\n\
-      if (sheet) Object.assign(sheet, { name: ws.name, sheetId: ws.sheetId, index });\n\
+      const part = normalizePath('xl/', relsById[ws.rid] || `worksheets/sheet${ws.sheetId}.xml`) || '';\n\
+      const sheet = xl.sheets[sheetOf(part)];\n\
+      if (sheet) Object.assign(sheet, { name: ws.name, sheetId: ws.sheetId, index, visibility: ws.state });\n\
+      else xl.unread = [...xl.unread.filter(p => p !== part), ws.name];\n\
     });\n\
 \n\
-\n\
-    if (!xl.workbookSheets.length) {\n\
-      allSheetNames.forEach((key, index) =>\n\
-        Object.assign(xl.sheets[key], { name: null, sheetId: null, index }));\n\
-    } else {\n\
-      for (const key of allSheetNames) {\n\
-        const s = xl.sheets[key];\n\
-        if (s.index === undefined) Object.assign(s, { name: null, sheetId: null, index: null });\n\
-      }\n\
-    }\n\
+ \n\
+    if (!xl.workbookSheets.length) allSheetNames.forEach((key, index) => { xl.sheets[key].index = index; });\n\
 \n\
 \n\
 \n\
@@ -211430,6 +211233,10 @@ return (async () => {\n\
     }));\n\
     for (const chart of Object.values(xl.charts)) paintChart(chart, xl.theme);\n\
 \n\
+    const relsOf = (key) => xl.relationships[`xl/worksheets/${key}.xml`] || [];\n\
+    const partsOf = (key, type) => relsOf(key).filter(r => type.test(r.target || ''))\n\
+      .map(r => normalizePath('xl/worksheets/', r.target));\n\
+\n\
  \n\
 \n\
  \n\
@@ -211438,8 +211245,7 @@ return (async () => {\n\
       sheet.drawings = [];\n\
       sheet.images = [];\n\
       if (!sheet.drawingRid) continue;\n\
-      const sheetPart = `xl/worksheets/${key}.xml`;\n\
-      const target = (xl.relationships[sheetPart] || []).find(r => r.id === sheet.drawingRid)?.target;\n\
+      const target = relsOf(key).find(r => r.id === sheet.drawingRid)?.target;\n\
       if (!target) continue;\n\
       const drawingPart = normalizePath('xl/worksheets/', target);\n\
       const relsMap = Object.fromEntries(\n\
@@ -211463,10 +211269,9 @@ return (async () => {\n\
  \n\
  \n\
     for (const [key, sheet] of Object.entries(xl.sheets)) {\n\
-      const rels = xl.relationships[`xl/worksheets/${key}.xml`] || [];\n\
-      const rel = rels.find(r => /comments?\\d*\\.xml$/i.test(r.target || '') && !/threaded/i.test(r.target));\n\
-      if (!rel) continue;\n\
-      const part = normalizePath(`xl/worksheets/`, rel.target);\n\
+      const part = partsOf(key, /comments?\\d*\\.xml$/i).find(p => !/threaded/i.test(p));\n\
+      if (!part) continue;\n\
+      if (conns[part]) conns[part].sheets = new Set([key]);\n\
       const authors = xl.commentAuthors[part] || [];\n\
       sheet.comments = (xl.commentParts[part] || []).map(c => ({\n\
         ref: c.ref,\n\
@@ -211480,16 +211285,6 @@ return (async () => {\n\
     }\n\
 \n\
  \n\
-\n\
- \n\
-    for (const ws of xl.workbookSheets) {\n\
-      const target = relsById[ws.rid] || `worksheets/sheet${ws.sheetId}.xml`;\n\
-      const sheet = xl.sheets[sheetOf(target.replace(/^\\//, '')) || ''];\n\
-      if (sheet) sheet.visibility = ws.state;\n\
-    }\n\
-    for (const sheet of Object.values(xl.sheets)) sheet.visibility ??= null;\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -211498,21 +211293,13 @@ return (async () => {\n\
         .map(([id, rid]) => [id, relsById[rid] ? normalizePath('xl/', relsById[rid]) : null])\n\
         .filter(([, part]) => part));\n\
     for (const [key, sheet] of Object.entries(xl.sheets)) {\n\
-      const rels = xl.relationships[`xl/worksheets/${key}.xml`] || [];\n\
-      sheet.pivotTables = rels\n\
-        .filter(r => /pivotTable\\d*\\.xml$/i.test(r.target || ''))\n\
-        .map(r => normalizePath('xl/worksheets/', r.target))\n\
-        .filter(part => xl.pivotTables[part]);\n\
+      sheet.pivotTables = partsOf(key, /pivotTable\\d*\\.xml$/i).filter(part => xl.pivotTables[part]);\n\
       for (const part of sheet.pivotTables) xl.pivotTables[part].sheet = key;\n\
     }\n\
     for (const pt of Object.values(xl.pivotTables)) pt.cachePart = cachePartById[pt.cacheId] || null;\n\
 \n\
     for (const [key, sheet] of Object.entries(xl.sheets)) {\n\
-      const rels = xl.relationships[`xl/worksheets/${key}.xml`] || [];\n\
-      sheet.tables = rels\n\
-        .filter(r => /table\\d*\\.xml$/i.test(r.target || ''))\n\
-        .map(r => normalizePath('xl/worksheets/', r.target))\n\
-        .filter(part => xl.tables[part]);\n\
+      sheet.tables = partsOf(key, /table\\d*\\.xml$/i).filter(part => xl.tables[part]);\n\
       for (const part of sheet.tables) xl.tables[part].sheet = key;\n\
     }\n\
 \n\
@@ -211550,9 +211337,8 @@ return (async () => {\n\
 \n\
     for (const [key, sheet] of Object.entries(xl.sheets)) {\n\
       if (!sheet.hyperlinks?.length) continue;\n\
-      const rels = xl.relationships[`xl/worksheets/${key}.xml`] || [];\n\
       for (const h of sheet.hyperlinks) {\n\
-        if (h.rid) h.href = rels.find(r => r.id === h.rid && r.type === 'hyperlink')?.target || null;\n\
+        if (h.rid) h.href = relsOf(key).find(r => r.id === h.rid && r.type === 'hyperlink')?.target || null;\n\
       }\n\
     }\n\
 \n\
@@ -211572,8 +211358,10 @@ return (async () => {\n\
 \n\
 \n\
 \n\
+ \n\
   function normalizePath(from, target) {\n\
     const t = String(target || '');\n\
+    if (!t || /^[a-z][\\w+.-]*:/i.test(t)) return null;\n\
     if (t.startsWith('/')) return t.slice(1);\n\
     const base = from.endsWith('/') ? from : from.slice(0, from.lastIndexOf('/') + 1);\n\
     const out = [];\n\
@@ -211621,16 +211409,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
  \n\
   const BUILTIN_NUMFMT = {\n\
     0: 'General', 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00',\n\
@@ -211653,9 +211431,30 @@ return (async () => {\n\
 \n\
   const BUILTIN_CURRENCY = new Set([5, 6, 7, 8, 37, 38, 39, 40, 41, 42, 43, 44]);\n\
 \n\
+\n\
+\n\
+  const LIT = '\\uE000';\n\
+\n\
+ \n\
  \n\
 \n\
+ \n\
 \n\
+  function bareCode(code) {\n\
+    const literals = [];\n\
+    let money = false;\n\
+    const bare = code.replace(/\"([^\"]*)\"|\\\\(.)|\\[\\$([^\\]-]*)[^\\]]*\\]|\\[[^\\]]*\\]|[_*]./g, (_, quoted, escaped, symbol) => {\n\
+      const text = quoted ?? escaped ?? symbol;\n\
+      if (!text) return '';\n\
+      money ||= !!symbol;\n\
+      literals.push(text);\n\
+      return LIT;\n\
+    });\n\
+    let i = 0;\n\
+    return { code: bare, money, fill: (t) => t.replaceAll(LIT, () => literals[i++]).trim() };\n\
+  }\n\
+\n\
+ \n\
 \n\
   function formatKind(code, numFmtId) {\n\
     if (code == null) return 'general';\n\
@@ -211665,17 +211464,18 @@ return (async () => {\n\
  \n\
 \n\
     if (/\\[[hms]+\\]/i.test(code)) return 'duration';\n\
-    const bare = code.replace(/\"[^\"]*\"/g, '').replace(/\\[[^\\]]*\\]/g, '').replace(/\\\\./g, '');\n\
+    const { code: bare, money } = bareCode(code);\n\
     const section = bare.split(';')[0];\n\
-    const hasDate = /[yd]/i.test(section);\n\
+    if (/General/i.test(section)) return 'number';\n\
 \n\
  \n\
+    const hasDate = /[yd]|mmm/i.test(section);\n\
     const hasTime = /[hs]/i.test(section);\n\
     if (hasDate && hasTime) return 'datetime';\n\
     if (hasDate) return 'date';\n\
     if (hasTime) return 'time';\n\
     if (section.includes('%')) return 'percent';\n\
-    if (BUILTIN_CURRENCY.has(id) || /[$€£¥]/.test(section)) return 'currency';\n\
+    if (money || BUILTIN_CURRENCY.has(id) || /[$€£¥]/.test(section)) return 'currency';\n\
     return 'number';\n\
   }\n\
 \n\
@@ -211702,7 +211502,8 @@ return (async () => {\n\
     if (!isFinite(n)) return null;\n\
     const shifted = date1904 ? n + 1462 : n;\n\
     const ms = (shifted - 25569) * 86400000;\n\
-    return new Date(ms + (!date1904 && n < 60 ? 86400000 : 0));\n\
+\n\
+    return new Date(Math.round(ms) + (!date1904 && n < 60 ? 86400000 : 0));\n\
   }\n\
 \n\
   const pad = (n, w = 2) => String(n).padStart(w, '0');\n\
@@ -211712,47 +211513,72 @@ return (async () => {\n\
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];\n\
 \n\
 \n\
- \n\
- \n\
-  const LIT = '';\n\
-\n\
 \n\
  \n\
  \n\
  \n\
 \n\
+\n\
  \n\
+ \n\
+  const CONDITION = /\\[(<=|>=|<>|<|>|=)(-?[\\d.]+)\\]/;\n\
+  const HOLDS = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b,\n\
+    '>=': (a, b) => a >= b, '=': (a, b) => a === b, '<>': (a, b) => a !== b };\n\
   function pickSection(code, n) {\n\
     const parts = String(code).split(';');\n\
+    if (parts.some(p => CONDITION.test(p))) {\n\
+      const at = parts.find(p => { const c = CONDITION.exec(p); return !c || HOLDS[c[1]](n, Number(c[2])); });\n\
+      return { code: at ?? parts[0], signed: n < 0 };\n\
+    }\n\
     if (n < 0 && parts.length > 1) return { code: parts[1], signed: false };\n\
     if (n === 0 && parts.length > 2) return { code: parts[2], signed: false };\n\
     return { code: parts[0], signed: n < 0 };\n\
   }\n\
 \n\
+\n\
+\n\
+  const general = (n) => String(Number(n.toPrecision(15)))\n\
+    .replace(/e([+-])(\\d+)$/, (_, sign, digits) => 'E' + sign + digits.padStart(2, '0'));\n\
+\n\
+\n\
+  const formatters = new Map();\n\
+  function digits(n, decimals, minInt, grouped) {\n\
+    const key = `${decimals}:${minInt}:${grouped}`;\n\
+    if (!formatters.has(key)) formatters.set(key, new Intl.NumberFormat('en-US', {\n\
+      minimumFractionDigits: decimals, maximumFractionDigits: decimals,\n\
+      minimumIntegerDigits: Math.max(minInt, 1), useGrouping: grouped,\n\
+    }));\n\
+    return formatters.get(key).format(n);\n\
+  }\n\
+\n\
  \n\
 \n\
 \n\
- \n\
 \n\
-\n\
- \n\
+  const DIGITS = /[0#?][0#?,]*(\\.[0#?]*)?,*|\\.[0#?]+,*/g;\n\
   function applyNumberCode(section, value) {\n\
-    let code = section\n\
-      .replace(/\\[[^\\]]*\\]/g, '')\n\
-      .replace(/_./g, '')\n\
-      .replace(/\\*./g, '');\n\
-    const literals = [];\n\
-    code = code.replace(/\"([^\"]*)\"/g, (_, text) => { literals.push(text); return LIT; })\n\
-               .replace(/\\\\(.)/g, (_, ch) => { literals.push(ch); return LIT; });\n\
+    const { code, fill } = bareCode(section);\n\
+    if (/General/i.test(code)) return fill(code.replace(/General/i, general(Math.abs(value))));\n\
+    if (/[0#?]E[+-]|[0#?]\\s*\\/\\s*[\\d#?]/i.test(code)) return null;\n\
 \n\
     let n = value;\n\
     if (code.includes('%')) n = n * 100;\n\
  \n\
  \n\
 \n\
-    const numeric = code.match(/[0#?][0#?,]*(\\.[0#?]*)?,*|\\.[0#?]+,*/);\n\
-    if (!numeric) return { text: code.split(LIT).map((p, i) => (i ? literals[i - 1] : '') + p).join(''), plain: false };\n\
-    const mask = numeric[0];\n\
+    const runs = code.match(DIGITS);\n\
+    if (!runs) return fill(code);\n\
+\n\
+\n\
+    if (runs.length > 1) {\n\
+      if (/[.,]/.test(runs.join(''))) return null;\n\
+      const left = [...String(Math.round(Math.abs(n)))];\n\
+      const first = code.search(/[0#?]/);\n\
+      return fill([...code].map((ch, i) => ({ ch, i })).reverse().map(({ ch, i }) =>\n\
+        !/[0#?]/.test(ch) ? ch : i === first ? left.splice(0).join('') || (ch === '0' ? '0' : '')\n\
+          : left.pop() ?? (ch === '0' ? '0' : '')).reverse().join(''));\n\
+    }\n\
+    const mask = runs[0];\n\
     const tail = /,*$/.exec(mask)[0].length;\n\
     const [intMask, decMask = ''] = mask.slice(0, mask.length - tail).split('.');\n\
     const intTail = decMask ? /,*$/.exec(intMask)[0].length : 0;\n\
@@ -211761,15 +211587,11 @@ return (async () => {\n\
     const minInt = (intMask.replace(/,/g, '').match(/0/g) || []).length;\n\
     if (tail + intTail) n = n / Math.pow(1000, tail + intTail);\n\
 \n\
-    let body = Math.abs(n).toLocaleString('en-US', {\n\
-      minimumFractionDigits: decimals, maximumFractionDigits: decimals,\n\
-      minimumIntegerDigits: Math.max(minInt, 1), useGrouping: grouped,\n\
-    });\n\
+    let body = digits(Math.abs(n), decimals, minInt, grouped);\n\
  \n\
  \n\
     if (minInt === 0 && Math.abs(n) < 1 && body.startsWith('0')) body = body.slice(1);\n\
-    const out = code.replace(mask, body);\n\
-    return { text: out.split(LIT).map((p, i) => (i ? literals[i - 1] : '') + p).join('').trim(), plain: false };\n\
+    return fill(code.replace(mask, () => body));\n\
   }\n\
 \n\
 \n\
@@ -211790,7 +211612,7 @@ return (async () => {\n\
     const meridiem = h < 12 ? 'AM' : 'PM';\n\
     if (ampm) h = (h % 12) || 12;\n\
 \n\
-    const token = /AM\\/PM|A\\/P|yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|\"[^\"]*\"|\\\\.|./gi;\n\
+    const token = /AM\\/PM|A\\/P|yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|\"[^\"]*\"|\\\\.|[_*].|\\.0+|./gi;\n\
     const parts = [...code.matchAll(token)].map(([t]) => ({ t, low: t.toLowerCase() }));\n\
     const isLetter = (p) => /^(yy|yyyy|m{1,5}|d{1,4}|hh?|ss?)$/.test(p.low);\n\
     const neighbour = (i, step) => {\n\
@@ -211805,6 +211627,8 @@ return (async () => {\n\
       const { t, low } = p;\n\
       if (t.startsWith('\"')) { out += t.slice(1, -1); return; }\n\
       if (t.startsWith('\\\\')) { out += t.slice(1); return; }\n\
+      if (/^[_*]./.test(t)) return;\n\
+      if (/^\\.0/.test(t)) { out += '.' + pad(date.getUTCMilliseconds(), 3).slice(0, t.length - 1); return; }\n\
       if (low === 'am/pm') { out += meridiem; return; }\n\
       if (low === 'a/p') { out += meridiem[0]; return; }\n\
       if (low === 'yyyy') { out += date.getUTCFullYear(); return; }\n\
@@ -211834,15 +211658,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -211866,7 +211681,7 @@ return (async () => {\n\
       const d = serialToDate(n, date1904);\n\
       if (!d || isNaN(d)) return String(raw);\n\
       if (code) {\n\
-        const drawn = applyDateCode(pickSection(code, n).code, d, date1904);\n\
+        const drawn = applyDateCode(pickSection(code, n).code, d);\n\
         if (drawn) return drawn;\n\
       }\n\
  \n\
@@ -211878,8 +211693,18 @@ return (async () => {\n\
     if (!code) return String(raw);\n\
     const section = pickSection(code, n);\n\
     const drawn = applyNumberCode(section.code, n);\n\
-    if (!drawn.text) return String(raw);\n\
-    return (section.signed && !drawn.text.startsWith('-') ? '-' : '') + drawn.text;\n\
+    if (!drawn) return general(n);\n\
+    return (section.signed && !drawn.startsWith('-') ? '-' : '') + drawn;\n\
+  }\n\
+\n\
+ \n\
+\n\
+  function cellText(raw, type, format, date1904) {\n\
+    if (raw === '' || raw == null) return '';\n\
+    if (type === 'b') return /^(1|true)$/i.test(raw) ? 'TRUE' : 'FALSE';\n\
+    if (type === 's' || type === 'str' || type === 'inlineStr' || type === 'e') return String(raw);\n\
+    if (!format || format.kind === 'general') return isFinite(Number(raw)) && String(raw).trim() ? general(Number(raw)) : String(raw);\n\
+    return formatValue(raw, format, date1904);\n\
   }\n\
 \n\
  \n\
@@ -211891,11 +211716,11 @@ return (async () => {\n\
 \n\
 \n\
   function sheetRows(sheet, xl) {\n\
-    return (sheet.rows || []).map(({ row, cells, styles }) => {\n\
+    return (sheet.rows || []).map(({ row, cells, styles, types }) => {\n\
       const obj = { Row: row };\n\
       for (const [idx, v] of Object.entries(cells)) {\n\
         obj[colLetter(Number(idx))] = xl\n\
-          ? formatValue(v, cellFormat(xl, styles?.[idx]), xl.date1904)\n\
+          ? cellText(v, types?.[idx], cellFormat(xl, styles?.[idx]), xl.date1904)\n\
           : v;\n\
       }\n\
       return obj;\n\
@@ -211914,11 +211739,6 @@ return (async () => {\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -212015,6 +211835,28 @@ return (async () => {\n\
     });\n\
   }\n\
 \n\
+ \n\
+ \n\
+  function profileRows(sheet, xl, headerRow = 1) {\n\
+    return profileColumns(sheet, xl, { headerRow: headerRow || null }).map(c => ({\n\
+      Column: c.letter,\n\
+      Header: c.header,\n\
+      Role: c.role,\n\
+      Kind: c.kind,\n\
+      Filled: c.filled,\n\
+      Blank: c.blank,\n\
+      Computed: c.computed,\n\
+      Distinct: c.distinct,\n\
+      Min: c.min ?? '',\n\
+      Max: c.max ?? '',\n\
+      'Most common': c.top.slice(0, 4).map(t => `${t.value} (${t.count})`).join(', '),\n\
+    }));\n\
+  }\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
   const widthToPx = (chars) => Math.round(chars * 7) + 5;\n\
   const heightToPx = (points) => Math.round(points * 4 / 3);\n\
 \n\
@@ -212076,6 +211918,8 @@ return (async () => {\n\
   function cfApplies(rule, cell) {\n\
     const text = String(cell?.text ?? '');\n\
 \n\
+    const low = text.toLowerCase(), want = String(rule.text || '').toLowerCase();\n\
+\n\
  \n\
  \n\
  \n\
@@ -212083,25 +211927,26 @@ return (async () => {\n\
     switch (rule.type) {\n\
       case 'containsBlanks': return text === '';\n\
       case 'notContainsBlanks': return text !== '';\n\
-      case 'containsText': return !!rule.text && text.includes(rule.text);\n\
-      case 'notContainsText': return !rule.text || !text.includes(rule.text);\n\
-      case 'beginsWith': return !!rule.text && text.startsWith(rule.text);\n\
-      case 'endsWith': return !!rule.text && text.endsWith(rule.text);\n\
+      case 'containsText': return !!want && low.includes(want);\n\
+      case 'notContainsText': return !want || !low.includes(want);\n\
+      case 'beginsWith': return !!want && low.startsWith(want);\n\
+      case 'endsWith': return !!want && low.endsWith(want);\n\
       case 'cellIs': {\n\
         const value = Number(raw);\n\
         const numeric = raw !== '' && isFinite(value);\n\
         if (rule.operator === 'between' || rule.operator === 'notBetween') {\n\
           const lo = asNumber(rule.formulas[0]), hi = asNumber(rule.formulas[1]);\n\
-          if (lo == null || hi == null || !numeric) return null;\n\
+          if (lo == null || hi == null) return null;\n\
+          if (!numeric) return false;\n\
           const within = value >= Math.min(lo, hi) && value <= Math.max(lo, hi);\n\
           return rule.operator === 'between' ? within : !within;\n\
         }\n\
         const compare = CF_COMPARE[rule.operator];\n\
         if (!compare) return null;\n\
         const n = asNumber(rule.formulas[0]);\n\
-        if (n != null) return numeric ? compare(value, n) : null;\n\
+        if (n != null) return numeric && compare(value, n);\n\
         const s = asText(rule.formulas[0]);\n\
-        return s != null ? compare(text, s) : null;\n\
+        return s != null ? compare(low, s.toLowerCase()) : null;\n\
       }\n\
       default: return null;\n\
     }\n\
@@ -212216,7 +212061,7 @@ return (async () => {\n\
         if (!(t === 's' || t === 'str' || t === 'inlineStr') && isFinite(Number(raw))) continue;\n\
         const st = cellStyle(xl, r.styles?.[c]);\n\
         if (st?.wrap || st?.shrink || ['right', 'center', 'centerContinuous', 'distributed'].includes(st?.align)) continue;\n\
-        const text = formatValue(raw, cellFormat(xl, r.styles?.[c] ?? null), xl?.date1904);\n\
+        const text = cellText(raw, t, cellFormat(xl, r.styles?.[c] ?? null), xl?.date1904);\n\
         const need = opts.textWidth(text, r.styles?.[c] ?? null) + 6;\n\
         let have = 0;\n\
         for (let k = c; k <= lastCol; k++) have += colWidth(k);\n\
@@ -212250,7 +212095,7 @@ return (async () => {\n\
         const styleIndex = written ? (row.styles?.[c] ?? null) : (row?.style ?? colStyle(c));\n\
         const type = row?.types?.[c] ?? null;\n\
         const format = cellFormat(xl, styleIndex);\n\
-        const text = raw == null ? '' : formatValue(raw, format, xl?.date1904);\n\
+        const text = cellText(raw, type, format, xl?.date1904);\n\
 \n\
  \n\
 \n\
@@ -212393,29 +212238,21 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
 \n\
   function listOptions(formula, sheet, xl) {\n\
     const f = String(formula).trim().replace(/^=/, '');\n\
     const inline = /^\"(.*)\"$/s.exec(f);\n\
     if (inline) return inline[1].split(',').map(s => s.trim()).filter(Boolean);\n\
 \n\
-    const m = /^(?:'([^']+)'|([A-Za-z0-9_À-￿.]+))?!?\\$?([A-Z]+)\\$?(\\d+)(?::\\$?([A-Z]+)\\$?(\\d+))?$/.exec(f);\n\
-    if (!m) return null;\n\
-    const sheetName = m[1] || m[2] || null;\n\
-    let target = sheet;\n\
-    if (sheetName) {\n\
-      target = Object.values(xl?.sheets || {}).find(s => s.name === sheetName);\n\
-      if (!target) return null;\n\
-    }\n\
-    const c1 = colIndexFromRef(m[3]), r1 = Number(m[4]);\n\
-    const c2 = m[5] ? colIndexFromRef(m[5]) : c1, r2 = m[6] ? Number(m[6]) : r1;\n\
+    const text = String(namedBy(xl?.definedNames, f, sheet.index)?.reference ?? f).trim().replace(/^=/, '');\n\
+    const [ref, more] = cellRefs(text);\n\
+    if (!ref || more || ref.external || ref.text !== text) return null;\n\
+    const target = ref.sheet ? Object.values(xl?.sheets || {}).find(s => s.name === ref.sheet) : sheet;\n\
     const out = [];\n\
-    for (const row of target.rows || []) {\n\
-      if (row.row < Math.min(r1, r2) || row.row > Math.max(r1, r2)) continue;\n\
-      for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {\n\
-        const v = row.cells?.[c];\n\
-        if (v !== undefined && v !== '') out.push(String(v));\n\
+    for (const row of target?.rows || []) {\n\
+      if (row.row < ref.r1 || row.row > ref.r2) continue;\n\
+      for (const [c, v] of Object.entries(row.cells || {})) {\n\
+        if (c >= ref.c1 && c <= ref.c2 && v !== '') out.push(String(v));\n\
       }\n\
     }\n\
     return out.length ? out : null;\n\
@@ -212571,15 +212408,15 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
-  const colNum = (s) => [...s].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
+\n\
   function shiftRefs(text, dr, dc) {\n\
     if (!dr && !dc) return text;\n\
     const moveCol = (abs, letters) => {\n\
       if (abs) return abs + letters;\n\
-      const n = colNum(letters) + dc;\n\
+      const n = colIndexFromRef(letters) + dc;\n\
       return n < 0 || n > 16383 ? null : colLetter(n);\n\
     };\n\
     const moveRow = (abs, digits) => {\n\
@@ -212587,8 +212424,8 @@ return (async () => {\n\
       const n = Number(digits) + dr;\n\
       return n < 1 || n > 1048576 ? null : String(n);\n\
     };\n\
-    const REF = /(?<![A-Za-z0-9_.])(?:(\\$?)([A-Z]{1,3})(\\$?)(\\d+)(?![A-Za-z0-9_(!])|(\\$?)([A-Z]{1,3}):(\\$?)([A-Z]{1,3})(?![A-Za-z0-9_(])|(\\$?)(\\d+):(\\$?)(\\d+)(?![A-Za-z0-9_.(]))/g;\n\
-    return text.split(/(\"(?:[^\"]|\"\")*\")/).map((part, i) => i % 2 ? part : part.replace(REF,\n\
+    const REF = /\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'(?=!)|\\[[^\\]]*\\]|(?<![A-Za-z0-9_.])(?:(\\$?)([A-Z]{1,3})(\\$?)(\\d+)(?![A-Za-z0-9_(![])|(\\$?)([A-Z]{1,3}):(\\$?)([A-Z]{1,3})(?![A-Za-z0-9_(])|(\\$?)(\\d+):(\\$?)(\\d+)(?![A-Za-z0-9_.(]))/g;\n\
+    return text.replace(REF,\n\
       (m, ca, cl, ra, rd, c1a, c1, c2a, c2, r1a, r1, r2a, r2) => {\n\
         if (cl) {\n\
           const c = moveCol(ca, cl), r = moveRow(ra, rd);\n\
@@ -212598,9 +212435,10 @@ return (async () => {\n\
           const a = moveCol(c1a, c1), b = moveCol(c2a, c2);\n\
           return a == null || b == null ? '#REF!' : `${a}:${b}`;\n\
         }\n\
+        if (!r1) return m;\n\
         const a = moveRow(r1a, r1), b = moveRow(r2a, r2);\n\
         return a == null || b == null ? '#REF!' : `${a}:${b}`;\n\
-      })).join('');\n\
+      });\n\
   }\n\
 \n\
  \n\
@@ -212643,13 +212481,20 @@ return (async () => {\n\
   function areaOf(area) {\n\
     const a = area.replace(/\\$/g, '').toUpperCase();\n\
     const [x, y = x] = a.split(':');\n\
-    const cell = (s) => { const m = /^([A-Z]+)(\\d+)$/.exec(s); return m ? { r: +m[2], c: colNum(m[1]) } : null; };\n\
+    const cell = (s) => { const m = /^([A-Z]+)(\\d+)$/.exec(s); return m ? { r: +m[2], c: colIndexFromRef(m[1]) } : null; };\n\
     let p = cell(x), q = cell(y);\n\
-    if (!p && /^[A-Z]+$/.test(x)) { p = { r: 1, c: colNum(x) }; q = { r: MAX_ROW, c: colNum(y) }; }\n\
+    if (!p && /^[A-Z]+$/.test(x)) { p = { r: 1, c: colIndexFromRef(x) }; q = { r: MAX_ROW, c: colIndexFromRef(y) }; }\n\
     else if (!p) { p = { r: +x, c: 0 }; q = { r: +y, c: MAX_COL }; }\n\
     if (!p || !q || p.c > MAX_COL || q.c > MAX_COL || p.r < 1 || q.r < 1) return null;\n\
     const r1 = Math.min(p.r, q.r), r2 = Math.max(p.r, q.r), c1 = Math.min(p.c, q.c), c2 = Math.max(p.c, q.c);\n\
     return { address: a.includes(':') ? a : x, r1, c1, r2, c2 };\n\
+  }\n\
+\n\
+ \n\
+  function namedBy(names, word, local) {\n\
+    const pool = (names || []).filter(d => String(d.name).toLowerCase() === word.toLowerCase());\n\
+    return pool.find(d => local != null && String(d.sheetId) === String(local))\n\
+      || pool.find(d => d.sheetId == null || d.sheetId === 'global');\n\
   }\n\
   function cellRefs(text, { names = [], local = null } = {}) {\n\
     const src = String(text || '').replace(/^=/, '');\n\
@@ -212676,12 +212521,8 @@ return (async () => {\n\
  \n\
     if (names.length) {\n\
       const covered = t.replace(CELL_REF, (m) => ' '.repeat(m.length));\n\
-      const lower = (s) => String(s).toLowerCase();\n\
       for (const m of covered.matchAll(NAME_WORD)) {\n\
-        const want = lower(m[1]);\n\
-        const pool = names.filter(d => lower(d.name) === want);\n\
-        const d = pool.find(d => local != null && String(d.sheetId) === String(local))\n\
-          || pool.find(d => d.sheetId == null || d.sheetId === 'global');\n\
+        const d = namedBy(names, m[1], local);\n\
         if (!d) continue;\n\
         for (const r of cellRefs(d.reference || '')) {\n\
           hits.push({ at: m.index, ref: { ...r, text: m[1], name: d.name } });\n\
@@ -212702,10 +212543,7 @@ return (async () => {\n\
 \n\
   function workbookNotes(xl) {\n\
     const out = [];\n\
-    const sheets = Object.entries(xl?.sheets || {})\n\
-      .map(([key, s]) => ({ key, s }))\n\
-      .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
-    for (const { key, s } of sheets) {\n\
+    for (const { key, s } of sheetsInOrder(xl)) {\n\
       const name = s.name || key;\n\
       for (const c of s.comments || []) {\n\
         out.push({ sheet: name, cell: c.ref, kind: 'comment',\n\
@@ -212786,7 +212624,6 @@ return (async () => {\n\
     }\n\
     return out;\n\
   }\n\
-  const placeImages = placeDrawings;\n\
 \n\
  \n\
 \n\
@@ -212853,20 +212690,13 @@ return (async () => {\n\
   }\n\
 \n\
   function connectionsView({ xl }) {\n\
-    return Object.keys(xl.sheets).sort().map(name => {\n\
-      const s = xl.sheets[name];\n\
+    const named = xl.definedNames.map(d => ({ d, on: new Set(cellRefs(d.reference).map(r => r.sheet)) }));\n\
+    return sheetsInOrder(xl).map(({ key: name, s }) => {\n\
 \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      const idx = s.index == null ? null : String(s.index);\n\
-      const namedRanges = idx == null ? 0 : xl.definedNames.filter(d =>\n\
-        d.sheetId === idx ||\n\
-        (d.sheetId === 'global' && s.name && d.reference?.includes(`${s.name}!`))).length;\n\
-      const calcChainCells = idx == null ? 0 : xl.calcChain.filter(c => c.sheetIndex === idx).length;\n\
+      const namedRanges = named.filter(({ d, on }) =>\n\
+        d.sheetId === String(s.index) || (d.sheetId === 'global' && s.name && on.has(s.name))).length;\n\
+      const calcChainCells = s.sheetId ? xl.calcChain.filter(c => c.sheetId === s.sheetId).length : 0;\n\
       return {\n\
         Sheet: name,\n\
  \n\
@@ -212879,7 +212709,7 @@ return (async () => {\n\
         Styles: s.usedStyles.size,\n\
         Formulas: s.formulas,\n\
         'Merged Cells': s.mergedCells,\n\
-        Comments: xl.comments[name]?.length || 0,\n\
+        Comments: s.comments.length,\n\
         'Named Ranges': namedRanges,\n\
         'Calc Chain': calcChainCells,\n\
  \n\
@@ -213016,11 +212846,11 @@ return (async () => {\n\
     }\n\
     return Object.entries(byFile).map(([fn, stats]) => {\n\
       const info = conns[fn] || { sheets: new Set(), types: new Set() };\n\
-      const sheets = [...info.sheets].sort();\n\
+      const sheets = [...info.sheets].sort(byPart);\n\
       const lower = fn.toLowerCase();\n\
  \n\
       const category =\n\
-        /sheet\\d+\\.xml$/.test(fn) ? 'Sheet Data' :\n\
+        /worksheets\\/[^/]+\\.xml$/.test(fn) ? 'Sheet Data' :\n\
         fn === '[Content_Types].xml' ? 'Content Types' :\n\
         /(app\\.xml|core\\.xml)/.test(fn) ? 'Properties' :\n\
         ['Theme', 'Styles', 'Shared Strings', 'Workbook', 'Comments', 'Calc Chain']\n\
@@ -213220,7 +213050,7 @@ return (async () => {\n\
         if (entries) {\n\
           const parts = await Promise.all(entries.filter(e => /\\.(xml|rels)$/.test(e.name))\n\
             .map(async e => [e.name, decodeXmlBytes(await e.bytes())]));\n\
-          return { parts, media: entries.filter(e => e.name.startsWith('xl/media/'))\n\
+          return { names: entries.map(e => e.name), parts, media: entries.filter(e => e.name.startsWith('xl/media/'))\n\
             .map(e => [e.name, async () => base64Of(await e.bytes())]) };\n\
         }\n\
       } catch {   }\n\
@@ -213230,13 +213060,14 @@ return (async () => {\n\
     const files = Object.entries(zip.files).filter(([, f]) => !f.dir);\n\
     const parts = await Promise.all(files.filter(([path]) => /\\.(xml|rels)$/.test(path))\n\
       .map(async ([path, f]) => [path, decodeXmlBytes(await f.async('uint8array'))]));\n\
-    return { parts, media: files.filter(([path]) => path.startsWith('xl/media/'))\n\
+    return { names: files.map(([path]) => path), parts, media: files.filter(([path]) => path.startsWith('xl/media/'))\n\
       .map(([path, f]) => [path, () => f.async('base64')]) };\n\
   }\n\
 \n\
   async function readZipOnce(input, opts) {\n\
-    const { parts, media } = await openParts(input, opts);\n\
+    const { names, parts, media } = await openParts(input, opts);\n\
     const result = await analyzeSliced(parts, opts);\n\
+    result.partNames = names;\n\
 \n\
  \n\
  \n\
@@ -213272,7 +213103,7 @@ return (async () => {\n\
  \n\
       sources: sourcesView, pivots: pivotsView,\n\
     },\n\
-    profileColumns,\n\
+    profileColumns, profileRows,\n\
     pivotRecords,\n\
     sheetRows,\n\
     sheetLayout,\n\
@@ -213291,10 +213122,12 @@ return (async () => {\n\
     cellFormat,\n\
     formatValue,\n\
     formatKind,\n\
+    cellText,\n\
     serialToDate,\n\
-    resolveColor,\n\
     parseChartXml,\n\
-    placeDrawings,\n\
+    sheetsInOrder,\n\
+    normalizePath,\n\
+    loadZip,\n\
   };\n\
 })();\n\
 ",

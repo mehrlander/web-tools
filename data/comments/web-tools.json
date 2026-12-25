@@ -55514,8 +55514,11 @@
 "is what the table mode can lay out as columns. Guarded on the first",
 "character so a large non-array file is never parsed to find that out, and",
 "silent on a parse failure, since \"is it a table\" is not where invalid JSON",
-"should be reported."
+"should be reported. The last answer is kept: the tab strip asks on every",
+"change of mode, and each parse reads the whole file."
 ],[],[]],
+
+["comment","not JSON, so not rows",[],[]],
 
 ["comment",[
 "Side padding for a Markdown pane and the rows above it: 24px, and 10px on",
@@ -56150,11 +56153,6 @@
 ],[],[]],
 
 ["comment",[
-"No sheet count: the tabs are the sheets. What the tabs cannot show",
-"is whether the file carries queries, and how big it is."
-],[],[]],
-
-["comment",[
 "A tap here selects (mountSheetSelect), so in an immersive reader it",
 "is not a request for the screen. Scrolling down still hides the",
 "reader's bands, which is why this is not `data-sd-surface`.",
@@ -56272,11 +56270,6 @@
 ],[],[]],
 
 ["comment","kits/row-menu.js gives each sheet's grid its column and row menus.",[],[]],
-
-["comment",[
-"No sheet count: the tabs are the sheets. What the tabs cannot show",
-"is whether the file carries queries, and how big it is."
-],[],[]],
 
 ["comment",[
 "WHEN THE ROWS EXIST, which is not when the table is constructed.",
@@ -56401,26 +56394,12 @@
 ],[],[]],
 
 ["comment",[
-"Only the size: the sheets, the pivots and the rest are counted on",
-"the pills that open them (DETAILS, below)."
-],[],[]],
-
-["comment",[
 "Which sheet the Columns view profiles, and which of its rows holds",
 "the headings. Both are the reader's to say rather than the kit's to",
 "guess: row 1 of a form is a title band spanning A:M, so profiling",
 "against it names one column and leaves the rest blank, which is",
 "what the first real workbook opened here did. Held out so the",
 "controls rebuild the table without re-reading the workbook."
-],[],[]],
-
-["comment",[
-"ONE RENDERING OF profileColumns, owned by kits/xlsx-extract.js and",
-"read here. This tab and the `columns` reading draw the same table, and",
-"two spellings of it is how a column reads `Role` in one place and",
-"`role` in the other. The local fallback keeps this tab working",
-"when the selection kit did not load, since the profile itself is",
-"the grid kit's and does not depend on it."
 ],[],[]],
 
 ["comment",[
@@ -57205,6 +57184,11 @@
 "Without it a `data-title-tip` is an inert attribute and the sheet still draws;",
 "awaiting it unguarded would mean one unreachable CDN turns a readable",
 "workbook into an error pane."
+],[],[]],
+
+["comment",[
+"What the tabs cannot show: queries, the size, and what is in the file and",
+"was not read (a damaged part, a chart sheet)."
 ],[],[]],
 
 ["comment",[
@@ -59629,11 +59613,19 @@
 
 ["comment",[
 "sheet display names",
-"graft ids the reader has left ticked",
+"graft ids the reader has unticked",
 "'' | 'reading' | 'rebuilding'"
 ],[],[]],
 
 ["comment","{ bytes, manifest, suffix, mime }",[],[]],
+
+["comment",[
+"Claims the page for one read or rebuild. The answer says whether it still",
+"holds: opening another file or changing a tick takes it away, and what",
+"was running then lands nowhere."
+],[],[]],
+
+["comment","The parts to carry over: every one on offer that is not unticked.",[],[]],
 
 ["comment",[
 "A graft the reader cannot take, and why. The pivot is the case that",
@@ -59647,10 +59639,7 @@
 "they came to do."
 ],[],[]],
 
-["comment",[
-"A graft can stop being available when the selection changes (the",
-"pivot whose cache source was just unticked), so the ticks follow."
-],[],[]],
+["comment","The plan for the ticks as they stand, which stops a rebuild of others.",[],[]],
 
 ["comment",[
 "One frame before the work starts, or the spinner never paints: the",
@@ -59659,12 +59648,9 @@
 ],[],[]],
 
 ["comment",[
-"EVERY VALUE THE TEMPLATE READS COMES THROUGH A GETTER, and that is a",
-"correctness rule rather than tidiness. Alpine evaluates an element's",
-"bindings whether or not `x-show` has hidden it, so `x-text=\"result.suffix\"`",
-"on a hidden button throws on every tick until a rebuild exists. The",
-"first render of this page produced six such errors, none of them",
-"visible, and the page still looked right."
+"Every value the template reads comes through a getter that has an answer",
+"without a result: Alpine evaluates a binding whether or not `x-show`",
+"hides its element, so `result.suffix` would throw until a rebuild exists."
 ],[],[]]
 ]],
 ["lib/build.js",[
@@ -92804,6 +92790,8 @@
 "Attaches window.RangeNotes, loaded via gh.load('kits/range-notes.js')."
 ],[],[]],
 
+["comment","The workbook kit's, read when called: this kit can load before it.",[],[]],
+
 ["comment","The prefix every range note on one file starts with.",[],[]],
 
 ["comment","The subject for a range on a sheet: `address` is `A1` or `A1:C4`.",[],[]],
@@ -107350,8 +107338,13 @@
 ["comment",[
 "---- colour --------------------------------------------------------------",
 "A series' own colour where the file gave one, else the accent Excel assigns",
-"to its index. Excel varies colour by POINT only when a chart has a single",
-"series and varyColors is on, which is the pie default."
+"to its index. Excel varies colour by POINT when varyColors is on and the",
+"chart is a pie, a doughnut or a single series."
+],[],[]],
+
+["comment",[
+"A label for every point: the category, or the point's number where the",
+"chart names no categories, as Excel does."
 ],[],[]],
 
 ["comment",[
@@ -107390,11 +107383,23 @@
 
 ["comment","Zero is always inside the value range, as Excel's automatic axis keeps it.",[],[]],
 
+["comment",[
+"The frame of a chart with a value axis, given its margins: the scale, where",
+"a value falls, the gridlines, tick labels and zero line, and the end every",
+"such chart shares. Null when the axis bounds cannot be drawn."
+],[],[]],
+
 ["comment","1. Clustered Column Chart",[],[]],
 
 ["comment","2. Horizontal Bar Chart",[],[]],
 
-["comment","4. Pie / Doughnut Chart",[],[]]
+["comment","4. Pie / Doughnut Chart",[],[]],
+
+["comment",[
+"A doughnut's rings run outwards from the first series; a pie has one.",
+"An arc is drawn in two halves, since one that ends where it begins (a",
+"slice that is the whole) is left out by the browser."
+],[],[]]
 ]],
 ["lib/kits/xlsx-extract.js",[
 ["header",[
@@ -107439,7 +107444,6 @@
 "                                  headerRow }, opts: { source, maxRows, title,",
 "                                  note, now }. No sheets takes every sheet;",
 "                                  no kinds takes nothing",
-"  profileRows(sheet, xl, headerRow)  profileColumns as table rows",
 "  sheetTables(result)             every sheet as typed rows keyed by column",
 "                                  letter: [{ name, hidden, visibility, rows }]",
 "  receptions(cat, declared)       match .web-tools.json receptions to a catalog:",
@@ -107490,9 +107494,8 @@
 ],[],[]],
 
 ["comment",[
-"A number a cell holds, for the formula table's Value column: the raw value",
-"as stored, since a formula's result under a date format is a different",
-"question from the formula itself."
+"A sheet's comments, or its prompts and lists, from one reading of the",
+"workbook's notes, which a survey asks for twice a sheet."
 ],[],[]],
 
 ["comment",[
@@ -107590,12 +107593,6 @@
 "The caches that actually carry rows. A workbook saved to refresh on open",
 "has a definition and nothing behind it, which is a different answer from",
 "\"the pivot has no rows\", so those are not offered rather than offered empty."
-],[],[]],
-
-["comment",[
-"ONE RENDERING OF profileColumns, here rather than in the tab that draws it.",
-"The Structure mode's Columns tab reads this too: two spellings of the same",
-"table is how a column reads `Role` in one place and `role` in the other."
 ],[],[]],
 
 ["comment",[
@@ -107775,11 +107772,6 @@
 "same sheets. Attaches to window.XlsxMap; loaded via gh.load('kits/xlsx-map.js')."
 ],[],[]],
 
-["comment",[
-"kits/xlsx.js's own rule for a relationship target, repeated rather than",
-"exported: a target is relative to the folder of the part that owns it."
-],[],[]],
-
 ["comment","---- the context a formula is read against -------------------------------",[],[]],
 
 ["comment",[
@@ -107944,7 +107936,7 @@
 "  scan(result, { lists })",
 "      -> { findings, lists, sheets }; a finding is",
 "         { id, kind, sheet, object, col, cell, header, label, evidence,",
-"           count, filled, names }, kind one of column | cell | author |",
+"           count, filled, total, names }, kind one of column | cell | author |",
 "         comment | validation | property; `lists` is false when the scan ran without them, which",
 "         leaves addresses, comment authors and the file's properties",
 "  namesIn(text, lists)      the names and addresses a text holds",
@@ -107974,10 +107966,11 @@
 ],[],[]],
 
 ["comment",[
-"The text cut into words, keeping a comma and an initial's period; any",
-"other mark breaks the run, and so does a word cut short by a period,",
-"which is an abbreviation (\"Res. Grad\", \"Auth Del:\")."
+"The text cut into words, keeping a comma and an initial's period; any other",
+"mark breaks the run, the period after a word included (\"Res. Grad\")."
 ],[],[]],
+
+["comment","The lists hold no accents: José is looked up as Jose, and reported as written.",[],[]],
 
 ["comment","A double surname is two surnames: Perez-Carrillo, not African-American.",[],[]],
 
@@ -107996,7 +107989,10 @@
 "the column; fewer are reported cell by cell, where they sit."
 ],[],[]],
 
-["comment","The distinct names a finding keeps, for the roster and the table.",[],[]],
+["comment",[
+"The distinct names a finding keeps for the roster and the table; `total` is",
+"how many there were."
+],[],[]],
 
 ["comment",[
 "A sheet's columns, each as its values below its heading. The heading is",
@@ -108088,7 +108084,6 @@
 "  plan(read, partNames, keep)  what keeping `keep` implies; no writing",
 "  manifestText(manifest)       the manifest as markdown, to travel with the file",
 "  verify(bytes) -> { ok, problems, parts, sheets }   package consistency (async)",
-"  FEATURES, GRAFTS, resolveTarget, relsPathFor, closure, ownership",
 "",
 "WHAT THE REBUILD DOES NOT CARRY, each named in FEATURES and the manifest:",
 "the calc chain (dropped on purpose; the output sets fullCalcOnLoad), printer",
@@ -108096,15 +108091,6 @@
 "(the writer emits every name workbook-global), two hyperlinks on one cell",
 "(they collapse to one) and a link with only an in-workbook location, and",
 "empty cells whose style is the default in every field."
-],[],[]],
-
-["comment",[
-"Both loaders copy kits/xlsx.js's spelling exactly, and the spelling is",
-"load-bearing rather than stylistic: node/test/bootstrap.mjs rewrites",
-"`import('<url>')` to pull the vendored copy, but it first MASKS the",
-"sequence `await(await import(` so that kits/compression.js's user-facing",
-"template literal survives byte-intact. A kit written that way is never",
-"rewritten and every test of it reaches the live CDN, which Node refuses."
 ],[],[]],
 
 ["comment",[
@@ -108117,23 +108103,7 @@
 "the global, the namespace's default, or the namespace itself actually has",
 "a Workbook.",
 "",
-"Worth recording what this replaced. The first browser run failed with",
-"`process is not defined`, and the obvious reading was that the CDN bundle",
-"needs a process shim; a shim was written and it moved the error rather",
-"than removing it. Neither bundle contains a single unguarded `process`",
-"reference. What served the page was exceljs's NODE entry, because",
-"node/render/cdn.mjs resolved a /+esm request through package.json main",
-"and exceljs declares no module field. The fix belonged there, and the shim",
-"would have shipped a fake `process` global to every page that opened a",
-"workbook, in order to satisfy a library that never asked for one."
-],[],[]],
-
-["comment",[
-"OPC part paths are package-absolute with no leading slash. A relationship",
-"target is relative to the FOLDER of the part that declares it, which is",
-"why '../comments1.xml' out of xl/worksheets/sheet1.xml is xl/comments1.xml",
-"and not xl/worksheets/comments1.xml. External targets (http:, mailto:,",
-"file:) resolve to null and are not package parts."
+"Neither bundle needs a process shim."
 ],[],[]],
 
 ["comment",[
@@ -108236,14 +108206,7 @@
 "ACTIVE TAB, which is the index trap that does not fix itself. The writer",
 "carries workbookView.activeTab through untouched, so a workbook whose",
 "third sheet was selected when it was saved comes back pointing at index",
-"2 with two sheets left, and Excel opens on a tab that is not there.",
-"",
-"Worth saying how this was nearly missed: on all thirteen OFM budget",
-"forms the rebuild's activeTab was absent, which reads as the writer",
-"dropping it and the trap being free. It is not. Those workbooks were all",
-"saved on their first tab, so activeTab was 0 and therefore omitted. The",
-"fixture in node/test/xlsx-write.test.mjs sets it to the last sheet on",
-"purpose, and that is what caught this."
+"2 with two sheets left, and Excel opens on a tab that is not there."
 ],[],[]],
 
 ["comment",[
@@ -108288,7 +108251,8 @@
 
 ["comment",[
 "The cache is the exception the comment above promised: workbook.xml",
-"names it in its BODY, so the relationship alone is not the link."
+"names it in its BODY, so the relationship alone is not the link.",
+"Two pivots may share one cache, which is named once."
 ],[],[]],
 
 ["comment",[
@@ -108480,29 +108444,16 @@
 "lib/kits/xlsx.js — OOXML (.xlsx) structural inspector: unzip, walk every",
 "XML/rels part, and surface the internal cross-references (shared strings,",
 "styles, sheet rels, comments, calc chain, defined names) plus reconstructed",
-"sheet data. Pulled from three dropped prototypes (home repo's chron/dump/,",
-"\"Excel drop dive\" being the most complete of the three) into one pure kit:",
-"no DOM rendering, no jQuery/Tabulator. analyze() takes already-extracted",
-"XML strings and is synchronous and part-order-independent — cross-file",
-"resolution (shared-string values, \"which sheets does this file touch\")",
-"happens in a finalize pass after every part is walked, which also fixes a",
-"real bug in the source prototypes: they resolved shared-string cell values",
-"inline during a concurrent, unordered zip read, so a sheet processed before",
-"sharedStrings.xml got empty string values. readZip() is the thin",
-"JSZip-backed convenience wrapper a page actually calls.",
-"",
-"2026-08-15: the prototypes' own lineage was recovered from the chat archive",
-"(mehrlander/chat-histories, excel.md), and they turned out to be the weaker",
-"of two contemporaneous browser builds. A separate 2025-11-17 viewer resolved",
-"sheet names through workbook.xml plus its rels and handled inline strings;",
-"neither reached the three that were dropped here, so this kit shipped",
-"without both. Both are now in, along with the index confusion the first of",
-"them was hiding: see the finalize() join and connectionsView.",
+"sheet data. No DOM rendering, no jQuery/Tabulator. analyze() takes",
+"already-extracted XML strings and is synchronous and part-order-independent:",
+"what needs two parts (shared-string values, \"which sheets does this file",
+"touch\") resolves in a finalize pass after every part is walked. readZip() is",
+"the thin wrapper a page actually calls.",
 "",
 "window.xlsxKit:",
 "  readZip(fileOrArrayBuffer) -> result (async; JSZip loads lazily)",
-"      result: { el, connectedPaths, conns, xl: { sheets, strings, styles,",
-"      fonts, fills, borders, xfs, comments, definedNames, calcChain, ... } }",
+"      result: { el, connectedPaths, conns, partNames, xl: { sheets, strings, styles,",
+"      fonts, fills, borders, xfs, definedNames, calcChain, unread, ... } }",
 "  analyze(parts)             the synchronous core readZip wraps",
 "  views.{paths, connections, unconnected, files, sources, pivots}(result)",
 "  summary(result)            { total, connected, unconnected, connectedPct }",
@@ -108526,16 +108477,25 @@
 "                             indent, format }, or null for an unstyled cell",
 "  dxfStyle(xl, dxfId)        the same record for a conditional format",
 "  cfApplies(rule, cell)      true, false, or null for a rule not decided here",
-"  profileColumns, pivotRecords, mashupPayload, readMashup, cellFormat,",
-"  formatValue, formatKind, serialToDate, resolveColor, colLetter",
+"  profileColumns, profileRows, pivotRecords, mashupPayload, readMashup, cellFormat,",
+"  formatValue, formatKind, serialToDate, colLetter, colIndex",
+"  cellText(raw, type, format, date1904)  a cell as Excel shows it",
+"  sheetsInOrder(xl)          [{ key, s }], in the workbook's own order",
+"  normalizePath(from, target)  a relationship's target as a part path, null",
+"                             for an address outside the file",
+"  loadZip()                  JSZip, loaded once",
 "",
 "THREE BOUNDARIES, each a place the kit declines rather than guesses. An",
 "`expression` conditional rule is a formula, so it is skipped and counted in",
 "sheetLayout's `cfSkipped`. Pictures are read from DrawingML anchors, not",
 "from legacy VML, so a comment's text is read but not the box Excel draws it",
-"in. A list validation resolves an inline list or a cell range; a defined",
-"name returns null and the cell carries only its prompt."
-],[],["excel.md"]],
+"in. A list validation resolves an inline list, a cell range or a defined",
+"name; a formula returns null and the cell carries only its prompt."
+],[],[]],
+
+["comment","Part names in number order: sheet2 before sheet10.",[],[]],
+
+["comment","The sheets as the workbook orders them, then any it does not claim.",[],[]],
 
 ["comment","Zero-based column index -> A1-style letters (0 -> 'A', 26 -> 'AA').",[],[]],
 
@@ -108554,13 +108514,20 @@
 ],[],[]],
 
 ["comment",[
-"A node's tag without its namespace prefix. Every part of a workbook except",
-"the theme is written unprefixed, so directChild's nodeName comparison works",
-"there; theme1.xml writes `a:clrScheme`, and matching it by the tag as",
-"written silently returned nothing. That failure is invisible rather than",
-"loud: the theme resolves to an empty palette, every theme-coloured fill",
-"becomes null, and a form's gray areas disappear while the text on them",
-"still draws. Cost me one round of screenshots to find."
+"A node's tag without its namespace prefix: theme1.xml writes `a:clrScheme`,",
+"and drawings and charts have prefixes of their own. A main tag has none by",
+"the time a part is walked (unprefixed, below)."
+],[],[]],
+
+["comment",[
+"A relationship id (`r:id`, `r:embed`), under whatever prefix the file gives",
+"the relationships namespace."
+],[],[]],
+
+["comment",[
+"A part whose main tags are written with a prefix (<x:worksheet>, as the Open",
+"XML SDK and the tools built on it write) with the prefix taken off, so both",
+"readers see the one form."
 ],[],[]],
 
 ["comment",[
@@ -108616,7 +108583,10 @@
 "against `<col`): the next character ends the name."
 ],[],[]],
 
-["comment","richText's rule as text: every <t> joined, except a phonetic run's.",[],[]],
+["comment",[
+"richText's rule as text: every <t> joined, except a phonetic run's, and",
+"Excel's own escape still in it, for the inventory."
+],[],[]],
 
 ["comment",[
 "The inventory keeps every path's count and attribute names, and at most",
@@ -108749,6 +108719,8 @@
 
 ["comment","sheetN -> { usedStrings:Set, usedStyles:Set, cellCount, formulas, mergedCells, dimension, sharedFormulas, cols, merges, freeze, rawRows:Map<row,{cols,ht,hidden}> }",[],[]],
 
+["comment","what is in the file and not here: a sheet by its name, another part by its path",[],[]],
+
 ["comment",[
 "workbook order: [{ name, sheetId, rid }]",
 "custom format id -> format code",
@@ -108794,6 +108766,11 @@
 "comments part -> [{ ref, authorId, text }]"
 ],[],[]],
 
+["comment",[
+"A worksheet's key, its part's name: 'xl/worksheets/sheet3.xml' is sheet3.",
+"A chart sheet (xl/chartsheets/) is not a worksheet and has none."
+],[],[]],
+
 ["comment","The inventory record at a path, as the DOM walk keeps it.",[],[]],
 
 ["comment",[
@@ -108806,8 +108783,7 @@
 ["comment",[
 "A worksheet cut at its <sheetData>: the cells' text, and the part with",
 "an empty element in their place. Null where there is nothing to cut:",
-"no cells, or a main namespace written with a prefix (`<x:sheetData>`),",
-"which the DOM path reads as it always has."
+"no cells."
 ],[],[]],
 
 ["comment",[
@@ -108849,6 +108825,11 @@
 ],[],[]],
 
 ["comment",[
+"As an XML parser gives it: one line feed for a line's end, and a CDATA",
+"section read, which only the DOM does."
+],[],[]],
+
+["comment",[
 "A worksheet's cells are read as text and the rest of it through the",
 "DOM with an empty <sheetData/> standing in, so every branch below",
 "still sees the part's merges, rules, validations, links and panes."
@@ -108881,28 +108862,16 @@
 ["comment",[
 "THE FORMULA, as the file writes it: no leading '=', since that",
 "is Excel's UI rather than the stored text. `true` where the cell",
-"is computed and the text is not there to have, which is what a",
-"SHARED formula's followers look like: the master carries the",
-"text and every cell after it carries `<f t=\"shared\" si=\"0\"/>`",
-"and nothing else. Recovering those means rewriting relative",
-"references per cell, which is a formula engine, so the honest",
-"answer is \"computed, text not stored here\".",
-"",
-"Truthy either way, which is the contract profileColumns already",
-"reads (a computed cell counted apart from an entered one). It",
-"was `true` for every computed cell until 2026-09-14; nothing",
-"read the value, so widening it costs no caller."
+"is computed and the text is not there to have: a SHARED formula's",
+"master carries the text and every cell after it only its index.",
+"Truthy either way, which is what profileColumns reads (a computed",
+"cell counted apart from an entered one)."
 ],[],[]],
 
 ["comment",[
 "THE SHARED-FORMULA INDEX rides beside the text, or beside the",
-"absence of it: the master carries `si` and the text, a follower",
-"carries `si` alone. Kept per cell, and the master's text kept",
-"per sheet under that index, so a serializer can write a",
-"follower as `=[fill N] <master text>`, which is the form the",
-"PowerShell exporter (Get-WsDetail) already emits and the fund",
-"view's reader already resolves. Still not a formula engine:",
-"nothing here shifts a reference."
+"absence of it, and the master's text is kept per sheet under that",
+"index, so formulaFor can rebuild a follower's own formula."
 ],[],[]],
 
 ["comment",[
@@ -108958,14 +108927,6 @@
 "Which drawing part holds this sheet's pictures. Resolved through the",
 "sheet's own rels in finalize(), for the same reason the workbook's",
 "sheet list is: the rels part may not have been walked yet."
-],[],[]],
-
-["comment",[
-"A sheet points at its comments through <legacyDrawing>, which names",
-"the VML shape that draws the little red corner, NOT the comments part",
-"itself. The comments part is a plain relationship of the sheet with",
-"no element referring to it, so it is found by TYPE in finalize rather",
-"than by an r:id anything here carries."
 ],[],[]],
 
 ["comment",[
@@ -109074,6 +109035,8 @@
 "comment in such a workbook read as absent."
 ],[],[]],
 
+["comment","narrowed to its own sheet in finalize",[],[]],
+
 ["comment",[
 "EVERY EXTERNAL SOURCE THE WORKBOOK DECLARES, in one part. `type` is a",
 "numeric code and CONNECTION_KIND names it; the kit classifies the code",
@@ -109133,6 +109096,8 @@
 "cache part a pivot table's `cacheId` means."
 ],[],[]],
 
+["comment","`i` is the sheet's sheetId, and one left out repeats the entry before it.",[],[]],
+
 ["comment",[
 "The <sheets> element is the ONLY place a sheet's display name and its",
 "workbook order live. Everything else in an .xlsx addresses a sheet by",
@@ -109141,12 +109106,6 @@
 "and joined to the part files in finalize(), once the rels are known.",
 "The 1904 epoch is a workbook-wide switch, off by default, and getting it",
 "wrong shifts every date by four years and a day rather than failing."
-],[],[]],
-
-["comment",[
-"r:id is namespaced; getAttribute wants the qualified name as",
-"written, and DOMParser keeps the prefix on a non-namespace-aware",
-"read. Fall back to the local name for a document that omits it."
 ],[],[]],
 
 ["comment",[
@@ -109164,20 +109123,15 @@
 ["comment","---- finalize: cross-file info that needs every part already walked ----",[],[]],
 
 ["comment",[
-"Give every sheet its display name and its workbook position, which is",
-"the join no other part of the file makes. Until 2026-08-15 the kit knew",
-"a sheet only as `sheetN` from its part filename and treated N as the",
-"workbook index, which is wrong the moment a workbook is reordered or a",
-"sheet deleted, and wrong for `localSheetId` and calcChain's `i` always,",
-"since both are ZERO-based. Anything the workbook does not claim keeps a",
-"null name rather than a guessed one."
+"Every sheet's name, order and visibility, which only workbook.xml holds.",
+"A sheet the workbook does not claim keeps nulls, not a guess."
 ],[],[]],
 
-["comment","The rels target is relative to xl/, and may be written absolute.",[],[]],
+["comment","damaged, or a chart sheet",[],[]],
 
 ["comment",[
 "A workbook with no <sheets> at all (a fragment, a hand-built fixture)",
-"falls back to part order, matching what the browser prototypes did."
+"falls back to part order."
 ],[],[]],
 
 ["comment",[
@@ -109238,12 +109192,6 @@
 ],[],[]],
 
 ["comment",[
-"A sheet's own visibility, which lives only in workbook.xml. A sheet the",
-"workbook never claims keeps `null` rather than a guessed 'visible', the",
-"same rule the name and index join follows."
-],[],[]],
-
-["comment",[
 "Each pivot table to the sheet it is drawn on and to the cache it reads.",
 "The sheet comes from the sheet's own rels, the cache from the workbook's",
 "cacheId map; a table whose cache the file does not declare keeps a null",
@@ -109281,7 +109229,8 @@
 
 ["comment",[
 "A rels target is relative to its owner's directory and may be written with",
-"a leading slash or with `../` hops, neither of which a zip entry name has."
+"a leading slash or with `../` hops, neither of which a zip entry name has.",
+"An address outside the file (http:, mailto:) is null."
 ],[],[]],
 
 ["comment",[
@@ -109306,17 +109255,7 @@
 ["comment",[
 "---- number formats ----------------------------------------------------",
 "",
-"Excel writes no format code for its built-in ids, so a reader has to carry",
-"them. Only the ids that change how a value READS are listed: the rest are",
-"decimal-place and thousands-separator variants that leave a number a",
-"number, and guessing at their exact codes would add nothing.",
-"Every built-in id now, not only the ones that change a value's KIND. The",
-"list grew on 2026-09-04 with formatValue: a code like `#,##0` used to be",
-"classified `number` and printed raw, so the id behind it was not worth",
-"carrying. Now that the code is applied, `1234.5` under id 3 is `1,235` and",
-"the code has to be there to say so. Ids 5 to 8 and 41 to 44 are the",
-"currency and accounting pairs, written out because their negative and",
-"zero sections are what make an accounting column line up."
+"Excel writes no format code for its built-in ids, so a reader carries them."
 ],[],[]],
 
 ["comment",[
@@ -109325,10 +109264,21 @@
 ],[],[]],
 
 ["comment",[
+"A private-use sentinel standing in for literal text while the rest of a code",
+"is read. It has to be a character no format code and no value can contain."
+],[],[]],
+
+["comment",[
+"A code with its literals taken out, each a LIT and kept in order: quoted",
+"text, an escaped character, and a currency symbol in brackets (`[$€-407]`,",
+"how Excel writes a chosen currency). Other brackets (colours, conditions,",
+"locales), width padding (`_x`) and repeat fill (`*x`) go: a browser has",
+"nothing to draw them with. Without this `\"day \"0` reads as a date on its `d`."
+],[],[]],
+
+["comment",[
 "What a format code MEANS, which is all a reader needs to decide how to",
-"print a value. Literal text in quotes and the bracketed sections (colours,",
-"conditions, [h] elapsed hours) are skipped first, since a code like",
-"`\"day \"0` would otherwise read as a date on its `d`."
+"print a value."
 ],[],[]],
 
 ["comment",[
@@ -109337,8 +109287,8 @@
 ],[],[]],
 
 ["comment",[
-"`m` is month or minute depending on neighbours, so it is never the sole",
-"evidence for a date; `s` and `h` are unambiguous."
+"`m` or `mm` is month or minute depending on neighbours, so it is never the",
+"sole evidence for a date; `s` and `h` are unambiguous, and so is `mmm`."
 ],[],[]],
 
 ["comment",[
@@ -109357,11 +109307,7 @@
 "day and has no correct answer, so it lands on 1900-02-28."
 ],[],[]],
 
-["comment",[
-"A private-use sentinel standing in for literal text while the numeric part",
-"of a code is substituted. It has to be a character no format code and no",
-"value can contain, which rules out the obvious ASCII choices."
-],[],[]],
+["comment","Rounded, since a Date cuts a part of a millisecond and 0:05 would read 0:04.",[],[]],
 
 ["comment",[
 "WHICH SECTION OF A CODE APPLIES. A format is up to four sections separated",
@@ -109369,29 +109315,34 @@
 "is for negatives; one means it covers everything. A negative under a code",
 "with its own negative section is printed WITHOUT a minus sign, because the",
 "section supplies the notation, which is how `(1,234)` accounting columns",
-"work and why prefixing a minus there would print `-(1,234)`."
+"work and why prefixing a minus there would print `-(1,234)`. A section may",
+"carry its own condition instead (`[<=9999999]###-####;(###) ###-####`), and",
+"then the first that holds is used, or the first that has none."
 ],[],[]],
 
 ["comment",[
-"One section applied to one number. The grammar handled: `0` and `#` digit",
-"places, `.` decimals, `,` grouping, `%` (which scales by 100), `\"…\"` and",
-"`\\x` literals, `[…]` conditions and colours (skipped), `_x` width padding",
-"(dropped, since a browser has no fixed-width space to pad with) and `*x`",
-"repeat-fill (dropped for the same reason). Scientific and fraction codes",
-"are NOT interpreted; they fall through to the plain number, which is",
-"honest rather than wrong."
+"A number with no format, as Excel prints it: at most 15 digits, where the",
+"file stores 17 (1.1 is stored 1.1000000000000001)."
 ],[],[]],
 
+["comment","One formatter per shape: making one costs more than a hundred uses of it.",[],[]],
+
 ["comment",[
-"[Red], [$-409], conditions",
-"width padding",
-"repeat fill"
+"One section applied to one number: `0` and `#` digit places, `.` decimals,",
+"`,` grouping, `%` (which scales by 100) and the literals bareCode kept. Null",
+"for a code it does not draw (scientific, a fraction), so the caller prints",
+"the stored number."
 ],[],[]],
 
 ["comment",[
 "A comma AFTER the last digit place scales down by a thousand per comma,",
 "and is not printed: `#,##0.0,,` shows millions with one decimal. A comma",
 "between digit places groups. Both can sit in one code."
+],[],[]],
+
+["comment",[
+"Places in several runs (`000-00-0000`) fill from the right, across what",
+"stands between them; the first place takes the digits left over."
 ],[],[]],
 
 ["comment",[
@@ -109414,17 +109365,8 @@
 ],[],[]],
 
 ["comment",[
-"A cell's value printed the way its format says to read it.",
-"",
-"Until 2026-09-04 this decided the KIND of a value and printed that plainly,",
-"on the argument that reproducing Excel's glyphs meant implementing the",
-"whole format grammar. The consequence was that every number and every",
-"currency fell through to `String(raw)`: an accounting cell read `1234.5`",
-"where the workbook showed `$1,234.50`, which is the single loudest way a",
-"rendered sheet says \"this is not your spreadsheet\". The subset above is",
-"the answer, and it is a subset on purpose. What it does not interpret",
-"(scientific notation, fractions, conditional sections) falls through to a",
-"plain number rather than to an approximation.",
+"A cell's value printed the way its format says to read it. What the code",
+"above does not draw prints as the plain number, not as an approximation.",
 "",
 "A ROUNDED VALUE IS WHAT EXCEL DRAWS AND IS NOT THE WHOLE TRUTH. `0%` on",
 "0.125 is `13%` here, as it is in the workbook. Callers that need the stored",
@@ -109433,6 +109375,11 @@
 ],[],[]],
 
 ["comment","No code to follow, so ISO, which is unambiguous where a guess is not.",[],[]],
+
+["comment",[
+"A cell as Excel shows it: its type decides first (a text cell is never read",
+"as a number, a logical one is TRUE or FALSE), then its format."
+],[],[]],
 
 ["comment",[
 "Reconstruct one sheet's rows (xl.sheets[name] from an analyze() result)",
@@ -109460,11 +109407,6 @@
 ],[],[]],
 
 ["comment",[
-"Excel's column width is measured in characters of the default font. The",
-"conversion below is the documented one for an 11pt Calibri \"0\" glyph of 7",
-"pixels: width * 7 rounded, plus the 5px of cell padding Excel adds. It is",
-"approximate by construction, since the browser is not laying out Calibri",
-"at Excel's metrics, and it is much closer than fitting to content.",
 "COLUMN PROFILING: what each column of a sheet actually holds. Neither the",
 "value grid nor the structure views answer it, and it is the first question",
 "anyone asks of a data table. The browser counterpart to wps's",
@@ -109514,6 +109456,18 @@
 ],[],[]],
 
 ["comment",[
+"The profile as a table's rows, the same in the Structure view and in an",
+"extract."
+],[],[]],
+
+["comment",[
+"Excel's column width is measured in characters of the default font. This is",
+"the documented conversion for an 11pt Calibri \"0\" glyph of 7 pixels, plus the",
+"5px of cell padding Excel adds: approximate, since a browser does not lay",
+"out Calibri at Excel's metrics, and much closer than fitting to content."
+],[],[]],
+
+["comment",[
 "A cell's resolved appearance: the four style records its `s` names, joined",
 "and flattened. Returns null for a cell with no style at all, which is the",
 "common case and is cheaper than a record of nulls."
@@ -109539,6 +109493,8 @@
 "Does this rule fire on this cell? `null` means the rule is one this kit",
 "does not decide, which the caller counts rather than treats as false."
 ],[],[]],
+
+["comment","Excel compares text without regard to case.",[],[]],
 
 ["comment",[
 "`raw` carries the stored value only where the DRAWN one differs from it,",
@@ -109659,8 +109615,7 @@
 
 ["comment",[
 "What a list validation allows: an inline `\"a,b,c\"`, or the cells a range",
-"names. A range may point at another sheet, which is why this takes the",
-"workbook; anything it cannot resolve (a defined name, a formula) returns",
+"or a defined name stands for, on this sheet or another. A formula returns",
 "null rather than a guess, and the cell then carries only its prompt."
 ],[],[]],
 
@@ -109713,8 +109668,9 @@
 ["comment",[
 "Every relative A1 reference in a formula moved by dr rows and dc columns:",
 "cells (B3, $B3, B$3), whole columns (F:F) and whole rows (3:5). Text in",
-"double quotes is left alone, and so is a word followed by \"(\" (a function,",
-"LOG10 is not a cell) or by \"!\" (a sheet called FY2024 is not one either).",
+"double quotes is left alone, and so are a sheet name in single quotes, a",
+"table's column in brackets, and a word followed by \"(\" (a function, LOG10 is",
+"not a cell), by \"!\" (a sheet called FY2024) or by \"[\" (a table called T1).",
 "A reference moved off the sheet becomes #REF!, as Excel writes it."
 ],[],[]],
 
@@ -109747,6 +109703,11 @@
 "Text that holds no reference, blanked to spaces so positions still line",
 "up: string literals and a structured reference's brackets (not [1], which",
 "is a workbook)."
+],[],[]],
+
+["comment",[
+"The defined name a word stands for: one local to the sheet, else the",
+"workbook's own."
 ],[],[]],
 
 ["comment","Followed by `[` in the source: a table named like a cell (T1[Col]).",[],[]],
@@ -109810,13 +109771,8 @@
 ["comment","---- views: pure table builders over an analyze() result -----------------",[],[]],
 
 ["comment",[
-"Both `localSheetId` and calc-chain's `i` are ZERO-based workbook-order",
-"indices, so they answer to s.index and to nothing derived from the part",
-"filename. This used to compare localSheetId against the one-based file",
-"number, which could not match, and to match a global name's reference",
-"against the string \"sheet1!\" rather than the sheet's display name, so",
-"Named Ranges read 0 for every workbook. Fixed 2026-08-15 with the",
-"workbook <sheets> join."
+"`localSheetId` counts the workbook's sheets from 0; calcChain's `i` is",
+"the sheet's own sheetId."
 ],[],[]],
 
 ["comment",[
@@ -168834,6 +168790,13 @@
 "keep the previous file's href or its peek address."
 ],[],[]]
 ]],
+["node/test/xlsx-as-excel.test.mjs",[
+["header",[
+"kits/xlsx.js against what Excel shows: number formats, types, sheet order and",
+"the joins between a workbook's parts. Each case is a value or a file the kit",
+"once read differently from Excel, with nothing on the page to say so."
+],[],[]]
+]],
 ["node/test/xlsx-cell-refs.test.mjs",[
 ["header",[
 "kits/xlsx.js cellRefs: the ranges one formula reads, which the workbook",
@@ -169098,6 +169061,13 @@
 "from the top would see none of them. Column B: 6,000 people."
 ],[],[]]
 ]],
+["node/test/xlsx-picker.test.mjs",[
+["header",[
+"alpineComponents/xlsx-picker.js: what a reader ticks is what is rebuilt and",
+"saved. The kits are the real ones over a workbook written by ExcelJS; the",
+"rebuild and the reading are held open where a case needs them to overlap."
+],[],[]]
+]],
 ["node/test/xlsx-row-format.test.mjs",[
 ["header",[
 "Row and column formats, and where text spills, in kits/xlsx.js: the parse",
@@ -169138,6 +169108,12 @@
 ],[],[]],
 
 ["comment","The cases a reader by position could get wrong.",[],[]],
+
+["comment",[
+"The Open XML SDK, and what is built on it, writes <x:worksheet><x:row>. Both",
+"readers compare tags as written, so such a workbook opened with no names and",
+"no cells."
+],[],[]],
 
 ["comment",[
 "The browser's own inflate against JSZip's, on every committed workbook:",
@@ -169389,9 +169365,8 @@
 ],[],[]],
 
 ["comment",[
-"i is a ZERO-based workbook index, so i=\"0\" is Calc, which is part sheet2.xml",
-"and holds the only formula. Under the old file-number arithmetic this looked",
-"for \"1\" and found nothing."
+"i is the sheet's own sheetId, so i=\"9\" is Calc, part sheet2.xml, which holds",
+"the only formula."
 ],[],[]],
 
 ["comment",[
