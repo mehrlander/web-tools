@@ -258,7 +258,7 @@
       },
       // One row per standing session of the index, with what its later reads add.
       takeIndex(index) {
-        this.indexAt = index?.generatedAt || '';
+        this.indexAt = index?.generatedAt || ''; this.stale = '';
         const rows = index?.rows || [];
         const standing = window.WatchFeed.standing(rows);
         if (!standing.length) {

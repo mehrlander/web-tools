@@ -2716,7 +2716,7 @@ function app(){ searchViewRedirect(); return {
         if (none) this.buildSidebar(null);
         this.estateReposErr = !why || none ? '' : (at ? 'Could not refresh the repositories, shown as of ' + window.GH.ago(at) : 'Could not read the repositories') + ': ' + why;
       });
-      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).catch(() => { /* said above */ }).finally(drawn);
+      this.sidebarRead = window.StateFiles.read(reg, this.cachePath('configs')).then(drawn, drawn);   // the watch says why it failed
     });
   },
   // estateRepos: every repository with estate:true, with its icon, group and order.
