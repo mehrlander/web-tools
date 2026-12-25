@@ -117624,10 +117624,14 @@ return (async () => {\n\
     ui.count.textContent = !q ? '' : !hits.length ? 'None' : (at + 1) + '/' + hits.length + (more ? '+' : '');\n\
     ui.prev.disabled = ui.next.disabled = !hits.length;\n\
   };\n\
+ \n\
+\n\
+ \n\
   const reveal = () => {\n\
-    const r = hits[at];\n\
-    const el = r && (r.startContainer.parentElement);\n\
-    el?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'smooth' });\n\
+    const el = hits[at]?.startContainer.parentElement;\n\
+    if (!el) return;\n\
+    const far = Math.abs(el.getBoundingClientRect().top) > 2 * window.innerHeight;\n\
+    el.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: far ? 'instant' : 'smooth' });\n\
   };\n\
   const run = () => {\n\
     clearMarks();\n\
