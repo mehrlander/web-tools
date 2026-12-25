@@ -8876,8 +8876,8 @@
    "path": "skills/hooks/mcp-fail-hint.sh",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 41,
-   "bytes": 2300,
+   "lines": 22,
+   "bytes": 1200,
    "tests": 0,
    "invocation": "hook:PostToolUseFailure"
   },
