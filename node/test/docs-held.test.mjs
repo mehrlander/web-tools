@@ -34,7 +34,7 @@ window.UserCallForm = { releaseCall: async (c) => {
   return { answer: '1 confirmed' };
 } };
 window.cfgAnswer = (id) => answered.push(id);
-window.GH = class { static FRESH = {}; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
+window.GH = class { static FRESH = {}; static ago = () => '2h ago'; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
 // Two matters: one covers c1 whole and c2's one edit, the other c4; the
 // rest name none.
@@ -542,6 +542,7 @@ test('readLanded() flushes landed and spots in batches while keeping results and
   const texts = Object.fromEntries(extra.map((_, i) => [`docs/batch-${i}.md`, `before old-${i} after`]));
   window.GH = class {
     static FRESH = {};
+    static ago = () => '2h ago';
     async get(p) {
       if (Object.prototype.hasOwnProperty.call(texts, p)) return { text: texts[p] };
       throw Object.assign(new Error('no'), { status: 404 });

@@ -96,7 +96,7 @@ class FakeGH {
 const { window } = makeWindow();
 if (!window.crypto?.subtle) Object.defineProperty(window, 'crypto', { value: webcrypto });
 Object.assign(window, { GH: FakeGH, TOKEN: 't' });
-for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js'])
+for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 

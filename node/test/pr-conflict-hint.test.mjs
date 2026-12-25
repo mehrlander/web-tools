@@ -6,10 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { put, scratch, scratchRepo } from './scratch-git.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/pr-conflict-hint.py');
 const HOOKS_JSON = JSON.parse(
@@ -27,17 +27,13 @@ elif a.get("state") is not None or a.get("sha"):
     print(json.dumps([a.get("state"), a.get("sha", "0" * 40)]))
 `;
 
-function scratch(branch = 'claude/topic') {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pr-conflict-hint-'));
+function setup(branch = 'claude/topic') {
+  const dir = scratch('pr-conflict-hint-');
   const bin = path.join(dir, 'bin');
   const work = path.join(dir, 'work');
-  const repo = path.join(work, 'web-tools');
-  mkdirSync(bin); mkdirSync(repo, { recursive: true });
-  writeFileSync(path.join(bin, 'gh'), STUB); chmodSync(path.join(bin, 'gh'), 0o755);
-  const g = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
-  g('init', '-q', '-b', branch);
-  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
-  g('remote', 'add', 'origin', 'http://proxy@127.0.0.1:1234/git/mehrlander/web-tools');
+  put(bin, { gh: STUB }); chmodSync(path.join(bin, 'gh'), 0o755);
+  scratchRepo({ at: path.join(work, 'web-tools'), branch })
+    .git('remote', 'add', 'origin', 'http://proxy@127.0.0.1:1234/git/mehrlander/web-tools');
   const stub = path.join(dir, 'answer.json');
   const run = (answer, env = {}, cwd = work) => {
     writeFileSync(stub, JSON.stringify(answer));
@@ -49,7 +45,7 @@ function scratch(branch = 'claude/topic') {
     }).trim();
   };
   const calls = () => { try { return readFileSync(stub + '.log', 'utf8').trim().split('\n'); } catch { return []; } };
-  return { dir, work, run, calls, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, work, run, calls };
 }
 const context = (out) => {
   const d = JSON.parse(out).hookSpecificOutput;
@@ -59,76 +55,60 @@ const context = (out) => {
 const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
 
 test('a dirty PR is announced once per head, with its number, repo and branch', () => {
-  const s = scratch();
-  try {
-    const msg = context(s.run({ number: 42, state: 'dirty', sha: SHA }));
-    assert.match(msg, /^PR #42 in mehrlander\/web-tools \(branch claude\/topic\) conflicts with its base/);
-    assert.match(msg, /conflicts with its base at abcdef12\. GitHub will not run CI on it/);
-    assert.match(msg, /Merge the base into the branch locally and push/);
-    assert.ok(s.calls()[0].includes('pulls?head=mehrlander:claude/topic&state=open'));
-    assert.equal(s.run({ number: 42, state: 'dirty', sha: SHA }), '', 'the same head again is silent');
-    assert.match(context(s.run({ number: 42, state: 'dirty', sha: 'f'.repeat(40) })), /base at ffffffff/,
-      'a new head still in conflict speaks again');
-  } finally { s.done(); }
+  const s = setup();
+  const msg = context(s.run({ number: 42, state: 'dirty', sha: SHA }));
+  assert.match(msg, /^PR #42 in mehrlander\/web-tools \(branch claude\/topic\) conflicts with its base/);
+  assert.match(msg, /conflicts with its base at abcdef12\. GitHub will not run CI on it/);
+  assert.match(msg, /Merge the base into the branch locally and push/);
+  assert.ok(s.calls()[0].includes('pulls?head=mehrlander:claude/topic&state=open'));
+  assert.equal(s.run({ number: 42, state: 'dirty', sha: SHA }), '', 'the same head again is silent');
+  assert.match(context(s.run({ number: 42, state: 'dirty', sha: 'f'.repeat(40) })), /base at ffffffff/,
+    'a new head still in conflict speaks again');
 });
 
 test('a checkout beside the cwd is read too, as in a cloud session with added repos', () => {
-  const s = scratch();
-  try {
-    const beside = path.join(s.work, 'other-repo');
-    mkdirSync(beside);
-    assert.match(context(s.run({ number: 9, state: 'dirty', sha: SHA }, {}, beside)), /PR #9 in mehrlander\/web-tools/);
-  } finally { s.done(); }
+  const s = setup();
+  const beside = path.join(s.work, 'other-repo');
+  mkdirSync(beside);
+  assert.match(context(s.run({ number: 9, state: 'dirty', sha: SHA }, {}, beside)), /PR #9 in mehrlander\/web-tools/);
 });
 
 test('a clean read clears the mark, so a later conflict on the same head speaks', () => {
-  const s = scratch();
-  try {
-    context(s.run({ number: 7, state: 'dirty', sha: SHA }));
-    assert.equal(s.run({ number: 7, state: 'clean', sha: SHA }), '');
-    assert.match(context(s.run({ number: 7, state: 'dirty', sha: SHA })), /PR #7/);
-  } finally { s.done(); }
+  const s = setup();
+  context(s.run({ number: 7, state: 'dirty', sha: SHA }));
+  assert.equal(s.run({ number: 7, state: 'clean', sha: SHA }), '');
+  assert.match(context(s.run({ number: 7, state: 'dirty', sha: SHA })), /PR #7/);
 });
 
 test('clean, unstable, unknown and a null state say nothing', () => {
-  const s = scratch();
-  try {
-    for (const state of ['clean', 'unstable', 'unknown', 'blocked', null]) {
-      assert.equal(s.run({ number: 3, state, sha: SHA }), '', String(state));
-    }
-  } finally { s.done(); }
+  const s = setup();
+  for (const state of ['clean', 'unstable', 'unknown', 'blocked', null]) {
+    assert.equal(s.run({ number: 3, state, sha: SHA }), '', String(state));
+  }
 });
 
 test('no open PR, main, and the opt-out say nothing and the last two ask nothing', () => {
-  const s = scratch();
-  try { assert.equal(s.run({ number: '' }), ''); } finally { s.done(); }
-  const m = scratch('main');
-  try {
-    assert.equal(m.run({ number: 1, state: 'dirty', sha: SHA }), '');
-    assert.deepEqual(m.calls(), []);
-  } finally { m.done(); }
-  const o = scratch();
-  try {
-    assert.equal(o.run({ number: 1, state: 'dirty', sha: SHA }, { PR_CONFLICT_HINT: '0' }), '');
-    assert.deepEqual(o.calls(), []);
-  } finally { o.done(); }
+  const s = setup();
+  assert.equal(s.run({ number: '' }), '');
+  const m = setup('main');
+  assert.equal(m.run({ number: 1, state: 'dirty', sha: SHA }), '');
+  assert.deepEqual(m.calls(), []);
+  const o = setup();
+  assert.equal(o.run({ number: 1, state: 'dirty', sha: SHA }, { PR_CONFLICT_HINT: '0' }), '');
+  assert.deepEqual(o.calls(), []);
 });
 
 test('within the interval a branch is not asked about again', () => {
-  const s = scratch();
-  try {
-    s.run({ number: '' }, { PR_CONFLICT_HINT_INTERVAL: '300' });
-    s.run({ number: '' }, { PR_CONFLICT_HINT_INTERVAL: '300' });
-    assert.equal(s.calls().length, 1);
-  } finally { s.done(); }
+  const s = setup();
+  // An open PR, since "no open PR" is also remembered by pr_cache.py.
+  for (let i = 0; i < 2; i++) s.run({ number: 42, state: 'clean', sha: SHA }, { PR_CONFLICT_HINT_INTERVAL: '300' });
+  assert.equal(s.calls().filter((c) => c.endsWith('/pulls/42')).length, 1);
 });
 
 test('a failing gh or a garbled payload never fails a turn', () => {
-  const s = scratch();
-  try {
-    assert.equal(s.run({ number: 5, state: 'dirty', sha: SHA }, { GH_STUB: path.join(s.dir, 'missing.json') }), '');
-    assert.equal(execFileSync('python3', [HOOK], { input: 'not json', encoding: 'utf8' }).trim(), '');
-  } finally { s.done(); }
+  const s = setup();
+  assert.equal(s.run({ number: 5, state: 'dirty', sha: SHA }, { GH_STUB: path.join(s.dir, 'missing.json') }), '');
+  assert.equal(execFileSync('python3', [HOOK], { input: 'not json', encoding: 'utf8' }).trim(), '');
 });
 
 test('hooks.json runs it on UserPromptSubmit', () => {
