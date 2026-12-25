@@ -87,7 +87,7 @@ export const withBase64 = (fake) => {
 const READS = ['found', 'why', 'readEach', 'leftOut', 'atLeast', 'once'];
 export function withReads(w) {
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  const give = (gh) => { if (gh) for (const k of READS) gh[k] ??= own[k]; return gh; };
+  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } return gh; };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;

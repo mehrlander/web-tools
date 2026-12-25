@@ -145,6 +145,11 @@ test('a folder account lists the files beside its write-up by kind', async () =>
   assert.deepEqual([...data.researchParts(text).map(p => p.key + ':' + p.files.length)], ['pages:1', 'data:1', 'scripts:1']);
   assert.deepEqual([...data.researchParts(data.researchAccounts.find(r => r.label === 'Excel findings'))], []);
   assert.equal(data.researchDate({ path: 'research/2026-11-16-x/README.md' }), '2026-11-16');
+  const was = data.openFileDeck; let deck;
+  data.openFileDeck = (rows, at) => { deck = rows[at]; };
+  data.openResearchAccount(text);
+  data.openFileDeck = was;
+  assert.deepEqual([deck.subject, deck.path], ['Text findings', home + '@main:projects/text/probes/README.md'], 'its title opens it under its label');
   // A probe's card links its page, at the version the view runs at.
   assert.equal(data.probeHref(text), '../pages/toss-render.html#gh=' + hub + '@codex/research-preview:pages/probe.html?src='
     + encodeURIComponent(home + ':projects/text/probes/README.md'));
