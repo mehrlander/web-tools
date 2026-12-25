@@ -43,17 +43,18 @@
 // BUNDLE BYTES are measured from the built files, dist/app.js (the app's
 // pre-build) and dist/web-tools.js (the whole library's), which the commit
 // hook rebuilds before this rule runs (docs/commit-rules.csv orders them).
-// Each cache entry is one line of the build, the file's path and its source as
-// a string; files[].bundle gives that line's bytes, raw and gzipped on its
-// own, per build. The build's second table, what each file registers, holds
-// the same paths with a list after them, and is not a file's source. A file gzipped alone
-// compresses worse than inside the whole build. What a build, a view or a page
-// weighs is a sum of these, and the view adds it up as it loads (withTotals,
-// lib/alpineComponents/code-map.js). The sums stay out of this file because
-// any change in lib/ rewrote them, so two open pull requests conflicted: 27 of
-// 34 merges in the days to 2026-12-24, and 7 of the same 34 without them.
-// Gzipped sizes depend on the zlib build Node ships, so --check compares the
-// payload with every gz value blanked; a changed source changes the raw bytes.
+// files[].bundle gives the bytes of the file's cache entry, raw and gzipped on
+// its own, per build. A file gzipped alone compresses worse than inside the
+// whole build. What a build, a view or a page weighs is a sum of these, and the
+// view adds it up as it loads (withTotals, lib/alpineComponents/code-map.js).
+// The sums stay out of this file: any change in lib/ would rewrite them, and two
+// open pull requests would conflict.
+//
+// SIZES ARE ABOUT. Each file's lines, bytes, tests and bundle bytes are stored
+// as counts.mjs stores a count: rounded, and moved only when more than a tenth
+// off. An edit then seldom changes this file, two branches that edit one source
+// merge, and a gzipped size that differs with Node's zlib does not count as
+// stale.
 //
 // LAYER is the folder, as docs/code-layers.md admits files: entry (the shell,
 // app/index.html), component, kit, op, scaffolding (lib/ root).
@@ -79,6 +80,8 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from './registries-load.mjs';
 import { stripModels } from './view-models.mjs';
+import { keepCount, TENTH, QUARTER } from './counts.mjs';
+import { bundleEntries } from './bundle-text.mjs';
 
 const OUT = 'data/code-map/web-tools.json';
 const text = f => readFileSync(path.join(repoRoot, f), 'utf8').replace(/\r\n/g, '\n');
@@ -236,22 +239,20 @@ const events = [];
 for (const [from, es] of emits) for (const event of es) for (const [to, hs] of hearsBy) if (to !== from && hs.has(event)) events.push({ from, to, event });
 events.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.event.localeCompare(b.event));
 
-// BUNDLE BYTES: each cache entry's line in each build, raw and gzipped alone.
+// BUNDLE BYTES: each cache entry of each build, raw and gzipped alone.
 const BUILDS = [['app', 'dist/app.js'], ['lib', 'dist/web-tools.js']];
 const gz = b => gzipSync(b).length;
 const contrib = new Map(), bundles = [];
-// The library's build repeats nearly every line of the app's, so a line's
+// The library's build repeats nearly every entry of the app's, so an entry's
 // gzipped size is kept for the second build.
-const lineGz = new Map();
+const entryGz = new Map();
 for (const [key, out] of BUILDS) {
   if (!existsSync(path.join(repoRoot, out))) continue;
-  for (const line of readFileSync(path.join(repoRoot, out), 'utf8').split('\n')) {
-    const m = line.match(/^  ("lib\/(?:[^"\\]|\\.)*"): "/);
-    if (!m) continue;
-    const f = JSON.parse(m[1]), b = Buffer.from(line + '\n');
+  for (const { path: f, entry } of bundleEntries(readFileSync(path.join(repoRoot, out), 'utf8'))) {
+    const b = Buffer.from(entry);
     if (!contrib.has(f)) contrib.set(f, {});
-    if (!lineGz.has(line)) lineGz.set(line, gz(b));
-    contrib.get(f)[key] = { raw: b.length, gz: lineGz.get(line) };
+    if (!entryGz.has(entry)) entryGz.set(entry, gz(b));
+    contrib.get(f)[key] = { raw: b.length, gz: entryGz.get(entry) };
   }
   bundles.push({ key, path: out, label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
 }
@@ -286,12 +287,19 @@ const payload = {
   events,
   routes,
 };
+const cur = existsSync(path.join(repoRoot, OUT)) ? readFileSync(path.join(repoRoot, OUT), 'utf8') : '';
+let held = {};
+try { held = JSON.parse(cur); } catch { /* absent, or a merge left it unreadable: every count is new */ }
+const heldFiles = new Map((held.files || []).map(f => [f.path, f])), within = process.argv.includes('--check') ? QUARTER : TENTH;
+for (const f of payload.files) {
+  const was = heldFiles.get(f.path);
+  for (const k of ['lines', 'bytes', 'tests']) f[k] = keepCount(was?.[k], f[k], within);
+  for (const [b, size] of Object.entries(f.bundle || {})) for (const k of ['raw', 'gz']) size[k] = keepCount(was?.bundle?.[b]?.[k], size[k], within);
+}
 const out = JSON.stringify(payload, null, 1) + '\n';
 
 if (process.argv.includes('--check')) {
-  const cur = existsSync(path.join(repoRoot, OUT)) ? readFileSync(path.join(repoRoot, OUT), 'utf8') : '';
-  const blank = t => t.replace(/"gz": \d+/g, '"gz": 0');
-  if (blank(cur) !== blank(out)) { console.error(`${OUT} is stale: run npm run code-map`); process.exit(1); }
+  if (cur !== out) { console.error(`${OUT} is stale: run npm run code-map`); process.exit(1); }
 } else {
   mkdirSync(path.join(repoRoot, path.dirname(OUT)), { recursive: true });
   writeFileSync(path.join(repoRoot, OUT), out);
