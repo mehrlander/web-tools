@@ -152,6 +152,7 @@ test('multi-contributor grouping repeats membership but the review strip visits 
 test('the documents are drawn while the held records are still being read, and only then not loading', async () => {
   const list = window.DocReleases.list;
   let land;
+  data.limit = 5;   // what is drawn is not this case's, and 250 rows take jsdom seconds
   window.DocReleases.list = () => new Promise((r) => { land = () => r(CALLS); });
   data.docRows = [];
   try {

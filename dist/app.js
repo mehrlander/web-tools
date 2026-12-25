@@ -32679,7 +32679,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
           this.retally();\n\
         } catch (e) {\n\
           this.state = 'error';\n\
-          this.err = 'The document could not be read: ' + (e?.message || e);\n\
+          this.err = 'The document could not be read: ' + window.GH.why(e);\n\
         }\n\
       },\n\
  \n\
@@ -32714,7 +32714,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
           this.state = 'ready';\n\
         } catch (e) {\n\
           this.state = 'error';\n\
-          this.err = 'The document could not be read: ' + (e?.message || e);\n\
+          this.err = 'The document could not be read: ' + window.GH.why(e);\n\
         }\n\
       },\n\
 \n\
@@ -33983,12 +33983,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
         let path = c.path;\n\
         try { const f = await window.UserCalls.readAt(g, c.path, GH.FRESH); this.call = JSON.parse(f.text); path = f.path; }\n\
-        catch (e) { throw new Error(`Could not read the call ${callSpec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }\n\
+        catch (e) { throw new Error(`Could not read the call ${callSpec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
         this.callAt = { ...c, path, answers: window.CallAnswer.logPath(this.call, path) };\n\
         spec = this.call.board?.ideas;\n\
         if (!spec) throw new Error('The call ' + callSpec + ' names no idea board (board.ideas)');\n\
         try { this.answers = await window.UserCalls.answersAt(g, path, GH.FRESH); this.sent = this.answers.at(-1) || null; }\n\
-        catch (e) { this.err = 'Could not read the answers: ' + e.message; }\n\
+        catch (e) { this.err = 'Could not read the answers: ' + window.GH.why(e); }\n\
       }\n\
       if (gz) {\n\
         return window.GzPayload.decodeJson(gz);\n\
@@ -33998,7 +33998,7 @@ document.addEventListener('alpine:init', function () {\n\
         if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);\n\
         this.addr = spec;\n\
         try { return JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }\n\
-        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }\n\
+        catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${window.GH.why(e)}`); }\n\
       }\n\
       const demo = cfg ? cfg.demo : 'demos/idea-board.json';\n\
       const r = demo ? await fetch(demo) : { ok: false };\n\
