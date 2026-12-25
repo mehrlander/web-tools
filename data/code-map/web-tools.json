@@ -2504,16 +2504,16 @@
    "layer": "component",
    "family": "alpineComponents/quick-find",
    "lines": 1385,
-   "bytes": 84055,
+   "bytes": 84126,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 54566,
-     "gz": 14583
+     "raw": 54639,
+     "gz": 14621
     },
     "lib": {
-     "raw": 54566,
-     "gz": 14583
+     "raw": 54639,
+     "gz": 14621
     }
    },
    "reads": [

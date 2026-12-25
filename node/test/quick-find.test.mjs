@@ -821,7 +821,7 @@ test('list: names every list, list:frag narrows by title then items, and offers 
 
 test('a list that does not read is named among the results, and read again a minute on', async () => {
   const get = FakeGH.prototype.get, req = FakeGH.prototype.req, limit = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
-  const rows = () => j(data.sections.find(s => s.id === 'lists').rows.map(r => [r.label, r.note || '']));
+  const rows = () => j(data.sections.find(s => s.id === 'lists').rows.map(r => [r.label, r.tip || '']));
   try {
     FakeGH.prototype.get = async function (p) { if (p === 'lists/aphorisms.json' || p === 'lists/to-do.json') throw limit(); return get.call(this, p); };
     await armLists();
