@@ -54,11 +54,13 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 const type = (el, text) => { const t = el.querySelector('textarea'); t.value = text; t.dispatchEvent(new window.Event('input', { bubbles: true })); };
 
 test('a bundle goes out and comes back with every column, function and output it carried', async () => {
-  const { wb, done } = await open();
+  const { el, wb, done } = await open();
   await paste(wb, JSON.stringify([{ a: 1 }, { a: 2, late: 'x' }]));
   wb.add('rows => rows.map(r => ({ twice: r.a * 2 }))'); await wb.run();
   await wb.ensureBundle();
   await wb.toggleBndKey('src'); await wb.toggleBndKey('data_fn2');
+  wb.setLower('bundle');
+  await until(() => readerSees(el).includes(window.Traffic.fmtBytes(wb.bundle.length) + '\n[Copy the bundle]'), 'the size of the bundle');
   const bundle = wb.bundle, name = wb.tabs[1].name;
   assert.equal(name, 'fn2');
   const back = await open();
@@ -178,6 +180,7 @@ test('a copy that did not happen is not marked as one, and Layout hands over the
   assert.equal(wb.copR, false); assert.match(wb.problem, /^Nothing was copied/);
   copies = true; await wb.copyResult(); await tick(2);
   assert.equal(wb.copR, true); assert.equal(wb.problem, '');
+  await until(() => !wb.copR, 'the check on the button to give way to its icon', 3000);
   assert.match(clip.at(-1), /^fund,amount,late\r\n/, 'the column the first row lacks is in the CSV');
   el.querySelector('[aria-label="Copy the transform source"]').click(); await tick(2);
   assert.equal(clip.at(-1), 'rows => rows');

@@ -74,6 +74,23 @@ test('a second visit asks for what merged since, in one search over every reposi
   assert.equal(asked(/\/files$/), 1, 'the new one\'s files alone');
 });
 
+test('the next page shows the last list before the search answers', async () => {
+  github([merged(500), merged(501)]);
+  d.openFloor('new');
+  await d.loadPages(true); await read();
+  const token = d._savedToken();
+  done();
+  let answer;
+  github([], { '/search/issues': () => new Promise((go) => { answer = () => go({ total_count: 0, items: [] }); }) });
+  ({ el: host, data: d, done } = await mount(window, `<div x-data="fab()" data-repo="${HUB}" data-path="pages/a.html"></div>`));
+  d._savedToken = () => token; d.recentAt = 0;
+  d.openFloor('new');
+  const going = d.loadPages(true);
+  await until(() => answer, 'the search');
+  assert.deepEqual([...d.landedNow.rows].map((r) => r.pr), [HUB + '#500', HUB + '#501']);
+  answer(); await going;
+});
+
 test('a search that fails leaves the rows of the last one and says why', async () => {
   const list = [merged(700)];
   github(list);

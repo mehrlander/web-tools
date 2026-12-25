@@ -39,6 +39,18 @@ test('a board whose numbers are not numbers is refused, and a sketch loses whate
   m.done();
 });
 
+test('a board opens on a page that loaded none of its kits', async () => {
+  const KITS = { 'kits/gz-payload.js': 'GzPayload', 'kits/swipe-deck.js': 'swipeDeck', 'kits/user-calls.js': 'UserCalls', 'kits/call-marks.js': 'CallMarks', 'kits/dictate.js': 'Dictate', 'kits/call-answer.js': 'CallAnswer' };
+  const load = window.gh.load, had = Object.fromEntries(Object.entries(KITS).map(([p, n]) => [p, window[n]]));
+  for (const n of Object.values(KITS)) delete window[n];
+  window.gh.load = async (p) => { window[KITS[p]] = had[p]; delete KITS[p]; };
+  try {
+    const m = await open({ src: 'me/store:board.json' });
+    assert.deepEqual([m.data.err, Object.keys(KITS)], ['', []]);
+    m.done();
+  } finally { window.gh.load = load; for (const p in KITS) window[KITS[p]] = had[p]; }
+});
+
 test('picks changed after the last answer are what the board opens on, and a browser that keeps none says so', async () => {
   gh.files[LOG] = JSON.stringify({ answer: 'Picked', at: '2026-12-01T00:00:00Z', picks: [{ n: 1 }] }) + '\n';
   let m = await onCall();

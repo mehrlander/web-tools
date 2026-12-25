@@ -1388,10 +1388,10 @@ test('the newest of two pastes is the one matched, and files that could not be r
 
 test('an edit the browser will not save stays with its file and the page says so', async () => {
   const editors = fakeEditor(), W = window.PowerShellWorkspace, collection = window.persistence.collection, original = files[FORMS];
-  let finds = 0, full = false, unreadable = false;
+  let finds = 0, full = false, unreadable = false, slow = null;
   window.persistence.collection = () => ({ ...collection(),
     async find(match) { finds++; if (unreadable) throw new Error('storage is locked'); return collection().find(match); },
-    async put(record) { if (full) throw new Error('storage is full'); return collection().put(record); } });
+    async put(record) { await slow; if (full) throw new Error('storage is full'); return collection().put(record); } });
   try {
     data.select(''); await settle(); await opened(FORMS); await until(() => inlineCard().ready, 'the editor');
     const editor = editors.at(-1), type = t => editor.cfg.onChange(original + t);
@@ -1399,6 +1399,10 @@ test('an edit the browser will not save stays with its file and the page says so
     finds = 0; for (let i = 0; i < 10; i++) type('# ' + i + '\n');
     await until(() => inlineCard().saveState === 'Saved in this browser', 'the save');
     assert.ok(finds <= 1, 'ten keys read the stored drafts ' + finds + ' times');
+    let kept; slow = new Promise(r => { kept = r; });
+    type('# held\n');
+    await until(() => data.draftList[0].text === original + '# held\n', 'the edit in the list before the browser has it');
+    slow = null; kept();
     full = true; type('# kept\n');
     await until(() => inlineCard().saveState === 'Save failed', 'the failed save');
     assert.match(readerSees(el.querySelector('[data-unsaved]')), /could not save the draft of Forms\.psm1/);

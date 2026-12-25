@@ -962,6 +962,13 @@ test('a path is a rule only when it is painted, in the colour that paints it', a
   assert.deepEqual(plain(d.paths.v.map(l => l.x)), [10, 110], 'the closing side is drawn');
 });
 
+test('a rule just under a line underlines the words above it, and one through a line strikes them out', async () => {
+  const d = await opened({ words: [['under', 100, 700], ['plain', 200, 700], ['struck', 100, 650], ['far', 100, 600]],
+    ops: [line(100, 698, 130, 698), ['stroke'], line(100, 653, 136, 653), ['stroke'], line(100, 590, 130, 590), ['stroke']] });
+  assert.deepEqual(plain(d.page(1).map(w => [w.str, w.underline, w.strikethrough, w.decoration.length])), [['under', true, false, 5], ['plain', false, false, 0], ['struck', false, true, 6], ['far', false, false, 0]]);
+  assert.deepEqual(plain(d.linesOn(1).h.map(l => [l.y, l.role ?? null])), [[698, 'underline'], [653, 'strikethrough'], [590, null]]);
+});
+
 test('a library that did not load is named, and asked for again', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><head></head><body></body></html>' });
   window.eval(SHOWN); window.eval(APART);

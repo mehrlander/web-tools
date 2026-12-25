@@ -22,7 +22,7 @@ window.document.addEventListener('alpine:init', () => { window.__app = window.Al
 let down = null;
 const { GH, files } = fakeGH({ files: {
   'inquiries/maps.md': record('maps', { body: '\n## Questions\n\n1. **Which tiles?** The open one.\n2. **Which colors?** Settled.\n\nSee [the closed one](old.md) and [a call](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c1-tiles.json).\n' }),
-  'inquiries/speed.md': record('speed', { program: 'domain' }),
+  'inquiries/speed.md': record('speed', { program: 'domain', body: '\n## Questions\n\n1. **How fast?** The open one.\n' }),
   'inquiries/old.md': record('old', { status: 'closed' }),
   'user-calls/c1-tiles.json': call('c1-tiles', { inquiry_record: { id: 'maps', questions: [1] } }),
 }, answers: { '/graphql': 404, 'git/trees/main:*': (r) => {
@@ -42,6 +42,11 @@ const listed = () => [...el.querySelectorAll('[data-inq]')].map((n) => n.dataset
 const lists = (...ids) => until(() => listed().sort().join() === ids.join(), 'the list to hold ' + (ids.join() || 'nothing'));
 const card = () => [...el.querySelectorAll('[data-calls-for]')].map((n) => n.dataset.callsFor);
 await until(() => listed().length && !data.loading, 'the rows');
+
+test('each row shows how its questions stand once its record is read, though nobody opens it', async () => {
+  const said = (id) => row(id).querySelector('[data-row-card="questions"]')?.getAttribute('aria-label') || '';
+  await until(() => /^1 question: 1 \w+/.test(said('speed')) && /^2 questions: /.test(said('maps')), 'the states in both rows');
+});
 
 test('an address opens its record, and picking a row opens that one and moves the address', async () => {
   assert.deepEqual(problems, []);

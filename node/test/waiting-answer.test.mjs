@@ -312,6 +312,7 @@ test('a merge card opens its branch in Activity\'s takeover, from the container 
   const [merge] = CALLS;
   pick(merge.id);
   await data.readFacts(merge, true);
+  assert.match(data.prTip(merge), /#7: draft · CI passing · 1 file · \+1 −1$/, 'the tip says how the pull request stands');
   const opened = [];
   window.__app.openBranchSpec = (repo, name) => { opened.push(repo + '@' + name); return true; };
   const btn = () => head().querySelector('[data-waiting-branch]');
