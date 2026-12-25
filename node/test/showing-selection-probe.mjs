@@ -23,6 +23,8 @@
 // tables still point at them.
 //
 // Not part of `npm test` (needs a browser). Prints a report.
+//
+// test:browser: skip, prints what an experiment measured, and holds nothing to it
 
 import http from 'node:http';
 import path from 'node:path';

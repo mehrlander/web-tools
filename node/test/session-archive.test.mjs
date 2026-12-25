@@ -124,8 +124,9 @@ for (const k of ['repo-address.js', 'session-record.js', 'turn-views.js']) loadK
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 window.Alpine = globalThis.Alpine = Alpine;
 new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-// In Node's realm, where the client's fetch and bytes are.
-new Function('window', 'document', 'location', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location);
+// In Node's realm, where the client's fetch and bytes are. Its timers are the
+// page's, so closing the window ends them.
+new Function('window', 'document', 'location', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location, window.setTimeout.bind(window));
 Alpine.start();
 
 let mounts = 0;

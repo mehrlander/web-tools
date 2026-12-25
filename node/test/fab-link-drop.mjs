@@ -126,9 +126,9 @@ try {
   ok('history grows by one entry', s.len === res.before + 1, `${res.before} -> ${s.len}`);
   ok('the FAB goes back to rest', s.cue === 'cleared', s.cue);
 
-  // The open floor panel is a target too (inquiries/drop-reception-ty6mwn.md,
-  // question 6 (B)): lit during the drag, and a drop on the element at a
-  // point inside it opens the reception card, as the disc does.
+  // The open floor panel is a target too, and it is Stage (6654b7ca6): lit
+  // during the drag, and a drop on the element at a point inside it stages the
+  // link there, even a Web Tools one.
   console.log('the drop on the open floor panel:');
   await page.evaluate(() => Alpine.$data(document.querySelector('[data-fab-wrap]')).openFloor('new'));
   await page.waitForTimeout(400);
@@ -150,11 +150,15 @@ try {
       res({ inside, lit, taken });
     }, 150));
   }, `${origin}/web-tools/app/?view=lists`);
-  ok('the panel is the element at a point inside it, lit as a target', floor.inside && floor.lit === 'info', JSON.stringify(floor));
+  ok('the panel is the element at a point inside it, lit as a target', floor.inside && floor.lit === 'stage', JSON.stringify(floor));
   ok('the app takes the drop there', floor.taken === true, JSON.stringify(floor));
-  await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
-  const card = await page.evaluate(() => ({ primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '', view: window.__app.view }));
-  ok('the reception card opens with Open here, and the view stays', card.primary === 'Open here' && card.view === 'sessions', JSON.stringify(card));
+  const bench = () => page.evaluate(() => ({ staged: (Alpine.store('browser')?.stage || []).length, view: window.__app.view,
+    bottom: Alpine.$data(document.querySelector('[data-fab-wrap]')).bottom }));
+  await page.waitForFunction(() => (Alpine.store('browser')?.stage || []).length > 0
+    && Alpine.$data(document.querySelector('[data-fab-wrap]')).bottom === 'stage', null, { timeout: 10000 }).catch(() => {});
+  const b = await bench();
+  ok('the link is staged on the panel\'s Stage page, and the view stays',
+    b.staged === 1 && b.bottom === 'stage' && b.view === 'sessions', JSON.stringify(b));
 } catch (e) {
   failures.push(String(e?.message || e));
   console.log(`  FAIL  ${e?.message || e}`);
