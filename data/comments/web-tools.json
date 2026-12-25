@@ -158177,6 +158177,32 @@
 "record and the gate that decides to write it share one derivation."
 ],[],[]]
 ]],
+["node/test/shell-draw.mjs",[
+["header",[
+"Draw one part of app/index.html, its sidebar or one of its panes, over the",
+"real app() that makeShell() hands back, so a test can press the page's own",
+"controls. The components mounted inside the part are left empty and undrawn:",
+"what each one was mounted with is in `args`.",
+"",
+"  const { shell, browserStore } = makeShell({ browserStore: { repo: 'me/home' } });",
+"  const { $, $$, press, args } = await drawPart('aside', { shell, browserStore });",
+"  await press('[data-project-switch]');",
+"",
+"State set after drawing goes through `app` and `store`, the reactive shell and",
+"browser store, or the page keeps its old reading."
+],[],[]],
+
+["comment","Every element under `root`, inside its templates as well.",[],[]],
+
+["comment","The page once it has settled: x-show brings an element back on a frame.",[],[]],
+
+["comment",[
+"The shell is put in scope rather than given as x-data, which would run its",
+"init(), the boot of the whole page."
+],[],[]],
+
+["comment","What a reader can press: the controls no x-show or `hidden` puts away.",[],[]]
+]],
 ["node/test/shell-errands.test.mjs",[
 ["header",[
 "The shell answers nothing on load. A read a session files is an errand, and",
@@ -158687,6 +158713,11 @@
 "harness (see its header for the tactic and its provenance)."
 ],[],[]],
 
+["comment",[
+"A shell on me/home, whose manifest is `config`, with a second repo of the",
+"estate beside it. `set` puts it on the view the case draws."
+],[],[]],
+
 ["comment","A `ph-` icon is kept as given: the rows draw it as that glyph.",[],[]],
 
 ["comment","stray slashes trimmed",[],[]],
@@ -158694,9 +158725,7 @@
 ["comment",[
 "The workspace's own tray, and the reason it is DECLARED rather than derived:",
 "an inbox is a write target and a wrong guess files a deposit into a plausible folder",
-"nothing drains. repoProjects guards on the kit's absence, which is why every",
-"other test here reads inbox: null; this one loads the real parser the way the",
-"page does, as an IIFE assigning window.RepoAddress."
+"nothing drains. The parser is the page's own, window.RepoAddress."
 ],[],[]],
 
 ["comment","pickByName failed; repo unchanged",[],[]],
@@ -158736,26 +158765,7 @@
 
 ["comment","Leaving the view drops both keys rather than stranding them on the next URL.",[],[]],
 
-["comment",[
-"The leading glyph came back as each project's OWN icon: it had gone because",
-"every row took the same defaulted glyph, which distinguished nothing."
-],[],[]],
-
-["comment",[
-"Inside a repo the projects are a section of their own, reading the same",
-"normalizer the estate list reads, and selecting one lights that row."
-],[],[]],
-
-["comment",[
-"The pane is bound to shell state, which is what makes a selection repaint",
-"it; a nested component would have to reach through window.__app."
-],[],[]],
-
-["comment",[
-"Two lists now, not three: the estate sidebar's nested rows and the repo",
-"sidebar's Projects section. One treatment; a change to one that skips the",
-"other is the drift this catches."
-],[],[]],
+["comment","Two repos declare projects/a, and each keeps its row.",[],[]],
 
 ["comment",[
 "The estate card dropped its pins and projects bands on 2026-07-31: two",
@@ -158763,13 +158773,7 @@
 "(branches, stranded, open PRs), and a card answers \"does this repo need",
 "me?\", which a list that reads the same every day cannot help answer. Both",
 "are one sidebar tap away. Asserted as an absence so a later change has to",
-"be deliberate about putting them back.",
-"repos-view.js draws the card; estate.js builds its entry (entryFor)."
-],[],[]],
-
-["comment",[
-"And the entry stops carrying what nothing reads, so the dead fields cannot",
-"quietly come back ahead of the markup."
+"be deliberate about putting them back."
 ],[],[]],
 
 ["comment",[
@@ -158843,17 +158847,15 @@
 "no project falls through to the landing instead of opening an empty pane."
 ],[],[]],
 
-["comment",[
-"The estate's nested rows were smaller and dimmer than the repo sidebar's",
-"for a while; the guideline made that argument unnecessary. Both now carry",
-"the same row metrics, and this is what catches one drifting from the other.",
-"The repo sidebar's Originals section (repoOriginals) takes the same row",
-"and rule on purpose. Programs has a compact row for its inline plot buttons."
-],[],[]],
+["comment","The App button opens the landing at its front, unless the app takes the window.",[],[]],
+
+["comment","The docs tree, and the reader beside it.",[],[]],
+
+["comment","No outpost and no landing: neither control. No pages: the tab stays, disabled.",[],[]],
 
 ["comment",[
-"The negative margin is gone with the size difference that needed it: at",
-"equal row heights there is no slack to close and the pull would crowd."
+"The estate's nested rows and the repo sidebar's section are written twice",
+"in the page. Both hang off one rule and carry the same row, colours apart."
 ],[],[]],
 
 ["comment",[
@@ -158923,6 +158925,10 @@
 
 ["comment","── The sidebar's Programs, and the program mark's switcher ─────────────────",[],[]],
 
+["comment","Signed in, a read would go out through this.",[],[]],
+
+["comment","The row is compact, with full-size text and the other sidebar actions' target width.",[],[]],
+
 ["comment",[
 "The sidebar and Program view both read window.Programs",
 "(lib/alpineComponents/program.js). Every program is declared in web-tools-private",
@@ -158975,15 +158981,13 @@
 
 ["comment","URL with tab=app and item",[],[]],
 
-["comment","1. Repo mark button triggers switcher menu",[],[]],
+["comment","1. The repo mark opens the switcher.",[],[]],
 
-["comment","2. Tab buttons wired to goLandingTab",[],[]],
+["comment","2. Each tab opens its pane.",[],[]],
 
-["comment","3. Toss-render iframe in app pane",[],[]],
+["comment","3. The file browser is on the browsed ref.",[],[]],
 
-["comment","4. File browser in files pane",[],[]],
-
-["comment","5. Prose has !max-w-none (reading column house style)",[],[]],
+["comment","4. The README has !max-w-none (reading column house style).",[],[]],
 
 ["comment",[
 "── The estate's repos when the config cache cannot be read ──────────────────",
@@ -158997,6 +159001,8 @@
 ["comment","so two shells hold the same clock",[],[]],
 
 ["comment","the follow-on jobs (privacy, the rail) are not under test",[],[]],
+
+["comment","In a repo, the trail's first crumb opens that menu with no repos in it.",[],[]],
 
 ["comment",[
 "The app views the last good read stored are what a slug link opens before the",
@@ -159075,8 +159081,8 @@
 ],[],[]],
 
 ["comment",[
-"What the app would open for a parsed address: routeFromUrl's resolution,",
-"modelled rather than run, since running it would need the whole DOM."
+"What the app opens for a parsed address: the real dispatch, with each row's",
+"open() and the file reader noting that they were called."
 ],[],[]],
 
 ["comment",[
@@ -159141,9 +159147,14 @@
 ],[],[]],
 
 ["comment",[
-"Source-level: init() runs against a browser this harness does not build.",
-"The claim is the ORDER. routeFromUrl settles the view before the $watch",
-"below exists, so the boot's own change is the one nothing observes."
+"Run the boot itself, with everything it calls answering at once and the",
+"address opening on `view`. `watch` holds what each watcher runs, and how the",
+"sidebar stood when it was set."
+],[],[]],
+
+["comment",[
+"routeFromUrl settles the view before the watcher on sidebarStartsOpen",
+"exists, so the boot's own change is the one nothing observes."
 ],[],[]],
 
 ["comment",[
@@ -159306,7 +159317,7 @@
 
 ["comment","Calls and Props filter their list to a session's items by &session=.",[],[]],
 
-["comment","The pattern reads the conditional stamp, so the guard sees the Repos-tab case.",[],[]]
+["comment","Every record, filter and tab the shell can hold, held at once.",[],[]]
 ]],
 ["node/test/shell-satellites.test.mjs",[
 ["header",[
@@ -159324,7 +159335,16 @@
 "globals, no network, no pixels."
 ],[],[]],
 
-["comment","Every repo the config cache names, member or not.",[],[]]
+["comment","Every repo the config cache names, member or not.",[],[]],
+
+["comment",[
+"The crumb switcher and the masthead's menu: the same rows, a satellite",
+"indented under its member on the rule, with the project it serves."
+],[],[]],
+
+["comment","The sidebar's section lists the member in view.",[],[]],
+
+["comment","The masthead links to the parent.",[],[]]
 ]],
 ["node/test/shell.mjs",[
 ["header",[

@@ -5,7 +5,9 @@
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeGH } from './fake-gh.mjs';
 import { page, makeShell } from './shell.mjs';
+import { drawPart, drawn, SIDEBAR, LANDING } from './shell-draw.mjs';
 
 test('repoGlyph: resolves from estateRepos or config icon, falls back to ph-folder-simple', () => {
   const { shell, browserStore } = makeShell({ browserStore: { repo: 'mehrlander/home' } });
@@ -126,9 +128,11 @@ test('repoMenuItems: returns estateRepoMenuItems when menuKind === repos', () =>
 
 test('goLanding: switches tab and syncs URL', () => {
   const { shell } = makeShell();
-  shell.syncUrl = () => {};
+  let synced = 0;
+  shell.syncUrl = () => { synced++; };
 
   shell.goLanding();
+  assert.equal(synced, 1);
   assert.equal(shell.view, 'landing');
   assert.equal(shell.landingTab, 'overview');
 
@@ -153,6 +157,7 @@ test('goLanding: switches tab and syncs URL', () => {
   // Unknown falls back to overview
   shell.goLanding('nonexistent');
   assert.equal(shell.landingTab, 'overview');
+  assert.equal(synced, 7, 'every one of them writes the address');
 });
 
 test('landingPane: falls back to overview when app is selected without a landing', () => {
@@ -222,25 +227,36 @@ test('routeFromUrl: opens repo landing and activates tab', async () => {
   assert.deepEqual(opened[2], { tab: 'app', item: 'view=summary' });
 });
 
-test('markup: repo masthead and tabs wired to shell methods', () => {
-  // 1. Repo mark button triggers switcher menu
-  assert.match(page, /toggleRepoMenu\(\$store\.browser\.repo,\s*\$event\.currentTarget,\s*'repos',\s*\{\s*align:\s*'left'\s*\}\)/);
+test('the repo masthead and every tab can be pressed, and draw what they name', async () => {
+  const made = makeShell({ browserStore: { repo: 'mehrlander/home', ref: 'claude/x', defaultRef: 'main', repoObj: null,
+    config: { landing: 'app/index.html', pages: [{ path: 'a.html' }] } } });
+  const { shell } = made;
+  shell.syncUrl = () => {};
+  shell.view = 'landing';
+  const menus = [];
+  shell.toggleRepoMenu = (repo, from, kind, opts) => menus.push([repo, kind, opts.align]);
+  const { $, args, seen, press } = await drawPart(LANDING, made);
 
-  // 2. Tab buttons wired to goLandingTab
-  assert.match(page, /goLandingTab\('overview'\)/);
-  assert.match(page, /goLandingTab\('app'\)/);
-  assert.doesNotMatch(page, /goLandingTab\('board'\)/, 'the retired Board tab is back');
-  assert.match(page, /goLandingTab\('pages'\)/);
-  assert.match(page, /goLandingTab\('files'\)/);
+  // 1. The repo mark opens the switcher.
+  await press('[data-repo-switch]');
+  assert.deepEqual(menus, [['mehrlander/home', 'repos', 'left']]);
 
-  // 3. Toss-render iframe in app pane
-  assert.match(page, /:src="repoLandingUrl"/);
+  // 2. Each tab opens its pane.
+  const tab = (name) => seen('[role=tab]').find((b) => b.textContent.trim().startsWith(name));
+  assert.deepEqual(seen('[role=tab]').map((b) => b.textContent.trim().split(/\s/)[0]), ['Overview', 'App', 'Pages', 'Files', 'Atlas']);
+  const panes = [];
+  for (const name of ['App', 'Pages', 'Files', 'Overview']) {
+    await press(tab(name));
+    assert.equal(tab(name).getAttribute('aria-selected'), 'true');
+    panes.push([shell.landingPane, seen('iframe, [x-data]').map((el) => el.getAttribute('src') || el.getAttribute('x-data').split('(')[0])]);
+  }
+  assert.deepEqual(panes, [['app', [shell.repoLandingUrl]], ['pages', ['gallery']], ['files', ['fileBrowser']], ['overview', ['overview']]]);
 
-  // 4. File browser in files pane
-  assert.match(page, /fileBrowser\(\{ repo: r, ref: \$store\.browser\.ref/);
+  // 3. The file browser is on the browsed ref.
+  assert.deepEqual({ ...args.fileBrowser }, { repo: 'mehrlander/home', ref: 'claude/x', dir: '' });
 
-  // 5. Prose has !max-w-none (reading column house style)
-  assert.match(page, /prose prose-sm !max-w-none prose-pre:bg-base-200/);
+  // 4. The README has !max-w-none (reading column house style).
+  assert.match(page, /class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200/);
 });
 
 // ── The estate's repos when the config cache cannot be read ──────────────────
@@ -258,44 +274,53 @@ async function sidebarAfter(read) {
   try { return await buildSidebar(read); } finally { mock.timers.reset(); }
 }
 async function buildSidebar(read) {
-  const { shell, win, toasts, events, winEvents } = makeShell({ win: { matchMedia: () => ({ matches: false }) } });
+  const made = makeShell({ browserStore: { repo: '', ref: '', defaultRef: 'main' }, win: { matchMedia: () => ({ matches: false }) } });
+  const { shell, win, toasts, events, winEvents } = made;
   win.TOKEN = 'tkn';
-  win.GH = class { async get(p) { if (p !== 'state/configs.json') throw Object.assign(new Error('404'), { status: 404 }); return { text: read() }; } async req() { return {}; } };
+  win.GH = fakeGH({ files: { 'me/registry:state/configs.json': read } }).GH;
   shell.REGISTRY_REPO = 'me/registry';
   shell.asJob = () => {};   // the follow-on jobs (privacy, the rail) are not under test
   await shell.loadEstateSidebar();
   const state = {};
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(shell)))
     if ('value' in d && typeof d.value !== 'function') { try { state[k] = JSON.stringify(d.value); } catch {} }
-  return { shell, said: { state, toasts, events: [...events, ...winEvents].map((e) => ({ type: e.type, detail: e.detail })) } };
+  return { ...made, said: { state, toasts, events: [...events, ...winEvents].map((e) => ({ type: e.type, detail: e.detail })) } };
 }
-const refuse = (status, message) => () => { throw Object.assign(new Error(message), { status }); };
 
 test('the config cache lists the repos, and one never written (404) is an estate with none, quietly', async () => {
   const full = await sidebarAfter(() => ESTATE);
   assert.deepEqual(full.shell.estateRepos.map((r) => r.repo), ['me/registry', 'me/one']);
-  const none = await sidebarAfter(refuse(404, '404: Not Found'));
+  const none = await sidebarAfter(404);
   assert.equal(none.shell.estateRepos.length, 0);
   assert.deepEqual(none.said.toasts, [], 'nothing crawled yet is not a failure');
 });
 
 for (const [why, read] of [
-  ['a rate limit (403)', refuse(403, '403: API rate limit exceeded')],
-  ['a dropped connection', () => { throw new TypeError('Load failed'); }],
+  ['a rate limit (403)', 403],
+  ['a dropped connection', 0],
   ['a file cut short', () => ESTATE.slice(0, 60)],
 ]) test('a config cache that fails to read is not shown as an estate with no repos: ' + why, async () => {
-  const none = await sidebarAfter(refuse(404, '404: Not Found'));
+  const none = await sidebarAfter(404);
   const failed = await sidebarAfter(read);
   assert.notDeepEqual(failed.said, none.said, 'after ' + why + ' the shell says exactly what it says when there are no repos');
 });
 
 test('the sidebar and the repo menu both say the read failed, and a good read takes it away', async () => {
-  const { shell } = await sidebarAfter(refuse(403, '403: API rate limit exceeded'));
-  assert.equal(shell.estateReposErr, 'Could not read the repositories: 403: API rate limit exceeded');
+  const failed = await sidebarAfter(403);
+  const { shell } = failed, said = shell.estateReposErr;
+  assert.match(said, /^Could not read the repositories: .*403/);
   assert.equal(shell.showSidebar, true, 'the sidebar stays, since it has something to say');
-  assert.equal(page.match(/x-show="estateReposErr"[^>]*x-text="estateReposErr"/g)?.length, 2, 'the sidebar and the menu each draw it');
-  assert.match(page, /x-show="!estateRepos\.length && !estateReposErr"/, 'and "No other repositories loaded." gives way');
-  assert.match(page, /menu: this\.estateRepos\.length > 1 \|\| !!this\.estateReposErr/, 'the menu opens with no repos in it');
+  shell.view = 'docs';
+  const { app, text } = await drawPart(SIDEBAR, failed);
+  assert.equal(text().split(said).length - 1, 1, 'the sidebar draws it');
+  app.crumbMenu = true;
+  await drawn();
+  assert.equal(text().split(said).length - 1, 2, 'and so does the menu');
+  assert.doesNotMatch(text(), /No other repositories loaded/);
+  // In a repo, the trail's first crumb opens that menu with no repos in it.
+  shell.view = 'files';
+  failed.browserStore.repo = 'me/one';
+  assert.equal(shell.sidebarCrumbs[0].menu, true);
   assert.equal((await sidebarAfter(() => ESTATE)).shell.estateReposErr, '');
 });
 
@@ -306,18 +331,20 @@ test('a failed read leaves the stored app views alone, and is noted', async () =
   const fails = async (read) => {
     const { shell, win } = makeShell({ win: { matchMedia: () => ({ matches: false }), __note: (e, at) => noted.push([e.message, at.where]) } });
     win.TOKEN = 'tkn';
-    win.GH = class { async get() { return { text: read() }; } async req() { return {}; } };
+    win.GH = fakeGH({ files: { 'state/configs.json': read } }).GH;
     shell.asJob = () => {};
     shell.saveAppViewHint = (v) => stored.push(v.length);
     shell.saveFullAppHint = (v) => stored.push(v.length);
     await shell.loadEstateSidebar();
   };
-  await fails(refuse(403, '403: API rate limit exceeded'));
+  await fails(403);
   assert.deepEqual(stored, []);
-  assert.deepEqual(noted, [['403: API rate limit exceeded', 'app/index.html']]);
+  assert.equal(noted.length, 1);
+  assert.match(noted[0][0], /403/);
+  assert.equal(noted[0][1], 'app/index.html');
   await fails(() => ESTATE);
   assert.deepEqual(stored, [1, 1]);
-  await fails(refuse(404, '404: Not Found'));
+  await fails(404);
   assert.equal(noted.length, 1, 'nothing crawled yet is not a failure');
 });
 

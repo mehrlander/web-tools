@@ -2592,7 +2592,7 @@
    "family": "alpineComponents/repo-folders",
    "lines": 290,
    "bytes": 17000,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 15000,

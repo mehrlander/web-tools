@@ -15,8 +15,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { repoRoot } from './bootstrap.mjs';
 import { page, makeShell } from './shell.mjs';
+import { drawPart, drawn, SIDEBAR, PROJECT } from './shell-draw.mjs';
+import { lift } from './lift.mjs';
+
+// A shell on me/home, whose manifest is `config`, with a second repo of the
+// estate beside it. `set` puts it on the view the case draws.
+const TWO = { path: 'projects/a', label: 'Two A' };
+function shellOn(config, set = () => {}) {
+  const made = makeShell({ browserStore: { repo: 'me/home', ref: '', defaultRef: 'main', repoObj: null, config } });
+  const { shell } = made;
+  Object.assign(shell, {
+    syncUrl: () => {}, refreshProjectPane: () => {},
+    estateConfigs: { 'me/home': config, 'me/two': { projects: [TWO] } },
+    estateRepos: [{ repo: 'me/home', short: 'home', priv: null }, { repo: 'me/two', short: 'two', priv: true }],
+    projectIconSrc: (repo, p) => (p.icon ? 'data:' + repo + ':' + p.icon : ''),
+  });
+  set(shell);
+  return made;
+}
+const inEstate = (shell) => { shell.view = 'docs'; };
+const inRepo = (shell) => { shell.view = 'files'; };
+const TWO_PROJECTS = { projects: [{ path: 'projects/a', label: 'Alpha', icon: 'a.svg' }, { path: 'projects/b', label: 'Beta' }] };
+const named = (nodes) => nodes.map((n) => n.textContent.replace(/\s+/g, ' ').trim());
 
 test('repoProjects: absent, non-array, or empty config yields no rows', () => {
   const { shell } = makeShell();
@@ -78,12 +100,9 @@ test('repoProjects: junk entries drop instead of throwing', () => {
 
 // The workspace's own tray, and the reason it is DECLARED rather than derived:
 // an inbox is a write target and a wrong guess files a deposit into a plausible folder
-// nothing drains. repoProjects guards on the kit's absence, which is why every
-// other test here reads inbox: null; this one loads the real parser the way the
-// page does, as an IIFE assigning window.RepoAddress.
+// nothing drains. The parser is the page's own, window.RepoAddress.
 test('repoProjects: an inbox parses in the repo-level grammar, and stays optional', () => {
-  const { shell, win } = makeShell();
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+  const { shell } = makeShell();
   shell.estateConfigs = {
     'mehrlander/home': {
       projects: [
@@ -264,68 +283,61 @@ test('parseUrl reads the project back off a deep link', () => {
   assert.equal(url.repo, 'mehrlander/home');
 });
 
-test('the sidebar markup wires the project rows to the shell methods', () => {
-  assert.match(page, /x-for="p in repoProjects\(r\.repo\)"/,
-    'the Repos index no longer iterates repoProjects');
-  assert.match(page, /@click="openProject\(r\.repo, p\)"/,
-    'a project row no longer opens through openProject');
-  assert.match(page, /repoProjects\(r\.repo\)"[^>]*:key="r\.repo \+ ':' \+ p\.path"/,
-    'project rows need a repo-scoped key (two repos may declare the same path)');
-  assert.doesNotMatch(page, /openProjectBoard/, 'the retired board button is back');
-  // The leading glyph came back as each project's OWN icon: it had gone because
-  // every row took the same defaulted glyph, which distinguished nothing.
-  assert.match(page, /:src="projectIconSrc\(r\.repo, p\)"/, 'an estate project row no longer draws its icon');
-  assert.match(page, /:src="projectIconSrc\(\$store\.browser\.repo, p\)"/, 'a repo sidebar project row no longer draws its icon');
-  assert.equal((page.match(/:class="projectGlyph\(p\)"|projectGlyph\(p\), view==='project'/g) || []).length, 2,
-    'both project lists fall back to the stock glyph where a project has no picture');
+test('a project row under its repo in the Repos index opens that repo\'s project, and draws its icon', async () => {
+  const made = shellOn(TWO_PROJECTS, inEstate);
+  const opened = [];
+  made.shell.openProject = (repo, p) => opened.push([repo, p.path]);
+  const { seen, press } = await drawPart(SIDEBAR, made);
+  // Two repos declare projects/a, and each keeps its row.
+  const rows = seen('button[data-title-tip*=": projects/"]');
+  assert.deepEqual(named(rows), ['Alpha', 'Beta', 'Two A']);
+  for (const row of rows) await press(row);
+  assert.deepEqual(opened, [['me/home', 'projects/a'], ['me/home', 'projects/b'], ['me/two', 'projects/a']]);
+  assert.equal(seen('img')[0].getAttribute('src'), 'data:me/home:a.svg', 'the project\'s own icon');
+  assert.equal(rows[0].querySelector('i').style.display, 'none');
+  assert.ok(rows[1].querySelector('i').classList.contains('ph-kanban'), 'the stock glyph where a project has no picture');
+  assert.equal(rows[1].querySelector('img').style.display, 'none');
 });
 
-test('the repo sidebar carries the same list, and the pane binds the open one', () => {
-  // Inside a repo the projects are a section of their own, reading the same
-  // normalizer the estate list reads, and selecting one lights that row.
-  assert.match(page, /x-for="p in repoProjects\(\$store\.browser\.repo\)"/,
-    'the repo sidebar no longer lists the open repo\'s projects');
-  assert.match(page, /@click="goProject\(p\.path\)"/,
-    'a repo-sidebar project row no longer opens the project view');
-  assert.match(page, /view==='project' && projectPath===p\.path/,
-    'the repo-sidebar row no longer shows which project is open');
-  // The pane is bound to shell state, which is what makes a selection repaint
-  // it; a nested component would have to reach through window.__app.
-  assert.match(page, /x-show="view==='project'"/, 'the project pane is gone');
-  assert.match(page, /x-html="projectHtml"/, 'the project pane no longer renders its README');
+test('the repo sidebar lists the open repo\'s projects, lights the open one, and the pane shows its README', async () => {
+  const made = shellOn(TWO_PROJECTS, inRepo);
+  const side = await drawPart(SIDEBAR, made);
+  const rows = side.seen('button[data-title-tip^="projects/"]');
+  assert.deepEqual(named(rows), ['Alpha', 'Beta']);
+  assert.equal(rows[0].querySelector('img').getAttribute('src'), 'data:me/home:a.svg');
+  assert.ok(rows[1].querySelector('i').classList.contains('ph-kanban'));
+  const at = () => rows.map((r) => r.classList.contains('text-primary'));
+  assert.deepEqual(at(), [false, false]);
+  await side.press(rows[1]);
+  assert.equal(made.shell.projectPath, 'projects/b');
+  assert.deepEqual(at(), [false, true], 'the open project\'s row is lit');
+  const pane = await drawPart(PROJECT, made);
+  Object.assign(pane.app, { projectHtml: '<p>Beta reads</p>', projectLoading: false });
+  await drawn();
+  assert.match(pane.text(), /Beta reads/);
+  pane.app.view = 'files';
+  await drawn();
+  assert.equal(pane.text(), '', 'another view puts the pane away');
 });
 
-test('both project lists hang off the same rule, and the card carries neither list', () => {
-  // Two lists now, not three: the estate sidebar's nested rows and the repo
-  // sidebar's Projects section. One treatment; a change to one that skips the
-  // other is the drift this catches.
-  assert.match(page, /class="flex flex-col gap-0\.5 ml-4 pl-2 border-l border-base-300"/,
-    'the repo sidebar\'s Projects section no longer hangs off the rule');
-
+test('the estate card\'s entry carries neither pins nor projects', () => {
   // The estate card dropped its pins and projects bands on 2026-07-31: two
   // bands of static navigation sat above the only row reporting live state
   // (branches, stranded, open PRs), and a card answers "does this repo need
   // me?", which a list that reads the same every day cannot help answer. Both
   // are one sidebar tap away. Asserted as an absence so a later change has to
   // be deliberate about putting them back.
-  // repos-view.js draws the card; estate.js builds its entry (entryFor).
-  const estate = ['lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js']
-    .map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
-  assert.doesNotMatch(estate, /face\(e\)\.projects/,
-    'the estate card renders projects again');
-  assert.doesNotMatch(estate, /face\(e\)\.pins/,
-    'the estate card renders pins again');
-  // And the entry stops carrying what nothing reads, so the dead fields cannot
-  // quietly come back ahead of the markup.
-  assert.doesNotMatch(estate, /^\s*projects: window\.__app/m,
-    'the card entry carries a projects field again with no consumer');
-  assert.doesNotMatch(estate, /^\s*pins: Array\.isArray\(cfg\.pins\)/m,
-    'the card entry carries a pins field again with no consumer');
+  const made = {};
+  const read = (f) => readFileSync(path.join(repoRoot, 'lib/alpineComponents', f), 'utf8');
+  new Function('document', 'Alpine', 'window', read('estate.js'))(
+    { addEventListener: (type, run) => run() }, { data: (name, build) => { made[name] = build; } }, {});
+  const entry = made.estate().entryFor('me/home', { note: 'The home repo', pins: ['pinned.md'], projects: ['projects/a'] });
+  assert.equal(entry.note, 'The home repo');
+  assert.doesNotMatch(JSON.stringify(entry), /pinned\.md|projects\/a/);
 
   // The live row is what the space was cleared for; losing it silently would
   // make the removal a net loss.
-  assert.match(estate, /cardActivity\(e\.repo\)/,
-    'the card no longer reports branch activity');
+  assert.match(read('repos-view.js'), /cardActivity\(e\.repo\)/, 'the card no longer reports branch activity');
 });
 
 test('a landing is the App tab, rendered through toss-render at the browsed ref, and the Overview stays the README', () => {
@@ -480,8 +492,11 @@ test('a route into the project\'s landing is a card that opens the App tab there
   assert.equal(shell.projectAppRoute, '', 'another project starts at its own front');
 });
 
-test('a route card takes a plain click in place and leaves a modified one to its link', () => {
-  const { shell } = makeShell();
+test('a route card takes a plain click in place and leaves a modified one to its link', async () => {
+  const landing = 'projects/a/app.html';
+  const made = shellOn({ projects: [{ path: 'projects/a', landing }], pages: [{ path: landing, project: 'projects/a', query: 'view=card' }] },
+    (s) => { s.view = 'project'; s.projectPath = 'projects/a'; s.projectTab = 'pages'; });
+  const { shell } = made;
   const opened = [];
   shell.openProjectApp = (r) => opened.push(r);
   let prevented = 0;
@@ -491,8 +506,9 @@ test('a route card takes a plain click in place and leaves a modified one to its
   shell.followProjectRoute(ev({ ctrlKey: true }), 'view=c');
   assert.deepEqual(opened, ['view=a']);
   assert.equal(prevented, 1);
-  assert.match(page, /@click="followProjectRoute\(\$event, pg\.route\)" data-project-route/,
-    'the route card face no longer routes its click through followProjectRoute');
+  const { press } = await drawPart(PROJECT, made);
+  await press('[data-project-route]');
+  assert.deepEqual(opened, ['view=a', 'view=card'], 'the card\'s face opens its route');
 });
 
 test('the repo Pages gallery gives a page query its own tile, and never defaults an app to live', async () => {
@@ -521,11 +537,7 @@ test('the repo Pages gallery gives a page query its own tile, and never defaults
 test('the app\'s thumb path and the thumb builder\'s name one file', () => {
   // repo-pages-shots.mjs writes the cache the galleries read; a route folded
   // into the name differently on either side would be a shot nothing finds.
-  const fn = (src, name) => {
-    const m = src.match(new RegExp('function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}'));
-    assert.ok(m, name + ' was not found');
-    return new Function('return (' + m[0] + ')')();
-  };
+  const fn = (src, name) => new Function(lift(src, name) + '\nreturn ' + name + ';')();
   const app = fn(page, 'catalogThumbPath');
   const builder = fn(readFileSync(path.join(repoRoot, 'node/build/repo-pages-shots.mjs'), 'utf8'), 'thumbRel');
   for (const [p, q] of [['a/b.html', ''], ['a/app.html', 'view=spend&tab=acfr'], ['a/app.htm', '?View=Fund'], ['x.html', '&&']]) {
@@ -698,25 +710,61 @@ test('a non-default pill rides the deep link as &tab=, and boot routes it back',
   assert.equal(s2.projectTab, 'docs', 'the project row does not route the tab off the URL');
 });
 
-test('the pane wires the tabs, the app frame, the pages grid, and the docs tree', () => {
-  assert.match(page, /@click="goProjectTab\('overview'\)"/, 'the Overview tab is gone');
-  assert.match(page, /x-show="project\.powershellOutpost" @click="goProjectTab\('outpost'\)"/,
-    'the Outpost tab must appear where a PowerShell outpost is declared');
-  assert.doesNotMatch(page, /goProjectTab\('board'\)|projectBoardHtml/, 'the retired Board tab is back');
-  assert.match(page, /@click="goProjectTab\('pages'\)" :disabled="!projectPages\.length"/,
-    'the Pages tab is always offered, disabled where the workspace claims no pages');
-  assert.match(page, /@click="goProjectTab\('docs'\)"/, 'Files has lost its Docs mode');
-  assert.match(page, /x-if="projectPane==='app' && !fullAppExit"/, 'the landing is no longer the App tab, or a full app is framed');
-  assert.match(page, /:src="projectLandingUrl"/, 'the landing iframe is gone');
-  assert.match(page, /@click="openProjectApp\(''\)" :aria-pressed="projectPane==='app'" data-project-app/,
-    'the App button beside the name no longer opens the app at its front');
-  assert.match(page, /data-project-switch>\s*<img x-show="projectIconSrc\(\$store\.browser\.repo, project\)"/,
-    'the project mark no longer draws the project\'s icon');
-  assert.match(page, /x-for="pg in projectPages"/, 'the pages grid no longer iterates projectPages');
-  assert.match(page, /x-for="r in projectDocsRows"/, 'the docs tree is gone');
-  assert.match(page, /openProjectDoc\(r\.rel\)/, 'a docs row no longer opens in the reader');
-  assert.match(page, /x-html="projectDocHtml"/, 'the docs reader is gone');
-  assert.match(page, /x-html="projectDocsIndexHtml"/, 'the curated docs/README.md lead is gone');
+test('every tab and mode of the project pane can be pressed, and draws what it names', async () => {
+  const landing = 'projects/a/app.html';
+  const made = shellOn({
+    projects: [{ path: 'projects/a', label: 'Alpha', icon: 'a.svg', landing, powershellOutpost: 'projects/a/outpost.json' }, 'projects/b'],
+    pages: [{ path: 'projects/a/one.html', title: 'One' }],
+  }, (s) => { s.view = 'project'; s.projectPath = 'projects/a'; });
+  const { shell } = made;
+  const { app, args, $, $$, seen, press } = await drawPart(PROJECT, made);
+  const tab = (name) => seen('[role=tab]').find((b) => b.textContent.trim().startsWith(name));
+  const tabs = () => named(seen('[role=tab]')).map((name) => name.replace(/ \d+$/, ''));
+  assert.deepEqual(tabs(), ['Overview', 'Outpost', 'Pages', 'Files']);
+  assert.equal(seen('[data-project-switch] img')[0].getAttribute('src'), 'data:me/home:a.svg', 'the mark is the project\'s icon');
+
+  await press(tab('Outpost'));
+  assert.equal(shell.projectPane, 'outpost');
+  await press(tab('Pages'));
+  assert.equal(shell.projectPane, 'pages');
+  assert.deepEqual(named(seen('[data-part=title]')), ['One']);
+  await press(tab('Files'));
+  assert.equal(args.fileBrowser.dir, 'projects/a', 'the browser starts in the project\'s folder');
+  await press(seen('[data-files-mode] button').find((b) => b.textContent.trim().startsWith('Docs')));
+  assert.equal(shell.projectTab, 'docs');
+  await press(tab('Overview'));
+  assert.equal(shell.projectPane, 'overview');
+
+  // The App button opens the landing at its front, unless the app takes the window.
+  app.projectAppRoute = 'view=x';
+  await press('[data-project-app]');
+  assert.equal(shell.projectAppRoute, '');
+  assert.equal($('[data-project-app]').getAttribute('aria-pressed'), 'true');
+  assert.equal($('iframe[data-pattern=host]').getAttribute('src'), shell.projectLandingUrl);
+  app.fullAppKeys = ['me/home:' + landing];
+  await drawn();
+  assert.equal($('iframe[data-pattern=host]'), null, 'a full app is not framed');
+
+  // The docs tree, and the reader beside it.
+  app.projectDocs = shell.groupProjectDocs(['x.md', 'notes/y.md']);
+  app.projectDocsIndexHtml = '<p>The curated lead</p>';
+  app.projectTab = 'docs';
+  await drawn();
+  const articles = () => $$('[data-part=detail] article').filter((a) => a.style.display !== 'none').map((a) => a.textContent);
+  assert.deepEqual(articles(), ['The curated lead']);
+  await press(seen('[data-part=item]').find((b) => b.textContent.trim() === 'x.md'));
+  assert.equal(shell.projectDocSel, 'x.md');
+  app.projectDocHtml = '<p>The doc itself</p>';
+  app.projectDocLoading = false;
+  await drawn();
+  assert.deepEqual(articles(), ['The doc itself']);
+
+  // No outpost and no landing: neither control. No pages: the tab stays, disabled.
+  app.goProject('projects/b');
+  await drawn();
+  assert.deepEqual(tabs(), ['Overview', 'Pages', 'Files']);
+  assert.equal(tab('Pages').disabled, true);
+  assert.equal($('[data-project-app]'), null);
 });
 
 test('repoProjects carries a project\'s icon root-relative, with or without a landing', () => {
@@ -765,20 +813,18 @@ test('a README whose title repeats the project name loses that title', () => {
 });
 
 
-test('the two sidebar project lists are sized the same', () => {
-  // The estate's nested rows were smaller and dimmer than the repo sidebar's
-  // for a while; the guideline made that argument unnecessary. Both now carry
-  // the same row metrics, and this is what catches one drifting from the other.
-  // The repo sidebar's Originals section (repoOriginals) takes the same row
-  // and rule on purpose. Programs has a compact row for its inline plot buttons.
-  const rows = [...page.matchAll(
-    /class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1\.5 text-base text-left transition-colors/g)];
-  assert.equal(rows.length, 3, 'the project lists and the Originals list no longer share their row size');
-  const blocks = [...page.matchAll(/flex flex-col gap-0\.5 ml-4 pl-2 border-l border-base-300/g)];
-  assert.equal(blocks.length, 3, 'the project blocks and the Originals block no longer share their guideline and gap');
-  // The negative margin is gone with the size difference that needed it: at
-  // equal row heights there is no slack to close and the pull would crowd.
-  assert.doesNotMatch(page, /-mt-1 ml-4 pl-2/, 'the project block pulls up again');
+test('the two sidebar project lists are sized the same', async () => {
+  // The estate's nested rows and the repo sidebar's section are written twice
+  // in the page. Both hang off one rule and carry the same row, colours apart.
+  const shape = (el) => [...el.classList].filter((c) => !/^(text-(base-content|primary)|font-)/.test(c)).sort();
+  const shapes = [];
+  for (const [set, row] of [[inEstate, 'button[data-title-tip*=": projects/"]'], [inRepo, 'button[data-title-tip^="projects/"]']]) {
+    const [button] = (await drawPart(SIDEBAR, shellOn(TWO_PROJECTS, set))).seen(row);
+    shapes.push({ row: shape(button), block: shape(button.parentElement.parentElement) });
+  }
+  assert.deepEqual(shapes[0], shapes[1]);
+  assert.ok(shapes[0].block.includes('border-l'), 'the rows no longer hang off a rule');
+  assert.ok(!shapes[0].block.includes('-mt-1'), 'the project block pulls up again');
 });
 
 // ── The PowerShell outpost view, which fills the Overview where one is declared ────────
@@ -946,23 +992,57 @@ test('the drop target follows the outpost view to its Outpost tab', () => {
   assert.equal(shell.selectedCorrespondence, null);
 });
 
-test('the outpost view is the Outpost tab in the pane, keyed per workspace and ref', () => {
-  assert.match(page, /x-show="projectPane==='outpost'"/);
-  assert.match(page, /x-show="projectPane==='overview'"/,
-    'and the README is the Overview whatever else the workspace declares');
-  assert.match(page, /x-for="p in \(projectPane==='outpost' \? \[project\] : \[\]\)" :key="p\.path \+ '@' \+ \$store\.browser\.ref"/);
-  assert.match(page, /x-data="powershellOutpostView\(p\)"/);
+test('the outpost view is the Outpost tab in the pane, mounted again for another workspace or ref', async () => {
+  const outpost = (path) => ({ path, powershellOutpost: path + '/outpost.json' });
+  const made = shellOn({ projects: [outpost('projects/a'), outpost('projects/b')] },
+    (s) => { s.view = 'project'; s.projectPath = 'projects/a'; s.projectTab = 'outpost'; });
+  const { app, args, store, seen, text } = await drawPart(PROJECT, made);
+  Object.assign(app, { projectHtml: '<p>The README</p>', projectLoading: false });
+  const view = () => seen('[x-data^="powershellOutpostView"]')[0];
+  const first = view();
+  assert.equal(args.powershellOutpostView.powershellOutpost, 'projects/a/outpost.json');
+  assert.doesNotMatch(text(), /The README/);
+  app.projectPath = 'projects/b';
+  await drawn();
+  const second = view();
+  assert.notEqual(second, first, 'another workspace');
+  assert.equal(args.powershellOutpostView.powershellOutpost, 'projects/b/outpost.json');
+  store.ref = 'claude/x';
+  await drawn();
+  assert.notEqual(view(), second, 'another ref');
+  app.projectTab = 'overview';
+  await drawn();
+  assert.equal(view(), undefined);
+  assert.match(text(), /The README/, 'the Overview is the README whatever else the workspace declares');
   assert.match(page, /gh\.load\('kits\/powershell-outpost\.js'\)/, 'the kit rides the boot chain so the pre-build reaches it');
 });
 
 
-test('sidebar items keep their in-app actions without GitHub shortcuts', () => {
-  const sidebar = page.slice(page.indexOf('<aside '), page.indexOf('</aside>'));
-  assert.match(sidebar, /@click="openPinned\(r\.repo\)"/);
-  assert.match(sidebar, /@click\.stop="rowMenu\(r\.repo, \$event\)"/);
-  assert.match(sidebar, /@click="openPinned\(o\.repo\)"/);
-  assert.match(sidebar, /@click="openFile\(f\.path\)"/);
-  assert.doesNotMatch(sidebar, /ph-github-logo|projectGithubUrl|fileGhUrl|githubUrlFor|rowMenu(?:Hover)?\([^)]*'github'/);
+test('sidebar items keep their in-app actions without GitHub shortcuts', async () => {
+  const github = (part) => part.el.querySelector('.ph-github-logo, a[href*="github.com"]');
+  const calls = [];
+  const spy = (shell) => {
+    for (const name of ['openPinned', 'openFile']) shell[name] = (what) => calls.push([name, what]);
+    shell.toggleRepoMenu = (repo, ev, kind) => calls.push(['menu', repo, kind]);
+  };
+  const estate = shellOn(TWO_PROJECTS, inEstate);
+  spy(estate.shell);
+  const index = await drawPart(SIDEBAR, estate);
+  await index.press('button[data-title-tip="me/two"]');
+  await index.press('button[data-title-tip$="Actions for two"]');
+  assert.equal(github(index), null);
+  const repo = shellOn(TWO_PROJECTS, (s) => {
+    inRepo(s);
+    s.accountRepoNames = ['me/home', 'me/home-store'];
+    s.estateConfigs['me/home'].estate = true;
+    s.recent = [{ path: 'docs/x.md', age: '1d' }];
+  });
+  spy(repo.shell);
+  const inside = await drawPart(SIDEBAR, repo);
+  await inside.press('[data-satellites-section] [data-title-tip^="me/home-store"]');
+  await inside.press(inside.seen('button').find((b) => b.textContent.includes('x.md')));
+  assert.equal(github(inside), null);
+  assert.deepEqual(calls, [['openPinned', 'me/two'], ['menu', 'me/two', 'actions'], ['openPinned', 'me/home-store'], ['openFile', 'docs/x.md']]);
 });
 
 
@@ -996,23 +1076,42 @@ test('the project mark opens the repo\'s projects in the shared menu, the open o
   assert.equal(shell.projectTab, 'overview', 'a tab the next project may lack falls back to its Overview');
 });
 
-test('the markup wires the project mark to the switcher', () => {
-  assert.match(page, /data-project-switch/);
-  assert.match(page, /toggleRepoMenu\(\$store\.browser\.repo, \$event\.currentTarget, 'projects'/);
+test('the project mark opens the switcher of the repo\'s projects', async () => {
+  const made = shellOn(TWO_PROJECTS, (s) => { s.view = 'project'; s.projectPath = 'projects/a'; });
+  const asked = [];
+  made.shell.toggleRepoMenu = (repo, from, kind) => asked.push([repo, from.hasAttribute('data-project-switch'), kind]);
+  const { press } = await drawPart(PROJECT, made);
+  await press('[data-project-switch]');
+  assert.deepEqual(asked, [['me/home', true, 'projects']]);
 });
 
 // ── The sidebar's Programs, and the program mark's switcher ─────────────────
-test('programs keep their plot buttons in the row without a disclosure or a charter fetch', () => {
-  const row = page.slice(page.indexOf(':data-sidebar-program="p.name"'), page.indexOf('class="border-t border-base-200"', page.indexOf(':data-sidebar-program="p.name"')));
-  assert.match(row, /h-7 pl-1 text-base/, 'compact row with full-size text');
-  assert.match(row, /grid-cols-\[minmax\(7rem,1fr\)_auto\]/, 'the label fills the space before the plots');
-  assert.match(row, /wt-row-btn min-w-0 h-6/, 'compact plots share the other sidebar actions’ target width');
-  assert.match(row, /ph-duotone text-xs\b/, 'plot icons are 12px inside the larger buttons');
-  assert.match(row, /x-for="plot in \(p.charter \? p.areas : \[\]\)"/);
-  assert.match(row, /Programs\.areaIcon\(p, plot.name, plot\)/, 'same icon as the plot tile');
-  assert.match(row, /:data-title-tip="plot.name" :aria-label="plot.name"/);
-  assert.match(row, /sidebarProgramGo\(p.name, plot.name\)/);
-  assert.doesNotMatch(row, /aria-expanded|readPlots|sidebarPlotName/);
+test('programs keep their plot buttons in the row without a disclosure or a charter fetch', async () => {
+  const plots = [{ name: 'Runs', icon: 'ph-timer' }, { name: 'Rules' }];
+  const made = shellOn({}, (s) => {
+    inEstate(s);
+    s.estateConfigs[PRIV] = { programs: [{ name: 'testing', label: 'Testing', path: 'programs/testing', charter: 'c.md', areas: plots }] };
+  });
+  const { shell, win } = made;
+  withPrograms(win);
+  window.Programs = win.Programs;
+  // Signed in, a read would go out through this.
+  win.GH = class { constructor() { assert.fail('the row read a charter'); } };
+  const went = [];
+  shell.goProgram = (name, tab, plot) => went.push([name, plot]);
+  const { $, seen, press } = await drawPart(SIDEBAR, made);
+  const row = $('[data-sidebar-program="testing"]'), buttons = seen('[data-sidebar-plot]');
+  assert.deepEqual(buttons.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-title-tip')]), [['Runs', 'Runs'], ['Rules', 'Rules']]);
+  assert.ok(buttons[0].querySelector('i').classList.contains('ph-timer'), 'the icon of the plot tile');
+  await press(buttons[1]);
+  await press(row.querySelector('button'));
+  assert.deepEqual(went, [['testing', 'Rules'], ['testing', '']]);
+  assert.equal(row.querySelector('[aria-expanded]'), null);
+  // The row is compact, with full-size text and the other sidebar actions' target width.
+  const has = (el, ...classes) => classes.forEach((c) => assert.ok(el.classList.contains(c), c));
+  has(row.querySelector('button'), 'h-7', 'text-base');
+  has(buttons[0], 'wt-row-btn', 'h-6');
+  has(buttons[0].querySelector('i'), 'text-xs');
 });
 // The sidebar and Program view both read window.Programs
 // (lib/alpineComponents/program.js). Every program is declared in web-tools-private
