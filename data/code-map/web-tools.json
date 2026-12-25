@@ -2157,7 +2157,7 @@
    "family": "alpineComponents/map-themes",
    "lines": 730,
    "bytes": 51000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 40000,
@@ -3076,7 +3076,7 @@
    "family": "loader",
    "lines": 750,
    "bytes": 38000,
-   "tests": 18,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 21000,
@@ -3894,7 +3894,7 @@
    "family": "kits/doc-*",
    "lines": 96,
    "bytes": 5400,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 3300,
@@ -4743,7 +4743,7 @@
    "family": "shared:both",
    "lines": 840,
    "bytes": 52000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 39000,
@@ -4886,7 +4886,7 @@
    "family": "kits/link-*",
    "lines": 630,
    "bytes": 37000,
-   "tests": 6,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -5078,7 +5078,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5695,7 +5695,7 @@
    "family": "shared:both",
    "lines": 990,
    "bytes": 51000,
-   "tests": 8,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5884,7 +5884,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 15000,
-   "tests": 100,
+   "tests": 78,
    "bundle": {
     "app": {
      "raw": 6000,
@@ -6307,7 +6307,7 @@
    "family": "alpineComponents/map-skills",
    "lines": 140,
    "bytes": 5100,
-   "tests": 1,
+   "tests": 0,
    "bundle": {
     "app": {
      "raw": 5100,
@@ -7182,7 +7182,7 @@
    "family": "scripts:.github/workflows",
    "lines": 89,
    "bytes": 3700,
-   "tests": 4,
+   "tests": 3,
    "invocation": "ci:schedule+workflow_dispatch"
   },
   {
@@ -7263,7 +7263,7 @@
    "family": "scripts:node/build",
    "lines": 140,
    "bytes": 6900,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:build:lib"
   },
   {
@@ -7650,7 +7650,7 @@
    "family": "scripts:node",
    "lines": 140,
    "bytes": 7400,
-   "tests": 2,
+   "tests": 1,
    "invocation": "argv"
   },
   {
@@ -7659,7 +7659,7 @@
    "family": "scripts:node",
    "lines": 420,
    "bytes": 16000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "npm:setup"
   },
   {
@@ -8037,7 +8037,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1100,
-   "tests": 310,
+   "tests": 280,
    "invocation": "imported"
   },
   {
@@ -8091,7 +8091,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8600,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:test:browser"
   },
   {
@@ -8523,7 +8523,7 @@
    "family": "scripts:python",
    "lines": 250,
    "bytes": 10000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -8604,7 +8604,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 3,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8793,7 +8793,7 @@
    "family": "scripts:skills/hooks",
    "lines": 320,
    "bytes": 14000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "imported"
   },
   {

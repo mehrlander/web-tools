@@ -1746,12 +1746,12 @@ def grounding_errors(c, record, programs):
         return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
     ref = c.get("inquiry_record")
     if ref:
-        # Match InquiryRecords.front: literal trimmed values, the last duplicate
-        # key wins. Do not accept a quoted or commented name the reader rejects.
+        # Match InquiryRecords.front: trimmed values, one quoted whole without
+        # its quotes, the last duplicate key wins. A commented name stays rejected.
         front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
         fields = dict(tuple(part.strip() for part in line.split(":", 1))
                       for line in front.group(1).splitlines() if ":" in line) if front else {}
-        inherited = fields.get("program", "")
+        inherited = re.sub(r"""^(["'])([^"']*)\1$""", r"\2", fields.get("program", ""))
         if not inherited:
             return [f"inquiry_record {ref!r}: the record has no program on main"]
         if inherited not in names:

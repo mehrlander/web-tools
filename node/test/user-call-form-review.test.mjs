@@ -10,9 +10,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
 const REPORT = '**Trips**\n- P05 · the new paragraph · "with no base, the default branch" · Unclear when.\n'
@@ -30,25 +29,13 @@ const CALL = { id: 'c0ffee03-doc', session: 'c0ffee03', kind: 'documentation', q
     { verdict: 'pass', report: '**Trips**\nNone.\n\n**Clear**: P01, P05, P08', trips: [], clear: ['P01', 'P05', 'P08'] },
   ] } };
 const PEEVES = 'id,name,area,peeve\nP01,Documentation bloat,writing,x\nP05,Vague writing,writing,x\nP07,Em dashes,writing,x\nP08,Say a thing once,writing,x\n';
-const reads = [];
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || ''; }
-  async get(p) {
-    reads.push(this.repo + '@' + this.ref + ':' + p);
-    if (this.repo === STORE && p === 'user-calls/c0ffee03-doc.json') return { text: JSON.stringify(CALL) };
-    if (this.repo === 'mehrlander/web-tools' && p === 'skills/peeves/peeves.csv') return { text: PEEVES };
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req() { return {}; }
-  static FRESH = { cache: 'no-store' };
-}
+const gh = fakeGH({ files: { [STORE + ':user-calls/c0ffee03-doc.json']: CALL, 'mehrlander/web-tools:skills/peeves/peeves.csv': PEEVES } });
 
 const { window, problems } = makeWindow({ html: `<!doctype html><html><body>
   <div id="form" x-data="userCallForm(window.__form)"></div></body></html>` });
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 window.gh = { load: async () => {} };
-window.AssistantMark = { shortBranch: (b) => String(b || '') };
 const drawn = [], inlined = [];
 window.mdDiff = {
   render: async (host, a, b) => { drawn.push({ a, b }); return { goto: () => {}, onMove: (cb) => cb({ at: -1 }) }; },
@@ -58,31 +45,22 @@ window.Diff = {};
 window.MdSurface = { patch: () => '' };
 window.__form = { src: STORE + ':user-calls/c0ffee03-doc.json' };
 
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
-for (const k of ['lib/kits/repo-address.js', 'lib/kits/call-answer.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/user-call-form.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/kits/call-answer.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
+  'lib/kits/csv.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
-const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await tick(2); return ok(); };
 const $ = (s) => root().querySelector(s);
 const $$ = (s) => [...root().querySelectorAll(s)];
-await until(() => data().doc.ready && $('[data-doc-view="critic"]'));
+await until(() => data().doc.ready && $('[data-doc-view="critic"]'), 'the Critic view');
 const flag = () => $('[data-doc-view="critic"] [data-critic-flag]');
 await until(() => flag()?.style.display === '');
 const switchShown = { count: $('[data-doc-view="critic"] [data-critic-count]')?.textContent, flag: flag()?.style.display === '', tip: flag()?.dataset.titleTip };
 const drawsBefore = drawn.length;
 $('[data-doc-view="critic"]').click();
-await until(() => $('[data-thread-card]') && $('[data-doc-scroll]').style.display === 'none');
+await until(() => $('[data-thread-card]') && $('[data-doc-scroll]').style.display === 'none', 'the threads to be drawn');
 const byEditFirst = { checked: $('[data-critic-show="edit"]')?.getAttribute('aria-checked'), runs: $('[data-review-root]').style.display };
 $('[data-critic-show="run"]').click();
-await until(() => $('[data-run-card]') && inlined.length);
+await until(() => $('[data-run-card]') && inlined.length, 'the runs to be drawn');
 const card = () => $('[data-review-card]');
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
@@ -119,7 +97,7 @@ test('a run\'s card names each trip\'s peeve, quotes it, says how it was answere
   assert.equal(trips[1].querySelector('[data-trip-why]').textContent.trim(), 'The row names the mode; the paragraph says when.');
   assert.deepEqual(inlined[0], { a: 'with no base, the default branch', b: 'Without a base, the default branch stands in.' });
   assert.ok(card().querySelector('[data-run-change] [data-inline]'), 'the change is md-diff\'s inline reading');
-  assert.equal(card().querySelector('[data-run-clear]'), null, 'the critic\'s Clear line stays in the report');
+  assert.doesNotMatch(card().querySelector('[data-run-face="findings"]').textContent, /Clear|P01|P07/, 'the critic\'s Clear line stays in the report');
   assert.match(card().querySelector('[data-run-face="findings"]').textContent, /A table cell that holds a condition\./);
 });
 
@@ -150,6 +128,6 @@ test('going back to the view it left shows that view without drawing it again', 
   await until(() => $('[data-doc-scroll]').style.display === '');
   assert.equal(drawn.length, drawsBefore);
   assert.equal($('[data-doc-scroll]').style.display, '');
-  assert.ok(reads.includes('mehrlander/web-tools@main:skills/peeves/peeves.csv'), 'the peeves list is read from the hub');
-  assert.deepEqual(reads.filter((r) => r.startsWith('me/widget')), [], 'a closed call never reads its document');
+  assert.ok(gh.reads.includes('mehrlander/web-tools@main:skills/peeves/peeves.csv'), 'the peeves list is read from the hub');
+  assert.deepEqual(gh.reads.filter((r) => r.startsWith('me/widget')), [], 'a closed call never reads its document');
 });
