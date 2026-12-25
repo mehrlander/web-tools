@@ -854,8 +854,8 @@
    "path": "lib/alpineComponents/compactions.js",
    "layer": "component",
    "family": "alpineComponents/compactions",
-   "lines": 829,
-   "bytes": 40977,
+   "lines": 843,
+   "bytes": 41915,
    "tests": 2,
    "bundle": {
     "app": {
@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13547,
-   "bytes": 876312,
+   "lines": 13625,
+   "bytes": 883890,
    "tests": 55,
    "bundle": {
     "app": {
@@ -1592,8 +1592,8 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 201,
-   "bytes": 19215,
+   "lines": 254,
+   "bytes": 23327,
    "tests": 5,
    "bundle": {
     "app": {
@@ -2711,8 +2711,8 @@
    "path": "lib/alpineComponents/session-repos.js",
    "layer": "component",
    "family": "alpineComponents/session-repos",
-   "lines": 410,
-   "bytes": 23898,
+   "lines": 449,
+   "bytes": 27029,
    "tests": 1,
    "bundle": {
     "app": {
@@ -4879,17 +4879,17 @@
    "path": "lib/kits/linked-swiper.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 646,
-   "bytes": 34200,
+   "lines": 651,
+   "bytes": 34654,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 21091,
-     "gz": 6719
+     "raw": 21227,
+     "gz": 6756
     },
     "lib": {
-     "raw": 21091,
-     "gz": 6719
+     "raw": 21227,
+     "gz": 6756
     }
    }
   },
@@ -6213,17 +6213,17 @@
    "path": "lib/kits/session-usage.js",
    "layer": "kit",
    "family": "kits/session-*",
-   "lines": 256,
-   "bytes": 11439,
+   "lines": 258,
+   "bytes": 11573,
    "tests": 7,
    "bundle": {
     "app": {
-     "raw": 8313,
-     "gz": 2361
+     "raw": 8449,
+     "gz": 2372
     },
     "lib": {
-     "raw": 8313,
-     "gz": 2361
+     "raw": 8449,
+     "gz": 2372
     }
    }
   },
@@ -6673,17 +6673,17 @@
    "path": "lib/kits/usage-chart.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 266,
-   "bytes": 16387,
+   "lines": 269,
+   "bytes": 16676,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 12411,
-     "gz": 4073
+     "raw": 12582,
+     "gz": 4127
     },
     "lib": {
-     "raw": 12411,
-     "gz": 4073
+     "raw": 12582,
+     "gz": 4127
     }
    }
   },
