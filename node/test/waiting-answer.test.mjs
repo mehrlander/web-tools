@@ -565,7 +565,7 @@ async function withCalls(calls, run) {
     data.calls = calls.map((c) => ({ ...CALLS[1], answers: [], open: true, ...c, _path: 'user-calls/' + c.id + '.json' }));
     data.syncCount();
     data.setTab(data.tabOf(data.calls[0])); data.focusCall(calls[0].id); data.markNear();
-    await tick(60);
+    assert.ok(await until(() => data.cur?.c.id === calls[0].id), 'the first call on screen');
     await run(() => posted.slice(sent));
   } finally { data.setGroup(''); data.calls = keep; data.setTab(tab); data.syncCount(); }
 }

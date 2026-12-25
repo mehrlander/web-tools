@@ -39,6 +39,7 @@ Alpine.data('inquiryBrief', (o) => ({ o, init() { shown.push(o.id); this.$el.inn
 const { el, data } = await mount(window, 'inquiries()');
 const row = (id) => el.querySelector('[data-inq="' + id + '"]');
 const listed = () => [...el.querySelectorAll('[data-inq]')].map((n) => n.dataset.inq);
+const lists = (...ids) => until(() => listed().sort().join() === ids.join(), 'the list to hold ' + (ids.join() || 'nothing'));
 const card = () => [...el.querySelectorAll('[data-calls-for]')].map((n) => n.dataset.callsFor);
 await until(() => listed().length && !data.loading, 'the rows');
 
@@ -54,14 +55,15 @@ test('an address opens its record, and picking a row opens that one and moves th
 
 test('the search box keeps the records that hold every word, and says when none does', async () => {
   const box = el.querySelector('input[type=search]');
-  const type = async (words) => { box.value = words; box.dispatchEvent(new window.Event('input', { bubbles: true })); await until(() => data.q === words); await tick(3); };
+  const type = async (words) => { box.value = words; box.dispatchEvent(new window.Event('input', { bubbles: true })); };
   await type('which TILES');
-  assert.deepEqual([listed(), box.dataset.findCount], [['maps'], '1']);
+  await lists('maps');
+  assert.equal(box.dataset.findCount, '1');
   await type('nothing like it');
-  assert.deepEqual(listed(), []);
+  await lists();
   assert.match(readerSees(el.querySelector('[data-part="detail"]')), /No record matches/);
   await type('');
-  assert.equal(listed().length, 2);
+  await lists('maps', 'speed');
 });
 
 test('a row\'s question dots open the questions with their states, and leave the row unpicked', async () => {
@@ -82,25 +84,25 @@ test('a row\'s question dots open the questions with their states, and leave the
 
 test('the Status pill\'s card takes records in and out, and puts the default back', async () => {
   const v = () => data.facetValues('status');
-  v().onAll(); await tick(3);
-  assert.deepEqual(listed().sort(), ['maps', 'old', 'speed']);
+  v().onAll();
+  await lists('maps', 'old', 'speed');
   assert.match(said.at(-1), /"status":"all"/);
-  v().onOnly('closed'); await tick(3);
-  assert.deepEqual(listed(), ['old']);
-  v().onNone(); await tick(3);
-  assert.deepEqual(listed(), []);
-  v().onReset(); await tick(3);
-  assert.deepEqual(listed().sort(), ['maps', 'speed']);
+  v().onOnly('closed');
+  await lists('old');
+  v().onNone();
+  await lists();
+  v().onReset();
+  await lists('maps', 'speed');
   assert.match(said.at(-1), /"status":""/);
 });
 
 test('a pill dropped on the list groups it, and dropped off it ungroups', async () => {
   const heads = () => [...new Set([...el.querySelectorAll('[data-group-head]')].map((h) => h.dataset.groupHead))];
   assert.deepEqual(heads(), ['status']);
-  data.dropPill({ key: 'program', from: 'row', zone: 'list' }); await tick(3);
-  assert.deepEqual(heads(), ['status', 'program']);
-  data.dropPill({ key: 'program', from: 'group', zone: '' }); await tick(3);
-  assert.deepEqual(heads(), ['status']);
+  data.dropPill({ key: 'program', from: 'row', zone: 'list' });
+  await until(() => heads().join() === 'status,program', 'both groups');
+  data.dropPill({ key: 'program', from: 'group', zone: '' });
+  await until(() => heads().join() === 'status', 'the one group');
 });
 
 test('a record carries its open calls above its text, and a link to a hidden record brings that one into the list', async () => {

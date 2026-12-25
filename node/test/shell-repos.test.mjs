@@ -542,8 +542,8 @@ test('the address of a file opens the app view it is, else the page that reads i
   shell.openFile = (p) => opened.push(['file', store.repo, p]);
   const go = async (path, query) => { opened.length = 0; const ok = await shell.openAddress({ repo: 'me/b', path, query }); return [ok, ...opened]; };
   assert.deepEqual(await go('app.html', 'tab=1'), [true, ['view', 'me/b:app.html', 'tab=1']]);
-  const [ok, page] = await go('x/ask.json');
+  const [ok, read] = await go('x/ask.json');
   assert.equal(ok, true);
-  assert.match(page[1], /approve\.html/);
+  assert.match(read[1], /approve\.html/);
   for (const path of ['x/other.json', 'x/cut.json', 'notes.md']) assert.deepEqual(await go(path), [true, ['file', 'me/b', path]]);
 });

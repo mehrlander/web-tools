@@ -392,11 +392,11 @@ async function withStrip(run) {
   shell.setDetail = (spec) => told.push(spec); shell.setSession = (id) => told.push(id);
   window.copy = { text: async (t) => { copied.push(t); return true; } };
   try { await run({ told, copied }); }
-  finally { Object.assign(shell, had); window.copy = copy; delete window.linkedSwiper; await tick(3); }
+  finally { Object.assign(shell, had); window.copy = copy; delete window.linkedSwiper; }
 }
 
 test('a branch opens in a strip beside the others, a pick there moves the address, and its full view comes back to it', async () => {
-  seed(); shell.view = 'branches'; await tick(3);
+  seed(); shell.view = 'branches';
   await withStrip(async ({ told, copied }) => {
     await until(() => branchRows().length === 2, 'the list');
     [...branchRows().find((r) => named(r, 'feat/a')).querySelectorAll('button')].find((b) => (b.getAttribute('@click') || '').startsWith('openBranchDetail(row')).click();
@@ -408,8 +408,8 @@ test('a branch opens in a strip beside the others, a pick there moves the addres
     assert.deepEqual(lit('branch'), ['me/tools@feat/b']);
     strip('branch').querySelector('[data-swipe-cards]').click();
     await until(() => data._deck, 'the full view');
-    data.onDeckSlide(0); await tick(3);
-    assert.deepEqual(lit('branch'), ['me/tools@feat/a'], 'the strip under it follows');
+    data.onDeckSlide(0);
+    await until(() => lit('branch').join() === 'me/tools@feat/a', 'the strip under it to follow');
     doc.querySelector('[data-title-tip="Copy a link that opens this branch here"]').click();
     await until(() => copied.length, 'the link');
     assert.match(copied[0], /item=me(\/|%2F)tools(@|%40)feat(\/|%2F)a/);

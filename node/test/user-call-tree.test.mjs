@@ -72,7 +72,7 @@ const pressed = () => [...pane.querySelectorAll('[data-note][aria-pressed="true"
 // Alpine shows a part on a timer and hides one at once, so the timers run out before the next tap.
 const showing = async (label) => {
   await until(() => new RegExp('^(\\[.*\\]\\n)*' + label).test(readerSees(pane)), label + ' in the pane');
-  await tick(3);
+  await tick();
 };
 
 // Whether the drawn tree shows a decision closed: a closed decision's pill
@@ -136,7 +136,7 @@ test('a mouse over a term lights it for as long as it is there, and a finger doe
   point('pointerleave', card, 'mouse');
   assert.equal(term('widget').hasAttribute('data-lit'), false);
   // Gone before the page had drawn the note: nothing is left to scroll to.
-  await tick(3);
+  await tick();
 });
 
 test('the arrow keys step through the notes and round again; a field keeps its arrows', async () => {

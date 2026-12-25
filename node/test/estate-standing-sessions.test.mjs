@@ -314,5 +314,5 @@ test('a long group draws a page of its sessions, and more on a tap', async () =>
   await until(() => cards() === 71, 'the rest');
   assert.equal(doc.querySelector('[data-session-item="more"]'), null);
   data.sessionRows_ = ROWS;
-  await tick(3);
+  await until(() => cards() < 71, 'the first rows back');
 });

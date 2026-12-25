@@ -222,12 +222,14 @@ test('columns dragged onto the pivot group and spread it, and Save hands over th
   const { el, wb, done } = await open('{ onSaveRecipe: (r) => window.__saved.push(r) }');
   const rows = [{ fund: 'A', year: 'y1', amount: '2' }, { fund: 'B', year: 'y1', amount: '5' }, { fund: 'A', year: 'y2', amount: '4' }];
   await paste(wb, JSON.stringify(rows));
-  wb.switchTo('pivot'); await tick(3);
-  wb.pvDims = []; wb.pvColDims = []; wb.pvSetMeasure(''); wb.pvSetMeasure('amount'); await tick(3);
+  wb.switchTo('pivot');
+  wb.pvDims = []; wb.pvColDims = []; wb.pvSetMeasure(''); wb.pvSetMeasure('amount');
   assert.equal(wb.pvAgg, 'sum', 'a measure is summed, where counting was on');
   const chip = (words) => [...el.querySelectorAll('[draggable=true]')].find((n) => n.offsetParent !== undefined && n.textContent.includes(words));
-  drag(chip('fund'), el.querySelector('[data-pv="rows"]')); await tick(3);
-  drag(chip('year'), el.querySelector('[data-pv="cols"]')); await tick(3);
+  const places = (words, at) => until(() => (chip(words)?.closest('[data-pv]')?.dataset.pv || '') === at, words + ' among the ' + (at || 'columns not used'));
+  await places('fund', ''); await places('year', '');
+  drag(chip('fund'), el.querySelector('[data-pv="rows"]')); await places('fund', 'rows');
+  drag(chip('year'), el.querySelector('[data-pv="cols"]')); await places('year', 'cols');
   const table = () => plain(wb.pvOut.rows).map((r) => [r.fund, r.y1, r.y2, r.total]);
   assert.deepEqual(table(), [['', 7, 4, 11], ['A', 2, 4, 6], ['B', 5, '', 5]]);
   await until(() => el.querySelector('[data-title-tip^="Save this pi"]')?.style.display !== 'none', 'Save');
@@ -236,9 +238,9 @@ test('columns dragged onto the pivot group and spread it, and Save hands over th
   assert.deepEqual([got.kind, got.name, [...got.columns]], ['pivot', 'pivot_fund_year', ['fund', 'year', 'amount']]);
   assert.deepEqual(new Function('return (' + got.fnSrc + ')')()(rows), plain(wb.pvOut.rows));
   // Moved to the rows, then dragged back among the columns not used.
-  drag(chip('year'), el.querySelector('[data-pv="rows"]')); await tick(3);
+  drag(chip('year'), el.querySelector('[data-pv="rows"]')); await places('year', 'rows');
   assert.deepEqual([[...wb.pvDims], [...wb.pvColDims]], [['fund', 'year'], []]);
-  drag(chip('year'), chip('amount').parentElement); await tick(3);
+  drag(chip('year'), chip('amount').parentElement); await places('year', '');
   assert.deepEqual([...wb.pvDims], ['fund']);
   wb.add('rows => rows.slice(0, 1)'); await wb.run(); await tick(2);
   el.querySelector('[data-title-tip^="Save t"]:not([data-title-tip^="Save this pi"])').click();
@@ -250,7 +252,7 @@ test('the dimension pane finds which columns a key fixes, splits them off into t
   const { el, wb, done, sees } = await open();
   const rows = Array.from({ length: 12 }, (_, i) => ({ line: 'L' + i, dept: 'd' + (i % 3), deptName: 'Dept ' + (i % 3), city: 'c' + (i % 4), amount: i }));
   await paste(wb, JSON.stringify(rows));
-  wb.wizOpen = true; wb.scanDims(); await tick(3);
+  wb.wizOpen = true; wb.scanDims();
   const entry = [...wb.wizCands].find((c) => wb.kLabel(c) === 'dept' || wb.kLabel(c) === 'deptName');
   assert.ok(entry, 'the department is a key');
   assert.deepEqual([...entry.cols].sort(), ['dept', 'deptName']);
@@ -264,22 +266,24 @@ test('the dimension pane finds which columns a key fixes, splits them off into t
   assert.equal(Object.keys(out.fact[0]).filter((c) => /dept/.test(c)).length, 1);
   // A pick by hand: dept does not fix the city, and the preview says so.
   wb.wizScanned = 0; wb.setActive(0);
-  await until(() => wb.wizScanned, 'the scan the switch asks for'); await tick(3);
+  await until(() => wb.wizScanned, 'the scan the switch asks for');
   const pill = (c) => [...el.querySelectorAll('[data-title-tip^="Tap: include"]')].find((b) => b.textContent.includes(c));
+  await until(() => pill('city'), 'the columns to pick');
   pill('city').click();
   const deptPill = [...el.querySelectorAll('[data-title-tip^="Tap: include"]')].find((b) => b.querySelector('span').textContent === 'dept');
   deptPill.click(); deptPill.click();
   assert.deepEqual([[...wb.pickKeys()], wb.wizPick.city], [['dept'], 1]);
-  await tick(3);
-  el.querySelector('[data-title-tip^="Show the table this pick"]').click(); await tick(3);
+  const show = el.querySelector('[data-title-tip^="Show the table this pick"]');
+  await until(() => !show.disabled, 'Preview');
+  show.click();
   const report = plain(wb.previewData.report)[0];
   assert.deepEqual([report.Column, report['Split keys'], report['Of keys']], ['city', 3, 3]);
   assert.match(wb.previewOn, /3 keys/);
   // Kept in the menu, and taken out of it.
   const label = 'dept + city', menu = () => [...wb.wizCands].map((c) => wb.kLabel(c));
-  pill('city').click(); wb.addToMenu(); await tick(3);
+  pill('city').click(); wb.addToMenu();
   assert.ok(menu().some((l) => l === label || l === 'city + dept'), menu().join());
-  wb.removeCustom([...wb.wizCands].find((c) => c.custom)); await tick(3);
+  wb.removeCustom([...wb.wizCands].find((c) => c.custom));
   assert.ok(![...wb.wizCands].some((c) => c.custom));
   done();
 });

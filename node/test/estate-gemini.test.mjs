@@ -80,7 +80,7 @@ test('By topic lays the topics out by area and month, and a pick narrows every l
   const pane = doc.querySelector('[data-at="topic-map"]');
   const show = (at) => readerSees(pane.querySelector(at)).replace(/\[[^\]]*\]/g, '').split(/\n+/).map((t) => t.trim()).filter(Boolean).join(' ');
   const sees = (at, words) => until(() => words.test(show(at)), at + ' ' + words);
-  const tap = async (within, words) => { [...within.querySelectorAll('button, tr')].find((b) => b.textContent.includes(words)).click(); await tick(3); };
+  const tap = async (within, words) => { [...within.querySelectorAll('button, tr')].find((b) => b.textContent.includes(words)).click(); };
   await tap(doc.querySelector('[data-at="session-switch-row"]'), 'By topic');
   await until(() => /Maps/.test(pane.textContent), 'the grid');
   await sees('[data-at="topic-grid"]', /^Area Nov Dec All Maps 1 1 2 Speed 1 1 2$/);
@@ -103,7 +103,7 @@ test('By topic lays the topics out by area and month, and a pick narrows every l
   const opened = [];
   data.openSessionDetail = (row) => opened.push([row.id, data._openCard.topic]);
   await tap(pane.querySelector('[data-at="topic-lists"]'), 'page speed');
-  assert.equal(opened.length, 1);
+  await until(() => opened.length === 1, 'the session');
   assert.match(opened[0].join(), /^bbbbbbbb,page speed$/);
 });
 
@@ -113,7 +113,7 @@ test('By area lists each area with its topics by kind, and a tap opens the Table
   const row = await until(() => [...doc.querySelectorAll('button')].find((b) => /2 topics: 1 new, 1 fixed/.test(b.textContent)), 'the area');
   assert.match(readerSees(row), /Maps[\s\S]*2 sessions/);
   row.click();
-  await tick(3);
+  await until(() => data.sessionTab === 'table' && data.grainRows.length === 2, 'the Table, narrowed');
   assert.deepEqual([data.sessionTab, window.__app.sessionTopicSpec], ['table', 'Maps']);
   assert.deepEqual(Array.from(data.grainRows, (r) => r.id).sort(), ['aaaaaaaa', 'bbbbbbbb']);
   // Its lit chip takes it off again.

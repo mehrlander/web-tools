@@ -35,6 +35,7 @@ document.addEventListener('alpine:init', () => {
   const A = window.Alpine;
   A.store('browser', { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' });
   const made = {};
+  // own way: makeShell runs the script on a stand-in Alpine; these two are mounted in a real one
   new Function('window', 'document', 'Alpine', 'location', 'history', 'localStorage', '__made', shellScript() + '\n;Object.assign(__made, { gallery, findPill });')(
     window, document, A, window.location, window.history, localStorage, made);
   A.data('gallery', made.gallery); A.data('findPill', made.findPill);
