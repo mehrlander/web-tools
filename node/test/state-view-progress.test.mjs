@@ -206,6 +206,15 @@ test('busy tracks the row\'s own shell flag, which is what shows the bar', () =>
   shell.sessionsRefreshing = false;
 });
 
+test('a commit\'s time is on the reader\'s clock', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'America/Phoenix';   // seven hours behind UTC all year
+  try {
+    assert.equal(data.stamp('2026-11-02T02:05:09Z'), '11-01 19:05');
+    assert.deepEqual([data.stamp(''), data.stamp('nonsense')], ['', '']);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
 // The view ticks a minute timer so its ages move without a reload, which would
 // hold the event loop open past the last assertion.
 test('teardown clears the tick and the listeners', () => {
