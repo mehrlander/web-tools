@@ -113740,6 +113740,52 @@
 ".ps1/.psm1 below it and reports files the parser cannot reliably read."
 ],[],[]]
 ]],
+["node/pr-wait.mjs",[
+["header",[
+"Wait for a pull request's checks at a pace that spends few API calls, and",
+"merge it once they pass when asked.",
+"",
+"  npm run -s pr-wait -- <number> [--merge] [--repo owner/name]",
+"                        [--checks <regex>] [--first 4] [--limit 40]",
+"",
+"--repo defaults to the origin of the folder it runs in, so from another",
+"repository: node <web-tools>/node/pr-wait.mjs <number>. --checks counts only",
+"the checks whose names match. --first and --limit are minutes: the wait",
+"before the first call, and the longest wait in all. In a Claude session run",
+"it in the background: it prints one line at the end and exits.",
+"",
+"The pace: no call for the first four minutes, then one a minute. When GitHub",
+"refuses for its rate limit, no call until the time GitHub gives. A wait of",
+"about five minutes for checks costs three or four calls; a loop that asks",
+"every few seconds costs hundreds from the allowance the owner's jobs and",
+"browser share.",
+"",
+"The last line opens with the outcome: green, merged, conflict, failed,",
+"closed, none, late, refused or error. Exit code 0 for green and merged, else 1.",
+"",
+"GitHub starts no checks for a pull request that conflicts with its base, and",
+"says so nowhere, so the pull request itself is read first.",
+"",
+"A merge makes a merge commit, on the head whose checks passed. It first asks",
+"skills/hooks/merge-gate.py, which cannot see a merge made inside a script."
+],[],[]],
+
+["comment","* One `gh api` call: {status, body, retry}. `retry` is the ms to wait when GitHub refused for a rate limit, else null.",[],[]],
+
+["comment","* merge-gate.py's reason to refuse this merge, or ''.",[],[]],
+
+["comment","* Wait, and merge when `merge`. Resolves to {outcome, text, calls}.",[],[]],
+
+["comment","One read of the wait: after `first` minutes, then a minute apart.",[],[]],
+
+["comment","Anything else is a passing fault: ask again a minute later.",[],[]],
+
+["comment","A read with no pause, for the moment the wait ends.",[],[]],
+
+["comment","Follow the branch: a push during the wait starts the checks again.",[],[]],
+
+["comment","The first is the Claude sandbox's own route; elsewhere gh does it.",[],[]]
+]],
 ["node/private-root.mjs",[
 ["header",[
 "node/private-root.mjs: where the web-tools-private checkout is, for the tests",
@@ -113822,6 +113868,8 @@
 "  note in parentheses follows the fields: how many, and how to allow them.",
 "  A picture or a row the page lacks may be one of them, not a page fault.",
 "  Reading the fields by name skips the note.",
+"- A run whose live floor was lowered (LIVE_FLOOR, live-budget.mjs) says so",
+"  in a second note: the floor, the usual one, and the reason given.",
 "- A parent that captures a child render's stdout passes it through",
 "  forwardTally(), which reprints the child's lines, so they still reach",
 "  the session's tool result.",
@@ -113843,12 +113891,16 @@
 
 ["comment","* Keep a live-proxy answer's rate-limit reading (plain object or Headers).",[],[]],
 
+["comment","* Keep a lowered live floor, {floor, usual, reason}, for every line of this run.",[],[]],
+
 ["comment",[
 "*",
 "Watch a Playwright page for the answers to requests counted live-anon, and",
 "keep their rate-limit reading. Fulfilled answers are skipped: their URL is",
 "not in the passed set."
 ],[],[]],
+
+["comment","No `=` in the reason: readers take every key=value on the line as a field.",[],[]],
 
 ["comment","* The line for a tally. Exported for the test and for the session builder's fixtures.",[],[]],
 
@@ -114847,31 +114899,24 @@
 "reads through the sandbox's agent proxy (node/render/live-proxy.mjs for",
 "screenshot.mjs with SHOT_LIVE_API=proxy, node/render/boot/capture.mjs).",
 "",
-"Why: those reads leave with no Authorization header, so the proxy attaches",
-"its own credential, which the owner's daemon jobs also spend. `gh api",
-"rate_limit` reports another credential's figure, so it does not guard this",
-"one. On 2026-12-15 measurement runs spent this credential's hourly core",
-"limit and the daemon jobs failed with 403 until it reset. On 2026-12-22 two",
-"daemon jobs were refused at 18:52Z while this credential still had about",
-"9,000 of its 15,000 calls left. The daemon's own token read healthy a",
-"minute before and after, and its limit is lower (5,000 by the readings in",
-"the daemon's journal). The Background standing session inferred, without",
-"establishing it, that the owner's other tokens are refused once the use",
-"shared with this credential passes about 5,000 in the window (snag",
+"Why: those reads spend a credential of the owner's with 15,000 calls an",
+"hour, and GitHub counts all of a user's tokens together. The owner's daemon",
+"jobs and browser are limited to 5,000, so they are refused once the shared",
+"use passes that, while this credential still has thousands left. It",
+"happened on 2026-12-15, 12-22 and 12-25 (snag",
 "live-renders-spend-the-daemons-allowance in web-tools-private).",
 "",
-"The guard reads that credential's figure off one live repository read (see",
-"readBudget), prints it and whose credential it is, and refuses to start",
-"below the floor. During the run, note() reads each live answer's",
-"x-ratelimit-remaining and trips once the core figure falls below the floor;",
-"a harness then answers further live reads locally. Every run reads the",
-"shared figure, so sessions that render at the same time are added up.",
+"The guard reads the credential's figure off one live repository read (see",
+"readBudget), prints it, and refuses to start below the floor. During the",
+"run, note() reads each live answer's x-ratelimit-remaining and trips once",
+"the core figure falls below the floor; a harness then answers further live",
+"reads locally. Every run reads the shared figure, so sessions that render at",
+"the same time are added up.",
 "",
-"The floor is a count of calls left. By default it is the credential's limit",
-"less SHARED_USE (3,500 calls): 11,500 left of 15,000, which keeps the shared",
-"use about 1,500 under 5,000 for the daemon and the owner's browser. It is",
-"never under 1,000, the floor before 2026-12-22. LIVE_FLOOR sets another",
-"count of calls left."
+"The floor is a count of calls left: the credential's limit less SHARED_USE",
+"(3,500), so 11,500 of 15,000, and never under 1,000. LIVE_FLOOR sets another",
+"count. One below the usual floor is refused unless LIVE_FLOOR_REASON says",
+"why; both are then printed at the start and on the run's render-api line."
 ],[],[]],
 
 ["comment",[
@@ -124126,9 +124171,10 @@
 "request that is not a GET is aborted, whatever its host. That includes",
 "GraphQL, so a page that prefers it is seen on its REST path. The per-file",
 "`token` GitHub puts in a private file's download_url is taken out. Reads are",
-"answered only while the site's own page is open. No budget guard runs, since",
-"a refused read would fail a good stop; the last line says what was spent,",
-"about 500 reads for a walkthrough that opens the app.",
+"answered only while the site's own page is open. A walkthrough that opens the",
+"app makes about 500 reads, so live-budget.mjs is asked once, at the start, and",
+"below its floor the run does not begin. It is not asked again, since a refused",
+"read would fail a good stop. The last line says what was spent.",
 "",
 "/user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses",
 "/user/repos, and an error on either sends the app to its This browser view,",
@@ -124239,6 +124285,10 @@
 ["comment","In sight: drawn, and at least partly inside the window.",[],[]],
 
 ["comment","The card and the FAB are on every page, so neither counts as its content.",[],[]],
+
+["comment","* One `gh api` read as { status, headers, body }, or null.",[],[]],
+
+["comment","* Throws when the hour's allowance is below the live-read floor.",[],[]],
 
 ["comment","* GitHub reads for the page, bounded, an answer under CACHE_UNDER bytes kept for the run.",[],[]],
 
@@ -149843,6 +149893,17 @@
 
 ["comment","The stub prints the answer for the endpoint's PR list or PR read, and logs each call.",[],[]]
 ]],
+["node/test/pr-wait.test.mjs",[
+["header",[
+"node/pr-wait.mjs waits for a pull request's checks on a pace that spends few",
+"API calls, and merges when asked. The clock, GitHub and the merge gate are",
+"stand-ins here; the last tests run the real call and gate on a fake `gh`."
+],[],[]],
+
+["comment","* Play prWait against `pulls` and `checks`, each a list whose last entry repeats.",[],[]],
+
+["comment","The gate looks for checkouts beside its project folder, so give it a folder of its own.",[],[]]
+]],
 ["node/test/probe-driver.mjs",[
 ["header",[
 "probe-driver.mjs — the launcher's self-driving check (?probe=), end to end in",
@@ -164642,6 +164703,40 @@
 "the reader to a commit that does not exist. Needs history, so a shallow",
 "checkout (the CI job's depth 1, most sandboxes) skips it."
 ],[],[]]
+]],
+["node/test/unguarded-api.test.mjs",[
+["header",[
+"No script here may call GitHub's API outside the live-read guard",
+"(node/render/live-budget.mjs) unless the table below says why. The owner's",
+"jobs, browser and sessions share one hourly allowance, and a script nobody",
+"listed is a spender nobody counted.",
+"",
+"THE TABLE MAY ONLY SHRINK. A new script reads files with git, waits with",
+"npm run pr-wait, and renders behind the guard. When a row goes, lower ROWS.",
+"",
+"What this cannot see: a script outside the repository, such as one a session",
+"writes in its scratch folder. A hook that reads the command would not see it",
+"either, since `node try.mjs` does not say what try.mjs calls."
+],[],[]],
+
+["comment","script: [calls in one run, why the API and not git or the guard]",[],[]],
+
+["comment","Asks about pull requests, which git does not hold.",[],[]],
+
+["comment","Reads or writes one file on main, where a checkout may be absent or old.",[],[]],
+
+["comment","Runs in Actions or on the Lenovo, on a schedule.",[],[]],
+
+["comment","Comments and docstrings name the API without calling it.",[],[]],
+
+["comment",[
+"the app's own client, run from Node",
+"a page's reads passed on with no guard"
+],[],[]],
+
+["comment","* Does this script call the API with nothing counting its calls against the floor?",[],[]],
+
+["comment","deleted, not yet staged",[],[]]
 ]],
 ["node/test/untracked-carriers.test.mjs",[
 ["header",[

@@ -21,9 +21,10 @@
 // request that is not a GET is aborted, whatever its host. That includes
 // GraphQL, so a page that prefers it is seen on its REST path. The per-file
 // `token` GitHub puts in a private file's download_url is taken out. Reads are
-// answered only while the site's own page is open. No budget guard runs, since
-// a refused read would fail a good stop; the last line says what was spent,
-// about 500 reads for a walkthrough that opens the app.
+// answered only while the site's own page is open. A walkthrough that opens the
+// app makes about 500 reads, so live-budget.mjs is asked once, at the start, and
+// below its floor the run does not begin. It is not asked again, since a refused
+// read would fail a good stop. The last line says what was spent.
 //
 // /user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses
 // /user/repos, and an error on either sends the app to its This browser view,
@@ -55,6 +56,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
 import { armTally, noteApi, noteRate } from './api-tally.mjs';
+import { budgetGuard } from './live-budget.mjs';
 import { liveFetch } from './live-proxy.mjs';
 
 export const SITE = 'https://mehrlander.github.io/web-tools/';
@@ -337,23 +339,34 @@ function readPage() {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+const HOW = process.env.CCR_AGENT_PROXY_ENABLED ? 'proxy' : 'gh';
+
+/** One `gh api` read as { status, headers, body }, or null. */
+const ghRead = (url, accept) => new Promise(done => {
+  execFile('gh', ['api', '-i', '-H', `Accept: ${accept}`, url.slice(API.length)],
+    { maxBuffer: 3e8, encoding: 'buffer', timeout: 60000 }, (_e, out) => {
+      const got = parseHttp(out);
+      noteApi(url, 'live-proxy');
+      if (got) noteRate(got.headers);
+      done(got);
+    });
+});
+
+/** Throws when the hour's allowance is below the live-read floor. */
+const checkBudget = () => budgetGuard(HOW === 'proxy' ? {} : { read: async () => {
+  const h = (await ghRead(API + 'repos/mehrlander/web-tools', 'application/vnd.github+json'))?.headers || {};
+  if (h['x-ratelimit-remaining'] == null) throw new Error('gh gave no rate-limit reading');
+  return { remaining: Number(h['x-ratelimit-remaining']), limit: Number(h['x-ratelimit-limit']), reset: Number(h['x-ratelimit-reset']) * 1000 };
+} }).start();
+
 /** GitHub reads for the page, bounded, an answer under CACHE_UNDER bytes kept for the run. */
 function reader() {
-  const how = process.env.CCR_AGENT_PROXY_ENABLED ? 'proxy' : 'gh';
   const kept = new Map(), queue = [];
   let busy = 0;
   const read = { proxy: (url, accept) => liveFetch('GET', url, { accept }).then(r => r.refused ? { ...r, status: r.refused } : r),
-    gh: (url, accept) => new Promise(done => {
-      execFile('gh', ['api', '-i', '-H', `Accept: ${accept}`, url.slice(API.length)],
-        { maxBuffer: 3e8, encoding: 'buffer', timeout: 60000 }, (_e, out) => {
-          const got = parseHttp(out);
-          noteApi(url, 'live-proxy');
-          if (got) noteRate(got.headers);
-          done(got);
-        });
-    }) }[how];
+    gh: ghRead }[HOW];
   const pump = () => {
-    while (busy < AT_ONCE[how] && queue.length) {
+    while (busy < AT_ONCE[HOW] && queue.length) {
       const { url, accept, done, wanted } = queue.shift();
       if (!wanted()) { done(null); continue; }   // its page has gone
       busy++;
@@ -512,7 +525,7 @@ async function tapTarget(page, c, card) {
 async function main(argv) {
   let o;
   armTally();
-  try { o = parseArgs(argv); } catch (e) { console.error(`! ${e.message}`); return 2; }
+  try { o = parseArgs(argv); await checkBudget(); } catch (e) { console.error(`! ${e.message}`); return 2; }
   const t0 = Date.now(), name = runName(o.link);
   const dir = path.resolve(o.out || path.join(repoRoot, 'node/.preview', `walkthrough-${name}`));
   mkdirSync(dir, { recursive: true });
