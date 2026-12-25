@@ -81,7 +81,7 @@ const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 const { window } = makeWindow({ url: 'https://localhost/web-tools/app/?view=inquiries' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB), 'lib/alpineComponents/matter-brief.js',
 ]);
 

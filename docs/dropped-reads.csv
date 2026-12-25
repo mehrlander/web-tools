@@ -7,8 +7,6 @@ lib/alpineComponents/docs-held.js,8
 lib/alpineComponents/estate.js,15
 lib/alpineComponents/fab.js,2
 lib/alpineComponents/file-review.js,2
-lib/alpineComponents/floor-finds.js,1
-lib/alpineComponents/floor-questions.js,1
 lib/alpineComponents/floor-standing.js,1
 lib/alpineComponents/inquiries.js,6
 lib/alpineComponents/inquiry-brief.js,6
@@ -37,7 +35,7 @@ lib/alpineComponents/state-view.js,5
 lib/alpineComponents/tools.js,2
 lib/alpineComponents/user-call-form.js,7
 lib/alpineComponents/viewer.js,1
-lib/alpineComponents/waiting.js,20
+lib/alpineComponents/waiting.js,19
 lib/build.js,1
 lib/gh-api.js,1
 lib/gh-boot.js,2
@@ -51,7 +49,7 @@ lib/kits/doc-copies.js,3
 lib/kits/doc-index.js,1
 lib/kits/estate-search.js,7
 lib/kits/fab-drawer.js,1
-lib/kits/fab-finds.js,4
+lib/kits/fab-finds.js,2
 lib/kits/fab-guide.js,3
 lib/kits/fab-inspect.js,1
 lib/kits/fab-links.js,4

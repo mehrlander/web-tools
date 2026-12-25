@@ -61,6 +61,12 @@ test('build reads the three files and derives the Python identities', () => {
     repo: 'mehrlander/web-tools', path: 'docs/text-tools.md', basis: BASIS }]);
 });
 
+test('a variant id is what Python hashes, control characters and non-ASCII included', async () => {
+  // sha256(json.dumps({...}, sort_keys=True, ensure_ascii=False)), from Python.
+  assert.equal(await T.variantId({ from: ID.families, to: ID.chrome, author: 'Zo\u00eb \u201cquoted\u201d \\ \u{1f3bc}', purpose: 'tab\there\u0001 "\u2028/' }),
+    '5a6d4bdb3b5f3e64c9791cc488b21b8ec1f7c802d8e84282d02d9c75139673ec');
+});
+
 test('view is the one shape every surface reads', () => {
   const v = T.view(index, index.variants[0]);
   assert.deepEqual(Object.keys(v), ['id', 'from', 'to', 'author', 'purpose', 'proposals', 'at']);
@@ -145,7 +151,7 @@ function fixtureGh({ token = '', failOnce = false, blobs = { [P.passages]: PASSA
   };
 }
 
-test('load reads the three files at their fixed paths, and caches per credential', async () => {
+test('load reads its two required files and four optional ones at their fixed paths, and caches per credential', async () => {
   const anon = fixtureGh();
   const a = await T.load(anon);
   const b = await T.load(anon);
@@ -157,21 +163,22 @@ test('load reads the three files at their fixed paths, and caches per credential
   assert.notEqual(await T.load(other), a, 'a different credential never receives another account\'s index');
   const quiet = fixtureGh();
   await T.load(quiet, { quiet: true });
+  assert.equal(quiet.calls.length, 6, 'a quiet read never answers from a loud one\'s cache');
   assert.ok(quiet.calls.every(c => c.options.quiet === true), 'a quiet read stays quiet on every fetch');
   await T.load(anon, { fresh: true });
   assert.equal(anon.calls.filter(c => c.path === P.passages).length, 2, 'fresh re-reads');
 });
 
-test('an unreachable collection reports the status, is held briefly, and recovers', async () => {
+test('an unreachable collection reports the status, is held briefly, and recovers', async (t) => {
   T.clear();
   const gh = fixtureGh({ failOnce: true });
-  const old = T.FAIL_MS; T.FAIL_MS = 50;
-  try {
-    await assert.rejects(T.load(gh), /unavailable \(the read returned 404\)/);
-    await assert.rejects(T.load(gh), /unavailable/, 'the rejection is held rather than retried per call');
-    await new Promise(r => setTimeout(r, 60));
-    assert.equal((await T.load(gh)).summary.variants, 4, 'and recovers once the hold expires');
-  } finally { T.FAIL_MS = old; }
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  await assert.rejects(T.load(gh), /unavailable \(the read returned 404\)/);
+  now += T.FAIL_MS - 1;
+  await assert.rejects(T.load(gh), /unavailable/, 'the rejection is held rather than retried per call');
+  now += 2;
+  assert.equal((await T.load(gh)).summary.variants, 4, 'and recovers once the hold expires');
 });
 
 test('a malformed file names the line rather than the network', async () => {

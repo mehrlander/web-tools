@@ -15,32 +15,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, runLib, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-for (const f of ['lib/kits/swipe-deck.js', 'lib/kits/record-deck.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
-}
+fakeLayout(window);
+runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/record-deck.js');
 const { recordDeck, swipeDeck } = window;
-// One rAF is how the deck builds its first slides and how it tears down, and
-// jsdom's polyfill runs on a real timer, so a 10ms tick lands before the frame.
-// 60ms is a frame with room; short ticks read as "the deck rendered nothing".
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 60));
-
-// jsdom has no layout, and swipe-deck computes in units of the track's width.
-// Same six lines of geometry file-deck's cases use.
-const drivable = (handle, width = 400) => {
-  const t = handle.deck.track;
-  Object.defineProperty(t, 'clientWidth', { value: width, configurable: true });
-  let left = 0;
-  Object.defineProperty(t, 'scrollLeft', {
-    configurable: true, get: () => left, set: (v) => { left = v; },
-  });
-  t.scrollTo = ({ left: v }) => { left = v; t.dispatchEvent(new window.Event('scroll')); };
-  return handle;
-};
+// The deck draws its first slides and tears itself down a frame after the call.
+const shown = async (handle) => { await until(() => handle.deck.track.children[handle.deck.active()].textContent, 'the first slide'); return handle; };
+const shut = async (handle) => { handle.close(); await until(() => !handle.el.isConnected, 'the deck to go'); };
+const swipe = async (handle, i) => { handle.deck.go(i); await until(() => handle.deck.active() === i, 'slide ' + i); };
+const header = (handle) => handle.el.querySelector('.sd-header').textContent;
 const slideText = (handle, i) => handle.deck.track.children[i].textContent;
 const headline = (handle, i) => handle.deck.track.children[i].querySelector('h2')?.textContent;
 
@@ -55,13 +40,15 @@ test('a bare array needs no columns, and a ragged one keeps every field', async 
   assert.equal(cols, 'vendor,amount,subobj',
     'the union of keys in first-seen order, not the first row\'s');
 
-  const handle = drivable(recordDeck.open({ rows, title: 'Vendor payments' }));
-  await tick();
+  const handle = await shown(recordDeck.open({ rows, title: 'Vendor payments' }));
   const first = slideText(handle, 0);
   assert.match(first, /ODP BUSINESS SOLUTIONS/, 'the headline is the first non-numeric column');
   assert.match(first, /1 empty field/, 'the field row 0 lacks is counted, not dropped');
-  handle.close();
-  await tick();
+  const slide = handle.deck.track.children[0], blank = () => slide.querySelector('dl.hidden')?.textContent;
+  assert.equal(blank(), 'subobj—', 'and is there, folded away');
+  slide.querySelector('button').click();
+  assert.equal(blank(), undefined, 'until the count is tapped');
+  await shut(handle);
 });
 
 test('numeric columns are detected, and zero is not empty', async () => {
@@ -70,14 +57,12 @@ test('numeric columns are detected, and zero is not empty', async () => {
   assert.equal(cols.find(c => c.field === 'id').num, true);
   assert.equal(cols.find(c => c.field === 'label').num, false);
 
-  const handle = drivable(recordDeck.open({ rows }));
-  await tick();
+  const handle = await shown(recordDeck.open({ rows }));
   const text = slideText(handle, 0);
   assert.match(text, /3 of 3 fields/, 'a zero amount is a fact, so it is a filled field');
   assert.doesNotMatch(text, /empty field/);
   assert.match(text, /CORE/, 'the headline is the first non-numeric column, not the id');
-  handle.close();
-  await tick();
+  await shut(handle);
 });
 
 test('the headline is the column that VARIES, not the leftmost one', async () => {
@@ -89,41 +74,31 @@ test('the headline is the column that VARIES, not the leftmost one', async () =>
     { biennium: '2015-17', stage: 'supp', item_title: '2. Central Services Changes' },
     { biennium: '2015-17', stage: 'supp', item_title: '3. Lease Rate Adjustments' },
   ];
-  const handle = drivable(recordDeck.open({ rows, title: 'Master budget lines' }));
-  await tick();
+  const handle = await shown(recordDeck.open({ rows, title: 'Master budget lines' }));
   assert.equal(headline(handle, 0), "1. Workers' Compensation Changes");
-  handle.close();
-  await tick();
+  await shut(handle);
 
   // …and where the leftmost column IS the varying one, it still wins, so the
   // obvious answer is not sacrificed to fix the case that broke.
   const led = [{ vendor: 'ODP', agency: 'Retirement Systems' },
                { vendor: 'STAPLES', agency: 'Retirement Systems' }];
-  const h2 = drivable(recordDeck.open({ rows: led }));
-  await tick();
+  const h2 = await shown(recordDeck.open({ rows: led }));
   assert.equal(headline(h2, 0), 'ODP');
-  h2.close();
-  await tick();
+  await shut(h2);
 
   // An explicit titleField outranks the heuristic for a host that knows.
-  const h3 = drivable(recordDeck.open({ rows, titleField: 'stage' }));
-  await tick();
+  const h3 = await shown(recordDeck.open({ rows, titleField: 'stage' }));
   assert.equal(headline(h3, 0), 'supp');
-  h3.close();
-  await tick();
+  await shut(h3);
 });
 
 test('the header names the record the reader is ON, not the one they opened at', async () => {
   const rows = [{ agency: 'Retirement Systems' }, { agency: 'Health Care Authority' }];
-  const handle = drivable(recordDeck.open({ rows, title: 'Agencies' }));
-  await tick();
-  handle.deck.go(1);
-  await tick(2);
-  assert.equal(handle.deck.active(), 1);
-  assert.match(handle.el.textContent, /Health Care Authority/,
-    'the subtitle follows the swipe');
-  handle.close();
-  await tick();
+  const handle = await shown(recordDeck.open({ rows, title: 'Agencies' }));
+  assert.match(header(handle), /Retirement Systems/);
+  await swipe(handle, 1);
+  await until(() => /Health Care Authority/.test(header(handle)), 'the subtitle to follow the swipe');
+  await shut(handle);
 });
 
 test('fromGrid pages the ACTIVE rows, in the grid\'s order', async () => {
@@ -132,58 +107,53 @@ test('fromGrid pages the ACTIVE rows, in the grid\'s order', async () => {
   // filtered to two hits must open a deck of two.
   const all = [{ v: 'a' }, { v: 'b' }, { v: 'c' }];
   const active = [all[2], all[0]];                       // filtered AND re-sorted
+  const comps = active.map(d => ({ getData: () => d }));
   let asked = null, scrolledTo = null;
   const table = {
-    getRows: (which) => { asked = which; return active.map(d => ({ getData: () => d })); },
+    getRows: (which) => { asked = which; return comps; },
     getColumns: () => [{ getField: () => 'v', isVisible: () => true,
                          getDefinition: () => ({ title: 'Value' }) }],
     scrollToRow: (r) => { scrolledTo = r; return Promise.resolve(); },
     on: () => {},
   };
-  const handle = drivable(recordDeck.fromGrid(table, { title: 'Rows' }));
-  await tick();
+  const handle = await shown(recordDeck.fromGrid(table, { title: 'Rows' }));
   assert.equal(asked, 'active');
   assert.equal(handle.deck.count, 2, 'the deck is the filtered set, not the file');
   assert.equal(headline(handle, 0), 'c', "and it keeps the grid's sort order");
 
-  handle.close();
-  await tick();
-  assert.ok(scrolledTo, 'closing returns the grid to the record the reader left on');
+  await swipe(handle, 1);
+  await shut(handle);
+  assert.equal(scrolledTo, comps[1], 'closing returns the grid to the record the reader left on');
 });
 
 test('closing a grid\'s deck scrolls to the record the reader left on, whatever deck was opened before it', async () => {
-  recordDeck.open({ rows: [{ v: 'x' }] }).close();
-  await tick();
+  await shut(recordDeck.open({ rows: [{ v: 'x' }] }));
   const comps = ['a', 'b', 'c'].map(v => { const d = { v }; return { getData: () => d }; });
   const scrolled = [];
   const table = { getRows: () => comps, getColumns: () => [], scrollToRow: (r) => { scrolled.push(r); return Promise.resolve(); } };
-  const handle = drivable(recordDeck.fromGrid(table, { title: 'Rows' }));
-  await tick();
-  handle.deck.go(2);
-  await tick();
-  handle.close();
-  await tick();
+  const handle = await shown(recordDeck.fromGrid(table, { title: 'Rows' }));
+  await swipe(handle, 2);
+  await shut(handle);
   assert.deepEqual(scrolled.map(r => comps.indexOf(r)), [2]);
 });
 
 test('the deck lists itself by the headline, and an unnamed record still gets a row', async () => {
   const rows = [{ vendor: 'ODP BUSINESS SOLUTIONS' }, { vendor: 'STAPLES' }, { amount: '3.00' }];
-  const handle = drivable(recordDeck.open({ rows, title: 'Vendor payments' }));
-  await tick();
+  const handle = await shown(recordDeck.open({ rows, title: 'Vendor payments' }));
   const mark = handle.el.querySelector('.sd-header').children[1];
   assert.equal(mark.tagName, 'BUTTON',
     'the mark opens the contents rather than sitting there as a plaque');
   mark.click();
-  await tick();
+  await until(() => handle.el.querySelector('.sd-index')?.children.length, 'the contents');
   const listed = [...handle.el.querySelector('.sd-index').children];
   assert.equal(listed.length, rows.length, 'every record, not just the built slides');
   assert.match(listed[1].textContent, /STAPLES/, 'labelled by the headline column');
   assert.match(listed[2].textContent, /Record 3/,
     'and a record with nothing in that column falls back the way the header does');
+  const back = new Promise(r => window.addEventListener('popstate', r, { once: true }));
   mark.click();
-  await tick();
-  handle.close();
-  await tick();
+  await back;   // folding the contents spends a history entry, and a close before it does not count
+  await shut(handle);
 });
 
 test('fromGrid preserves the displayed source labels, blanks, and literal entities as text', async () => {
@@ -202,26 +172,22 @@ test('fromGrid preserves the displayed source labels, blanks, and literal entiti
   columns.push({ getField: () => 'unnamed', getDefinition: () => ({}) });
   const row = Object.fromEntries(columns.map((c, i) => [c.getField(), 'value ' + i]));
   const table = { getRows: () => [{ getData: () => row }], getColumns: () => columns };
-  const handle = drivable(recordDeck.fromGrid(table));
-  await tick();
+  const handle = await shown(recordDeck.fromGrid(table));
   const slide = handle.deck.track.children[0];
   assert.deepEqual([...slide.querySelectorAll('dt > span')].map(el => el.textContent),
     [...labels, '<unrendered>', 'unnamed']);
   assert.equal(slide.querySelector('tag, unrendered'), null, 'labels are text, never inserted as HTML');
-  handle.close();
-  await tick();
+  await shut(handle);
 });
 
 test('explicit blank labels survive when a caller opens records without a grid', async () => {
-  const handle = drivable(recordDeck.open({
+  const handle = await shown(recordDeck.open({
     rows: [{ first: 'one', second: 'two' }],
     columns: [{ field: 'first', title: '' }, { field: 'second' }],
   }));
-  await tick();
   assert.deepEqual([...handle.deck.track.children[0].querySelectorAll('dt > span')].map(el => el.textContent),
     ['', 'second']);
-  handle.close();
-  await tick();
+  await shut(handle);
 });
 
 test('an empty collection opens nothing rather than an empty deck', () => {

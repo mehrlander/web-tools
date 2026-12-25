@@ -18,25 +18,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 import { loadKit } from './bootstrap.mjs';
-
-const { JSDOM } = jsdomPkg;
-globalThis.DOMParser = new JSDOM('').window.DOMParser;
+import { str, num, fx, row, sheet, rels, workbook } from './xlsx-parts.mjs';
 
 const w = {};
 loadKit('xlsx', { window: w });
 loadKit('xlsx-map', { window: w });
 globalThis.window = w;
 const { xlsxKit, XlsxMap } = w;
-
-const str = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
-const num = (ref, v) => `<c r="${ref}"><v>${v}</v></c>`;
-const fx = (ref, f, v = 0) => `<c r="${ref}"><f>${f}</f><v>${v}</v></c>`;
-const row = (r, cells) => `<row r="${r}">${cells.join('')}</row>`;
-const sheet = (rows, tail = '') => `<?xml version="1.0"?><worksheet xmlns="ws"><sheetData>${rows.join('')}</sheetData>${tail}</worksheet>`;
-const rels = (list) => `<?xml version="1.0"?><Relationships xmlns="rel">${
-  list.map(([id, type, target, mode]) => `<Relationship Id="${id}" Type=".../${type}" Target="${target}"${mode ? ` TargetMode="${mode}"` : ''}/>`).join('')}</Relationships>`;
 
 // Summary is a form that reads everything else. C3 is a shared-formula master
 // and C4 its follower; B7 names Ledger only inside a string.
@@ -68,23 +57,13 @@ const LOOKUPS = sheet([
 ]);
 
 const parts = () => [
-  ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="ct"/>'],
-  ['xl/workbook.xml', `<?xml version="1.0"?><workbook xmlns="wb" xmlns:r="rel"><sheets>
-    <sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Ledger" sheetId="2" r:id="rId2"/>
-    <sheet name="Q1 / Plan" sheetId="3" r:id="rId3"/><sheet name="Lookups" sheetId="4" r:id="rId4"/></sheets>
-    <definedNames><definedName name="TaxRate">Lookups!$B$2</definedName></definedNames>
+  ...workbook({ Summary: SUMMARY, Ledger: LEDGER, 'Q1 / Plan': PLAN, Lookups: LOOKUPS }, {
+    tail: `<definedNames><definedName name="TaxRate">Lookups!$B$2</definedName></definedNames>
     <pivotCaches><pivotCache cacheId="7" r:id="rId5"/></pivotCaches>
-    <externalReferences><externalReference r:id="rId9"/></externalReferences></workbook>`],
-  ['xl/_rels/workbook.xml.rels', rels([
-    ['rId1', 'worksheet', 'worksheets/sheet1.xml'], ['rId2', 'worksheet', 'worksheets/sheet2.xml'],
-    ['rId3', 'worksheet', 'worksheets/sheet3.xml'], ['rId4', 'worksheet', 'worksheets/sheet4.xml'],
-    ['rId5', 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition1.xml'],
-    ['rId9', 'externalLink', 'externalLinks/externalLink1.xml'],
-  ])],
-  ['xl/worksheets/sheet1.xml', SUMMARY],
-  ['xl/worksheets/sheet2.xml', LEDGER],
-  ['xl/worksheets/sheet3.xml', PLAN],
-  ['xl/worksheets/sheet4.xml', LOOKUPS],
+    <externalReferences><externalReference r:id="rId9"/></externalReferences>`,
+    links: [['rId5', 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition1.xml'],
+      ['rId9', 'externalLink', 'externalLinks/externalLink1.xml']],
+  }),
   ['xl/worksheets/_rels/sheet1.xml.rels', rels([['rId1', 'pivotTable', '../pivotTables/pivotTable1.xml']])],
   ['xl/worksheets/_rels/sheet2.xml.rels', rels([['rId1', 'table', '../tables/table1.xml']])],
   ['xl/tables/table1.xml', `<?xml version="1.0"?><table xmlns="tb" id="1" name="LedgerTbl" displayName="LedgerTbl" ref="A1:C4"/>`],

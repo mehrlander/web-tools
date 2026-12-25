@@ -96,9 +96,11 @@ test('on the branch copy (`held`), every edit is found by its `to`, multi-block 
   assert.equal(opening.a, EDITS[0].from);
   assert.ok(drawn.some((d) => d.a === EDITS[1].from && d.b === EDITS[1].to), 'the bullet and its sub-bullets are one change');
   assert.ok(drawn.some((d) => d.b.includes(EDITS[2].to) && d.a.includes(EDITS[2].from)), 'a phrase inside a bullet keeps its bullet');
-  // The branch's wording is the reading: main's opening is nowhere outside a change.
-  const plain = [...box.children].filter((x) => !x.matches('[data-held-edit-box]')).map((x) => x.textContent).join(' ');
-  assert.ok(!plain.includes('Use these rules when chat'), 'main\'s opening does not stand unmarked');
+  // Each change stands in place of what it draws: no part of its text is left beside it.
+  const plain = box.cloneNode(true);
+  for (const x of plain.querySelectorAll('[data-held-edit-box]')) x.remove();
+  assert.match(plain.textContent, /Conversation/);
+  assert.doesNotMatch(plain.textContent, /How a session shapes|never an instruction|the reason/);
   H.unmark(box);
   box.remove();
 });

@@ -15,7 +15,7 @@ import { makeWindow, startAlpine } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 // gh-fetch.js adds to the class gh-api.js makes, of which only the methods it adds are used here.
 window.GH = class {};
-await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/gh-fetch.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/matters.js', 'lib/kits/matter-docket.js']);
+await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/gh-fetch.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/kept-files.js', 'lib/kits/matters.js', 'lib/kits/matter-docket.js']);
 const { MatterDocket: D, Matters: M } = window;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const m = (id, more = {}) => ({ id, title: id, why: 'w', status: 'open', releases: [], ...more });

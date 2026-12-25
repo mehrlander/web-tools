@@ -96,7 +96,7 @@ class FakeGH {
 const { window } = makeWindow();
 if (!window.crypto?.subtle) Object.defineProperty(window, 'crypto', { value: webcrypto });
 Object.assign(window, { GH: FakeGH, TOKEN: 't' });
-for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js'])
+for (const kit of ['csv.js', 'text-collection.js', 'md-diff.js', 'md-variants.js', 'user-calls.js', 'kept-files.js'])
   new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits', kit), 'utf8'))(window, window.document);
 const U = window.UserCalls;
 
@@ -136,7 +136,7 @@ test('proposals that did not read are not "no proposals", and are asked for agai
     await assert.rejects(U.pendingEdits({ fresh: true }), /403/);
     Object.assign(FILES, kept, { 'mehrlander/web-tools:docs/x.md': 403 });
     const some = await U.pendingEdits({ fresh: true });
-    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: '403' }]);
+    assert.deepEqual(some.unread, [{ id: 'mehrlander/web-tools:docs/x.md', error: 'GitHub refused the read (403)' }]);
     assert.equal(some.has('mehrlander/web-tools:docs/missing.md'), true);
   } finally { Object.assign(FILES, kept); }
   assert.equal((await U.pendingEdits({ fresh: true })).unread, undefined);

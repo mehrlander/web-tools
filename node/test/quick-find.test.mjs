@@ -825,7 +825,7 @@ test('a list that does not read is named among the results, and read again a min
     FakeGH.prototype.get = async function (p) { if (p === 'lists/aphorisms.json' || p === 'lists/to-do.json') throw limit(); return get.call(this, p); };
     await armLists();
     data.q = 'peeves';
-    assert.deepEqual(rows(), [['Peeves', ''], ['Could not be read: to-do.json, aphorisms.json', 'lists/to-do.json: 403: API rate limit exceeded\nlists/aphorisms.json: 403: API rate limit exceeded']]);
+    assert.deepEqual(rows(), [['Peeves', ''], ['Could not be read: to-do.json, aphorisms.json', 'lists/to-do.json: GitHub refused the read (403)\nlists/aphorisms.json: GitHub refused the read (403)']]);
     data.q = 'list:';
     assert.deepEqual(rows().map(r => r[0]), ['Jot', 'Pin', 'Snag', 'Peeves', 'Could not be read: to-do.json, aphorisms.json', 'All lists']);
     FakeGH.prototype.get = get;
@@ -835,7 +835,7 @@ test('a list that does not read is named among the results, and read again a min
     FakeGH.prototype.req = async function (p) { if (p === 'contents/lists' && this.repo !== REGISTRY) throw new TypeError('Load failed'); return req.call(this, p); };
     await armLists();
     data.q = 'peeves';
-    assert.deepEqual(rows(), [['Peeves are cheap; fixes are dear', ''], ['renew the peeves page', ''], ['Could not be read: lists in web-tools', 'lists in web-tools: Load failed']]);
+    assert.deepEqual(rows(), [['Peeves are cheap; fixes are dear', ''], ['renew the peeves page', ''], ['Could not be read: lists in web-tools', 'lists in web-tools: the answer was cut short']]);
   } finally { FakeGH.prototype.get = get; FakeGH.prototype.req = req; }
   await armLists();
   data.q = 'peeves';

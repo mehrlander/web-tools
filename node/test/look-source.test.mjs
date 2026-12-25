@@ -15,64 +15,33 @@
 // local one is resolved to its short through the sessions cache rows, else
 // linked on claude.ai.
 //
-// The registry is stubbed as in look-store.test.mjs, with req() added for
-// the directory listing that finds the session's topics companion.
+// The registry is a fake GitHub holding the files each case names.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { TextEncoder, TextDecoder } from 'node:util';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
-
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const LISTS = readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
+import { runLib } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { py } from './python.mjs';
+import { scratch } from './scratch-git.mjs';
+import { lookPage, card, loaded, wait } from './look-realm.mjs';
 
 const ID = '261208-abc123';
 const PATH = 'looks/2026/12/261208-abc123.json';
 const TOPICS = 'sessions/topics/2026/11';
 const COMPANION = `${TOPICS}/2026-11-30-32929c1e.json`;
 
-function fakeGH(files, dirs) {
-  function GH(conf) { Object.assign(this, conf); }
-  const key = (p, ref) => (ref === 'background' ? 'bg:' : '') + p;
-  GH.prototype.get = async function (p, opts) {
-    const k = key(p, (opts && opts.ref) || this.ref);
-    if (!(k in files)) { const e = new Error('GitHub Error 404: Not Found'); e.status = 404; throw e; }
-    return { text: JSON.stringify(files[k]) };
-  };
-  GH.prototype.req = async function (p) {
-    const m = /^contents\/(.+)\?ref=background$/.exec(p);
-    if (!m || !(m[1] in dirs)) { const e = new Error('GitHub Error 404: Not Found'); e.status = 404; throw e; }
-    return dirs[m[1]].map(name => ({ name, type: 'file' }));
-  };
-  return withBase64(GH);
-}
+const BG = 'mehrlander/web-tools-private@background:';
 
-function realm(files, dirs = {}, { tips = false, hover = false } = {}) {
-  const { window } = makeWindow({
-    html: '<!doctype html><html><head></head><body><p data-at="a">A</p></body></html>',
-    url: 'https://localhost/test/#look=' + ID,
-  });
-  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  window.Element.prototype.animate = function () { return { cancel() {} }; };
-  window.scrollTo = () => {};
-  window.matchMedia = (q) => ({ matches: hover && /hover: hover/.test(q), addEventListener() {}, removeEventListener() {} });
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = fakeGH(files, dirs);
-  window.TOKEN = 't0ken';
-  new window.Function(LISTS)();
-  if (tips) window.TitleTip = {};
-  new window.Function(KIT)();
-  open.push(window);
-  return window;
+function realm(files, { tips = false, hover = false } = {}) {
+  const { GH } = fakeGH({ files });
+  return lookPage('<p data-at="a">A</p>', { hash: 'look=' + ID, gh: GH, token: 't0ken', before(w) {
+    w.matchMedia = (q) => ({ matches: hover && /hover: hover/.test(q), addEventListener() {}, removeEventListener() {} });
+    runLib(w, 'lib/kits/lists.js');
+    if (tips) w.TitleTip = {};
+  } });
 }
-const loaded = (w) => new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
 const line = (w) => w.document.querySelector('[data-look="dock"] [data-look-source]');
 const base = { id: ID, intro: '', steps: [{ at: 'a', say: 'Here' }], page: 'test/', made: '2026-12-08T21:20:00Z' };
 const SITE = 'https://mehrlander.github.io/web-tools/pages/';
@@ -99,7 +68,7 @@ test('the session\'s title and its topic at the save come from the topics compan
     { topic: 'Floor panel covers the dock', at: '2026-11-30T20:00:00Z' },
     { topic: 'Source line on the dock', at: '2026-12-08T21:15:00Z' },
     { topic: 'Something later', at: '2026-12-08T22:00:00Z' }] };
-  const w = realm({ [PATH]: rec, ['bg:' + COMPANION]: companion }, { [TOPICS]: ['2026-11-29-aaaaaaaa.json', '2026-11-30-32929c1e.json'] });
+  const w = realm({ [PATH]: rec, [BG + COMPANION]: companion, [`${BG}${TOPICS}/2026-11-29-aaaaaaaa.json`]: {} });
   await loaded(w);
   await wait(80);
   const l = line(w);
@@ -151,7 +120,7 @@ test('a claude.ai id no cache row names links the session on claude.ai, with no 
 
 test('a standing session shows its seat\'s emoji, and the tooltip says whose seat, as a title-tip where the kit is loaded', async () => {
   const rec = { ...base, session: '537f7a2a-0276-593e-8473-30334e52eba9', agent: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' };
-  const w = realm({ [PATH]: rec, [CONFIG]: programs }, {}, { tips: true });
+  const w = realm({ [PATH]: rec, [CONFIG]: programs }, { tips: true });
   await loaded(w);
   await wait(80);
   const a = line(w).querySelector('[data-source-session]');
@@ -165,7 +134,7 @@ test('with no topics companion, the title is the one the session that started it
   const rec = { ...base, session: 'aaaa1111', agent: 'session_01Ug8CX9BPJnvJay1vQHeMLF' };
   const cache = { rows: [{ id: 'bbbb2222', spawned: [['session_01Ug8CX9BPJnvJay1vQHeMLF', 'Diagrams tab: gallery (Bach worker)', ['worker'], '2026-12-08']] }] };
   const at = async (hover) => {
-    const w = realm({ [PATH]: rec, 'state/sessions.json': cache }, {}, { hover });
+    const w = realm({ [PATH]: rec, 'state/sessions.json': cache }, { hover });
     await loaded(w);
     await wait(80);
     return line(w).querySelector('[data-source-session]');
@@ -178,7 +147,7 @@ test('with no topics companion, the title is the one the session that started it
 
 test('a standing session no program owns keeps its own emoji too', async () => {
   const rec = { ...base, session: '5bb7471f', agent: 'session_01Ug8CX7vPt3rBW9wDi6dRXB' };
-  const w = realm({ [PATH]: rec, [CONFIG]: programs }, {}, { tips: true });
+  const w = realm({ [PATH]: rec, [CONFIG]: programs }, { tips: true });
   await loaded(w);
   await wait(80);
   const a = line(w).querySelector('[data-source-session]');
@@ -206,28 +175,31 @@ test('a walkthrough saved without a session draws no source line', async () => {
 });
 
 test('save records the branch and pull request only when known', () => {
-  const py = (args) => spawnSync('python3', ['-c', `
-import importlib.util as u, datetime, json
-s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
-now = datetime.datetime(2026, 12, 8, 21, 20, tzinfo=datetime.timezone.utc)
-print(json.dumps(m.record([{"at": "a"}], "p", session="s", look_id="261208-zz99aa", now=now${args ? ', ' + args : ''})))`],
-    { cwd: repoRoot, encoding: 'utf8' });
-  const plain = JSON.parse(py('').stdout);
+  const steps = path.join(scratch('look-'), 'steps.json');
+  writeFileSync(steps, '[{"say":"Note"}]');
+  const now = 'import datetime\nnow = datetime.datetime(2026, 12, 8, 21, 20, tzinfo=datetime.timezone.utc)\n';
+  const [plain, full, homeless, agent] = py('python/look-link.py', now + `
+[m.record([{"at": "a"}], "p", session="s", look_id="261208-zz99aa", now=now, **more) for more in args]`, { args: [
+    {}, { repo: 'mehrlander/web-tools', branch: 'claude/x', pr: 7 }, { branch: 'claude/x' }, { agent: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' }] });
   assert.deepEqual(Object.keys(plain), ['id', 'intro', 'steps', 'page', 'session', 'made']);
-  const full = JSON.parse(py('repo="mehrlander/web-tools", branch="claude/x", pr=7').stdout);
   assert.deepEqual([full.repo, full.branch, full.pr, full.made], ['mehrlander/web-tools', 'claude/x', 7, '2026-12-08T21:20:00Z']);
-  assert.equal(JSON.parse(py('branch="claude/x"').stdout).branch, undefined, 'no repo, no work named');
-  assert.equal(JSON.parse(py('agent="session_01Ug8CX8pNWnUqVDjwo1PrRi"').stdout).agent, 'session_01Ug8CX8pNWnUqVDjwo1PrRi');
+  assert.equal(homeless.branch, undefined, 'no repo, no work named');
+  assert.equal(agent.agent, 'session_01Ug8CX8pNWnUqVDjwo1PrRi');
+  // And save hands on what its command line and this checkout say.
+  const saved = py('python/look-link.py', `
+saved = []
+m.commit = saved.append
+for branch, more in [('claude/here', []), ('claude/here', ['--branch', 'claude/x', '--pr', '7']), ('', []), ('', ['--pr', '7'])]:
+    m.working_branch = lambda: ('o/r' if branch else '', branch)
+    assert m.main(['save', args, '--page', 'lib/kits/demos/look.html', *more]) == 0
+[[r.get('repo'), r.get('branch'), r.get('pr')] for r in saved]`, { args: steps });
+  assert.deepEqual(saved, [['o/r', 'claude/here', null], ['o/r', 'claude/x', 7], [null, null, null], ['mehrlander/web-tools', null, 7]]);
 });
 
 test('save takes a local or a claude.ai id, and keeps this session\'s local id beside its claude.ai one', () => {
-  const r = spawnSync('python3', ['-c', `
-import importlib.util as u, json
-s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
-env = {"CLAUDE_CODE_SESSION_ID": "94f4c24e-8609", "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01Ug8CX7fiLgcyaKQnYUw6v3"}
-print(json.dumps([m.session_ids(g, env) for g in [None, "session_01Ug8CX7fiLgcyaKQnYUw6v3", "01Ug8CX7fiLgcyaKQnYUw6v3",
-  "session_01Ug8CX8pNWnUqVDjwo1PrRi", "32929c1e-2eb6"]]))`], { cwd: repoRoot, encoding: 'utf8' });
-  const [dflt, own, bare, other, local] = JSON.parse(r.stdout);
+  const env = { CLAUDE_CODE_SESSION_ID: '94f4c24e-8609', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Ug8CX7fiLgcyaKQnYUw6v3' };
+  const [dflt, own, bare, other, local] = py('python/look-link.py', [null, 'session_01Ug8CX7fiLgcyaKQnYUw6v3', '01Ug8CX7fiLgcyaKQnYUw6v3',
+    'session_01Ug8CX8pNWnUqVDjwo1PrRi', '32929c1e-2eb6'].map((given) => ['session_ids', given, env]));
   const here = ['94f4c24e-8609', 'session_01Ug8CX7fiLgcyaKQnYUw6v3'];
   assert.deepEqual(dflt, here, 'by default, both of this session\'s ids');
   assert.deepEqual(own, here, 'its own claude.ai id brings its local id');

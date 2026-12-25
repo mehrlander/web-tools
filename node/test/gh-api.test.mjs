@@ -580,10 +580,11 @@ test('readEach keeps going, in order, and names and notes what did not read', as
   const at = { a: 'A', b: refused(403, 'limit'), c: refused(404), d: 'D', e: refused(0, 'dropped') };
   const read = (id) => GH.found(at[id] instanceof Error ? answer(at[id]) : Promise.resolve(at[id]));
   const [got, notes] = await noting(() => GH.readEach(Object.keys(at), read, { where: 'kits/x.js', what: 'letter' }));
-  assert.deepEqual(got, { got: ['A', 'D'], unread: [{ id: 'b', error: 'limit' }, { id: 'e', error: 'dropped' }] }, 'an absent one is neither');
+  assert.deepEqual(got, { got: ['A', 'D'], unread: [{ id: 'b', error: 'GitHub refused the read (403)' }, { id: 'e', error: 'GitHub did not answer' }] }, 'an absent one is neither');
   assert.deepEqual(notes, [['limit', 'kits/x.js', 'The letter b is left out'], ['dropped', 'kits/x.js', 'The letter e is left out']]);
-  const [files] = await noting(() => GH.readEach([{ path: 'x/y.json' }], () => { throw refused(0); }, { id: (f) => f.path }));
-  assert.deepEqual(files, { got: [], unread: [{ id: 'x/y.json', error: 'no answer' }] }, 'a read that throws at once is caught too');
+  const [files, none] = await noting(() => GH.readEach([{ path: 'x/y.json' }], () => { throw new Error('its number is 3'); }, { id: (f) => f.path }));
+  assert.deepEqual(files, { got: [], unread: [{ id: 'x/y.json', error: 'its number is 3' }] }, 'a read that throws at once is caught too');
+  assert.deepEqual(none, [], 'a caller that gives no `where` notes nothing');
 });
 test('leftOut says what is missing, and atLeast that a count is not the whole', () => {
   const un = (...ids) => ids.map((id) => ({ id, error: '403' }));
@@ -637,4 +638,11 @@ test('a caller\'s own If-None-Match goes out alone, whatever its case', async ()
     for (let i = 0; i < 2; i++) await gh.req('pulls?state=open', { cache: 'no-store', headers: { 'if-none-match': '"mine"' } });
   });
   assert.deepEqual(seen, [[['if-none-match', '"mine"']], [['if-none-match', '"mine"']]], 'the kept validator is not added beside it');
+});
+
+test('a refusal says which limit it met: the hour, or too many requests at once', () => {
+  const no = (detail, rateRemaining) => Object.assign(new Error('GitHub Error 403: ' + detail), { status: 403, detail, rateRemaining });
+  assert.match(GH.why(no('API rate limit exceeded for user ID 1.', 0)), /hourly limit is used up/);
+  assert.match(GH.why(no('You have exceeded a secondary rate limit. Please wait a few minutes before you try again.', 3012)), /^too many requests at once/);
+  assert.equal(GH.why(no('Resource not accessible by integration', 3012)), 'GitHub refused the read (403)');
 });

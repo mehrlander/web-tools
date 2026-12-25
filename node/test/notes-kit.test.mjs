@@ -12,7 +12,7 @@ import { repoRoot } from '../repo-root.mjs';
 
 const win = { GH: { FRESH: { cache: 'no-store' }, toBase64: s => Buffer.from(s).toString('base64') } };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/notes.js'), 'utf8'))(win);
+for (const kit of ['last-write', 'notes']) new Function('window', readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))(win);
 const N = win.Notes;
 
 // A registry holding one file, with a blob sha per version. `interfere` runs
