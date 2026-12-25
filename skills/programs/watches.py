@@ -78,7 +78,7 @@ def match(pairs, repo, rel):
 # PR #1874 moved the program folders and their declarations from web-tools to
 # web-tools-private; the notes store is append-only, so a note addressed to a
 # charter's old public address still belongs to that charter.
-# lib/alpineComponents/program.js (CHARTER_MOVED_FROM) holds the same alias.
+# lib/kits/programs.js (CHARTER_MOVED_FROM) holds the same alias.
 CHARTER_MOVED_FROM = {"mehrlander/web-tools-private": "mehrlander/web-tools"}
 
 

@@ -80,7 +80,7 @@ function edges(src) {
 // block), the six kits the whole-library boot puts ahead of the components
 // because a component reads them at init, and the page itself.
 const pageSrc = readFileSync(path.join(repoRoot, PAGE), 'utf8').replace(/\r\n/g, '\n');
-const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
+const seeds = ['gh-boot.js', 'alpine-bundle.js', 'kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js'];
 const reached = new Set();
 const unknownNames = new Set();
 const queue = [...seeds];
@@ -121,7 +121,7 @@ for (const rel of files) cache['lib/' + rel] = sourceText(path.join(libDir, rel)
 
 // Same boot order as the whole-library pre-build, over the reached set, less
 // the Map's and the floor panel's parts, which their host loads on first show.
-const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
+const booted = ['kits/url-params.js', 'kits/repo-address.js', 'kits/csv.js', 'kits/programs.js', 'kits/stage-link.js', 'kits/stage-intake.js', 'kits/map-ui.js', 'kits/map-deck.js', 'kits/map-patterns.js', ...components, 'alpine-bundle.js']
   .filter(p => reached.has(p));
 const reads = new Map(files.map(rel => [rel, registers(cache['lib/' + rel])]));
 const extraBoot = booted.filter(p => !reads.get(p).part);

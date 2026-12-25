@@ -13,9 +13,8 @@ const { window, problems } = makeWindow();
 // those warnings are checked on their own and set aside here.
 const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
 const unexpected = () => problems.filter(p => !strayWarning(p));
-// program.js carries window.Programs, which reads a program declaration.
 const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', ...STATE_FILES, 'lib/kits/work-declarations.js',
-  'lib/alpineComponents/program.js', ...MAP_FILES]);
+  'lib/kits/programs.js', ...MAP_FILES]);
 window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');

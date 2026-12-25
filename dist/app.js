@@ -8297,7 +8297,7 @@ document.addEventListener('alpine:init', () => {\n\
         }\n\
       },\n\
       async loadKit() {\n\
-        await Promise.all([kit(window.Programs, 'alpineComponents/program.js', 'The diagram is not drawn'), kit(window.FigureLanes, 'kits/figure-lanes.js', 'The diagram is not drawn')]);\n\
+        await Promise.all([kit(window.Programs, 'kits/programs.js', 'The diagram is not drawn'), kit(window.FigureLanes, 'kits/figure-lanes.js', 'The diagram is not drawn')]);\n\
         this.kit = kitReady();\n\
         if (!this.kit && this.d) this.err = 'The diagram did not load: its drawing code did not arrive';\n\
         if (this.kit && at.rest && !this.rest) this.loadRest(at.rest);\n\
@@ -35575,7 +35575,7 @@ document.addEventListener('alpine:init', function () {\n\
     async loadPrograms() {\n\
       if (!hasToken()) return;\n\
       try {\n\
-        if (!window.Programs) await window.gh.load('alpineComponents/program.js');\n\
+        if (!window.Programs) await window.gh.load('kits/programs.js');\n\
         const from = await once('programs', async () => {\n\
           const got = await window.GH.found(this.gh(REGISTRY, 'main').get('.web-tools.json'));\n\
           return [{ repo: REGISTRY, ref: 'main', config: got ? JSON.parse(got.text) : {} }];\n\
@@ -62712,594 +62712,15 @@ ${DIFF_ROWS}\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-(() => {\n\
-  const HUB = 'mehrlander/web-tools';\n\
- \n\
- \n\
-  const TILE_MIN = 208, TILE_HALF = 132, TILE_GAP = 12;\n\
- \n\
-  const safePath = p => window.RepoAddress.isPath(p);\n\
-\n\
- \n\
-  const ICONS_ASKED = new Map();\n\
-  let icons = null, colors = null;\n\
- \n\
-\n\
-  const fillOf = svg => (String(svg || '').match(/\\bfill\\s*[=:]\\s*[\"']?\\s*(#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl|oklch)a?\\([^)]*\\))/) || [])[1] || '';\n\
-  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };\n\
-  const viewQuery = v => new URLSearchParams(String(v).replace(/^\\?/, ''));\n\
-  const viewTab = v => { const tab = viewQuery(v).get('tab'); return tab ? window.MapTabs?.find?.(tab) || null : null; };\n\
- \n\
- \n\
- \n\
- \n\
-  const PANEL_KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];\n\
- \n\
-  const groupKey = (r, pn) => {\n\
-    const k = String(r?.[pn.by] ?? '').trim();\n\
-    return pn.split && k.includes(pn.split) ? k.slice(0, k.indexOf(pn.split)) : k;\n\
-  };\n\
-  const strs = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : [];\n\
-  const strMap = (v, ok = () => true) => v && typeof v === 'object' && !Array.isArray(v)\n\
-    ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' && ok(x))) : {};\n\
-  const word = v => typeof v === 'string' ? v : '';\n\
-  const glyphClass = v => typeof v === 'string' && v.startsWith('ph-') ? v : '';\n\
-  const patterns = v => Object.fromEntries(Object.entries(strMap(v)).filter(([, x]) => { try { new RegExp(x); return true; } catch { return false; } }));\n\
-  const panelOf = x => {\n\
-    if (!x || !PANEL_KINDS.includes(x.kind)) return null;\n\
-    const registry = typeof x.registry === 'string' && /\\.csv$/.test(x.registry) && safePath(x.registry) ? x.registry : '';\n\
-    const source = ['research', 'repos'].includes(x.source) ? x.source : '';\n\
-    const pn = { kind: x.kind, registry: ['breakdown', 'gallery', 'groups'].includes(x.kind) ? registry : '',\n\
-      source: x.kind === 'gallery' && !registry ? source : '', by: word(x.by), split: word(x.split), only: strs(x.only),\n\
-      labels: strMap(x.labels), icons: strMap(x.icons, s => s.startsWith('ph-')), where: patterns(x.where),\n\
-      label: word(x.label), icon: word(x.icon), glyph: word(x.glyph), thumb: word(x.thumb), href: word(x.href),\n\
-      text: word(x.text), file: word(x.file), fold: x.kind === 'breakdown' && x.fold === true,\n\
-      limit: Number.isInteger(x.limit) && x.limit > 0 ? x.limit : 0, views: x.kind === 'views' ? strs(x.views) : [],\n\
- \n\
-      repo: (source === 'research' || ['breakdown', 'gallery', 'groups'].includes(x.kind))\n\
-        && typeof x.repo === 'string' && /^[\\w-][\\w.-]*\\/[\\w-][\\w.-]*$/.test(x.repo) ? x.repo : '' };\n\
-    if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !(pn.registry && pn.by)) return null;\n\
-    if (pn.kind === 'gallery' && !(pn.source || (pn.registry && pn.label))) return null;\n\
-    if (pn.kind === 'groups' && !pn.label) return null;\n\
-    pn.sig = JSON.stringify(pn);\n\
-    return pn;\n\
-  };\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-  const HOME = 'mehrlander/web-tools-private';\n\
-  const STRAY_WARNED = new Set();\n\
-  const CHARTER_MOVED_FROM = { [HOME]: HUB };\n\
- \n\
-\n\
-  const chartersOf = (p, repo) => {\n\
-    if (p.status === 'proposed') return [];\n\
-    const folders = [p.path, ...(Array.isArray(p.formerly) ? p.formerly : [])]\n\
-      .map(f => typeof f === 'string' ? f.replace(/^\\/+|\\/+$/g, '') : '').filter(f => f && safePath(f));\n\
-    const repos = [repo, ...(CHARTER_MOVED_FROM[repo] ? [CHARTER_MOVED_FROM[repo]] : [])];\n\
-    return repos.flatMap(r => folders.map(f => r + ':' + f + '/README.md'));\n\
-  };\n\
-  const areasOf = v => (Array.isArray(v) ? v : []).filter(a => a && typeof a.name === 'string' && a.name)\n\
-    .map(a => ({ name: a.name, icon: glyphClass(a.icon), panels: (Array.isArray(a.panels) ? a.panels : []).map(panelOf).filter(Boolean) }));\n\
-  const blobRef = str => {\n\
-    const v = String(str || '').trim();\n\
-    if (!v) return null;\n\
-    const m = v.match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
-    return m ? { v, repo: m[1], path: m[2] } : { v, repo: '', path: '' };\n\
-  };\n\
-  const blobList = str => String(str || '').split(';').map(blobRef).filter(Boolean);\n\
-  window.Programs = {\n\
-    HOME, dayKey,\n\
-    detailOf(r, nodeRows = [], edgeRows = [], owners = {}, bands = null){\n\
-      if (!r) return null;\n\
-      const label = id => (nodeRows || []).find(x => x.id === id)?.label || id;\n\
-      const script = blobRef(r.script);\n\
-      const prompt = blobRef(r.prompt);\n\
-      const resources = blobList(r.resources);\n\
-      const rows = [\n\
-        script && { k: 'Script', ...script },\n\
-        bands && r[bands.by] && { k: 'Level', v: bands.rows.find(b => b.key === r[bands.by])?.label || r[bands.by] },\n\
-        ...(nodeRows || []).filter(x => x.within === r.id).map((x, i) => ({ k: i ? '' : 'Same call', v: x.label })),\n\
-        r.agent && { k: 'Agent', v: r.agent },\n\
-        r.model && { k: 'Model', v: r.model },\n\
-        prompt && { k: 'Prompt', ...prompt },\n\
-        r.told && { k: 'Told', v: r.told },\n\
-        r.trigger && { k: 'Runs', v: r.trigger },\n\
-        r.cron && { k: 'Schedule', v: r.cron },\n\
-        r.gate && { k: 'Only if', v: r.gate },\n\
-        r.reads && { k: 'Reads', v: r.reads },\n\
-        resources.length && { k: 'Resources', v: resources.map(x => x.v).join('; '), links: resources },\n\
-        r.writes && { k: 'Writes', v: r.writes },\n\
-        r.owner && { k: 'Owner', v: owners[r.owner] || r.owner },\n\
-        ...(edgeRows || []).filter(e => e.to === r.id).map((e, i) => ({ k: i ? '' : 'From', v: label(e.from) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
-        ...(edgeRows || []).filter(e => e.from === r.id).map((e, i) => ({ k: i ? '' : 'To', v: label(e.to) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
-        (r.confirmed || r.evidence) && { k: String(r.confirmed).toLowerCase() === 'no' ? 'Unconfirmed' : 'Evidence', v: r.evidence || '' },\n\
-      ].filter(Boolean);\n\
-      return { title: r.label, rows };\n\
-    },\n\
-    rows(sources){\n\
-      const list = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];\n\
-\n\
-\n\
-      for (const s of sources || []) if (s && s.repo && s.repo !== HOME && Array.isArray(s.config?.programs)\n\
-        && s.config.programs.length && !STRAY_WARNED.has(s.repo)) {\n\
-        STRAY_WARNED.add(s.repo);\n\
-        console.warn('Programs: ' + s.repo + ' declares programs, which are read only from ' + HOME + '; ignored.');\n\
-      }\n\
-      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
-        .flatMap(s => (Array.isArray(s.config.programs) ? s.config.programs : [])\n\
-          .filter(p => p && typeof p.name === 'string' && p.name).map(p => ({\n\
-            key: s.repo + ':' + p.name, repo: s.repo, ref: s.ref || '', name: p.name, label: p.label || p.name,\n\
-\n\
-\n\
-            icon: typeof p.icon === 'string' && p.icon.startsWith('ph-') ? p.icon : 'ph-gauge',\n\
-            iconFile: typeof p.icon === 'string' && /\\.svg$/.test(p.icon) && safePath(p.icon) ? p.icon : '',\n\
-            proposed: p.status === 'proposed',\n\
-            scope: typeof p.scope === 'string' ? p.scope : '',\n\
-            path: typeof p.path === 'string' && safePath(p.path) ? p.path : '',\n\
-            charter: p.status !== 'proposed' && typeof p.path === 'string' && safePath(p.path) ? p.path + '/README.md' : '',\n\
-            charters: typeof p.path === 'string' && safePath(p.path) ? chartersOf(p, s.repo) : [],\n\
-            watches: window.RepoAddress.watches(p, s.repo), measures: list(p.measures), reviewers: list(p.reviewers), views: list(p.views),\n\
-            areas: areasOf(p.areas),\n\
-\n\
- \n\
- \n\
-            session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
-            emoji: typeof p.emoji === 'string' ? p.emoji : '' })));\n\
-    },\n\
- \n\
-\n\
-\n\
- \n\
-    standing(sources){\n\
-      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
-        .flatMap(s => (Array.isArray(s.config.standing) ? s.config.standing : [])\n\
-          .filter(p => p && typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session))\n\
-          .map(p => {\n\
-            const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
-            return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
-                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
-          }));\n\
-    },\n\
- \n\
-\n\
-    iconSrc(p){\n\
-      if (!p?.iconFile || !window.GH) return '';\n\
-      icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
-      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
-      if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
-        ICONS_ASKED.set(key, Infinity);\n\
-        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
-          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
-          .catch(e => {\n\
-            ICONS_ASKED.set(key, Date.now() + 60_000);\n\
-            window.__note?.(e, { where: 'alpineComponents/program.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
-          });\n\
-        queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
-      }\n\
-      return icons[key] || '';\n\
-    },\n\
- \n\
-    color(p){\n\
-      if (!p?.iconFile) return '';\n\
-      window.Programs.iconSrc(p);\n\
-      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
-    },\n\
-    mdLinks(md){\n\
-      const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
-      for (let m; (m = re.exec(String(md || '')));) out.push({ text: m[1], href: m[2] });\n\
-      return out;\n\
-    },\n\
-    repoPath(from, href){\n\
-      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return '';\n\
-      try {\n\
-        const u = new URL(href, 'https://repo/' + String(from || '').replace(/^\\/+/, ''));\n\
-        const path = decodeURIComponent(u.pathname.slice(1));\n\
-        return path && safePath(path.replace(/\\/$/, '')) ? path : '';\n\
-      } catch { return ''; }\n\
-    },\n\
-    touches(paths, targets){\n\
-      return (paths || []).some(f => (targets || []).some(t => f === t || (t.endsWith('/') && f.startsWith(t))));\n\
-    },\n\
-    areaDays(commits, targets, now = Date.now(), n = 14){\n\
-      const end = new Date(now), days = [];\n\
-      for (let i = n - 1; i >= 0; i--) days.push({ day: dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)), n: 0, commits: [] });\n\
-      const at = new Map(days.map(d => [d.day, d]));\n\
-      let count = 0;\n\
-      for (const c of commits || []) {\n\
-        const d = c?.date && at.get(dayKey(c.date));\n\
-        if (!d || !window.Programs.touches(c.paths, targets)) continue;\n\
-        d.n++; d.commits.push(c); count++;\n\
-      }\n\
-      return { days, count };\n\
-    },\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
-\n\
- \n\
-    async pathReads({ key, paths, read, head, changed, store }){\n\
-      let kept = null, now = '';\n\
-      try { const t = store && (await store.getMany([key])).get(key); kept = t ? JSON.parse(t) : null; } catch {}\n\
-      try { now = String((await head()) || ''); } catch {}\n\
-      let fresh = null;\n\
-      if (kept?.head && now && kept.byPath) {\n\
-        if (kept.head === now) fresh = new Set(Object.keys(kept.byPath));\n\
-        else {\n\
-          try {\n\
-            const files = await changed(kept.head, now);\n\
-            if (Array.isArray(files)) {\n\
-              const stale = p => { const t = String(p).replace(/\\/+$/, ''); return !t || files.some(f => f === t || f.startsWith(t + '/')); };\n\
-              fresh = new Set(Object.keys(kept.byPath).filter(p => !stale(p)));\n\
-            }\n\
-          } catch {}\n\
-        }\n\
-      }\n\
-      const rows = new Map(), ask = [];\n\
-      for (const p of paths || []) if (fresh?.has(p)) rows.set(p, kept.byPath[p]); else ask.push(p);\n\
-      const { unread } = await window.GH.readEach(ask, async p => { rows.set(p, await read(p, now)); });\n\
-      if (store && now && rows.size) {\n\
-        const still = Object.fromEntries([...(fresh || [])].map(p => [p, kept.byPath[p]]));\n\
-        try { await store.putMany([[key, JSON.stringify({ head: now, byPath: { ...still, ...Object.fromEntries(rows) } })]]); } catch {}\n\
-      }\n\
-      return { rows, reads: ask.length, unread };\n\
-    },\n\
-    heatStart(now = Date.now(), weeks = 4){\n\
-      const t = new Date(now);\n\
-      return new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 - 7 * (weeks - 1));\n\
-    },\n\
-    heatDays(commits, targets, now = Date.now(), weeks = 4){\n\
-      const t = new Date(now), back = (t.getDay() + 6) % 7;\n\
-      const r = window.Programs.areaDays(commits, targets, now, 7 * (weeks - 1) + back + 1);\n\
-      for (let i = 1; i < 7 - back; i++)\n\
-        r.days.push({ day: dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)), n: 0, commits: [], future: true });\n\
-      return { ...r, first: r.days[0].day, last: dayKey(t) };\n\
-    },\n\
-    commitDays(lists, areas, since = 0){\n\
-      const bySha = new Map();\n\
-      for (const list of lists || []) for (const c of list || []) {\n\
-        if (!c?.sha || !c.date || Date.parse(c.date) < since) continue;\n\
-        const row = bySha.get(c.sha);\n\
-        if (row) { for (const f of c.paths || []) if (!row.paths.includes(f)) row.paths.push(f); row.url ||= c.url || ''; continue; }\n\
-        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', repo: c.repo || '', paths: [...(c.paths || [])] });\n\
-      }\n\
-      const days = [], rows = [...bySha.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));\n\
-      for (const r of rows) {\n\
-        r.paths.sort((a, b) => a.endsWith('/') - b.endsWith('/'));\n\
-        r.areas = (areas || []).filter(a => a?.docs?.length && window.Programs.touches(r.paths, a.docs.map(d => d.path))).map(a => a.key);\n\
-        r.day = dayKey(r.date);\n\
-        const last = days[days.length - 1];\n\
-        if (last?.day === r.day) last.commits.push(r); else days.push({ day: r.day, commits: [r] });\n\
-      }\n\
-      return { days, count: rows.length };\n\
-    },\n\
- \n\
- \n\
-    async readInquiries(repo, token, fresh = false){\n\
-      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js')\n\
-        .catch(e => window.__note?.(e, { where: 'alpineComponents/program.js', why: 'The inquiries are read whole, with none kept' }));\n\
-      const R = window.InquiryRecords, byProgram = {};\n\
-      const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
-      for (const rec of records || []) {\n\
-        const r = R.parse(rec.name, rec.text, dir);\n\
-        if (r?.program && ['open', 'draft'].includes(r.status))\n\
-          (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
-      }\n\
-      return { byProgram, unread: unread || [] };\n\
-    },\n\
- \n\
-    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
-    viewLabel(v){\n\
-      const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
-      return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
-    },\n\
- \n\
-    viewIcon(v){ return viewTab(v)?.i || 'ph-arrow-square-out'; },\n\
- \n\
- \n\
-\n\
-    areaIcon(p, name, decl){\n\
-      if (decl?.icon) return decl.icon;\n\
-      const v = (p?.views || []).find(v => viewTab(v) && window.Programs.viewLabel(v) === name);\n\
-      return v ? window.Programs.viewIcon(v) : 'ph-circle-dashed';\n\
-    },\n\
-\n\
- \n\
-    brief(raw){\n\
-      const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};\n\
-      const str = v => typeof v === 'string' ? v.trim() : '';\n\
-      const plots = {};\n\
-      if (d.plots && typeof d.plots === 'object' && !Array.isArray(d.plots))\n\
-        for (const [k, v] of Object.entries(d.plots)) if (str(k) && str(v)) plots[str(k)] = str(v);\n\
-      const reading = (Array.isArray(d.reading) ? d.reading : [])\n\
-        .filter(r => r && safePath(str(r.path)))\n\
-        .map(r => ({ repo: /^[\\w.-]+\\/[\\w.-]+$/.test(str(r.repo)) ? str(r.repo) : '', path: str(r.path), gloss: str(r.gloss), private: r.private === true }));\n\
-      return { mission: str(d.mission), plots, reading };\n\
-    },\n\
- \n\
-    briefPlots(brief, names = []){\n\
-      const plots = brief?.plots || {}, seen = new Set(names);\n\
-      return [...names.filter(n => plots[n]), ...Object.keys(plots).filter(n => !seen.has(n))].map(name => ({ name, line: plots[name] }));\n\
-    },\n\
- \n\
- \n\
-    briefMd(title, brief, names, url){\n\
-      if (!brief) return '';\n\
-      const plots = window.Programs.briefPlots(brief, names), lines = ['# ' + title, ''];\n\
-      if (brief.mission) lines.push('## Mission', '', brief.mission, '');\n\
-      if (plots.length) lines.push('## Plots', '', ...plots.map((x, i) => (i + 1) + '. **' + x.name + '.** ' + x.line), '');\n\
-      if (brief.reading.length) lines.push('## Reading', '', ...brief.reading.map(r => '- [' + (r.repo ? r.repo + ' ' : '') + r.path + '](' + url(r) + ')'\n\
-        + (r.private ? ' (private)' : '') + (r.gloss ? ' ' + r.gloss : '')), '');\n\
-      return lines.join('\\n');\n\
-    },\n\
-    pick(rows, where){\n\
-      const w = Object.entries(where || {}).map(([k, x]) => [k, new RegExp(x)]);\n\
-      return (rows || []).filter(r => w.every(([k, re]) => re.test(String(r?.[k] ?? ''))));\n\
-    },\n\
-\n\
- \n\
-\n\
-    breakdown(rows, pn){\n\
-      const kept = window.Programs.pick(rows, pn.where), counts = new Map();\n\
-      for (const r of kept) { const k = groupKey(r, pn); counts.set(k, (counts.get(k) || 0) + 1); }\n\
-      const group = (key, n) => ({ key, n, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
-      let groups = pn.only?.length ? pn.only.map(k => group(k, counts.get(k) || 0))\n\
-        : [...counts].map(([k, n]) => group(k, n)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
-      const rest = pn.only?.length ? [] : groups.slice(6);\n\
-      groups = groups.slice(0, pn.only?.length ? undefined : 6);\n\
-      const max = Math.max(1, ...groups.map(g => g.n));\n\
-      for (const g of groups) g.pct = Math.round(1000 * g.n / max) / 10;\n\
-      return { total: groups.reduce((t, g) => t + g.n, 0) + rest.reduce((t, g) => t + g.n, 0), of: (rows || []).length,\n\
-        groups, rest: { groups: rest.length, n: rest.reduce((t, g) => t + g.n, 0) } };\n\
-    },\n\
-\n\
-\n\
-    groups(rows, pn){\n\
-      const at = new Map();\n\
-      for (const r of window.Programs.pick(rows, pn.where)) {\n\
-        const k = groupKey(r, pn);\n\
-        if (!at.has(k)) at.set(k, []);\n\
-        at.get(k).push(r);\n\
-      }\n\
-      const group = (key, rs) => ({ key, n: rs.length, rows: rs, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
-      const groups = pn.only?.length ? pn.only.map(k => group(k, at.get(k) || []))\n\
-        : [...at].map(([k, rs]) => group(k, rs)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
-      return { total: groups.reduce((t, g) => t + g.n, 0), of: (rows || []).length, groups };\n\
-    },\n\
-    rowFile(tpl, row){\n\
-      let whole = true;\n\
-      const path = String(tpl || '').replace(/\\{([^{}]+)\\}/g, (_, c) => { const v = String(row?.[c] ?? '').trim(); if (!v) whole = false; return v; });\n\
-      return tpl && whole && safePath(path) ? path : '';\n\
-    },\n\
-\n\
-\n\
-    panelWeight(pn, a, n){\n\
-      if (pn.kind === 'gallery') return pn.thumb || pn.source === 'repos' || (pn.source === 'research' && n > 2) ? 2 : 1;\n\
-      return pn.kind === 'breakdown' && pn.fold ? 0 : 1;\n\
-    },\n\
-    tileWant(panels){ return Math.max(1, Math.min(2, (panels || []).reduce((t, pn) => t + (pn.w ?? 1), 0))); },\n\
-    tileCols(w){ return w >= 2 * TILE_HALF + TILE_GAP ? Math.max(2, Math.min(8, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP)))) : 1; },\n\
-    tileSpans(wants, cols, grows){\n\
-      cols = Math.max(1, cols | 0);\n\
-      const tiles = (wants || []).map((w, i) => ({ i, want: Math.max(1, Math.min(cols, w | 0 || 1)), grows: grows?.[i] !== false })), out = [];\n\
-      for (let k = 0; k < tiles.length;) {\n\
-        const row = [tiles[k++]];\n\
-        let left = cols - row[0].want;\n\
-        while (k < tiles.length && tiles[k].want <= left) { left -= tiles[k].want; row.push(tiles[k++]); }\n\
-        for (const t of row) t.span = t.want;\n\
-        const order = [...row].sort((a, b) => (b.grows - a.grows) || (b.want - a.want));\n\
-        for (let k = 0; left > 0 && order.some(t => t.span < 2 * t.want); k++) {\n\
-          const t = order[k % order.length];\n\
-          if (t.span < 2 * t.want) { t.span++; left--; }\n\
-        }\n\
-        for (const t of row) out.push({ i: t.i, span: t.span });\n\
-      }\n\
-      return out;\n\
-    },\n\
  \n\
 \n\
- \n\
- \n\
 \n\
-    queryKind(q){\n\
-      const s = String(q || '').trim();\n\
-      const link = s.match(/session_[A-Za-z0-9]{6,}/)?.[0];\n\
-      if (link) return { kind: 'id', id: link, sha: '' };\n\
-      const page = s.match(/session\\.html#(?:[^#]*&)?id=([0-9a-f]{6,})/i)?.[1];\n\
-      if (page) return { kind: 'id', id: page.toLowerCase(), sha: '' };\n\
-      const hex = s.toLowerCase();\n\
-      if (/^(?=[0-9a-f-]*[a-f])[0-9a-f][0-9a-f-]{6,}$/.test(hex))\n\
-        return { kind: 'hex', id: hex, sha: /^[0-9a-f]{7,40}$/.test(hex) ? hex : '' };\n\
-      return { kind: 'text', id: '', sha: '' };\n\
-    },\n\
- \n\
 \n\
  \n\
-\n\
-    rankSessions(hits){\n\
-      const W = { title: 8, summary: 5, ask: 4, files: 3, branch: 2, said: 2 };\n\
-      return (hits || []).map(h => ({ ...h,\n\
-        score: [...new Set((h.where || []).map(w => w.in))].reduce((t, k) => t + (W[k] || 1), 0) }))\n\
-        .sort((a, b) => (b.score - a.score) || String(b.day || '').localeCompare(String(a.day || '')));\n\
-    },\n\
-\n\
-\n\
  \n\
-\n\
-    matchFinds(items, q){\n\
-      if (!String(q || '').trim()) return [];\n\
-      const hit = window.hasWords(q);\n\
-      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string'\n\
-        && hit(it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing)).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
-        day: String(it.created_at || '').slice(0, 10),\n\
-        sessions: [...new Set([...String(it.note || '').matchAll(/session\\.html#(?:[^)\\s#]*&)?id=([0-9a-f]{6,})/gi)].map(m => m[1].toLowerCase()))] }))\n\
-        .sort((a, b) => b.day.localeCompare(a.day));\n\
-    },\n\
-  };\n\
-})();\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
   const HUB = 'mehrlander/web-tools', { HOME, dayKey } = window.Programs;\n\
@@ -144941,6 +144362,592 @@ ${body.outerHTML}\n\
   else window.Probe = idle();\n\
 })();\n\
 ",
+  "lib/kits/programs.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+(() => {\n\
+  const HUB = 'mehrlander/web-tools';\n\
+ \n\
+ \n\
+  const TILE_MIN = 208, TILE_HALF = 132, TILE_GAP = 12;\n\
+ \n\
+  const safePath = p => window.RepoAddress.isPath(p);\n\
+\n\
+ \n\
+  const ICONS_ASKED = new Map();\n\
+  let icons = null, colors = null;\n\
+ \n\
+\n\
+  const fillOf = svg => (String(svg || '').match(/\\bfill\\s*[=:]\\s*[\"']?\\s*(#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl|oklch)a?\\([^)]*\\))/) || [])[1] || '';\n\
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };\n\
+  const viewQuery = v => new URLSearchParams(String(v).replace(/^\\?/, ''));\n\
+  const viewTab = v => { const tab = viewQuery(v).get('tab'); return tab ? window.MapTabs?.find?.(tab) || null : null; };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const PANEL_KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];\n\
+ \n\
+  const groupKey = (r, pn) => {\n\
+    const k = String(r?.[pn.by] ?? '').trim();\n\
+    return pn.split && k.includes(pn.split) ? k.slice(0, k.indexOf(pn.split)) : k;\n\
+  };\n\
+  const strs = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : [];\n\
+  const strMap = (v, ok = () => true) => v && typeof v === 'object' && !Array.isArray(v)\n\
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' && ok(x))) : {};\n\
+  const word = v => typeof v === 'string' ? v : '';\n\
+  const glyphClass = v => typeof v === 'string' && v.startsWith('ph-') ? v : '';\n\
+  const patterns = v => Object.fromEntries(Object.entries(strMap(v)).filter(([, x]) => { try { new RegExp(x); return true; } catch { return false; } }));\n\
+  const panelOf = x => {\n\
+    if (!x || !PANEL_KINDS.includes(x.kind)) return null;\n\
+    const registry = typeof x.registry === 'string' && /\\.csv$/.test(x.registry) && safePath(x.registry) ? x.registry : '';\n\
+    const source = ['research', 'repos'].includes(x.source) ? x.source : '';\n\
+    const pn = { kind: x.kind, registry: ['breakdown', 'gallery', 'groups'].includes(x.kind) ? registry : '',\n\
+      source: x.kind === 'gallery' && !registry ? source : '', by: word(x.by), split: word(x.split), only: strs(x.only),\n\
+      labels: strMap(x.labels), icons: strMap(x.icons, s => s.startsWith('ph-')), where: patterns(x.where),\n\
+      label: word(x.label), icon: word(x.icon), glyph: word(x.glyph), thumb: word(x.thumb), href: word(x.href),\n\
+      text: word(x.text), file: word(x.file), fold: x.kind === 'breakdown' && x.fold === true,\n\
+      limit: Number.isInteger(x.limit) && x.limit > 0 ? x.limit : 0, views: x.kind === 'views' ? strs(x.views) : [],\n\
+ \n\
+      repo: (source === 'research' || ['breakdown', 'gallery', 'groups'].includes(x.kind))\n\
+        && typeof x.repo === 'string' && /^[\\w-][\\w.-]*\\/[\\w-][\\w.-]*$/.test(x.repo) ? x.repo : '' };\n\
+    if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !(pn.registry && pn.by)) return null;\n\
+    if (pn.kind === 'gallery' && !(pn.source || (pn.registry && pn.label))) return null;\n\
+    if (pn.kind === 'groups' && !pn.label) return null;\n\
+    pn.sig = JSON.stringify(pn);\n\
+    return pn;\n\
+  };\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+  const HOME = 'mehrlander/web-tools-private';\n\
+  const STRAY_WARNED = new Set();\n\
+  const CHARTER_MOVED_FROM = { [HOME]: HUB };\n\
+ \n\
+\n\
+  const chartersOf = (p, repo) => {\n\
+    if (p.status === 'proposed') return [];\n\
+    const folders = [p.path, ...(Array.isArray(p.formerly) ? p.formerly : [])]\n\
+      .map(f => typeof f === 'string' ? f.replace(/^\\/+|\\/+$/g, '') : '').filter(f => f && safePath(f));\n\
+    const repos = [repo, ...(CHARTER_MOVED_FROM[repo] ? [CHARTER_MOVED_FROM[repo]] : [])];\n\
+    return repos.flatMap(r => folders.map(f => r + ':' + f + '/README.md'));\n\
+  };\n\
+  const areasOf = v => (Array.isArray(v) ? v : []).filter(a => a && typeof a.name === 'string' && a.name)\n\
+    .map(a => ({ name: a.name, icon: glyphClass(a.icon), panels: (Array.isArray(a.panels) ? a.panels : []).map(panelOf).filter(Boolean) }));\n\
+  const blobRef = str => {\n\
+    const v = String(str || '').trim();\n\
+    if (!v) return null;\n\
+    const m = v.match(/^([\\w.-]+\\/[\\w.-]+):(.+)$/);\n\
+    return m ? { v, repo: m[1], path: m[2] } : { v, repo: '', path: '' };\n\
+  };\n\
+  const blobList = str => String(str || '').split(';').map(blobRef).filter(Boolean);\n\
+  window.Programs = {\n\
+    HOME, dayKey,\n\
+    detailOf(r, nodeRows = [], edgeRows = [], owners = {}, bands = null){\n\
+      if (!r) return null;\n\
+      const label = id => (nodeRows || []).find(x => x.id === id)?.label || id;\n\
+      const script = blobRef(r.script);\n\
+      const prompt = blobRef(r.prompt);\n\
+      const resources = blobList(r.resources);\n\
+      const rows = [\n\
+        script && { k: 'Script', ...script },\n\
+        bands && r[bands.by] && { k: 'Level', v: bands.rows.find(b => b.key === r[bands.by])?.label || r[bands.by] },\n\
+        ...(nodeRows || []).filter(x => x.within === r.id).map((x, i) => ({ k: i ? '' : 'Same call', v: x.label })),\n\
+        r.agent && { k: 'Agent', v: r.agent },\n\
+        r.model && { k: 'Model', v: r.model },\n\
+        prompt && { k: 'Prompt', ...prompt },\n\
+        r.told && { k: 'Told', v: r.told },\n\
+        r.trigger && { k: 'Runs', v: r.trigger },\n\
+        r.cron && { k: 'Schedule', v: r.cron },\n\
+        r.gate && { k: 'Only if', v: r.gate },\n\
+        r.reads && { k: 'Reads', v: r.reads },\n\
+        resources.length && { k: 'Resources', v: resources.map(x => x.v).join('; '), links: resources },\n\
+        r.writes && { k: 'Writes', v: r.writes },\n\
+        r.owner && { k: 'Owner', v: owners[r.owner] || r.owner },\n\
+        ...(edgeRows || []).filter(e => e.to === r.id).map((e, i) => ({ k: i ? '' : 'From', v: label(e.from) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
+        ...(edgeRows || []).filter(e => e.from === r.id).map((e, i) => ({ k: i ? '' : 'To', v: label(e.to) + (e.via ? ': ' + e.via : '') + (String(e.confirmed).toLowerCase() === 'no' ? ' (unconfirmed)' : '') })),\n\
+        (r.confirmed || r.evidence) && { k: String(r.confirmed).toLowerCase() === 'no' ? 'Unconfirmed' : 'Evidence', v: r.evidence || '' },\n\
+      ].filter(Boolean);\n\
+      return { title: r.label, rows };\n\
+    },\n\
+    rows(sources){\n\
+      const list = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];\n\
+\n\
+\n\
+      for (const s of sources || []) if (s && s.repo && s.repo !== HOME && Array.isArray(s.config?.programs)\n\
+        && s.config.programs.length && !STRAY_WARNED.has(s.repo)) {\n\
+        STRAY_WARNED.add(s.repo);\n\
+        console.warn('Programs: ' + s.repo + ' declares programs, which are read only from ' + HOME + '; ignored.');\n\
+      }\n\
+      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
+        .flatMap(s => (Array.isArray(s.config.programs) ? s.config.programs : [])\n\
+          .filter(p => p && typeof p.name === 'string' && p.name).map(p => ({\n\
+            key: s.repo + ':' + p.name, repo: s.repo, ref: s.ref || '', name: p.name, label: p.label || p.name,\n\
+\n\
+\n\
+            icon: typeof p.icon === 'string' && p.icon.startsWith('ph-') ? p.icon : 'ph-gauge',\n\
+            iconFile: typeof p.icon === 'string' && /\\.svg$/.test(p.icon) && safePath(p.icon) ? p.icon : '',\n\
+            proposed: p.status === 'proposed',\n\
+            scope: typeof p.scope === 'string' ? p.scope : '',\n\
+            path: typeof p.path === 'string' && safePath(p.path) ? p.path : '',\n\
+            charter: p.status !== 'proposed' && typeof p.path === 'string' && safePath(p.path) ? p.path + '/README.md' : '',\n\
+            charters: typeof p.path === 'string' && safePath(p.path) ? chartersOf(p, s.repo) : [],\n\
+            watches: window.RepoAddress.watches(p, s.repo), measures: list(p.measures), reviewers: list(p.reviewers), views: list(p.views),\n\
+            areas: areasOf(p.areas),\n\
+\n\
+ \n\
+ \n\
+            session: typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session) ? p.session : '',\n\
+            emoji: typeof p.emoji === 'string' ? p.emoji : '' })));\n\
+    },\n\
+ \n\
+\n\
+\n\
+ \n\
+    standing(sources){\n\
+      return (sources || []).filter(s => s && s.repo === HOME && s.config).slice(0, 1)\n\
+        .flatMap(s => (Array.isArray(s.config.standing) ? s.config.standing : [])\n\
+          .filter(p => p && typeof p.session === 'string' && /^session_[A-Za-z0-9]+$/.test(p.session))\n\
+          .map(p => {\n\
+            const name = typeof p.name === 'string' && p.name ? p.name : p.session;\n\
+            return { key: s.repo + ':standing:' + name, repo: s.repo, name, label: typeof p.label === 'string' && p.label ? p.label : name,\n\
+                     emoji: typeof p.emoji === 'string' ? p.emoji : '', session: p.session, scope: typeof p.scope === 'string' ? p.scope : '' };\n\
+          }));\n\
+    },\n\
+ \n\
+\n\
+    iconSrc(p){\n\
+      if (!p?.iconFile || !window.GH) return '';\n\
+      icons ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
+      colors ||= window.Alpine?.reactive ? window.Alpine.reactive({}) : {};\n\
+      const key = p.repo + '@' + (p.ref || '') + ':' + p.iconFile;\n\
+      if (!(ICONS_ASKED.get(key) > Date.now())) {\n\
+        ICONS_ASKED.set(key, Infinity);\n\
+        const read = () => new window.GH({ token: window.TOKEN, repo: p.repo, ref: p.ref || 'main' }).get(p.iconFile)\n\
+          .then(j => { icons[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.text); colors[key] = fillOf(j.text); })\n\
+          .catch(e => {\n\
+            ICONS_ASKED.set(key, Date.now() + 60_000);\n\
+            window.__note?.(e, { where: 'kits/programs.js', why: 'The program ' + p.label + ' shows a stock icon' });\n\
+          });\n\
+        queueMicrotask(() => window.__job('Program: icon', { cause: 'arrival' }, read));\n\
+      }\n\
+      return icons[key] || '';\n\
+    },\n\
+ \n\
+    color(p){\n\
+      if (!p?.iconFile) return '';\n\
+      window.Programs.iconSrc(p);\n\
+      return colors?.[p.repo + '@' + (p.ref || '') + ':' + p.iconFile] || '';\n\
+    },\n\
+    mdLinks(md){\n\
+      const out = [], re = /\\[((?:[^[\\]]|\\[[^\\]]*\\])*)\\]\\(\\s*<?([^)\\s>]+)>?(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)/g;\n\
+      for (let m; (m = re.exec(String(md || '')));) out.push({ text: m[1], href: m[2] });\n\
+      return out;\n\
+    },\n\
+    repoPath(from, href){\n\
+      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return '';\n\
+      try {\n\
+        const u = new URL(href, 'https://repo/' + String(from || '').replace(/^\\/+/, ''));\n\
+        const path = decodeURIComponent(u.pathname.slice(1));\n\
+        return path && safePath(path.replace(/\\/$/, '')) ? path : '';\n\
+      } catch { return ''; }\n\
+    },\n\
+    touches(paths, targets){\n\
+      return (paths || []).some(f => (targets || []).some(t => f === t || (t.endsWith('/') && f.startsWith(t))));\n\
+    },\n\
+    areaDays(commits, targets, now = Date.now(), n = 14){\n\
+      const end = new Date(now), days = [];\n\
+      for (let i = n - 1; i >= 0; i--) days.push({ day: dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)), n: 0, commits: [] });\n\
+      const at = new Map(days.map(d => [d.day, d]));\n\
+      let count = 0;\n\
+      for (const c of commits || []) {\n\
+        const d = c?.date && at.get(dayKey(c.date));\n\
+        if (!d || !window.Programs.touches(c.paths, targets)) continue;\n\
+        d.n++; d.commits.push(c); count++;\n\
+      }\n\
+      return { days, count };\n\
+    },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+    async pathReads({ key, paths, read, head, changed, store }){\n\
+      let kept = null, now = '';\n\
+      try { const t = store && (await store.getMany([key])).get(key); kept = t ? JSON.parse(t) : null; } catch {}\n\
+      try { now = String((await head()) || ''); } catch {}\n\
+      let fresh = null;\n\
+      if (kept?.head && now && kept.byPath) {\n\
+        if (kept.head === now) fresh = new Set(Object.keys(kept.byPath));\n\
+        else {\n\
+          try {\n\
+            const files = await changed(kept.head, now);\n\
+            if (Array.isArray(files)) {\n\
+              const stale = p => { const t = String(p).replace(/\\/+$/, ''); return !t || files.some(f => f === t || f.startsWith(t + '/')); };\n\
+              fresh = new Set(Object.keys(kept.byPath).filter(p => !stale(p)));\n\
+            }\n\
+          } catch {}\n\
+        }\n\
+      }\n\
+      const rows = new Map(), ask = [];\n\
+      for (const p of paths || []) if (fresh?.has(p)) rows.set(p, kept.byPath[p]); else ask.push(p);\n\
+      const { unread } = await window.GH.readEach(ask, async p => { rows.set(p, await read(p, now)); });\n\
+      if (store && now && rows.size) {\n\
+        const still = Object.fromEntries([...(fresh || [])].map(p => [p, kept.byPath[p]]));\n\
+        try { await store.putMany([[key, JSON.stringify({ head: now, byPath: { ...still, ...Object.fromEntries(rows) } })]]); } catch {}\n\
+      }\n\
+      return { rows, reads: ask.length, unread };\n\
+    },\n\
+    heatStart(now = Date.now(), weeks = 4){\n\
+      const t = new Date(now);\n\
+      return new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 - 7 * (weeks - 1));\n\
+    },\n\
+    heatDays(commits, targets, now = Date.now(), weeks = 4){\n\
+      const t = new Date(now), back = (t.getDay() + 6) % 7;\n\
+      const r = window.Programs.areaDays(commits, targets, now, 7 * (weeks - 1) + back + 1);\n\
+      for (let i = 1; i < 7 - back; i++)\n\
+        r.days.push({ day: dayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)), n: 0, commits: [], future: true });\n\
+      return { ...r, first: r.days[0].day, last: dayKey(t) };\n\
+    },\n\
+    commitDays(lists, areas, since = 0){\n\
+      const bySha = new Map();\n\
+      for (const list of lists || []) for (const c of list || []) {\n\
+        if (!c?.sha || !c.date || Date.parse(c.date) < since) continue;\n\
+        const row = bySha.get(c.sha);\n\
+        if (row) { for (const f of c.paths || []) if (!row.paths.includes(f)) row.paths.push(f); row.url ||= c.url || ''; continue; }\n\
+        bySha.set(c.sha, { sha: c.sha, short: c.short || c.sha.slice(0, 7), date: c.date, subject: c.subject || '', url: c.url || '', repo: c.repo || '', paths: [...(c.paths || [])] });\n\
+      }\n\
+      const days = [], rows = [...bySha.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));\n\
+      for (const r of rows) {\n\
+        r.paths.sort((a, b) => a.endsWith('/') - b.endsWith('/'));\n\
+        r.areas = (areas || []).filter(a => a?.docs?.length && window.Programs.touches(r.paths, a.docs.map(d => d.path))).map(a => a.key);\n\
+        r.day = dayKey(r.date);\n\
+        const last = days[days.length - 1];\n\
+        if (last?.day === r.day) last.commits.push(r); else days.push({ day: r.day, commits: [r] });\n\
+      }\n\
+      return { days, count: rows.length };\n\
+    },\n\
+ \n\
+ \n\
+    async readInquiries(repo, token, fresh = false){\n\
+      if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+      if (!window.UserCalls) await window.gh?.load?.('kits/user-calls.js')\n\
+        .catch(e => window.__note?.(e, { where: 'kits/programs.js', why: 'The inquiries are read whole, with none kept' }));\n\
+      const R = window.InquiryRecords, byProgram = {};\n\
+      const { dir, records, unread } = await R.readAll(new window.GH({ token: token || '', repo, ref: 'main' }), { fresh });\n\
+      for (const rec of records || []) {\n\
+        const r = R.parse(rec.name, rec.text, dir);\n\
+        if (r?.program && ['open', 'draft'].includes(r.status))\n\
+          (byProgram[r.program] ||= []).push({ id: r.id, title: r.title, status: r.status, latest: r.latest, closed: r.closed, opened: r.opened, repo, ref: 'main', path: r.file });\n\
+      }\n\
+      return { byProgram, unread: unread || [] };\n\
+    },\n\
+ \n\
+    measureName(m){ return String(m).split(':').pop().split('/').pop(); },\n\
+    viewLabel(v){\n\
+      const hit = viewTab(v), view = viewQuery(v).get('view') || '';\n\
+      return hit ? hit.n : view ? view[0].toUpperCase() + view.slice(1) : String(v);\n\
+    },\n\
+ \n\
+    viewIcon(v){ return viewTab(v)?.i || 'ph-arrow-square-out'; },\n\
+ \n\
+ \n\
+\n\
+    areaIcon(p, name, decl){\n\
+      if (decl?.icon) return decl.icon;\n\
+      const v = (p?.views || []).find(v => viewTab(v) && window.Programs.viewLabel(v) === name);\n\
+      return v ? window.Programs.viewIcon(v) : 'ph-circle-dashed';\n\
+    },\n\
+\n\
+ \n\
+    brief(raw){\n\
+      const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};\n\
+      const str = v => typeof v === 'string' ? v.trim() : '';\n\
+      const plots = {};\n\
+      if (d.plots && typeof d.plots === 'object' && !Array.isArray(d.plots))\n\
+        for (const [k, v] of Object.entries(d.plots)) if (str(k) && str(v)) plots[str(k)] = str(v);\n\
+      const reading = (Array.isArray(d.reading) ? d.reading : [])\n\
+        .filter(r => r && safePath(str(r.path)))\n\
+        .map(r => ({ repo: /^[\\w.-]+\\/[\\w.-]+$/.test(str(r.repo)) ? str(r.repo) : '', path: str(r.path), gloss: str(r.gloss), private: r.private === true }));\n\
+      return { mission: str(d.mission), plots, reading };\n\
+    },\n\
+ \n\
+    briefPlots(brief, names = []){\n\
+      const plots = brief?.plots || {}, seen = new Set(names);\n\
+      return [...names.filter(n => plots[n]), ...Object.keys(plots).filter(n => !seen.has(n))].map(name => ({ name, line: plots[name] }));\n\
+    },\n\
+ \n\
+ \n\
+    briefMd(title, brief, names, url){\n\
+      if (!brief) return '';\n\
+      const plots = window.Programs.briefPlots(brief, names), lines = ['# ' + title, ''];\n\
+      if (brief.mission) lines.push('## Mission', '', brief.mission, '');\n\
+      if (plots.length) lines.push('## Plots', '', ...plots.map((x, i) => (i + 1) + '. **' + x.name + '.** ' + x.line), '');\n\
+      if (brief.reading.length) lines.push('## Reading', '', ...brief.reading.map(r => '- [' + (r.repo ? r.repo + ' ' : '') + r.path + '](' + url(r) + ')'\n\
+        + (r.private ? ' (private)' : '') + (r.gloss ? ' ' + r.gloss : '')), '');\n\
+      return lines.join('\\n');\n\
+    },\n\
+    pick(rows, where){\n\
+      const w = Object.entries(where || {}).map(([k, x]) => [k, new RegExp(x)]);\n\
+      return (rows || []).filter(r => w.every(([k, re]) => re.test(String(r?.[k] ?? ''))));\n\
+    },\n\
+\n\
+ \n\
+\n\
+    breakdown(rows, pn){\n\
+      const kept = window.Programs.pick(rows, pn.where), counts = new Map();\n\
+      for (const r of kept) { const k = groupKey(r, pn); counts.set(k, (counts.get(k) || 0) + 1); }\n\
+      const group = (key, n) => ({ key, n, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
+      let groups = pn.only?.length ? pn.only.map(k => group(k, counts.get(k) || 0))\n\
+        : [...counts].map(([k, n]) => group(k, n)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
+      const rest = pn.only?.length ? [] : groups.slice(6);\n\
+      groups = groups.slice(0, pn.only?.length ? undefined : 6);\n\
+      const max = Math.max(1, ...groups.map(g => g.n));\n\
+      for (const g of groups) g.pct = Math.round(1000 * g.n / max) / 10;\n\
+      return { total: groups.reduce((t, g) => t + g.n, 0) + rest.reduce((t, g) => t + g.n, 0), of: (rows || []).length,\n\
+        groups, rest: { groups: rest.length, n: rest.reduce((t, g) => t + g.n, 0) } };\n\
+    },\n\
+\n\
+\n\
+    groups(rows, pn){\n\
+      const at = new Map();\n\
+      for (const r of window.Programs.pick(rows, pn.where)) {\n\
+        const k = groupKey(r, pn);\n\
+        if (!at.has(k)) at.set(k, []);\n\
+        at.get(k).push(r);\n\
+      }\n\
+      const group = (key, rs) => ({ key, n: rs.length, rows: rs, label: pn.labels?.[key] || key || 'none', icon: pn.icons?.[key] || '' });\n\
+      const groups = pn.only?.length ? pn.only.map(k => group(k, at.get(k) || []))\n\
+        : [...at].map(([k, rs]) => group(k, rs)).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));\n\
+      return { total: groups.reduce((t, g) => t + g.n, 0), of: (rows || []).length, groups };\n\
+    },\n\
+    rowFile(tpl, row){\n\
+      let whole = true;\n\
+      const path = String(tpl || '').replace(/\\{([^{}]+)\\}/g, (_, c) => { const v = String(row?.[c] ?? '').trim(); if (!v) whole = false; return v; });\n\
+      return tpl && whole && safePath(path) ? path : '';\n\
+    },\n\
+\n\
+\n\
+    panelWeight(pn, a, n){\n\
+      if (pn.kind === 'gallery') return pn.thumb || pn.source === 'repos' || (pn.source === 'research' && n > 2) ? 2 : 1;\n\
+      return pn.kind === 'breakdown' && pn.fold ? 0 : 1;\n\
+    },\n\
+    tileWant(panels){ return Math.max(1, Math.min(2, (panels || []).reduce((t, pn) => t + (pn.w ?? 1), 0))); },\n\
+    tileCols(w){ return w >= 2 * TILE_HALF + TILE_GAP ? Math.max(2, Math.min(8, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP)))) : 1; },\n\
+    tileSpans(wants, cols, grows){\n\
+      cols = Math.max(1, cols | 0);\n\
+      const tiles = (wants || []).map((w, i) => ({ i, want: Math.max(1, Math.min(cols, w | 0 || 1)), grows: grows?.[i] !== false })), out = [];\n\
+      for (let k = 0; k < tiles.length;) {\n\
+        const row = [tiles[k++]];\n\
+        let left = cols - row[0].want;\n\
+        while (k < tiles.length && tiles[k].want <= left) { left -= tiles[k].want; row.push(tiles[k++]); }\n\
+        for (const t of row) t.span = t.want;\n\
+        const order = [...row].sort((a, b) => (b.grows - a.grows) || (b.want - a.want));\n\
+        for (let k = 0; left > 0 && order.some(t => t.span < 2 * t.want); k++) {\n\
+          const t = order[k % order.length];\n\
+          if (t.span < 2 * t.want) { t.span++; left--; }\n\
+        }\n\
+        for (const t of row) out.push({ i: t.i, span: t.span });\n\
+      }\n\
+      return out;\n\
+    },\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+    queryKind(q){\n\
+      const s = String(q || '').trim();\n\
+      const link = s.match(/session_[A-Za-z0-9]{6,}/)?.[0];\n\
+      if (link) return { kind: 'id', id: link, sha: '' };\n\
+      const page = s.match(/session\\.html#(?:[^#]*&)?id=([0-9a-f]{6,})/i)?.[1];\n\
+      if (page) return { kind: 'id', id: page.toLowerCase(), sha: '' };\n\
+      const hex = s.toLowerCase();\n\
+      if (/^(?=[0-9a-f-]*[a-f])[0-9a-f][0-9a-f-]{6,}$/.test(hex))\n\
+        return { kind: 'hex', id: hex, sha: /^[0-9a-f]{7,40}$/.test(hex) ? hex : '' };\n\
+      return { kind: 'text', id: '', sha: '' };\n\
+    },\n\
+ \n\
+\n\
+ \n\
+\n\
+    rankSessions(hits){\n\
+      const W = { title: 8, summary: 5, ask: 4, files: 3, branch: 2, said: 2 };\n\
+      return (hits || []).map(h => ({ ...h,\n\
+        score: [...new Set((h.where || []).map(w => w.in))].reduce((t, k) => t + (W[k] || 1), 0) }))\n\
+        .sort((a, b) => (b.score - a.score) || String(b.day || '').localeCompare(String(a.day || '')));\n\
+    },\n\
+\n\
+\n\
+ \n\
+\n\
+    matchFinds(items, q){\n\
+      if (!String(q || '').trim()) return [];\n\
+      const hit = window.hasWords(q);\n\
+      return (Array.isArray(items) ? items : []).filter(it => it && typeof it.text === 'string'\n\
+        && hit(it.text, it.ask, it.note, it.session, it.asked?.title, it.asked?.standing)).map(it => ({ id: String(it.id || it.text), text: it.text, ask: String(it.ask || ''), note: String(it.note || ''),\n\
+        day: String(it.created_at || '').slice(0, 10),\n\
+        sessions: [...new Set([...String(it.note || '').matchAll(/session\\.html#(?:[^)\\s#]*&)?id=([0-9a-f]{6,})/gi)].map(m => m[1].toLowerCase()))] }))\n\
+        .sort((a, b) => b.day.localeCompare(a.day));\n\
+    },\n\
+  };\n\
+})();\n\
+",
   "lib/kits/proof.js": " \n\
  \n\
  \n\
@@ -180243,6 +180250,7 @@ const __DEFER = {
   "lib/kits/repo-mark.js": [["RepoMark"],[]],
   "lib/kits/url-params.js": [["UrlParams"],[]],
   "lib/kits/csv.js": [["Csv"],[]],
+  "lib/kits/programs.js": [["Programs"],[]],
   "lib/kits/stage-intake.js": [["StageIntake"],[]],
   "lib/kits/map-ui.js": [["MapUi"],[]],
   "lib/kits/map-deck.js": [["MapDeck"],[]],
@@ -180278,7 +180286,7 @@ const __DEFER = {
   "lib/alpineComponents/powershell-file.js": [[],["powershellFile"]],
   "lib/alpineComponents/powershell-outpost-view.js": [[],["powershellOutpostView"]],
   "lib/alpineComponents/probe-record.js": [["ProbeRecord"],["probeRecord"]],
-  "lib/alpineComponents/program.js": [["Programs"],["program"]],
+  "lib/alpineComponents/program.js": [[],["program"]],
   "lib/alpineComponents/public-browse.js": [[],["publicBrowse"]],
   "lib/alpineComponents/records-map.js": [[],["recordsMap"]],
   "lib/alpineComponents/ref-switch.js": [["RefSwitch"],["refSwitch"]],
@@ -180402,6 +180410,7 @@ if (typeof window !== 'undefined') {
   await window.gh.load("kits/url-params.js");
   await window.gh.load("kits/repo-address.js");
   await window.gh.load("kits/csv.js");
+  await window.gh.load("kits/programs.js");
   await window.gh.load("kits/stage-link.js");
   await window.gh.load("kits/stage-intake.js");
   await window.gh.load("kits/map-ui.js");

@@ -1,7 +1,7 @@
 // The Map's two diagram tabs, Lenovo (lib/alpineComponents/lenovo-map.js) and
 // Session processing, drawn by one component, diagramMap
 // (lib/alpineComponents/diagram-map.js), from two files its getters read off
-// window: alpineComponents/program.js (window.Programs) and
+// window: kits/programs.js (window.Programs) and
 // kits/figure-lanes.js. window is not reactive, so the component's `kit` flag
 // turning true in loadKit is what makes those getters run again.
 //
@@ -41,7 +41,7 @@ for (const [name, markup] of Object.entries(TABS)) {
     assert.equal((await mount(markup)).data.kit, false, 'kits/figure-lanes.js still absent');
     delete window.Programs;
     window.FigureLanes = {};
-    assert.equal((await mount(markup)).data.kit, false, 'program.js still absent');
+    assert.equal((await mount(markup)).data.kit, false, 'kits/programs.js still absent');
   });
   test(`the ${name} tab starts with kit true once both are loaded`, async () => {
     window.Programs = {};
@@ -65,7 +65,7 @@ const signIn = () => {
     setMapCtx(s) { stamped.push(JSON.stringify(s)); this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem: (tab, id) => went.push(tab + ':' + id) });
   window.GH = class { async get(f) { const text = f === '.web-tools.json' ? JSON.stringify(manifest) : FILES[f]; if (text === undefined) throw new Error('Not found: ' + f); return { text }; } };
   delete window.Programs; delete window.FigureLanes;
-  window.gh = { load: async f => { if (/program\.js|figure-lanes\.js/.test(f)) runLib(window, 'lib/' + f); } };
+  window.gh = { load: async f => { if (/kits\/programs\.js|figure-lanes\.js/.test(f)) runLib(window, 'lib/' + f); } };
 };
 
 test('an absent `diagrams` field is named in the error, with the file it belongs in', async () => {
@@ -237,7 +237,7 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
   const files = { ...FILES, 'series.json': JSON.stringify(SERIES), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series: 'series.json' }] }) };
   w.GH = class { async get(f) { return { text: files[f] }; } };
-  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
+  w.gh = { load: async f => { if (/kits\/programs\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runLib(w, 'lib/' + f); } };
   const host = w.document.createElement('div');
   host.innerHTML = TABS['Session processing'];
   w.document.body.appendChild(host);

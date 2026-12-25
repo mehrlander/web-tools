@@ -42,7 +42,7 @@ window.GH = gh.GH;
 let refusedKit = '';
 window.gh = { load: async p => { if (p === refusedKit) throw new Error(p + ' did not load'); runLib(window, 'lib/' + p); } };
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/map-ui.js',
-  'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/program.js']);
+  'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/kits/programs.js', 'lib/alpineComponents/program.js']);
 const shell = window.__app = Alpine.reactive({ _authState: 'auth', programName: 'one', programTab: '', programArea: '', programBoard: '', programPick: '',
   estateConfigs: {}, estateHidden: [], REGISTRY_REPO: HOME, hasToken(){ return this._authState === 'auth'; } });
 const noted = [];
