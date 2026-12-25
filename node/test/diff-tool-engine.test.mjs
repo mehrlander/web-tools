@@ -143,7 +143,8 @@ test('insertion at the head keeps the tail aligned', () => {
 test('a moved block does not smear across the file', () => {
   const a = lines('h1\nx\ny\nz\nh2\np\nq');
   const b = lines('h1\nh2\np\nq\nx\ny\nz');
-  check(a, b, 'moved block', 3);
+  const ops = check(a, b, 'moved block', 3);
+  assert.equal(editCount(ops), 6, 'the three moved lines, out and in');
 });
 
 test('repeated lines do not mis-anchor', () => {
@@ -153,6 +154,10 @@ test('repeated lines do not mis-anchor', () => {
   const b = lines('x\nx\nx\nx\nB\nx\nx\nx\nx');
   const ops = check(a, b, 'all duplicates');
   assert.equal(editCount(ops), 2);
+  // The same with the ends changed too, so trimming them cannot leave a block
+  // of one line against one line.
+  const ends = check(lines('P\nx\nx\nA\nx\nx\nQ'), lines('R\nx\nx\nB\nx\nx\nS'), 'duplicates between changes');
+  assert.equal(editCount(ends), 6);
 });
 
 test('a realistic two-version document', () => {
@@ -233,9 +238,9 @@ test('word diff escapes markup rather than emitting it', () => {
 test('word diff bails out on a pathological line instead of hanging', () => {
   const long = Array.from({ length: 5000 }, (_, i) => 'w' + i).join(' ');
   const t0 = process.hrtime.bigint();
-  const { lh } = app.wordDiff(long, long + ' tail');
+  const { lh, rh } = app.wordDiff(long, long + ' tail');
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  assert.ok(!lh.includes('w-del'), 'over the cap the line is returned plain');
+  assert.ok(!lh.includes('w-del') && !rh.includes('w-add'), 'over the cap the line is returned plain');
   assert.ok(ms < 300, `took ${ms.toFixed(0)}ms; the cap is not doing its job`);
 });
 
@@ -257,6 +262,10 @@ test('a generated patch applies back to the modified text', () => {
     const applied = app.applyPatch(A.replace(/\n$/, ''), app.patch);
     assert.equal(applied, B.replace(/\n$/, ''), `context ${ctx}: patch did not round trip`);
   }
+  // applyPatch reads neither the counts nor the new side's start, and git does.
+  const a = lines('a\nb\nc\nd\ne'), b = lines('a\nb\nnew\nc\nd\ne');
+  const [header] = textDiff.patch(textDiff.lines(a, b), a, b, { context: 1 }).match(/^@@.*@@$/m);
+  assert.equal(header, '@@ -2,2 +2,3 @@');
 });
 
 test('with no context, a one-sided hunk is numbered as diff -U0 numbers it', () => {
