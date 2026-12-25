@@ -50,7 +50,7 @@ const BOOT_WIDE = 20;
 
 // The page set pages-shots shoots (pages/, the kit demos and the skill demos,
 // no index files), read from it so the two passes cannot drift.
-const universe = async () => (await listPages()).map(p => p.src.split(path.sep).join('/')).sort();
+const universe = async () => (await listPages()).map(p => p.src).sort();
 
 async function choose() {
   if (all) return { pages: await universe(), why: 'every page (--all)' };

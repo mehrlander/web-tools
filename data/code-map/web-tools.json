@@ -7514,7 +7514,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 161,
-   "bytes": 8237,
+   "bytes": 8304,
    "tests": 3,
    "invocation": "npm:pages-shots"
   },
@@ -8027,7 +8027,7 @@
    "layer": "script",
    "family": "scripts:node/render",
    "lines": 128,
-   "bytes": 6865,
+   "bytes": 6839,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
