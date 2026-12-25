@@ -197,9 +197,8 @@ test('summaries GitHub refuses to list are said to be unread, not absent', async
   await startAlpine(window, ['lib/kits/title-tip.js', 'lib/kits/drag-splitter.js', 'lib/kits/linked-swiper.js', 'lib/kits/traffic.js', 'lib/alpineComponents/compactions.js']);
   const { el, data, done } = await mount(window, 'compactions', { props: {} });
   t.after(done);
-  await until(() => !data.loading, 'the list to be read');
   const said = el.querySelector('.alert-error');
-  assert.equal(said.style.display, '');
+  await until(() => !data.loading && said.style.display !== 'none', 'the refusal to show');
   assert.match(said.textContent, /sessions\/compactions: .*403/);
   assert.doesNotMatch(said.textContent, /No compaction summaries/);
 });
