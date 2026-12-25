@@ -42686,8 +42686,7 @@ function registerMapGrowth() {\n\
  \n\
     const growthRankMemo = { key: '', rows: [] }, growthSlotMemo = new Map();\n\
 \n\
-    const kw = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\\.0$/, '') + 'M'\n\
-      : n >= 1000 ? (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k' : String(n);\n\
+    const kw = n => window.Traffic.fmtCount(n);\n\
 \n\
     return {\n\
 \n\
@@ -47975,10 +47974,7 @@ function registerMapReach() {\n\
       distHit(it){\n\
         if (this.distUse && it.use !== this.distUse) return false;\n\
         if (this.distKind && it.kind !== this.distKind) return false;\n\
-        const q = this.distQ.trim().toLowerCase();\n\
-        if (!q) return true;\n\
-        return [it.title, it.path, it.command, this.setRole(it)]\n\
-          .some(v => String(v || '').toLowerCase().includes(q));\n\
+        return window.hasWords(this.distQ)(it.title, it.path, it.command, this.setRole(it));\n\
       },\n\
       get distRows(){ return (this.manifest?.items || []).filter(it => this.distHit(it)); },\n\
       get distSections(){\n\
@@ -48022,7 +48018,7 @@ function registerMapReach() {\n\
         return Object.entries(by).map(([use, rows]) => ({ use, n: rows.length,\n\
           label: this.distRouteDefs.find(d => d.key === use)?.label || use,\n\
           takers: use === 'plugin' ? took : 0,\n\
-          kinds: this.reachKinds(rows).map(g => ({ ...g, text: g.rows.length + ' ' + (g.rows.length === 1 ? g.kind : g.kind === 'directory' ? 'directories' : g.kind + 's') })),\n\
+          kinds: this.reachKinds(rows).map(g => ({ ...g, text: window.plural(g.rows.length, g.kind, g.kind === 'directory' ? 'directories' : undefined) })),\n\
         })).sort((a, b) => b.n - a.n || a.use.localeCompare(b.use));\n\
       },\n\
       reachKinds(rows){\n\
@@ -48118,7 +48114,7 @@ function registerMapReach() {\n\
         const t = this.reachTip;\n\
         if (!t) return null;\n\
         const items = this.manifest?.items || [];\n\
-        const n = (k, x) => x + ' ' + k + (x === 1 ? '' : 's');\n\
+        const n = (k, x) => window.plural(x, k);\n\
         const r = (this.reachRepos || []).find(x => x.repo === t.repo) || {};\n\
         const c = r.conf || {}, a = r.align;\n\
         const projects = (c.projects || []).length;\n\
@@ -49602,11 +49598,10 @@ function registerMapRelations() {\n\
             + `<span class=\"inline-flex items-center justify-center h-3.5 w-3.5 rounded-full text-[10px] leading-none font-semibold ${c.self ? 'border-2 border-base-content/50' : 'bg-primary text-primary-content'} group-hover:ring-2 group-aria-pressed:ring-2 ring-[var(--color-primary)] ring-offset-1 ring-offset-base-100\">${c.columns.length > 1 ? c.columns.length : ''}</span></button>`; };\n\
         const two = (icon, first, second, mono) => `<i class=\"ph ${icon} shrink-0 text-xl text-primary\" aria-hidden=\"true\"></i><span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere] ${mono ? 'font-mono text-sm leading-6' : ''}\">${esc(first)}</span>`\n\
           + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + '</span>';\n\
-        const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);\n\
         const pc = pk.from ? m.cells.find(c => c.from === pk.from && c.to === pk.to) : null, pr = !pk.from && pk.id ? m.byId.get(pk.id) : null;\n\
         const caption = pc ? two('ph-arrow-right', pc.columns.map(k => k + ' → ' + (pc.self ? 'itself' : title(pc.to))).join('; '),\n\
               pc.self ? title(pc.from) + ' references its own keys' : title(pc.from) + ' holds keys of ' + title(pc.to), true)\n\
-          : pr ? two('ph-table', pr.title || pr.id, pr.path + ' · names ' + n(m.outN.get(pr.id) || 0, 'registry', 'registries') + ', named by ' + (m.inN.get(pr.id) || 0))\n\
+          : pr ? two('ph-table', pr.title || pr.id, pr.path + ' · names ' + window.plural(m.outN.get(pr.id) || 0, 'registry', 'registries') + ', named by ' + (m.inN.get(pr.id) || 0))\n\
           : '';\n\
         return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-relations-matrix\">`\n\
           + `<div class=\"relative shrink-0\" role=\"group\" aria-label=\"Which registry names which: a row for each registry with a referencing column, a column for each registry named\" style=\"width:${m.w}px;height:${m.h}px\">`\n\

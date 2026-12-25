@@ -25,7 +25,7 @@ const HELPERS = [
     seen: ["return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';", "h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')"] },
   { call: 'window.Traffic.fmtCount(n)', home: 'lib/kits/traffic.js', shape: /\/ ?(1000|1e3)\)\.toFixed\(.*'k'/,
     seen: ["const short = n => n<1000 ? String(n) : (n/1000).toFixed(n<9950 ? 1 : 0)+'k';", "if (v >= 1e3) return (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k';"],
-    others: { 'lib/kits/doc-growth.js': 'a page loads it by a script tag', 'lib/alpineComponents/map-growth.js': 'being changed elsewhere; call fmtCount', 'pages/naming-study.html': 'an axis\'s marks, on a log scale' } },
+    others: { 'lib/kits/doc-growth.js': 'a page loads it by a script tag', 'pages/naming-study.html': 'an axis\'s marks, on a log scale' } },
   { call: 'window.GH.sha256(data) or GH.gitSha(bytes)', home: 'lib/gh-api.js', shape: /subtle\b.*\.digest\(/,
     seen: ["const hash = await window.crypto.subtle.digest('SHA-256', bytes);"] },
   { call: 'window.RepoAddress.session(id)', home: 'lib/kits/repo-address.js', shape: /claude\.ai\/code\/(session_)?(['"`] ?\+|\$\{)|session\.html#id=(['"`] ?\+|\$\{|['"`];)/,
@@ -50,7 +50,7 @@ const HELPERS = [
       'lib/alpineComponents/stage.js': PATHS, 'lib/alpineComponents/ref-picker.js': PATHS, 'lib/alpineComponents/ref-switch.js': PATHS,
       'lib/alpineComponents/connections-map.js': 'reads its text once for every box and pair',
       'lib/alpineComponents/map-comments.js': 'a phrase in quotes counts as one word',
-      'lib/alpineComponents/map-reach.js': 'being changed elsewhere; call hasWords', 'lib/kits/repo-sessions-cache.js': 'the sessions crawl runs it in Node',
+      'lib/kits/repo-sessions-cache.js': 'the sessions crawl runs it in Node',
       'pages/citations.html': 'one field, a chapter number', 'pages/wsl-sync/pension-dash.html': 'a page with no library',
       'pages/wsl-sync/pension-map.html': 'a page with no library' } },
   { call: 'window.GH.path(p)', home: 'lib/gh-api.js', shape: /split\('\/'\)\.map\((enc|encodeURIComponent)\)/,
@@ -75,8 +75,7 @@ const HELPERS = [
       'lib/kits/traffic.js': 'node/render/scenarios and tests read it alone', 'lib/kits/table-stats.js': 'pages/pivot-concepts.html loads it by a script tag',
       'lib/kits/look.js': 'the Lenovo\'s phone pages load it with no bundle', 'pages/word-select.html': 'a page with no library',
       'lib/kits/annotate.js': 'words between the count and the noun', 'pages/cat-map.html': 'the count is spelled out',
-      'lib/alpineComponents/estate.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone',
-      'lib/alpineComponents/map-reach.js': 'being changed elsewhere; call plural', 'lib/alpineComponents/map-relations.js': 'being changed elsewhere; call plural' } },
+      'lib/alpineComponents/estate.js': 'draws the count and the noun apart', 'lib/alpineComponents/state-view.js': 'needs the noun alone' } },
 ];
 
 for (const { call, home, shape, seen, not = [], others = {} } of HELPERS) {
