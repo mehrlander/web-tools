@@ -119,7 +119,7 @@ test('a rendered blob can be downloaded later, after a preview', () => {
   window.URL.createObjectURL = () => 'blob:shot';
   window.URL.revokeObjectURL = () => {};
   window.HTMLAnchorElement.prototype.click = function() { clicks.push([this.href, this.download]); };
-  window.DomShot.download(new window.Blob(['png']), 'later.png', window.document);
+  window.saveFile(new window.Blob(['png']), 'later.png');
   assert.deepEqual(clicks, [['blob:shot', 'later.png']]);
 });
 

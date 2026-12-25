@@ -112472,7 +112472,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 \n\
@@ -112660,18 +112659,7 @@ return (async () => {\n\
     return stem(node.ownerDocument) + '-' + mode + '-' + stamp + '.png';\n\
   };\n\
 \n\
-  const download = (blob, name, doc = document) => {\n\
-    const a = doc.createElement('a');\n\
-    a.href = URL.createObjectURL(blob);\n\
-    a.download = name;\n\
-    a.style.display = 'none';\n\
-    doc.body.appendChild(a);\n\
-    a.click();\n\
-    a.remove();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
-  };\n\
-\n\
-  window.DomShot = { capture, download, assess, filename, version: VERSION };\n\
+  window.DomShot = { capture, assess, filename, version: VERSION };\n\
 })();\n\
 ",
   "lib/kits/drag-splitter.js": "\n\
@@ -124274,7 +124262,7 @@ window.FabTake = {\n\
           if (value.type === 'image') return [{\n\
             icon: 'ph-download-simple', title: 'Download PNG',\n\
             onClick: (_deck, button) => markAction(button, 'ph-download-simple', async () => {\n\
-              window.DomShot.download(value.result.blob, value.result.filename, value.doc);\n\
+              window.saveFile(value.result.blob, value.result.filename);\n\
             }),\n\
           }];\n\
           if (value.type === 'archive') return [{\n\
@@ -124318,13 +124306,12 @@ window.FabTake = {\n\
           }\n\
           if (a.key === 'shot-view' || a.key === 'shot-page') {\n\
             await this._need('kits/dom-shot.js', 'DomShot');\n\
-            const doc = this._subjectWin().document;\n\
             const target = this._captureRoot();\n\
             const result = await window.DomShot.capture(target, this._captureOptions(a.key === 'shot-page' ? 'page' : 'viewport'));\n\
             result.filename = window.DomShot.filename(target, result.mode);\n\
             const objectUrl = URL.createObjectURL(result.blob);\n\
             urls.add(objectUrl);\n\
-            return { type: 'image', result, objectUrl, doc,\n\
+            return { type: 'image', result, objectUrl,\n\
                      meta: result.width.toLocaleString() + '\\u00d7' + result.height.toLocaleString() + ' PNG' };\n\
           }\n\
           if (a.key === 'export' || a.key === 'offline') {\n\
@@ -124468,7 +124455,7 @@ window.FabTake = {\n\
             icon: 'ph-download-simple',\n\
             title: 'Download PNG',\n\
             onClick: () => {\n\
-              window.DomShot.download(r.blob, r.filename, document);\n\
+              window.saveFile(r.blob, r.filename);\n\
               this.outMsg = 'Saved ' + r.filename;\n\
             },\n\
           }],\n\
@@ -130618,14 +130605,6 @@ window.FabTraffic = {\n\
 (() => {\n\
   const loadZip = async () => window.JSZip ?? (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;\n\
 \n\
-  const triggerDownload = (blob, filename) => {\n\
-    const a = document.createElement('a');\n\
-    a.href = URL.createObjectURL(blob);\n\
-    a.download = filename;\n\
-    a.click();\n\
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
-  };\n\
-\n\
   let pendingClick = null;\n\
   const cancelClick = () => {\n\
     const pending = pendingClick;\n\
@@ -130684,22 +130663,16 @@ window.FabTraffic = {\n\
   });\n\
 \n\
   const io = {\n\
-    save: (data, filename = 'download.bin', type = 'application/octet-stream') => {\n\
-      const blob = data instanceof Blob ? data : new Blob([data], { type });\n\
-      triggerDownload(blob, filename);\n\
-    },\n\
+    save: (data, filename = 'download.bin', type) => window.saveFile(data, filename, type),\n\
 \n\
-    saveJson: (data, filename = 'data.json', space = 2) => {\n\
-      const blob = new Blob([JSON.stringify(data, null, space)], { type: 'application/json' });\n\
-      triggerDownload(blob, filename);\n\
-    },\n\
+    saveJson: (data, filename = 'data.json', space = 2) => window.saveFile(JSON.stringify(data, null, space), filename, 'application/json'),\n\
 \n\
     saveZip: async (files, filename = 'archive.zip') => {\n\
       const JSZip = await loadZip();\n\
       const zip = new JSZip();\n\
 \n\
       for (const { path, data } of files) zip.file(path, data);\n\
-      triggerDownload(await zip.generateAsync({ type: 'blob' }), filename);\n\
+      window.saveFile(await zip.generateAsync({ type: 'blob' }), filename);\n\
     },\n\
 \n\
     copy: (text) => window.copy.text(text),\n\
@@ -180078,6 +180051,19 @@ window.route = (root, type, routes) =>\n\
       if (match) return fn(e, match)\n\
     }\n\
   })\n\
+\n\
+ \n\
+\n\
+ \n\
+window.saveFile = (data, name, type = 'application/octet-stream') => {\n\
+  const { URL, Blob } = window\n\
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))\n\
+  const a = window.h('a', { href: url, download: name, hidden: '' })\n\
+  document.body.append(a)\n\
+  a.click()\n\
+  a.remove()\n\
+  setTimeout(() => URL.revokeObjectURL(url), 60000)\n\
+}\n\
 \n\
 \n\
 \n\

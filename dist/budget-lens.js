@@ -2382,6 +2382,19 @@ window.route = (root, type, routes) =>\n\
     }\n\
   })\n\
 \n\
+ \n\
+\n\
+ \n\
+window.saveFile = (data, name, type = 'application/octet-stream') => {\n\
+  const { URL, Blob } = window\n\
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))\n\
+  const a = window.h('a', { href: url, download: name, hidden: '' })\n\
+  document.body.append(a)\n\
+  a.click()\n\
+  a.remove()\n\
+  setTimeout(() => URL.revokeObjectURL(url), 60000)\n\
+}\n\
+\n\
 \n\
 \n\
  \n\
@@ -14587,10 +14600,7 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
     download(bytes, name = 'output.pdf') {\n\
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));\n\
-      Object.assign(document.createElement('a'), { href: url, download: name }).click();\n\
-      setTimeout(() => URL.revokeObjectURL(url), 1000);\n\
-      return url;\n\
+      window.saveFile(bytes, name, 'application/pdf');\n\
     },\n\
   };\n\
 \n\

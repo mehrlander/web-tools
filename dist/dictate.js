@@ -14189,6 +14189,19 @@ window.route = (root, type, routes) =>\n\
     }\n\
   })\n\
 \n\
+// ── saveFile: a download ──\n\
+// `data` is a Blob, text or bytes. The address outlives the click by a minute,\n\
+// since a phone may ask before it reads it.\n\
+window.saveFile = (data, name, type = 'application/octet-stream') => {\n\
+  const { URL, Blob } = window\n\
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))\n\
+  const a = window.h('a', { href: url, download: name, hidden: '' })\n\
+  document.body.append(a)\n\
+  a.click()\n\
+  a.remove()\n\
+  setTimeout(() => URL.revokeObjectURL(url), 60000)\n\
+}\n\
+\n\
 // ── clipboard ──\n\
 // The hidden-textarea write, for a context with no clipboard API or one that\n\
 // refused it, answering whether the browser reported the copy. The one copy\n\

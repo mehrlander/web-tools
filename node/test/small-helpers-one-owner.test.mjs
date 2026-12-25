@@ -34,6 +34,8 @@ const HELPERS = [
     seen: ["window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),", "await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src;"],
     not: ['<script src="https://cdn.jsdelivr.net/combine/npm/marked/lib/marked.umd.js,npm/dompurify/dist/purify.min.js"></script>'],
     others: { 'lib/alpineComponents/viewer.js': 'a Word file needs DOMPurify alone' } },
+  { call: 'window.saveFile(data, name, type)', home: VANILLA, shape: /\ba\.download = |setAttribute\('download'|download: name \}/,
+    seen: ['a.download = name;'], others: { 'lib/kits/swipe-deck.js': 'the Lenovo\'s phone pages load it with no bundle' } },
   { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
     seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],
     not: ["label: n === 1 ? 'turn' : 'turns'"],
