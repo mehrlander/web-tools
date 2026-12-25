@@ -10,27 +10,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, startAlpine, tick, until, repoRoot } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
 const REFUSED = Object.assign(new Error('GitHub Error 403: API rate limit exceeded (Rate Rem: 0)'), { status: 403, rateRemaining: 0 });
 const WHY = "GitHub's hourly limit is used up (403)";
 let answer = () => { throw REFUSED; };
 let configs = null;   // the config cache's answer; null is a registry with none
-class FakeGH {
-  static ago() { return 'just now'; }
-  static FRESH = { cache: 'no-store' };
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async ls() { return []; }
-  async commits() { return []; }
-  async req() { return {}; }
-  async get(name) {
-    if (this.repo === REGISTRY && /^state\/(sessions|activity)\.json$/.test(name)) return answer(name);
-    if (this.repo === REGISTRY && name === 'state/configs.json' && configs) return configs();
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-}
+let scans = 0;      // how often the account's repositories were listed
+// An answer from GitHub takes longer than a frame. Alpine loses the last hide when
+// a hide, a show and a hide all fall inside one.
+const frames = () => new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+const read = (name) => async () => { await frames(); return name === 'configs' ? configs?.() ?? 404 : answer(name); };
+const gh = fakeGH({
+  files: Object.fromEntries(['sessions', 'activity', 'configs'].map((n) => [`${REGISTRY}:state/${n}.json`, read(n)])),
+  answers: { '/user/repos': () => { scans++; return []; }, commits: [] },
+});
 
 // gh-boot on a stub window, for the ledger alone. It wraps the loader's
 // prototype, so the stub is a class instance and not a bare object.
@@ -43,7 +38,7 @@ await new Function('gh', 'window', 'CustomEvent', 'performance', 'setTimeout', '
 
 const { window } = makeWindow({ html: '<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>' });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.gh = { load: async () => {} };
 window.__job = ledger.__job;
 window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true, _authState: 'auth', view: 'branches',
@@ -51,7 +46,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
-  'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/surface.js', 'lib/kits/dated-store.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
@@ -102,6 +97,30 @@ test('the standing rows do not say a session has no record when none could be re
   shell.sidebarPrograms = [];
 });
 
+test('the Areas and Topics tabs say the topics could not be read, rather than that there are none', async () => {
+  gh.files['state/session-topics.json'] = 500;
+  shell.view = 'sessions';
+  await data.loadSessionTopics();
+  for (const tab of ['topics', 'topic-map']) {
+    data.sessionTab = tab;
+    await until(() => seen(/^\s*Could not read the session topics: GitHub .*500/).length === 1, 'the reason on ' + tab);
+    assert.deepEqual(seen(/^\s*No (areas|topics) in this scope/), []);
+  }
+  gh.files['state/session-topics.json'] = { sessions: {} };
+  await data.loadSessionTopics();
+  await until(() => seen(/^\s*No topics in this scope/).length === 1, 'the empty line, once they are read');
+});
+
+test('the Compactions tab says its listing could not be read', async () => {
+  gh.answers['git/trees/main:sessions/compactions'] = 500;
+  Object.assign(shell, { view: 'sessions', compactionsSeen: true });
+  data.sessionTab = 'compactions';
+  try {
+    await until(() => seen(/^\s*sessions\/compactions: .*500/).length === 1, 'the reason on the tab');
+    assert.deepEqual(seen(/No compaction summaries/), []);
+  } finally { data.sessionTab = 'list'; }
+});
+
 test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
   answer = () => { throw Object.assign(new Error('GitHub Error 404: Not Found'), { status: 404 }); };
   await load('sessions');
@@ -110,20 +129,20 @@ test('a missing file and a private one the token cannot see are one answer, and 
 });
 
 test('a failed read is tried again by the next check, though the sha has not moved', async () => {
-  const docs = { 'state/sessions.json': { rows: [], generatedAt: '' }, 'state/activity.json': { repos: {}, generatedAt: '' } };
-  answer = (name) => ({ text: JSON.stringify(docs[name]), sha: 's1' });
+  const docs = { sessions: { rows: [], generatedAt: '' }, activity: { repos: {}, generatedAt: '' } };
+  answer = (name) => docs[name];
   await load('sessions');
-  assert.equal(data.cacheSha_.activity, 's1');
+  assert.equal(data.cacheSha_.activity, blobSha(docs.activity));
   answer = () => { throw REFUSED; };
   await data.readCache('activity');
   assert.ok(data.activityReadError);
-  answer = (name) => ({ text: JSON.stringify(docs[name]), sha: 's1' });
-  await data.refreshCache('activity', null, 's1');
+  answer = (name) => docs[name];
+  await data.refreshCache('activity', null, blobSha(docs.activity));
   assert.equal(data.activityReadError, '');
 });
 
 test('a failed read leaves the copy on screen', async () => {
-  answer = (name) => ({ text: JSON.stringify(name.includes('sessions') ? { rows: [{ id: 'kept' }] } : { repos: { 'me/a': {} } }), sha: 's2' });
+  answer = (name) => name === 'sessions' ? { rows: [{ id: 'kept' }] } : { repos: { 'me/a': {} } };
   await load('sessions');
   answer = () => { throw REFUSED; };
   await load('sessions');
@@ -133,12 +152,11 @@ test('a failed read leaves the copy on screen', async () => {
 });
 
 test('a refused config read keeps the cards, says why and starts neither a scan nor a crawl', async () => {
-  let crawls = 0, scans = 0;
-  const { repos } = FakeGH.prototype;
-  FakeGH.prototype.repos = async () => { scans++; return []; };
+  let crawls = 0;
+  scans = 0;
   shell.refreshConfigCache = () => { crawls++; };
   try {
-    configs = () => ({ text: JSON.stringify({ repos: { 'me/a': { config: { estate: true } } } }), sha: 'c1' });
+    configs = () => ({ repos: { 'me/a': { config: { estate: true } } } });
     await data.load();
     assert.deepEqual(Array.from(data.entries, (e) => e.repo), ['me/a']);
     configs = () => { throw REFUSED; };
@@ -151,11 +169,11 @@ test('a refused config read keeps the cards, says why and starts neither a scan 
     configs = null;
     await data.load();
     assert.deepEqual([scans, crawls], [1, 1], 'a registry with no cache is the cold start they are for');
-  } finally { FakeGH.prototype.repos = repos; shell.refreshConfigCache = () => {}; configs = null; }
+  } finally { shell.refreshConfigCache = () => {}; configs = null; }
 });
 
 test('an empty cache is not a failure', async () => {
-  answer = (name) => ({ text: name.includes('sessions') ? '{"rows":[]}' : '{"repos":{}}', sha: 's1' });
+  answer = (name) => name === 'sessions' ? { rows: [] } : { repos: {} };
   await load('sessions');
   assert.equal(job('session cache').state, 'done');
   assert.equal(job('branch cache').state, 'done');

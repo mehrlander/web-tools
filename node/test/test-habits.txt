@@ -1,9 +1,9 @@
 # What each test file still does its own way; may only fall. See node/testing/habits.mjs.
 action-icons.test.mjs
 activity-crawl.test.mjs
-  github 1, load 4, source 5
+  github 1, load 3
 activity-watermark-gate.test.mjs
-  github 1, load 3, source 16
+  github 1, load 2
 alpine-load.test.mjs
   source 1
 anchors.test.mjs
@@ -62,7 +62,6 @@ call-answers-unread.test.mjs
   load 1
 call-buster.test.mjs
 calls-context.test.mjs
-  github 2, wait 1
 cdn-esm-mirror.test.mjs
 cdn-raw-ref.test.mjs
   repo 1, temp 1
@@ -83,7 +82,7 @@ cite-links.test.mjs
 claude-mark.test.mjs
   source 1
 clipboard-one-owner.test.mjs
-  load 1, source 2
+  source 2
 closing-state.test.mjs
   load 1
 code-map-totals.test.mjs
@@ -91,7 +90,7 @@ comment-view.test.mjs
   python 2
 commit-consent.test.mjs
 compactions-store.test.mjs
-  github 1, style 2
+  style 2
 compactions-usage-chart.test.mjs
   github 1, wait 2
 concept-index.test.mjs
@@ -191,81 +190,58 @@ environment-report.test.mjs
 errands.test.mjs
   github 1
 estate-activity-progress.test.mjs
-  github 1
 estate-adoption.test.mjs
-  github 1
 estate-branch-pr-state.test.mjs
-  github 2, load 2
 estate-branch-reach.test.mjs
-  github 1
 estate-branch-sessions.test.mjs
-  github 4, load 2
+  github 3
 estate-chats-retry.test.mjs
-  github 1
 estate-created-lists.test.mjs
   github 1, style 3, wait 2
 estate-deck-subject.test.mjs
-  github 1, source 1, wait 8
 estate-default-files.test.mjs
   github 1, wait 1
 estate-detail-address.test.mjs
-  github 1, wait 7
 estate-findings.test.mjs
-  github 1
 estate-freshness.test.mjs
-  github 1, source 2
 estate-hub-lists.test.mjs
   github 2
 estate-jot-promote.test.mjs
-  github 1
 estate-jots.test.mjs
   github 1
 estate-lazy-panes.test.mjs
-  github 1, wait 5
+  wait 5
 estate-list-detail.test.mjs
-  github 4, layout 2, style 7
+  layout 2, style 7
 estate-list-edit.test.mjs
-  github 1, wait 4
+  wait 1
 estate-lists-tabs.test.mjs
-  github 1, load 1, source 2
 estate-notes.test.mjs
-  github 2
 estate-open-branches.test.mjs
-  github 1, wait 21
 estate-open-row.test.mjs
   github 1, style 7, wait 6
 estate-pane-search.test.mjs
-  github 1
 estate-pins.test.mjs
-  github 1, wait 1
 estate-read-failure.test.mjs
-  github 1, load 1, wait 3
+  load 1, wait 3
 estate-rows.test.mjs
-  github 1
 estate-screen-words.test.mjs
-  github 1, source 1, wait 1
+  source 1, wait 1
 estate-search.test.mjs
   github 1
 estate-session-discussion.test.mjs
   github 1, load 1
 estate-session-hidden.test.mjs
-  github 1
 estate-session-list.test.mjs
-  github 1
 estate-session-rail.test.mjs
-  github 1
 estate-session-scope.test.mjs
-  github 1
 estate-session-table.test.mjs
-  github 1, wait 2
+  wait 2
 estate-session-tree.test.mjs
-  github 1
 estate-sessions.test.mjs
-  github 2, style 3, wait 6
+  style 3, wait 1
 estate-snags.test.mjs
-  github 1
 estate-standing-sessions.test.mjs
-  github 1
 estate-todo-checkoff.test.mjs
   github 1, wait 2
 estate-unfiled.test.mjs
@@ -320,7 +296,7 @@ fab-radial.test.mjs
 fab-search-page.test.mjs
   github 3, wait 1
 fab-select.test.mjs
-  alpine 2, github 1, layout 1, style 1, wait 7
+  alpine 2, github 1, layout 1, style 1, wait 5
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
@@ -546,7 +522,6 @@ mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
 new-material.test.mjs
-  load 1, wait 1
 notes-kit.test.mjs
   load 3
 notes.test.mjs
@@ -610,7 +585,7 @@ progress-digest.test.mjs
 prompt-link.test.mjs
 proposition-caption.test.mjs
 propositions.test.mjs
-  github 1, load 2, python 3, source 1, temp 1
+  load 2, python 3, source 1, temp 1
 public-browse.test.mjs
   github 1, wait 4
 python-ls-files-z.test.mjs
@@ -796,7 +771,7 @@ state-the-rule.test.mjs
 state-titles.test.mjs
   github 1, layout 1
 state-view-groups.test.mjs
-  github 1, source 6
+  github 1, source 1
 state-view-progress.test.mjs
   github 1
 state-workday.test.mjs
@@ -823,7 +798,6 @@ swipe-deck-width.test.mjs
 table-stats.test.mjs
   load 1
 tabular-explorer.test.mjs
-  load 3
 temp-folder.test.mjs
   temp 2
 tend-branches.test.mjs

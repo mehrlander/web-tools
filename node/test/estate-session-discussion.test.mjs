@@ -110,7 +110,7 @@ test('Discussion keeps repo, state and ordered list filters strict in list, tabl
 });
 
 test('branch joins and recordless stubs remain findable when discussion is included', async () => {
-  const { data } = estate(async () => result([]));
+  const { data, searches } = estate(async () => result([]));
   data.activity = { 'me/other': { defaultBranch: 'main', scan: { branches: [
     { name: 'claude/cobalt-work', group: 'active', date: iso(.1),
       sessions: ['https://claude.ai/code/session_ZZZZZZZZZZZZ'] },
@@ -122,6 +122,8 @@ test('branch joins and recordless stubs remain findable when discussion is inclu
   assert.equal(data.sessionNodes[0].kind, 'stub');
   assert.equal(data.sessionDeckRows.length, 0);
   data.openSessionResults();
+  assert.deepEqual(searches[0].sessionIds, [], 'a stub has no record for the search page to list');
+  assert.equal(searches[0].sessionScope.repo, 'other');
 });
 
 test('late results cannot restore an old query, disabled mode or old credential', async () => {
