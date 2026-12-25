@@ -12,43 +12,14 @@
 // anchor is looked for again when the page or a frame changes, not only on
 // the watch's timer. Geometry beyond one offset is a browser's to show.
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { TextEncoder, TextDecoder } from 'node:util';
 import path from 'node:path';
-import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+import { repoRoot } from './bootstrap.mjs';
+import { lookPage, equip, runKit, KIT, card, said, loaded, wait } from './look-realm.mjs';
 
-const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
-const wait = (ms) => new Promise(r => setTimeout(r, ms));
-
-const open = [];
-afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
-
-// jsdom has no layout: an element shows unless it or an ancestor carries
-// `hidden`, as in look.test.mjs. Each frame is its own realm, with its own
-// Element prototype, so the same stand-ins go on every frame's.
-function equip(w) {
-  w.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
-  w.Element.prototype.animate = function () { return { cancel() {} }; };
-  w.Element.prototype.scrollIntoView = function () {};
-  w.scrollTo = () => {};
-}
-
-function realm(body = '<main><iframe id="view"></iframe></main>') {
-  const { window } = makeWindow({
-    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
-    url: 'https://localhost/app/?app=budget-drs',
-  });
-  equip(window);
-  window.TextEncoder = TextEncoder;
-  window.TextDecoder = TextDecoder;
-  window.GH = withBase64({});
-  new window.Function(KIT)();
-  open.push(window);
-  return window;
-}
+const realm = (body = '<main><iframe id="view"></iframe></main>') => lookPage(body, { at: 'https://localhost/app/?app=budget-drs' });
 
 // Fill a frame's document and give its realm the stand-ins.
 function fill(frame, html) {
@@ -57,8 +28,6 @@ function fill(frame, html) {
   return frame.contentDocument;
 }
 
-const card = (w) => w.document.querySelector('[data-look="dock"]');
-const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
 const rect = (o) => function () {
   const r = { left: o.left, top: o.top, width: o.width, height: o.height, right: o.left + o.width, bottom: o.top + o.height };
   return { ...r, x: r.left, y: r.top, toJSON() { return r; } };
@@ -156,12 +125,16 @@ test('a frame that arrives after the miss is searched once it does', async () =>
   assert.equal(said(w), 'found in the new frame');
 });
 
+// Holds back the watch's timed check (WATCH_EVERY, 300 ms), so only a cue can
+// find the anchor. Returns the checks it held.
+function cuesOnly(w) {
+  const held = [], later = w.setTimeout;
+  w.setTimeout = (fn, ms, ...a) => ms === 300 ? (held.push(fn), 0) : later(fn, ms, ...a);
+  return held;
+}
+
 test('a change is a cue: the look comes without waiting for the timed check', async () => {
-  // The watch's timed check (WATCH_EVERY, 300 ms) is stretched to a minute in
-  // this realm, so only a cue from the observer can find the anchor in time.
-  const w = realm();
-  const later = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...a) => later(fn, ms === 300 ? 60000 : ms, ...a);
+  const w = realm(), untimed = cuesOnly(w);
   const d = fill(w.document.getElementById('view'), '<main></main>');
   w.Look.start([{ at: 'late', say: 'cued' }], { wait: 60 });
   await wait(150);
@@ -169,12 +142,11 @@ test('a change is a cue: the look comes without waiting for the timed check', as
   d.querySelector('main').innerHTML = '<p data-at="late">here</p>';
   await wait(400);
   assert.equal(said(w), 'cued');
+  assert.ok(untimed.length, 'no timed check ran');
 });
 
 test('a frame that arrives is a cue too, and its later changes are heard', async () => {
-  const w = realm('<main></main>');
-  const later = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...a) => later(fn, ms === 300 ? 60000 : ms, ...a);
+  const w = realm('<main></main>'), untimed = cuesOnly(w);
   w.Look.start([{ at: 'bill-pane', say: 'heard' }], { wait: 60 });
   await wait(150);
   const f = w.document.createElement('iframe');
@@ -185,15 +157,33 @@ test('a frame that arrives is a cue too, and its later changes are heard', async
   d.querySelector('main').innerHTML = '<p data-at="bill-pane">detail</p>';
   await wait(400);
   assert.equal(said(w), 'heard');
+  assert.ok(untimed.length, 'no timed check ran');
 });
 
 test('the walkthrough\'s own redraws are not cues, and a stopped walkthrough stops watching', async () => {
-  const w = realm();
-  const d = fill(w.document.getElementById('view'), '<main></main>');
-  w.Look.start([{ at: 'late', say: 'unused' }], { wait: 60 });
+  const w = realm('<main></main>'), lines = [], MO = w.MutationObserver;
+  let watching = 0;
+  w.MutationObserver = class extends MO {
+    observe(...a) { watching++; super.observe(...a); }
+    disconnect() { watching--; super.disconnect(); }
+  };
+  w.console.info = (...a) => lines.push(a.join(' '));
+  const untimed = cuesOnly(w), late = () => { w.document.querySelector('main').innerHTML = '<p data-at="late">here</p>'; };
+  w.Look.start([{ at: 'late', say: 'late' }], { wait: 60 });
   await wait(150);
+  card(w).append(w.document.createElement('i'));
+  await wait(400);
+  late();
+  await wait(400);
+  assert.match(lines.join('\n'), /on check 1;/, 'the page was looked at once, for its own change');
+  assert.ok(untimed.length, 'no timed check ran');
+  w.document.querySelector('main').innerHTML = '';
+  w.Look.start([{ at: 'late', say: 'late' }], { wait: 60 });
+  await wait(150);
+  assert.equal(watching, 1);
   w.Look.stop();
-  d.querySelector('main').innerHTML = '<p data-at="late">here</p>';
+  assert.equal(watching, 0, 'the page is no longer observed');
+  late();
   await wait(400);
   assert.equal(card(w), null, 'nothing came back after the stop');
 });
@@ -203,17 +193,8 @@ test('the walkthrough\'s own redraws are not cues, and a stopped walkthrough sto
 test('a stop at another app address is offered to the app, whether or not the path names index.html', async () => {
   const steps = encodeURIComponent(JSON.stringify([
     { at: 'app/?app=budget-drs!a', say: 'one' }, { at: 'app/?app=news!b', say: 'two' }]));
-  const { window: w } = makeWindow({
-    html: '<!doctype html><html><head></head><body><p data-at="a">a</p><p data-at="b">b</p></body></html>',
-    url: 'https://localhost/app/index.html?app=budget-drs#steps=' + steps,
-  });
-  equip(w);
-  w.TextEncoder = TextEncoder;
-  w.TextDecoder = TextDecoder;
-  w.GH = withBase64({});
-  new w.Function(KIT)();
-  open.push(w);
-  await new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
+  const w = lookPage('<p data-at="a">a</p><p data-at="b">b</p>', { at: 'https://localhost/app/index.html?app=budget-drs', hash: 'steps=' + steps });
+  await loaded(w);
   await wait(60);
   assert.equal(said(w), 'one');
   let went = '', offered = '';
@@ -249,12 +230,7 @@ test('look-link.py save takes an app view\'s anchors on trust, since they are in
 // A frame with a kit of its own, in its own realm.
 function kitIn(frame, html) {
   const d = fill(frame, html);
-  const fw = frame.contentWindow;
-  fw.TextEncoder = TextEncoder;
-  fw.TextDecoder = TextDecoder;
-  fw.GH = withBase64({});
-  fw.console.info = () => {};
-  new fw.Function(KIT)();
+  runKit(frame.contentWindow);
   return d;
 }
 const docks = (w) => {
@@ -269,7 +245,6 @@ const docks = (w) => {
 
 test('a kit in a frame stands down while the kit above it runs the walkthrough', async () => {
   const w = realm();
-  w.console.info = () => {};
   const toss = kitIn(w.document.getElementById('view'), '<iframe id="frame"></iframe>');
   const page = kitIn(toss.getElementById('frame'), '<button data-at="biennium-switch">2025-27</button>');
   const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
@@ -286,7 +261,6 @@ test('a kit in a frame stands down while the kit above it runs the walkthrough',
 
 test('a kit that starts above a running one takes the walkthrough over', async () => {
   const w = realm();
-  w.console.info = () => {};
   const toss = kitIn(w.document.getElementById('view'), '<iframe id="frame"></iframe>');
   const page = kitIn(toss.getElementById('frame'), '<button data-at="biennium-switch">2025-27</button>');
   const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
@@ -302,7 +276,6 @@ test('a kit that starts above a running one takes the walkthrough over', async (
 
 test('a framed kit with no running kit above it runs the walkthrough itself', async () => {
   const w = realm();
-  w.console.info = () => {};
   const page = kitIn(w.document.getElementById('view'), '<button data-at="x">x</button>');
   assert.equal(page.defaultView.Look.start([{ at: 'x', say: 'in the frame' }], { wait: 60 }), true,
     'a toss whose shell loaded the kit but runs no walkthrough leaves it to the page');
@@ -317,15 +290,10 @@ test('an older kit in a frame that starts a walkthrough anyway is stopped by the
   const OLD = KIT.replace('if (ancestorRunning()) {', 'if (false) {').replace('go, active,', 'go,');
   assert.notEqual(OLD, KIT);
   const w = realm();
-  w.console.info = () => {};
   const f = w.document.getElementById('view');
   const d = fill(f, '<button data-at="biennium-switch">2025-27</button>');
   const fw = f.contentWindow;
-  fw.TextEncoder = TextEncoder;
-  fw.TextDecoder = TextDecoder;
-  fw.GH = withBase64({});
-  fw.console.info = () => {};
-  new fw.Function(OLD)();
+  runKit(fw, OLD);
   assert.equal(typeof fw.Look.active, 'undefined', 'an older kit');
   const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
   w.Look.start(steps, { wait: 60 });

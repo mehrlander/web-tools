@@ -2349,7 +2349,7 @@
    "family": "alpineComponents/matter-brief",
    "lines": 500,
    "bytes": 34000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 32000,
@@ -2891,7 +2891,7 @@
    "family": "alpineComponents/transform-workbench",
    "lines": 2500,
    "bytes": 150000,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 120000,
@@ -5057,7 +5057,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 4,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5620,7 +5620,7 @@
    "family": "kits/powershell-*",
    "lines": 620,
    "bytes": 38000,
-   "tests": 3,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 30000,
@@ -5656,7 +5656,7 @@
    "family": "kits/powershell-*",
    "lines": 300,
    "bytes": 20000,
-   "tests": 2,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 18000,
@@ -6304,7 +6304,7 @@
    "family": "shared:both",
    "lines": 760,
    "bytes": 41000,
-   "tests": 10,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -6516,7 +6516,7 @@
    "family": "kits/text-*",
    "lines": 350,
    "bytes": 17000,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 10000,
@@ -8907,7 +8907,7 @@
    "family": "scripts:skills/hooks",
    "lines": 79,
    "bytes": 2500,
-   "tests": 1,
+   "tests": 2,
    "invocation": "argv"
   },
   {
