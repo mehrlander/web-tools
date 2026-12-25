@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { joinViewKits } from './viewer-source.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -25,6 +26,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/viewer.js',
 ]);
 
+await joinViewKits(window);
 const data = Alpine.$data(window.document.getElementById('v'));
 
 // Set defaultMode + the shown file, then ask the resolver which mode wins.
