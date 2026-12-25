@@ -24,6 +24,7 @@ function makeGH({ refFails = 0, contents = {}, blobs = {}, defaultBranch = 'main
   let failed = 0, tipN = 0;
   // The real client over a scripted req. Its raw blob read is refused, so a blob
   // is read through req as well, and the log holds every request.
+  // own way: the cases are about the order of the Git Data calls, which fakeGH does not answer
   class GH extends RealGH { constructor(conf) { super(conf); this.ref = ''; } }
   GH.prototype._send = async () => ({ ok: false });
   GH.prototype.req = async function (p, opts = {}) {

@@ -975,9 +975,8 @@ const BOOT = [\n\
   // The kit used to install its own document listeners on load, which is a\n\
   // kit deciding where it lives; the manifest owns that call now.\n\
   { path: 'kits/source-peek.js', init: () => window.SourcePeek?.install?.() },\n\
-  // The read over the traffic ledger this file collects: the fab's readout\n\
-  // strip is on every tab, so this cannot be a lazy load that arrives after\n\
-  // the number was wanted. Pure functions, no side effects on load.\n\
+  // The read over the traffic ledger this file collects. Some twenty files call\n\
+  // its fmtBytes as they draw. Pure functions, no side effects on load.\n\
   { path: 'kits/traffic.js' },\n\
   // The Claude logomark, the estate's standard \"this goes to a session\" mark.\n\
   // Standing equipment because its consumers are: the FAB's branch list draws\n\
@@ -1080,9 +1079,10 @@ function pageLoads(doc) {\n\
 // a long value (a #gz= payload) is cut to its head and length. Nothing here\n\
 // reads a token. kits/probe.js formats the chain for the Probe tab.\n\
 const PAGE_CHAIN = { key: 'wt-page-chain', max: 20 };\n\
+// A text without the GitHub tokens in it, for every record this file keeps.\n\
+const redact = (s) => s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)');\n\
 function pageChain(win) {\n\
   const SECRET = /^(token|access_token|gh_?token|auth|authorization|password|secret|key|api_?key|pat|sig|signature|code)$/i;\n\
-  const TOKENISH = /\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;\n\
   const cut = (v) => (v.length > 60 ? v.slice(0, 40) + '\\u2026(' + v.length + ')' : v);\n\
   const tidy = (s) => s.split('&').map((kv) => {\n\
     const i = kv.indexOf('=');\n\
@@ -1097,7 +1097,7 @@ function pageChain(win) {\n\
     const base = u.origin === here.origin ? u.pathname : u.origin + u.pathname;\n\
     const q = u.search ? '?' + tidy(u.search.slice(1)) : '';\n\
     const h = u.hash ? '#' + tidy(u.hash.slice(1)) : '';\n\
-    return (base + q + h).replace(TOKENISH, '\\u2039token\\u203a');\n\
+    return redact(base + q + h);\n\
   }\n\
   const store = () => { try { return win.sessionStorage || null; } catch (e) { return null; } };\n\
   function read() {\n\
@@ -1177,7 +1177,11 @@ function lookOnDemand(gh, win) {\n\
       done = true;\n\
       win.removeEventListener('hashchange', bring);\n\
       win.removeEventListener('popstate', soon);\n\
-      for (const step of LOOK_BOOT) { try { await gh.load(step.path); } catch (e) { /* the marker only */ } }\n\
+      for (const step of LOOK_BOOT) await gh.load(step.path, { retry: true }).catch(e => {\n\
+        done = false;   // the next look link asks for it again\n\
+        window.__note?.(e, { where: 'gh-boot.js', why: 'A look link is shown without ' + step.path });\n\
+      });\n\
+      if (!done) { win.addEventListener('hashchange', bring); win.addEventListener('popstate', soon); }\n\
     } catch (e) { console.warn('gh-boot: look-on-demand failed:', e); }\n\
   };\n\
   // After the call returns, so a page that rewrites its address twice in one\n\
@@ -1395,9 +1399,8 @@ return (async () => {\n\
   // `__job_<id>`. V8 (Chrome, Edge) appends every awaiting async caller to\n\
   // Error.stack, so a fetch made anywhere down fn's await chain finds that name\n\
   // in its own stack, and two jobs running at once each claim their own calls.\n\
-  // traffic.js records a refusal of stack sniffing, and it still stands: that\n\
-  // was reading the CALLERS' names, which gh-api runs as anonymous Function\n\
-  // bodies. The one name read here is a frame this block names itself.\n\
+  // The frame is named here because a file's name (`caller`, below) cannot tell\n\
+  // two jobs of one file apart.\n\
   //\n\
   // Where it does not reach, a call stays unattributed rather than guessed: a\n\
   // `.then` chain or a timer inside a job breaks the await chain, and Safari\n\
@@ -1520,8 +1523,7 @@ return (async () => {\n\
       let s = String((e && e.message) || e || 'no reason given');\n\
       if (/JSON/.test(s)) s = s.replace(/(?:\\.\\.\\.)?\"[\\s\\S]*\"(?:\\.\\.\\.)?/, 'the file');\n\
       if (window.TOKEN && String(window.TOKEN).length > 7) s = s.split(String(window.TOKEN)).join('(token)');\n\
-      return s.replace(/\\b(?:gh[a-z]_|github_pat_)\\w+/g, '(token)')\n\
-        .replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
+      return redact(s).replace(/\\b(bearer|basic|token)\\s+[\\w.~+/=-]{8,}/gi, '$1 (token)')\n\
         .replace(/(https?:\\/\\/[^\\s?#]+)[?#][^\\s)]*/g, '$1')\n\
         .replace(/\\s+/g, ' ').trim().slice(0, 200);\n\
     };\n\
@@ -1575,8 +1577,25 @@ return (async () => {\n\
     // count and the byte figure stay honest after the rows scroll off.\n\
     window.__trafficTotals = { calls: 0, wire: 0, unknown: 0, errors: 0, ms: 0, trimmed: 0, writes: 0, sent: 0 };\n\
     const CAP = 400;\n\
-    let rate = null;      // x-ratelimit-remaining of core, newest wins\n\
-    let rateAt = 0;\n\
+    const isFailed = (row) => !!row.error || row.status >= 400;\n\
+    // A call as it goes out: its row, its place in the tab's sequence (`n`, a key\n\
+    // that survives trimming), and what it sends.\n\
+    const file = (row) => {\n\
+      const T = window.__traffic, totals = window.__trafficTotals;\n\
+      T.push(row);\n\
+      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
+      row.n = ++totals.calls;\n\
+      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
+      if (typeof row.sent === 'number') totals.sent += row.sent;\n\
+    };\n\
+    // One that has its answer already, from a frame or from before this file.\n\
+    const addRow = (row) => {\n\
+      const totals = window.__trafficTotals;\n\
+      file(row);\n\
+      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
+      if (isFailed(row)) totals.errors++;\n\
+      totals.ms += row.ms || 0;\n\
+    };\n\
 \n\
     // The one hook into the ledger from above: gh-api reads an error body it\n\
     // already had to parse, and names the row it belongs to. Newest match wins,\n\
@@ -1604,7 +1623,7 @@ return (async () => {\n\
     // Each frame line is parsed once.\n\
     const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
-    const frameName = (line) => {\n\
+    const fileOfLine = (line) => {\n\
       let v = frameMemo.get(line);\n\
       if (v !== undefined) return v;\n\
       v = '';\n\
@@ -1624,7 +1643,7 @@ return (async () => {\n\
     };\n\
     const callerOf = (stack) => {\n\
       const lines = String(stack || '').split('\\n');\n\
-      for (let i = 0; i < lines.length; i++) { const v = frameName(lines[i]); if (v) return v; }\n\
+      for (let i = 0; i < lines.length; i++) { const v = fileOfLine(lines[i]); if (v) return v; }\n\
       return '';\n\
     };\n\
     window.__trafficCallerOf = callerOf;\n\
@@ -1694,17 +1713,9 @@ return (async () => {\n\
           entry.op = (name ? name[1] : 'anonymous') + '#' + h.toString(36);\n\
         }\n\
       } catch (e) {}\n\
-      const job = owner && owner.job;\n\
+      const job = owner && owner.job, totals = window.__trafficTotals;\n\
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();\n\
-      const T = window.__traffic;\n\
-      T.push(entry);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); window.__trafficTotals.trimmed++; }\n\
-      const totals = window.__trafficTotals;\n\
-      totals.calls++;\n\
-      // The call's place in the tab's sequence: a key that survives trimming.\n\
-      entry.n = totals.calls;\n\
-      if (entry.method !== 'GET' && entry.method !== 'HEAD') totals.writes++;\n\
-      if (typeof entry.sent === 'number') totals.sent = (totals.sent || 0) + entry.sent;\n\
+      file(entry);\n\
       if (job) {\n\
         job.calls++;\n\
         if (entry.hidden) job.hiddenCalls++;\n\
@@ -1752,7 +1763,7 @@ return (async () => {\n\
           if (resName) entry.rateResource = resName;\n\
           // GitHub keeps one counter per resource (core, graphql, search), each\n\
           // with its own limit and reset. Each goes to window.__trafficRates by\n\
-          // name; the single globals the readers quote follow core alone, or a\n\
+          // name; the two globals a reader quotes follow core alone, or a\n\
           // graphql reply would make the figure jump between two counters.\n\
           if (entry.rate !== undefined) {\n\
             const k = resName || 'core';\n\
@@ -1760,16 +1771,12 @@ return (async () => {\n\
             rates[k] = { remaining: entry.rate, used: entry.rateUsed ?? null,\n\
                          reset: reset != null && reset !== '' ? Number(reset) * 1000 : null, at: Date.now() };\n\
             if (k === 'core') {\n\
-              rate = entry.rate; rateAt = rates[k].at;\n\
-              if (entry.rateUsed !== undefined) window.__trafficRateUsed = entry.rateUsed;\n\
-              window.__trafficRateResource = k;\n\
+              window.__trafficRate = entry.rate;\n\
               if (rates[k].reset) window.__trafficRateReset = rates[k].reset;\n\
             }\n\
           }\n\
-          if (r.status >= 400) { totals.errors++; if (job) job.errors++; }\n\
+          if (isFailed(r)) { totals.errors++; if (job) job.errors++; }\n\
         } catch (e) {}\n\
-        window.__trafficRate = rate;\n\
-        window.__trafficRateAt = rateAt;\n\
         settle();\n\
         return r;\n\
       }, e => {\n\
@@ -1787,17 +1794,7 @@ return (async () => {\n\
     window.__adoptTraffic = (e, from) => {\n\
       if (!e) return;\n\
       const frame = String(from || 'frame');\n\
-      const row = { ...e, job: null, jobBy: null, where: 'frame ' + frame, frame };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      if (T.length > CAP) { T.splice(0, T.length - CAP); totals.trimmed++; }\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.method !== 'GET' && row.method !== 'HEAD') totals.writes++;\n\
-      if (typeof row.sent === 'number') totals.sent = (totals.sent || 0) + row.sent;\n\
-      if (typeof row.wire === 'number') totals.wire += row.wire; else if (!row.error) totals.unknown++;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ ...e, job: null, jobBy: null, where: 'frame ' + frame, frame });\n\
       fireTraffic();\n\
     };\n\
 \n\
@@ -1805,14 +1802,7 @@ return (async () => {\n\
     // a ?use= branch to its commit before it imports the bundle), filed as\n\
     // its first rows with the caller the page gave them.\n\
     for (const e of (window.__preTraffic || []).splice(0)) {\n\
-      const row = { via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e };\n\
-      const T = window.__traffic, totals = window.__trafficTotals;\n\
-      T.push(row);\n\
-      totals.calls++;\n\
-      row.n = totals.calls;\n\
-      if (row.error || row.status >= 400) totals.errors++;\n\
-      if (row.wire == null && !row.error) totals.unknown++;\n\
-      totals.ms += row.ms || 0;\n\
+      addRow({ via: null, wire: null, rate: null, hidden: false, job: null, jobBy: null, where: '', sent: null, op: null, ...e });\n\
     }\n\
 \n\
     // The default Resource Timing buffer is 250 entries and drops silently once\n\
@@ -1821,10 +1811,6 @@ return (async () => {\n\
     try { performance.setResourceTimingBufferSize(600); } catch (e) {}\n\
   }\n\
 \n\
-  // Default favicon: give every library page the web-tools project mark (the\n\
-  // slot-split hex nut) UNLESS the page already declares its own icon — so a\n\
-  // page's bespoke favicon (e.g. toss-render's 🥏) always wins, and pages that\n\
-  // set none inherit the brand instead of a blank tab. Inlined as a data URI so\n\
   // ── Register daisyUI's colours with Tailwind ──────────────────────────────\n\
   // WITHOUT THIS, A THEME COLOUR CARRYING AN OPACITY MODIFIER GENERATES NOTHING\n\
   // UNDER A VARIANT. `bg-primary/10` paints and `hover:bg-primary/10` does not;\n\
@@ -1869,6 +1855,10 @@ return (async () => {\n\
     }\n\
   } catch (e) { /* a page with no Tailwind loses nothing by this failing */ }\n\
 \n\
+  // Default favicon: give every library page the web-tools project mark (the\n\
+  // slot-split hex nut) UNLESS the page already declares its own icon — so a\n\
+  // page's bespoke favicon (e.g. toss-render's 🥏) always wins, and pages that\n\
+  // set none inherit the brand instead of a blank tab. Inlined as a data URI so\n\
   // it needs no network and works offline; lib/favicon.svg is the canonical twin.\n\
   // Best-effort: a favicon is cosmetic and must never break the boot chain.\n\
   try {\n\
@@ -1901,9 +1891,7 @@ return (async () => {\n\
     // Attribution rides on the scoped `gh` each loaded script is handed:\n\
     // gh-api.js's load() proxy stamps opts.by = the loading script's path, so\n\
     // a script that pulls children via its own `gh` records who pulled them.\n\
-    // No stack inspection — WebKit runs gh.load'd files as anonymous\n\
-    // `new Function` bodies with no sourceURL in Error().stack, so a stack\n\
-    // sniff can never name the caller there. Absent an explicit by, it's direct.\n\
+    // Absent an explicit by, it's direct.\n\
     const requester = opts?.by || '(direct)';\n\
     let cached = loadCache.get(path);\n\
     // A load that failed answers every later ask with the same failure, unless\n\
@@ -2033,10 +2021,6 @@ return (async () => {\n\
 \n\
   // The FAB is standing equipment: every page that boots this chain gets one\n\
   // unless it mounts its own or opts out with data-no-fab on <html>/<body>.\n\
-  // It used to appear only under ?use=, which left ~19 of the repo's pages\n\
-  // with no way to reach the drawer (branch scan, Inspect, take-away) on a\n\
-  // normal visit, and made \"open the FAB\" advice quietly conditional.\n\
-  //\n\
   // A page with no Alpine gets it pulled in, which is a real cost paid for a\n\
   // real capability; data-no-fab is the way out for a page that must stay\n\
   // framework-free. (The bundle demos are not that case: their shells are\n\
@@ -2050,13 +2034,10 @@ return (async () => {\n\
       let alpineStarted = false;\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
-      // The fab and its path picker are loaded INSIDE the mount step below,\n\
-      // after the page's own chain has gone quiet, not here ahead of the BOOT\n\
-      // manifest. Until 2026-09-02 they were awaited first, which put a 430 KB\n\
-      // contents-API read in front of every chain-boot page's own code\n\
-      // (measured: 16 API calls before diff-tool's first line ran). Both files\n\
-      // register on load when Alpine is already running, so arriving after\n\
-      // the page's Alpine started is no longer a dead x-data.\n\
+      // The fab and its path picker are loaded in the mount step below, after\n\
+      // the page's own chain has gone quiet, so they stand in front of none of\n\
+      // it. Both register on load when Alpine is already running.\n\
+      const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
         const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
         if (document.readyState === 'loading')\n\
@@ -2083,11 +2064,11 @@ return (async () => {\n\
         if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
         // Now the fab itself, and the picker its drawer mounts. The registry\n\
         // dedupes these against a page that pulled either in its own chain.\n\
-        try { await gh.load(FAB_BOOT.fab); } catch (e) { return; }\n\
-        try { await gh.load(FAB_BOOT.picker); } catch (e) {}\n\
+        if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
+        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
         // Pages without Alpine get it via alpine-bundle (deduped, and it\n\
         // no-ops the load if Alpine is already present).\n\
-        if (!window.Alpine) { try { await gh.load(FAB_BOOT.alpine); } catch (e) {} }\n\
+        if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
         for (let t = 0; t < 10000 && !alpineStarted; t += 100) await sleep(100);\n\
         if (!window.Alpine || document.querySelector('[x-data^=\"fab\"]')) return;\n\
         const mount = document.createElement('div');\n\
@@ -2096,7 +2077,7 @@ return (async () => {\n\
         if (alpineStarted) window.Alpine.initTree(mount);\n\
       })();\n\
     }\n\
-  } catch (e) { console.warn('gh-boot: use-mode extras failed:', e); }\n\
+  } catch (e) { console.warn('gh-boot: FAB mount failed:', e); }\n\
 \n\
   // The declared sequence, from the BOOT manifest at the top of this file.\n\
   // Use the scoped `gh` handed to this script (not window.gh) so each child\n\
@@ -2150,11 +2131,12 @@ return (async () => {\n\
 // happened, this.token won't contain 🎟 and the patched getter is a\n\
 // no-op; if it didn't, the localStorage fallback fires.\n\
 //\n\
-// Also patches GH.prototype.req so that a 401/403 from the GitHub API\n\
-// automatically takes over the page with a token-entry form. This is\n\
-// what makes a stale token recoverable on mobile — without it, pages\n\
-// just die mid-load with no UI to paste a new token. The prompt is\n\
-// idempotent: a cascade of failed requests won't thrash the DOM.\n\
+// Also patches GH.prototype.req so that a refused token (401), or a 403 where\n\
+// none was sent, takes over the page with a token-entry form, which is how a\n\
+// stale token is replaced on a phone. A 403 with a token is about that one\n\
+// request (the hourly limit, a write the token may not make), so the page stays\n\
+// and the caller hears the error. The form is drawn once, however many reads\n\
+// failed.\n\
 //\n\
 // Also installs a window 'unhandledrejection' handler that renders a\n\
 // generic \"Boot failed\" UI when a page's boot chain rejects. Gated by\n\
@@ -2226,12 +2208,12 @@ return (async () => {\n\
   };\n\
   // Signing out also deletes every other store of private text and images, each\n\
   // a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),\n\
-  // and the two below that are not. A new token leaves them: they are read again\n\
+  // and the three below that are not. A new token leaves them: they are read again\n\
   // by the names it can see. The names here go at once, and are all there is\n\
   // where a browser does not list its databases. The page is often reloaded\n\
   // before the list answers, so OWED says until the end that the next load is to\n\
   // do it again.\n\
-  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths', 'usage',\n\
     ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
   const OWED = 'wt:signedOut';\n\
   const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
@@ -2264,12 +2246,14 @@ return (async () => {\n\
     } catch {}\n\
   };\n\
 \n\
+  // The token as saved, or '' where this browser would not store it, and then\n\
+  // nothing else has changed.\n\
   const writeSaved = (value) => {\n\
     const token = String(value || '').trim();\n\
     try {\n\
       if (token) localStorage.setItem('ghToken', token);\n\
       else localStorage.removeItem('ghToken');\n\
-    } catch {}\n\
+    } catch (e) { if (token) { window.__note?.(e, { where: 'gh-auth.js', why: 'The token is not saved' }); return ''; } }\n\
     writeMeta(token ? { tail: tailOf(token), savedAt: Date.now() } : null);\n\
     announceToken(token);\n\
     return token;\n\
@@ -2286,6 +2270,15 @@ return (async () => {\n\
     }\n\
   });\n\
 \n\
+  // Escaped here and not through window.esc: these two screens are what a page\n\
+  // shows when the boot chain has broken, and vanilla-bundle.js, which has it, is\n\
+  // a link of that chain. Both land in a text node, so < and & are enough.\n\
+  // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
+  const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
+\n\
+  // A page hidden until Alpine starts is shown, since these come in its place.\n\
+  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
+\n\
   let promptShown = false;\n\
   let failHandler = null;\n\
   let handedOff = false;\n\
@@ -2298,20 +2291,14 @@ return (async () => {\n\
       catch (e) { console.warn('ghAuth.onFail handler threw; falling back to the takeover:', e); }\n\
       if (taken) { handedOff = true; return; }\n\
     }\n\
+    if (info && info.status !== 401 && info.hadToken) return;\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
-    // Escaped inline, NOT through window.esc, and that is deliberate. These two\n\
-    // screens are what a page shows when the boot chain has broken, and\n\
-    // vanilla-bundle.js (which carries window.esc) is a link in that chain. A\n\
-    // failure screen that reads a helper out of the thing that may have failed\n\
-    // is a failure screen that fails. Both interpolations below land in a text\n\
-    // node, so < and & are the whole obligation here.\n\
-    // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
-    const safe = String(msg || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(msg);\n\
+    takeOver(`\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
-        <p class=\"text-sm opacity-70 mb-4 break-words\">${safe}</p>\n\
+        <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
         <div class=\"flex flex-wrap gap-2 mb-2\">\n\
           <input name=\"t\" type=\"password\" placeholder=\"GitHub token\"\n\
             class=\"input input-bordered input-sm flex-1 min-w-56 font-mono\"\n\
@@ -2325,13 +2312,13 @@ return (async () => {\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `;\n\
+    `);\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
       const clear = e.submitter?.name === 'clear';\n\
       const t = clear ? '' : f.querySelector('[name=t]').value.trim();\n\
-      writeSaved(t);\n\
+      if (!writeSaved(t) && t) { f.querySelector('[data-slot=says]').textContent = NOT_SAVED; return; }\n\
       location.reload();\n\
     };\n\
   };\n\
@@ -2362,21 +2349,19 @@ return (async () => {\n\
     }\n\
   };\n\
 \n\
+  const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
   let bootFailedShown = false;\n\
   let bootDoneCalled  = false;\n\
   const showBootFailed = (reason) => {\n\
     if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
     bootFailedShown = true;\n\
-    const msg = reason && reason.message ? reason.message : String(reason || '');\n\
-    // Inline for the same reason as showPrompt above: this is the screen the\n\
-    // boot chain's own failure paints.\n\
-    const safe = msg.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-    document.body.innerHTML = `\n\
+    const safe = plain(reason?.message || reason);\n\
+    takeOver(`\n\
       <div class=\"mx-auto p-4 font-mono text-sm\">\n\
         <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
         <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
       </div>\n\
-    `;\n\
+    `);\n\
   };\n\
 \n\
   window.addEventListener('unhandledrejection', (ev) => {\n\
@@ -2401,10 +2386,12 @@ return (async () => {\n\
 \n\
   window.ghAuth = {\n\
     resolve()   { return readSaved(); },\n\
-    save(t)     { return writeSaved(t); },\n\
+    save(t)     { return writeSaved(t); },   // '' where it was not stored\n\
+    NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
     bootDone()  { bootDoneCalled = true; },\n\
+    bootFailed: showBootFailed,\n\
     // GitHub's own prefixes, plus the 40-hex classic token. A string that does\n\
     // not match, saved anyway, fails later as a 401 on some unrelated read.\n\
     looksLikeToken(t) {\n\
@@ -13796,14 +13783,13 @@ return (async () => {\n\
             branches: [], branchesLoading: false, branchesLoaded: false,\n\
             // The one ref mutator: every ref switcher (the Files-view picker,\n\
             // repo.js's dropdown on other pages) routes through here so the gh\n\
-            // instance, persistence, and the toast stay in step.\n\
+            // instance and the toast stay in step.\n\
             setRef(ref) {\n\
                 if (!ref || ref === this.ref) return\n\
                 this.ref = ref\n\
                 if (this.gh) this.gh.ref = ref\n\
                 const toast = Alpine.store('toast')\n\
                 if (toast) toast('git-branch', 'ref: ' + ref, 'alert-info', 2000)\n\
-                if (this.save) this.save({ repo: this.repo, ref, path: this.path || '', file: this.activeFile?.path || '' })\n\
             },\n\
             async ensureBranches() {\n\
                 if (this.branchesLoaded || this.branchesLoading || !this.gh) return\n\
@@ -13911,7 +13897,7 @@ return (async () => {\n\
         })\n\
     }\n\
 \n\
-    // Small Alpine directives. Five tiers: class shortcuts (x-tip, x-lines,\n\
+    // Small Alpine directives. Five tiers: class shortcuts (x-lines,\n\
     // x-btn, x-toolbar), reactive renderers (x-save-indicator, x-metric),\n\
     // behavior wrappers (x-action), address binding (x-blob), and registration\n\
     // (x-define — custom element from a <template>). The class-shortcut tier mirrors the\n\
@@ -13927,15 +13913,6 @@ return (async () => {\n\
             'primary','secondary','accent','info','success','warning','error',\n\
             'ghost','outline','soft','wide','block','circle','square'\n\
         ])\n\
-\n\
-        // x-tip is GONE, with html.tip in vanilla-bundle.js, and for the same\n\
-        // reason: it decorated an element into a daisyUI tooltip with a rich\n\
-        // body, which is a CARD delivered the one way the house rule forbids.\n\
-        // Hover only, so no touch screen and no screenshot ever saw it, and it\n\
-        // carried no way out. Nothing but its own demo used it. A card is built\n\
-        // by the caller against kits/panel-tip.js, which owns the ✕ and the three\n\
-        // ways out; see html-style/references/mechanics.md, \"Title-tips and panel-tips\".\n\
-        // Removed 2026-09-06.\n\
 \n\
         // x-lines.<gap-N>  — flex column container; default gap-0.\n\
         Alpine.directive('lines', (el, { modifiers }) => {\n\
@@ -14151,6 +14128,13 @@ return (async () => {\n\
             const s = document.createElement('script')\n\
             s.src = src\n\
             s.async = false\n\
+            s.onerror = () => {\n\
+                const e = new Error(src + ' did not load')\n\
+                window.__note?.(e, { where: 'alpine-bundle.js', why: src === ALPINE[1] ? 'Nothing on the page works' : 'A section that opens and closes does so at once' })\n\
+                // A page drawn by Alpine hides itself until it starts. One that\n\
+                // is not has only lost the floor button.\n\
+                if (src === ALPINE[1] && document.querySelector('[x-data]')) window.ghAuth?.bootFailed?.(e)\n\
+            }\n\
             document.head.appendChild(s)\n\
         }\n\
     }\n\

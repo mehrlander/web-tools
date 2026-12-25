@@ -101,7 +101,7 @@ test('no page hand-rolls the gh-api.js boot; the chain pages import lib/entry.js
 async function bootWith(search, ok = true) {
   const code = readFileSync(path.join(repoRoot, 'lib/entry.js'), 'utf8');
   const fetched = [], imported = [];
-  const win = {};
+  const win = { document: { body: { hidden: true, removeAttribute() { this.hidden = false; }, replaceChildren(t) { this.says = t; } } } };
   const fn = new Function('window', 'location', 'import_', 'fetch', 'URL', 'Blob', 'URLSearchParams',
     'return (async () => {' + code
       .replace(/import\.meta\.url/g, "'https://x/lib/entry.js'")
@@ -111,7 +111,7 @@ async function bootWith(search, ok = true) {
   const failed = await fn(win, { search }, async u => { imported.push([u, win.__ghBlobBoot?.ref]); },
     async u => { fetched.push(u); return { ok, status: ok ? 200 : 404, text: async () => '' }; },
     URL_, class { }, URLSearchParams).then(() => '', e => e.message);
-  return { boot: win.__ghBlobBoot, fetched, imported, failed };
+  return { boot: win.__ghBlobBoot, fetched, imported, failed, body: win.document.body };
 }
 
 test('entry.js hands gh-api a repo and the fetched ref, before the import, and checks the response', async () => {
@@ -121,6 +121,8 @@ test('entry.js hands gh-api a repo and the fetched ref, before the import, and c
   const bad = await bootWith('?use=gone', false);
   assert.match(bad.failed, /gh-api\.js@gone answered HTTP 404/);
   assert.deepEqual(bad.imported, [], 'a failed fetch must not be blob-imported');
+  assert.match(bad.body.says, /did not load.*HTTP 404/, 'and the page says so');
+  assert.equal(bad.body.hidden, false);
   // A path entry previews one file or folder over an otherwise unchanged library.
   const folder = await bootWith('?refs=mehrlander/web-tools@Z:lib/');
   assert.deepEqual([folder.boot.ref, folder.fetched], ['main', ['https://raw.githubusercontent.com/mehrlander/web-tools/Z/lib/gh-api.js']]);
