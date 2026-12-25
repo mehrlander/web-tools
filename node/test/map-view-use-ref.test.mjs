@@ -63,7 +63,7 @@ test('both manifests still load and parse at that ref', () => {
   assert.ok(data.routes && data.routes.routes.length > 0);
 });
 
-test('every request goes to the hub repo', () => {
-  assert.ok(asked.length >= 2);
-  for (const a of asked) assert.equal(a.repo, 'mehrlander/web-tools');
+test('every request goes to the hub repo, at that ref', () => {
+  assert.ok(asked.some(a => a.path === 'docs/map-tabs.csv'), 'the tabs\' descriptions among them');
+  for (const a of asked) assert.deepEqual([a.repo, a.ref], ['mehrlander/web-tools', BRANCH], a.path);
 });

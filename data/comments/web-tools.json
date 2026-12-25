@@ -145310,6 +145310,8 @@
 
 ["comment","The drawing is doc-growth's own subject; what is loaded is this one's.",[],[]],
 
+["comment","Signed out, the hub's own is read all the same.",[],[]],
+
 ["comment",[
 "The hub declares skills here, so leaving it out is a choice and not an",
 "empty row."
@@ -145469,6 +145471,11 @@
 ],["docs/map-tabs.csv","docs/figures.csv"],[]],
 
 ["comment","Tabs whose section passes its parts to a layout helper as named slots.",[],[]],
+
+["comment",[
+"Diagrams written above a tab's opener that show on another tab of the same",
+"section, or on a choice the reader makes."
+],[],[]],
 
 ["comment","Each <section> of the Map's template, to the start of the next or the template's end.",[],[]],
 

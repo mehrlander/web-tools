@@ -502,8 +502,10 @@ test('with no ?use=, both manifests are read at main', () => {
 
 test('the conversation icon family reads its glyphs from CONVERSATION.md, on demand', async () => {
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
+  await data.loadIcons();
+  const read = asked.length;
   await data.loadConvRules();
-  assert.equal('docs/CONVERSATION.md', 'docs/CONVERSATION.md');
+  assert.equal(asked.length, read, 'and is fetched once');
   const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
@@ -531,7 +533,7 @@ test('Kits loads on demand, filters on its derived columns, and opens a demo as 
   const peek = kits.find(k => k.name === 'peek');
   assert.ok(peek && peek.namespace === 'Peek', 'the namespace is read off the file');
   assert.match(peek.gloss, /under the pointer/, 'the gloss is the header sentence');
-  assert.equal('docs/kits.csv', 'docs/kits.csv');
+  assert.deepEqual([...kits.filter(k => k.boot).map(k => k.path)], [...window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/kits.csv'), 'utf8')).filter(k => k.boot === 'yes').map(k => k.path)]);
   // The strip: a filter narrows the rows to the kits it counts, and clearing
   // it restores them, so the count on the pill and the rows under it agree.
   const demo = data.kitFilterCounts.find(r => r.key === 'demo');

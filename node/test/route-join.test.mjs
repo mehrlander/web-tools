@@ -139,7 +139,7 @@ const view = await mapScope(window.document.getElementById('mp'), Alpine, tick);
 // identity alone (every other estate suite does the same).
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 
-before(() => view.loadAppViews(true));
+before(() => Alpine.$data(window.document.querySelector('[data-map-part="views"]')).tabReads());
 
 test('the loader asks for exactly the declared files plus the shell', async () => {
   const { paths, refs } = await asking(() => view.loadAppViews(true));

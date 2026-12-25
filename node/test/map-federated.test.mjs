@@ -174,7 +174,12 @@ test('the chart loads the selected repo\'s payload, not the hub\'s', async () =>
     assert.equal(data.growthErr, '');
     assert.equal(data.growthData._repo, 'mehrlander/home');
     assert.ok(asked.some(a => a.repo === 'mehrlander/home' && a.path === 'data/doc-growth.json'));
-  } finally { window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
+    // Signed out, the hub's own is read all the same.
+    window.TOKEN = ''; window.__app.hasToken = () => false;
+    data.growthRepo = '';
+    await data.loadGrowth();
+    assert.equal(data.growthData._repo, 'mehrlander/web-tools');
+  } finally { window.TOKEN = 'test-token'; window.__app.hasToken = () => true; window.GH = Real; window.DocGrowth = was; data.growthDraw = draw; data.growthRepo = ''; }
 });
 
 test('a selection naming a repo the cache no longer carries falls back to the hub', () => {
@@ -301,6 +306,9 @@ test('each set states its own rule, and the tab carries no paragraph doing it in
     'the explanatory paragraph is replaced by the control it was describing');
   assert.ok(!src.includes("peek('archive/skills/README.md')"),
     'the archive is rows on the tab, not a link to a README');
+  const part = src.slice(src.indexOf("Alpine.data('mapSkills'")), tab = part.slice(part.indexOf("<section x-show=\"mapTab==='skills'\""), part.indexOf('</section>'));
+  assert.ok(tab.includes('data-harness-list'));
+  assert.deepEqual([...tab.matchAll(/<p\b(?![^>]*x-show=)[^>]*>/g)].map(m => m[0]), [], 'a paragraph on it says only what is missing');
 });
 
 // ── The manifests behind both ────────────────────────────────────────────────

@@ -246,3 +246,15 @@ test('leaving the Code tab leaves no listener or observer behind', async () => {
     assert.deepEqual([live.size, observers], [0, 0]);
   } finally { Object.assign(window, { addEventListener: add, removeEventListener: remove, ResizeObserver: R, MutationObserver: M }); }
 });
+
+// ── Registries ─────────────────────────────────────────────────────────────
+test('a registry\'s column says what it holds, in its panel and in About', async () => {
+  const m = await open('registries', { host: '' });
+  await until(() => m.part.registryRows.length, 'the registries');
+  const about = m.frame.about.sections.flatMap(s => s.rows);
+  assert.ok(about.length > 5 && about.every(r => r.gloss), 'each property a row records');
+  const table = m.part.tableAll.find(t => t.path === 'docs/registries.csv'), column = table.cols.find(c => c.decl?.gloss);
+  m.part.tipShow('tableTip', { t: table, c: column }, m.el);
+  await until(() => m.el.querySelector('[data-table-tip-column]')?.textContent.includes(column.decl.gloss), 'its definition');
+  m.done();
+});
