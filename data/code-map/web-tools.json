@@ -5812,16 +5812,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 505,
-   "bytes": 29608,
+   "bytes": 29617,
    "tests": 11,
    "bundle": {
     "app": {
-     "raw": 18192,
-     "gz": 5364
+     "raw": 18201,
+     "gz": 5370
     },
     "lib": {
-     "raw": 18192,
-     "gz": 5364
+     "raw": 18201,
+     "gz": 5370
     }
    }
   },
@@ -8329,6 +8329,15 @@
    "invocation": "npm:bool-attr-scan"
   },
   {
+   "path": "python/build-tooltips.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 341,
+   "bytes": 14094,
+   "tests": 0,
+   "invocation": "imported"
+  },
+  {
    "path": "python/build-tree.py",
    "layer": "script",
    "family": "scripts:python",
@@ -8710,8 +8719,8 @@
    "path": "python/text-carriers.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 553,
-   "bytes": 24253,
+   "lines": 554,
+   "bytes": 24337,
    "tests": 2,
    "invocation": "imported"
   },
@@ -11024,6 +11033,7 @@
    "files": [
     "python/blank-icons.py",
     "python/bound-boolean-attrs.py",
+    "python/build-tooltips.py",
     "python/build-tree.py",
     "python/cite.py",
     "python/code-shape.py",
@@ -16752,6 +16762,11 @@
   {
    "from": "node/build/commit-rules.mjs",
    "to": "python/annotate/anchors.py",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
+   "to": "python/build-tooltips.py",
    "kind": "calls"
   },
   {
