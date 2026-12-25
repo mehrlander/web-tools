@@ -17462,6 +17462,9 @@
     .\@3xl\:left-4 {
       left: calc(var(--spacing) * 4);
     }
+    .\@3xl\:order-none {
+      order: 0;
+    }
     .\@3xl\:col-span-1 {
       grid-column: span 1 / span 1;
     }
@@ -17591,6 +17594,9 @@
     .\@3xl\:columns-2 {
       columns: 2;
     }
+    .\@3xl\:grid-cols-1 {
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
     .\@3xl\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -17666,11 +17672,17 @@
     .\@3xl\:flex-row {
       flex-direction: row;
     }
+    .\@3xl\:flex-nowrap {
+      flex-wrap: nowrap;
+    }
     .\@3xl\:items-center {
       align-items: center;
     }
     .\@3xl\:items-start {
       align-items: flex-start;
+    }
+    .\@3xl\:items-stretch {
+      align-items: stretch;
     }
     .\@3xl\:gap-0 {
       gap: 0px;
@@ -17681,6 +17693,9 @@
     .\@3xl\:gap-1\.5 {
       gap: calc(var(--spacing) * 1.5);
     }
+    .\@3xl\:gap-3 {
+      gap: calc(var(--spacing) * 3);
+    }
     .\@3xl\:gap-4 {
       gap: calc(var(--spacing) * 4);
     }
@@ -17690,6 +17705,15 @@
     .\@3xl\:gap-12 {
       gap: calc(var(--spacing) * 12);
     }
+    .\@3xl\:gap-y-0\.5 {
+      row-gap: calc(var(--spacing) * 0.5);
+    }
+    .\@3xl\:gap-y-1 {
+      row-gap: var(--spacing);
+    }
+    .\@3xl\:gap-y-1\.5 {
+      row-gap: calc(var(--spacing) * 1.5);
+    }
     .\@3xl\:self-start {
       align-self: flex-start;
     }
@@ -17698,6 +17722,13 @@
     }
     .\@3xl\:overflow-y-auto {
       overflow-y: auto;
+    }
+    .\@3xl\:rounded-box {
+      border-radius: var(--radius-box);
+    }
+    .\@3xl\:border {
+      border-style: var(--tw-border-style);
+      border-width: 1px;
     }
     .\@3xl\:border-r {
       border-right-style: var(--tw-border-style);
@@ -17709,6 +17740,9 @@
     }
     .\@3xl\:border-base-300 {
       border-color: var(--color-base-300);
+    }
+    .\@3xl\:bg-base-100 {
+      background-color: var(--color-base-100);
     }
     .\@3xl\:p-0\! {
       padding: 0px !important;
@@ -17722,11 +17756,17 @@
     .\@3xl\:px-2 {
       padding-inline: calc(var(--spacing) * 2);
     }
+    .\@3xl\:px-3 {
+      padding-inline: calc(var(--spacing) * 3);
+    }
     .\@3xl\:px-5 {
       padding-inline: calc(var(--spacing) * 5);
     }
     .\@3xl\:py-1\.5 {
       padding-block: calc(var(--spacing) * 1.5);
+    }
+    .\@3xl\:py-2 {
+      padding-block: calc(var(--spacing) * 2);
     }
     .\@3xl\:py-4 {
       padding-block: calc(var(--spacing) * 4);
@@ -17743,6 +17783,14 @@
     }
     .\@3xl\:ring-inset {
       --tw-ring-inset: inset;
+    }
+    @media (hover: hover) {
+      .\@3xl\:hover\:border-primary:hover {
+        border-color: var(--color-primary);
+      }
+      .\@3xl\:hover\:text-inherit:hover {
+        color: inherit;
+      }
     }
     @container (width < 64rem) {
       .\@3xl\:\@max-5xl\:block {

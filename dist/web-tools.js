@@ -51435,17 +51435,19 @@ function registerMapReach() {\n\
       agent:  { icon: 'ph-robot',      label: 'Agent' },\n\
     };\n\
 \n\
+ \n\
+\n\
     const ROUTE_CARD = `<button type=\"button\" :data-reach-route=\"rt.use\" @click=\"pickReach(rt.use)\" :aria-pressed=\"reachUse === rt.use ? 'true' : 'false'\" data-part=\"route\"\n\
-        class=\"relative flex flex-col gap-1 min-w-0 w-full rounded-box border-2 bg-base-100 px-3 py-2 text-left text-base cursor-pointer hover:border-primary\"\n\
+        class=\"relative flex flex-row flex-wrap items-baseline justify-between @3xl:flex-col @3xl:flex-nowrap @3xl:items-stretch gap-x-3 @3xl:gap-y-1 min-w-0 w-full rounded-box border-2 bg-base-100 px-3 py-1.5 @3xl:py-2 text-left text-base cursor-pointer hover:border-primary\"\n\
         :class=\"reachUse === rt.use ? 'border-primary bg-primary/10' : 'border-base-300'\">\n\
         <span class=\"font-semibold\" x-text=\"rt.label\"></span>\n\
-        <span class=\"flex flex-wrap gap-x-3 gap-y-0.5\"><template x-for=\"k in rt.kinds\" :key=\"k.kind\">\n\
+        <span class=\"flex flex-wrap gap-x-3 @3xl:gap-y-0.5\" :class=\"rt.takers && 'order-last w-full @3xl:order-none'\"><template x-for=\"k in rt.kinds\" :key=\"k.kind\">\n\
           <span class=\"inline-flex items-center gap-1.5 whitespace-nowrap\"><i class=\"ph text-lg text-base-content/60\" :class=\"k.icon\"></i><span x-text=\"k.text\"></span></span></template></span>\n\
-        <span :class=\"!rt.takers && 'text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
+        <span :class=\"!rt.takers && 'hidden @3xl:block text-base-content/60'\" x-text=\"rt.takers ? 'Enabled in ' + rt.takers + ' repositories' : 'Takers not recorded'\"></span>\n\
       </button>`;\n\
     const REPO_BOX = `<button type=\"button\" :data-reach-repo=\"r.repo\" data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
         @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\"\n\
-        class=\"flex items-center gap-2 min-w-0 w-full rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-left text-base cursor-pointer hover:border-primary\">\n\
+        class=\"flex items-center gap-2 min-w-0 w-full text-left text-base cursor-pointer hover:text-primary @3xl:hover:text-inherit @3xl:rounded-box @3xl:border @3xl:border-base-300 @3xl:bg-base-100 @3xl:px-3 @3xl:py-1.5 @3xl:hover:border-primary\">\n\
         <span x-show=\"repoMark(r.repo)\" class=\"inline-block size-[1.125rem] shrink-0 bg-current text-base-content/70 [mask:var(--mark)_center/contain_no-repeat]\" :style=\"markStyle(repoMark(r.repo))\" aria-hidden=\"true\"></span>\n\
         <i x-show=\"!repoMark(r.repo)\" class=\"ph text-lg text-base-content/70\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
         <span class=\"truncate font-medium\" x-text=\"r.name\"></span>\n\
@@ -51507,11 +51509,11 @@ function registerMapReach() {\n\
               <div class=\"grid grid-cols-1 @7xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start\">\n\
                 <div x-ref=\"reach\" data-pattern=\"figure\" data-reach data-diagram=\"map-reach-routes\"\n\
                      x-init=\"window.ResizeObserver && new ResizeObserver(() => reachMeasure()).observe($el)\"\n\
-                     class=\"relative grid grid-cols-1 gap-4 @3xl:gap-0 @3xl:items-center @3xl:grid-cols-[auto_minmax(2rem,1fr)_minmax(14rem,19rem)_minmax(3rem,2fr)_minmax(12rem,17rem)]\">\n\
+                     class=\"relative grid grid-cols-1 gap-3 @3xl:gap-0 @3xl:items-center @3xl:grid-cols-[auto_minmax(2rem,1fr)_minmax(14rem,19rem)_minmax(3rem,2fr)_minmax(12rem,17rem)]\">\n\
                   <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"reachSvg\"></svg>\n\
                   <div class=\"relative @3xl:col-start-1 justify-self-start\">\n\
                     <template x-for=\"r in reachRepos?.filter(r => r.hub) || []\" :key=\"r.repo\">\n\
-                      <button type=\"button\" class=\"flex items-center gap-2 px-3 py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
+                      <button type=\"button\" class=\"flex items-center gap-2 px-3 py-1 @3xl:py-2 rounded-box bg-base-100 border-2 border-base-content/40 cursor-pointer hover:border-primary\"\n\
                               data-reach-hub data-reach-tip :aria-expanded=\"reachTipIs('repo', r.repo)\"\n\
                               @click=\"toggleReachTip('repo', r.repo, $el)\" @mouseenter=\"hoverReachTip('repo', r.repo, $el)\" @mouseleave=\"leaveReachTip()\">\n\
                         <i class=\"ph text-xl text-primary\" :class=\"r.icon || 'ph-git-branch'\"></i>\n\
@@ -51519,13 +51521,13 @@ function registerMapReach() {\n\
                       </button>\n\
                     </template>\n\
                   </div>\n\
-                  <div class=\"relative @3xl:col-start-3 flex flex-col gap-3\" data-part=\"list\">\n\
+                  <div class=\"relative @3xl:col-start-3 flex flex-col gap-1.5 @3xl:gap-3\" data-part=\"list\">\n\
                     <template x-for=\"rt in reachRoutes\" :key=\"rt.use\">${ROUTE_CARD}</template>\n\
                   </div>\n\
-                  <div class=\"relative @3xl:col-start-5 flex flex-col gap-4\">\n\
+                  <div class=\"relative @3xl:col-start-5 flex flex-col gap-2 @3xl:gap-4\">\n\
                     <template x-for=\"g in reachTakes\" :key=\"g.k\">\n\
-                      <div class=\"flex flex-col gap-1.5\">\n\
-                        <h3 class=\"text-base font-semibold\" x-text=\"g.label + ' · ' + g.rows.length\"></h3>\n\
+                      <div class=\"grid grid-cols-2 gap-x-3 gap-y-0.5 @3xl:grid-cols-1 @3xl:gap-y-1.5\">\n\
+                        <h3 class=\"col-span-full text-base font-semibold\" x-text=\"g.label + ' · ' + g.rows.length\"></h3>\n\
                         <template x-for=\"r in g.rows\" :key=\"r.repo\">${REPO_BOX}</template>\n\
                       </div>\n\
                     </template>\n\
