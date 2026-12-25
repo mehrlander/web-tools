@@ -105,6 +105,30 @@ test('the hook waits out the interim manifest and reports the finished one', asy
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the hook waits for a manifest that has not appeared yet', async () => {
+  // The eight silent starts of 2026-10-05: the check ran before the sync had
+  // written any manifest.
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'outposts-'));
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), text);
+  };
+  try {
+    account(put);
+    const manifest = path.join(dir, 'synced/manifest.json');
+    renameSync(manifest, manifest + '.tmp');
+    writeFileSync(path.join(dir, 'declared.csv'), decl(BASE));
+    const child = spawn('python3', [TOOL, '--hook', '--synced', path.join(dir, 'synced'),
+      '--plugin', path.join(dir, 'plugin'), '--declared', path.join(dir, 'declared.csv')]);
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stdin.end('{}');
+    setTimeout(() => renameSync(manifest + '.tmp', manifest), 1500);
+    assert.equal(await new Promise((resolve) => child.on('close', resolve)), 0);
+    assert.match(out, /1 upload differs from the plugin \(beta\)/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the hook is silent when the account matches its declaration and the plugin', () => {
   withFixture((dir, put) => {
     account(put);
