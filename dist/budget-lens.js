@@ -962,7 +962,7 @@ const __CACHE = {
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
 const BOOT = [\n\
 \n\
@@ -1035,7 +1035,6 @@ const BOOT = [\n\
 ];\n\
 const FAB_BOOT = {\n\
   fab: 'alpineComponents/fab.js',\n\
-  picker: 'alpineComponents/path-picker.js',\n\
   alpine: 'alpine-bundle.js',\n\
 };\n\
  \n\
@@ -2060,7 +2059,7 @@ return (async () => {\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
       const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
@@ -2090,7 +2089,6 @@ return (async () => {\n\
 \n\
  \n\
         if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
-        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
 \n\
 \n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\

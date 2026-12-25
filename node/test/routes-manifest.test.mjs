@@ -240,7 +240,7 @@ test('the FAB glyph literal and the repo-view list are the registries, verbatim'
   assert.ok(views, 'REPO_VIEWS literal not found');
   const listed = [...views[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
   const repoGroup = parseCsv(read('app-routes.csv')).filter(r => r.group === 'repo').map(r => r.key).sort();
-  assert.deepEqual(listed, repoGroup, 'fab.js REPO_VIEWS and app-routes.csv group=repo have drifted; the CSV is the owner');
+  assert.deepEqual(listed, repoGroup, 'fab-drawer.js REPO_VIEWS and app-routes.csv group=repo have drifted; the CSV is the owner');
 });
 
 // The two CLAUDE.md assertions that used to sit here moved to

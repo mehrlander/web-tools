@@ -965,8 +965,8 @@ const __CACHE = {
 // without reading the boot function below. BOOT is the unconditional\n\
 // sequence, in load order; an entry's `init` runs right after its load\n\
 // resolves. FAB_BOOT is the conditional standing equipment the FAB block\n\
-// loads: fab and path-picker where wantsFab below says so,\n\
-// alpine-bundle only when the page brought no Alpine of its own.\n\
+// loads: fab where wantsFab below says so, alpine-bundle only when the page\n\
+// brought no Alpine of its own.\n\
 const BOOT = [\n\
   // Ambient DOM utilities for every page: ea, el, ids, ui, grab, html, esc,\n\
   // fill, attr, cls, listen, data, tpl, on, route, plus window.copy().\n\
@@ -1038,7 +1038,6 @@ const BOOT = [\n\
 ];\n\
 const FAB_BOOT = {\n\
   fab: 'alpineComponents/fab.js',\n\
-  picker: 'alpineComponents/path-picker.js',\n\
   alpine: 'alpine-bundle.js',\n\
 };\n\
 // Whether this document gets the standing FAB. Not one that opts out with\n\
@@ -2062,9 +2061,9 @@ return (async () => {\n\
       let alpineStarted = false;\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
-      // The fab and its path picker are loaded in the mount step below, after\n\
-      // the page's own chain has gone quiet, so they stand in front of none of\n\
-      // it. Both register on load when Alpine is already running.\n\
+      // The fab is loaded in the mount step below, after the page's own chain\n\
+      // has gone quiet, so it stands in front of none of it. It registers on\n\
+      // load when Alpine is already running, and asks for its own parts.\n\
       const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
         const sleep = ms => new Promise(r => setTimeout(r, ms));\n\
@@ -2090,10 +2089,9 @@ return (async () => {\n\
           await sleep(100);\n\
         }\n\
         if (document.querySelector('[x-data^=\"fab\"]')) return;\n\
-        // Now the fab itself, and the picker its drawer mounts. The registry\n\
-        // dedupes these against a page that pulled either in its own chain.\n\
+        // Now the fab itself. The registry dedupes it against a page that\n\
+        // pulled it in its own chain.\n\
         if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
-        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
         // Pages without Alpine get it via alpine-bundle (deduped, and it\n\
         // no-ops the load if Alpine is already present).\n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
