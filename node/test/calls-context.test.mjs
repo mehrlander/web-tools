@@ -203,3 +203,17 @@ test('loadInquiryTitles batches missing records with InquiryRecords.readAll, ded
   assert.equal(fbGets, 2, 'falls back to per-file InquiryRecords.get when readAll fails');
   assert.equal(fallbackInst.inqTitles['first-111111'], 'Fallback first-111111');
 });
+
+test('a row leaves out what its heading says, and names its recommendation apart from an answer', () => {
+  const { data } = fixture();
+  data.callPrograms = programs; data.inquiryContext = { [RID]: record };
+  const c = { id: 'a', kind: 'decision', open: true, recommend: 'Keep <it>', inquiry_record: RID + '#2', answers: [] };
+  assert.doesNotMatch(data.callContextHtml(c, 'program'), /data-call-program/);
+  assert.match(data.callContextHtml(c, 'program'), /data-call-inquiry/);
+  const under = data.callContextHtml(c, 'inquiry');
+  assert.doesNotMatch(under, /data-call-(program|inquiry)/);
+  assert.match(under, /Q2/);
+  assert.match(data.callContextHtml({ program: 'sessions' }, 'inquiry'), /data-call-program="sessions"/, 'no record: the program still shows');
+  assert.match(data.rowHtml(c), /Recommended.*Keep &lt;it&gt;/);
+  assert.match(data.rowHtml({ ...c, open: false, answers: [{ answer: 'Yes' }] }), /^Answered: Yes$/);
+});
