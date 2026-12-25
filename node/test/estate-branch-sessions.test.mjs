@@ -7,7 +7,7 @@
 // trailer, with the PR body kept as a fallback.
 //
 // Two layers, tested separately:
-//   gh-fetch.js  branchSessions() walks each branch's recent commits and returns
+//   gh-fetch.js  branchesDatedSessions() walks each branch's recent commits and returns
 //                name -> session URL, in one GraphQL call for the whole repo.
 //   estate.js    openBranches attaches it to the row, branch trailer first.
 
@@ -22,7 +22,7 @@ const SESS = (id) => `https://claude.ai/code/session_${id}`;
 // A repo whose refs page as GraphQL returns them, each page answered to the
 // cursor the one before it gave. `history` is the commit bodies newest-first,
 // each one's first parent the next, which is what branchSessions walks.
-const sessionsOf = (pages) => new (fakeGH({ answers: { 'POST /graphql': ({ body }) => {
+const sessionsOf = async (pages) => (await new (fakeGH({ answers: { 'POST /graphql': ({ body }) => {
   const at = Number(body.variables.cursor || 0);
   return { data: { repository: { refs: {
     pageInfo: { hasNextPage: at + 1 < pages.length, endCursor: String(at + 1) },
@@ -32,7 +32,7 @@ const sessionsOf = (pages) => new (fakeGH({ answers: { 'POST /graphql': ({ body 
       })) } },
     })),
   } } } };
-} } }).GH)({ repo: 'acme/widget' }).branchSessions();
+} } }).GH)({ repo: 'acme/widget' }).branchesDatedSessions()).sessions;
 const { sessionIn } = fakeGH().GH;
 
 test('sessionIn pulls the trailer out of a commit or PR body', () => {
@@ -175,7 +175,7 @@ test('no session anywhere leaves the row falsy, so the icon stays hidden', () =>
 });
 
 // ── the exact path: sessions off the compare the crawl already runs ─────────
-// branchSessions() walks ancestors and can drift into the default branch. The
+// The walk over a branch's ancestors and can drift into the default branch. The
 // crawl's compare returns exactly the commits the branch has and the default
 // does not, so sessions read there are exact. Measured, collecting ALL sessions
 // from an ancestor walk scores 55% precision at depth 8 and 19% at depth 40;

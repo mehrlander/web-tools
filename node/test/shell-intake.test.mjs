@@ -64,6 +64,13 @@ test('a paste off the Stage stages, routes, and opens the one thing that landed'
   assert.ok(calls.some(c => c.kind === 'focus'), 'one item opens on itself');
 });
 
+test('with the launcher there, a paste opens the floor panel\'s Stage and leaves the view, as a drop does', async () => {
+  const { shell, fire } = wired({ view: 'map' }), shown = [];
+  shell._fabData = () => ({ showStaged: (added) => shown.push(added) });
+  await fire('paste', evt());
+  assert.deepEqual([shell.view, shown], ['map', [[{ name: 'one.md' }]]]);
+});
+
 test('a batch lands and stays listed', async () => {
   const { shell, calls, fire } = wired({ view: 'map', added: [{ name: 'a.md' }, { name: 'b.md' }] });
   await fire('paste', evt());
@@ -325,7 +332,7 @@ test('a session link on the disc is looked up in the sessions cache, found or no
   shell.hasToken = () => true;
   win.GH = class {};
   const rows = [{ id: 'a5dce315', agent: 'https://claude.ai/code/session_01Known', title: 'Search', started: '2026-12-01T21:03:46Z', ended: '2026-12-11T22:15:35Z', mins: 125, state: 'ready', attached: ['web-tools'] }];
-  shell.findSessionRow = async (match) => rows.find(match) || null;
+  shell.findSession = async (match) => ({ row: rows.find(match) });
   await fire('drop', linkEvt('https://claude.ai/code/session_01Known', 'info'));
   const found = await got[0].lookup;
   assert.equal(got[0].reading.kind, 'session');
@@ -344,7 +351,7 @@ test('Go on a session with no record shows it unpublished, not an error', async 
   const { shell, fire, toasts } = linked();
   const got = [];
   shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
-  shell.findSessionRow = async () => null;
+  shell.findSession = async () => ({});
   const before = toasts.length;
   await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'go'));
   assert.equal(toasts.length, before, 'no toast');

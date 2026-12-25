@@ -9,10 +9,8 @@
 //   * ONE crawler. The point of the extraction is that CI and the page run the
 //     same code, so a test that only exercised the kit would pass while a copy
 //     of it sat in the shell.
-//   * ONE budget. The shell documents the caps beside its constants and
-//     passes them in; the kit defaults to the same numbers for the runner. Two
-//     copies drift silently, and the drift shows up as CI
-//     scanning a different slice of branches than the app does.
+//   * ONE budget, the kit's. A copy in a caller would drift silently, and show
+//     up as CI scanning a different slice of branches than the app does.
 //   * A FAILED READ CARRIES, never blanks. mergeRepo takes any array as a
 //     snapshot, so a GraphQL failure that returned an empty PR index used to
 //     replace a repo's whole index with nothing, and every branch row went back
@@ -26,7 +24,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { repoRoot } from '../repo-root.mjs';
-import { RealGH, loadKit } from './bootstrap.mjs';
+import { RealGH, loadKit, runLib } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { GIT_ENV, scratchRepo } from './scratch-git.mjs';
 import { makeShell } from './shell.mjs';
@@ -85,19 +83,23 @@ test('author refresh uses current PR heads over retained scans and keeps unresol
 // ── One crawler ────────────────────────────────────────────────────────────
 
 test('the shell delegates to the kit instead of holding its own copy', async () => {
-  const { shell, win: page } = makeShell(), got = { from: 'the kit' }, asked = [];
-  page.GH = fakeGH().GH;
-  page.RepoChecks = {};
-  page.ActivityCrawl = { crawlRepo: async (...a) => { asked.push(a); return got; }, checkReader: (...a) => [got, ...a] };
-  const meta = {}, B = {}, cfg = {}, prev = {};
-  assert.equal(await shell.crawlRepoActivity('me/r', meta, 5, B, cfg, false, prev), got);
-  const [[repo, m, now, { makeGH, caps, ...rest }]] = asked;
-  assert.deepEqual([repo, m, now, rest], ['me/r', meta, 5, { B, checks: page.RepoChecks, cfg, deep: false, prev }]);
+  const { shell, win: page } = makeShell(), asked = [], cfg = { estate: true }, B = {}, checks = {}, stored = { hash: 'kept' };
+  const { GH } = fakeGH({
+    files: { 'state/configs.json': { repos: { 'me/r': { config: cfg } } }, 'state/activity.json': { repos: { 'me/r': stored } } },
+    answers: { '/user/repos': [{ full_name: 'me/r', pushed_at: 'P2' }] },
+  });
+  runLib(page, 'lib/kits/repo-config-cache.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/crawl-runs.js');
+  Object.assign(page, { GH, TOKEN: 't', BranchStatus: B, RepoChecks: checks, ActivityCrawl: {
+    needsScan: (...a) => { asked.push(a); return 'the kit says'; },
+    crawlRepo: async (...a) => { asked.push(a); return { openPRs: [], recentCommits: [] }; },
+    checkReader: (...a) => ['the kit', ...a] } });
+  await shell._crawlActivity();
+  const [gate, [repo, meta, , { makeGH, prev, ...rest }]] = asked;
+  assert.deepEqual(gate, [stored, 'P2']);
+  assert.deepEqual([repo, meta.pushed_at, prev.repos, rest], ['me/r', 'P2', { 'me/r': stored }, { B, checks, cfg, deep: 'the kit says' }]);
   const g = makeGH('me/r', 'dev');
-  assert.deepEqual([g.token, g.repo, g.ref], [page.TOKEN, 'me/r', 'dev']);
-  // The scan gate and the batched check reader have a second caller too.
-  assert.deepEqual(shell._checkReader('gh', 'dev'), [got, 'gh', 'dev']);
-  assert.match(shellSrc, /window\.ActivityCrawl\.needsScan\(/);
+  assert.deepEqual([g.token, g.repo, g.ref], ['t', 'me/r', 'dev']);
+  assert.deepEqual(shell._checkReader('gh', 'dev'), ['the kit', 'gh', 'dev']);
 });
 
 test('the runner calls the kit, and preflights the GraphQL it needs', () => {
@@ -113,27 +115,8 @@ test('the runner calls the kit, and preflights the GraphQL it needs', () => {
 
 // ── One budget ─────────────────────────────────────────────────────────────
 
-test('the kit defaults match the constants the shell documents and passes', () => {
-  const { shell } = makeShell();
-  assert.deepEqual(C.CAPS, {
-    recentCommits: shell.ACTIVITY_RECENT_COMMITS,
-    prReach: shell.ACTIVITY_PR_REACH,
-    scanCap: shell.ACTIVITY_SCAN_CAP,
-    scanKeep: shell.ACTIVITY_SCAN_KEEP,
-    errorRetry: shell.ACTIVITY_ERROR_RETRY,
-    pathsCap: shell.ACTIVITY_PATHS_CAP,
-  });
-});
-
-test('the shell passes each crawl cap its own constant', async () => {
-  // Each constant gets a value of its own, so two caps swapped would show.
-  const { shell, win: page } = makeShell();
-  const want = { recentCommits: 'ACTIVITY_RECENT_COMMITS', prReach: 'ACTIVITY_PR_REACH',
-                 scanCap: 'ACTIVITY_SCAN_CAP', scanKeep: 'ACTIVITY_SCAN_KEEP',
-                 errorRetry: 'ACTIVITY_ERROR_RETRY', pathsCap: 'ACTIVITY_PATHS_CAP' };
-  for (const name of Object.values(want)) shell[name] = name;
-  page.ActivityCrawl = { crawlRepo: async (repo, meta, now, { caps }) => caps };
-  assert.deepEqual(await shell.crawlRepoActivity('me/r', {}, 0), want);
+test('neither caller passes a budget of its own, so CI and a browser crawl at the kit\'s', () => {
+  for (const src of [shellSrc, runnerSrc]) assert.doesNotMatch(src, /\bcaps:/);
 });
 
 // ── The scan gate, now shared ──────────────────────────────────────────────

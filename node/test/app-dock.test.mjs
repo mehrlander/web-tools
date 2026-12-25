@@ -5,7 +5,7 @@
 // drop zones' reading of a drop, and the frame's moves. A headless screenshot of the app with
 // ?dock=recent (npm run shot) is the check on layout.
 
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { until } from './bootstrap.mjs';
@@ -224,3 +224,20 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
   assert.equal(shell.dockLabel, 'Map', 'the header names the docked view, and nothing else');
 });
 
+
+test('a dock whose launcher was not there in time is mounted when it next opens', async () => {
+  const { shell, doc } = makeShell(), mounts = [];
+  let launcher = false;
+  doc.querySelector = () => ({});
+  Object.defineProperty(shell, 'dockDef', { value: { mount: () => launcher && mounts.push(1) } });
+  shell.dock = 'recent';
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const wait = shell._dockMount();
+    for (let i = 0; i < 200; i++) { mock.timers.tick(50); await null; await null; await null; }
+    await wait;
+  } finally { mock.timers.reset(); }
+  launcher = true;
+  await shell._dockMount();
+  assert.deepEqual([mounts.length, shell._dockMounted], [1, 'recent']);
+});

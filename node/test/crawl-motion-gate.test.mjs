@@ -76,13 +76,13 @@ test('refreshActivityCache skips _crawlActivity on unforced passes and runs it o
   h.win.RepoActivityCache = {};
   h.win.BranchStatus = {};
   const calls = [];
-  h.shell._crawlActivity = async (deep, force) => { calls.push([deep, force]); return { committed: false }; };
-  const skipped = await h.shell.refreshActivityCache(false, { deep: false });
+  h.shell._crawlActivity = async () => { calls.push('crawl'); return { committed: false }; };
+  const skipped = await h.shell.refreshActivityCache(false);
   assert.equal(skipped.skipped, true);
   assert.deepEqual(calls, []);
   assert.ok(Number(ls.get(h.shell._activityCheckKey)) > 0, 'unforced pass stamps _activityCheckKey');
-  await h.shell.refreshActivityCache(true, { deep: true });
-  assert.deepEqual(calls, [[true, true]], 'manual Refresh still crawls');
+  await h.shell.refreshActivityCache(true);
+  assert.deepEqual(calls, ['crawl'], 'manual Refresh still crawls');
 });
 
 test('the view names no schedule, since naming one is what went wrong', () => {
@@ -168,12 +168,38 @@ test('a mark is stamped only for a repo this pass actually read', async () => {
   assert.deepEqual(h.marks(), {}, 'and none kept for a repo that left the account');
 });
 
-// ── The sessions gate: the listing is the evidence ─────────────────────────
+test('a manifest that did not read keeps its stored entry and is read again next time; one that is gone is stored as none', async (t) => {
+  const h = configShell({ 'me/a': 't1', 'me/b': 't1', 'me/c': 't1' });
+  const notes = [], saved = () => h.gh.writes.filter(w => w.path === 'state/configs.json').at(-1).value;
+  globalThis.window = h.win;
+  t.after(() => delete globalThis.window);
+  h.win.__note = (e, { why }) => notes.push(why);
+  await h.crawl();
+  h.pushed = { 'me/a': 't2', 'me/b': 't2', 'me/c': 't2' };
+  Object.assign(h.gh.files, { 'me/a:.web-tools.json': 403, 'me/b:.web-tools.json': '{ "estate": true, }', 'me/c:.web-tools.json': 404 });
+  assert.deepEqual(await h.crawl(), ['me/a', 'me/b', 'me/c']);
+  const { repos, runs } = saved();
+  assert.deepEqual(['me/a', 'me/b', 'me/c'].map(r => repos[r].config?.estate), [true, true, undefined]);
+  assert.equal(runs.at(-1).failed, 2);
+  assert.deepEqual(h.marks(), { 'me/a': 't1', 'me/b': 't1', 'me/c': 't2' });
+  assert.deepEqual(notes.sort(), ['The manifest of me/a is left out', 'The manifest of me/b is left out']);
+  h.gh.files['me/a:.web-tools.json'] = { estate: false };
+  assert.deepEqual(await h.crawl(), ['me/a', 'me/b'], 'the two that failed, and not the one that is gone');
+  assert.equal(saved().repos['me/a'].config.estate, false);
+});
 
-// The gate is the shell's; the fold behind it is lib/kits/sessions-crawl.js,
-// held by sessions-crawl.test.mjs. The gate declines an unforced pass, which
-// only _crawlSessions can be asked for: refreshSessionsCache returns first.
-function sessionsShell({ complete = true } = {}) {
+test('a Refresh during an arrival\'s pass waits for it and then crawls again', async () => {
+  const h = configShell({ 'me/a': 't1' }), runs = [];
+  h.shell._crawlConfigs = async (force) => { runs.push(!!force); await new Promise(r => setImmediate(r)); return { n: runs.length }; };
+  const [first, forced, joined] = await Promise.all([h.shell.refreshConfigCache(false), h.shell.refreshConfigCache(true), h.shell.refreshConfigCache(false)]);
+  assert.deepEqual(runs, [false, true]);
+  assert.deepEqual([first.n, forced.n, joined.n], [1, 2, 1]);
+});
+
+// ── The sessions crawl ──────────────────────────────────────────────────────
+
+// The fold is lib/kits/sessions-crawl.js, held by sessions-crawl.test.mjs.
+function sessionsShell() {
   const h = makeShell();
   h.shell.hasToken = () => true;
   h.win.RepoSessionsCache = {};
@@ -182,55 +208,10 @@ function sessionsShell({ complete = true } = {}) {
   h.folds = 0;
   h.win.SessionsCrawl = {
     listRecords: async () => h.listing,
-    fold: async ({ listing, onBuilt }) => { h.folds++; assert.equal(listing, h.listing); onBuilt({ complete }); return { committed: false }; },
+    fold: async ({ listing }) => { h.folds++; assert.equal(listing, h.listing); return { committed: false }; },
   };
   return h;
 }
-
-test('the fingerprint covers path AND sha, or a rewrite reads as quiet', async () => {
-  const h = sessionsShell();
-  await h.shell._crawlSessions(false);
-  h.listing = [{ path: 'sessions/a.json', sha: 's2' }];
-  await h.shell._crawlSessions(false);
-  assert.equal(h.folds, 2, 'a record rewritten in place is folded');
-  h.listing = [{ path: 'sessions/b.json', sha: 's2' }];
-  await h.shell._crawlSessions(false);
-  assert.equal(h.folds, 3, 'and so is one under another path');
-});
-
-test('the gate sits ABOVE the cache read, which is its whole value', async () => {
-  // The cache is read inside the kit's fold, so the gate has to return before
-  // the shell calls it.
-  const h = sessionsShell();
-  await h.shell._crawlSessions(false);
-  assert.equal((await h.shell._crawlSessions(false)).skipped, true);
-  assert.equal(h.folds, 1);
-});
-
-test('a forced sessions pass never gates', async () => {
-  const h = sessionsShell();
-  await h.shell._crawlSessions(false);
-  await h.shell._crawlSessions(true);
-  assert.equal(h.folds, 2);
-});
-
-test('a gated pass still stamps `checked`, because it did check', async () => {
-  const h = sessionsShell();
-  await h.shell._crawlSessions(false);
-  ls.delete(h.shell._sessionsCheckKey);
-  await h.shell._crawlSessions(false);
-  assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0);
-});
-
-test('an incomplete fold leaves the store looking moved, which it is', async () => {
-  // A capped pass, or one whose blob read threw, leaves records for the next
-  // pass. Stamping the fingerprint anyway would tell that pass the store had not
-  // moved, and those records would never be read again.
-  const h = sessionsShell({ complete: false });
-  await h.shell._crawlSessions(false);
-  await h.shell._crawlSessions(false);
-  assert.equal(h.folds, 2);
-});
 
 // A Refresh has to go and look, and an arrival reads the committed cache and
 // never crawls.
@@ -242,6 +223,20 @@ test('a Refresh folds the sessions again even when no record has moved', async (
   assert.equal(h.folds, 2, 'the same listing is folded again');
   assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
   assert.equal(h.folds, 2, 'an arrival does not crawl');
+});
+
+test('a sessions pass whose listing did not come back stamps no check and says why', async () => {
+  const h = sessionsShell(), warn = console.warn;
+  h.win.SessionsCrawl.listRecords = async () => { throw new Error('502 upstream'); };
+  console.warn = () => {};
+  let r;
+  try { r = await h.shell.refreshSessionsCache(true); } finally { console.warn = warn; }
+  assert.equal(r.error, '502 upstream');
+  assert.equal(ls.get(h.shell._sessionsCheckKey), undefined);
+  assert.equal(h.folds, 0);
+  h.listing = [];
+  h.win.SessionsCrawl.listRecords = async () => [];
+  assert.equal((await h.shell.refreshSessionsCache(true)).reason, 'no session records in the registry');
 });
 
 // ── Arrival ────────────────────────────────────────────────────────────────
@@ -256,7 +251,7 @@ function stateShell() {
   h.shell.checkStamp = () => Date.now();
   const calls = [];
   h.shell.refreshConfigCache = async (force) => { calls.push(['configs', force]); return { committed: false }; };
-  h.shell.refreshActivityCache = async (force, o) => { calls.push(['activity', force, o?.deep]); return { doc: { repos: {} }, sha: 'a1' }; };
+  h.shell.refreshActivityCache = async (force) => { calls.push(['activity', force]); return { doc: { repos: {} }, sha: 'a1' }; };
   h.shell.refreshSessionsCache = async (force) => { calls.push(['sessions', force]); return { doc: { rows: [] }, sha: 's1' }; };
   h.shell.confirmCache = async () => {};
   return { ...h, calls };
@@ -274,13 +269,11 @@ test('opening State checks all three caches', async () => {
 test('the arrival passes are unforced, or the gates would never fire', async () => {
   // A forced pass skips every gate by design. Arriving with force would make
   // every visit a full estate crawl, which is the cost the gates exist to
-  // avoid and the reason arriving is affordable at all. The activity pass also
-  // leaves out its content scan here.
+  // avoid and the reason arriving is affordable at all.
   const h = stateShell();
   h.shell.goState();
   await drain();
   for (const c of h.calls) assert.equal(c[1], false, c[0] + ' must be unforced');
-  assert.equal(h.calls.find(c => c[0] === 'activity')[2], false, 'no scan on arrival');
 });
 
 // ── A kick that lands has to say so ────────────────────────────────────────
