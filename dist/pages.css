@@ -711,6 +711,10 @@
       }
     }
   }
+  .\@container\/set {
+    container-type: inline-size;
+    container-name: set;
+  }
   .\@container {
     container-type: inline-size;
   }
@@ -4098,6 +4102,9 @@
   .top-14 {
     top: calc(var(--spacing) * 14);
   }
+  .top-28 {
+    top: calc(var(--spacing) * 28);
+  }
   .top-\[0\.2em\] {
     top: 0.2em;
   }
@@ -4794,6 +4801,9 @@
   }
   .col-start-3 {
     grid-column-start: 3;
+  }
+  .col-start-5 {
+    grid-column-start: 5;
   }
   .row-span-4 {
     grid-row: span 4 / span 4;
@@ -6282,6 +6292,9 @@
   .max-h-\[calc\(100\%-3\.25rem\)\] {
     max-height: calc(100% - 3.25rem);
   }
+  .max-h-\[calc\(100dvh-10rem\)\] {
+    max-height: calc(100dvh - 10rem);
+  }
   .max-h-\[calc\(100vh-4rem\)\] {
     max-height: calc(100vh - 4rem);
   }
@@ -7252,6 +7265,9 @@
       outline: 2px solid currentColor;
       outline-offset: 2px;
     }
+  }
+  .cursor-auto {
+    cursor: auto;
   }
   .cursor-col-resize {
     cursor: col-resize;
@@ -11165,6 +11181,9 @@
   .pr-7 {
     padding-right: calc(var(--spacing) * 7);
   }
+  .pr-9 {
+    padding-right: calc(var(--spacing) * 9);
+  }
   .pr-16 {
     padding-right: calc(var(--spacing) * 16);
   }
@@ -11263,6 +11282,9 @@
   }
   .pl-6 {
     padding-left: calc(var(--spacing) * 6);
+  }
+  .pl-6\.5 {
+    padding-left: calc(var(--spacing) * 6.5);
   }
   .pl-7 {
     padding-left: calc(var(--spacing) * 7);
@@ -17175,6 +17197,9 @@
     .\@3xl\:grid-cols-\[3rem_minmax\(0\,1fr\)_7rem_6\.5rem_8rem_5\.5rem\] {
       grid-template-columns: 3rem minmax(0,1fr) 7rem 6.5rem 8rem 5.5rem;
     }
+    .\@3xl\:grid-cols-\[4rem_4\.5rem_4rem_minmax\(0\,1fr\)_7rem_9\.5rem_4rem\] {
+      grid-template-columns: 4rem 4.5rem 4rem minmax(0,1fr) 7rem 9.5rem 4rem;
+    }
     .\@3xl\:grid-cols-\[7rem_1fr\] {
       grid-template-columns: 7rem 1fr;
     }
@@ -17214,8 +17239,8 @@
     .\@3xl\:grid-cols-\[minmax\(0\,28rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,28rem) minmax(0,1fr);
     }
-    .\@3xl\:grid-cols-\[minmax\(8rem\,auto\)_minmax\(4rem\,1fr\)_minmax\(17rem\,auto\)_minmax\(4rem\,1fr\)_minmax\(10rem\,auto\)\] {
-      grid-template-columns: minmax(8rem,auto) minmax(4rem,1fr) minmax(17rem,auto) minmax(4rem,1fr) minmax(10rem,auto);
+    .\@3xl\:grid-cols-\[minmax\(6rem\,auto\)_minmax\(3rem\,1fr\)_minmax\(17rem\,auto\)_minmax\(3rem\,1fr\)_minmax\(9rem\,auto\)\] {
+      grid-template-columns: minmax(6rem,auto) minmax(3rem,1fr) minmax(17rem,auto) minmax(3rem,1fr) minmax(9rem,auto);
     }
     .\@3xl\:grid-cols-\[minmax\(9rem\,auto\)_minmax\(7rem\,1fr\)_minmax\(13rem\,auto\)_minmax\(3rem\,0\.7fr\)_minmax\(12rem\,auto\)\] {
       grid-template-columns: minmax(9rem,auto) minmax(7rem,1fr) minmax(13rem,auto) minmax(3rem,0.7fr) minmax(12rem,auto);
@@ -17259,9 +17284,6 @@
     .\@3xl\:gap-y-0 {
       row-gap: 0px;
     }
-    .\@3xl\:self-center {
-      align-self: center;
-    }
     .\@3xl\:self-start {
       align-self: flex-start;
     }
@@ -17285,8 +17307,17 @@
     .\@3xl\:p-0\! {
       padding: 0px !important;
     }
+    .\@3xl\:px-0 {
+      padding-inline: 0px;
+    }
+    .\@3xl\:px-2 {
+      padding-inline: calc(var(--spacing) * 2);
+    }
     .\@3xl\:px-5 {
       padding-inline: calc(var(--spacing) * 5);
+    }
+    .\@3xl\:py-1\.5 {
+      padding-block: calc(var(--spacing) * 1.5);
     }
     .\@3xl\:py-4 {
       padding-block: calc(var(--spacing) * 4);
@@ -17443,9 +17474,26 @@
     .\@5xl\:row-start-1 {
       grid-row-start: 1;
     }
+  }
+  @container set (width >= 64rem) {
+    .\@5xl\/set\:flex {
+      display: flex;
+    }
+    .\@5xl\/set\:hidden {
+      display: none;
+    }
+  }
+  @container (width >= 64rem) {
     .\@5xl\:h-\[min\(36rem\,70dvh\)\] {
       height: min(36rem, 70dvh);
     }
+  }
+  @container set (width >= 64rem) {
+    .\@5xl\/set\:grid-cols-\[minmax\(0\,1fr\)_minmax\(22rem\,30rem\)\] {
+      grid-template-columns: minmax(0,1fr) minmax(22rem,30rem);
+    }
+  }
+  @container (width >= 64rem) {
     .\@5xl\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
