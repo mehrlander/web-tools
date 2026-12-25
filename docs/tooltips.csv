@@ -1183,7 +1183,7 @@ alpineComponents/waiting/the-answer-cannot-be-cheaply-undone,lib/alpineComponent
 alpineComponents/waiting/this-depstip-c-first-tap-to-open-it,lib/alpineComponents/waiting.js,1668,tip-prop,expression,,this.depsTip(c) + (first ? ' Tap to open it.' : ''),,
 alpineComponents/waiting/this-depstip-c,lib/alpineComponents/waiting.js,1670,tip-prop,expression,,this.depsTip(c),,
 alpineComponents/waiting/recommended-2,lib/alpineComponents/waiting.js,2003,title-tip,literal,Recommended,,1,
-lib/gh-api/why-map-id-error-id-error-join-n,lib/gh-api.js,800,tip-prop,expression,,"[...why].map(([id, error]) => id + ': ' + error).join('\n')",,
+lib/gh-api/why-map-id-error-id-error-join-n,lib/gh-api.js,803,tip-prop,expression,,"[...why].map(([id, error]) => id + ': ' + error).join('\n')",,
 kits/annotate/s-inplace-back-to-the-list-take-the-notes-off-th,lib/kits/annotate.js,898,title-tip,expression,,"S.inPlace ? 'Back to the list: take the notes off the page' : 'Show every note on the page, beside what it is pinned to'",,
 kits/annotate/dictation,lib/kits/annotate.js,1167,title,literal,Dictation,,1,
 kits/annotate/copy-this-s-reading-json-json-markdown-exactly-a,lib/kits/annotate.js,1427,title-tip,expression,,"'Copy this ' + (S.reading === 'json' ? 'JSON' : 'markdown') + ', exactly as shown'",,
