@@ -12193,6 +12193,10 @@
     content: var(--tw-content);
     left: calc(1 / 2 * 100%);
   }
+  .before\:my-auto::before {
+    content: var(--tw-content);
+    margin-block: auto;
+  }
   .before\:size-11::before {
     content: var(--tw-content);
     width: calc(var(--spacing) * 11);
@@ -12276,6 +12280,10 @@
   .after\:-z-10::after {
     content: var(--tw-content);
     z-index: calc(10 * -1);
+  }
+  .after\:my-auto::after {
+    content: var(--tw-content);
+    margin-block: auto;
   }
   .after\:ml-px::after {
     content: var(--tw-content);
@@ -12428,6 +12436,10 @@
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--color-primary) 60%, transparent);
     }
+  }
+  .after\:content-\[\'\'\]::after {
+    --tw-content: '';
+    content: var(--tw-content);
   }
   .after\:content-\[attr\(data-l\)\]::after {
     --tw-content: attr(data-l);
