@@ -62,7 +62,7 @@ Alpine.data('branchBrief', (opts) => ({
 const data = Alpine.$data(window.document.getElementById('es'));
 await openEstateParts(data);
 // The history entry the deck took is handed back before it is gone.
-const close = () => { data.closeDetail(); return until(() => !data._deck && !data._bChan, 'the deck closes'); };
+const close = () => { data.closeItem('branches'); return until(() => !data.decks.branches && !data._bChan, 'the deck closes'); };
 
 const entry = (branches, prs, def = 'main') => ({ defaultBranch: def, openPRs: prs, scan: { branches } });
 const seed = () => {
@@ -91,9 +91,9 @@ const optsFor = (branch) => slideOpts.find(o => o.branch === branch);
 async function openAt(i) {
   seed();
   data.openBranchDetail(data.openBranches[i]);
-  await until(() => data._deck && slideOpts.length >= 2, 'the deck opens');
+  await until(() => data.decks.branches && slideOpts.length >= 2, 'the deck opens');
   assert.deepEqual(slideOpts.map(o => o.branch), ['feat/a', 'feat/b'], 'both slides mounted');
-  return data._deck;
+  return data.decks.branches;
 }
 
 test('a slide reports and the deck announces, so the drawer names the document', async () => {
@@ -124,7 +124,7 @@ test('a neighbour settling while the reader is elsewhere is stored, not announce
     assert.equal(said().path, 'docs/SNAGS.md', 'and still owns the drawer');
     // ...and stepping to it uses what it already said, rather than waiting for a
     // second report that a settled slide will never make.
-    data.onDeckSlide(1);
+    data.onDeckSlide('branches', 1);
     assert.equal(fired, 1, 'the step is what announces');
   } finally { window.removeEventListener('toss-subject', on); }
   assert.equal(said().path, 'docs/loader.md');

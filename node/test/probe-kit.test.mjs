@@ -404,7 +404,7 @@ test('panel-tip.js reports every branch it takes, refusals included', async (t) 
   assert.equal(closed, 1);
 
   // A scroll inside the panel is not a reason to close it, and says so.
-  pop.firstElementChild.dispatchEvent(new w.Event('scroll', { bubbles: true }));
+  pop.firstElementChild.dispatchEvent(new w.Event('scroll'));
   assert.ok(seen.includes('scroll:inside'), 'the inside-scroll refusal is reported');
   assert.equal(closed, 1);
 

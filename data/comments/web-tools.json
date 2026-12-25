@@ -82,6 +82,13 @@
 ],[],[]],
 
 ["comment",[
+"The search groups the floor panel's Search page and the finder's dropdown",
+"both list, and where a retired ?view=search address lands (window.SearchGroups).",
+"First of the loads: the shell reads the address as soon as Alpine starts, which can",
+"be before the rest are in, and a floor search it cannot read is dropped."
+],[],[]],
+
+["comment",[
 "gh-store rides in the pre-build cached but unexecuted; this load runs it",
 "from the inlined cache (no network) so GH.prototype.save exists as before."
 ],[],[]],
@@ -230,11 +237,6 @@
 ["comment",[
 "The estate's search calls (trees, file-name index, content index, session grep) with one",
 "shared cache, behind the sidebar finder and the floor panel's Search page."
-],[],[]],
-
-["comment",[
-"The search groups the floor panel's Search page and the finder's dropdown",
-"both list, and where a retired ?view=search address lands (window.SearchGroups)."
 ],[],[]],
 
 ["comment",[
@@ -12086,6 +12088,54 @@
 ],[],[]],
 
 ["comment",[
+"In the frame that draws a change, once it is drawn. Alpine's effects run in the next",
+"microtask; x-show shows on the frame after them, and asks for the frame it hides on a",
+"microtask later. Not $nextTick, which inside another runs before the effects do, and",
+"not a frame later, or the Table has measured itself in between.",
+"A page in the background has no frames, and x-show takes a timer there."
+],[],[]],
+
+["comment",[
+"The strip is sized to the viewport, and the pane's filter rows above it",
+"can push its foot below the fold, so it opens scrolled to its own top",
+"(its All row). restoreListPlace puts the page back on close, to where it",
+"stands here if a link opened the strip, with no list to keep the place of.",
+"A sticky row of the pane (the Sessions rail's day mark) would then",
+"cover the All row, so the scroll backs off by what covers it."
+],[],[]],
+
+["comment",[
+"── The lists whose rows open ──",
+"What opening a row asks of each list, by its pane. The rest is one way for them all:",
+"openItem and what follows it here, and kits/estate-decks.js, which says what a slide",
+"of each is (SLIDES) and draws the strip and the deck. `v` is the estate.",
+"  id      a row's name, which the address holds: `&item=`, or `key` before 2026-12-04",
+"  bare    the row a name alone makes, null where it is no name of one",
+"  known   whether the cache made this row, rather than a name alone",
+"  all     every row of its cache; `rows`, those the pane shows, in its order",
+"  set     the address key that names a list to open, where there is one",
+"  layout  the member that says Cards or Table; `cards`, the x-ref of the first",
+"  here    whether an open shows the strip on this layout; else it is the deck",
+"  stamp   tells the shell the open row, for the address",
+"  asked   takes what the address asks of the slide",
+"  holds   what an open keeps beside its rows and its place among them",
+"  keeps   a deck a link opens takes the link's history entry, and adds none of its own"
+],[],[]],
+
+["comment","The keys pages/branch.html reads, so one address opens the branch here or there.",[],[]],
+
+["comment",[
+"`&itemtab=` and `&at=` are the app's own keys for the panel's tab and turn",
+"(docs/APP.md); `&pane=` still lands, as the page's key. `&card=` is the session's",
+"answer to the branch's `&file=`: it makes ONE exchange addressable."
+],["docs/APP.md"],[]],
+
+["comment",[
+"The words to find in each record: the ones asked for, or the Activity query where",
+"it searches what sessions said."
+],[],[]],
+
+["comment",[
 "A number per rows array, so a pane keyed on it redraws when a crawl",
 "replaces the rows with as many again."
 ],[],[]],
@@ -12200,8 +12250,8 @@
 
 ["comment",[
 "The registry's caches (readCache): the method that takes each one's",
-"document, the flag that says there is nothing to draw yet, and the address",
-"that waits for its list."
+"document, the flag that says there is nothing to draw yet, and the list whose",
+"rows it holds, which an address may have opened one of."
 ],[],[]],
 
 ["comment",[
@@ -12665,19 +12715,10 @@
 ],[],[]],
 
 ["comment",[
-"A `&detail=` opens at MOUNT, not after the branch list lands. The",
-"list is behind the private registry and therefore behind a token, so",
-"hanging the address off it made the link work only for a signed-in",
-"viewer, and do nothing at all otherwise: the takeover it names reads",
-"one branch, which needs no list. It opens as a list of one and",
-"upgrades to the full sequence when the list arrives."
-],[],[]],
-
-["comment",[
-"And the same for `&session=`, which needs no list either: the",
-"brief reads ONE record and resolves its own path from the id, so a",
-"link opens as a list of one and upgrades to the full sequence",
-"when the sessions cache lands."
+"An address naming a row opens it at MOUNT, not after its list lands: the slide",
+"reads one branch or one record, which needs no list, so the link works with no",
+"token too. It opens as a list of one, and takes its place in the full list when",
+"that arrives (cacheSettled)."
 ],[],[]],
 
 ["comment",[
@@ -12716,13 +12757,9 @@
 ],[],[]],
 
 ["comment",[
-"A routed address naming a branch or a deck (Back, a dropped link):",
-"lift the once-per-load guards so the open reads the new address.",
-"Back to the list closes the strip; Back or Forward to a branch the",
-"strip holds moves it there."
+"Back, Forward or a dropped link: the open row follows the address. On the next",
+"tick, since a deck that Back closes says first where it left the strip."
 ],[],[]],
-
-["comment","A takeover closes itself on Back; the strip is closed here.",[],[]],
 
 ["comment",[
 "Latch each pane's mount on its first visit, the bench's among them.",
@@ -12901,8 +12938,8 @@
 ],[],[]],
 
 ["comment",[
-"An address naming a record (`&detail=`, `&session=`) opens as a list of",
-"one and takes its place in the full list here. It is tried when the",
+"An address naming a row opens as a list of one and takes its place in",
+"the full list here. It is tried when the",
 "read is over, not when it succeeds: a link that did nothing at the",
 "moment nothing could be read would look dead."
 ],[],[]],
@@ -12947,11 +12984,8 @@
 ],[],[]],
 
 ["comment",[
-"A swiper opened by a deep link froze its rows before this read",
-"finished, so its header would name a session by its branch where",
-"Gemini's title is due. The rows are replaced IN PLACE:",
-"mountSessionDeck holds the array and tells a live deck from a",
-"replaced one by its identity."
+"The open rows were read before the topics were, and would name a session by",
+"its branch where Gemini's title is due."
 ],[],[]],
 
 ["comment","The Gemini tab's health panel, where it stands: see openGeminiTip.",[],[]],
@@ -13494,136 +13528,132 @@
 ],[],[]],
 
 ["comment",[
-"── The session deck: the pane's own swiper ──────────────────────────",
+"── The open row ─────────────────────────────────────────────────────",
 "",
-"The counterpart of openBranchDetail: one slide per session, each",
-"mounting the sessionBrief component in this shell's Alpine, swiping",
-"through the list the reader tapped in from.",
-"{ rows, i }: the list as tapped, frozen, and the position"
+"A row opened from its list shows beside the list, in a strip",
+"(kits/linked-swiper.js), and from anywhere else over the view, as a swipe",
+"deck. In both, a slide per row of the list it came from. What each list",
+"brings is in ITEMS, and what draws them is in kits/estate-decks.js.",
+"",
+"items: the list as tapped and the place in it, { rows, i, … }, by pane. The",
+"rows are frozen, so a cache refresh mid-read does not move the sequence. The",
+"address is stamped from this and a link is resolved into it."
 ],[],[]],
 
 ["comment",[
-"The strip (kits/linked-swiper.js) that shows the open session beside",
-"or under its list on the List and Table tabs, in place of _sDeck, as",
-"the Branches pane's strip does; sessionStrip shows its markup."
-],[],[]],
-
-["comment","Each strip row's rail, read off the list's nodes as the strip opens.",[],[]],
-
-["comment",[
-"The strip's rows, set once as it opens: the slides rewrite",
-"sessionDeck as they settle, and a list bound to it redrew each time."
+"the open deck's handle",
+"the open strip: { rows, keys, swiper, … } (mountStrip)",
+"whether the address, or a tap, has opened one"
 ],[],[]],
 
 ["comment",[
 "The sequence to swipe through: the records the visible list is showing,",
-"in the order it shows them. Stubs are excluded rather than rendered as",
-"empty slides, since a stub is a session with no record and there is",
-"nothing for a brief to read."
+"in the order it shows them. Stubs are left out, since a stub is a session",
+"with no record and there is nothing for a slide to read."
 ],[],[]],
 
 ["comment",[
-"`replace`: the open names no new place, so it takes no history entry.",
-"From the list, the strip's open pushes one and Back closes it."
+"Any open but the `&branches=` link's own swipes the list, so the link's set",
+"leaves the address."
 ],[],[]],
 
 ["comment",[
-"Opening REPLACES an open deck rather than stacking a second one, for",
-"the reason openBranchDetail states at length: two decks of the same",
-"kind is not a level, it is the same level twice, and the reader would",
-"have to Back through one they never asked for. drop() tears it down",
-"without touching history and the replacement reuses its entry."
+"What the next slide to open is asked for: a pane, a file, a turn, words to",
+"find. Taken once, by the deck part as it mounts."
 ],[],[]],
 
 ["comment",[
-"A row the visible list does not hold (a deep link into a scope the",
-"filter hides) still opens, as a list of one. A link that resolves to",
-"nothing is worse than a link with nowhere to swipe."
+"`replace`: the open names no new place, so it takes no history entry (a link,",
+"Back or Forward). Otherwise the strip's open pushes one, and Back closes the",
+"strip as its All button does."
 ],[],[]],
 
 ["comment",[
-"── The session strip ────────────────────────────────────────────────",
-"Whether an open shows the strip: the Sessions pane's List or Table.",
-"An open over another tab (Programs, Repos, Compactions) or another",
-"pane is the takeover."
+"Opening REPLACES an open deck rather than stacking a second one on it: two of",
+"one kind is the same level twice, and the reader would Back through one they",
+"never asked for. It is DROPPED, not closed: close() leaves through history,",
+"which cannot land while a newer deck is on top, so the old one would stay",
+"mounted. The deck that takes its place reuses its entry."
 ],[],[]],
 
 ["comment",[
-"Tears the strip down and empties its card, which lets Alpine destroy",
-"the session views in it, and drops the globals its slides held."
+"By name, not identity: the row getters rebuild their objects on every access.",
+"A row the list does not hold (a link to one the filter hides) opens as a list",
+"of one: a link that opens nothing is worse than one with nowhere to swipe."
 ],[],[]],
 
 ["comment",[
-"What the header says about a row: its own name, day, id and Claude",
-"session link, and what the slide has read where the row has none."
+"The strip's entry is the open's own; a deck pushes its entry itself, and is",
+"stamped once it has (mountDeck)."
 ],[],[]],
 
 ["comment",[
-"A record has no title of its own, so its report names it by the",
-"opening ask, a sentence; the row's own label holds unless there is",
-"none."
+"Whether an open from here shows the strip: on the list's own pane and layout,",
+"at any width."
 ],[],[]],
 
 ["comment",[
-"w-3.5, not the kit's default w-6: the mark stands among the",
-"header's text-base glyphs, which draw 11 to 12px."
+"Tears the strip down and empties its card, which lets Alpine destroy the views",
+"in it, and drops the globals its slides held."
+],[],[]],
+
+["comment",[
+"The Table stood hidden under the strip, and Tabulator draws only the rows it",
+"could see."
+],[],[]],
+
+["comment",[
+"Closing is synchronous HERE and asynchronous in the DOM: the deck leaves",
+"through history, which lands a tick later, and a caller that closes and at once",
+"opens something else must not find the old one in the shell's state."
 ],[],[]],
 
 ["comment","A strip closed in place leaves no mark on the list's entry.",[],[]],
 
 ["comment",[
-"Back from an exchange leaves the parent brief in place. Forward",
-"from the list reconstructs the brief without pushing another entry.",
-"Back from a strip closes it, as All sessions does."
-],[],[]],
-
-["comment","A session the strip holds: the strip moves there.",[],[]],
-
-["comment",[
-"── The session swiper's address ─────────────────────────────────────",
-"`&session=<id>` while it is open, dropped when it closes, so Back",
-"leaves the deck rather than the view. The id alone is the whole spec:",
-"it is the record's filename stem and every surface that resolves a",
-"session takes it, pages/session.html's #id= included."
+"Escape closes the strip on screen, and only when nothing is open over",
+"it: a deck, a pinned tip or the time menu takes the key first. Heard on",
+"the way down, before any of those has closed itself."
 ],[],[]],
 
 ["comment",[
-"Consume a `&session=` on the first load that has rows to match against.",
-"Same two-lookup shape openDetailFromUrl uses and for the same reason:",
-"the upgrade guard asks whether the VISIBLE list now holds this session,",
-"since a sequence to swipe through is exactly what the visible list is,",
-"and the open asks for the best row anyone has. Collapsing them would",
-"re-open the deck on every stamp of its own address."
+"The strip's close (its All button, Escape). Where the open pushed the entry it",
+"is on, the close is Back, so the entry does not outlive the strip; the restore",
+"that Back runs closes it. A strip a link opened has no entry of its own and",
+"closes in place."
 ],[],[]],
 
 ["comment",[
-"Take a `&list=` once, and light its scope.",
+"── Its address ──────────────────────────────────────────────────────",
+"`&item=` while a row is open, dropped when it closes, so Back leaves the row",
+"rather than the view.",
 "",
-"It runs from inside openSessionFromUrl because both keys are read off",
-"one address and the ORDER matters: the deck's sequence is the visible",
-"list, so a `&session=` opened before the list became the scope would",
-"swipe whatever Day happened to hold. Once only, so a reader who steps",
-"to another scope is not dragged back by the next stamp of the address.",
+"Back, Forward or a dropped link: a row the open strip holds, the strip moves to;",
+"another opens as the address asks; none closes what is open."
+],[],[]],
+
+["comment",[
+"Opens what the address names, once a load, and is asked again as each cache",
+"lands. A row opened before its list came takes its place in the list where the",
+"pane shows it, so that the swipe starts working; one the reader closed stays",
+"closed."
+],[],[]],
+
+["comment",[
+"The rows an open was given by name alone, before their cache came, take what the",
+"cache says of them; with `all`, every open row does. The array is filled IN",
+"PLACE: the deck part holds it, and tells a live open from a replaced one by it."
+],[],[]],
+
+["comment",[
+"Take a `&list=` once, and light its scope, before a session the address names",
+"opens: the slides are the visible list, so one opened first would swipe",
+"whatever scope was lit. Once only, so a reader who steps to another scope is",
+"not dragged back by the next stamp of the address.",
 "",
-"A list alone lands on the LIST rather than opening the first record.",
-"The list is its own presentation, and it answers the questions a",
-"reader has on arrival, how many and which, that a takeover opened over",
-"the top of nothing cannot. Adding `&session=` to the link is how an",
-"author asks for the deck instead, and that key already means exactly",
-"this on every other session address."
+"A list alone lands on the LIST rather than opening the first record: it says",
+"how many and which. Adding `&item=` to the link asks for the session instead."
 ],[],[]],
-
-["comment",[
-"The two keys pages/session.html would take, so one address opens the",
-"session here or there. `&card=` is the session's answer to the branch",
-"side's `&file=`: it makes ONE exchange addressable, which is what a",
-"caption pointing at the moment a decision was made needs."
-],[],[]],
-
-["comment",[
-"`&itemtab=` and `&at=` are the app's own keys for the panel's tab",
-"and turn (docs/APP.md); `&pane=` still lands, as the page's key."
-],["docs/APP.md"],[]],
 
 ["comment",[
 "── Crawl progress, for whichever pane is watching ───────────────────",
@@ -14228,7 +14258,7 @@
 
 ["comment",[
 "The half of a branch name that distinguishes it. One definition, shared",
-"by the row and by deckChrome's header, so a reader who learns the short",
+"by the row and by the deck's header, so a reader who learns the short",
 "form in one place reads the same string in the other.",
 "The assistant prefix is kits/assistant-mark.js's to strip; the last",
 "path segment is this row's own choice."
@@ -14276,27 +14306,6 @@
 "repoMarkHtml, the mark every row, card and table cell draws, is",
 "RepoMark.estateMarks's, over repoEntry above."
 ],[],[]],
-
-["comment",[
-"── The branch deck ──────────────────────────────────────────────────",
-"",
-"Tapping a branch name opens the list as a swipe-deck, one slide per",
-"row, each slide mounting the branchBrief component directly in this",
-"shell's Alpine. The reader gets the platform's own snap gesture, and",
-"the file deck drills from this one with the same chrome one level",
-"down, which is the whole point: two levels, one mechanism.",
-"",
-"`detail` survives as the record of WHICH list and WHERE in it, because",
-"the address (&detail=owner/repo@branch) is stamped from it and a deep",
-"link is resolved into it. The deck owns the position; this follows.",
-"The strip (kits/linked-swiper.js) that shows the open branch beside",
-"or under its list on the Branches pane, in place of _deck; branchStrip",
-"shows its markup. The window keys its slides hold, for teardown."
-],[],[]],
-
-["comment","the strip's rows, set once as it opens",[],[]],
-
-["comment","{ rows, i }: the list as tapped (frozen so a cache refresh mid-read does not yank the sequence) and the position",[],[]],
 
 ["comment",[
 "THE DECK OWNS ONE SUBJECT CHANNEL, and each slide only reports what it",
@@ -14377,141 +14386,6 @@
 "kits/authored-tip.js composes; an unsettled author reads \"not recorded\".",
 "A session's topic: the Gemini daemon named it in the session's",
 "companion on the background branch."
-],[],[]],
-
-["comment",[
-"`replace`: the open names no new place, so it takes no history entry",
-"(a link, Back or Forward). Otherwise opening the strip from the list",
-"pushes one, and Back closes the strip as All branches does."
-],[],[]],
-
-["comment",[
-"Any open but the `&branches=` link's own swipes the list, so the",
-"link's set leaves the address."
-],[],[]],
-
-["comment",[
-"Opening REPLACES an open takeover rather than stacking a second one",
-"on it. Two branch decks is not a level, it is the same level twice,",
-"and the reader would have to Back through a deck they never asked",
-"for. It happens for real: the finder's open-branch event and a",
-"`&detail=` deep link can both fire while one is already open.",
-"",
-"The old one is DROPPED rather than closed, which is the difference",
-"between a swap and a navigation. close() leaves through history, and",
-"a history round trip cannot land while a newer deck sits on top of",
-"it: the old deck's popstate handler defers to the top of the stack,",
-"so it would never clean up and would leak, still mounted, forever.",
-"drop() tears it down at once and touches no history; the deck that",
-"takes its place then reuses its entry (`replace`), so Back still",
-"costs one press."
-],[],[]],
-
-["comment",[
-"Keyed lookup, not identity: the row getters rebuild their objects on",
-"every access, so the tapped row may not be the array's instance."
-],[],[]],
-
-["comment",[
-"A row that is not in the current list (a deep link to a branch the",
-"filter hides, or one that has since landed) still opens, as a list of",
-"one. A link that resolves to nothing would be worse than a link with",
-"nowhere to swipe."
-],[],[]],
-
-["comment",[
-"The strip's entry is the open's own; a takeover pushes its entry",
-"itself, and is stamped once it has (mountDeck)."
-],[],[]],
-
-["comment",[
-"── The strip ────────────────────────────────────────────────────────",
-"Whether an open from here shows the strip: any open on the Branches",
-"pane, from Cards or Table, at any width. An open from elsewhere (a",
-"session's branch line, the finder over another pane) is the takeover."
-],[],[]],
-
-["comment",[
-"Tears the strip down and empties its card, which lets Alpine destroy",
-"the branch views in it, and drops the globals its slides held."
-],[],[]],
-
-["comment",[
-"The Table stood hidden under the strip, and Tabulator draws only",
-"the rows it could see."
-],[],[]],
-
-["comment",[
-"Closing is synchronous HERE and asynchronous in the DOM: the deck",
-"leaves through history, which lands a tick later, and a caller that",
-"closes and immediately opens something else must not see the old",
-"takeover still standing in the shell's own state."
-],[],[]],
-
-["comment","A strip closed in place leaves no mark on the list's entry.",[],[]],
-
-["comment",[
-"The strip's close (All branches, All sessions, Escape). Where the",
-"open pushed the entry it is on, the close is Back, so the entry does",
-"not outlive the strip; the restore that Back runs closes it. A strip",
-"a link opened has no entry of its own and closes in place.",
-"Escape closes the strip on screen, and only when nothing is open over",
-"it: a deck, a pinned tip or the time menu takes the key first. Heard on",
-"the way down, before any of those has closed itself."
-],[],[]],
-
-["comment",[
-"── The takeover's own address ───────────────────────────────────────",
-"Being inside the swiper is a state worth linking to, and it was the one",
-"state here with no address: the list had `?view=branches` and the branch",
-"had its standalone page, and the thing in between, the branch open in",
-"the reader you swipe through, could only be reached by tapping. The",
-"shell stamps `&detail=owner/repo@branch` while it is open and drops it",
-"when it closes, so Back leaves the takeover rather than the view."
-],[],[]],
-
-["comment",[
-"Consume a `&detail=` on the first load that has rows to match against.",
-"Runs from the same place the pane learns it has data, so it needs no",
-"timer and fires once."
-],[],[]],
-
-["comment",[
-"TWO lookups, deliberately, because they answer different questions.",
-"The upgrade guard below asks whether the VISIBLE list now holds this",
-"branch, since a sequence to swipe through is exactly what the",
-"visible list is; the open asks for the best row anyone has, filtered",
-"or not. Collapsing them into one would re-open the takeover on every",
-"stamp of its own address: an out-of-scope row would satisfy the",
-"guard and then re-seat the same list of one, without end."
-],[],[]],
-
-["comment",[
-"Opened already. The only reason to act again is an UPGRADE: the",
-"first pass ran before the branch list existed and opened a list of",
-"one, and the list has since arrived carrying this branch, so the",
-"sequence can be re-seated and the swipe starts working. A takeover",
-"the reader closed stays closed."
-],[],[]],
-
-["comment",[
-"The same two keys pages/branch.html reads, so one address form opens",
-"the branch here or there. They ride `_openFiles`, the seam the",
-"verdict chip already uses to land a tap on the right pane: a deep",
-"link is the same request arriving from outside."
-],[],[]],
-
-["comment",[
-"`&branches=` names the deck's whole set, comma-separated",
-"owner/repo@branch specs, and `&detail=` the one it opens on. Each spec",
-"resolves through branchRowFor and falls back to a bare row, so a",
-"branch the crawl has not seen yet still gets its slide. Opens once:",
-"a deck the reader closed stays closed, and closing drops the key."
-],[],[]],
-
-["comment",[
-"The number the header shows, for tests and for anything else asking.",
-"The row's own PR is instant; a merged one arrives with the slide's meta."
 ],[],[]],
 
 ["comment",[
@@ -28461,6 +28335,8 @@
 "after it leaves; a press pins it, with `pinned` in the member, and then",
 "only a press outside, Escape, a scroll or a second press closes it."
 ],[],[]],
+
+["comment","Named before it shows, so a scroll elsewhere as it opens leaves it open.",[],[]],
 
 ["comment","Focus once the panel stands where it will stay.",[],[]],
 
@@ -54451,8 +54327,8 @@
 
 ["comment",[
 "On a phone, the SLUG; at sm and up, the whole name.",
-"The same call deckChrome makes for the deck header one",
-"level up, and for the same reason: every branch here is",
+"The same call SLIDES (estate-decks.js) makes for the deck",
+"header one level up, and for the same reason: every branch here is",
 "claude/<slug>, the prefix is seven mono characters that",
 "say nothing, and a row at 430px has room for one of the",
 "two. Measured after the cluster to the right of this",
@@ -54935,19 +54811,6 @@
 "Raised while its session menu is open: the hover filter",
 "makes the row a stacking context, and the next row would",
 "otherwise paint over the menu."
-],[],[]],
-
-["comment",[
-"── Strip: one branch open beside the list ───────────────────",
-"Opening a branch from Cards or Table shows it here: a compact",
-"list of the rows it was opened from, beside the branch at 980px",
-"of pane and over it narrower (kits/linked-swiper.js,",
-"html-style rule 11), as Inquiries, Research and Rendered show",
-"theirs. The slide is the deck's own branchBrief, mounted by the",
-"same render, and its facts row goes into the strip's head row",
-"through the kit's setChrome handle; the head's door opens the",
-"takeover deck as a full view. All branches, Escape and Back",
-"return to the list where it was left."
 ],[],[]]
 ]],
 ["lib/kits/estate-card.js",[
@@ -56221,243 +56084,40 @@
 ]],
 ["lib/kits/estate-decks.js",[
 ["header",[
-"kits/estate-decks.js: an open branch or session (window.EstateDecks): the strip that",
-"shows it beside the list it came from, and the swipe deck over the whole view.",
+"kits/estate-decks.js: an open row of a list (window.EstateDecks), a branch or a session:",
+"the strip that shows it beside the list it came from, and the swipe deck over the whole",
+"view. One way for every list. A list that opens its rows this way has an entry in ITEMS",
+"(alpineComponents/estate.js: its rows, their names and its address), one in SLIDES below",
+"(what a slide of it is), its row in `seats`, and `strips.<pane>` seated in its pane.",
 "",
 "A part of the estate (alpineComponents/estate.js, ESTATE_PARTS, which says when it",
 "opens): its members become the estate's own, so `this` is the estate."
 ],[],[]],
 
 ["comment",[
-"The strip is sized to the viewport, and the pane's filter rows above it",
-"can push its foot below the fold, so it opens scrolled to its own top",
-"(its All row). restoreListPlace puts the page back on close.",
-"A sticky row of the pane (the Sessions rail's day mark) would then",
-"cover the All row, so the scroll backs off by what covers it."
+"What a slide of each list is. `v` is the estate, `r` a row.",
+"box       its markup, over the global that holds its options. The component is",
+"          named there in full: build-app.mjs reads an x-data to know what to ship",
+"key       the attribute that names its row in the strip's list: data-<key>",
+"kits      what that needs that it does not load itself",
+"options   given an open's rows, what the slide of one is handed. It takes what the",
+"          open was asked for (_openFiles, _openCard) and clears it, so that is",
+"          what one tap or link asked and not a mode the deck stays in",
+"warm      what the slides either side are told of it, to read ahead",
+"head      its name in the strip's head row: { code, title }",
+"chrome    what the deck's header says of it, with what its slide has read, `m`",
+"says      whether a slide's report is of this row (onSlideMeta)",
+"link      what its address holds beside its name",
+"step      what a move to it changes in the open's record",
+"reveal    grows the list to hold its row",
+"accent    each row's rail in the strip's list, where it is read once",
+"arrived   what else follows the reader to one, and `left` what goes with one",
+"shown     what its own component does once it is the one on screen"
 ],[],[]],
 
 ["comment",[
-"The kind's icon at the head of a strip's head row, as Inquiries leads",
-"its head with the record's mark."
-],[],[]],
-
-["comment","A deck whose kit did not load never opened, and the tap is told so.",[],[]],
-
-["comment",[
-"The list follows the deck: a step to a row past the list's page grows",
-"the page to hold it, and the marked row scrolls into view. Only while",
-"docked, so a list behind a full-pane deck is not scrolled unseen."
-],[],[]],
-
-["comment",[
-"The DOCUMENT, not $root: a row opened from inside a nested x-data",
-"(a session's branch tile) runs this with that tile as its root, and",
-"the marked row is outside it. One list is on screen at a time."
-],[],[]],
-
-["comment",[
-"A GitHub blob URL for a path the record captured. The record stores",
-"\"<checkout>/<rest>\" and names the checkout's branch in `repos`; the",
-"estate supplies the owner. Read at the branch the session was ON, since",
-"a file opened during a session is the version that session saw, not",
-"whatever main holds now; the default branch is the fallback, which is",
-"the merged case.",
-"",
-"Empty where the checkout resolves to no estate repo, and empty is the",
-"right answer: the Files pane renders a row with no link rather than one",
-"that 404s."
-],[],[]],
-
-["comment",[
-"The same chips for a SESSION: every page its branches changed, folded",
-"into one strip and deduplicated, since two branches of one session",
-"working the same framed view resolve to one address.",
-"",
-"The list pane does not use this and should not: a session card draws",
-"its branch tiles, and each tile carries its own chips where the reader",
-"can see which branch they belong to. The DETAIL draws no tiles, so this",
-"is what the strip there is built from."
-],[],[]],
-
-["comment",[
-"record id -> the branch rows placed under it, off the one join the pane",
-"already makes. Rebuilt per read like sessionTree itself, so it is for",
-"the deck's per-slide mount rather than for a list row's render."
-],[],[]],
-
-["comment",[
-"`door`: the takeover opened from the strip's head as a full view of",
-"the same rows, over the strip, which stays open under it."
-],[],[]],
-
-["comment","The slide loads the kits it draws with, and says so where one does not.",[],[]],
-
-["comment","closed or replaced while loading",[],[]],
-
-["comment",[
-"Two either side, the same reading-ahead branch-brief does: the next",
-"record is already in flight when the reader swipes."
-],[],[]],
-
-["comment",[
-"Consumed HERE and cleared at once, so a `&pane=` or `&card=` is what",
-"one link asked for and not a mode the deck stays in. Same seam, same",
-"clearing, as the branch deck's `_openFiles`."
-],[],[]],
-
-["comment",[
-"The place the address asked for, held until the slide reports its",
-"own (onPlace), so the first stamp keeps &itemtab= and &at=."
-],[],[]],
-
-["comment",[
-"The options travel through a keyed global rather than being written",
-"into the x-data attribute, for the reason cardOpts documents: inside",
-"an x-data expression Alpine puts every registered component name in",
-"scope, so a bare `repo` would resolve to the repo DATA PROVIDER",
-"rather than to a string."
-],[],[]],
-
-["comment",[
-"The deck's header for this slide: the brief puts its facts line",
-"and its search there (swipe-deck setChrome), as the branch",
-"deck's slides put their state and file deck."
-],[],[]],
-
-["comment",[
-"A record's file paths are checkout-prefixed and name no owner, so",
-"the store cannot link them and this is the only place that can:",
-"the estate knows which owner/repo each checkout is, and the row",
-"knows which branch the session was on there."
-],[],[]],
-
-["comment",[
-"Only the slide the address named opens on a pane it did not",
-"choose, the same rule the branch deck applies to its own",
-"`_openFiles` seam and for the same reason."
-],[],[]],
-
-["comment",[
-"The whole row, lent so the slide's title and facts strip are",
-"right in its first frame rather than after the record lands.",
-"Provisional by contract: the record overwrites every one of them."
-],[],[]],
-
-["comment",[
-"The pages this session's branches changed, lent like the facts",
-"and for the same reason: the slide cannot compute them. A record",
-"names the checkouts and the branches, and the crawl names what",
-"each branch changed, and only the estate holds both."
-],[],[]],
-
-["comment",[
-"The tab and turn the reader has on screen, kept per session so",
-"a swipe back finds its own, and stamped while the slide is the",
-"active one (&itemtab=, &at=)."
-],[],[]],
-
-["comment",[
-"Neighbours mount eagerly. A replaced or inactive slide must",
-"never rewrite the active record's address."
-],[],[]],
-
-["comment",[
-"The deck pushes the one reader entry. Leave its parent at the list,",
-"including on a cold link, then stamp the reading into the new entry."
-],[],[]],
-
-["comment",[
-"Emptying the slide is enough for Alpine to destroy the view, but",
-"the options object would outlive it on `window` and keep the row,",
-"its warm list and this component's closure reachable."
-],[],[]],
-
-["comment","The full view leaves the strip on the session it closed on.",[],[]],
-
-["comment","The strip head's door: the takeover over the strip, on its session.",[],[]],
-
-["comment",[
-"Resolves whether the strip took the open; without its kit the",
-"takeover opens instead. mountStrip's twin."
-],[],[]],
-
-["comment","closed or replaced while loading",[],[]],
-
-["comment",[
-"The head row's titles, read here and not in head(): a slide's",
-"setChrome repaints the head from inside the slide's own effect, and",
-"a row read there makes the effect depend on it. sessionLabel reads",
-"the live row, and the two would feed each other until the page hangs.",
-"A label that is a branch name drops its `claude/` as the Branches",
-"head does, so the slug keeps its room beside the facts."
-],[],[]],
-
-["comment",[
-"The takeover's render, as is: the slide is the same sessionBrief,",
-"and the strip's setChrome takes its facts line and find."
-],[],[]],
-
-["comment",[
-"The strip moved: the record and the address follow, as they follow",
-"a swipe in the takeover (onSessionDeckSlide)."
-],[],[]],
-
-["comment",[
-"the address follows the swipe",
-"and so does the list",
-"and the strip under a full view"
-],[],[]],
-
-["comment",[
-"What a slide's record says of itself, kept by session: slides either",
-"side of the one on screen load ahead, and are named when swiped to."
-],[],[]],
-
-["comment","The tab and turn on screen, as the shell stamps them.",[],[]],
-
-["comment",[
-"The repo's own declared mark (its estate card icon), so a row is",
-"identifiable before its name is read, or a neutral glyph for a repo that",
-"declares none or whose card has not loaded."
-],[],[]],
-
-["comment",[
-"`door`: the takeover opened from the strip's head as a full view of",
-"the same rows, over the strip, which stays open under it."
-],[],[]],
-
-["comment",[
-"The kits a branch view reads, on first use: the bundle registers the",
-"branchBrief component and not the kits.",
-"cm6-merge is fileReview's, which the Files pane mounts; the view",
-"loads what else it reads itself."
-],[],[]],
-
-["comment","closed or replaced while loading",[],[]],
-
-["comment",[
-"Each slide is a live branch view. Three exist at a time, since the",
-"deck builds the active slide and its neighbours only, so the cost is",
-"the three compares the warm already pays for.",
-"",
-"The options travel through a keyed global rather than being written",
-"into the x-data attribute, for the reason cardOpts documents one file",
-"over: inside an x-data expression Alpine puts every registered",
-"component name in scope, so a bare `repo` would resolve to the repo",
-"DATA PROVIDER rather than to a string."
-],[],[]],
-
-["comment",[
-"Which global each built slide is holding, so `release` can let it go.",
-"Emptying the slide is enough for Alpine to destroy the view, but the",
-"options object would outlive it on `window` and keep the whole row,",
-"its warm list and this component's closure reachable."
-],[],[]],
-
-["comment",[
-"Consumed HERE and cleared at once, so a filter is what one tap asked",
-"for and not a mode the deck stays in. The closure keeps it for the",
-"slide that was tapped; every other slide is an ordinary branch view."
+"it pins a head and scrolls a pane",
+"cm6-merge is fileReview's, which the Files pane mounts."
 ],[],[]],
 
 ["comment",[
@@ -56502,18 +56162,8 @@
 ],[],[]],
 
 ["comment",[
-"Only the slide the tap named opens on a pane it did not choose.",
-"`detail?.i`, because a render can land after closeDetail() has",
-"nulled it: close leaves through history and the deck's own",
-"teardown is a tick behind. It never threw while `openFiles` was",
-"set by the verdict chip alone, since the left side short-circuited",
-"on every ordinary open; a deep link sets it too, which made the",
-"right side reachable and turned a late render into a dead slide."
-],[],[]],
-
-["comment",[
-"The slide's facts row goes into this deck's header (swipeDeck.open's",
-"setChrome), beside the copy-link action below."
+"Only the slide the tap or link named opens on a pane it did not choose.",
+"A render can land after the close has emptied `items`."
 ],[],[]],
 
 ["comment",[
@@ -56522,97 +56172,209 @@
 "follows the rows when they land after the slide."
 ],[],[]],
 
-["comment","the view pins a head and scrolls a pane",[],[]],
-
 ["comment",[
-"A takeover leaves the list's entry at the list and stamps the branch",
-"into the entry it pushes, so Back leaves it in one step."
+"The last segment, the way the file deck titles a file by its",
+"filename and leaves the directory to the crumb. Every branch here",
+"is `claude/<slug>`, and a header at phone width has room for one",
+"of the two: the slug is the half that distinguishes. The full name",
+"is written once, in full, on the slide's own identity line."
 ],[],[]],
 
 ["comment",[
-"The branch view pins its own head and scrolls its own pane, so the",
-"slide hands it the vertical axis rather than wrapping it in a",
-"second scroller."
+"The pane rides too, so a link copied on Files opens Files; the slide reports it.",
+"Never the file, which is a level below the address this names."
+],[],[]],
+
+["comment","`pane` belongs to the slide being left: the next reports its own on mount.",[],[]],
+
+["comment","A label that is a branch name drops its `claude/` as a branch's does.",[],[]],
+
+["comment",[
+"The place the address asked for, held until the slide reports its own",
+"(onPlace), so the first stamp keeps &itemtab= and &at=."
 ],[],[]],
 
 ["comment",[
-"The report goes with the slide. A stale one would name a document",
-"that is no longer built, and returning to that slide re-renders it",
-"and reports again. Over the strip, the strip's slide still holds it."
+"A record's file paths are checkout-prefixed and name no owner, so",
+"the store cannot link them and this is the only place that can:",
+"the estate knows which owner/repo each checkout is, and the row",
+"knows which branch the session was on there."
+],[],[]],
+
+["comment","Only the slide the address named opens on a pane it did not choose.",[],[]],
+
+["comment",[
+"The whole row, lent so the slide's title and facts strip are",
+"right in its first frame rather than after the record lands.",
+"Provisional by contract: the record overwrites every one of them."
 ],[],[]],
 
 ["comment",[
-"The contents, off the same chrome every slide already sets: the",
-"branch's slug, its repo and PR number, its repo mark. The set here",
-"is however many branches the filter left open, which routinely",
-"outruns the pager's dots, and the rows are the list the reader",
-"tapped in to get here."
+"The pages this session's branches changed, lent like the facts",
+"and for the same reason: the slide cannot compute them. A record",
+"names the checkouts and the branches, and the crawl names what",
+"each branch changed, and only the estate holds both. Read as they",
+"are drawn, since the rows can land after the slide."
+],[],[]],
+
+["comment",[
+"The tab and turn the reader has on screen, kept per session so",
+"a swipe back finds its own, and stamped while the slide is the",
+"active one (&itemtab=, &at=)."
+],[],[]],
+
+["comment",[
+"Neighbours mount eagerly. A replaced or inactive slide must",
+"never rewrite the active record's address."
+],[],[]],
+
+["comment",[
+"A record has no title of its own, so its report names it by the",
+"opening ask, a sentence; the row's own label holds unless there is",
+"none."
+],[],[]],
+
+["comment",[
+"w-3.5, not the kit's default w-6: the mark stands among the",
+"header's text-base glyphs, which draw 11 to 12px."
+],[],[]],
+
+["comment","The tab and turn on screen, as the shell stamps them.",[],[]],
+
+["comment","Slide `i` of a track is the one on screen.",[],[]],
+
+["comment",[
+"Opens the row `items[kind]` holds: in the strip where its pane shows one, else in",
+"a deck. `door`: the deck opened from the strip's head as a full view of the same",
+"rows, over the strip, which stays open under it."
+],[],[]],
+
+["comment","A deck whose kit did not load never opened, and the tap is told so.",[],[]],
+
+["comment","closed or replaced while loading",[],[]],
+
+["comment",[
+"Each slide is a live view. Three exist at a time, since the deck builds the",
+"active slide and its neighbours only, and each reads one ahead either side."
+],[],[]],
+
+["comment",[
+"Which global each built slide is holding, so `release` can let it go.",
+"Emptying the slide is enough for Alpine to destroy the view, but the",
+"options object would outlive it on `window` and keep the whole row,",
+"its warm list and this component's closure reachable."
+],[],[]],
+
+["comment",[
+"The options travel through a keyed global rather than being written into the",
+"x-data attribute, for the reason cardOpts documents: inside an x-data",
+"expression Alpine puts every registered component name in scope, so a bare",
+"`repo` would resolve to the repo DATA PROVIDER rather than to a string."
+],[],[]],
+
+["comment",[
+"`chrome`: the slide puts its facts row and its controls in the deck's header,",
+"or the strip's head row (swipeDeck.open's setChrome)."
+],[],[]],
+
+["comment",[
+"The deck leaves the list's entry at the list and stamps the row into the entry",
+"it pushes, so Back leaves it in one step."
+],[],[]],
+
+["comment",[
+"The slide scrolls itself, so it is handed the vertical axis rather than",
+"wrapped in a second scroller."
+],[],[]],
+
+["comment",[
+"A slide's report goes with it: a stale one would name a document that is no",
+"longer built. Over the strip, the strip's slide still holds it."
+],[],[]],
+
+["comment",[
+"The contents, off the same chrome every slide already sets. The set here is",
+"however many rows the filter left open, which routinely outruns the pager's",
+"dots, and the rows are the list the reader tapped in to get here."
 ],[],[]],
 
 ["comment",[
 "Fires however the reader left: ✕, Back, Escape, or a parent deck",
-"cascading. Guarded so the closeDetail path below, which clears",
-"first and asks the deck to close second, does not stamp twice."
+"cascading. Guarded so closeItem, which clears first and asks the deck to",
+"close second, does not stamp twice."
 ],[],[]],
 
 ["comment",[
-"Puts back whatever the drawer was pointed at before the deck",
-"opened, which is this shell's own page."
+"Puts back whatever the drawer was pointed at before the deck opened,",
+"which is this shell's own page."
 ],[],[]],
 
-["comment","The full view leaves the strip on the branch it closed on.",[],[]],
+["comment","The full view leaves the strip on the row it closed on.",[],[]],
 
-["comment",[
-"The strip head's door: the takeover deck over the strip, on the",
-"branch the strip shows."
-],[],[]],
+["comment","The strip head's door: the deck over the strip, on the row the strip shows.",[],[]],
 
-["comment",[
-"Resolves whether the strip took the open; without its kit the",
-"takeover opens instead."
-],[],[]],
+["comment","Resolves whether the strip took the open; without its kit the deck opens instead.",[],[]],
 
 ["comment","The strip's place is in the pane's markup.",[],[]],
 
-["comment","closed or replaced while loading",[],[]],
-
-["comment","Read here, not in head(), for the reason mountSessionStrip gives.",[],[]],
-
 ["comment",[
-"The head row Inquiries draws: the kind's icon, then the kit's",
-"title, arrows and door."
+"closed or replaced while loading",
+"`rows` is set once: the slides rewrite `items` as they settle, and a list bound",
+"to it would redraw each time."
 ],[],[]],
 
 ["comment",[
-"The deck's render, as is: the slide is the same branchBrief, and",
-"the strip's setChrome takes its facts row."
+"The kit brings the open row into the list's view as it attaches, which a list",
+"not drawn yet does not take."
 ],[],[]],
 
 ["comment",[
-"The strip moved: the address, the subject and the compare follow, as",
-"they follow a swipe in the deck (onDeckSlide)."
+"The head row's names, read here and not in head(): a slide's setChrome repaints",
+"the head from inside the slide's own effect, and a row read there makes the",
+"effect depend on it. A session's name reads the live row, and the two would feed",
+"each other until the page hangs."
 ],[],[]],
 
 ["comment",[
-"The reader moved. Everything the shell owns about position follows from",
-"here: the record the address is stamped from, and the header, which",
-"names a different branch on every slide. Split out of the deck's",
-"callback so it is one named thing rather than a closure, and so a test",
-"can say \"the reader is on slide 2\" without also having to make jsdom",
+"The head row Inquiries draws: the kind's icon, then the kit's title, arrows",
+"and door."
+],[],[]],
+
+["comment","The deck's render, as is, so the slide is the same one.",[],[]],
+
+["comment",[
+"The reader is on another row: the place, the address stamped from it, and what",
+"else follows. False where they were on it already, or the row is gone."
+],[],[]],
+
+["comment",[
+"Split out of the deck's callback so it is one named thing rather than a closure,",
+"and so a test can say \"the reader is on slide 2\" without also having to make jsdom",
 "believe in scrolling."
-],[],[]],
-
-["comment",[
-"`pane` belongs to the slide being left, so it is dropped here rather",
-"than carried: the next slide reports its own on mount, and a pane",
-"held across a step would stamp a link claiming a branch opened on a",
-"pane it never chose."
 ],[],[]],
 
 ["comment",[
 "the address follows the swipe",
 "and so does the list",
 "and the strip under a full view"
+],[],[]],
+
+["comment",[
+"What a slide has read of its row, kept by row: slides either side of the one on",
+"screen load ahead, and are named when swiped to. A branch's names the pane it",
+"settled on too, for its link, which is the open slide's alone."
+],[],[]],
+
+["comment",[
+"The list follows the deck: a step to a row past the list's page grows",
+"the page to hold it, and the marked row scrolls into view. Only while",
+"docked, so a list behind a full-pane deck is not scrolled unseen."
+],[],[]],
+
+["comment",[
+"The DOCUMENT, not $root: a row opened from inside a nested x-data",
+"(a session's branch tile) runs this with that tile as its root, and",
+"the marked row is outside it. One list is on screen at a time."
 ],[],[]],
 
 ["comment",[
@@ -56640,8 +56402,8 @@
 "reader drilled to. The file deck restores this announcement when it",
 "closes, so there is nothing to re-say on the way back.",
 "",
-"ASKED, NOT COMPARED. `swipeDeck.top() === this._deck` reads right and",
-"is always false: the handle is held in Alpine state, so `this._deck` is",
+"ASKED, NOT COMPARED. `swipeDeck.top() === deck` reads right and",
+"is always false: the handle is held in Alpine state, so `deck` here is",
 "a reactive PROXY of the object the kit put on its stack, and a proxy is",
 "never identical to its target. The kit answers the question itself, on",
 "the same predicate its own key and Back handlers use. It is a GETTER,",
@@ -56662,30 +56424,55 @@
 ],[],[]],
 
 ["comment",[
-"What the header says about a row: the repo, the branch and its pull",
-"request, open or not, off the cache, with the state the slide has read",
-"where it is no longer open."
+"The repo's own declared mark (its estate card icon), so a row is",
+"identifiable before its name is read, or a neutral glyph for a repo that",
+"declares none or whose card has not loaded."
 ],[],[]],
 
 ["comment",[
-"The last segment, the way the file deck titles a file by its",
-"filename and leaves the directory to the crumb. Every branch here",
-"is `claude/<slug>`, and a header at phone width has room for one",
-"of the two: the slug is the half that distinguishes. The full name",
-"is written once, in full, on the slide's own identity line."
+"The row's repo, for its mark: the checkout with a working branch, else",
+"the first, as owner/repo where the estate knows it."
 ],[],[]],
 
 ["comment",[
-"What a slide has read of its branch, kept by branch: slides either side",
-"of the one on screen load ahead, and are named when swiped to. The pane",
-"it settled on is for detailLink(), and is the open slide's alone."
+"A GitHub blob URL for a path the record captured. The record stores",
+"\"<checkout>/<rest>\" and names the checkout's branch in `repos`; the",
+"estate supplies the owner. Read at the branch the session was ON, since",
+"a file opened during a session is the version that session saw, not",
+"whatever main holds now; the default branch is the fallback, which is",
+"the merged case.",
+"",
+"Empty where the checkout resolves to no estate repo, and empty is the",
+"right answer: the Files pane renders a row with no link rather than one",
+"that 404s."
 ],[],[]],
 
 ["comment",[
-"The pane rides too, so a link copied on Files opens Files; the slide",
-"reports it (onSlideMeta). Never the file, which is a level below the",
-"address this button names."
-],[],[]]
+"The same chips for a SESSION: every page its branches changed, folded",
+"into one strip and deduplicated, since two branches of one session",
+"working the same framed view resolve to one address.",
+"",
+"The list pane does not use this and should not: a session card draws",
+"its branch tiles, and each tile carries its own chips where the reader",
+"can see which branch they belong to. The DETAIL draws no tiles, so this",
+"is what the strip there is built from."
+],[],[]],
+
+["comment",[
+"record id -> the branch rows placed under it, off the one join the pane",
+"already makes. Rebuilt per read like sessionTree itself, so it is for",
+"the deck's per-slide mount rather than for a list row's render."
+],[],[]],
+
+["comment",[
+"The strip of each list: a compact list of the rows it was opened from, beside the",
+"slide at 980px of pane and over it narrower (kits/linked-swiper.js, html-style rule",
+"11). The slide is the deck's own, and its facts row goes into the strip's head row;",
+"the head's door opens the deck as a full view. The All button, Escape and Back return",
+"to the list where it was left."
+],[],[]],
+
+["comment","`line` and `under` are a row's two lines; `id` its name, as ITEMS gives it.",[],[]]
 ]],
 ["lib/kits/estate-gemini.js",[
 ["header",[
@@ -58285,11 +58072,6 @@
 ],[],[]],
 
 ["comment",[
-"The row's repo, for its mark: the checkout with a working branch, else",
-"the first, as owner/repo where the estate knows it."
-],[],[]],
-
-["comment",[
 "A session's record is a file in the registry, and that file's locator",
 "is how a finding names the session: sessions/YYYY/MM/<day>-<id>.json."
 ],[],[]],
@@ -58990,18 +58772,6 @@
 "The hand-off. Pruning happens in the Branches pane, which",
 "has the scopes and the per-branch controls for it; this",
 "block only says the tree could not place these."
-],[],[]],
-
-["comment",[
-"── Strip: one session open beside the list ──────────────────",
-"The Branches strip's counterpart: opening a session from List",
-"or Table shows a compact list of the rows it was opened from,",
-"beside the session at 980px of pane and over it narrower",
-"(kits/linked-swiper.js, html-style rule 11). The slide is the",
-"takeover's own sessionBrief, mounted by the same render; the",
-"head's door opens the takeover as a full view, and the row's",
-"cards button opens the transcript. All sessions, Escape and",
-"Back return to the list where it was left."
 ],[],[]],
 
 ["comment",[
@@ -75472,7 +75242,7 @@
 "The tag is `<door>:<verdict>` and is stable, because a probe reads it:",
 "wire:on, press:in, press:except, press:close, key:esc,",
 "over:off, over:near, over:arm, over:close,",
-"scroll:off, scroll:inside, scroll:close, gone:off, gone:close.",
+"scroll:off, scroll:inside, scroll:elsewhere, scroll:close, gone:off, gone:close.",
 "A panel that is not on screen reports nothing.",
 "lib/kits/probe.js is the listener this was cut for; anything may be."
 ],[],[]],
@@ -75541,7 +75311,8 @@
 "Measured on budget-drs's submittal page, where a hover panel-tip outlived its",
 "row on every scroll. So closing does not rest on the leave: it rests on two",
 "facts checked against the world, the pointer being demonstrably elsewhere",
-"and the geometry the panel-tip was placed against no longer holding."
+"and the geometry the panel-tip was placed against no longer holding.",
+"The element each panel-tip was last placed against, which `place` records."
 ],[],[]],
 
 ["comment",[
@@ -75585,7 +75356,8 @@
 "`fixed` and the content is not, so afterwards the panel-tip sits beside",
 "whatever scrolled into its place, which is worse than stale. Scrolling",
 "INSIDE the panel-tip is excluded, since that is a reader reaching the rest of",
-"a long one. Resize and blur are the same fact arriving by other doors."
+"a long one, and so is a box that does not hold the anchor, which it cannot",
+"move: the header's find bar folding up says it scrolled. Resize and blur are the same fact arriving by other doors."
 ],[],[]],
 
 ["comment",[
@@ -112545,6 +112317,15 @@
 "witness in this sandbox."
 ],[],[]]
 ]],
+["node/render/scenarios/failed-start.mjs",[
+["header",[
+"A page whose library does not all arrive says so (lib/gh-auth.js, \"A page that",
+"did not start\"). Only a real browser can hold this: which event the end of a",
+"module script raises, and what document.readyState is by then, are the browser's.",
+"",
+"test:browser: pages/index.html"
+],[],[]]
+]],
 ["node/render/scenarios/fence-label-clear.mjs",[
 ["header",[
 "kits/md-doc.js — a fenced block's language label sits where nothing else is.",
@@ -127481,7 +127262,25 @@
 
 ["comment","── The strip, which an open from the list shows where its kit loads ─────────",[],[]],
 
-["comment","What the address is told, the link a copy leaves, and the kit, for these two alone.",[],[]]
+["comment","What the address is told, the link a copy leaves, and the kit, for these two alone.",[],[]],
+
+["comment",[
+"Its full view, swiped and closed by Back: the shell reads the strip's own entry",
+"again before the deck has gone, and the strip stays where the deck left it."
+],[],[]],
+
+["comment","own way: that nothing moves it back",[],[]],
+
+["comment",[
+"An address naming a row, opened before its list has come: the pane's own caches answer",
+"late, and hold the row where the list on screen does not show it."
+],[],[]],
+
+["comment","the read is over, with no rows yet",[],[]],
+
+["comment","as the shell stamps it",[],[]],
+
+["comment","own way: that nothing is drawn again",[],[]]
 ]],
 ["node/test/estate-pane-search.test.mjs",[
 ["header",[
@@ -127598,6 +127397,8 @@
 "a late one answers the last tap and no hover the pointer has left, and one that does",
 "not load says so and opens next time."
 ],[],[]],
+
+["comment","own way: which files the build holds, read off the build",[],[]],
 
 ["comment","── An estate that starts with none of them ──────────────────────────────────",[],[]],
 

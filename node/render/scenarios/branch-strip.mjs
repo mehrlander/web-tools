@@ -30,7 +30,7 @@ export default async function (page, ctx) {
     const d = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     const head = document.querySelector('[data-at="branch-strip"] [data-ls="head"]');
     return {
-      strip: !!d.branchStrip, takeover: !!d._deck,
+      strip: !!d.strips.branches, takeover: !!d.decks.branches,
       rows: document.querySelectorAll('[data-brow]').length,
       selected: document.querySelector('[data-brow][aria-selected="true"]')?.getAttribute('data-brow') || '',
       head: head?.textContent.replace(/\s+/g, ' ').trim() || '',
