@@ -14842,11 +14842,11 @@
     .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_5rem_6rem_8rem_5\.5rem\] {
       grid-template-columns: minmax(0,1fr) 5rem 6rem 8rem 5.5rem;
     }
-    .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_10\.5rem_5rem\] {
-      grid-template-columns: minmax(0,1fr) 10.5rem 5rem;
-    }
     .\@2xl\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1\.5fr\)_auto_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,1.5fr) auto minmax(0,1fr);
+    }
+    .\@2xl\:grid-cols-\[minmax\(0\,22rem\)_minmax\(0\,1fr\)\] {
+      grid-template-columns: minmax(0,22rem) minmax(0,1fr);
     }
     .\@2xl\:grid-cols-\[minmax\(0\,30rem\)_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,30rem) minmax(0,1fr);
@@ -14857,6 +14857,9 @@
     .\@2xl\:flex-wrap {
       flex-wrap: wrap;
     }
+    .\@2xl\:items-baseline {
+      align-items: baseline;
+    }
     .\@2xl\:items-center {
       align-items: center;
     }
@@ -14865,9 +14868,6 @@
     }
     .\@2xl\:justify-center {
       justify-content: center;
-    }
-    .\@2xl\:gap-0 {
-      gap: 0px;
     }
     .\@2xl\:gap-2 {
       gap: calc(var(--spacing) * 2);
@@ -14884,15 +14884,8 @@
     .\@2xl\:pl-0 {
       padding-left: 0px;
     }
-    .\@2xl\:text-center {
-      text-align: center;
-    }
     .\@2xl\:text-right {
       text-align: right;
-    }
-    .\@2xl\:text-base {
-      font-size: var(--text-base);
-      line-height: var(--tw-leading, var(--text-base--line-height));
     }
   }
   @container (width >= 48rem) {
