@@ -44,7 +44,7 @@ window.__app = { REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: 
 window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/branch-status.js', 'lib/kits/write-kinds.js',
-  'lib/kits/surface.js', 'lib/alpineComponents/estate.js',
+  'lib/kits/surface.js', 'lib/alpineComponents/compactions.js', 'lib/alpineComponents/estate.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const shell = window.__app;
@@ -93,6 +93,30 @@ test('the standing rows do not say a session has no record when none could be re
   data.sessionsReadError = '';
   await until(() => block.style.display !== 'none', 'they show once the sessions are read');
   shell.sidebarPrograms = [];
+});
+
+test('the Areas and Topics tabs say the topics could not be read, rather than that there are none', async () => {
+  gh.files['state/session-topics.json'] = 500;
+  shell.view = 'sessions';
+  await data.loadSessionTopics();
+  for (const tab of ['topics', 'topic-map']) {
+    data.sessionTab = tab;
+    await until(() => seen(/^\s*Could not read the session topics: GitHub .*500/).length === 1, 'the reason on ' + tab);
+    assert.deepEqual(seen(/^\s*No (areas|topics) in this scope/), []);
+  }
+  gh.files['state/session-topics.json'] = { sessions: {} };
+  await data.loadSessionTopics();
+  await until(() => seen(/^\s*No topics in this scope/).length === 1, 'the empty line, once they are read');
+});
+
+test('the Compactions tab says its listing could not be read', async () => {
+  gh.files['sessions/compactions'] = 500;
+  Object.assign(shell, { view: 'sessions', compactionsSeen: true });
+  data.sessionTab = 'compactions';
+  try {
+    await until(() => seen(/^\s*sessions\/compactions: .*500/).length === 1, 'the reason on the tab');
+    assert.deepEqual(seen(/No compaction summaries/), []);
+  } finally { data.sessionTab = 'list'; }
 });
 
 test('a missing file and a private one the token cannot see are one answer, and it says both', async () => {
