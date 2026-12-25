@@ -585,6 +585,7 @@ test('the guide marker asks for the guide, and the ask is reported', async () =>
   reset();
   const d = await mount('feat/a');
   assert.equal(d.hasGuide, true, 'so the marker shows');
+  await until(() => d.$el.querySelector('[data-guide-section]').style.display !== 'none', 'the guide it jumps to');
   d.setPane('guide');
   assert.equal(meta.at(-1).pane, 'guide');
   assert.deepEqual(calls.compare, [], 'jumping to the guide is a scroll, not a read');
