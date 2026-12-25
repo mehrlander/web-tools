@@ -6390,6 +6390,9 @@
   .min-w-6 {
     min-width: calc(var(--spacing) * 6);
   }
+  .min-w-8 {
+    min-width: calc(var(--spacing) * 8);
+  }
   .min-w-9 {
     min-width: calc(var(--spacing) * 9);
   }
@@ -7014,9 +7017,6 @@
   }
   .grid-cols-\[minmax\(0\,1fr\)_minmax\(0\,6rem\)_3\.5rem\] {
     grid-template-columns: minmax(0,1fr) minmax(0,6rem) 3.5rem;
-  }
-  .grid-cols-\[minmax\(0\,1fr\)_repeat\(4\,5\.5rem\)\] {
-    grid-template-columns: minmax(0,1fr) repeat(4,5.5rem);
   }
   .grid-cols-\[minmax\(0\,7rem\)_minmax\(0\,1fr\)\] {
     grid-template-columns: minmax(0,7rem) minmax(0,1fr);
@@ -14777,6 +14777,9 @@
     }
     .\@3xl\:grid-cols-\[7rem_1fr\] {
       grid-template-columns: 7rem 1fr;
+    }
+    .\@3xl\:grid-cols-\[10rem_minmax\(0\,1fr\)\] {
+      grid-template-columns: 10rem minmax(0,1fr);
     }
     .\@3xl\:grid-cols-\[11rem_10rem_minmax\(0\,1fr\)\] {
       grid-template-columns: 11rem 10rem minmax(0,1fr);

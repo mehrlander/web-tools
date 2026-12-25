@@ -41266,6 +41266,7 @@
 "the columns the tile grid holds at the pane's width",
 "area|path: a file a tile names, under the pointer",
 "whether the side panel shows beside the tiles (the pane's container query)",
+"the Changes tab's, likewise",
 "the side panel's commits drawn, whole days at a time",
 "a tile under the pointer, by its area's key",
 "a side panel commit under the pointer",
@@ -41336,6 +41337,11 @@
 ["comment",[
 "Measures mount with their tab, so a chart scrolls to its",
 "newest week at a width it can measure."
+],[],[]],
+
+["comment",[
+"The side panel's list at the page's size: the same commits",
+"under the same day headings, then any older ones read."
 ],[],[]],
 
 ["comment",[
@@ -41425,12 +41431,19 @@
 ],[],[]],
 
 ["comment",[
-"A tab's count, drawn on it as a badge: the open inquiries, the commits of",
-"the last PROGRAM_RECENT_DAYS days among those read, the talk threads on",
+"A tab's count, drawn on it as a badge: the open inquiries, the commits",
+"the side panel counts (railAll), the talk threads on",
 "the charter. Nought or unread draws none, as the header's Waiting badge."
 ],[],[]],
 
 ["comment","The one count whose window its tab does not say.",[],[]],
+
+["comment",[
+"The watched paths under their top folders, each folder named once, with",
+"its repository where the program watches more than one."
+],[],[]],
+
+["comment","A reviewer's own row in the Map's Agents tab.",[],[]],
 
 ["comment",[
 "── The Sessions program's search ────────────────────────────────────",
@@ -41466,6 +41479,11 @@
 ["comment",[
 "A file's peek address: the hub at the revision its declaration was read",
 "at, another repository at its own."
+],[],[]],
+
+["comment",[
+"The same for a file a commit touched, in the repository the commit was",
+"read from, which for a watched path is often not the declaring one."
 ],[],[]],
 
 ["comment",[
@@ -41554,7 +41572,17 @@
 "is private), so a missing store reads as no tab rather than an empty one."
 ],[],[]],
 
-["comment","The Inquiries view, where every program's records are listed.",[],[]],
+["comment",[
+"Its tab stands while the records are read, so an address that asks for",
+"it opens on it, and goes where the store cannot be read."
+],[],[]],
+
+["comment","Latest action first inside a status, as the Inquiries view runs them.",[],[]],
+
+["comment",[
+"The Inquiries view on this program's records, closed ones included; its",
+"own pills widen it to every program."
+],[],[]],
 
 ["comment",[
 "── The changes ──────────────────────────────────────────────────────",
@@ -41564,11 +41592,6 @@
 "Signed out, the first PROGRAM_PUBLIC_PATHS paths only: an",
 "unauthenticated reader has 60 API calls an hour, and Sessions",
 "watches nearly thirty paths."
-],[],[]],
-
-["comment",[
-"Over every commit read, not the PROGRAM_COMMITS the tab lists, which",
-"a busy fortnight runs past."
 ],[],[]],
 
 ["comment","Each repository's watched paths through one kept read (pathReads).",[],[]],
@@ -41774,6 +41797,11 @@
 ],[],[]],
 
 ["comment",[
+"The Changes tab's: the four weeks its badge counts, and past them any",
+"older commit read, so a quiet program still lists its last ones."
+],[],[]],
+
+["comment",[
 "Loading while either read is and nothing is there to draw; an error",
 "only where both failed."
 ],[],[]],
@@ -41922,7 +41950,9 @@
 
 ["comment",[
 "The categories or rate series the weeks use, each with its share of the",
-"last column drawn, so the marked chip and the figure over that column agree."
+"last column drawn, so the marked chip and the figure over that column agree.",
+"The week the pills' shares are of: the last whole one with a count,",
+"else the last with any."
 ],[],[]],
 
 ["comment",[
@@ -79918,6 +79948,11 @@
 "A failed read is forgotten inside it, not by a .catch on its promise:",
 "a second reaction ends V8's async stack there, so a job (gh-boot.js,",
 "the job ledger) awaiting the records lost every blob read they made."
+],[],[]],
+
+["comment",[
+"A value quoted whole, as YAML asks of a title holding a colon, without its",
+"quotes; one that only holds a quoted word stands as written."
 ],[],[]],
 
 ["comment",[
@@ -150626,6 +150661,11 @@
 ["comment",[
 "A commit: its areas' icons in a gutter of their own, its subject at",
 "content size, then its short sha and the file it touched as labels."
+],[],[]],
+
+["comment",[
+"A watched path is often another repository's: its file opens there, and a",
+"folder opens as a folder, which no preview can draw."
 ],[],[]],
 
 ["comment","The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.",[],[]],
