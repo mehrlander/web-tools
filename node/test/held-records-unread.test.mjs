@@ -19,7 +19,7 @@ const prop = (n, title) => JSON.stringify({ schema: 'proposition/1', n, title, w
   sessions: ['aaaa1111'], pairs: ['prescriptive-new'], documents: [{ status: 'held', draft: 1, session: 'aaaa1111', slug: 'p' + n,
     file: 'acme/widget:docs/p' + n + '.md', created: T0, summary: 'Reword', edits: [{ from: 'a', to: 'b' }] }] });
 const decided = JSON.stringify({ answer: 'approved', at: T0, document: 1, draft: 1, decisions: [{ edit: 1, decision: 'confirmed' }] }) + '\n';
-const LIMIT = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403 });
+const LIMIT = () => Object.assign(new Error('403: API rate limit exceeded'), { status: 403, rateRemaining: 0 });
 const notFound = () => Object.assign(new Error('404'), { status: 404 });
 
 const ONE = { 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one', 'docs/one.md'), 'matters/m-one.json': matter('m-one', 'Matter the first', 'aaaa1111-one') };
@@ -48,7 +48,7 @@ const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'ut
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/csv.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/swipe-deck.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/kits/errands.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js',
   'lib/kits/repo-address.js', 'lib/kits/matter-docket.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/word-counts.js',
-  'lib/kits/user-calls.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
+  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/waiting.js', 'lib/alpineComponents/docs-held.js', 'lib/alpineComponents/fab.js', ...floorPartFiles(FAB)]);
 Alpine.data('heldDoc', () => ({}));
 const KITS = ['user-calls', 'propositions', 'matters', 'doc-releases'].map((k) => readFileSync(path.join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kits new over these files, as on a reload: each keeps what it has read.
@@ -138,9 +138,9 @@ test('the Props tab names the record that did not read, and its count is not the
 
 test('no matter reading is not every document having none', async () => {
   const failed = await props(TWO, { matters: LIMIT() });
-  assert.match(failed.sees, /The matters could not be read: 403: API rate limit exceeded/);
+  assert.match(failed.sees, /The matters could not be read: GitHub's hourly limit is used up \(403\)/);
   const holds = await props(TWO, { 'doc-holds': LIMIT() });
-  assert.match(holds.sees, /The held documents could not be read: 403: API rate limit exceeded/);
+  assert.match(holds.sees, /The held documents could not be read: GitHub's hourly limit is used up \(403\)/);
   assert.doesNotMatch(holds.sees, /No documentation is held/);
 });
 

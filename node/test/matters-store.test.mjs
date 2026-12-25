@@ -14,7 +14,7 @@ import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
 
 const { window } = makeWindow();
-window.eval(readFileSync(join(repoRoot, 'lib/kits/matters.js'), 'utf8'));
+for (const k of ['kept-files', 'matters']) window.eval(readFileSync(join(repoRoot, 'lib/kits/' + k + '.js'), 'utf8'));
 // The kit runs in the jsdom window's realm: its arrays are copied into this
 // one before a deep comparison.
 const K = window.Matters, J = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
