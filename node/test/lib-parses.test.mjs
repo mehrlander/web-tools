@@ -144,7 +144,7 @@ function free(ast) {
     if (/^Class/.test(n.type) && n.type !== 'ClassBody') { const [sc, add] = inner(); if (n.id) add(n.id.name); visit(n.superClass, sc); visit(n.body, sc); return; }
     if (n.type === 'Program' || n.type === 'BlockStatement' || n.type === 'StaticBlock') { const [sc, add] = inner(); if (n.type === 'Program') vars(n.body, add); block(n.body, add); return visit(n.body, sc); }
     if (n.type === 'SwitchStatement') { const [sc, add] = inner(); n.cases.forEach((c) => block(c.consequent, add)); visit(n.discriminant, scope); return visit(n.cases, sc); }
-    if (/^For/.test(n.type)) { const [sc, add] = inner(); block([n.init || n.left].filter(Boolean), add); for (const k of ['init','test','update','left','right','body']) visit(n[k], sc); return; }
+    if (/^For/.test(n.type)) { const [sc, add] = inner(); block([n.init || n.left].filter(Boolean), add); for (const k in n) if (k !== 'loc') visit(n[k], sc); return; }
     if (n.type === 'CatchClause') { const [sc, add] = inner(); names(n.param, add); visit(n.param, sc); return visit(n.body, sc); }
     for (const k in n) if (k !== 'loc') visit(n[k], scope);
   };
