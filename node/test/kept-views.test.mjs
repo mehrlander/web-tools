@@ -100,7 +100,7 @@ test('a refresh that fails keeps the rows with their age and says why; with none
     try {
       await until(() => !v.d.loadingCalls && !v.d.loading && v.el.textContent.includes(says), says);
       assert.ok(v.q(row).length, 'the rows of ' + data);
-      assert.equal(v.text(asof), 'as of 2h ago');
+      await until(() => v.text(asof) === 'as of 2h ago', 'the age of ' + data);
     } finally { v.end(); }
     window.localStorage.clear();
     const none = await visit(data);
