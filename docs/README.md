@@ -5,7 +5,7 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
+3 arrive in every session's context, 19 are named by CLAUDE.md,
 34 by a skill, 46 by a page or component. The remaining 56 are
 marked *(orphan)* below: nothing points at them except this index.
 
@@ -105,6 +105,9 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`floor-anatomy.csv`](floor-anatomy.csv) — the floor anatomy registry: each FAB floor panel tab's parts, the fields they show and each field's binding
 - [`doc-versions.csv`](doc-versions.csv) — the version number of each document sessions work under: one row per version
 - [`view-models.csv`](view-models.csv) *(orphan)* — the view models registry: each app view's declared data model, what one row is, what identifies it and the sources the rows are built from
+- [`document-kinds.csv`](document-kinds.csv) — the kinds of document: the zone each sits in and the sentence that defines it
+- [`document-types.csv`](document-types.csv) — the types of document: each one's kind, the properties it carries, and the contract and check that state its form
+- [`WORKING-MANDATE.md`](WORKING-MANDATE.md) — the working mandate: what a session decides itself, the act-or-ask test, and the decisions reserved for the owner; a byte-matched copy ships in the plugin's default skill
 
 ## docs/envelopes/
 

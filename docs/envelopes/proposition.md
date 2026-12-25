@@ -11,6 +11,11 @@ A **proposition** is a numbered record of one proposed documentation change: the
 - `hold <draft> --matter <n>` adds a doc hold to proposition `n`.
 - `--pairs <category>,<category>` on any of these commands sets the [categories](#categories).
 
+Two more commands change a proposition already filed:
+
+- `matter title <n> "<title>"` changes its title.
+- `matter needs <n> <owner/repo#n>,<m>` replaces its `needs`.
+
 ## Storage
 
 Propositions are files in the `propositions/` folder on web-tools-private's `main`:
@@ -25,6 +30,7 @@ Propositions are files in the `propositions/` folder on web-tools-private's `mai
 These are the fields a reader needs in order to follow and land a proposition. [`propositions.py`](../../skills/documentation/propositions.py) lists every field.
 
 - **`n`, `title`, `why`:** the number, a one-line title and the reason for the change.
+- **`animal`:** one animal emoji, given when the proposition is filed. Two open propositions never have the same one.
 - **`pairs`:** a list of the change's [categories](#categories), the main one first. Each category is a pair of words.
 - **`status`:** `open`, `released` or `dropped`. `closed` holds the date, decision and note once the status is no longer `open`.
 - **`documents`:** the proposition's doc holds of every status, in the order they were added. The list is empty until a session holds wording.
@@ -45,3 +51,13 @@ What the edit does:
 - **`new`:** the edit covers what did not exist before, such as a new rule, practice, name or behavior.
 - **`correct`:** the text was wrong about what already existed, or left it out.
 - **`clarify`:** the text was right, and the edit makes it clearer or shorter.
+
+## Caption
+
+[`python/cite.py`](../../python/cite.py) `proposition <n>` prints the caption that mentions a proposition in a reply. It has the animal and the title in italics as one link to the proposition's page, the number of documents as a link, and these tags where they apply:
+
+- **`rule`:** a category is prescriptive.
+- **`new`:** a category's second word is `new`.
+- **`fix`:** a category's second word is `correct`.
+- **`cut`:** the proposition removes at least 20 more words than it adds.
+- **`bulk`:** the proposition adds at least 250 more words than it removes.

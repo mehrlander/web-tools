@@ -55,7 +55,7 @@ IDS = "ids.json"
 # The animals a proposition is given, in the order they are given, neighbours
 # unlike each other. Each is told from the rest at the size of a line of text,
 # so of two that look alike, as 🐳 and 🐋 do, one is here. Left
-# out: 🐸, which is Bashō's, and 🪶, which is Petrarch's. No cast member,
+# out: 🐸, which is Bashō's. No cast member,
 # standing session, program, agent or reply convention may use one of these;
 # node/test/proposition-caption.test.mjs checks that.
 ANIMALS = tuple(
@@ -223,13 +223,13 @@ def net_words(p):
 
 
 def tags(p):
-    """The words that say what kind of change it is, in order: `policy` where
+    """The words that say what kind of change it is, in order: `rule` where
     a category is prescriptive, `new` and `fix` for the actions new and
     correct, then `cut` or `bulk` by its net words."""
     axes = {k.split("-")[0] for k in p.get("pairs") or []}
     acts = {k.split("-")[1] for k in p.get("pairs") or []}
     net = net_words(p)
-    return [t for t, on in (("policy", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
+    return [t for t, on in (("rule", "prescriptive" in axes), ("new", "new" in acts), ("fix", "correct" in acts),
                             ("cut", net <= -CUT_WORDS), ("bulk", net >= BULK_WORDS)) if on]
 
 
