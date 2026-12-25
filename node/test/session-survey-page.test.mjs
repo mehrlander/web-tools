@@ -187,9 +187,8 @@ test('a survey GitHub refuses is said to be unread, in place of a list with noth
   try {
     page().s = null;
     await page().init();
-    await tick(3);
     const said = doc.querySelector('[role="alert"]');
-    assert.equal(said.style.display, '');
+    await until(() => said.style.display !== 'none', 'the refusal to show');
     assert.match(said.textContent, /survey\.json could not be read \(403\)/);
   } finally { gh.files[SRC] = SURVEY; }
 });

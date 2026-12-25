@@ -8,25 +8,25 @@
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 <script type="module">
   // ?use=<branch|tag|sha> pins everything entry.js loads to a ref; defaults to
-  // main. demo.mount reads the kit each proof frame injects
-  // (kits/compression.js) through the same loader, so it matches.
+  // main. The snippets run on this page, since the kit reads window.GH and a
+  // proof frame has none.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
   await gh.load('kits/cm6.js');
   await gh.load('kits/proof.js');
   await gh.load('kits/vanilla-demo.js');
+  await gh.load('kits/compression.js');
 
   const c = cls => `font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1 ${cls || ''}`;
-  const inject = ['kits/compression.js'];
 
   const SECTIONS = [
     {
       title: 'Compress and decompress',
-      intro: 'Every block below injects the kit into its own sandboxed frame and runs the snippet there. brotli and gzip emit a self-describing base64 chunk and read it straight back.',
+      intro: 'Every block below runs its snippet on this page. brotli and gzip emit a self-describing base64 chunk and read it straight back.',
       examples: [
         {
           title: 'Brotli round-trip',
           prose: `<code class="${c()}">compression.brotli(text)</code> returns a <code class="${c()}">BR64:</code>-prefixed base64 chunk; <code class="${c()}">.decompress</code> is the inverse. Edit the text, press Run, watch the round-trip hold.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const text = 'The quick brown fox jumps over the lazy dog. '.repeat(8);
 
@@ -41,7 +41,7 @@ console.log('round-trip', back === text ? 'identical ✓' : 'MISMATCH ✗');`
         {
           title: 'Gzip, with a label',
           prose: `Gzip runs on the native <code class="${c()}">CompressionStream</code>, with no WASM. Pass a label and it rides inside the prefix as <code class="${c()}">GZ64("…"):</code>, which <code class="${c()}">detect</code> reads back out.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const text = 'allotment '.repeat(40);
 
@@ -53,7 +53,7 @@ console.log('back   ', (await compression.gzip.decompress(gz)).slice(0, 24) + '�
         {
           title: 'How small, each way',
           prose: `Repetitive structured text is where these earn their keep. The percentages are output size over raw. For a tiny input the prefix and the base64 expansion can make "compressed" larger, which is the honest result.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const sample = JSON.stringify(
   Array.from({ length: 40 }, (_, i) =>
@@ -77,7 +77,7 @@ console.log('gzip  ', gz.length, pct(gz.length));`
         {
           title: 'Detect algorithm and label',
           prose: `<code class="${c()}">text.detectCompressionType</code> recognises either prefix and reports the algorithm, the optional label, and how many characters the prefix occupies.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const tagged = await compression.brotli('config payload', 'settings');
 console.log('chunk ', tagged.slice(0, 28) + '…');
@@ -90,7 +90,7 @@ console.log('prefix', det.prefixLen, 'chars');`
         {
           title: 'Find chunks embedded in text',
           prose: `<code class="${c()}">text.findCompressedChunks</code> scans a blob of mixed prose and returns every BR64/GZ64 run it finds, in order, with positions. That is the basis for the helper page's selection chips.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const a = await compression.brotli('first', 'a');
 const b = await compression.gzip('second', 'b');
@@ -102,7 +102,7 @@ for (const ch of compression.text.findCompressedChunks(doc))
         {
           title: 'Is it JavaScript?',
           prose: `<code class="${c()}">acorn.isJS</code> parses the string and reports whether it is valid JS, which is how the right packing template gets picked (eval or document.write).`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `console.log('valid JS   ', await compression.acorn.isJS('const x = [1,2,3].map(n => n*2)'));
 console.log('broken JS  ', await compression.acorn.isJS('const = ;'));
@@ -117,7 +117,7 @@ console.log('plain prose', await compression.acorn.isJS('just some words here'))
         {
           title: 'A self-decompressing bookmarklet',
           prose: `Compress some JS, then <code class="${c()}">text.pack</code> wraps it in a <code class="${c()}">javascript:</code> URL that decompresses and <code class="${c()}">eval</code>s on click.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const code = 'document.body.style.background = "tomato"';
 
@@ -131,7 +131,7 @@ console.log(output.slice(0, 72) + '…');`
         {
           title: 'A self-extracting data: URL',
           prose: `<code class="${c()}">text.process</code> assesses the input, compresses it, and packs a <code class="${c()}">data:text/html</code> URL whose inline script unpacks an inert seed and writes the document. Round-trips back through <code class="${c()}">assess</code>.`,
-          lang: 'js', kind: 'console', inject,
+          lang: 'js', kind: 'parent',
           code:
 `const html = '<h1>Hello from a self-extracting data URL</h1>';
 
@@ -183,8 +183,8 @@ console.log(r.output.slice(0, 58) + '…');`
       <p class="mt-3 text-[0.95rem] leading-relaxed opacity-70">
         <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">window.compression</code>
         wraps Brotli (WASM), Gzip (<code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">CompressionStream</code>),
-        acorn JS detection, and a bookmarklet/data-URL packer. Each snippet runs in
-        an isolated frame with the kit injected. Edit it, press Run, read the console.
+        acorn JS detection, and a bookmarklet/data-URL packer. Each snippet runs on
+        this page. Edit it, press Run, read the console.
       </p>
       <div id="legend" class="mt-4 flex flex-wrap gap-2"></div>
     </header>
@@ -195,7 +195,7 @@ console.log(r.output.slice(0, 58) + '…');`
       <div class="min-w-0">
       <p class="font-mono text-[10px] tracking-widest uppercase opacity-40 mb-2">Colophon</p>
       <div class="text-[0.9rem] leading-relaxed opacity-60 space-y-2">
-        <p>Driven by <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">demo.mount(…)</code> from <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">vanilla-demo.js</code> with the editor from <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">kits/cm6.js</code>. Each block declares <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">inject: ['kits/compression.js']</code>; the proof frame loads it as a plain script before the snippet runs.</p>
+        <p>Driven by <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">demo.mount(…)</code> from <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">vanilla-demo.js</code> with the editor from <code class="font-mono text-[0.85em] bg-base-200 text-base-content/80 border border-base-300 rounded px-1">kits/cm6.js</code>.</p>
         <p>The full UI that composes these calls is <a href="../../pages/compression-helper.html" class="link link-hover">compression-helper.html</a>.</p>
       </div>
       </div>

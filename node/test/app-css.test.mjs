@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { loadKit } from './bootstrap.mjs';
+import { loadKit, makeWindow, until } from './bootstrap.mjs';
 import { THEME_NAMES, SAFELIST, derived, designSystem, cutRootHas } from '../build/build-app-css.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -118,3 +118,23 @@ function cssEscape(s) {
   }
   return out;
 }
+
+test('a class list that cannot be read is asked for twice in all, and the page says so', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><style data-app-css="x.json">.a{}</style><body><i class="odd"></i></body>' });
+  const notes = [], jobs = [];
+  let asked = 0, idle = [];
+  window.requestIdleCallback = (fn) => { idle.push(fn); return idle.length; };
+  window.CSS = { escape: (s) => s };
+  window.fetch = async () => { asked++; return { ok: false, status: 503, json: async () => ({}) }; };
+  window.__note = (e, about) => notes.push([e.message, about.where]);
+  window.__job = (name, opts, fn) => { jobs.push(name); return fn(); };
+  window.eval(read('lib/kits/app-css-probe.js'));
+  window.AppCssProbe.start();
+  for (let i = 0; i < 4; i++) {
+    window.document.body.insertAdjacentHTML('beforeend', '<i class="odd' + i + '"></i>');
+    await until(() => idle.length);
+    await idle.shift()();
+  }
+  assert.deepEqual([asked, notes.length, jobs[0]], [2, 2, 'stylesheet class check']);
+  assert.deepEqual(notes[0], ['HTTP 503', 'kits/app-css-probe.js']);
+});

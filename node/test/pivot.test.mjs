@@ -213,6 +213,7 @@ test('the Layout view withholds subtotals where the aggregate does not partition
   assert.equal(wb.rpModel.partition, false, 'so the pane can say why');
   assert.equal(wb.rpModel.rows.filter(r => r.kind === 'subtotal').length, 0);
   assert.ok(wb.rpModel.rows.some(r => r.kind === 'item'), 'the items still print');
+  assert.match(wb.rpHtml, /tabular-nums">-?[\d,]+\.\d{2}</, 'and its averages keep the decimals the pivot works out');
 });
 
 test('the Layout view is inert on a page that did not load the kit', () => {

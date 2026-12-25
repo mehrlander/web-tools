@@ -31,7 +31,7 @@ const marked = { lexer: md => [{ type: 'paragraph', text: md }], parser: () => T
 // chat-render runs every marked result through DOMPurify, as the page does.
 window.DOMPurify = createDOMPurify(window);
 window.marked = marked;
-const cr = runLib(window, 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
+const cr = runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js').chatRender;
 
 test('a table is wrapped in its own horizontal scroll box', () => {
   const el = cr.markdown('anything');

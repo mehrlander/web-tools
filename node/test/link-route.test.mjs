@@ -121,6 +121,8 @@ const CASES = [
   ['## 👉 Approve one rule [8FBC1397]()', { rule: 'session', kind: 'session-short', id: '8fbc1397', report: true }],
   ['https://example.org/web-tools/pages/session.html#branch=x&id=56f0064f', { rule: 'session', kind: 'session-short', id: '56f0064f', report: true }, {}, 'another origin\'s session page'],
   // branch
+  ['https://github.com/someone/else/tree/main/lib', null, {}, 'another repository stages, folder or branch'],
+  ['https://github.com/acme/tools/tree/feat-x', { rule: 'branch', kind: 'branch', repo: 'acme/tools', name: 'feat-x' }, {}, 'one the estate lists opens'],
   ['https://github.com/mehrlander/web-tools/tree/claude/active-work', { rule: 'branch', kind: 'branch', repo: 'mehrlander/web-tools', name: 'claude/active-work' }],
   ['web-tools@claude/my-test-branch', { rule: 'branch', kind: 'branch', repo: 'web-tools', name: 'claude/my-test-branch' }, {}, 'the shell places a short repo'],
   ['claude/quick-patch-1234', { rule: 'branch', kind: 'branch', repo: '', name: 'claude/quick-patch-1234' }],
@@ -203,7 +205,7 @@ test('docs/routes-paste.csv has one row per rule, in the kit\'s order, with its 
   assert.deepEqual(mine.map(r => r.surface), LR.RULES.map(r => r.label));
   for (const r of LR.RULES) {
     const row = mine.find(x => x.surface === r.label);
-    assert.equal(row.gesture, r.gesture, r.id);
+    assert.equal(row.gesture, 'both', r.id);
     assert.equal(row.gate, 'node/test/link-route.test.mjs', r.id);
   }
 });
@@ -246,4 +248,12 @@ test('describe reads a link\'s kind, repository, ref and path from the address a
       where: 'Branches view, mehrlander/web-tools@claude/x-1', view: 'Branches' }));
   assert.deepEqual(d('https://example.com/a'), D('other'));
   assert.deepEqual(d(''), D('other'));
+});
+
+test('a view is named by its label in docs/app-routes.csv, under an old key too', () => {
+  const name = (key) => { const text = ORIGIN + APP + '?view=' + key, ctx = { loc }; return LR.describe(text, LR.resolve(text, ctx), ctx).view; };
+  for (const { key, label } of Csv.rows(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8'))) {
+    if (!['landing', 'app'].includes(key)) assert.equal(name(key), label.replace(/ view$/, ''), key);
+  }
+  assert.deepEqual(['usage', 'waiting', 'looks', 'content', 'context'].map(name), ['Token usage', 'Calls', 'Rendered', 'Content', 'Context']);
 });

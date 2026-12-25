@@ -1,7 +1,7 @@
 // InquiryRecords.readAll: the inquiry records in one tree read and the blobs
 // the browser's sha store lacks. A second reader on the page shares the first
-// one's read, a fresh read re-reads the tree but no unchanged blob, and a
-// store without the folder falls back to tracker/inquiries/.
+// one's read, a fresh read re-reads the tree but no unchanged blob, and an
+// answer that left a record out is not kept for the next reader.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,16 +12,15 @@ globalThis.window = window;
 runLib(window, 'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js');
 const R = window.InquiryRecords, U = window.UserCalls;
 
-const fakeGh = (repo, files, { oldDir = false } = {}) => {
+const fakeGh = (repo, files, { refuse = new Set() } = {}) => {
   const calls = { tree: 0, blob: 0 };
   return {
     repo, calls,
-    async req(p) {
+    async req() {
       calls.tree++;
-      if (oldDir && p === 'git/trees/main:inquiries') throw Object.assign(new Error('404 Not Found'), { status: 404 });
       return { tree: Object.entries(files).map(([name, sha]) => ({ path: name, type: 'blob', sha })).concat([{ path: 'sub', type: 'tree', sha: 't' }]) };
     },
-    async _blobBytes(sha) { calls.blob++; return new TextEncoder().encode('text of ' + sha); },
+    async _blobBytes(sha) { calls.blob++; if (refuse.has(sha)) throw Object.assign(new Error('500'), { status: 500 }); return new TextEncoder().encode('text of ' + sha); },
   };
 };
 
@@ -37,9 +36,12 @@ test('one tree read, a blob per new sha, shared by a second reader', async () =>
   assert.deepEqual(gh.calls, { tree: 2, blob: 2 }, 'a fresh read re-reads the tree only');
 });
 
-test('the old folder answers when inquiries/ is missing', async () => {
-  const gh = fakeGh('o/b', { 'c.md': 's9' }, { oldDir: true });
-  const out = await R.readAll(gh, { store: U.memStore() });
-  assert.equal(out.dir, 'tracker/inquiries');
-  assert.equal(out.records.length, 1);
+test('a read that left a record out is not kept: the next reader asks again for that one', async () => {
+  const refuse = new Set(['s9']), gh = fakeGh('o/b', { 'c.md': 's8', 'd.md': 's9' }, { refuse }), store = U.memStore();
+  const short = await R.readAll(gh, { store });
+  assert.deepEqual([short.records.length, short.unread.map((u) => u.id)], [1, ['d.md']]);
+  refuse.clear();
+  const whole = await R.readAll(gh, { store });
+  assert.equal(whole.records.length, 2);
+  assert.equal(gh.calls.blob, 3, 'the record that read was not read again');
 });

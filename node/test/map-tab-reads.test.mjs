@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mount, runLib, until } from './bootstrap.mjs';
+import { mount, readerSees, runLib, until } from './bootstrap.mjs';
 import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 import { py } from './python.mjs';
 
@@ -267,4 +267,59 @@ test('Patterns names a private table it could not read, one that is missing incl
   assert.match(m.sees(), /2 budget-drs files could not be read: units\.csv, coded\.csv/);
   assert.match(m.sees(), /1 file could not be read: thumbs\.csv/);
   m.done();
+});
+
+test('Patterns draws a square per page, checked pages first, and a square opens the deck at its page', async () => {
+  const UI = ['dimensions', 'codes', 'units', 'coded', 'parts', 'instances'].map(n => 'data/ui-units/' + n + '.csv');
+  const m = await open('patterns', { host: '', files: { ...committed(...UI), [REGISTRY + ':thumbs/' + HUB + '/ui-units/thumbs.csv']: 'unit,desk,phone\n', [REGISTRY + ':thumbs/' + HUB + '/ui-units/ui-unit-marks.json']: {}, [REGISTRY + ':thumbs/' + HUB + '/ui-units/component-marks.json']: {} } });
+  await until(() => m.part.patReg && m.el.querySelector('[data-pat-page]'), 'the squares');
+  const rows = m.part.patLedger, list = rows.find(r => r.code === 'list'), figure = rows.find(r => r.code === 'figure');
+  assert.equal(m.el.querySelectorAll('[data-pat-page]').length, rows.reduce((n, r) => n + r.coded, 0));
+  const states = list.units.map(u => m.part.patState(list, u));
+  assert.deepEqual([...states], [...states].sort(), 'those that declare it, those that do not, then the rest');
+  assert.ok(states.includes(0) && states.includes(2));
+  assert.ok(figure.units.every(u => m.part.patState(figure, u) === 2), 'a pattern without parts has nothing to declare');
+  const opened = []; m.part.openPatternDeck = (units, at, name) => opened.push([units[at].unit, name]);
+  m.el.querySelectorAll('[data-pat-page="3"]')[rows.indexOf(list)].click();
+  assert.deepEqual(opened, [[list.units[3].unit, 'List']]);
+  m.done();
+});
+
+// ── Every tab ──────────────────────────────────────────────────────────────
+const said = /load failed|did not load|unavailable|could not be read|Could not read/;
+const nothing = { '**': 500, '/**': 500 };
+// Overview lists the strip's own names, so it is whole with nothing read. The
+// rest here are components of their own: the case after this one has three, and
+// the others are tested with their files.
+const APART = ['overview', 'connections', 'links', 'coverage', 'anatomy', 'records', 'code', 'estate', 'lenovo', 'session-processing', 'checkouts'];
+test('a tab that could read nothing says so, and none stands empty without a word', async () => {
+  const tabs = window.Csv.rows(committed('docs/map-tabs.csv')[HUB + ':docs/map-tabs.csv']).map(r => r.tab).filter(t => !APART.includes(t));
+  assert.ok(tabs.length > 30);
+  const first = await open('kits', { host: '' }), docs = first.frame.DOCS.map(d => d.k), silent = [];
+  first.done();
+  Object.assign(gh.answers, nothing);
+  try {
+    for (const tab of tabs) {
+      const m = await open(tab, { host: docs.includes(tab) ? 'docs' : '', token: true });
+      await until(() => said.test(m.sees()), '', 4000);
+      if (!said.test(m.sees())) silent.push(tab);
+      m.done();
+    }
+  } finally { for (const k in nothing) delete gh.answers[k]; }
+  assert.deepEqual(silent, []);
+});
+
+test('Connections, Anatomy and Records, components of their own, say so too', async () => {
+  runLib(window, 'lib/kits/crosswalk.js', ...['connections-map', 'floor-anatomy', 'records-map'].map(f => 'lib/alpineComponents/' + f + '.js'));
+  document.dispatchEvent(new window.CustomEvent('alpine:init'));
+  Object.assign(gh.answers, nothing);
+  try {
+    for (const c of ['connectionsMap()', 'floorAnatomy()', 'recordsMap()']) {
+      window.TOKEN = 'gh_test';
+      window.__app = Alpine.reactive({ mapTab: 'connections', _authState: 'auth', REGISTRY_REPO: REGISTRY, hasToken: () => true, mapCtx: {}, setMapCtx() {} });
+      const m = await mount(window, c);
+      await until(() => said.test(readerSees(m.el)), c + ' to say it');
+      m.done();
+    }
+  } finally { for (const k in nothing) delete gh.answers[k]; }
 });

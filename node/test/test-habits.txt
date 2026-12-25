@@ -83,7 +83,7 @@ cite-links.test.mjs
 claude-mark.test.mjs
   source 1
 clipboard-one-owner.test.mjs
-  load 1, source 2
+  source 2
 closing-state.test.mjs
   load 1
 code-map-totals.test.mjs
@@ -278,7 +278,7 @@ fab-clock-idle.test.mjs
 fab-components.test.mjs
   github 1, wait 2
 fab-finds-page.test.mjs
-  alpine 1, wait 15
+  wait 1
 fab-floor-body.test.mjs
   wait 5
 fab-floor-branches.test.mjs
@@ -286,9 +286,9 @@ fab-floor-branches.test.mjs
 fab-floor-dock.test.mjs
   style 1, wait 9
 fab-floor-lists.test.mjs
-  alpine 1, layout 2, style 1, wait 14
+  layout 2, style 1, wait 13
 fab-guide.test.mjs
-  alpine 2, github 6, wait 7
+  github 6, wait 3
 fab-inline-surface.test.mjs
   alpine 1, style 1
 fab-kits.test.mjs
@@ -309,19 +309,19 @@ fab-page-pill.test.mjs
 fab-pages-review.test.mjs
   github 1, load 3, wait 3
 fab-prompts-page.test.mjs
-  alpine 1, wait 12
+  wait 1
 fab-questions-page.test.mjs
-  alpine 1, style 1, wait 11
+  style 1, wait 1
 fab-radial.test.mjs
   alpine 1, style 5, wait 1
 fab-search-page.test.mjs
-  alpine 1, github 3, wait 2
+  github 3, wait 1
 fab-select.test.mjs
   alpine 2, github 1, layout 1, style 1, wait 7
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
-  alpine 2, github 3, wait 1
+  alpine 1, github 3
 fab-subject-actions.test.mjs
   alpine 3, wait 1
 fab-text.test.mjs
@@ -354,11 +354,11 @@ findings-sync.test.mjs
 finds.test.mjs
   repo 2, temp 1
 floor-matter-address.test.mjs
-  alpine 1, github 2, load 1, wait 5
+  github 2, load 1
 floor-new-destinations.test.mjs
   github 1, load 4, style 2, wait 3
 floor-parts.test.mjs
-  alpine 1, github 4, wait 15
+  wait 3
 floor-session.test.mjs
   load 1, wait 2
 generated-merge.test.mjs
@@ -483,31 +483,30 @@ machine-paths.test.mjs
 machines.test.mjs
   github 1
 map-configs-share.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  wait 2
 map-context.test.mjs
   alpine 2, wait 5
 map-data-census.test.mjs
-  alpine 1, github 1, load 1, wait 1
+  github 1, wait 1
 map-federated.test.mjs
-  github 2, source 2
+  source 2
 map-part-state.test.mjs
-  alpine 1, load 2, source 1, wait 9
+  alpine 1, load 2, source 1, wait 4
 map-research.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  github 1, wait 2
 map-tabs.test.mjs
   source 2, wait 2
 map-test-execution.test.mjs
-  alpine 1, github 1, load 1, wait 4
+  github 1, wait 4
 map-test-lenovo-jobs.test.mjs
   alpine 1, github 1, load 1, wait 1
 map-test-observations.test.mjs
-  alpine 1, github 1, load 1, wait 6
+  github 1, wait 6
 map-view-use-ref.test.mjs
   github 1
 map-view.test.mjs
-  alpine 8, github 3, load 3, source 4, wait 5
+  github 3, load 3, source 4, wait 1
 map-watch.test.mjs
-  alpine 1, github 1, load 1
 mark-pad.test.mjs
   load 1, style 1
 markdown-sanitize.test.mjs
@@ -544,7 +543,6 @@ mention.test.mjs
   github 1, wait 1
 merge-gate.test.mjs
 new-material.test.mjs
-  load 1, wait 1
 notes-kit.test.mjs
   load 3
 notes.test.mjs
@@ -637,8 +635,6 @@ refs-select.test.mjs
   load 3
 render-chromium.test.mjs
   temp 1
-reply-check.test.mjs
-  repo 2, temp 1
 repo-activity-cache.test.mjs
 repo-address-python.test.mjs
 repo-address.test.mjs
@@ -815,7 +811,6 @@ swipe-deck-width.test.mjs
 table-stats.test.mjs
   load 1
 tabular-explorer.test.mjs
-  load 3
 temp-folder.test.mjs
   temp 2
 tend-branches.test.mjs

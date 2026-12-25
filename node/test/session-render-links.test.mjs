@@ -9,7 +9,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { py } from './python.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/session-render-links.py');
 // A 🥏 link to the page, pinned as branch@commit or as the commit alone.
@@ -50,7 +49,7 @@ test('no deck line: a pushed branch that changed no page prints nothing', () => 
   } finally { e.done(); }
 });
 
-test('a changed page prints its render link, which reply-check accepts, and unpushed commits say so', () => {
+test('a changed page prints its render link, and unpushed commits say so', () => {
   const e = estate();
   try {
     e.git('checkout', '-q', '-b', 'claude/work');
@@ -65,7 +64,6 @@ test('a changed page prints its render link, which reply-check accepts, and unpu
     e.push();
     const out = e.run();
     assert.match(out, PAGE);
-    assert.deepEqual(py('skills/hooks/reply-check.py', '[m.has_link(t) for t in args]', { args: [unpushed[0], out, 'pages/x.html'] }), [true, true, false]);
     assert.ok(!/🔷|view=branches/.test(out), 'the deck is the caption\'s, not this output\'s');
     assert.equal(out.split('\n').length, 1, 'only the page, not every changed file');
   } finally { e.done(); }

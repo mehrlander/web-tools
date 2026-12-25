@@ -115,6 +115,24 @@ test('the row hierarchy prints as suppressed columns, not as indentation', () =>
     'no indentation is used to carry depth');
 });
 
+test('a layout prints the decimals it asks for, and whole numbers when it asks for none', () => {
+  const one = (value, format) => {
+    const m = { levels: ['a'], columns: [{ key: 'k', within: 'x' }], rows: [{ kind: 'item', labels: ['r'], values: { k: value } }] };
+    return window.ReportLayout.render(m, { format }).match(/tabular-nums">([^<]*)</)[1];
+  };
+  assert.equal(one(0.354, { decimals: 2 }), '0.35');
+  assert.equal(one(1234.5, { decimals: 2 }), '1,234.50');
+  assert.equal(one(1234.5), '1,235');
+  assert.equal(one(-0.3), '0', 'never -0');
+  assert.equal(one('A & B', { decimals: 2 }), 'A &amp; B', "a pivot's list of names is its own text");
+});
+
+test('a total with no subtotals counts every item', () => {
+  const m = window.ReportLayout.build({ columns: { band: 'v', within: 'y' }, rows: { levels: ['item'] }, opening: { label: 'Opening', where: { item: 'base' } }, total: { label: 'All' } },
+    [{ item: 'base', v: 'A', y: '1', value: 10 }, { item: 'a', v: 'A', y: '1', value: 5 }, { item: 'b', v: 'A', y: '2', value: 7 }]);
+  assert.deepEqual(m.rows.map((r) => [r.kind, ...Object.values(r.values)]), [['opening', 10], ['item', 5], ['item', 7], ['total', 15, 7]]);
+});
+
 test('the TSV export carries raw numbers, so a paste lands as numbers', () => {
   const lines = window.ReportLayout.tsv(model).split('\n');
   assert.equal(lines[0], '\t\t\tGOVJANUP\tGOVJANUP\tOHCHAIR\tOHCHAIR\tOSCHAIR\tOSCHAIR');

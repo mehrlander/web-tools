@@ -149,7 +149,8 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-runLib(window, 'lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js', 'lib/kits/session-render.js', 'lib/kits/session-export.js');
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js', 'lib/kits/session-render.js', 'lib/kits/session-export.js');
+
 test('the deck draws a closed fold where the compaction fell, and builds its body on open', async () => {
   const host = window.document.createElement('div');
   await window.sessionRender.card(window.sessionRender.groups(window.sessionRender.turns(REC))[0], host);

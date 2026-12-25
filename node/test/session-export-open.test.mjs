@@ -30,7 +30,7 @@ process.env.TZ = 'UTC';   // the panel and the rail say clocks and days
 // markdown through it, and because session-brief's `ready()` now loads it
 // before this view is built. A file that left it out would test the fallback
 // and call it the behaviour.
-const KITS = ['lib/kits/proof.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
+const KITS = ['lib/vanilla-bundle.js', 'lib/kits/claude-mark.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
               'lib/kits/closing-state.js',
               'lib/kits/session-render.js', 'lib/kits/session-export.js',
               'lib/kits/read-aloud.js'];
@@ -86,8 +86,6 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-window.esc = window.esc || (s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]));
 
 runLib(window, ...KITS);
 const SE = window.sessionExport;
