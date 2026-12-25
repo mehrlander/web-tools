@@ -154,13 +154,7 @@
     return { items, steps, groups, conns, ties, order, closedBy: id => s.next_steps.filter(n => n.closes.includes(id)) };
   }
 
-  // The few marks a survey's Markdown cells hold: links and code spans.
-  function surveyMd(t) {
-    const e = window.esc;
-    return e(String(t || ''))
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, a, u) => `<a class="link link-primary" href="${u}" target="_blank" rel="noopener">${a}</a>`)
-      .replace(/`([^`]+)`/g, '<code class="rounded bg-base-200 px-1 font-mono text-[0.9em]">$1</code>');
-  }
+  const surveyMd = t => window.markdownHtml.line(t, { code: 'rounded bg-base-200 px-1 font-mono text-[0.9em]' });
   const surveyPlain = t => String(t || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/`([^`]+)`/g, '$1');
 
   // Icons and words for the row chips, one place for list and card.

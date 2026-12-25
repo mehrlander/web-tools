@@ -74,7 +74,7 @@ const seed = () => {
 test('the standing test is the declared session id, as the hook reads it', () => {
   seed();
   assert.equal(data.standingPrograms.map(p => p.name).join(), 'sessions,content');
-  assert.equal([...data.standingKeys].sort().join(), '01StandingAAA,01StandingBBB');
+  assert.equal([...data.standingKeys].sort().join(), 'session_01StandingAAA,session_01StandingBBB');
 });
 
 test('Cards leaves the standing sessions to their own rows, and the Table draws them', () => {
@@ -221,10 +221,10 @@ test('the other cards group under the standing session that started them, a work
   seedGroups();
   const groups = data.sessionGroups;
   assert.equal(groups.map(g => g.key + '=' + g.nodes.map(n => n.id).join('+')).join(' '),
-    'g:01StandingAAA=grand001+worker01 g:other=ordinary');
+    'g:session_01StandingAAA=grand001+worker01 g:other=ordinary');
   assert.equal(data.standingRows[0].workers, 2);
   // Shut: the loop draws only the heads.
-  assert.equal(data.sessionListItems.map(i => i.key).join(), 'g:01StandingAAA,g:other');
+  assert.equal(data.sessionListItems.map(i => i.key).join(), 'g:session_01StandingAAA,g:other');
   data.toggleSessionGroup(groups[1]);
   assert.equal(data.sessionListItems.filter(i => !i.head).map(i => i.id).join(), 'ordinary');
   // A narrowing the reader sets opens every group.

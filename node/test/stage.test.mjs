@@ -3311,6 +3311,7 @@ test('copyLink carries the reading back out', async () => {
   assert.doesNotMatch(clipWrites.at(-1), /mode=/, 'nothing has been compared yet');
   // The second file against the last, and the reader closed again.
   await data.readerAt(1, 'diff');
+  await until(() => data._cmpDeck?.deck.active() === 1, 'the comparison opened on the second file');
   data.compareWith(data.itemKey(data.items[2]));
   await until(() => data._cmpDiffs[1]?.rows, 'the comparison');
   data._cmpDrop(); data._rDrop();

@@ -113,7 +113,7 @@
 </script>
 <script>
 document.addEventListener('alpine:init', () => {
-  const tokenNow = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  const tokenNow = () => window.GH.token();
   const param = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
   // Leading frontmatter, split from the body it heads.
   const FRONT = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -634,7 +634,7 @@ document.addEventListener('alpine:init', () => {
       if (s.comments.length) {
         const count = h('div', 'mx-4 sm:mx-8 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70');
         const n = s.comments.length;
-        count.append(icon('ph-chat-circle-dots'), `${n} ${n === 1 ? 'comment' : 'comments'}`);
+        count.append(icon('ph-chat-circle-dots'), window.plural(n, 'comment'));
         for (const r of ['critic', 'proxy']) {
           const k = s.comments.filter(c => (c.by === 'proxy' ? 'proxy' : 'critic') === r).length;
           if (!k) continue;

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { withReads } from './bootstrap.mjs';
 
 const load = (file, env) => {
   const src = readFileSync(path.join(repoRoot, file), 'utf8');
@@ -104,6 +105,7 @@ async function boot({ now = 30 * DAY } = {}) {
       this.req = async (p) => w.answer(p);
     },
   };
+  withReads(Object.assign(w, { GH: env.GH }));
   load('lib/kits/traffic-log.js', env);
   let n = 0;
   const call = (o = {}) => { n++; w.__traffic.push({ n, t: clock - 1000, url: 'https://api.github.com/repos/o/r/contents/x', method: 'GET', status: 200, ms: 3, wire: 10, job: 1, ...o }); };

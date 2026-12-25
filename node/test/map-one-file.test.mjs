@@ -22,6 +22,7 @@ const { window, gh, open } = await mapPage({ answers: {
 } });
 globalThis.ResizeObserver ||= window.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} };
 window.jsyaml = jsyaml;
+window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ width: 0, addColorStop() {} }) });
 window.FabParts = { sidebar: [], floorViews: [], floorTools: [] };
 // The components the Map mounts and does not own.
 runLib(window, 'lib/kits/crosswalk.js', 'lib/kits/figure-lanes.js', ...['connections-map', 'floor-anatomy', 'records-map', 'diagram-map', 'lenovo-map', 'repos-view', 'code-map', 'local-work'].map(f => 'lib/alpineComponents/' + f + '.js'));

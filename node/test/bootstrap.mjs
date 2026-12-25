@@ -84,7 +84,8 @@ export const withBase64 = (fake) => {
 // What the page's GH makes of a failed read (gh-api.js, "Found, absent or
 // unread"), given to any GH put on window `w`: a fake says what GitHub answers,
 // and the real code reads it. A note goes to `w.__note`.
-const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once'];
+const AGES = new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-fetch.js'), 'utf8'));
+const READS = ['path', 'token', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 'atLeast', 'prState', 'once', 'sha256', 'gitSha'];
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
@@ -93,8 +94,12 @@ export function withReads(w) {
   new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
   const { append } = page.GH.prototype;
   delete page.GH;
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
-  let gh = give(w.GH);
+  // gh-fetch.js's ages; the short one is made from whatever long one the test has.
+  const fetched = Object.create(w, { GH: { value: class {} } });
+  AGES(fetched);
+  const { ago } = fetched.GH, agoShort = (d, now) => w.GH.ago(d, now).replace(' ago', '').replace('just now', 'now');
+  const give = (gh) => { if (gh) { gh.ago ??= ago; gh.agoShort ??= agoShort; for (const k of READS) if (!gh[k] || gh[k] === RealGH[k]) gh[k] = own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) gh.prototype.append ??= append; return gh; };
+  let gh = give(w.GH ?? {});   // every page has one before its first kit
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;
 }
@@ -176,8 +181,11 @@ export function withTraffic(w) {
 }
 
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
-// window.esc, its one way to escape text, window.h, its element builder, and
-// window.copy, which every page has before its first kit. Only those are given:
+// window.esc, its one way to escape text, window.h, its element builder,
+// window.mountTemplate, which places a component's markup, window.plural, a count
+// and its noun, window.loadAsset, a library by its address, window.saveFile, a download, window.hasWords, a filter box's test,
+// and window.copy,
+// which every page has before its first kit. Only those are given:
 // a test that needs another of the bundle's helpers runs the bundle. The bundle runs
 // on a stand-in that reads through to `w`, so marked and DOMPurify are the
 // ones `w` has at call time.
@@ -187,7 +195,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  for (const k of ['esc', 'h', 'copy']) w[k] ??= own[k];
+  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'loadAsset', 'saveFile', 'hasWords']) w[k] ??= own[k];
   return w;
 }
 
@@ -222,6 +230,20 @@ atEnd(async () => {
     + 'reads, or, where the error is what a case is about, take it out with problems.splice(0).\n' + errors.slice(0, 5).map((e) => e.replace(/\s+/g, ' ').trim()).join('\n'));
 });
 
+// A browser runs the promises a frame's callback left before it calls the next
+// callback. jsdom calls them all in one go, so Alpine's x-show, whose hide waits on
+// a promise and whose show does not, could draw a hide over the show after it. Each
+// callback gets a task of its own here, which puts them in a browser's order.
+function framesInOrder(window) {
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel, setTimeout: soon, clearTimeout: never } = window;
+  const waiting = new Map();
+  window.requestAnimationFrame = (fn) => {
+    const id = ask.call(window, (t) => waiting.set(id, soon.call(window, () => { waiting.delete(id); fn(t); }, 0)));
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { cancel.call(window, id); never.call(window, waiting.get(id)); waiting.delete(id); };
+}
+
 // jsdom window prepared for the real Alpine runtime. Returns:
 //   window   — the jsdom window (runScripts: 'dangerously')
 //   setMedia(matches) — flip every matchMedia query the page has made and fire
@@ -241,6 +263,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   });
   const { window } = dom;
   windows.push(new WeakRef(window));
+  framesInOrder(window);
 
   // Node ships its own global Event/CustomEvent; Alpine (imported in the Node
   // realm) mints events with them and dispatches on jsdom nodes, which throws
@@ -275,6 +298,10 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   try {
     if (typeof new window.Blob(['x']).stream !== 'function') window.Blob = globalThis.Blob;
   } catch { window.Blob = globalThis.Blob; }
+
+  // The reader is on the page and it is served over https, as a copy needs.
+  window.document.hasFocus = () => true;
+  window.isSecureContext ??= true;
 
   // matchMedia polyfill with settable matches + change events.
   const mqls = [];
@@ -316,6 +343,7 @@ export function makeWindow({ html = '<!doctype html><html><body></body></html>',
   }
 
   withReads(withMarkdown(withTraffic(window)));
+  runLib(window, 'lib/kits/repo-mark.js', 'lib/kits/authored-tip.js');   // loaded ahead of every view
   return { dom, window, setMedia, problems };
 }
 
@@ -441,13 +469,14 @@ export const tick = async (n = 2) => {
 export async function until(read, what, ms = 8000) {
   const t0 = performance.now();
   for (;;) {
-    if (performance.now() - t0 > ms) {
-      if (what) assert.fail('timed out waiting for ' + what);
-      return read();
-    }
+    const late = performance.now() - t0 > ms;
     let v;
-    try { v = read(); } catch { v = undefined; }
+    try { v = read(); } catch (e) { if (late && !what) throw e; v = undefined; }
     if (v) return v;
+    if (late) {
+      if (what) assert.fail('timed out waiting for ' + what);
+      return v;
+    }
     await new Promise((r) => realTimeout(r, 10));
   }
 }

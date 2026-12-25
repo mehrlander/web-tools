@@ -14,8 +14,8 @@ const { window } = makeWindow({
   html: `<!doctype html><html><body></body></html>`,
 });
 
-// An answer from GitHub takes longer than a frame. One inside the frame lets
-// Alpine's hide of the list land after its show.
+// An answer from GitHub takes longer than a frame. Alpine loses the last hide when
+// a hide, a show and a hide all fall inside one.
 const frames = () => new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
 let DATED_FAILS = false;
 let CALLS = [];

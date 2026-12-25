@@ -99,7 +99,7 @@ test('a brief, a digest or the inquiries that could not be read say so', async (
   gh.answers['GET git/trees/main:inquiries'] = 502;
   await page.data.refresh();
   await until(idle, 'the page read again');
-  assert.match(sees(), /The brief could not be read: GitHub had a fault of its own \(500\)/);
+  await until(() => /The brief could not be read: GitHub had a fault of its own \(500\)/.test(sees()), 'the brief\'s failure');
   shell.programTab = 'progress';
   await until(() => /GitHub had a fault of its own \(500\)/.test(sees('[data-program-progress]')), 'the digest\'s failure');
   shell.programTab = 'tasks';

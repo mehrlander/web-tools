@@ -84,7 +84,7 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
       },
 
-      token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },
+      token() { return window.GH.token(); },
       gh(ref) { return new window.GH({ token: this.token(), repo: STORE, ref }); },
       async json(path, ref, fresh) {
         return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);
@@ -213,15 +213,11 @@
       label(s) {
         const r = this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '';
         if (!s.updatedAt) return `${s.id} · no recent signal`;
-        return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
+        return `${s.id} · ${window.GH.agoShort(s.updatedAt, this.now)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
       },
       clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
-      ago(at) {
-        const m = Math.max(0, Math.round((this.now - Date.parse(at)) / 60000));
-        return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';
-      },
       callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:user-calls/${c.file}`; },
-      get sessionUrl() { return `${PAGES}session.html#id=${this.short}`; },
+      get sessionUrl() { return window.RepoAddress.session(this.short); },
       get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
 
       saveDraft() { try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); } catch {} },
@@ -242,7 +238,7 @@
       </template>
     </select>
     <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
-          x-show="sig" x-text="(sig?.state || '') + ' ' + ago(sig?.updatedAt)"></span>
+          x-show="sig" x-text="(sig?.state || '') + ' ' + window.GH.agoShort(sig?.updatedAt, now)"></span>
     <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="loadList().then(() => pick(short, false))" :disabled="busy" aria-label="Read again">
       <i class="ph ph-arrows-clockwise text-lg" :class="busy && 'animate-spin'"></i>
     </button>
@@ -292,7 +288,7 @@
         </template>
       </ul>
       <a x-show="calls.length > CALLS_SHOWN" class="block font-mono text-xs opacity-60 mt-1 cursor-pointer hover:text-primary" :href="sessionUrl" target="_blank" x-text="'+' + (calls.length - CALLS_SHOWN) + ' more open calls'"></a>
-      <div x-show="asks.length && topicsAt" class="font-mono text-xs opacity-60 mt-1" x-text="'asks as Gemini read them ' + ago(topicsAt) + ' ago'"></div>
+      <div x-show="asks.length && topicsAt" class="font-mono text-xs opacity-60 mt-1" x-text="'asks as Gemini read them ' + window.GH.ago(topicsAt, now)"></div>
     </section>
 
     <!-- Earlier prompts, newest first. -->

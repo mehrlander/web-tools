@@ -143,7 +143,8 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
   };
   const copied = [];
   let clipboardShut = false;
-  const downloaded = [];
+  const downloaded = [], priorSave = window.saveFile;
+  window.saveFile = (blob, filename) => downloaded.push({ blob, filename });
   const revoked = [];
   window.brief = {
     plan: () => plan,
@@ -162,7 +163,6 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     capture: async (_node, o) => ({ blob: new window.Blob(['png']), mode: o.mode,
       width: 390, height: 844, warnings: [] }),
     filename: (_node, mode) => mode + '.png',
-    download: (blob, filename, doc) => downloaded.push({ blob, filename, doc }),
   };
   fab.briefReady = true;
   fab.open = true;
@@ -278,7 +278,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     if (priorDomShot === undefined) delete window.DomShot;
     else window.DomShot = priorDomShot;
     window.URL.createObjectURL = priorCreate;
-    window.URL.revokeObjectURL = priorRevoke;
+    window.URL.revokeObjectURL = priorRevoke; window.saveFile = priorSave;
     fab.briefReady = priorBriefReady;
   }
 });
@@ -292,6 +292,7 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
   const captures = [];
   const previews = [];
   const downloads = [];
+  window.saveFile = (blob, filename) => downloads.push({ blob, filename });
   const revoked = [];
   window.URL.createObjectURL = () => 'blob:preview';
   window.URL.revokeObjectURL = u => revoked.push(u);
@@ -302,7 +303,6 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
                width: 390, height: 844, warnings: [] };
     },
     filename: (_node, mode) => mode + '.png',
-    download: (blob, filename, doc) => downloads.push({ blob, filename, doc }),
   };
   window.swipeDeck = {
     open: o => {

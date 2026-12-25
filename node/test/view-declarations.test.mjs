@@ -22,7 +22,7 @@ function component(file, name, kits = [], { real = [], opts } = {}) {
   const { window } = makeWindow();
   const factories = {}, calls = [];
   window.Alpine = global.Alpine = { data: (n, f) => { factories[n] = f; }, $data: () => null, store: () => ({}) };
-  window.gh = { load: async () => {} };
+  window.gh = { load: async () => {} }; window.GH = {};
   for (const f of ['kits/view-declarations.js', ...kits.map(k => 'kits/' + k + '.js'), 'alpineComponents/' + file]) window.eval(src('lib/' + f));
   window.document.dispatchEvent(new window.Event('alpine:init'));
   const c = factories[name](opts), own = Object.getOwnPropertyDescriptors(c);
