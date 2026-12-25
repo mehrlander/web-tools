@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 12107,
    "bytes": 728479,
-   "tests": 120,
+   "tests": 121,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -333,7 +333,7 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60392,
-   "tests": 120,
+   "tests": 121,
    "boot": "loader"
   },
   {
@@ -1184,17 +1184,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 5054,
-   "bytes": 308298,
+   "lines": 5061,
+   "bytes": 308856,
    "tests": 63,
    "bundle": {
     "app": {
-     "raw": 166132,
-     "gz": 41374
+     "raw": 166539,
+     "gz": 41453
     },
     "lib": {
-     "raw": 166132,
-     "gz": 41374
+     "raw": 166539,
+     "gz": 41453
     }
    },
    "emits": [
@@ -1324,17 +1324,17 @@
    "path": "lib/alpineComponents/floor-prompts.js",
    "layer": "component",
    "family": "alpineComponents/floor-prompts",
-   "lines": 318,
-   "bytes": 24814,
+   "lines": 361,
+   "bytes": 28262,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 14142,
-     "gz": 4276
+     "raw": 16446,
+     "gz": 5060
     },
     "lib": {
-     "raw": 14142,
-     "gz": 4276
+     "raw": 16446,
+     "gz": 5060
     }
    },
    "reads": [
@@ -1425,8 +1425,8 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 980,
-   "bytes": 56691,
+   "lines": 982,
+   "bytes": 56937,
    "tests": 1,
    "bundle": {
     "app": {
@@ -3028,23 +3028,23 @@
    "family": "loader",
    "lines": 841,
    "bytes": 41874,
-   "tests": 47
+   "tests": 48
   },
   {
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 261,
-   "bytes": 11907,
-   "tests": 9,
+   "lines": 280,
+   "bytes": 12983,
+   "tests": 10,
    "bundle": {
     "app": {
-     "raw": 6727,
-     "gz": 2498
+     "raw": 7362,
+     "gz": 2709
     },
     "lib": {
-     "raw": 6727,
-     "gz": 2498
+     "raw": 7362,
+     "gz": 2709
     }
    }
   },
@@ -3054,7 +3054,7 @@
    "family": "loader",
    "lines": 1211,
    "bytes": 65142,
-   "tests": 31,
+   "tests": 32,
    "bundle": {
     "app": {
      "raw": 33266,
@@ -3088,17 +3088,17 @@
    "path": "lib/gh-store.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 155,
-   "bytes": 8664,
-   "tests": 4,
+   "lines": 159,
+   "bytes": 9093,
+   "tests": 5,
    "bundle": {
     "app": {
-     "raw": 3309,
-     "gz": 1187
+     "raw": 3515,
+     "gz": 1273
     },
     "lib": {
-     "raw": 3309,
-     "gz": 1187
+     "raw": 3515,
+     "gz": 1273
     }
    }
   },
@@ -4787,6 +4787,24 @@
     "lib": {
      "raw": 43431,
      "gz": 11262
+    }
+   }
+  },
+  {
+   "path": "lib/kits/kept-files.js",
+   "layer": "kit",
+   "family": "alpineComponents/floor-prompts",
+   "lines": 204,
+   "bytes": 11042,
+   "tests": 3,
+   "bundle": {
+    "app": {
+     "raw": 7930,
+     "gz": 2818
+    },
+    "lib": {
+     "raw": 7930,
+     "gz": 2818
     }
    }
   },
@@ -6710,17 +6728,17 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 467,
-   "bytes": 28365,
-   "tests": 15,
+   "lines": 476,
+   "bytes": 29036,
+   "tests": 18,
    "bundle": {
     "app": {
      "raw": 48,
      "gz": 66
     },
     "lib": {
-     "raw": 16228,
-     "gz": 5273
+     "raw": 16633,
+     "gz": 5364
     }
    }
   },
@@ -7832,8 +7850,8 @@
    "path": "node/render/floor-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 163,
-   "bytes": 10718,
+   "lines": 189,
+   "bytes": 12606,
    "tests": 1,
    "invocation": "argv"
   },
@@ -7978,7 +7996,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 308,
+   "tests": 309,
    "invocation": "imported"
   },
   {
@@ -9386,7 +9404,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/floor-prompts.js"
+    "lib/alpineComponents/floor-prompts.js",
+    "lib/kits/kept-files.js"
    ],
    "head": "lib/alpineComponents/floor-prompts.js"
   },
@@ -12251,6 +12270,11 @@
   },
   {
    "from": "lib/alpineComponents/floor-prompts.js",
+   "to": "lib/kits/kept-files.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-prompts.js",
    "to": "lib/kits/lists.js",
    "kind": "loads"
   },
@@ -14552,6 +14576,11 @@
   {
    "from": "lib/kits/json-explorer.js",
    "to": "lib/kits/record-deck.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/kept-files.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
