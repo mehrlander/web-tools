@@ -156,11 +156,11 @@ test('the project root itself is a candidate, not only its children', () => {
 
 test('a script reachable twice by the overlapping searches runs once', () => {
   const { box, ws } = workspace({
-    'repoA/.claude/hooks/session-once.sh': '#!/bin/bash\necho "once"\n'
+    '.claude/hooks/session-once.sh': '#!/bin/bash\necho "once"\n'
   });
   try {
-    // repoA is found as a child of ws; ws is found as a sibling of itself via
-    // the parent scan. Deduping is what keeps that from doubling every note.
+    // ws is the project root, and the parent scan finds it again as a sibling
+    // of itself. Deduping is what keeps that from doubling every note.
     const hits = dispatch(ws).match(/once/g) || [];
     assert.equal(hits.length, 1);
   } finally { rmSync(box, { recursive: true, force: true }); }

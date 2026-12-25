@@ -63,7 +63,8 @@ test('a schema lives under docs/envelopes/schemas/, and validated is yes only wh
       continue;
     }
     assert.ok(r.schema.startsWith('docs/envelopes/schemas/'), `${r.id}: schema ${r.schema} is outside docs/envelopes/schemas/`);
-    const named = texts.some(t => t.includes(path.basename(r.schema)));
+    // A comment that mentions the schema is not a test that reads it.
+    const named = texts.some(t => t.split('\n').some(l => l.includes(path.basename(r.schema)) && !/^\s*(\/\/|\*)/.test(l)));
     assert.equal(r.validated, named ? 'yes' : 'no',
       `${r.id}: validated is ${r.validated}, but ${named ? 'a test names' : 'no test names'} ${r.schema}`);
   }
@@ -92,9 +93,10 @@ const OBJECT_ID = /["']?\b(schema|profile)["']?\s*:\s*\{\s*["']?name["']?\s*:\s*
 
 test('every versioned id a tracked file writes under one of the five keys is a row, with that key as its id_key', () => {
   const found = new Map();
+  const isTest = f => f.startsWith('node/test/');
   const note = (id, key, file) => {
-    if (!found.has(id)) found.set(id, { keys: new Set(), file });
-    found.get(id).keys.add(key);
+    if (!found.has(id)) found.set(id, new Map());
+    if (!found.get(id).get(key) || isTest(found.get(id).get(key))) found.get(id).set(key, file);
   };
   for (const f of tracked) {
     if (!/\.(m?js|cjs|py|jsonl?|html)$/.test(f) || DERIVED.some(d => f.startsWith(d))) continue;
@@ -103,10 +105,13 @@ test('every versioned id a tracked file writes under one of the five keys is a r
     for (const m of t.matchAll(OBJECT_ID)) note(`${m[2]}/${m[3]}`, m[1], f);
   }
   for (const id of Object.keys(NOT_FORMATS)) assert.ok(found.has(id), `NOT_FORMATS names ${id}, which no file writes any more`);
-  for (const [id, { keys, file }] of found) {
+  for (const [id, keys] of found) {
     if (NOT_FORMATS[id]) continue;
     const r = byId.get(id);
-    assert.ok(r, `${id}, written in ${file}, has no row in docs/formats.csv`);
-    assert.ok(keys.has(r.id_key), `${id}: id_key is ${r.id_key}, but ${file} writes it under ${[...keys].join(', ')}`);
+    assert.ok(r, `${id}, written in ${[...keys.values()][0]}, has no row in docs/formats.csv`);
+    assert.ok(keys.has(r.id_key), `${id}: id_key is ${r.id_key}, but it is written under ${[...keys.keys()].join(', ')}`);
+    // A test may write an id under the wrong key to see a reader refuse it.
+    for (const [key, file] of keys)
+      assert.ok(key === r.id_key || isTest(file), `${id}: id_key is ${r.id_key}, but ${file} writes it under ${key}`);
   }
 });
