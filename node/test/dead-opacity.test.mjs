@@ -136,7 +136,8 @@ test('a stock palette colour takes any step and is never reported', () => {
 
 test('a fraction is not an opacity modifier', () => {
   // text-base/7 is a font size over a line height; base alone is no colour.
-  withFile(BARE + '<div class="w-1/2 basis-1/3 top-1/2 aspect-16/9 text-base/7"></div>', (f) => {
+  // context-primary/7 ends like a utility and is a class of its own.
+  withFile(BARE + '<div class="w-1/2 basis-1/3 top-1/2 aspect-16/9 text-base/7 context-primary/7"></div>', (f) => {
     assert.match(run([f]).out, /dead-opacity: none/);
   });
 });

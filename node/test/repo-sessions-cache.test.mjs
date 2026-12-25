@@ -944,7 +944,7 @@ test('the summarizer version is bumped, so the cache heals rather than reading e
   // A published record's sha never moves again, so a new field reaches the
   // back catalogue only through a version bump that stalePaths treats as stale.
   assert.equal(S.summarize(record(), 'x').v, S.ROW_V, 'a row says which version built it');
-  assert.deepEqual([undefined, 3, 25, 28].filter(v => !rereads(v)), [], 'rows from before the fields added since');
+  assert.deepEqual([undefined, 3, 25, 28, 29].filter(v => !rereads(v)), [], 'rows from before the fields added since');
   assert.equal(rereads(S.ROW_V), false);
 });
 

@@ -309,12 +309,16 @@ test('one position on several questions is split at its own headings, each answe
 });
 
 test('a lead with two times, a note and a colon in a time ends where its sentence does', () => {
-  const [p, q] = withPositions(QS, `- **Content standing session**, 2026-12-22 00:10Z and 00:31Z (the turns linked above), before this. Its reply bears on question 2.
+  const [p, q, r] = withPositions(QS, `- **Content standing session**, 2026-12-22 00:10Z and 00:31Z (the turns linked above), before this. Its reply bears on question 2.
 - **The lead, 2026-12-23, on question 3**: (A), as steps.
   1. One.
-  2. Two.`).positions;
+  2. Two.
+- **The lead, 2026-12-24, on question 3**: (A), for two reasons.
+  - Question 1: settled.
+  - Question 2: as before.`).positions;
   assert.equal(p.note, 'and 00:31Z (the turns linked above), before this');
   assert.equal(p.body, 'Its reply bears on question 2.');
+  assert.deepEqual(r.parts.map((x) => x.qs), [[3]], 'nor are bullets that name them');
   assert.deepEqual(q.parts.map((x) => x.qs), [[3]], 'steps under a one-question lead are not answers to questions 1 and 2');
 });
 

@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { py } from './python.mjs';
 import { scratch } from './scratch-git.mjs';
 
 const script = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
@@ -87,6 +88,7 @@ test('current private program sessions take precedence over stale public declara
     cwd: publicRoot, encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' },
   }));
   assert.deepEqual(read('cse_08Current').next.map(row => row.id), ['current-aaaaaa']);
+  assert.equal(py(checker, 'm.programs({"CLAUDE_PROJECT_DIR": args})[0]["session"]', { args: estate }), 'session_08Current', 'with no record root given');
   assert.deepEqual(read('cse_01Old').next, []);
   assert.deepEqual(read('cse_02Retired').next, [], 'a program omitted from the current collection stays retired');
 });

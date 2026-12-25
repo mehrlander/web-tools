@@ -86,6 +86,8 @@ test('each file it passes runs with the page taken away, and registers what it s
     for (const g of own) assert.ok([...said].some(([h, r]) => h !== f && r.globals?.includes(g)), `${f} also set window.${g}`);
     assert.equal(part, got.set.some(g => /^__\w+Parts$/.test(g)), f + ' and its host marker');
   }
+  const two = registers('document.addEventListener("alpine:init", () => { Alpine.data("two", () => ({})); Alpine.data("one", () => ({})); });');
+  assert.deepEqual(two.data, ['one', 'two'], 'a file with two components declares both');
 });
 
 test('the app holds back every file it loads at start that only registers, and says so in its bundle', () => {
