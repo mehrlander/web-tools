@@ -139,7 +139,7 @@ test('the series kit draws marks only, and the last card of a deck names the nex
 // The same series as a wide pane reads it: headings, a step fed by another than
 // the one before it, and a part whose title is its heading's own.
 const WIDE = { ...SERIES, zones: [{ key: 'made', icon: 'ph-gear-six', title: 'How it is made' }, { key: 'see', icon: 'ph-device-mobile', title: 'You see it in' }],
-  overview: { title: 'From talk to thread', rows: [...SERIES.overview.rows.map((r, i) => i ? { ...r, from: 'record' } : r), { deck: 'lists', title: 'Lists', h: 48, svg: mark, from: 'record', wait: { label: 'by hand', slow: true }, flow: { w: 226, h: 25, svg: mark } }] },
+  overview: { title: 'From talk to thread', rows: [...SERIES.overview.rows.map((r, i) => i ? { ...r, from: 'record' } : r), { deck: 'lists', title: 'Lists', h: 48, svg: mark, from: 'record', waits: [{ label: 'each reading' }, { label: 'by hand', slow: true, icon: 'ph-hand-tap' }], flow: { w: 226, h: 25, svg: mark } }] },
   decks: [{ ...SERIES.decks[0], cards: [{ ...SERIES.decks[0].cards[1], zone: 'see' }, { ...SERIES.decks[0].cards[0], zone: 'made' }] }, SERIES.decks[1], { key: 'lists', title: 'Lists', cards: [{ id: 'lists-1', n: 1, title: 'Four counts', zone: 'made', h: 50, svg: mark }] }] };
 
 test('a step fed by another than the one before it names that step, stacked and across', () => {
@@ -151,6 +151,7 @@ test('a step fed by another than the one before it names that step, stacked and 
   assert.equal(across.match(/data-series-from/g).length, 1, 'an arrow is enough for the step after its feeder');
   assert.match(across.slice(across.indexOf('data-series-from')), /from step 1/);
   assert.match(D.listHtml(WIDE).split('data-series-deck').at(-1), /from step 1/);
+  assert.match(across, /each reading[\s\S]*ph-hand-tap[\s\S]*by hand/, 'a step that starts two ways shows both');
 });
 
 test('the wide form\'s columns fit the pane at the largest size, keep the parts in order, and give a pane too short the least to scroll', () => {
@@ -186,6 +187,12 @@ test('on a wide pane every part of the selected step stands under its heading, w
   assert.ok(flow.querySelector('[data-series-card="record-1"]').classList.contains('outline-2'), 'a part an address names is outlined');
   root.querySelector('[data-series-full]').click();
   assert.equal(opened[0].start, 1, 'full screen opens at that part');
+  opened[0].onClose();
+  flow.querySelector('[data-series-card="record-see"] svg').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(opened[1].start, 0, 'a click on a part opens that part');
+  const slide = w.document.createElement('div');
+  opened[1].render(0, slide);
+  assert.deepEqual([slide.querySelector('[data-series-card]').dataset.seriesCard, [...slide.querySelectorAll('[data-series-go]')].map(b => b.dataset.seriesGo)], ['record-see', ['1']], 'with the part after it at its side');
   kit.destroy();
 });
 
