@@ -7,25 +7,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { runLib } from './bootstrap.mjs';
+import { py as python } from './python.mjs';
+import { GIT_ENV, git, put, scratchRepo } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const CHECK = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-const HARNESS = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const py = (fn, ...args) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify([[fn, args]])], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout)[0];
-};
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
+const py = (fn, ...args) => python(SCRIPT, [[fn, ...args]])[0];
 
 const RID = 'call-shape-abc123';
 const RECORD = `---
@@ -62,27 +52,18 @@ const call = (slug, extra = {}) => ({
 // script still reads, and `calls` in user-calls/ on main, its clone parked on
 // another branch.
 function store(calls = {}, { record = RECORD, programs = [{ name: 'content' }, { name: 'alignment' }] } = {}) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'inquiry-record-'));
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(tmp, 'clone', '-q', 'origin.git', 'store');
-  const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ 'user-calls': 'user-calls', programs }) + '\n');
-  mkdirSync(path.join(dir, 'user-calls'));
-  mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
-  writeFileSync(path.join(dir, 'tracker', 'inquiries', `${RID}.md`), record);
-  for (const [slug, c] of Object.entries(calls)) {
-    writeFileSync(path.join(dir, 'user-calls', `a710e806-${slug}.json`),
-      JSON.stringify({ id: `a710e806-${slug}`, status: 'open', created: '2026-12-02T00:00:00Z', ...c }));
-  }
-  writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
-  git(dir, 'add', '.');
-  git(dir, 'commit', '-qm', 'init');
-  git(dir, 'push', '-q', 'origin', 'main');
-  git(dir, 'checkout', '-qb', 'claude/elsewhere');
-  return dir;
+  const repo = scratchRepo({ origin: true, files: {
+    '.web-tools.json': { 'user-calls': 'user-calls', programs },
+    [`tracker/inquiries/${RID}.md`]: record,
+    'user-calls/.keep': '',
+    ...Object.fromEntries(Object.entries(calls).map(([slug, c]) => [`user-calls/a710e806-${slug}.json`,
+      { id: `a710e806-${slug}`, status: 'open', created: '2026-12-02T00:00:00Z', ...c }])),
+  } });
+  repo.git('checkout', '-qb', 'claude/elsewhere');
+  return repo.dir;
 }
 const run = (dir, args, input) => spawnSync('python3', ['-B', SCRIPT, ...args, '--store', path.join(dir, 'user-calls')],
-  { env: { ...ENV, CLAUDE_PROJECT_DIR: dir, CLAUDE_CODE_SESSION_ID: '' }, encoding: 'utf8', input });
+  { env: { ...GIT_ENV, CLAUDE_PROJECT_DIR: dir, CLAUDE_CODE_SESSION_ID: '' }, encoding: 'utf8', input });
 
 test('check takes a record id with an optional list of question numbers, and nothing else', () => {
   for (const ok of [RID, `${RID}#2`, `${RID}#1,2`]) assert.deepEqual(py('check', call('x', { inquiry_record: ok })), [], ok);
@@ -97,13 +78,19 @@ test('the questions are the numbered items at the margin of ## Questions', () =>
 });
 
 test('program references use the inquiry reader\'s literal frontmatter values', () => {
+  const { front } = runLib({}, 'lib/kits/repo-address.js', 'lib/kits/inquiry-records.js').InquiryRecords;
   const linked = call('x', { inquiry_record: RID });
-  assert.deepEqual(py('grounding_errors', linked, RECORD.replace(/\n/g, '\r\n'), ['content']), []);
-  assert.deepEqual(py('grounding_errors', linked,
-    RECORD.replace('program: content', 'program: unknown\nprogram: content'), ['content']), []);
-  for (const value of ['"content"', 'content # a comment']) {
-    assert.ok(py('grounding_errors', linked, RECORD.replace('program: content', 'program: ' + value), ['content'])
-      .some((e) => e.includes('not a programs[] name')), value);
+  const errors = (record, program) => py('grounding_errors', linked, record, [program]);
+  const lines = (value) => RECORD.replace('program: content', value);
+  for (const [record, program] of [
+    [RECORD.replace(/\n/g, '\r\n'), 'content'],
+    [lines('program: unknown\nprogram: content'), 'content'],
+    [lines('program: "content"'), '"content"'],
+    [lines('program: content # a comment'), 'content # a comment'],
+  ]) {
+    assert.equal(front(record).program, program, 'as the reader has it');
+    assert.deepEqual(errors(record, program), [], program);
+    if (program !== 'content') assert.ok(errors(record, 'content').some((e) => e.includes('not a programs[] name')), program);
   }
 });
 
@@ -156,7 +143,7 @@ test('add refuses a missing or undeclared inquiry program', () => {
 
 test('add reads program declarations from the store main, not the caller or working branch', () => {
   const dir = store();
-  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'unpublished' }] }));
+  put(dir, { '.web-tools.json': { programs: [{ name: 'unpublished' }] } });
   const unknown = run(dir, ['add'], JSON.stringify(call('branch-program', { program: 'unpublished' })));
   assert.notEqual(unknown.status, 0);
   assert.match(unknown.stderr, /not a programs\[\] name/);
@@ -201,9 +188,7 @@ test('brief prints one block per record, then the calls naming none, after the �
   });
   // The ✍️ figure counts held doc releases; a documentation call in the
   // user-call store is listed as a call but not counted.
-  mkdirSync(path.join(dir, 'doc-releases'));
-  writeFileSync(path.join(dir, 'doc-releases', 'a710e806-doc.json'),
-    JSON.stringify({ schema: 'doc-release/1', id: 'a710e806-doc', status: 'held', file: 'o/r:docs/a.md', created: '2026-12-02T00:00:00Z' }));
+  put(dir, { 'doc-releases/a710e806-doc.json': { schema: 'doc-release/1', id: 'a710e806-doc', status: 'held', file: 'o/r:docs/a.md', created: '2026-12-02T00:00:00Z' } });
   const r = run(dir, ['brief', 'a710e806']);
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.trim().split('\n');
