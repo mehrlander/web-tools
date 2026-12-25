@@ -7,6 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { makeShell } from './shell.mjs';
 
 test('deepLinkParams writes ?dock= while a dock is open, and ?dockpct= only at a non-default size', () => {
@@ -151,6 +152,20 @@ test('a tab of a view\'s own strip docks the view as it stands and carries the t
   assert.equal(shell.dock, 'map');
   assert.equal(shell.dockQuery, 'tab=overview');
   assert.deepEqual({ ...shell._dockReplay }, { strip: 0, label: 'Reach' }, 'held for the frame\'s load');
+});
+
+test('the docked frame presses the replayed tab in the strip it was dragged from', async () => {
+  const { shell } = makeShell();
+  const strip = (n) => `<div data-slot="frame:${n}"><button role="tab" aria-selected="true">Files</button><button role="tab">Reach <span class="badge">3</span></button></div>`;
+  const { window } = new JSDOM(`<main>${strip('tabs')}${strip('subtabs')}</main>`);
+  // jsdom lays nothing out, so every element answers with one box.
+  window.Element.prototype.getClientRects = () => [{}];
+  const pressed = [];
+  window.document.querySelectorAll('[role="tab"]').forEach((t, i) => t.addEventListener('click', () => pressed.push(i)));
+  shell._dockReplay = { strip: 1, label: 'Reach' };
+  await shell._dockRunReplay(window);
+  assert.deepEqual(pressed, [3], 'Reach of the second strip, its badge left out of its name');
+  assert.equal(shell._dockReplay, null, 'and only once');
 });
 
 test('?dock.<key>= carries the docked view\'s keys into the frame and back out of the address', () => {
