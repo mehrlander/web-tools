@@ -151807,6 +151807,7 @@ window.PageStorage = {\n\
   "lib/kits/pdf-tables.js": "\n\
  \n\
 \n\
+\n\
  \n\
 \n\
  \n\
@@ -153078,7 +153079,8 @@ window.PageStorage = {\n\
     return file ? open(file, opts) : null;\n\
   };\n\
 \n\
-  Object.assign(window.pdf, { open, pick, geom, stream, lattice, view, config, PdfDocument });\n\
+  window.pdfTables = { open, pick, geom, stream, lattice, view, config, PdfDocument };\n\
+  Object.assign(window.pdf, window.pdfTables);\n\
 })();\n\
 ",
   "lib/kits/pdf.js": " \n\
