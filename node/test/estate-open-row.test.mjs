@@ -522,6 +522,24 @@ test('the list is on screen again by the time its place in it is put back', asyn
   } finally { delete doc.scrollingElement; if (had) Object.defineProperty(doc, 'scrollingElement', had); }
 });
 
+test('a strip a link opened, scrolled into view, leaves the page where it stood', async () => {
+  seed(); shell.view = 'branches';
+  const sets = [], box = strip('branch');
+  Object.defineProperty(doc, 'scrollingElement', { configurable: true, value: { scrollHeight: 0, get scrollTop() { return 7; }, set scrollTop(v) { sets.push(v); } } });
+  box.getBoundingClientRect = () => ({ left: 0, top: 200, bottom: 5000 }); doc.elementFromPoint = () => box;
+  let into = 0; box.scrollIntoView = () => { into++; };
+  try {
+    await withStrip(async () => {
+      window.history.replaceState(null, '', '/?view=branches&item=me/tools@feat/b');
+      data._fromUrl.branches = false; data.openItemFromUrl('branches');
+      await until(() => into, 'the strip to be scrolled to');
+      await leaveStrip('branches');
+      await until(() => sets.length, 'the place');
+      assert.deepEqual(sets, [7]);
+    });
+  } finally { delete box.getBoundingClientRect; delete box.scrollIntoView; delete doc.elementFromPoint; delete doc.scrollingElement; }
+});
+
 test('nothing reported a console error along the way', () => {
   assert.deepEqual(problems, []);
 });

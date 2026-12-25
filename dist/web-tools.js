@@ -11386,6 +11386,24 @@ document.addEventListener('alpine:init', function() {\n\
     const p = listPlace; listPlace = null;\n\
     if (p) onceShown(() => { p.s.scrollTop = p.top; });\n\
   };\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+  const stripInView = (root) => onceShown(() => {\n\
+    const box = root.closest('[data-at]');\n\
+    if (box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
+    if (!listPlace) keepListPlace(box);\n\
+    box.scrollIntoView({ block: 'start', behavior: 'instant' });\n\
+    const r = box.getBoundingClientRect();\n\
+    let e = document.elementFromPoint(r.left + 8, r.top + 4);\n\
+    if (!e || box.contains(e)) return;\n\
+    while (e.parentElement && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement;\n\
+    const s = scrollerOf(box);\n\
+    if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
+  });\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
 \n\
  \n\
@@ -15044,7 +15062,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     };\n\
     return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ITEMS, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
-      estatePill, findingLines, lifespan, memo, moreButton, onceShown, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
+      estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, seat, signedOut, stripInView, viewJob });\n\
   });\n\
 });\n\
 ",
@@ -106750,23 +106768,7 @@ window.EstateCounts = {\n\
  \n\
  \n\
 window.EstateDecks = {\n\
-  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, onceShown, scrollerOf }) {\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-    const stripInView = (root) => {\n\
-      const box = root?.closest('[data-at]');\n\
-      if (!box || box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
-      box.scrollIntoView({ block: 'start', behavior: 'instant' });\n\
-      const r = box.getBoundingClientRect();\n\
-      let e = document.elementFromPoint(r.left + 8, r.top + 4);\n\
-      if (!e || box.contains(e)) return;\n\
-      while (e.parentElement && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement;\n\
-      const s = scrollerOf(box);\n\
-      if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
-    };\n\
+  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, stripInView }) {\n\
     const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
 \n\
  \n\
@@ -107083,7 +107085,7 @@ window.EstateDecks = {\n\
           this.strips[kind].accent = S.accent?.(this) || {};\n\
         } });\n\
         S.arrived?.(this);\n\
-        onceShown(() => stripInView(root));\n\
+        stripInView(root);\n\
         return true;\n\
       },\n\
 \n\

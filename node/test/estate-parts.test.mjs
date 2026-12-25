@@ -30,6 +30,7 @@ test('a pane, a panel and a deck are drawn by a part, not by estate.js', () => {
 
 test('the app ships the component a slide of an open row mounts', () => {
   const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
+  // own way: which files the build holds, read off the build
   for (const f of ['branch-brief', 'session-brief']) assert.ok(app.includes(`"alpineComponents/${f}.js"`),
     `dist/app.js holds no ${f}.js: build-app.mjs finds a component by its name in an x-data, so SLIDES (estate-decks.js) writes each out`);
 });
