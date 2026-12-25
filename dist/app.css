@@ -13367,6 +13367,10 @@
     .max-sm\:hidden {
       display: none;
     }
+    .max-sm\:size-11 {
+      width: calc(var(--spacing) * 11);
+      height: calc(var(--spacing) * 11);
+    }
     .max-sm\:h-5 {
       height: calc(var(--spacing) * 5);
     }
