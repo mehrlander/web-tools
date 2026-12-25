@@ -107,11 +107,27 @@ test('a page with no closing body still gets the kit, at the end', async () => {
   assert.ok(out.startsWith('<p>bare fragment of html<script>window.Land'));
 });
 
-test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', () => {
-  // A source scan: lifting showAddress would need the whole renderer.
-  const show = SRC.slice(SRC.indexOf('async function showAddress('));
-  assert.equal((show.match(/withLook\(addressHtml\(/g) || []).length, 2, 'both the top-mode and the framed render');
-  assert.match(show, /writeTop\(await withLook\(addressHtml\([\s\S]*?pageFrag, lib, true, baked\)\)/, 'top mode asks for standing equipment based on the original page');
+test('showAddress adds the look kit to addressHtml\'s output, not addressHtml to the kit\'s', async () => {
+  const shown = async (TOP) => {
+    const looked = [], out = [];
+    const showAddress = new Function('TOP', 'withLook', 'out', `
+      const SELECTED = {}, OWNERS = ['o'], RAW_MEDIA = '', forcedWidth = 0, window = {};
+      const parse = () => ({ repo: 'o/r', ref: 'b', path: 'a.html#show=x' });
+      const refForIn = () => '', repoContentsUrl = () => 'u', ghHeaders = () => ({}), libRef = () => 'v1';
+      const fetch = async () => ({ ok: true }), readContents = async () => 'page', inlineRelativeDeps = async t => t + ' inlined';
+      const topHidden = () => ['gh'], param = () => 'o/r:a.html', topAddressInQuery = () => {}, setSubject = () => {};
+      const addressHtml = t => 'prelude + ' + t, showEmpty = m => { throw new Error(m); };
+      const writeTop = h => out.push(['top', h]), showTrusted = h => out.push(['frame', h]);
+      ${lift(SRC, 'showAddress')} return showAddress;`)(TOP, async (...a) => { looked.push(a); return a[0] + ' + look'; }, out);
+    await showAddress('o/r@b:a.html#show=x');
+    return { looked, out };
+  };
+  const top = await shown(true), framed = await shown(false);
+  assert.deepEqual(top.out, [['top', 'prelude + page inlined + look']]);
+  assert.deepEqual(framed.out, [['frame', 'prelude + page inlined + look']]);
+  assert.deepEqual(top.looked, [['prelude + page inlined', 'show=x', 'v1', true, 'page inlined']],
+    'top mode asks for standing equipment based on the original page');
+  assert.deepEqual(framed.looked, [['prelude + page inlined', 'show=x', 'v1']]);
 });
 
 test('a plain top-mode walkthrough gets the shared loader and the shell\'s styling stack', async () => {
@@ -215,6 +231,7 @@ test('a plain page on a prebuilt stylesheet gets neither half of the equipment',
   assert.ok(out.includes('lookEquipment("main")'), 'the walkthrough still boots');
 });
 
+// The installed daisyUI's own list, so a new release can fail this case alone.
 test('the official chunk manifest is read once and stays below the CDN combine address limit', async () => {
   const official = fs.readFileSync(new URL('../../node_modules/daisyui/chunks.css', import.meta.url), 'utf8');
   const { withLook, styleFetches } = build(KITS, official);
@@ -278,9 +295,11 @@ test('runtime equipment guards honor opt-out and an existing FAB without loading
   for (const html of [PAGE.replace('<html>', '<html data-no-fab>'),
     PAGE.replace('<body>', '<body data-no-fab>'),
     PAGE.replace('<body>', '<body><div x-data="fab()"></div>')]) {
-    const { run, w } = equipment(html);
-    try { await run('main', async () => assert.fail('equipment was already supplied or declined')); }
-    finally { w.close(); }
+    const { run, w, warnings } = equipment(html), loaded = [];
+    try {
+      await run('main', async (src) => { loaded.push(src); });
+      assert.deepEqual([loaded, warnings], [[], []], 'equipment was already supplied or declined: ' + html);
+    } finally { w.close(); }
   }
 });
 

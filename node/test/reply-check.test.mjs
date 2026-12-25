@@ -126,6 +126,20 @@ test('a link given after the newest page commit counts, so a wake\'s one-line re
                'a page committed after the link owes a new one');
 });
 
+test('a look link counts, in the reply or in one before a wake', () => {
+  // The fix at 12:17 above is the newest page commit.
+  const look = '👁️‍🗨️ [See it](https://example.test/web-tools/app/?app=site@b@1234abcd#view=x&tab=y&look=261225-abc123)';
+  const close = '\n\n🟢 **Ready to continue:** x';
+  assert.equal(run({ last_assistant_message: 'Changed it.\n' + look + close }), null);
+  assert.equal(run({ last_assistant_message: 'Changed it.\n[See it](https://example.test/p.html#steps=W10)' + close }), null);
+  assert.equal(run({ last_assistant_message: 'Changed it.\n👁️‍🗨️ [See it](https://example.test/p.html)' + close }).decision, 'block',
+               'the glyph on a link with no look in its address');
+  const woken = path.join(tmp, 'woken-look.jsonl');
+  writeFileSync(woken, readFileSync(transcript, 'utf8') + JSON.stringify({ type: 'assistant', timestamp: '2026-10-20T12:18:00.000Z',
+    message: { content: [{ type: 'text', text: look }] } }) + '\n');
+  assert.equal(run({ transcript_path: woken, last_assistant_message: 'CI passed on the PR.' }), null);
+});
+
 test('only this session\'s own page commits count, by the trailer and then by where the commit was made', () => {
   // A clone per case, so each checkout's reflog holds only its own history.
   // `origin` stands in for the shared main another session commits to.
