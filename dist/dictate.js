@@ -14634,6 +14634,7 @@ window.copy.text = (text) => {\n\
   // pruned copy of it (node/test/graphql-schema.test.mjs). Naming them here is\n\
   // what lets a checker read them without executing a request. Live behavior\n\
   // stays the live-confirm task's business.\n\
+  const SLOTS = Array.from({ length: 20 }, (_, i) => i);\n\
   const QUERIES = {\n\
     // ORDERED, and that is the difference between the freshest 500 and an\n\
     // arbitrary 500. GitHub's refs connection defaults to ALPHABETICAL, so a\n\
@@ -14719,8 +14720,26 @@ window.copy.text = (text) => {\n\
         entries { name oid object { ... on Blob { text isTruncated } } }\n\
       } } }\n\
     }`,\n\
+    // The last commit to each of up to 20 files. A slot no path fills asks for\n\
+    // the branch's own last commit, which the method leaves out.\n\
+    lastCommits: `query LastCommits($owner:String!, $name:String!, $at:String!, ${SLOTS.map(i => `$p${i}:String`).join(', ')}) {\n\
+      repository(owner:$owner, name:$name) { object(expression:$at) { ... on Commit {\n\
+        ${SLOTS.map(i => `f${i}: history(first:1, path:$p${i}) { nodes { oid committedDate messageHeadline url author { name user { login } } } }`).join('\\n        ')}\n\
+      } } }\n\
+    }`,\n\
   };\n\
   window.GH.queries = QUERIES;\n\
+\n\
+  // The last commit to touch each of up to 20 paths as of `ref`, as a Map from\n\
+  // path to { oid, committedDate, messageHeadline, url, author }. A path with no\n\
+  // commits is left out.\n\
+  proto.lastCommits = async function(paths, ref) {\n\
+    const [owner, name] = this.repo.split('/');\n\
+    const data = await this.graphql(QUERIES.lastCommits, { owner, name, at: ref, ...Object.fromEntries(paths.slice(0, SLOTS.length).map((p, i) => ['p' + i, p])) });\n\
+    const at = data?.repository?.object;\n\
+    if (!at) throw new Error('No commit at ' + ref);\n\
+    return new Map(paths.map((p, i) => [p, at['f' + i]?.nodes?.[0]]).filter(([, c]) => c));\n\
+  };\n\
 \n\
   // Match by repository and number, never by array position. GitHub can\n\
   // return partial data. Leave incomplete lists to the existing REST read.\n\
@@ -23462,8 +23481,7 @@ if (boot) {\n\
 // are. Nothing is assembled from run inputs, and a document is matched by its\n\
 // text. A passage's history is not in the collection: kits/md-history.js reads\n\
 // it from git and consults this kit only for the variants of each earlier\n\
-// text. (A third file, revisions.jsonl, carried eight git-derived edges from\n\
-// 2026-09-22 until the same day's History rebuild retired it.)\n\
+// text.\n\
 //\n\
 //   TextCollection.load(gh, { fresh, quiet })           -> index\n\
 //   TextCollection.view(index, idOrVariant)             -> { id, from, to, author, purpose, proposals }\n\
@@ -23485,7 +23503,6 @@ if (boot) {\n\
 // A proposal is the one row that names a file, and one surface applies it:\n\
 // Dictate's file mode with &proposed, one confirmed card at a time.\n\
 (() => {\n\
-  const SCHEMA = 'text-collection/v1';\n\
   const PATHS = {\n\
     passages: 'projects/text/passages.jsonl',\n\
     variants: 'projects/text/variants.jsonl',\n\
@@ -23497,6 +23514,7 @@ if (boot) {\n\
   const PURPOSE_COLUMNS = ['purpose', 'kind', 'prompt', 'gloss'];\n\
   const SCOPE_WARNING = 'Retained variants are prior work on the same string, not recommendations for this selection.';\n\
   const loads = new Map();\n\
+  let nthLoad = 0;\n\
   const authScopes = new Map();\n\
   let nextAuthScope = 1;\n\
 \n\
@@ -23564,38 +23582,11 @@ if (boot) {\n\
     return rows;\n\
   }\n\
 \n\
-  // RFC 4180 as Python's csv module writes it: quoted fields may hold commas,\n\
-  // doubled quotes and newlines.\n\
-  function parseCsv(text) {\n\
-    const rows = [];\n\
-    let row = [], field = '', quoted = false;\n\
-    const s = String(text ?? '');\n\
-    for (let i = 0; i < s.length; i++) {\n\
-      const c = s[i];\n\
-      if (quoted) {\n\
-        if (c === '\"' && s[i + 1] === '\"') { field += '\"'; i++; }\n\
-        else if (c === '\"') quoted = false;\n\
-        else field += c;\n\
-      }\n\
-      else if (c === '\"') quoted = true;\n\
-      else if (c === ',') { row.push(field); field = ''; }\n\
-      else if (c === '\\n' || c === '\\r') {\n\
-        if (c === '\\r' && s[i + 1] === '\\n') i++;\n\
-        row.push(field); field = '';\n\
-        if (row.some(v => v !== '')) rows.push(row);\n\
-        row = [];\n\
-      }\n\
-      else field += c;\n\
-    }\n\
-    row.push(field);\n\
-    if (row.some(v => v !== '')) rows.push(row);\n\
-    return rows;\n\
-  }\n\
-\n\
   // Definitions are advisory, so a bad file or row costs its definitions and\n\
   // a warning, never the collection.\n\
   function parsePurposes(text, warnings) {\n\
-    const [header, ...rows] = parseCsv(text);\n\
+    if (!window.Csv) { warnings.push('kits/csv.js did not load; no definitions are shown'); return {}; }\n\
+    const [header, ...rows] = window.Csv.cells(text);\n\
     if (!header || PURPOSE_COLUMNS.some((col, i) => header[i] !== col)) {\n\
       warnings.push(`${PATHS.purposes}: the header is not ${PURPOSE_COLUMNS.join(',')}; no definitions are shown`);\n\
       return {};\n\
@@ -23612,15 +23603,10 @@ if (boot) {\n\
     return out;\n\
   }\n\
 \n\
-  const fileMeta = (meta = {}, path) => ({\n\
-    path, sha: String(meta.sha || ''), size: Number.isFinite(meta.size) ? meta.size : null, url: meta.url || '',\n\
-  });\n\
-\n\
   // ── Build ─────────────────────────────────────────────────────────────────\n\
-  // `files` carries the JSONL texts under `passages`, `variants` and\n\
-  // `proposals`; `metadata` the contents-API facts for each. Proposals may be\n\
-  // absent, which reads as none: the file is newer than the other two.\n\
-  async function build({ files, metadata = {}, repo = '', ref = 'main', warnings: carried = [] }) {\n\
+  // `files` carries each file's text under its name in PATHS. All but the\n\
+  // passages and the variants may be absent, which reads as none.\n\
+  async function build({ files, warnings: carried = [] }) {\n\
     const warnings = [...carried];\n\
     for (const role of ['passages', 'variants']) {\n\
       if (typeof files?.[role] !== 'string') throw new Error(`TextCollection is missing ${role}: ${PATHS[role]}`);\n\
@@ -23635,20 +23621,19 @@ if (boot) {\n\
       if (row.id in passages) throw new Error(`${PATHS.passages} repeats passage ${row.id}`);\n\
       passages[row.id] = row.text;\n\
     }\n\
-    const variantPath = metadata.variants?.path || PATHS.variants;\n\
     const variants = [];\n\
     const seen = new Set();\n\
     const byAuthor = {};\n\
     const byPurpose = {};\n\
-    for (const row of parseJsonl(files.variants, variantPath)) {\n\
+    for (const row of parseJsonl(files.variants, PATHS.variants)) {\n\
       const { from, to, author, purpose } = row || {};\n\
-      if (!(from in passages) || !(to in passages)) throw new Error(`${variantPath} names a passage the collection does not hold`);\n\
-      if (from === to) throw new Error(`${variantPath} offers a passage as its own variant`);\n\
+      if (!(from in passages) || !(to in passages)) throw new Error(`${PATHS.variants} names a passage the collection does not hold`);\n\
+      if (from === to) throw new Error(`${PATHS.variants} offers a passage as its own variant`);\n\
       if (typeof author !== 'string' || !author || typeof purpose !== 'string' || !purpose) {\n\
-        throw new Error(`${variantPath} has a variant without an author or a purpose`);\n\
+        throw new Error(`${PATHS.variants} has a variant without an author or a purpose`);\n\
       }\n\
       const variant = { id: await variantId({ from, to, author, purpose }), from, to, author, purpose };\n\
-      if (seen.has(variant.id)) throw new Error(`${variantPath} repeats variant ${variant.id}`);\n\
+      if (seen.has(variant.id)) throw new Error(`${PATHS.variants} repeats variant ${variant.id}`);\n\
       seen.add(variant.id);\n\
       variants.push(variant);\n\
       byAuthor[author] = (byAuthor[author] || 0) + 1;\n\
@@ -23695,27 +23680,20 @@ if (boot) {\n\
     }\n\
     // Occurrences are a snapshot another tool writes, read softly: a file that\n\
     // does not parse leaves every variant without an `at` and says so.\n\
-    let occurrences = null, occurrenceCommits = {};\n\
+    let occurrences = null;\n\
     if (typeof files.occurrences === 'string') {\n\
       try {\n\
         const snap = JSON.parse(files.occurrences);\n\
         occurrences = snap && typeof snap.at === 'object' ? snap.at : {};\n\
-        occurrenceCommits = snap?.commits || {};\n\
       } catch (error) { warnings.push(`${PATHS.occurrences} is not JSON; no occurrences are shown`); }\n\
     }\n\
     return {\n\
-      schema: SCHEMA,\n\
-      repo,\n\
-      ref,\n\
-      sources: Object.fromEntries(Object.keys(PATHS).map(role =>\n\
-        [role, fileMeta(metadata[role], metadata[role]?.path || PATHS[role])])),\n\
       passages,\n\
       variants,\n\
       proposals,\n\
       purposes,\n\
       reviews,\n\
       occurrences,\n\
-      occurrenceCommits,\n\
       warnings,\n\
       summary: {\n\
         passages: Object.keys(passages).length,\n\
@@ -23872,8 +23850,7 @@ if (boot) {\n\
     if (!gh || typeof gh.get !== 'function') throw new Error('TextCollection.load requires a GH client');\n\
     const key = loadKey(gh, quiet);\n\
     const held = loads.get(key);\n\
-    if (fresh) loads.delete(key);\n\
-    else if (held) {\n\
+    if (held && !fresh) {\n\
       // A rejection is HELD, not dropped. The FAB re-reads on every scan, so\n\
       // deleting it meant a fresh failing request per selection change, which\n\
       // spends the anonymous rate limit on a page a reader leaves open. It is\n\
@@ -23901,43 +23878,34 @@ if (boot) {\n\
       wrapped.cause = error;\n\
       return wrapped;\n\
     };\n\
-    const promise = (async () => {\n\
-      const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
-      // Proposals are read softly: any failure there, 404 or otherwise, leaves\n\
-      // the collection readable with no proposals, and only a non-404 is worth\n\
-      // a warning.\n\
-      const soft = (path) => read(path).then(file => ({ file }), error => ({ error }));\n\
-      const [passages, variants, proposalRead, purposeRead, reviewRead, occurrenceRead] = await Promise.all([\n\
-        read(PATHS.passages), read(PATHS.variants), soft(PATHS.proposals), soft(PATHS.purposes),\n\
-        soft(PATHS.reviews), soft(PATHS.occurrences),\n\
+    const read = (path) => gh.get(path, readOptions).catch(error => { throw unavailable(error); });\n\
+    const run = async () => {\n\
+      // All but the first two are read softly: a file that is not there reads as\n\
+      // none, and one that could not be read leaves its part out, with a warning.\n\
+      const files = {}, warnings = [];\n\
+      const soft = async (role, shown) => {\n\
+        try { files[role] = (await read(PATHS[role])).text; }\n\
+        catch (error) { if (error.status !== 404) warnings.push(`${PATHS[role]} could not be read (${error.message}); no ${shown} are shown`); }\n\
+      };\n\
+      await Promise.all([\n\
+        ...['passages', 'variants'].map(async (role) => { files[role] = (await read(PATHS[role])).text; }),\n\
+        soft('proposals', 'proposals'), soft('purposes', 'definitions'), soft('reviews', 'reviews'), soft('occurrences', 'occurrences'),\n\
+        !window.Csv && Promise.resolve(window.gh?.load?.('kits/csv.js')).catch(() => {}),   // parsePurposes says so\n\
       ]);\n\
-      const proposals = proposalRead.file || null;\n\
-      const files = { passages: passages.text, variants: variants.text };\n\
-      const metadata = { passages, variants };\n\
-      const warnings = [];\n\
-      if (proposals) { files.proposals = proposals.text; metadata.proposals = proposals; }\n\
-      else if (proposalRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.proposals} could not be read (${proposalRead.error?.message || 'unknown error'}); no proposals are shown`);\n\
-      }\n\
-      // Purposes are read the same soft way, and for the same reason.\n\
-      if (purposeRead.file) { files.purposes = purposeRead.file.text; metadata.purposes = purposeRead.file; }\n\
-      else if (purposeRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.purposes} could not be read (${purposeRead.error?.message || 'unknown error'}); no definitions are shown`);\n\
-      }\n\
-      if (reviewRead.file) { files.reviews = reviewRead.file.text; metadata.reviews = reviewRead.file; }\n\
-      else if (reviewRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.reviews} could not be read (${reviewRead.error?.message || 'unknown error'}); no reviews are shown`);\n\
-      }\n\
-      if (occurrenceRead.file) { files.occurrences = occurrenceRead.file.text; metadata.occurrences = occurrenceRead.file; }\n\
-      else if (occurrenceRead.error?.status !== 404) {\n\
-        warnings.push(`${PATHS.occurrences} could not be read (${occurrenceRead.error?.message || 'unknown error'}); no occurrences are shown`);\n\
-      }\n\
-      return build({ files, metadata, repo: gh.repo || '', ref: refOf(gh), warnings });\n\
-    })();\n\
-    const entry = { promise, failedAt: 0 };\n\
-    loads.set(key, entry);\n\
-    try { return await promise; }\n\
-    catch (error) {\n\
+      const index = await build({ files, warnings });\n\
+      for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
+      return index;\n\
+    };\n\
+    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+    // A fresh read takes the held copy's place once it has answered, so one that\n\
+    // fails leaves the copy in hand.\n\
+    const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
+    if (!held || held.failedAt) loads.set(key, entry);\n\
+    try {\n\
+      const index = await promise;\n\
+      if (!(loads.get(key)?.n > entry.n)) loads.set(key, entry);\n\
+      return index;\n\
+    } catch (error) {\n\
       if (loads.get(key) === entry) entry.failedAt = Date.now();\n\
       throw error;\n\
     }\n\
@@ -23956,7 +23924,6 @@ if (boot) {\n\
   }\n\
 \n\
   const api = {\n\
-    SCHEMA,\n\
     PATHS,\n\
     SCOPE_WARNING,\n\
     // How long a failed read is remembered, mirroring GH.MEMO_MS: the same\n\
