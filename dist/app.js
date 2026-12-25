@@ -159494,6 +159494,246 @@ window.ShellIntake = {\n\
   },\n\
 };\n\
 ",
+  "lib/kits/shell-menu.js": "\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+window.ShellMenu = {\n\
+  seats: () => ({\n\
+    menu: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      <div x-show=\"repoMenuAt\" x-cloak @click.outside=\"repoMenuAt = null\" data-at-open=\"repo-menu-open\"\n\
+           @mouseenter=\"cancelMenuClose()\" @mouseleave=\"hoverLeaveMenu()\"\n\
+           class=\"fixed z-[55] max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
+           :style=\"repoMenuStyle\">\n\
+        <div x-data=\"repoMenu()\" @repo-menu-done=\"repoMenuAt = null\"></div>\n\
+      </div>`,\n\
+  }),\n\
+  members({ notify }) {\n\
+    return {\n\
+\n\
+      async toggleRepoHidden(repo){\n\
+        if (!this.hasToken() || !repo) return;\n\
+        this.closeRepoMenu();\n\
+        const hide = !this.isRepoHidden(repo);\n\
+        try {\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });\n\
+          let list = [];\n\
+          await window.RepoConfig.patch(reg, (cfg) => {\n\
+            list = (Array.isArray(cfg.hidden) ? cfg.hidden : []).filter(x => typeof x === 'string' && x !== repo);\n\
+            if (hide) list.push(repo);\n\
+            list.sort();\n\
+ \n\
+\n\
+\n\
+            if (list.length) cfg.hidden = list; else delete cfg.hidden;\n\
+          }, (hide ? 'Hide ' : 'Show ') + repo + ' on the estate via Web Tools');\n\
+          this._hiddenOverride = list;\n\
+          this.estateHidden = [...list];\n\
+          await this.loadEstateSidebar();\n\
+\n\
+\n\
+          document.dispatchEvent(new CustomEvent('web-tools:hidden-changed', { detail: { repo, hidden: hide } }));\n\
+          notify((hide ? 'Hidden: ' : 'Showing: ') + repo, 'alert-success', 'check');\n\
+        } catch (e) {\n\
+          notify('Could not update the hide list: ' + (e?.message || e), 'alert-error', 'warning');\n\
+        }\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+      projectGithubUrl(repo, p){\n\
+        if (!window.GithubLinks) return '';\n\
+        const s = Alpine.store('browser');\n\
+        const open = repo === s.repo;\n\
+        const ref = open && s.ref && s.ref !== s.defaultRef ? s.ref : '';\n\
+        return window.GithubLinks.pathUrl(repo, p.path, ref);\n\
+      },\n\
+\n\
+\n\
+      get estateRepoMenuItems(){\n\
+        const current = Alpine.store('browser').repo;\n\
+        return this.estateSwitcherRows.map(r => ({\n\
+          key: 'repo:' + r.repo,\n\
+          label: r.short,\n\
+          title: r.child ? r.repo + ': satellite of ' + (r.host.split('/')[1] || r.host) + (r.hint ? ' › ' + r.hint : '') : r.repo,\n\
+          icon: r.child ? 'ph-planet' : (r.icon || 'ph-folder-simple'),\n\
+          markHtml: r.child ? '' : this.repoMarkHtml(r, { cls: 'text-sm', color: 'text-base-content/70' }),\n\
+          current: r.repo === current,\n\
+          head: true,\n\
+          child: !!r.child,\n\
+          hint: r.hint || '',\n\
+          run: () => {\n\
+            this.closeRepoMenu();\n\
+            if (r.repo !== current) this.openPinned(r.repo);\n\
+          },\n\
+        }));\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      get repoMenuItems(){\n\
+        if (this.menuKind === 'github') return this.githubMenuItems;\n\
+        if (this.menuKind === 'projects') return this.projectMenuItems;\n\
+        if (this.menuKind === 'programs') return this.programMenuItems;\n\
+\n\
+ \n\
+        if (this.menuKind === 'views') return this.menuExtra;\n\
+        if (this.menuKind === 'repos') return this.estateRepoMenuItems;\n\
+        if (this.menuKind !== 'repo') return [...this.menuExtra, ...this.repoActionItems];\n\
+ \n\
+ \n\
+        const repo = this.menuRepo;\n\
+        const short = repo.split('/')[1] || repo;\n\
+        const [ghHome, ...ghRest] = this.githubMenuItems.map(r => ({ ...r, key: 'gh:' + r.key }));\n\
+        return [\n\
+          ...this.menuExtra,\n\
+          { key: 'open', head: true, label: short, mark: 'app',\n\
+            title: 'Open ' + repo + ' here' },\n\
+          ghHome && { ...ghHome, head: true, label: short, icon: 'ph-github-logo',\n\
+                      title: repo + ' on GitHub' },\n\
+          ...ghRest,\n\
+        ].filter(Boolean);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      get projectMenuItems(){\n\
+        const repo = this.menuRepo;\n\
+        const tab = ['overview', 'docs', 'files'].includes(this.projectTab) ? this.projectTab : 'overview';\n\
+        const open = this.project;\n\
+        return [\n\
+          { key: 'open', head: true, label: repo.split('/')[1] || repo, mark: 'app', title: 'Open ' + repo + ' here' },\n\
+          ...this.repoProjects(repo).map(p => ({ key: 'project:' + p.path, label: p.label, title: p.path,\n\
+            icon: this.projectGlyph(p), img: this.projectIconSrc(repo, p), current: p.path === this.projectPath,\n\
+            run: () => this.goProject(p.path, tab) })),\n\
+\n\
+\n\
+          open && { key: 'project-github', label: open.label + ' on GitHub', icon: 'ph-github-logo', external: true,\n\
+                    url: this.projectGithubUrl(repo, open), title: open.path + ' on GitHub' },\n\
+        ].filter(Boolean);\n\
+      },\n\
+ \n\
+\n\
+\n\
+      get programMenuItems(){\n\
+        const open = this.view === 'program' ? this.sidebarPrograms.find(p => p.name === this.programName) : null;\n\
+        return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.path || p.name,\n\
+          icon: p.icon, img: window.Programs?.iconSrc(p) || '', current: !!open && p.key === open.key,\n\
+          run: () => this.goProgram(p.name, this.programTab) }));\n\
+      },\n\
+\n\
+\n\
+\n\
+      menuExtra: [],\n\
+ \n\
+\n\
+      get repoActionItems(){\n\
+        const repo = this.menuRepo;\n\
+        const hidden = this.isRepoHidden(repo);\n\
+        const member = hidden || this.estateConfigs?.[repo]?.estate === true;\n\
+        return [\n\
+          { key: 'config', label: 'Config', icon: 'ph-gear-six' },\n\
+          this.menuRepoOutbox && { key: 'outbox', label: 'Open outbox', icon: 'ph-tray-arrow-up' },\n\
+          { key: 'copy', label: 'Copy browse link', icon: 'ph-link' },\n\
+          this.hasToken() && member && {\n\
+            key: 'hide',\n\
+            label: hidden ? 'Show on the estate' : 'Hide from the estate',\n\
+            icon: hidden ? 'ph-eye' : 'ph-eye-closed',\n\
+            title: hidden\n\
+              ? 'Put ' + repo + ' back on the sidebar and the Repos grid'\n\
+              : 'Keep ' + repo + ' off the estate lists (registry hide list; reversible)',\n\
+            run: () => this.toggleRepoHidden(repo),\n\
+          },\n\
+        ].filter(Boolean);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      get githubMenuItems(){\n\
+        const repo = this.menuRepo;\n\
+        if (!repo || !window.GithubLinks) return [];\n\
+        const s = Alpine.store('browser');\n\
+        const open = repo === s.repo;\n\
+        return window.GithubLinks.rows(repo, {\n\
+          ref: open ? s.ref : '', defaultRef: open ? s.defaultRef : '',\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      get menuRepoOutbox(){\n\
+        const cfg = this.estateConfigs?.[this.menuRepo];\n\
+        return (cfg && window.RepoAddress) ? window.RepoAddress.box(cfg, 'outbox', this.menuRepo) : null;\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      openRepoMenu(repo, ev, kind = 'actions', opts = {}){\n\
+        this.crumbMenu = false;\n\
+        this.menuRepo = repo;\n\
+        this.menuKind = kind;\n\
+        this.menuExtra = kind !== 'github' && Array.isArray(opts.extra) ? opts.extra : [];\n\
+\n\
+\n\
+ \n\
+        const items = this.repoMenuItems;\n\
+        const rules = items.filter((r, i) => r.head && i && !items[i - 1]?.head).length;\n\
+        this.repoMenuAt = this.anchorMenu(ev, items.length + rules * 0.5, opts);\n\
+ \n\
+\n\
+\n\
+ \n\
+        document.dispatchEvent(new CustomEvent('web-tools:repo-menu-open'));\n\
+      },\n\
+      async runRepoMenu(key){\n\
+        const repo = this.menuRepo;\n\
+        if (!repo) return;\n\
+ \n\
+\n\
+ \n\
+ \n\
+        const row = this.repoMenuItems.find(r => r.key === key);\n\
+        if (typeof row?.run === 'function'){ row.run(); return; }\n\
+        if (row?.url){ window.open(row.url, '_blank', 'noopener'); return; }\n\
+        if (key === 'config' && repo !== Alpine.store('browser').repo) return this.openRepoDialog(repo);\n\
+        if (key === 'copy'){\n\
+          const url = location.origin + location.pathname + '?repo=' + encodeURIComponent(repo);\n\
+          if (await window.copy.text(url)) notify('Browse link copied', 'alert-success', 'check'); else notify('Could not copy the link');\n\
+          return;\n\
+        }\n\
+\n\
+        await this.ensureBrowser(repo);\n\
+        if (Alpine.store('browser').repo !== repo) return;\n\
+        if (key === 'outbox'){\n\
+          this.openFolder(this.menuRepoOutbox?.dir || '');\n\
+          return;\n\
+        }\n\
+        if (key === 'config') this.goConfig();\n\
+        else if (key === 'open') this.goLanding();\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/skill-outputs.js": " \n\
  \n\
 \n\
