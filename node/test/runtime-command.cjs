@@ -110,6 +110,15 @@ if (replacements.size) {
   syncBuiltinESMExports();
 }
 
+// The canvas package is an optional dependency that installs on some machines and
+// not on GitHub's runner, and jsdom draws with it where it is there. No test may
+// lean on it, so none finds it.
+const Module = require('node:module'), resolve = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  if (request === 'canvas') throw Object.assign(new Error("Cannot find module 'canvas'"), { code: 'MODULE_NOT_FOUND' });
+  return resolve.call(this, request, ...rest);
+};
+
 // Everything a test writes to the system's temporary folder goes in one folder of
 // this run, removed when the run's first process ends. Most test files made a
 // folder of their own and few removed it: a day of runs left 26,000 of them on one
