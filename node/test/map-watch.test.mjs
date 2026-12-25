@@ -9,14 +9,14 @@ import { committed, HUB, mapPage, REGISTRY } from './map-page.mjs';
 
 const { window, problems, gh, open } = await mapPage();
 // No order of these rows, and no order of their names, is the registry's.
-const triggers = `id,machine,path,starts
-fork,actions-hosted,Pull requests from forks,A pull request
-ping,lenovo,A ping errand,A request
-cloud,anthropic-cloud,A cloud session,A prompt
-tools,lenovo,The daemon's tools,A tick
-plugin,,The plugin's hooks,A session start
-odd,Home laptop,An old spelling,Anything
-odd2,Home laptop,Another old spelling,Anything
+const triggers = `id,machine,path,starts,response,worst
+ping,lenovo,A ping errand,A request,accepted,<b>Any command</b>
+fork,actions-hosted,Pull requests from forks,A pull request,,
+cloud,anthropic-cloud,A cloud session,A prompt,narrowed,
+tools,lenovo,The daemon's tools,A tick,to narrow,
+plugin,,The plugin's hooks,A session start,,
+odd,Home laptop,An old spelling,Anything,,
+odd2,Home laptop,Another old spelling,Anything,deferred,
 `;
 const { el, part: data } = await open('watch', { host: '', token: true, files: { ...committed('docs/machines.csv'),
   [REGISTRY + ':data/design/triggers.csv']: triggers, [REGISTRY + ':state/watch.json']: { public: { files: [] }, marks: [] } } });
@@ -38,4 +38,20 @@ test('a value machines.csv lacks keeps its own group, and a blank one reads as a
   assert.deepEqual(plain([stray.machine, stray.label, stray.rows.map(r => r.id)]), ['Home laptop', 'Home laptop', ['odd', 'odd2']]);
   assert.deepEqual(plain([any.machine, any.label, any.rows.map(r => r.id)]), ['', 'Any machine', ['plugin']]);
   assert.equal(data.watchGroups.length, 5, 'a machine with no trigger draws no group');
+});
+
+test('a row with no response counts as undecided, first, and a response of its own keeps its text', () => {
+  assert.deepEqual(plain(data.watchDecisions.map(d => [d.label, d.n])),
+    [['All', 7], ['undecided', 3], ['to narrow', 1], ['narrowed', 1], ['accepted', 1], ['deferred', 1]]);
+  data.watchDecision = '';
+  assert.deepEqual(plain(data.watchGroups.flatMap(g => g.rows.map(r => r.id))), ['fork', 'odd', 'plugin']);
+  data.watchDecision = 'all';
+});
+
+test('a card escapes what the registry holds and labels only the fields a row has', () => {
+  const box = window.document.createElement('div');
+  box.innerHTML = data.watchCard(data.watchTriggers[0]);
+  assert.match(box.textContent, /<b>Any command<\/b>/);
+  assert.equal(box.querySelector('b'), null);
+  assert.doesNotMatch(box.textContent, /Text that reaches it|Sources/);
 });

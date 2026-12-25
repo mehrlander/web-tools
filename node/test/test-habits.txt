@@ -639,8 +639,6 @@ refs-select.test.mjs
   load 3
 render-chromium.test.mjs
   temp 1
-reply-check.test.mjs
-  repo 2, temp 1
 repo-activity-cache.test.mjs
 repo-address-python.test.mjs
 repo-address.test.mjs

@@ -13618,11 +13618,16 @@
 "Keep the index outside Alpine. Only the displayed page needs observation."
 ],[],[]],
 
-["comment","Reserve separate lanes for long labels at phone width.",[],[]],
+["comment","The Most linked table's columns: the ten types that hold the most linked ends.",[],[]],
 
 ["comment",[
-"Two kinds share one undirected ribbon. Direction and multiplicity are",
-"preserved on the selected item and in Links. A loop stays within a kind."
+"A cell's shade: its share of the fullest cell, on a square root so that a",
+"small count still shows. The count itself is printed in the cell."
+],[],[]],
+
+["comment",[
+"How an item is called in a list: its own name, with its folder where",
+"another row of the same list has the same one."
 ],[],[]],
 
 ["comment",[
@@ -13663,16 +13668,53 @@
 "repository leaves unresolved; the same segment again lets it go."
 ],[],[]],
 
+["comment","Program and Most linked are lists of records. The others split the linked items into groups.",[],[]],
+
+["comment",[
+"Programs answer for the inquiries alone, so a search or a subject,",
+"which reach every item, show the table instead."
+],[],[]],
+
+["comment","looked up first: the redraw can remove the tapped control",[],[]],
+
+["comment","Leaving an item returns the reader to the search, page and scroll they left.",[],[]],
+
+["comment",[
+"Each inquiry's program, status and title, from the records themselves,",
+"which the Inquiries view already keeps in this browser by blob sha."
+],[],[]],
+
 ["comment",[
 "The reader may have tapped far down the list, so bring the item's name",
-"into view. Look it up first: the redraw can remove the tapped row."
+"into view. Look the root up first: the redraw can remove the tapped row."
 ],[],[]],
 
 ["comment","A picked segment goes when the menu turns to the other half of the list.",[],[]],
 
 ["comment","Each choice counts its own whole list, so neither hides the other's size.",[],[]],
 
-["comment","One entry a missing target, the most cited first, its sources under it.",[],[]]
+["comment","One entry a missing target, the most cited first, its sources under it.",[],[]],
+
+["comment",[
+"The picked item between what links to it and what it links to. An item",
+"linked both ways is on both sides."
+],[],[]],
+
+["comment","Other, the table's last column, stands for every type without one of its own.",[],[]],
+
+["comment","The reason this side's own link gives. An item's words about the picked one are quoted.",[],[]],
+
+["comment","Groups against groups: the references between two, printed and shaded.",[],[]],
+
+["comment",[
+"The inquiries by the program each names, and the pairs their Related",
+"sections make. The bucket holds a program, or two joined by +."
+],[],[]],
+
+["comment",[
+"The picked program's side stays on the left. Each side holds its own",
+"record's words about the other."
+],[],[]]
 ]],
 ["lib/alpineComponents/console.js",[
 ["header",[
@@ -34254,11 +34296,14 @@
 "Distribution: the crosswalk from the hub's committed portable manifest",
 "(docs/portable.csv) into the inventories that own each artifact. It",
 "groups by HOW something travels, identifies WHAT it is, and points back",
-"to Skills or Automation for the canonical description. Labelled \"The set\"",
-"until 2026-08-07 and \"Portable\" until 2026-09-17; addressed as ?tab=set",
-"until 2026-10-11, when the address followed the label (the snag",
-"retired-address-kept-alive)."
+"to Skills or Automation for the canonical description."
 ],["docs/portable.csv"],[]],
+
+["comment",[
+"A route: its name, what it carries, and who is recorded as taking it. In",
+"a narrow pane a route no repository is recorded as taking is one row, so",
+"the drawing ends within a phone's first screen (docs/diagrams.md)."
+],["docs/diagrams.md"],[]],
 
 ["comment",[
 "The locators, in the order the comparison runs: what should be there,",
@@ -34269,34 +34314,17 @@
 
 ["comment","a skill's row reads its description there",[],[]],
 
-["comment","── Estate › Routes: the hub, its delivery routes, the set, the outposts ──",[],[]],
+["comment","── Estate › Routes: what the hub sends, and which repository takes it ──",[],[]],
 
 ["comment",[
-"A diagram drawn from data, with no prose. Nodes are the hub's",
-"own .web-tools.json, every estate repository in the crawled",
-"config cache (with a token), and docs/outposts.csv; a repository",
-"an outpost names that no manifest read supplies is drawn as",
-"named, not read. Edges are docs/portable.csv rows counted by",
-"their use column. Layout is a grid, so type stays at reading",
-"size and the phone gets a stack; the SVG layer only draws lines",
-"between boxes the grid placed, measured in reachMeasure()."
-],["docs/outposts.csv","docs/portable.csv"],[]],
+"Drawn from docs/portable.csv, counted by its use column, and the",
+"alignment record in the crawled config cache, which says which",
+"repositories enable a hub plugin. No other route has a recorded",
+"taker, so no other route has a line past its own box. Outposts",
+"are in the tab of that name."
+],["docs/portable.csv"],[]],
 
-["comment",[
-"The routes on one screen: the hub, a pill per route, a tile per",
-"repository and per outpost. A tapped tile or pill is named in",
-"the caption and opens the panel the drawing below opens."
-],[],[]],
-
-["comment",[
-"Markup, not x-for: a <template> inside <svg> is an SVG element,",
-"not an HTML template, so Alpine cannot loop over it. Clicks",
-"and hovers are delegated from the paths' data-route."
-],[],[]],
-
-["comment","The routes: one per use value, counted",[],[]],
-
-["comment","The set: every repository a manifest read supplies",[],[]],
+["comment","Hub, routes and repositories as one drawing, the picked route's files beside it.",[],[]],
 
 ["comment",[
 "z-[60], under the swipe deck's z-[70]: a file opened from the",
@@ -34321,17 +34349,6 @@
 "A repository: the Repos card's grammar. Its one-line note,",
 "the alignment verdict and its checks as chips, and one row",
 "of icon counts."
-],[],[]],
-
-["comment",[
-"A route: its files grouped by kind, each a count over",
-"wrapped name chips, in a bounded box that scrolls."
-],[],[]],
-
-["comment",[
-"An outpost: where it is, then its mechanism drawn as one.",
-"The declaration and the observation side by side, the",
-"check that compares them, the record it writes."
 ],[],[]],
 
 ["comment",[
@@ -34380,7 +34397,7 @@
 
 ["comment","one artifact type, by its pill or a bar's segment",[],[]],
 
-["comment","the compact figure's pick: { kind: 'repo' | 'route' | 'outpost' | 'lane', key }",[],[]],
+["comment","the route whose files are shown, a use value",[],[]],
 
 ["comment",[
 "One label and gloss per use value, read by Distribution's groups and",
@@ -34389,8 +34406,14 @@
 
 ["comment",[
 "── Reach: the routes diagram ────────────────────────────────────────",
-"Edges are portable.csv rows counted by use, largest first; the counts",
-"are the data, so nothing here names a route or orders them by hand."
+"A route is a portable.csv use value with its rows counted by kind,",
+"largest first. The plugin route alone has recorded takers: the config",
+"cache's alignment record says which repositories enable a hub plugin."
+],[],[]],
+
+["comment",[
+"The picked route's files are beside the drawing, or under it on one",
+"column, where a pick goes to them."
 ],[],[]],
 
 ["comment","An outpost is joined to the repository its `declared` locator names.",[],[]],
@@ -34403,10 +34426,7 @@
 "one anonymous /repos read, which answers only for a public repository."
 ],[],[]],
 
-["comment",[
-"loadOutposts returns at once while another call is in flight, so",
-"wait for the registry itself rather than for this call."
-],[],[]],
+["comment","A visit after a failed read reads again.",[],[]],
 
 ["comment","Drawn first, styled second: a visibility read never holds the diagram.",[],[]],
 
@@ -34423,43 +34443,7 @@
 "the anchor: the compact figure's panel must not cover the figure."
 ],[],[]],
 
-["comment",[
-"── Reach, compact ───────────────────────────────────────────────────",
-"The routes drawing on one screen, from what reachSvg's drawing reads:",
-"reachRepos, reachRoutes and reachOutposts. Left to right: the hub, a",
-"pill per route with its name and count, a lane of repository tiles and",
-"a lane of outpost tiles. A tile has no words: its icon is the row's",
-"own, its border the row's visibility as reachVisClass draws it, and a",
-"plug at its corner where the alignment record says the repository",
-"enables a hub plugin. Sizes, tile markup and class names follow",
-"FigureLanes.compact and writersCompactHtml, so the three can share one",
-"kit function later.",
-"Limits: a route name longer than \"on-demand\" passes its pill, and past",
-"twelve repositories the figure is wider than a 390 px screen and",
-"scrolls sideways. An outpost's line shares one channel with the",
-"others', so two lines overlap between the lanes."
-],[],[]],
-
-["comment",[
-"An outpost's line runs from the repository whose file declares it:",
-"along the gap under that tile to the channel between the two lanes,",
-"or, from the hub, along the rail under the lanes."
-],[],[]],
-
-["comment",[
-"A pick names itself in the caption and opens the panel-tip the long",
-"drawing opens for the same row, anchored under the caption so the",
-"figure stays in view. The figure is redrawn on a pick, so the anchor",
-"is looked up after the redraw."
-],[],[]],
-
-["comment",[
-"What a node's panel shows, from what the diagram already loaded:",
-"a route's rows by kind, a repository's manifest and alignment record,",
-"an outpost's row of docs/outposts.csv."
-],["docs/outposts.csv"],[]],
-
-["comment","owner/repo:path, shown as repo · path, breaking only after a slash.",[],[]],
+["comment","What a repository's panel shows: its manifest and alignment record.",[],[]],
 
 ["comment",[
 "The Repos card's checks, from the same alignment record. The hub",
@@ -34472,23 +34456,9 @@
 ],[],[]],
 
 ["comment",[
-"Lines between boxes the grid already placed. A route runs hub to its",
-"label to the set; an outpost line runs from its declaring repository.",
-"Side by side the curves run left to right; stacked (a phone, a narrow",
-"dock) route lines run top to bottom and outpost lines are left out,",
-"since the outpost names its repository in its own box there."
-],[],[]],
-
-["comment",[
-"The plugin route alone can be drawn to the repositories it",
-"actually reaches: the config cache's alignment record says which",
-"ones enable a hub plugin. With no record (no token, or a repo the",
-"crawl has not graded) the line ends at the set as before."
-],[],[]],
-
-["comment",[
-"The hub's own outposts pass beneath the set rather than through it,",
-"where they would read as a set member's."
+"Lines between boxes the grid already placed: the hub to each route, and",
+"the plugin route to each repository recorded as enabling it. On one",
+"column the boxes say it in words and no line is drawn."
 ],[],[]],
 
 ["comment",[
@@ -34936,7 +34906,7 @@
 ]],
 ["lib/alpineComponents/map-set.js",[
 ["header",[
-"map-set.js: the Map's Set tab (map.js, MAP_PARTS), in a file of its own.",
+"map-set.js: the Map's Writers tab (map.js, MAP_PARTS; ?tab=set), in a file of its own.",
 "docs/writers.csv: what sets state in the estate, by the machine it runs on,",
 "with the credentials and the question each writer answers.",
 "",
@@ -34948,62 +34918,30 @@
 ],["docs/writers.csv"],[]],
 
 ["comment",[
-"The Set tab: one row per writer, and the paths written to main directly,",
+"The Writers tab: one row per writer, and the paths written to main directly,",
 "both public, so read like any docs CSV."
 ],[],[]],
 
-["comment",[
-"The Set tab's card for the picked writer. It is written once and placed",
-"twice: under the compact figure when the pick was made there, and under",
-"the grouped drawing otherwise."
-],[],[]],
+["comment","A machine's other work is drawn on other tabs: one of its own, and its scheduled tasks.",[],[]],
+
+["comment","The picked writer, in the column beside the list, or under its row where there is no column.",[],[]],
 
 ["comment","A link to one of Set's questions, or Back and Forward to one.",[],[]],
 
 ["comment",[
-"── Set: what can set state in the estate, and where ─────────",
-"docs/writers.csv, one row per writer, drawn in three columns:",
-"what starts a writer, the writers grouped by the machine they run",
-"on, and where what they set lands. The lines are measured between",
-"the boxes the grid placed (writersMeasure), as the Routes",
-"diagram's are. Stacked on a phone the lines are left out, and a",
-"picked writer's card says the same thing in words."
+"── Writers: what can set state in the estate, and where ─────",
+"docs/writers.csv, a row per writer under the machine it runs on,",
+"with a mark for each thing that starts it at the left and each",
+"place its changes go at the right."
 ],["docs/writers.csv"],[]],
 
 ["comment",[
-"The diagram opens the tab (docs/map-tabs.csv, opener); under it,",
-"how-to questions: docs/intents.csv, listed as the Context tab lists",
-"its questions. Picking one lights its path through the diagram,",
-"start to landing, and its caveat appears under the step it",
-"concerns, so the answer is the diagram itself."
-],["docs/map-tabs.csv","docs/intents.csv"],[]],
-
-["comment",[
-"Stacked, as on a phone, the diagram and the questions are two",
-"panes in one box the height of the screen under the pinned",
-"tabs, each scrolling on its own, so a question and its path are",
-"on screen together. Side by side the box is not drawn."
-],[],[]],
-
-["comment",[
-"The writers on one screen: a lane per machine, a tile per",
-"writer, an arrow where one writer starts another. A tapped tile",
-"is named in the caption and opens its card beneath."
-],[],[]],
-
-["comment","Markup, not x-for: a <template> inside <svg> is an SVG element.",[],[]],
-
-["comment","What starts a writer",[],[]],
-
-["comment","The writers, grouped by the machine they run on",[],[]],
-
-["comment","Where what they set lands",[],[]],
-
-["comment",[
-"The picked writer in words: what the lines say, and what they",
-"cannot: how it sets, which files it sets on main directly, and",
-"how its commits read in the Writes view."
-],[],[]],
+"The programs and people that change a repository, once, beside",
+"the how-to questions (docs/intents.csv). A question lights its",
+"path from start to landing, with its caveat at the step it",
+"concerns; on one column the rows off that path are not drawn,",
+"so the answer is on screen with the question."
+],["docs/intents.csv"],[]],
 
 ["comment",[
 "── Set: what can set state in the estate, and where ─────────────────",
@@ -35017,6 +34955,8 @@
 "label. The icons are this tab's alone."
 ],["docs/writers.csv","docs/direct-to-main.csv","docs/vocabularies.csv"],[]],
 
+["comment","A question without the words the list's heading already says.",[],[]],
+
 ["comment",[
 "The picked question rides in the address as ?setintent= while Set is",
 "open (syncSetAddress), so a link or a reload opens on it."
@@ -35024,11 +34964,15 @@
 
 ["comment","The machine boxes, in order, with their labels, icons and glosses: docs/machines.csv.",["docs/machines.csv"],[]],
 
+["comment","An older ref lacks these files; any other failure is said.",[],[]],
+
 ["comment","A ref older than the machines registry still draws, one bare box per machine.",[],[]],
 
 ["comment","What each writer commits with, for its card; a ref older than the registry has none.",[],[]],
 
 ["comment","The intents are a lens on the diagram, so the diagram draws without them.",[],[]],
+
+["comment","Where the card is beside the list, one writer is picked from the start.",[],[]],
 
 ["comment",[
 "A machine's label and gloss are docs/machines.csv's. A page names no",
@@ -35040,43 +34984,11 @@
 "which run in whatever browser opens them."
 ],[],[]],
 
-["comment",[
-"── The writers by machine, on one screen ─────────────────────────────",
-"The compact form of the Lenovo jobs figure (kits/figure-lanes.js,",
-"compactHtml), on this tab's model: a lane per row of docs/machines.csv",
-"in the registry's order, one more for the pages, and a 36 px tile with",
-"no words per writer. A tile's icon is the writer's kind (WRITERS_ICON);",
-"a mark at a corner is what starts it, one corner each for you, an",
-"event and time, and a writer only another writer starts has none,",
-"since its arrow says so. The key above the lanes holds the six icons,",
-"and a tapped one is named in the caption. A lane with no writer is",
-"drawn empty. An arrow",
-"runs from a writer to one it starts, dotted, or dashed where the",
-"started writer finds its start by polling, as the tab's legend draws",
-"them. Every coordinate is computed here, so nothing is measured.",
-"Limits: a line between two lanes runs straight through the lanes",
-"between them and would cross a tile there (today the one lane crossed,",
-"OpenAI's cloud, is empty); two writers in one lane",
-"that each start a writer two or more tiles away share the lane's bus."
-],["docs/machines.csv"],[]],
+["comment","Beside the list, the card may start below the ten questions.",[],[]],
 
-["comment",[
-"A writer joined to one in a lane already placed takes that one's",
-"column, so the line between them is straight."
-],[],[]],
+["comment","One start or one landing place: its words, short enough for a column head.",[],[]],
 
-["comment","Then a writer that starts another in its lane, ahead of the others.",[],[]],
-
-["comment","What starts a writer, one corner each, as the Lenovo figure marks a condition and a schedule.",[],[]],
-
-["comment",[
-"A machine's other work is drawn on other tabs: its scheduled tasks",
-"where docs/machines.csv names a runner there, and a tab of its own",
-"where one carries the machine's key. The counts would need the",
-"registry repo, which this tab does not read."
-],["docs/machines.csv"],[]],
-
-["comment","The key: the three kinds a tile's icon shows, then the three marks.",[],[]],
+["comment","A mark is on where the picked question passes through it, or where it or its row is picked.",[],[]],
 
 ["comment",[
 "An intent lights one path through the diagram, from what starts it to",
@@ -35089,13 +35001,6 @@
 "setintent only while Set is open."
 ],[],[]],
 
-["comment","The stacked box is the map pane's visible height under the pinned tabs.",[],[]],
-
-["comment",[
-"On a phone a pick brings the box under the tabs and the diagram pane",
-"to the path's first writer, so the lit path is in view."
-],[],[]],
-
 ["comment",[
 "Shown while the question is chosen, hover or not, so the boxes do not",
 "move under the pointer."
@@ -35104,7 +35009,7 @@
 ["comment",[
 "Lit: the key itself, or anything one line away from what is hot. A",
 "start lights its writers, a writer its starts, the writers it starts",
-"and where it sets. Stacked there are no lines, so only the key itself is."
+"and where it sets."
 ],[],[]],
 
 ["comment","The card's rows, which say in words what the lines draw.",[],[]],
@@ -35117,16 +35022,7 @@
 ["comment",[
 "The paths a writer sets on main directly, by docs/direct-to-main.csv's",
 "`writer` column."
-],["docs/direct-to-main.csv"],[]],
-
-["comment",[
-"Lines between the boxes the grid placed, side by side only. A start",
-"runs to its writer, a writer to each place it sets, and one writer to a",
-"writer it starts by a loop out to the left of the column, so the loop",
-"never crosses a box. A writer that finds its start by polling is dashed."
-],[],[]],
-
-["comment","An intent lights the lines between consecutive steps of its path only.",[],[]]
+],["docs/direct-to-main.csv"],[]]
 ]],
 ["lib/alpineComponents/map-showing.js",[
 ["header",[
@@ -35142,6 +35038,8 @@
 "registration makes daisyUI's colours resolve in any utility family here."
 ],["docs/showing-mechanisms.csv","docs/fab-signals.csv"],[]],
 
+["comment","On a phone a cell carries its column's label, since the head row is gone.",[],[]],
+
 ["comment",[
 "The Showing tab's prose frame: the argument behind the manifest, listed",
 "in the tab's About as its reference."
@@ -35149,13 +35047,13 @@
 
 ["comment",[
 "── Showing: how content moves, renders, and gets looked at ────",
-"One list over a strip of cards (html-style rule 11, the",
-"linked-swiper kit). The list runs the links that show a change",
-"(docs/showing-mechanisms.csv), then the address grammar,",
-"toss-render's delivery modes and toss routes, the surfaces that",
-"read a paste, and the file kinds a renderer recognizes. A row is",
-"one line; its card holds the rest and names the row's source."
-],["docs/showing-mechanisms.csv"],[]],
+"Three questions, one table each: which link to send, over the",
+"address forms and reader pages it uses; how a file opens; and",
+"what a paste turns into. A row opens its card in the deck, which",
+"steps through every row of the six files."
+],[],[]],
+
+["comment","The links compared in one table, each over its address forms.",[],[]],
 
 ["comment",[
 "── FAB: what the FAB says about the view in front of the reader ──",
@@ -35167,7 +35065,8 @@
 ],["docs/fab-signals.csv"],[]],
 
 ["comment",[
-"the Showing row in view, as `group:key`",
+"the question in view, a showQuestions key",
+"the row last opened, marked in its table",
 "the FAB tab's row in view, a signal's key",
 "each Showing file's text, for the row its tip peeks"
 ],[],[]],
@@ -35208,6 +35107,21 @@
 ],[],[]],
 
 ["comment",[
+"The links, each with the address forms that carry content its way: a",
+"link's own format names one form (#gh=, #gz=), and every form with the",
+"same `carries` goes with it. Two keys for one form share a line."
+],[],[]],
+
+["comment",[
+"The mode a kind opens in, and its reader page where that is not the toss",
+"itself, which the row's links already name."
+],[],[]],
+
+["comment","Two keys that take the same value are one form: #url= and its alias #u=.",[],[]],
+
+["comment","Every row of the six files, one card at a time, from the row tapped.",[],[]],
+
+["comment",[
 "The two marks a link carries, labelled by docs/vocabularies.csv",
 "once it has loaded and by their keys until then."
 ],["docs/vocabularies.csv"],[]],
@@ -35233,10 +35147,7 @@
 
 ["comment","The two signals a drag answers with a drop or a release, not a tap.",[],[]],
 
-["comment",[
-"One list and one strip, for either tab: Peeves' wiring (peeveMount),",
-"with the rows, the selection and the card the tab's own."
-],[],[]],
+["comment","The FAB tab's list and strip: Peeves' wiring (peeveMount).",[],[]],
 
 ["comment","Full screen there is no head row, so the card names its row.",[],[]],
 
@@ -36273,7 +36184,8 @@
 ["header",[
 "map-types.js: Types, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "The document tree: zone, kind and type, with the documents of each type and",
-"the summaries written for some of them.",
+"the summaries written for some of them, as a grid of types by repository",
+"beside the documents of the picked row.",
 "",
 "Mounted by the Map the first time the tab is shown, inside the Map's own",
 "scope, so a name this file does not define is the Map's: mapTab, hub(),",
@@ -36289,7 +36201,29 @@
 ],[],[]],
 
 ["comment",[
-"Zone, kind, type; then what sits beside the tree: captured material,",
+"The path rules sort.py places documents by. A type no rule names, and no",
+"document claims, has no count rather than a zero."
+],[],[]],
+
+["comment","A picked kind or zone.",[],[]],
+
+["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
+
+["comment",[
+"The grid: a row per type with its definition, a column per",
+"repository. A number opens that type in that repository, and its",
+"blue is how many, so a picked row is grey."
+],[],[]],
+
+["comment","While a search is on, the one type, kind or zone its hits are cut to.",[],[]],
+
+["comment",[
+"On a phone, whether the pick's documents stand in place of the types, as",
+"a search's hits do."
+],[],[]],
+
+["comment",[
+"Zone, kind, type; then what sits beside those: captured material,",
 "and the documents no type was found for."
 ],[],[]],
 
@@ -36298,11 +36232,32 @@
 "definition, its example and its near miss."
 ],[],[]],
 
-["comment","Summarized documents first, so a type opens on what can be read here.",[],[]],
+["comment",[
+"The near miss names where it belongs, in brackets at its end: that name",
+"becomes the way there, and the sentence is left without it."
+],[],[]],
 
 ["comment",[
-"Beside the tree the detail scrolls by itself, so start it at the top.",
-"On a phone it is below the tree, so bring it into view."
+"What is lit in the grid: the pick, or, while a search is on, the one its",
+"hits are cut to."
+],[],[]],
+
+["comment","The types whose documents are listed, in the grid's order.",[],[]],
+
+["comment","Per type, its documents by repository, the archived apart.",[],[]],
+
+["comment",[
+"The documents listed, by type: those with a summary first, so a type",
+"opens on what can be read here, and the archived last."
+],[],[]],
+
+["comment","The phone's Back returns to the types, by an entry of the pick's own.",[],[]],
+
+["comment","On a phone, back to the types where they were left.",[],[]],
+
+["comment",[
+"Beside each other the two panes fill what the window leaves, each with",
+"its own scroll; on a phone the markup runs them at their own length."
 ],[],[]],
 
 ["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
@@ -36858,9 +36813,8 @@
 ]],
 ["lib/alpineComponents/map-watch.js",[
 ["header",[
-"map-watch.js: the Map's Triggers, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
-"What a push to a public repository would show: the watch list's triggers and",
-"the last scan's findings.",
+"map-watch.js: the Map's Ways in, Public and Emails tabs (map.js, MAP_PARTS), in a file of their own.",
+"The ways someone else's code reaches a machine, and the last scan's findings.",
 "",
 "Mounted by the Map the first time one of these tabs is shown, inside the Map's own",
 "scope, so a name this file does not define is the Map's: mapTab, hub(),",
@@ -36876,7 +36830,11 @@
 "docs/machines.csv key, blank for a path that reaches no one machine."
 ],["docs/machines.csv"],[]],
 
-["comment","── Watch: Triggers, one row per path that starts code on a machine ──",[],[]],
+["comment","The table's columns: who, arrow, way in, arrow, worst case, response.",[],[]],
+
+["comment","── Watch: Ways in, one row per path by which someone else's code reaches a machine ──",[],[]],
+
+["comment","Every way in as a route across one table.",[],[]],
 
 ["comment","── Watch: Public, every file of the public repo and its marks ──",[],[]],
 
@@ -36884,17 +36842,18 @@
 
 ["comment",[
 "── Watch: what to keep an eye on ───────────────────────────────────────",
-"Triggers is one row per path by which something other than the owner",
-"can make a machine run code, grouped by the machine it reaches. Public",
-"is every file of the public repo with the marks the scan found in it;",
+"Ways in is one row per path by which something other than the owner",
+"can make a machine run code, compared in a table by the machine each",
+"reaches. Public is every file of the public repo with the marks the scan found in it;",
 "Emails (keyed `names`) is the addresses in every checkout, grouped by domain. All",
 "of it is read from the registry repo, at main unless ?regref= names",
 "another ref."
 ],[],[]],
 
 ["comment",[
-"What was decided about a path's worst case: kept on purpose, to narrow",
-"to what the job needs, or narrowed. A row with none has no decision."
+"What was decided about a path's worst case: to narrow to what the job",
+"needs, narrowed, or kept on purpose. A row with none has no decision,",
+"and says so."
 ],[],[]],
 
 ["comment",[
@@ -36902,6 +36861,20 @@
 "label; then any value the registry lacks, under its own text, so a",
 "stray spelling shows; then the paths that reach no one machine."
 ],["docs/machines.csv"],[]],
+
+["comment",[
+"The responses in WATCH_RESPONSE's order, then any the registry spells",
+"its own way, each with its rows."
+],[],[]],
+
+["comment",[
+"One way in as a route: the worst case first, then who can start it,",
+"what stands between, and what runs where."
+],[],[]],
+
+["comment","The cards one at a time, over the pane, in the order the list shows.",[],[]],
+
+["comment","The table keeps up with the deck, so closing it leaves the reader at the last row read.",[],[]],
 
 ["comment","The commit the scan read. A line number holds there, and main has moved on.",[],[]],
 
@@ -65210,6 +65183,8 @@
 "evidence for a subject remain available even when the role is a poor fit."
 ],[],[]],
 
+["comment","A type's mark, the same on a table row, a column head and a filter pill.",[],[]],
+
 ["comment",[
 "A thread contributes its own page once, just as in scope(). When a",
 "second thread cites that page it is a real member of the intersection.",
@@ -65227,6 +65202,13 @@
 ],[],[]],
 
 ["comment",[
+"The inquiry records by program. `records` maps an inquiry's index key to its",
+"front matter's { program, status }, read from the records themselves: the",
+"index keeps no program. A pair is two inquiries where either one's",
+"Related section names the other, counted once, with the reason each side gave."
+],[],[]],
+
+["comment",[
 "A program opens on its own view, whether the reference named the program",
 "or the charter that declares it."
 ],[],[]],
@@ -65234,6 +65216,11 @@
 ["comment",[
 "A folder README describes the unlinked files under it. Nobody wrote that",
 "reference, so it stays out of the links, their counts and the graph."
+],[],[]],
+
+["comment",[
+"The distinct items at the other end of an item's links, by type. A repeat,",
+"a link to itself and a missing target add nothing, as in neighbors()."
 ],[],[]]
 ]],
 ["lib/kits/console.js",[
@@ -81052,6 +81039,8 @@
 "the tab is and reads lives in the app drawer's About tab, not here."
 ],[],[]],
 
+["comment","Filters alone draw their own row, with no empty toolbar above it.",[],[]],
+
 ["comment",[
 "The Peeves subview. The list ships in the plugin, so it is public; the",
 "owner's own words behind each row are not, and are read from the",
@@ -81148,7 +81137,7 @@
 
 ["comment",[
 "A list of questions, each answered by picking it. The Context tab's",
-"questions and the Set tab's how-to questions are one form."
+"questions and the Writers tab's how-to questions are one form."
 ],[],[]],
 
 ["comment",[
@@ -110746,6 +110735,8 @@
 "shapes it. No sha: the cache keeps none, so a check-run read misses."
 ],[],[]],
 
+["comment","gh.rawText asks for the raw media type, which GitHub answers with the file itself.",[],[]],
+
 ["comment",[
 "The raw media type answers the file itself, as GitHub does and as the",
 "sibling route in resolve() does."
@@ -139740,8 +139731,8 @@
 ["node/test/intents.test.mjs",[
 ["header",[
 "docs/intents.csv: one row per thing you might want done that raises where to",
-"do it, rendered as the \"I want to…\" row of the Map view's Set tab. A row's",
-"path runs through the Set diagram: what starts the work, the writers that",
+"do it, rendered as the \"I want to…\" row of the Map view's Writers tab. A row's",
+"path runs through the Writers tab: what starts the work, the writers that",
 "carry it in order, and where it lands. The tab lights exactly that path, so",
 "every step has to be a line the diagram draws from docs/writers.csv: the",
 "first writer is started by the path's start, each later writer is started by",
@@ -141317,11 +141308,11 @@
 ["node/test/machines.test.mjs",[
 ["header",[
 "docs/machines.csv: one row per computer work runs on, rendered as the Map",
-"view Set tab's machine boxes. writers.csv's `machine`, run-methods.csv's",
+"view Writers tab's machine boxes. writers.csv's `machine`, run-methods.csv's",
 "`machines` and credentials.csv's `held_at` declare that they reference it,",
 "and properties-registry.test.mjs holds every declared reference. What is",
 "left here is what a declaration cannot reach: errands.js's MACHINES literal,",
-"which an errand's run.venue must be one of, the Set tab's reading of the",
+"which an errand's run.venue must be one of, the Writers tab's reading of the",
 "registry, and the document that shares its subject."
 ],["docs/machines.csv"],[]]
 ]],
@@ -141796,6 +141787,13 @@
 "for rather than what the open tab needs."
 ],[],[]]
 ]],
+["node/test/map-set.test.mjs",[
+["header",[
+"The Map view's Writers tab: docs/writers.csv drawn as rows, and",
+"docs/intents.csv's questions, each lighting its path through them. Both files",
+"are read as committed, so a writer or a question the page cannot draw fails here."
+],["docs/writers.csv","docs/intents.csv"],[]]
+]],
 ["node/test/map-source.mjs",[
 ["header",[
 "The Map's files, for a test: map.js, the frame, and the part files its",
@@ -142027,6 +142025,12 @@
 ]],
 ["node/test/map-test-observations.test.mjs",[
 ["header","Captured dependencies and process costs retain their own revision and venue.",[],[]]
+]],
+["node/test/map-types.test.mjs",[
+["header",[
+"The Types tab (lib/alpineComponents/map-types.js): what its search lists, what",
+"its numbers count, and what a near miss opens."
+],[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
@@ -148530,40 +148534,6 @@
 "definition, so the rendering copy is that string and nothing has to be built."
 ],[],[]]
 ]],
-["node/test/reply-check.test.mjs",[
-["header",[
-"skills/hooks/reply-check.py: the Stop hook that sends a reply back once.",
-"Both checks are code, so both directions are asserted: a ⚖️ closing line",
-"without its \"Recommended:\" clause goes back and one with it passes; a page",
-"committed since the owner's last message needs a render link. The limits",
-"are asserted too: a second stop in one turn passes, and any failure passes.",
-"The render-link check runs against a real git checkout one level below the",
-"working directory."
-],[],[]],
-
-["comment",[
-"The session the hook runs in: MINE, unless a test says otherwise. Set for",
-"every run, so the session running the suite never stands in for it."
-],[],[]],
-
-["comment",[
-"Between the message at 12:00 and the injected note and tool result after",
-"it, neither of which is the owner's."
-],[],[]],
-
-["comment",[
-"The owner's message at 12:00 and the page commit at 12:10 come from the",
-"tests above. A wake's entry is not the owner's, so a page committed before",
-"it at 12:17 still owes a link."
-],[],[]],
-
-["comment","The fix at 12:17 above is the newest page commit.",[],[]],
-
-["comment",[
-"A clone per case, so each checkout's reflog holds only its own history.",
-"`origin` stands in for the shared main another session commits to."
-],[],[]]
-]],
 ["node/test/repo-activity-cache.test.mjs",[
 ["header",[
 "repo-activity-cache.js — the pure activity-aggregate builders. Run the IIFE",
@@ -152672,9 +152642,7 @@
 ["comment",[
 "Default discovery: `hooks/hooks.json` in the plugin root, and the plugin",
 "root is the entry's source, not the repo root."
-],[],[]],
-
-["comment","Stop also carries the reply check (reply-check.test.mjs asserts its entry).",[],[]]
+],[],[]]
 ]],
 ["node/test/session-record.test.mjs",[
 ["header",[
@@ -164160,7 +164128,7 @@
 ]],
 ["node/test/writers.test.mjs",[
 ["header",[
-"docs/writers.csv: one row per writer, rendered as the Map view's Set tab.",
+"docs/writers.csv: one row per writer, rendered as the Map view's Writers tab.",
 "A writer is a program that makes a commit or moves a branch in an estate",
 "repository; two writers differ by program, machine, or kind (who decided what",
 "a commit contains). The properties gate already holds each closed column to",
@@ -181970,8 +181938,8 @@
 "web-tools-private, home and budget-drs; this script indexes the two tiers the record's",
 "Content position names, and nothing else:",
 "",
-"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related, a user",
-"          call's inquiry_record and materials, a note's about and finding.subjects, a find's",
+"  tier 1  edges that state a reason or a typed relation: an inquiry's ## Related and its",
+"          program, a user call's inquiry_record and materials, a note's about and finding.subjects, a find's",
 "          session and hits, the web-tools code map, the budget-drs lineage pipeline, and the",
 "          path columns of the registries in web-tools docs/registries.csv",
 "  tier 2  hand-written links: Markdown links in files no generator writes, an inquiry's and",
@@ -181982,7 +181950,7 @@
 "",
 "Left out, as the record says: tier 3 (text-similarity rows, code-span paths), links in",
 "generated files, a question's links to its own session, and tracker tags. Fields the",
-"record assigns to no tier (front matter keys, a user call's session and pr, Markdown",
+"record assigns to no tier (other front matter keys, a user call's session and pr, Markdown",
 "images) are left out too.",
 "",
 "Each edge keeps its field, so a view can filter by it, and its resolution: `direct` (the",
@@ -182021,6 +181989,8 @@
 ["docstring","(target id, target kind, resolution) for a link, or None to skip it.",[],[]],
 
 ["comment","---------- generated Markdown, by the survey's rule ----------",[],[]],
+
+["comment","The program an inquiry belongs to, by the program's charter.",[],[]],
 
 ["comment",[
 "A short introduction belongs to its thread. Do not infer",
@@ -184402,7 +184372,7 @@
 "whatever showing.py says no link reaches, such as a shell change to the",
 "top-level document or a file list it could not read), and, for a branch that",
 "changed a page (an .html file), showing.py's link for each page, so that a",
-"reply after a page change still has the render link reply-check.py asks for.",
+"reply after a page change can carry it.",
 "In the common case, a branch that changed no page and is fully pushed, it",
 "prints nothing. showing.py's other links and working notes print with --each",
 "and --notes.",
@@ -184429,7 +184399,7 @@
 
 ["comment","What showing.py prints when no link reaches a change; these pass through.",[],[]],
 
-["comment","A showing.py link line whose label is a page: what reply-check.py accepts.",[],[]],
+["comment","A showing.py link line whose label is a page.",[],[]],
 
 ["docstring",[
 "git(cwd, *args) for each (cwd, args) in calls, run side by side, since the",
@@ -188885,84 +188855,6 @@
 "literal cannot carry a `//` comment, and an HTML one would render",
 "into the page. lib/alpineComponents/viewer.js is that case.",
 "Every class attribute names `class`, in any case; most lines do not."
-],[],[]]
-]],
-["skills/hooks/reply-check.py",[
-["header",[
-"Stop hook: sends a reply back, once, when its closing line presents a call",
-"(⚖️) without the recommendation docs/CONVERSATION.md gives that line, or when this",
-"turn's commits changed a page and the reply gives no render link. Both checks",
-"are code; no model is called.",
-"",
-"HISTORY. web-tools #1006 (2026-10-20) ran a prompt hook: Haiku read each reply",
-"against twelve peeves and wrote the send-back, and its limits were",
-"instructions Haiku followed some of the time, so sessions were sent back up to",
-"five times in one turn. #1008 replaced it with this script and kept one Haiku",
-"question, whether a reply that waits on the owner puts a decision to them.",
-"That question went once CONVERSATION.md gave a call its own closing marker with",
-"a fixed recommendation clause, which code can check.",
-"",
-"THE MARKERS. ⚖️ Choice needed presents a call and carries the clause. A",
-"question the session has not yet assessed closes on ❇️ Ready to assess, which",
-"carries none. 🪧 Direction needed held that case until 2026-11-19, when",
-"CONVERSATION.md retired it. 🆚, which ⚖️ replaced on 2026-10-20, is checked as",
-"a call, for a session on the earlier conventions. A closing state whose whole",
-"lead is a link opens with `[`, so the check reads past it.",
-"",
-"THE TWO CHECKS.",
-"  Recommendation: the reply's last line starts with ⚖️ or 🆚, or with a link",
-"  whose text does, and has no \"Recommended:\" clause.",
-"  Render link: a commit of this session's, made since the owner's last message,",
-"  on the current branch of the working directory's checkout or of a checkout one",
-"  level below it, added or changed an .html file, and neither the reply nor any reply",
-"  written after the newest such commit has one of 🥏, 🔷, 📦,",
-"  \"No render link\", or a look link, known by its address (`look=`, `steps=`,",
-"  `show=`, `tap=` or `walkthrough=` in the fragment). Until 2026-12-25 a look",
-"  link did not count, though CONVERSATION.md asks for one, and a session that",
-"  gave only those was sent back on every wake for a link already given.",
-"",
-"  Why after the newest commit, not this reply alone. A PR event or a finished",
-"  job wakes the session with an entry that is not the owner's, so the window",
-"  stays open from the owner's last message, and the wake's reply is one line",
-"  by convention (CONVERSATION.md, \"Wakes\"). Read alone, that line",
-"  was sent back for a link the reply before it had already given (web-tools",
-"  #1036, 2026-10-21). Read back to the newest page commit, a link already",
-"  given counts, and a wake that commits to a page again still owes a new one.",
-"",
-"  Whose commit. A pull brings in other sessions' commits, and on 2026-12-24",
-"  this check twice sent a reply back for pages other sessions had committed to",
-"  web-tools-private's main. The Claude-Session trailer names a commit's",
-"  session, and CLAUDE_CODE_REMOTE_SESSION_ID names this one. Where either is",
-"  missing, a commit counts when this checkout's reflog shows it was made here",
-"  and not fetched. A subagent's commits carry its parent's trailer, so they",
-"  count in a checkout this check reads.",
-"",
-"WHAT PASSES. A reply this hook already sent back in the same turn",
-"(stop_hook_active), and any run where something fails."
-],["docs/CONVERSATION.md"],[]],
-
-["docstring","Whether a reply gives a render link, a look link, or says there is none.",[],[]],
-
-["docstring",[
-"The timestamp of the owner's last message: a user entry that is not a",
-"tool result, an injected note or a compaction summary."
-],[],[]],
-
-["comment",[
-"Installed hooks are portable and can run without the public checkout.",
-"Inspect metadata only, stopping at a checkout instead of entering it."
-],[],[]],
-
-["docstring","This session's claude.ai id, less its cse_ or session_ prefix, or \"\".",[],[]],
-
-["docstring",[
-"The commits this checkout made, by its reflog: not one a pull, fetch or",
-"checkout brought in."
-],[],[]],
-
-["docstring",[
-"The pages this session's commits changed since `since`, and the commit",
-"time of the newest that changed one, in epoch seconds."
 ],[],[]]
 ]],
 ["skills/hooks/session-activity.py",[

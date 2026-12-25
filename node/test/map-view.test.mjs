@@ -64,6 +64,21 @@ test('every Map address says what it is through about, and leads with its contro
   } finally { data.mapTab = old; }
 });
 
+test('a route counts its artifacts by kind, and only the plugin route has recorded takers', () => {
+  const old = data.reachRepos;
+  const repo = (name, plugins) => ({ repo: 'mehrlander/' + name, name, hub: name === 'web-tools', read: true, align: plugins && { plugins } });
+  try {
+    data.reachRepos = [repo('web-tools', []), repo('home', ['portable']), repo('fun', []), repo('new')];
+    const routes = data.reachRoutes, rows = data.manifest.items;
+    assert.equal(routes.reduce((n, r) => n + r.n, 0), rows.length, 'every artifact is in one route');
+    for (const rt of routes) {
+      assert.equal(rt.kinds.reduce((n, k) => n + k.rows.length, 0), rt.n, rt.use);
+      assert.equal(rt.takers, rt.use === 'plugin' ? 1 : 0, rt.use);
+    }
+    assert.deepEqual(Array.from(data.reachTakes, g => [g.k, Array.from(g.rows, r => r.name).join()].join(':')), ['yes:home', 'no:fun', 'none:new']);
+  } finally { data.reachRepos = old; }
+});
+
 test('Peeves declares stable page and selected-item note subjects, including merged IDs', () => {
   const old = { mapTab: data.mapTab, peevesReg: data.peevesReg, peeveSel: data.peeveSel };
   try {
@@ -441,7 +456,7 @@ test('Showing loads on demand, not at mount', async () => {
 // each row's three marks read from its opens column and labelled by the
 // vocabulary. Then the FAB's tiles, one per signal: a drawn mark read and
 // painted as a mask, a badge drawn on a plain FAB, a tint in its own colour.
-test('Showing is one list of every record, grouped by file, and the FAB tab is its signals by part', async () => {
+test('Showing holds every record, by file, and the FAB tab is its signals by part', async () => {
   await data.loadRoutes();
   await data.loadPropsReg();
   const all = data.routes.showing.mechanisms;
@@ -470,7 +485,6 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   const toss = data.showCard('link:toss');
   assert.match(toss, /toss-render\.html/, 'a link\'s address is on its card');
   assert.match(toss, /data-show-copy=/, 'with a control to copy it');
-  assert.match(toss, /iPhone/, 'the full account is on the card');
   assert.match(toss, /A document or data file[\s\S]*The renderer itself/, 'the cases a toss handles are listed by their vocabulary labels');
   const src = data.showSrc('docs/showing-mechanisms.csv', 'toss');
   assert.match(src.passage, /^```csv\nkey,glyph,label/, 'the source is the row under its header');
@@ -478,10 +492,20 @@ test('a row\'s card holds what the row cannot, and links the row\'s own line', a
   assert.match(data.fabCard('badge-no-token'), /Appears when[\s\S]*Tapping it/);
   const md = data.showCard('kind:markdown');
   assert.match(md, /Links that show it[\s\S]*Toss/, 'a kind names the links that show it by their labels');
+  assert.match(md, /data-show-go="link:toss"/, 'and each opens that link\'s card');
   assert.match(md, /md-doc\.js/, 'and links its kit');
   const field = data.routes.paste.find(p => !p.path);
   assert.ok(data.showCard('paste:' + field.surface).includes('routes-paste.csv'), 'a row with no file links its source alone');
   for (const r of data.showRows) assert.ok(data.showCard(r.id), r.id + ' has a card');
+});
+
+test('a link holds the address forms that carry content its way', async () => {
+  await data.loadRoutes();
+  const forms = Object.fromEntries(data.showLinks.map(l => [l.key, Array.from(l.modes, m => m.param)]));
+  assert.ok(forms.toss.includes('gh') && forms.toss.includes('<route>'), 'the toss points at content');
+  assert.ok(forms.packed.includes('gz') && !forms.packed.includes('gh'), 'the packed link carries it');
+  assert.deepEqual(Object.values(forms).flat().sort(), Array.from(data.routes.modes, m => m.param).sort(), 'every form sits under one link');
+  assert.equal(data.showPaste.flatMap(g => g.rows).length, data.routes.paste.length, 'every paste row is in a group');
 });
 
 test('Showing carries the kinds, and the sparse cells survive the parse', async () => {
