@@ -15734,6 +15734,9 @@
     .sm\:order-3 {
       order: 3;
     }
+    .sm\:order-last {
+      order: 9999;
+    }
     .sm\:\[grid-column\:2\/-1\] {
       grid-column: 2/-1;
     }

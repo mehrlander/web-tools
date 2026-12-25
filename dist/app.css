@@ -13527,6 +13527,9 @@
     .sm\:order-3 {
       order: 3;
     }
+    .sm\:order-last {
+      order: 9999;
+    }
     .sm\:-mx-8 {
       margin-inline: calc(var(--spacing) * -8);
     }
