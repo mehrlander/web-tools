@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, loadKit } from './bootstrap.mjs';
+import { makeWindow, loadKit, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -59,7 +59,7 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   assert.equal(doc.activeElement, input);
   input.value = 'alpha';
   input.dispatchEvent(new window.Event('input'));
-  await new Promise(r => setTimeout(r, 220));
+  await until(() => DF.state().hits, 'the first matches');
   // Three in the front slide, case-insensitive; the neighbour's three are not counted.
   assert.equal(DF.state().hits, 3);
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
@@ -83,7 +83,7 @@ test('a swipe to another slide runs the query again there', async () => {
   const input = el.querySelector('[data-deck-find] input');
   input.value = 'gamma';
   input.dispatchEvent(new window.Event('input'));
-  await new Promise(r => setTimeout(r, 220));
+  await until(() => DF.state().hits, 'the first match');
   assert.equal(DF.state().hits, 1);
   const track = el.firstElementChild, [front, next] = track.children;
   front.removeAttribute('data-front'); front.setAttribute('data-slide', '');

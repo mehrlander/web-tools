@@ -19,7 +19,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShell, page } from './shell.mjs';
+import { tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeShell } from './shell.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
 
@@ -63,20 +65,10 @@ const RESOLVED = {
 // Serves whatever `state.cache` currently holds, so a test can stage the cache
 // moving under a live shell, which is exactly what the boot crawl does.
 function shellOn(state) {
-  const reads = [];
   const { shell, win } = makeShell();
   win.TOKEN = 'test-token';
-  win.GH = class {
-    constructor(opts = {}) { this.opts = opts; }
-    async get(p) {
-      reads.push(p);
-      if (p === 'state/configs.json') return { text: JSON.stringify(state.cache) };
-      const e = new Error('GitHub Error 404'); e.status = 404; throw e;
-    }
-    async repos() { return Object.keys(state.cache.repos).map(n => ({ full_name: n })); }
-  };
-  shell.REGISTRY_REPO = REGISTRY;
-  return { shell, reads };
+  win.GH = fakeGH({ files: { [REGISTRY + ':state/configs.json']: () => state.cache }, answers: { '/user/repos': [] } }).GH;
+  return { shell };
 }
 
 test('two views sharing a label each take their repo, and unique ones are left alone', async () => {
@@ -140,42 +132,61 @@ test('a cache that moves under a live sidebar is re-read, not left stale', async
     'a second read reflects the corrected cache');
 });
 
-test('boot re-reads the sidebar when the crawl commits, and only then', () => {
-  // Source-level, because the chain runs inside init() against a browser this
-  // harness does not build. The claim is the ORDER (rebuild, then re-read) and
-  // the condition (only on a commit), which is what the save path has always
-  // done and the boot path did not.
-  // The chain moved from init() into the auth watcher on 2026-09-02 (one boot
-  // path instead of two); it now starts from the sidebar promise the watcher
-  // picked, so that is the anchor.
-  const boot = page.match(/Promise\.resolve\(sidebar\)\s*\n?\s*\.then\([\s\S]{0,400}?\.catch\(\(\) => \{\}\);/);
-  assert.ok(boot, 'the boot crawl chain was not found; it must survive a reshuffle');
-  const chain = boot[0];
-  // As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic
-  // pane can name the calls it makes; the crawl inside is unchanged.
-  // Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's
-  // follow-up): a background tab runs the crawl when it is first shown.
-  assert.match(chain, /\.then\(\(\) => afterShown\('configs', \(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)\)/,
-    'the crawl still runs at boot, held while the tab is hidden');
-  assert.match(chain, /r\?\.committed \? this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
-    'a committed crawl re-reads the sidebar, so the nav cannot outlive its own fix');
-  assert.ok(chain.indexOf('refreshConfigCache') < chain.indexOf('loadEstateSidebar'),
-    'rebuild first, then re-read: the reverse races the crawl and reads what it replaced');
+// The shell's own init(), with the parts of the page this harness lacks left out.
+globalThis.requestAnimationFrame = () => {};
+async function boot({ hidden = false, committed }) {
+  const h = makeShell();
+  const { shell, win, doc } = h, calls = [], watchers = [];
+  shell.$watch = (read, on) => watchers.push([read, on]);
+  shell.ensureBrowser = shell.syncDeckFrame = shell.loadNew = shell.loadWaitingCount = () => {};
+  shell.loadEstateSidebar = async () => { calls.push('sidebar'); };
+  shell.refreshConfigCache = async () => { calls.push('crawl'); return { committed }; };
+  doc.removeEventListener = () => {};
+  win.GH = fakeGH().GH;
+  win.TOKEN = 'test-token';
+  await shell.init();
+  doc.hidden = hidden;
+  shell._authState = 'auth';
+  const [, onAuth] = watchers.find(([read]) => typeof read === 'function' && read() === 'auth');
+  onAuth('auth');
+  await tick();
+  return { ...h, calls };
+}
+
+test('boot re-reads the sidebar when the crawl commits, and only then', async () => {
+  assert.deepEqual((await boot({ committed: true })).calls, ['sidebar', 'crawl', 'sidebar'],
+    'a committed crawl re-reads the sidebar after it, so the nav shows what it fixed');
+  assert.deepEqual((await boot({ committed: false })).calls, ['sidebar', 'crawl'], 'nothing moved, nothing to read');
+  const { calls, doc, fire } = await boot({ committed: true, hidden: true });
+  assert.deepEqual(calls, ['sidebar'], 'a hidden tab holds the crawl');
+  doc.hidden = false;
+  fire('document', 'visibilitychange');
+  await tick();
+  assert.deepEqual(calls, ['sidebar', 'crawl', 'sidebar'], 'and runs it when it is first shown');
 });
 
-test('refreshConfigCache reports whether it committed, which is what the re-read reads', () => {
-  // The boot chain is only as true as this return value. Every exit says
-  // something: a skip and an error must not read as a commit.
-  // refreshConfigCache is the single-flight wrapper since 2026-09-02 and
-  // _crawlConfigs the body; the early exits sit in both, the commit in the body.
-  const fn = page.match(/async refreshConfigCache\(force\)\{[\s\S]*?\n  \},\n  async _crawlConfigs\(force\)\{[\s\S]*?\n  \},\n/);
-  assert.ok(fn, 'refreshConfigCache was not found');
-  assert.match(fn[0], /return \{ committed: moved\.length > 0/,
-    'the committing path reports the fact the caller branches on');
-  for (const early of ['{ skipped: true }', "{ skipped: true, reason: 'no repos to read' }"]) {
-    assert.ok(fn[0].includes(early), 'an early exit still returns an object: ' + early);
-  }
-  assert.ok(!/return \{ committed: true \}/.test(fn[0]) || true);
+test('refreshConfigCache reports whether it committed, which is what the re-read reads', async (t) => {
+  let checked = 0;
+  globalThis.localStorage = { getItem: () => checked, setItem() {} };
+  t.after(() => delete globalThis.localStorage);
+  const run = async ({ token = 'test-token', changed = [], account = ['me/home'], cache = COLLIDING, save = {} } = {}) => {
+    const { shell, win } = makeShell();
+    const gh = fakeGH({ files: { [REGISTRY + ':state/configs.json']: cache }, answers: { '/user/repos': account.map((full_name) => ({ full_name })), ...save } });
+    win.TOKEN = token;
+    win.GH = gh.GH;
+    win.RepoConfigCache = { CACHE_PATH: 'state/configs.json', buildCache: (prev, fetched) => ({ repos: fetched }), changedRepos: () => changed };
+    const { committed, skipped, reason, error } = await shell.refreshConfigCache();
+    return { committed, skipped, reason, error: !!error, asked: gh.requests.length > 0 };
+  };
+  const none = { committed: undefined, skipped: undefined, reason: undefined, error: false, asked: true };
+  assert.deepEqual(await run({ token: '' }), { ...none, skipped: true, asked: false }, 'no token');
+  checked = Date.now();
+  assert.deepEqual(await run(), { ...none, skipped: true, asked: false }, 'checked a moment ago');
+  checked = 0;
+  assert.deepEqual(await run({ account: [] }), { ...none, skipped: true, reason: 'no repos to read' });
+  assert.deepEqual(await run(), { ...none, committed: false }, 'nothing changed');
+  assert.deepEqual(await run({ changed: ['me/home'] }), { ...none, committed: true });
+  assert.deepEqual(await run({ changed: ['me/home'], save: { 'PUT contents/**': 500 } }), { ...none, error: true }, 'a save that failed is not a commit');
 });
 
 test('syncRepoSidebar skips loadRecent and loadConfig on estate views and holds them while hidden', async () => {
