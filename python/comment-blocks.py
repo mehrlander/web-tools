@@ -33,21 +33,19 @@ line order as [kind, text, refs, gone], a text of several lines as a list:
     ...
     ]}
 
-Each line of a comment is a line here, a blank line parts two blocks, and no
-line number is kept: Git then merges two branches that edit one file here as it
-merges the file. It does not merge two changed lines that touch, and a line
-number would move for every block below an edit. No reader needs one, since
-kits/comment-view.js finds the blocks in the file itself.
+Each line of a comment is a line here and a blank line parts two blocks, so a
+diff shows the lines that changed. No line number is kept: one would move for
+every block below an edit, and no reader needs one, since kits/comment-view.js
+finds the blocks in the file itself.
 
 Generated files and the paths content.csv marks supplied or mechanical are
 left out, as embedded-prose.py leaves them out.
 
 Usage:
-    python3 python/comment-blocks.py [ROOT] [--skip PREFIX ...] [--emit PATH] [--check]
+    python3 python/comment-blocks.py [ROOT] [--skip PREFIX ...] [--emit PATH]
 
     --skip    a path prefix to leave out (repeatable)
     --emit    write the payload to PATH instead of stdout
-    --check   with --emit, exit 1 if PATH differs from what would be written
 """
 import ast
 import hashlib
@@ -300,15 +298,13 @@ def render(files):
 
 
 def main(argv):
-    root, skips, emit, check = ".", [], None, False
+    root, skips, emit = ".", [], None
     it = iter(argv)
     for a in it:
         if a == "--skip":
             skips.append(next(it))
         elif a == "--emit":
             emit = next(it)
-        elif a == "--check":
-            check = True
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -319,15 +315,6 @@ def main(argv):
         sys.stdout.write(text)
         return 0
     path = os.path.join(root, emit)
-    if check:
-        try:
-            with open(path, encoding="utf-8") as fh:
-                same = fh.read() == text
-        except OSError:
-            same = False
-        if not same:
-            print(f"comment-blocks: {emit} is stale; run npm run comment-blocks", file=sys.stderr)
-        return 0 if same else 1
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)

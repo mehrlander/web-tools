@@ -1,9 +1,7 @@
 // The code map's sums: what a build, a view and a page weigh.
 //
-// The committed map (data/code-map/web-tools.json) holds per-file bytes and no
-// sum over them. Every change in lib/ moves a sum, so while the file held them
-// two open pull requests nearly always conflicted on lines neither had written.
-// The view adds them up as it loads (lib/alpineComponents/code-map.js).
+// The map (data/code-map/web-tools.json) holds per-file bytes and no sum over
+// them. The view adds them up as it loads (lib/alpineComponents/code-map.js).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,13 +12,6 @@ import { repoRoot } from '../repo-root.mjs';
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 const src = read('lib/alpineComponents/code-map.js');
 const withTotals = new Function(src.slice(src.indexOf('  const reacher = data'), src.indexOf('  // The settled force layout')) + '; return withTotals;')();
-
-test('the committed map holds no sum that every change in lib/ would move', () => {
-  const map = JSON.parse(read('data/code-map/web-tools.json'));
-  assert.deepEqual(map.bundles.map(b => Object.keys(b).sort()), map.bundles.map(() => ['key', 'label', 'path']));
-  assert.deepEqual(map.routes.filter(r => r.bundle).map(r => r.key), []);
-  assert.deepEqual(map.files.filter(f => f.reach).map(f => f.path), []);
-});
 
 test('the view adds up each build, and what each view and page reaches', () => {
   const file = (path, raw, more) => ({ path, layer: 'kit', ...(raw ? { bundle: { app: { raw, gz: raw / 10 }, lib: { raw: raw * 2, gz: raw / 5 } } } : {}), ...more });

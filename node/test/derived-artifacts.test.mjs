@@ -1,5 +1,6 @@
 // derived-artifacts.test.mjs — every deterministic derived artifact matches
-// the source it is generated from.
+// the source it is generated from, or, where only main writes it, can still be
+// written.
 //
 // CLAUDE.md says the configured git hooks own the refresh, and they do for
 // ordinary commits and automatic local merge commits. The verification stays
@@ -18,6 +19,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { mainOnly, readRules } from '../build/commit-rules.mjs';
+import { parseCsv } from '../build/registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 const check = (args) => spawnSync(process.execPath, args, { cwd: repoRoot, encoding: 'utf8' });
@@ -82,26 +88,6 @@ test("data/skill-flows/ matches the skills' Process sections", () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'skill-flows --check failed');
 });
 
-test('docs/README.md matches the documentation registry', () => {
-  const r = check(['node/build/docs-readme.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'docs-readme --check failed');
-});
-
-test('the harness registry matches node/ and python/', () => {
-  const r = check(['node/build/tools-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'tools-index --check failed');
-});
-
-test('the kits registry matches lib/kits/', () => {
-  const r = check(['node/build/kits-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'kits-index --check failed');
-});
-
-test('the components registry matches lib/alpineComponents/', () => {
-  const r = check(['node/build/components-index.mjs', '--check']);
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'components-index --check failed');
-});
-
 test('docs/examples/allotment-ledger.xlsx matches its generator', () => {
   // A .xlsx is a ZIP and a diff cannot show what changed inside one, so the
   // check is the only thing standing between the committed sample and a
@@ -112,23 +98,55 @@ test('docs/examples/allotment-ledger.xlsx matches its generator', () => {
 });
 
 
+// The files docs/commit-rules.csv has written on main only. refresh-derived.yml
+// writes them after each push to main, so the tree's own copies are behind it
+// and are never compared with their sources. A branch can still break the
+// writing of them, and would then break it on main. So the command that
+// workflow runs is run here, on a copy of the tree with those files emptied,
+// and then a second time, which must change nothing.
+test('the files written on main only can be written from this tree, in full, and the same twice', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'main-only-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (cmd, args, cwd = dir, env = process.env) => {
+    const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 28 });
+    assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr || r.stdout || r.error?.message}`);
+    return r;
+  };
+  for (const f of run('git', ['ls-files', '-z', '-co', '--exclude-standard'], repoRoot).stdout.split('\0')) {
+    if (!f || !existsSync(path.join(repoRoot, f))) continue;
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    copyFileSync(path.join(repoRoot, f), path.join(dir, f));
+  }
+  run('git', ['init', '-q']);
+  // The blobs are this repository's already, so git add need not store them again.
+  writeFileSync(path.join(dir, '.git/objects/info/alternates'),
+    run('git', ['rev-parse', '--path-format=absolute', '--git-path', 'objects'], repoRoot).stdout);
+  run('git', ['add', '-Af']);
+  symlinkSync(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
 
-test('docs/themes.csv matches the corpus the theme graph is read from', () => {
-  const r = spawnSync('python3', ['python/duplicated-claims.py', '--emit', 'docs/themes.csv', '--check'],
-                      { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'themes-graph --check failed');
-});
+  const outputs = [...new Set(readRules(repoRoot).filter(mainOnly).flatMap(r => r.outputs))];
+  const edit = run('git', ['check-attr', '-z', 'edit', '--', ...outputs]).stdout.split('\0');
+  const read = (root, f) => readFileSync(path.join(root, f), 'utf8');
+  const rows = (f, text) => (f.endsWith('.csv') ? parseCsv(text) : f.endsWith('.json') ? JSON.parse(text).files : text.match(/^- \[/gm) || []).length;
+  // A file with authored columns keeps its rows, and has its computed cells filled.
+  outputs.forEach((f, i) => { if (edit[i * 3 + 2] === 'regenerated') writeFileSync(path.join(dir, f), ''); });
 
-test('docs/glossary/stats.csv matches the glossary and the prose it counts', () => {
-  const r = spawnSync('python3', ['python/glossary-stats.py', '--emit', 'docs/glossary/stats.csv', '--check'],
-                      { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'glossary-stats --check failed');
-});
+  const write = () => {
+    const said = run(process.execPath, ['node/build/commit-rules.mjs', '--all', '--main']).stderr;
+    assert.equal(said.split('\n').filter(l => l.startsWith('commit-rules:')).join('\n'), '');
+    return outputs.map(f => read(dir, f));
+  };
+  const first = write();
+  outputs.forEach((f, i) => {
+    const n = rows(f, first[i]), held = rows(f, read(repoRoot, f));
+    assert.ok(n && n * 2 >= held, `${f}: ${n} rows written, where the copy from main has ${held}`);
+  });
+  write().forEach((text, i) => assert.ok(text === first[i], `${outputs[i]}: a second run wrote different bytes`));
 
-test('data/comments/web-tools.json matches the comment blocks in the code', () => {
-  const r = spawnSync('python3', ['python/comment-blocks.py', '.', '--skip', 'archive/', '--skip', 'dump/', '--skip', 'research/',
-                                  '--emit', 'data/comments/web-tools.json', '--check'], { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'comment-blocks --check failed');
+  // With the files current, the registries' own checks hold in full.
+  const env = { ...process.env, MAIN_ONLY_FILES: 'current' };
+  delete env.NODE_TEST_CONTEXT;
+  run(process.execPath, ['node/test/properties-registry.test.mjs'], dir, env);
 });
 
 

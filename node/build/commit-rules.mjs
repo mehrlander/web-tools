@@ -1,7 +1,8 @@
 // node/build/commit-rules.mjs: run the rules in docs/commit-rules.csv.
 //
 //   node node/build/commit-rules.mjs                 what .githooks/pre-commit runs
-//   node node/build/commit-rules.mjs --all           every rule whose repair is yes
+//   node node/build/commit-rules.mjs --all           every rule whose repair is yes, the main-only ones left out
+//   node node/build/commit-rules.mjs --all --main    the main-only ones
 //   node node/build/commit-rules.mjs --kind <kind>   only that kind's rules
 //   COMMIT_RULES_TIMES=1 git hook run pre-commit     also print each rule's time
 //
@@ -12,6 +13,15 @@
 // outputs are staged. A check has no outputs, and its command's output is
 // printed when the command exits nonzero. Nothing here blocks a commit: every
 // failure is a warning and the exit code is 0.
+//
+// WRITTEN ON MAIN. A rule whose `written` is main measures the whole tree, so
+// two branches that share no source file would still both change its output. The
+// hook leaves such a rule alone, and .github/workflows/refresh-derived.yml runs
+// it on main after each push. A branch then holds main's copy as it stood when
+// the branch last took main in. node/test/derived-artifacts.test.mjs runs the
+// main-only rules on a copy of the tree, so a branch learns before it merges
+// that one would fail. A branch whose change needs a new column in such a file
+// runs the rule's command itself and commits the result.
 //
 // Rules run at the same time unless one depends on the other (dependsOn below).
 // A rule that depends on an earlier one starts after it finishes, so it sees
@@ -99,6 +109,23 @@ export function direct(command, root = repoRoot) {
   return own && !scripts['pre' + m[1]] && !scripts['post' + m[1]] ? own : command;
 }
 
+export const mainOnly = (rule) => rule.written === 'main';
+
+// Main-only files this commit changes. A merge is compared with the side it
+// takes in. A file with authored columns (edit=in-place in .gitattributes) is a
+// branch's to change.
+function strays(rules) {
+  if (!rules.length) return [];
+  const from = git('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0 ? 'MERGE_HEAD' : 'HEAD';
+  const names = (r) => r.stdout.split('\0').filter(Boolean);
+  const changed = names(git('diff', '--cached', '--name-only', '-z', from, '--', ...rules.flatMap(r => r.outputs)));
+  if (!changed.length) return [];
+  const edit = names(git('check-attr', '-z', 'edit', '--', ...changed));
+  const files = changed.filter((_, i) => edit[i * 3 + 2] === 'regenerated');
+  return files.length ? [`${files.join(', ')}: written on main only, and a second copy here will conflict with it. `
+    + `Unless this branch needs a new column in it, put the first back: git restore --source=${from} --staged --worktree -- ${files.join(' ')}`] : [];
+}
+
 // A missing output is reported rather than skipped: `git add X || true` cannot
 // tell "nothing to stage" from "the generator writes somewhere else now".
 // Returns the warnings.
@@ -124,7 +151,7 @@ function stage(rule) {
 const timesOn = !!process.env.COMMIT_RULES_TIMES;
 const took = (name, t0) => `${name} ${Math.round(performance.now() - t0)}ms`;
 
-export async function run({ all = false, kind = '' } = {}) {
+export async function run({ all = false, main = false, kind = '' } = {}) {
   const start = performance.now();
   const every = readRules();
   const rules = every.filter(r => !kind || r.kind === kind);
@@ -133,11 +160,13 @@ export async function run({ all = false, kind = '' } = {}) {
   const slot = () => (free > 0 ? (free--, Promise.resolve()) : new Promise(r => waiting.push(r)));
   const release = () => (waiting.length ? waiting.shift()() : free++);
   const said = rules.map(() => []);
+  const due = (rule) => (all ? rule.repair === 'yes' && mainOnly(rule) === main
+    : !mainOnly(rule) && (!rule.sources.length || pending(rule.sources)));
   const finished = [];
   rules.forEach((rule, i) => {
     const before = rules.slice(0, i).map((a, j) => (dependsOn(rule, a, every) ? finished[j] : null)).filter(Boolean);
     finished.push(Promise.all(before).then(async () => {
-      if (all ? rule.repair !== 'yes' : rule.sources.length && !pending(rule.sources)) return;
+      if (!due(rule)) return;
       await slot();
       const t0 = performance.now();
       try {
@@ -155,6 +184,7 @@ export async function run({ all = false, kind = '' } = {}) {
   });
   await Promise.all(finished);
   for (const lines of said) for (const line of lines) warn(line);
+  if (!all) for (const line of strays(rules.filter(mainOnly))) warn(line);
   if (timesOn) warn(took('total', start));
 }
 
@@ -172,7 +202,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   process.env.GIT_OPTIONAL_LOCKS = '0';
   try {
     if (kind && !KINDS.includes(kind)) throw new Error(`--kind is one of ${KINDS.join(', ')}`);
-    await run({ all: args.includes('--all'), kind });
+    await run({ all: args.includes('--all'), main: args.includes('--main'), kind });
   } catch (e) {
     warn(e.message);
   }

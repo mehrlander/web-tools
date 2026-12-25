@@ -5,6 +5,7 @@
     "setup": "node node/checkout-setup.mjs",
     "ready": "node node/checkout-setup.mjs --check",
     "artifacts:refresh": "node node/build/commit-rules.mjs --all",
+    "artifacts:main": "node node/build/commit-rules.mjs --all --main",
     "commit-times": "node node/build/commit-times.mjs",
     "preflight": "npm run setup && npm run artifacts:refresh && npm test",
     "test": "node node/testing/suite.mjs",

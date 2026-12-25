@@ -19,7 +19,7 @@
 //              shelf's shape rule makes the public handle (README, rule 3)
 //   gloss      the first sentence of the leading comment block, the kit's own
 //              filename prefix stripped; blank where the file opens with code
-//   lines      file length, about (counts.mjs)
+//   lines      file length
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
 //              every chain-boot page: a fact about cost, not about the folder
 //   demo       yes when lib/kits/demos/<name>.html exists
@@ -30,14 +30,13 @@
 //              and components a kit reaches (lib/kits/page-reach.js)
 //   tested     its basename appears in a file under node/test/
 //
-// Run `npm run kits-index` to restamp; `--check` compares instead of writing.
+// docs/commit-rules.csv has it written on main; `npm run kits-index` writes it here.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCsv, writeCsv } from './registries-load.mjs';
-import { keepCounts, TENTH, QUARTER } from './counts.mjs';
+import { writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -159,23 +158,11 @@ export function deriveKits(repoRoot) {
   });
 }
 
-// ── CLI: restamp (or --check) docs/kits.csv ────────────────────────────────
+// ── CLI: write docs/kits.csv ───────────────────────────────────────────────
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const file = path.join(repoRoot, 'docs', 'kits.csv');
-  const checkOnly = process.argv.includes('--check');
-  let current = '';
-  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-  const rows = keepCounts(deriveKits(repoRoot), parseCsv(current), ['lines'], checkOnly ? QUARTER : TENTH);
-  const bytes = writeCsv(rows, KITS_COLS);
-  if (checkOnly) {
-    if (current !== bytes) {
-      console.error('docs/kits.csv is behind its sources; run: npm run kits-index');
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(file, bytes);
+  const rows = deriveKits(repoRoot);
+  writeFileSync(path.join(repoRoot, 'docs', 'kits.csv'), writeCsv(rows, KITS_COLS));
   const n = (k) => rows.filter(r => r[k] === 'yes').length;
   const blank = rows.filter(r => !r.gloss);
   console.log(`kits-index: ${rows.length} kits; ${n('boot')} boot, ${n('demo')} with a demo, ${n('tested')} tested`);

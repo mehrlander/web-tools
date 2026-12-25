@@ -67,7 +67,11 @@ with tempfile.TemporaryDirectory(prefix='comment-paths-') as d:
 });
 
 test('the kit finds the blocks the payload holds, in every file it covers', () => {
-  const payload = JSON.parse(readFileSync(path.join(repoRoot, 'data/comments/web-tools.json'), 'utf8'));
+  // The payload of this tree: the committed one is written on main only.
+  const [, args] = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts['comment-blocks'].match(/^python3 (.*) --emit \S+$/);
+  const built = spawnSync('python3', args.split(' '), { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(built.status, 0, built.stderr);
+  const payload = JSON.parse(built.stdout);
   const off = [];
   const astray = [];
   for (const [file, rows] of payload.files) {

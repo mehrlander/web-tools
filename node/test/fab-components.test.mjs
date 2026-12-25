@@ -5,11 +5,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { COMPONENTS_COLS, deriveComponents } from '../build/components-index.mjs';
+import { writeCsv } from '../build/registries-load.mjs';
 
-const csvText = readFileSync(path.join(repoRoot, 'docs/components.csv'), 'utf8');
+const csvText = writeCsv(deriveComponents(repoRoot), COMPONENTS_COLS);
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body>

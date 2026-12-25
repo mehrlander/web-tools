@@ -70,7 +70,7 @@ node/build/view-models.mjs,,node/build,200,npm:view-models,node/build/bundle-tex
 node/check-branch-status.mjs,the stated agreement check for the branches view against home's unmerged-branches.sh,node,140,argv,,no,no,yes
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,420,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/;python/look-link.py,yes,yes,yes
 node/content-index-seed.mjs,,node,110,argv,,yes,no,no
-node/derived-csv-merge.mjs,"A git merge driver for the registry CSVs: reads docs/properties.csv for which columns a deriver owns, unions the rows on the declared key, and refuses to a normal conflict on anything else. Registered per clone by .claude/hooks/session-githooks.sh.",node,170,imported,node/checkout-setup.mjs;node/test/,yes,no,yes
+node/derived-csv-merge.mjs,"A git merge driver for the registry CSVs a person adds rows to: unions the rows on the declared key, merges each cell three ways, and refuses to a normal conflict on anything else. Registered per clone by npm run setup.",node,170,imported,node/checkout-setup.mjs;node/test/,yes,no,yes
 node/doc-authors-seed.mjs,,node,110,imported,node/test/,yes,no,yes
 node/doc-index-seed.mjs,"seed the document index (state/docs.json in web-tools-private) from local checkouts, so the hourly crawl starts incremental instead of reading every Markdown file in the estate through the API",node,84,argv,,yes,no,no
 node/gh-traffic.mjs,,node,100,imported,node/activity-crawl.mjs;node/sessions-crawl.mjs;node/test/,yes,no,yes
