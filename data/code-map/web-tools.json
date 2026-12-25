@@ -1961,17 +1961,17 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 279,
-   "bytes": 21030,
+   "lines": 263,
+   "bytes": 20196,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 18977,
-     "gz": 5062
+     "raw": 18530,
+     "gz": 5104
     },
     "lib": {
-     "raw": 18977,
-     "gz": 5062
+     "raw": 18530,
+     "gz": 5104
     }
    },
    "reads": [

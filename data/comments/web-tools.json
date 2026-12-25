@@ -34208,22 +34208,14 @@
 ],[],[]],
 
 ["comment",[
-"One table of workspaces: each repository first, as the workspace",
-"its inbox and loose research belong to, then its declared",
-"projects under it. Every row has the same columns, so the parts",
-"a workspace can carry read down a column. On a narrow pane the columns fold",
-"into lines under the name and each value takes its own label."
+"One list of workspaces: each repository first, then its declared",
+"projects under it. The parts a workspace has sit beside its name,",
+"and one it lacks is left out."
 ],[],[]],
 
 ["comment",[
 "Name: a repository in mono with its glyph; a project",
 "indented under it with its own icon and its folder."
-],[],[]],
-
-["comment",[
-"Parts: fixed slots, so a column reads as which",
-"workspaces have one. On a narrow pane only the parts a",
-"row has are shown, each with its name."
 ],[],[]],
 
 ["comment","Probes and Exploration are one section over two kinds of account.",[],[]],
@@ -34244,17 +34236,16 @@
 
 ["comment",[
 "The Projects tab's rows: every estate repository as a workspace of its",
-"own (its inbox, research filed under no project),",
-"its declared projects under it, all on one set of columns so a glance",
-"down a column compares workspaces. A repository whose projects match",
-"the search keeps its own row as their heading."
+"own, its declared projects under it. A repository's research counts",
+"every account it declares, its projects' included. A repository whose",
+"projects match the search keeps its own row as their heading."
 ],[],[]],
 
 ["comment","The projects the rows show, for the toolbar's tally.",[],[]],
 
 ["comment",[
-"The parts a workspace can carry beyond its README, in fixed slots:",
-"a landing app, an inbox for deposits, a PowerShell outpost."
+"What a workspace has beyond its README, each part with where it opens.",
+"Research splits by the tab that lists it: Probes or Exploration."
 ],[],[]],
 
 ["comment",[
@@ -34263,11 +34254,12 @@
 "rows each repository holds on that tab."
 ],[],[]],
 
+["comment","The Probes tab lists case studies too (docs/case-studies.md); Exploration lists its own.",["docs/case-studies.md"],[]],
+
 ["comment",[
-"A project's path, or '.' for the repository root: research filed under",
-"no project, which is what a repository's row in Projects counts.",
-"The Probes tab lists case studies too (docs/case-studies.md); Exploration lists its own."
-],["docs/case-studies.md"],[]],
+"The tab opens at its top: a row far down this list would otherwise",
+"leave the reader among the cards, past the count and the filter."
+],[],[]],
 
 ["comment",[
 "A folder account's other files by kind: [{ key, label, icon, files }].",
@@ -152949,7 +152941,9 @@
 "not one still being drawn."
 ],[],[]],
 
-["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]]
+["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
+
+["comment","The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.",[],[]]
 ]],
 ["node/test/session-search-browser.mjs",[
 ["header",[
