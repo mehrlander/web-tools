@@ -54,8 +54,8 @@ for (const [repo, e] of Object.entries(files.repos || {})) {
   const has = (sha) => { try { git(dir, 'cat-file', '-e', sha + '^{commit}'); return true; } catch { return false; } };
   if (!has(e.sha)) git(dir, 'fetch', '-q', 'origin');
   const sha = has(e.sha) ? e.sha : git(dir, 'rev-parse', 'origin/HEAD').trim();
-  const blobs = git(dir, 'ls-tree', '-r', sha).split('\n').flatMap(line => {
-    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/.exec(line);
+  const blobs = git(dir, 'ls-tree', '-r', '-z', sha).split('\0').flatMap(line => {
+    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/s.exec(line);
     return m && D.isDoc(m[2]) ? [{ blob: m[1], path: m[2] }] : [];
   });
   // One cat-file process for the repo: "<sha> blob <size>\n<bytes>\n" per object.

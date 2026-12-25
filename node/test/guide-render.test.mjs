@@ -14,9 +14,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import createDOMPurify from 'dompurify';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot, withMarkdown } from './bootstrap.mjs';
 
-const win = {};
+const win = withMarkdown({});
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/guide-render.js'), 'utf8'))(win);
 const G = win.GuideRender;
 

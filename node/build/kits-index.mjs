@@ -19,7 +19,7 @@
 //              shelf's shape rule makes the public handle (README, rule 3)
 //   gloss      the first sentence of the leading comment block, the kit's own
 //              filename prefix stripped; blank where the file opens with code
-//   lines      file length
+//   lines      file length, about (counts.mjs)
 //   boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on
 //              every chain-boot page: a fact about cost, not about the folder
 //   demo       yes when lib/kits/demos/<name>.html exists
@@ -36,7 +36,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeCsv } from './registries-load.mjs';
+import { parseCsv, writeCsv } from './registries-load.mjs';
+import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -46,8 +47,8 @@ export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo',
 const HEADLINE_MAX = 160;
 
 function tracked(repoRoot) {
-  return execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+  return execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0').filter(Boolean);
 }
 
 const read = (repoRoot, rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
@@ -163,11 +164,11 @@ export function deriveKits(repoRoot) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const file = path.join(repoRoot, 'docs', 'kits.csv');
   const checkOnly = process.argv.includes('--check');
-  const rows = deriveKits(repoRoot);
+  let current = '';
+  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
+  const rows = keepCounts(deriveKits(repoRoot), parseCsv(current), ['lines'], checkOnly ? QUARTER : TENTH);
   const bytes = writeCsv(rows, KITS_COLS);
   if (checkOnly) {
-    let current = null;
-    try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
     if (current !== bytes) {
       console.error('docs/kits.csv is behind its sources; run: npm run kits-index');
       process.exit(1);

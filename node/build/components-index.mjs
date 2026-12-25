@@ -22,7 +22,7 @@
 //   gloss      the first sentence of the first `description:` string in the
 //              file, else of its leading comment block (or pages.csv note for
 //              pages/*.html); blank where none opens with a sentence
-//   lines      file or inline function length
+//   lines      file or inline function length, about (counts.mjs)
 //   routes     how many rows of docs/app-routes.csv name the file among their
 //              files (or match the inline route): above zero, the component
 //              draws an app view
@@ -34,7 +34,7 @@
 //              A component that leads a view draws that view whole; one a
 //              route names without leading is a piece inside it
 //   loads      how many other files under lib/, pages/ and app/ name its load
-//              path (alpineComponents/<name>.js)
+//              path (alpineComponents/<name>.js), about (counts.mjs)
 //   mounts     how many files there mount it: a line that carries x-data and
 //              one of its names. A component that draws its own root is loaded
 //              and never mounted by name, so the two differ
@@ -84,6 +84,7 @@ import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
+import { keepCounts, TENTH, QUARTER } from './counts.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -91,7 +92,7 @@ export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'ro
 
 const GLOSS_MAX = 160;
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
-const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+const tracked = (root) => execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 /** Every name a file hands to Alpine.data(), in file order, once each. */
 export function namesOf(src) {
@@ -414,11 +415,11 @@ export function deriveComponents(root) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const file = path.join(repoRoot, 'docs', 'components.csv');
   const checkOnly = process.argv.includes('--check');
-  const rows = deriveComponents(repoRoot);
+  let current = '';
+  try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
+  const rows = keepCounts(deriveComponents(repoRoot), parseCsv(current), ['lines', 'loads'], checkOnly ? QUARTER : TENTH);
   const bytes = writeCsv(rows, COMPONENTS_COLS);
   if (checkOnly) {
-    let current = null;
-    try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
     if (current !== bytes) {
       console.error('docs/components.csv is behind its sources; run: npm run components-index');
       process.exit(1);
