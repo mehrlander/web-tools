@@ -84,7 +84,7 @@ window.EstateSearch = {
     return { unread: [], hits: sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [] };
   },
 };
-runLib(window, 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js');
+runLib(window, 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/map-ui.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js');
 Alpine.start();
 const el = window.document.getElementById('program'), data = Alpine.$data(el);
 const shown = n => !!n && n.style.display !== 'none';
