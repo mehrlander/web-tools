@@ -7989,14 +7989,14 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 });\n\
 ",
-  "lib/alpineComponents/default-bundle.js": "\n\
+  "lib/alpineComponents/default-bundle.js": " \n\
  \n\
  \n\
 \n\
  \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 (function () {\n\
   const HUB = 'mehrlander/web-tools';\n\
@@ -8038,8 +8038,10 @@ document.addEventListener('alpine:init', function () {\n\
     copyOf: (path) => COPIES.find((p) => p.copyOf === path) || null,\n\
   };\n\
 \n\
-  document.addEventListener('alpine:init', () => Alpine.data('defaultBundle', () => ({\n\
-    description: 'Docs view, Default tab: the portable default skill as one bundle, each part with its role, its source of truth and the hooks that deliver it, the selected part rendered beside the list.',\n\
+  document.addEventListener('alpine:init', () => Alpine.data('defaultBundle', () => {\n\
+  let root = null;\n\
+  return {\n\
+    description: 'Context view, Default tab: the portable default skill as one bundle, each part with its role, its source of truth and the hooks that deliver it, the selected part rendered beside the list.',\n\
     B: window.DefaultBundle,\n\
     sel: '',\n\
     held: {},\n\
@@ -8107,18 +8109,20 @@ document.addEventListener('alpine:init', function () {\n\
             <a :href=\"blob(sel)\" target=\"_blank\" rel=\"noopener\" class=\"cursor-pointer text-lg text-base-content/50 hover:text-primary\"\n\
                aria-label=\"Open on GitHub\" data-title-tip=\"Open on GitHub\"><i class=\"ph ph-github-logo\"></i></a>\n\
           </div>\n\
-          <div x-ref=\"reader\" class=\"min-w-0\" data-default-reader></div>\n\
+          <div class=\"min-w-0\" data-default-reader></div>\n\
         </div>\n\
       </div>`,\n\
     init() {\n\
       const box = document.createElement('div');\n\
       box.innerHTML = this.template;\n\
-      this.$el.replaceChildren(box.firstElementChild);\n\
+      root = this.$el;\n\
+      root.replaceChildren(box.firstElementChild);\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
       const want = window.__app?.docsDefaultItem || '';\n\
       this.$nextTick(() => this.pick(want || this.B.PARTS[0].path, true));\n\
  \n\
-      this.$watch(() => window.__app?.docsDefaultItem, (v) => { if (v && v !== this.sel) this.pick(v, true); });\n\
+ \n\
+      this.$watch(() => window.__app?.docsDefaultItem, (v) => { const to = v || this.B.PARTS[0].path; if (to !== this.sel) this.pick(to, true); });\n\
       this.readHeld();\n\
     },\n\
     async readHeld() {\n\
@@ -8152,15 +8156,16 @@ document.addEventListener('alpine:init', function () {\n\
       this.sel = path;\n\
       if (!quiet && window.__app) { window.__app.docsDefaultItem = path === this.B.PARTS[0].path ? '' : path; window.__app.syncUrl?.(); }\n\
       if (window.matchMedia?.('(max-width: 1023px)').matches) return quiet ? null : this.openDeck(path);\n\
-      const box = this.$refs.reader || this.$el.querySelector('[data-default-reader]');\n\
+      const box = root.querySelector('[data-default-reader]');\n\
       if (!box) return;\n\
-      this.$el.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
+      root.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
       return this.fill(box, path, () => this.sel === path);\n\
     },\n\
     async fill(box, path, live = () => true) {\n\
       box.innerHTML = '<span class=\"loading loading-dots loading-sm opacity-30\"></span>';\n\
       try {\n\
-        const out = await window.SourcePeek.read(HUB + '@' + this.ref + ':' + path);\n\
+        const read = () => window.SourcePeek.read(HUB + '@' + this.ref + ':' + path);\n\
+        const out = await (window.__job ? window.__job('Default bundle: ' + path.split('/').pop(), read) : read());\n\
         if (out.err) throw new Error(out.err);\n\
         if (!live() || !box.isConnected) return;\n\
         const view = document.createElement('div');\n\
@@ -8177,7 +8182,8 @@ document.addEventListener('alpine:init', function () {\n\
         box.replaceChildren(p);\n\
       }\n\
     },\n\
-  })));\n\
+  };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/diagram-map.js": " \n\
@@ -28590,6 +28596,7 @@ const registerFileBrowser = function() {\n\
         for (let i = Math.max(0, this.at - 1); i <= Math.min(slides.length - 1, this.at + 1); i++) {\n\
           if (mounted.has(i)) continue;\n\
           mounted.add(i);\n\
+          slides[i].__heldSlot?.remove();\n\
           const slot = document.createElement('span');\n\
           slot.dataset.heldEditsSlot = '';\n\
           slot.dataset.slot = String(i);\n\
@@ -28620,8 +28627,6 @@ const registerFileBrowser = function() {\n\
       },\n\
  \n\
  \n\
-\n\
- \n\
       treeRow() {\n\
         const p = this.picker;\n\
         return p && this.at >= 0 ? root?.querySelector('[role=option][data-index=\"' + p.active + '\"]') : null;\n\
@@ -28639,22 +28644,26 @@ const registerFileBrowser = function() {\n\
           + (at ? ', modules: ' + JSON.stringify({ table: { at: { col: at.col, row: at.row } } }) : '')\n\
           + ' })');\n\
         el.dataset.fileViewer = path;\n\
-        slide.append(el);\n\
+        slide.replaceChildren(el);\n\
         window.Alpine.initTree(el);\n\
-        const repo = this.fbRepo, ref = this.fbRef || '';\n\
+        const repo = this.fbRepo, ref = this.fbRef || '', strip = mounted;\n\
         (async () => {\n\
           try {\n\
             const gh = new window.GH({ token: window.TOKEN, repo });\n\
             gh.ref = ref;\n\
-            const res = await gh.get(path);\n\
+            const read = () => gh.get(path);\n\
+            const res = await (window.__job ? window.__job('Files: open ' + short(path), read) : read());\n\
             if (el.isConnected) await el.__viewer?.show(path, res.text, { repo, ref });\n\
           } catch (e) {\n\
+            window.__note?.(e, { where: 'alpineComponents/file-browser.js', why: repo + ':' + path + ' is not shown' });\n\
             if (!el.isConnected) return;\n\
             el.remove();\n\
-            const note = document.createElement('p');\n\
-            note.className = 'text-base text-base-content/60 text-center py-16';\n\
-            note.textContent = 'Could not load it: ' + (e?.message || e);\n\
-            slide.append(note);\n\
+            const said = document.createElement('p');\n\
+            said.className = 'text-base text-base-content/60 text-center py-16';\n\
+            said.textContent = 'Could not load it: ' + (e?.message || e);\n\
+            slide.replaceChildren(said);\n\
+ \n\
+            if (slide.dataset.slide) strip.delete(Number(slide.dataset.slide));\n\
           }\n\
         })();\n\
       },\n\
@@ -40914,7 +40923,12 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-  Alpine.data('localWork', (pane = 'checkouts') => ({\n\
+  const FILE = 'state/local-work.json';\n\
+  Alpine.data('localWork', (pane = 'checkouts') => {\n\
+\n\
+ \n\
+  let declaredOn = '', talkWire = null, titlesOf = null, titles = null;\n\
+  return {\n\
     snapshot: null, busy: false, error: '', pane: pane === 'conversations' ? 'conversations' : 'checkouts', stateFilter: '', kindFilter: 'user', expanded: {}, talk: null,\n\
     async init() {\n\
 \n\
@@ -41024,15 +41038,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
 \n\
 \n\
-      this._declaredOn = window.__app?.view || 'page';\n\
-      window.ViewDeclarations?.declare?.(this._declaredOn, { refresh: [{\n\
+      declaredOn = window.__app?.view || 'page';\n\
+      window.ViewDeclarations?.declare?.(declaredOn, { refresh: [{\n\
         label: 'Read the latest observation', kind: 're-read', run: () => this.load() }] });\n\
-      if (!window.LocalWork) await window.gh.load('kits/local-work.js');\n\
-      await this.load();\n\
+      await this.load('arrival');\n\
     },\n\
-    destroy() { this.closeSessions(); window.ViewDeclarations?.forget(this._declaredOn, 'Read the latest observation'); },\n\
+    destroy() { this.closeSessions(); window.ViewDeclarations?.forget(declaredOn, 'Read the latest observation'); },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get sourceUrl() { return window.RepoAddress.github.blob(this.store, 'background', 'state/local-work.json'); },\n\
+    get sourceUrl() { return window.RepoAddress.github.blob(this.store, 'background', FILE); },\n\
     get observation() { return this.snapshot ? window.LocalWork.freshness(this.snapshot) + ': ' + this.when(this.snapshot.observedAt) : ''; },\n\
     get scopeNotice() { return window.LocalWork ? window.LocalWork.scopeNotice(this.snapshot) : ''; },\n\
  \n\
@@ -41082,9 +41095,9 @@ document.addEventListener('alpine:init', function() {\n\
       const tip = this.$root.querySelector('[data-slot=\"checkout-sessions\"]');\n\
       if (!tip || !this.talk) return;\n\
       this.talk.style = window.PanelTip.place(anchor, tip, { maxHeight: 420 }).style;\n\
-      this._talkWire = window.PanelTip.wire(tip, { onClose: () => this.closeSessions(), except: ['[data-checkout-sessions]'], label: 'checkout-sessions' });\n\
+      talkWire = window.PanelTip.wire(tip, { onClose: () => this.closeSessions(), except: ['[data-checkout-sessions]'], label: 'checkout-sessions' });\n\
     },\n\
-    closeSessions() { this._talkWire?.detach(); this._talkWire = null; this.talk = null; },\n\
+    closeSessions() { talkWire?.detach(); talkWire = null; this.talk = null; },\n\
  \n\
 \n\
  \n\
@@ -41124,8 +41137,8 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     get titles() {\n\
       const list = this.snapshot?.sessions;\n\
-      if (this._titlesOf !== list) { this._titlesOf = list; this._titles = new Map((list || []).map(s => [s.id, s.title])); }\n\
-      return this._titles;\n\
+      if (titlesOf !== list) { titlesOf = list; titles = new Map((list || []).map(s => [s.id, s.title])); }\n\
+      return titles;\n\
     },\n\
  \n\
  \n\
@@ -41147,19 +41160,27 @@ document.addEventListener('alpine:init', function() {\n\
     },\n\
     when(value) { return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'time unavailable'; },\n\
     repoUrl(row) { return /^[\\w.-]+\\/[\\w.-]+$/.test(row.repo || '') ? window.RepoAddress.github.repo(row.repo) : ''; },\n\
-    async load() {\n\
+ \n\
+ \n\
+    async load(cause = 'tap') {\n\
       if (this.busy) return;\n\
       this.busy = true; this.error = '';\n\
+      const read = async () => {\n\
+        if (!window.LocalWork) await window.gh.load('kits/local-work.js');\n\
+        return new window.GH({ token: window.TOKEN, repo: this.store, ref: 'background' }).get(FILE, window.GH.FRESH);\n\
+      };\n\
       try {\n\
-        const client = new window.GH({ token: window.TOKEN, repo: this.store, ref: 'background' });\n\
-        const value = JSON.parse((await client.get('state/local-work.json', window.GH.FRESH)).text);\n\
-        if (value.schema !== 1 || !Array.isArray(value.checkouts)) throw new Error('format');\n\
+        const value = JSON.parse((await (window.__job ? window.__job('Local work: latest observation', { cause }, read) : read())).text);\n\
+        if (value.schema !== 1 || !Array.isArray(value.checkouts)) throw new Error('its format is one this page does not know');\n\
         this.snapshot = value;\n\
-      } catch {\n\
-        this.error = this.snapshot ? 'The latest observation is unavailable. Showing the previous observation.' : 'No readable local-work observation. Connect GitHub and let the Lenovo companion publish an observation.';\n\
+      } catch (e) {\n\
+        window.__note?.(e, { where: 'alpineComponents/local-work.js', why: 'the latest observation of the Lenovo is not shown' });\n\
+        this.error = (e?.status === 404 ? 'No local-work observation. Connect GitHub and let the Lenovo companion publish one.'\n\
+          : 'The latest observation could not be read: ' + window.GH.why(e) + '.') + (this.snapshot ? ' Showing the previous observation.' : '');\n\
       } finally { this.busy = false; }\n\
     },\n\
-  }));\n\
+  };\n\
+  });\n\
 });\n\
 ",
   "lib/alpineComponents/looks.js": "\n\
@@ -68186,6 +68207,11 @@ document.addEventListener('alpine:init', function() {\n\
     const PAGE = 150;\n\
     const STEP = 200;\n\
     let fMemo = { files: null, q: null, out: [] };\n\
+ \n\
+ \n\
+    let listing = 0, opening = 0;\n\
+    const job = (what, fn) => window.__job ? window.__job('Public browse: ' + what, fn) : fn();\n\
+    const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/public-browse.js', why });\n\
 \n\
     return {\n\
       description: 'No-token public-repo file browser, read through one GitHub tree call and raw.githubusercontent, the rate-safe non-auth capability of the app',\n\
@@ -68209,7 +68235,7 @@ document.addEventListener('alpine:init', function() {\n\
               <i class=\"ph ph-cloud-arrow-down text-primary\"></i>Public browse\n\
             </h1>\n\
             <p class=\"text-base text-base-content/60 mt-1\">\n\
-              Public repos only. Fresh pushes may lag a few hours.\n\
+              Public repos only.\n\
             </p>\n\
           </div>\n\
 \n\
@@ -68232,7 +68258,7 @@ document.addEventListener('alpine:init', function() {\n\
           <template x-if=\"!error && files.length\">\n\
             <div>\n\
               <div class=\"flex items-center gap-3 text-base text-base-content/50 mb-2\">\n\
-                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"repo + '@' + ref\"></span>\n\
+                <span class=\"font-mono font-semibold text-base-content/70\" x-text=\"named(repo, ref)\"></span>\n\
                 <span x-text=\"files.length + ' files'\"></span>\n\
                 <span x-text=\"fmtSize(totalSize)\"></span>\n\
                 <a :href=\"window.RepoAddress.github.tree(repo, ref)\" target=\"_blank\"\n\
@@ -68362,47 +68388,55 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
+ \n\
+\n\
       parse(s) {\n\
-        let t = (s || '').trim().replace(/^https?:\\/\\/github\\.com\\//, '').replace(/\\/$/, '');\n\
-        let ref = '';\n\
-        const at = t.indexOf('@');\n\
-        if (at > -1) { ref = t.slice(at + 1); t = t.slice(0, at); }\n\
-        const parts = t.split('/').filter(Boolean);\n\
-        return { repo: parts.length >= 2 ? parts[0] + '/' + parts[1] : '', ref };\n\
+        const t = (s || '').trim().replace(/^(https?:\\/\\/)?(www\\.)?github\\.com\\//, '').replace(/[?#].*$/, '');\n\
+        const m = t.match(/^([^/@]+\\/[^/@]+)(?:@(.+)|\\/(?:tree|blob)\\/(.+)|\\/.*)?$/);\n\
+        if (!m) return { repo: '', ref: '' };\n\
+        const at = m[3] || '', prefix = window.AssistantMark?.PREFIX_RE?.exec(at)?.[0] || '';\n\
+        return { repo: m[1], ref: m[2] || prefix + at.slice(prefix.length).split('/')[0] };\n\
       },\n\
+      named(repo, ref) { return repo + (ref === 'HEAD' ? '' : '@' + ref); },\n\
 \n\
       async browse() {\n\
         const parsed = this.parse(this.input), repo = parsed.repo;\n\
-        const ref = parsed.ref || window.GH.refFor(repo) || 'main';\n\
+ \n\
+        const ref = parsed.ref || window.GH.refFor(repo) || 'HEAD', n = ++listing, what = this.named(repo, ref);\n\
+        opening++;\n\
         if (!repo) { this.error = 'Enter a repo as owner/repo (optionally owner/repo@ref).'; return; }\n\
         this.loading = true; this.error = ''; this.sel = ''; this.files = []; this.totalSize = 0; this.limit = PAGE;\n\
         this.preview = { path: '', text: '', size: 0, loading: false, error: '', binary: false };\n\
         try {\n\
-          const files = await window.GH.flatTree(repo, ref);\n\
+          const files = await job('files of ' + repo, () => window.GH.flatTree(repo, ref));\n\
+          if (n !== listing) return;\n\
           this.repo = repo; this.ref = ref;\n\
           this.files = files.sort((a, b) => a.path.localeCompare(b.path));\n\
           this.totalSize = this.files.reduce((s, f) => s + (f.size || 0), 0);\n\
-          if (!files.length) this.error = 'GitHub returned no files for ' + repo + '@' + ref + '. The ref may be empty.';\n\
+          if (!files.length) this.error = 'GitHub returned no files for ' + what + '. The ref may be empty.';\n\
         } catch (e) {\n\
+          note(e, 'the files of ' + what + ' are not listed');\n\
+          if (n !== listing) return;\n\
 \n\
           if (e.status === 404) {\n\
-            this.error = 'GitHub has no public ' + repo + '@' + ref + '. Without a token it answers for public repos only, '\n\
+            this.error = 'GitHub has no public ' + what + '. Without a token it answers for public repos only, '\n\
               + 'so a private repo, a wrong name, and a missing branch all look like this. '\n\
               + 'Check the name, or sign in (shield icon) to browse private repos through the GitHub API.';\n\
           } else if (e.status === 403) {\n\
             this.error = 'GitHub refused the listing (HTTP 403), most likely the 60-an-hour anonymous limit. '\n\
-              + 'Sign in (shield icon) or try again within the hour.';\n\
+              + 'Try again within the hour, or open the repository in the Files view signed in.';\n\
           } else {\n\
-            this.error = 'Could not list ' + repo + '@' + ref + ' (' + (e.message || e) + ').';\n\
+            this.error = 'Could not list ' + what + ' (' + (e.message || e) + ').';\n\
           }\n\
         } finally {\n\
-          this.loading = false;\n\
+          if (n === listing) this.loading = false;\n\
         }\n\
       },\n\
 \n\
       rawHref(path) { return new window.GH({ repo: this.repo, ref: this.ref }).rawUrl(path); },\n\
 \n\
       async open(path) {\n\
+        const n = ++opening;\n\
         this.sel = path;\n\
         const f = this.files.find(x => x.path === path);\n\
         const size = f?.size || 0;\n\
@@ -68412,13 +68446,14 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         this.preview = { path, text: '', size, loading: true, error: '', binary: false };\n\
         try {\n\
-          const res = await fetch(this.rawHref(path));\n\
+          const res = await job('read ' + path.split('/').pop(), () => fetch(this.rawHref(path)));\n\
           if (!res.ok) throw new Error('HTTP ' + res.status);\n\
           const text = await res.text();\n\
-          if (this.sel !== path) return;\n\
+          if (n !== opening) return;\n\
           this.preview = { path, text, size, loading: false, error: '', binary: false };\n\
         } catch (e) {\n\
-          if (this.sel !== path) return;\n\
+          note(e, path + ' is not shown');\n\
+          if (n !== opening) return;\n\
           this.preview = { path, text: '', size, loading: false, error: 'Could not fetch this file from raw.githubusercontent (' + (e.message || e) + ').', binary: false };\n\
         }\n\
       },\n\
