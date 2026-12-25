@@ -12,6 +12,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/recent-renders.js',
+  'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js',
   'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
@@ -145,7 +146,7 @@ test('Recently landed reads one file\'s history and maps each commit to its merg
   try {
     window.localStorage.clear();
     await d._floorLandedRead(true, 'o/r', 'app/index.html', 'tok');
-    assert.match(asked[0], /^commits\?sha=main&path=app%2Findex\.html&since=.*&per_page=100&page=1$/, 'one history read about the one file');
+    assert.match(asked[0], /^commits\?path=app%2Findex\.html&since=.*&per_page=100&page=1$/, 'one history read about the one file');
     assert.ok(!asked.includes('commits/c3/pulls'), 'a merge of main into a found PR branch costs nothing');
     assert.ok(!asked.some(u => /search|\/files/.test(u)), 'no search and no PR file lists');
     assert.deepEqual(plain(d.floorLanded.map(m => m.number)), [40, 41, 42], 'merged in the window only, newest merge first');
@@ -221,7 +222,7 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
     assert.equal(row().session, 'https://claude.ai/code/session_body', 'the open PR still names its session');
 
     // The floor's touch read compares the branch for its files ...
-    const files = await d._floorCompareFiles(d._branchGh, 'o/r', d.pageBranches[0], row());
+    const files = await d._floorCompareFiles(d._branchGh, 'o/r', row());
     assert.deepEqual(plain(files), ['app/index.html']);
     // ... and the ref menu, opened, reads the walk and reuses that compare.
     d.toggleRefMenu(); await tick(3);
@@ -264,7 +265,7 @@ async function touchCounts({ prs, fresh, cache, tag }) {
   const asked = { compare: 0, files: 0 };
   const prev = window.GH;
   const page = 'app/index.html';
-  const open = Array.from({ length: prs }, (_, i) => ({ number: i + 1, head: 'pr' + i, headSha: 'p' + i, updatedAt: iso(1) }));
+  const open = Array.from({ length: prs }, (_, i) => ({ number: i + 1, head: 'pr' + i, headSha: tag + 'p' + i, updatedAt: iso(1) }));
   window.GH = class {
     async pulls() { return open; }
     async req(url) { asked.files++; return [{ filename: url.includes('/1/') ? page : 'x.js', status: 'modified' }]; }
@@ -272,7 +273,7 @@ async function touchCounts({ prs, fresh, cache, tag }) {
   };
   try {
     d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
-      ...open.map((p, i) => ({ name: p.head, status: 'differs', date: iso(1), sha: 'p' + i })),
+      ...open.map((p, i) => ({ name: p.head, status: 'differs', date: iso(1), sha: tag + 'p' + i })),
       ...Array.from({ length: fresh }, (_, i) => ({ name: 'b' + i, status: 'differs', date: iso(2), sha: tag + i }))];
     d.pageBranchesLoaded = true;
     d.floorAct = cache ? {

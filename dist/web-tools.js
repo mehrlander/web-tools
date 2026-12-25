@@ -796,6 +796,10 @@ class GH {
   }
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
 
+ 
+ 
+  static prState(p) { return !p ? '' : p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.draft ? 'draft' : 'open'; }
+
 
  
 
@@ -25268,8 +25272,8 @@ window.FabDropButtons = { cleanDropButtons, dropButtonsIn, wireDropButtonFrame, 
  \n\
 \n\
 \n\
-const FLOOR_PILL = (tab, label, click, extra = '', attrs = '', face = '') => `\n\
-              <button type=\"button\" role=\"tab\" @click=\"${click}\" :aria-selected=\"bottom === '${tab}' ? 'true' : 'false'\" data-floor-key=\"${tab}\" ${attrs}\n\
+const FLOOR_PILL = ({ key: tab, label, extra = '', attrs = '', face = '' }) => `\n\
+              <button type=\"button\" role=\"tab\" @click=\"openFloor('${tab}')\" :aria-selected=\"bottom === '${tab}' ? 'true' : 'false'\" data-floor-key=\"${tab}\" ${attrs}\n\
                       class=\"relative shrink-0 my-auto px-1.5 pointer-coarse:px-2 rounded-full flex items-center gap-1 font-semibold leading-none whitespace-nowrap cursor-pointer transition-colors before:absolute before:inset-x-0 before:-inset-y-[2px] pointer-coarse:before:-inset-y-3 before:content-['']\"\n\
                       :class=\"${FOOTER_PILL} + (bottom === '${tab}' ? 'bg-blue-50 text-blue-900' : 'bg-blue-50/10 text-blue-100 hover:bg-blue-50/20 hover:text-blue-50') + (floorDock === '${tab}' ? ' ring-1 ring-inset ring-blue-200' : '')\">\n\
                 ${face || `<span>${label}</span>`}${extra}\n\
@@ -25394,21 +25398,25 @@ const floorHomeOf = (path) => {\n\
 \n\
 \n\
 const FLOOR_LISTS = [\n\
-  { key: 'prompts',   label: 'Prompts',   icon: 'ph-chat-teardrop-text' },\n\
-  { key: 'finds',     label: 'Finds',     icon: 'ph-binoculars' },\n\
-  { key: 'questions', label: 'Questions', icon: 'ph-seal-question' },\n\
+  { key: 'prompts',   label: 'Prompts',   icon: 'ph-chat-teardrop-text', again: 'the prompts', timed: true },\n\
+  { key: 'finds',     label: 'Finds',     icon: 'ph-binoculars',         again: 'the finds', timed: true },\n\
+  { key: 'questions', label: 'Questions', icon: 'ph-seal-question',      again: 'the questions', timed: true },\n\
 ];\n\
+ \n\
+\n\
 const FLOOR_VIEWS = [\n\
-  { key: 'branches', label: 'Page', click: \"openFloor('branches')\", extra: '', attrs: ':data-title-tip=\"pageIdent.tip\" data-fab-bottom-branches', face: FLOOR_PAGE_FACE },\n\
-  { key: 'new',      label: 'New',      click: \"openFloor('new')\",      extra: '',                   attrs: 'data-fab-bottom-new' },\n\
-  { key: 'search',   label: 'Files',    click: \"openFloor('search')\",   extra: '',                   attrs: 'data-fab-bottom-search data-fab-bottom-files' },\n\
-  { key: 'threads',  label: 'Threads',  click: \"openFloor('threads')\",  extra: '',                   attrs: 'data-fab-bottom-threads' },\n\
-  { key: 'matters',  label: 'Matters',  click: \"openFloor('matters')\",  extra: '',                   attrs: 'data-fab-bottom-matters' },\n\
-  { key: 'standing', label: 'Standing', click: \"openFloor('standing')\", extra: '',                   attrs: 'data-fab-bottom-standing' },\n\
-  { key: 'prompts',  label: 'Prompts',  click: \"openFloor('prompts')\",  extra: '',                   attrs: 'data-fab-bottom-prompts' },\n\
-  { key: 'stage',    label: 'Stage',    click: \"openFloor('stage')\",    extra: FLOOR_EXTRA.stage,    attrs: 'data-fab-bottom-stage' },\n\
-  { key: 'traffic',  label: 'Traffic',  click: \"openFloor('traffic')\",  extra: '',                   attrs: 'data-fab-bottom-traffic' },\n\
+  { key: 'branches', label: 'Page',     again: 'the branches', attrs: ':data-title-tip=\"pageIdent.tip\" data-fab-bottom-branches', face: FLOOR_PAGE_FACE },\n\
+  { key: 'new',      label: 'New',      again: 'the pull requests', timed: true, attrs: 'data-fab-bottom-new' },\n\
+  { key: 'search',   label: 'Files',    again: 'the folder', attrs: 'data-fab-bottom-search data-fab-bottom-files' },\n\
+  { key: 'threads',  label: 'Threads',  again: 'the threads', attrs: 'data-fab-bottom-threads' },\n\
+  { key: 'matters',  label: 'Matters',  again: 'the matters', attrs: 'data-fab-bottom-matters' },\n\
+  { key: 'standing', label: 'Standing', again: 'the session index', timed: true, attrs: 'data-fab-bottom-standing' },\n\
+  { key: 'prompts',  label: 'Prompts',  attrs: 'data-fab-bottom-prompts' },\n\
+  { key: 'stage',    label: 'Stage',    again: 'the staged repo files', extra: FLOOR_EXTRA.stage, attrs: 'data-fab-bottom-stage' },\n\
+  { key: 'traffic',  label: 'Traffic',  again: 'the activity cache', attrs: 'data-fab-bottom-traffic' },\n\
 ];\n\
+\n\
+const floorRow = (key) => FLOOR_LISTS.find(l => l.key === key) || FLOOR_VIEWS.find(v => v.key === key) || {};\n\
 \n\
  \n\
  \n\
@@ -25595,7 +25603,7 @@ const FAB_KITS = {\n\
     doors: ['loadFloorBranches'] },\n\
   new: { path: 'kits/fab-new.js', ns: 'FabNew', needs: ['links', 'finds'],\n\
     doors: [\n\
-      'loadPages', 'loadRecent', 'pushTipToggle', 'openRecentFile',\n\
+      'loadPages', 'loadRecent', 'pushTipToggle',\n\
     ],\n\
     rests: ['_floorAtApply'],\n\
     opens: { pushTipToggle: 'over' } },\n\
@@ -25684,7 +25692,7 @@ const kitStubs = () => Object.fromEntries(Object.entries(FAB_KITS).flatMap(([key
 const FLOOR_PARTS = {\n\
   finds: { file: 'alpineComponents/floor-finds.js', data: 'floorFindsTab', needs: 'finds', load: 'loadFloorFinds' },\n\
   threads: { file: 'alpineComponents/floor-threads.js', data: 'floorThreadsTab', needs: 'links', load: 'loadFloorThreads' },\n\
-  matters: { file: 'alpineComponents/floor-matters.js', data: 'floorMattersTab', needs: 'links', load: 'loadMatters' },\n\
+  matters: { file: 'alpineComponents/floor-matters.js', data: 'floorMattersTab', needs: 'finds', load: 'loadMatters' },\n\
   questions: { file: 'alpineComponents/floor-questions.js', data: 'floorQuestionsTab', needs: 'finds', load: 'loadFloorQuestions' },\n\
   prompts: { file: 'alpineComponents/floor-prompts.js', data: 'floorPromptsTab', needs: 'finds', load: 'loadFloorPrompts' },\n\
   standing: { file: 'alpineComponents/floor-standing.js', data: 'floorStandingTab', needs: 'new', load: 'loadStanding' },\n\
@@ -25766,7 +25774,6 @@ const FOOT_BTN = \"relative shrink-0 size-4 pointer-coarse:size-5 grid place-ite
 \n\
 \n\
 const registerFab = function() {\n\
-  const WARM_TIMERS = new WeakMap();\n\
   Alpine.data('fab', function() {\n\
  \n\
 \n\
@@ -25776,9 +25783,10 @@ const registerFab = function() {\n\
  \n\
     const joined = new Set(), told = new Set(), asks = new Map(), turns = {}, parts = new Set();\n\
     let missed = null, gone = false, noteT = 0;\n\
+    const reads = new Map(), scans = new Map();\n\
     const own = {\n\
       ...kitStubs(),\n\
-      description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose About, Render, Inspect, Traffic and Text tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
+      description: 'Draggable floating button and view-mode indicator: its launcher marks a view rendered off the default branch or without a token, and opens a drawer whose tabs report what this page is, how it was delivered, and what it says, and take a note on it. The full account is docs/fab.md.',\n\
 \n\
       template: `\n\
 \n\
@@ -25811,13 +25819,6 @@ const registerFab = function() {\n\
 \n\
           <input x-ref=\"noteProxy\" type=\"text\" tabindex=\"-1\" aria-hidden=\"true\" @input=\"noteProxyInput()\"\n\
                  class=\"absolute w-px h-px opacity-0 pointer-events-none text-base\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -26139,8 +26140,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
           <div x-init=\"floorDragAt($el)\" data-fab-bottom-head @pointerenter=\"floorPrebuild()\" @focusin=\"floorPrebuild()\" @pointerdown=\"floorPress($event)\"\n\
                class=\"relative z-10 shrink-0 flex items-stretch gap-1 pl-2 bg-blue-900 text-blue-50 select-none touch-pan-x cursor-ns-resize\"\n\
                :class=\"(!bottom &amp;&amp; footerOn ? 'h-6.5 pointer-coarse:h-7.5 text-sm ' : 'h-5.5 pointer-coarse:h-6.5 text-xs ') + (!bottom &amp;&amp; tuckNow ? 'pr-7' : 'pr-0.5')\">\n\
@@ -26209,17 +26208,11 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
             <div class=\"flex-1 min-w-0 pointer-coarse:-my-2.5 pointer-coarse:py-2.5 flex items-stretch gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)]\"\n\
                  role=\"tablist\" aria-label=\"Floor panel views\" data-fab-bottom-tabs>\n\
-              ${FLOOR_VIEWS.map(v => FLOOR_PILL(v.key, v.label, v.click, v.extra, v.attrs, v.face)).join('')}\n\
+              ${FLOOR_VIEWS.map(FLOOR_PILL).join('')}\n\
             </div>\n\
             <div class=\"shrink-0 flex items-center gap-0.5 pointer-coarse:gap-2\">\n\
-              <button x-show=\"bottom === 'recent' &amp;&amp; recentNext\" @click=\"recentNext &amp;&amp; openRecentFile(recentNext, recentNext.files[0])\"\n\
-                      class=\"${FLOOR_BTN}\" data-fab-recent-next-btn aria-label=\"Render the newest change not yet opened\"\n\
-                      :data-title-tip=\"recentNext ? 'Render the newest change not yet opened: ' + recentNext.title : ''\">\n\
-                <i class=\"ph ph-skip-forward text-base\"></i>\n\
-              </button>\n\
 \n\
 \n\
 \n\
@@ -26279,8 +26272,6 @@ const registerFab = function() {\n\
               <div x-show=\"bottom === 'peek'\" x-ref=\"peekHost\" data-fab-peek-host class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
               ${FAB_SEAT('probeNote')}\n\
               <div x-show=\"bottom === 'probe'\" x-ref=\"probeHost\" data-fab-probe-host class=\"flex-1 min-h-0 flex flex-col overflow-hidden\"></div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -26609,7 +26600,7 @@ const registerFab = function() {\n\
         r.on = true; r.quiet = !!quiet;\n\
         window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet, stay: r.stay } }));\n\
 \n\
-        if (!window.LinkRoute && window.gh?.load) window.gh.load('kits/link-route.js').catch(() => {});\n\
+        this._selfLoad('kits/link-route.js', () => !!window.LinkRoute);\n\
       },\n\
       _recvEnd() {\n\
         const r = this._recv;\n\
@@ -26720,14 +26711,11 @@ const registerFab = function() {\n\
 \n\
  \n\
       probeArmed: false,\n\
+\n\
  \n\
  \n\
-\n\
-\n\
-\n\
 \n\
       probeHeld: false,\n\
-      probeCanFile: true,\n\
  \n\
  \n\
       probeNote: '',\n\
@@ -26792,9 +26780,10 @@ const registerFab = function() {\n\
  \n\
       get launchLift() {\n\
         if (!this.bottom) return this.footerLift;\n\
-        const h = typeof window !== 'undefined' ? window.innerHeight || 0 : 0;\n\
-        return Math.round(h * this.bottomPct / 100);\n\
+        return Math.round(this.winH * this.bottomPct / 100);\n\
       },\n\
+\n\
+      winH: window.innerHeight || 0,\n\
  \n\
  \n\
  \n\
@@ -26807,10 +26796,8 @@ const registerFab = function() {\n\
       notesView: 'compose',\n\
       annDocked: false,\n\
 \n\
- \n\
 \n\
       recentCards: [],\n\
-      recentNext: null,\n\
  \n\
  \n\
       pagesBody: FAB_SEAT('new'),\n\
@@ -26845,8 +26832,8 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
-\n\
-      findTip: null, findTipClose: '', _findTimer: null, _findTipWired: false, findHitState: {},\n\
+ \n\
+      findTip: null, _findTimer: null, findHitState: {},\n\
  \n\
 \n\
       clockNow: Date.now(),\n\
@@ -26855,28 +26842,15 @@ const registerFab = function() {\n\
       clockDay: new Date().setHours(0, 0, 0, 0),\n\
       clockOn: false,\n\
       _clockFrom: 0,\n\
-      pushTip: null, pushTipClose: '', _pushTipWired: false,\n\
+      pushTip: null,\n\
       recentLoading: false,\n\
       recentError: '',\n\
       recentAt: 0,\n\
       recentOpened: '',\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-      pagesSession: '', sessionChanges: [], sessionAt: 0, sessionFor: '',\n\
 \n\
 \n\
- \n\
-      newsList: [], newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
-\n\
-\n\
-\n\
-      mergedChanges: [], mergedAt: 0, mergedError: '', mergedCapped: 0, mergedCappedRepos: [], mergedPaging: {}, repoTones: {}, repoTitles: {}, _hubTitles: null,\n\
-\n\
-\n\
-      topicStatus: {},\n\
+      pagesSession: '',\n\
       get consoleOpen() { return this.bottom === 'console'; },\n\
       set consoleOpen(v) {\n\
         if (v) this.openFloor('console');\n\
@@ -26918,25 +26892,12 @@ const registerFab = function() {\n\
       _grabSelection() {\n\
         this._selSnap = null;\n\
         try {\n\
-          const doc = this.textDoc();\n\
-          const sel = (doc.defaultView || window).getSelection();\n\
+          const sel = this._subjectWin().getSelection();\n\
           if (sel && sel.rangeCount && !sel.isCollapsed) {\n\
             const frag = sel.getRangeAt(0).cloneContents();\n\
             if ((frag.textContent || '').trim()) this._selSnap = frag;\n\
           }\n\
         } catch {   }\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      textDoc() {\n\
-        if (this.viaToss && this.subjectReached && window.__tossFrame) {\n\
-          try { return window.__tossFrame.contentWindow.document; } catch {   }\n\
-        }\n\
-        return document;\n\
       },\n\
 \n\
 \n\
@@ -26992,7 +26953,7 @@ const registerFab = function() {\n\
       compareRef: '', compareOff: false,\n\
       subjectReads: [], subjectReached: false, payloadHtml: '',\n\
       shellRepo: '', shellPath: '', shellRef: 'main',\n\
-      outBusy: false, outMsg: '', outError: '',\n\
+      outMsg: '', outError: '',\n\
 \n\
       repo: '',\n\
       path: '',\n\
@@ -27040,17 +27001,10 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-        const warm = () => {\n\
-          if (this.$root) WARM_TIMERS.delete(this.$root);\n\
-          if (!this.footerOn) return;\n\
-          this.$nextTick(() => this._primeClasses());\n\
-        };\n\
-        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 4000 });\n\
-        else if (typeof navigator !== 'undefined' && !/jsdom/i.test(navigator.userAgent)) {\n\
-          const root = this.$root;\n\
-          if (root) WARM_TIMERS.set(root, setTimeout(warm, 2000));\n\
-        }\n\
+        whenIdle(() => { if (!gone && this.footerOn) this.$nextTick(() => this._primeClasses()); });\n\
         if (this.bottom) this._liftDocks(true);\n\
+        this._winListener = () => { this.winH = window.innerHeight || 0; };\n\
+        window.addEventListener('resize', this._winListener);\n\
         this._lookStartListener = () => { if (this.bottom || this.footerOn) this._liftDocks(true); };\n\
         window.addEventListener('look:start', this._lookStartListener);\n\
         this._bridgeUrlListener = () => this._syncBridgeUrl();\n\
@@ -27077,7 +27031,7 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
+        if (window.gh?.load) this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         this._hardRefreshListener = () => this.hardRefresh();\n\
         document.addEventListener('web-tools:hard-refresh', this._hardRefreshListener);\n\
         this._padListener = (e) => this.padUp(!!(e.detail && e.detail.shown));\n\
@@ -27199,26 +27153,25 @@ const registerFab = function() {\n\
         this.shellRepo = this.repo; this.shellPath = this.path; this.shellRef = this.ref;\n\
  \n\
  \n\
-        if (window.__tossTop && !window.RepoAddress && window.gh && window.gh.load) {\n\
-          window.gh.load('kits/repo-address.js').then(() => {\n\
+        if (window.__tossTop && !window.RepoAddress && window.gh?.load) {\n\
+          this._selfLoad('kits/repo-address.js', () => !!window.RepoAddress).then(() => {\n\
             const t = this._topAddress();\n\
             if (t) { this.repo = this.shellRepo = t.repo; this.path = this.shellPath = t.path; }\n\
-          }).catch(() => {});\n\
+          });\n\
         }\n\
         this.frameRef = this.ref || 'main';\n\
         this._restoreDrawer();\n\
  \n\
  \n\
-\n\
  \n\
 \n\
  \n\
- \n\
-        setTimeout(() => {\n\
-          let left = null;\n\
-          try { left = localStorage.getItem('fab:step'); localStorage.removeItem('fab:step'); } catch { }\n\
-          if (left) this._reportUnfinished(left);\n\
-        }, 1200);\n\
+\n\
+        let left = null;\n\
+        try { left = localStorage.getItem('fab:step'); } catch { }\n\
+        this._crumbDone();\n\
+        if (left) setTimeout(() => this._reportUnfinished(left), 1200);\n\
+        window.addEventListener('pagehide', this._crumbDone);\n\
         this._subjectListener = () => this.adoptSubject();\n\
         window.addEventListener('toss-subject', this._subjectListener);\n\
 \n\
@@ -27313,10 +27266,6 @@ const registerFab = function() {\n\
         this._kitsTell('left');\n\
         gone = true;\n\
         cancelAnimationFrame(this._floorLiftRaf);\n\
-        if (this.$root && WARM_TIMERS.has(this.$root)) {\n\
-          clearTimeout(WARM_TIMERS.get(this.$root));\n\
-          WARM_TIMERS.delete(this.$root);\n\
-        }\n\
         if (this._offConsole) this._offConsole();\n\
         if (this._consoleListener) window.removeEventListener('consolelog', this._consoleListener);\n\
         if (this._pageIdentListener) {\n\
@@ -27328,6 +27277,8 @@ const registerFab = function() {\n\
         }\n\
         if (this._subjectListener) window.removeEventListener('toss-subject', this._subjectListener);\n\
         if (this._frameLoadListener) document.removeEventListener('load', this._frameLoadListener, true);\n\
+        window.removeEventListener('resize', this._winListener);\n\
+        window.removeEventListener('pagehide', this._crumbDone);\n\
         if (this._lookSlotListener) window.removeEventListener('look:slot', this._lookSlotListener);\n\
         if (this._lookStartListener) window.removeEventListener('look:start', this._lookStartListener);\n\
         if (this._bridgeUrlListener) window.removeEventListener('wt:bridge-registration', this._bridgeUrlListener);\n\
@@ -27354,12 +27305,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
       _TOSS_MODES: ['gh', 'gz', 'html', 'url', 'u'],\n\
 \n\
 \n\
@@ -27518,7 +27464,7 @@ const registerFab = function() {\n\
  \n\
         const refChanged = this.repo !== was.repo || this.ref !== was.ref;\n\
         const pathChanged = this.path !== was.path;\n\
-        if (this.repo !== was.repo) this._scan = {};\n\
+        if (this.repo !== was.repo) this._scanForget();\n\
         if (refChanged) {\n\
  \n\
 \n\
@@ -27674,7 +27620,6 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-        this._lpFired = false;\n\
         this.lpFired = false;\n\
         this._clearLongPress();\n\
         this.lpCue = true;\n\
@@ -27682,7 +27627,6 @@ const registerFab = function() {\n\
           this._lpTimer = null;\n\
           this.lpCue = false;\n\
           if (this.dragged) return;\n\
-          this._lpFired = true;\n\
           this.lpFired = true;\n\
           this.longPress();\n\
 \n\
@@ -27732,9 +27676,8 @@ const registerFab = function() {\n\
  \n\
  \n\
       onContextMenu() {\n\
-        const same = (this.down && this._lpFired) || (this.radial && Date.now() - this._radialAt < 400);\n\
+        const same = (this.down && this.lpFired) || (this.radial && Date.now() - this._radialAt < 400);\n\
         this._clearLongPress();\n\
-        this._lpFired = true;\n\
         this.lpFired = true;\n\
         if (same) return;\n\
         if (this.radial) { this.closeRadial(); return; }\n\
@@ -27743,25 +27686,24 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
       longPress() {\n\
         this.walkChoice = false;\n\
         if (!this.radial) this.openRadial();\n\
         return true;\n\
       },\n\
 \n\
+\n\
  \n\
 \n\
-\n\
-\n\
-      pageWalks: [],\n\
       _subjectWin() {\n\
-        if (this.viaToss && this.subjectReached && window.__tossFrame) {\n\
-          try { if (window.__tossFrame.contentWindow.document) return window.__tossFrame.contentWindow; } catch (e) {}\n\
-        }\n\
+        try {\n\
+          const w = this.viaToss && window.__tossFrame?.contentWindow;\n\
+          if (w && w.document.body) return w;\n\
+        } catch (e) {   }\n\
         return window;\n\
       },\n\
+ \n\
+      pageWalks: [],\n\
       _declaredWalks() {\n\
         try {\n\
           const el = this._subjectWin().document.getElementById('look-walkthroughs');\n\
@@ -27785,8 +27727,8 @@ const registerFab = function() {\n\
  \n\
       _warmPaste() {\n\
         if (!window.gh || typeof window.gh.load !== 'function') return;\n\
-        if (!window.io?.pasteItems) this._selfLoad('kits/io.js', () => !!window.io?.pasteItems).catch(() => {});\n\
-        if (!window.StageHandoff) this._selfLoad('kits/stage-handoff.js', () => !!window.StageHandoff).catch(() => {});\n\
+        if (!window.io?.pasteItems) this._selfLoad('kits/io.js', () => !!window.io?.pasteItems);\n\
+        if (!window.StageHandoff) this._selfLoad('kits/stage-handoff.js', () => !!window.StageHandoff);\n\
       },\n\
 \n\
 \n\
@@ -27825,10 +27767,6 @@ const registerFab = function() {\n\
  \n\
       get homeUrl() { return this.appBase; },\n\
       goHome() { this._go(this.homeUrl); },\n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
       floorPartReady: {}, floorPartError: {}, floorParts: {},\n\
@@ -27874,8 +27812,7 @@ const registerFab = function() {\n\
         const place = FAB_KITS[key].opens?.[name], turn = turns[place] = {}, at = this._doorAt(place);\n\
         return this._kitLoad(key).then(ok => {\n\
           if (!ok && place != null && !gone) {\n\
-            this.doorNote = this.kitError[key];\n\
-            clearTimeout(noteT); noteT = setTimeout(() => { this.doorNote = ''; }, 4000);\n\
+            this._say(this.kitError[key]);\n\
           }\n\
           if (!ok || place && (turn !== turns[place] || at !== this._doorAt(place))) return undefined;\n\
           return this[name](...args);\n\
@@ -27883,6 +27820,10 @@ const registerFab = function() {\n\
       },\n\
 \n\
       doorNote: '',\n\
+      _say(text) {\n\
+        this.doorNote = text;\n\
+        clearTimeout(noteT); noteT = setTimeout(() => { this.doorNote = ''; }, 4000);\n\
+      },\n\
  \n\
       _doorAt(place) {\n\
         return (place === 'floor' ? [this.bottom, this._narrow() && this.open] : [this.bottom, this.open, this.padOn]).join();\n\
@@ -27940,6 +27881,10 @@ const registerFab = function() {\n\
       get stagedCount() { const s = Alpine.store('browser')?.stage; return window.StageIntake && Array.isArray(s) ? s.length : 0; },\n\
  \n\
       floorPartHandle(key, h) { this.floorParts[key] = h; },\n\
+\n\
+\n\
+ \n\
+\n\
       async _floorTrafficLoad() {\n\
         const ready = () => !!(window.Traffic && window.TrafficLog && window.__trafficViewRegistered);\n\
         if (ready()) { this.floorTrafficReady = true; return; }\n\
@@ -27950,7 +27895,7 @@ const registerFab = function() {\n\
           if (window.gh?.load) {\n\
             if (!window.Traffic) await this._selfLoad('kits/traffic.js', () => !!window.Traffic);\n\
             if (!window.TrafficLog) await this._selfLoad('kits/traffic-log.js', () => !!window.TrafficLog);\n\
-            if (!window.BrowserPerf) await this._selfLoad('kits/browser-perf.js', () => !!window.BrowserPerf).catch(() => {});\n\
+            if (!window.BrowserPerf) await this._selfLoad('kits/browser-perf.js', () => !!window.BrowserPerf);\n\
             if (!window.__trafficViewRegistered) await this._selfLoad('alpineComponents/traffic-view.js', () => !!window.__trafficViewRegistered);\n\
           }\n\
         } finally { this._floorTrafficLoading = false; }\n\
@@ -28039,8 +27984,8 @@ const registerFab = function() {\n\
 \n\
  \n\
       _floorTrafficSource() {\n\
-        if (this.viaToss) { try { const sub = window.__tossFrame?.contentWindow; if (sub && sub.__traffic) return sub; } catch (e) {} }\n\
-        return window;\n\
+        const w = this._subjectWin();\n\
+        return w.__traffic ? w : window;\n\
       },\n\
       _requestBridgeRegistration() {\n\
         window.dispatchEvent(new Event('wt:bridge-registration-request'));\n\
@@ -28126,7 +28071,7 @@ const registerFab = function() {\n\
       onMove(e) {\n\
 \n\
  \n\
-        if (this.down && this._lpFired) return this._ringDrag(e);\n\
+        if (this.down && this.lpFired) return this._ringDrag(e);\n\
         if (!this.down) return;\n\
         this._pressY = e.clientY;\n\
         const nx = e.clientX - this.sx;\n\
@@ -28157,13 +28102,12 @@ const registerFab = function() {\n\
 \n\
         if (this._secondary(e)) { this.down = false; this.dragged = false; return; }\n\
         const wasDragged = this.dragged;\n\
-        const wasLong = this._lpFired;\n\
+        const wasLong = this.lpFired;\n\
         const aimed = this.tuckAim && e?.type !== 'pointercancel';\n\
         const padAimed = this.padAim && e?.type !== 'pointercancel';\n\
         this.tuckAim = false;\n\
         this.padAim = false;\n\
         this._clearLongPress();\n\
-        this._lpFired = false;\n\
         this.lpFired = false;\n\
  \n\
 \n\
@@ -28328,8 +28272,8 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-        setTimeout(() => this._crumb('t0:' + (() => { try { return document.querySelectorAll('*').length; } catch { return '?'; } })()), 0);\n\
-        setTimeout(() => this._crumb('t300'), 300);\n\
+        setTimeout(() => this._crumb('t0:' + (() => { try { return document.querySelectorAll('*').length; } catch { return '?'; } })(), true), 0);\n\
+        setTimeout(() => this._crumb('t300', true), 300);\n\
         setTimeout(() => this._crumbDone(), 1500);\n\
       },\n\
 \n\
@@ -28367,8 +28311,8 @@ const registerFab = function() {\n\
       async _lookIn(win) {\n\
         if (win.Look?.linkTo) return win.Look;\n\
         try {\n\
-          if (win.gh?.load) { await win.gh.load('kits/land.js'); await win.gh.load('kits/look.js'); }\n\
-        } catch (e) {}\n\
+          if (win.gh?.load) for (const k of ['kits/land.js', 'kits/look.js']) await win.gh.load(k, { retry: true });\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'The walkthrough has no look kit to run on' }); }\n\
         return win.Look?.linkTo ? win.Look : null;\n\
       },\n\
 \n\
@@ -28566,19 +28510,6 @@ const registerFab = function() {\n\
         const lift = this.launchLift, foot = !this.bottom && this.subjectFoot;\n\
         return (foot ? `--fab-bottom:calc(${foot} + ${lift}px);` : lift ? `--fab-bottom:${this.HOME + lift}px;` : '') + `transform:translate(${this.x + (f ? f.dx : 0) + (c ? c.dx : 0)}px,${this.yShown + (f ? f.dy : 0) + (c ? c.dy : 0)}px)`;\n\
       },\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -28616,6 +28547,19 @@ const registerFab = function() {\n\
         span.className = [...tokens].join(' ');\n\
         this.$root.appendChild(span);\n\
       },\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
       _floorLifted: null,\n\
       _floorLiftRaf: 0,\n\
       _liftDocks(open) {\n\
@@ -28693,10 +28637,6 @@ const registerFab = function() {\n\
 \n\
       fmtB(n) { return window.Traffic ? window.Traffic.fmtBytes(n) : String(n == null ? '?' : n); },\n\
 \n\
-      toggleConsole() {\n\
-        this.consoleOpen = !this.consoleOpen;\n\
-        if (this.consoleOpen) this.scrollConsole();\n\
-      },\n\
  \n\
  \n\
       _narrow() { try { return !window.matchMedia('(min-width: 640px)').matches; } catch (e) { return false; } },\n\
@@ -28712,24 +28652,19 @@ const registerFab = function() {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
  \n\
-\n\
-\n\
       FLOOR_SUBJECTS: FLOOR_VIEWS.map(v => v.key),\n\
       _subjectsDue: false,\n\
 \n\
-\n\
  \n\
- \n\
-      loadSubjects() { this.loadPages(); },\n\
+      loadSubjects() { this.loadRecent(); },\n\
  \n\
  \n\
  \n\
 \n\
       FLOOR_HOME: 'branches',\n\
-      FLOOR_TOOLS: ['console', 'probe', 'notes', 'peek'],\n\
+      FLOOR_TOOLS: FLOOR_TOOLS.map(t => t.key),\n\
       FLOOR_ALIAS: { front: 'new', comment: 'notes', recent: 'new', renders: 'new', calls: 'new', topics: 'threads', page: 'branches', files: 'search' },\n\
       floorPrebuild() {\n\
         if (this.bottomBuilt) return;\n\
@@ -28759,10 +28694,6 @@ const registerFab = function() {\n\
         }\n\
         if (!this.FLOOR_SUBJECTS.includes(tab) && !this.FLOOR_TOOLS.includes(tab)) tab = this.FLOOR_HOME;\n\
         if (!this.bottom) this._bottomRead();\n\
-        if (this.$root && WARM_TIMERS.has(this.$root)) {\n\
-          clearTimeout(WARM_TIMERS.get(this.$root));\n\
-          WARM_TIMERS.delete(this.$root);\n\
-        }\n\
         this.bottomBuilt = true;\n\
         this.bottom = tab;\n\
         if (this.open && this._narrow()) this.close();\n\
@@ -28818,7 +28749,6 @@ const registerFab = function() {\n\
           : ((/([A-Za-z0-9]{12,})\\/?$/.exec(String(session || '').trim()) || [])[1] || '');\n\
         if (id === this.pagesSession) return false;\n\
         this.pagesSession = id;\n\
-        this.sessionChanges = []; this.sessionAt = 0; this.sessionFor = '';\n\
         this._floorTell();\n\
         return true;\n\
       },\n\
@@ -28919,7 +28849,7 @@ const registerFab = function() {\n\
           : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago';\n\
       },\n\
 \n\
-\n\
+ \n\
       get recentDue() {\n\
         const left = this.RECENT_EVERY - (this.clockNow - this._recentBase());\n\
         return Math.max(0, Math.min(100, Math.round(100 * left / this.RECENT_EVERY)));\n\
@@ -28931,14 +28861,14 @@ const registerFab = function() {\n\
 \n\
  \n\
       _recentTry: 0,\n\
-      _recentBase() { return Math.max(this.recentAt, this._recentTry); },\n\
+      _recentBase() { return Math.max(this.recentAt, this._recentTry) || this._clockFrom; },\n\
       clockTick() {\n\
         this.clockNow = Date.now();\n\
         this._clockDaySet();\n\
-        if (!this.FLOOR_SUBJECTS.includes(this.bottom) || !this.recentAt || this.recentLoading) return;\n\
+        if (!this.FLOOR_SUBJECTS.includes(this.bottom) || this.recentLoading) return;\n\
         if (this.clockNow - this._recentBase() < this.RECENT_EVERY) return;\n\
         this._recentTry = this.clockNow;\n\
-        this.loadRecent(true);\n\
+        this.loadRecent('timer');\n\
         this.floorRefresh(true);\n\
       },\n\
  \n\
@@ -29051,7 +28981,6 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
- \n\
       floorDragging: false,\n\
       floorDragAt(head) {\n\
         const box = () => head.closest('[data-fab-bottom-viewport]')?.getBoundingClientRect() || document.documentElement.getBoundingClientRect();\n\
@@ -29136,8 +29065,6 @@ const registerFab = function() {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
 \n\
  \n\
         head.addEventListener('click', (e) => {\n\
@@ -29161,7 +29088,6 @@ const registerFab = function() {\n\
         this.bottomPct = Math.max(15, Math.min(85, Math.round(to)));\n\
         try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (err) {}\n\
       },\n\
-\n\
  \n\
  \n\
 \n\
@@ -29172,9 +29098,7 @@ const registerFab = function() {\n\
       _floorStrip: null,\n\
       async _floorDriver() {\n\
         if (this._floorStrip) return this._floorStrip;\n\
-        try {\n\
-          if (!window.swipeDeck) await this._selfLoad('kits/swipe-deck.js', () => !!window.swipeDeck);\n\
-        } catch (e) { return null; }\n\
+        await this._selfLoad('kits/swipe-deck.js', () => !!window.swipeDeck);\n\
         if (!window.swipeDeck?.strip || this._floorStrip) return this._floorStrip;\n\
         this._floorStrip = window.swipeDeck.strip({\n\
           el: () => this.$refs.floorTrack,\n\
@@ -29315,8 +29239,8 @@ const registerFab = function() {\n\
  \n\
       floorRefresh(auto) {\n\
         if (!auto) this.loadRecent(true);\n\
-        if (auto && (this.bottom === 'branches' || this.bottom === 'stage' || this.bottom === 'threads' || this.bottom === 'search')) return;\n\
-        this.floorParts[this.floorShown]?.refresh(auto);\n\
+        for (const key of new Set([this.floorShown, this.floorDocked]))\n\
+          if (!auto || floorRow(key).timed) this.floorParts[key]?.refresh(auto);\n\
       },\n\
       get floorLoading() {\n\
         return !!this.floorParts[this.floorShown]?.busy() || false;\n\
@@ -29325,38 +29249,73 @@ const registerFab = function() {\n\
       get floorBusy() { return this.floorLoading || this.recentLoading; },\n\
       get floorRefreshTip() {\n\
         if (this.floorBusy) return 'Reading again…';\n\
-        const next = this.recentAt ? '. Next read in ' + this.recentDueIn : '';\n\
-        return ({ files: 'Read the folder again', branches: 'Scan the branches again', new: 'Read the headlines again', recent: 'Read the activity cache again', standing: 'Read the session index again',\n\
-          threads: 'Read the threads again', finds: 'Read the finds again', questions: 'Read the questions again', prompts: 'Read the prompts again', stage: 'Read the staged repo files again' }[this.floorShown] || 'Read again') + next;\n\
+        const { again, timed } = floorRow(this.floorShown);\n\
+        return 'Read ' + again + ' again' + (timed && this.recentAt ? '. Next read in ' + this.recentDueIn : '');\n\
       },\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
       async _selfLoad(path, isReady, { tries = 2, timeoutMs = 8000 } = {}) {\n\
+        let last = null;\n\
         for (let i = 0; i < tries && !isReady(); i++) {\n\
           try {\n\
 \n\
 \n\
- \n\
- \n\
 \n\
             let timer;\n\
             await Promise.race([\n\
               window.gh.load(path, { by: 'alpineComponents/fab.js', retry: true }),\n\
-              new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('self-load timeout')), timeoutMs); })\n\
+              new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('No answer in ' + timeoutMs / 1000 + ' s')), timeoutMs); })\n\
             ]).finally(() => clearTimeout(timer));\n\
-          } catch (e) {}\n\
+          } catch (e) { last = e; }\n\
         }\n\
+        if (last && !isReady()) window.__note?.(last, { where: 'alpineComponents/fab.js', why: path + ' did not load' });\n\
         return isReady();\n\
+      },\n\
+\n\
+\n\
+      async _need(path, name) {\n\
+        if (!window[name] && !await this._selfLoad(path, () => !!window[name])) throw new Error(path + ' did not load');\n\
+        return window[name];\n\
+      },\n\
+\n\
+ \n\
+\n\
+      _oneRead(key, make) {\n\
+        if (reads.has(key)) return reads.get(key);\n\
+        let over = false;\n\
+        const p = (async () => { try { return await make(); } finally { over = true; reads.delete(key); } })();\n\
+        if (!over) reads.set(key, p);\n\
+        return p;\n\
+      },\n\
+\n\
+\n\
+      _job(name, cause, make) { return window.__job ? window.__job(name, { cause }, make) : make(); },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      _readList(s, k, { what, unsigned, key = what, every = 60000, force = false }, make) {\n\
+        const f = (x) => k ? k + x : x.toLowerCase();\n\
+        if (!force && s[f('At')] && Date.now() - s[f('At')] < every) return Promise.resolve();\n\
+        const token = this._savedToken();\n\
+        if (!token) { s[f('Error')] = unsigned; return Promise.resolve(); }\n\
+        return this._oneRead(key, async () => {\n\
+          s[f('Loading')] = true; s[f('Error')] = '';\n\
+          try {\n\
+            await this._job('Floor: ' + what, force === true ? 'tap' : force || 'arrival', () => make(token));\n\
+            s[f('At')] = Date.now();\n\
+          } catch (e) {\n\
+            window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
+            s[f('Error')] = 'Could not read ' + what + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
+          } finally { s[f('Loading')] = false; }\n\
+        });\n\
       },\n\
 \n\
       async _mountConsolePanel() {\n\
@@ -29454,33 +29413,12 @@ const registerFab = function() {\n\
       get offRef() { return !!this.previewRef; },\n\
       get viewingRef() { return this.previewRef || this.defaultBranch || 'main'; },\n\
 \n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
 \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      _scan: {},\n\
-      _scanRead(key, make) {\n\
-        const now = Date.now();\n\
-        const hit = this._scan[key];\n\
-        if (hit && now - hit.at < 60000) return hit.p;\n\
-        const p = make();\n\
-        this._scan[key] = { at: now, p };\n\
-        p.catch(() => { if (this._scan[key]?.p === p) delete this._scan[key]; });\n\
-        return p;\n\
-      },\n\
+      _scanRead(key, make) { return window.GH.once(scans, key, make, { ttl: 60000 }); },\n\
+      _scanForget() { scans.clear(); },\n\
 \n\
 \n\
 \n\
@@ -29526,14 +29464,11 @@ const registerFab = function() {\n\
       _contentChild(w) {\n\
         let count = 0;\n\
         try { count = w.frames.length; } catch (e) { return null; }\n\
-        for (let i = 0; i < count; i++) {\n\
-          try {\n\
-            const kid = w.frames[i];\n\
-            void kid.location.href;\n\
-            return { win: kid, sealed: false };\n\
-          } catch (e) { return { win: null, sealed: true }; }\n\
-        }\n\
-        return null;\n\
+        if (!count) return null;\n\
+        try {\n\
+          void w.frames[0].location.href;\n\
+          return { win: w.frames[0], sealed: false };\n\
+        } catch (e) { return { win: null, sealed: true }; }\n\
       },\n\
 \n\
  \n\
@@ -29556,7 +29491,7 @@ const registerFab = function() {\n\
         if (!got) return null;\n\
         if (/(^|\\/)toss-render\\.html$/.test(path || '')) return { got, want: 'main' };\n\
         try { want = win.__lib || ''; } catch (e) {}\n\
-        if (!want) want = repo === 'mehrlander/web-tools' ? (ref || 'main') : 'main';\n\
+        if (!want) want = repo === this.HUB ? (ref || 'main') : 'main';\n\
         return { got, want };\n\
       },\n\
  \n\
@@ -29818,29 +29753,32 @@ const registerFab = function() {\n\
         if (this._newerBusy === key || (fresh && Date.now() - this._newerAt < 30000)) return;\n\
         this._newerBusy = key;\n\
         try {\n\
-          const gh = new window.GH({ repo, token: this._savedToken() });\n\
-          const opts = Object.assign({ quiet: true }, fresh ? window.GH.FRESH : {});\n\
-          let branch = this.subjectBranch || this._pageBranch();\n\
-          if (!branch) {\n\
-            const prs = await gh.req('commits/' + sha + '/pulls', opts);\n\
-            const open = (Array.isArray(prs) ? prs : []).find(p =>\n\
-              p && p.state === 'open' && p.head && p.head.repo && p.head.repo.full_name === repo);\n\
-            branch = open ? open.head.ref : '';\n\
-          }\n\
-          if (!branch || this._newerKey !== key) return;\n\
-          const c = await gh.req('compare/' + sha + '...' + window.RepoAddress.github.enc(branch), opts);\n\
-          if (this._newerKey !== key) return;\n\
-          const ahead = (c && c.ahead_by) || 0, commits = (c && c.commits) || [];\n\
-          this.pin = { branch, newer: ahead, gone: ((c && c.behind_by) || 0) > 0 };\n\
-          this.newerCheckedAt = this.newerNow = Date.now();\n\
-          this.checkLine();\n\
+          await this._job('Launcher: newer versions', fresh ? 'timer' : 'arrival', async () => {\n\
+            const gh = new window.GH({ repo, token: this._savedToken() });\n\
+            const opts = Object.assign({ quiet: true }, fresh ? window.GH.FRESH : {});\n\
+            let branch = this.subjectBranch || this._pageBranch();\n\
+            if (!branch) {\n\
+              const prs = await gh.req('commits/' + sha + '/pulls', opts);\n\
+              const open = (Array.isArray(prs) ? prs : []).find(p =>\n\
+                p && p.state === 'open' && p.head && p.head.repo && p.head.repo.full_name === repo);\n\
+              branch = open ? open.head.ref : '';\n\
+            }\n\
+            if (!branch || this._newerKey !== key) return;\n\
+            const c = await gh.req('compare/' + sha + '...' + window.RepoAddress.github.enc(branch), opts);\n\
+            if (this._newerKey !== key) return;\n\
+            const ahead = (c && c.ahead_by) || 0, commits = (c && c.commits) || [];\n\
+            this.pin = { branch, newer: ahead, gone: ((c && c.behind_by) || 0) > 0 };\n\
+            this.newerCheckedAt = this.newerNow = Date.now();\n\
+            this.checkLine();\n\
  \n\
  \n\
 \n\
-          const tip = ahead && commits.length === ahead ? commits[ahead - 1].sha.slice(0, 12) : '';\n\
-          this.newer = ahead ? { branch, ahead, sha: tip, target: tip ? branch + '@' + tip : branch } : null;\n\
+            const tip = ahead && commits.length === ahead ? commits[ahead - 1].sha.slice(0, 12) : '';\n\
+            this.newer = ahead ? { branch, ahead, sha: tip, target: tip ? branch + '@' + tip : branch } : null;\n\
+          });\n\
         } catch (e) {\n\
-          if (this._newerKey === key) this.newer = null;\n\
+ \n\
+          window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Newer versions of ' + repo + ' are not counted' });\n\
         } finally {\n\
           if (this._newerBusy === key) this._newerBusy = '';\n\
           this._newerAt = Date.now();\n\
@@ -29937,10 +29875,10 @@ const registerFab = function() {\n\
         if (this._lineBusy === key || this.line) return;\n\
         this._lineBusy = key;\n\
         try {\n\
-          const gh = new window.GH({ repo, token: this._savedToken() });\n\
-          const c = await gh.req('compare/' + window.RepoAddress.github.enc(base) + '...' + window.RepoAddress.github.enc(ref), { quiet: true });\n\
+          const gh = new window.GH({ repo, token: this._savedToken() }), { enc } = window.RepoAddress.github;\n\
+          const c = await this._job('Launcher: where the branch stands', 'arrival', () => gh.req('compare/' + enc(base) + '...' + enc(ref), { quiet: true }));\n\
           if (this._lineKey === key) this.line = { ahead: (c && c.ahead_by) || 0, behind: (c && c.behind_by) || 0 };\n\
-        } catch (e) { if (this._lineKey === key) this.line = null; }\n\
+        } catch (e) { window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'How far ' + ref + ' has moved from ' + base + ' is not shown' }); }\n\
         finally { if (this._lineBusy === key) this._lineBusy = ''; }\n\
       },\n\
 \n\
@@ -29955,7 +29893,6 @@ const registerFab = function() {\n\
 \n\
  \n\
  \n\
- \n\
 \n\
  \n\
  \n\
@@ -29967,7 +29904,10 @@ const registerFab = function() {\n\
 \n\
         if (url === location.href) { location.reload(); return; }\n\
         try {\n\
-          if (window.top && window.top !== window.self) { window.top.location.href = url; return; }\n\
+          if (window.top && window.top !== window.self) {\n\
+            if (typeof window.top.__tossLeave === 'function') window.top.__tossLeave(url); else window.top.location.href = url;\n\
+            return;\n\
+          }\n\
         } catch (e) {   }\n\
         location.href = url;\n\
       },\n\
@@ -30009,12 +29949,6 @@ const registerFab = function() {\n\
             tab: this.activeTab, console: this.consoleOpen, t: Date.now(),\n\
           }));\n\
         } catch (e) {}\n\
-      },\n\
-\n\
- \n\
-\n\
-      _clearDrawerHandoff() {\n\
-        try { sessionStorage.removeItem(this._DRAWER_KEY); } catch (e) {}\n\
       },\n\
 \n\
       _restoreDrawer() {\n\
@@ -30064,23 +29998,8 @@ const registerFab = function() {\n\
 \n\
  \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-      _probeWin() {\n\
-        if (this.viaToss && window.__tossFrame) {\n\
-          try {\n\
-            const w = window.__tossFrame.contentWindow;\n\
-            if (w && w.document && w.document.body) return w;\n\
-          } catch (e) {   }\n\
-        }\n\
-        return window;\n\
-      },\n\
       get probeOn() {\n\
-        try { const w = this._probeWin(); return !!(w && w.Probe && w.Probe.on); }\n\
+        try { const w = this._subjectWin(); return !!(w && w.Probe && w.Probe.on); }\n\
         catch (e) { return false; }\n\
       },\n\
 \n\
@@ -30096,7 +30015,7 @@ const registerFab = function() {\n\
         const asks = (w) => { try { const v = new URLSearchParams(w.location.search).get('probe'); return v === 'on' || v === '1'; } catch (e) { return false; } };\n\
         const go = () => {\n\
           if (this._probeAddressDone) return true;\n\
-          const w = this._probeWin();\n\
+          const w = this._subjectWin();\n\
           if (!(asks(window) || (w && w !== window && asks(w)))) return false;\n\
           this._probeAddressDone = true;\n\
           this.openProbe();\n\
@@ -30176,32 +30095,8 @@ const registerFab = function() {\n\
         this._selDoc = null;\n\
       },\n\
       noteRegistry() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-      _annDoc() {\n\
-        if (this.viaToss && window.__tossFrame) {\n\
-          try {\n\
-            const d = window.__tossFrame.contentDocument;\n\
-            if (d && d.body) return d;\n\
-          } catch (e) {   }\n\
-        }\n\
-        return document;\n\
-      },\n\
+      HUB: 'mehrlander/web-tools', SITE: 'https://mehrlander.github.io/web-tools/',\n\
 \n\
       scrollConsole() {\n\
         this.$nextTick(() => {\n\
@@ -32954,7 +32849,7 @@ else document.addEventListener('alpine:init', registerFloorFinds);\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -33002,7 +32897,7 @@ function registerFloorMatters() {\n\
     mattersCopied: '',\n\
 \n\
 \n\
-    mattersBriefReady: !!window.__matterBriefRegistered,\n\
+    mattersBriefReady: !!window.__matterBriefRegistered, mattersBriefError: '',\n\
  \n\
 \n\
     get mattersParts() {\n\
@@ -33030,6 +32925,7 @@ function registerFloorMatters() {\n\
       return n + ' matters have edits held on the same ' + (docs.length === 1 ? 'document' : 'documents') + ': ' + what;\n\
     },\n\
     init() {\n\
+      this.floorPartHandle('matters', { refresh: () => this.loadMatters(true), busy: () => this.mattersLoading });\n\
  \n\
  \n\
  \n\
@@ -33061,11 +32957,13 @@ function registerFloorMatters() {\n\
       window.removeEventListener('hashchange', this._mattersFromAddress);\n\
       this.mattersTipShut();\n\
     },\n\
-    async loadMatters(force) {\n\
-      if (this.mattersLoading || (!force && this.mattersAt && Date.now() - this.mattersAt < 60000)) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.mattersError = 'Save a GitHub token to read the matters: they are in a private repository.'; return; }\n\
-      this.mattersLoading = true; this.mattersError = '';\n\
+    loadMatters(force) {\n\
+      return this._readList(this, 'matters', { what: 'the matters', force, unsigned: 'Save a GitHub token to read the matters: they are in a private repository.' },\n\
+        (token) => this._mattersRead(token, force)).then(() => {\n\
+          if (this.mattersError && this.mattersItems.length) this.mattersError = this.mattersError.replace('Could not read', 'Could not refresh');\n\
+        });\n\
+    },\n\
+    async _mattersRead(token, force) {\n\
       if (this.mattersItems.length) this.mattersAsOf = this.mattersKnownAt;\n\
 \n\
  \n\
@@ -33088,28 +32986,19 @@ function registerFloorMatters() {\n\
       };\n\
       const readHolds = () => holds ||= (async () => {\n\
         try {\n\
-          if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
-          if (!window.WordCounts) await this._selfLoad('kits/word-counts.js', () => !!window.WordCounts);\n\
-          rels = await window.DocReleases.list({ token, fresh: !!force, kept: first ? (r, t) => { rels = r; asOf('holds', t); draw(); } : null });\n\
+          const [D] = await Promise.all([this._need('kits/doc-releases.js', 'DocReleases'), this._need('kits/word-counts.js', 'WordCounts')]);\n\
+          rels = await D.list({ token, fresh: !!force, kept: first ? (r, t) => { rels = r; asOf('holds', t); draw(); } : null });\n\
         } catch (e) { return e; }\n\
       })();\n\
-      try {\n\
-        if (!window.MatterDocket) await this._selfLoad('kits/matter-docket.js', () => !!window.MatterDocket);\n\
-        docket = await window.MatterDocket.read({ token, fresh: !!force, kept: first ? (d, t) => { docket = d; asOf('docket', t); draw(); readHolds(); } : null });\n\
-        asOf('docket', 0);\n\
-        if (!holds || rels) await draw();\n\
-        this.mattersAt = Date.now();\n\
-        this.mattersLoading = false;\n\
-        const failed = await readHolds();\n\
-        if (failed) throw failed;\n\
-        asOf('holds', 0);\n\
-        await draw();\n\
-        this.mattersAsOf = 0; this.mattersKnownAt = from;\n\
-      } catch (e) {\n\
-        const why = window.GH.why(e);\n\
-        this.mattersError = this.mattersItems.length ? 'Could not refresh the matters: ' + why : 'Could not read the matters: ' + why;\n\
-        window.__note?.(e, { where: 'alpineComponents/floor-matters.js', why: this.mattersItems.length ? 'The matters are shown as last read' : 'No matter is shown' });\n\
-      } finally { this.mattersLoading = false; }\n\
+      const D = await this._need('kits/matter-docket.js', 'MatterDocket');\n\
+      docket = await D.read({ token, fresh: !!force, kept: first ? (d, t) => { docket = d; asOf('docket', t); draw(); readHolds(); } : null });\n\
+      asOf('docket', 0);\n\
+      if (!holds || rels) await draw();\n\
+      const failed = await readHolds();\n\
+      if (failed) throw failed;\n\
+      asOf('holds', 0);\n\
+      await draw();\n\
+      this.mattersAsOf = 0; this.mattersKnownAt = from;\n\
     },\n\
     mattersCount(it) { return it.live || it.csv || { edits: 0, added: 0, removed: 0 }; },\n\
     mattersPage(it) { return window.Matters?.page?.(it.matter) || ''; },\n\
@@ -33183,10 +33072,9 @@ function registerFloorMatters() {\n\
     },\n\
     async mattersBriefLoad() {\n\
       if (this.mattersBriefReady) return;\n\
-      try {\n\
-        await this._selfLoad('alpineComponents/matter-brief.js', () => !!window.__matterBriefRegistered);\n\
-        this.mattersBriefReady = !!window.__matterBriefRegistered;\n\
-      } catch (e) { this.mattersError = 'Could not load the matter view: ' + (e?.message || e); }\n\
+      this.mattersBriefError = '';\n\
+      this.mattersBriefReady = await this._selfLoad('alpineComponents/matter-brief.js', () => !!window.__matterBriefRegistered);\n\
+      if (!this.mattersBriefReady) this.mattersBriefError = 'The matter could not be shown: alpineComponents/matter-brief.js did not load.';\n\
     },\n\
 \n\
 \n\
@@ -33232,20 +33120,10 @@ function registerFloorMatters() {\n\
       }\n\
       return { head: 'Waits on', text, rows };\n\
     },\n\
-    async mattersTipToggle(kind, x, el) {\n\
-      if (this.mattersTip && this.mattersTip.key === kind + ':' + (x.id || x.key || x.path)) return this.mattersTipShut();\n\
-      if (!window.PanelTip) { try { await this._selfLoad('kits/panel-tip.js', () => !!window.PanelTip); } catch (e) { return; } }\n\
-      const at = (t) => { const p = window.PanelTip.place(el, t, { width: 380 }); return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
-      this.mattersTip = { key: kind + ':' + (x.id || x.key || x.path), kind, ...this.mattersTipRows(kind, x), ...at(null) };\n\
-      this.$nextTick(() => {\n\
-        const t = document.querySelector('[data-fab-matters-tip]');\n\
-        if (!t || !this.mattersTip) return;\n\
-        Object.assign(this.mattersTip, at(t));\n\
-        if (!this._mattersTipWired) {\n\
-          this._mattersTipWired = true;\n\
-          window.PanelTip.wire(t, { onClose: () => this.mattersTipShut(), except: ['[data-fab-matters-tipper]'], stale: false, label: 'matters panel-tip' });\n\
-        }\n\
-      });\n\
+    mattersTipToggle(kind, x, el) {\n\
+      const key = kind + ':' + (x.id || x.key || x.path);\n\
+      if (this.mattersTip && this.mattersTip.key === key) return this.mattersTipShut();\n\
+      return this._tipOpen(this, 'mattersTip', el, { key, kind, ...this.mattersTipRows(kind, x) }, { box: '[data-fab-matters-tip]', by: '[data-fab-matters-tipper]' });\n\
     },\n\
     mattersTipShut() { if (this.mattersTip) this.mattersTip = null; },\n\
  \n\
@@ -33270,11 +33148,9 @@ function registerFloorMatters() {\n\
                 <i class=\"ph text-base\" :class=\"[mattersMark(c.key).icon, mattersMark(c.key).tone]\"></i><span x-text=\"mattersAtLeast(c.n)\"></span>\n\
               </button>\n\
             </template>\n\
-            <span x-show=\"mattersItems.length &amp;&amp; !mattersLive\" class=\"loading loading-spinner loading-xs text-base-content/40\" data-fab-matters-live\n\
+            <span x-show=\"mattersItems.length &amp;&amp; !mattersLive &amp;&amp; mattersLoading\" class=\"loading loading-spinner loading-xs text-base-content/40\" data-fab-matters-live\n\
                   data-title-tip=\"Counts from the Words audit until the holds are read\"></span>\n\
             <span x-show=\"mattersAsOf\" class=\"ml-auto text-xs text-base-content/50\" data-fab-matters-asof x-text=\"mattersAsOf &amp;&amp; clockNow ? 'as of ' + _ago(mattersAsOf) : ''\"></span>\n\
-            <button type=\"button\" @click=\"loadMatters(true)\" class=\"cursor-pointer text-base-content/60 hover:text-primary\" data-fab-matters-reload\n\
-                    aria-label=\"Read the matters again\" data-title-tip=\"Read the matters again\"><i class=\"ph ph-arrow-clockwise text-sm\" :class=\"mattersLoading &amp;&amp; 'animate-spin'\"></i></button>\n\
           </div>\n\
           <div x-show=\"mattersError\" class=\"shrink-0 text-sm text-base-content/60 px-1 py-2\" x-text=\"mattersError\"></div>\n\
           <div x-show=\"mattersLeftOut\" class=\"shrink-0 text-sm text-error px-1 py-1 break-words\" x-text=\"mattersLeftOut?.text\" :data-title-tip=\"mattersLeftOut?.tip || null\" data-fab-matters-unread></div>\n\
@@ -33391,7 +33267,7 @@ function registerFloorMatters() {\n\
           </template>\n\
           <template x-teleport=\"body\">\n\
             <div x-show=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters')\" x-cloak role=\"dialog\" :aria-label=\"'The matter ' + floorMatter\" data-fab-matter-overlay\n\
-                 @keydown.escape.window=\"floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters') &amp;&amp; mattersClose()\"\n\
+                 @keydown.escape.window=\"!$event.defaultPrevented &amp;&amp; floorMatter &amp;&amp; (bottom === 'matters' || floorDocked === 'matters') &amp;&amp; mattersClose()\"\n\
                  class=\"fixed inset-x-0 top-0 z-[2147482870] flex flex-col bg-base-100 text-base-content shadow-xl lg:top-[var(--deck-top,0px)] lg:left-[var(--deck-left,0px)] lg:border-b lg:border-base-300\"\n\
                  :style=\"'bottom:' + mattersOverlayBottom + 'px'\">\n\
               <div class=\"min-h-0 flex-1 overflow-y-auto overscroll-contain\" data-fab-matter-overlay-body>\n\
@@ -33403,7 +33279,7 @@ function registerFloorMatters() {\n\
                   </div>\n\
                 </template>\n\
                 <div x-show=\"!mattersBriefReady\" class=\"flex items-start gap-3 p-4 text-base-content/60\">\n\
-                  <span class=\"flex-1\">Reading the matter…</span>\n\
+                  <span class=\"flex-1\" x-text=\"mattersBriefError || 'Reading the matter…'\"></span>\n\
                   <button type=\"button\" @click=\"mattersClose()\" class=\"cursor-pointer hover:text-primary\" aria-label=\"Close the matter\" data-title-tip=\"Close, back to the matters\" data-part=\"close\"><i class=\"ph ph-x text-lg\"></i></button>\n\
                 </div>\n\
               </div>\n\
@@ -33620,9 +33496,8 @@ function registerFloorPrompts() {\n\
       const want = new Set(part.flatMap(({ p }) => idsOf(p)));\n\
       const qById = questions && new Map(questions.filter(q => q && q.id && want.has(String(q.id))).map(q => [String(q.id), q]));\n\
       const nameOf = (short) => {\n\
-        const emoji = (seats?.bySession || {})[short];\n\
-        const seat = emoji && Object.keys(seats).find(k => seats[k] === emoji);\n\
-        return seat ? seat.replace(/^\\w/, c => c.toUpperCase()) + ' standing session' : 'session ' + short;\n\
+        const seat = (seats?.nameOf || {})[short];\n\
+        return seat ? seat + ' standing session' : 'session ' + short;\n\
       };\n\
       const rows = part.map(({ p, id, at }) => {\n\
         const short = String(p.session), page = 'pages/turn.html#id=' + encodeURIComponent(short) + '&at=' + encodeURIComponent(p.created_at);\n\
@@ -33655,20 +33530,10 @@ function registerFloorPrompts() {\n\
                note: 'Approximate: a find is placed under the newest prompt of its session at or before the time it was filed.',\n\
                rows: r.finds.map(f => ({ key: f.key, label: f.label, href: '', find: f.key, sub: f.age })) };\n\
     },\n\
-    async promptsTipToggle(kind, r, el) {\n\
-      if (this.promptsTip && this.promptsTip.key === kind + ':' + r.id) return this.promptsTipShut();\n\
-      if (!window.PanelTip) { try { await this._selfLoad('kits/panel-tip.js', () => !!window.PanelTip); } catch (e) { return; } }\n\
-      const at = (t) => { const p = window.PanelTip.place(el, t, { width: 380 }); return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
-      this.promptsTip = { key: kind + ':' + r.id, kind, ...this.promptsTipRows(kind, r), ...at(null) };\n\
-      this.$nextTick(() => {\n\
-        const t = document.querySelector('[data-fab-prompts-tip]');\n\
-        if (!t || !this.promptsTip) return;\n\
-        Object.assign(this.promptsTip, at(t));\n\
-        if (!this._promptsTipWired) {\n\
-          this._promptsTipWired = true;\n\
-          window.PanelTip.wire(t, { onClose: () => this.promptsTipShut(), except: ['[data-fab-prompts-tipper]'], stale: false, label: 'prompts panel-tip' });\n\
-        }\n\
-      });\n\
+    promptsTipToggle(kind, r, el) {\n\
+      const key = kind + ':' + r.id;\n\
+      if (this.promptsTip && this.promptsTip.key === key) return this.promptsTipShut();\n\
+      return this._tipOpen(this, 'promptsTip', el, { key, kind, ...this.promptsTipRows(kind, r) }, { box: '[data-fab-prompts-tip]', by: '[data-fab-prompts-tipper]' });\n\
     },\n\
     promptsTipShut() { if (this.promptsTip) this.promptsTip = null; },\n\
  \n\
@@ -33960,9 +33825,9 @@ else document.addEventListener('alpine:init', registerFloorQuestions);\n\
 \n\
 function registerFloorStanding() {\n\
   Alpine.data('floorStandingTab', () => ({\n\
-    standingList: [], standingLoading: false, standingError: '', standingAt: 0,\n\
+    standingList: [], standingLeft: null, standingLoading: false, standingError: '', standingAt: 0,\n\
     init() {\n\
-      this.floorPartHandle('standing', { refresh: () => this.loadStanding(true), busy: () => this.standingLoading });\n\
+      this.floorPartHandle('standing', { refresh: (auto) => this.loadStanding(auto ? 'timer' : true), busy: () => this.standingLoading });\n\
       if (this.bottom === 'standing') this.loadStanding();\n\
       this.$watch('bottom', (v) => { if (v === 'standing') this.loadStanding(); });\n\
     },\n\
@@ -33970,26 +33835,23 @@ function registerFloorStanding() {\n\
  \n\
  \n\
  \n\
-    async loadStanding(force) {\n\
-      if (this.standingLoading) return;\n\
-      if (!force && this.standingAt && Date.now() - this.standingAt < 300000) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.standingError = 'Save a GitHub token to read the standing sessions: the session index is in a private repository.'; return; }\n\
-      this.standingLoading = true; this.standingError = '';\n\
-      try {\n\
-        await this._watchKits();\n\
-        if (!window.ClosingState) await this._selfLoad('kits/closing-state.js', () => !!window.ClosingState).catch(() => {});\n\
-        const W = window.WatchFeed;\n\
-        const est = this._estate();\n\
+    loadStanding(force) {\n\
+      return this._readList(this, 'standing', { what: 'the session index', every: 300000, force,\n\
+        unsigned: 'Save a GitHub token to read the standing sessions: the session index is in a private repository.' }, async (token) => {\n\
+        const [W] = await Promise.all([this._watchKits(), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
+        const est = this._estate(), left = [];\n\
         let rows = !force && est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_ : null;\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-        if (!rows) rows = JSON.parse((await reg.get('state/sessions.json', force ? window.GH.FRESH : {})).text).rows || [];\n\
+        if (!rows) rows = JSON.parse((await new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }).get('state/sessions.json', force ? window.GH.FRESH : {})).text).rows || [];\n\
         const list = W.standing(rows);\n\
         const bg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
-        const lastOf = (rows) => Promise.all(rows.map(async (p) => {\n\
-          const path = W.topicPath(p.day + '-' + p.short);\n\
-          try { if (path) p.last = W.lastState(await this._topicDoc(bg, { path, at: p.ended })); } catch (e) {   }\n\
-        }));\n\
+\n\
+        const lastOf = async (some) => {\n\
+          const { unread } = await window.GH.readEach(some, async (p) => {\n\
+            const path = W.topicPath(p.day + '-' + p.short), doc = path && await window.GH.found(this._topicDoc(bg, { path, at: p.ended }));\n\
+            if (doc) p.last = W.lastState(doc);\n\
+          }, { where: 'alpineComponents/floor-standing.js', what: 'closing line of', id: p => p.name });\n\
+          left.push(...unread);\n\
+        };\n\
 \n\
  \n\
  \n\
@@ -33999,11 +33861,9 @@ function registerFloorStanding() {\n\
           this.standingList = list.map(p => ({ ...p, pending: late.includes(p) }));\n\
         }\n\
         await lastOf(late);\n\
-        this.standingAt = Date.now();\n\
         this.standingList = list;\n\
-      } catch (e) {\n\
-        this.standingError = 'Could not read the session index: ' + (e?.message || e);\n\
-      } finally { this.standingLoading = false; }\n\
+        this.standingLeft = window.GH.leftOut(left, 'closing line');\n\
+      });\n\
     },\n\
  \n\
 \n\
@@ -34027,7 +33887,9 @@ function registerFloorStanding() {\n\
     template: `\n\
     <section class=\"flex flex-col gap-1 min-w-0 h-full\" data-fab-floor-standing>\n\
       <div x-show=\"standingError\" class=\"text-sm text-base-content/60 px-1\" x-text=\"standingError\"></div>\n\
+      <div x-show=\"standingLeft\" class=\"text-sm text-error px-1\" x-text=\"standingLeft?.text\" :data-title-tip=\"standingLeft?.tip || null\" data-fab-standing-left></div>\n\
       <div x-show=\"!standingError &amp;&amp; standingLoading &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">Reading the session index…</div>\n\
+      <div x-show=\"!standingError &amp;&amp; !standingLoading &amp;&amp; standingAt &amp;&amp; !standingList.length\" class=\"text-sm text-base-content/50 px-1\">No session is standing.</div>\n\
       <ul class=\"flex-1 min-h-0 overflow-y-auto overscroll-y-contain content-start grid gap-x-6 @2xl:grid-cols-2\" role=\"list\" aria-label=\"Standing sessions\" data-fab-standing-list>\n\
         <template x-for=\"p in standingRows\" :key=\"p.id\">\n\
           <li class=\"min-w-0 flex flex-col border-b border-base-300\" data-fab-front-session :data-ask=\"p.ask\">\n\
@@ -34145,7 +34007,7 @@ function registerFloorThreads() {\n\
   Alpine.data('floorThreadsTab', () => ({\n\
 \n\
  \n\
-    floorThreads: [], floorThreadsLoading: false, floorThreadsError: '', floorThreadsAt: 0,\n\
+    floorThreads: [], floorThreadsLeft: null, floorThreadsLoading: false, floorThreadsError: '', floorThreadsAt: 0,\n\
     floorThreadsSource: '', floorThreadsMade: '', floorThreadsEngine: '', floorThreadsMore: 0,\n\
     init() {\n\
       this.floorPartHandle('threads', { refresh: () => this.loadFloorThreads(true), busy: () => this.floorThreadsLoading });\n\
@@ -34161,40 +34023,31 @@ function registerFloorThreads() {\n\
 \n\
  \n\
 \n\
-    async loadFloorThreads(force) {\n\
-      if (this.floorThreadsLoading || (!force && this.floorThreadsAt)) return;\n\
-      const token = this._savedToken();\n\
-      if (!token) { this.floorThreadsError = 'Save a GitHub token to read the threads: they are in a private repository.'; return; }\n\
-      this.floorThreadsLoading = true; this.floorThreadsError = '';\n\
-      try {\n\
-        if (!window.InquiryRecords) await this._selfLoad('kits/inquiry-records.js', () => !!window.InquiryRecords);\n\
-        const R = window.InquiryRecords;\n\
-        let rows = [], doc = null;\n\
-        try {\n\
-          const bg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
-          doc = JSON.parse((await bg.get(R.WORKTHREADS, force ? window.GH.FRESH : {})).text);\n\
-          rows = R.workthreads(doc);\n\
-        } catch (e) { if (e?.status !== 404) throw e;   }\n\
+    loadFloorThreads(force) {\n\
+      return this._readList(this, 'floorThreads', { what: 'the threads', every: Infinity, force, unsigned: 'Save a GitHub token to read the threads: they are in a private repository.' }, async (token) => {\n\
+        const R = await this._need('kits/inquiry-records.js', 'InquiryRecords');\n\
+        const bg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
+        const file = await window.GH.found(bg.get(R.WORKTHREADS, force ? window.GH.FRESH : {}));\n\
+        const doc = file && JSON.parse(file.text);\n\
+        let rows = doc ? R.workthreads(doc) : [], left = null;\n\
         if (rows.length) {\n\
           this.floorThreadsSource = 'workthreads';\n\
           this.floorThreadsMade = doc.generated_at || '';\n\
           this.floorThreadsEngine = doc.engine || '';\n\
         } else {\n\
-          if (!window.UserCalls) await this._selfLoad('kits/user-calls.js', () => !!window.UserCalls).catch(() => {});\n\
+          await this._selfLoad('kits/user-calls.js', () => !!window.UserCalls);\n\
           const gh = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          const { dir, records } = await R.readAll(gh, { fresh: force || this._floorThreadsRead });\n\
+          const { dir, records, unread } = await R.readAll(gh, { fresh: force || this._floorThreadsRead });\n\
           this._floorThreadsRead = true;\n\
           rows = records.map(r => R.thread(r.name, r.text, dir)).filter(Boolean)\n\
             .map(t => ({ ...t, href: 'pages/inquiry.html#id=' + t.id }))\n\
             .sort((x, y) => (y.at || '').localeCompare(x.at || ''));\n\
+          left = window.GH.leftOut(unread, 'record');\n\
           this.floorThreadsSource = 'inquiries';\n\
           this.floorThreadsMade = ''; this.floorThreadsEngine = '';\n\
         }\n\
-        this.floorThreads = rows;\n\
-        this.floorThreadsAt = Date.now();\n\
-      } catch (e) {\n\
-        this.floorThreadsError = 'Could not read the threads: ' + (e?.message || e);\n\
-      } finally { this.floorThreadsLoading = false; }\n\
+        this.floorThreads = rows; this.floorThreadsLeft = left;\n\
+      });\n\
     },\n\
  \n\
  \n\
@@ -34213,7 +34066,8 @@ function registerFloorThreads() {\n\
     template: `\n\
           <div x-show=\"floorThreadsError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"floorThreadsError\"></div>\n\
           <div x-show=\"!floorThreadsError &amp;&amp; floorThreadsLoading &amp;&amp; !floorThreads.length\" class=\"text-sm text-base-content/50 px-1 py-2\">Reading the threads…</div>\n\
-          <div x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
+          <div x-show=\"floorThreadsLeft\" class=\"text-sm text-error px-1 py-1\" x-text=\"floorThreadsLeft?.text\" :data-title-tip=\"floorThreadsLeft?.tip || null\" data-fab-threads-left></div>\n\
+          <div x-show=\"!floorThreadsError &amp;&amp; !floorThreadsLoading &amp;&amp; floorThreadsAt &amp;&amp; !floorThreads.length &amp;&amp; !floorThreadsLeft\" class=\"text-sm text-base-content/50 px-1 py-2\">No inquiry is open.</div>\n\
           <div x-show=\"floorThreads.length\" class=\"flex items-baseline gap-2 px-1 pb-1 text-xs text-base-content/60\" data-fab-threads-head>\n\
             <span class=\"tabular-nums\" x-text=\"floorThreads.length + (floorThreadsSource === 'workthreads' ? (floorThreads.length === 1 ? ' workthread' : ' workthreads') : (floorThreads.length === 1 ? ' open inquiry' : ' open inquiries'))\"></span>\n\
             <span x-show=\"floorThreadsMade\" class=\"font-mono tabular-nums text-base-content/50\" x-text=\"'listed ' + _age(floorThreadsMade)\" :data-title-tip=\"'Listed ' + floorThreadsMade + (floorThreadsEngine ? ' by ' + floorThreadsEngine : '')\" data-fab-threads-made></span>\n\
@@ -43645,22 +43499,6 @@ document.addEventListener('alpine:init', function() {\n\
   const READ = new Map();\n\
   const HUB = 'mehrlander/web-tools';\n\
   const MERGED = 60;\n\
-  const FILES = new Map();\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-  const KEPT = 'wt:mergedPrFiles:1', KEPT_PRS = 150;\n\
-  const keptFiles = () => { try { return JSON.parse(localStorage.getItem(KEPT) || '{}') || {}; } catch { return {}; } };\n\
-  const keepFiles = (merged) => {\n\
-    try {\n\
-      const out = {};\n\
-      for (const p of merged.slice(0, KEPT_PRS)) if (FILES.has(p.number)) out[p.number + '@' + p.merge_commit_sha] = FILES.get(p.number);\n\
-      localStorage.setItem(KEPT, JSON.stringify(out));\n\
-    } catch {   }\n\
-  };\n\
   const esc = (s) => window.esc ? window.esc(String(s ?? '')) : String(s ?? '').replace(/[&<>\"']/g, (c) => `&#${c.charCodeAt(0)};`);\n\
 \n\
  \n\
@@ -43763,7 +43601,7 @@ document.addEventListener('alpine:init', function() {\n\
   document.addEventListener('alpine:init', () => Alpine.data('looks', () => ({\n\
     description: 'Rendered: each page or app view with the merged pull requests that reached it, its own files apart from shared ones, and the walkthroughs that open on it; the stored walkthroughs as a second tab.',\n\
     loading: true, error: '', rows: [], missed: 0,\n\
-    pane: 'pages', pagesBusy: false, pagesError: '', pageRows: [], sharedOnly: 0, prCount: 0, sel: '',\n\
+    pane: 'pages', pagesBusy: false, pagesError: '', pagesLeft: null, pageRows: [], sharedOnly: 0, prCount: 0, sel: '',\n\
     get panes() {\n\
       return [\n\
         { key: 'pages', label: 'By page', icon: 'ph-browsers', note: 'Each page or view with the merged changes that reached it and the walkthroughs that open on it' },\n\
@@ -43796,6 +43634,7 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"pagesError\" class=\"alert alert-error px-3 py-2\">\n\
             <i class=\"ph ph-warning-circle\"></i><span x-text=\"pagesError\"></span>\n\
           </div>\n\
+          <div x-show=\"pagesLeft\" class=\"px-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-at=\"rendered-left\"></div>\n\
           <div x-show=\"pageRows.length\" class=\"flex min-h-0 flex-1 flex-col\">\n\
             <div x-ref=\"root\">\n\
               <div x-ref=\"list\" role=\"listbox\" aria-label=\"Pages and views\" data-pattern=\"list\" data-part=\"list\"></div>\n\
@@ -43844,7 +43683,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
  \n\
@@ -43897,6 +43737,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async deps() {\n\
       if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      if (!window.Pulls) await gh.load('kits/pulls.js');\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
       if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
       if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
@@ -43919,23 +43760,11 @@ document.addEventListener('alpine:init', function() {\n\
         const index = R.index(R.csv(comp.text), R.csv(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
-        const kept = keptFiles();\n\
-        for (const p of merged) {\n\
-          const k = kept[p.number + '@' + p.merge_commit_sha];\n\
-          if (!FILES.has(p.number) && Array.isArray(k)) FILES.set(p.number, k);\n\
-        }\n\
-        const want = merged.filter((p) => !FILES.has(p.number));\n\
-        let next = 0;\n\
-        const worker = async () => {\n\
-          while (next < want.length) {\n\
-            const p = want[next++];\n\
-            try { FILES.set(p.number, ((await hub.req('pulls/' + p.number + '/files?per_page=100')) || []).map((f) => f.filename)); }\n\
-            catch (e) { if (e?.status === 401 || e?.status === 403) throw e; }\n\
-          }\n\
-        };\n\
-        await Promise.all(Array.from({ length: Math.min(READS, want.length) }, worker));\n\
-        if (want.length) keepFiles(merged);\n\
-        const pulls = merged.filter((p) => FILES.has(p.number)).map((p) => ({ ...p, files: FILES.get(p.number) }));\n\
+        const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
+        const { files, unread } = await window.Pulls.files(merged.map(idOf), { token: this.token });\n\
+        if (unread.length && !files.size) throw new Error('What merged pull requests changed could not be read: ' + unread[0].error);\n\
+        this.pagesLeft = GH.leftOut(unread, 'pull request');\n\
+        const pulls = merged.filter((p) => files.has(window.Pulls.id(idOf(p)))).map((p) => ({ ...p, files: files.get(window.Pulls.id(idOf(p))) }));\n\
         const out = pageRows(R, index, pulls, this.rows);\n\
         this.prCount = pulls.length;\n\
         this.sharedOnly = out.sharedOnly;\n\
@@ -112096,20 +111925,6 @@ return (async () => {\n\
     return paths;\n\
   };\n\
 \n\
-\n\
- \n\
-  proto.pullFiles = async function(number) {\n\
-    const paths = [];\n\
-    for (let page = 1; ; page++) {\n\
-      const files = await this.req('pulls/' + number + '/files?per_page=100&page=' + page) || [];\n\
-      paths.push(...files.filter(f => f.status !== 'removed').map(f => f.filename));\n\
-      if (files.length < 100) return paths;\n\
-    }\n\
-  };\n\
- \n\
-\n\
-  window.GH.prState = (p) => p?.merged_at ? 'merged' : p?.state === 'closed' ? 'closed' : p?.draft ? 'draft' : 'open';\n\
-\n\
  \n\
  \n\
  \n\
@@ -112516,8 +112331,8 @@ return (async () => {\n\
       title: p.title || '',\n\
       head: p.head?.ref || '',\n\
 \n\
-\n\
       headSha: p.head?.sha || '',\n\
+      nodeId: p.node_id || '',\n\
       draft: !!p.draft,\n\
       updatedAt: p.updated_at || '',\n\
  \n\
@@ -133322,46 +133137,22 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 window.FabCrash = {\n\
   members() {\n\
     return {\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
 \n\
- \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
       async _reportUnfinished(raw) {\n\
         if (!raw) return;\n\
         let trail = null;\n\
         try { trail = JSON.parse(raw); } catch { }\n\
-        window.__fabCrumb = trail || raw;\n\
         try {\n\
-          if (!window.PageReport) await this._selfLoad('kits/page-report.js', () => !!window.PageReport);\n\
-          if (!window.PageReport) return;\n\
-          window.PageReport.watch();\n\
+          const P = await this._need('kits/page-report.js', 'PageReport');\n\
+          P.watch();\n\
           const q = new URLSearchParams(location.search);\n\
-          await window.PageReport.send({\n\
+          const filed = await P.auto({\n\
 \n\
 \n\
  \n\
@@ -133382,7 +133173,8 @@ window.FabCrash = {\n\
             offRef: !!this.offRef,\n\
             width: (() => { try { return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }; } catch { return null; } })(),\n\
           });\n\
-        } catch (e) { }\n\
+          if (!filed.ok) throw new Error(filed.why);\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-crash.js', why: 'An unfinished tap was found and not reported' }); }\n\
       },\n\
     };\n\
   },\n\
@@ -134657,7 +134449,6 @@ const FIND_TIP = `\n\
                        @mouseenter=\"clearTimeout(_findTimer)\" @mouseleave=\"findTipLeave()\"\n\
                        class=\"fixed z-[2147482950] rounded-xl border border-base-300 bg-base-100 text-base-content shadow-lg overflow-y-auto\"\n\
                        :style=\"findTip ? 'left:' + findTip.x + 'px;top:' + findTip.y + 'px;width:' + findTip.w + 'px;max-height:' + findTip.mh + 'px' : ''\">\n\
-                    <div x-html=\"findTipClose\"></div>\n\
                     <template x-if=\"findTipRow &amp;&amp; findTip.list === 'finds' &amp;&amp; findTip.kind === 'all'\">\n\
                       <div class=\"flex flex-col gap-1 p-3 text-sm\" data-part=\"all\">\n\
                         <div class=\"text-xs font-medium text-base-content/60\" x-text=\"(findTipRow.n ? 'F' + findTipRow.n + ': ' : '') + findTipRow.all.length + ' hits'\" data-part=\"all-head\"></div>\n\
@@ -134798,36 +134589,10 @@ ${FIND_TIP}` }),\n\
         });\n\
       },\n\
  \n\
-\n\
- \n\
  \n\
 \n\
       _topicDocs: {},\n\
-      async _watchKits() {\n\
-        if (!window.WatchFeed) await this._selfLoad('kits/watch-feed.js', () => !!window.WatchFeed);\n\
-        if (!window.WatchFeed) throw new Error('kits/watch-feed.js did not load');\n\
-      },\n\
-\n\
-\n\
-      async _topicIndex(token, force, cap) {\n\
-        const W = window.WatchFeed;\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
-        const commits = await reg.req('commits?sha=background&path=sessions/topics&per_page=30', force ? window.GH.FRESH : {});\n\
-        const { names, partial } = W.topicNames(commits, { cap: 30 });\n\
-        const floor = names[Math.min(cap, names.length) - 1]?.at || '';\n\
-        const more = partial.filter(p => p.at >= floor).slice(0, 3);\n\
-        await Promise.all(more.map(async p => {\n\
-          try {\n\
-            const c = await reg.req('commits/' + p.sha);\n\
-            for (const path of W.pathsIn(c?.files)) {\n\
-              const name = path.split('/').pop().replace(/\\.json$/, '');\n\
-              if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
-            }\n\
-          } catch (e) {   }\n\
-        }));\n\
-        names.sort((a, b) => (b.at || '').localeCompare(a.at || ''));\n\
-        return { reg, names };\n\
-      },\n\
+      _watchKits() { return this._need('kits/watch-feed.js', 'WatchFeed'); },\n\
  \n\
 \n\
       async _topicDoc(reg, n) {\n\
@@ -134857,7 +134622,10 @@ ${FIND_TIP}` }),\n\
         const [rows, declared] = await Promise.all([\n\
           est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_\n\
             : reg.get('state/sessions.json').then(r => JSON.parse(r.text).rows || []),\n\
-          reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch(() => ({}))]);\n\
+          reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch((e) => {\n\
+            window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The standing sessions the registry declares have no emoji' });\n\
+            return {};\n\
+          })]);\n\
         const seats = {}, bySession = {}, nameOf = {}, titles = {}, started = {};\n\
         (rows || []).flatMap(r => (r && r.spawned) || []).forEach(x => { if (Array.isArray(x) && x[0] && x[1]) started[x[0]] = String(x[1]).trim(); });\n\
         (rows || []).flatMap(r => (r && r.spawned) || [])\n\
@@ -134949,7 +134717,7 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
       async _findHitStates(rows) {\n\
         const token = this._savedToken();\n\
         const todo = token ? rows.filter(h => (h.kind === 'pr' || h.kind === 'inquiry') && !(h.href in this.findHitState)) : [];\n\
@@ -134957,10 +134725,14 @@ ${FIND_TIP}` }),\n\
         this.findHitState = { ...this.findHitState, ...Object.fromEntries(todo.map(h => [h.href, null])) };\n\
         const kit = this._selfLoad('kits/kept-files.js', () => !!window.KeptFiles);\n\
         const run = () => Promise.all(todo.map(async (h) => {\n\
-          let st = null;\n\
-          try { st = h.kind === 'pr' ? await this._findPrState(h.href, token, kit) : await this._findInquiryState(h.href, token); }\n\
-          catch (e) { window.__note?.(e, { where: 'kits/fab-finds.js', why: 'No state is shown for ' + h.href }); }\n\
-          this.findHitState = { ...this.findHitState, [h.href]: st || { label: '', tone: '' } };\n\
+          try {\n\
+            const st = h.kind === 'pr' ? await this._findPrState(h.href, token, kit) : await this._findInquiryState(h.href, token);\n\
+            this.findHitState = { ...this.findHitState, [h.href]: st || { label: '', tone: '' } };\n\
+          } catch (e) {\n\
+            window.__note?.(e, { where: 'kits/fab-finds.js', why: 'No state is shown for ' + h.href });\n\
+            const { [h.href]: _, ...rest } = this.findHitState;\n\
+            this.findHitState = rest;\n\
+          }\n\
         }));\n\
         await (window.__job ? window.__job('Floor: finds\\' states', { cause: 'arrival' }, run) : run());\n\
       },\n\
@@ -134969,13 +134741,12 @@ ${FIND_TIP}` }),\n\
       async _findPrState(url, token, kit) {\n\
         const m = String(url).match(/github\\.com\\/([^/]+\\/[^/]+)\\/pull\\/(\\d+)/);\n\
         if (!m) return null;\n\
-        const gh = new window.GH({ token, repo: m[1] }), name = 'merged:' + m[2], merged = { label: 'merged', tone: 'text-base-content/60' };\n\
+        const gh = new window.GH({ token, repo: m[1] }), name = 'merged:' + m[2], dim = 'text-base-content/60';\n\
         await kit;\n\
-        if ((await window.KeptFiles?.recall(gh, [name]))?.size) return merged;\n\
-        const pr = await gh.req('pulls/' + m[2]);\n\
-        if (pr.merged_at) { window.KeptFiles?.remember(gh, [[name, pr.merged_at]]); return merged; }\n\
-        if (pr.state === 'open') return { label: pr.draft ? 'draft' : 'open', tone: 'text-amber-700' };\n\
-        return { label: 'closed', tone: 'text-base-content/60' };\n\
+        if ((await window.KeptFiles?.recall(gh, [name]))?.size) return { label: 'merged', tone: dim };\n\
+        const pr = await gh.req('pulls/' + m[2]), label = window.GH.prState(pr);\n\
+        if (label === 'merged') window.KeptFiles?.remember(gh, [[name, pr.merged_at]]);\n\
+        return { label, tone: label === 'open' || label === 'draft' ? 'text-amber-700' : dim };\n\
       },\n\
       async _findInquiryState(url, token) {\n\
         const blob = String(url).match(/github\\.com\\/([^/]+\\/[^/]+)\\/blob\\/([^/]+)\\/(.+?)(?:[?#].*)?$/);\n\
@@ -134994,11 +134765,8 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
+\n\
       get findTipRow() {\n\
         const id = this.findTip && this.findTip.id;\n\
         return id ? (this.findTip.list === 'questions' ? (this.floorParts.questions?.rows() || []) : (this.floorParts.finds?.rows() || [])).find(f => f.id === id) || null : null;\n\
@@ -135012,49 +134780,49 @@ ${FIND_TIP}` }),\n\
         const f = this.findTipRow;\n\
         return f && this.findTip.kind === 'all' && f.all ? f.all : [];\n\
       },\n\
-      async _findTipWire() {\n\
-        if (this._findTipWired) return;\n\
-        this._findTipWired = true;\n\
-        try { await this._selfLoad('kits/panel-tip.js', () => !!window.PanelTip); } catch (e) {}\n\
-        this.$nextTick(() => {\n\
-          const t = document.querySelector('[data-fab-find-tip]');\n\
-          if (!t || !window.PanelTip) return;\n\
-          window.PanelTip.wire(t, { onClose: () => this.findTipShut(), except: ['[data-fab-find-tipper]'], stale: false, label: 'find panel-tip' });\n\
-          document.addEventListener('scroll', (ev) => {\n\
-            if (held && ev.target === held.box && ev.target.scrollTop === held.at) return;\n\
-            if (this.findTip && !t.contains(ev.target)) this.findTipShut();\n\
-          }, true);\n\
-          window.addEventListener('resize', () => { if (this.findTip) this.findTipShut(); });\n\
-        });\n\
-      },\n\
- \n\
- \n\
- \n\
+\n\
  \n\
 \n\
  \n\
-      _findTipShow(f, el, pinned, kind = '') {\n\
-        if (!f || !el || !window.PanelTip) return;\n\
-        if (kind === 'all' && f.all) this._findHitStates(f.all);\n\
-        const at = (t) => { const p = window.PanelTip.place(el, t, { width: 420 }); return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
-        this.findTipClose = window.PanelTip.closeHTML(pinned);\n\
-        this.findTip = { id: f.id, list: f.asks ? 'questions' : 'finds', kind, pinned, ...at(null) };\n\
+\n\
+ \n\
+\n\
+      async _tipOpen(s, name, el, what, { box, by, width = 380, prefer = '', shut = () => { s[name] = null; } }) {\n\
+        let T;\n\
+        try { T = await this._need('kits/panel-tip.js', 'PanelTip'); } catch (e) { this._say(e.message); return; }\n\
+        const at = (t) => { const p = T.place(el, t, { width, prefer }); return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight }; };\n\
+        s[name] = { ...what, ...at(null) };\n\
         this.$nextTick(() => {\n\
-          const t = document.querySelector('[data-fab-find-tip]');\n\
-          if (t && this.findTip && el.isConnected) Object.assign(this.findTip, at(t));\n\
+          const t = document.querySelector(box);\n\
+          if (!t || !s[name]) return;\n\
+          if (el.isConnected) Object.assign(s[name], at(t));\n\
+          if (t._fabWired) return;\n\
+          t._fabWired = true;\n\
+          T.wire(t, { onClose: shut, except: [by], stale: false, label: name });\n\
+          const gone = (ev) => {\n\
+            const own = ev.type === 'scroll' && (t.contains(ev.target) || held && ev.target === held.box && ev.target.scrollTop === held.at);\n\
+            if (s[name] && !own) shut();\n\
+          };\n\
+          document.addEventListener('scroll', gone, true);\n\
+          window.addEventListener('resize', gone);\n\
         });\n\
       },\n\
-      async findTipToggle(f, el, kind = '') {\n\
+      _findTipShow(f, el, pinned, kind = '') {\n\
+        if (!f || !el) return undefined;\n\
+        if (kind === 'all' && f.all) this._findHitStates(f.all);\n\
+        return this._tipOpen(this, 'findTip', el, { id: f.id, list: f.asks ? 'questions' : 'finds', kind, pinned },\n\
+          { box: '[data-fab-find-tip]', by: '[data-fab-find-tipper]', width: 420, shut: () => this.findTipShut() });\n\
+      },\n\
+      findTipToggle(f, el, kind = '') {\n\
         clearTimeout(this._findTimer);\n\
-        await this._findTipWire();\n\
         if (this.findTip && this.findTip.id === f.id && this.findTip.kind === kind && this.findTip.pinned) return this.findTipShut();\n\
-        this._findTipShow(f, el, true, kind);\n\
+        return this._findTipShow(f, el, true, kind);\n\
       },\n\
       findTipHover(f, el, kind = '') {\n\
         if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;\n\
         if (this.findTip && this.findTip.pinned) return;\n\
         clearTimeout(this._findTimer);\n\
-        this._findTimer = setTimeout(async () => { await this._findTipWire(); this._findTipShow(f, el, false, kind); }, 140);\n\
+        this._findTimer = setTimeout(() => this._findTipShow(f, el, false, kind), 140);\n\
       },\n\
       findTipLeave() {\n\
         clearTimeout(this._findTimer);\n\
@@ -135091,7 +134859,7 @@ window.FabGuide = {\n\
  \n\
       this.prHistory = []; this._prsFor = ''; this.guideIdx = 0;\n\
     }\n\
-    if (ref || path) this.pageLast = null;\n\
+    if (ref || path) { this.pageLast = null; this.pageChanges = []; this.pageChangesNote = ''; this._changesFor = ''; }\n\
  \n\
  \n\
 \n\
@@ -135099,11 +134867,11 @@ window.FabGuide = {\n\
     if (!this.open || this.subjectLocal) return;\n\
     if (ref) this.loadVersion();\n\
 \n\
-\n\
+ \n\
  \n\
     if (this.activeTab === 'render') {\n\
       if (ref) this.loadGuide();\n\
-      else if (path) this.loadPageLast();\n\
+      else if (path) { this.loadPageLast(); this.loadPageChanges(); }\n\
     }\n\
   },\n\
   seats: () => ({ guide: `\n\
@@ -135253,7 +135021,7 @@ window.FabGuide = {\n\
                               <span x-show=\"ver && ver.pr && ver.ago\" class=\"opacity-40 truncate ml-auto\" x-text=\"ver && ver.ago\"></span>\n\
                             </div>\n\
                             <div class=\"pl-5 text-[11px] opacity-60\">\n\
-                              <span x-text=\"ver && (ver.since > 0 ? ver.since + ' commit' + (ver.since === 1 ? '' : 's') + ' since, up to ' : 'up to ')\"></span>\n\
+                              <span x-text=\"ver && (ver.pr && ver.since > 0 ? ver.since + ' commit' + (ver.since === 1 ? '' : 's') + ' since, up to ' : 'up to ')\"></span>\n\
                               <a :href=\"ver && ver.tipUrl\" target=\"_blank\" rel=\"noopener\"\n\
                                  class=\"link link-hover font-mono\" x-text=\"'@' + (ver && ver.sha)\"></a>\n\
                             </div>\n\
@@ -135287,7 +135055,7 @@ window.FabGuide = {\n\
                           <div class=\"flex flex-wrap gap-1\">\n\
 \n\
 \n\
-                            <button @click=\"loadVersion(true); loadPageLast(); loadPageChanges(null, true)\" aria-label=\"Refresh the branch and page history\"\n\
+                            <button @click=\"guideRefresh()\" aria-label=\"Refresh the branch and page history\"\n\
                                     class=\"inline-flex items-center gap-1.5 px-2 py-1 rounded border border-base-300 hover:border-primary hover:text-primary transition-colors text-[12px]\">\n\
                               <i class=\"ph ph-arrows-clockwise\"></i><span>Refresh history</span>\n\
                             </button>\n\
@@ -135358,7 +135126,7 @@ window.FabGuide = {\n\
                         <section data-fab-refresh data-at=\"fab-refresh\" x-data=\"{ rs: [], tick: 0,\n\
                             read() { const D = window.ViewDeclarations; this.rs = D ? D.refreshes().slice() : []; this.tick++; },\n\
                             ago(r) { const t = window.ViewDeclarations?.lastAt(r) || 0; if (!t) return 'not run yet';\n\
-                              const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; } }\"\n\
+                              return window.GH.ago(t); } }\"\n\
                             x-init=\"read(); document.addEventListener('web-tools:views-declared', () => read())\" @pointerenter=\"tick++\">\n\
                           <div class=\"text-[12px] uppercase tracking-wider text-base-content/50 font-semibold mb-1\">Refresh</div>\n\
                           <template x-for=\"(r, i) in rs\" :key=\"r.label\">\n\
@@ -135470,6 +135238,7 @@ window.FabGuide = {\n\
                           <div class=\"flex items-center justify-between gap-2\">\n\
                             <span class=\"text-[13px] font-semibold text-base-content/70\" x-text=\"noteLoaded ? notesList.length + (notesList.length === 1 ? ' note' : ' notes') : 'Notes'\"></span>\n\
                             <div class=\"flex items-center gap-1\">\n\
+                              <span x-show=\"noteMsg\" x-text=\"noteMsg\" class=\"text-[13px]\" :class=\"noteError ? 'text-error' : 'text-success'\" role=\"status\" data-fab-note-said></span>\n\
                               <button x-show=\"notesList.length\" @click=\"noteCopyAll()\" class=\"btn btn-ghost btn-xs gap-1\" aria-label=\"Copy notes\">\n\
                                 <i class=\"ph ph-copy\"></i> Copy\n\
                               </button>\n\
@@ -135511,10 +135280,9 @@ window.FabGuide = {\n\
                       <div class=\"flex items-baseline gap-1.5 px-0.5\">\n\
                         <span class=\"text-[12px] uppercase tracking-wider opacity-40 font-semibold shrink-0\">Take</span>\n\
                         <span class=\"text-[12px] font-mono opacity-70 truncate\" :data-title-tip=\"takeDetail\" x-text=\"takeSubject\"></span>\n\
-                        <span x-show=\"outBusy\" class=\"loading loading-spinner loading-xs ml-auto shrink-0\"></span>\n\
                       </div>\n\
                       <button @click=\"openTakeDeck()\" data-fab-take-browser\n\
-                              :disabled=\"outBusy || !takeDeckItems.length\"\n\
+                              :disabled=\"!takeDeckItems.length\"\n\
                               class=\"btn btn-sm w-full justify-start gap-2 border-base-300 bg-base-100 shadow-none\">\n\
                         <i class=\"ph ph-cards-three text-lg text-primary\"></i>\n\
                         <span class=\"font-semibold\">Browse outputs</span>\n\
@@ -135526,7 +135294,6 @@ window.FabGuide = {\n\
                         <span class=\"text-[12px] uppercase tracking-wider opacity-40 font-semibold shrink-0 px-0.5 mr-0.5\">Page</span>\n\
                         <template x-for=\"a in pageActionRow\" :key=\"a.key\">\n\
                           <button @click=\"runAction(a)\" :data-title-tip=\"a.desc\"\n\
-                                  :class=\"outBusy &amp;&amp; 'pointer-events-none opacity-60'\"\n\
                                   class=\"btn btn-xs btn-ghost bg-base-200 hover:bg-base-300 gap-1 font-normal px-1.5 max-w-full\">\n\
                             <i class=\"ph shrink-0 text-sm opacity-60\" :class=\"a.icon\"></i>\n\
                             <span class=\"truncate\" x-text=\"a.label\"></span>\n\
@@ -135543,12 +135310,12 @@ window.FabGuide = {\n\
                 </div>` }),\n\
   members() {\n\
     return {\n\
-      ver: null, verLoading: false, verError: '', verLoaded: false,\n\
+      ver: null, verLoading: false, verError: '', verLoaded: false, _verFor: '',\n\
       prBodyHtml: '', prBodyFor: null, prTargets: [], prTargetsByAddr: {},\n\
  \n\
 \n\
 \n\
-      prHistory: [], _prsFor: '', _prsBusy: false, prsErr: '', guideIdx: 0,\n\
+      prHistory: [], _prsFor: '', _prsBusy: '', prsErr: '', guideIdx: 0,\n\
       pageLast: null,\n\
  \n\
 \n\
@@ -135590,7 +135357,8 @@ window.FabGuide = {\n\
  \n\
           const msg = (e && e.message) || String(e);\n\
           this.outError = subject ? 'In ' + (a.from || 'the subject') + ': ' + msg : msg;\n\
-          setTimeout(() => { this.outError = ''; }, 2500);\n\
+          const said = this.outError;\n\
+          setTimeout(() => { if (this.outError === said) this.outError = ''; }, 2500);\n\
         } finally {\n\
  \n\
  \n\
@@ -135613,7 +135381,7 @@ window.FabGuide = {\n\
           ({ ...a, from: g.name, side: g.shell ? 'shell' : 'subject' })));\n\
       },\n\
 \n\
- \n\
+\n\
 \n\
       aboutRun(fn) {\n\
         if (typeof fn !== 'function') return;\n\
@@ -135644,51 +135412,42 @@ window.FabGuide = {\n\
  \n\
 \n\
       async loadVersion(force) {\n\
-        if (force) this.verLoaded = false;\n\
-        if (this.verLoaded || this.verLoading) return;\n\
-        if (!window.GH) { this.verError = 'window.GH not available on this page'; return; }\n\
-        this.verError = '';\n\
-        this.verLoading = true;\n\
-        const repo = this.repo || 'mehrlander/web-tools';\n\
  \n\
  \n\
 \n\
  \n\
+        const repo = this.repo || this.HUB;\n\
         const ref = this.viaToss ? (this.ref || 'main') : (window.__bundleRef || this.ref || 'main');\n\
-        const token = this._savedToken();\n\
-        try {\n\
-          const gh = new window.GH({ repo, ref, token });\n\
+        const key = 'version ' + repo + '@' + ref;\n\
+        if (!force && this.verLoaded) return;\n\
+        if (!window.GH) { this.verError = 'window.GH not available on this page'; return; }\n\
+        await this._oneRead(key, async () => {\n\
+          this._verFor = key; this.verError = ''; this.verLoading = true;\n\
+          try {\n\
+            const gh = new window.GH({ repo, ref, token: this._savedToken() });\n\
  \n\
  \n\
-          const list = await gh.req('commits?sha=' + encodeURIComponent(ref) + '&per_page=30', { quiet: true });\n\
-          const tip = list[0];\n\
-          let mergeIdx = -1, pr = null;\n\
-          for (let i = 0; i < list.length; i++) {\n\
-            const m = list[i].commit.message.split('\\n')[0].match(/^Merge pull request #(\\d+)/);\n\
-            if (m) { mergeIdx = i; pr = m[1]; break; }\n\
-          }\n\
-          const merge = mergeIdx >= 0 ? list[mergeIdx] : null;\n\
-          let prTitle = '';\n\
-          if (merge) {\n\
-            const lines = merge.commit.message.split('\\n').map(l => l.trim()).filter(Boolean);\n\
-            if (lines.length > 1) prTitle = lines[lines.length - 1].slice(0, 80);\n\
-          }\n\
-          const dated = merge || tip;\n\
-          this.ver = {\n\
-            ref,\n\
-            sha: tip ? tip.sha.slice(0, 7) : '',\n\
-            tipUrl: tip ? tip.html_url : '',\n\
-            pr,\n\
-            prTitle,\n\
-            prUrl: pr ? window.RepoAddress.github.pull(repo, pr) : '',\n\
-            since: mergeIdx >= 0 ? mergeIdx : list.length,\n\
-            ago: dated ? this._ago(dated.commit.committer.date) : ''\n\
-          };\n\
-          this.verLoaded = true;\n\
-        } catch (e) {\n\
-          this.verError = 'Version: ' + ((e && e.message) || String(e));\n\
-        }\n\
-        this.verLoading = false;\n\
+            const list = await this._job('Launcher: version', force ? 'tap' : 'arrival', () => gh.req('commits?sha=' + encodeURIComponent(ref) + '&per_page=30', { quiet: true }));\n\
+            if (this._verFor !== key) return;\n\
+            const tip = list[0], lines = (c) => c.commit.message.split('\\n').map(l => l.trim()).filter(Boolean);\n\
+            const mergeIdx = list.findIndex(c => /^Merge pull request #\\d+/.test(c.commit.message)), merge = list[mergeIdx];\n\
+            const pr = merge ? /#(\\d+)/.exec(merge.commit.message)[1] : null, dated = merge || tip;\n\
+            this.ver = {\n\
+              ref,\n\
+              sha: tip ? tip.sha.slice(0, 7) : '',\n\
+              tipUrl: tip ? tip.html_url : '',\n\
+              pr,\n\
+ \n\
+              prTitle: merge ? (lines(merge)[1] || '').slice(0, 80) : '',\n\
+              prUrl: pr ? window.RepoAddress.github.pull(repo, pr) : '',\n\
+              since: Math.max(0, mergeIdx),\n\
+              ago: dated ? this._ago(dated.commit.committer.date) : ''\n\
+            };\n\
+            this.verLoaded = true;\n\
+          } catch (e) {\n\
+            if (this._verFor === key) this.verError = 'Version: ' + ((e && e.message) || String(e));\n\
+          } finally { if (this._verFor === key) this.verLoading = false; }\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -135740,103 +135499,78 @@ window.FabGuide = {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
       loadGuide() {\n\
         if (this.subjectLocal || !window.GH) return;\n\
-        const gh = this._guideGh();\n\
-        this.loadRepoFacts(gh);\n\
-        this.loadBranchPrs();\n\
-        this.loadPageLast(gh);\n\
-        this.loadPageChanges(gh);\n\
+        this._job('Launcher: guide', 'arrival', () => Promise.all([this.loadRepoFacts(), this.loadBranchPrs(), this.loadPageLast(), this.loadPageChanges()]));\n\
       },\n\
-      _guideGh() {\n\
-        const token = this._savedToken();\n\
-        return new window.GH({ repo: this.repo || 'mehrlander/web-tools', token });\n\
+\n\
+      guideRefresh() {\n\
+        window.GH?.freshFor?.();\n\
+        this.loadVersion(true); this.loadPageLast(); this.loadPageChanges(true);\n\
       },\n\
-      async loadRepoFacts(gh) {\n\
-        if (!this.repo) return;\n\
-        try {\n\
-          const r = await this._scanRead('repo|' + this.repo, () => gh.req('/repos/' + this.repo, { quiet: true }));\n\
-          if (r && r.default_branch) this.defaultBranch = r.default_branch;\n\
-          this.subjectPages = !!(r && r.has_pages);\n\
-        } catch (e) {   }\n\
-      },\n\
-      async loadPageLast(gh) {\n\
-        const repo = this.repo || 'mehrlander/web-tools', ref = this.viewingRef, path = this.path;\n\
+      _guideGh() { return new window.GH({ repo: this.repo || this.HUB, token: this._savedToken() }); },\n\
+      async loadPageLast() {\n\
+        const ref = this.viewingRef, path = this.path, key = this._pageKey() + '@' + ref;\n\
         if (!path || !window.GH) { this.pageLast = null; return; }\n\
-        gh = gh || this._guideGh();\n\
+        let last = null;\n\
         try {\n\
-          const list = await this._scanRead('last|' + repo + '|' + ref + '|' + path, () => gh.req(\n\
-            'commits?path=' + encodeURIComponent(path) + '&sha=' + encodeURIComponent(ref) + '&per_page=1', { quiet: true }));\n\
-          if (this.viewingRef !== ref || this.path !== path) return;\n\
+          const list = await this._guideGh().req('commits?path=' + encodeURIComponent(path) + '&sha=' + encodeURIComponent(ref) + '&per_page=1', { quiet: true });\n\
           const c = (list || [])[0];\n\
-          this.pageLast = c ? {\n\
+          if (c) last = {\n\
             sha: String(c.sha || '').slice(0, 7), url: c.html_url || '',\n\
             subject: String(c.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
             ago: this._ago(c.commit?.committer?.date || c.commit?.author?.date || ''),\n\
-          } : null;\n\
-        } catch (e) { this.pageLast = null; }\n\
+          };\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-guide.js', why: 'When ' + path + ' last changed is not shown' }); }\n\
+        if (this._pageKey() + '@' + this.viewingRef === key) this.pageLast = last;\n\
       },\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
  \n\
-      async loadPageChanges(gh, force) {\n\
-        const repo = this.repo || 'mehrlander/web-tools', path = this.path, base = this.defaultBranch || 'main';\n\
+      async loadPageChanges(force) {\n\
+        const repo = this.repo || this.HUB, path = this.path, base = this.defaultBranch || 'main';\n\
         const view = this._changesView(), key = repo + '|' + path + '|' + view;\n\
-        if (!force && (this._changesFor === key || this.pageChangesBusy)) return;\n\
-        this._changesFor = key; this.pageChanges = []; this.pageChangesNote = '';\n\
+        if (!force && this._changesFor === key) return;\n\
+        this._changesFor = key; this.pageChanges = []; this.pageChangesNote = ''; this.pageChangesBusy = false;\n\
         const page = /^pages\\/[^?#]+\\.html$/.test(path);\n\
-        if (!path || this.subjectLocal || !window.GH || repo !== 'mehrlander/web-tools' || !(page || view)) return;\n\
+        if (!path || this.subjectLocal || !window.GH || repo !== this.HUB || !(page || view)) return;\n\
         if (!this.hasToken) { this.pageChangesNote = 'Save a GitHub token to list this page\\'s merged changes.'; return; }\n\
         this.pageChangesBusy = true;\n\
         try {\n\
-          if (!window.PageReach && !await this._selfLoad('kits/page-reach.js', () => !!window.PageReach)) throw new Error('kits/page-reach.js did not load');\n\
-          const R = window.PageReach, q = { quiet: true };\n\
-          const hub = new window.GH({ repo, ref: base, token: this._savedToken() });\n\
-          gh = gh || this._guideGh();\n\
-          const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv']\n\
-            .map(f => this._scanRead('reg|' + repo + '|' + base + '|' + f, () => hub.get(f))));\n\
+          const [R, P] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls')]);\n\
+          const token = this._savedToken(), hub = new window.GH({ repo, ref: base, token }), where = 'kits/fab-guide.js';\n\
+          const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv'].map(f => hub.get(f)));\n\
           const target = page ? 'web-tools:' + path : R.target('web-tools:view/' + view);\n\
           const files = R.ownFiles(R.index(R.csv(comp.text), R.csv(kits.text)), target).slice(0, 8);\n\
-          const lists = await Promise.all(files.map(f => this._scanRead('chg|' + repo + '|' + base + '|' + f, () => gh.req(\n\
-            'commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', q)).catch(() => [])));\n\
+          const { got: lists, unread } = await window.GH.readEach(files, f => hub.req('commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', { quiet: true }), { where, what: 'history of' });\n\
           const seen = new Set(), when = c => String(c.commit?.committer?.date || '');\n\
           const commits = lists.flat().filter(c => c && c.sha && !seen.has(c.sha) && seen.add(c.sha))\n\
             .sort((a, b) => when(b).localeCompare(when(a))).slice(0, 10);\n\
-          const prs = new Map();\n\
-          let next = 0;\n\
-          const worker = async () => {\n\
-            while (next < commits.length) {\n\
-              const c = commits[next++];\n\
-              try {\n\
-                const list = await this._scanRead('cpr|' + repo + '|' + c.sha, () => gh.req('commits/' + c.sha + '/pulls', q));\n\
-                for (const p of list || []) if (p && p.merged_at && p.base?.ref === base && !prs.has(p.number)) prs.set(p.number, p);\n\
-              } catch (e) { if (e?.status === 401 || e?.status === 403) throw e; }\n\
-            }\n\
-          };\n\
-          await Promise.all([0, 1, 2, 3].map(worker));\n\
+          const { got, unread: more } = await window.GH.readEach(commits, c => P.ofCommit(repo, c.sha, token), { where, what: 'pull request of', id: c => c.sha.slice(0, 7) });\n\
           if (this._changesFor !== key) return;\n\
-          const site = 'https://mehrlander.github.io/web-tools/';\n\
-          this.pageChanges = [...prs.values()].sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, 8).map(p => {\n\
-            const g = R.guideEntry(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
+          const prs = new Map(got.flat().filter(p => p.base === base).map(p => [p.number, p]));\n\
+          this.pageChanges = [...prs.values()].filter(p => p.sha).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8).map(p => {\n\
+            const g = R.guideEntry(p.body), sha = p.sha.slice(0, 12);\n\
             return {\n\
-              number: p.number, title: p.title || '', sentence: g.sentence, sha, ref: sha ? base + '@' + sha : '',\n\
-              ago: this._ago(p.merged_at),\n\
-              walk: g.look && sha ? site + 'pages/toss-render.html?top&gh=' + repo + '@' + base + '@' + sha + ':' + path\n\
+              number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
+              ago: this._ago(p.at),\n\
+              walk: g.look ? this.SITE + 'pages/toss-render.html?top&gh=' + repo + '@' + base + '@' + sha + ':' + path\n\
                 + (page ? '' : '&view=' + encodeURIComponent(view)) + '#look=' + encodeURIComponent(g.look) : '',\n\
             };\n\
-          }).filter(c => c.ref);\n\
-          if (!this.pageChanges.length) this.pageChangesNote = 'No merged pull request in the recent commits of this ' + (page ? 'page' : 'view') + '\\'s own files.';\n\
+          });\n\
+          const left = window.GH.leftOut([...unread, ...more]);\n\
+          this.pageChangesNote = left ? left.text\n\
+            : this.pageChanges.length ? '' : 'No merged pull request in the recent commits of this ' + (page ? 'page' : 'view') + '\\'s own files.';\n\
+          if (left) this._changesFor = '';\n\
         } catch (e) {\n\
           if (this._changesFor === key) { this.pageChangesNote = e?.message || String(e); this._changesFor = ''; }\n\
         } finally {\n\
-          this.pageChangesBusy = false;\n\
+          if (this._changesFor === key || !this._changesFor) this.pageChangesBusy = false;\n\
         }\n\
       },\n\
  \n\
@@ -135848,7 +135582,7 @@ window.FabGuide = {\n\
       },\n\
 \n\
 \n\
-      get guideBusy() { return this._prsBusy && !this.branchPrs.length; },\n\
+      get guideBusy() { return !!this._prsBusy && !this.branchPrs.length; },\n\
       get noPrSaid() {\n\
         const ref = this.refLine || this.viewingRef;\n\
         return this.prsErr ? 'The pull requests of ' + ref + ' could not be read: ' + this.prsErr : 'No pull request on ' + ref;\n\
@@ -135867,13 +135601,13 @@ window.FabGuide = {\n\
       async loadBranchPrs() {\n\
 \n\
  \n\
-        const ref = this.refLine || this.viewingRef;\n\
+        const ref = this.refLine || this.viewingRef, repo = this.repo, asked = repo + '@' + ref;\n\
+        const moved = () => this.repo + '@' + (this.refLine || this.viewingRef) !== asked;\n\
         this.prsErr = '';\n\
-        if (this._prsFor === ref || this._prsBusy) return;\n\
-        this._prsBusy = true;\n\
+        if (this._prsFor === ref || this._prsBusy === asked) return;\n\
+        this._prsBusy = asked;\n\
         try {\n\
-          const token = this._savedToken();\n\
-          const gh = new window.GH({ repo: this.repo, token });\n\
+          const gh = new window.GH({ repo, token: this._savedToken() });\n\
 \n\
  \n\
  \n\
@@ -135883,10 +135617,11 @@ window.FabGuide = {\n\
 \n\
 \n\
           const list = window.BranchBrief?.readGuide\n\
-            ? (await window.BranchBrief.readGuide(gh, { repo: this.repo, branch: ref })).pulls\n\
+            ? (await window.BranchBrief.readGuide(gh, { repo, branch: ref })).pulls\n\
             : await gh.req('pulls?state=all&head='\n\
-                + encodeURIComponent((this.repo || '').split('/')[0] + ':' + ref)\n\
+                + encodeURIComponent((repo || '').split('/')[0] + ':' + ref)\n\
                 + '&per_page=20', { quiet: true });\n\
+          if (moved()) return;\n\
           const rows = (list || []).map(p => ({\n\
             number: p.number, title: p.title || '', body: p.body || '',\n\
             draft: !!p.draft, state: p.merged_at ? 'merged' : p.state,\n\
@@ -135896,8 +135631,10 @@ window.FabGuide = {\n\
           this._prsFor = ref;\n\
           this.guideIdx = 0;\n\
           if (rows.length) this.renderPrBody();\n\
-        } catch (e) { this.prsErr = e?.message || String(e); }\n\
-        this._prsBusy = false;\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/fab-guide.js', why: 'The pull requests of ' + ref + ' are not listed' });\n\
+          if (!moved()) this.prsErr = window.GH.why(e);\n\
+        } finally { if (this._prsBusy === asked) this._prsBusy = ''; }\n\
       },\n\
       get guideBodyClass() { return window.GuideRender?.bodyClass('drawer') || 'text-[13px]'; },\n\
 \n\
@@ -135919,9 +135656,15 @@ window.FabGuide = {\n\
           if (!pr || !pr.body) return;\n\
         }\n\
         try {\n\
-          if (!await this._needGuideKit()) return;\n\
+          await this._need('kits/guide-render.js', 'GuideRender');\n\
           await this._needMarked();\n\
-        } catch (e) { if (!quiet) this.prBodyHtml = ''; return; }\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'kits/fab-guide.js', why: 'The guide is shown as plain text' });\n\
+          if (quiet || this.prBodyFor !== key) return;\n\
+          this.prBodyFor = null;\n\
+          this.prBodyHtml = '<pre class=\"whitespace-pre-wrap\">' + window.esc(pr.body) + '</pre>';\n\
+          return;\n\
+        }\n\
         if (this.prBodyFor !== key) return;\n\
         const out = window.GuideRender.render(pr.body, {\n\
           knownRefs: this.knownRefs, preferRef: this.viewingRef,\n\
@@ -136684,17 +136427,14 @@ window.FabLinks = {\n\
 \n\
       pagePr(r) {\n\
         const name = String(r.repo || '').split('/').pop();\n\
-        return (name === 'web-tools' ? '' : name.replace(/^web-tools-/, '')) + (r.number ? '#' + r.number : '@' + String(r.sha || '').slice(0, 7));\n\
+        return (r.repo === this.HUB ? '' : name.replace(/^web-tools-/, '')) + (r.number ? '#' + r.number : '@' + String(r.sha || '').slice(0, 7));\n\
       },\n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
+\n\
       walkShapes: {},\n\
       walkShapeOf(r) {\n\
         const url = r && r.walk;\n\
@@ -136728,10 +136468,14 @@ window.FabLinks = {\n\
       walkToggle(r) { if (r) this.walkOpen = { ...this.walkOpen, [r.key]: !this.walkOpen[r.key] }; },\n\
       walkKindOf(id) { return (window.RecentRenders?.WALK_KINDS || []).find(k => k.id === id) || null; },\n\
       walkKindWords(k) { return window.RecentRenders?.walkKindWords?.(k) || ''; },\n\
+ \n\
+\n\
 \n\
       _siteRoot() {\n\
-        try { if (/^https?:$/.test(location.protocol)) return new URL('../', location.href).href; } catch (e) {}\n\
-        return '';\n\
+        if (!/^https?:$/.test(location.protocol)) return '';\n\
+        if (this.shellRepo && this.shellRepo !== this.HUB) return this.SITE;\n\
+        const cut = (p) => p.replace(/index\\.html$/, ''), at = cut(location.origin + location.pathname), own = cut(this.shellPath || '');\n\
+        return own && at.endsWith('/' + own) ? at.slice(0, -own.length) : new URL('../', location.href).href;\n\
       },\n\
 \n\
  \n\
@@ -136808,7 +136552,7 @@ window.FabLinks = {\n\
         try {\n\
           const a = new URL(href, location.href).searchParams.get('app') || '';\n\
           const repo = (/^([^/@:]+\\/[^/@:]+)(?=[@:])/.exec(a) || [])[1] || '';\n\
-          return repo && repo !== 'mehrlander/web-tools' ? repo.split('/').pop() : 'Web Tools';\n\
+          return repo && repo !== this.HUB ? repo.split('/').pop() : 'Web Tools';\n\
         } catch (e) { return 'Web Tools'; }\n\
       },\n\
       pageDest(r) {\n\
@@ -136886,7 +136630,7 @@ window.FabLinks = {\n\
       floorStays(url) {\n\
         if (!url) return true;\n\
         if (this._appRouter()) return this._routeStays(this._floorRoute(url));\n\
-        return /^https:\\/\\/mehrlander\\.github\\.io\\/web-tools\\//.test(url);\n\
+        return url.startsWith(this.SITE);\n\
       },\n\
       floorOpen(url) {\n\
         if (!url) return;\n\
@@ -136903,11 +136647,7 @@ window.FabLinks = {\n\
         this.floorOpen(url);\n\
       },\n\
       recentBranchPage(c) { return 'pages/branch.html#gh=' + c.repo + '&pr=' + c.number; },\n\
-      recentSessionPage(c) {\n\
-        const s = window.RecentRenders?.sessionShort(c.session) || '';\n\
-        return s ? 'pages/session.html#id=' + s : '';\n\
-      },\n\
-      recentPageHref(rel) { return rel ? 'https://mehrlander.github.io/web-tools/' + rel : ''; },\n\
+      recentPageHref(rel) { return rel ? this.SITE + rel : ''; },\n\
 \n\
 \n\
  \n\
@@ -136945,8 +136685,6 @@ window.FabLinks = {\n\
         try { return app.linkRoute(this._hubLink(rel), 'drop'); } catch (e) { return null; }\n\
       },\n\
 \n\
-      recentGoStays(rel) { return this._routeStays(this._pageRoute(rel)); },\n\
-\n\
 \n\
  \n\
  \n\
@@ -136959,7 +136697,7 @@ window.FabLinks = {\n\
       isMarkdown(path) { return /\\.(md|markdown)$/i.test(path || ''); },\n\
       async _docsRouteLoad(token, force) {\n\
         if (!force && this._docsIdx && Date.now() - this._docsIdxAt < 300000) return this._docsIdx;\n\
-        const HUB = 'mehrlander/web-tools', held = new Map(), listed = new Set();\n\
+        const HUB = this.HUB, held = new Map(), listed = new Set();\n\
         let hubRead = false;\n\
         try {\n\
           if (!window.DocReleases) await this._selfLoad('kits/doc-releases.js', () => !!window.DocReleases);\n\
@@ -137036,24 +136774,14 @@ window.FabLinks = {\n\
         return { stays: !!inPlace, t, open: 'target', where: inPlace ? 'this page, in place' : 'another page, leaving this one' };\n\
       },\n\
       recentPlans: {},\n\
-      recentIcon(path) {\n\
-        return /\\.html?$/i.test(path) ? 'ph-browser' : /\\.(md|markdown)$/i.test(path) ? 'ph-file-text' : 'ph-table';\n\
-      },\n\
 \n\
  \n\
  \n\
 \n\
-      _recentShowing: {},\n\
       async _showingOf(repo) {\n\
         const est = this._estate();\n\
         if (est && typeof est.showingOf === 'function' && est.confMap_ && est.confMap_[repo]) return est.showingOf(repo);\n\
-        if (repo in this._recentShowing) return this._recentShowing[repo];\n\
-        let showing = null;\n\
-        try {\n\
-          const gh = new window.GH({ repo, token: this._savedToken() });\n\
-          showing = JSON.parse((await gh.get('.web-tools.json')).text).showing || null;\n\
-        } catch (e) {}\n\
-        return (this._recentShowing[repo] = showing);\n\
+        return (await (await this._need('kits/repo-mark.js', 'RepoMark')).manifest(repo))?.showing || null;\n\
       },\n\
       async recentTarget(r) {\n\
         const G = window.GuideRender;\n\
@@ -137080,7 +136808,7 @@ window.FabLinks = {\n\
 \n\
         if (app && plan.open === 'file') {\n\
           const q = new URLSearchParams();\n\
-          if (r.repo !== (app.DEFAULT_REPO || 'mehrlander/web-tools')) q.set('repo', r.repo);\n\
+          if (r.repo !== (app.DEFAULT_REPO || this.HUB)) q.set('repo', r.repo);\n\
           q.set('ref', r.branch); q.set('file', r.path);\n\
           const use = new URLSearchParams(location.search).get('use');\n\
           if (use) q.set('use', use);\n\
@@ -137187,11 +136915,11 @@ window.FabLinks = {\n\
  \n\
  \n\
 \n\
-\n\
  \n\
 \n\
- \n\
 \n\
+\n\
+ \n\
 \n\
  \n\
  \n\
@@ -137256,6 +136984,8 @@ const PAGES_BODY = `\n\
     <button type=\"button\" @click=\"pagesFilterClear()\" class=\"btn btn-ghost btn-xs gap-1 ml-auto shrink-0\" data-fab-pages-filter-clear\n\
             aria-label=\"Show every session's work\" data-title-tip=\"Show every session's work\"><i class=\"ph ph-x\"></i>All work</button>\n\
   </div>\n\
+  <div x-show=\"pageRows.length &amp;&amp; newsError\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"newsError\" data-fab-news-error></div>\n\
+  <div x-show=\"pagesLeft\" class=\"px-1 pb-1 text-sm text-error\" x-text=\"pagesLeft?.text\" :data-title-tip=\"pagesLeft?.tip || null\" data-fab-pages-left></div>\n\
   <div x-show=\"pagesError\" class=\"text-sm text-base-content/60 px-1 py-2\" x-text=\"pagesError\"></div>\n\
   <div x-show=\"!pagesError &amp;&amp; pagesLoading &amp;&amp; !pageRows.length\" class=\"text-sm text-base-content/50 px-1 py-2\"\n\
        x-text=\"pagesSession ? 'Reading the activity cache and this session\\\\'s commits…' : 'Reading the activity cache and the merged pull requests…'\"></div>\n\
@@ -137314,7 +137044,6 @@ const PAGES_BODY = `\n\
                             class=\"max-w-full rounded-full px-2 py-px text-xs font-medium inline-flex items-center gap-1 cursor-pointer border border-transparent\"\n\
                             :class=\"newsPillClass(t) + (recentOpened === t.key ? ' ring-1 ring-primary' : '') + (pageStays(t) ? '' : ' border-dashed !border-base-content/30')\"\n\
                             :data-fab-stays=\"pageStays(t) ? 'yes' : 'no'\">\n\
-                      <i x-show=\"t.kind === 'doc'\" class=\"ph text-sm shrink-0\" :class=\"recentIcon(t.path)\"></i>\n\
                       <span class=\"truncate\" x-text=\"pageLabel(t)\"></span>\n\
                       <i x-show=\"!pageStays(t)\" class=\"ph ph-arrow-up-right text-sm shrink-0\" data-fab-recent-leaves></i>\n\
                     </button>\n\
@@ -137363,13 +137092,15 @@ const PAGES_BODY = `\n\
   <div x-show=\"pageRows.length > pagesShown\" class=\"flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-xs text-base-content/50\" data-fab-pages-foot>\n\
     <span x-text=\"'Showing ' + pagesShown + ' of ' + pageRows.length\"></span>\n\
     <button type=\"button\" class=\"btn btn-ghost btn-xs\" data-fab-pages-more @click=\"pagesMore += FLOOR_FINDS\">Show more</button>\n\
-  </div>\n\
+        </div>\n\
+        <div x-show=\"landedNow.older\" class=\"px-1 pb-2 text-xs text-base-content/50\" data-fab-pages-older\n\
+       x-text=\"landedNow.older + (pagesSession ? ' older commits of this session are not listed' : ' older pull requests are not listed')\"></div>\n\
 `;\n\
 \n\
 window.FabNew = {\n\
   joined() {\n\
     this._pagesWatch();\n\
-    this.floorPartHandle('new', { refresh: () => this.loadPages(true), busy: () => this.newsLoading });\n\
+    this.floorPartHandle('new', { refresh: () => this.loadPages(true), busy: () => this.pagesLoading });\n\
   },\n\
   left() {\n\
     if (this._pagesEffect) { try { window.Alpine?.release?.(this._pagesEffect); } catch (e) {} this._pagesEffect = null; }\n\
@@ -137386,7 +137117,6 @@ window.FabNew = {\n\
                :aria-label=\"pushTipCard ? 'Newest push: ' + pushTipCard.title : 'Newest push'\"\n\
                class=\"fixed z-[2147482950] rounded-xl border border-base-300 bg-base-100 text-base-content shadow-lg overflow-y-auto\"\n\
                :style=\"pushTip ? 'left:' + pushTip.x + 'px;top:' + pushTip.y + 'px;width:' + pushTip.w + 'px;max-height:' + pushTip.mh + 'px' : ''\">\n\
-            <div x-html=\"pushTipClose\"></div>\n\
             <template x-if=\"pushTipCard\">\n\
               <div class=\"flex flex-col gap-1.5 p-3 text-sm\">\n\
                 <div class=\"font-semibold leading-snug break-words\" x-text=\"pushTipCard.title\" data-part=\"title\"></div>\n\
@@ -137405,57 +137135,37 @@ window.FabNew = {\n\
           </div>\n\
         </template>`,\n\
     new: `\n\
-              <!-- THE NEW PAGE, the first of the estate's subjects: every page an open pull\n\
-                   request or one merged in the last two weeks changed, one row\n\
-                   per page, newest change first (PAGES_BODY says what a row is\n\
-                   and where it comes from). Since 2026-12-08 it holds what the\n\
-                   New page (a headline per row) and the Renders page (a file per\n\
-                   row) held apart. -->\n\
                 ${PAGES_BODY}` }),\n\
   members() {\n\
+    const DAY = 86400000, NOTHING = Object.freeze({ rows: [], at: 0, loading: false, error: '', unread: [], older: 0 });\n\
     return {\n\
       get pagesFilterLabel() { return this.pagesSession ? 'One session\\'s work, open and merged' : 'All work'; },\n\
 \n\
       pagesFilterClear() {\n\
         if (this._pagesFilter('')) this.loadPages();\n\
       },\n\
-\n\
- \n\
-\n\
  \n\
 \n\
 \n\
- \n\
 \n\
       RECENT_FILES: 8,\n\
-      _recentFiles: {},\n\
-      async loadRecent(force) {\n\
-        if (this.recentLoading) return;\n\
-        if (!force && this.recentAt && Date.now() - this.recentAt < 60000) return;\n\
-        const token = this._savedToken();\n\
-        if (!token) {\n\
-          this.recentError = 'Save a GitHub token to list recent work: the activity cache is in a private repository.';\n\
-          return;\n\
-        }\n\
-        this.recentLoading = true; this.recentError = '';\n\
-        try {\n\
-          if (!window.RecentRenders) await this._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders);\n\
-          if (!window.RecentRenders) throw new Error('kits/recent-renders.js did not load');\n\
-          if (!window.GuideRender) await this._needGuideKit();\n\
-          const R = window.RecentRenders;\n\
-          const repos = await this._recentActivity(token, force);\n\
-          this._recentRepos = repos;\n\
+      _recentFiles: {}, recentUnread: [],\n\
+      _recentRepos: null,\n\
+      _recentSeenAt: {},\n\
+      loadRecent(force) {\n\
+        return this._readList(this, 'recent', { what: 'the activity cache', force,\n\
+          unsigned: 'Save a GitHub token to list recent work: the activity cache is in a private repository.' }, async (token) => {\n\
+          const R = await this._need('kits/recent-renders.js', 'RecentRenders');\n\
+          this._recentRepos = await this._recentActivity(token, force);\n\
           this._recentBuild();\n\
- \n\
+\n\
           const mine = this.pagesSession && 'https://claude.ai/code/session_' + this.pagesSession;\n\
-          const open = mine ? R.prs(repos).filter(pr => pr.sessions.includes(mine)) : R.prs(repos);\n\
-          await this._recentEnrich(open.slice(0, this.RECENT_FILES), token);\n\
-          this._recentBuild();\n\
-          this.recentAt = Date.now();\n\
-          this._recentStatuses(token, force).catch(() => {});\n\
-        } catch (e) {\n\
-          this.recentError = 'Could not read the activity cache: ' + (e?.message || e);\n\
-        } finally { this.recentLoading = false; }\n\
+          const bare = R.prs(this._recentRepos).filter(pr => !mine || pr.sessions.includes(mine)).slice(0, this.RECENT_FILES).filter(pr => !pr.paths);\n\
+          this.recentUnread = [];\n\
+          if (!bare.length) return;\n\
+          try { this.recentUnread = await this._recentEnrich(bare, token); this._recentBuild(); }\n\
+          catch (e) { window.__note?.(e, { where: 'kits/fab-new.js', why: 'Open pull requests show the pages the crawl found' }); }\n\
+        });\n\
       },\n\
       async _recentActivity(token, force) {\n\
         const est = this._estate();\n\
@@ -137465,49 +137175,24 @@ window.FabNew = {\n\
         const r = await reg.get(A?.CACHE_PATH || 'state/activity.json', force ? window.GH.FRESH : {});\n\
         return JSON.parse(r.text).repos || {};\n\
       },\n\
+\n\
+ \n\
       async _recentEnrich(prs, token) {\n\
-        const R = window.RecentRenders;\n\
-        await Promise.all(prs.map(async pr => {\n\
-          const key = R.filesKey(pr);\n\
-          if (this._recentFiles[key]) return;\n\
-          const store = 'wt:recentFiles:' + key;\n\
-          try {\n\
-            const held = sessionStorage.getItem(store);\n\
-            if (held) { this._recentFiles[key] = JSON.parse(held); return; }\n\
-          } catch (e) {}\n\
-          try {\n\
-            const gh = new window.GH({ repo: pr.repo, token });\n\
-            const files = await gh.req('pulls/' + pr.number + '/files?per_page=100');\n\
-            const paths = (files || []).filter(f => f.status !== 'removed').map(f => f.filename);\n\
-            this._recentFiles[key] = paths;\n\
-            try { sessionStorage.setItem(store, JSON.stringify(paths)); } catch (e) {}\n\
-          } catch (e) {   }\n\
-        }));\n\
+        const P = await this._need('kits/pulls.js', 'Pulls');\n\
+        const { files, unread } = await P.files(prs.map(pr => ({ repo: pr.repo, number: pr.number, head: pr.headSha || pr.updatedAt })), { token });\n\
+        for (const pr of prs) if (files.has(P.id(pr))) this._recentFiles[window.RecentRenders.filesKey(pr)] = files.get(P.id(pr));\n\
+        return unread;\n\
       },\n\
-      _recentRepos: null,\n\
+      _recentBuild() {\n\
+        this._recentSeenAt = this._recentSeen();\n\
+        this.recentCards = window.RecentRenders.cards(this._recentRepos || {}, { files: this._recentFiles, seen: this._recentSeenAt }).cards;\n\
+      },\n\
 \n\
       get pushTipCard() { return this.pushTip ? this.recentLatest : null; },\n\
 \n\
- \n\
- \n\
-      async pushTipToggle(el) {\n\
-        if (this.pushTip) { this.pushTip = null; return; }\n\
-        if (!this._pushTipWired) {\n\
-          this._pushTipWired = true;\n\
-          try { await this._selfLoad('kits/panel-tip.js', () => !!window.PanelTip); } catch (e) {}\n\
-        }\n\
-        const a = el.getBoundingClientRect(), g = 16, w = Math.min(360, window.innerWidth - 2 * g);\n\
-        const above = a.top - 8, below = window.innerHeight - a.bottom - 8;\n\
-        this.pushTipClose = window.PanelTip ? window.PanelTip.closeHTML(true) : '';\n\
-        this.pushTip = { w, x: Math.max(g, Math.min(a.left - 8, window.innerWidth - w - g)), y: a.bottom + 4, mh: Math.max(above, below), up: above > below };\n\
-        this.$nextTick(() => {\n\
-          const t = document.querySelector('[data-fab-push-tip]');\n\
-          if (!t || !this.pushTip) return;\n\
-          if (this.pushTip.up) this.pushTip.y = Math.max(8, a.top - 4 - t.offsetHeight);\n\
-          if (t._fabWired || !window.PanelTip) return;\n\
-          t._fabWired = true;\n\
-          window.PanelTip.wire(t, { onClose: () => { this.pushTip = null; }, except: ['[data-fab-push-age]'], stale: false });\n\
-        });\n\
+      pushTipToggle(el) {\n\
+        if (this.pushTip) { this.pushTip = null; return undefined; }\n\
+        return this._tipOpen(this, 'pushTip', el, {}, { box: '[data-fab-push-tip]', by: '[data-fab-push-age]', width: 360, prefer: 'above' });\n\
       },\n\
  \n\
 \n\
@@ -137538,32 +137223,28 @@ window.FabNew = {\n\
       _pagesBuild() {\n\
 \n\
  \n\
-        const repos = this._recentRepos, files = this._recentFiles, seen = this._recentSeenAt;\n\
+        const repos = this._recentRepos, files = this._recentFiles, seen = this._recentSeenAt, landed = this.landedNow.rows;\n\
         const R = window.RecentRenders;\n\
         if (!R || !R.changes) return { rows: [], noKit: true };\n\
         const cite = this.newsCite;\n\
-        const session = this.pagesSession;\n\
-        const merged = (session ? (this.sessionFor === session ? this.sessionChanges : []) : this.mergedChanges).map(m => {\n\
+        const merged = landed.map(m => {\n\
           const h = cite.get(m.pr);\n\
           return { ...m, line: h ? String(h.line || '').replace(/`/g, '') : '', hkey: h ? h.key : '' };\n\
         });\n\
-        const out = R.changes(repos || {}, { files, seen, merged, renderable: true, session });\n\
+        const out = R.changes(repos || {}, { files, seen, merged, renderable: true, session: this.pagesSession });\n\
         const tones = this.repoTones;\n\
         for (const r of out.rows) for (const t of r.items) if (t.kind === 'app' && !t.tone && tones[t.repo]) t.tone = tones[t.repo];\n\
         return out;\n\
       },\n\
       get pageRows() { return this.pagesOut.rows; },\n\
-\n\
  \n\
       get pageItems() { return this.pageRows.flatMap(r => r.items); },\n\
       get pageBands() {\n\
-        const rows = this.pageRows;\n\
-        const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };\n\
-        const today = this.clockDay || day(Date.now()), DAY = 86400000;\n\
-        const BANDS = [['today', 'Today', today], ['yesterday', 'Yesterday', today - DAY], ['week', 'This week', today - 6 * DAY], ['earlier', 'Earlier', -Infinity]];\n\
+        const day = (back) => { const d = new Date(this.clockDay); return d.setDate(d.getDate() - back); };\n\
+        const BANDS = [['today', 'Today', day(0)], ['yesterday', 'Yesterday', day(1)], ['week', 'This week', day(6)], ['earlier', 'Earlier', -Infinity]];\n\
         const out = BANDS.map(([key, label]) => ({ key, label, rows: [] }));\n\
-        for (const r of rows) {\n\
-          const t = Date.parse(r.at || '') || 0, at = t ? day(t) : -Infinity;\n\
+        for (const r of this.pageRows) {\n\
+          const at = Date.parse(r.at || '') || 0;\n\
           out[BANDS.findIndex(([, , from]) => at >= from)].rows.push(r);\n\
         }\n\
         return out.filter(b => b.rows.length);\n\
@@ -137572,7 +137253,7 @@ window.FabNew = {\n\
  \n\
       pagesMore: 0,\n\
       get pagesShown() { return this.FLOOR_FINDS + this.pagesMore; },\n\
-      _pagesReach(n) { this.$nextTick(() => this._floorReachTo('new', n)); },\n\
+      _pagesReach(n) { this.$nextTick(() => { this._floorReachTo('new', n); if (this._newShows()) this._pagesFill(); }); },\n\
       get pageBandsShown() {\n\
         let left = Math.min(this.pagesShown, this.floorReach.new);\n\
         return this.pageBands.map(b => {\n\
@@ -137581,37 +137262,26 @@ window.FabNew = {\n\
           return { ...b, n: b.rows.length, rows };\n\
         }).filter(b => b.rows.length);\n\
       },\n\
-      get pagesLoading() { return this.recentLoading || this.newsLoading || this.mergedLoading; },\n\
-      get pagesAt() {\n\
-        const other = this.pagesSession ? this.sessionAt : this.mergedAt;\n\
-        return this.recentAt && other ? Math.max(this.recentAt, other) : 0;\n\
+      get pagesLoading() { return this.recentLoading || this.newsLoading || this.landedNow.loading; },\n\
+      get pagesAt() { return this.recentAt && this.landedNow.at ? Math.max(this.recentAt, this.landedNow.at) : 0; },\n\
+ \n\
+\n\
+      get pagesError() { return this.pageRows.length ? '' : this.recentError || this.landedNow.error; },\n\
+ \n\
+\n\
+      get pagesLeft() {\n\
+        const land = this.landedNow, text = this.recentError || land.error;\n\
+        if (!this.pageRows.length) return null;\n\
+        return text ? { text, tip: '' } : window.GH?.leftOut?.([...this.recentUnread, ...land.unread]) || null;\n\
       },\n\
 \n\
 \n\
-      get pagesError() {\n\
-        if (this.pageRows.length) return '';\n\
-        return this.recentError || this.mergedError;\n\
-      },\n\
- \n\
- \n\
- \n\
 \n\
       async loadPages(force) {\n\
-        await Promise.all([this.loadRecent(force), this.loadNews(force)]);\n\
-        const token = this._savedToken();\n\
-        if (!token) { this.mergedError = 'Save a GitHub token to list merged pull requests: the activity cache that names the repos is in a private repository.'; return; }\n\
-\n\
-\n\
-        if (this.pagesSession) {\n\
-          const s = this.pagesSession;\n\
-          if (!this.mergedLoading && (force || this.sessionFor !== s || !this.sessionAt || Date.now() - this.sessionAt >= 60000)) {\n\
-            await this._sessionLoad(s, token).catch((e) => { this.mergedError = 'Could not search this session\\'s commits on main: ' + (e?.message || e); });\n\
-          }\n\
-        } else if (!this.mergedLoading && (force || !this.mergedAt || Date.now() - this.mergedAt >= 60000)) {\n\
-          await this._mergedLoad(token).catch((e) => { this.mergedError = 'Could not search merged pull requests: ' + (e?.message || e); });\n\
-        }\n\
-        await this._labelsFill(token).catch(() => {});\n\
-        await this._walkShapesFill(token).catch(() => {});\n\
+        const news = this.loadNews(force);\n\
+        await this.loadRecent(force);\n\
+        await this._landedLoad(force);\n\
+        await Promise.all([news, this._pagesFill()]);\n\
         this._floorAtApply();\n\
       },\n\
       _floorAtApply() {\n\
@@ -137626,18 +137296,111 @@ window.FabNew = {\n\
           try { el?.scrollIntoView?.({ block: 'nearest' }); } catch (e) {}\n\
         });\n\
       },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      _newShows() { return this.bottom === 'new' || this.floorDocked === 'new'; },\n\
+      _pagesFill() {\n\
+        const token = this._savedToken(), shows = this._newShows();\n\
+        if (!token) return Promise.resolve();\n\
+        return this._oneRead('rows of New ' + shows, () => this._job('Floor: the rows of New', shows ? 'arrival' : 'boot', async () => {\n\
+          const land = this.landedNow, tried = new Set(), rows = () => this.pageRows.slice(0, this.pagesShown);\n\
+          for (let more = true; more;) {\n\
+            const on = new Set(rows().map(r => r.id)), some = land.rows.filter(m => !m.targets && on.has(m.pr) && !tried.has(m.pr));\n\
+            some.forEach(m => tried.add(m.pr));\n\
+            if (some.length) await this._targetsFill(land, some, token, shows);\n\
+            const urls = rows().map(r => r.walk).filter(u => u && !tried.has(u));\n\
+            urls.forEach(u => tried.add(u));\n\
+            await Promise.all([this._labelsFill(token, rows()).then(() => this._recentPlan(rows())), this._walkShapesFill(token, urls, shows)]);\n\
+            more = some.length + urls.length > 0;\n\
+          }\n\
+        })).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'Rows of New show no pages' }));\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      async _targetsFill(land, some, token, alone) {\n\
+        const P = await this._need('kits/pulls.js', 'Pulls'), routes = await this._routeManifest(token);\n\
+        const { files, unread } = await P.files(some.filter(m => m.number), { token, alone });\n\
+        const loose = alone ? some.filter(m => !m.number) : [];\n\
+        const { unread: more } = await window.GH.readEach(loose, async m => files.set(m.pr, await P.commitFiles(m.repo, m.sha, token)),\n\
+          { where: 'kits/fab-new.js', what: 'commit', id: m => m.pr });\n\
+        land.rows = land.rows.map(m => files.has(m.pr) ? { ...m, targets: window.RecentRenders.targets(m.repo, files.get(m.pr), routes, window.routeActivity) } : m);\n\
+        land.unread = [...land.unread.filter(u => !some.some(m => m.pr === u.id)), ...unread, ...more];\n\
+      },\n\
  \n\
  \n\
  \n\
-      async _labelsFill(token) {\n\
-        if (!this._hubTitles) this._hubTitles = await this._hubPageTitles(token);\n\
-        const repos = [...new Set(this.pageItems.filter(r => r.kind !== 'view' && r.repo !== 'mehrlander/web-tools').map(r => r.repo))]\n\
-          .filter(r => !(r in this.repoTitles));\n\
+      async _labelsFill(token, rows = this.pageRows) {\n\
+        const named = [...new Set(rows.flatMap(r => r.items).filter(t => t.kind !== 'view').map(t => t.repo))];\n\
+        if (!this._hubTitles && named.includes(this.HUB)) this._hubTitles = await this._hubPageTitles(token);\n\
+        const repos = named.filter(r => r !== this.HUB && !(r in this.repoTitles));\n\
         if (!repos.length) return;\n\
         const got = await Promise.all(repos.map(async r => [await this._repoTone(r), await this._repoPageTitles(r)]));\n\
         this.repoTones = { ...this.repoTones, ...Object.fromEntries(repos.map((r, i) => [r, got[i][0]])) };\n\
         this.repoTitles = { ...this.repoTitles, ...Object.fromEntries(repos.map((r, i) => [r, got[i][1]])) };\n\
       },\n\
+      async _hubPageTitles(token) {\n\
+        try {\n\
+          const C = await this._need('kits/csv.js', 'Csv'), gh = new window.GH({ repo: this.HUB, token, ref: 'main' });\n\
+          const file = await window.GH.found(gh.get('pages/pages.csv'));\n\
+          return Object.fromEntries(C.rows(file?.text || '').filter(r => r.href && r.title).map(r => ['pages/' + r.href, r.title]));\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-new.js', why: 'Pages are named by their paths' }); return null; }\n\
+      },\n\
+      async _repoTone(repo) { return (await window.RepoMark?.manifest(repo))?.tone || ''; },\n\
+      async _repoPageTitles(repo) {\n\
+        const m = await window.RepoMark?.manifest(repo), out = {};\n\
+        for (const pg of Array.isArray(m?.pages) ? m.pages : []) {\n\
+          const t = pg && (pg.title || pg.viewLabel);\n\
+          if (pg && pg.path && t && !out[pg.path]) out[pg.path] = t;\n\
+        }\n\
+        return out;\n\
+      },\n\
+      async _routeManifest(token) {\n\
+        if (this._routes) return this._routes;\n\
+        const RA = await this._need('kits/route-activity.js', 'routeActivity'), C = await this._need('kits/csv.js', 'Csv');\n\
+        const gh = new window.GH({ repo: this.HUB, token, ref: 'main' });\n\
+        const [routes, vocab] = await Promise.all(['docs/app-routes.csv', 'docs/vocabularies.csv'].map(p => gh.get(p)));\n\
+        return this._routes = RA.manifest(C.rows(routes.text).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), C.rows(vocab.text));\n\
+      },\n\
+ \n\
+      async _recentPlan(rows = this.pageRows) {\n\
+        if (!window.GuideRender) await this._needGuideKit();\n\
+        const plans = {};\n\
+        for (const t of rows.flatMap(r => r.items)) {\n\
+          if (!t.path || t.kind === 'view' || this.recentPlans[t.key] || plans[t.key]) continue;\n\
+          plans[t.key] = await this._planOf({ key: t.key, repo: t.repo, branch: t.branch, path: t.path });\n\
+        }\n\
+        if (Object.keys(plans).length) this.recentPlans = { ...this.recentPlans, ...plans };\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      async _walkShapesFill(token, urls, alone = true) {\n\
+        const R = window.RecentRenders, shapes = {}, stored = [];\n\
+        for (const url of new Set(urls)) {\n\
+          const ref = url in this.walkShapes ? null : R.walkRef(url) || {};\n\
+          if (ref?.steps) shapes[url] = R.walkShape(ref.steps, ref.page);\n\
+          else if (ref?.id) stored.push({ url, ...ref, name: 'walkthrough ' + ref.id });\n\
+          else if (ref) shapes[url] = { error: 'not a stored or carried walkthrough' };\n\
+        }\n\
+        if (stored.length) {\n\
+          const K = await this._need('kits/kept-files.js', 'KeptFiles'), reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
+          const kept = await K.recall(reg, stored.map(s => s.name)), fresh = [];\n\
+          await window.GH.readEach(stored.filter(s => alone || kept.has(s.name)), async (s) => {\n\
+            if (kept.has(s.name)) { shapes[s.url] = kept.get(s.name); return; }\n\
+            const file = await window.GH.found(reg.get(R.walkPath(s.id))), rec = file && JSON.parse(file.text);\n\
+            shapes[s.url] = rec ? R.walkShape(rec.steps, rec.page || s.page) : { error: 'no such walkthrough' };\n\
+            if (rec) fresh.push([s.name, shapes[s.url]]);\n\
+          }, { where: 'kits/fab-new.js', what: 'walkthrough', id: s => s.id });\n\
+          if (fresh.length) K.remember(reg, fresh);\n\
+        }\n\
+        if (Object.keys(shapes).length) this.walkShapes = { ...this.walkShapes, ...shapes };\n\
+      },\n\
+      repoTones: {}, repoTitles: {}, _hubTitles: null, _routes: null,\n\
 \n\
  \n\
 \n\
@@ -137647,7 +137410,7 @@ window.FabNew = {\n\
  \n\
         if (r.kind === 'change') return r.summary || r.headline || r.title || this.pagePr(r);\n\
         if (r.kind === 'view') return r.label || '';\n\
-        const hub = r.repo === 'mehrlander/web-tools';\n\
+        const hub = r.repo === this.HUB;\n\
         const title = hub ? (this._hubTitles || {})[r.path] : (this.repoTitles[r.repo] || {})[r.path];\n\
         const name = title || r.path;\n\
         return hub ? name : String(r.repo || '').split('/').pop() + ' · ' + name;\n\
@@ -137658,17 +137421,6 @@ window.FabNew = {\n\
         const d = new Date(t);\n\
         return (d.getMonth() + 1) + '/' + d.getDate();\n\
       },\n\
-      _recentBuild() {\n\
-        this._recentSeenAt = this._recentSeen();\n\
-        const out = window.RecentRenders.cards(this._recentRepos || {}, { files: this._recentFiles, seen: this._recentSeenAt });\n\
-        this.recentCards = out.cards; this.recentNext = out.next;\n\
-        this._recentPlan().catch(() => {});\n\
-        this._walkShapesFill(this._savedToken()).catch(() => {});\n\
-      },\n\
-      _recentSeenAt: {},\n\
- \n\
- \n\
- \n\
       _recentSeen() {\n\
         try { return JSON.parse(localStorage.getItem('wt:recentSeen') || '{}') || {}; } catch (e) { return {}; }\n\
       },\n\
@@ -137678,49 +137430,26 @@ window.FabNew = {\n\
         const keep = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 200);\n\
         try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(keep))); } catch (e) {}\n\
       },\n\
-      async openRecentFile(card, path) {\n\
-        if (!card || !path) return;\n\
-        this._recentMarkSeen(card.key);\n\
-        await this.openRecentRow({ key: card.key, repo: card.repo, branch: card.branch, path }, this.recentPlans[card.key + ':' + path]);\n\
-        if (this._recentRepos) this._recentBuild();\n\
-      },\n\
- \n\
+\n\
 \n\
  \n\
 \n\
 \n\
 \n\
+      newsList: [], newsReviewed: {}, newsLoading: false, newsError: '', newsAt: 0, newsKind: '', newsBusy: false, _newsStore: null,\n\
       async loadNews(force) {\n\
-        if (this.newsLoading) return;\n\
-        if (!force && this.newsAt && Date.now() - this.newsAt < 60000) return;\n\
-        const token = this._savedToken();\n\
-        if (!token) {\n\
-\n\
- \n\
-          if (!this._newsStore) {\n\
-            try {\n\
-              if (!window.NewMaterial) await this._selfLoad('kits/new-material.js', () => !!window.NewMaterial);\n\
-              this._newsStore = window.NewMaterial.reviews({});\n\
-              this.newsKind = this._newsStore.kind;\n\
-              this.newsReviewed = await this._newsStore.load();\n\
-            } catch (e) {   }\n\
-          }\n\
-          this.newsError = 'Save a GitHub token to read what is new: the headlines are in a private repository.';\n\
-          return;\n\
-        }\n\
-        this.newsLoading = true; this.newsError = '';\n\
-        try {\n\
-          if (!window.Headlines) await this._selfLoad('kits/headlines.js', () => !!window.Headlines);\n\
-          if (!window.NewMaterial) await this._selfLoad('kits/new-material.js', () => !!window.NewMaterial);\n\
+        if (!this._savedToken() && !this._newsStore) await this._reviewsRead({}).catch(e => window.__note?.(e, { where: 'kits/fab-new.js', why: 'No row is marked reviewed' }));\n\
+        return this._readList(this, 'news', { what: 'the headlines', force,\n\
+          unsigned: 'Save a GitHub token to read what is new: the headlines are in a private repository.' }, async (token) => {\n\
           const gh = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-          this._newsStore = window.NewMaterial.reviews({ gh });\n\
-          this.newsKind = this._newsStore.kind;\n\
-          const [list, reviewed] = await Promise.all([window.Headlines.load({ gh, weeks: 2 }), this._newsStore.load()]);\n\
-          this.newsList = list; this.newsReviewed = reviewed || {};\n\
-          this.newsAt = Date.now();\n\
-        } catch (e) {\n\
-          this.newsError = 'Could not read the headlines: ' + (e?.message || e);\n\
-        } finally { this.newsLoading = false; }\n\
+          const [list] = await Promise.all([this._need('kits/headlines.js', 'Headlines').then(H => H.load({ gh, weeks: 2 })), this._reviewsRead({ gh })]);\n\
+          this.newsList = list;\n\
+        });\n\
+      },\n\
+      async _reviewsRead(where) {\n\
+        this._newsStore = (await this._need('kits/new-material.js', 'NewMaterial')).reviews(where);\n\
+        this.newsKind = this._newsStore.kind;\n\
+        this.newsReviewed = await this._newsStore.load() || {};\n\
       },\n\
 \n\
       get newsCite() {\n\
@@ -137730,277 +137459,106 @@ window.FabNew = {\n\
         return cite;\n\
       },\n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
 \n\
-\n\
  \n\
 \n\
  \n\
  \n\
-      MERGED_BATCH: 25,\n\
+\n\
+ \n\
+ \n\
+\n\
       MERGED_DAYS: 14,\n\
       MERGED_PER_PAGE: 100,\n\
       MERGED_PAGES: 10,\n\
-      MERGED_TTL: 300000,\n\
-      MERGED_FETCH: 6,\n\
-      mergedLoading: false,\n\
-\n\
-\n\
+      landed: {},\n\
+      get landedNow() { return this.landed[this.pagesSession || 'merged'] || NOTHING; },\n\
+      _landedLoad(force) {\n\
+        const session = this.pagesSession, key = session || 'merged';\n\
+        if (!session && !this._recentRepos) return Promise.resolve();\n\
+        this.landed[key] ||= { ...NOTHING };\n\
+        const land = this.landed[key];\n\
+        return this._readList(land, '', { what: session ? 'this session\\'s commits on main' : 'the merged pull requests', key: 'landed ' + key, force,\n\
+          unsigned: 'Save a GitHub token to list merged pull requests: the activity cache that names the repos is in a private repository.' },\n\
+          async (token) => {\n\
+            const R = await this._need('kits/recent-renders.js', 'RecentRenders');\n\
+            await (session ? this._sessionRead(land, session, token, R) : this._mergedRead(land, token, R));\n\
+          });\n\
+      },\n\
+      async _mergedRead(land, token, R) {\n\
+        const K = await this._need('kits/kept-files.js', 'KeptFiles'), NAME = 'merged pull requests';\n\
+        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }), repos = Object.keys(this._recentRepos);\n\
+        const asked = Date.now(), from = asked - this.MERGED_DAYS * DAY, iso = (t) => new Date(t).toISOString();\n\
+        const kept = (await K.recall(reg, [NAME])).get(NAME);\n\
  \n\
- \n\
- \n\
+        const lists = new Map(kept?.at > from ? Object.entries(kept.repos).filter(([r]) => repos.includes(r)).map(([r, l]) => [r, new Map(l.map(i => [i.number, i]))]) : []);\n\
+        const known = lists.size && kept.older || 0;\n\
+        const draw = () => {\n\
+          const was = new Map(land.rows.map(m => [m.pr, m.targets]));\n\
+          land.rows = [...lists].flatMap(([repo, l]) => [...l.values()].map(i => ({ ...i, repo, pr: repo + '#' + i.number, targets: was.get(repo + '#' + i.number) })))\n\
+            .filter(i => Date.parse(i.at) >= from).sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
+        };\n\
+        if (lists.size && !land.rows.length) draw();\n\
+        const merged = 'is:pr is:merged merged:>=' + iso(from).slice(0, 10) + ' ';\n\
+        const asks = repos.filter(r => !lists.has(r)).map(repo => ({ repo, id: repo, q: merged + 'repo:' + repo }));\n\
 \n\
-\n\
-      async _mergedSearch(repo, token) {\n\
-        const key = 'wt:mergedSearch:' + repo;\n\
-        try {\n\
-          const held = JSON.parse(localStorage.getItem(key) || 'null');\n\
-          if (held && Date.now() - held.at < this.MERGED_TTL && held.v === 2) return held;\n\
-        } catch (e) {}\n\
-        const from = Date.now() - this.MERGED_DAYS * 86400000;\n\
-        const since = new Date(from).toISOString().slice(0, 10);\n\
-        const q = encodeURIComponent('is:pr is:merged merged:>=' + since + ' repo:' + repo);\n\
-        const gh = new window.GH({ repo, token });\n\
-        const W = window.RecentRenders?.walkthrough || (() => '');\n\
-        const S = window.RecentRenders?.summary || (() => '');\n\
-        const items = [];\n\
-        let total = 0, pages = 0, capped = false;\n\
-        for (let page = 1; page <= this.MERGED_PAGES; page++) {\n\
-          const res = await gh.req('/search/issues?q=' + q + '&sort=updated&order=desc&per_page=' + this.MERGED_PER_PAGE + '&page=' + page);\n\
-          pages = page;\n\
-          total = (res && res.total_count) || total;\n\
-          const got = ((res && res.items) || []).map(i => ({ number: i.number, nodeId: i.node_id, title: i.title || '',\n\
-            at: (i.pull_request && i.pull_request.merged_at) || i.closed_at || '', walk: W(i.body), summary: S(i.body) }));\n\
-          const inWindow = got.filter(i => !(Date.parse(i.at) < from));\n\
-          items.push(...inWindow);\n\
-          const oldest = Math.min(...got.map(i => Date.parse(i.at)).filter(Number.isFinite));\n\
-          if (got.length < this.MERGED_PER_PAGE || oldest < from || (total && page * this.MERGED_PER_PAGE >= total)) break;\n\
-          if (page === this.MERGED_PAGES) capped = true;\n\
+        if (lists.size) asks.push({ id: 'what merged since ' + iso(kept.at), q: merged + 'updated:>=' + iso(kept.at - 3600000).slice(0, 19) + 'Z '\n\
+          + [...new Set([...lists.keys()].map(r => 'user:' + r.split('/')[0]))].join(' ') });\n\
+        const { got, unread } = await window.GH.readEach(asks, async a => ({ ...a, ...await this._mergedSearch(a.q, from, token, R) }), { where: 'kits/fab-new.js', what: 'list of', id: a => a.id });\n\
+        if (!got.length && unread.length) throw new Error(unread[0].error);\n\
+        for (const { repo, items } of got) {\n\
+          if (repo) lists.set(repo, new Map());\n\
+          for (const { repo: own, ...i } of items) lists.get(repo || own)?.set(i.number, i);\n\
         }\n\
-        const out = { v: 2, at: Date.now(), total, pages, capped, items };\n\
-        try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}\n\
-        return out;\n\
+        draw();\n\
+        land.unread = unread;\n\
+        land.older = got.reduce((n, g) => n + g.older, known);\n\
+        if (!unread.length) K.remember(reg, [[NAME, { at: asked, older: land.older, repos: Object.fromEntries([...lists].map(([r, l]) => [r, [...l.values()].filter(i => Date.parse(i.at) >= from)])) }]]);\n\
       },\n\
-\n\
+ \n\
+ \n\
  \n\
 \n\
-\n\
- \n\
-      _mergedTargets(repo, paths, routes, R) {\n\
-        return (R || window.RecentRenders).targets(repo, paths, routes, window.routeActivity);\n\
-      },\n\
-\n\
-\n\
-\n\
-      async _mergedPaths(list, token) {\n\
-        const paths = new Map();\n\
-        const missing = [];\n\
-        for (const m of list) {\n\
-          const held = this._cachedPrFiles(m.pr);\n\
-          if (held) paths.set(m.pr, held);\n\
-          else if (m.nodeId) missing.push(m);\n\
+      async _mergedSearch(q, from, token, R = window.RecentRenders) {\n\
+        const gh = new window.GH({ token }), items = [];\n\
+        for (let page = 1; ; page++) {\n\
+          const res = await gh.req('/search/issues?q=' + encodeURIComponent(q) + '&sort=updated&order=desc&per_page=' + this.MERGED_PER_PAGE + '&page=' + page);\n\
+          const got = (res?.items || []).map(i => ({ number: i.number, nodeId: i.node_id, repo: (i.repository_url || '').split('/repos/')[1] || '', title: i.title || '',\n\
+            at: i.pull_request?.merged_at || i.closed_at || '', walk: R.walkthrough(i.body), summary: R.summary(i.body) }));\n\
+          items.push(...got.filter(i => !(Date.parse(i.at) < from)));\n\
+          const total = res?.total_count || 0, all = page * this.MERGED_PER_PAGE;\n\
+          if (got.length < this.MERGED_PER_PAGE || all >= total || got.some(i => Date.parse(i.at) < from)) return { items, older: 0 };\n\
+          if (page === this.MERGED_PAGES) return { items, older: total - items.length };\n\
         }\n\
-        if (missing.length < 2 || !token) return paths;\n\
-        const gh = new window.GH({ repo: missing[0].repo, token });\n\
-        if (!gh.mergedFiles) return paths;\n\
-        for (let i = 0; i < missing.length; i += this.MERGED_BATCH) {\n\
-          const batch = missing.slice(i, i + this.MERGED_BATCH);\n\
-          let result;\n\
-          try { result = await gh.mergedFiles(batch.map(m => m.nodeId)); }\n\
-          catch (e) { break; }\n\
-          for (const { pr } of batch) {\n\
-            const files = result.get(pr);\n\
-            if (!files) continue;\n\
-            paths.set(pr, files);\n\
-            this._keepPrFiles(pr, files);\n\
-          }\n\
-        }\n\
-        return paths;\n\
       },\n\
-      async _mergedLoad(token) {\n\
-        this.mergedLoading = true; this.mergedError = '';\n\
-        try {\n\
-          if (!window.GuideRender) await this._needGuideKit();\n\
-          const R = window.RecentRenders || (await this._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders), window.RecentRenders);\n\
-          const routes = await this._routeManifest(token);\n\
-          const repos = Object.keys(this._recentRepos || {});\n\
-          const found = await Promise.all(repos.map(repo => this._mergedSearch(repo, token)\n\
-            .then(s => ({ repo, s }), () => ({ repo, s: null }))));\n\
-          this.mergedCapped = found.reduce((n, f) => n + (f.s && f.s.capped ? Math.max(0, (f.s.total || 0) - f.s.items.length) : 0), 0);\n\
-          this.mergedCappedRepos = found.filter(f => f.s && f.s.capped).map(f => f.repo);\n\
-          this.mergedPaging = Object.fromEntries(found.filter(f => f.s).map(f => [f.repo, { pages: f.s.pages, prs: f.s.items.length, total: f.s.total, capped: !!f.s.capped }]));\n\
-          const list = found.flatMap(f => ((f.s && f.s.items) || []).map(i => ({ ...i, repo: f.repo, pr: f.repo + '#' + i.number })));\n\
-          const known = await this._mergedPaths(list, token);\n\
-          const out = [];\n\
- \n\
-\n\
-          let refused = false;\n\
-          for (let i = 0; i < list.length; i += this.MERGED_FETCH) {\n\
-            await Promise.all(list.slice(i, i + this.MERGED_FETCH).map(async (m) => {\n\
-              let paths = known.get(m.pr) || this._cachedPrFiles(m.pr);\n\
-              if (!paths && refused) return;\n\
-              try { paths ||= await this._prFiles(m.pr, token); }\n\
-              catch (e) { if ([401, 403, 429].includes(e?.status)) refused = true; return; }\n\
-\n\
-              out.push({ pr: m.pr, repo: m.repo, number: m.number, at: m.at, title: m.title, walk: m.walk, summary: m.summary || '',\n\
-                         paths, targets: this._mergedTargets(m.repo, paths, routes, R) });\n\
-            }));\n\
-          }\n\
-          out.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-          this.mergedChanges = out;\n\
-          this.mergedAt = Date.now();\n\
-          this._recentPlan().catch(() => {});\n\
-        } finally { this.mergedLoading = false; }\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
 \n\
 \n\
       SESSION_COMMITS: 40,\n\
-      async _sessionLoad(session, token) {\n\
-        this.mergedLoading = true; this.mergedError = '';\n\
-        try {\n\
-          if (!window.GuideRender) await this._needGuideKit();\n\
-          const R = window.RecentRenders || (await this._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders), window.RecentRenders);\n\
-          const routes = await this._routeManifest(token);\n\
-          const repos = this._recentRepos || {};\n\
-          const owners = [...new Set(Object.keys(repos).map(r => r.split('/')[0]).filter(Boolean))];\n\
-          const q = R.sessionQuery(session, owners.length ? owners : ['mehrlander']);\n\
-          if (!q) return;\n\
-          const gh = new window.GH({ repo: Object.keys(repos)[0] || 'mehrlander/web-tools', token });\n\
-          const found = await gh.req('/search/commits?q=' + encodeURIComponent(q) + '&sort=committer-date&order=desc&per_page=100');\n\
-          const commits = ((found && found.items) || []).map(c => ({\n\
-            repo: c.repository?.full_name || '', sha: c.sha,\n\
-            at: c.commit?.committer?.date || c.commit?.author?.date || '',\n\
-            subject: String(c.commit?.message || '').split('\\n')[0] }))\n\
-            .filter(c => c.repo && c.sha).slice(0, this.SESSION_COMMITS);\n\
-          const pulls = {};\n\
-          for (let i = 0; i < commits.length; i += this.MERGED_FETCH) {\n\
-            await Promise.all(commits.slice(i, i + this.MERGED_FETCH).map(async c => {\n\
-              try { pulls[c.sha] = await this._commitPulls(c, token, R); } catch (e) {   }\n\
-            }));\n\
-          }\n\
-          const { prs, loose } = R.landed(commits, pulls);\n\
-          const out = [];\n\
-          for (let i = 0; i < prs.length; i += this.MERGED_FETCH) {\n\
-            await Promise.all(prs.slice(i, i + this.MERGED_FETCH).map(async m => {\n\
-              let paths;\n\
-              try { paths = await this._prFiles(m.pr, token); } catch (e) { return; }\n\
-              out.push({ ...m, targets: this._mergedTargets(m.repo, paths, routes, R) });\n\
-            }));\n\
-          }\n\
-          await Promise.all(loose.map(async c => {\n\
-            let paths;\n\
-            try { paths = await this._commitFiles(c, token); } catch (e) { return; }\n\
-            out.push({ pr: c.repo + '@' + c.sha, repo: c.repo, number: null, sha: c.sha, at: c.at, title: c.subject,\n\
-                       walk: '', summary: c.subject, targets: this._mergedTargets(c.repo, paths, routes, R) });\n\
-          }));\n\
-          out.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-          if (this.pagesSession !== session) return;\n\
-          this.sessionChanges = out; this.sessionFor = session;\n\
-          this.sessionAt = Date.now();\n\
-          this._recentPlan().catch(() => {});\n\
-        } finally { this.mergedLoading = false; }\n\
-      },\n\
-\n\
-\n\
-      async _commitPulls(c, token, R) {\n\
-        const key = 'wt:commitPulls:' + c.sha;\n\
-        try { const held = localStorage.getItem(key); if (held) return JSON.parse(held); } catch (e) {}\n\
-        const list = await new window.GH({ repo: c.repo, token }).req('commits/' + c.sha + '/pulls');\n\
-        const out = (Array.isArray(list) ? list : []).filter(p => p && p.merged_at).map(p => ({\n\
-          number: p.number, title: p.title || '', at: p.merged_at, walk: R.walkthrough(p.body), summary: R.summary(p.body) }));\n\
-        try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}\n\
-        return out;\n\
-      },\n\
-\n\
-      async _commitFiles(c, token) {\n\
-        const key = 'wt:commitFiles:' + c.sha;\n\
-        try { const held = localStorage.getItem(key); if (held) return JSON.parse(held); } catch (e) {}\n\
-        const d = await new window.GH({ repo: c.repo, token }).req('commits/' + c.sha);\n\
-        const paths = ((d && d.files) || []).filter(f => f.status !== 'removed').map(f => f.filename);\n\
-        try { localStorage.setItem(key, JSON.stringify(paths)); } catch (e) {}\n\
-        return paths;\n\
-      },\n\
-      _cachedPrFiles(pr) {\n\
-        try {\n\
-          const held = JSON.parse(localStorage.getItem('wt:prFiles:' + pr));\n\
-          if (Array.isArray(held)) return held;\n\
-        } catch (e) {}\n\
-      },\n\
-      _keepPrFiles(pr, paths) {\n\
-        try { localStorage.setItem('wt:prFiles:' + pr, JSON.stringify(paths)); } catch (e) {}\n\
-      },\n\
-      async _prFiles(pr, token) {\n\
-        const held = this._cachedPrFiles(pr);\n\
-        if (held) return held;\n\
-        const m = /^([^#]+)#(\\d+)$/.exec(pr);\n\
-        if (!m) return [];\n\
-        const gh = new window.GH({ repo: m[1], token });\n\
-        const files = await gh.req('pulls/' + m[2] + '/files?per_page=100');\n\
-        const paths = (files || []).filter(f => f.status !== 'removed').map(f => f.filename);\n\
-        this._keepPrFiles(pr, paths);\n\
-        return paths;\n\
-      },\n\
-      async _routeManifest(token) {\n\
-        if (this._routes) return this._routes;\n\
-        if (!window.routeActivity) await this._selfLoad('kits/route-activity.js', () => !!window.routeActivity);\n\
-        if (!window.Csv) await this._selfLoad('kits/csv.js', () => !!window.Csv);\n\
-        const gh = new window.GH({ repo: 'mehrlander/web-tools', token, ref: 'main' });\n\
-        const [routes, vocab] = await Promise.all([gh.get('docs/app-routes.csv').then(r => r.text),\n\
-          gh.get('docs/vocabularies.csv').then(r => r.text).catch(() => '')]);\n\
-        const C = window.Csv;\n\
-        this._routes = window.routeActivity.manifest(\n\
-          C.rows(routes).map(r => ({ ...r, files: C.list(r.files), tabs: C.list(r.tabs) })), C.rows(vocab));\n\
-        return this._routes;\n\
-      },\n\
-      async _repoTone(repo) {\n\
-        try { const m = window.RepoMark ? await window.RepoMark.manifest(repo) : null; return (m && m.tone) || ''; } catch (e) { return ''; }\n\
-      },\n\
-\n\
- \n\
-\n\
-      async _hubPageTitles(token) {\n\
-        if (this._hubTitles) return this._hubTitles;\n\
-        try {\n\
-          if (!window.Csv) await this._selfLoad('kits/csv.js', () => !!window.Csv);\n\
-          const gh = new window.GH({ repo: 'mehrlander/web-tools', token, ref: 'main' });\n\
-          const text = (await gh.get('pages/pages.csv')).text;\n\
-          this._hubTitles = Object.fromEntries(window.Csv.rows(text).filter(r => r.href && r.title).map(r => ['pages/' + r.href, r.title]));\n\
-        } catch (e) { this._hubTitles = {}; }\n\
-        return this._hubTitles;\n\
-      },\n\
-      async _repoPageTitles(repo) {\n\
-        try {\n\
-          const m = window.RepoMark ? await window.RepoMark.manifest(repo) : null;\n\
-          const out = {};\n\
-          for (const pg of (m && Array.isArray(m.pages) ? m.pages : [])) {\n\
-            const t = pg && (pg.title || pg.viewLabel);\n\
-            if (pg && pg.path && t && !out[pg.path]) out[pg.path] = t;\n\
-          }\n\
-          return out;\n\
-        } catch (e) { return {}; }\n\
+      async _sessionRead(land, session, token, R) {\n\
+        const P = await this._need('kits/pulls.js', 'Pulls');\n\
+        const owners = [...new Set(Object.keys(this._recentRepos || {}).map(r => r.split('/')[0]).filter(Boolean))];\n\
+        const q = R.sessionQuery(session, owners.length ? owners : [this.HUB.split('/')[0]]);\n\
+        if (!q) return;\n\
+        const found = await new window.GH({ token }).req('/search/commits?q=' + encodeURIComponent(q) + '&sort=committer-date&order=desc&per_page=100');\n\
+        const all = (found?.items || []).map(c => ({ repo: c.repository?.full_name || '', sha: c.sha,\n\
+          at: c.commit?.committer?.date || c.commit?.author?.date || '', subject: String(c.commit?.message || '').split('\\n')[0] })).filter(c => c.repo && c.sha);\n\
+        const commits = all.slice(0, this.SESSION_COMMITS), pulls = {};\n\
+        const { unread } = await window.GH.readEach(commits, async (c) => {\n\
+          pulls[c.sha] = (await P.ofCommit(c.repo, c.sha, token)).map(p => ({ number: p.number, title: p.title, at: p.at, walk: R.walkthrough(p.body), summary: R.summary(p.body) }));\n\
+        }, { where: 'kits/fab-new.js', what: 'commit', id: c => c.repo + '@' + c.sha.slice(0, 7) });\n\
+        const { prs, loose } = R.landed(commits, pulls), was = new Map(land.rows.map(m => [m.pr, m.targets]));\n\
+        land.rows = [...prs, ...loose.map(c => ({ pr: c.repo + '@' + c.sha, repo: c.repo, number: null, sha: c.sha, at: c.at, title: c.subject, walk: '', summary: c.subject }))]\n\
+          .map(m => ({ ...m, targets: was.get(m.pr) })).sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
+        land.unread = unread;\n\
+        land.older = Math.max(all.length, found?.total_count || 0) - commits.length;\n\
       },\n\
 \n\
  \n\
@@ -138026,34 +137584,8 @@ window.FabNew = {\n\
         if (r.kind === 'view') { this.recentOpened = r.key; return this.newsGo(r); }\n\
         if (r.card) this._recentMarkSeen(r.card.key);\n\
         const row = { key: r.key, repo: r.repo, branch: r.branch, path: r.path };\n\
-        await this.openRecentRow(row, r.kind === 'doc' ? await this._planOf(row) : this.recentPlans[r.key]);\n\
+        await this.openRecentRow(row, this.recentPlans[r.key]);\n\
         if (r.card && this._recentRepos) this._recentBuild();\n\
-      },\n\
-      async _walkShapesFill(token) {\n\
-        const R = window.RecentRenders;\n\
-        if (!R || !R.walkShape) return;\n\
-        const asked = this._walkAsked || (this._walkAsked = new Set());\n\
-        const urls = [...new Set(this.pageRows.map(r => r.walk).filter(Boolean))]\n\
-          .filter(u => !(u in this.walkShapes) && !asked.has(u));\n\
-        if (!urls.length) return;\n\
-        urls.forEach(u => asked.add(u));\n\
-        const KEY = 'fab.walkShape.';\n\
-        let reg = null;\n\
-        const got = await Promise.all(urls.map(async (url) => {\n\
-          const ref = R.walkRef(url);\n\
-          if (!ref) return [url, { error: 'not a stored or carried walkthrough' }];\n\
-          if (ref.steps) return [url, R.walkShape(ref.steps, ref.page)];\n\
-\n\
-          try { const kept = JSON.parse(localStorage.getItem(KEY + ref.id) || 'null'); if (kept && kept.steps && kept.stops) return [url, kept]; } catch (e) {}\n\
-          try {\n\
-            reg = reg || new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-            const rec = JSON.parse((await reg.get(R.walkPath(ref.id))).text);\n\
-            const shape = R.walkShape(rec && rec.steps, (rec && rec.page) || ref.page);\n\
-            try { localStorage.setItem(KEY + ref.id, JSON.stringify(shape)); } catch (e) {}\n\
-            return [url, shape];\n\
-          } catch (e) { return [url, { error: e?.message || String(e) }]; }\n\
-        }));\n\
-        this.walkShapes = { ...this.walkShapes, ...Object.fromEntries(got) };\n\
       },\n\
 \n\
  \n\
@@ -138089,61 +137621,6 @@ window.FabNew = {\n\
           this.newsReviewed = Object.fromEntries(Object.entries(this.newsReviewed).filter(([k]) => k in was || !keys.includes(k)));\n\
           this.newsError = 'Not saved as acknowledged: ' + (e?.message || e);\n\
         } finally { this.newsBusy = false; }\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      async _recentStatuses(token, force) {\n\
-        await this._watchKits();\n\
-        const W = window.WatchFeed;\n\
-        const { reg, names } = await this._topicIndex(token, force, this.RECENT_FILES);\n\
-        const docs = await Promise.all(names.slice(0, this.RECENT_FILES).map(n =>\n\
-          this._topicDoc(reg, n).then(d => W.session(d, { at: n.at })).catch(() => null)));\n\
-        this._topicStatusFrom(docs);\n\
-      },\n\
-\n\
-      _topicStatusFrom(sessions) {\n\
-        const map = { ...this.topicStatus };\n\
-        for (const s of [...sessions].reverse()) if (s?.state) for (const k of s.prs) map[k] = s.state.line;\n\
-        this.topicStatus = map;\n\
-      },\n\
-\n\
-\n\
-      recentStatus(c) {\n\
-        const map = this.topicStatus;\n\
-        return (c && window.WatchFeed && map[window.WatchFeed.prKey(c.repo, c.number)]) || '';\n\
-      },\n\
-      recentLabel(path) { return window.RecentRenders?.label(path) || String(path || '').split('/').pop(); },\n\
-      recentPrHref(c) { return window.RepoAddress?.github.pull(c.repo, c.number) || ''; },\n\
-\n\
- \n\
- \n\
- \n\
-      get docsFallback() {\n\
-        if (!this._docsIdx) return 0;\n\
-        return this.pageItems.filter(r => this.isMarkdown(r.path) && r.state === 'main' && !this._docsItemOf(r.repo, r.path, true)).length;\n\
-      },\n\
-      async _recentPlan() {\n\
-        const plans = {};\n\
-        for (const c of this.recentCards) for (const f of c.files) {\n\
-          const k = c.key + ':' + f;\n\
-          try { plans[k] = this.recentPlans[k] || await this._planOf({ key: c.key, repo: c.repo, branch: c.branch, path: f }); } catch (e) {}\n\
-        }\n\
-\n\
-        for (const r of this.pageItems) {\n\
-          if (r.state !== 'main' || !r.path || r.kind === 'view' || plans[r.key]) continue;\n\
-          try { plans[r.key] = this.recentPlans[r.key] || await this._planOf({ key: r.key, repo: r.repo, branch: 'main', path: r.path }); } catch (e) {}\n\
-        }\n\
-        this.recentPlans = plans;\n\
-      },\n\
-\n\
- \n\
-      recentStays(c, f) { const p = c && this.recentPlans[c.key + ':' + f]; return p ? p.stays : true; },\n\
-      recentWhere(c, f) {\n\
-        const p = c && this.recentPlans[c.key + ':' + f];\n\
-        return (p && !p.stays ? 'Leaves for ' : 'Opens in ') + (p ? p.where : 'the page area above') + ': ' + f;\n\
       },\n\
     };\n\
   },\n\
@@ -138255,8 +137732,6 @@ window.FabNotes = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
 \n\
       _noteReselect() {\n\
         const r = this._noteRange, d = this._noteDoc;\n\
@@ -138286,20 +137761,13 @@ window.FabNotes = {\n\
         this.annDocked = this.annOn && !!(dock && dock.childElementCount);\n\
       },\n\
 \n\
- \n\
 \n\
 \n\
- \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
       async openAnnotate(docOverride) {\n\
         if (!window.Annotate) await this._loadAnnotate();\n\
-        const doc = docOverride || this._annDoc();\n\
+        const doc = docOverride || this._subjectWin().document;\n\
         const subject = this._annSubject(doc);\n\
         this.notesView = 'card';\n\
         this.openFloor('notes');\n\
@@ -138312,20 +137780,6 @@ window.FabNotes = {\n\
         this.annOn = true;\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
       get notePageSubject() {\n\
         const a = this.pageAbout;\n\
         return a?.subject || { about: this.repo && this.takePath ? this.repo + ':' + this.takePath : '',\n\
@@ -138342,7 +137796,7 @@ window.FabNotes = {\n\
       noteRemember() {\n\
         if (!this.noteDraftKey) return;\n\
         const raw = x => window.Alpine?.raw ? window.Alpine.raw(x) : x;\n\
-        this.noteDrafts[this.noteDraftKey] = { text: this.noteText, quote: this.noteQuote,\n\
+        this.noteDrafts[this.noteDraftKey] = { text: this.noteText, quote: this.noteQuote, vote: this.noteVote,\n\
           target: raw(this.noteTarget), range: this._noteRange, doc: this._noteDoc };\n\
       },\n\
       noteSync() {\n\
@@ -138351,7 +137805,7 @@ window.FabNotes = {\n\
           this.noteRemember();\n\
           const draft = this.noteDrafts[key] || {};\n\
           this.noteDraftKey = key;\n\
-          this.noteText = draft.text || ''; this.noteQuote = draft.quote || '';\n\
+          this.noteText = draft.text || ''; this.noteQuote = draft.quote || ''; this.noteVote = draft.vote || '';\n\
           this.noteTarget = draft.target || null;\n\
           this._noteRange = draft.range || null; this._noteDoc = draft.doc || null;\n\
           this.noteMsg = ''; this.noteError = false;\n\
@@ -138365,9 +137819,8 @@ window.FabNotes = {\n\
       async _noteStore() {\n\
         const token = this._savedToken();\n\
         if (!token) throw new Error('Save a GitHub token to read and save notes');\n\
-        for (const [name, global] of [['repo-address', 'RepoAddress'], ['notes', 'Notes']]) {\n\
-          if (!window[global]) await window.gh.load('kits/' + name + '.js');\n\
-        }\n\
+        await this._need('kits/repo-address.js', 'RepoAddress');\n\
+        await this._need('kits/notes.js', 'Notes');\n\
         return new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
       },\n\
       async loadNoteItems() {\n\
@@ -138375,8 +137828,7 @@ window.FabNotes = {\n\
         const epoch = this.noteEpoch;\n\
         this.noteLoading = true;\n\
         try {\n\
-          const reg = await this._noteStore();\n\
-          const items = await window.Notes.load(reg);\n\
+          const items = await this._job('Notes: read', 'arrival', async () => window.Notes.load(await this._noteStore()));\n\
           if (epoch !== this.noteEpoch) return;\n\
           this.noteItems = items;\n\
           this.noteLoaded = true;\n\
@@ -138386,9 +137838,11 @@ window.FabNotes = {\n\
         } finally { this.noteLoading = false; }\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
+ \n\
+ \n\
+\n\
+\n\
 \n\
       noteSelection(held) {\n\
         const range = held ? held.range : this._selRange, doc = held ? held.doc : this._selDoc;\n\
@@ -138397,11 +137851,8 @@ window.FabNotes = {\n\
         const quote = String(range.toString()).replace(/\\s+/g, ' ').trim();\n\
         if (!quote) return;\n\
  \n\
- \n\
- \n\
- \n\
- \n\
 \n\
+ \n\
 \n\
         try { const sel = doc.defaultView.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) {}\n\
         this.detect();\n\
@@ -138440,7 +137891,7 @@ window.FabNotes = {\n\
  \n\
         const K = window.Annotate;\n\
         if (!K) return null;\n\
-        doc = doc || this._annDoc();\n\
+        doc = doc || this._subjectWin().document;\n\
         if (!(K.enabled && K.doc === doc)) {\n\
           await this.$nextTick();\n\
           K.enable({ doc, subject: this._annSubject(doc), host: this.$refs.noteHold || null });\n\
@@ -138458,12 +137909,6 @@ window.FabNotes = {\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
       openNotes() {\n\
@@ -138541,10 +137986,12 @@ window.FabNotes = {\n\
         this.noteSaving = true; this.noteError = false; this.noteMsg = '';\n\
         this.noteRemember();\n\
         try {\n\
-          const reg = await this._noteStore();\n\
           const vote = this.noteOnCall && this.noteVote ? this.noteVote : undefined;\n\
-          const note = window.Notes.make({ about: subject.about, text, anchor: t?.quote, vote, author: await window.Notes.author(reg) });\n\
-          const items = await window.Notes.append(reg, note);\n\
+          const { note, items } = await this._job('Notes: save', 'tap', async () => {\n\
+            const reg = await this._noteStore();\n\
+            const note = window.Notes.make({ about: subject.about, text, anchor: t?.quote, vote, author: await window.Notes.author(reg) });\n\
+            return { note, items: await window.Notes.append(reg, note) };\n\
+          });\n\
           if (epoch !== this.noteEpoch) return;\n\
           this.noteItems = items;\n\
           this.noteLoaded = true;\n\
@@ -138600,19 +138047,6 @@ window.FabNotes = {\n\
         this.notesList = window.Notes ? window.Notes.threads(this.noteItems, a => abouts.includes(a)).flatMap(n => flat(n, 0)) : [];\n\
       },\n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      annOff() {\n\
-        const A = this._annKit();\n\
-        if (A && A.enabled) A.disable();\n\
-        this.annOn = false;\n\
-        this.annDocked = false;\n\
-        this.notesView = 'compose';\n\
-      },\n\
-\n\
  \n\
 \n\
 \n\
@@ -138632,13 +138066,9 @@ window.FabNotes = {\n\
 \n\
  \n\
       async _loadAnnotate() {\n\
-        if (!window.Dictate) {\n\
-          try { await this._selfLoad('kits/dictate.js', () => !!window.Dictate); } catch (e) {}\n\
-        }\n\
-        if (!window.Peek) {\n\
-          try { await this._selfLoad('kits/peek.js', () => !!window.Peek); } catch (e) {}\n\
-        }\n\
-        await this._selfLoad('kits/annotate.js', () => !!window.Annotate);\n\
+        if (!window.Dictate) await this._selfLoad('kits/dictate.js', () => !!window.Dictate);\n\
+        if (!window.Peek) await this._selfLoad('kits/peek.js', () => !!window.Peek);\n\
+        await this._need('kits/annotate.js', 'Annotate');\n\
       },\n\
  \n\
 \n\
@@ -138863,20 +138293,20 @@ window.FabPad = {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+\n\
  \n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -138921,9 +138351,11 @@ window.FabPage = {\n\
   joined() {\n\
     this.floorPartHandle('branches', {\n\
       refresh: () => this.loadFloorBranches(true),\n\
-      busy: () => this.pageBranchesLoading || this.floorActLoading || this.floorTouchLoading,\n\
+      busy: () => this.floorFirstLoading || this.floorScanBusy || this.floorLandedBusy,\n\
     });\n\
   },\n\
+\n\
+  subjectChanged() { if ([this.bottom, this.floorDocked].includes('branches')) this.$nextTick(() => this.loadFloorBranches()); },\n\
   seats: () => ({ page: `\n\
 \n\
 \n\
@@ -138942,6 +138374,7 @@ window.FabPage = {\n\
                 </div>\n\
                 <div x-show=\"floorFirstLoading\" class=\"flex justify-center py-3\"><span class=\"loading loading-dots loading-md opacity-50\"></span></div>\n\
                 <div x-show=\"!floorFirstLoading &amp;&amp; floorBranchesNote\" class=\"px-1 py-1 text-sm text-base-content/60\" x-text=\"floorBranchesNote\"></div>\n\
+                <div x-show=\"!floorFirstLoading &amp;&amp; floorLeft\" class=\"px-1 py-1 text-sm text-error\" x-text=\"floorLeft?.text\" :data-title-tip=\"floorLeft?.tip || null\" data-fab-floor-left></div>\n\
                 <div x-show=\"floorBranches.length\" class=\"px-1 pb-1 text-xs font-semibold text-base-content/60\" data-fab-floor-pending-head>Pending · not on the default branch</div>\n\
                 <ul x-show=\"floorBranches.length\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
                   <template x-for=\"b in floorBranches\" :key=\"'fb-' + b.name\">${FLOOR_BRANCH_ROW}</template>\n\
@@ -138964,6 +138397,7 @@ window.FabPage = {\n\
                   <i class=\"ph text-sm\" :class=\"floorLandedOpen ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                   <span x-text=\"floorLandedOpen ? 'Show the newest ' + FLOOR_LANDED : floorLandedMore ? 'Show more merged in the window' : 'Show all ' + floorLanded.length + ' merged in the window'\"></span>\n\
                 </button>\n\
+                <div x-show=\"floorLandedError\" class=\"px-1 py-1 text-sm text-error\" x-text=\"floorLandedError\" data-fab-floor-landed-left></div>\n\
                 <button x-show=\"floorFirstFor === repo + '|' + path\" type=\"button\" @click=\"floorOlderToggle()\" data-fab-floor-older\n\
                         :aria-expanded=\"floorOlderShown ? 'true' : 'false'\"\n\
                         class=\"mt-2 flex w-full items-center gap-1 px-1 py-1 text-left text-xs text-base-content/60 hover:text-base-content\">\n\
@@ -138972,9 +138406,10 @@ window.FabPage = {\n\
                   <span x-show=\"floorScanBusy\" class=\"loading loading-dots loading-xs opacity-50\"></span>\n\
                 </button>\n\
                 <ul x-show=\"floorOlder.length &amp;&amp; floorOlderShown\" class=\"flex flex-col divide-y divide-base-300/60 rounded-box border border-base-300/70 bg-base-100 min-w-0\">\n\
-                  <template x-for=\"b in floorOlder\" :key=\"'fb-' + b.name\">${FLOOR_BRANCH_ROW}</template>\n\
+                <template x-for=\"b in (floorOlderShown ? floorOlder : [])\" :key=\"'fb-' + b.name\">${FLOOR_BRANCH_ROW}</template>\n\
                 </ul>` }),\n\
   members() {\n\
+    let sorted = null;\n\
     return {\n\
 \n\
  \n\
@@ -139004,7 +138439,6 @@ window.FabPage = {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -139019,44 +138453,54 @@ window.FabPage = {\n\
       FLOOR_RECENT_DAYS: 14,\n\
       FLOOR_COMPARES: 20,\n\
       FLOOR_OPEN_PRS: 40,\n\
-\n\
-\n\
+ \n\
+ \n\
       FLOOR_LANDED: 6, floorLandedOpen: false,\n\
-      floorAct: null, floorActFor: '', floorActLoading: false,\n\
-      floorTouch: {}, floorTouchFor: '', floorTouchLoading: false,\n\
-      floorPulls: [], floorOlderOpen: false, floorTouchScanFor: '',\n\
+      floorAct: null, floorActFor: '',\n\
+      floorTouch: {}, floorTouchFor: '', floorTouchScanFor: '',\n\
+      floorPulls: [], floorOlderOpen: false,\n\
       floorFirst: [], floorFirstFor: '', floorFirstLoading: false,\n\
-      floorScanFor: '', floorScanBusy: false,\n\
+      floorScanFor: '', floorScanBusy: false, floorScanError: '',\n\
+\n\
+\n\
+      floorUnread: [],\n\
       async loadFloorBranches(force) {\n\
         if (!this.open) { this.detect(); this.refreshLayers(); }\n\
         if (!this.path || this.subjectLocal) return;\n\
         const repo = this.repo, path = this.path, token = this._savedToken();\n\
         if (!repo || !token) return;\n\
-        await Promise.all([this._floorFirstRead(force, repo, path, token), this._floorLandedRead(force, repo, path, token)]);\n\
+        await Promise.all([this._floorFirstRead(force, repo, path, token),\n\
+          this._floorLandedRead(force, repo, path, token, this.floorLandedOpen ? Infinity : 0)]);\n\
         if (this.floorScanFor === repo + '|' + path) await this._floorScanAll(force, repo, path, token);\n\
       },\n\
  \n\
-\n\
  \n\
+\n\
       async floorOlderToggle() {\n\
-        const repo = this.repo, path = this.path, key = repo + '|' + path;\n\
         if (this.floorOlderShown) { this.floorOlderOpen = false; return; }\n\
         this.floorOlderOpen = true;\n\
-        if (this.floorScanFor === key) return;\n\
-        this.floorScanFor = key;\n\
-        await this._floorScanAll(false, repo, path, this._savedToken());\n\
+        if (this.floorScanFor !== this._pageKey()) await this._floorScanAll(false, this.repo, this.path, this._savedToken());\n\
       },\n\
-      async _floorScanAll(force, repo, path, token) {\n\
-        this.floorScanBusy = true;\n\
-        try {\n\
-          await this.loadPageBranches(force);\n\
-          if (token) await this._floorTouchRead(force, repo, path, token);\n\
-        } finally { this.floorScanBusy = false; }\n\
+      _floorScanAll(force, repo, path, token) {\n\
+        const key = repo + '|' + path;\n\
+        return this._oneRead('older branches ' + key, async () => {\n\
+          this.floorScanBusy = true; this.floorScanError = '';\n\
+          try {\n\
+            await this._job('Floor: older branches', force ? 'tap' : 'arrival', async () => {\n\
+              await this.loadPageBranches(force);\n\
+              if (token) await this._floorTouchRead(force, repo, path, token);\n\
+            });\n\
+            if (this._pageKey() !== key) return;\n\
+            this.floorScanError = this.pageBranchesLoaded ? this.branchNote : this.frameError;\n\
+            if (this.pageBranchesLoaded) this.floorScanFor = key;\n\
+          } finally { this.floorScanBusy = false; }\n\
+        });\n\
       },\n\
-      get floorOlderShown() { return this.floorOlderOpen && this.floorScanFor === this.repo + '|' + this.path; },\n\
+      get floorOlderShown() { return this.floorOlderOpen && (this.floorScanBusy || this.floorScanFor === this._pageKey()); },\n\
       get floorOlderLabel() {\n\
         const base = this.defaultBranch || 'main';\n\
-        if (this.floorScanFor !== this.repo + '|' + this.path || this.floorScanBusy) return 'Older branches that differ from ' + base + ' here';\n\
+        if (this.floorScanError) return 'Could not compare the branches with ' + base + ': ' + this.floorScanError;\n\
+        if (this.floorScanFor !== this._pageKey() || this.floorScanBusy) return 'Older branches that differ from ' + base + ' here';\n\
         const n = this.floorOlder.length;\n\
         return n ? n + (n === 1 ? ' older branch differs' : ' older branches differ') + ' from ' + base + ' here' : 'No older branch differs from ' + base + ' here';\n\
       },\n\
@@ -139071,93 +138515,82 @@ window.FabPage = {\n\
       },\n\
  \n\
 \n\
-      async _floorPrTouch(pulls, repo, path, token, paths, touch) {\n\
-        if (!window.RecentRenders) await this._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders).catch(() => {});\n\
-        const R = window.RecentRenders;\n\
-        const withPr = (pulls || []).slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))\n\
-          .slice(0, this.FLOOR_OPEN_PRS)\n\
-          .filter(p => { const c = this._floorCached(paths, path, p.head, p.headSha); if (c) touch[p.head] = c; return !c; })\n\
-          .map(p => ({ head: p.head, pr: { repo, number: p.number, updatedAt: p.updatedAt } }));\n\
-        if (R && withPr.length) {\n\
-          await this._recentEnrich(withPr.map(x => x.pr), token);\n\
-          for (const { head, pr } of withPr) {\n\
-            const files = this._recentFiles[R.filesKey(pr)];\n\
-            if (files) touch[head] = { via: 'pr', touches: files.includes(path) };\n\
-          }\n\
-        }\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      async _floorTouchOf(repo, path, token, pulls, rows, days) {\n\
+        const { group, last, paths } = this._floorLast(), touch = {}, gh = new window.GH({ repo, token });\n\
+        const open = new Set(pulls.map(p => p.head)), cut = Date.now() - days * 86400000;\n\
+        const asked = (list, name, sha) => list.filter(x => { const c = this._floorCached(paths, path, name(x), sha(x)); if (c) touch[name(x)] = c; return !c; });\n\
+        const prs = asked(pulls.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, this.FLOOR_OPEN_PRS), p => p.head, p => p.headSha);\n\
+        const near = rows.filter(b => !open.has(b.name) && group.get(b.name) !== 'landed'\n\
+          && !['merged', 'closed'].includes((last.get(b.name) || {}).state) && Date.parse(b.date) >= cut);\n\
+        const ask = asked(near, b => b.name, b => b.sha).slice(0, this.FLOOR_COMPARES);\n\
+        const [ofPrs, ofBranches] = await Promise.all([\n\
+          prs.length && this._need('kits/pulls.js', 'Pulls').then(async (P) => {\n\
+            const { files, unread } = await P.files(prs.map(p => ({ repo, number: p.number, head: p.headSha || p.updatedAt })), { token });\n\
+            for (const p of prs) { const got = files.get(repo + '#' + p.number); if (got) touch[p.head] = { via: 'pr', touches: got.includes(path) }; }\n\
+            return unread;\n\
+          }),\n\
+          window.GH.readEach(ask, async (b) => { touch[b.name] = { via: 'compare', touches: (await this._floorCompareFiles(gh, repo, b)).includes(path) }; },\n\
+            { where: 'kits/fab-page.js', what: 'comparison with', id: b => b.name }),\n\
+        ]);\n\
+        return { touch, near, unread: [...ofPrs || [], ...ofBranches.unread] };\n\
+      },\n\
+      _floorTouchKeep(key, pulls, touch) {\n\
+        this.floorPulls = pulls;\n\
+        this.floorTouch = { ...(this.floorTouchFor === key ? this.floorTouch : {}), ...touch };\n\
+        this.floorTouchFor = key;\n\
       },\n\
 \n\
 \n\
  \n\
 \n\
 \n\
-      async _floorFirstRead(force, repo, path, token) {\n\
+ \n\
+      _floorFirstRead(force, repo, path, token) {\n\
         const key = repo + '|' + path;\n\
-        if (this.floorFirstLoading || (!force && this.floorFirstFor === key)) return;\n\
-        this.floorFirstLoading = true;\n\
-        try {\n\
-          const gh = new window.GH({ repo, token });\n\
-          const [pulls] = await Promise.all([\n\
-            Promise.resolve().then(() => this._scanRead('pulls|' + repo, () => gh.pulls('open', 100))).catch(() => []),\n\
-            this._floorActRead(force, repo, token),\n\
-          ]);\n\
-          const act = this.floorActFor === repo ? this.floorAct : null;\n\
-          const { last, paths } = this._floorLast();\n\
-          const touch = {};\n\
-          const open = new Set((pulls || []).map(p => p.head));\n\
-          const cut = Date.now() - this.FLOOR_RECENT_DAYS * 86400000;\n\
-          const recent = ((act && act.scan && act.scan.branches) || []).filter(b => b && b.name && !open.has(b.name)\n\
-            && b.group !== 'landed' && !['merged', 'closed'].includes((last.get(b.name) || {}).state) && Date.parse(b.date) >= cut);\n\
-          const ask = recent.filter(b => { const c = this._floorCached(paths, path, b.name, b.sha); if (c) touch[b.name] = c; return !c; })\n\
-            .slice(0, this.FLOOR_COMPARES);\n\
-          const compares = async () => {\n\
-            for (let i = 0; i < ask.length; i += 6) {\n\
-              await Promise.all(ask.slice(i, i + 6).map(async b => {\n\
-                const files = await this._floorCompareFiles(gh, repo, null, b).catch(() => null);\n\
-                if (files) touch[b.name] = { via: 'compare', touches: files.includes(path) };\n\
-              }));\n\
-            }\n\
-          };\n\
-          await Promise.all([this._floorPrTouch(pulls, repo, path, token, paths, touch), compares()]);\n\
-          const ago = d => (d && typeof gh.ago === 'function' ? gh.ago(d) : '');\n\
-          const rows = [\n\
-            ...(pulls || []).filter(p => touch[p.head] && touch[p.head].touches)\n\
-              .map(p => ({ name: p.head, status: 'differs', date: p.updatedAt || '', ago: ago(p.updatedAt), sha: p.headSha || '' })),\n\
-            ...recent.filter(b => touch[b.name] && touch[b.name].touches)\n\
-              .map(b => ({ name: b.name, status: 'differs', date: b.date || '', ago: ago(b.date), sha: b.sha || '' })),\n\
-          ];\n\
-          if (this.repo + '|' + this.path === key) {\n\
-            this.floorPulls = pulls || [];\n\
-            this.floorTouch = { ...(this.floorTouchFor === key ? this.floorTouch : {}), ...touch };\n\
-            this.floorTouchFor = key;\n\
-            this.floorFirst = rows; this.floorFirstFor = key;\n\
-          }\n\
-        } finally { this.floorFirstLoading = false; }\n\
+        if (!force && this.floorFirstFor === key && !this.floorUnread.length) return Promise.resolve();\n\
+        return this._oneRead('page ' + key, async () => {\n\
+          this.floorFirstLoading = true;\n\
+          try {\n\
+            await this._job('Floor: the page\\'s branches', force ? 'tap' : 'arrival', async () => {\n\
+              const gh = new window.GH({ repo, token });\n\
+              let pulls = [];\n\
+              const { unread } = await window.GH.readEach([\n\
+                ['open pull requests', async () => { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || []; }],\n\
+                ['recent branches', () => this._floorActRead(force, repo, token)],\n\
+              ], ([, read]) => read(), { where: 'kits/fab-page.js', what: 'list of', id: ([name]) => name });\n\
+              if (this._pageKey() !== key) return;\n\
+              const act = this.floorActFor === repo ? this.floorAct : null;\n\
+              const { touch, near, unread: more } = await this._floorTouchOf(repo, path, token, pulls,\n\
+                (act?.scan?.branches || []).filter(b => b && b.name), this.FLOOR_RECENT_DAYS);\n\
+              if (this._pageKey() !== key) return;\n\
+              const row = (name, date, sha) => touch[name]?.touches ? [{ name, status: 'differs', date: date || '', ago: date ? this._ago(date) : '', sha: sha || '' }] : [];\n\
+              this._floorTouchKeep(key, pulls, touch);\n\
+              this.floorFirst = [...pulls.flatMap(p => row(p.head, p.updatedAt, p.headSha)), ...near.flatMap(b => row(b.name, b.date, b.sha))];\n\
+              this.floorFirstFor = key;\n\
+              this.floorUnread = [...unread, ...more];\n\
+            });\n\
+          } finally { this.floorFirstLoading = false; }\n\
+        });\n\
       },\n\
+ \n\
+ \n\
+ \n\
       async _floorActRead(force, repo, token) {\n\
-        if (this.floorActLoading || (!force && this.floorActFor === repo)) return;\n\
-        this.floorActLoading = true;\n\
-        try {\n\
- \n\
-\n\
-          const est = this._estate()?.activity;\n\
-          const held = !force && (this._recentRepos || (est && Object.keys(est).length ? est : null));\n\
-          this.floorAct = (held && held[repo]) || (held ? null : await this._actRepo(repo, token, force));\n\
-          this.floorActFor = repo;\n\
-        } catch (e) { this.floorAct = null; }\n\
-        finally { this.floorActLoading = false; }\n\
-      },\n\
- \n\
- \n\
- \n\
-      async _actRepo(repo, token, force) {\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-        const opts = force ? window.GH.FRESH : {};\n\
-        const A = window.RepoActivityCache;\n\
-        if (A?.readRepo) return A.readRepo(reg, repo, opts);\n\
-        try { const { repo: _, ...e } = JSON.parse((await reg.get('state/activity/' + repo.replace('/', '__') + '.json', opts)).text); return e; }\n\
-        catch (e) { if (e?.status !== 404) throw e; }\n\
-        return JSON.parse((await reg.get('state/activity.json', opts)).text)?.repos?.[repo] || null;\n\
+        if (!force && this.floorActFor === repo) return;\n\
+        const est = this._estate()?.activity;\n\
+        const held = !force && (this._recentRepos || (est && Object.keys(est).length ? est : null));\n\
+        const act = held ? held[repo] || null\n\
+          : await (await this._need('kits/repo-activity-cache.js', 'RepoActivityCache')).readRepo(\n\
+            new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }), repo, force ? window.GH.FRESH : {});\n\
+        if (this.repo !== repo) return;\n\
+        this.floorAct = act; this.floorActFor = repo;\n\
+        if (act?.defaultBranch) this.defaultBranch = act.defaultBranch;\n\
       },\n\
  \n\
 \n\
@@ -139174,56 +138607,25 @@ window.FabPage = {\n\
       },\n\
  \n\
 \n\
-\n\
-\n\
- \n\
       async _floorTouchRead(force, repo, path, token) {\n\
         const key = repo + '|' + path;\n\
-        if (this.floorTouchLoading || (!force && this.floorTouchScanFor === key)) return;\n\
-        this.floorTouchLoading = true;\n\
-        const touch = {};\n\
-        try {\n\
-          const gh = new window.GH({ repo, token });\n\
-          let pulls = [];\n\
-          try { pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)); } catch (e) { pulls = []; }\n\
-          const open = new Map((pulls || []).map(p => [p.head, p]));\n\
-          const { group, last, paths } = this._floorLast();\n\
-          const cached = (name, sha) => this._floorCached(paths, path, name, sha);\n\
-          const rows = this.pageBranches.filter(b => b.status === 'differs');\n\
- \n\
- \n\
-\n\
-          await this._floorPrTouch(pulls, repo, path, token, paths, touch);\n\
-          const cut = Date.now() - this.FLOOR_CUTOFF_DAYS * 86400000;\n\
-          const base = this.pageBranches.find(b => b.status === 'baseline');\n\
-          const ask = rows.filter(b => !open.has(b.name) && group.get(b.name) !== 'landed'\n\
-            && !['merged', 'closed'].includes((last.get(b.name) || {}).state) && Date.parse(b.date) >= cut)\n\
-            .filter(b => { const c = cached(b.name, b.sha); if (c) touch[b.name] = c; return !c; })\n\
-            .slice(0, this.FLOOR_COMPARES);\n\
-          for (let i = 0; i < ask.length; i += 6) {\n\
-            await Promise.all(ask.slice(i, i + 6).map(async b => {\n\
-              const files = await this._floorCompareFiles(gh, repo, base, b).catch(() => null);\n\
-              if (files) touch[b.name] = { via: 'compare', touches: files.includes(path) };\n\
-            }));\n\
-          }\n\
-          if (this.repo + '|' + this.path === key) {\n\
-            this.floorPulls = pulls || [];\n\
-            this.floorTouch = { ...(this.floorTouchFor === key ? this.floorTouch : {}), ...touch };\n\
-            this.floorTouchFor = key; this.floorTouchScanFor = key;\n\
-          }\n\
-        } finally { this.floorTouchLoading = false; }\n\
+        if (!force && this.floorTouchScanFor === key) return;\n\
+        const gh = new window.GH({ repo, token }), pulls = await this._scanRead('pulls|' + repo, () => gh.pulls('open', 100)) || [];\n\
+        const { touch, unread } = await this._floorTouchOf(repo, path, token, pulls, this.pageBranches.filter(b => b.status === 'differs'), this.FLOOR_CUTOFF_DAYS);\n\
+        if (this._pageKey() !== key) return;\n\
+        this._floorTouchKeep(key, pulls, touch);\n\
+        this.floorTouchScanFor = unread.length ? '' : key;\n\
       },\n\
  \n\
+\n\
  \n\
  \n\
 \n\
- \n\
-      async _floorCompareFiles(gh, repo, base, b) {\n\
-        const name = this.defaultBranch || 'main';\n\
-        const store = 'wt:floorCompare:' + repo + '|' + ((base && base.sha) || name) + '...' + (b.sha || b.name);\n\
-        try { const held = sessionStorage.getItem(store); if (held && base && base.sha && b.sha) return JSON.parse(held); } catch (e) {}\n\
-        const { files } = await this._compareRead(gh, repo, name, b.name);\n\
-        try { sessionStorage.setItem(store, JSON.stringify(files)); } catch (e) {}\n\
+      async _floorCompareFiles(gh, repo, b) {\n\
+        const store = b.sha && 'wt:floorCompare:' + repo + '|' + b.sha;\n\
+        try { const held = store && sessionStorage.getItem(store); if (held) return JSON.parse(held); } catch (e) {   }\n\
+        const { files } = await this._compareRead(gh, repo, this.defaultBranch || 'main', b);\n\
+        try { if (store) sessionStorage.setItem(store, JSON.stringify(files)); } catch (e) {   }\n\
         return files;\n\
       },\n\
 \n\
@@ -139237,84 +138639,79 @@ window.FabPage = {\n\
  \n\
 \n\
  \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
-\n\
+ \n\
       FLOOR_LANDED_PAGES: 5,\n\
-      floorLandedRows: [], floorLandedFor: '', floorLandedMore: false, floorLandedBusy: '',\n\
+      MERGED_FETCH: 6,\n\
+      floorLandedRows: [], floorLandedFor: '', floorLandedMore: false, floorLandedBusy: false, floorLandedError: '',\n\
       _floorLandedSrc: null,\n\
-      async _floorLandedRead(force, repo, path, token, want) {\n\
+      _floorLandedRead(force, repo, path, token, want) {\n\
         const key = repo + '|' + path;\n\
-        if (this.floorLandedBusy === key) return;\n\
-        if (!force && !want && this.floorLandedFor === key) return;\n\
-        this.floorLandedBusy = key;\n\
-        try {\n\
-          if (!window.RecentRenders) await this._selfLoad('kits/recent-renders.js', () => !!window.RecentRenders).catch(() => {});\n\
-          const R = window.RecentRenders || {};\n\
-          const W = R.walkthrough || (() => ''), S = R.summary || (() => '');\n\
-          const gh = new window.GH({ repo, token });\n\
-          const base = this.defaultBranch || 'main';\n\
-          const from = Date.now() - this.MERGED_DAYS * 86400000;\n\
-          let src = this._floorLandedSrc;\n\
-          if (force || !src || src.key !== key) {\n\
-            src = this._floorLandedSrc = { key, commits: [], page: 0, done: false, next: 0, rows: [], heads: new Set() };\n\
+        if (!force && !want && this.floorLandedFor === key) return Promise.resolve();\n\
+        return this._oneRead('landed ' + key, async () => {\n\
+          this.floorLandedBusy = true;\n\
+          try { await this._job('Floor: what landed on the page', force ? 'tap' : 'arrival', () => this._floorLandedNow(force, repo, path, token, want || this.FLOOR_LANDED + 1)); }\n\
+          catch (e) {\n\
+            window.__note?.(e, { where: 'kits/fab-page.js', why: 'What landed on ' + path + ' is not shown' });\n\
+            if (this._pageKey() === key) this.floorLandedError = 'Could not read what landed: ' + window.GH.why(e);\n\
+          } finally { this.floorLandedBusy = false; }\n\
+        });\n\
+      },\n\
+      async _floorLandedNow(force, repo, path, token, goal) {\n\
+        const [R, P] = await Promise.all([this._need('kits/recent-renders.js', 'RecentRenders'), this._need('kits/pulls.js', 'Pulls')]);\n\
+        const key = repo + '|' + path, gh = new window.GH({ repo, token });\n\
+ \n\
+        const from = new Date(Date.now() - this.MERGED_DAYS * 86400000).setUTCHours(0, 0, 0, 0);\n\
+        let src = this._floorLandedSrc;\n\
+        if (force || !src || src.key !== key) src = this._floorLandedSrc = { key, commits: [], page: 0, done: false, next: 0, rows: [], heads: new Set() };\n\
+        const again = [], unread = [];\n\
+        const add = (m) => {\n\
+          if (!m || src.rows.some(r => r.number === m.number) || Date.parse(m.at) < from) return;\n\
+          if (m.head) src.heads.add(m.head);\n\
+          src.rows.push({ pr: repo + '#' + m.number, repo, number: m.number, at: m.at, title: m.title, walk: R.walkthrough(m.body), summary: R.summary(m.body) });\n\
+        };\n\
+        const pullOf = async (c) => {\n\
+          const n = /^Merge pull request #(\\d+)/.exec(c.line) || /\\(#(\\d+)\\)\\s*$/.exec(c.line);\n\
+          if (n) return P.one(repo, n[1], token);\n\
+          const all = await P.ofCommit(repo, c.sha, token);\n\
+          return all.find(p => p.base === this.defaultBranch) || all[0] || null;\n\
+        };\n\
+        while (src.rows.length < goal) {\n\
+          if (src.next >= src.commits.length) {\n\
+            if (src.done) break;\n\
+            const list = await gh.req('commits?path=' + encodeURIComponent(path) + '&since=' + new Date(from).toISOString() + '&per_page=100&page=' + (src.page + 1)) || [];\n\
+            src.page++;\n\
+            src.commits.push(...list.map(c => ({ sha: c.sha, line: String((c.commit && c.commit.message) || '').split('\\n')[0] })));\n\
+            if (list.length < 100 || src.page >= this.FLOOR_LANDED_PAGES) src.done = true;\n\
+            if (!list.length) continue;\n\
           }\n\
-          const shape = (p) => p && p.merged_at && (!p.base || !p.base.ref || p.base.ref === base)\n\
-            ? { number: p.number, title: p.title || '', at: p.merged_at, walk: W(p.body), summary: S(p.body), head: (p.head && p.head.ref) || '' }\n\
-            : null;\n\
-          const held = (k, make) => {\n\
-            try { const v = localStorage.getItem(k); if (v !== null) return Promise.resolve(JSON.parse(v)); } catch (e) {}\n\
-            return make().then(v => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return v; });\n\
-          };\n\
-          const byNumber = (n) => held('wt:landedPull:' + repo + '#' + n, () => gh.req('pulls/' + n).then(shape));\n\
-          const bySha = (sha) => held('wt:commitPr:' + repo + '@' + sha, () => gh.req('commits/' + sha + '/pulls')\n\
-            .then(list => (Array.isArray(list) ? list : []).map(shape).find(Boolean) || null));\n\
-          const add = (m) => {\n\
-            if (!m || src.rows.some(r => r.number === m.number) || Date.parse(m.at) < from) return;\n\
-            if (m.head) src.heads.add(m.head);\n\
-            src.rows.push({ pr: repo + '#' + m.number, repo, number: m.number, at: m.at, title: m.title, walk: m.walk || '', summary: m.summary || '' });\n\
-          };\n\
-          const goal = want || this.FLOOR_LANDED + 1;\n\
-          while (src.rows.length < goal) {\n\
-            if (src.next >= src.commits.length) {\n\
-              if (src.done) break;\n\
-              const since = new Date(from).toISOString();\n\
-              const got = await gh.req('commits?sha=' + encodeURIComponent(base) + '&path=' + encodeURIComponent(path)\n\
-                + '&since=' + since + '&per_page=100&page=' + (src.page + 1));\n\
-              src.page++;\n\
-              const list = Array.isArray(got) ? got : [];\n\
-              src.commits.push(...list.map(c => ({ sha: c.sha, line: String((c.commit && c.commit.message) || '').split('\\n')[0] })));\n\
-              if (list.length < 100 || src.page >= this.FLOOR_LANDED_PAGES) src.done = true;\n\
-              if (!list.length) continue;\n\
-            }\n\
 \n\
  \n\
  \n\
  \n\
-            const batch = [], room = Math.min(this.MERGED_FETCH, goal - src.rows.length);\n\
-            while (src.next < src.commits.length && batch.length < room) {\n\
-              const c = src.commits[src.next];\n\
-              const into = /^Merge .* into (\\S+)$/.exec(c.line);\n\
-              if (into && src.heads.has(into[1])) { src.next++; continue; }\n\
-              if (into && batch.length) break;\n\
-              batch.push(c); src.next++;\n\
-            }\n\
-            const found = await Promise.all(batch.map(c => {\n\
-              const n = /^Merge pull request #(\\d+)/.exec(c.line) || /\\(#(\\d+)\\)\\s*$/.exec(c.line);\n\
-              return (n ? byNumber(n[1]) : bySha(c.sha)).catch(() => null);\n\
-            }));\n\
-            found.forEach(add);\n\
+          const batch = [], room = Math.min(this.MERGED_FETCH, goal - src.rows.length);\n\
+          while (src.next < src.commits.length && batch.length < room) {\n\
+            const c = src.commits[src.next];\n\
+            const into = /^Merge .* into (\\S+)$/.exec(c.line);\n\
+            if (into && src.heads.has(into[1])) { src.next++; continue; }\n\
+            if (into && batch.length) break;\n\
+            batch.push(c); src.next++;\n\
           }\n\
-          src.rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
-          if (this.repo + '|' + this.path === key) {\n\
-            this.floorLandedRows = src.rows.slice();\n\
-            this.floorLandedMore = !(src.done && src.next >= src.commits.length);\n\
-            this.floorLandedFor = key;\n\
-          }\n\
-        } catch (e) {   }\n\
-        finally { if (this.floorLandedBusy === key) this.floorLandedBusy = ''; }\n\
+          const found = new Map();\n\
+          const { unread: missed } = await window.GH.readEach(batch, async (c) => { found.set(c.sha, null); const p = await pullOf(c); found.set(c.sha, p || false); },\n\
+            { where: 'kits/fab-page.js', what: 'pull request of', id: c => c.sha.slice(0, 7) });\n\
+          batch.forEach(c => { if (found.get(c.sha) === null) again.push(c); else add(found.get(c.sha)); });\n\
+          unread.push(...missed);\n\
+        }\n\
+        src.commits.splice(src.next, 0, ...again);\n\
+        src.rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));\n\
+        if (this._pageKey() !== key) return;\n\
+        this.floorLandedRows = src.rows.slice();\n\
+        this.floorLandedMore = !(src.done && src.next >= src.commits.length);\n\
+        this.floorLandedError = window.GH.leftOut(unread, 'commit')?.text || '';\n\
+        this.floorLandedFor = key;\n\
       },\n\
  \n\
  \n\
@@ -139350,8 +138747,15 @@ window.FabPage = {\n\
         older.sort(newest);\n\
         return { pending, older };\n\
       },\n\
+ \n\
+\n\
       get floorSorted() {\n\
-        const key = this.repo + '|' + this.path;\n\
+        const from = [this._pageKey(), this.pageBranches, this.floorFirst, this.floorFirstFor, this.floorScanFor, this.floorTouch, this.floorTouchFor, this.floorPulls, this.floorAct, this.floorActFor];\n\
+        if (!sorted || from.some((x, i) => x !== sorted.from[i])) sorted = { from, lists: this._floorSorted() };\n\
+        return sorted.lists;\n\
+      },\n\
+      _floorSorted() {\n\
+        const key = this._pageKey();\n\
         const { group, last } = this._floorLast();\n\
         const touch = this.floorTouchFor === key ? this.floorTouch : {};\n\
         const open = new Map((this.floorTouchFor === key ? this.floorPulls : []).map(p => [p.head, p]));\n\
@@ -139384,12 +138788,13 @@ window.FabPage = {\n\
  \n\
 \n\
       get floorLanded() {\n\
-        return this.repo && this.path && this.floorLandedFor === this.repo + '|' + this.path ? this.floorLandedRows : [];\n\
+        return this.repo && this.path && this.floorLandedFor === this._pageKey() ? this.floorLandedRows : [];\n\
       },\n\
+      get floorLeft() { return this.floorFirstFor === this._pageKey() ? window.GH?.leftOut?.(this.floorUnread) || null : null; },\n\
       get floorBranchesNote() {\n\
         if (this.subjectLocal || !this.path) return 'This view is not a file in a repository.';\n\
         if (!this.repo || !this._savedToken()) return 'Save a GitHub token to tell which branches change this page.';\n\
-        if (this.floorFirstLoading || this.floorFirstFor !== this.repo + '|' + this.path) return '';\n\
+        if (this.floorFirstLoading || this.floorFirstFor !== this._pageKey() || this.floorUnread.length) return '';\n\
         return this.floorBranches.length ? '' : 'No open pull request, and no branch from the last ' + this.FLOOR_RECENT_DAYS + ' days, changes this page.';\n\
       },\n\
     };\n\
@@ -139406,26 +138811,11 @@ window.FabPage = {\n\
 window.FabPeek = {\n\
   members() {\n\
     return {\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
  \n\
 \n\
       async openPeek(o = {}) {\n\
-        if (!window.Peek) {\n\
-          try { await this._selfLoad('kits/peek.js', () => !!window.Peek); }\n\
-          catch (e) { this.outMsg = 'Peek unavailable (kits/peek.js failed to load)'; return; }\n\
-        }\n\
- \n\
- \n\
-\n\
-        let doc = document;\n\
-        if (this.viaToss && this.subjectReached && window.__tossFrame) {\n\
-          doc = window.__tossFrame.contentWindow.document;\n\
-        }\n\
+        try { await this._need('kits/peek.js', 'Peek'); } catch (e) { this._say(e.message); return; }\n\
+        const doc = this._subjectWin().document;\n\
         if (window.Peek.enabled) window.Peek.disable();\n\
 \n\
  \n\
@@ -139477,10 +138867,7 @@ window.FabPeek = {\n\
           { label: 'Copy page', run: async (el) => {\n\
             if (!el) return 'Pick an element';\n\
             const html = window.Peek.wrap(el);\n\
-            if (!window.io?.copy) await this._selfLoad('kits/io.js', () => !!window.io?.copy);\n\
-            if (window.io?.copy) await window.io.copy(html);\n\
-            else await navigator.clipboard.writeText(html);\n\
-            return 'Copied';\n\
+            return await (await this._need('kits/io.js', 'io')).copy(html) ? 'Copied' : 'Copy failed';\n\
           } },\n\
           { label: 'PNG', run: async (el) => {\n\
             if (!el) return 'Pick an element';\n\
@@ -139522,8 +138909,8 @@ window.FabProbe = {\n\
                        placeholder=\"Why I'm leaving this\" aria-label=\"Snapshot note\"\n\
                        class=\"input input-sm text-base flex-1 min-w-0\" data-fab-probe-note>\n\
                 <button @click=\"probeVerb('send')\" class=\"btn btn-sm btn-primary\" aria-label=\"Snapshot the capture\" data-fab-probe-snapshot\n\
-                        :data-title-tip=\"probeCanFile ? 'File the snapshot to the log repo' : 'Hand the snapshot to the share sheet'\">\n\
-                  <i class=\"ph text-base\" :class=\"probeCanFile ? 'ph-camera' : 'ph-share-network'\"></i>Snapshot\n\
+                        :data-title-tip=\"hasToken ? 'File the snapshot to the log repo' : 'Hand the snapshot to the share sheet'\">\n\
+                  <i class=\"ph text-base\" :class=\"hasToken ? 'ph-camera' : 'ph-share-network'\"></i>Snapshot\n\
                 </button>\n\
                 <button @click=\"probeSnapCopy()\" class=\"btn btn-sm\" aria-label=\"Copy the snapshot as text\" data-fab-probe-copy data-title-tip=\"Copy the snapshot as text\">\n\
                   <i class=\"ph ph-copy text-base\"></i>Copy\n\
@@ -139569,7 +138956,7 @@ window.FabProbe = {\n\
  \n\
       _probeRead(fn, dflt) {\n\
         try {\n\
-          const w = this._probeWin();\n\
+          const w = this._subjectWin();\n\
           const P = w && w.Probe;\n\
           return (P && P.on) ? fn(P) : dflt;\n\
         } catch (e) { return dflt; }\n\
@@ -139577,16 +138964,8 @@ window.FabProbe = {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-      _probeCanFile() { return this._readToken(); },\n\
-\n\
-\n\
-\n\
       async probeVerb(verb) {\n\
-        const w = this._probeWin();\n\
+        const w = this._subjectWin();\n\
         let P = null;\n\
         this.probeErr = '';\n\
         try { P = w && w.Probe; } catch (e) {}\n\
@@ -139607,7 +138986,7 @@ window.FabProbe = {\n\
  \n\
 \n\
 \n\
-        if (this.probeCanFile) {\n\
+        if (this.hasToken) {\n\
           this.outMsg = 'Filing the capture…';\n\
           let res = null;\n\
           try { res = await P.file('probe:snapshot', { note: this.probeNote }); } catch (e) { res = { ok: false, why: String(e && e.message || e) }; }\n\
@@ -139657,9 +139036,9 @@ window.FabProbe = {\n\
       },\n\
 \n\
  \n\
-      _probeSnapFailed(P, tag, e) {\n\
+      _probeSnapFailed(P, tag, e, verb = 'build') {\n\
         const why = String((e && e.message) || e);\n\
-        this.probeErr = this.outMsg = 'Could not build the snapshot: ' + why;\n\
+        this.probeErr = this.outMsg = 'Could not ' + verb + ' the snapshot: ' + why;\n\
         try { P.log(tag, 'snapshot failed: ' + why); } catch (err) {}\n\
         window.__note?.(e, { where: 'kits/fab-probe.js', why: 'The probe\\'s snapshot was not made' });\n\
       },\n\
@@ -139672,10 +139051,14 @@ window.FabProbe = {\n\
         try { s = P && typeof P.snapshot === 'function' ? P.snapshot({ note: this.probeNote }) : null; }\n\
         catch (e) { this._probeSnapFailed(P, 'probe:copy', e); return; }\n\
         if (!s) { this.outMsg = 'No probe on this view'; return; }\n\
-        try { (window.copy || ((t) => navigator.clipboard.writeText(t)))(s.text); } catch (e) {}\n\
         const kb = Math.round(s.text.length / 1024);\n\
-        this.outMsg = 'Snapshot copied (' + kb + 'KB)';\n\
-        try { P.log('probe:copy', 'snapshot copied, ' + kb + 'KB'); } catch (e) {}\n\
+        const old = () => !!window.copy?.legacy?.(s.text);\n\
+        const wrote = navigator.clipboard?.writeText ? navigator.clipboard.writeText(s.text).then(() => true, old) : Promise.resolve(old());\n\
+        return wrote.then((ok) => {\n\
+          if (!ok) { this._probeSnapFailed(P, 'probe:copy', new Error('the clipboard refused it'), 'copy'); return; }\n\
+          this.outMsg = 'Snapshot copied (' + kb + 'KB)';\n\
+          try { P.log('probe:copy', 'snapshot copied, ' + kb + 'KB'); } catch (e) {}\n\
+        });\n\
       },\n\
 \n\
 \n\
@@ -139685,7 +139068,7 @@ window.FabProbe = {\n\
 \n\
  \n\
       async openProbe(opts) {\n\
-        const w = this._probeWin();\n\
+        const w = this._subjectWin();\n\
         if (!w) { this.outMsg = 'The probe cannot reach this view'; return; }\n\
         let P = null;\n\
         try { P = w.Probe; } catch (e) {}\n\
@@ -139710,7 +139093,8 @@ window.FabProbe = {\n\
             if (w === window) {\n\
               await this._selfLoad('kits/probe.js', () => !!(window.Probe && window.Probe.on));\n\
             } else if (w.gh && typeof w.gh.load === 'function') {\n\
-              try { await w.gh.load('kits/probe.js', { by: 'alpineComponents/fab.js' }); } catch (e) {}\n\
+              try { await w.gh.load('kits/probe.js', { by: 'alpineComponents/fab.js', retry: true }); }\n\
+              catch (e) { window.__note?.(e, { where: 'kits/fab-probe.js', why: 'The page in view has no probe' }); }\n\
             }\n\
           }\n\
           this.probeHeld = false;\n\
@@ -139718,7 +139102,7 @@ window.FabProbe = {\n\
         let ok = false;\n\
         try { ok = !!(w.Probe && w.Probe.on); } catch (e) {}\n\
         this.probeArmed = ok;\n\
-        this.probeCanFile = this._probeCanFile();\n\
+        this.hasToken = this._readToken();\n\
         if (ok && this.probeNote) this.probeMemo();\n\
  \n\
  \n\
@@ -139727,7 +139111,7 @@ window.FabProbe = {\n\
  \n\
         if (!ok) {\n\
           this.open = true;\n\
-          this.outMsg = 'The probe cannot load into this view: it has no loader of its own.';\n\
+          this.outMsg = w.gh?.load ? 'The probe cannot load into this view: kits/probe.js could not be read.' : 'The probe cannot load into this view: it has no loader of its own.';\n\
           return;\n\
         }\n\
 \n\
@@ -140249,7 +139633,7 @@ window.FabRefs = {\n\
         { w: 820,  label: 'Tablet',  icon: 'ph-device-tablet' },\n\
         { w: 1280, label: 'Desktop', icon: 'ph-monitor' },\n\
       ],\n\
-      pageBranches: [], pageBranchesLoading: false, pageBranchesLoaded: false,\n\
+      pageBranches: [], pageBranchesLoading: '', pageBranchesLoaded: false,\n\
       showAllBranches: false, _branchGh: null,\n\
 \n\
 \n\
@@ -140329,11 +139713,6 @@ window.FabRefs = {\n\
         if (this.subjectRoute || this.subjectLocal) return false;\n\
         return this.subjectPages !== false;\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
-      get refPending() { return (this.frameRef || 'main') !== this.viewingRef; },\n\
 \n\
 \n\
 \n\
@@ -140437,99 +139816,85 @@ window.FabRefs = {\n\
 \n\
  \n\
 \n\
-      _pageScanP: null,\n\
+ \n\
+ \n\
+ \n\
+\n\
+      _pageKey() { return this.repo + '|' + this.path; },\n\
       loadPageBranches(force) {\n\
-        if (force) { this.pageBranchesLoaded = false; this._scan = {}; this._div = {}; this._cmp = {}; }\n\
-        if (this.pageBranchesLoading) return this._pageScanP;\n\
-        if (this.pageBranchesLoaded) return Promise.resolve();\n\
-        return (this._pageScanP = this._loadPageBranches());\n\
+        const key = this._pageKey();\n\
+        if (force) { this.pageBranchesLoaded = false; this._scanForget(); this._div = {}; this._cmp = {}; }\n\
+        else if (this.pageBranchesLoaded) return Promise.resolve();\n\
+        return this._oneRead('branches ' + key, async () => {\n\
+          this.pageBranchesLoading = key;\n\
+          this.frameError = ''; this.branchNote = '';\n\
+          try { await this._job('Launcher: branches of the page', force ? 'tap' : 'arrival', () => this._loadPageBranches(key)); }\n\
+          catch (e) {\n\
+            window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The branch menu is empty' });\n\
+            if (this._pageKey() === key) this.frameError = 'Branches: ' + window.GH.why(e);\n\
+          } finally { if (this.pageBranchesLoading === key) this.pageBranchesLoading = ''; }\n\
+        });\n\
       },\n\
-      async _loadPageBranches() {\n\
-        if (!window.GH) { this.frameError = 'window.GH not available on this page'; return; }\n\
-        this.frameError = '';\n\
-        this.branchNote = '';\n\
-        this.pageBranchesLoading = true;\n\
-        const token = this._savedToken();\n\
-        try {\n\
-          const tmp = new window.GH({ repo: this.repo || 'mehrlander/web-tools', token });\n\
-          if (typeof tmp.branches !== 'function') {\n\
-            this.frameError = 'gh-fetch.js not loaded (branches() unavailable)';\n\
-          } else {\n\
-            let rows = null;\n\
-            if (this.path && typeof tmp.branchesForPath === 'function') {\n\
-              try {\n\
-                const r = await this._scanRead('path|' + this.repo + '|' + this.path,\n\
-                                                 () => tmp.branchesForPath(this.path));\n\
-                this.defaultBranch = r.defaultBranch || 'main';\n\
-                rows = this.classifyRows(r.branches, this.defaultBranch, r.defaultOid);\n\
-              } catch (e) {   }\n\
-            }\n\
-            if (!rows) {\n\
-              this.branchNote = 'File comparison unavailable (needs a token) — showing all branches.';\n\
- \n\
- \n\
-              let list;\n\
-              try {\n\
-                list = typeof tmp.branchesDated === 'function'\n\
-                  ? await this._scanRead('all|' + this.repo, () => tmp.branchesDated()) : null;\n\
-              } catch (e) { list = null; }\n\
-              if (!list) list = (await this._scanRead('bare|' + this.repo, () => tmp.branches()))\n\
-                .map(b => ({ name: b.name, date: '', ago: '' }));\n\
-              rows = this.classifyRows(list, this.defaultBranch, null);\n\
-            }\n\
-            this.pageBranches = rows;\n\
-            this.pageBranchesLoaded = true;\n\
-            this._branchGh = tmp;\n\
- \n\
-\n\
-            this.renderPrBody(true);\n\
-            this.loadPagesFlag(tmp);\n\
-            this.loadBranchPulls(tmp);\n\
-            if (this.refMenu) this.loadRefDetails(tmp);\n\
+      async _loadPageBranches(key) {\n\
+        const path = this.path, token = this._savedToken(), gh = new window.GH({ repo: this.repo || this.HUB, token });\n\
+        let seen = null, list = null, note = '';\n\
+        if (path && typeof gh.branchesForPath === 'function') {\n\
+          try { seen = await this._scanRead('path|' + key, () => gh.branchesForPath(path)); }\n\
+          catch (e) {\n\
+            window.__note?.(e, { where: 'kits/fab-refs.js', why: 'No branch is marked as holding another copy of ' + path });\n\
+            note = 'Every branch is listed, since their copies of this file could not be compared: ' + (token ? window.GH.why(e) : 'that needs a token') + '.';\n\
           }\n\
-        } catch (e) {\n\
-          this.frameError = 'Branches: ' + ((e && e.message) || String(e));\n\
         }\n\
-        this.pageBranchesLoading = false;\n\
-      },\n\
+        if (!seen) {\n\
 \n\
+          try { list = typeof gh.branchesDated === 'function' ? await this._scanRead('all|' + this.repo, () => gh.branchesDated()) : null; }\n\
+          catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches are listed without their dates' }); }\n\
+          list ||= (await gh.branches()).map(b => ({ name: b.name, date: '', ago: '' }));\n\
+        }\n\
+        if (this._pageKey() !== key) return;\n\
+        if (seen) this.defaultBranch = seen.defaultBranch || 'main';\n\
+        this.branchNote = note;\n\
+        this.pageBranches = this.classifyRows(seen ? seen.branches : list, this.defaultBranch, seen ? seen.defaultOid : null);\n\
+        this.pageBranchesLoaded = true;\n\
+        this._branchGh = gh;\n\
  \n\
 \n\
+        this.renderPrBody(true);\n\
+        this.loadRepoFacts();\n\
+        this.loadBranchPulls(gh);\n\
+        if (this.refMenu) this.loadRefDetails(gh);\n\
+      },\n\
 \n\
 \n\
-      async loadPagesFlag(gh) {\n\
-        if (!this.repo) return;\n\
+\n\
+ \n\
+      async loadRepoFacts() {\n\
+        const repo = this.repo;\n\
+        if (!repo) return;\n\
         try {\n\
-          const r = await this._scanRead('repo|' + this.repo, () => gh.req('/repos/' + this.repo));\n\
-          this.subjectPages = !!(r && r.has_pages);\n\
-        } catch (e) {   }\n\
+          const r = await new window.GH({ repo, token: this._savedToken() }).req('/repos/' + repo, { quiet: true });\n\
+          if (this.repo !== repo) return;\n\
+          if (r?.default_branch) this.defaultBranch = r.default_branch;\n\
+          this.subjectPages = !!r?.has_pages;\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The default branch of ' + repo + ' is taken to be ' + this.defaultBranch }); }\n\
       },\n\
 \n\
 \n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
       _div: {},\n\
 \n\
- \n\
- \n\
+\n\
+\n\
       _cmp: {},\n\
-      _compareRead(gh, repo, base, name) {\n\
-        const key = (repo || '') + '|' + base + '...' + name;\n\
+      _pairKey(repo, base, b) { return (repo || '') + '|' + base + '...' + b.name + (b.sha ? '@' + b.sha : ''); },\n\
+      _compareRead(gh, repo, base, b) {\n\
+        const key = this._pairKey(repo, base, b);\n\
         if (this._cmp[key]) return this._cmp[key];\n\
-        const p = this._cmp[key] = Promise.resolve(gh.compare(base, name)).then(c => {\n\
+        const p = this._cmp[key] = Promise.resolve(gh.compare(base, b.name)).then(c => {\n\
           const div = { ahead: (c && c.ahead_by) || 0, behind: (c && c.behind_by) || 0,\n\
  \n\
  \n\
@@ -140543,43 +139908,45 @@ window.FabRefs = {\n\
       },\n\
 \n\
       async loadDivergence(gh, names) {\n\
-        const base = this.defaultBranch || 'main';\n\
+        const base = this.defaultBranch || 'main', repo = this.repo;\n\
         if (typeof gh?.compare !== 'function') return;\n\
         const want = (names\n\
           ? this.pageBranches.filter(b => names.includes(b.name))\n\
           : this.visibleBranches\n\
         ).filter(b => b.status !== 'baseline' && !b.div && !b.divBusy).slice(0, 12);\n\
-        for (const row of want) {\n\
-          const key = (this.repo || '') + '|' + base + '...' + row.name;\n\
-          if (this._div[key] !== undefined) { row.div = this._div[key]; continue; }\n\
-          row.divBusy = true;\n\
-          try { row.div = (await this._compareRead(gh, this.repo, base, row.name)).div; }\n\
-          catch (e) { row.div = null; this._div[key] = null; }\n\
-          row.divBusy = false;\n\
-        }\n\
+        await this._job('Launcher: how far each branch stands', 'arrival', async () => {\n\
+          for (const row of want) {\n\
+            row.div = this._div[this._pairKey(repo, base, row)] || null;\n\
+            if (row.div) continue;\n\
+            row.divBusy = true;\n\
+            try { row.div = (await this._compareRead(gh, repo, base, row)).div; }\n\
+            catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'How far ' + row.name + ' stands from ' + base + ' is not shown' }); }\n\
+            row.divBusy = false;\n\
+          }\n\
+        });\n\
       },\n\
 \n\
 \n\
  \n\
  \n\
 \n\
- \n\
       async loadBranchPulls(gh) {\n\
         if (typeof gh?.pulls !== 'function') return;\n\
- \n\
- \n\
- \n\
- \n\
-        let pulls;\n\
-        try { pulls = await this._scanRead('pulls|' + this.repo, () => gh.pulls('open', 100)); } catch (e) { return; }\n\
-        const byHead = new Map((pulls || []).map(p => [p.head, p]));\n\
+        const key = this._pageKey();\n\
+        let pulls = [];\n\
+        try { pulls = await this._scanRead('pulls|' + this.repo, () => gh.pulls('open', 100)) || []; }\n\
+        catch (e) {\n\
+          window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches show no open pull request' });\n\
+          if (this._pageKey() === key) this.branchNote = (this.branchNote + ' The open pull requests could not be read: ' + window.GH.why(e) + '.').trim();\n\
+        }\n\
+        if (this._pageKey() !== key) return;\n\
+        const byHead = new Map(pulls.map(p => [p.head, p]));\n\
 \n\
         for (const row of this.pageBranches) {\n\
           const p = byHead.get(row.name);\n\
           if (p) row.pr = { number: p.number, session: p.session || '', draft: p.draft,\n\
                             title: p.title || '', body: p.body || '' };\n\
           row.session = this._sessWalkFor(row.name) || p?.session || '';\n\
-          row.sessionExact = false;\n\
         }\n\
  \n\
  \n\
@@ -140605,9 +139972,8 @@ window.FabRefs = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
+\n\
 \n\
 \n\
       _sessWalk: null,\n\
@@ -140617,13 +139983,10 @@ window.FabRefs = {\n\
       },\n\
       async loadBranchSessions(gh) {\n\
         if (typeof gh?.branchSessions !== 'function') return;\n\
-        let walk;\n\
-        try { walk = await this._scanRead('walk|' + this.repo, () => gh.branchSessions()); } catch { return; }\n\
-        this._sessWalk = { repo: this.repo, walk: walk || {} };\n\
-        for (const row of this.pageBranches) {\n\
-          row.session = this._sessWalkFor(row.name) || row.pr?.session || '';\n\
-          row.sessionExact = false;\n\
-        }\n\
+        const repo = this.repo;\n\
+        try { this._sessWalk = { repo, walk: await this._scanRead('walk|' + repo, () => gh.branchSessions()) || {} }; }\n\
+        catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'Branches with no open pull request name no session' }); return; }\n\
+        for (const row of this.pageBranches) row.session = this._sessWalkFor(row.name) || row.pr?.session || '';\n\
       },\n\
 \n\
  \n\
@@ -140634,11 +139997,10 @@ window.FabRefs = {\n\
       async loadDocCopies(gh, pulls) {\n\
         const key = this.repo + ':' + this.path;\n\
         try {\n\
-          if (!window.DocCopies) await this._selfLoad('kits/doc-copies.js', () => !!window.DocCopies);\n\
-          const r = await window.DocCopies.read({ gh, repo: this.repo, path: this.path,\n\
+          const r = await (await this._need('kits/doc-copies.js', 'DocCopies')).read({ gh, repo: this.repo, path: this.path,\n\
             token: this._savedToken(), rows: this.pageBranches, pulls });\n\
           if (key === this.repo + ':' + this.path) this.docCopies = { ...r, for: key };\n\
-        } catch (e) {   }\n\
+        } catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'No copy of ' + this.path + ' is marked as the sanctioned one' }); }\n\
       },\n\
       get docCtx() {\n\
         const d = this.docCopies;\n\
@@ -140663,7 +140025,7 @@ window.FabRefs = {\n\
         return at < 0 ? [...rows, fold] : [...rows.slice(0, at), fold, ...rows.slice(at)];\n\
       },\n\
 \n\
-      prUrl(n) { return window.RepoAddress.github.pull(this.repo || 'mehrlander/web-tools', n); },\n\
+      prUrl(n) { return window.RepoAddress.github.pull(this.repo || this.HUB, n); },\n\
 \n\
       branchAssistant(b){\n\
         return window.assistantMark?.classify?.({ ...b, repo: b?.repo || this.repo }) || 'unknown';\n\
@@ -140683,8 +140045,6 @@ window.FabRefs = {\n\
         const a = this.branchAssistant(b);\n\
         return a === 'claude' ? (b?.session || '') : '';\n\
       },\n\
-\n\
-      pickFrameRef(name) { this.frameRef = name; },\n\
 \n\
  \n\
 \n\
@@ -140716,14 +140076,14 @@ window.FabRefs = {\n\
       async loadBranchCommits() {\n\
         const repo = this.repo || this._pageRepo(), line = this.refLine || this.viewingRef || '';\n\
         const key = repo + '@' + line;\n\
-        if (this._commitsFor === key && (this.branchCommits.length || this.branchCommitsBusy)) return;\n\
-        this._commitsFor = key; this.branchCommits = []; this.branchCommitsNote = '';\n\
+        if (this._commitsFor === key && this.branchCommitsBusy) return;\n\
+        if (this._commitsFor !== key) this.branchCommits = [];\n\
+        this._commitsFor = key; this.branchCommitsNote = '';\n\
         if (!repo || !line || !window.GH) { this.branchCommitsNote = 'No branch to read.'; return; }\n\
         this.branchCommitsBusy = true;\n\
         try {\n\
           const gh = new window.GH({ repo, token: this._savedToken() });\n\
-          const list = await this._scanRead('commits|' + key, () => gh.req(\n\
-            'commits?sha=' + encodeURIComponent(line) + '&per_page=20', { quiet: true }));\n\
+          const list = await this._job('Launcher: latest commits', 'tap', () => gh.req('commits?sha=' + encodeURIComponent(line) + '&per_page=20', { quiet: true }));\n\
           if (this._commitsFor !== key) return;\n\
           this.branchCommits = (Array.isArray(list) ? list : []).map(c => {\n\
             const date = c.commit?.committer?.date || c.commit?.author?.date || '';\n\
@@ -140732,7 +140092,7 @@ window.FabRefs = {\n\
           });\n\
           if (!this.branchCommits.length) this.branchCommitsNote = 'No commits found on ' + line + '.';\n\
         } catch (e) {\n\
-          if (this._commitsFor === key) { this.branchCommitsNote = 'Could not read the commits: ' + ((e && e.message) || e); this._commitsFor = ''; }\n\
+          if (this._commitsFor === key) { this.branchCommitsNote = 'Could not read the commits: ' + window.GH.why(e); this._commitsFor = ''; }\n\
         } finally { if (this._commitsFor === key || !this._commitsFor) this.branchCommitsBusy = false; }\n\
       },\n\
 \n\
@@ -140956,7 +140316,7 @@ window.FabRefs = {\n\
       pickerGh() {\n\
         const token = this._savedToken();\n\
         if (!window.GH) return null;\n\
-        return new window.GH({ repo: this.repo || 'mehrlander/web-tools', ref: this.viewingRef, token });\n\
+        return new window.GH({ repo: this.repo || this.HUB, ref: this.viewingRef, token });\n\
       },\n\
 \n\
  \n\
@@ -140975,10 +140335,10 @@ window.FabRefs = {\n\
         const gh = this.pickerGh();\n\
         let list = [];\n\
         try { if (gh?.repos) list = await gh.repos('', { quiet: true }) || []; }\n\
-        catch (e) {   }\n\
+        catch (e) { window.__note?.(e, { where: 'kits/fab-refs.js', why: 'The picker offers this repository alone' }); }\n\
         let current = list.find(r => r.full_name === repo);\n\
         if (!current?.default_branch && gh?.req) {\n\
-          try { current = await this._scanRead('repo|' + repo, () => gh.req('/repos/' + repo, { quiet: true })); }\n\
+          try { current = await gh.req('/repos/' + repo, { quiet: true }); }\n\
           catch (e) {   }\n\
         }\n\
         const root = (name, ref) => ({ repo: name, ref: ref || 'HEAD', label: short(name) });\n\
@@ -141103,15 +140463,11 @@ window.FabRefs = {\n\
       },\n\
 \n\
  \n\
- \n\
 \n\
-      _needGithubLinks() {\n\
-        if (window.GithubLinks || this._ghLinksP) return this._ghLinksP;\n\
-        const load = window.gh && typeof window.gh.load === 'function'\n\
-          ? window.gh.load('kits/github-links.js') : Promise.reject();\n\
-        return this._ghLinksP = Promise.resolve(load)\n\
-          .then(() => { this.ghRowsTick++; })\n\
-          .catch(() => { this.ghRowsTick++; });\n\
+ \n\
+      async _needGithubLinks() {\n\
+        await this._selfLoad('kits/github-links.js', () => !!window.GithubLinks);\n\
+        this.ghRowsTick++;\n\
       },\n\
 \n\
       get ghRows() {\n\
@@ -141139,7 +140495,7 @@ window.FabRefs = {\n\
       get branchPageUrl() {\n\
  \n\
         return 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=' +\n\
-          (this.repo || 'mehrlander/web-tools') + '@' + (this.refLine || this.viewingRef);\n\
+          (this.repo || this.HUB) + '@' + (this.refLine || this.viewingRef);\n\
       },\n\
 \n\
 \n\
@@ -143310,7 +142666,7 @@ window.FabTake = {\n\
   left() { window.removeEventListener('reads', this._readsListener); },\n\
   members() {\n\
     return {\n\
-      _captureRoot() { return this._subjectSurface()?.root || this._annDoc().documentElement; },\n\
+      _captureRoot() { return this._subjectSurface()?.root || this._subjectWin().document.documentElement; },\n\
       _captureOptions(mode) {\n\
         const surface = this._subjectSurface();\n\
         return { mode, ...(surface?.inline && mode !== 'element' ? { scope: surface.root } : {}) };\n\
@@ -143369,14 +142725,6 @@ window.FabTake = {\n\
           ...(this.consoleDropped ? { consoleDropped: this.consoleDropped } : {}),\n\
         };\n\
       },\n\
- \n\
-\n\
-      async copyCapture() {\n\
-        const text = JSON.stringify(this.captureData(), null, 2);\n\
-        await navigator.clipboard.writeText(text);\n\
-        this.outMsg = 'Copied a ' + Math.max(1, Math.round(text.length / 1024)) + 'K capture';\n\
-      },\n\
-\n\
 \n\
 \n\
 \n\
@@ -143432,19 +142780,15 @@ window.FabTake = {\n\
       async ensureBrief() {\n\
         if (this.briefReady) return;\n\
         if (this._briefWait) return this._briefWait;\n\
-        this.briefLoading = true;\n\
         this._briefWait = (async () => {\n\
           try {\n\
             if (!window.brief) await this._selfLoad('kits/brief.js', () => !!window.brief);\n\
             this.briefReady = !!window.brief;\n\
           } catch (e) {   }\n\
-          finally { this.briefLoading = false; this._briefWait = null; }\n\
+          finally { this._briefWait = null; }\n\
         })();\n\
         return this._briefWait;\n\
       },\n\
-\n\
- \n\
- \n\
 \n\
 \n\
       get takeSubject() {\n\
@@ -143559,7 +142903,7 @@ window.FabTake = {\n\
         if (!p) return Infinity;\n\
         let bytes = Number(p.bytes) || 0;\n\
         try {\n\
-          const doc = this._annDoc();\n\
+          const doc = this._subjectWin().document;\n\
           bytes += doc.documentElement?.outerHTML?.length || 0;\n\
 \n\
  \n\
@@ -143567,7 +142911,7 @@ window.FabTake = {\n\
           if (this.$root.ownerDocument === doc) bytes += 700 * 1024 - this.$root.outerHTML.length;\n\
         } catch (e) {}\n\
         let files = t.files;\n\
-        try { files ||= this._annDoc().defaultView?.__ghFiles; } catch (e) {}\n\
+        try { files ||= this._subjectWin().document.defaultView?.__ghFiles; } catch (e) {}\n\
         files ||= window.__ghFiles || {};\n\
         for (const path of p.reads || []) bytes += Number(files[path]?.bytes) || 0;\n\
         return bytes;\n\
@@ -143590,7 +142934,7 @@ window.FabTake = {\n\
  \n\
  \n\
         if (!this.briefReady) await this.ensureBrief();\n\
-        await this._ensureShotDeck();\n\
+        try { await this._need('kits/swipe-deck.js', 'swipeDeck'); } catch (e) { this.outError = e.message; return null; }\n\
         const items = this.takeDeckItems;\n\
         if (!items.length) return null;\n\
         const startAt = Math.max(0, Math.min(items.length - 1, start));\n\
@@ -143630,15 +142974,6 @@ window.FabTake = {\n\
           }\n\
         });\n\
 \n\
-        const ensureIo = async method => {\n\
-          if (!window.io?.[method]) await this._selfLoad('kits/io.js', () => !!window.io?.[method]);\n\
-          if (!window.io?.[method]) throw new Error('io.' + method + ' unavailable (kits/io.js failed to load)');\n\
-        };\n\
-        const ensureBriefKit = async () => {\n\
-          if (!window.brief) await this._selfLoad('kits/brief.js', () => !!window.brief);\n\
-          this.briefReady = !!window.brief;\n\
-          if (!window.brief) throw new Error('LLM brief unavailable (kits/brief.js failed to load)');\n\
-        };\n\
         const markAction = async (button, icon, work) => {\n\
           if (button) button.disabled = true;\n\
           const mark = button?.querySelector('i');\n\
@@ -143659,8 +142994,7 @@ window.FabTake = {\n\
           if (value.type === 'text' || value.type === 'html') return [{\n\
             icon: 'ph-copy', title: a.key === 'capture' ? 'Copy capture' : a.key === 'brief' ? 'Copy LLM brief' : 'Copy HTML',\n\
             onClick: (_deck, button) => markAction(button, 'ph-copy', async () => {\n\
-              await ensureIo('copy');\n\
-              await window.io.copy(value.text);\n\
+              if (!await (await this._need('kits/io.js', 'io')).copy(value.text)) throw new Error('The clipboard refused the copy');\n\
             }),\n\
           }];\n\
           if (value.type === 'stage') return [{\n\
@@ -143676,8 +143010,7 @@ window.FabTake = {\n\
           if (value.type === 'archive') return [{\n\
             icon: 'ph-download-simple', title: 'Download ' + value.build.filename,\n\
             onClick: (_deck, button) => markAction(button, 'ph-download-simple', async () => {\n\
-              await ensureIo('saveZip');\n\
-              await window.io.saveZip(value.build.files, value.build.filename);\n\
+              await (await this._need('kits/io.js', 'io')).saveZip(value.build.files, value.build.filename);\n\
             }),\n\
           }];\n\
           return [];\n\
@@ -143695,28 +143028,28 @@ window.FabTake = {\n\
         const obtain = async a => {\n\
           const t = this.takeTarget;\n\
           if (a.key === 'render') {\n\
-            await this._ensureExporter();\n\
+            const X = await this._need('kits/export.js', 'exporter');\n\
             const result = t.payload\n\
-              ? { html: t.payload, bytes: t.payload.length }\n\
-              : await window.exporter.renderCopy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads });\n\
-            return asText(result.html, Math.max(1, Math.round(result.bytes / 1024)) + 'K HTML', 'html');\n\
+              ? { html: t.payload, bytes: t.payload.length, cdnRefs: X.cdnRefs(t.payload) }\n\
+              : await X.renderCopy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads });\n\
+            return { ...asText(result.html, Math.max(1, Math.round(result.bytes / 1024)) + 'K HTML', 'html'), notes: this._renderNotes(result) };\n\
           }\n\
           if (a.key === 'brief') {\n\
-            await ensureBriefKit();\n\
+            await this._need('kits/brief.js', 'brief');\n\
             const result = await window.brief.assemble({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
                                                          reads: t.reads, files: t.files });\n\
             return asText(result.text, '~' + result.tokens.toLocaleString() + ' tokens');\n\
           }\n\
           if (a.key === 'stage') {\n\
-            await ensureBriefKit();\n\
+            await this.ensureBrief();\n\
             const plan = this.takePlan;\n\
             if (!plan) throw new Error('Stage manifest unavailable');\n\
             return { type: 'stage', text: stageText(plan), plan,\n\
                      meta: (1 + plan.own.length) + ' files' };\n\
           }\n\
           if (a.key === 'shot-view' || a.key === 'shot-page') {\n\
-            await this._ensureDomShot();\n\
-            const doc = this._annDoc();\n\
+            await this._need('kits/dom-shot.js', 'DomShot');\n\
+            const doc = this._subjectWin().document;\n\
             const target = this._captureRoot();\n\
             const result = await window.DomShot.capture(target, this._captureOptions(a.key === 'shot-page' ? 'page' : 'viewport'));\n\
             result.filename = window.DomShot.filename(target, result.mode);\n\
@@ -143726,8 +143059,7 @@ window.FabTake = {\n\
                      meta: result.width.toLocaleString() + '\\u00d7' + result.height.toLocaleString() + ' PNG' };\n\
           }\n\
           if (a.key === 'export' || a.key === 'offline') {\n\
-            await this._ensureExporter();\n\
-            const build = await window.exporter.build({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
+            const build = await (await this._need('kits/export.js', 'exporter')).build({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
                                                         reads: t.reads, offline: a.key === 'offline' });\n\
             return { type: 'archive', build, text: archiveText(build),\n\
                      meta: build.files.length + ' files' };\n\
@@ -143765,6 +143097,7 @@ window.FabTake = {\n\
                 h('img', { class: 'block h-auto max-w-none bg-white', src: value.objectUrl,\n\
                            alt: a.label + ' DOM render' })));\n\
             } else {\n\
+              if (value.notes) slide.append(h('p', { class: 'bg-base-100 px-4 pt-3 text-sm text-warning sm:px-6', 'data-fab-take-notes': '' }, value.notes));\n\
               slide.append(h('pre', { class: 'h-full w-full overflow-auto whitespace-pre-wrap break-words bg-base-100 p-4 font-mono text-xs leading-relaxed text-base-content sm:p-6' }, value.text));\n\
             }\n\
             return;\n\
@@ -143818,32 +143151,14 @@ window.FabTake = {\n\
         return handle;\n\
       },\n\
 \n\
-      async runTake(key) {\n\
-        this.outError = ''; this.outMsg = ''; this.outBusy = true;\n\
-        try {\n\
-          if (key === 'render') await this.copyRenderCopy();\n\
-          else if (key === 'brief') await this.copyBrief();\n\
-          else if (key === 'capture') await this.copyCapture();\n\
-          else if (key === 'stage') await this.openStage();\n\
-          else if (key === 'shot-view') await this.previewDomShot('viewport');\n\
-          else if (key === 'shot-page') await this.previewDomShot('page');\n\
-          else await this.exportPage(key === 'offline');\n\
-        } catch (e) {\n\
-          this.outError = (e && e.message) || String(e);\n\
-        } finally {\n\
-          this.outBusy = false;\n\
-        }\n\
-      },\n\
-\n\
 \n\
  \n\
-      async copyBrief() {\n\
-        await this.ensureBrief();\n\
-        if (!window.brief) throw new Error('brief kit unavailable (kits/brief.js failed to load)');\n\
-        const t = this.takeTarget;\n\
-        const b = await window.brief.copy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads });\n\
-        this.outMsg = 'Copied ' + b.tokens.toLocaleString() + ' tokens (' +\n\
-          (b.modules + 1) + ' files, ' + Math.round(b.bytes / 1024) + 'K)';\n\
+ \n\
+      _renderNotes(r) {\n\
+        const some = (n, one, many = one + 's') => n ? [n + ' ' + (n === 1 ? one : many)] : [];\n\
+        return [...some(r.dropped?.length, 'read could not be included', 'reads could not be included'),\n\
+          ...some(r.cdnRefs, 'file is still fetched from the site', 'files are still fetched from the site'),\n\
+          ...some(r.relRefs, 'script address is relative, so it renders only beside this repository', 'script addresses are relative, so it renders only beside this repository')].join('; ');\n\
       },\n\
 \n\
  \n\
@@ -143851,8 +143166,7 @@ window.FabTake = {\n\
  \n\
  \n\
       async openStage() {\n\
-        await this.ensureBrief();\n\
-        if (!window.brief) throw new Error('brief kit unavailable (kits/brief.js failed to load)');\n\
+        await this._need('kits/brief.js', 'brief');\n\
         const t = this.takeTarget;\n\
         const u = window.brief.stageUrl({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads,\n\
                                           prompts: BRIEF_PROMPTS });\n\
@@ -143861,23 +143175,13 @@ window.FabTake = {\n\
         this.outMsg = 'Opened on the stage';\n\
       },\n\
 \n\
-      async _ensureDomShot() {\n\
-        if (!window.DomShot) await this._selfLoad('kits/dom-shot.js', () => !!window.DomShot);\n\
-        if (!window.DomShot) throw new Error('DOM screenshot kit unavailable (kits/dom-shot.js failed to load)');\n\
-      },\n\
-\n\
-      async _ensureShotDeck() {\n\
-        if (!window.swipeDeck) await this._selfLoad('kits/swipe-deck.js', () => !!window.swipeDeck);\n\
-        if (!window.swipeDeck) throw new Error('Image preview unavailable (kits/swipe-deck.js failed to load)');\n\
-      },\n\
-\n\
       _shotResult(r) {\n\
         const size = r.width.toLocaleString() + '\\u00d7' + r.height.toLocaleString();\n\
         return 'Previewing ' + r.filename + ' (' + size + ' DOM render'\n\
           + (r.warnings.length ? '; ' + r.warnings.join('; ') : '') + ')';\n\
       },\n\
 \n\
-      _openDomShotPreview(r, parent = null) {\n\
+      _openDomShotPreview(r) {\n\
         const labels = { viewport: 'Visible view', page: 'Full page', element: 'Selected region' };\n\
         const objectUrl = window.URL.createObjectURL(r.blob);\n\
         let released = false;\n\
@@ -143917,9 +143221,7 @@ window.FabTake = {\n\
           release,\n\
           onClose: release,\n\
         };\n\
-        const deck = parent\n\
-          ? window.swipeDeck.drill(parent, options)\n\
-          : window.swipeDeck.open(options);\n\
+        const deck = window.swipeDeck.open(options);\n\
  \n\
 \n\
         deck.el?.setAttribute('data-dom-shot-ignore', '');\n\
@@ -143927,72 +143229,15 @@ window.FabTake = {\n\
         return deck;\n\
       },\n\
 \n\
-      async previewDomShot(mode, node, parent = null) {\n\
-        await Promise.all([this._ensureDomShot(), this._ensureShotDeck()]);\n\
-        const doc = node?.ownerDocument || this._annDoc();\n\
+      async previewDomShot(mode, node) {\n\
+        await Promise.all([this._need('kits/dom-shot.js', 'DomShot'), this._need('kits/swipe-deck.js', 'swipeDeck')]);\n\
+        const doc = node?.ownerDocument || this._subjectWin().document;\n\
         const target = node || this._captureRoot();\n\
         const r = await window.DomShot.capture(target, this._captureOptions(mode));\n\
         r.filename = window.DomShot.filename(target, r.mode);\n\
-        this._openDomShotPreview(r, parent);\n\
+        this._openDomShotPreview(r);\n\
         this.outMsg = this._shotResult(r);\n\
         return r;\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      async exportPage(offline) {\n\
-        await this._ensureExporter();\n\
-        const t = this.takeTarget;\n\
-        const r = await window.exporter.page({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
-                                               reads: t.reads, offline: !!offline });\n\
-        this.outMsg = 'Saved ' + r.filename +\n\
-          (r.offline ? ' (+' + r.codeFiles + ' code' + (r.reads.length ? ', +' + r.reads.length + ' data)' : ')')\n\
-                     : (r.reads.length ? ' (+' + r.reads.length + ' data)' : ' (no data read yet)'));\n\
-      },\n\
-\n\
-      async _ensureExporter() {\n\
-        if (!window.exporter) await this._selfLoad('kits/export.js', () => !!window.exporter);\n\
-        if (!window.exporter) throw new Error('export kit unavailable (kits/export.js failed to load)');\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      async copyRenderCopy() {\n\
-        await this._ensureExporter();\n\
-        if (!window.io?.copy) await this._selfLoad('kits/io.js', () => !!window.io?.copy);\n\
-        if (!window.io?.copy) throw new Error('io kit unavailable (kits/io.js failed to load)');\n\
-        const t = this.takeTarget;\n\
-        const r = t.payload\n\
-          ? { html: t.payload, codeFiles: 0, reads: [], dropped: [], chainless: true,\n\
-              bytes: t.payload.length, cdnRefs: window.exporter.cdnRefs(t.payload) }\n\
-          : await window.exporter.renderCopy({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads });\n\
-        await window.io.copy(r.html);\n\
-        const size = window.Traffic.fmtBytes(r.bytes);\n\
-\n\
- \n\
-        const notes = [];\n\
-        if (r.dropped.length) notes.push(r.dropped.length + ' read not serializable');\n\
-\n\
-\n\
-\n\
-        if (r.cdnRefs) notes.push(r.cdnRefs + ' runtime CDN ref' + (r.cdnRefs === 1 ? '' : 's') + ' left');\n\
- \n\
-\n\
-\n\
-        if (r.relRefs) notes.push(r.relRefs + ' relative script ref' + (r.relRefs === 1 ? '' : 's') + ': will not render outside this repo');\n\
-        this.outMsg = (r.chainless\n\
-          ? 'Copied ' + size + (t.payload ? ' (the tossed payload as-is)'\n\
-                                          : ' (self-contained page, nothing to inline)')\n\
-          : 'Copied ' + size + ' (+' + r.codeFiles + ' code' +\n\
-            (r.reads.length ? ', +' + r.reads.length + ' data)' : ')'))\n\
-          + (notes.length ? ', ' + notes.join(', ') : '');\n\
       },\n\
     };\n\
   },\n\
@@ -144006,6 +143251,10 @@ window.FabTake = {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+const BLOCK = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'PRE', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',\n\
+  'SECTION', 'ARTICLE', 'ASIDE', 'MAIN', 'HEADER', 'FOOTER', 'FIGURE', 'FIGCAPTION', 'DT', 'DD', 'CAPTION']);\n\
 \n\
 window.FabText = {\n\
  \n\
@@ -144220,7 +143469,7 @@ window.FabText = {\n\
                         </template>\n\
                       </div>\n\
 \n\
-                      <div x-show=\"textMatchState === 'error'\" class=\"px-2.5 pb-2 text-[13px] text-error break-words\" x-text=\"textMatchError\"></div>\n\
+                      <div x-show=\"textMatchError\" class=\"px-2.5 pb-2 text-[13px] text-error break-words\" x-text=\"textMatchError\"></div>\n\
 \n\
                       <template x-if=\"textMatchState === 'done' && textMatch\">\n\
                         <div>\n\
@@ -144228,7 +143477,7 @@ window.FabText = {\n\
                             The registries live in the hub repo, so nothing is looked up for\n\
                             <span class=\"font-mono\" x-text=\"textMatch.repo\"></span>.\n\
                           </div>\n\
-                          <div x-show=\"textMatch.isHub && !textMatch.hits.length\" class=\"px-2.5 pb-2 text-[13px] text-base-content/50 italic\">\n\
+                          <div x-show=\"textMatch.isHub && !textMatch.hits.length && !textMatch.failed.length\" class=\"px-2.5 pb-2 text-[13px] text-base-content/50 italic\">\n\
                             This text names no registered file.\n\
                           </div>\n\
 \n\
@@ -144258,7 +143507,7 @@ window.FabText = {\n\
 \n\
                           <div x-show=\"textMatch.failed.length\" class=\"px-2.5 py-1.5 border-t border-base-300/40 text-[12px] text-warning leading-snug\">\n\
                             Could not read <span class=\"font-mono\" x-text=\"textMatch.failed.join(', ')\"></span>,\n\
-                            so anything they describe is missing its description here.\n\
+                            so a file only they register is listed as unregistered or not at all.\n\
                           </div>\n\
 \n\
                           <template x-if=\"textMatch.other.length\">\n\
@@ -144353,27 +143602,11 @@ window.FabText = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
       textScan() {\n\
         const { root, scope } = this.textRoot();\n\
         this.textScope = scope;\n\
         this.textStats = this._textRead(root);\n\
         this.textScanned = true;\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
 \n\
         this.textMatchRun();\n\
         this.textPriorRun();\n\
@@ -144392,10 +143625,7 @@ window.FabText = {\n\
       },\n\
 \n\
       async _textPriorLoad() {\n\
-        if (!window.TextCollection) {\n\
-          const ok = await this._selfLoad('kits/text-collection.js', () => !!window.TextCollection);\n\
-          if (!ok) throw new Error('the collection kit is unavailable');\n\
-        }\n\
+        await this._need('kits/text-collection.js', 'TextCollection');\n\
 \n\
 \n\
  \n\
@@ -144415,7 +143645,7 @@ window.FabText = {\n\
         if (!body) { this.textPriorState = 'idle'; return; }\n\
         this.textPriorState = 'loading';\n\
         try {\n\
-          const index = await this._textPriorLoad();\n\
+          const index = await this._job('Launcher: known texts', 'arrival', () => this._textPriorLoad());\n\
           const result = await Promise.resolve(window.TextCollection.lookup(index, body));\n\
           if (epoch !== this._textPriorEpoch) return;\n\
           this.textPrior = result;\n\
@@ -144435,7 +143665,7 @@ window.FabText = {\n\
  \n\
  \n\
       textRoot() {\n\
-        const doc = this.textDoc();\n\
+        const doc = this._subjectWin().document;\n\
         const surface = this._subjectSurface();\n\
         try {\n\
           const sel = (doc.defaultView || window).getSelection();\n\
@@ -144495,7 +143725,7 @@ window.FabText = {\n\
           acceptNode: (n) => {\n\
             for (let el = n.parentElement; el; el = el.parentElement) {\n\
               if (SKIP.has(el.tagName) || el.hasAttribute('data-annotate-ui')\n\
-                  || el.closest?.('[x-data^=\"fab\"]') === el || hidden(el)) return 2  ;\n\
+                  || el.matches('[x-data^=\"fab\"]') || hidden(el)) return 2  ;\n\
               if (el === root) break;\n\
             }\n\
             return 1  ;\n\
@@ -144560,7 +143790,7 @@ window.FabText = {\n\
 \n\
 \n\
  \n\
-        let body = '', chrome = 0, runs = 0, n;\n\
+        let body = '', chrome = 0, runs = 0, barePaths = 0, n;\n\
         let prevBlock = null;\n\
         const seen = [];\n\
         let buffer = '', bufferPre = false, bufferBlock = null;\n\
@@ -144579,6 +143809,8 @@ window.FabText = {\n\
           buffer += n.data;\n\
           if (kept(n)) bufferPre = true;\n\
           if (!n.data.trim()) continue;\n\
+ \n\
+          if (!n.parentElement?.closest('a, code, pre')) barePaths += this._pathTokens(n.data).length;\n\
           const text = n.data.replace(/\\s+/g, ' ').trim();\n\
           let isChrome = false;\n\
           for (let el = n.parentElement; el && el !== root; el = el.parentElement) {\n\
@@ -144601,14 +143833,10 @@ window.FabText = {\n\
  \n\
         const sentences = body.split(/(?<=[.!?])\\s+|\\n/).map(s => s.trim()).filter(s => this._words(s) > 2);\n\
         const longest = sentences.reduce((a, s) => (this._words(s) > this._words(a) ? s : a), '');\n\
+\n\
+\n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
         const dashes = (body.match(/—/g) || []).length;\n\
-        const { bare: barePaths, named } = this._paths(doc, root);\n\
         return {\n\
 \n\
 \n\
@@ -144618,9 +143846,8 @@ window.FabText = {\n\
  \n\
 \n\
           visible,\n\
-          words, chrome, runs, named,\n\
+          words, chrome,\n\
           perRun: runs ? words / runs : 0,\n\
-          chromeShare: words + chrome ? chrome / (words + chrome) : 0,\n\
           sentences: sentences.length,\n\
           avg: sentences.length ? Math.round(words / sentences.length) : 0,\n\
           longest: this._words(longest), longestText: longest.slice(0, 220),\n\
@@ -144638,9 +143865,6 @@ window.FabText = {\n\
  \n\
  \n\
       _block(node, root) {\n\
-        const BLOCK = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'TR', 'PRE', 'BLOCKQUOTE',\n\
-          'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SECTION', 'ARTICLE', 'ASIDE', 'MAIN',\n\
-          'HEADER', 'FOOTER', 'FIGURE', 'FIGCAPTION', 'DT', 'DD', 'CAPTION']);\n\
         for (let el = node.parentElement; el && el !== root; el = el.parentElement) {\n\
           if (BLOCK.has(el.tagName)) return el;\n\
         }\n\
@@ -144649,39 +143873,6 @@ window.FabText = {\n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      _paths(doc, root) {\n\
-        const named = new Set();\n\
-        let bare = 0, n;\n\
-        const walker = doc.createTreeWalker(root, 4, null);\n\
-        while ((n = walker.nextNode())) {\n\
-          const el = n.parentElement;\n\
-          if (el?.closest('[x-data^=\"fab\"], [data-annotate-ui]')) continue;\n\
-          const hits = this._pathTokens(n.data);\n\
-          if (!hits.length) continue;\n\
-          hits.forEach(h => named.add(h.path));\n\
-          if (!el?.closest('a, code, pre')) bare += hits.length;\n\
-        }\n\
-        return { bare, named: [...named].sort() };\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -144705,36 +143896,14 @@ window.FabText = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
       textMatch: null, textMatchState: 'idle', textMatchError: '',\n\
       _regCache: {},\n\
+      _textMatchEpoch: 0,\n\
 \n\
 \n\
 \n\
@@ -144756,17 +143925,15 @@ window.FabText = {\n\
       ],\n\
 \n\
       async textMatchRun() {\n\
-        if (this.textMatchState === 'loading') return;\n\
-        const body = (this.textStats && this.textStats.body) || '';\n\
-        if (!body) { this.textMatch = null; this.textMatchState = 'idle'; return; }\n\
-\n\
-        this.textMatchState = 'loading';\n\
+        const body = (this.textStats && this.textStats.body) || '', epoch = ++this._textMatchEpoch;\n\
         this.textMatchError = '';\n\
+        if (!body) { this.textMatch = null; this.textMatchState = 'idle'; return; }\n\
+        this.textMatchState = 'loading';\n\
         try {\n\
           const repo = this.repo;\n\
           if (!repo) throw new Error('No repo detected for this page, so there is nothing to look up.');\n\
           const ref = this.takeRef || 'HEAD';\n\
-          const isHub = repo === 'mehrlander/web-tools';\n\
+          const isHub = repo === this.HUB;\n\
 \n\
 \n\
           const { known, failed } = isHub ? await this._registered(repo, ref) : { known: new Map(), failed: [] };\n\
@@ -144777,14 +143944,11 @@ window.FabText = {\n\
 \n\
  \n\
  \n\
-          let truncated = false;\n\
+          let truncated = false, unchecked = '';\n\
           if (other.length) {\n\
             try {\n\
-              if (!window.EstateSearch) {\n\
-                await window.gh.load('kits/estate-search.js', { by: 'alpineComponents/fab.js' });\n\
-              }\n\
-              if (!window.EstateSearch) throw new Error('kits/estate-search.js registered nothing');\n\
-              const tree = await window.EstateSearch.tree(repo, ref, window.TOKEN || '');\n\
+              const S = await this._need('kits/estate-search.js', 'EstateSearch');\n\
+              const tree = await this._job('Launcher: paths the text names', 'arrival', () => S.tree(repo, ref, window.TOKEN || ''));\n\
               const set = new Set(tree.paths);\n\
               truncated = !!tree.truncated;\n\
               for (const o of other) o.exists = set.has(o.path);\n\
@@ -144792,15 +143956,18 @@ window.FabText = {\n\
 \n\
 \n\
               for (const o of other) o.exists = null;\n\
-              this.textMatchError = `paths not checked against the tree: ${e.message || e}`;\n\
+              unchecked = 'Paths not checked against the tree: ' + (e.message || e);\n\
             }\n\
           }\n\
 \n\
           for (const h of hits) h.blob = this._blobUrl(repo, ref, h.path);\n\
           for (const o of other) o.blob = this._blobUrl(repo, ref, o.path);\n\
+          if (epoch !== this._textMatchEpoch) return;\n\
+          this.textMatchError = unchecked;\n\
           this.textMatch = { hits, other, failed, truncated, isHub, ref, repo, known: known.size };\n\
           this.textMatchState = 'done';\n\
         } catch (e) {\n\
+          if (epoch !== this._textMatchEpoch) return;\n\
           this.textMatchError = e.message || String(e);\n\
           this.textMatchState = 'error';\n\
         }\n\
@@ -144811,21 +143978,15 @@ window.FabText = {\n\
       },\n\
 \n\
 \n\
- \n\
-\n\
 \n\
       async _registered(repo, ref) {\n\
         const ck = repo + '@' + ref;\n\
         if (this._regCache[ck]) return this._regCache[ck];\n\
         const known = new Map(), failed = [];\n\
-        const gh = new window.GH({ token: window.TOKEN || '', repo, ref });\n\
-        await Promise.all(this.MATCH_REGISTRIES.map(async (r) => {\n\
+        const gh = new window.GH({ token: window.TOKEN || '', repo, ref }), C = await this._need('kits/csv.js', 'Csv');\n\
+        await this._job('Launcher: registered files', 'arrival', () => Promise.all(this.MATCH_REGISTRIES.map(async (r) => {\n\
           try {\n\
-\n\
- \n\
- \n\
-\n\
-            const rows = window.Csv.rows((await gh.get(r.path)).text);\n\
+            const rows = C.rows((await gh.get(r.path)).text);\n\
             for (const row of rows) {\n\
               const k = row[r.key];\n\
               if (!k) continue;\n\
@@ -144838,10 +143999,10 @@ window.FabText = {\n\
                 live: r.live ? r.live + k : '',\n\
               });\n\
             }\n\
-          } catch { failed.push(r.path); }\n\
-        }));\n\
+          } catch (e) { failed.push(r.path); window.__note?.(e, { where: 'kits/fab-text.js', why: 'Files are listed without the registry ' + r.path }); }\n\
+        })));\n\
         const out = { known, failed };\n\
-        this._regCache[ck] = out;\n\
+        if (!failed.length) this._regCache[ck] = out;\n\
         return out;\n\
       },\n\
 \n\
@@ -144873,12 +144034,7 @@ window.FabText = {\n\
         return { hits, spans };\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
-\n\
- \n\
-\n\
       _unregistered(body, spans, known) {\n\
         const seen = new Set(), out = [];\n\
         for (const { path: p, at } of this._pathTokens(body)) {\n\
@@ -170305,7 +169461,8 @@ window.PageStorage = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
+\n\
 \n\
 \n\
   const tell = (tag, el, detail) => {\n\
@@ -170401,7 +169558,13 @@ window.PageStorage = {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
+\n\
+ \n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name }); onClose();\n\
+    };\n\
     document.addEventListener('keydown', onKey);\n\
 \n\
 \n\
@@ -170507,6 +169670,8 @@ window.PageStorage = {\n\
  \n\
  \n\
  \n\
+ \n\
+ \n\
 \n\
  \n\
  \n\
@@ -170525,7 +169690,7 @@ window.PageStorage = {\n\
     return top > 0 && top < vh && rectOf(anchor).top < top ? top : vh;\n\
   }\n\
   function place(anchor, tip, opts = {}) {\n\
-    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, apply = false } = opts;\n\
+    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, prefer = '', apply = false } = opts;\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
@@ -170547,7 +169712,7 @@ window.PageStorage = {\n\
     const x0 = align === 'center' ? (a.left + aRight) / 2 - width / 2 : align === 'end' ? aRight - width : a.left;\n\
     const left = Math.max(gutter, Math.min(x0 + shift, vw - width - gutter));\n\
     const below = Math.max(0, vh - edge - (a.bottom + gap)), aboveRoom = Math.max(0, a.top - gap - edge);\n\
-    const over = h > below && aboveRoom > below;\n\
+    const over = (prefer === 'above' || h > below) && aboveRoom > below;\n\
     const maxHeight = Math.min(over ? aboveRoom : below, cap);\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
@@ -178131,9 +177296,16 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
+\n\
 (() => {\n\
+ \n\
+\n\
+  try {\n\
+    for (const k of Object.keys(localStorage))\n\
+      if (/^(wt:(prFiles|commitPulls|commitFiles|mergedPrFiles|landedPull|commitPr|mergedSearch):|fab\\.walkShape\\.)/.test(k)) localStorage.removeItem(k);\n\
+  } catch {   }\n\
+\n\
   const TOGETHER = 25, AT_ONCE = 6, WHERE = 'kits/pulls.js', MERGED = 'merged';\n\
   const seen = new Map();\n\
   const answers = new Map();\n\
@@ -178141,6 +177313,12 @@ ${body.outerHTML}\n\
   const id = (p) => p.repo + '#' + p.number;\n\
   const nameOf = (p) => 'files #' + p.number;\n\
   const refused = (e) => [401, 403, 429].includes(e?.status);\n\
+  let out = 0;\n\
+  const waiting = [];\n\
+  const turn = async (read) => {\n\
+    if (out < AT_ONCE) out++; else await new Promise((go) => waiting.push(go));\n\
+    try { return await read(); } finally { const next = waiting.shift(); if (next) next(); else out--; }\n\
+  };\n\
   const store = async () => {\n\
     if (!window.KeptFiles && window.gh?.load) {\n\
       try { await window.gh.load('kits/kept-files.js', { retry: true }); }\n\
@@ -178151,13 +177329,23 @@ ${body.outerHTML}\n\
   const recall = async (gh, names) => (await (await store())?.recall(gh, names)) || new Map();\n\
   const remember = async (gh, entries) => { if (entries.length) await (await store())?.remember(gh, entries); };\n\
 \n\
-  async function files(prs, { token, alone = true } = {}) {\n\
-    const out = new Map(), unread = [], fresh = [];\n\
+\n\
+  async function filesNow(p, token) {\n\
+    const paths = [], gh = client(p.repo, token);\n\
+    for (let page = 1; ; page++) {\n\
+      const some = await gh.req('pulls/' + p.number + '/files?per_page=100&page=' + page) || [];\n\
+      paths.push(...some.filter((f) => f.status !== 'removed').map((f) => f.filename));\n\
+      if (some.length < 100) return paths;\n\
+    }\n\
+  }\n\
+\n\
+  async function filesOf(prs, { token, alone = true } = {}) {\n\
+    const files = new Map(), unread = [], fresh = [];\n\
     const at = (p) => p.head || MERGED;\n\
-    const have = (p, paths) => { out.set(id(p), paths); seen.set(id(p), { at: at(p), paths }); };\n\
+    const have = (p, paths) => { files.set(id(p), paths); seen.set(id(p), { at: at(p), paths }); };\n\
     const read = (p, paths) => { have(p, paths); fresh.push(p); };\n\
-    const left = () => prs.filter((p) => !out.has(id(p)));\n\
-    for (const p of prs) { const s = seen.get(id(p)); if (s?.at === at(p)) out.set(id(p), s.paths); }\n\
+    const left = () => prs.filter((p) => !files.has(id(p)));\n\
+    for (const p of prs) { const s = seen.get(id(p)); if (s?.at === at(p)) files.set(id(p), s.paths); }\n\
     await Promise.all([...new Set(left().map((p) => p.repo))].map(async (repo) => {\n\
       const own = left().filter((p) => p.repo === repo), kept = await recall(client(repo, token), own.map(nameOf));\n\
       for (const p of own) { const k = kept.get(nameOf(p)); if (k?.at === at(p)) have(p, k.paths); }\n\
@@ -178171,43 +177359,42 @@ ${body.outerHTML}\n\
       } catch (e) { window.__note?.(e, { where: WHERE, why: 'Pull requests are read one at a time' }); break; }\n\
     }\n\
     if (alone) {\n\
-      const queue = left();\n\
-      let stop = null;\n\
-      await Promise.all(Array.from({ length: AT_ONCE }, async () => {\n\
-        for (let p; !stop && (p = queue.shift());) {\n\
-          try { read(p, await client(p.repo, token).pullFiles(p.number)); }\n\
-          catch (e) {\n\
-            unread.push({ id: id(p), error: window.GH.why(e) });\n\
-            window.__note?.(e, { where: WHERE, why: 'What ' + id(p) + ' changed is left out' });\n\
-            if (refused(e)) stop = window.GH.why(e);\n\
-          }\n\
+      let stop = '';\n\
+      await Promise.all(left().map((p) => turn(async () => {\n\
+        if (stop) { unread.push({ id: id(p), error: stop }); return; }\n\
+        try { read(p, await filesNow(p, token)); }\n\
+        catch (e) {\n\
+          unread.push({ id: id(p), error: window.GH.why(e) });\n\
+          window.__note?.(e, { where: WHERE, why: 'What ' + id(p) + ' changed is left out' });\n\
+          if (refused(e)) stop = window.GH.why(e);\n\
         }\n\
-      }));\n\
-      unread.push(...queue.map((p) => ({ id: id(p), error: stop })));\n\
+      })));\n\
     }\n\
     for (const repo of new Set(fresh.map((p) => p.repo)))\n\
-      await remember(client(repo, token), fresh.filter((p) => p.repo === repo).map((p) => [nameOf(p), { at: at(p), paths: out.get(id(p)) }]));\n\
-    return { files: out, unread };\n\
+      await remember(client(repo, token), fresh.filter((p) => p.repo === repo).map((p) => [nameOf(p), { at: at(p), paths: files.get(id(p)) }]));\n\
+    return { files, unread };\n\
   }\n\
 \n\
 \n\
   const answer = (repo, name, token, read, final) => window.GH.once(answers, repo + ' ' + name, async () => {\n\
     const gh = client(repo, token), kept = await recall(gh, [name]);\n\
     if (kept.has(name)) return kept.get(name);\n\
-    const got = await read(gh);\n\
+    const got = await turn(() => read(gh));\n\
     if (final(got)) await remember(gh, [[name, got]]);\n\
     return got;\n\
   }, { ttl: window.GH.MEMO_MS });\n\
   const shape = (p) => p?.merged_at ? { number: p.number, title: p.title || '', at: p.merged_at, base: p.base?.ref || '', head: p.head?.ref || '',\n\
     sha: p.merge_commit_sha || '', body: p.body || '' } : null;\n\
 \n\
-  const ofCommit = (repo, sha, token) => answer(repo, 'pulls of ' + sha, token,\n\
-    async (gh) => (await gh.req('commits/' + sha + '/pulls') || []).map(shape).filter(Boolean), (got) => got.length > 0);\n\
+ \n\
+  const ofCommit = async (repo, sha, token) => (await answer(repo, 'pulls of ' + sha, token,\n\
+    async (gh) => { const all = await gh.req('commits/' + sha + '/pulls') || []; return { merged: all.map(shape).filter(Boolean), open: all.some((p) => !p.merged_at) }; },\n\
+    (got) => got.merged.length || !got.open)).merged;\n\
   const one = (repo, number, token) => answer(repo, 'pull #' + number, token, async (gh) => shape(await gh.req('pulls/' + number)), Boolean);\n\
   const commitFiles = (repo, sha, token) => answer(repo, 'files ' + sha, token,\n\
     async (gh) => ((await gh.req('commits/' + sha))?.files || []).filter((f) => f.status !== 'removed').map((f) => f.filename), () => true);\n\
 \n\
-  window.Pulls = { id, files, ofCommit, one, commitFiles };\n\
+  window.Pulls = { id, files: filesOf, ofCommit, one, commitFiles };\n\
 })();\n\
 ",
   "lib/kits/range-notes.js": " \n\
@@ -179016,7 +178203,10 @@ ${body.outerHTML}\n\
 \n\
   const viewable = p => VIEWABLE.test(p || '') && !GENERATED.test(p || '');\n\
 \n\
+\n\
+\n\
  \n\
+\n\
   function prs(repos) {\n\
     const out = [];\n\
     for (const [repo, e] of Object.entries(repos || {})) {\n\
@@ -179025,6 +178215,7 @@ ${body.outerHTML}\n\
         out.push({ repo, number: p.number, title: p.title || '', branch: p.head,\n\
                    updatedAt: p.updatedAt || '', draft: !!p.draft,\n\
                    session: (p.sessions || [])[0] || '', sessions: p.sessions || [], pages: p.pages || [],\n\
+                   headSha: p.headSha || '', paths: Array.isArray(p.paths) && !p.pathsCapped ? p.paths : null,\n\
                    walk: walkthrough(p.body), summary: summary(p.body) });\n\
       }\n\
     }\n\
@@ -179071,7 +178262,7 @@ ${body.outerHTML}\n\
     const out = [];\n\
     for (const pr of prs(repos)) {\n\
       if (follow && !pr.sessions.includes(follow)) continue;\n\
-      const listed = files[filesKey(pr)];\n\
+      const listed = files[filesKey(pr)] || pr.paths;\n\
       const paths = [...new Set([...(pr.pages || []), ...(listed || [])])]\n\
         .filter(viewable)\n\
         .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));\n\
@@ -179213,7 +178404,7 @@ ${body.outerHTML}\n\
 \n\
       const base = { repo: pr.repo, branch: pr.branch, state: 'open', number: pr.number,\n\
                      at: pr.updatedAt, seen: card.seen, card,\n\
-                     appCode: listed ? listed.some(p => APP_CODE.test(p)) : null };\n\
+                     appCode: listed || pr.paths ? (listed || pr.paths).some(p => APP_CODE.test(p)) : null };\n\
       const items = paths.map(path => ({ ...base, id: pr.repo + ':' + path, key: key + ':' + path, kind: kindOf(pr.repo, path), path }));\n\
       put({ ...base, id: pr.repo + '#' + pr.number, key, kind: 'change', title: pr.title,\n\
             summary: pr.summary || '', walk: pr.walk || '', diff: diffHref(pr.repo, pr.number), items,\n\
@@ -181512,16 +180703,14 @@ ${body.outerHTML}\n\
  \n\
   const MANIFESTS = new Map(), CONFIGS = new Map();\n\
 \n\
-  function manifest(repo) {\n\
-    if (!CONFIGS.has(repo)) {\n\
-      CONFIGS.set(repo, (async () => {\n\
-        try {\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo });\n\
-          return JSON.parse((await g.get('.web-tools.json')).text);\n\
-        } catch { return null; }\n\
-      })());\n\
-    }\n\
-    return CONFIGS.get(repo);\n\
+\n\
+  async function manifest(repo) {\n\
+    try {\n\
+      return await window.GH.once(CONFIGS, repo, async () => {\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
+        return file && JSON.parse(file.text);\n\
+      });\n\
+    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
   }\n\
   function of(repo) {\n\
     if (!MANIFESTS.has(repo)) {\n\
@@ -185077,40 +184266,20 @@ ${body.outerHTML}\n\
     }\n\
   }\n\
 \n\
-\n\
  \n\
 \n\
  \n\
   async function branchFiles(gh, repo) {\n\
-    let prs = [];\n\
-    try { prs = await gh.pulls('open', 30); } catch { prs = []; }\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-    const KEY = 'wt:prFiles:' + repo;\n\
-    let kept = {};\n\
-    try { kept = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}\n\
-    const next = {};\n\
-    const withFiles = await pool(prs, async (pr) => {\n\
-      const id = pr.number + '@' + (pr.headSha || '');\n\
-      const files = pr.headSha && Array.isArray(kept[id])\n\
-        ? kept[id].map(filename => ({ filename }))\n\
-        : await gh.req('pulls/' + pr.number + '/files?per_page=100');\n\
-      if (pr.headSha) next[id] = (files || []).map(f => f.filename);\n\
-      return {\n\
-        repo, name: pr.head, pr: pr.number, title: pr.title, draft: pr.draft,\n\
- \n\
-\n\
-\n\
-        url: window.RepoAddress.github.pull(repo, pr.number),\n\
-        session: pr.session || '',\n\
-        files: (files || []).map(f => f.filename),\n\
-      };\n\
-    });\n\
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}\n\
-    return withFiles.filter(Boolean);\n\
+    try {\n\
+      if (!window.Pulls) await window.gh.load('kits/pulls.js');\n\
+      const prs = await gh.pulls('open', 30), idOf = (p) => ({ repo, number: p.number, nodeId: p.nodeId, head: p.headSha || p.updatedAt });\n\
+      const { files } = await window.Pulls.files(prs.map(idOf), { token: gh.token });\n\
+      return prs.map((p) => ({ repo, name: p.head, pr: p.number, title: p.title, draft: p.draft, session: p.session || '',\n\
+        url: window.RepoAddress.github.pull(repo, p.number), files: files.get(window.Pulls.id(idOf(p))) })).filter((p) => p.files);\n\
+    } catch (e) {\n\
+      window.__note?.(e, { where: 'kits/route-join.js', why: 'No app view names the branches that change it' });\n\
+      return [];\n\
+    }\n\
   }\n\
 \n\
  \n\

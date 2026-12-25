@@ -159,8 +159,7 @@ test('renderAtRef in a toss re-addresses the shell instead of opening the overla
   const { el } = await mountFab();
   const d = Alpine.$data(el);
 
-  d.pickFrameRef('feature-z');
-  d.renderAtRef();
+  d.renderAtRef('feature-z');
   assert.deepEqual(calls, ['example/other@feature-z:pages/thing.html'],
     're-addresses in place via __tossNavigate (no bespoke overlay)');
   window.__tossSubject = null;

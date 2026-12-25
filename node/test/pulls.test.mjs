@@ -82,17 +82,17 @@ test('an open pull request is read again once its head moves', async () => {
   assert.equal(gh.requests.length, 2);
 });
 
-test('the pull request that brought a commit is kept, and a commit with none is asked for again', async () => {
+test('the pull request that brought a commit is kept, or that none did, and one still open is asked for again', async () => {
   const pr = { number: 4, title: 'T', body: 'B', merged_at: '2026-12-01T00:00:00Z', merge_commit_sha: 'm', base: { ref: 'main' }, head: { ref: 'x' } };
-  const gh = fakeGH({ answers: { 'commits/c1/pulls': [pr, { ...pr, number: 5, merged_at: null }], 'commits/c2/pulls': [] } });
+  const gh = fakeGH({ answers: { 'commits/c1/pulls': [pr, { ...pr, number: 5, merged_at: null }], 'commits/c2/pulls': [{ ...pr, merged_at: null }], 'commits/c3/pulls': [] } });
   const first = page(gh);
   assert.deepEqual(JSON.parse(JSON.stringify(await first.Pulls.ofCommit(REPO, 'c1', 'tok_1234'))),
     [{ number: 4, title: 'T', at: '2026-12-01T00:00:00Z', base: 'main', head: 'x', sha: 'm', body: 'B' }]);
-  assert.equal((await first.Pulls.ofCommit(REPO, 'c2', 'tok_1234')).length, 0);
+  for (const c of ['c2', 'c3']) assert.equal((await first.Pulls.ofCommit(REPO, c, 'tok_1234')).length, 0);
   const second = page(gh, first);
   assert.equal((await second.Pulls.ofCommit(REPO, 'c1', 'tok_1234'))[0].number, 4);
-  await second.Pulls.ofCommit(REPO, 'c2', 'tok_1234');
-  assert.equal(asked(gh, /c1\/pulls$/), 1);
+  for (const c of ['c2', 'c3']) await second.Pulls.ofCommit(REPO, c, 'tok_1234');
+  assert.equal(asked(gh, /c[13]\/pulls$/), 2);
   assert.equal(asked(gh, /c2\/pulls$/), 2);
 });
 

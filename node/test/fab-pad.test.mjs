@@ -194,7 +194,7 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     await new Promise(r => window.setTimeout(r, d.LONG_PRESS + 50));
-    assert.equal(d._lpFired, true, 'a long press fires');
+    assert.equal(d.lpFired, true, 'a long press fires');
     assert.equal(d.radial, true, 'and opens the ring');
     assert.equal(d.docked, true, 'with the launcher still in the dock');
     d.onUp(ev('pointercancel', 162, 670)); await tick(2);

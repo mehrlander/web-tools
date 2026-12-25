@@ -111,8 +111,8 @@ test('inline subjects scope Inspect, Text and Take captures to content while ret
     window.swipeDeck = {};
     fab._openDomShotPreview = () => {};
     try {
-      await fab.runTake('shot-view');
-      await fab.runTake('shot-page');
+      await fab.previewDomShot('viewport');
+      await fab.previewDomShot('page');
       assert.equal(captures.length, 2);
       assert.ok(captures.every(c => c.node === root && !c.node.contains(el)));
       assert.deepEqual(captures.map(c => c.options.mode), ['viewport', 'page']);

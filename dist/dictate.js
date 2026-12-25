@@ -789,6 +789,10 @@ class GH {
   }
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }
 
+  // A pull request's state in one word, from GitHub's own object: 'merged',
+  // 'closed', 'draft' or 'open', '' for none.
+  static prState(p) { return !p ? '' : p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.draft ? 'draft' : 'open'; }
+
   // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms
   // or else for the visit; `fresh` reads again. The promise is kept, so a
   // second caller joins a read still under way. A read that fails is forgotten,
@@ -5590,8 +5594,9 @@ return (async () => {\n\
   //\n\
   // The tag is `<door>:<verdict>` and is stable, because a probe reads it:\n\
   // wire:on, press:in, press:except, press:close, key:esc,\n\
-  // over:off, over:hidden, over:near, over:arm, over:close,\n\
+  // over:off, over:near, over:arm, over:close,\n\
   // scroll:off, scroll:inside, scroll:close, gone:off, gone:close.\n\
+  // A panel that is not on screen reports nothing.\n\
   // lib/kits/probe.js is the listener this was cut for; anything may be.\n\
   const tell = (tag, el, detail) => {\n\
     const f = window.__panelTipProbe;\n\
@@ -5686,7 +5691,13 @@ return (async () => {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
+    // The key closes the tip and is spent on it, so what lies under the tip and\n\
+    // hears Escape too can leave a key with `defaultPrevented` alone.\n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name }); onClose();\n\
+    };\n\
     document.addEventListener('keydown', onKey);\n\
 \n\
     // THE POINTER IS DEMONSTRABLY SOMEWHERE ELSE. A pointer that has left the\n\
@@ -5789,6 +5800,8 @@ return (async () => {\n\
   //   opts.gap        space between anchor and tip, default 4\n\
   //   opts.align      'start' (default), 'center', 'end'\n\
   //   opts.shift      px added to the aligned left edge, default 0\n\
+  //   opts.prefer     'above' for an anchor whose own surface lies under it: over\n\
+  //                   the anchor wherever that side has more room\n\
   //   opts.apply      true writes the result onto `tip.style`; otherwise the\n\
   //                   caller binds it (an Alpine `:style` would overwrite a\n\
   //                   direct write on its next render)\n\
@@ -5810,7 +5823,7 @@ return (async () => {\n\
     return top > 0 && top < vh && rectOf(anchor).top < top ? top : vh;\n\
   }\n\
   function place(anchor, tip, opts = {}) {\n\
-    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, apply = false } = opts;\n\
+    const { gutter = 16, edge = 8, gap = 4, align = 'start', shift = 0, prefer = '', apply = false } = opts;\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
@@ -5832,7 +5845,7 @@ return (async () => {\n\
     const x0 = align === 'center' ? (a.left + aRight) / 2 - width / 2 : align === 'end' ? aRight - width : a.left;\n\
     const left = Math.max(gutter, Math.min(x0 + shift, vw - width - gutter));\n\
     const below = Math.max(0, vh - edge - (a.bottom + gap)), aboveRoom = Math.max(0, a.top - gap - edge);\n\
-    const over = h > below && aboveRoom > below;\n\
+    const over = (prefer === 'above' || h > below) && aboveRoom > below;\n\
     const maxHeight = Math.min(over ? aboveRoom : below, cap);\n\
     return out(left, over ? a.top - gap - Math.min(h, maxHeight) : a.bottom + gap, maxHeight, over);\n\
   }\n\
@@ -14813,20 +14826,6 @@ window.copy.legacy = copyLegacy\n\
     return paths;\n\
   };\n\
 \n\
-  // The paths one pull request changes, the removed ones left out, every page\n\
-  // of them. kits/pulls.js keeps what this gives.\n\
-  proto.pullFiles = async function(number) {\n\
-    const paths = [];\n\
-    for (let page = 1; ; page++) {\n\
-      const files = await this.req('pulls/' + number + '/files?per_page=100&page=' + page) || [];\n\
-      paths.push(...files.filter(f => f.status !== 'removed').map(f => f.filename));\n\
-      if (files.length < 100) return paths;\n\
-    }\n\
-  };\n\
-  // A pull request's state in one word, from GitHub's own object: 'merged',\n\
-  // 'closed', 'draft' or 'open'.\n\
-  window.GH.prState = (p) => p?.merged_at ? 'merged' : p?.state === 'closed' ? 'closed' : p?.draft ? 'draft' : 'open';\n\
-\n\
   // Every whole text file directly in one folder, as [{ name, text }], in one\n\
   // call where REST takes a call per file. Unlike folderTexts, a folder that is\n\
   // not there, or a refused read, throws.\n\
@@ -15232,9 +15231,9 @@ window.copy.legacy = copyLegacy\n\
       number: p.number,\n\
       title: p.title || '',\n\
       head: p.head?.ref || '',\n\
-      // The head commit, so a reader can key what it derives from the PR's\n\
-      // contents (route-join's file lists) and skip the read when it has not moved.\n\
+      // The head commit and GitHub's own id, which kits/pulls.js reads files by.\n\
       headSha: p.head?.sha || '',\n\
+      nodeId: p.node_id || '',\n\
       draft: !!p.draft,\n\
       updatedAt: p.updated_at || '',\n\
       // The Claude Code session that authored the branch, lifted from the guide\n\
@@ -18631,17 +18630,15 @@ window.copy.legacy = copyLegacy\n\
   // declared and no file read, so the caller counts it rather than drawing a\n\
   // neutral glyph for it.\n\
   const MANIFESTS = new Map(), CONFIGS = new Map();\n\
-  // The parsed manifest, once per repository, or null where none can be read.\n\
-  function manifest(repo) {\n\
-    if (!CONFIGS.has(repo)) {\n\
-      CONFIGS.set(repo, (async () => {\n\
-        try {\n\
-          const g = new window.GH({ token: window.TOKEN || '', repo });\n\
-          return JSON.parse((await g.get('.web-tools.json')).text);\n\
-        } catch { return null; } /* no manifest to read: the drawn mark may still answer */\n\
-      })());\n\
-    }\n\
-    return CONFIGS.get(repo);\n\
+  // The parsed manifest, once per repository, or null where it has none. One\n\
+  // that could not be read is null too, noted, and asked for again.\n\
+  async function manifest(repo) {\n\
+    try {\n\
+      return await window.GH.once(CONFIGS, repo, async () => {\n\
+        const file = await window.GH.found(new window.GH({ token: window.TOKEN || '', repo }).get('.web-tools.json'));\n\
+        return file && JSON.parse(file.text);\n\
+      });\n\
+    } catch (e) { window.__note?.(e, { where: 'kits/repo-mark.js', why: repo + ' is drawn without its manifest' }); return null; }\n\
   }\n\
   function of(repo) {\n\
     if (!MANIFESTS.has(repo)) {\n\
@@ -23283,6 +23280,10 @@ export default class GH {\n\
     };\n\
   }\n\
   static atLeast(n, unread) { return !unread || unread.length === 0 ? n : n ? n + '+' : '?'; }\n\
+\n\
+  // A pull request's state in one word, from GitHub's own object: 'merged',\n\
+  // 'closed', 'draft' or 'open', '' for none.\n\
+  static prState(p) { return !p ? '' : p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.draft ? 'draft' : 'open'; }\n\
 \n\
   // ONE READ FOR ALL WHO ASK, under `key` in the caller's own Map, for `ttl` ms\n\
   // or else for the visit; `fresh` reads again. The promise is kept, so a\n\
