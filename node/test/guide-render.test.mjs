@@ -149,6 +149,11 @@ test('the chip strip dedupes by file, so the caption convention does not triple 
   assert.equal((out.html.match(/data-render-addr/g) || []).length, 3);
 });
 
+test('the same path in two repositories is two files', () => {
+  const at = (repo) => `[x](https://github.com/me/${repo}/blob/main/README.md)`;
+  assert.deepEqual([...render(at('a') + ' ' + at('b'), {}).targets].map((t) => t.addr), ['me/a@main:README.md', 'me/b@main:README.md']);
+});
+
 test('preferRef only breaks ties; without one the first link seen holds', () => {
   const md = '[main](' + BLOB('main', 'pages/a.html') + '), '
            + '[new](' + BLOB('claude/x', 'pages/a.html') + ')';

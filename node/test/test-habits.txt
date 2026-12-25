@@ -16,7 +16,7 @@ app-look-address.test.mjs
 app-new-count.test.mjs
   source 1
 app-routes.test.mjs
-  load 1, source 1
+  source 1
 app-view-address.test.mjs
   github 1, source 1
 app-view-inherit.test.mjs
@@ -261,7 +261,7 @@ estate-session-table.test.mjs
 estate-session-tree.test.mjs
   github 1
 estate-sessions.test.mjs
-  github 2, load 1, style 3, wait 6
+  github 2, style 3, wait 6
 estate-snags.test.mjs
   github 1
 estate-standing-sessions.test.mjs
@@ -281,7 +281,7 @@ fab-clock-idle.test.mjs
 fab-components.test.mjs
   github 1, wait 2
 fab-finds-page.test.mjs
-  alpine 1, wait 15
+  wait 1
 fab-floor-body.test.mjs
   wait 5
 fab-floor-branches.test.mjs
@@ -289,9 +289,9 @@ fab-floor-branches.test.mjs
 fab-floor-dock.test.mjs
   style 1, wait 9
 fab-floor-lists.test.mjs
-  alpine 1, layout 2, style 1, wait 14
+  layout 2, style 1, wait 13
 fab-guide.test.mjs
-  alpine 2, github 6, wait 7
+  github 6, wait 3
 fab-inline-surface.test.mjs
   alpine 1, style 1
 fab-kits.test.mjs
@@ -312,19 +312,19 @@ fab-page-pill.test.mjs
 fab-pages-review.test.mjs
   github 1, load 3, wait 3
 fab-prompts-page.test.mjs
-  alpine 1, wait 12
+  wait 1
 fab-questions-page.test.mjs
-  alpine 1, style 1, wait 11
+  style 1, wait 1
 fab-radial.test.mjs
   alpine 1, style 5, wait 1
 fab-search-page.test.mjs
-  alpine 1, github 3, wait 2
+  github 3, wait 1
 fab-select.test.mjs
   alpine 2, github 1, layout 1, style 1, wait 7
 fab-signals.test.mjs
   style 1, wait 1
 fab-stage-page.test.mjs
-  alpine 2, github 3, wait 1
+  alpine 1, github 3
 fab-subject-actions.test.mjs
   alpine 3, wait 1
 fab-text.test.mjs
@@ -357,15 +357,15 @@ findings-sync.test.mjs
 finds.test.mjs
   repo 2, temp 1
 floor-matter-address.test.mjs
-  alpine 1, github 2, load 1, wait 5
+  github 2, load 1
 floor-new-destinations.test.mjs
   github 1, load 4, style 2, wait 3
 floor-parts.test.mjs
-  alpine 1, github 4, wait 15
+  wait 3
 floor-session.test.mjs
-  github 1, load 1, wait 2
+  load 1, wait 2
 generated-merge.test.mjs
-  python 2, source 1, temp 1
+  python 1, source 1, temp 1
 gh-ago.test.mjs
   github 1, load 1
 gh-api.test.mjs
@@ -406,7 +406,7 @@ guide-render.test.mjs
 harness-features.test.mjs
   load 1
 headlines.test.mjs
-  alpine 1, github 4, load 3, style 1, wait 6
+  alpine 1, github 1, load 2, style 1, wait 5
 held-doc.test.mjs
   alpine 1, github 1, wait 2
 held-edits-span.test.mjs
@@ -417,8 +417,6 @@ here-page.test.mjs
   load 1, wait 1
 here-stored-size.test.mjs
   wait 1
-hook-word-stamp-order.test.mjs
-  repo 1, temp 1
 hub-lists.test.mjs
   load 1
 idle-prod.test.mjs
@@ -488,31 +486,30 @@ machine-paths.test.mjs
 machines.test.mjs
   github 1
 map-configs-share.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  wait 2
 map-context.test.mjs
   alpine 2, wait 5
 map-data-census.test.mjs
-  alpine 1, github 1, load 1, wait 1
+  github 1, wait 1
 map-federated.test.mjs
-  github 2, source 2
+  source 2
 map-part-state.test.mjs
-  alpine 1, load 2, source 1, wait 9
+  alpine 1, load 2, source 1, wait 4
 map-research.test.mjs
-  alpine 1, github 1, load 1, wait 2
+  github 1, wait 2
 map-tabs.test.mjs
   source 2, wait 2
 map-test-execution.test.mjs
-  alpine 1, github 1, load 1, wait 4
+  github 1, wait 4
 map-test-lenovo-jobs.test.mjs
   alpine 1, github 1, load 1, wait 1
 map-test-observations.test.mjs
-  alpine 1, github 1, load 1, wait 6
+  github 1, wait 6
 map-view-use-ref.test.mjs
   github 1
 map-view.test.mjs
-  alpine 8, github 3, load 3, source 4, wait 5
+  github 3, load 3, source 4, wait 1
 map-watch.test.mjs
-  alpine 1, github 1, load 1
 mark-pad.test.mjs
   load 1, style 1
 markdown-sanitize.test.mjs
@@ -727,7 +724,7 @@ session-survey-page.test.mjs
 session-turns.test.mjs
   alpine 1, layout 2, load 3, wait 7
 session-views.test.mjs
-  alpine 1, github 1, layout 2, load 3, wait 5
+  alpine 1, layout 2, load 3, wait 5
 sessions-crawl.test.mjs
   github 2, load 1, repo 2, source 6, temp 2
 sessions-refresh-and-graphql.test.mjs
@@ -793,7 +790,7 @@ stat-cards.test.mjs
 state-history.test.mjs
   github 1
 state-pulse.test.mjs
-  github 1, source 14
+  github 1, source 11
 state-the-rule.test.mjs
   load 1, temp 11
 state-titles.test.mjs

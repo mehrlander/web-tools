@@ -192,6 +192,15 @@ test('del reads its sha past the HTTP cache', async () => {
   assert.equal(reads[0].opts?.cache, 'no-store');
 });
 
+test('del under a sha the caller read asks for no other', async () => {
+  const { gh, reads } = makeGH(), sent = [];
+  const req = gh.req;
+  gh.req = function (path, opts) { sent.push(JSON.parse(opts?.body || '{}').sha); return req.call(this, path, opts); };
+  await gh.del('surfaces/x.json', 'drop it', { sha: 'the one read' });
+  assert.equal(reads.length, 0);
+  assert.deepEqual(sent, ['the one read']);
+});
+
 // The sha a successful write hands back is the one copy of it that no cache can
 // stale, which is why callers hold their GH rather than minting one per save.
 test('a successful write leaves the new sha on the instance for the next one', async () => {
@@ -219,4 +228,17 @@ test('every save and delete says which sha it replaced', async () => {
     ['me/registry', 'a.bin', { was: null, sha: 'newsha', text: undefined }, 'main'],
     ['me/registry', 'lists/todo.json', { was: 'cursha' }, 'main'],
   ]);
+});
+
+test('a save whose answer never came is saved where the file holds it, and failed where it does not', async () => {
+  const { gh, puts } = makeGH();
+  let held = null;
+  gh.req = async function (p, opts) { puts.push(JSON.parse(opts.body)); throw Object.assign(new Error('Network error'), { status: 0 }); };
+  gh.bytes = async () => { if (!held) throw Object.assign(new Error('gone'), { status: 0 }); return { bytes: new TextEncoder().encode(held), sha: 'landed' }; };
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/, 'nothing can say it landed');
+  held = 'theirs';
+  await assert.rejects(gh.save('a.json', 'mine'), /Network error/);
+  held = 'mine';
+  assert.equal((await gh.save('a.json', 'mine')).content.sha, 'landed');
+  assert.equal(puts.length, 3, 'never sent twice');
 });

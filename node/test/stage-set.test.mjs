@@ -20,7 +20,7 @@ const gh = fakeGH({
   answers: { commits: [] },
 });
 window.GH = gh.GH;
-window.io = { copy: async (t) => { if (refuseCopy) return false; clips.push(t); return true; }, save: () => {} };
+window.io = { save: () => {} };
 deckGeometry(window);
 let urls = 0;
 window.URL.createObjectURL = () => 'blob:' + (++urls);
@@ -31,6 +31,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/viewer.js', 'lib/alpineComponents/drag-splitter.js',
   'lib/alpineComponents/stage.js',
 ]);
+window.copy.text = async (t) => { if (refuseCopy) return false; clips.push(t); return true; };
 Alpine.store('toast', (icon, text) => { said.push(text); });
 const store = Alpine.store('browser');
 store.gh = new gh.GH({ token: 't', repo: 'me/open' });

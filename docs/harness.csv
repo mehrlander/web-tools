@@ -149,7 +149,6 @@ node/render/scenarios/app-map-lenovo.mjs,,node/render/scenarios,66,driver,,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-switch-open.mjs,,node/render/scenarios,16,driver,,no,no,no
-node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/approve-app-view.mjs,"approve.html as a promoted app view, with the shell drawn around it: stages the estate config a headless run has no token to read",node/render/scenarios,73,driver,,no,no,no
 node/render/scenarios/approve-header.mjs,,node/render/scenarios,290,driver,,no,no,no
 node/render/scenarios/audit-absorb.mjs,,node/render/scenarios,160,driver,,no,no,no

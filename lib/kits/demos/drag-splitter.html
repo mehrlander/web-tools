@@ -87,7 +87,7 @@
 
   function mountRow() {
     rowSplit = dragSplitter.attach(rowHandle, {
-      axis: 'row', from: 'end', step: 5, readout: 'after',
+      axis: 'row', from: 'end', step: 5,
       label: 'Resize the log pane',
       bounds: () => rowPanes.getBoundingClientRect(),
       value: () => state.row,
@@ -216,7 +216,6 @@
       <code class="font-mono text-[11px] text-base-content/50">axis:'row'</code>
       <code class="font-mono text-[11px] text-base-content/50">from:'end'</code>
       <code class="font-mono text-[11px] text-base-content/50">step:5</code>
-      <code class="font-mono text-[11px] text-base-content/50">readout:'after'</code>
       <code class="font-mono text-[11px] text-base-content/50">min:15 max:70</code>
       <span class="ml-auto font-mono text-[11px] text-base-content/50">value <span id="row-now" class="text-base-content font-semibold">30%</span></span>
     </div>

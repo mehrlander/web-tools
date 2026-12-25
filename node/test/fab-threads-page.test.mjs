@@ -45,6 +45,8 @@ test('InquiryRecords.thread reads an open record\'s last entry whole', () => {
     { id: 'newer-bbbbbb', title: 'Title of newer-bbbbbb', program: 'sessions', at: '2026-12-14T09:30:00Z', next: 'the worker opens a draft PR.' });
   assert.equal(R.thread(RECORDS[0].name, RECORDS[0].text).next, 'read the crawl log.', 'links and code marks read as plain text');
   assert.equal(R.thread(RECORDS[2].name, RECORDS[2].text), null, 'a closed record is no thread');
+  assert.equal(R.thread('e.md', rec('e', 'open', 'p', '- 2026-12-01: Opened. Next: read the log.\n- 2026-12-02 9:05Z: Read. Next: unchanged.').text).next, 'read the log.',
+    'the last real Next, as the inquiry page says it');
   assert.equal(R.thread(RECORDS[3].name, RECORDS[3].text).next, '', 'no Next: clause, none shown');
 });
 

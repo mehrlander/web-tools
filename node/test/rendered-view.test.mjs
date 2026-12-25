@@ -19,7 +19,7 @@ const onPage = async (o = {}) => {
       'pulls/9/files': [{ filename: 'pages/branch.html', status: 'modified' }], ...o.answers },
   });
   Object.assign(w, { GH: gh.GH, TOKEN: 't0ken', gh: { load: async () => {} }, ...o.window });
-  await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/page-reach.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
+  await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
     'lib/kits/pulls.js', 'lib/kits/title-tip.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js', 'lib/alpineComponents/looks.js']);
   const app = await mount(w, `<div x-data="{ _swiper: ${o.outer || 'null'} }"><div x-data="looks()"></div></div>`);
   const el = app.el.querySelector('[data-looks]').parentElement;

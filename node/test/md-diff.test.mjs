@@ -220,10 +220,10 @@ test('a change copies out as a self-contained diff with its address, lines and h
   const after = '# Doc\n\n## Part\n\nThe words stand here,\non two lines.\n\nAdded.\n\nTail.\n';
   await mdDiff.render(host, before, after, { addr: { repo: 'o/r', ref: 'b', base: 'main', path: 'd.md' } });
   const [first, second] = host.querySelectorAll('.md-diff-change');
-  const held = [window.rowMenu, window.gh, window.io];
+  const held = [window.rowMenu, window.gh, window.copy];
   let got = '';
   window.rowMenu = undefined; window.gh = undefined;
-  window.io = { copy: async (t) => { got = t; } };
+  window.copy = { text: async (t) => { got = t; return true; } };
   try {
     first.querySelector('.md-diff-more').click();
     await new Promise((r) => setTimeout(r, 0));
@@ -236,7 +236,7 @@ test('a change copies out as a self-contained diff with its address, lines and h
     second.querySelector('.md-diff-more').click();
     await new Promise((r) => setTimeout(r, 0));
     assert.match(got, /^@@ -5,0 \+8 @@ ## Part\n\+Added\.$/m, 'an added block names the line it follows in the old text');
-  } finally { [window.rowMenu, window.gh, window.io] = held; host.remove(); }
+  } finally { [window.rowMenu, window.gh, window.copy] = held; host.remove(); }
 });
 
 // ── Alignment ───────────────────────────────────────────────────────────────
@@ -583,14 +583,14 @@ test('one draws a single change as its container, three stops, and installs noth
 // What a click on a change's own menu puts on the clipboard. Without a row
 // menu on the page the button copies the diff itself.
 async function copiedDiff(box, answer = true) {
-  const held = [window.rowMenu, window.gh, window.io];
+  const held = [window.rowMenu, window.gh, window.copy];
   let got = '';
   window.rowMenu = undefined; window.gh = undefined;
-  window.io = { copy: async (t) => { got = t; return answer; } };
+  window.copy = { text: async (t) => { got = t; return answer; } };
   try {
     box.querySelector('.md-diff-more').click();
     await until(() => got, 'the change is copied');
-  } finally { [window.rowMenu, window.gh, window.io] = held; }
+  } finally { [window.rowMenu, window.gh, window.copy] = held; }
   return got;
 }
 
@@ -636,17 +636,17 @@ test('a refused copy says so, in the menu and by the heading', async () => {
   const box = host.querySelector('.md-diff-change');
   await copiedDiff(box, false);
   assert.ok(await until(() => box.querySelector('.md-diff-more i.ph-warning'), 'the button shows the refusal'));
-  const held = [window.rowMenu, window.io];
+  const held = [window.rowMenu, window.copy];
   let items;
   window.rowMenu = { open: (o) => { items = o.items; } };
-  window.io = { copy: async () => false };
+  window.copy = { text: async () => false };
   try {
     box.querySelector('.md-diff-more').click();
     await until(() => items, 'the menu opens');
     assert.equal(await items[0].run(), 'Copy failed');
     host.querySelector('h1 .md-head-copy').click();
     await until(() => host.querySelector('h1 .md-head-copy i.ph-warning'), 'the heading shows the refusal');
-  } finally { [window.rowMenu, window.io] = held; host.remove(); }
+  } finally { [window.rowMenu, window.copy] = held; host.remove(); }
 });
 
 test('jsdiff that did not load is named, and asked for again', async () => {

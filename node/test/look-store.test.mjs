@@ -380,7 +380,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
   const { window: w } = makeWindow({ url: 'https://localhost/app/' });
-  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-address.js', 'lib/alpineComponents/looks.js');
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
     { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },

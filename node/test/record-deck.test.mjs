@@ -231,7 +231,7 @@ test('the entry affordance is one glyph and one wording, estate-wide', () => {
 test('copying goes through io.js, and says whether it worked', async () => {
   const copied = [];
   let works = true;
-  window.io = { copy: async (t) => { if (works) copied.push(t); return works; } };
+  window.copy = { text: async (t) => { if (works) copied.push(t); return works; } };
   const handle = await shown(recordDeck.open({ rows: [{ v: 'x', n: 2 }], title: 'One' }));
   const btn = handle.el.querySelector('[aria-label="Copy this record as JSON"]');
   btn.click();
@@ -240,6 +240,6 @@ test('copying goes through io.js, and says whether it worked', async () => {
   works = false;
   handle.el.querySelector('dd').click();
   await until(() => /not copied/.test(handle.el.textContent), 'the refusal to be said');
-  delete window.io;
+  delete window.copy;
   await shut(handle);
 });

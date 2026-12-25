@@ -55,16 +55,21 @@ export function fakeLayout(window, { width = 0, height = width && 300 } = {}) {
 
 // Put a speech recognizer on the window and return its class. `last` is the
 // newest one the page made, `started` how often it was started, and
-// say([{ t, final }]) delivers one result list as the browser does.
+// say([{ t, final }]) delivers what is heard as the browser does: a final result
+// stays in the list, and the parts after it replace the words still in doubt.
 export function fakeSpeech(window) {
   class FakeSpeech {
     static last = null;
     started = 0;
+    results = [];
     constructor() { FakeSpeech.last = this; }
     start() { this.started++; }
     stop() { this.onend?.(); }
     say(parts) {
-      this.onresult({ resultIndex: 0, results: parts.map((p) => Object.assign([{ transcript: p.t }], { isFinal: !!p.final })) });
+      this.results = this.results.filter((r) => r.isFinal);
+      const resultIndex = this.results.length;
+      this.results.push(...parts.map((p) => Object.assign([{ transcript: p.t }], { isFinal: !!p.final })));
+      this.onresult({ resultIndex, results: this.results });
     }
   }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSpeech;

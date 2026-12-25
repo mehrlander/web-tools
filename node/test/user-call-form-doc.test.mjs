@@ -66,11 +66,10 @@ window.mdDiff = { render: async (host, a, b, opts) => {
 } };
 window.Diff = {};
 window.MdSurface = { patch: (p, a, b) => 'PATCH ' + p + ' ' + JSON.stringify(b) };
-const heads = [];
-window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', onHead: (hd) => heads.push(hd), listed: true };
+window.__form = { src: STORE + ':user-calls/c0ffee01-doc.json', hosted: true };
 
 const Alpine = await startAlpine(window, ['lib/kits/call-marks.js', 'lib/kits/call-answer.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/alpine-bundle.js',
-  'lib/alpineComponents/user-call-form.js']);
+  'lib/kits/user-calls.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/user-call-form.js']);
 const root = () => window.document.getElementById('form');
 const data = () => Alpine.$data(root());
 await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-change]').length === 4, 'the four changes to be drawn');
@@ -100,13 +99,6 @@ test('the document is drawn whole, its edits staged, under a head naming the fil
     'in the deck the header names the file and the list counts the edits, so the head repeats neither');
   assert.equal(data().docCount, '4 edits · 0 of 3 decided', 'the count is still worked out');
   assert.equal(root().querySelector('[data-dictate-link]'), null, 'no way out to Dictate');
-});
-
-test('a deck header names the document, not the kind of call', () => {
-  assert.ok(heads.length, 'the form reported a header');
-  assert.equal(heads.at(-1).title, 'docs/x.md');
-  assert.equal(heads.at(-1).icon, 'ph-pencil-line', 'the kind is the icon\'s to say');
-  assert.equal(heads.at(-1).action, null, 'no record circle in the header: the Record row under the document records');
 });
 
 test('in the deck a documentation call shows neither its question nor a recommendation', () => {
@@ -149,11 +141,11 @@ test("a documentation call's brief is a panel-tip behind an icon in the document
 // document again, and the head has no icon (owner, 2026-11-21).
 test("outside the list of calls a documentation call's brief is a line, not an icon", async () => {
   const shown = (el) => { for (let e = el; e && e !== root(); e = e.parentElement) if (e.style.display === 'none') return false; return true; };
-  data().listed = false;
+  data().hosted = false;
   await until(() => root().querySelector('[data-doc-head] [data-doc-brief]').style.display === 'none');
   const text = [...root().querySelectorAll('[data-call-card] p')].filter(shown).map((p) => p.textContent).join(' ');
   assert.match(text, /Tidy the doc\./, 'a paragraph carries it');
-  data().listed = true;
+  data().hosted = true;
   await until(() => root().querySelector('[data-doc-head] [data-doc-brief]').style.display !== 'none');
 });
 
@@ -473,13 +465,13 @@ test('forms mounted inside another scope keep their fields to themselves', async
 });
 
 // The Docs list's "Release all" on a branch releases each call without a
-// form (UserCallForm.releaseCall). It writes the line the form's Release
+// form (CallAnswer.releaseCall). It writes the line the form's Release
 // writes: every staged edit kept, any other standing kept as it stands, and
 // the kept edits as the patch, beside the call file.
 test('releaseCall records what the form\'s Release records, with no form mounted', async () => {
   gh.writes.length = 0;
   const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
-  const entry = await window.UserCallForm.releaseCall(c, { token: 't' });
+  const entry = await window.CallAnswer.releaseCall(c, { token: 't' });
   assert.equal(gh.writes.length, 1, 'one write');
   const put = gh.writes[0], line = written();
   assert.equal(put.repo, STORE);
@@ -491,7 +483,7 @@ test('releaseCall records what the form\'s Release records, with no form mounted
   assert.equal(line.file, 'me/widget:docs/x.md');
   assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nSecond.\n\nThird.\n\nFourth.\n'));
   assert.equal(entry.answer, line.answer, 'it resolves to the line it wrote');
-  await assert.rejects(window.UserCallForm.releaseCall({ ...c, open: false }), /already answered/, 'an answered call is left alone');
+  await assert.rejects(window.CallAnswer.releaseCall({ ...c, open: false }), /already answered/, 'an answered call is left alone');
   assert.equal(gh.writes.length, 1);
 });
 
@@ -502,7 +494,7 @@ test('releaseCall records what the form\'s Release records, with no form mounted
 test('releaseCall takes the chips\' decisions in place of confirming every staged edit', async () => {
   gh.writes.length = 0;
   const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
-  await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed', 'discarded', 'confirmed', 'confirmed'],
+  await window.CallAnswer.releaseCall(c, { token: 't', decisions: ['confirmed', 'discarded', 'confirmed', 'confirmed'],
                                              notes: ['', 'not this one', '', ''], note: 'As marked.', comment: false });
   let line = written();
   assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'not this one' },
@@ -511,7 +503,7 @@ test('releaseCall takes the chips\' decisions in place of confirming every stage
   assert.equal(line.note, 'As marked.');
   assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nTwo.\n\nThird.\n\nFourth.\n'), 'the discarded edit keeps main\'s text in the patch');
   gh.writes.length = 0;
-  await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed'] });
+  await window.CallAnswer.releaseCall(c, { token: 't', decisions: ['confirmed'] });
   line = written();
   assert.deepEqual(line.decisions.map((d) => d.decision), ['confirmed', 'open', 'stale', 'open'], 'an edit left out stays open');
   assert.equal(line.patch, undefined, 'and no patch is written while one is');

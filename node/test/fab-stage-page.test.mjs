@@ -10,7 +10,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 // Objects made in the jsdom window, compared as plain data.
 const plain = (o) => JSON.parse(JSON.stringify(o));
@@ -30,12 +30,8 @@ const PIC = { local: true, id: 2, name: 'shot.png', path: 'shot.png', isText: fa
 const REF = { repo: 'mehrlander/web-tools', ref: '', path: 'docs/fab.md' };
 
 const mount = async () => {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.querySelector('[data-fab-wrap]')) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>');
+  return { host, d };
 };
 
 test('off the app the Stage page points at the app\'s Stage view', async () => {
@@ -180,13 +176,13 @@ test('a note sits under the item it is about, as on the bench', async () => {
   window.__app = { goStage: () => {} };
   const { host, d } = await mount();
   try {
-    const ABOUT = { local: true, id: 3, name: 'shot.png.note.md', isText: true, text: 'why', size: 3, noteFor: 'local:2' };
+    const ABOUT = { local: true, id: 3, name: 'notes.md.note.md', isText: true, text: 'why', size: 3, noteFor: 'local:1' };
     Alpine.store('browser').stage = [ABOUT, NOTE, PIC];
     d.openFloor('stage');
     await until(() => host.querySelectorAll('[data-fab-staged]').length === 3);
-    assert.deepEqual([...host.querySelectorAll('[data-fab-stage-group="local"] [data-fab-staged]')].map(r => r.dataset.fabStaged), ['local:1', 'local:2', 'local:3']);
+    assert.deepEqual([...host.querySelectorAll('[data-fab-stage-group="local"] [data-fab-staged]')].map(r => r.dataset.fabStaged), ['local:1', 'local:3', 'local:2']);
     const noted = (k) => host.querySelector('[data-fab-staged="' + k + '"] [data-fab-staged-noted]').style.display !== 'none';
-    assert.deepEqual(['local:1', 'local:2'].map(noted), [false, true], 'the item a note is about carries the filled bubble');
+    assert.deepEqual(['local:1', 'local:2'].map(noted), [true, false], 'the item a note is about carries the filled bubble');
   } finally {
     delete window.StageIntake; delete window.StageLink; delete window.__app;
     Alpine.store('browser').stage = [];
@@ -199,7 +195,7 @@ test('the panel and the Stage view copy one set as the same block', async () => 
   Object.assign(window, { StageIntake, StageLink });
   window.__app = { estateRepos: [], estateConfigs: {} };
   Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { clips.push(t); } } });
-  window.io = { copy: async (t) => { clips.push(t); return true; } };
+  window.copy.text = async (t) => { clips.push(t); return true; };
   const { host, d } = await mount();
   if (!Alpine.store('toast')) Alpine.store('toast', () => {});
   const bench = doc.createElement('div');

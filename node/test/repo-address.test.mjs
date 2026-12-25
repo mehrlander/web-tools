@@ -12,9 +12,7 @@
 //      ref when a repo wants one. That is the folder-vs-branch question
 //      settled as a per-repo choice with the discoverable option as default.
 //
-// The three older copies of the grammar (StageLink.parseItem,
-// DataPayload.parseSpec, ShorterPayload.parseSpec) now DELEGATE here, keeping
-// their exported names. What is tested below is that they return this module's
+// StageLink.parseItem and DataPayload.parseSpec DELEGATE here. What is tested below is that they return this module's
 // answer rather than merely agreeing with it, including for the case where they
 // used to differ, and that every page loading one of them loads this module
 // first. That load order is the delegation's one real constraint: a component
@@ -128,10 +126,9 @@ test('box() reads the field off a config, or reports nothing declared', () => {
 const CASES = ['me/proj:a.md', 'me/proj@feat/x:a/b.md', 'me.dash/a.b-c:x/y.json',
                'a/b@feat/x:p', 'bare/path.md', 'README.md', ''];
 
-test('the three entry points return this module\'s answer, not their own', () => {
-  runLib(window, 'lib/kits/shorter-payload.js', 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js');
+test('both entry points return this module\'s answer, not their own', () => {
+  runLib(window, 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js');
   const readers = {
-    'ShorterPayload.parseSpec': window.ShorterPayload.parseSpec,
     'DataPayload.parseSpec': window.DataPayload.parseSpec,
     'StageLink.parseItem': window.StageLink.parseItem,
   };
@@ -182,7 +179,7 @@ test('every page loading a delegating module loads repo-address.js first', () =>
       assert.ok(grammar < use, `${rel} loads ${d} before repo-address.js`);
     }
   }
-  assert.ok(loading.includes('shorter.html') && loading.includes('session.html'), 'the pages known to load one were read');
+  assert.ok(loading.includes('shorter.html'), 'a page known to load one was read');
 });
 
 test('the pre-build boots url-params.js and repo-address.js before the components', () => {
@@ -305,3 +302,8 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(null), '');
 });
 
+
+test('a pasted toss address with a bare percent sign is read as written', () => {
+  const got = window.RepoAddress.fromPaste('https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=me/proj:notes/50%-off.md');
+  assert.equal(got.path, 'notes/50%-off.md');
+});

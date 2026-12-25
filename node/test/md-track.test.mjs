@@ -106,7 +106,7 @@ test('the menu says a copy was refused rather than made', async () => {
   const item = (label) => [...window.document.querySelectorAll('.menu button')].find((b) => b.textContent.includes(label));
   assert.ok(await until(() => item('Copy the patch')), 'the bar is up');
   for (const [made, patch, address] of [[true, 'Copied the patch', 'Copied the address'], [false, 'The browser refused the clipboard', 'The browser refused the clipboard']]) {
-    window.io = { copy: async () => made };
+    window.copy = { text: async () => made };
     for (const [label, says] of [['Copy the patch', patch], ['Copy the address', address]]) {
       said.length = 0;
       item(label).click();
@@ -161,11 +161,11 @@ test('a draft follows its file to a newer version, and one that no longer fits i
   await until(() => b.said.length, 'the reader is told');
   assert.match(b.said[0], /no longer fit/);
   const copied = [];
-  window.io = { copy: async (text) => { copied.push(text); return true; } };
+  window.copy = { text: async (text) => { copied.push(text); return true; } };
   await until(() => [...window.document.querySelectorAll('.menu button')].find((x) => /earlier edits/.test(x.textContent)), 'the menu offers them').then((x) => x.click());
   await until(() => copied.length);
   assert.match(copied[0], /-Two\.\n\+Zwei\./);
-  delete window.io;
+  delete window.copy;
 });
 
 test('a dropped file keeps its edits while the page is open', async (t) => {

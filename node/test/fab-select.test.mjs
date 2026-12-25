@@ -39,6 +39,7 @@ const reg = { repo: 'mehrlander/web-tools-private', ref: 'main',
     journal = window.GH.decode(JSON.parse(options.body).content);
     return { content: { sha: 'written' } };
   },
+  append(...a) { return window.GH.prototype.append.apply(this, a); },
 };
 d._noteStore = async () => reg;
 

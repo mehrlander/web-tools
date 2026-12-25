@@ -22,7 +22,7 @@ async function byPage(gh) {
   window.TOKEN = 'tok_1234';
   window.gh = { load: async () => {} };
   window.linkedSwiper = { attach: () => ({ pick() {}, destroy() {} }) };
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/page-reach.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
+  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/page-reach.js', 'lib/kits/recent-renders.js', 'lib/kits/csv.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
     'lib/kits/pulls.js', 'lib/alpineComponents/looks.js']);
   const d = Alpine.$data(window.document.querySelector('[x-data]'));
   await until(() => !d.pagesBusy, 'By page');

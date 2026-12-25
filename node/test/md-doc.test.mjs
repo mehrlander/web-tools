@@ -292,19 +292,19 @@ const act = (host, i, name) => host.querySelectorAll('[data-md-section]')[i]
 test('the copy control copies its own section, with the address', async () => {
   const host = window.document.createElement('div');
   const copied = [];
-  window.io = { copy: async (t) => { copied.push(t); return true; } };
+  window.copy = { text: async (t) => { copied.push(t); return true; } };
   mdDoc.render(host, DOC, { addr: ADDR });
   act(host, 1, 'copy').click();
   await until(() => act(host, 1, 'copy').querySelector('.ph-check'));
   assert.equal(copied.length, 1);
   assert.match(copied[0], /^From mehrlander\/web-tools@main:docs\/APP\.md lines /);
   assert.match(copied[0], /\n## First\n/);
-  window.io = { copy: async () => false };
+  window.copy.text = async () => false;
   act(host, 2, 'copy').click();
   const icon = () => act(host, 2, 'copy').querySelector('i').className;
   await until(() => !/ph-copy/.test(icon()));
   assert.match(icon(), /ph-warning/, 'a refused copy is not marked as done');
-  delete window.io;
+  delete window.copy;
 });
 
 test('each control is a labelled button a finger can hit, with no title attribute', () => {

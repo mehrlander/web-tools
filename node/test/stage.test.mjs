@@ -166,6 +166,8 @@ const clipWrites = [];
 const io = { copy: async (t) => { clipWrites.push(t); return true; }, save: (data, name, type) => { saved.push({ data, name, type }); } };
 const saved = [];
 window.io = io;
+// The bundle's copy, which every control calls, into whatever window.io a case sets.
+window.copy.text = (t) => window.io.copy(t);
 
 test('mounts with no startup warnings or errors', () => {
   assert.deepEqual(problems, []);
@@ -4216,6 +4218,8 @@ test('noteSubject survives a stage that no longer holds the subject', () => {
 
 // ── Git Change Handoff Tests ────────────────────────────────────────────────
 
+// git-change.js unpacks with the page's pako where there is one.
+window.pako = (await import('pako-git')).default;
 // One package for each branch and draft setting, built once, with GitHub
 // answering from the repository it was cut from.
 const packages = new Map();
