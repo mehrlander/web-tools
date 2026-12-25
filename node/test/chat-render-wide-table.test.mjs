@@ -63,8 +63,7 @@ test('the table is NOT forced to max-content', () => {
   // should start scrolling.
   const t = cr.markdown('anything').querySelector('table');
   assert.equal(t.style.minWidth + t.style.width, '');
-  assert.doesNotMatch(t.className, /w-max/);
-  assert.doesNotMatch(t.parentElement.className, /min-w-max|w-max/);
+  assert.doesNotMatch(t.className + ' ' + t.parentElement.className, /w-max/);
 });
 
 test('prose with no table is left alone', () => {

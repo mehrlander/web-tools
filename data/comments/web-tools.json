@@ -158060,8 +158060,6 @@
 
 ["comment","The page's header, sidebar, main and the two frames, without what they hold.",[],[]],
 
-["comment","x-show hides in a frame",[],[]],
-
 ["comment",[
 "Question 3: a slug takes a ref the way an address does, and a pinned",
 "address of a slugged page is written back in the slug form."

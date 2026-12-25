@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell, page } from './shell.mjs';
 
@@ -172,9 +172,10 @@ test('the header, sidebar and both frames stand aside for a full app, and a proj
   const { el, data, done } = await mount(window, `<div x-data="window.__shell">${chrome.join('')}${frames.map(t => t.outerHTML).join('')}</div>`);
   const seen = async (state) => {
     Object.assign(data, { view: '', projectTab: '', appView: null, ...state });
-    await new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));   // x-show hides in a frame
     await tick(3);
-    return { header: el.querySelector('header').style.display !== 'none', sidebar: !el.querySelector('aside').classList.contains('!hidden'),
+    const header = el.querySelector('header').style;
+    await until(() => (header.display === 'none') === data.fullAppFramed, 'the header is drawn');
+    return { header: header.display !== 'none', sidebar: !el.querySelector('aside').classList.contains('!hidden'),
       frames: el.querySelectorAll('iframe').length };
   };
   assert.deepEqual(await seen({ view: 'app', appView: views.News }), { header: true, sidebar: true, frames: 1 });

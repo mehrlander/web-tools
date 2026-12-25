@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot, tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { lift } from './lift.mjs';
 import { makeShell, page, BASE_ICON, BASE_TOUCH_ICON, BASE_MOBILE_TITLE } from './shell.mjs';
 
@@ -178,7 +179,7 @@ test('the listener is wired at init, once, and not per frame load', async () => 
   const { shell, win, listeners, fire } = makeShell();
   shell.$watch = shell.ensureBrowser = shell.syncDeckFrame = shell.loadNew = shell.loadWaitingCount = shell.loadEstateSidebar = () => {};
   globalThis.requestAnimationFrame = () => {};
-  win.GH = class {};
+  win.GH = fakeGH().GH;
   let heard = 0;
   shell.onSubjectMark = () => { heard++; };
   await shell.init();
