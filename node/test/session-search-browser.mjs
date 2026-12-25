@@ -101,54 +101,67 @@ try {
     debugPage = page;
     page.on('pageerror', error => errors.push(label + ': ' + error.message));
     // Search now has its own coordinated inline reader (covered by
-    // activity-session-search-browser). This harness exercises the full
-    // Activity session reader's independent per-record find/history contract.
+    // activity-session-search-browser). This harness exercises the session
+    // reader beside the Sessions list, and its per-session find.
     await page.goto(origin + '/app/index.html?view=sessions&session=aaa11111&find=needle');
-    const activeBrief = (i = 0) => page.locator('[x-data^="sessionBrief(window."]').filter({ visible: true }).nth(i);
-    await page.waitForFunction(() => [...document.querySelectorAll('[x-data^="sessionBrief(window."]')]
-      .some(el => Alpine.$data(el).record && Alpine.$data(el).findQuery === 'needle'));
+    // The find field is in the reader's header, in place of the title
+    // (8b159dd96); its matches are the Turns tab's list, filtered (ccd11bba3).
+    const field = page.getByRole('textbox', { name: 'Find in conversation' }).filter({ visible: true });
+    const inAddress = (item, find) => page.waitForFunction(([item, find]) => {
+      const q = new URLSearchParams(location.search);
+      return q.get('item') === item && q.get('find') === find;
+    }, [item, find]);
+    // Whether the session's list of turns holds just `turn`, and its query is this.
+    const listed = (short, query, turn) => page.waitForFunction(([short, query, turn]) => {
+      const el = [...document.querySelectorAll('[x-data^="sessionBrief(window."]')].find(e => Alpine.$data(e).shortId === short);
+      return el && Alpine.$data(el).findQuery === query
+        && [...el.querySelectorAll('[data-turn-list] [data-turn]')].map(e => e.dataset.turn).join() === turn;
+    }, [short, query, turn], { timeout: 10000 }).then(() => true, () => false);
+    const pick = short => page.locator('[data-srow="' + short + '"]').click();
+    check(label + ' the requested query lists its one matching turn', await listed('aaa11111', 'needle', '1'));
     check(label + ' Activity carries the requested query into the reader', new URL(page.url()).searchParams.get('find') === 'needle');
-    await activeBrief().getByRole('searchbox', { name: 'Find in conversation' }).fill('retry');
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'retry');
+    check(label + ' the header shows the find field holding it', await field.count() === 1 && await field.inputValue() === 'needle');
+    await field.fill('retry');
+    await inAddress('aaa11111', 'retry');
+    check(label + ' a new query lists its own match', await listed('aaa11111', 'retry', '2'));
     const length = await page.evaluate(() => history.length);
-    await activeBrief().getByRole('searchbox', { name: 'Find in conversation' }).fill('cache');
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'cache');
+    await field.fill('cache');
+    await inAddress('aaa11111', 'cache');
     check(label + ' changing query replaces history', await page.evaluate(() => history.length) === length);
-    await activeBrief().getByRole('button', { name: 'Read exchange 2', exact: true }).click();
-    await page.waitForFunction(() => window.swipeDeck.stack.length === 2);
-    check(label + ' result opens its exact exchange', await page.evaluate(() => window.swipeDeck.stack.at(-1).deck.active()) === 1);
-    await page.goBack();
-    await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-    check(label + ' Back returns to query results', await activeBrief().getByRole('searchbox', { name: 'Find in conversation' }).inputValue() === 'cache');
+    await listed('aaa11111', 'cache', '1');
+    // The conversation as cards: a wide card's head has a door that opens it at
+    // that card; a narrow one leaves the door to the tab row.
+    if (width > 640) await page.locator('[data-turn-strip] [data-swipe-cards]').filter({ visible: true }).first().click();
+    else await page.locator('[data-at="cards"]').filter({ visible: true }).first().click();
+    await page.waitForFunction(() => window.swipeDeck.stack.length > 0);
+    await page.waitForTimeout(500);
+    check(label + ' opens the conversation, and only that', await page.evaluate(() => window.swipeDeck.stack.length) === 1);
+    if (width > 640) check(label + ' at the matching exchange', await page.evaluate(() => window.swipeDeck.stack[0].deck.active()) === 1);
     await page.goBack();
     await page.waitForFunction(() => window.swipeDeck.stack.length === 0);
-    check(label + ' Back returns to the Activity result list', new URL(page.url()).searchParams.get('view') === 'sessions');
-    await page.goForward();
-    await page.waitForFunction(() => window.swipeDeck.stack.length === 1);
-    check(label + ' Forward restores the reader query', await activeBrief().getByRole('searchbox', { name: 'Find in conversation' }).inputValue() === 'cache');
-    await page.evaluate(() => window.swipeDeck.stack[0].deck.go(1));
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('session') === 'bbb22222');
+    check(label + ' Back returns to query results', await field.inputValue() === 'cache' && await listed('aaa11111', 'cache', '1'));
+    await pick('bbb22222');
+    await inAddress('bbb22222', null);
     check(label + ' a neighbouring session has no inherited query', !new URL(page.url()).searchParams.has('find'));
-    // No query on this slide, so its find field is closed behind the icon.
-    await activeBrief(1).getByRole('button', { name: 'Find in conversation', exact: true }).click();
-    await activeBrief(1).getByRole('searchbox', { name: 'Find in conversation' }).fill('retry');
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'retry');
-    await page.evaluate(() => window.swipeDeck.stack[0].deck.go(0));
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'cache');
-    check(label + ' returning restores that session query', await activeBrief().getByRole('searchbox', { name: 'Find in conversation' }).inputValue() === 'cache');
-    await page.evaluate(() => window.swipeDeck.stack[0].deck.go(1));
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'retry');
-    check(label + ' the second session retains its independent query', await activeBrief(1).getByRole('searchbox', { name: 'Find in conversation' }).inputValue() === 'retry');
-    await page.evaluate(() => window.swipeDeck.stack[0].deck.go(0));
-    await page.waitForFunction(() => new URLSearchParams(location.search).get('find') === 'cache');
+    check(label + ' and its find field is closed', await field.count() === 0);
+    await page.locator('[data-at="find"]').filter({ visible: true }).click();
+    await field.fill('retry');
+    await inAddress('bbb22222', 'retry');
+    check(label + ' the icon opens it, and it searches that session', await listed('bbb22222', 'retry', '2'));
+    await pick('aaa11111');
+    await inAddress('aaa11111', 'cache');
+    check(label + ' returning restores that session query', await field.inputValue() === 'cache');
+    await pick('bbb22222');
+    await inAddress('bbb22222', 'retry');
+    check(label + ' the second session retains its independent query', await field.inputValue() === 'retry');
+    await pick('aaa11111');
+    await inAddress('aaa11111', 'cache');
     if (process.env.SHOTS) {
       mkdirSync(process.env.SHOTS, { recursive: true });
       await page.screenshot({ path: path.join(process.env.SHOTS, 'session-search-' + label + '.png') });
     }
     await page.goto(origin + '/app/index.html?view=sessions&session=aaa11111&find=retry');
-    await page.waitForFunction(() => [...document.querySelectorAll('[x-data^="sessionBrief(window."]')]
-      .some(el => Alpine.$data(el).record && Alpine.$data(el).findQuery === 'retry'));
-    check(label + ' cold deep link opens the requested query', await activeBrief().getByRole('button', { name: 'Read exchange 3', exact: true }).isVisible());
+    check(label + ' cold deep link opens the requested query', await listed('aaa11111', 'retry', '2') && await field.inputValue() === 'retry');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(label + ' has no horizontal overflow', overflow <= 1);
     await context.close();

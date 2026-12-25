@@ -175,7 +175,7 @@ test('a row summarised before version 22 says so instead of drawing an empty rai
   // The one case the RAIL still carries a note of its own: there are no marks
   // to ask about, so there is nothing for a per-mark note to answer.
   assert.match(data.railStaleNote(old), /version 22/);
-  assert.match(data.railStaleNote(old), /Refresh/);
+  assert.match(data.railStaleNote(old), /Tap “checked”/);
   // And a healed row of the same shape is drawn solid.
   assert.ok(!/repeating-linear-gradient/.test(data.sessionRailSeg(row(20, 4, [0, 30]))));
 });
@@ -463,6 +463,18 @@ test('the strip is memoised, since a getter recomputes on every read', () => {
   data.activityQuery = 'nothing matches this';
   assert.notEqual(data.sessionRailAll, a, 'a filter change refolds');
   data.activityQuery = '';
+});
+
+test('the strip follows the launched chips', () => {
+  listRows('month', [{ ...liveRow(20, 4, [0, 60]), id: 'own' }, { ...liveRow(10, 2, [0, 30, 60]), id: 'sent', launched: true }]);
+  const sum = () => data.sessionRailAll.reduce((n, m) => n + m.n, 0);
+  try {
+    assert.equal(sum(), 5);
+    data.sessionLaunched = 'only';
+    assert.equal(sum(), 3, 'only the launched session is listed, and only its turns are summed');
+    data.sessionLaunched = 'hide';
+    assert.equal(sum(), 2);
+  } finally { data.sessionLaunched = ''; }
 });
 
 test('the hot column is an attribute on the few marks, not a stylesheet edit', () => {
