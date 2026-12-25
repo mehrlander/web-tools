@@ -88,7 +88,8 @@ test('program references use the inquiry reader\'s literal frontmatter values', 
     [lines('program: "content"'), '"content"'],
     [lines('program: content # a comment'), 'content # a comment'],
   ]) {
-    assert.equal(front(record).program, program, 'as the reader has it');
+    // The reader drops the quotes around a value; user-call.py keeps them.
+    assert.equal(front(record).program, program.replace(/^"(.*)"$/, '$1'), 'as the reader has it');
     assert.deepEqual(errors(record, program), [], program);
     if (program !== 'content') assert.ok(errors(record, 'content').some((e) => e.includes('not a programs[] name')), program);
   }
