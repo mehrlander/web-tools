@@ -7022,7 +7022,7 @@
    "layer": "script",
    "family": "scripts:.claude/hooks",
    "lines": 33,
-   "bytes": 1630,
+   "bytes": 1611,
    "tests": 1,
    "invocation": "session:SessionStart"
   },
@@ -7165,9 +7165,9 @@
    "path": ".github/workflows/test.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
-   "lines": 278,
-   "bytes": 14257,
-   "tests": 5,
+   "lines": 283,
+   "bytes": 14460,
+   "tests": 7,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -7977,7 +7977,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 308,
+   "tests": 309,
    "invocation": "imported"
   },
   {
@@ -8543,7 +8543,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 1533,
-   "bytes": 81830,
+   "bytes": 81806,
    "tests": 12,
    "invocation": "npm:showing"
   },
