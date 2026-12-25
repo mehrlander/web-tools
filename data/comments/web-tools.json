@@ -162875,6 +162875,15 @@
 "file is as it was afterwards. Run on a small repository of its own."
 ],[],[]]
 ]],
+["node/test/test-habits.test.mjs",[
+["header",[
+"A test file does no more its own way than test-habits.txt records of it, so",
+"what the tests share is not written again. node/testing/habits.mjs holds the",
+"habits, the shared way for each, and how the record is lowered."
+],[],[]],
+
+["comment","Each habit: a source that has it, and one near it that does not.",[],[]]
+]],
 ["node/test/test-observer.test.mjs",[
 ["header","Exercise the optional preload with isolated processes and real filesystem work.",[],[]],
 
@@ -168720,6 +168729,48 @@
 ["comment","One more run folded into the file held: null when the run is not counted.",[],[]],
 
 ["comment","Rebuilt from a folder of captured records (data/tests/runs/ on background).",[],[]]
+]],
+["node/testing/habits.mjs",[
+["header",[
+"What a test file writes for itself although the tests share it, counted per",
+"file. node/test/test-habits.test.mjs holds each file to its recorded count.",
+"",
+"  npm run test:habits                    lower the record to today's counts",
+"  npm run test:habits -- <test file> …   where each one is in these files",
+"",
+"THE RECORD, node/test/test-habits.txt, may only fall. A file that is not in it",
+"starts at zero. A count under the record passes, so a branch that removes one",
+"in passing need not touch the record; whoever converts files runs the command",
+"and commits what it lowered. It never raises a count. A file keeps its line at",
+"zero, which also keeps two branches that lower neighbouring files from",
+"conflicting.",
+"",
+"A PLACE THAT NEEDS ITS OWN WAY says so on its line or the line before:",
+"",
+"  // own way: the case is about a client that must never be called",
+"",
+"EXCUSED is for a file whose subject is the thing itself.",
+"",
+"The rules read the code's shape, so they miss some and call a few others",
+"wrongly. The count is for direction; the comment is for the wrong ones."
+],[],[]],
+
+["comment","The name a function or class is given, by declaration or by assignment.",[],[]],
+
+["comment","Utility classes that only place or colour. `hidden` is left out: it is state.",[],[]],
+
+["comment","Where a file does each: [{ habit, line }].",[],[]],
+
+["comment","Names that hold the text of a product file, and functions that read one.",[],[]],
+
+["comment",[
+"The record as { file: { habit: count } }: a line for the file, and under it a",
+"line of counts if it has any."
+],[],[]],
+
+["comment","The lower of the record and today's counts, for the files that still exist.",[],[]],
+
+["comment","What each file does more of than the record allows, as the message to print.",[],[]]
 ]],
 ["node/testing/job-times.mjs",[
 ["header",[

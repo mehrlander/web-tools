@@ -8074,6 +8074,15 @@
    "invocation": "imported"
   },
   {
+   "path": "node/testing/habits.mjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 180,
+   "bytes": 12000,
+   "tests": 1,
+   "invocation": "npm:test:habits"
+  },
+  {
    "path": "node/testing/job-times.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
@@ -10961,6 +10970,7 @@
     "node/testing/breaks.mjs",
     "node/testing/browser.mjs",
     "node/testing/daily.mjs",
+    "node/testing/habits.mjs",
     "node/testing/job-times.mjs",
     "node/testing/observe.cjs",
     "node/testing/publish.mjs",

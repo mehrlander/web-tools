@@ -417,6 +417,7 @@ node/testing/block-github.mjs,,node/testing,11,none found,,no,no,no
 node/testing/breaks.mjs,,node/testing,75,npm:test:break,node/test/,yes,no,yes
 node/testing/browser.mjs,,node/testing,170,npm:test:browser,,yes,yes,yes
 node/testing/daily.mjs,,node/testing,130,imported,node/test/;node/testing/publish.mjs,no,no,yes
+node/testing/habits.mjs,,node/testing,180,npm:test:habits,node/test/,yes,no,yes
 node/testing/job-times.mjs,,node/testing,170,npm:job-times,node/test/,yes,no,yes
 node/testing/observe.cjs,,node/testing,280,none found,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,180,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,no,yes

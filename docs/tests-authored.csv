@@ -629,7 +629,7 @@ node/test/tending-lifecycle.test.mjs,behavior,"A finding's lifecycle through the
 node/test/tending-view.test.mjs,behavior,"The Tending view itself: Open and Settled lists, no GitHub reads beyond the notes store, and Comment versus Handled versus Reopen as written to the notes store."
 node/test/term-marks.test.mjs,behavior,"A user call's glossary can mark a term wrong: twice, inside a connective set apart with data-glue, or drawn with an underline or the question-mark cursor."
 node/test/test-breaks.test.mjs,behavior,"npm run test:break never calls a break caught when the test failed unbroken, the file stopped loading or another case saw it, and it leaves the product file as it was."
-node/test/test-habits.test.mjs,behavior,
+node/test/test-habits.test.mjs,gate,"A test file cannot add its own fake GitHub, fixed wait, git repository, source match or another setup the tests share beyond what is recorded for it, and the record only falls."
 node/test/test-observer.test.mjs,behavior,"Observation preserves filesystem and subprocess API behavior, records dependency limits, and never treats missing worker evidence as complete reach."
 node/test/test-publishing.test.mjs,behavior,"Captured test runs stay immutable and ordered, and only valid full-run evidence can refresh the public selection baseline without publishing per-run timings."
 node/test/test-run-records.test.mjs,behavior,"Run records retain actual revisions, worker completeness and failure exits; local selection and observation cannot silently turn a failed child into a passing run."
