@@ -90,3 +90,18 @@ test('an HTTP failure throws with the status and is logged the same way', async 
   await assert.rejects(() => gh.graphql(QUERY), /GraphQL Error 401/);
   assert.ok(warns.some(w => w.includes('BranchesForPath rejected')));
 });
+
+test('folderFiles gives a folder whole texts by name, and throws where the folder was not read', async () => {
+  const repo = Object.assign(new window.GH(), { repo: 'example/one', readRef: () => 'background' });
+  let sent;
+  const answer = body => { window.fetch = async (url, opts) => { sent = JSON.parse(opts.body); return { ok: true, json: async () => body }; }; };
+  answer({ data: { repository: { object: { entries: [
+    { name: 'a.json', object: { text: '{}', isTruncated: false } },
+    { name: 'long.json', object: { text: '{', isTruncated: true } },
+    { name: 'sub', object: {} }] } } } });
+  // Compared as JSON: the kit runs in jsdom's realm.
+  assert.equal(JSON.stringify(await repo.folderFiles('state/x')), '[{"name":"a.json","text":"{}"}]');
+  assert.deepEqual(sent.variables, { owner: 'example', name: 'one', at: 'background:state/x' });
+  answer({ data: { repository: { object: null } } });
+  await assert.rejects(repo.folderFiles('state/x'), /Folder not found: state\/x/);
+});
