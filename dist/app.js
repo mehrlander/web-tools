@@ -90626,7 +90626,7 @@ window.__trafficViewRegistered = true;\n\
         show(id) {\n\
           this.act = (id && this.gloss.find((g) => g.id === id)) || null;\n\
           this.lite(this.act?.id);\n\
-          if (this.act && this.at === this.notesAt) this.$nextTick(() => this.revealNote(this.act.id));\n\
+          if (this.act && this.at === this.notesAt) this.$nextTick(() => this.act && this.revealNote(this.act.id));\n\
         },\n\
         get notes() {\n\
           const k = this.gloss.length + '|' + (this.chainHTML || '').length + '|' + this.chained;\n\
@@ -165541,7 +165541,7 @@ ${body.outerHTML}\n\
         if (view === 'columns') renderColumnsView();\n\
         else if (view === 'pivot') renderPivotView();\n\
         else if (view === 'data' && tabulatorInstance) {\n\
-          requestAnimationFrame(() => tabulatorInstance.redraw(true));\n\
+          requestAnimationFrame(() => tabulatorInstance?.redraw(true));\n\
         }\n\
       }\n\
 \n\

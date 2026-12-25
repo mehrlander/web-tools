@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8609,
    "bytes": 499670,
-   "tests": 121,
+   "tests": 123,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -128,7 +128,7 @@
    "family": "pages:prebuild",
    "lines": 375,
    "bytes": 20532,
-   "tests": 2,
+   "tests": 3,
    "boot": "prebuild"
   },
   {
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 121,
+   "tests": 123,
    "boot": "loader"
   },
   {
@@ -337,7 +337,7 @@
    "family": "pages:prebuild",
    "lines": 215,
    "bytes": 12018,
-   "tests": 4,
+   "tests": 6,
    "boot": "prebuild"
   },
   {
@@ -478,7 +478,7 @@
    "family": "pages:prebuild",
    "lines": 56,
    "bytes": 2491,
-   "tests": 13,
+   "tests": 14,
    "boot": "prebuild"
   },
   {
@@ -699,7 +699,7 @@
    "family": "pages:prebuild",
    "lines": 113,
    "bytes": 5816,
-   "tests": 8,
+   "tests": 9,
    "boot": "prebuild"
   },
   {
@@ -735,7 +735,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21103,
-   "tests": 126,
+   "tests": 131,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -830,7 +830,7 @@
    "family": "alpineComponents/code-map",
    "lines": 900,
    "bytes": 66260,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 60364,
@@ -1108,7 +1108,7 @@
    "family": "alpineComponents/drag-splitter",
    "lines": 117,
    "bytes": 5613,
-   "tests": 10,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 3726,
@@ -1489,7 +1489,7 @@
    "family": "alpineComponents/inquiries",
    "lines": 1124,
    "bytes": 71728,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 54047,
@@ -2291,7 +2291,7 @@
    "family": "alpineComponents/map",
    "lines": 1543,
    "bytes": 95435,
-   "tests": 38,
+   "tests": 40,
    "bundle": {
     "app": {
      "raw": 66966,
@@ -2823,7 +2823,7 @@
    "family": "alpineComponents/tools",
    "lines": 428,
    "bytes": 27887,
-   "tests": 118,
+   "tests": 119,
    "bundle": {
     "app": {
      "raw": 23390,
@@ -2884,16 +2884,16 @@
    "layer": "component",
    "family": "alpineComponents/user-call-form",
    "lines": 2952,
-   "bytes": 213954,
+   "bytes": 213966,
    "tests": 15,
    "bundle": {
     "app": {
-     "raw": 167183,
-     "gz": 41018
+     "raw": 167195,
+     "gz": 41022
     },
     "lib": {
-     "raw": 167183,
-     "gz": 41018
+     "raw": 167195,
+     "gz": 41022
     }
    },
    "reads": [
@@ -2910,7 +2910,7 @@
    "family": "alpineComponents/viewer",
    "lines": 1846,
    "bytes": 104848,
-   "tests": 24,
+   "tests": 27,
    "bundle": {
     "app": {
      "raw": 61055,
@@ -3077,7 +3077,7 @@
    "family": "loader",
    "lines": 297,
    "bytes": 14031,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 9270,
@@ -3095,7 +3095,7 @@
    "family": "shared:app",
    "lines": 361,
    "bytes": 21909,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 10761,
@@ -3403,7 +3403,7 @@
    "family": "shared:both",
    "lines": 129,
    "bytes": 7599,
-   "tests": 33,
+   "tests": 34,
    "bundle": {
     "app": {
      "raw": 4014,
@@ -3621,7 +3621,7 @@
    "family": "shared:both",
    "lines": 84,
    "bytes": 3706,
-   "tests": 89,
+   "tests": 90,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -3735,7 +3735,7 @@
    "family": "shared:app",
    "lines": 600,
    "bytes": 39271,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29380,
@@ -3927,7 +3927,7 @@
    "family": "alpineComponents/viewer",
    "lines": 508,
    "bytes": 24455,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 15181,
@@ -3963,7 +3963,7 @@
    "family": "shared:both",
    "lines": 231,
    "bytes": 12627,
-   "tests": 10,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 8958,
@@ -4554,7 +4554,7 @@
    "family": "shared:app",
    "lines": 141,
    "bytes": 7098,
-   "tests": 15,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 5490,
@@ -4572,7 +4572,7 @@
    "family": "shared:both",
    "lines": 65,
    "bytes": 2780,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 2310,
@@ -4626,7 +4626,7 @@
    "family": "shared:app",
    "lines": 92,
    "bytes": 4269,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 2235,
@@ -4716,7 +4716,7 @@
    "family": "shared:both",
    "lines": 891,
    "bytes": 55729,
-   "tests": 15,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 41938,
@@ -4738,7 +4738,7 @@
    "family": "shared:both",
    "lines": 167,
    "bytes": 7402,
-   "tests": 7,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 4681,
@@ -4774,7 +4774,7 @@
    "family": "shared:both",
    "lines": 285,
    "bytes": 15859,
-   "tests": 27,
+   "tests": 28,
    "bundle": {
     "app": {
      "raw": 11085,
@@ -4810,7 +4810,7 @@
    "family": "shared:both",
    "lines": 103,
    "bytes": 5778,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 3072,
@@ -4878,7 +4878,7 @@
    "family": "shared:both",
    "lines": 664,
    "bytes": 35308,
-   "tests": 17,
+   "tests": 19,
    "bundle": {
     "app": {
      "raw": 23036,
@@ -4896,7 +4896,7 @@
    "family": "kits/list-*",
    "lines": 679,
    "bytes": 41750,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 33162,
@@ -4932,7 +4932,7 @@
    "family": "shared:both",
    "lines": 507,
    "bytes": 28889,
-   "tests": 31,
+   "tests": 32,
    "bundle": {
     "app": {
      "raw": 18831,
@@ -5213,7 +5213,7 @@
    "family": "kits/md-*",
    "lines": 609,
    "bytes": 31744,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 27055,
@@ -5231,7 +5231,7 @@
    "family": "kits/md-*",
    "lines": 558,
    "bytes": 27824,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 22922,
@@ -5388,7 +5388,7 @@
    "family": "shared:both",
    "lines": 251,
    "bytes": 13447,
-   "tests": 37,
+   "tests": 39,
    "bundle": {
     "app": {
      "raw": 9411,
@@ -5460,7 +5460,7 @@
    "family": "shared:both",
    "lines": 329,
    "bytes": 18754,
-   "tests": 18,
+   "tests": 19,
    "bundle": {
     "app": {
      "raw": 7337,
@@ -5478,7 +5478,7 @@
    "family": "shared:both",
    "lines": 2400,
    "bytes": 119509,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "lib": {
      "raw": 73766,
@@ -5492,7 +5492,7 @@
    "family": "shared:both",
    "lines": 820,
    "bytes": 40952,
-   "tests": 27,
+   "tests": 28,
    "bundle": {
     "app": {
      "raw": 26287,
@@ -5528,7 +5528,7 @@
    "family": "shared:app",
    "lines": 197,
    "bytes": 9425,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 7181,
@@ -5879,7 +5879,7 @@
    "family": "kits/repo-*",
    "lines": 296,
    "bytes": 16805,
-   "tests": 85,
+   "tests": 87,
    "bundle": {
     "app": {
      "raw": 7253,
@@ -5897,7 +5897,7 @@
    "family": "kits/repo-*",
    "lines": 281,
    "bytes": 13214,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 8027,
@@ -5972,7 +5972,7 @@
    "family": "kits/repo-*",
    "lines": 2322,
    "bytes": 131566,
-   "tests": 44,
+   "tests": 45,
    "bundle": {
     "app": {
      "raw": 56741,
@@ -6338,7 +6338,7 @@
    "family": "shared:both",
    "lines": 699,
    "bytes": 37568,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 20502,
@@ -6446,7 +6446,7 @@
    "family": "shared:none",
    "lines": 201,
    "bytes": 9491,
-   "tests": 50,
+   "tests": 51,
    "bundle": {
     "lib": {
      "raw": 5823,
@@ -6460,7 +6460,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 78,
+   "tests": 81,
    "bundle": {
     "app": {
      "raw": 52647,
@@ -6513,16 +6513,16 @@
    "layer": "kit",
    "family": "alpineComponents/viewer",
    "lines": 1410,
-   "bytes": 76853,
+   "bytes": 76854,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 71331,
-     "gz": 16641
+     "raw": 71332,
+     "gz": 16643
     },
     "lib": {
-     "raw": 71331,
-     "gz": 16641
+     "raw": 71332,
+     "gz": 16643
     }
    }
   },
@@ -6586,7 +6586,7 @@
    "family": "shared:both",
    "lines": 498,
    "bytes": 26760,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 13775,
@@ -6766,7 +6766,7 @@
    "family": "shared:both",
    "lines": 471,
    "bytes": 29520,
-   "tests": 47,
+   "tests": 48,
    "bundle": {
     "app": {
      "raw": 17621,
@@ -7113,7 +7113,7 @@
    "family": "kits/xlsx-*",
    "lines": 814,
    "bytes": 40042,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 26815,
@@ -7131,7 +7131,7 @@
    "family": "alpineComponents/viewer",
    "lines": 396,
    "bytes": 21482,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 17078,
@@ -7149,7 +7149,7 @@
    "family": "alpineComponents/viewer",
    "lines": 364,
    "bytes": 19467,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 13593,
@@ -7181,7 +7181,7 @@
    "family": "kits/xlsx-*",
    "lines": 3538,
    "bytes": 177910,
-   "tests": 8,
+   "tests": 10,
    "bundle": {
     "lib": {
      "raw": 126655,
@@ -7213,7 +7213,7 @@
    "family": "loader",
    "lines": 348,
    "bytes": 16560,
-   "tests": 134,
+   "tests": 139,
    "bundle": {
     "app": {
      "raw": 10158,
@@ -8293,7 +8293,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8618,
-   "tests": 5,
+   "tests": 11,
    "invocation": "npm:test:browser"
   },
   {
