@@ -24440,6 +24440,11 @@ const registerFab = function() {\n\
 \n\
     const off = new AbortController();\n\
     const on = (target, type, fn, opts) => target.addEventListener(type, fn, { ...opts, signal: off.signal });\n\
+    const onSigns = (doc, attributeFilter, fn) => {\n\
+      const o = new MutationObserver(fn);\n\
+      o.observe(doc.documentElement, { attributes: true, attributeFilter });\n\
+      off.signal.addEventListener('abort', () => o.disconnect());\n\
+    };\n\
     const reads = new Map();\n\
     const own = {\n\
       ...kitStubs(),\n\
@@ -24973,9 +24978,7 @@ const registerFab = function() {\n\
 \n\
         on(window, 'look:start', () => { if (this._kitJoin('dock')) this._liftDocks(true); else this._kitLoad('dock'); });\n\
         on(window, 'wt:bridge-registration', () => this._syncBridgeUrl());\n\
-        const bridge = new MutationObserver(() => this._syncBridgeUrl());\n\
-        bridge.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-registered-url'] });\n\
-        off.signal.addEventListener('abort', () => bridge.disconnect());\n\
+        onSigns(document, ['data-wt-bridge-registered-url'], () => this._syncBridgeUrl());\n\
         this._requestBridgeRegistration();\n\
 \n\
 \n\
@@ -25975,7 +25978,7 @@ const registerFab = function() {\n\
  \n\
       watchDecks() {\n\
         const signs = ['data-deck-open', 'data-peek-open', 'data-look-open'], read = () => this._makeWay();\n\
-        for (const doc of this.tuckDocs()) new MutationObserver(read).observe(doc.documentElement, { attributes: true, attributeFilter: signs });\n\
+        for (const doc of this.tuckDocs()) onSigns(doc, signs, read);\n\
  \n\
  \n\
         on(window, 'look:slot', read);\n\
