@@ -24,35 +24,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeWindow } from './bootstrap.mjs';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-
-// Lift `[async] function NAME(...) { ... }` out of the page by matching braces,
-// so the test runs the shipped source rather than a copy that could drift from
-// it. Two things this has to get right, both of which bit on the first attempt:
-// keep an `async` prefix (dropping it silently turns every `await` inside into a
-// syntax error), and start brace matching only after the parameter list, since a
-// destructured parameter opens a brace of its own.
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  if (SRC.slice(start - 6, start) === 'async ') start -= 6;
-
-  const open = SRC.indexOf('(', start);
-  let depth = 0, afterParams = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { afterParams = j + 1; break; }
-  }
-  assert.notEqual(afterParams, -1, `unbalanced parens lifting ${name}`);
-
-  depth = 0;
-  for (let j = SRC.indexOf('{', afterParams); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 
@@ -60,8 +34,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 // page would really use. `ghText` is the only external it reaches for.
 function build(files) {
   const fetched = [];
-  const src = [lift('escapeClose'), lift('isRelativeRef'), lift('resolveRepoPath'),
-               lift('inlineRelativeDeps')].join('\n');
+  const src = lift(SRC, 'escapeClose', 'isRelativeRef', 'resolveRepoPath', 'inlineRelativeDeps');
   const fn = new window.Function('ghText', 'DOMParser', `${src}; return inlineRelativeDeps;`);
   const ghText = async (owner, name, ref, p) => {
     fetched.push(`${owner}/${name}@${ref}:${p}`);

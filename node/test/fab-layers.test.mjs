@@ -21,24 +21,23 @@
 // SET the attribute. Every model test passed. So the last block here renders
 // the real template and asks the DOM, which is the only place that bug lived.
 
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 const doc = window.document;
 
+const mounted = [];
 async function mountFab(attrs = 'data-repo="mehrlander/web-tools" data-path="app/index.html"') {
-  const host = doc.createElement('div');
-  host.innerHTML = `<div x-data="fab()" ${attrs}></div>`;
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return Alpine.$data(host.firstElementChild);
+  const m = await mount(window, `<div x-data="fab()" ${attrs}></div>`);
+  mounted.push(m);
+  return m.data;
 }
+afterEach(() => { for (const m of mounted.splice(0)) m.done(); });
 
 // A window with an address of its own, the way a framed toss-render has one.
 const pagesWin = (path, opts = {}) => ({
@@ -218,7 +217,7 @@ test('a sealed layer is listed as sealed rather than left out', async () => {
 test('refreshLayers selects the innermost readable layer', async () => {
   const d = await mountFab();
   d.layers = [{ repo: 'a/b', path: 'x', ref: 'main' }, { sealed: true }];
-  d.layerIndex = 1;
+  d.layerIndex = 0;
   d.readLayers = () => [{ repo: 'a/b', path: 'x', ref: 'main', role: 'app' },
                         { repo: 'c/d', path: 'y', ref: 'main', role: 'page' },
                         { sealed: true, role: 'sealed' }];
@@ -246,8 +245,10 @@ test('picking a layer re-points the whole drawer, not just the strip', async () 
   assert.equal(d.repo, 'mehrlander/web-tools');
   assert.equal(d.viaToss, false, 'back to the document the fab is mounted on');
 
+  let moved = 0;
+  d._afterIdentityChange = () => { moved++; };
   d.selectLayer(0);
-  assert.equal(d.layerIndex, 0, 'picking the row you are on is inert');
+  assert.equal(moved, 0, 'picking the row you are on is inert');
 });
 
 test('the default selection re-points the drawer, not just the strip', async () => {
@@ -305,7 +306,7 @@ test('an index file is named by its folder, since index.html identifies nothing'
     'an announced label still wins');
 });
 
-test('the github.io inference is one function, and infer() is one of its callers', async () => {
+test('a github.io address gives its repository and path', async () => {
   const d = await mountFab();
   assert.deepEqual({ ...d._fromPagesUrl({ hostname: 'mehrlander.github.io', pathname: '/web-tools/pages/x.html' }) },
     { repo: 'mehrlander/web-tools', path: 'pages/x.html' });

@@ -13,21 +13,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { lift } from './lift.mjs';
 
 const RENDER = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
-function lift(src, sig) {
-  const start = src.indexOf(sig);
-  assert.notEqual(start, -1, sig + ' not found');
-  let depth = 0;
-  for (let j = src.indexOf('{', start); j < src.length; j++) {
-    if (src[j] === '{') depth++;
-    else if (src[j] === '}' && --depth === 0) return src.slice(start, j + 1);
-  }
-  throw new Error('unbalanced braces after ' + sig);
-}
-const prefix = RENDER.match(/^ {2}const PREFIX_RE = .*;$/m);
-assert.ok(prefix, 'PREFIX_RE is in the page');
-const blobUrlToAddr = new Function(prefix[0] + '\nreturn ' + lift(RENDER, 'function blobUrlToAddr(s)'))();
+const blobUrlToAddr = new Function(lift(RENDER, 'PREFIX_RE', 'blobUrlToAddr') + 'return blobUrlToAddr;')();
 
 const CASES = [
   // [url, address, why]
