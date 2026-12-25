@@ -149,6 +149,46 @@ test('a page that routes in place is still offered a stop on its own path for a 
   assert.equal(new URLSearchParams(u.hash.slice(1)).get('look'), ID);
 });
 
+// A record that answers when the case says.
+const heldRealm = async (t, body) => {
+  const { w } = realm(body, 'look=' + ID, { files: { [PATH]: record([{ at: 'a', say: 'Stored' }]) } });
+  const get = w.GH.prototype.get;
+  let go;
+  const held = new Promise(r => { go = r; });
+  w.GH.prototype.get = async function (...a) { await held; return get.apply(this, a); };
+  await loaded(w);
+  await wait(30);
+  return { w, go };
+};
+
+test('stop() ends a walkthrough that is still being read', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p>');
+  assert.equal(w.Look.active(), true);
+  w.Look.stop();
+  assert.equal(w.Look.active(), false);
+  go();
+  await wait(60);
+  assert.equal(card(w), null);
+});
+
+test('a walkthrough a page starts meanwhile is not replaced when the stored one arrives', async (t) => {
+  const { w, go } = await heldRealm(t, '<p data-at="a">A</p><p data-at="b">B</p>');
+  w.Look.start([{ at: 'b', say: 'mine' }]);
+  go();
+  await wait(60);
+  assert.equal(said(w), 'mine');
+});
+
+test('an intro of the link\'s own travels with it to the next page', async () => {
+  const steps = [{ at: 'a', say: 'First' }, { at: 'other.html!b', say: 'Second' }];
+  const { w } = realm('<p data-at="a">A</p>', 'look=' + ID + '&intro=Hi&stop=3', { files: { [PATH]: record(steps) } });
+  await loaded(w);
+  await wait(60);
+  const go = [...card(w).querySelectorAll('a[href]')].find(a => /other\.html/.test(a.href));
+  const at = w.Look.fromHash(new URL(go.href).hash);
+  assert.deepEqual([...at].map(s => s.say), ['Hi', 'First', 'Second'], 'as many cards as stop=3 counts');
+});
+
 test('look-link.py save --dry-run prints the short link, then the long one, and commits nothing', () => {
   const steps = [{ at: 'text:Files', say: 'The files' }, { say: 'Done' }];
   const [status, out, days] = py('python/look-link.py', `

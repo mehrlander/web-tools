@@ -153955,7 +153955,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -154384,6 +154384,7 @@ window.FabTraffic = {\n\
 \n\
   function clean(steps) {\n\
     if (!Array.isArray(steps)) return null;\n\
+    if (steps.length > MAX_STEPS) log(`${steps.length - MAX_STEPS} of ${steps.length} steps left out: a walkthrough has at most ${MAX_STEPS}`);\n\
     const out = steps.slice(0, MAX_STEPS).filter(s => s && typeof s === 'object').map(s => {\n\
 \n\
 \n\
@@ -154573,9 +154574,8 @@ window.FabTraffic = {\n\
   function pageHere() {\n\
     const root = siteRoot();\n\
     const path = location.pathname.startsWith(root) ? location.pathname.slice(root.length) : location.pathname.replace(/^\\//, '');\n\
-    const q = new URLSearchParams(location.search);\n\
-    q.delete('use');\n\
-    const qs = q.toString();\n\
+\n\
+    const qs = location.search.replace(/^\\?/, '').split('&').filter(x => x && !/^use(=|$)/.test(x)).join('&');\n\
     return ((path || './') + (qs ? '?' + qs : '') + rekey(location.hash, [])).replace(/!/g, '%21');\n\
   }\n\
 \n\
@@ -154624,8 +154624,12 @@ window.FabTraffic = {\n\
     }\n\
     if (p.has('walkthrough')) {\n\
       const name = p.get('walkthrough');\n\
-      let walkthroughs = {};\n\
-      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); } catch {   }\n\
+      let walkthroughs;\n\
+      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); }\n\
+      catch (e) {\n\
+        log(`the page's look-walkthroughs block is not JSON: ${e.message}`);\n\
+        return [{ miss: 'This page’s walkthroughs could not be read.' }];\n\
+      }\n\
       return clean(walkthroughs[name]) || [{ miss: `This page declares no walkthrough named “${name}”.` }];\n\
     }\n\
     const tap = p.has('tap');\n\
@@ -154820,7 +154824,6 @@ window.FabTraffic = {\n\
  \n\
 \n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
-  const nextLine = () => 'Tap Report to see what went wrong.';\n\
 \n\
 \n\
 \n\
@@ -154829,7 +154832,6 @@ window.FabTraffic = {\n\
  \n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
-    const clip = (v, k) => { v = String(v || ''); return v.length > k ? v.slice(0, k - 1) + '\\u2026' : v; };\n\
     const where = docs().map((d, k) => {\n\
       if (d === document) return 'the top window';\n\
       let f = null;\n\
@@ -154845,7 +154847,7 @@ window.FabTraffic = {\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
-      `Address: ${location.href}`,\n\
+      `Address: ${siteAt().href}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -155028,7 +155030,7 @@ window.FabTraffic = {\n\
       if (failed && !r.reportText) {\n\
         const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
         next.dataset.lookNext = '';\n\
-        next.textContent = nextLine(r);\n\
+        next.textContent = 'Tap Report to see what went wrong.';\n\
         head.append(next);\n\
       }\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
@@ -155353,14 +155355,16 @@ window.FabTraffic = {\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
   function aboutOf(page) {\n\
     let u;\n\
-    try { u = page ? resolvePage(page) : new URL(location.href); } catch { return ''; }\n\
+    try { u = page ? resolvePage(page) : new URL(siteAt().href); } catch { return ''; }\n\
     const keys = ['gh', 'src', 'data', 'pdf'];\n\
     for (const part of [u.search, String(u.hash).replace(/^#/, '').split('#')[0]]) {\n\
       for (const [k, v] of queryPairs(part)) {\n\
-        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#\\s]+)/);\n\
-        if (m) return m[1] + ':' + m[2];\n\
+        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#]+)/);\n\
+        if (m) return m[1] + ':' + m[2].replace(/[\\s%]/g, encodeURIComponent);\n\
       }\n\
     }\n\
     const owner = u.hostname.endsWith('.github.io') ? u.hostname.split('.')[0] : '';\n\
@@ -155455,8 +155459,9 @@ window.FabTraffic = {\n\
       text,\n\
       at: new Date().toISOString(),\n\
     });\n\
-    r.status = keepDrafts(r, list) ? '' : 'This browser would not keep the note.';\n\
-    r.typing = '';\n\
+    const kept = keepDrafts(r, list);\n\
+    r.status = kept ? '' : 'This browser would not keep the note.';\n\
+    if (kept) r.typing = '';\n\
     redraw(r);\n\
     const again = r.dock.querySelector('[data-draft]');\n\
     if (again) again.focus();\n\
@@ -155501,6 +155506,7 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'tap' }, fn) : fn());\n\
   const LOOK_ID = /^(\\d{2})(\\d{2})\\d{2}-[a-z0-9]{6}$/;\n\
   const lookPath = (id) => {\n\
     const m = LOOK_ID.exec(id);\n\
@@ -155513,40 +155519,39 @@ window.FabTraffic = {\n\
   async function record(id) {\n\
     const path = lookPath(id);\n\
     if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    const { token } = await registryToken();\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    return JSON.parse((await reg.get(path)).text);\n\
+    return job('Read a walkthrough', async () => {\n\
+      const { token } = await registryToken();\n\
+      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+      let text;\n\
+      try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
+      catch (e) {\n\
+        throw e?.status === 404 ? new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`) : e;\n\
+      }\n\
+      try { return JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    });\n\
   }\n\
   async function stored(id) {\n\
-    const path = lookPath(id);\n\
-    if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    let token;\n\
-    try { ({ token } = await registryToken()); }\n\
-    catch (e) { throw new Error((e && e.message) || String(e)); }\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    let text;\n\
-    try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
-    catch (e) {\n\
-      if (e && e.status === 404) throw new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`);\n\
-      throw new Error((e && e.message) || String(e));\n\
-    }\n\
-    let rec;\n\
-    try { rec = JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    const rec = await record(id);\n\
     const steps = clean(rec && rec.steps);\n\
-    if (!steps) throw new Error(`${path} holds no steps`);\n\
+    if (!steps) throw new Error(`${lookPath(id)} holds no steps`);\n\
     return { steps, intro: rec.intro || '', source: sourceOf(rec) };\n\
   }\n\
+\n\
+\n\
+\n\
+  const storedId = (p) => p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k)) ? norm(p.get('look')) : '';\n\
 \n\
 \n\
  \n\
  \n\
   async function resolveHash(hash = location.hash) {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       try {\n\
         const rec = await stored(id);\n\
-        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source };\n\
+        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source,\n\
+                 stored: introduce(rec.steps, rec.intro) };\n\
       } catch (e) {\n\
         log(`look=${id} could not be loaded: ${(e && e.message) || e}`);\n\
         return { steps: introduce([{ miss: `This walkthrough could not be loaded: ${(e && e.message) || e}.` }], p.get('intro')) };\n\
@@ -155577,7 +155582,7 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
@@ -155614,7 +155619,11 @@ window.FabTraffic = {\n\
  \n\
  \n\
   const once = {};\n\
-  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(() => null));\n\
+  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(e => {\n\
+    delete once[path];\n\
+    window.__note?.(e, { where: 'kits/look.js', why: path + ' was not read, so the walkthrough may not name its session' });\n\
+    return null;\n\
+  }));\n\
  \n\
 \n\
  \n\
@@ -155630,7 +155639,7 @@ window.FabTraffic = {\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { loader, token } = await registryToken();\n\
+    const { token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
     if (!src.short || !src.agent) await sourcePair(reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
@@ -155642,8 +155651,7 @@ window.FabTraffic = {\n\
       src.emoji = typeof p.emoji === 'string' ? p.emoji : '';\n\
       return;\n\
     }\n\
-    if (!window.Lists) { try { await loader.load('kits/lists.js'); } catch {} }\n\
-    try { src.emoji = (window.Lists && window.Lists.sessionEmoji(src.short || src.agent)) || ''; } catch {}\n\
+    src.emoji = '⛺';\n\
   }\n\
   async function sourceTopics(src) {\n\
     if (!src || !src.made || !src.short) return;\n\
@@ -155667,16 +155675,14 @@ window.FabTraffic = {\n\
     }\n\
   }\n\
 \n\
- \n\
 \n\
  \n\
   async function sourceTitle(src) {\n\
     if (!src || src.title || src.seat || !src.agent) return;\n\
     if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;\n\
     const { token } = await registryToken();\n\
-    const cache = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/sessions.json');\n\
-    const hit = ((cache && cache.rows) || []).flatMap(r => r.spawned || []).find(x => x && x[0] === src.agent);\n\
-    if (hit) src.title = String(hit[1] || '').trim();\n\
+    const seen = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/session-titles.json');\n\
+    src.title = String(seen?.titles?.[src.agent]?.[0] || '').trim();\n\
   }\n\
  \n\
   function sourceTip(src) {\n\
@@ -155740,9 +155746,9 @@ window.FabTraffic = {\n\
       const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
-    sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
+    job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
       .then(() => sourceTopics(src).catch((e) => log(`look=${r.look}: no topics for its session: ${(e && e.message) || e}`)))\n\
-      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`)))\n\
+      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`))))\n\
       .then(swap);\n\
   }\n\
 \n\
@@ -155752,12 +155758,14 @@ window.FabTraffic = {\n\
     r.status = 'Sending…';\n\
     redraw(r);\n\
     try {\n\
-      const { Notes, token } = await notesApi();\n\
-      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-      const author = await Notes.author(reg);\n\
       const list = drafts(r);\n\
-      await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
-        anchor: d.quote ? { exact: d.quote } : null })));\n\
+      await job('Send the notes', async () => {\n\
+        const { Notes, token } = await notesApi();\n\
+        const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+        const author = await Notes.author(reg);\n\
+        await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
+          anchor: d.quote ? { exact: d.quote } : null })));\n\
+      });\n\
       keepDrafts(r, drafts(r).filter(x => !list.some(d => d.id === x.id)));\n\
       r.status = `Sent ${list.length} note${list.length === 1 ? '' : 's'}.`;\n\
     } catch (e) {\n\
@@ -155771,7 +155779,12 @@ window.FabTraffic = {\n\
  \n\
   function redraw(r) {\n\
     if (run !== r) return;\n\
+    const was = r.dock.querySelector('[data-draft]');\n\
+    const typing = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;\n\
     const hand = dockBody(r.dock, r.steps[r.i], r.i, r.steps.length, r.el, !!r.hidden, r.nav, r);\n\
+ \n\
+    const field = typing && r.dock.querySelector('[data-draft]');\n\
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(...typing); }\n\
     if (hand && !reduced()) r.anims.push(hand.firstChild.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }],\n\
       { duration: 550, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));\n\
     paintMark(r);\n\
@@ -155820,7 +155833,7 @@ window.FabTraffic = {\n\
   const DOCK_BOTTOM = 'bottom:max(12px, env(safe-area-inset-bottom), var(--look-dock-floor, 0px));';\n\
   const EDGE = 8;\n\
   const FOOT = 48;\n\
-  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],' +\n\
+  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],[data-look-report],' +\n\
     '[data-look=\"steps\"],[data-look=\"spec\"],[data-look=\"tip\"]';\n\
   const viewW = () => document.documentElement.clientWidth || innerWidth;\n\
   function seat(r) {\n\
@@ -155899,6 +155912,7 @@ window.FabTraffic = {\n\
     if (r.unwatch) r.unwatch();\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
+    if (!r.sending) r.status = '';\n\
     r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
@@ -156040,6 +156054,9 @@ window.FabTraffic = {\n\
  \n\
  \n\
   function stop(o = {}) {\n\
+ \n\
+    ++asking;\n\
+    wanted = '';\n\
     const r = run;\n\
     if (!r) return;\n\
     run = null;\n\
@@ -156084,7 +156101,7 @@ window.FabTraffic = {\n\
         try {\n\
           f = w.frames[k];\n\
           if (f.Look && f.Look !== window.Look && (typeof f.Look.active === 'function' ? f.Look.active() : !!f.document.querySelector('[data-look=\"dock\"]'))) {\n\
-            f.Look.stop({ keep: true, yielded: true });\n\
+            f.Look.stop({ keep: true });\n\
           }\n\
         } catch { continue; }\n\
         visit(f, depth + 1);\n\
@@ -156109,34 +156126,18 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
  \n\
     const layer = node('div', 'layer', 'position:absolute;left:0;top:0;width:100%;height:0;' +\n\
       'pointer-events:none;z-index:2147483000;');\n\
     const halo = node('div', 'halo', 'position:absolute;display:none;box-sizing:border-box;');\n\
- \n\
- \n\
- \n\
- \n\
 \n\
-\n\
-\n\
+ \n\
     const pulse = node('div', 'pulse', 'position:absolute;inset:-2px;border-radius:inherit;opacity:.6;' +\n\
       `box-shadow:0 0 0 4px ${tint(35)},0 0 14px 6px ${tint(30)};`);\n\
     const num = node('div', 'num', BADGE + 'position:absolute;display:none;box-shadow:0 1px 3px rgba(0,0,0,.35);');\n\
 \n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -156168,7 +156169,7 @@ window.FabTraffic = {\n\
     const r = run = { steps: list, i: 0, layer, halo, pulse, num, dock, pointer: pointer(layer), anims: [], away: '',\n\
                       wait: o.wait >= 0 ? o.wait : FIND_WAIT, search: o.search >= 0 ? o.search : SEARCH_FOR, link: !!o.link, leave: '', did: new Set(),\n\
                       via: [], places: [], key: draftKey(list), typing: '', status: '', compact: !!o.folded, open: false,\n\
-                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(list)) : '',\n\
+                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(o.stored || list)) : '',\n\
                       source: o.source || null };\n\
 \n\
 \n\
@@ -156180,7 +156181,8 @@ window.FabTraffic = {\n\
 \n\
     const keys = (e) => {\n\
       if (e.key === 'Escape') {\n\
-        const open = r.dock.querySelector('[data-look=\"steps\"]');\n\
+        if (e.defaultPrevented) return;\n\
+        const open = r.dock.querySelector('[data-look=\"steps\"],[data-look=\"spec\"]');\n\
         return open ? open.remove() : stop();\n\
       }\n\
       if (r.steps.length < 2 || !r.nav || !/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;\n\
@@ -156237,6 +156239,7 @@ window.FabTraffic = {\n\
 \n\
     const pop = () => {\n\
       const now = placeNow();\n\
+      if (r.places[r.i] === now) return;\n\
       for (let k = r.i - 1; k >= 0; k--) if (r.places[k] === now) return step(k);\n\
     };\n\
 \n\
@@ -156387,6 +156390,7 @@ window.FabTraffic = {\n\
     const token = r.token = {};\n\
     r.i = i;\n\
     r.open = false;\n\
+    r.onNext = !!document.activeElement?.closest?.('[data-look=\"dock\"] [data-go]');\n\
     clearStep(r);\n\
     const s = r.steps[i];\n\
  \n\
@@ -156441,6 +156445,7 @@ window.FabTraffic = {\n\
       log(`step ${i + 1} of ${n}: found after ${secs(sought)} s, ${s.at}`);\n\
     }\n\
     const hand = dockBody(r.dock, s, i, n, el, r.hidden, nav, r);\n\
+    if (r.onNext) r.dock.querySelector('[data-go=\"1\"]')?.focus({ preventScroll: true });\n\
     dispatchEvent(new CustomEvent('look:step', { detail: { i, n } }));\n\
     const lone = r.steps.length === 1 && !s.say && !s.miss;\n\
     r.dock.style.display = lone && el ? 'none' : '';\n\
@@ -156507,10 +156512,6 @@ window.FabTraffic = {\n\
       doc.addEventListener('click', onTap, true);\n\
       r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
     } else {\n\
-\n\
-\n\
- \n\
-\n\
  \n\
 \n\
  \n\
@@ -156698,7 +156699,8 @@ window.FabTraffic = {\n\
         if (t.i + 1 < r.steps.length) { r.via[t.i + 1] = t; step(t.i + 1); }\n\
       }\n\
     }\n\
-    if (r.el && !r.el.isConnected) {\n\
+    if (r.el && !r.el.isConnected && !r.done && Date.now() - (r.lookedAt || 0) >= COVER_EVERY) {\n\
+      r.lookedAt = Date.now();\n\
       const again = find(r.steps[r.i].at);\n\
       if (again) { r.el = again; r.clips = clipsOf(again); }\n\
     }\n\
@@ -156783,16 +156785,15 @@ window.FabTraffic = {\n\
     const p = own(hash);\n\
     const at = Number(p.get(STOP));\n\
     const from = at >= 1 ? Math.floor(at) - 1 : 0;\n\
-\n\
-\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       if (ancestorRunning()) { log('a kit in a window above this one is running a walkthrough; this one stands down'); return false; }\n\
-      const id = norm(p.get('look')), ask = ++asking;\n\
+      const ask = ++asking;\n\
       wanted = id;\n\
       resolveHash(hash).then(rec => {\n\
         if (ask !== asking) return;\n\
         wanted = '';\n\
-        start(rec.steps, { link: true, from, look: rec.look, source: rec.source });\n\
+        start(rec.steps, { link: true, from, look: rec.look, source: rec.source, stored: rec.stored });\n\
       });\n\
       return true;\n\
     }\n\
@@ -156835,10 +156836,8 @@ window.FabTraffic = {\n\
   let booted = false, wanted = '', later = 0;\n\
   const running = (hash) => {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
-      return wanted === id || !!(run && run.look === id);\n\
-    }\n\
+    const id = storedId(p);\n\
+    if (id) return wanted === id || !!(run && run.look === id);\n\
     const steps = run && fromHash(hash);\n\
     return !!steps && JSON.stringify(spec(steps)) === JSON.stringify(spec(run.steps));\n\
   };\n\
@@ -168574,7 +168573,14 @@ window.PageStorage = {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
+\n\
+ \n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name });\n\
+      onClose();\n\
+    };\n\
     document.addEventListener('keydown', onKey);\n\
 \n\
 \n\

@@ -5689,7 +5689,14 @@ return (async () => {\n\
     };\n\
     document.addEventListener('pointerdown', onDown, true);\n\
 \n\
-    const onKey = (ev) => { if (ev.key === 'Escape') { tell('key:esc', el, { name }); onClose(); } };\n\
+    // Taken only when there is a panel to close, so an Escape meant for it does\n\
+    // not also end what else listens for one (a walkthrough, kits/look.js).\n\
+    const onKey = (ev) => {\n\
+      if (ev.key !== 'Escape') return;\n\
+      if (shown(el)) ev.preventDefault();\n\
+      tell('key:esc', el, { name });\n\
+      onClose();\n\
+    };\n\
     document.addEventListener('keydown', onKey);\n\
 \n\
     // THE POINTER IS DEMONSTRABLY SOMEWHERE ELSE. A pointer that has left the\n\
@@ -19591,8 +19598,8 @@ window.copy.legacy = copyLegacy\n\
 // Until then the dock offers a Skip past what the tap would make. Any other\n\
 // step is a LOOK step and moves on with the dock's forward arrow. The arrow\n\
 // keys do what the dock's arrows do. Other fragment keys are left\n\
-// alone, so a page's own routing and a nonce ride beside these, and the five\n\
-// keys plus `say` are reserved for this kit on any page that loads it.\n\
+// alone, so a page's own routing and a nonce ride beside these, and the keys in\n\
+// KEYS, `say` and `stop` are reserved for this kit on any page that loads it.\n\
 //\n\
 // AN ANCHOR IS A NAME THE PAGE DECLARES. `at` resolves, in order, to\n\
 //   data-at=\"<at>\"     the durable kind: a name the page gives an element\n\
@@ -20020,6 +20027,7 @@ window.copy.legacy = copyLegacy\n\
   // `tap` may be a string, which is the label by the hand (\"Tap to open\").\n\
   function clean(steps) {\n\
     if (!Array.isArray(steps)) return null;\n\
+    if (steps.length > MAX_STEPS) log(`${steps.length - MAX_STEPS} of ${steps.length} steps left out: a walkthrough has at most ${MAX_STEPS}`);\n\
     const out = steps.slice(0, MAX_STEPS).filter(s => s && typeof s === 'object').map(s => {\n\
       // Cleaned twice on the way in, so a page already lifted out of `at` is\n\
       // kept from `page`.\n\
@@ -20209,9 +20217,8 @@ window.copy.legacy = copyLegacy\n\
   function pageHere() {\n\
     const root = siteRoot();\n\
     const path = location.pathname.startsWith(root) ? location.pathname.slice(root.length) : location.pathname.replace(/^\\//, '');\n\
-    const q = new URLSearchParams(location.search);\n\
-    q.delete('use');\n\
-    const qs = q.toString();\n\
+    // As text, for the reason queryPairs is.\n\
+    const qs = location.search.replace(/^\\?/, '').split('&').filter(x => x && !/^use(=|$)/.test(x)).join('&');\n\
     return ((path || './') + (qs ? '?' + qs : '') + rekey(location.hash, [])).replace(/!/g, '%21');\n\
   }\n\
 \n\
@@ -20260,8 +20267,12 @@ window.copy.legacy = copyLegacy\n\
     }\n\
     if (p.has('walkthrough')) {\n\
       const name = p.get('walkthrough');\n\
-      let walkthroughs = {};\n\
-      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); } catch { /* none */ }\n\
+      let walkthroughs;\n\
+      try { walkthroughs = JSON.parse(document.getElementById('look-walkthroughs')?.textContent || '{}'); }\n\
+      catch (e) {\n\
+        log(`the page's look-walkthroughs block is not JSON: ${e.message}`);\n\
+        return [{ miss: 'This page’s walkthroughs could not be read.' }];\n\
+      }\n\
       return clean(walkthroughs[name]) || [{ miss: `This page declares no walkthrough named “${name}”.` }];\n\
     }\n\
     const tap = p.has('tap');\n\
@@ -20456,7 +20467,6 @@ window.copy.legacy = copyLegacy\n\
   // (sourceOf, its claude.ai id resolved by enrichSource where the record\n\
   // holds only the local one), or none.\n\
   const sessionUrl = (r) => (r && r.source && r.source.agent ? CLAUDE + r.source.agent : '');\n\
-  const nextLine = () => 'Tap Report to see what went wrong.';\n\
 \n\
   // THE FAILURE REPORT (the owner, 2026-12-10: a button \"to copy a message\n\
   // and then go back to the session ... to paste the fail message so it can\n\
@@ -20465,7 +20475,6 @@ window.copy.legacy = copyLegacy\n\
   // screen. Read when the button is pressed, so it says what is true then.\n\
   function reportOf(r) {\n\
     const s = r.steps[r.i], n = r.steps.length;\n\
-    const clip = (v, k) => { v = String(v || ''); return v.length > k ? v.slice(0, k - 1) + '\\u2026' : v; };\n\
     const where = docs().map((d, k) => {\n\
       if (d === document) return 'the top window';\n\
       let f = null;\n\
@@ -20481,7 +20490,7 @@ window.copy.legacy = copyLegacy\n\
       `Anchor: ${s.at}`,\n\
       `Says: ${s.say ? clip(s.say, 300) : '(nothing)'}`,\n\
       `Result: ${r.hidden ? 'found, but hidden' : 'not found'}`,\n\
-      `Address: ${location.href}`,\n\
+      `Address: ${siteAt().href}`,\n\
       `Step's page: ${s.page || 'none named (the page the walkthrough runs on)'}`,\n\
       `Searched: ${where.join('; ')}`,\n\
       `Waited: ${waited} s before the miss, then ${since} s more`,\n\
@@ -20664,7 +20673,7 @@ window.copy.legacy = copyLegacy\n\
       if (failed && !r.reportText) {\n\
         const next = node('p', '', 'margin:4px 0 0;font-size:14px;');\n\
         next.dataset.lookNext = '';\n\
-        next.textContent = nextLine(r);\n\
+        next.textContent = 'Tap Report to see what went wrong.';\n\
         head.append(next);\n\
       }\n\
       const anchor = node('code', '', QUIET + 'display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;');\n\
@@ -20988,15 +20997,17 @@ window.copy.legacy = copyLegacy\n\
 \n\
   // A note's subject: the file a page shows, read from the address that shows\n\
   // it (the toss renderer's gh= or a route's key, a viewer's src=, in the query\n\
-  // or the fragment), else the page itself on its github.io site.\n\
+  // or the fragment), else the page itself on its github.io site. A framed page\n\
+  // has no address of its own and is read from the window that shows it. A space\n\
+  // is written %20, as in a range note (kits/range-notes.js).\n\
   function aboutOf(page) {\n\
     let u;\n\
-    try { u = page ? resolvePage(page) : new URL(location.href); } catch { return ''; }\n\
+    try { u = page ? resolvePage(page) : new URL(siteAt().href); } catch { return ''; }\n\
     const keys = ['gh', 'src', 'data', 'pdf'];\n\
     for (const part of [u.search, String(u.hash).replace(/^#/, '').split('#')[0]]) {\n\
       for (const [k, v] of queryPairs(part)) {\n\
-        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#\\s]+)/);\n\
-        if (m) return m[1] + ':' + m[2];\n\
+        const m = keys.includes(k) && String(v).match(/^([\\w.-]+\\/[\\w.-]+)(?:@[^:\\s]+)?:([^?#]+)/);\n\
+        if (m) return m[1] + ':' + m[2].replace(/[\\s%]/g, encodeURIComponent);\n\
       }\n\
     }\n\
     const owner = u.hostname.endsWith('.github.io') ? u.hostname.split('.')[0] : '';\n\
@@ -21091,8 +21102,9 @@ window.copy.legacy = copyLegacy\n\
       text,\n\
       at: new Date().toISOString(),\n\
     });\n\
-    r.status = keepDrafts(r, list) ? '' : 'This browser would not keep the note.';\n\
-    r.typing = '';\n\
+    const kept = keepDrafts(r, list);\n\
+    r.status = kept ? '' : 'This browser would not keep the note.';\n\
+    if (kept) r.typing = '';\n\
     redraw(r);\n\
     const again = r.dock.querySelector('[data-draft]');\n\
     if (again) again.focus();\n\
@@ -21137,6 +21149,7 @@ window.copy.legacy = copyLegacy\n\
   // which lags a push by minutes, and no-store, so a walkthrough saved a\n\
   // moment ago opens. The id names its folder: <yymmdd>-<six>, under\n\
   // looks/<yyyy>/<mm>/. A failure is a sentence the dock can show.\n\
+  const job = (name, fn) => (window.__job ? window.__job(name, { cause: 'tap' }, fn) : fn());\n\
   const LOOK_ID = /^(\\d{2})(\\d{2})\\d{2}-[a-z0-9]{6}$/;\n\
   const lookPath = (id) => {\n\
     const m = LOOK_ID.exec(id);\n\
@@ -21149,40 +21162,39 @@ window.copy.legacy = copyLegacy\n\
   async function record(id) {\n\
     const path = lookPath(id);\n\
     if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    const { token } = await registryToken();\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    return JSON.parse((await reg.get(path)).text);\n\
+    return job('Read a walkthrough', async () => {\n\
+      const { token } = await registryToken();\n\
+      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+      let text;\n\
+      try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
+      catch (e) {\n\
+        throw e?.status === 404 ? new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`) : e;\n\
+      }\n\
+      try { return JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    });\n\
   }\n\
   async function stored(id) {\n\
-    const path = lookPath(id);\n\
-    if (!path) throw new Error(`“${id}” is not a walkthrough id`);\n\
-    let token;\n\
-    try { ({ token } = await registryToken()); }\n\
-    catch (e) { throw new Error((e && e.message) || String(e)); }\n\
-    const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-    let text;\n\
-    try { text = (await reg.get(path, { cache: 'no-store' })).text; }\n\
-    catch (e) {\n\
-      if (e && e.status === 404) throw new Error(`nothing is stored under ${id} in ${REGISTRY()}, or this token cannot read it`);\n\
-      throw new Error((e && e.message) || String(e));\n\
-    }\n\
-    let rec;\n\
-    try { rec = JSON.parse(text); } catch { throw new Error(`${path} is not JSON`); }\n\
+    const rec = await record(id);\n\
     const steps = clean(rec && rec.steps);\n\
-    if (!steps) throw new Error(`${path} holds no steps`);\n\
+    if (!steps) throw new Error(`${lookPath(id)} holds no steps`);\n\
     return { steps, intro: rec.intro || '', source: sourceOf(rec) };\n\
   }\n\
+\n\
+  // The id a fragment asks for. A link that also carries steps of its own is\n\
+  // answered by those, as the plainer ask.\n\
+  const storedId = (p) => p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k)) ? norm(p.get('look')) : '';\n\
 \n\
   // Resolve a fragment without starting a run or taking ownership of its\n\
   // address. File viewers own their nested fragment and use the same stored\n\
   // lookup, introduction and source metadata as a normal page arrival.\n\
   async function resolveHash(hash = location.hash) {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       try {\n\
         const rec = await stored(id);\n\
-        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source };\n\
+        return { steps: introduce(rec.steps, p.get('intro') || rec.intro), look: id, source: rec.source,\n\
+                 stored: introduce(rec.steps, rec.intro) };\n\
       } catch (e) {\n\
         log(`look=${id} could not be loaded: ${(e && e.message) || e}`);\n\
         return { steps: introduce([{ miss: `This walkthrough could not be loaded: ${(e && e.message) || e}.` }], p.get('intro')) };\n\
@@ -21213,8 +21225,8 @@ window.copy.legacy = copyLegacy\n\
   // 2026-12-10: \"just icon, the standing session emoji or whatever emoji we\n\
   // found for non-standing sessions\"): a standing session shows its own emoji,\n\
   // from the `programs` and `standing` lists the registry's .web-tools.json\n\
-  // declares; any other session shows ⛺ (Lists.sessionEmoji,\n\
-  // lib/kits/lists.js), as the floor panel and the Inquiries view do. The\n\
+  // declares; any other session shows ⛺, as the floor panel and the Inquiries view do\n\
+  // (Lists.sessionEmoji, not loaded for one character). The\n\
   // mark's tooltip carries the session's title or else its id, its seat, the\n\
   // topic it was on at `made`, from its topics companion on web-tools-private's\n\
   // background branch (sessions/topics/<yyyy>/<mm>/<day>-<short>.json), and\n\
@@ -21248,9 +21260,13 @@ window.copy.legacy = copyLegacy\n\
     };\n\
   }\n\
   // The registry reads below are made once per page and shared by every\n\
-  // walkthrough the page opens.\n\
+  // walkthrough the page opens. One that fails is asked for again next time.\n\
   const once = {};\n\
-  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(() => null));\n\
+  const readJson = (reg, path) => (once[path] ||= reg.get(path).then(j => JSON.parse(j.text)).catch(e => {\n\
+    delete once[path];\n\
+    window.__note?.(e, { where: 'kits/look.js', why: path + ' was not read, so the walkthrough may not name its session' });\n\
+    return null;\n\
+  }));\n\
   // The short for a claude.ai id, or the claude.ai id for a short, from the\n\
   // sessions cache rows: the phone's copy first, which is small and holds\n\
   // every session that worked a branch, then the whole cache (near 2 MB),\n\
@@ -21266,7 +21282,7 @@ window.copy.legacy = copyLegacy\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
   async function sourceSession(src) {\n\
-    const { loader, token } = await registryToken();\n\
+    const { token } = await registryToken();\n\
     const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
     if (!src.short || !src.agent) await sourcePair(reg, src);\n\
     const conf = src.agent ? await readJson(reg, '.web-tools.json') : null;\n\
@@ -21278,8 +21294,7 @@ window.copy.legacy = copyLegacy\n\
       src.emoji = typeof p.emoji === 'string' ? p.emoji : '';\n\
       return;\n\
     }\n\
-    if (!window.Lists) { try { await loader.load('kits/lists.js'); } catch {} }\n\
-    try { src.emoji = (window.Lists && window.Lists.sessionEmoji(src.short || src.agent)) || ''; } catch {}\n\
+    src.emoji = '⛺';\n\
   }\n\
   async function sourceTopics(src) {\n\
     if (!src || !src.made || !src.short) return;\n\
@@ -21302,17 +21317,15 @@ window.copy.legacy = copyLegacy\n\
       return;\n\
     }\n\
   }\n\
-  // The title of a session the topics companion does not name: the one the\n\
-  // session that started it gave it, in the sessions cache's `spawned`\n\
-  // entries. The cache is near 2 MB and only a hover shows the title, so a\n\
-  // screen that cannot hover does not read it.\n\
+  // The title of a session the topics companion does not name, from the titles\n\
+  // the crawl has seen (kits/repo-sessions-cache.js, SEEN_PATH). Only a hover\n\
+  // shows it, so a screen that cannot hover does not read the file.\n\
   async function sourceTitle(src) {\n\
     if (!src || src.title || src.seat || !src.agent) return;\n\
     if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;\n\
     const { token } = await registryToken();\n\
-    const cache = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/sessions.json');\n\
-    const hit = ((cache && cache.rows) || []).flatMap(r => r.spawned || []).find(x => x && x[0] === src.agent);\n\
-    if (hit) src.title = String(hit[1] || '').trim();\n\
+    const seen = await readJson(new window.GH({ token, repo: REGISTRY(), ref: 'main' }), 'state/session-titles.json');\n\
+    src.title = String(seen?.titles?.[src.agent]?.[0] || '').trim();\n\
   }\n\
   // The session mark's tooltip, one part a line.\n\
   function sourceTip(src) {\n\
@@ -21376,9 +21389,9 @@ window.copy.legacy = copyLegacy\n\
       const area = r.reportText && r.dock.querySelector('[data-look-report]');\n\
       if (area) area.replaceWith(reportArea(r));\n\
     };\n\
-    sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
+    job('Name the session of a walkthrough', () => sourceSession(src).catch((e) => log(`look=${r.look}: no mark for its session: ${(e && e.message) || e}`))\n\
       .then(() => sourceTopics(src).catch((e) => log(`look=${r.look}: no topics for its session: ${(e && e.message) || e}`)))\n\
-      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`)))\n\
+      .then(() => sourceTitle(src).catch((e) => log(`look=${r.look}: no title for its session: ${(e && e.message) || e}`))))\n\
       .then(swap);\n\
   }\n\
 \n\
@@ -21388,12 +21401,14 @@ window.copy.legacy = copyLegacy\n\
     r.status = 'Sending…';\n\
     redraw(r);\n\
     try {\n\
-      const { Notes, token } = await notesApi();\n\
-      const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
-      const author = await Notes.author(reg);\n\
       const list = drafts(r);\n\
-      await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
-        anchor: d.quote ? { exact: d.quote } : null })));\n\
+      await job('Send the notes', async () => {\n\
+        const { Notes, token } = await notesApi();\n\
+        const reg = new window.GH({ token, repo: REGISTRY(), ref: 'main' });\n\
+        const author = await Notes.author(reg);\n\
+        await Notes.append(reg, list.map(d => Notes.make({ about: d.about, author, text: d.text + '\\n\\n' + d.where,\n\
+          anchor: d.quote ? { exact: d.quote } : null })));\n\
+      });\n\
       keepDrafts(r, drafts(r).filter(x => !list.some(d => d.id === x.id)));\n\
       r.status = `Sent ${list.length} note${list.length === 1 ? '' : 's'}.`;\n\
     } catch (e) {\n\
@@ -21407,7 +21422,12 @@ window.copy.legacy = copyLegacy\n\
   // opened, added, removed or sent.\n\
   function redraw(r) {\n\
     if (run !== r) return;\n\
+    const was = r.dock.querySelector('[data-draft]');\n\
+    const typing = was && document.activeElement === was ? [was.selectionStart, was.selectionEnd] : null;\n\
     const hand = dockBody(r.dock, r.steps[r.i], r.i, r.steps.length, r.el, !!r.hidden, r.nav, r);\n\
+    // A redraw the reader did not ask for leaves the cursor in the note.\n\
+    const field = typing && r.dock.querySelector('[data-draft]');\n\
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(...typing); }\n\
     if (hand && !reduced()) r.anims.push(hand.firstChild.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }],\n\
       { duration: 550, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));\n\
     paintMark(r);\n\
@@ -21456,7 +21476,7 @@ window.copy.legacy = copyLegacy\n\
   const DOCK_BOTTOM = 'bottom:max(12px, env(safe-area-inset-bottom), var(--look-dock-floor, 0px));';\n\
   const EDGE = 8;\n\
   const FOOT = 48;          // a dock this near the screen's foot covers it (dockTop)\n\
-  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],' +\n\
+  const NOT_HANDLE = 'button,a,input,textarea,select,label,[contenteditable],[data-look-report],' +\n\
     '[data-look=\"steps\"],[data-look=\"spec\"],[data-look=\"tip\"]';\n\
   const viewW = () => document.documentElement.clientWidth || innerWidth;\n\
   function seat(r) {\n\
@@ -21535,6 +21555,7 @@ window.copy.legacy = copyLegacy\n\
     if (r.unwatch) r.unwatch();\n\
     clearTimeout(r.searchTimer);\n\
     r.searching = false;\n\
+    if (!r.sending) r.status = '';\n\
     r.reportText = '';\n\
     if (r.untouch) r.untouch();\n\
     r.untouch = null;\n\
@@ -21676,6 +21697,9 @@ window.copy.legacy = copyLegacy\n\
   // `keep` is for a walkthrough being replaced rather than ended, so the step a\n\
   // reader reached is forgotten only when the reader ends the walkthrough.\n\
   function stop(o = {}) {\n\
+    // One still being read is not started when its record arrives.\n\
+    ++asking;\n\
+    wanted = '';\n\
     const r = run;\n\
     if (!r) return;\n\
     run = null;\n\
@@ -21720,7 +21744,7 @@ window.copy.legacy = copyLegacy\n\
         try {\n\
           f = w.frames[k];\n\
           if (f.Look && f.Look !== window.Look && (typeof f.Look.active === 'function' ? f.Look.active() : !!f.document.querySelector('[data-look=\"dock\"]'))) {\n\
-            f.Look.stop({ keep: true, yielded: true });\n\
+            f.Look.stop({ keep: true });\n\
           }\n\
         } catch { continue; }\n\
         visit(f, depth + 1);\n\
@@ -21743,36 +21767,20 @@ window.copy.legacy = copyLegacy\n\
     if (!list) return false;\n\
     icons();\n\
     // One layer on the root, appended to <html> so a positioned <body> cannot\n\
-    // move its origin, and CLIPPING NOTHING. It used to clip sideways, with\n\
-    // overflow-x:clip on this zero-height box, so a ring at the right edge\n\
-    // could not widen the page; on an iPhone it drew nothing inside it at all,\n\
-    // the tint and the step's number gone while the fixed dock, which no\n\
-    // ancestor clips, stayed (2026-10-04, and Chromium draws exactly that with\n\
-    // the layer clipped both ways). The page keeps its width another way:\n\
-    // place() clamps every mark to it, and the pulse is a glow, a box-shadow,\n\
-    // which paints past its box without widening the page as a growing box\n\
-    // does.\n\
+    // move its origin. It must clip nothing: an iPhone draws nothing inside a\n\
+    // clipped box of no height. place() clamps every mark to the page's width,\n\
+    // and the pulse is a box-shadow, which paints without widening the page.\n\
     const layer = node('div', 'layer', 'position:absolute;left:0;top:0;width:100%;height:0;' +\n\
       'pointer-events:none;z-index:2147483000;');\n\
     const halo = node('div', 'halo', 'position:absolute;display:none;box-sizing:border-box;');\n\
-    // ONE RING, AND A GLOW THAT BREATHES AROUND IT. The pulse was a second\n\
-    // line, an outline growing out from the ring and fading; filmed frame by\n\
-    // frame on 2026-10-05 it sat a pixel or two outside the ring for part of\n\
-    // every cycle, so the control wore two and three concentric borders at\n\
-    // once, which is what read as competing states on an iPhone. Now nothing\n\
-    // moves outward: the glow swells and fades in place, and only its opacity\n\
-    // animates, which a phone composites without repainting.\n\
+    // One ring and a glow that breathes around it. Only the glow's opacity\n\
+    // animates: a second line growing outwards read as two and three borders.\n\
     const pulse = node('div', 'pulse', 'position:absolute;inset:-2px;border-radius:inherit;opacity:.6;' +\n\
       `box-shadow:0 0 0 4px ${tint(35)},0 0 14px 6px ${tint(30)};`);\n\
     const num = node('div', 'num', BADGE + 'position:absolute;display:none;box-shadow:0 1px 3px rgba(0,0,0,.35);');\n\
-    // Fixed to the viewport, which the layer's sideways clip does not reach:\n\
-    // overflow clips only what the clipping box contains, and a fixed box is\n\
-    // contained by the viewport. Inset by the safe area, clear of a phone's\n\
-    // home bar, and at the bottom left, short of the bottom right corner where\n\
-    // the FAB's launcher sits: a 56px disc 24px in, measured 2026-10-04 over\n\
-    // this dock's close button through a toss. That launcher belongs to the\n\
-    // toss shell, outside this document, so the dock cannot move it and keeps\n\
-    // clear of it instead; on a wider screen the 28rem cap already does.\n\
+    // Inset by the safe area, clear of a phone's home bar, and at the bottom\n\
+    // left, short of the corner where a toss shell's FAB launcher sits: that\n\
+    // launcher is outside this document, so the dock keeps clear of it.\n\
     // Above the hand and the step's number, which come after it in the layer,\n\
     // so the JSON tooltip it carries is not drawn under the hand's label.\n\
     // The reader may drag it elsewhere (draggable): a grab cursor, no text\n\
@@ -21804,7 +21812,7 @@ window.copy.legacy = copyLegacy\n\
     const r = run = { steps: list, i: 0, layer, halo, pulse, num, dock, pointer: pointer(layer), anims: [], away: '',\n\
                       wait: o.wait >= 0 ? o.wait : FIND_WAIT, search: o.search >= 0 ? o.search : SEARCH_FOR, link: !!o.link, leave: '', did: new Set(),\n\
                       via: [], places: [], key: draftKey(list), typing: '', status: '', compact: !!o.folded, open: false,\n\
-                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(list)) : '',\n\
+                      look: o.look || '', lookSpec: o.look ? JSON.stringify(spec(o.stored || list)) : '',\n\
                       source: o.source || null };\n\
     // A walkthrough resumed after the reader left the page counts the taps before\n\
     // the resumed step as done, since leaving was the tap.\n\
@@ -21816,7 +21824,8 @@ window.copy.legacy = copyLegacy\n\
     // is typing.\n\
     const keys = (e) => {\n\
       if (e.key === 'Escape') {\n\
-        const open = r.dock.querySelector('[data-look=\"steps\"]');\n\
+        if (e.defaultPrevented) return;   // something on the page closed with it\n\
+        const open = r.dock.querySelector('[data-look=\"steps\"],[data-look=\"spec\"]');\n\
         return open ? open.remove() : stop();\n\
       }\n\
       if (r.steps.length < 2 || !r.nav || !/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;\n\
@@ -21873,6 +21882,7 @@ window.copy.legacy = copyLegacy\n\
     // move) to where an earlier stop was shown takes the walkthrough back to it.\n\
     const pop = () => {\n\
       const now = placeNow();\n\
+      if (r.places[r.i] === now) return;\n\
       for (let k = r.i - 1; k >= 0; k--) if (r.places[k] === now) return step(k);\n\
     };\n\
     // A folded dock opens when its field takes focus, and folds when the field\n\
@@ -22023,6 +22033,7 @@ window.copy.legacy = copyLegacy\n\
     const token = r.token = {};\n\
     r.i = i;\n\
     r.open = false;\n\
+    r.onNext = !!document.activeElement?.closest?.('[data-look=\"dock\"] [data-go]');\n\
     clearStep(r);\n\
     const s = r.steps[i];\n\
     // A STOP ON ANOTHER PAGE. Right after a tap, give the page a moment, since\n\
@@ -22077,6 +22088,7 @@ window.copy.legacy = copyLegacy\n\
       log(`step ${i + 1} of ${n}: found after ${secs(sought)} s, ${s.at}`);\n\
     }\n\
     const hand = dockBody(r.dock, s, i, n, el, r.hidden, nav, r);\n\
+    if (r.onNext) r.dock.querySelector('[data-go=\"1\"]')?.focus({ preventScroll: true });\n\
     dispatchEvent(new CustomEvent('look:step', { detail: { i, n } }));\n\
     const lone = r.steps.length === 1 && !s.say && !s.miss;\n\
     r.dock.style.display = lone && el ? 'none' : '';\n\
@@ -22143,12 +22155,8 @@ window.copy.legacy = copyLegacy\n\
       doc.addEventListener('click', onTap, true);\n\
       r.unbind = () => doc.removeEventListener('click', onTap, true);\n\
     } else {\n\
-      // A tint laid over the element, unblended. It was multiplied, meant to\n\
-      // leave text under it black, but the layer is a stacking context and so\n\
-      // an isolated group: the blend had no page beneath it, and Chromium drew\n\
-      // multiply and normal pixel for pixel alike (measured 2026-10-04). On an\n\
-      // iPhone the same step drew no tint while the rings drew, and only the\n\
-      // tint used the blend and color-mix; the blend was doing nothing here.\n\
+      // A tint laid over the element, unblended: the layer is a stacking context,\n\
+      // so a blend would have no page beneath it.\n\
       // It stays while the dock is up, since the reader may scroll away and\n\
       // back; a lone landing with nothing to say has no dock, so it fades and\n\
       // goes, the way every other landing does. A brighter first moment\n\
@@ -22334,7 +22342,8 @@ window.copy.legacy = copyLegacy\n\
         if (t.i + 1 < r.steps.length) { r.via[t.i + 1] = t; step(t.i + 1); }\n\
       }\n\
     }\n\
-    if (r.el && !r.el.isConnected) {\n\
+    if (r.el && !r.el.isConnected && !r.done && Date.now() - (r.lookedAt || 0) >= COVER_EVERY) {\n\
+      r.lookedAt = Date.now();\n\
       const again = find(r.steps[r.i].at);\n\
       if (again) { r.el = again; r.clips = clipsOf(again); }\n\
     }\n\
@@ -22419,16 +22428,15 @@ window.copy.legacy = copyLegacy\n\
     const p = own(hash);\n\
     const at = Number(p.get(STOP));\n\
     const from = at >= 1 ? Math.floor(at) - 1 : 0;\n\
-    // A stored walkthrough is read first; a link that also carries steps of\n\
-    // its own is answered by those, as the plainer ask.\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
+    const id = storedId(p);\n\
+    if (id) {\n\
       if (ancestorRunning()) { log('a kit in a window above this one is running a walkthrough; this one stands down'); return false; }\n\
-      const id = norm(p.get('look')), ask = ++asking;\n\
+      const ask = ++asking;\n\
       wanted = id;\n\
       resolveHash(hash).then(rec => {\n\
         if (ask !== asking) return;   // another address was asked for meanwhile\n\
         wanted = '';\n\
-        start(rec.steps, { link: true, from, look: rec.look, source: rec.source });\n\
+        start(rec.steps, { link: true, from, look: rec.look, source: rec.source, stored: rec.stored });\n\
       });\n\
       return true;\n\
     }\n\
@@ -22471,10 +22479,8 @@ window.copy.legacy = copyLegacy\n\
   let booted = false, wanted = '', later = 0;\n\
   const running = (hash) => {\n\
     const p = own(hash);\n\
-    if (p.has('look') && !['steps', 'walkthrough', 'show', 'tap'].some(k => p.has(k))) {\n\
-      const id = norm(p.get('look'));\n\
-      return wanted === id || !!(run && run.look === id);\n\
-    }\n\
+    const id = storedId(p);\n\
+    if (id) return wanted === id || !!(run && run.look === id);\n\
     const steps = run && fromHash(hash);\n\
     return !!steps && JSON.stringify(spec(steps)) === JSON.stringify(spec(run.steps));\n\
   };\n\
