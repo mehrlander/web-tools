@@ -1407,8 +1407,8 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 264,
-   "bytes": 17585,
+   "lines": 267,
+   "bytes": 18045,
    "tests": 4,
    "bundle": {
     "app": {
@@ -2956,8 +2956,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2276,
-   "bytes": 160910,
+   "lines": 2278,
+   "bytes": 161152,
    "tests": 7,
    "bundle": {
     "app": {
