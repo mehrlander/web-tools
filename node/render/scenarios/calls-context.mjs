@@ -74,7 +74,7 @@ export default async (page) => {
   assert.match(await root.innerText(), /Program not assigned/);
   await snap('list');
 
-  await root.locator('[data-waiting-group]').click();
+  await root.locator('[data-group-off="inquiry"]').click();
   assert.equal(await root.locator('[data-waiting-call]:visible').count(), 18);
   assert.equal(await root.locator('[data-waiting-tabs]').isVisible(), true);
   assert.equal(await root.locator('[data-waiting-call][data-kind="documentation"]:visible').count(), 0);
@@ -82,7 +82,7 @@ export default async (page) => {
   await root.locator('[data-waiting-tab="other"]').click();
   assert.equal(await root.locator('[data-waiting-call]:visible').count(), 3);
   await root.locator('[data-waiting-tab="decision"]').click();
-  await root.locator('[data-waiting-group-program]').click();
+  await root.locator('[data-group-off="program"]').click();
   await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data="waiting()"]')).group === 'program');
   assert.equal(await root.locator('[data-waiting-call]:visible').count(), 18);
   assert.equal(await root.locator('[data-waiting-program="content"]').count(), 1);

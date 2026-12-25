@@ -64,7 +64,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12107,
-   "bytes": 728459,
+   "bytes": 728479,
    "tests": 121,
    "reads": [
     "docs/README.md",
@@ -740,7 +740,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 107,
+   "tests": 108,
    "bundle": {
     "app": {
      "raw": 11721,
@@ -1084,8 +1084,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1933,
-   "bytes": 134994,
+   "lines": 1942,
+   "bytes": 135397,
    "tests": 8,
    "bundle": {
     "app": {
@@ -1307,16 +1307,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-matters",
    "lines": 531,
-   "bytes": 41841,
+   "bytes": 41903,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 30597,
-     "gz": 7597
+     "raw": 30659,
+     "gz": 7610
     },
     "lib": {
-     "raw": 30597,
-     "gz": 7597
+     "raw": 30659,
+     "gz": 7610
     }
    }
   },
@@ -2485,9 +2485,9 @@
    "path": "lib/alpineComponents/public-browse.js",
    "layer": "component",
    "family": "alpineComponents/public-browse",
-   "lines": 236,
-   "bytes": 13700,
-   "tests": 1,
+   "lines": 261,
+   "bytes": 15057,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 66,
@@ -2956,8 +2956,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2271,
-   "bytes": 161588,
+   "lines": 2276,
+   "bytes": 160910,
    "tests": 7,
    "bundle": {
     "app": {
@@ -4995,17 +4995,17 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2941,
-   "bytes": 158972,
+   "lines": 2961,
+   "bytes": 159614,
    "tests": 19,
    "bundle": {
     "app": {
-     "raw": 99826,
-     "gz": 28685
+     "raw": 100260,
+     "gz": 28804
     },
     "lib": {
-     "raw": 99826,
-     "gz": 28685
+     "raw": 100260,
+     "gz": 28804
     }
    },
    "reads": [
@@ -13945,12 +13945,22 @@
   },
   {
    "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/list-facets.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/md-diff.js",
    "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/waiting.js",
    "to": "lib/kits/notes.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/waiting.js",
+   "to": "lib/kits/pill-drag.js",
    "kind": "loads"
   },
   {

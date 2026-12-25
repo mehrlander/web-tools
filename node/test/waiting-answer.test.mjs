@@ -503,7 +503,7 @@ test('a session filter keeps one session\'s calls in every tab, under a chip tha
     window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-session', { detail: { session: 'cafe0001' } }));
     await until(() => chip().style.display !== 'none');
     assert.equal(JSON.stringify(data.openCalls.map((c) => c.id)), '["cafe0001-mine"]');
-    assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["decision",1],["merge",0]]');
+    assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["you",1],["decision",1],["merge",0]]');
     assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), '../pages/session.html#id=cafe0001');
     assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
     window.__app.waitingSession = 'cafe0001';

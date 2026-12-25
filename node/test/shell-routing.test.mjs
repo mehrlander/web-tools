@@ -794,6 +794,8 @@ test('the old documentation addresses land in Props or Context, keeping their ke
   const cases = [
     ['?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001', 'props', { propsCall: 'd0c5e001-readme', propsSession: 'd0c5e001' }],
     ['?view=calls&tab=docs&group=branch,folder', 'props', { propsGroup: 'branch,folder' }],
+    // Calls grouped by program is its own list, not a documents grouping.
+    ['?view=calls&group=program', 'calls', { waitingGroup: 'program' }],
     ['?view=calls&group=folder', 'props', { propsGroup: 'folder' }],
     ['?view=waiting&tab=docs', 'props', {}],
     ['?view=docs&item=55-1', 'props', { propsCall: '55-1' }],
