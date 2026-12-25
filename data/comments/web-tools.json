@@ -63,6 +63,11 @@
 ],[],[]],
 
 ["comment",[
+"A browser keeps the bundle for ten minutes, and this page cannot run on one built",
+"before the files it names. Raise v, here and in the preload, when that is so again."
+],[],[]],
+
+["comment",[
 "Until gh-auth.js has loaded nothing else can say so, and the page is",
 "hidden until Alpine starts."
 ],[],[]],
@@ -82,10 +87,14 @@
 ],[],[]],
 
 ["comment",[
+"The kits the app reads. The bundle answers each load without waiting, so they are all",
+"in before Alpine, whose own files run next, calls app(): nothing else may be waited",
+"for from here down (node/test/bundle-defer.test.mjs), since a view drawn in that wait",
+"would find a kit missing and not ask again.",
 "The search groups the floor panel's Search page and the finder's dropdown",
 "both list, and where a retired ?view=search address lands (window.SearchGroups).",
-"First of the loads: the shell reads the address as soon as Alpine starts, which can",
-"be before the rest are in, and a floor search it cannot read is dropped."
+"First of the loads: app() reads the address, and a floor search it cannot read is",
+"dropped."
 ],[],[]],
 
 ["comment",[
@@ -206,7 +215,7 @@
 
 ["comment",[
 "What a dropped link refers to, for the floor panel's reception card",
-"(window.LinkReferent; dropReferent below)."
+"(window.LinkReferent; dropReferent in kits/shell-intake.js)."
 ],[],[]],
 
 ["comment",[
@@ -219,6 +228,13 @@
 ["comment",[
 "The tip on an authored label: its kind, then who wrote it and from where",
 "(window.AuthoredTip)."
+],[],[]],
+
+["comment","The screenshots the registry keeps of the pages (window.PageThumbs), for the page cards.",[],[]],
+
+["comment",[
+"A README or a project's document, read and drawn (window.RepoDoc), for the views of one",
+"repository."
 ],[],[]],
 
 ["comment","Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).",[],[]],
@@ -279,17 +295,16 @@
 ],[],[]],
 
 ["comment",[
-"NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock pads below,",
-"the FAB, and the floor panel (lib/alpineComponents/fab.js). A link dropped on the",
-"rest of the page is staged, as the floor panel does (wireAppDrop, pageLinkDrop).",
-"The owner, 2026-12-08: \"have the docking reception panels respond and the fab",
-"respond and not have the whole page respond\".",
-"THE DOCK PADS (viewDragStart) show while a header tab or a link is dragged over the",
-"app: Dock beside at the right edge, Dock below just above the floor panel's",
-"targets. Beside needs sm, as the dock does (dockBeside). dropPads places them clear",
-"of the FAB's disc and ears, of the floor panel's targets and of each other. They",
-"stand above the FAB's layer, whose invisible hit area between the ears they may",
-"meet."
+"NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock pads",
+"(lib/kits/shell-dock.js), the FAB, and the floor panel (lib/alpineComponents/fab.js).",
+"A link dropped on the rest of the page is staged, as the floor panel does",
+"(wireAppDrop, pageLinkDrop). The owner, 2026-12-08: \"have the docking reception",
+"panels respond and the fab respond and not have the whole page respond\"."
+],[],[]],
+
+["comment",[
+"A copy that names one file while another is open asks which it is of",
+"(lib/kits/shell-intake.js)."
 ],[],[]],
 
 ["comment",[
@@ -322,7 +337,7 @@
 "Two groups, split by a hairline: estateNav, the app's own views, then appNav,",
 "the pages repositories promote (appView:true), each with the icon its repo",
 "declared. The row scrolls on a narrow screen. On a touch device the first",
-"group is also a swipe carousel over the open view (onSwipeStart)."
+"group is also a swipe carousel over the open view (kits/shell-swipe.js)."
 ],[],[]],
 
 ["comment",[
@@ -335,11 +350,7 @@
 "codebook.md, \"Slots\"): these view buttons are the shell's Tabs."
 ],["data/ui-units/codebook.md"],[]],
 
-["comment",[
-"An entry's badge is a count waiting on the reader (Waiting's open",
-"user calls); it carried a `badge` that",
-"nothing drew until 2026-10-04."
-],[],[]],
+["comment","An entry's badge is a count waiting on the reader (the open user calls).",[],[]],
 
 ["comment",[
 "The repo and auth controller, and the token dialog it hosts. It draws nothing",
@@ -359,41 +370,13 @@
 ],[],[]],
 
 ["comment",[
-"The find pill (findPill). A view marked data-find-hoist hides its own filter",
-"box and this drives it: a magnifier, or the term as a chip once one is set,",
-"that opens a bar over the top of the view (#find-bar, teleported there",
-"because this row cannot hold it). The input is laid out even while the bar is",
-"shut, at no height, because iOS raises the keyboard only for a focus made",
-"inside the tap."
-],[],[]],
-
-["comment",[
 "The floor panel's New page: how many of its rows are not yet marked reviewed.",
 "The slot is held while there are none, so the nav keeps one width."
 ],[],[]],
 
 ["comment",[
-"Over a deck the tap opens the deck's find (kits/deck-find.js),",
-"since the view's filter would narrow a list the deck covers."
-],[],[]],
-
-["comment",[
-"Where a view's box declares a results page for its term",
-"(data-find-submit), Enter opens it, and this is the same",
-"act for a pointer. Its place is held while there is no",
-"term, so the count beside it does not move."
-],[],[]],
-
-["comment",[
-"Where else the word landed, when a view's one query runs",
-"over several kinds of row (Activity's four panes): each a",
-"count that opens its pane in a tap."
-],[],[]],
-
-["comment",[
-"Recent terms, only while the bar is open and empty. The bar",
-"lies over the view, so the row lengthens it without moving",
-"anything, and it goes the moment a key lands."
+"The find pill (lib/alpineComponents/find-pill.js), which looks for the open",
+"view's box again as what is open changes. Its bar opens in #find-bar."
 ],[],[]],
 
 ["comment",[
@@ -454,13 +437,11 @@
 "sidebar shut. Its own row, Web Tools, goes to the dashboard."
 ],[],[]],
 
-["comment",[
-"Every width, now that every width can close it. It was lg:hidden",
-"when only a phone could, and a panel that closes with no visible way",
-"to close it is the defect that hid."
-],[],[]],
+["comment","At every width, since every width can close it.",[],[]],
 
 ["comment","The repo switcher the crumb opens.",[],[]],
+
+["comment","Its rows are drawn from the first opening.",[],[]],
 
 ["comment",[
 "estateSwitcherRows: the members, plus the satellites of the",
@@ -549,10 +530,7 @@
 "addressable view."
 ],[],[]],
 
-["comment",[
-"The repo's own tree beside the file it opens. Until 2026-09-24",
-"this row left the repo for the central Search view."
-],[],[]],
+["comment","The repo's own tree beside the file it opens.",[],[]],
 
 ["comment",[
 "The open repo's projects, the list the estate sidebar indents under the",
@@ -588,7 +566,7 @@
 
 ["comment",[
 "Main area: the view on screen. On a touch device a horizontal swipe steps along",
-"the header's own views (onSwipeStart)."
+"the header's own views (kits/shell-swipe.js)."
 ],[],[]],
 
 ["comment",[
@@ -639,119 +617,7 @@
 "at ?view=pages or via the repo sidebar/tabs."
 ],[],[]],
 
-["comment","One line that scrolls sideways on a phone, wrapping above it.",[],[]],
-
-["comment",[
-"data-find-input: the Pages view's own filter, so a bare",
-"keystroke narrows this list instead of opening the",
-"sidebar finder (wireAppTypeahead)."
-],[],[]],
-
-["comment",[
-"The open repo's front page, shaped as the project view is: the mark with the",
-"repo switcher, the name, the badges, and a strip of Overview (the README), App,",
-"Pages, Files and Atlas."
-],[],[]],
-
-["comment",[
-"A satellite usually has no manifest, so its page cannot say",
-"whose it is; this badge does, and opens the parent."
-],[],[]],
-
-["comment","App: live toss-render iframe",[],[]],
-
-["comment","Atlas: the same frame ?view=atlas fills the window with",[],[]],
-
-["comment","Files: fileBrowser component",[],[]],
-
-["comment","Content Panes (Overview, Pages)",[],[]],
-
-["comment","Overview: README reader",[],[]],
-
-["comment","Pages: gallery component",[],[]],
-
-["comment",[
-"Project: a workspace's front page, shaped as the repo's is. Overview is its",
-"README, App its declared landing page; Pages and Docs are derived",
-"(projectPages, loadProjectDocs)."
-],[],[]],
-
-["comment",[
-"The masthead and the tab row share one line where they fit, and",
-"the tabs wrap under the masthead where they do not: on a phone",
-"the saved row is a fifth of what a landing page gets to draw in."
-],[],[]],
-
-["comment",[
-"One line: the project's mark, which opens the switcher among the repo's",
-"projects, its name, the App button where it declares a landing, and the",
-"repo."
-],[],[]],
-
-["comment",[
-"The tabs. Below sm a tab is its label alone, so that five fit a phone.",
-"Pages is disabled where the catalog has none for the project. Docs is a",
-"mode of Files, not a tab."
-],[],[]],
-
-["comment",[
-"Files has two modes: the folder-at-a-time browser, and Docs,",
-"the workspace's markdown as one tree (&tab=docs). The Map's",
-"compact count chip, as the PowerShell outpost view's filters."
-],[],[]],
-
-["comment",[
-"data-find-input: Docs' own filter, so a bare keystroke narrows",
-"the tree instead of opening the sidebar finder."
-],[],[]],
-
-["comment",[
-"App: the project's landing page, opened from the App button, or at a",
-"route (a page query, stamped as &item=) from a route card in Pages."
-],[],[]],
-
-["comment",[
-"Files: the project folder's tree beside the file it opens",
-"(alpineComponents/file-browser.js), based at the project so the",
-"crumbs never climb out of it. Remounted per project, repo and",
-"ref."
-],[],[]],
-
-["comment",[
-"THE OVERVIEW IS THE README, in every workspace, the promise a",
-"repo's Overview makes one level up. A landing is the App (the",
-"icon beside the name) and a PowerShell outpost its own tab;",
-"until 2026-10-06 either one took this slot instead."
-],[],[]],
-
-["comment",[
-"Pages: the project's slice of the repo's catalog, as lean cards. A",
-"ROUTE card, the landing page with a query, is a door into the app:",
-"its face is the cached shot of that route or the project's icon, and",
-"it opens the App tab at the route (openProjectApp) through a real",
-"link, so it still opens in a new tab."
-],[],[]],
-
-["comment",[
-"data-pattern and data-part declare this a Card grid and name",
-"its parts (data/ui-units/codebook.md, \"Declaring a pattern",
-"in markup\"); nothing at runtime reads them."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Files › Docs: every markdown file in the project, from one recursive",
-"tree read, as a folder tree. A document reads beside the tree and",
-"rides as &item=; before one is picked, the reader shows",
-"docs/README.md where the project keeps one. Source packages are",
-"counted, not listed."
-],["docs/README.md"],[]],
-
-["comment",[
-"Outpost: the PowerShell outpost view",
-"(lib/alpineComponents/powershell-outpost-view.js). Keyed by a one-row",
-"x-for, so another project or ref mounts it again: it reads its",
-"manifest once, at init."
-],[],[]],
+["comment","A project of the open repo (lib/alpineComponents/project-view.js).",[],[]],
 
 ["comment",[
 "Atlas: the treemap for the selected repo, embedded. Available for every",
@@ -814,24 +680,8 @@
 ],[],[]],
 
 ["comment",[
-"The shared repo menu: actions from a sidebar row, GitHub destinations from the",
-"Repos grid, or both from Activity's repo chip. Fixed, from the trigger's rect, and",
-"mounted out here past <aside>, because the rows' own column scrolls and would clip",
-"it; z-[55] clears the drawer that opens it.",
-"Entering the panel cancels the countdown the trigger's mouseleave started, so the",
-"way across the gap does not close it."
-],[],[]],
-
-["comment",[
-"The page cards a gallery draws (drawCards), for the Pages view and a",
-"repository's Pages tab. data-pattern on the element they go into and",
-"data-part here name a Card grid's parts (data/ui-units/codebook.md); nothing",
-"at runtime reads them."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"Tinted, so the footer reads as the card's own rather",
-"than as page under the shot."
+"The shared repo menu (lib/kits/shell-menu.js), mounted out here past <aside>, because",
+"the rows' own column scrolls and would clip it."
 ],[],[]],
 
 ["comment",[
@@ -852,48 +702,14 @@
 ],[],[]],
 
 ["comment",[
-"Where a `pages` entry points, { repo, ref, path }: a path in the repository that",
-"declares it, or `owner/repo[@ref]:path` for a page that lives in another."
-],[],[]],
-
-["comment",[
-"A catalog page's file in the private thumb cache (web-tools-private), written",
-"by node/build/repo-pages-shots.mjs, which mirrors this: the page's path with",
-".png for .html, and a `query` folded into the name, so each route into an app",
-"has its own shot. Keep the two in step."
-],[],[]],
-
-["comment",[
-"A page's shot as a data URL, '' where there is none. One read of the registry's",
-"thumbs/ tree names every shot and its blob sha, and this browser keeps each",
-"image under its sha (UserCalls.shaStore), so only a new one is fetched."
-],[],[]],
-
-["comment",[
-"a store that does not open only costs a fetch",
-"the store used until 2026-12-25"
-],[],[]],
-
-["comment",[
-"Run `fn` once `el` is on screen: a gallery behind x-show never intersects,",
-"so a hidden one reads nothing until it is opened."
-],[],[]],
-
-["comment",[
 "A tab opened hidden holds the shell's own background reads until it is first shown.",
 "fn runs at once in a visible tab; in a hidden one the latest fn per key runs when the",
 "tab is shown. A promise of its result, null for one that a later fn replaced."
 ],[],[]],
 
 ["comment",[
-"Project icon files already asked for, so a render that wants one asks once",
-"(projectIconSrc). Outside the shell's data because it is bookkeeping no view",
-"draws, and a reactive copy would re-run every binding that consulted it."
-],[],[]],
-
-["comment",[
-"The same bookkeeping for the hub's drawn marks (hubMarkSrc), and for the",
-"mark files repoMarkHtml reads, by file."
+"A menu's trigger, from the element or its event, whose `currentTarget` is null once the",
+"handler returns: a menu that opens later takes the element first."
 ],[],[]],
 
 ["comment",[
@@ -910,9 +726,7 @@
 
 ["comment",[
 "Public landing page and fallback for legacy Structure links with &node=:",
-"the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).",
-"Reach held it until 2026-10-12, then Contents, every address with its",
-"sentence, until Structure took the front of the Overview."
+"the Overview's Structure chart (inquiry app-structure-089kht)."
 ],[],[]],
 
 ["comment",[
@@ -1023,14 +837,9 @@
 "`&session=`."
 ],[],[]],
 
-["comment",[
-"Parameters as an address's query, '' for none. `/`, `@` and `:` are legal there",
-"and are this app's own separators, so they stay plain: ?app=drs@claude/x."
-],[],[]],
-
 ["comment","The data of the component a name mounts, null before it is.",[],[]],
 
-["comment","The same page at another query, on the history entry the reader is on.",[],[]],
+["comment","The keys a view writes in its address, those that have a value, in this order.",[],[]],
 
 ["comment","The views of one repository. Every other is the estate's, beside its sidebar.",[],[]],
 
@@ -1050,33 +859,27 @@
 
 ["comment","A field the reader types in, whose keys and paste are its own.",[],[]],
 
-["comment","A Phosphor icon by its class, whether a manifest wrote the ph- or not.",[],[]],
-
-["comment","A page of a repository drawn by toss-render, which reads it with the saved token.",[],[]],
-
-["comment",[
-"── Documents the shell draws itself: a README, a project's documents ───────",
-"The names a README goes by, in the order they are asked for."
-],[],[]],
-
-["comment",[
-"One document as the markup its <article> holds, or as plain text where a script",
-"did not load. A relative link gets the address of the file it names on GitHub,",
-"with `data-repo-path` for a click to open it here (followDocLink): written for",
-"GitHub, it would otherwise resolve against this page."
-],[],[]],
-
 ["comment",[
 "The crawl files the addressed view draws from, asked for while the library is",
 "still loading, so that what this device keeps of them (kits/state-files.js) is at",
 "hand as the page is built. Whoever reads them next is given the same read."
 ],[],[]],
 
-["comment","A moment in which what has arrived is handled.",[],[]],
-
 ["comment","The views whose rows a reader waits for (rowsUp).",[],[]],
 
 ["comment","A config -> what it declares, by Programs' name for it (declaredIn).",[],[]],
+
+["comment",[
+"The satellites last worked out (satelliteMap) and what from, since one redraw of the",
+"sidebar asks a dozen times."
+],[],[]],
+
+["comment",[
+"The shell's parts, each a file that runs when it is first wanted and joins the shell",
+"(window.viewParts in lib/vanilla-bundle.js says how). What a part alone draws or reads",
+"waits for it; what the address says, and what another view reads before a part is open,",
+"stays here. node/test/shell-parts.test.mjs holds the table to the files."
+],[],[]],
 
 ["comment",[
 "The shell: which repository and view are on screen.",
@@ -1098,13 +901,11 @@
 ["comment",[
 "'repos' | 'lists' | 'branches' | 'sessions' | 'map' | 'tools' | 'landing' | 'pages' | 'atlas' | 'stage' | 'config' | 'app' | 'public'",
 "Window-level drag counter for the app-wide drop (init wires the listeners;",
-"nested enter/leave is why it counts rather than flips). The app-wide",
-"PASTE beside it needs no state at all: a paste is instantaneous, so there",
-"is no in-flight moment for a cue to describe."
+"nested enter/leave is why it counts rather than flips)."
 ],[],[]],
 
 ["comment",[
-"a link drag over a framed page (wireFrameDrop)",
+"a link drag over a framed page (kits/shell-intake.js, wireFrameDrop)",
 "the pointer is over a field or a page zone that takes this drag (dropClaimed)"
 ],[],[]],
 
@@ -1136,7 +937,7 @@
 ["comment",[
 "mount the atlas iframe lazily, on first visit",
 "mount the Pages view's gallery lazily, on first visit",
-"and the one in a repository's Pages tab",
+"and the open repository's front page",
 "mount the estate component lazily, on first visit",
 "mount the config-view component lazily, on first visit",
 "mount the map component lazily, on first visit",
@@ -1396,16 +1197,6 @@
 ],[],[]],
 
 ["comment",[
-"An open project is repo@ref-scoped like the rest: switching the ref",
-"under it re-reads whatever its open tab renders from where you now are."
-],[],[]],
-
-["comment",[
-"The README is read when its pane is the one on screen, once the address has",
-"settled, and again on coming back to one that did not read."
-],[],[]],
-
-["comment",[
 "Estate membership needs a token to resolve, since it is read from the",
 "cache in the private registry. Auth resolves after boot, so load then,",
 "and reload when auth arrives. Editing any repo's config (config-saved)",
@@ -1418,7 +1209,7 @@
 "which had no token to run with."
 ],[],[]],
 
-["comment","A check that commits something draws it (drawSaved).",[],[]],
+["comment","A check that commits something draws it (kits/shell-crawls.js, drawSaved).",[],[]],
 
 ["comment",[
 "Only what the pane on screen reads (ensureFresh), once the address",
@@ -1458,10 +1249,8 @@
 ],[],[]],
 
 ["comment",[
-"A ref switch keeps the ?ref deep link honest. It used to fire only in the",
-"Files view, where the picker was; the browsed ref is now read by the",
-"atlas, the config form, the pages gallery and mention, so the address",
-"follows it in any of them."
+"The address follows a ref switch in every view: the atlas, the config form, the",
+"page cards and mention read the browsed ref, as the Files view does."
 ],[],[]],
 
 ["comment",[
@@ -1704,19 +1493,6 @@
 "list, or a toggle's override until the config crawl catches up."
 ],[],[]],
 
-["comment","Flip one repo and write the registry back (kits/repo-config.js).",[],[]],
-
-["comment",[
-"An empty list is dropped rather than written as []: the field means",
-"\"these are hidden\", and a repo hiding nothing should read as a config",
-"that never mentioned hiding."
-],[],[]],
-
-["comment",[
-"The Repos grid reads the same cache on its own clock, so tell it the",
-"list moved rather than waiting for the crawl that will confirm it."
-],[],[]],
-
 ["comment",[
 "The rail: the items flagged `rail: true` on the links board a repository names in",
 "its manifest (`links`), the file pages/links.html draws. Read here since that page,",
@@ -1754,170 +1530,9 @@
 "listens, hence the timeout."
 ],[],[]],
 
-["comment","Read every manifest now, which draws what it saves, then tell the views.",[],[]],
-
 ["comment","The registry, where every file under state/ is kept, always at main.",[],[]],
 
-["comment",[
-"── Repo configs: state/configs.json ──────────────────────────────────────",
-"Each account repository's .web-tools.json with its alignment grade and a short",
-"history (kits/repo-config-cache.js). Only a browser runs this crawl, so an",
-"arrival runs it too: one listing of the account says which repositories were",
-"pushed since this browser last read them, and the others are left alone. It",
-"commits only what changed. The floor keeps two views opened in one breath from",
-"running it twice.",
-"",
-"It reads main, whatever ref the reader is browsing. Gives { committed,",
-"changed, checked, failed } when it ran, { skipped, reason } when it did not",
-"and { error } when it stopped."
-],[],[]],
-
-["comment","each repository's pushed_at when this browser last read it",[],[]],
-
-["comment",[
-"One at a time: a second call joins the crawl under way. A forced one waits",
-"out an unforced one and then goes, since that one may have read a manifest",
-"before it was saved."
-],[],[]],
-
-["comment",[
-"Left alone: not pushed since the mark, with a stored entry to keep. A push",
-"time the listing did not give is not one."
-],[],[]],
-
-["comment","Marked only when read, so a repository that failed is read again next time.",[],[]],
-
-["comment",[
-"Folded onto the file as it is now, not as it was before the reads. Every",
-"repository it already holds is carried, seen by this token or not. A pass",
-"that finds nothing new to the copy above has nothing to save."
-],[],[]],
-
-["comment",[
-"One repository's manifest and its alignment grade. A file that is not there is",
-"none; a read that failed, or a manifest that is not JSON, throws, and the",
-"stored entry stands."
-],[],[]],
-
-["comment","not JSON, so Claude Code reads none of it either",[],[]],
-
-["comment","The skills the repository keeps itself: the plugin's are never committed.",[],[]],
-
-["comment",[
-"── Activity: state/activity.json ─────────────────────────────────────────",
-"Each estate repository's commits, pull requests and branches with their",
-"verdicts (kits/repo-activity-cache.js). Actions keeps the file, on every push",
-"and hourly (activity-cache.yml, node/activity-crawl.mjs), so an arrival reads",
-"what it committed and only Refresh crawls here. One repository's pass, and what",
-"it may spend, is kits/activity-crawl.js, which both run.",
-"repositories crawled at once; each has its own scan pool"
-],[],[]],
-
-["comment","Stamped, since the caller confirms the committed copy (confirmCache).",[],[]],
-
-["comment",[
-"The estate, from the config cache, each with the manifest that declares its",
-"checks. A repository hidden from the dashboard is not crawled."
-],[],[]],
-
-["comment",[
-"Push time and default branch, from one listing. Without it every branch is",
-"scanned and main is taken for the default."
-],[],[]],
-
-["comment","Its branches did not read, so it keeps the stored ones.",[],[]],
-
-["comment",[
-"Folded onto the file as it is now, not as it was before the reads. One that",
-"failed keeps its entry, since `members` says who is carried."
-],[],[]],
-
-["comment","The file a repository, for a reader of one (RepoActivityCache.saveShards).",[],[]],
-
-["comment","Changed or not: this index has a mark of its own, each repository's tip.",[],[]],
-
-["comment",[
-"── File names: state/files.json (kits/file-index.js) ─────────────────────",
-"One tree read for each repository whose newest commit moved, by the activity",
-"just read; every other entry carries."
-],[],[]],
-
-["comment",[
-"State writes are left out, or the file index's own commit would read",
-"as a change to the registry on the next pass (repo-activity-cache.js)."
-],[],[]],
-
-["comment",[
-"── Sessions: state/sessions.json ─────────────────────────────────────────",
-"The registry's session records, a row each. The Gemini daemon and Actions keep",
-"the file from a local clone (node/sessions-crawl.mjs), so an arrival reads what",
-"they committed and only Refresh crawls here: standing sessions rewrite their",
-"records all day, and reading each again is hundreds of megabytes, enough to",
-"crash Safari on a phone. The crawl and its budget are kits/sessions-crawl.js."
-],[],[]],
-
-["comment","The export store at the page's selection, where the link names one.",[],[]],
-
-["comment",[
-"── Refresh: branches, sessions, or both ──────────────────────────────────",
-"A crawl a tap asked for: its busy flag and progress bar while it runs, then the",
-"pill's record, the word that it has run, and one toast.",
-"Together, sessions go first: both commit to the registry's main, and two saves",
-"at once refuse each other."
-],[],[]],
-
-["comment",[
-"What a Refresh did, in one line. Both units are named where both ran: a failure",
-"of one never hides behind the other, and a crawl that did not run is not one",
-"that found nothing."
-],[],[]],
-
-["comment",[
-"── What the crawls share ─────────────────────────────────────────────────",
-"A progress slot opens at the tap and closes with the run; a tick into a closed",
-"one does nothing, so an arrival's check draws no bar. Each reassigns the whole",
-"object, which every reader sees in one step. `calls0` is the page's call count",
-"as the run began, for the call log."
-],[],[]],
-
-["comment","Not awaited: the call log is about a run that is over.",[],[]],
-
-["comment",[
-"The file a crawl folds into. An answer that lags behind this page's own last",
-"write gives way to it (kits/last-write.js). A 404 is a first run; any other",
-"failure throws, since folding onto nothing would save a file holding only what",
-"this pass read."
-],[],[]],
-
-["comment",[
-"Saves what `make` folds onto that file, null for nothing to save, and folds",
-"again onto a fresh read where another write got in first (gh-store.js, fold).",
-"A copy of this page's that GitHub refused is no longer read for the file.",
-"Gives { doc, sha, saved }, `doc` the file as it then stands."
-],[],[]],
-
-["comment",[
-"What a crawl has just saved, drawn by every view that shows it. Where that read",
-"fails they say so, and the next check draws it."
-],[],[]],
-
-["comment","A run's record rides the commit it was making anyway (kits/crawl-runs.js).",[],[]],
-
-["comment","A crawl that stopped, as the answer its caller reports.",[],[]],
-
-["comment","One part a crawl went on without; what is stored for it stays.",[],[]],
-
-["comment",[
-"The last run of each crawl as the calls it made, in the registry, for the State",
-"view. A commit a run, which is why it is a file of its own and holds only the",
-"last. The page's ledger keeps its newest 400 calls, so a longer run has lost",
-"its first ones, and says so."
-],[],[]],
-
-["comment",[
-"The calls left, and GitHub's words, for a failure: \"gone\" and \"not allowed",
-"now\" are both a 404 without them."
-],[],[]],
+["comment","Whether a Refresh of the sessions, or of the sessions and the branches, is running.",[],[]],
 
 ["comment",[
 "The app's routes and the files each open pull request touches",
@@ -2046,52 +1661,16 @@
 ],[],[]],
 
 ["comment",[
-"The project view: a project's name, its folder and its README. The state is the",
-"shell's, not a nested component's, since the selection changes it.",
-"The documents drawn here, each { key, loading, html, error }: the README of the",
-"repository and of the project, the document open in Docs, and the map that stands",
-"there before one is."
+"The project view (alpineComponents/project-view.js): what the address says of it is",
+"kept here, not in the component."
 ],[],[]],
 
 ["comment",[
-"Read the first of `paths` that is there into texts[slot], at the open repo and",
-"ref. An answer for something no longer shown is dropped, and a read that failed",
-"is asked again the next time. `title` is the name the page already shows, which",
-"a document's own first heading need not repeat."
-],[],[]],
-
-["comment",[
-"A click in one of them. A heading of the same document scrolls to it: its slug",
-"is matched here rather than written as an id, which an element of this shell may",
-"have. A file or folder of the repository opens here, and a click with a modifier",
-"is the browser's."
-],[],[]],
-
-["comment","a bare percent sign: as written",[],[]],
-
-["comment",[
-"A README that opens with the project's own name as its title says it",
-"twice, once in the masthead just above, so that first heading goes."
-],[],[]],
-
-["comment",[
+"one more for each opening of a project or a tab, a repeated one too",
 "'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)",
 "the PowerShell outpost view's selected file (repo path), stamped as &item=",
 "that file's tab, where a link or a click names one, stamped as &itemtab=",
-"repo@ref:file -> the project icon as a data URL ('' until read, or when the read failed)",
-"hub path -> a drawn mark as a data URL ('' until read, or when the hub has no such file)",
-"repo@ref:path of a mark file -> its read (RepoMark.load's svg: drawable, or null); absent until read",
 "the App tab's page query, a route into the app (?view=…), stamped as &item=",
-"a route card's cached shot by thumb path, as a data URL ('' when the cache has none)",
-"grouped listing; null = not loaded (or the tree read failed)"
-],[],[]],
-
-["comment","GitHub sent only part of the repository's list",[],[]],
-
-["comment","markdown inside source packages, counted rather than listed",[],[]],
-
-["comment",[
-"folder -> open, where the reader has toggled it; the first level starts open",
 "the document open in Docs' reader, relative to the project",
 "The open project as a row: the declared entry where there is one, so its",
 "label and landing carry, else a minimal one derived from the path",
@@ -2118,41 +1697,18 @@
 
 ["comment",[
 "A deep link may name what the tab is about: the outpost view reads its",
-"file at mount and stamps it back as it moves, Docs opens its document,",
-"and App opens the app at its route, a page query. The App tab with no",
+"file at mount and stamps it back as it moves, Docs opens its document (the",
+"folder alone closes it), and App opens the app at its route, a page query. The App tab with no",
 "item is the app's own front."
 ],[],[]],
 
 ["comment",[
-"The App tab at a route into the app ('' for its front), which is where",
-"the App button goes and where a route card in Pages goes. The frame's",
-"address carries the route, so changing it reloads the app there."
+"A project's icon as a data URL, through which an SVG's scripts never run, at the",
+"ref its project list came from. '' is the stock glyph (projectGlyph): none",
+"declared, not read yet, or no drawing."
 ],[],[]],
 
-["comment",[
-"A route card's click: a plain one opens the route in place, and one with a",
-"modifier (a new tab or window) is left to the link it is."
-],[],[]],
-
-["comment",[
-"The same place as an address, so a route card is a real link: open in a",
-"new tab, copied, or followed cold. Built from the shell's own deep link",
-"for the screen in view, with the tab and item swapped."
-],[],[]],
-
-["comment",[
-"Load what the open tab draws and nothing else. Pages needs no read here: its cards'",
-"shots are its pane's own (loadProjectPageThumbs), since a cold link opens it before",
-"the manifest arrives."
-],[],[]],
-
-["comment",[
-"A project's icon as a data URL, through which an SVG's scripts never run, read once",
-"per repo@ref, the ref its project list came from. '' is the stock glyph",
-"(projectGlyph): none declared, not read yet, or the read failed. The read starts",
-"outside the render that asked, and its key is taken first, so a failed one is not",
-"repeated."
-],[],[]],
+["comment","One SVG file as RepoMark reads it, '' until it is in and where there is none.",[],[]],
 
 ["comment",[
 "The glyph drawn while there is no picture: a declared `ph-` glyph, else the",
@@ -2160,17 +1716,15 @@
 ],[],[]],
 
 ["comment",[
-"A mark the hub draws (docs/favicons/README.md, \"Drawn marks\"), read once at the",
-"hub's selected ref, so a preview shows its branch's. Painted as a mask in the text",
+"A mark the hub draws (docs/favicons/README.md, \"Drawn marks\"), read at the hub's",
+"selected ref, so a preview shows its branch's. Painted as a mask in the text",
 "color (markStyle): the marks are filled with currentColor, which an <img> draws",
 "black. '' where there is none, and the caller draws its glyph."
 ],["docs/favicons/README.md"],[]],
 
 ["comment",[
-"A repository's mark: the file the hub draws for it, named for the",
-"repository, in docs/favicons/repos/. The hub itself wears the hex nut, the",
-"app's own favicon, painted in the text colour like the rest; a repository",
-"of another owner shares no names with these files."
+"The file the hub draws for a repository (RepoMark.spec), its own favicon for",
+"itself, painted in the text colour like the rest."
 ],[],[]],
 
 ["comment",[
@@ -2180,95 +1734,14 @@
 ],[],[]],
 
 ["comment",[
-"Only the file's read is kept, by file, so a manifest change to a glyph",
-"or a tone shows without a reload."
-],[],[]],
-
-["comment",[
-"One SVG file as a data URL in into[key]. Without it the caller draws a glyph,",
-"which is also what a repository with no such file (404) shows."
-],[],[]],
-
-["comment",[
 "The project's landing page through toss-render, at the browsed ref, or at its own",
 "where the landing is in another repository (`owner/repo[@ref]:path`)."
-],[],[]],
-
-["comment",[
-"The project's pages: the entries of the repository's catalog under its folder, or",
-"that name it with a `project` key.",
-"Where an entry's page is the project's own landing, the card is a ROUTE into the",
-"app (`route` is its query), and the landing with no query is left out, since the",
-"App tab is that. A route card shows its cached shot (loadProjectPageThumbs) or the",
-"project's icon and never a live preview: a private landing is inlined file by file",
-"at each mount, 46 files and 9.7 MB for budget-drs."
-],[],[]],
-
-["comment",[
-"The route cards' cached shots (ThumbCache). An x-effect on the pane calls this,",
-"again when the manifest arrives after a cold link; the key is set before the read,",
-"which stops it repeating."
-],[],[]],
-
-["comment",[
-"Docs: every markdown file in the project, from one recursive tree read per",
-"repo@ref:project. null is a failed read, which [] is not."
-],[],[]],
-
-["comment","An answer for a project the reader has since left is dropped.",[],[]],
-
-["comment",[
-"asked again on the next visit",
-"Source packages are pulled material with a README each, not the workspace's",
-"documentation (budget-drs: 1,605 of them against 300 documents), so they are",
-"counted under the list and not in it."
-],[],[]],
-
-["comment",[
-"The map a workspace keeps of its own documents stands beside the list:",
-"docs/README.md, or DOCS.md, its older name."
-],["docs/README.md"],["DOCS.md"]],
-
-["comment",[
-"A markdown file inside a source package: a dated pull under data/source/",
-"or a supplied document set under source-docs/. Pure, so the rule is",
-"testable beside groupProjectDocs."
-],[],[]],
-
-["comment",[
-"Group project-relative markdown paths for the Docs tab: the workspace's",
-"own root files first, then one group per folder in path order, each",
-"folder's full relative path as its header so depth reads without a tree",
-"control, READMEs leading their folder. Pure, so the shape is testable."
-],[],[]],
-
-["comment","'' sorts first: root leads",[],[]],
-
-["comment",[
-"Files › Docs as a tree: the grouped listing nested by folder, each folder",
-"counting everything below it. The first level starts open and a toggled",
-"folder keeps the reader's choice; a filter opens every folder, since a",
-"match hidden under a closed one would read as no match."
-],[],[]],
-
-["comment","A doc opens in the reader beside the tree, and its path rides as &item=.",[],[]],
-
-["comment",[
-"The project's folder on GitHub (lib/kits/github-links.js does the encoding, so",
-"a branch with slashes in its name survives). The ref follows what a tap on",
-"the row itself would browse: the browsed ref for the open repo, the",
-"default branch otherwise."
 ],[],[]],
 
 ["comment",[
 "The open repository's front page: its masthead, and the tabs below it.",
 "'overview' | 'app' | 'pages' | 'files'",
 "page query for app if any"
-],[],[]],
-
-["comment",[
-"A satellite row is a head row too, since its label is a repo name, which",
-"is all `head` means; `child` indents it under its parent's row."
 ],[],[]],
 
 ["comment",[
@@ -2354,75 +1827,12 @@
 ],[],[]],
 
 ["comment",[
-"The repo menu's rows (lib/alpineComponents/repo-menu.js draws them). A head row",
-"names a place and opens it: the repository under this app's mark, then under",
-"GitHub's, with the places inside it below. A row the caller adds is bold, above the",
-"first rule. The GitHub keys take a gh: prefix, since a repeated key drops a row",
-"from the loop.",
-"Where every row leaves the app, the out-arrows are left out. Opens on hover where",
-"the pointer can (hoverRepoMenu), after 140 ms, and closes 220 ms after the pointer",
-"leaves the trigger and the panel; a second tap on the trigger closes it."
-],[],[]],
-
-["comment",[
-"The Program view's views, opened from the Map's mark on its masthead:",
-"every row is the caller's, each with its own run."
-],[],[]],
-
-["comment",[
-"The repository twice, under this app's mark and GitHub's, then the places inside",
-"GitHub."
-],[],[]],
-
-["comment",[
-"The project switcher: the repository's own front, then every project its manifest",
-"declares. A project opens on the tab in view when every project has it (Overview,",
-"Docs, Files), else on its Overview."
-],[],[]],
-
-["comment",[
-"The open project's own door, which the masthead no longer draws: its",
-"folder on GitHub."
-],[],[]],
-
-["comment",[
-"The Program view's switcher, opened from the program mark: every program",
-"under its own icon and nothing else, the open one's label in primary. A",
-"program opens on the tab in view where it has one."
-],[],[]],
-
-["comment",[
-"Rows the caller adds for this opening, each with its own `run`: Activity's chip",
-"adds \"Show only this repo\". On the actions and repo menus, and all there is on the",
-"views menu."
-],[],[]],
-
-["comment",[
-"What is done TO a repository, not inside one. Hide writes the registry; its row",
-"serves showing too, from the sidebar, the card and the Hidden section."
-],[],[]],
-
-["comment",[
-"Where the menu's repo lives on GitHub (lib/kits/github-links.js). The ref rides",
-"along only for the OPEN repo, since a ref is meaningless for one you are",
-"not browsing."
-],[],[]],
-
-["comment",[
-"A repo's declared outbox, from the config cache the estate already holds:",
-"the folder it stages material in for others to pull. Menu-only, so a repo",
-"that declares none simply has no row, and no read is spent asking."
-],[],[]],
-
-["comment",[
 "The row menu: anchor a fixed panel to the button that opened it, beside it",
 "in the sidebar and below it elsewhere, flipping when it would otherwise run",
 "off an edge.",
 "{ x, y } viewport coords, or null when closed",
-"One width for the panel and for the measure that places it. They used to",
-"be two numbers (a Tailwind class on the panel, a constant here) and they",
-"had drifted 16 px apart, which put a right-aligned panel that far off its",
-"trigger. repoMenuStyle stamps this, so there is nothing to keep in step."
+"One width for the panel, which repoMenuStyle stamps, and for the measure that places",
+"it."
 ],[],[]],
 
 ["comment",[
@@ -2438,32 +1848,12 @@
 "`align` names on the trigger's own. With side:'right' beside it, top-aligned, so",
 "that a menu opened by hover in the sidebar does not cover the rows; where there is",
 "no room beside, it drops.",
-"Takes an event or the element: `currentTarget` is null once the handler returns, so",
-"a delayed open captures the element first."
+"Takes an event or the element (triggerOf)."
 ],[],[]],
 
 ["comment",[
 "How tall the panel will be, which decides the flip. A caller whose panel is not a",
 "list of rows passes its own height."
-],[],[]],
-
-["comment",[
-"`kind` picks the item list ('actions' by default, 'github' for the button",
-"beside it); `opts` reaches anchorMenu, so a trigger at the left edge of its",
-"row can ask for align:'left' (the Activity view's repo chip does)."
-],[],[]],
-
-["comment",[
-"A rule takes height too, so the measure that decides whether the panel",
-"fits below the trigger allows for the ones that will actually be drawn",
-"(above a head row that does not follow another head row)."
-],[],[]],
-
-["comment",[
-"The Activity view runs a second anchored panel of its own, so announce",
-"the open rather than have every caller remember to put the other one",
-"away. Announced HERE, at the moment of opening, not when a hover starts:",
-"a pointer merely passing over a trigger should close nothing."
 ],[],[]],
 
 ["comment",[
@@ -2494,15 +1884,6 @@
 "closing: the pointer has to cross the gap between the two, and entering",
 "either one cancels it."
 ],[],[]],
-
-["comment",[
-"Dispatch reads the ROW, not the key, since the combined list mixes three",
-"kinds: a contributed row brings its own handler, a GitHub row carries a",
-"url and leaves the app, and the rest fall through to the shell's own",
-"navigation below."
-],[],[]],
-
-["comment","What is left acts INSIDE a repo, so make it the open one first.",[],[]],
 
 ["comment","Only the open repo has a browsed ref.",[],[]],
 
@@ -2560,23 +1941,10 @@
 ],[],[]],
 
 ["comment",[
-"The branch open in the takeover, when one is. Being inside the swiper",
-"is a state worth linking to and was the one state here without an",
-"address: the list had ?view=branches, the branch had its standalone",
-"page, and the reader in between could only be reached by tapping."
-],[],[]],
-
-["comment",[
-"The set the deck swipes through, when a link named one (&branches=):",
-"kept while the deck is open, so a reload reopens the same set."
-],[],[]],
-
-["comment","The Table layout; Cards, the default, stays out of the address.",[],[]],
-
-["comment",[
-"The window is a reading parameter, so it travels with the link:",
-"without it a shared ?view=branches silently lands the reader on a",
-"different slice than the one that was being discussed."
+"The branch open in the takeover, when one is; the set the deck swipes through,",
+"when a link named one, kept while the deck is open, so a reload reopens the same",
+"set; and the window, a reading parameter, without which a shared link lands on",
+"another slice than the one that was being discussed."
 ],[],[]],
 
 ["comment",[
@@ -2600,34 +1968,20 @@
 "instant of the ask that opened it, as pages/turn.html names one)."
 ],[],[]],
 
-["comment","The open session, by its record's short id.",[],[]],
+["comment","The open session, by its record's short id, and the place in it.",[],[]],
 
 ["comment",[
-"The launched filter: `only` the sessions another session started, or",
-"`hide` them. Showing every session is the default and stays silent."
+"The default of each is silent, so the shortest address that means \"the Sessions",
+"pane as it opens\" is still ?view=sessions alone. `alaunched` is `only` the",
+"sessions another session started, or `hide` them; `list` the short ids the pane is",
+"narrowed to, which outlive the open session (estate.js, sessionListIds), and",
+"`topic` one of the follow-up's topics."
 ],[],[]],
 
 ["comment",[
-"The list the pane is narrowed to, which outlives the open session: short ids,",
-"comma-separated (estate.js, sessionListIds)."
+"The repo open in the Repos tab, the summary on the Compactions tab",
+"(session-repos.js, compactions.js), and the Gemini tab's ordering."
 ],[],[]],
-
-["comment",[
-"The TOPIC, a filter on the follow-up's topics (estate.js,",
-"sessionTopic), stamped for the reason the list is: a list narrowed to",
-"one topic is the thing a link to it is for."
-],[],[]],
-
-["comment",[
-"The default of each is silent, so the shortest address that means",
-"\"the Sessions pane as it opens\" is still ?view=sessions alone."
-],[],[]],
-
-["comment","The repo open in the Repos tab (lib/alpineComponents/session-repos.js).",[],[]],
-
-["comment","The summary open on the Compactions tab (lib/alpineComponents/compactions.js).",[],[]],
-
-["comment","The Gemini tab's ordering; Latest, the default, stays silent.",[],[]],
 
 ["comment",[
 "Code: &form= and &family= are written by its component (code-map.js). Tending:",
@@ -2648,9 +2002,7 @@
 
 ["comment",[
 "A subview's keys ride with that subview alone: Context's four, Set's",
-"one. Written straight onto the address by map.js and cleared by",
-"nothing, Context's used to follow a picked question onto every later",
-"tab and view."
+"one."
 ],[],[]],
 
 ["comment",[
@@ -2740,10 +2092,9 @@
 ["comment",[
 "The short form wherever the view has a slug, so that a short link stays",
 "short. It carries no label or icon: a slug resolves only with the config",
-"cache, which has both."
+"cache, which has both.",
+"A pinned view writes branch@commit, which the read splits back."
 ],[],[]],
-
-["comment","A pinned view writes branch@commit, which the read splits back.",[],[]],
 
 ["comment",[
 "Carry the label/icon so a deep link is self-describing: the sidebar",
@@ -2878,16 +2229,13 @@
 ["comment","SUNSET(2027-02-01): the preset rewrites to the two above",[],[]],
 
 ["comment",[
-"The browsed ref rides beside the repo, not on a view. It was the Files",
-"view's key while the Files view was the only thing that read it; the",
-"atlas, the config form, the gallery and mention all read it now, so it",
-"is repo-scoped state and belongs where `repo` is."
+"The browsed ref rides beside the repo, not on a view, since every view of the",
+"repository reads it."
 ],[],[]],
 
 ["comment",[
-"One lookup where three parallel else-if chains used to be. A row that is",
-"not `ready` stamps nothing rather than a half address naming a view the",
-"shell cannot yet describe."
+"A row that is not `ready` stamps nothing rather than a half address naming a view",
+"the shell cannot yet describe."
 ],[],[]],
 
 ["comment",[
@@ -3259,13 +2607,10 @@
 "docs or props, announced to the list where they change."
 ],[],[]],
 
-["comment","A filter pick in the pane, stamped in place as a pick of a record is.",[],[]],
-
-["comment","A change of grouping in the pane, stamped in place as a pick is.",[],[]],
-
-["comment","A pick inside the pane follows in place, as Compactions' does.",[],[]],
-
-["comment","A pick inside the pane follows in place, as the Inquiries pane's does.",[],[]],
+["comment",[
+"A pick inside a pane: the entry the reader is on follows it, while `view` is that",
+"pane's."
+],[],[]],
 
 ["comment",[
 "The file open in the State view's strip (state-view.js): a pick restamps `&item=`,",
@@ -3290,7 +2635,7 @@
 "renders it by reading the shell view (internal key 'activity'). A visit",
 "consults the freshness rule (as Repos does), so the cache is warm and",
 "self-healing.",
-"days; the pane's question is \"what am I working on\", which is usually today (was 7 until 2026-08-08)"
+"days; the pane's question is \"what am I working on\", which is usually today"
 ],[],[]],
 
 ["comment",[
@@ -3320,6 +2665,8 @@
 "attempt, whichever is later. Counting the attempt is what stops a check",
 "that keeps failing from being retried in a tight loop."
 ],[],[]],
+
+["comment","When this browser last looked at each, which the crawls stamp (kits/shell-crawls.js).",[],[]],
 
 ["comment",[
 "Consult the rule for the view on screen: check every cache it reads that",
@@ -3453,10 +2800,12 @@
 
 ["comment",[
 "A paste by a tap, from the launcher's long-press menu, which finds this method by",
-"name: iOS Safari raises no paste event without a focused field. Nothing is awaited",
-"before takeClipboard, or the tap's activation is spent. pasteBusy stops a second",
-"tap staging the clipboard twice."
+"name: iOS Safari raises no paste event without a focused field. The clipboard is read",
+"here, before anything is awaited, or the tap's activation is spent. pasteBusy stops a",
+"second tap staging the clipboard twice."
 ],[],[]],
+
+["comment","takeClipboard says it",[],[]],
 
 ["comment",[
 "The PowerShell outpost view's selected file takes a page-wide paste or drop the way",
@@ -3474,31 +2823,8 @@
 ],[],[]],
 
 ["comment",[
-"On the Outpost tab with no file open, pasted PowerShell goes to the",
-"matcher, which finds the file it most resembles, rather than to the Stage."
-],[],[]],
-
-["comment",[
-"The PowerShell outpost view compares a copy in memory and shows it in",
-"its own Changes view; nothing is saved to the browser and the Stage",
-"does not open. Every other surface keeps the stored check below."
-],[],[]],
-
-["comment",[
-"Only a code file is a work copy. A screenshot, a JSON file or any other",
-"arrival is Stage intake, whether or not a file is selected."
-],[],[]],
-
-["comment",[
 "What the FAB parked on another page, staged and shown. Quiet when there is nothing.",
 "The kit is loaded here, since most boots have nothing to collect."
-],[],[]],
-
-["comment",[
-"Reported as information, not as an error: see the note on the bench's",
-"pasteIn(), which this is the other trigger for. Tapping Paste with an",
-"empty clipboard is the ordinary case, and the red alert it used to",
-"raise read as a broken button."
 ],[],[]],
 
 ["comment",[
@@ -3562,6 +2888,8 @@
 "whose handler calls preventDefault on the way up."
 ],[],[]],
 
+["comment","in by the time the pointer lets go",[],[]],
+
 ["comment",[
 "Without a prevented dragover there is no drop event at all: this line is",
 "what makes the window a drop target rather than the browser navigating",
@@ -3570,7 +2898,7 @@
 
 ["comment",[
 "A dock pad does not quiet the FAB: the pads are laid out round the",
-"wheel where it stands (dropPads), so it stays put while the pointer",
+"wheel where it stands (kits/shell-dock.js), so it stays put while the pointer",
 "crosses from one target to another."
 ],[],[]],
 
@@ -3586,7 +2914,8 @@
 ["comment",[
 "A link is taken as its target says (fabDropChoice), or, off every target,",
 "staged (pageLinkDrop), the tab staying where it is. Files and dragged text",
-"stage wherever they land."
+"stage wherever they land.",
+"the browser empties it at the first wait"
 ],[],[]],
 
 ["comment",[
@@ -3597,28 +2926,6 @@
 ["comment",[
 "A file or dragged text let go over the launcher stages onto the",
 "floor panel's Stage page rather than leaving for the Stage view."
-],[],[]],
-
-["comment",[
-"What a drop does. `how` is what the FAB said of a link (fabDropChoice): 'go', the",
-"default, opens a Web Tools address here and stages the rest; 'stage' stages it",
-"whatever it is; 'open' leaves the app for the link; 'info' opens the FAB's",
-"reception card, with what the address says (LinkRoute.describe) and what the estate",
-"holds (dropLookup), whose buttons come back through takeDropped; 'page:<id>' hands",
-"it to the page that declared that button (kits/fab-drop.js, deliverDrop).",
-"A DataTransfer empties once its event ends, so each reads it before any await.",
-"`floor` lands what stages on the floor panel's Stage page and leaves the view."
-],[],[]],
-
-["comment","A page's button whose page no longer listens: the page's default.",[],[]],
-
-["comment","the browser empties it at the first wait",[],[]],
-
-["comment",[
-"On the Stage view the bench takes it; anywhere else, on the launcher",
-"or not, the floor panel's Stage page opens on it (stageFloor). One",
-"file opens on itself, since seeing it is the reason to drop it. A",
-"batch lands and stays listed."
 ],[],[]],
 
 ["comment",[
@@ -3634,65 +2941,10 @@
 ],[],[]],
 
 ["comment",[
-"By the frame's document and not its window: a page that loads over about:blank may",
-"keep the Window object, and whether its listeners survive is for each engine. The",
-"listeners an earlier wiring left are removed first, so that no drop is handled",
-"twice."
-],[],[]],
-
-["comment",[
-"A framed page may forward to an address of this app (pages/session.html does),",
-"which would load the app inside itself. The app opens that address instead, one",
-"entry on, and drops the app view. A frame the app pointed at itself, such as the",
-"dock's, is left alone. kits/link-route.js reads the same forwards for a dropped",
-"link (PAGE_FORWARDS)."
-],[],[]],
-
-["comment","Returns a function that removes the listeners it added.",[],[]],
-
-["comment","A header tab over a frame: taken without acting (viewDragStart).",[],[]],
-
-["comment",[
-"The FAB lights over a page that keeps its drops too: it is the drop",
-"target that stays the app's wherever the page underneath stands. Its",
-"hint stands down while the page's own zone is the one lit."
-],[],[]],
-
-["comment",[
-"Recomputed on every dragover, so the cue gives way as the pointer",
-"enters a zone that takes the drag and returns as it leaves."
-],[],[]],
-
-["comment","A null relatedTarget is the pointer leaving this frame's window.",[],[]],
-
-["comment",[
-"Where a page keeps a link drop, the console says which page, so the",
-"pages with their own handling can be found and coordinated."
-],[],[]],
-
-["comment",[
-"Anywhere else on the page takes the page's default (pageLinkDrop),",
-"as a drop on the app's own page does."
-],[],[]],
-
-["comment",[
 "A page zone says which drops it takes with `data-own-drop`: `files`, `link`",
 "(text/uri-list) and `text` (any text type, a link included); empty takes every",
 "drag. It prevents the default and lights for those alone, and the app stands down",
 "over it. A field takes dragged text natively, so it counts as a zone for text."
-],[],[]],
-
-["comment",[
-"A link drag in flight, announced for the FAB, which lights as a target and sits",
-"above any framed page. A drag that leaves without a drop fires nothing reliable, so",
-"the announcement lapses once dragover, repeated about every 350 ms, stops.",
-"`quiet` says that a zone or a field takes the drag where the pointer is, so the",
-"FAB's hint stands down."
-],[],[]],
-
-["comment",[
-"After the announcement, so the launcher has decided whether it glides",
-"to the centre (measureDropRoom reads its dropShift)."
 ],[],[]],
 
 ["comment",[
@@ -3701,12 +2953,6 @@
 "'stage', the ears 'go' and 'open', and a page's own ear 'page:<id>'; the",
 "hit area between the ears carries it empty. Null off the FAB, and the",
 "empty hit area, are the page's (pageLinkDrop)."
-],[],[]],
-
-["comment",[
-"A link dropped on no target is staged, as a drop in the floor panel is. The one",
-"place for a page or a view to declare another default (the owner, 2026-12-17: \"at",
-"some point or on specific pages the behavior might diverge\")."
 ],[],[]],
 
 ["comment",[
@@ -3720,8 +2966,6 @@
 "or pasted, and this opens the answer. A link it does not place is null, and stages."
 ],[],[]],
 
-["comment","A link drop as plain data, { uri, text }, read while its event runs.",[],[]],
-
 ["comment",[
 "A link handed in by the address, percent-encoded and ending at the first '&'.",
 "`#go=<link>`, which the FAB mints on a page outside the app (kits/fab-drop.js,",
@@ -3733,108 +2977,16 @@
 ],[],[]],
 
 ["comment",[
-"The card needs the launcher, which may still be mounting at boot; for",
-"up to five seconds the link waits for it, and then goes as #go= would."
-],[],[]],
-
-["comment",[
-"The reception card's actions (kits/fab-drop.js, dropCardDo): the drop",
-"it holds, read at release, taken as a drop on that ear would have been,",
-"so what stages lands on the floor panel's Stage page."
-],[],[]],
-
-["comment",[
-"OPEN: the browser goes to the dropped link itself, in this tab, so Back",
-"returns to the app. Only a web address goes; a drop is not a user",
-"activation, so a new tab would meet the popup blocker."
-],[],[]],
-
-["comment",[
-"What the estate holds for a dropped link, for the reception card (kits/fab-drop.js,",
-"receiveDrop, says the answer's shape): a session in the sessions cache, a branch",
-"among the names the activity cache lists. Any other kind answers 'none'."
-],[],[]],
-
-["comment",[
-"What a dropped link refers to, for the reception card's subject",
-"(kits/link-referent.js says the shape). The app supplies the reads. null where the",
-"kit cannot load."
-],[],[]],
-
-["comment",[
-"A walkthrough's record is read through lib/kits/look.js, which boots",
-"only on an address that runs one."
-],[],[]],
-
-["comment",[
-"docs/app-routes.csv's rows, read once a page: the Map's manifest when it",
-"is loaded, else the file itself from the hub's main."
-],["docs/app-routes.csv"],[]],
-
-["comment",[
 "The icon the app draws for a ?view= key: the finder's row for it, else",
 "its own mark (both in kits/app-views.js), else the header's entry that",
 "holds it, else ''."
 ],[],[]],
 
-["comment","A session's claude.ai address, when the id is the full one.",[],[]],
-
 ["comment",[
-"A sessions-cache row as the card's rows (kits/repo-sessions-cache.js",
-"writes the row): title, record id, dates, length, state and repos."
-],[],[]],
-
-["comment",[
-"A record carries a title once the dated export names it; until then",
-"the opening ask's first line says what the session was for."
-],[],[]],
-
-["comment",[
-"Open a route the way look:route opens a walkthrough's next stop: push the",
-"entry, so Back returns to where the link was handed over, then route",
-"through the one dispatch boot and popstate share. Returns whether the",
-"link was taken."
-],[],[]],
-
-["comment",[
-"A walkthrough the link carries starts, even when its keys are the",
-"ones a finished run left in the address, which the kit's own watch on",
-"the address takes as no change (lib/kits/look.js, follow). Before the",
-"kit has loaded there is no Look; gh-boot loads it for the push above."
-],[],[]],
-
-["comment",[
-"The route a drop carries, read synchronously: a DataTransfer's data is",
-"readable only while its event is dispatching, so nothing may await before",
-"this, and a drop that resolves to null goes on to the Stage untouched."
-],[],[]],
-
-["comment",[
-"A paste anywhere stages, over the drop's intake. The one paste listener of the app:",
-"whoever reads the clipboard first owns the offer of its other flavors, and window",
-"listeners run in the order they were registered, so a second could not see that",
-"this one took it.",
-"A paste into a field is left to the field. What the field cannot hold is offered on",
-"the Stage alone, where there is a bar to say so."
-],[],[]],
-
-["comment",[
-"A FIELD KEEPS ITS PASTE. Nothing is preventDefault'ed on this path, so",
-"the field pastes natively; what it cannot hold goes to the bar when",
-"the bar is on screen to receive it."
-],[],[]],
-
-["comment",[
-"the browser empties it at the first wait",
-"AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and",
-"only ever declined into it: pasteRoute answers false for everything it",
-"does not recognise, so the staging path below is unchanged for every",
-"paste that is not one of the four shapes it names.",
-"",
-"Reading text/plain here does not break the one-reader contract above.",
-"That contract is about who TAKES the flavors and owns the offer bar;",
-"getData on a DataTransfer consumes nothing, and this path ends in a",
-"navigation with no bar to populate."
+"The one paste listener of the app: whoever reads the clipboard first owns the offer of",
+"its other flavors, and window listeners run in the order they were registered, so a",
+"second could not see that this one took it. A field keeps its paste: nothing is",
+"prevented, and what it cannot hold goes to the Stage where that is the view."
 ],[],[]],
 
 ["comment",[
@@ -3853,13 +3005,6 @@
 ],[],[]],
 
 ["comment","a tab of the Map, which declares its own (map.js)",[],[]],
-
-["comment",[
-"THE DATA MODELS of the views this file draws inline (kits/view-declarations.js):",
-"what one row is and what the rows are built from, for the About tab's Data",
-"section and docs/view-models.csv. node/test/view-models.test.mjs holds them",
-"to the code. A view with a file of its own declares its model there."
-],["docs/view-models.csv"],[]],
 
 ["comment",[
 "The key itself is the kit's own listener (kits/view-declarations.js),",
@@ -3925,52 +3070,6 @@
 "would otherwise leave a character in a box nobody is looking at, and",
 "the next keystroke would append to it."
 ],[],[]],
-
-["comment",[
-"A pasted address opens what it names, by the rules a dropped link has. Text of more",
-"than one line, or with a file beside it, is content."
-],[],[]],
-
-["comment",[
-"Open a session by the id claude.ai gives it, or by its record's short id.",
-"`report` says whose a miss is: a full id, a bracketed one or a session page link",
-"is this estate's own shape, so the miss is explained; a bare short id may be a",
-"commit's, so the miss declines to the Stage."
-],[],[]],
-
-["comment",[
-"A SESSION WITH NO RECORD, reached by Go, a paste or a link: the floor",
-"panel's reception card says it is not published yet and offers it on",
-"claude.ai, in place of an error banner (the owner, 2026-12-11). The toast",
-"stays for a page with no launcher."
-],[],[]],
-
-["comment",[
-"One session among the estate's rows, else in the sessions cache. `why` says what",
-"kept it from being read."
-],[],[]],
-
-["comment",[
-"Through sessionSpec, which the address is stamped from and an estate that is",
-"not mounted yet opens; the event is for one that is."
-],[],[]],
-
-["comment",[
-"A branch address with its repo placed, { repo, name } or null. A short repo name",
-"resolves when exactly one estate repo carries it; a bare assistant branch takes",
-"the repo of the estate row that holds it, else the browser's repo."
-],[],[]],
-
-["comment",[
-"Open a branch in the deck. Through detailSpec, which the address is stamped from",
-"and an estate not mounted yet opens; the event is for one that is."
-],[],[]],
-
-["comment",[
-"Open what an address names: the app view the estate promotes at that path, with the",
-"address's `?query`; a document of a format in docs/formats.csv in that format's",
-"page (kits/format-id.js); the file otherwise."
-],["docs/formats.csv"],[]],
 
 ["comment",[
 "Public browse: the estate-level no-token file browser (lazy mount). An",
@@ -4228,53 +3327,7 @@
 "`refs=owner/repo@ref[:path]&…`, leaving out the repositories in `skip`."
 ],[],[]],
 
-["comment",[
-"The app view's mark in the tab, a bookmark and a home-screen tile. It is the framed",
-"page's own: toss-render resolves the icon, which for a private repository only the",
-"token reaches, and announces it (toss-subject-icon).",
-"Kept by the app view it belongs to: each apply checks the key it started with, and",
-"syncUrl resets the mark on any other view.",
-"apple-touch-icon's size; a tab renders it far smaller",
-"which app view the mark on screen belongs to",
-"the framed page's own <title>, when it announced one",
-"the hex nut, captured before anything replaces it",
-"the raster hex nut an iOS home-screen tile accepts"
-],[],[]],
-
-["comment",[
-"Lazy rather than read at init, but always called before the first",
-"replacement, which is what makes it safe: setFavicon REMOVES the link it",
-"is replacing, so a capture that ran afterwards would find nothing."
-],[],[]],
-
-["comment",[
-"Replace rather than append. Two <link rel=icon> elements leave the choice",
-"to the browser, which is not a thing to bet a mark on; toss-render's",
-"setFavicon settled this the same way."
-],[],[]],
-
-["comment","nothing of ours is on screen",[],[]],
-
-["comment",[
-"One listener on this window, since toss-render writes to its parent. A cleared mark",
-"is a message too: it clears when the frame starts on another page."
-],[],[]],
-
-["comment",[
-"Drawn to a PNG first, since iOS takes no SVG for apple-touch-icon, and on a square.",
-"Best effort: a failure leaves the tab as it was."
-],[],[]],
-
-["comment","capture before the first replace",[],[]],
-
-["comment","The reader may have moved on while the canvas was decoding.",[],[]],
-
-["comment",[
-"An SVG carrying only a viewBox reports no intrinsic size in some",
-"engines; square is the honest fallback."
-],[],[]],
-
-["comment","letterbox, never stretch",[],[]],
+["comment","the framed page's own <title>, when it announced one",[],[]],
 
 ["comment",[
 "The app views listed: those the manifests promote, and the one open when it is not",
@@ -4432,56 +3485,6 @@
 ["comment","The launcher's report that its panel or filter moved (fab.js _floorTell).",[],[]],
 
 ["comment",[
-"Dragging a view into the dock. A header tab whose view can dock is draggable: it",
-"carries the view's address as a link, for another window or app, and its key under",
-"VIEW_DRAG, for this page. Two pads show while a tab or a link is over the app",
-"(dockPads).",
-"A pad takes only what can dock (dropDock). Any other link is left to the window's",
-"drop (wireAppDrop). A tab dropped off the pads does nothing: the drop is taken",
-"without acting, since the browser would otherwise navigate to it."
-],[],[]],
-
-["comment",[
-"The room the pads have, read at the start of a drag and again when the FAB's hint",
-"changes: _dockVw and _dockVh, the window; _dockZoneTop, the header's foot;",
-"_floorTop, the top of the floor panel's targets, or, for a link drag, of where the",
-"panel would rise to (fab.js, floorRise); _fabKeep, the boxes the FAB's disc and",
-"ears take (kits/fab-drop.js, dropKeeps), empty where no FAB shows."
-],[],[]],
-
-["comment",[
-"Where the pads sit, in px of the window (shell-intake.test.mjs). Each is 12px clear",
-"of the window's edges, the header, the floor panel's targets, the other pad and the",
-"FAB's boxes (keep). Below goes first, centered above the floor targets, else the",
-"nearest clear place along that row, then up. Beside takes the right edge, nearest",
-"its middle, and is left out under sm. A pad with no clear place is left out."
-],[],[]],
-
-["comment",[
-"A tick late: a page that changes under the pointer inside dragstart can",
-"cancel the drag in Chromium."
-],[],[]],
-
-["comment","The same frame already open: no load will come to run the replay.",[],[]],
-
-["comment",[
-"What a drop docks, { key, query, replay }, or null. A tab of a view's own strip",
-"docks the view as it stands and then replays the tab (tabDragStart); a header tab",
-"docks its view bare; a link docks when it is this app's and names a view that can",
-"dock with its keys. A link with a fragment does not: the frame's address has no",
-"room for it."
-],[],[]],
-
-["comment",[
-"A view's own tabs into the dock, wired once for every strip in <main>: a",
-"role=\"tablist\" marked data-slot=\"frame:tabs\" or \"frame:subtabs\". What a tab sets is",
-"not read from it: the dock opens the view as it stands and presses the same tab",
-"there, found by its strip's place and its label. The frame then reports its address",
-"(dockFrameMoved). A tab its view does not stamp docks too, but a reload does not",
-"return to it."
-],[],[]],
-
-["comment",[
 "The two slots a strip fills (data/ui-units/codebook.md): a view's tabs,",
 "and a second row of tabs under one of them."
 ],["data/ui-units/codebook.md"],[]],
@@ -4491,275 +3494,18 @@
 "from an element already draggable."
 ],[],[]],
 
+["comment",[
+"The drag's data is written as it starts, so its file is asked for ahead, and",
+"after a failure again by the drag that went without it."
+],[],[]],
+
 ["comment","A tab's name: its aria-label, else its text without counts and badges.",[],[]],
-
-["comment","Press the dragged tab in the docked frame, once its strip has rendered.",[],[]],
-
-["comment",[
-"The docked frame loaded: follow its address from now on, and press a",
-"pending tab. Same-origin, so the frame's history is reachable; the hook",
-"sits on its History object, flagged there, so a reload hooks it once."
-],[],[]],
-
-["comment",[
-"The frame moved: its view and keys become the dock's, without reloading",
-"it, and the dock header names the tab now selected in its first strip",
-"(Map's Overview row, not its second row)."
-],[],[]],
-
-["comment",[
-"Swiping between the header's views, on touch. The pane on screen follows the",
-"finger, rubber-bands at the ends, and on commit slides out while the next slides",
-"in, through the go() its tab runs. A neighbor is not drawn mid-drag, since the",
-"estate's views share one component.",
-"Activity's panes are one stop, switched by its pills. The promoted pages are out of",
-"it: a frame owns its gestures, so a swipe could get in and not out. In a repo it",
-"does nothing."
-],[],[]],
-
-["comment",[
-"px before the gesture locks to an axis",
-"fraction of pane width that commits a page…",
-"…but never demand more than this many px"
-],[],[]],
-
-["comment",[
-"The pane a swipe moves: the estate's one container for its views, and itself for",
-"any other. A stop needs data-pane on its markup, or a swipe could enter it and not",
-"leave (node/test/shell-panes.test.mjs)."
-],[],[]],
-
-["comment",[
-"Skip the pager when a gesture starts inside a horizontally-scrollable region",
-"(a wide code block, the stage bundle) so its native scroll is never stolen."
-],[],[]],
-
-["comment",[
-"A region that handles its own horizontal drag says so, where _inHScroll cannot",
-"infer it: extending a text selection in the Stage's dictation card."
-],[],[]],
-
-["comment",[
-"A once-guard: transitionend and the safety timeout both call the finisher, so",
-"wrap it to run a single time."
-],[],[]],
-
-["comment","lock to an axis once",[],[]],
-
-["comment",[
-"vertical: let the page scroll",
-"own the horizontal axis"
-],[],[]],
-
-["comment",[
-"Rubber-band a drag toward an edge with no neighbour, so the ends feel",
-"bounded rather than broken."
-],[],[]],
-
-["comment","Stage opens the floor panel over the view on screen, so it is no stop.",[],[]],
-
-["comment","Ease a pane back to rest, then strip the inline styles so nothing lingers.",[],[]],
-
-["comment",[
-"Slide the outgoing pane off the dragged edge, flip the view, then bring the",
-"incoming content in from the opposite edge. dir = +1 next, -1 previous."
-],[],[]],
-
-["comment",[
-"hold outPane off-screen through the flip",
-"flip the view (may swap panes)"
-],[],[]],
-
-["comment","outPane is hidden now: safe to reset",[],[]],
-
-["comment","stage just off the incoming edge",[],[]],
 
 ["comment",[
 "Open a repository on its landing, also when it is the one already open, where no",
 "watcher fires. No ref is passed: it opens at its default branch, or stays at the",
 "ref being browsed."
-],[],[]],
-
-["comment",[
-"── Gallery: a repository's pages as cards ──────────────────────────────────",
-"web-tools' own from its catalog, pages/pages.csv, and any other repository's",
-"from the `pages` its .web-tools.json declares, drawn live through toss-render.",
-"Both show the screenshot kept in the registry, where a token can read it. The",
-"Pages view frames it with folder chips and a filter; a repository's Pages tab",
-"(`framed: false`) lists the cards alone."
-],[],[]],
-
-["comment","The app sits beside pages/, so the catalog's addresses are taken from there.",[],[]],
-
-["comment",[
-"What the catalog is made from: the hub's is one file, and another",
-"repository's is its declared pages, once its manifest has been read."
-],[],[]],
-
-["comment","another repository is open now",[],[]],
-
-["comment",[
-"not read, or still being read",
-"Another repository's: one group of its declared `pages`. An entry may name a",
-"page in another (owner/repo[@ref]:path).",
-"By `order`, 0 where there is none, then by the entry's place in the list,",
-"which its author chose; not by label, as app views collected from many lists",
-"are."
-],[],[]],
-
-["comment",[
-"One page can be several cards, each with its `query`. One that is a project's",
-"landing is a whole app and never opens live (projectPages says why)."
-],[],[]],
-
-["comment","Assigned first, so the thumbs land through the reactive copy.",[],[]],
-
-["comment",[
-"Each card's cached screenshot (ThumbCache), which it opens on where there is one,",
-"unless the reader has picked a face. Read with the token as a data URL, since an",
-"<img src> cannot carry one."
-],[],[]],
-
-["comment",[
-"Read once this gallery is on screen (ThumbCache.whenShown), and through",
-"the shared cache: one tree read, then only the images not yet stored."
-],[],[]],
-
-["comment",[
-"The pages directly in the folder, so named by what it matches:",
-"pages/ alone reads as the parent of the folders after it."
-],[],[]],
-
-["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
-
-["comment",[
-"A card is named by what the page calls itself. Its file name stands",
-"beside that only where the two say different things."
-],[],[]],
-
-["comment",[
-"A declared page through the client, with the token; the hub's own from",
-"this site."
-],[],[]],
-
-["comment","asked again at the next tap",[],[]],
-
-["comment",[
-"Open a card's source in Files. The hub's cards name their file by its",
-"address on GitHub alone, which is right for a demo kept outside pages/."
-],[],[]],
-
-["comment",[
-"The find pill (its markup says what it is). It holds no query: it writes to the open",
-"view's own box, the [data-find-input] of a view marked data-find-hoist, and",
-"dispatches `input`. Below lg the list, the view's data-part=\"list\" or what follows",
-"the box's row, is lifted to under the header so that it narrows above the keyboard.",
-"Matches are marked through the CSS Custom Highlight API, which touches no view's",
-"markup. Config's key filter stays where it is, in a panel that starts closed."
-],[],[]],
-
-["comment",[
-"Elements stay out of Alpine's reactive state: a proxied node throws on",
-"dispatchEvent."
-],[],[]],
-
-["comment",[
-"A list filter's stand-in box (kits/list-filter.js) sits in a view that",
-"need not hoist, so its view is the <main> region."
-],[],[]],
-
-["comment",[
-"The nearest ancestor that scrolls, which is the view itself for most and",
-"an inner column for a project."
-],[],[]],
-
-["comment",[
-"The box itself is hidden, so whether its tab is on screen is read off its row, the",
-"first ancestor with a box of its own; whether it is shown there off the label's",
-"x-show; and whether it filters there off its search slot."
-],[],[]],
-
-["comment","Retried because a view mounts its component lazily on first visit.",[],[]],
-
-["comment",[
-"A view with a box of its own, shown or hoisted, keeps it. A view with",
-"none, showing a declared list long enough to owe a filter (inquiry",
-"view-search-9l12tr, question 1), gets kits/list-filter.js's stand-in."
-],[],[]],
-
-["comment",[
-"The placeholder is read even when the box is the same one: Activity's",
-"four panes share a box whose placeholder follows the pane."
-],[],[]],
-
-["comment",[
-"Leaving a list filter shows its rows again, so the list is whole when",
-"the reader returns to it."
-],[],[]],
-
-["comment",[
-"The lift is for a keyboard that covers half the screen; at lg and",
-"up the field is in the header already and the list stays put."
-],[],[]],
-
-["comment",[
-"The list's top to just under the header, or under what is pinned over it: a",
-"sticky element whose parent spans the list, else the pane's scroll-padding-top. A",
-"screen of padding below lets it stay there however short the list gets, and",
-"scroll anchoring is off, since Chromium would scroll back by the rows filtered",
-"out above."
-],[],[]],
-
-["comment",[
-"Re-run after each render a keystroke causes (mark, below), since the",
-"chips and notes above a list resize as it filters and would carry the",
-"list off its line. Only then: a reader scrolling the results by hand",
-"is not pulled back."
-],[],[]],
-
-["comment",[
-"The bar lies over the top of the view, so the list lands below it",
-"too: at its natural height, since it may still be sliding open."
-],[],[]],
-
-["comment",[
-"Looked for inside the box's own section where it has one (a Map tab),",
-"so a list belonging to another tab can never be picked."
-],[],[]],
-
-["comment",[
-"The view can change its own query (a link, a reset); follow it",
-"unless the reader is typing."
-],[],[]],
-
-["comment",[
-"A count only where the view declares one on its box, with the",
-"noun for its rows: rows read off the page's structure miscounted",
-"wherever a list is grouped or holds its own empty line. A view whose",
-"query reaches other kinds of row declares those too (find-also)."
-],[],[]],
-
-["comment","A view still working out its count says so (data-find-busy).",[],[]],
-
-["comment",[
-"\"1 session\", \"46 sessions\"; a noun declared as \"branch|branches\" names",
-"its own plural."
-],[],[]],
-
-["comment",[
-"Enter closes the bar, as it always has. Where the view's box names a",
-"results page for its term (data-find-submit, a method of the view's own",
-"component, as an Also entry's `go` is), Enter opens that page with the",
-"term as typed: the view's own model may be debounced behind it."
-],[],[]],
-
-["comment",[
-"An Also entry names a method of the view's own component (the box's",
-"scope) and its argument, so the view decides what opening its other",
-"rows means: Activity widens the pane's scope to show every match."
-],[],[]],
-
-["comment","The last few terms per view, offered while the field is open and empty.",[],[]]
+],[],[]]
 ]],
 ["console/base.js",[
 ["comment",[
@@ -15107,7 +13853,7 @@
 
 ["comment",[
 "A LINK DRAG IN FLIGHT LIGHTS THE LAUNCHER AS A DROP TARGET. The app announces one",
-"(app/index.html, noteLinkDrag), over its own document and over any page it frames;",
+"(kits/shell-intake.js, noteLinkDrag), over its own document and over any page it frames;",
 "off the app the launcher announces for itself (receptionWire, kits/fab-drop.js).",
 "`stay`: the drag is seen only over the launcher (a page framed without same-origin",
 "hides the rest), so it lights where it stands rather than gliding out from under",
@@ -16167,6 +14913,11 @@
 "The deck door over the same files, full screen. Classes and",
 "wording are swipeDeck.entry()'s at the tight size, held by",
 "node/test/deck-entry-parity.test.mjs."
+],[],[]],
+
+["comment",[
+"The Files view's data model (kits/view-declarations.js), which",
+"node/test/view-models.test.mjs holds to the code."
 ],[],[]],
 
 ["comment",[
@@ -17416,6 +16167,156 @@
 "keeps both alive over content that has gone."
 ],[],[]]
 ]],
+["lib/alpineComponents/find-pill.js",[
+["header",[
+"find-pill.js: the filter in the app's header, for the open view's own box.",
+"",
+"  <div x-data=\"findPill()\" x-effect=\"view; …; resolve()\" x-show=\"has\" class=\"contents\"></div>",
+"",
+"A magnifier, or the term as a chip once one is set, that opens a bar over the top of",
+"the view (#find-bar, teleported there because the header's row cannot hold it). It",
+"holds no query: it writes to the open view's own box, the [data-find-input] of a view",
+"marked data-find-hoist, which hides that box, and dispatches `input`; a view with",
+"none gets kits/list-filter.js's. Below lg the list, the view's data-part=\"list\" or",
+"what follows the box's row, is lifted to under the header so that it narrows above",
+"the keyboard. Matches are marked through the CSS Custom Highlight API, which touches",
+"no view's markup. Config's key filter stays where it is, in a panel that starts",
+"closed.",
+"",
+"The input is laid out even while the bar is shut, at no height, because iOS raises",
+"the keyboard only for a focus made inside the tap."
+],[],[]],
+
+["comment",[
+"Over a deck the tap opens the deck's find (kits/deck-find.js),",
+"since the view's filter would narrow a list the deck covers."
+],[],[]],
+
+["comment",[
+"Where a view's box declares a results page for its term",
+"(data-find-submit), Enter opens it, and this is the same",
+"act for a pointer. Its place is held while there is no",
+"term, so the count beside it does not move."
+],[],[]],
+
+["comment",[
+"Where else the word landed, when a view's one query runs",
+"over several kinds of row (Activity's four panes): each a",
+"count that opens its pane in a tap."
+],[],[]],
+
+["comment",[
+"Recent terms, only while the bar is open and empty. The bar",
+"lies over the view, so the row lengthens it without moving",
+"anything, and it goes the moment a key lands."
+],[],[]],
+
+["comment",[
+"Elements stay out of Alpine's reactive state: a proxied node throws on",
+"dispatchEvent."
+],[],[]],
+
+["comment",[
+"A list filter's stand-in box (kits/list-filter.js) sits in a view that",
+"need not hoist, so its view is the <main> region."
+],[],[]],
+
+["comment",[
+"The nearest ancestor that scrolls, which is the view itself for most and",
+"an inner column for a project."
+],[],[]],
+
+["comment",[
+"The box itself is hidden, so whether its tab is on screen is read off its row, the",
+"first ancestor with a box of its own; whether it is shown there off the label's",
+"x-show; and whether it filters there off its search slot."
+],[],[]],
+
+["comment",[
+"Retried because a view mounts its component lazily on first visit, from the last",
+"change on."
+],[],[]],
+
+["comment",[
+"A view with a box of its own, shown or hoisted, keeps it. A view with",
+"none, showing a declared list long enough to owe a filter (inquiry",
+"view-search-9l12tr, question 1), gets kits/list-filter.js's stand-in."
+],[],[]],
+
+["comment",[
+"The placeholder is read even when the box is the same one: Activity's",
+"four panes share a box whose placeholder follows the pane."
+],[],[]],
+
+["comment",[
+"Leaving a list filter shows its rows again, so the list is whole when",
+"the reader returns to it."
+],[],[]],
+
+["comment",[
+"The lift is for a keyboard that covers half the screen; at lg and",
+"up the field is in the header already and the list stays put."
+],[],[]],
+
+["comment",[
+"The list's top to just under the header, or under what is pinned over it: a",
+"sticky element whose parent spans the list, else the pane's scroll-padding-top. A",
+"screen of padding below lets it stay there however short the list gets, and",
+"scroll anchoring is off, since Chromium would scroll back by the rows filtered",
+"out above."
+],[],[]],
+
+["comment",[
+"Re-run after each render a keystroke causes (mark, below), since the",
+"chips and notes above a list resize as it filters and would carry the",
+"list off its line. Only then: a reader scrolling the results by hand",
+"is not pulled back."
+],[],[]],
+
+["comment",[
+"The bar lies over the top of the view, so the list lands below it",
+"too: at its natural height, since it may still be sliding open."
+],[],[]],
+
+["comment",[
+"Looked for inside the box's own section where it has one (a Map tab),",
+"so a list belonging to another tab can never be picked."
+],[],[]],
+
+["comment",[
+"The view can change its own query (a link, a reset); follow it",
+"unless the reader is typing."
+],[],[]],
+
+["comment",[
+"A count only where the view declares one on its box, with the",
+"noun for its rows: rows read off the page's structure miscounted",
+"wherever a list is grouped or holds its own empty line. A view whose",
+"query reaches other kinds of row declares those too (find-also)."
+],[],[]],
+
+["comment","A view still working out its count says so (data-find-busy).",[],[]],
+
+["comment",[
+"\"1 session\", \"46 sessions\"; a noun declared as \"branch|branches\" names",
+"its own plural."
+],[],[]],
+
+["comment",[
+"Enter closes the bar. Where the view's box names a",
+"results page for its term (data-find-submit, a method of the view's own",
+"component, as an Also entry's `go` is), Enter opens that page with the",
+"term as typed: the view's own model may be debounced behind it."
+],[],[]],
+
+["comment",[
+"An Also entry names a method of the view's own component (the box's",
+"scope) and its argument, so the view decides what opening its other",
+"rows means: Activity widens the pane's scope to show every match."
+],[],[]],
+
+["comment","The last few terms per view, offered while the field is open and empty.",[],[]]
+]],
 ["lib/alpineComponents/floor-anatomy.js",[
 ["header",[
 "floor-anatomy.js: the Map's Anatomy tab, the floor panel's tabs drawn as",
@@ -17981,6 +16882,102 @@
 ["comment",[
 "Where a Threads row's title goes: a page of this app in the page",
 "area, a pull request in a new tab."
+],[],[]]
+]],
+["lib/alpineComponents/gallery.js",[
+["header",[
+"gallery.js: a repository's pages as cards, each with its screenshot, its live page or",
+"its source. web-tools' own come from its catalog, pages/pages.csv, and any other",
+"repository's from the `pages` its .web-tools.json declares, drawn through toss-render.",
+"",
+"  x-data=\"gallery()\"                   the Pages view: folder chips and a filter over the cards",
+"  x-data=\"gallery({ framed: false })\"  a repository's Pages tab: the cards alone",
+"",
+"A card opens on the screenshot the private registry keeps of its page",
+"(kits/page-thumbs.js), where a token can read it."
+],[],[]],
+
+["comment","The app sits beside pages/, so the catalog's addresses are taken from there.",[],[]],
+
+["comment",[
+"data-pattern and data-part name a Card grid's parts (data/ui-units/codebook.md);",
+"nothing at runtime reads them."
+],["data/ui-units/codebook.md"],[]],
+
+["comment",[
+"Tinted, so the footer reads as the card's own rather",
+"than as page under the shot."
+],[],[]],
+
+["comment","One line that scrolls sideways on a phone, wrapping above it.",[],[]],
+
+["comment",[
+"data-find-input: the Pages view's own filter, so a bare",
+"keystroke narrows this list instead of opening the",
+"sidebar finder (wireAppTypeahead)."
+],[],[]],
+
+["comment",[
+"What the catalog is made from: the hub's is one file, and another",
+"repository's is its declared pages, once its manifest has been read."
+],[],[]],
+
+["comment","another repository is open now",[],[]],
+
+["comment",[
+"not read, or still being read",
+"Another repository's: one group of its declared `pages`. An entry may name a",
+"page in another (owner/repo[@ref]:path).",
+"By `order`, 0 where there is none, then by the entry's place in the list,",
+"which its author chose; not by label, as app views collected from many lists",
+"are."
+],[],[]],
+
+["comment",[
+"One page can be several cards, each with its `query`. One that is a project's",
+"landing is a whole app and never opens live (projectPages says why)."
+],[],[]],
+
+["comment","Assigned first, so the thumbs land through the reactive copy.",[],[]],
+
+["comment",[
+"Each card's cached screenshot (kits/page-thumbs.js), which it opens on where there is one,",
+"unless the reader has picked a face. Read with the token as a data URL, since an",
+"<img src> cannot carry one."
+],[],[]],
+
+["comment",[
+"Read once this gallery is on screen (PageThumbs.whenShown), and through",
+"the shared cache: one tree read, then only the images not yet stored."
+],[],[]],
+
+["comment",[
+"The pages directly in the folder, so named by what it matches:",
+"pages/ alone reads as the parent of the folders after it."
+],[],[]],
+
+["comment","Why a card has no picture, so a wait never reads as an absence.",[],[]],
+
+["comment",[
+"A card is named by what the page calls itself. Its file name stands",
+"beside that only where the two say different things."
+],[],[]],
+
+["comment",[
+"A declared page through the client, with the token; the hub's own from",
+"this site."
+],[],[]],
+
+["comment","asked again at the next tap",[],[]],
+
+["comment",[
+"Open a card's source in Files. The hub's cards name their file by its",
+"address on GitHub alone, which is right for a demo kept outside pages/."
+],[],[]],
+
+["comment",[
+"The view's data model (kits/view-declarations.js): what one row is and what the",
+"rows are built from. node/test/view-models.test.mjs holds it to the code."
 ],[],[]]
 ]],
 ["lib/alpineComponents/held-doc.js",[
@@ -29063,6 +28060,198 @@
 "charter it reads, and the charter as the subject a note addresses."
 ],[],[]]
 ]],
+["lib/alpineComponents/project-view.js",[
+["header",[
+"project-view.js: one project of the open repository (?view=project&project=<folder>),",
+"a workspace its manifest declares, shaped as the repository's front page is. Overview",
+"is its README, App its declared landing page; Pages and Docs are derived",
+"(projectPages, loadProjectDocs).",
+"",
+"What the address says is the shell's: the folder, the tab, the document open in Docs",
+"and the App tab's route (projectPath, projectTab, projectDocSel, projectAppRoute). A",
+"name not defined here is the shell's."
+],[],[]],
+
+["comment",[
+"The masthead and the tab row share one line where they fit, and",
+"the tabs wrap under the masthead where they do not: on a phone",
+"the saved row is a fifth of what a landing page gets to draw in."
+],[],[]],
+
+["comment",[
+"One line: the project's mark, which opens the switcher among the repo's",
+"projects, its name, the App button where it declares a landing, and the",
+"repo."
+],[],[]],
+
+["comment",[
+"The tabs. Below sm a tab is its label alone, so that five fit a phone.",
+"Pages is disabled where the catalog has none for the project. Docs is a",
+"mode of Files, not a tab."
+],[],[]],
+
+["comment",[
+"Files has two modes: the folder-at-a-time browser, and Docs,",
+"the workspace's markdown as one tree (&tab=docs). The Map's",
+"compact count chip, as the PowerShell outpost view's filters."
+],[],[]],
+
+["comment",[
+"data-find-input: Docs' own filter, so a bare keystroke narrows",
+"the tree instead of opening the sidebar finder."
+],[],[]],
+
+["comment",[
+"App: the project's landing page, opened from the App button, or at a",
+"route (a page query, stamped as &item=) from a route card in Pages."
+],[],[]],
+
+["comment",[
+"Files: the project folder's tree beside the file it opens",
+"(alpineComponents/file-browser.js), based at the project so the",
+"crumbs never climb out of it. Remounted per project, repo and",
+"ref."
+],[],[]],
+
+["comment",[
+"THE OVERVIEW IS THE README, in every workspace, the promise a",
+"repo's Overview makes one level up. A landing is the App (the",
+"icon beside the name) and a PowerShell outpost its own tab."
+],[],[]],
+
+["comment",[
+"Pages: the project's slice of the repo's catalog, as lean cards. A",
+"ROUTE card, the landing page with a query, is a door into the app:",
+"its face is the cached shot of that route or the project's icon, and",
+"it opens the App tab at the route (openProjectApp) through a real",
+"link, so it still opens in a new tab."
+],[],[]],
+
+["comment",[
+"data-pattern and data-part declare this a Card grid and name",
+"its parts (data/ui-units/codebook.md, \"Declaring a pattern",
+"in markup\"); nothing at runtime reads them."
+],["data/ui-units/codebook.md"],[]],
+
+["comment",[
+"Files › Docs: every markdown file in the project, from one recursive",
+"tree read, as a folder tree. A document reads beside the tree and",
+"rides as &item=; before one is picked, the reader shows",
+"docs/README.md where the project keeps one. Source packages are",
+"counted, not listed."
+],["docs/README.md"],[]],
+
+["comment",[
+"Outpost: the PowerShell outpost view",
+"(lib/alpineComponents/powershell-outpost-view.js). Keyed by a one-row",
+"x-for, so another project or ref mounts it again: it reads its",
+"manifest once, at init."
+],[],[]],
+
+["comment","the README, the document open in Docs, and what stands there before one is",[],[]],
+
+["comment",[
+"a route card's cached shot by thumb path, as a data URL ('' when the cache has none)",
+"grouped listing; null = not loaded (or the tree read failed)"
+],[],[]],
+
+["comment","GitHub sent only part of the repository's list",[],[]],
+
+["comment","markdown inside source packages, counted rather than listed",[],[]],
+
+["comment",[
+"folder -> open, where the reader has toggled it; the first level starts open",
+"The App tab at a route into the app ('' for its front), which is where",
+"the App button goes and where a route card in Pages goes. The frame's",
+"address carries the route, so changing it reloads the app there."
+],[],[]],
+
+["comment",[
+"A route card's click: a plain one opens the route in place, and one with a",
+"modifier (a new tab or window) is left to the link it is."
+],[],[]],
+
+["comment",[
+"The same place as an address, so a route card is a real link: open in a",
+"new tab, copied, or followed cold. Built from the shell's own deep link",
+"for the screen in view, with the tab and item swapped."
+],[],[]],
+
+["comment",[
+"Load what the open tab draws and nothing else. Pages needs no read here: its cards'",
+"shots are its pane's own (loadProjectPageThumbs), since a cold link opens it before",
+"the manifest arrives."
+],[],[]],
+
+["comment",[
+"The project's pages: the entries of the repository's catalog under its folder, or",
+"that name it with a `project` key.",
+"Where an entry's page is the project's own landing, the card is a ROUTE into the",
+"app (`route` is its query), and the landing with no query is left out, since the",
+"App tab is that. A route card shows its cached shot (loadProjectPageThumbs) or the",
+"project's icon and never a live preview: a private landing is inlined file by file",
+"at each mount, 46 files and 9.7 MB for budget-drs."
+],[],[]],
+
+["comment",[
+"The route cards' cached shots (kits/page-thumbs.js). An x-effect on the pane calls this,",
+"again when the manifest arrives after a cold link; the key is set before the read,",
+"which stops it repeating."
+],[],[]],
+
+["comment",[
+"Docs: every markdown file in the project, from one recursive tree read per",
+"repo@ref:project. null is a failed read, which [] is not."
+],[],[]],
+
+["comment","An answer for a project the reader has since left is dropped.",[],[]],
+
+["comment",[
+"asked again on the next visit",
+"Source packages are pulled material with a README each, not the workspace's",
+"documentation (budget-drs: 1,605 of them against 300 documents), so they are",
+"counted under the list and not in it."
+],[],[]],
+
+["comment",[
+"The map a workspace keeps of its own documents stands beside the list:",
+"docs/README.md, or DOCS.md, its older name."
+],["docs/README.md"],["DOCS.md"]],
+
+["comment",[
+"A markdown file inside a source package: a dated pull under data/source/",
+"or a supplied document set under source-docs/. Pure, so the rule is",
+"testable beside groupProjectDocs."
+],[],[]],
+
+["comment",[
+"Group project-relative markdown paths for the Docs tab: the workspace's",
+"own root files first, then one group per folder in path order, each",
+"folder's full relative path as its header so depth reads without a tree",
+"control, READMEs leading their folder. Pure, so the shape is testable."
+],[],[]],
+
+["comment","'' sorts first: root leads",[],[]],
+
+["comment",[
+"Files › Docs as a tree: the grouped listing nested by folder, each folder",
+"counting everything below it. The first level starts open and a toggled",
+"folder keeps the reader's choice; a filter opens every folder, since a",
+"match hidden under a closed one would read as no match."
+],[],[]],
+
+["comment","A doc opens in the reader beside the tree, and its path rides as &item=.",[],[]],
+
+["comment",[
+"What the open tab draws is read as it is shown, at the ref in view, and again at a",
+"tap on a tab whose document did not read."
+],[],[]],
+
+["comment",[
+"The view's data model (kits/view-declarations.js), which",
+"node/test/view-models.test.mjs holds to the code."
+],[],[]]
+]],
 ["lib/alpineComponents/public-browse.js",[
 ["header",[
 "Public browse: a no-token file browser for any PUBLIC GitHub repo. The",
@@ -29510,7 +28699,7 @@
 ["comment",[
 "Type `q` into the view's own filter once the view is on screen: the",
 "visible [data-find-input] box, or a hoisted one whose search slot is",
-"live (findPill's test in app/index.html), and dispatch `input` so the",
+"live (find-pill.js's test), and dispatch `input` so the",
 "view's x-model, filtering and URL stamp run as if typed there. Retried,",
 "since a view mounts its component on first visit."
 ],[],[]],
@@ -30387,6 +29576,47 @@
 
 ["comment","The picked folder's contents, read from the same tree.",[],[]]
 ]],
+["lib/alpineComponents/repo-front.js",[
+["header",[
+"repo-front.js: the open repository's front page (?repo=owner/name), shaped as the",
+"project view is: the mark with the repo switcher, the name, the badges, and a strip",
+"of Overview (the README), App, Pages, Files and Atlas.",
+"",
+"The open tab and the route into the app are the shell's (landingTab, landingAppRoute),",
+"since the address holds them; a name not defined here is the shell's."
+],[],[]],
+
+["comment","A Phosphor icon by its class, whether a manifest wrote the ph- or not.",[],[]],
+
+["comment",[
+"A satellite usually has no manifest, so its page cannot say",
+"whose it is; this badge does, and opens the parent."
+],[],[]],
+
+["comment","App: live toss-render iframe",[],[]],
+
+["comment","Atlas: the same frame ?view=atlas fills the window with",[],[]],
+
+["comment","Files: fileBrowser component",[],[]],
+
+["comment","Content Panes (Overview, Pages)",[],[]],
+
+["comment","Overview: README reader",[],[]],
+
+["comment","Pages: gallery component",[],[]],
+
+["comment","the page cards are drawn from the tab's first opening",[],[]],
+
+["comment",[
+"The README is read when its tab is the one on screen, and again on coming back to",
+"one that did not read."
+],[],[]],
+
+["comment",[
+"The view's data model (kits/view-declarations.js), which",
+"node/test/view-models.test.mjs holds to the code."
+],[],[]]
+]],
 ["lib/alpineComponents/repo-menu.js",[
 ["header",[
 "alpineComponents/repo-menu.js: the rows of the shell's menu, whatever it is",
@@ -30417,7 +29647,7 @@
 "",
 "item.child indents a row under the row above it by the sidebar's 1 px",
 "rule, and item.hint is a trailing qualifier in the label tier. Both",
-"serve the satellite rows of the shell's estateRepoMenuItems.",
+"serve the satellite rows of estateRepoMenuItems (kits/shell-menu.js).",
 "",
 "item.img is a picture in place of the glyph: a data URL, drawn as an",
 "<img> at 14 px, the project icon a manifest declares. It keeps its own",
@@ -30549,6 +29779,11 @@
 ["comment",[
 "The title-tip kit, for the auth glyph's legend. Delegated, so arriving",
 "after the header is drawn costs nothing."
+],[],[]],
+
+["comment",[
+"Its box is drawn from the first opening, before the dialog shows, which puts",
+"the focus on what is in it."
 ],[],[]],
 
 ["comment",[
@@ -40285,7 +39520,10 @@
 ["lib/gh-api.js",[
 ["comment",[
 "What was logged, as one line of text: an Error by its message and stack,",
-"which JSON would print as {}. kits/console.js uses the same one."
+"which JSON would print as {}. kits/console.js uses the same one.",
+"An element by its opening tag: Alpine hands one to console.warn with each expression",
+"that fails, and keeps on it the scope it runs in, which JSON would follow through",
+"everything the page holds."
 ],[],[]],
 
 ["comment",[
@@ -59173,7 +58411,7 @@
 "THE WHEEL'S KEEP: the boxes the disc and each ear take while the",
 "ears stand, each as large as when lit (an ear 88px, the disc 62px),",
 "as offsets from the disc's centre { l, t, r, b }. The app keeps its",
-"dock pads 12px clear of each (app/index.html, dropPads). dropKeep is",
+"dock pads 12px clear of each (kits/shell-dock.js, dropPads). dropKeep is",
 "their bounding box, 12px larger, to which the hit area between the",
 "ears is clipped (dropBackdropStyle)."
 ],[],[]],
@@ -59231,7 +58469,7 @@
 "shows). The app hands it the drop it read at release, since a",
 "DataTransfer is unreadable afterwards: { uri, text, reading, lookup },",
 "reading being LinkRoute.describe's and lookup the app's answer to",
-"\"does the estate know this?\" (app/index.html, dropLookup), given as",
+"\"does the estate know this?\" (kits/shell-intake.js, dropLookup), given as",
 "a value or as a promise of one:",
 "  { state: 'found', source, rows: [[label, value]…] }",
 "  { state: 'missing', note, link? }   the shape matched, no record",
@@ -59363,7 +58601,7 @@
 "inside (inquiries/drop-reception-ty6mwn.md in web-tools-private,",
 "question 5 (A)): the launcher lights, the ears open, and a drop does",
 "what the target names. Inside the app the shell announces and takes",
-"the drop (app/index.html, noteLinkDrag, wireAppDrop) and this stands",
+"the drop (app/index.html, wireAppDrop; kits/shell-intake.js, noteLinkDrag) and this stands",
 "aside, so there is one announcer per tab. It runs only in the topmost",
 "window this script can reach and only while no window.__app is there:",
 "a page framed by the app, or by toss-render, is reached from above.",
@@ -63244,7 +62482,7 @@
 "bench marks it (stage.js, the groups and localItems",
 "templates). A drop of a file or text on the launcher, or of",
 "a link on its Stage ear, stages through the app's intake",
-"(app/index.html, takeAppDrop) and opens this page on what",
+"(kits/shell-intake.js, takeAppDrop) and opens this page on what",
 "landed (showStaged). A row picks the item for the one",
 "preview, beside the list when the floor is wide and under it",
 "when not: local text as written, a repo file read at its ref",
@@ -67872,8 +67110,8 @@
 "Many views draw such a list and declare it in markup (data-pattern, with",
 "data-part=\"list\" on the container and data-part=\"item\" on each row; see",
 "data/ui-units/codebook.md, \"Declaring a pattern in markup\"), but carry no",
-"filter box. Rather than a box per view, the header's find pill (findPill in",
-"app/index.html) asks this kit for a stand-in box over the declared list on",
+"filter box. Rather than a box per view, the header's find pill (alpineComponents/",
+"find-pill.js) asks this kit for a stand-in box over the declared list on",
 "screen, and drives it exactly as it drives a view's own box: it writes the",
 "query and dispatches `input`.",
 "",
@@ -69583,7 +68821,7 @@
 "AN ADDRESS ALSO CHANGES WITHOUT A HASHCHANGE. history.pushState and",
 "replaceState fire no event, and Back or Forward between entries whose",
 "path or query differ fires popstate alone. The app routes a dropped or",
-"pasted link with pushState (app/index.html, openLinkRoute), so a",
+"pasted link with pushState (kits/shell-intake.js, openLinkRoute), so a",
 "walkthrough link dropped on it kept #look= and never started",
 "(2026-12-08). So the kit follows those too, once the call or event has",
 "run and the page has finished rewriting its address, and only when the",
@@ -74713,6 +73951,41 @@
 ["comment",[
 "The text the courier runs: read() itself, called with the bookmark's ctx",
 "and this request in place of an errand."
+],[],[]]
+]],
+["lib/kits/page-thumbs.js",[
+["header",[
+"page-thumbs.js: the screenshots the private registry keeps of the estate's pages,",
+"for the cards that list them (the Pages view, a repository's Pages tab and a",
+"project's). node/build/repo-pages-shots.mjs and pages-shots.mjs write them, under",
+"the name pathOf gives.",
+"",
+"  PageThumbs.pathOf(repo, path, query) -> where a page's shot is kept",
+"  PageThumbs.src(path)                 -> Promise of it as a data URL, '' for none",
+"  PageThumbs.whenShown(el, fn)         -> runs fn once el is on screen",
+"",
+"Attaches to window.PageThumbs."
+],[],[]],
+
+["comment",[
+"The page's path with .png for .html, and a `query` folded into the name, so each",
+"route into an app has its own shot."
+],[],[]],
+
+["comment",[
+"One read of the registry's thumbs/ tree names every shot and its blob sha, and this",
+"browser keeps each image under its sha (UserCalls.shaStore), so only a new one is",
+"fetched."
+],[],[]],
+
+["comment",[
+"a store that does not open only costs a fetch",
+"the store used until 2026-12-25"
+],[],[]],
+
+["comment",[
+"A gallery behind x-show never intersects, so a hidden one reads nothing until it is",
+"opened."
 ],[],[]]
 ]],
 ["lib/kits/panel-tip.js",[
@@ -80522,6 +79795,11 @@
 ],[],[]],
 
 ["comment",[
+"What a manifest's path names: the address it is, for a page kept in another",
+"repository, or a file of the repository that wrote it."
+],[],[]],
+
+["comment",[
 "The link-building boundary: the only place a fallback is legitimate. Pass",
 "the repo's real default branch when it is known (the shell scans it), and",
 "'main' only as a last resort."
@@ -80636,6 +79914,17 @@
 "version this page runs at: main's published address, or on a preview the",
 "toss renderer at its ref, which carries the query and fragment through to",
 "the page, and the app under ?use=."
+],[],[]],
+
+["comment",[
+"A page of any repository, drawn by toss-render, which reads it with the saved token:",
+"from this site as it is served, for the app to frame or link to."
+],[],[]],
+
+["comment",[
+"A page as a manifest declares it, { path, query }: its address, its query without the",
+"mark, where toss-render draws it and its source on GitHub. A path with no repository",
+"is the declaring one's, `at` as the app has it open, { repo, ref, defaultRef }."
 ],[],[]],
 
 ["comment",[
@@ -80904,6 +80193,51 @@
 
 ["comment","Change some fields of the file as it is now: change(config) edits it.",[],[]]
 ]],
+["lib/kits/repo-doc.js",[
+["header",[
+"repo-doc.js: a document of the open repository as a view draws it: a README, or one",
+"of a project's documents.",
+"",
+"  ...window.RepoDoc.reader('project', 'doc')",
+"      spread into a component: texts.project and texts.doc, each",
+"      { key, loading, html, error }, readText(slot, paths, title) to fill one, and",
+"      followDocLink(event) for a click in it",
+"  RepoDoc.READMES     the names a README goes by",
+"  RepoDoc.isFile(p)   whether a path names a file and not a folder",
+"",
+"Attaches to window.RepoDoc."
+],[],[]],
+
+["comment","The names a README goes by, in the order they are asked for.",[],[]],
+
+["comment",[
+"One document as the markup its <article> holds, or as plain text where a script",
+"did not load. A relative link gets the address of the file it names on GitHub,",
+"with `data-repo-path` for a click to open it here (followDocLink): written for",
+"GitHub, it would otherwise resolve against this page."
+],[],[]],
+
+["comment",[
+"Read the first of `paths` that is there into texts[slot], at the open repo and",
+"ref. An answer for something no longer shown is dropped, and a read that failed",
+"is asked again the next time. `title` is the name the page already shows, which",
+"a document's own first heading need not repeat."
+],[],[]],
+
+["comment",[
+"A click in one of them. A heading of the same document scrolls to it: its slug",
+"is matched here rather than written as an id, which an element of this shell may",
+"have. A file or folder of the repository opens here, and a click with a modifier",
+"is the browser's."
+],[],[]],
+
+["comment","a bare percent sign: as written",[],[]],
+
+["comment",[
+"A README that opens with the project's own name as its title says it",
+"twice, once in the masthead just above, so that first heading goes."
+],[],[]]
+]],
 ["lib/kits/repo-mark.js",[
 ["header",[
 "repo-mark.js: a repository's mark, resolved from its manifest and drawn",
@@ -80966,6 +80300,9 @@
 "",
 "  RepoMark.spec(cfg, repo)   -> mark spec, from manifest fields; no reads",
 "  RepoMark.load(spec)        -> Promise of the spec with its SVG read",
+"  RepoMark.svg(file)         -> { src, ink } of one SVG file, for a render to ask:",
+"                                undefined while its read is out, null where",
+"                                there is no drawing",
 "  RepoMark.of(repo)          -> Promise of a loaded spec from the repository's",
 "                                own manifest, or null where it declares no",
 "                                glyph and no file draws",
@@ -81031,6 +80368,11 @@
 ["comment",[
 "An SVG document whose root is <svg>, or nothing. `ink` is a file that",
 "paints with currentColor, which the page then colours."
+],[],[]],
+
+["comment",[
+"One reactive map for the page, so what was drawn without a file draws again when it",
+"is in. Read outside the render that asked, and asked for once."
 ],[],[]],
 
 ["comment",[
@@ -85781,6 +85123,792 @@
 "that held an old shard and has none now is reported in `stale`, not deleted."
 ],[],[]]
 ]],
+["lib/kits/shell-crawls.js",[
+["header",[
+"kits/shell-crawls.js: the crawls behind the registry's stored copies",
+"(window.ShellCrawls): every repository's manifest (state/configs.json), and, on a",
+"Refresh, the estate's commits and branches (state/activity.json), its file names",
+"(state/files.json) and its session records (state/sessions.json).",
+"",
+"An arrival's check calls one unforced and gets { skipped } where Actions or the daemon",
+"keeps the file; a Refresh forces it, with a progress bar and a toast. What each crawl",
+"reads, and how its file is built, is a kit's of its own (repo-config-cache.js,",
+"activity-crawl.js, file-index.js, sessions-crawl.js): here are the reads' order, the",
+"one save and what is said of it.",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment","Read every manifest now, which draws what it saves, then tell the views.",[],[]],
+
+["comment",[
+"── Repo configs: state/configs.json ──────────────────────────────────────",
+"Each account repository's .web-tools.json with its alignment grade and a short",
+"history (kits/repo-config-cache.js). Only a browser runs this crawl, so an",
+"arrival runs it too: one listing of the account says which repositories were",
+"pushed since this browser last read them, and the others are left alone. It",
+"commits only what changed. The floor keeps two views opened in one breath from",
+"running it twice.",
+"",
+"It reads main, whatever ref the reader is browsing. Gives { committed,",
+"changed, checked, failed } when it ran, { skipped, reason } when it did not",
+"and { error } when it stopped."
+],[],[]],
+
+["comment","each repository's pushed_at when this browser last read it",[],[]],
+
+["comment",[
+"One at a time: a second call joins the crawl under way. A forced one waits",
+"out an unforced one and then goes, since that one may have read a manifest",
+"before it was saved."
+],[],[]],
+
+["comment",[
+"Left alone: not pushed since the mark, with a stored entry to keep. A push",
+"time the listing did not give is not one."
+],[],[]],
+
+["comment","Marked only when read, so a repository that failed is read again next time.",[],[]],
+
+["comment",[
+"Folded onto the file as it is now, not as it was before the reads. Every",
+"repository it already holds is carried, seen by this token or not. A pass",
+"that finds nothing new to the copy above has nothing to save."
+],[],[]],
+
+["comment",[
+"One repository's manifest and its alignment grade. A file that is not there is",
+"none; a read that failed, or a manifest that is not JSON, throws, and the",
+"stored entry stands."
+],[],[]],
+
+["comment","not JSON, so Claude Code reads none of it either",[],[]],
+
+["comment","The skills the repository keeps itself: the plugin's are never committed.",[],[]],
+
+["comment",[
+"── Activity: state/activity.json ─────────────────────────────────────────",
+"Each estate repository's commits, pull requests and branches with their",
+"verdicts (kits/repo-activity-cache.js). Actions keeps the file, on every push",
+"and hourly (activity-cache.yml, node/activity-crawl.mjs), so an arrival reads",
+"what it committed and only Refresh crawls here. One repository's pass, and what",
+"it may spend, is kits/activity-crawl.js, which both run.",
+"repositories crawled at once; each has its own scan pool"
+],[],[]],
+
+["comment","Stamped, since the caller confirms the committed copy (confirmCache).",[],[]],
+
+["comment",[
+"The estate, from the config cache, each with the manifest that declares its",
+"checks. A repository hidden from the dashboard is not crawled."
+],[],[]],
+
+["comment",[
+"Push time and default branch, from one listing. Without it every branch is",
+"scanned and main is taken for the default."
+],[],[]],
+
+["comment","Its branches did not read, so it keeps the stored ones.",[],[]],
+
+["comment",[
+"Folded onto the file as it is now, not as it was before the reads. One that",
+"failed keeps its entry, since `members` says who is carried."
+],[],[]],
+
+["comment","The file a repository, for a reader of one (RepoActivityCache.saveShards).",[],[]],
+
+["comment","Changed or not: this index has a mark of its own, each repository's tip.",[],[]],
+
+["comment",[
+"── File names: state/files.json (kits/file-index.js) ─────────────────────",
+"One tree read for each repository whose newest commit moved, by the activity",
+"just read; every other entry carries."
+],[],[]],
+
+["comment",[
+"State writes are left out, or the file index's own commit would read",
+"as a change to the registry on the next pass (repo-activity-cache.js)."
+],[],[]],
+
+["comment",[
+"── Sessions: state/sessions.json ─────────────────────────────────────────",
+"The registry's session records, a row each. The Gemini daemon and Actions keep",
+"the file from a local clone (node/sessions-crawl.mjs), so an arrival reads what",
+"they committed and only Refresh crawls here: standing sessions rewrite their",
+"records all day, and reading each again is hundreds of megabytes, enough to",
+"crash Safari on a phone. The crawl and its budget are kits/sessions-crawl.js."
+],[],[]],
+
+["comment","The export store at the page's selection, where the link names one.",[],[]],
+
+["comment",[
+"── Refresh: branches, sessions, or both ──────────────────────────────────",
+"A crawl a tap asked for: its busy flag and progress bar while it runs, then the",
+"pill's record, the word that it has run, and one toast.",
+"Together, sessions go first: both commit to the registry's main, and two saves",
+"at once refuse each other."
+],[],[]],
+
+["comment",[
+"What a Refresh did, in one line. Both units are named where both ran: a failure",
+"of one never hides behind the other, and a crawl that did not run is not one",
+"that found nothing."
+],[],[]],
+
+["comment",[
+"── What the crawls share ─────────────────────────────────────────────────",
+"A progress slot opens at the tap and closes with the run; a tick into a closed",
+"one does nothing, so an arrival's check draws no bar. Each reassigns the whole",
+"object, which every reader sees in one step. `calls0` is the page's call count",
+"as the run began, for the call log."
+],[],[]],
+
+["comment","Not awaited: the call log is about a run that is over.",[],[]],
+
+["comment",[
+"The file a crawl folds into. An answer that lags behind this page's own last",
+"write gives way to it (kits/last-write.js). A 404 is a first run; any other",
+"failure throws, since folding onto nothing would save a file holding only what",
+"this pass read."
+],[],[]],
+
+["comment",[
+"Saves what `make` folds onto that file, null for nothing to save, and folds",
+"again onto a fresh read where another write got in first (gh-store.js, fold).",
+"A copy of this page's that GitHub refused is no longer read for the file.",
+"Gives { doc, sha, saved }, `doc` the file as it then stands."
+],[],[]],
+
+["comment",[
+"What a crawl has just saved, drawn by every view that shows it. Where that read",
+"fails they say so, and the next check draws it."
+],[],[]],
+
+["comment","A run's record rides the commit it was making anyway (kits/crawl-runs.js).",[],[]],
+
+["comment","A crawl that stopped, as the answer its caller reports.",[],[]],
+
+["comment","One part a crawl went on without; what is stored for it stays.",[],[]],
+
+["comment",[
+"The last run of each crawl as the calls it made, in the registry, for the State",
+"view. A commit a run, which is why it is a file of its own and holds only the",
+"last. The page's ledger keeps its newest 400 calls, so a longer run has lost",
+"its first ones, and says so."
+],[],[]],
+
+["comment",[
+"The calls left, and GitHub's words, for a failure: \"gone\" and \"not allowed",
+"now\" are both a 404 without them."
+],[],[]]
+]],
+["lib/kits/shell-dock.js",[
+["header",[
+"kits/shell-dock.js: what goes into the dock and what it holds (window.ShellDock): a",
+"header tab, a tab of a view's own strip or a link dragged onto one of the two pads, and",
+"the docked frame, whose moves the address follows.",
+"",
+"Which view is docked, where and at what size is the page's, since the address says it",
+"(?dock=, setDock).",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment",[
+"THE DOCK PADS (viewDragStart) show while a header tab or a link is dragged over the",
+"app: Dock beside at the right edge, Dock below just above the floor panel's",
+"targets. Beside needs sm, as the dock does (dockBeside). dropPads places them clear",
+"of the FAB's disc and ears, of the floor panel's targets and of each other. They",
+"stand above the FAB's layer, whose invisible hit area between the ears they may",
+"meet."
+],[],[]],
+
+["comment",[
+"Dragging a view into the dock. A header tab whose view can dock is draggable: it",
+"carries the view's address as a link, for another window or app, and its key under",
+"VIEW_DRAG, for this page. Two pads show while a tab or a link is over the app",
+"(dockPads).",
+"A pad takes only what can dock (dropDock). Any other link is left to the window's",
+"drop (wireAppDrop). A tab dropped off the pads does nothing: the drop is taken",
+"without acting, since the browser would otherwise navigate to it."
+],[],[]],
+
+["comment",[
+"The room the pads have, read at the start of a drag and again when the FAB's hint",
+"changes: _dockVw and _dockVh, the window; _dockZoneTop, the header's foot;",
+"_floorTop, the top of the floor panel's targets, or, for a link drag, of where the",
+"panel would rise to (fab.js, floorRise); _fabKeep, the boxes the FAB's disc and",
+"ears take (kits/fab-drop.js, dropKeeps), empty where no FAB shows."
+],[],[]],
+
+["comment",[
+"Where the pads sit, in px of the window (shell-intake.test.mjs). Each is 12px clear",
+"of the window's edges, the header, the floor panel's targets, the other pad and the",
+"FAB's boxes (keep). Below goes first, centered above the floor targets, else the",
+"nearest clear place along that row, then up. Beside takes the right edge, nearest",
+"its middle, and is left out under sm. A pad with no clear place is left out."
+],[],[]],
+
+["comment",[
+"A tick late: a page that changes under the pointer inside dragstart can",
+"cancel the drag in Chromium."
+],[],[]],
+
+["comment","The same frame already open: no load will come to run the replay.",[],[]],
+
+["comment",[
+"What a drop docks, { key, query, replay }, or null. A tab of a view's own strip",
+"docks the view as it stands and then replays the tab (tabDragStart); a header tab",
+"docks its view bare; a link docks when it is this app's and names a view that can",
+"dock with its keys. A link with a fragment does not: the frame's address has no",
+"room for it."
+],[],[]],
+
+["comment",[
+"A view's own tabs into the dock, wired once for every strip in <main>: a",
+"role=\"tablist\" marked data-slot=\"frame:tabs\" or \"frame:subtabs\". What a tab sets is",
+"not read from it: the dock opens the view as it stands and presses the same tab",
+"there, found by its strip's place and its label. The frame then reports its address",
+"(dockFrameMoved). A tab its view does not stamp docks too, but a reload does not",
+"return to it."
+],[],[]],
+
+["comment","Press the dragged tab in the docked frame, once its strip has rendered.",[],[]],
+
+["comment",[
+"The docked frame loaded: follow its address from now on, and press a",
+"pending tab. Same-origin, so the frame's history is reachable; the hook",
+"sits on its History object, flagged there, so a reload hooks it once."
+],[],[]],
+
+["comment",[
+"The frame moved: its view and keys become the dock's, without reloading",
+"it, and the dock header names the tab now selected in its first strip",
+"(Map's Overview row, not its second row)."
+],[],[]]
+]],
+["lib/kits/shell-intake.js",[
+["header",[
+"kits/shell-intake.js: what the app does with a thing handed to it (window.ShellIntake):",
+"a drop, a paste, a link and a copy of a repository's file.",
+"",
+"The page's listeners decide whose a drag or a paste is and hand it here, taken out of",
+"its event (StageIntake.capture). An address opens what it names (openLinkRoute, by the",
+"rules of kits/link-route.js); a copy of the open file is compared with it",
+"(takeCorrespondence); the rest is staged, on the floor panel's Stage page or the Stage",
+"view. The FAB's reception card asks what a link is before it is taken (dropLookup,",
+"dropReferent).",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment",[
+"On the Outpost tab with no file open, pasted PowerShell goes to the",
+"matcher, which finds the file it most resembles, rather than to the Stage."
+],[],[]],
+
+["comment",[
+"The PowerShell outpost view compares a copy in memory and shows it in",
+"its own Changes view; nothing is saved to the browser and the Stage",
+"does not open. Every other surface keeps the stored check below."
+],[],[]],
+
+["comment",[
+"Only a code file is a work copy. A screenshot, a JSON file or any other",
+"arrival is Stage intake, whether or not a file is selected."
+],[],[]],
+
+["comment","The clipboard a tap read (pasteAnywhere), whose promise this is.",[],[]],
+
+["comment",[
+"Information and not an error: a tap on Paste with an empty clipboard is",
+"the ordinary case."
+],[],[]],
+
+["comment",[
+"What a drop does. `how` is what the FAB said of a link (fabDropChoice): 'go', the",
+"default, opens a Web Tools address here and stages the rest; 'stage' stages it",
+"whatever it is; 'open' leaves the app for the link; 'info' opens the FAB's",
+"reception card, with what the address says (LinkRoute.describe) and what the estate",
+"holds (dropLookup), whose buttons come back through takeDropped; 'page:<id>' hands",
+"it to the page that declared that button (kits/fab-drop.js, deliverDrop).",
+"`dt` is the drop as its event carried it, or taken out of it.",
+"`floor` lands what stages on the floor panel's Stage page and leaves the view."
+],[],[]],
+
+["comment","A page's button whose page no longer listens: the page's default.",[],[]],
+
+["comment","the browser empties it at the first wait",[],[]],
+
+["comment",[
+"On the Stage view the bench takes it; anywhere else, on the launcher",
+"or not, the floor panel's Stage page opens on it (stageFloor). One",
+"file opens on itself, since seeing it is the reason to drop it. A",
+"batch lands and stays listed."
+],[],[]],
+
+["comment",[
+"By the frame's document and not its window: a page that loads over about:blank may",
+"keep the Window object, and whether its listeners survive is for each engine. The",
+"listeners an earlier wiring left are removed first, so that no drop is handled",
+"twice."
+],[],[]],
+
+["comment",[
+"A framed page may forward to an address of this app (pages/session.html does),",
+"which would load the app inside itself. The app opens that address instead, one",
+"entry on, and drops the app view. A frame the app pointed at itself, such as the",
+"dock's, is left alone. kits/link-route.js reads the same forwards for a dropped",
+"link (PAGE_FORWARDS)."
+],[],[]],
+
+["comment","Returns a function that removes the listeners it added.",[],[]],
+
+["comment","A header tab over a frame: taken without acting (viewDragStart).",[],[]],
+
+["comment",[
+"The FAB lights over a page that keeps its drops too: it is the drop",
+"target that stays the app's wherever the page underneath stands. Its",
+"hint stands down while the page's own zone is the one lit."
+],[],[]],
+
+["comment",[
+"Recomputed on every dragover, so the cue gives way as the pointer",
+"enters a zone that takes the drag and returns as it leaves."
+],[],[]],
+
+["comment","A null relatedTarget is the pointer leaving this frame's window.",[],[]],
+
+["comment",[
+"Where a page keeps a link drop, the console says which page, so the",
+"pages with their own handling can be found and coordinated."
+],[],[]],
+
+["comment",[
+"Anywhere else on the page takes the page's default (pageLinkDrop),",
+"as a drop on the app's own page does."
+],[],[]],
+
+["comment",[
+"A link drag in flight, announced for the FAB, which lights as a target and sits",
+"above any framed page. A drag that leaves without a drop fires nothing reliable, so",
+"the announcement lapses once dragover, repeated about every 350 ms, stops.",
+"`quiet` says that a zone or a field takes the drag where the pointer is, so the",
+"FAB's hint stands down."
+],[],[]],
+
+["comment",[
+"After the announcement, so the launcher has decided whether it glides",
+"to the centre (measureDropRoom reads its dropShift)."
+],[],[]],
+
+["comment",[
+"A link dropped on no target is staged, as a drop in the floor panel is. The one",
+"place for a page or a view to declare another default (the owner, 2026-12-17: \"at",
+"some point or on specific pages the behavior might diverge\")."
+],[],[]],
+
+["comment","A link drop as plain data, { uri, text }, read while its event runs.",[],[]],
+
+["comment",[
+"The card needs the launcher, which may still be mounting at boot; for",
+"up to five seconds the link waits for it, and then goes as #go= would."
+],[],[]],
+
+["comment",[
+"The reception card's actions (kits/fab-drop.js, dropCardDo): the drop",
+"it holds, read at release, taken as a drop on that ear would have been,",
+"so what stages lands on the floor panel's Stage page."
+],[],[]],
+
+["comment",[
+"OPEN: the browser goes to the dropped link itself, in this tab, so Back",
+"returns to the app. Only a web address goes; a drop is not a user",
+"activation, so a new tab would meet the popup blocker."
+],[],[]],
+
+["comment",[
+"What the estate holds for a dropped link, for the reception card (kits/fab-drop.js,",
+"receiveDrop, says the answer's shape): a session in the sessions cache, a branch",
+"among the names the activity cache lists. Any other kind answers 'none'."
+],[],[]],
+
+["comment",[
+"What a dropped link refers to, for the reception card's subject",
+"(kits/link-referent.js says the shape). The app supplies the reads. null where the",
+"kit cannot load."
+],[],[]],
+
+["comment",[
+"A walkthrough's record is read through lib/kits/look.js, which boots",
+"only on an address that runs one."
+],[],[]],
+
+["comment",[
+"docs/app-routes.csv's rows, read once a page: the Map's manifest when it",
+"is loaded, else the file itself from the hub's main."
+],["docs/app-routes.csv"],[]],
+
+["comment","A session's claude.ai address, when the id is the full one.",[],[]],
+
+["comment",[
+"A sessions-cache row as the card's rows (kits/repo-sessions-cache.js",
+"writes the row): title, record id, dates, length, state and repos."
+],[],[]],
+
+["comment",[
+"A record carries a title once the dated export names it; until then",
+"the opening ask's first line says what the session was for."
+],[],[]],
+
+["comment",[
+"Open a route the way look:route opens a walkthrough's next stop: push the",
+"entry, so Back returns to where the link was handed over, then route",
+"through the one dispatch boot and popstate share. Returns whether the",
+"link was taken."
+],[],[]],
+
+["comment",[
+"A walkthrough the link carries starts, even when its keys are the",
+"ones a finished run left in the address, which the kit's own watch on",
+"the address takes as no change (lib/kits/look.js, follow). Before the",
+"kit has loaded there is no Look; gh-boot loads it for the push above."
+],[],[]],
+
+["comment",[
+"The route a drop carries, read synchronously: a DataTransfer's data is",
+"readable only while its event is dispatching, so nothing may await before",
+"this, and a drop that resolves to null goes on to the Stage untouched."
+],[],[]],
+
+["comment",[
+"A paste anywhere stages, over the drop's intake. `field` says that it went into a",
+"field, which keeps what it can: the rest is offered on the Stage."
+],[],[]],
+
+["comment",[
+"AN ADDRESS IS A DESTINATION, NOT CONTENT. Tried before the intake, and",
+"only ever declined into it: pasteRoute answers false for everything it",
+"does not recognise, so the staging path below is unchanged for every",
+"paste that is not one of the four shapes it names."
+],[],[]],
+
+["comment",[
+"A pasted address opens what it names, by the rules a dropped link has. Text of more",
+"than one line, or with a file beside it, is content."
+],[],[]],
+
+["comment",[
+"Open a session by the id claude.ai gives it, or by its record's short id.",
+"`report` says whose a miss is: a full id, a bracketed one or a session page link",
+"is this estate's own shape, so the miss is explained; a bare short id may be a",
+"commit's, so the miss declines to the Stage."
+],[],[]],
+
+["comment",[
+"A SESSION WITH NO RECORD, reached by Go, a paste or a link: the floor",
+"panel's reception card says it is not published yet and offers it on",
+"claude.ai, in place of an error banner (the owner, 2026-12-11). The toast",
+"stays for a page with no launcher."
+],[],[]],
+
+["comment",[
+"One session among the estate's rows, else in the sessions cache. `why` says what",
+"kept it from being read."
+],[],[]],
+
+["comment",[
+"Through sessionSpec, which the address is stamped from and an estate that is",
+"not mounted yet opens; the event is for one that is."
+],[],[]],
+
+["comment",[
+"A branch address with its repo placed, { repo, name } or null. A short repo name",
+"resolves when exactly one estate repo carries it; a bare assistant branch takes",
+"the repo of the estate row that holds it, else the browser's repo."
+],[],[]],
+
+["comment",[
+"Open a branch in the deck. Through detailSpec, which the address is stamped from",
+"and an estate not mounted yet opens; the event is for one that is."
+],[],[]],
+
+["comment",[
+"Open what an address names: the app view the estate promotes at that path, with the",
+"address's `?query`; a document of a format in docs/formats.csv in that format's",
+"page (kits/format-id.js); the file otherwise."
+],["docs/formats.csv"],[]]
+]],
+["lib/kits/shell-mark.js",[
+["header",[
+"kits/shell-mark.js: a promoted page's own mark and title in the browser's tab, a bookmark",
+"and a home-screen tile (window.ShellMark), while it is the view on screen.",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment",[
+"The app view's mark in the tab, a bookmark and a home-screen tile. It is the framed",
+"page's own: toss-render resolves the icon, which for a private repository only the",
+"token reaches, and announces it (toss-subject-icon).",
+"Kept by the app view it belongs to: each apply checks the key it started with, and",
+"syncUrl resets the mark on any other view.",
+"apple-touch-icon's size; a tab renders it far smaller",
+"which app view the mark on screen belongs to",
+"the app's own marks, captured before anything replaces them: the hex",
+"nut, and the raster one an iOS home-screen tile accepts"
+],[],[]],
+
+["comment",[
+"Lazy rather than read at init, but always called before the first",
+"replacement, which is what makes it safe: setFavicon REMOVES the link it",
+"is replacing, so a capture that ran afterwards would find nothing."
+],[],[]],
+
+["comment",[
+"Replace rather than append. Two <link rel=icon> elements leave the choice",
+"to the browser, which is not a thing to bet a mark on; toss-render's",
+"setFavicon settled this the same way."
+],[],[]],
+
+["comment","nothing of ours is on screen",[],[]],
+
+["comment",[
+"One listener on this window, since toss-render writes to its parent. A cleared mark",
+"is a message too: it clears when the frame starts on another page."
+],[],[]],
+
+["comment",[
+"Drawn to a PNG first, since iOS takes no SVG for apple-touch-icon, and on a square.",
+"Best effort: a failure leaves the tab as it was."
+],[],[]],
+
+["comment","captured before the first replace",[],[]],
+
+["comment","The reader may have moved on while the canvas was decoding.",[],[]],
+
+["comment",[
+"An SVG carrying only a viewBox reports no intrinsic size in some",
+"engines; square is the honest fallback."
+],[],[]],
+
+["comment","letterbox, never stretch",[],[]]
+]],
+["lib/kits/shell-menu.js",[
+["header",[
+"kits/shell-menu.js: the menu of a repository and of its kin (window.ShellMenu): what can",
+"be done to one, its places on GitHub, the switchers among the repositories, the",
+"projects and the programs, and a view's own rows. alpineComponents/repo-menu.js draws",
+"the rows this lists.",
+"",
+"A trigger calls toggleRepoMenu or hoverRepoMenu, which are the page's: they hold the",
+"trigger's element and the hover's clock, and anchorMenu places this menu and the",
+"Activity view's own.",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment",[
+"The shared repo menu: actions from a sidebar row, GitHub destinations from the",
+"Repos grid, or both from Activity's repo chip. Fixed, from the trigger's rect, and",
+"mounted out here past <aside>, because the rows' own column scrolls and would clip",
+"it; z-[55] clears the drawer that opens it.",
+"Entering the panel cancels the countdown the trigger's mouseleave started, so the",
+"way across the gap does not close it."
+],[],[]],
+
+["comment","Flip one repo and write the registry back (kits/repo-config.js).",[],[]],
+
+["comment",[
+"An empty list is dropped rather than written as []: the field means",
+"\"these are hidden\", and a repo hiding nothing should read as a config",
+"that never mentioned hiding."
+],[],[]],
+
+["comment",[
+"The Repos grid reads the same cache on its own clock, so tell it the",
+"list moved rather than waiting for the crawl that will confirm it."
+],[],[]],
+
+["comment",[
+"The project's folder on GitHub (lib/kits/github-links.js does the encoding, so",
+"a branch with slashes in its name survives). The ref follows what a tap on",
+"the row itself would browse: the browsed ref for the open repo, the",
+"default branch otherwise."
+],[],[]],
+
+["comment",[
+"A satellite row is a head row too, since its label is a repo name, which",
+"is all `head` means; `child` indents it under its parent's row."
+],[],[]],
+
+["comment",[
+"The repo menu's rows (lib/alpineComponents/repo-menu.js draws them). A head row",
+"names a place and opens it: the repository under this app's mark, then under",
+"GitHub's, with the places inside it below. A row the caller adds is bold, above the",
+"first rule. The GitHub keys take a gh: prefix, since a repeated key drops a row",
+"from the loop.",
+"Where every row leaves the app, the out-arrows are left out. Opens on hover where",
+"the pointer can (hoverRepoMenu), after 140 ms, and closes 220 ms after the pointer",
+"leaves the trigger and the panel; a second tap on the trigger closes it."
+],[],[]],
+
+["comment",[
+"The Program view's views, opened from the Map's mark on its masthead:",
+"every row is the caller's, each with its own run."
+],[],[]],
+
+["comment",[
+"The repository twice, under this app's mark and GitHub's, then the places inside",
+"GitHub."
+],[],[]],
+
+["comment",[
+"The project switcher: the repository's own front, then every project its manifest",
+"declares. A project opens on the tab in view when every project has it (Overview,",
+"Docs, Files), else on its Overview."
+],[],[]],
+
+["comment","The open project's folder on GitHub.",[],[]],
+
+["comment",[
+"The Program view's switcher, opened from the program mark: every program",
+"under its own icon and nothing else, the open one's label in primary. A",
+"program opens on the tab in view where it has one."
+],[],[]],
+
+["comment",[
+"Rows the caller adds for this opening, each with its own `run`: Activity's chip",
+"adds \"Show only this repo\". On the actions and repo menus, and all there is on the",
+"views menu."
+],[],[]],
+
+["comment",[
+"What is done TO a repository, not inside one. Hide writes the registry; its row",
+"serves showing too, from the sidebar, the card and the Hidden section."
+],[],[]],
+
+["comment",[
+"Where the menu's repo lives on GitHub (lib/kits/github-links.js). The ref rides",
+"along only for the OPEN repo, since a ref is meaningless for one you are",
+"not browsing."
+],[],[]],
+
+["comment",[
+"A repo's declared outbox, from the config cache the estate already holds:",
+"the folder it stages material in for others to pull. Menu-only, so a repo",
+"that declares none simply has no row, and no read is spent asking."
+],[],[]],
+
+["comment",[
+"`kind` picks the item list ('actions' by default, 'github' for the button",
+"beside it); `opts` reaches anchorMenu, so a trigger at the left edge of its",
+"row can ask for align:'left' (the Activity view's repo chip does)."
+],[],[]],
+
+["comment",[
+"A rule takes height too, so the measure that decides whether the panel",
+"fits below the trigger allows for the ones that will actually be drawn",
+"(above a head row that does not follow another head row)."
+],[],[]],
+
+["comment",[
+"The Activity view runs a second anchored panel of its own, so announce",
+"the open rather than have every caller remember to put the other one",
+"away. Announced HERE, at the moment of opening, not when a hover starts:",
+"a pointer merely passing over a trigger should close nothing."
+],[],[]],
+
+["comment",[
+"Dispatch reads the ROW, not the key, since the combined list mixes three",
+"kinds: a contributed row brings its own handler, a GitHub row carries a",
+"url and leaves the app, and the rest fall through to the shell's own",
+"navigation below."
+],[],[]],
+
+["comment","What is left acts INSIDE a repo, so make it the open one first.",[],[]]
+]],
+["lib/kits/shell-swipe.js",[
+["header",[
+"kits/shell-swipe.js: on a touch screen, a horizontal swipe over the open view steps",
+"along the header's own views (window.ShellSwipe). <main>'s touch handlers call it.",
+"",
+"A part of the shell (app/index.html, SHELL_PARTS, which says when it opens): its",
+"members become the shell's own, so `this` is the shell."
+],[],[]],
+
+["comment",[
+"Swiping between the header's views, on touch. The pane on screen follows the",
+"finger, rubber-bands at the ends, and on commit slides out while the next slides",
+"in, through the go() its tab runs. A neighbor is not drawn mid-drag, since the",
+"estate's views share one component.",
+"Activity's panes are one stop, switched by its pills. The promoted pages are out of",
+"it: a frame owns its gestures, so a swipe could get in and not out. In a repo it",
+"does nothing."
+],[],[]],
+
+["comment",[
+"px before the gesture locks to an axis",
+"fraction of pane width that commits a page…",
+"…but never demand more than this many px"
+],[],[]],
+
+["comment",[
+"The pane a swipe moves: the estate's one container for its views, and itself for",
+"any other. A stop needs data-pane on its markup, or a swipe could enter it and not",
+"leave (node/test/shell-panes.test.mjs)."
+],[],[]],
+
+["comment",[
+"Skip the pager when a gesture starts inside a horizontally-scrollable region",
+"(a wide code block, the stage bundle) so its native scroll is never stolen."
+],[],[]],
+
+["comment",[
+"A region that handles its own horizontal drag says so, where _inHScroll cannot",
+"infer it: extending a text selection in the Stage's dictation card."
+],[],[]],
+
+["comment",[
+"A once-guard: transitionend and the safety timeout both call the finisher, so",
+"wrap it to run a single time."
+],[],[]],
+
+["comment","lock to an axis once",[],[]],
+
+["comment",[
+"vertical: let the page scroll",
+"own the horizontal axis"
+],[],[]],
+
+["comment",[
+"Rubber-band a drag toward an edge with no neighbour, so the ends feel",
+"bounded rather than broken."
+],[],[]],
+
+["comment","Stage opens the floor panel over the view on screen, so it is no stop.",[],[]],
+
+["comment","Ease a pane back to rest, then strip the inline styles so nothing lingers.",[],[]],
+
+["comment",[
+"Slide the outgoing pane off the dragged edge, flip the view, then bring the",
+"incoming content in from the opposite edge. dir = +1 next, -1 previous."
+],[],[]],
+
+["comment",[
+"hold outPane off-screen through the flip",
+"flip the view (may swap panes)"
+],[],[]],
+
+["comment","outPane is hidden now: safe to reset",[],[]],
+
+["comment","stage just off the incoming edge",[],[]]
+]],
 ["lib/kits/shortcut-evidence.js",[
 ["header",[
 "lib/kits/shortcut-evidence.js — the device's return channel read as",
@@ -87590,7 +87718,8 @@
 ["comment",[
 "WHAT A DROP OR A PASTE CARRIES, taken out of its event at once: the browser",
 "empties a DataTransfer when the handler first waits for anything, so a",
-"handler that has to wait captures first and hands this on in its place."
+"handler that has to wait captures first and hands this on in its place. It answers",
+"`types`, `items` and `getData` as the event's own does."
 ],[],[]],
 
 ["comment","a drag carrying no text flavor",[],[]],
@@ -89390,7 +89519,7 @@
 "through a proxy.",
 "",
 "FOR DRAWING, NEVER FOR WRITING, as kept-files.js says. A crawl folds onto a",
-"fresh read of its own (app/index.html, saveFold), and its save is drawn by the",
+"fresh read of its own (kits/shell-crawls.js, saveFold), and its save is drawn by the",
 "next read here (kits/last-write.js)."
 ],[],[]],
 
@@ -93366,8 +93495,10 @@
 "than one key: which params belong to a page being FRAMED, when the framer",
 "owns the query and the subject owns the fragment. See its own comment.",
 "",
-"Pure: no DOM beyond the location it is handed, no network. Attaches to",
-"window.UrlParams."
+"text() writes params as the query of an address, and restamp() puts them in the",
+"page's own, on the history entry the reader is on.",
+"",
+"No DOM, and no network. Attaches to window.UrlParams."
 ],[],[]],
 
 ["comment",[
@@ -93440,6 +93571,11 @@
 "Fragment first, query second, under the file's own rule: `?on=` is the",
 "fallback for a context that eats the '#', and it arrives percent-encoded as",
 "one value, so it is decoded before the same filter runs over it."
+],[],[]],
+
+["comment",[
+"'' for none. '/', '@' and ':' are legal in a query and are this app's own",
+"separators, so they stay plain: ?app=drs@claude/x."
 ],[],[]]
 ]],
 ["lib/kits/usage-chart.js",[
@@ -100485,7 +100621,8 @@
 "  init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page",
 "Alpine starts the markup on the next tick, once init() has returned. An",
 "element gone by then is left alone: its scope is popped, and every expression",
-"in the markup would throw."
+"in the markup would throw. Until it starts the markup is out of sight, since it holds",
+"every state of the view at once."
 ],[],[]],
 
 ["comment",[
@@ -103130,8 +103267,8 @@
 "so the gallery's cache lookup is a pure function of repo + page path. An",
 "entry's `query` is the address the page is shot at and is folded into the",
 "name, <page-path>@<query-slug>.png, so each route into an app (one page, many",
-"entries) has its own shot; app/index.html's catalogThumbPath computes the",
-"same name, and the two must stay in step. Only",
+"entries) has its own shot. The name is lib/kits/page-thumbs.js's (pathOf), which",
+"the cards read by. Only",
 "catalog entries whose target resolves to --repo are shot; a cross-repo entry",
 "(owner/repo:path pointing elsewhere) belongs to that repo's own shoot and is",
 "logged and skipped here.",
@@ -103154,16 +103291,7 @@
 "repo's pages we are shooting."
 ],[],[]],
 
-["comment",[
-"The cache file for an entry, below <out>/<owner>/<repo>/: the mirror of the",
-"app's catalogThumbPath, without its thumbs/<owner>/<repo>/ prefix."
-],[],[]],
-
-["comment",[
-"Mirror of the app's resolveCatalogPath: an entry path is either a bare",
-"in-repo path or an `owner/repo[@ref]:path` cross-repo address, read by the",
-"same lib/kits/repo-address.js the app reads it with."
-],[],[]],
+["comment","The cache file for an entry, below <out>/<owner>/<repo>/.",[],[]],
 
 ["comment","Keep the local, this-repo entries; note the cross-repo ones so the skip is visible.",[],[]],
 
@@ -103360,8 +103488,8 @@
 "the Map view's units.",
 "",
 "pages-shots.mjs, ui-recipes.mjs (for ui-shots.mjs) and component-shots.mjs",
-"write here; pages-index.mjs names each page's shot with pageShot, which",
-"must agree with app/index.html's catalogThumbPath."
+"write here; pages-index.mjs names each page's shot with pageShot, by the rule",
+"the app's cards read by (lib/kits/page-thumbs.js, pathOf)."
 ],[],[]],
 
 ["comment",[
@@ -107737,7 +107865,7 @@
 ]],
 ["node/render/scenarios/app-dock-drag.mjs",[
 ["header",[
-"The dock's drag (app/index.html, viewDragStart), staged with real drag",
+"The dock's drag (kits/shell-dock.js, viewDragStart), staged with real drag",
 "events on the header's tabs, and the launcher's long-press menu, which has",
 "carried no Dock row since 2026-12-08.",
 "",
@@ -107753,7 +107881,9 @@
 "?dock= and ?dockat= it left.",
 "",
 "test:browser: app/index.html --query view=lists --width 1440 --height 900"
-],[],[]]
+],[],[]],
+
+["comment","The mouse comes over the tab first, which brings the drag's file.",[],[]]
 ]],
 ["node/render/scenarios/app-dock-head.mjs",[
 ["header",[
@@ -107782,18 +107912,20 @@
 ["node/render/scenarios/app-dock-tab-drag.mjs",[
 ["header",[
 "A view's own tab dragged into the dock (app/index.html, wireTabDrag), staged",
-"with real drag events on the Map view's Reach tab.",
+"with real drag events on the Map view's Research tab.",
 "",
 "  npm run shot -- app/index.html --query view=map --width 1440 --height 900 \\",
 "    --script node/render/scenarios/app-dock-tab-drag.mjs",
 "",
-"STATE=drag   Reach mid-drag, both zones lit, Beside under the pointer  (the default)",
-"STATE=side   Reach dropped on Beside: Map docked and pressed on to Reach",
+"STATE=drag   Research mid-drag, both zones lit, Beside under the pointer  (the default)",
+"STATE=side   Research dropped on Beside: Map docked and pressed on to Research",
 "",
-"TAB names the tab to drag by its label (default Reach). The drop state",
+"TAB names the tab to drag by its label (default Research). The drop state",
 "prints the address and the dock header's title, so a run shows the",
-"?dock.tab= the frame reported and the picker's \"Map · Reach\"."
+"?dock.tab= the frame reported and the header's \"Map · Research\"."
 ],[],[]],
+
+["comment","The mouse comes over the tab first, which brings the drag's file.",[],[]],
 
 ["comment","The frame boots a whole second app, then the replay presses the tab.",[],[]]
 ]],
@@ -110198,7 +110330,7 @@
 ["node/render/scenarios/drop-reception.mjs",[
 ["header",[
 "A link received by the launcher's disc or its Go ear (lib/alpineComponents/",
-"fab.js, THE RECEPTION CARD; app/index.html, dropLookup). The drop is handed",
+"fab.js, THE RECEPTION CARD; kits/shell-intake.js, dropLookup). The drop is handed",
 "to the app's own takeAppDrop with a stand-in DataTransfer, so the card is",
 "the one a real drop opens; app-link-drop.mjs drives the real drag. The",
 "sessions cache is stubbed with one record, since a headless page has no",
@@ -111131,7 +111263,7 @@
 ["comment",[
 "A real browser repeats dragover while the pointer rests; headless",
 "Chromium sends one only per mouse move, and the app ends a link drag",
-"700ms after the last dragover (app/index.html, noteLinkDrag). So a hold",
+"700ms after the last dragover (kits/shell-intake.js, noteLinkDrag). So a hold",
 "nudges the pointer a pixel every 120ms."
 ],[],[]],
 
@@ -111653,7 +111785,7 @@
 "dropped on the launcher. A set is staged first (refs in two repos, a local",
 "binary and a note on it), so the page shows the bench's grouping; then the",
 "drop is dispatched on the launcher's disc with a real DataTransfer carrying",
-"one text file, so the app's own window drop (app/index.html, takeAppDrop)",
+"one text file, so the app's own window drop (kits/shell-intake.js, takeAppDrop)",
 "stages it and opens the page on it.",
 "",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-stage-page.mjs",
@@ -113276,7 +113408,7 @@
 ["header",[
 "screenshot.mjs interaction scenario: the PROJECT VIEW's Pages tab with ROUTE",
 "cards, the entries that name the workspace's landing with a `query` and open",
-"the App tab there (app/index.html, projectPages). A route card shows its",
+"the App tab there (project-view.js, projectPages). A route card shows its",
 "cached shot or the project's icon, never a live frame; the ordinary page",
 "beside them keeps its lazy live preview.",
 "",
@@ -117536,6 +117668,8 @@
 "view that stamps nothing, on an address that already holds each one."
 ],[],[]],
 
+["comment","What a stamp writes: p.set('key', …), and the names in what it hands put(p, { … }).",[],[]],
+
 ["comment",[
 "The map and docs rows stamp their keys out of a table, which the read above",
 "cannot see. The shell holds one entry of mapCtx for each."
@@ -120020,7 +120154,17 @@
 
 ["comment","The page a file may not touch, and the names it may set.",[],[]],
 
-["comment","Another kit the file leans on while it registers: run it first, as its getter would.",[],[]]
+["comment","Another kit the file leans on while it registers: run it first, as its getter would.",[],[]],
+
+["comment",[
+"Alpine's own files run as soon as the page's script waits for anything but a microtask,",
+"and app() with them. A kit that came after such a wait would be missing as the first view",
+"is drawn."
+],[],[]],
+
+["comment","own way: which files the built bundle carries",[],[]],
+
+["comment","own way: the page's boot block runs only in a browser, and the wait it may not hold is one of its lines",[],[]]
 ]],
 ["node/test/bundle-selection.test.mjs",[
 ["header",[
@@ -139873,13 +140017,11 @@
 ]],
 ["node/test/pages-view-filter.test.mjs",[
 ["header",[
-"app/index.html: the Pages view and the find pill in the header, the two parts of the",
-"page a reader of the catalog uses together. Their own markup and code are taken from",
-"the page and mounted as it mounts them: folder chips, the filter typed in the header,",
+"The Pages view (lib/alpineComponents/gallery.js) and the find pill in the header",
+"(find-pill.js), which a reader of the catalog uses together. app/index.html's own",
+"places for them are taken from the page: folder chips, the filter typed in the header,",
 "the address they keep, the recent terms and a card's faces."
-],[],[]],
-
-["comment","own way: makeShell runs the script on a stand-in Alpine; these two are mounted in a real one",[],[]]
+],[],[]]
 ]],
 ["node/test/panel-tip-kit.test.mjs",[
 ["header",[
@@ -139971,7 +140113,8 @@
 "  - the table and the files name the same parts, and each door, tap and rest is a",
 "    method of its part;",
 "  - a library the component loads for one of them is that part's: `loads` are the",
-"    files the component may load itself, and it opens no deck.",
+"    files the component may load itself, and `theirs` is what only a part may call,",
+"    such as the deck.",
 "  - no name is defined twice, and a name one file reads or sets is there when it",
 "    does: its own, the component's, that of a part it needs, or a door, a tap or a rest.",
 "    `uncalled` are members nothing but a test calls, so no part is opened for them.",
@@ -139981,7 +140124,8 @@
 "where the code is ready for nothing), and `twice` a member it defines twice. `find`",
 "is given the file's syntax tree and answers the object literal that holds the",
 "members: ownObject for a component's `const own = {…}`, partObject(ns) for a part's",
-"window[ns] = { members() { return {…} } }."
+"window[ns] = { members() { return {…} } }. A page's own component is read from its",
+"script and its markup: facts('app/index.html', ownObject)."
 ],[],[]],
 
 ["comment",[
@@ -148844,8 +148988,9 @@
 ["header",[
 "Draw one part of app/index.html, its sidebar or one of its panes, over the",
 "real app() that makeShell() hands back, so a test can press the page's own",
-"controls. The components mounted inside the part are left empty and undrawn:",
-"what each one was mounted with is in `args`.",
+"controls. A project and a repository's front page are drawn from their own files,",
+"over the members makeShell laid on the shell. Any other component mounted inside the",
+"part is left empty and undrawn: what each one was mounted with is in `args`.",
 "",
 "  const { shell, browserStore } = makeShell({ browserStore: { repo: 'me/home' } });",
 "  const { $, $$, press, args } = await drawPart('aside', { shell, browserStore });",
@@ -149318,6 +149463,36 @@
 
 ["comment","own way: that nothing happens, over the real wait",[],[]]
 ]],
+["node/test/shell-parts.test.mjs",[
+["header",[
+"The shell keeps its parts in files of their own, opened as they are wanted",
+"(app/index.html, SHELL_PARTS; window.viewParts opens them).",
+"",
+"holdParts (part-facts.mjs) keeps the page's script the frame, the address and what a",
+"start needs, and keeps the parts reachable. The cases after it hold a shell with none",
+"of the files in: what opens each part, that it opens once, what a call that came",
+"before the file does, and what a file that does not load leaves."
+],[],[]],
+
+["comment","own way: the page's own script, which is no file of lib/",[],[]],
+
+["comment","own way: Alpine's own tick, after which a gesture's handlers have run",[],[]],
+
+["comment",[
+"A shell with no part's file in the window, and `loader` to bring one. `fire` hands an",
+"event to what its wire* methods listen for."
+],[],[]],
+
+["comment","A loader that waits to be let go.",[],[]],
+
+["comment","A drag's data as the browser gives it: gone at the first wait.",[],[]],
+
+["comment","A part's place in the page, over that shell.",[],[]],
+
+["comment","own way: one place of the page, in the scope of a shell the case made",[],[]],
+
+["comment","── A drop, a paste, a link ──────────────────────────────────────────────────",[],[]]
+]],
 ["node/test/shell-powershell-intake.test.mjs",[
 ["header",[
 "Execute the shipped shell against real Alpine selection lookup and the",
@@ -149442,11 +149617,6 @@
 ["comment",[
 "Browsing off the default branch, the tiles follow the ref like the rest of",
 "the project view."
-],[],[]],
-
-["comment",[
-"repo-pages-shots.mjs writes the cache the galleries read; a route folded",
-"into the name differently on either side would be a shot nothing finds."
 ],[],[]],
 
 ["comment","The filter narrows by full relative path, dropping emptied groups.",[],[]],
@@ -149610,7 +149780,10 @@
 
 ["comment","3. The file browser is on the browsed ref.",[],[]],
 
-["comment","4. The README has !max-w-none (reading column house style).",[],[]],
+["comment",[
+"4. The README has !max-w-none (reading column house style).",
+"own way: the reading column is a style, and nothing else says it"
+],[],[]],
 
 ["comment","── A repository's manifest and its recent files ─────────────────────────────",[],[]],
 
@@ -149996,6 +150169,19 @@
 
 ["comment","The masthead links to the parent.",[],[]]
 ]],
+["node/test/shell-views.test.mjs",[
+["header",[
+"The two views the shell mounts in its own scope: a project",
+"(lib/alpineComponents/project-view.js) and a repository's front page",
+"(repo-front.js). Mounted here over the real shell, which holds what the address says:",
+"what each one reads as its tab is shown, and what the shell sees of it.",
+"shell-projects.test.mjs and shell-repos.test.mjs hold what they draw."
+],[],[]],
+
+["comment","own way: the page's own script, which is no file of lib/",[],[]],
+
+["comment","own way: a view in the scope of the shell the case made",[],[]]
+]],
 ["node/test/shell.mjs",[
 ["header",[
 "Shared harness for the app's INLINE shell (the plain <script> block that",
@@ -150005,6 +150191,17 @@
 "stubbed globals; the block's top level only defines (nothing mounts until",
 "Alpine starts), so a factory call is clean. Used by",
 "shell-projects.test.mjs, shell-branch-addresses.test.mjs and others."
+],[],[]],
+
+["comment","The shell's parts: its SHELL_PARTS table.",[],[]],
+
+["comment","The views with a file of their own that the shell mounts in its scope.",[],[]],
+
+["comment","The markup of each, by its component's name.",[],[]],
+
+["comment",[
+"What a drop or a paste carried, out of its event (kits/stage-intake.js), for a stand-in",
+"of the rest of that kit."
 ],[],[]],
 
 ["comment",[
@@ -150043,6 +150240,8 @@
 "pane's typed read depends on the first, the catalog's addresses on the second."
 ],[],[]],
 
+["comment","The query an address carries, which the shell writes to the page's own.",[],[]],
+
 ["comment","The one way a repository's manifest is changed (kits/repo-config.js).",[],[]],
 
 ["comment",[
@@ -150060,6 +150259,11 @@
 "(kits/search-groups.js), which the shell's load chain runs before boot."
 ],[],[]],
 
+["comment",[
+"A repository's mark and a project's icon (kits/repo-mark.js), which takes a file",
+"only where it parses as an SVG, and the page cards' screenshots."
+],[],[]],
+
 ["comment","And the byte-count rule every size on screen goes through (kits/traffic.js).",[],[]],
 
 ["comment",[
@@ -150067,10 +150271,23 @@
 "reads of whatever client the test gives it (kits/state-files.js)."
 ],[],[]],
 
+["comment","The files the page keeps beside this one, run as it runs them.",[],[]],
+
 ["comment",[
 "`fire` is the point of the recording: hand a test the same call the browser",
 "would make, so a visibility change or a bfcache restore is something the",
 "suite can stage rather than something only a phone can produce."
+],[],[]],
+
+["comment",[
+"The shell's parts, open from the start: each one's members laid on the shell as",
+"window.viewParts lays them. How a part opens is shell-parts.test.mjs's."
+],[],[]],
+
+["comment",[
+"A project and a repository's front page are components the shell mounts in its own",
+"scope. Their members are laid on the shell here, so a test asks one object; what each",
+"one starts by itself is shell-views.test.mjs's."
 ],[],[]],
 
 ["comment",[
@@ -150315,7 +150532,7 @@
 "thumbnail (2026-11-22). The galleries read the shots with the viewer's token.",
 "",
 "Held here: no screenshot folder is tracked, each writer aims at the store, and the name pages-shots gives a page's shot is the one the",
-"app's catalogThumbPath and the gallery's catalog look up."
+"app's cards and the gallery's catalog look up."
 ],[],[]],
 
 ["comment","Each writer runs a browser when loaded, so its output path is read, not run.",[],[]],
@@ -157772,6 +157989,11 @@
 "run time. The third test prints how many file sources each form of check 3",
 "covered."
 ],["docs/view-models.csv","docs/app-routes.csv"],[]],
+
+["comment",[
+"What any view may draw with, from no file of its route: the shell, and the kit that",
+"draws a repository's mark."
+],[],[]],
 
 ["comment",[
 "A view drawn in another route's file: the Writes pane is in the estate",
