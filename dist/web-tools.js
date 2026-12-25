@@ -108892,10 +108892,11 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
-  window.GH.prototype.del = async function(path, message) {\n\
-    let sha = null;\n\
-    try {\n\
+\n\
+\n\
+  window.GH.prototype.del = async function(path, message, opts = {}) {\n\
+    let sha = opts.sha || null;\n\
+    if (!sha) try {\n\
       const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
@@ -146926,23 +146927,10 @@ window.FabTraffic = {\n\
   "lib/kits/last-write.js": "\n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -146950,8 +146938,8 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
+\n\
+\n\
 \n\
  \n\
 \n\
@@ -147004,12 +146992,11 @@ window.FabTraffic = {\n\
  \n\
     text(sha) { for (const own of by.values()) if (own.sha === sha && own.text != null) return own.text; return null; },\n\
 \n\
- \n\
- \n\
 \n\
-    note(repo, path, doc, sha, stampField = 'generatedAt') {\n\
+ \n\
+    note(repo, path, doc, sha) {\n\
       const k = KEY(repo, path);\n\
-      by.set(k, { ...by.get(k), doc, sha, stamp: doc?.[stampField] || '' });\n\
+      by.set(k, { ...by.get(k), doc, sha });\n\
       return this;\n\
     },\n\
 \n\
@@ -147018,23 +147005,13 @@ window.FabTraffic = {\n\
  \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-    reconcile(repo, path, read, opts = {}) {\n\
-      const mine = by.get(KEY(repo, path));\n\
-      if (!mine?.doc) return read;\n\
-      const stamp = opts.stampField || 'generatedAt';\n\
-      const theirs = read?.doc?.[stamp] || '';\n\
-      if (read && theirs && mine.stamp && theirs >= mine.stamp) return read;\n\
-\n\
-\n\
-      if (read && !mine.stamp) return read;\n\
-      return { doc: mine.doc, sha: mine.sha, ours: true };\n\
+    reconcile(repo, path, read) {\n\
+      const own = by.get(KEY(repo, path));\n\
+      const behind = own?.doc && (!read || lags(own, read.sha) || read.doc?.generatedAt < own.doc.generatedAt);\n\
+      return behind ? { doc: own.doc, sha: own.sha, ours: true } : read;\n\
     },\n\
 \n\
 \n\
- \n\
 \n\
     forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
   };\n\
@@ -149626,10 +149603,10 @@ window.FabTraffic = {\n\
   const OPEN = ['done', 'kind'];\n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
-\n\
-\n\
-  const ELSEWHERE = { 'lists/finds.json': 'floor:finds' };\n\
+  const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
 \n\
  \n\
 \n\
@@ -149937,31 +149914,40 @@ window.FabTraffic = {\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
   async function store(reg, path, was, value, message) {\n\
     if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
     const res = await reg.save(path, value, message, { sha: was || undefined, strict: true });\n\
-    const sha = res && res.content && res.content.sha;\n\
-    if (sha) (await last())?.wrote(reg.repo, path, { was, sha, text: JSON.stringify(value, null, 2) }, reg.ref);\n\
+    return res?.content?.sha || null;\n\
   }\n\
 \n\
-\n\
-\n\
  \n\
+\n\
 \n\
  \n\
   const CONFLICT_TRIES = 3;\n\
   const conflict = (e) => e && (e.status === 409 || e.status === 422);\n\
-  function mutate(reg, path, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      for (let attempt = 1; ; attempt++) {\n\
-        const cur = await read(reg, path);\n\
-        const res = apply(cur, change);\n\
-        try { await store(reg, path, cur.sha, res.value, message); return res; }\n\
-        catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
-      }\n\
-    });\n\
+  async function retrying(reg, path, once) {\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      try { return await once(); }\n\
+      catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
+      (await last())?.forget(reg.repo, path, reg.ref);\n\
+    }\n\
   }\n\
+\n\
+ \n\
+\n\
+  const moved = new Map();\n\
+\n\
+\n\
+\n\
+  const mutate = (reg, path, change, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
+    let at = path, cur;\n\
+    while ((cur = await read(reg, at)).sha === null && moved.has(key(reg, at))) at = moved.get(key(reg, at));\n\
+    const res = apply(cur, change);\n\
+    await store(reg, at, cur.sha, res.value, message);\n\
+    return res;\n\
+  }));\n\
   const append = (reg, path, item, message) => mutate(reg, path, items => [...items, item], message);\n\
 \n\
  \n\
@@ -150023,32 +150009,35 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-  function move(reg, path, to, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
-      if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
-      const cur = await read(reg, path);\n\
-      const res = apply(cur, change);\n\
-      await store(reg, to, null, res.value, message);\n\
-      await reg.del(path, message);\n\
-      (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
-      return { path: to, ...res };\n\
-    });\n\
-  }\n\
-\n\
  \n\
 \n\
-  async function remove(reg, path, message) {\n\
+\n\
+\n\
+  const move = (reg, path, to, change, message) => serial(reg, path, async () => {\n\
+    if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
+    if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
+    let made = null;\n\
+    return retrying(reg, path, async () => {\n\
+      const cur = await read(reg, path);\n\
+      const res = apply(cur, change);\n\
+      made = await store(reg, to, made, res.value, message);\n\
+      await reg.del(path, message, { sha: cur.sha });\n\
+      moved.delete(key(reg, to));\n\
+      moved.set(key(reg, path), to);\n\
+      return { path: to, ...res };\n\
+    });\n\
+  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const remove = (reg, path, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
     if (isBuiltIn(path)) throw new Error(path + ' is a built-in list');\n\
     const cur = await read(reg, path);\n\
     if (cur.items.length) throw new Error('only an empty list can be deleted');\n\
     if (typeof reg.del !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    const gone = await reg.del(path, message);\n\
-    (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
-    return gone;\n\
-  }\n\
+    return reg.del(path, message, { sha: cur.sha });\n\
+  }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
                    newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\

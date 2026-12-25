@@ -2568,10 +2568,11 @@ return (async () => {\n\
   // behind it), so the read is FRESH: deleting a file that was written in the\n\
   // last minute would otherwise fail on a sha the browser never re-requested.\n\
   // Deleting what is not there is not an error, since the caller's intent (the\n\
-  // path should not exist) is already satisfied.\n\
-  window.GH.prototype.del = async function(path, message) {\n\
-    let sha = null;\n\
-    try {\n\
+  // path should not exist) is already satisfied. `opts.sha` is for a caller that\n\
+  // decided on the version it read: a newer one is then a conflict (409).\n\
+  window.GH.prototype.del = async function(path, message, opts = {}) {\n\
+    let sha = opts.sha || null;\n\
+    if (!sha) try {\n\
       const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
@@ -2659,11 +2660,11 @@ return (async () => {\n\
   };\n\
   const OPEN = ['done', 'kind'];\n\
 \n\
-  // LISTS THAT LIVE IN THE FOLDER BUT ARE READ ELSEWHERE. Finds is a list by\n\
-  // shape (a title and items), and the floor panel draws it as its Finds page,\n\
-  // so the Lists view leaves it out of the created lists rather than drawing\n\
-  // it a second time. The value names the view that reads it.\n\
-  const ELSEWHERE = { 'lists/finds.json': 'floor:finds' };\n\
+  // LISTS THAT LIVE IN THE FOLDER BUT ARE READ ELSEWHERE. Each is a list by\n\
+  // shape (a title and items) that a script writes and the floor panel draws,\n\
+  // so the Lists view leaves it out of the created lists rather than reading\n\
+  // and drawing it a second time. The value names the page that draws it.\n\
+  const ELSEWHERE = { 'lists/finds.json': 'floor:finds', 'lists/questions.json': 'floor:questions', 'lists/prompts.json': 'floor:prompts' };\n\
 \n\
   // The built-in lists, described in the shape a created list describes\n\
   // itself. Their files carry no header: the pane's markup for them predates\n\
@@ -2971,31 +2972,40 @@ return (async () => {\n\
   // answered a conflict by fetching the newer sha and putting again, so a\n\
   // write that landed between this read and this save was replaced with no\n\
   // sign. Strict, the conflict (409, or 422 for a file that appeared) comes\n\
-  // back to the caller; mutate() answers it by reading again.\n\
+  // back to the caller, and retrying() reads again. Answers the new blob sha.\n\
   async function store(reg, path, was, value, message) {\n\
     if (typeof reg.save !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
     const res = await reg.save(path, value, message, { sha: was || undefined, strict: true });\n\
-    const sha = res && res.content && res.content.sha;\n\
-    if (sha) (await last())?.wrote(reg.repo, path, { was, sha, text: JSON.stringify(value, null, 2) }, reg.ref);\n\
+    return res?.content?.sha || null;\n\
   }\n\
+\n\
+  // A conflict means another write landed after the read, so `once` reads again\n\
+  // and applies its change to that, which keeps both writes; after\n\
+  // CONFLICT_TRIES the conflict goes to the caller. It also proves that this\n\
+  // page's own copy (fetchFile) is not what GitHub holds, so that is dropped.\n\
+  const CONFLICT_TRIES = 3;\n\
+  const conflict = (e) => e && (e.status === 409 || e.status === 422);\n\
+  async function retrying(reg, path, once) {\n\
+    for (let attempt = 1; ; attempt++) {\n\
+      try { return await once(); }\n\
+      catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
+      (await last())?.forget(reg.repo, path, reg.ref);\n\
+    }\n\
+  }\n\
+\n\
+  // Where this page moved a list, old key to new path: a write asked for under\n\
+  // the old name, where no file stands now, goes to the one the list is in.\n\
+  const moved = new Map();\n\
 \n\
   // `change(items, header)` returns the new items, or { items, header } when\n\
   // the list's own description changes too.\n\
-  // A conflict means another write landed after the read. The change is a\n\
-  // function of what it reads, so it is applied again to a fresh read, which\n\
-  // keeps both writes; after CONFLICT_TRIES the conflict goes to the caller.\n\
-  const CONFLICT_TRIES = 3;\n\
-  const conflict = (e) => e && (e.status === 409 || e.status === 422);\n\
-  function mutate(reg, path, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      for (let attempt = 1; ; attempt++) {\n\
-        const cur = await read(reg, path);\n\
-        const res = apply(cur, change);\n\
-        try { await store(reg, path, cur.sha, res.value, message); return res; }\n\
-        catch (e) { if (!conflict(e) || attempt >= CONFLICT_TRIES) throw e; }\n\
-      }\n\
-    });\n\
-  }\n\
+  const mutate = (reg, path, change, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
+    let at = path, cur;\n\
+    while ((cur = await read(reg, at)).sha === null && moved.has(key(reg, at))) at = moved.get(key(reg, at));\n\
+    const res = apply(cur, change);\n\
+    await store(reg, at, cur.sha, res.value, message);\n\
+    return res;\n\
+  }));\n\
   const append = (reg, path, item, message) => mutate(reg, path, items => [...items, item], message);\n\
 \n\
   // The created lists of one repository, title order. A file that fails to read\n\
@@ -3057,32 +3067,35 @@ return (async () => {\n\
   // A rename to a title with a different slug moves the file, so its name keeps\n\
   // matching its list. The new file is written before the old one is deleted:\n\
   // a failure between the two leaves the list twice, which shows and costs one\n\
-  // delete, rather than not at all. A note about one of its items keeps the\n\
-  // old address, since notes are never edited.\n\
-  function move(reg, path, to, change, message) {\n\
-    return serial(reg, path, async () => {\n\
-      if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
-      if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
+  // delete, rather than not at all. The old one is deleted under the sha that\n\
+  // was read, so an item another device added since is carried over first. A\n\
+  // note about one of its items keeps the old address, since notes are never\n\
+  // edited.\n\
+  const move = (reg, path, to, change, message) => serial(reg, path, async () => {\n\
+    if (isBuiltIn(path) || isBuiltIn(to)) throw new Error('a built-in list does not move');\n\
+    if (await fetchFile(reg, to)) throw new Error('a list is already stored at ' + to);\n\
+    let made = null;\n\
+    return retrying(reg, path, async () => {\n\
       const cur = await read(reg, path);\n\
       const res = apply(cur, change);\n\
-      await store(reg, to, null, res.value, message);\n\
-      await reg.del(path, message);\n\
-      (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
+      made = await store(reg, to, made, res.value, message);\n\
+      await reg.del(path, message, { sha: cur.sha });\n\
+      moved.delete(key(reg, to));\n\
+      moved.set(key(reg, path), to);\n\
       return { path: to, ...res };\n\
     });\n\
-  }\n\
+  });\n\
 \n\
-  // Only an empty list, read fresh. Deleting a list's items is a gesture per\n\
-  // item, each with its undo, so the last step can never take content with it.\n\
-  async function remove(reg, path, message) {\n\
+  // Only an empty list, read fresh behind any write still in flight and deleted\n\
+  // under the sha that was read. Deleting a list's items is a gesture per item,\n\
+  // each with its undo, so the last step can never take content with it.\n\
+  const remove = (reg, path, message) => serial(reg, path, () => retrying(reg, path, async () => {\n\
     if (isBuiltIn(path)) throw new Error(path + ' is a built-in list');\n\
     const cur = await read(reg, path);\n\
     if (cur.items.length) throw new Error('only an empty list can be deleted');\n\
     if (typeof reg.del !== 'function' && window.gh && window.gh.load) await window.gh.load('gh-store.js');\n\
-    const gone = await reg.del(path, message);\n\
-    (await last())?.wrote(reg.repo, path, { was: cur.sha }, reg.ref);\n\
-    return gone;\n\
-  }\n\
+    return reg.del(path, message, { sha: cur.sha });\n\
+  }));\n\
 \n\
   window.Lists = { DIR, DEFAULT_ICON, CAPABILITIES, OPEN, BUILT_IN, isBuiltIn, icon, slug, pathFor,\n\
                    newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
@@ -23401,35 +23414,22 @@ if (boot) {\n\
 ",
   "lib/kits/last-write.js": "// ── last-write: the copy this page just committed, kept for the next read of that file.\n\
 //\n\
-// A crawl reads a committed JSON file, folds new facts into it, and writes it\n\
-// back. That is safe exactly as long as the read answers with the current file.\n\
-// It does not always: **GitHub's contents API is read-after-write eventual**, so\n\
-// a read seconds after a commit can still be served the version that commit\n\
-// replaced, blob sha and all. Measured 2026-08-16 in the estate's split activity\n\
-// refresh, which commits twice in a row: the scan pass read the copy the quick\n\
-// pass had just written over, and its PUT failed `409 does not match <sha>` four\n\
-// times against a sha the API kept handing back. The browser's own 60-second\n\
-// cache was ruled out first (`GH.FRESH` on every read that feeds a write); this\n\
-// is the layer under that one, and no cache header reaches it.\n\
+// GitHub's contents API is read-after-write EVENTUAL: a read seconds after a\n\
+// commit can still be served the version that commit replaced, blob sha and\n\
+// all, and no cache header reaches it. A crawl that folds new facts onto such a\n\
+// read and saves would put the older version back, since GH.save answers a\n\
+// conflict by fetching the new sha and putting again (gh-store.js, `strict`).\n\
 //\n\
-// The 409 is the guardrail, not the bug, and that is the whole reason this kit\n\
-// is small: had the stale read carried a matching sha, the second pass would\n\
-// have folded onto the first pass's base and silently reverted it. What is\n\
-// needed is not a longer retry but a better answer to \"what is the current\n\
-// document\", and this page already holds it: the bytes it just wrote, and the\n\
-// sha the write returned.\n\
+// This page already holds the better answer to \"what is the current document\":\n\
+// the bytes it just wrote and the sha the write returned. So note what you\n\
+// write, and check what you read against it.\n\
 //\n\
-// So: note what you write, and reconcile what you read against it. Newest\n\
-// stamp wins, and the stamp is the document's own (`generatedAt` by default),\n\
-// never the clock, so two writers cannot disagree about whose copy is later\n\
-// for any reason but the documents themselves.\n\
-//\n\
-// TWO ANSWERS, by what the caller knows. A fold over a stamped document asks\n\
-// `reconcile`, which compares the two stamps. A reader of files (a list, an\n\
-// answer log, a folder's tree) asks `ours`, with the blob sha the read gave: a\n\
-// sha this page replaced is a replica that has not caught up, and any other is\n\
-// a write from elsewhere, which stands. A lag lasts seconds, so past LAG the\n\
-// read is believed, whatever it says: someone may have put the old text back.\n\
+// The test is the blob sha a read gave: one this page replaced is a replica\n\
+// that has not caught up, and any other is a write from elsewhere, which\n\
+// stands. A lag lasts seconds, so past LAG the read is believed, whatever it\n\
+// says: someone may have put the old text back. `reconcile`, for a crawl's\n\
+// cache, also takes a `generatedAt` older than ours for a lagging answer, which\n\
+// covers a replica more than one write behind.\n\
 //\n\
 // WHAT THIS IS NOT. It is not a cache: nothing here is read to save a request,\n\
 // and a reader that never writes never sees it. It is not a merge either. It\n\
@@ -23439,7 +23439,7 @@ if (boot) {\n\
   const LAG = 10 * 60000;\n\
   const KEY = (repo, path, ref) => repo + '@' + (ref || 'main') + ':' + path;\n\
   // file -> what this page last wrote to it: { sha, text, was, at }, `was` the\n\
-  // blob shas its writes replaced (null for no file), and { doc, stamp }.\n\
+  // blob shas its writes replaced (null for no file), and a crawl's `doc`.\n\
   const by = new Map();\n\
   let writes = 0;\n\
   const lags = (own, sha) => !!own?.was?.has(sha || null) && Date.now() - own.at < LAG;\n\
@@ -23480,38 +23480,27 @@ if (boot) {\n\
     // The text of a blob this page wrote, null for any other.\n\
     text(sha) { for (const own of by.values()) if (own.sha === sha && own.text != null) return own.text; return null; },\n\
 \n\
-    // After a successful save of a stamped document. `sha` is the blob sha the\n\
-    // PUT returned, which is the one fact a lagging read cannot supply and the\n\
-    // next write needs.\n\
-    note(repo, path, doc, sha, stampField = 'generatedAt') {\n\
+    // After a successful save of a crawl's cache: the document itself, whose\n\
+    // text may be too long to hold, under the blob sha the PUT returned.\n\
+    note(repo, path, doc, sha) {\n\
       const k = KEY(repo, path);\n\
-      by.set(k, { ...by.get(k), doc, sha, stamp: doc?.[stampField] || '' });\n\
+      by.set(k, { ...by.get(k), doc, sha });\n\
       return this;\n\
     },\n\
 \n\
     // What the caller should fold onto, given what the read returned.\n\
     // `read` is `{ doc, sha }` or null for a 404. Returns the same shape plus\n\
     // `ours: true` when this page's copy is the newer one, so a caller can say\n\
-    // so rather than silently substituting.\n\
-    //\n\
-    // Strictly newer, not newer-or-equal: an equal stamp means the read caught\n\
-    // up, and preferring ours there would keep a superseded copy alive after\n\
-    // another writer legitimately replaced it with one stamped the same second.\n\
-    reconcile(repo, path, read, opts = {}) {\n\
-      const mine = by.get(KEY(repo, path));\n\
-      if (!mine?.doc) return read;\n\
-      const stamp = opts.stampField || 'generatedAt';\n\
-      const theirs = read?.doc?.[stamp] || '';\n\
-      if (read && theirs && mine.stamp && theirs >= mine.stamp) return read;\n\
-      // A 404 after a write is the same lag wearing a different hat: the file\n\
-      // exists, the replica has not seen it. Ours is the honest answer there too.\n\
-      if (read && !mine.stamp) return read;\n\
-      return { doc: mine.doc, sha: mine.sha, ours: true };\n\
+    // so rather than silently substituting. An equal stamp means the read\n\
+    // caught up.\n\
+    reconcile(repo, path, read) {\n\
+      const own = by.get(KEY(repo, path));\n\
+      const behind = own?.doc && (!read || lags(own, read.sha) || read.doc?.generatedAt < own.doc.generatedAt);\n\
+      return behind ? { doc: own.doc, sha: own.sha, ours: true } : read;\n\
     },\n\
 \n\
-    // Drop what is known about a path. For a caller that has learned its copy\n\
-    // is no longer relevant (a different branch, a signed-out client), since a\n\
-    // stale note would otherwise outlive its usefulness for the page's life.\n\
+    // Drop what is known about a path, for a caller that has learned its copy\n\
+    // is not what GitHub holds: a save under it was refused (kits/lists.js).\n\
     forget(repo, path, ref) { by.delete(KEY(repo, path, ref)); return this; },\n\
   };\n\
 })();\n\
