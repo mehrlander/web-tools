@@ -58571,7 +58571,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
     .flatMap(([tab, views]) => views.flatMap(v => [v, ...MAP_STRIP.WITHIN.filter(w => w.host === v.k)]).filter(v => v.k !== tab).map(v => [v.k, tab])));\n\
 \n\
 \n\
-\n\
+ \n\
   const ICON_WORDS = { diamond: '🔷', disc: '🥏', box: '📦', x: '' };\n\
  \n\
 \n\
