@@ -1128,7 +1128,7 @@
    "family": "alpineComponents/drop-zone",
    "lines": 156,
    "bytes": 7436,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 58,
@@ -2745,17 +2745,17 @@
    "path": "lib/alpineComponents/stage.js",
    "layer": "component",
    "family": "alpineComponents/stage",
-   "lines": 6237,
-   "bytes": 360451,
-   "tests": 12,
+   "lines": 6260,
+   "bytes": 362014,
+   "tests": 13,
    "bundle": {
     "app": {
-     "raw": 204521,
-     "gz": 47234
+     "raw": 205433,
+     "gz": 47450
     },
     "lib": {
-     "raw": 204521,
-     "gz": 47234
+     "raw": 205433,
+     "gz": 47450
     }
    },
    "emits": [
