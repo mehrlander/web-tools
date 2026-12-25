@@ -83,7 +83,7 @@ test('newest picks the most recent non-default branch, and declines when there i
   assert.equal(newestBranch(BRANCHES, 'main').name, 'claude/newest-thing');
   // Order in the array is not trusted: the pick is by date.
   assert.equal(newestBranch([...BRANCHES].reverse(), 'main').name, 'claude/newest-thing');
-  // The default branch IS the newest: nothing to jump to.
+  // Only the default branch: nothing to jump to.
   assert.equal(newestBranch([{ name: 'main', date: '2026-08-01T00:00:00Z' }], 'main'), null);
   assert.equal(newestBranch([], 'main'), null);
   // Undated rows (the token-free REST list) are not evidence about newest.

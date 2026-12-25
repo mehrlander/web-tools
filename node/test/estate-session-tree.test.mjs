@@ -223,8 +223,12 @@ test('the join note states what it could not place', () => {
   set([branch('a', { sessions: [SESS('AAA')] }), branch('b')],
       [record('rec1', { agent: SESS('AAA') })]);
   assert.equal(data.sessionJoinLabel, undefined);
-  assert.match(data.sessionJoinNote, /1 branches reach a session record through the record's own session URL/);
-  assert.match(data.sessionJoinNote, /1 reach no session at all/);
+  assert.match(data.sessionJoinNote, /^1 branch reaches a session record through the record's own session URL/);
+  assert.match(data.sessionJoinNote, / 1 reaches no session at all/);
+  set([branch('a', { sessions: [SESS('AAA')] }), branch('c', { sessions: [SESS('AAA')] })],
+      [record('rec1', { agent: SESS('AAA') })]);
+  assert.match(data.sessionJoinNote, /^2 branches reach a session/);
+  assert.match(data.sessionJoinNote, / 0 reach no session at all/);
 });
 
 

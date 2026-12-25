@@ -92,7 +92,7 @@ import { repoRoot } from '../repo-root.mjs';
 export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
 
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
-const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+const tracked = (root) => execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 /** Every name a file hands to Alpine.data(), in file order, once each. */
 export function namesOf(src) {

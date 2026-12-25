@@ -27,8 +27,8 @@ def copies():
 def main(argv):
     if argv[1:] != ["--staged"]:
         sys.exit(__doc__.strip().splitlines()[-1].strip())
-    staged = subprocess.run(["git", "-C", str(ROOT), "diff", "--cached", "--name-only"],
-                            capture_output=True, text=True).stdout.split("\n")
+    staged = subprocess.run(["git", "-C", str(ROOT), "diff", "--cached", "--name-only", "-z"],
+                            capture_output=True, text=True).stdout.split("\0")
     named = sorted(copies() & set(staged))
     for path in named:
         print(f"{path} is a vendored copy: edit its source, or the next refresh "

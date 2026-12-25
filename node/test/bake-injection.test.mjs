@@ -41,6 +41,15 @@ test("a replacement carrying $-patterns survives injection", () => {
   assert.match(asString, /`\$\{n\}`/, 'the $$ collapses and the magic loses its $');
 });
 
+test('an icon keeps an attribute that carries $-patterns', () => {
+  // swapIcons as the script holds it, over a one-icon core.
+  const src = bake.slice(bake.indexOf('function swapIcons'), bake.indexOf('// combine names we already handle'));
+  const swapIcons = new Function('fs', 'WEIGHT', 'CORE', src + 'return swapIcons;')(
+    { readFileSync: () => '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>' }, { ph: 'regular' }, 'core');
+  const out = swapIcons(`<i class="ph ph-coin" x-text="'$' + n" title="$&"></i>`);
+  assert.equal(out, `<svg class="inline-block size-[1em]" x-text="'$' + n" title="$&" viewBox="0 0 1 1"><path d="M0 0"/></svg>`);
+});
+
 test('the skill no longer documents the symptom as a runtime property', () => {
   const skill = readFileSync(path.join(repoRoot, 'skills/bake-page/SKILL.md'), 'utf8');
   assert.doesNotMatch(skill, /Inlined Alpine lacks `\$nextTick`/,

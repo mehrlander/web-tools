@@ -86,8 +86,8 @@ import { repoRoot } from '../repo-root.mjs';
 const CODE_EXT = ['.mjs', '.js', '.cjs', '.py', '.sh'];
 
 function tracked(repoRoot) {
-  return execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+  return execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0').filter(Boolean);
 }
 
 const read = (repoRoot, rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
