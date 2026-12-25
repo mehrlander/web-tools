@@ -46,6 +46,7 @@
   const here = extra => { const p = new URLSearchParams(location.search); for (const [k, v] of Object.entries(extra)) p.set(k, v); return '?' + p; };
   const pill = on => 'btn btn-sm shrink-0 ' + (on ? 'btn-neutral' : 'btn-ghost border-base-300');
   const DIR = 'lib/alpineComponents/';
+  try {
 
   // ── No component named: the ones that have a setup ─────────────────────────
   if (!base) {
@@ -79,7 +80,7 @@
         const attr = k => (m[1].match(new RegExp('\\b' + k + '="([^"]*)"')) || [])[1] || '';
         return { name: attr('data-setup'), load: attr('data-load'), html: chunk.slice(0, chunk.lastIndexOf('</template>')) };
       });
-    } catch (e) { /* no setups file: the empty state below says so */ }
+    } catch (e) { if (e.status !== 404) throw e; /* no setups file: the empty state below says so */ }
     const at = Math.min(Math.max(0, +q.get('setup') || 0), Math.max(0, setups.length - 1));
     const setup = setups[at];
 
@@ -150,6 +151,9 @@
     });
     $('source').hidden = false;
     $('source').href = window.RepoAddress.github.blob(gh.repo, gh.ref || 'main', DIR + base + '.js');
+  }
+  } catch (e) {
+    $('stage').innerHTML = '<p role="alert" class="text-base text-warning">This page could not be drawn: ' + esc(window.GH.why(e)) + '</p>';
   }
   // FRAMED, THE WAY OUT IS HERE: a card that frames this page gives it the
   // whole pane and no row of its own for a link. The address is this page's,

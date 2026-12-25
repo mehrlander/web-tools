@@ -14484,6 +14484,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+// ── h: one element, its attributes and its children ──\n\
+//   h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')\n\
+// `text` and `html` fill it, `on…` with a function listens, and any other name\n\
+// is an attribute, left out where the value is null or false. Children may be\n\
+// nested lists; null and false are left out, so `cond && h(…)` reads as it looks.\n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
 // ── markdownHtml: Markdown on its way into markup ──\n\
 // The one route from Markdown to HTML on a page. marked passes inline HTML\n\
 // through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\
@@ -14639,10 +14657,7 @@ window.route = (root, type, routes) =>\n\
 // ── clipboard ──\n\
 // The hidden-textarea write, for a context with no clipboard API or one that\n\
 // refused it, answering whether the browser reported the copy. The one copy\n\
-// of the recipe: window.copy below falls back to it, kits/io.js's io.copy does\n\
-// too, and so do the pages that write the clipboard themselves. It lives here\n\
-// because this file loads first on every page, ahead of io.js and of anything\n\
-// that copies (node/test/clipboard-one-owner.test.mjs).\n\
+// of the recipe (node/test/clipboard-one-owner.test.mjs).\n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -14679,6 +14694,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+// copy.text(text) → a promise of whether the text reached the clipboard, for a\n\
+// button that says so. Call it straight from the click: Safari counts an await\n\
+// before the write against the gesture. A page without focus waits for the next\n\
+// click on it, and a newer copy ends that wait with false.\n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) { /* refused: the older way */ }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
   "lib/gh-fetch.js": "(() => {\n\

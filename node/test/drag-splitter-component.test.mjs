@@ -12,10 +12,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow, repoRoot, startAlpine, tick, until } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: `<!doctype html><html><body>
+const { window } = makeWindow({ html: `<!doctype html><html><body x-data="{}">
   <div data-t="px" style="display:grid">
     <div data-t="area"></div>
-    <div x-data="dragSplitter({ sets: '--w', store: 'ds-px', min: 100, max: 800, label: 'Resize the area', onChange: v => (window.__seen = v) })"></div>
+    <div x-data="dragSplitter({ sets: '--w', store: 'ds-px', min: 100, max: 800, label: 'Resize the area' })"></div>
     <div></div>
   </div>
   <div data-t="pct">
@@ -26,9 +26,12 @@ const { window } = makeWindow({ html: `<!doctype html><html><body>
 </body></html>` });
 window.localStorage.setItem('ds-pct', '40');
 window.Element.prototype.getBoundingClientRect = function () {
+  if (this.closest('[hidden]')) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   const w = this.dataset.t === 'area' ? 300 : 1000, h = this.dataset.t === 'after' ? 250 : 500;
   return { left: 0, top: 0, right: w, bottom: h, width: w, height: h };
 };
+const resized = new Map();
+window.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(el) { resized.set(el, this.fn); } disconnect() {} };
 new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/drag-splitter.js'), 'utf8'))();
 await startAlpine(window, ['lib/alpineComponents/drag-splitter.js']);
 
@@ -47,13 +50,12 @@ test('the element becomes the kit\'s drag-splitter, named for a screen reader', 
   assert.equal(el.getAttribute('aria-valuemax'), '80');
 });
 
-test('a key step writes the size on the parent, tells the host, and keeps it', async () => {
+test('a key step writes the size on the parent and keeps it', async () => {
   const el = splitter('px');
   key(el, 'ArrowRight');
   await tick();
   assert.equal(data(el).size, 320, 'one 2% step of 1000px wider');
   assert.equal(frame('px').style.getPropertyValue('--w'), '320px');
-  assert.equal(window.__seen, 320, 'onChange heard it');
   assert.equal(window.localStorage.getItem('ds-px'), '320', 'kept on commit');
   key(el, 'End');
   await tick();
@@ -77,4 +79,19 @@ test('a kept size in percent is restored at init, and a function stop gets the s
   key(el, 'Home');
   await tick();
   assert.equal(data(el).size, 95, 'measured from the end, Home is the largest size, the default 95% max');
+});
+
+test('two on one page keep their own size, and a frame that hides and shows keeps its', async () => {
+  const px = splitter('px'), pct = splitter('pct');
+  await until(() => data(pct).split && data(px).split, 'both attached');
+  key(px, 'ArrowRight');
+  key(pct, 'End');
+  key(px, 'ArrowRight');
+  assert.deepEqual([data(px).size, data(pct).size], [340, 20]);
+  assert.deepEqual(['ds-px', 'ds-pct'].map(k => window.localStorage.getItem(k)), ['340', '20']);
+  for (const hidden of [true, false]) {
+    for (const t of ['px', 'pct']) { frame(t).hidden = hidden; resized.get(frame(t))(); }
+    assert.deepEqual([data(px).size, data(pct).size], [340, 20], hidden ? 'hidden' : 'shown again');
+  }
+  assert.equal(frame('px').style.getPropertyValue('--w'), '340px');
 });
