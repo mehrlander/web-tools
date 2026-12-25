@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { tick, repoRoot } from './bootstrap.mjs';
+import { tick, repoRoot, runLib, STATE_FILES } from './bootstrap.mjs';
 import { loadMap, mapScope } from './map-source.mjs';
 
 export async function mountMap(window, Alpine) {
@@ -82,11 +82,11 @@ export async function mountMap(window, Alpine) {
   // (first): the doc deck's rendition escapes through window.esc.
   new window.Function(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'))();
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
-  // Standing equipment after repo-address, as in gh-boot: setOwner reads its
-  // placement rule (LinkRoute.place).
+  // Standing equipment after repo-address, as in gh-boot.
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
   for (const kit of ['work-declarations', 'doc-kinds', 'source-peek', 'guide-render', 'md-doc'])
     new window.Function(readFileSync(path.join(repoRoot, 'lib/kits', kit + '.js'), 'utf8'))();
+  for (const file of STATE_FILES) runLib(window, file);   // the sessions cache is read through these
   loadMap(window);
   Alpine.start();
   await tick(3);
