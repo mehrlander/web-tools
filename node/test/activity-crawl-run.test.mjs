@@ -5,11 +5,11 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const PUSHED = '2026-12-20T00:00:00Z', MARK = '2026-12-21T00:00:00Z', SINCE = '2026-12-21T12:00:00Z', LATER = '2026-12-24T00:00:00Z';
 const entry = () => ({ pushedAt: PUSHED, openPRs: [{ number: 1, head: 'claude/x', updatedAt: MARK }], branchPRs: [], recentCommits: [],
@@ -29,10 +29,9 @@ const stored = Object.fromEntries(names.filter(n => REPOS[n].stored !== false).m
 
 let out, said, saved, asked;
 before(() => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'activity-run-'));
-  try {
-    const github = path.join(dir, 'github.mjs'), log = path.join(dir, 'log.json');
-    writeFileSync(github, `import { writeFileSync } from 'node:fs';
+  const dir = scratch('activity-run-');
+  const github = path.join(dir, 'github.mjs'), log = path.join(dir, 'log.json');
+  writeFileSync(github, `import { writeFileSync } from 'node:fs';
 const REPOS = ${JSON.stringify(REPOS)}, FILES = ${JSON.stringify({
       'state/configs.json': { repos: Object.fromEntries(names.map(n => [n, { config: { estate: true } }])) },
       'state/activity.json': { repos: stored },
@@ -56,11 +55,10 @@ globalThis.fetch = async (input, init = {}) => {
   return missing(404);
 };
 `);
-    const r = spawnSync(process.execPath, ['--import', pathToFileURL(github).href, 'node/activity-crawl.mjs', '--all'],
-      { cwd: repoRoot, encoding: 'utf8', timeout: 60000, env: { ...process.env, GH_TOKEN: 'a-token', GH_WRITE_TOKEN: '' } });
-    out = r; said = r.stdout + r.stderr;
-    ({ asked, saved } = JSON.parse(readFileSync(log, 'utf8')));
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(github).href, 'node/activity-crawl.mjs', '--all'],
+    { cwd: repoRoot, encoding: 'utf8', timeout: 60000, env: { ...process.env, GH_TOKEN: 'a-token', GH_WRITE_TOKEN: '' } });
+  out = r; said = r.stdout + r.stderr;
+  ({ asked, saved } = JSON.parse(readFileSync(log, 'utf8')));
 });
 
 const readsOf = (repo) => asked.filter(a => a.startsWith('GET /repos/' + repo) && !a.includes('/contents/') && !a.includes('/git/'));
