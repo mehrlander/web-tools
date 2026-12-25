@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The registry's files, by path.
@@ -42,9 +43,10 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/watch-feed.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 const record = (id, day, agent, extra = {}) =>
   ({ id, agent, day, started: day + 'T00:00:00Z', ended: day + 'T01:00:00Z',

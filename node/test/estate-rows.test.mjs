@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The config cache each load() reads (the registry's state/configs.json). Tests
@@ -45,10 +46,11 @@ const Alpine = await startAlpine(window, [
   // The shelf reads every surface through the shared envelope model, which
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
+  ...ESTATE_FILES, 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Repos grid is its own component, mounted inside the estate.
 const repos = await until(() => Alpine.$data(window.document.querySelector('[x-data^="reposView"]')), 'the Repos pane mounts');
 const plain_ = (v) => JSON.parse(JSON.stringify(v));

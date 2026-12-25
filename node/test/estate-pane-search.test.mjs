@@ -21,6 +21,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
@@ -49,10 +50,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/chat-archive.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/chats-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 // The Chats pane is its own component (chats-view.js), mounted inside the
 // estate on the first visit; the query stays the estate's, so tests write it on `data`.
 data.openedPanes.chats = true;

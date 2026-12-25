@@ -31,6 +31,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const gh = fakeGH({ answers: { '/user/repos': [], commits: [] } });
@@ -55,10 +56,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/branch-status.js',
   'lib/kits/prompt-link.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 
 // Noon UTC on a fixed day, so every window below is a round number of hours
 // back from a stated instant and nothing here depends on when it is run.

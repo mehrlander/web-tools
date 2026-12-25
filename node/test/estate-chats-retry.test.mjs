@@ -17,6 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -68,10 +69,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-sessions-cache.js',
   'lib/kits/surface.js',
   'lib/kits/chat-archive.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
   'lib/alpineComponents/chats-view.js',
 ]);
 const estate = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(estate);
 // The pane is its own component, mounted inside the estate.
 const data = await until(() => Alpine.$data(window.document.querySelector('[x-data^="chatsView"]')), 'the Chats pane mounts');
 

@@ -48,24 +48,24 @@ const ACTIVITY_BOX = ['lib/alpineComponents/estate.js', 'x-model.debounce.150ms=
 const MAP = FRAME;
 const mapTab = (tab) => ({ file: MAP, at: `<section x-show="mapTab==='${tab}'` });
 const REGION = {
-  'view/sessions/list': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip"`, box: ACTIVITY_BOX },
-  'view/branches': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !branchStrip"`, box: ACTIVITY_BOX },
-  'view/writes': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" data-pane="writes"`, box: ACTIVITY_BOX },
+  'view/sessions/list': { file: 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip"`, box: ACTIVITY_BOX },
+  'view/branches': { file: 'lib/kits/estate-branches.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !branchStrip"`, box: ACTIVITY_BOX },
+  'view/writes': { file: 'lib/kits/estate-writes.js', at: `<div x-show="authed"`, box: ACTIVITY_BOX },
   'view/chats': { file: 'lib/alpineComponents/estate.js', mount: `x-data="chatsView()"`, box: ACTIVITY_BOX },
-  'view/sessions/local': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
+  'view/sessions/local': { file: 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
   'view/pages': { file: 'app/index.html', at: `<div x-show="view==='pages'"` },
   'view/props': { file: 'lib/alpineComponents/estate.js', mount: `x-data="waiting({ mode: 'props' })"` },
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/exploration': { file: MAP, at: `<section x-show="mapTab==='research' || mapTab==='exploration'"` },
-  'view/sessions/table': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'table' && !sessionStrip"` },
+  'view/sessions/table': { file: 'lib/kits/estate-table.js', at: `<div x-show="authed && sessionTab === 'table' && !sessionStrip"` },
   ...Object.fromEntries(['compactions', 'repos', 'programs', 'gemini', 'counts']
-    .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
+    .map(t => [`view/sessions/${t}`, { file: ['gemini', 'counts'].includes(t) ? `lib/kits/estate-${t}.js` : 'lib/kits/estate-sessions.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
   // Areas and Topics are drawn wherever sessionPane names them: their own
   // tabs, and the Gemini tab's By area and By topic orderings.
   ...Object.fromEntries(['topics', 'topic-map']
-    .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionPane === '${t}'"` }])),
+    .map(t => [`view/sessions/${t}`, { file: 'lib/kits/estate-gemini.js', at: `<div x-show="authed && sessionPane === '${t}'"` }])),
 };
 const regionOf = (unit) => REGION[unit]
   || (/^map\//.test(unit) ? mapTab(unit.slice(4)) : null)
