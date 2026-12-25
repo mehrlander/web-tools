@@ -123233,31 +123233,11 @@ return (async () => {\n\
 \n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
 \n\
  \n\
  \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -123271,24 +123251,9 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -123298,14 +123263,13 @@ return (async () => {\n\
  \n\
  \n\
 \n\
+\n\
+\n\
+\n\
  \n\
 \n\
- \n\
 \n\
  \n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -123376,7 +123340,7 @@ return (async () => {\n\
     };\n\
     const SR = () => { const w = W(); return w.SpeechRecognition || w.webkitSpeechRecognition; };\n\
     const now = opts.now || (() => Date.now());\n\
-    let rec = null, pending = null, continuation = false, text = '';\n\
+    let rec = null, pending = [], text = '';\n\
  \n\
  \n\
 \n\
@@ -123384,6 +123348,10 @@ return (async () => {\n\
 \n\
 \n\
     let interim = '';\n\
+ \n\
+\n\
+\n\
+    let heard = [], written = [];\n\
 \n\
  \n\
  \n\
@@ -123425,9 +123393,6 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -123439,21 +123404,6 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
     const endSentence = () => {\n\
  \n\
  \n\
@@ -123493,6 +123443,15 @@ return (async () => {\n\
       if (range && range.end < text.length) { segs = []; lastFinalAt = 0; resumedAt = 0; }\n\
       onText(text);\n\
     };\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+    let ranOn = null;\n\
+    const leadIn = () => text.slice(0, range ? range.start : text.length).replace(/[^\\S\\n]+$/, '');\n\
+    const continues = () => /[,;:]$/.test(leadIn()) || ranOn === leadIn();\n\
 \n\
  \n\
  \n\
@@ -123548,7 +123507,6 @@ return (async () => {\n\
     const splitAt = (cut) => {\n\
       text = text.slice(0, cut.start) + '\\n\\n' + text.slice(cut.end);\n\
       range = { start: cut.start + 2, end: cut.start + 2 };\n\
-      continuation = false;\n\
     };\n\
 \n\
 \n\
@@ -123625,14 +123583,8 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -123669,10 +123621,6 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -123758,7 +123706,7 @@ return (async () => {\n\
     const normalize = (t) => {\n\
       let s = String(t).replace(/[.,?!:;]/g, (c) => SPOKEN[c]).replace(/\\s+/g, ' ').trim();\n\
       if (opts.fix) s = String(opts.fix(s) ?? s);\n\
-      if (continuation && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
+      if (continues() && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
  \n\
 \n\
  \n\
@@ -123769,9 +123717,8 @@ return (async () => {\n\
       if (capital && s) s = s[0].toUpperCase() + s.slice(1);\n\
       return s;\n\
     };\n\
-\n\
  \n\
-\n\
+ \n\
     const commitFinal = (s) => {\n\
       if (!s) return;\n\
       capital = false;\n\
@@ -123869,10 +123816,10 @@ return (async () => {\n\
 \n\
 \n\
       erase() {\n\
+        const i = range ? range.end : text.length;\n\
+        if (!i) return;\n\
         record('erase');\n\
         if (range && range.start !== range.end) { spliceIn('', true); onText(text); return; }\n\
-        const i = range ? range.start : text.length;\n\
-        if (!i) return;\n\
         text = text.slice(0, i - 1) + text.slice(i);\n\
         range = (i - 1 >= text.length) ? null : { start: i - 1, end: i - 1 };\n\
         onText(text);\n\
@@ -124058,7 +124005,6 @@ return (async () => {\n\
         record();\n\
         text = out;\n\
         range = { start: r0, end: r0 + s.length };\n\
-        continuation = false;\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -124079,37 +124025,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -124120,9 +124036,8 @@ return (async () => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
-\n\
+ \n\
       get stitchAim() {\n\
         if (range && range.start !== range.end) return '';\n\
         if (seamAt(range ? range.start : text.length)) return 'caret';\n\
@@ -124167,6 +124082,7 @@ return (async () => {\n\
 \n\
 \n\
         range = { start: seam.end, end: seam.end };\n\
+        lastKind = '';\n\
         jumped = true;\n\
         onText(text);\n\
         return true;\n\
@@ -124190,8 +124106,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
-        const head = /^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after;\n\
-        text = text.slice(0, seam.start) + ' ' + head;\n\
+        text = text.slice(0, seam.start) + ' ' + (/^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after);\n\
  \n\
  \n\
 \n\
@@ -124219,12 +124134,8 @@ return (async () => {\n\
 \n\
         segs = []; lastFinalAt = 0; resumedAt = 0;\n\
  \n\
- \n\
- \n\
- \n\
 \n\
- \n\
-        continuation = !/[.!?]\\s*$/.test(text);\n\
+        if (!/[.!?]$/.test(leadIn())) ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -124249,7 +124160,7 @@ return (async () => {\n\
  \n\
  \n\
         range = null;\n\
-        continuation = true;\n\
+        ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -124338,28 +124249,21 @@ return (async () => {\n\
  \n\
 \n\
       punct(p) {\n\
-        if (rec) { pending = p; try { rec.stop(); } catch { rec = null; } } else mark(p);\n\
+        if (rec) { pending.push(p); try { rec.stop(); } catch { rec = null; pending.splice(0).forEach(mark); } } else mark(p);\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
       flush() {\n\
-        if (interim) { const t = interim; interim = ''; onInterim(''); commitFinal(t); }\n\
+        if (interim) {\n\
+          const t = interim;\n\
+          interim = '';\n\
+          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          onInterim('');\n\
+          commitFinal(t);\n\
+        }\n\
         return text;\n\
       },\n\
 \n\
@@ -124369,29 +124273,23 @@ return (async () => {\n\
 \n\
  \n\
       backWord() {\n\
-        record();\n\
 \n\
  \n\
         if (range && range.start !== range.end) {\n\
+          record();\n\
           spliceIn('', true);\n\
-          continuation = /[,;:]\\s*$/.test(text.slice(0, (range || { start: text.length }).start));\n\
           onText(text);\n\
           return;\n\
         }\n\
  \n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
         const i = range ? range.start : text.length;\n\
         const head = text.slice(0, i), tail = text.slice(i);\n\
         const atEnd = !tail;\n\
         let cut = head, unended = false;\n\
  \n\
 \n\
- \n\
 \n\
 \n\
 \n\
@@ -124403,16 +124301,13 @@ return (async () => {\n\
           cut = head.replace(/\\s+$/, '');\n\
  \n\
  \n\
-\n\
           if (cut && /\\n[^\\S\\n]*\\n/.test(head.slice(cut.length)) && /^\\S/.test(tail)) cut += ' ';\n\
         } else {\n\
           const h = atEnd ? head.replace(/[ \\t]+$/, '') : head;\n\
 \n\
- \n\
 \n\
- \n\
           if (/[.,;:!?]$/.test(h)) { unended = /[.!?]$/.test(h); cut = h.slice(0, -1); }\n\
-          else if (/\\n\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
+          else if (/\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
           else {\n\
             cut = h.replace(/[^\\s]+$/, '');\n\
 \n\
@@ -124422,16 +124317,14 @@ return (async () => {\n\
             if (atEnd || /^\\s/.test(tail)) cut = cut.replace(/[ \\t]+$/, '');\n\
           }\n\
         }\n\
+        if (cut === head) return;\n\
+        record();\n\
         text = cut + tail;\n\
  \n\
 \n\
         range = atEnd ? null : { start: cut.length, end: cut.length };\n\
- \n\
 \n\
- \n\
-\n\
-\n\
-        continuation = unended || /[,;:]\\s*$/.test(cut);\n\
+        if (unended) ranOn = leadIn();\n\
         onText(text);\n\
       },\n\
     };\n\
@@ -124443,6 +124336,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
+      heard = []; written = [];\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -124455,27 +124349,16 @@ return (async () => {\n\
  \n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
         let live = '';\n\
+        heard = [];\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const t = normalize(ev.results[i][0].transcript);\n\
-\n\
-\n\
-\n\
-          if (ev.results[i].isFinal) { commitFinal(t); continuation = false; }\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
+          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
+          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
  \n\
 \n\
+          if (ev.results[i].isFinal) commitFinal(t);\n\
 \n\
  \n\
-\n\
-\n\
- \n\
-          else live += (live ? ' ' : '') + t;\n\
+          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
         interim = live;\n\
         onInterim(interim);\n\
@@ -124494,10 +124377,11 @@ return (async () => {\n\
       };\n\
       r.onend = () => {\n\
         rec = null;\n\
-        interim = '';\n\
-        onInterim('');\n\
-        if (pending) {\n\
-          const q = pending; pending = null; mark(q);\n\
+\n\
+ \n\
+        api.flush();\n\
+        if (pending.length) {\n\
+          pending.splice(0).forEach(mark);\n\
           if (wanted) { setTimeout(() => launch(), 0); return; }\n\
           return onState();\n\
         }\n\
@@ -124536,14 +124420,13 @@ return (async () => {\n\
         const cut = splitSpan(range.start);\n\
         if (cut) { splitAt(cut); onText(text); return; }\n\
       }\n\
-      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); continuation = false; onText(text); return; }\n\
-      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; continuation = false; onText(text); return; }\n\
+      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); onText(text); return; }\n\
+      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; onText(text); return; }\n\
 \n\
  \n\
  \n\
  \n\
       text = text.replace(/\\s*$/, '').replace(/[.,;:!?]$/, '') + p + ' ';\n\
-      continuation = /[,;:]/.test(p);\n\
       onText(text);\n\
     }\n\
     return api;\n\
@@ -124602,15 +124485,10 @@ return (async () => {\n\
   };\n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
 \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -124629,7 +124507,7 @@ return (async () => {\n\
       if (k === 'nudge') stale.remove();\n\
     }\n\
     const first = o.first, last = o.last, clip = o.clip || null;\n\
-      if (!layer.style.position) layer.style.position = 'relative';\n\
+    if (!layer.style.position) layer.style.position = 'relative';\n\
     const lb = layer.getBoundingClientRect ? layer.getBoundingClientRect() : { left: 0, top: 0 };\n\
     const D = 13, BAR = 1.5, PAD = D + 4;\n\
  \n\
@@ -124826,7 +124704,7 @@ return (async () => {\n\
  \n\
 \n\
  \n\
-    const dim = o.interimCss || 'color:#a1a1aa;font-style:italic;';\n\
+    const dim = 'color:#a1a1aa;font-style:italic;';\n\
     const hypothesis = () => {\n\
       if (!interim) return [];\n\
  \n\
@@ -124850,13 +124728,8 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
- \n\
  \n\
 \n\
 \n\
@@ -124873,15 +124746,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -124928,8 +124792,7 @@ return (async () => {\n\
 \n\
     const caret = () => {\n\
       ensureCaretStyle(doc);\n\
-      return mk('caret', '', o.caretCss\n\
-        || 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
+      return mk('caret', '', 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
     };\n\
 \n\
     if (o.mend && o.mend.end <= text.length) {\n\
@@ -124952,8 +124815,7 @@ return (async () => {\n\
       host.appendChild(mk('text', text.slice(r.start)));\n\
     } else {\n\
       host.appendChild(mk('text', text.slice(0, r.start)));\n\
-      host.appendChild(mk('sel', text.slice(r.start, r.end), o.selCss\n\
-        || 'background:#bfdbfe;border-radius:2px;'));\n\
+      host.appendChild(mk('sel', text.slice(r.start, r.end), 'background:#bfdbfe;border-radius:2px;'));\n\
 \n\
 \n\
       put(hypothesis());\n\
@@ -125162,7 +125024,7 @@ return (async () => {\n\
 \n\
   const SUPPRESS = 'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;';\n\
 \n\
-  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS, _SPOKEN: SPOKEN };\n\
+  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS };\n\
 })();\n\
 ",
   "lib/kits/doc-authors.js": "\n\

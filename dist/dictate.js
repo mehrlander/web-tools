@@ -3088,87 +3088,51 @@ return (async () => {\n\
                    newId, itemName, FLAIR, flair, askedIn, sessionEmoji, ELSEWHERE, HITS, hitOf, hitsOf, hitKinds, HIT_CAP, hitRow, hitRows, NAMES_PATH, NAMES_REF, textKey, givenName, isList, describe, read, mutate, append, discover, created, all, create, move, remove };\n\
 })();\n\
 ",
-  "lib/kits/dictate.js": "// kits/dictate.js — voice input as a plain text buffer: start the engine, speak,\n\
+  "lib/kits/dictate.js": "// kits/dictate.js: voice input as a plain text buffer: start the engine, speak,\n\
 // and read `text` back. A factory over callbacks, with no opinion about where\n\
 // the words are going.\n\
-//\n\
-// Ported from the prototype dropped at dump/2026-08-08-paste.html and extracted\n\
-// from kits/annotate.js on 2026-08-09, where it was written as a factory with no\n\
-// reference to the annotator precisely so this would be a move rather than a\n\
-// rewrite. Four ideas from the prototype are the whole value, and none is about\n\
-// speech recognition itself:\n\
 //\n\
 //   SPOKEN PUNCTUATION IS TEXT, TYPED PUNCTUATION IS PUNCTUATION. Engines\n\
 //   guess badly at where a comma goes, so a recognized '.' is rewritten to\n\
 //   the word \" period\" and real marks arrive only from the punctuation row.\n\
-//   The guess is removed rather than corrected. The one exception is the\n\
-//   sentence-ending period, which this kit writes itself (below): the engine\n\
-//   cannot say where a comma goes, but a pause is a full stop often enough\n\
-//   that making the reader tap for it every time was the wrong default.\n\
+//   The exception is the full stop that ends a sentence, which this kit\n\
+//   writes itself at a pause (below).\n\
 //\n\
 //   THE STOP-MARK-RESTART CYCLE. Nothing can be injected into a live\n\
-//   recognition stream, so a tapped mark parks itself, stops the engine, and\n\
-//   the end handler writes it and starts again.\n\
+//   recognition stream, so a tapped mark waits, stops the engine, and the end\n\
+//   handler writes it and starts again.\n\
 //\n\
 //   CONTINUATION CASING. After a comma or semicolon the next utterance is\n\
-//   the same sentence, so its leading capital is lowered. This is what makes\n\
-//   stitched fragments read as prose.\n\
+//   the same sentence, so its leading capital is lowered.\n\
 //\n\
-//   THE KEYBOARD NEVER OPENS. Committed text lands in a plain element, not a\n\
-//   focused input, so on a phone the compose surface costs no viewport. That\n\
-//   rule belongs to the caller's UI; what this kit owes it is a buffer that\n\
-//   never needs an input to be edited.\n\
+//   THE KEYBOARD NEVER OPENS. The buffer never needs an input to be edited,\n\
+//   so a phone's compose surface can be a plain element that costs no\n\
+//   viewport. It is a flat string: an insertion point is an offset into it,\n\
+//   and the words still being heard render in an element of their own.\n\
 //\n\
-// The prototype carried a fifth idea, a contenteditable with live Range\n\
-// bookkeeping, that this deliberately drops: the buffer is a flat string, so an\n\
-// insertion point is a cursor into text and the interim can render in its own\n\
-// element instead of inside the document being edited.\n\
+//   A SELECTION THE BROWSER DOES NOT OWN, so a phone's callout bubble never\n\
+//   lands over the text and the composer can work on a range of its own. The\n\
+//   model is here; the gestures belong to each surface. See \"The range\".\n\
 //\n\
-// A THIRD thing arrived on 2026-08-09: a selection the browser does not own,\n\
-// so a phone's callout bubble never lands over the text and the composer can\n\
-// operate on a range of its own (replace it by speaking, recase it from the\n\
-// pad). The model is here; the gestures belong to each surface. See \"The\n\
-// range\" below.\n\
-//\n\
-// Two things arrived after the extraction, both in the same handler and both\n\
-// about what a PAUSE means, which is the only structural signal speech gives:\n\
+// And what a PAUSE means, the only structural signal speech gives:\n\
 //\n\
 //   THE PAUSE PERIOD. A pause writes a real '.' at the end of the buffer and\n\
-//   it stays, so the sentences punctuate themselves as they are spoken rather\n\
-//   than one period arriving at the very end. A backspace takes it back where\n\
-//   the pause was not an ending, and takes the capital with it.\n\
+//   it stays. A backspace takes it back where the pause was not an ending,\n\
+//   and takes the capital with it.\n\
 //\n\
-//   THE STITCH, which is what a wrong pause period costs to undo. A pause\n\
-//   mid-sentence writes a full stop and the engine capitalizes after it, so\n\
-//   the repair is two edits at one seam, and `stitch()` makes them one. It\n\
-//   acts on the break the CARET is at, which during dictation is the full stop\n\
-//   just written, so the ordinary repair is one tap and no aiming.\n\
-//\n\
-//   A BREAK IS A FULL STOP WITH TEXT AFTER IT. The stitch also answered for a\n\
-//   full stop ENDING the buffer for one commit, and that is what made its\n\
-//   target ambiguous: during dictation the buffer almost always ends in the\n\
-//   mark the pause just wrote, so the trailing case shadowed every older one.\n\
-//   It is gone, and costs nothing, because the BACKSPACE already takes a\n\
-//   trailing mark off and sets the same continuation.\n\
-//\n\
-//   AND `jumpBack()`, WHICH IS HOW THE CARET REACHES AN OLDER BREAK. The\n\
-//   newest one needs no aiming; an older one is walked to, so the reader can\n\
-//   see which they are about to close. See \"The seam\" below.\n\
+//   THE STITCH closes a sentence break a pause invented: the full stop goes\n\
+//   and the capital after it comes down, in one act. A break is a full stop\n\
+//   with text after it; one that ends the buffer is the backspace's to take.\n\
+//   `jumpBack()` walks the caret to an older break, so the reader sees which\n\
+//   one they are about to close. See \"The seam\".\n\
 //\n\
 //   THE PAUSE RECORD. How long each silence ran is kept beside the segment\n\
-//   that followed it, so `paragraphs(ms)` can propose breaks mechanically.\n\
-//   The engine already knows where the pauses were; this stops throwing that\n\
-//   away, which is the cheap half of a problem a model would otherwise guess\n\
-//   at.\n\
+//   that followed it, so `paragraphs(ms)` can propose breaks.\n\
 //\n\
-//   THE ENGINE IS KEPT ALIVE, which arrived on 2026-08-23 and is the reason\n\
-//   long-form dictation was not possible before it. `continuous` is a request\n\
-//   and WebKit ends a recognition at its own silence timeout regardless, so a\n\
-//   reader who paused to think came back to a microphone that had switched\n\
-//   itself off without saying so. The kit now holds the reader's INTENT apart\n\
-//   from the engine's state and relaunches an end nobody asked for, capped by\n\
-//   a dry budget so a muted device cannot become a hot loop. See \"Keeping the\n\
-//   engine alive\" below; `keepAlive: false` opts out.\n\
+//   THE ENGINE IS KEPT ALIVE. WebKit ends a recognition at its own silence\n\
+//   timeout, so the kit holds what the reader asked for apart from the\n\
+//   engine's state and starts again after an end nobody asked for. See\n\
+//   \"Keeping the engine alive\"; `keepAlive: false` opts out.\n\
 //\n\
 //   Dictate.available(win?)   -> bool, is there a recognizer in that window\n\
 //   Dictate.create(opts)      -> a handle (below)\n\
@@ -3191,7 +3155,7 @@ return (async () => {\n\
 //   .available()   is there a recognizer to start\n\
 //   .start() .stop() .toggle()\n\
 //   .punct(p)      write a real mark ('¶' for a paragraph break)\n\
-//   .flush()       commit the running hypothesis, return the whole buffer\n\
+//   .flush()       commit the words still being heard, return the whole buffer\n\
 //   .backWord()    delete the last word, or the mark clinging to it\n\
 //   .segments      [{text, start, gap}] per finalized segment\n\
 //   .paragraphs(ms) the buffer with breaks proposed at the long pauses\n\
@@ -3237,7 +3201,7 @@ return (async () => {\n\
     };\n\
     const SR = () => { const w = W(); return w.SpeechRecognition || w.webkitSpeechRecognition; };\n\
     const now = opts.now || (() => Date.now());\n\
-    let rec = null, pending = null, continuation = false, text = '';\n\
+    let rec = null, pending = [], text = '';\n\
     // Armed by the reader, spent by the next segment that lands: the one\n\
     // capital the recognizer will not guess, because a proper noun sounds\n\
     // exactly like the common word it shares its letters with.\n\
@@ -3245,6 +3209,10 @@ return (async () => {\n\
     // The engine's running hypothesis for the segment it is still hearing.\n\
     // Held here, not just painted, so it can be committed on demand.\n\
     let interim = '';\n\
+    // How many words of each of this engine's results are in `interim`, and how\n\
+    // many flush() has written. The engine still finalizes a flushed result, so\n\
+    // onresult takes from it only the words past those.\n\
+    let heard = [], written = [];\n\
 \n\
     // ── Keeping the engine alive ────────────────────────────────────\n\
     // `continuous` is a request, not a promise. WebKit ends a recognition at\n\
@@ -3286,35 +3254,17 @@ return (async () => {\n\
     // The reader sees sentences punctuate themselves as they speak, which is\n\
     // what a phone's own dictation does and what this was asked for.\n\
     //\n\
-    // It briefly did the opposite, taking the period back when speech resumed\n\
-    // on the theory that the pause might have been mid-sentence. Two things\n\
-    // retired that (2026-08-09, from use). The buffer it produced carried a\n\
-    // single period at the very end and none in between, because each new\n\
-    // segment removed the last one: the periods never accumulated, so the\n\
-    // draft read as one run-on. And the theory double-counts, because the\n\
-    // engine has ALREADY filtered short hesitations: `isFinal` fires at its\n\
-    // own end-of-segment detection, and a hesitation too brief to be a\n\
-    // sentence break is usually too brief to finalize, so it never reaches\n\
-    // here to be judged. The finalization is the pause detector.\n\
+    // The engine has already filtered short hesitations, so a finalized segment\n\
+    // IS the pause: one too brief to end a sentence is usually too brief to\n\
+    // finalize.\n\
     //\n\
-    // THE PERIOD AND THE CAPITAL STAY ONE DECISION, which is what the earlier\n\
-    // pass got right and this keeps. The period stands, so the engine's\n\
-    // capital stands with it and nothing is lowered. Take the period away and\n\
-    // the sentence is continuing again, so `backWord()` turns the continuation\n\
-    // flag on and the next utterance comes down to lower case. One backspace\n\
-    // undoes a pause the reader did not mean as an ending, and undoes it in\n\
-    // both respects.\n\
+    // The period and the capital are one decision. The period stands, so the\n\
+    // engine's capital stands with it. Take the period away and the sentence is\n\
+    // running again, so the next utterance comes down to lower case.\n\
     //\n\
-    // The period is MATERIALIZED, written into the buffer rather than derived\n\
-    // at read time, so `.text` is the truth for every caller and nothing has\n\
-    // to know to punctuate before saving.\n\
-    //\n\
-    // There is no flag tracking which periods this wrote. There was one while\n\
-    // the period could be taken back, and once it stays there is nothing left\n\
-    // to distinguish: a period at the end of the buffer behaves the same\n\
-    // whether a pause or a thumb put it there, and both `mark()` and\n\
-    // `backWord()` treat it that way on purpose. Deleting the flag deleted\n\
-    // three of its five call sites outright.\n\
+    // The period is written into the buffer rather than derived at read time,\n\
+    // so `.text` is the truth for every caller. A period at the end behaves the\n\
+    // same whether a pause or a thumb put it there.\n\
     const endSentence = () => {\n\
       // Not after a mark the reader tapped, and not after a paragraph break:\n\
       // both are deliberate acts this must not second-guess.\n\
@@ -3354,6 +3304,15 @@ return (async () => {\n\
       if (range && range.end < text.length) { segs = []; lastFinalAt = 0; resumedAt = 0; }\n\
       onText(text);\n\
     };\n\
+\n\
+    // DO THE NEXT WORDS CONTINUE A SENTENCE? Read from the text in front of the\n\
+    // insertion point, where they will land: it ends in a comma, colon or\n\
+    // semicolon, or a full stop was just taken off it. `ranOn` is that text as\n\
+    // it stood without its full stop, so any later edit, an undo among them,\n\
+    // answers for itself.\n\
+    let ranOn = null;\n\
+    const leadIn = () => text.slice(0, range ? range.start : text.length).replace(/[^\\S\\n]+$/, '');\n\
+    const continues = () => /[,;:]$/.test(leadIn()) || ranOn === leadIn();\n\
 \n\
     // Insert at the range, replacing whatever it covers, and return where the\n\
     // new text landed. `tight` skips the joining space, for punctuation.\n\
@@ -3409,7 +3368,6 @@ return (async () => {\n\
     const splitAt = (cut) => {\n\
       text = text.slice(0, cut.start) + '\\n\\n' + text.slice(cut.end);\n\
       range = { start: cut.start + 2, end: cut.start + 2 };\n\
-      continuation = false;\n\
     };\n\
 \n\
     // The word under an offset, for the long press. Whitespace gives a\n\
@@ -3484,17 +3442,11 @@ return (async () => {\n\
     // one going back\", and the two together are the whole repair: one button\n\
     // moves the caret to a break, the other closes the break the caret is at.\n\
     //\n\
-    // WHY THE REPAIR IS TWO ACTS AND NOT ONE CLEVER ONE. The stitch reached\n\
-    // backwards by itself for a few hours on 2026-09-06 and the reach was\n\
-    // wrong in a way no ordering could fix. During dictation the buffer almost\n\
-    // always ends in a full stop the pause just wrote, so \"the most recent\n\
-    // break\" is that one, and taking it back is exactly right when the reader\n\
-    // means to keep the sentence running. It is exactly wrong when they meant\n\
-    // to keep that full stop and repair an earlier one, which is just as\n\
-    // common, and nothing in the buffer distinguishes the two: the difference\n\
-    // is in what the reader is about to say. So the target stops being guessed\n\
-    // and starts being SHOWN. Tap back until the caret is on the break you\n\
-    // mean, and you can see which one that is before anything changes.\n\
+    // WHY THE REPAIR IS TWO ACTS. During dictation the buffer almost always\n\
+    // ends in a full stop the pause just wrote, and whether the reader means to\n\
+    // close that break or an earlier one is not in the text: it is in what they\n\
+    // are about to say. So the target is SHOWN. Tap back until the caret is on\n\
+    // the break you mean, and you see which one that is before anything changes.\n\
     //\n\
     // Strictly before `i`, so tapping again walks past the one you are on\n\
     // rather than sitting on it. It tests each mark run rather than taking the\n\
@@ -3533,10 +3485,6 @@ return (async () => {\n\
     // full stop the pause wrote BEFORE the break and a break the reader made\n\
     // after it, and taking the mark back would take their paragraph with it.\n\
     // The trailing whitespace has to be spaces.\n\
-    //\n\
-    // Latent until 2026-09-06: `unend` was reachable only from a tapped\n\
-    // Control key, which is a desk, and the pads all reached the stitch\n\
-    // instead. Offering it on the pad is what made the case ordinary.\n\
     const unendable = () =>\n\
       !(range && range.start !== range.end)\n\
       && (!range || range.end >= text.length)\n\
@@ -3619,7 +3567,7 @@ return (async () => {\n\
     const normalize = (t) => {\n\
       let s = String(t).replace(/[.,?!:;]/g, (c) => SPOKEN[c]).replace(/\\s+/g, ' ').trim();\n\
       if (opts.fix) s = String(opts.fix(s) ?? s);\n\
-      if (continuation && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
+      if (continues() && /^[A-Z][a-z]/.test(s)) s = s[0].toLowerCase() + s.slice(1);\n\
       // APPLIED HERE AND SPENT AT THE COMMIT, which is not a tidiness point.\n\
       // An interim is revised, so the same hypothesis passes through this\n\
       // function several times; a flag cleared on first sight would raise the\n\
@@ -3630,9 +3578,8 @@ return (async () => {\n\
       if (capital && s) s = s[0].toUpperCase() + s.slice(1);\n\
       return s;\n\
     };\n\
-    // A finalized segment: recorded, appended, and given its period. The record holds where it landed so the buffer can be checked\n\
-    // against it later; an edit through the text setter drops the record\n\
-    // rather than letting the offsets quietly go wrong.\n\
+    // A finalized segment: recorded, appended, and given its period. The pause\n\
+    // record holds where it landed, so the buffer can be checked against it.\n\
     const commitFinal = (s) => {\n\
       if (!s) return;\n\
       capital = false;\n\
@@ -3730,10 +3677,10 @@ return (async () => {\n\
       // means what it means everywhere. A live selection is what it takes\n\
       // first, same as the word key.\n\
       erase() {\n\
+        const i = range ? range.end : text.length;\n\
+        if (!i) return;\n\
         record('erase');\n\
         if (range && range.start !== range.end) { spliceIn('', true); onText(text); return; }\n\
-        const i = range ? range.start : text.length;\n\
-        if (!i) return;\n\
         text = text.slice(0, i - 1) + text.slice(i);\n\
         range = (i - 1 >= text.length) ? null : { start: i - 1, end: i - 1 };\n\
         onText(text);\n\
@@ -3919,7 +3866,6 @@ return (async () => {\n\
         record();\n\
         text = out;\n\
         range = { start: r0, end: r0 + s.length };\n\
-        continuation = false;\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -3938,52 +3884,21 @@ return (async () => {\n\
       // The join is a single space whatever the gap held, a paragraph break\n\
       // included: the seam was a sentence boundary and is now not one.\n\
       //\n\
-      // THREE READINGS, ONE KEY, and the order is the whole design. A CARET in\n\
-      // a seam is an explicit aim and wins, because a reader who went to the\n\
-      // trouble of placing one means that break and not another. Otherwise the\n\
-      // most recent invented break is taken, which is the case dictation\n\
-      // actually produces: the pause writes a full stop, you hear it, and you\n\
-      // are three words past it before a thumb could reach the gap. And when\n\
-      // that break is still the last thing in the buffer there is nothing to\n\
-      // join it TO, so the repair is `unend`, which is the same idea one\n\
-      // keystroke earlier.\n\
+      // THE CARET'S BREAK, ELSE THE NEWEST. A caret in a seam is an explicit\n\
+      // aim and wins. Otherwise the newest break is taken, the case dictation\n\
+      // produces: the pause writes a full stop, you hear it, and you are three\n\
+      // words past it before a thumb could reach the gap. Tapping again takes\n\
+      // the one before.\n\
       //\n\
-      // Widened from caret-only on 2026-09-06. The narrow reading was not\n\
-      // wrong, it was unreachable in the flow it existed for: repairing a seam\n\
-      // meant leaving the sentence you were speaking, aiming at a gap, and\n\
-      // finding your place again, which costs more than the wrong full stop\n\
-      // does. Tapping twice now walks back through the breaks in the order\n\
-      // they were invented, since each repair uncovers the one before it.\n\
-      // WHAT THE KEY WOULD DO, so a surface can say which repair it is offering\n\
-      // rather than leaving the reader to infer it from a glyph. Both readings\n\
-      // are the same act seen at two moments, which is why one key carries\n\
-      // them: the sentence break the pause invented is not the one the reader\n\
-      // meant, and it is either still the last thing in the buffer or it is\n\
-      // not.\n\
-      //\n\
-      //   'caret'  the caret is at a break with words after it: join them\n\
-      //   'end'    a full stop ends the buffer with nothing after it: unend\n\
-      //   ''       the caret is not at a break\n\
-      //\n\
-      // THE CARET IS THE TARGET AND NOTHING ELSE IS. `jumpBack` is how a caret\n\
-      // reaches an older break; see `seamBefore` for why the reach is not\n\
-      // folded in here.\n\
-      // WHAT THE KEY WOULD DO, so a surface can say which repair it offers and\n\
-      // decide whether it can afford to offer that one at all.\n\
+      // `stitchAim` is what the key would do, for a surface to say:\n\
       //\n\
       //   'caret'  the caret is on a break: close that one\n\
-      //   'back'   no caret aim, so the most recent break in the buffer\n\
+      //   'back'   it is not, so the newest break in the buffer\n\
       //   ''       there is no break with words after it\n\
       //\n\
-      // A BREAK IS A FULL STOP WITH TEXT AFTER IT, and nothing else. The stitch\n\
-      // also answered for a full stop ENDING the buffer for one commit, taking\n\
-      // it back the way `unend` does, and that reading is what made the target\n\
-      // ambiguous: during dictation the buffer almost always ends in the mark\n\
-      // the pause just wrote, so the trailing case shadowed every older one and\n\
-      // no ordering could serve both. Dropping it costs nothing, because the\n\
-      // BACKSPACE already takes a trailing mark off and sets the same\n\
-      // continuation `unend` would (see backWord). The stitch is for the repair\n\
-      // nothing else can make.\n\
+      // A full stop that ENDS the buffer is not a break. During dictation the\n\
+      // buffer nearly always ends in one, so counting it would hide every older\n\
+      // break, and the backspace already takes it back.\n\
       get stitchAim() {\n\
         if (range && range.start !== range.end) return '';\n\
         if (seamAt(range ? range.start : text.length)) return 'caret';\n\
@@ -4028,6 +3943,7 @@ return (async () => {\n\
         // the caret reads as sitting at the front of the sentence about to be\n\
         // absorbed, which is the sentence the join changes.\n\
         range = { start: seam.end, end: seam.end };\n\
+        lastKind = '';\n\
         jumped = true;\n\
         onText(text);\n\
         return true;\n\
@@ -4051,8 +3967,7 @@ return (async () => {\n\
         // \"I\" and an acronym stand, since neither is a capital followed by a\n\
         // lower-case letter. Undo is one tap, which is what makes guessing\n\
         // here cheaper than asking.\n\
-        const head = /^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after;\n\
-        text = text.slice(0, seam.start) + ' ' + head;\n\
+        text = text.slice(0, seam.start) + ' ' + (/^[A-Z][a-z]/.test(after) ? after[0].toLowerCase() + after.slice(1) : after);\n\
         // A BORROWED CARET GOES BACK TO THE END. `jumpBack` put it here so the\n\
         // reader could see the break before closing it, and dictation appends\n\
         // wherever the caret is: leaving it mid-buffer would land the next\n\
@@ -4079,13 +3994,9 @@ return (async () => {\n\
         jumped = false;\n\
         // The offsets in the pause record describe the buffer this replaced.\n\
         segs = []; lastFinalAt = 0; resumedAt = 0;\n\
-        // Whether the next utterance continues a sentence is now a question\n\
-        // about the buffer's tail, not about the join: reaching back past a\n\
-        // later full stop leaves one standing at the end, and lowering the\n\
-        // capital after it would be wrong. `stitch()` used to assert this\n\
-        // unconditionally, which was true only while the caret case kept it\n\
-        // near the end.\n\
-        continuation = !/[.!?]\\s*$/.test(text);\n\
+        // The sentence is running again, unless the words will land after a\n\
+        // later full stop.\n\
+        if (!/[.!?]$/.test(leadIn())) ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -4110,7 +4021,7 @@ return (async () => {\n\
         // A caret was at the end by the test above, and the end is the null\n\
         // range, which is what the rest of this file reads as \"append here\".\n\
         range = null;\n\
-        continuation = true;\n\
+        ranOn = leadIn();\n\
         onText(text);\n\
         return true;\n\
       },\n\
@@ -4199,28 +4110,21 @@ return (async () => {\n\
       // gap between two, or while idle, it is just an append, so the row stays\n\
       // useful whatever the engine happens to be doing.\n\
       punct(p) {\n\
-        if (rec) { pending = p; try { rec.stop(); } catch { rec = null; } } else mark(p);\n\
+        if (rec) { pending.push(p); try { rec.stop(); } catch { rec = null; pending.splice(0).forEach(mark); } } else mark(p);\n\
       },\n\
 \n\
       // Commit the running hypothesis as if it had been finalized, and hand\n\
-      // back the whole buffer.\n\
-      //\n\
-      // Interim results are the engine's best guess at the segment it is still\n\
-      // hearing, and it revises them as more audio arrives: a word already\n\
-      // shown in grey can change before the segment is marked final, because\n\
-      // later context re-decodes earlier audio. Finalization happens at a\n\
-      // pause, and once a result is final the API never revises it again.\n\
-      //\n\
-      // So the grey text is a real transcription, just a revisable one, and\n\
-      // saving a note while it is on screen used to drop it: the buffer only\n\
-      // held finalized text. Committing the guess is right, because the reader\n\
-      // has READ it. They are accepting what they can see, and the alternative\n\
-      // was losing a sentence to a pause they did not know they owed the\n\
-      // recognizer. What is lost is only the refinement the engine might still\n\
-      // have made, and the marks it would have guessed there are removed by\n\
-      // this kit anyway.\n\
+      // back the whole buffer. The grey text is a real transcription, only a\n\
+      // revisable one, and the reader has READ it: a save must take what they\n\
+      // can see. What is lost is the refinement the engine might still make.\n\
       flush() {\n\
-        if (interim) { const t = interim; interim = ''; onInterim(''); commitFinal(t); }\n\
+        if (interim) {\n\
+          const t = interim;\n\
+          interim = '';\n\
+          heard.forEach((n, i) => { written[i] = Math.max(n, written[i] || 0); });\n\
+          onInterim('');\n\
+          commitFinal(t);\n\
+        }\n\
         return text;\n\
       },\n\
 \n\
@@ -4230,30 +4134,24 @@ return (async () => {\n\
       // worse than typing. A trailing mark goes first, so two taps undo\n\
       // \"word.\" rather than one tap eating both.\n\
       backWord() {\n\
-        record();\n\
         // A live selection IS what the tap deletes: nothing else would be a\n\
         // sensible reading of a delete key while something is selected.\n\
         if (range && range.start !== range.end) {\n\
+          record();\n\
           spliceIn('', true);\n\
-          continuation = /[,;:]\\s*$/.test(text.slice(0, (range || { start: text.length }).start));\n\
           onText(text);\n\
           return;\n\
         }\n\
         // ONE RULE, wherever the caret sits: the buffer either side of it, and\n\
         // one visible unit taken off the head. A caret mid-buffer takes the\n\
-        // word before IT rather than the last word of the buffer, which is\n\
-        // somewhere else entirely, and the mid-buffer path used to be a\n\
-        // separate three lines that left the seam wrong: it stripped the space\n\
-        // before the word AND the word, so \"the quick brown| fox\" came back as\n\
-        // \"the quick  fox\" with two spaces in it (reported 2026-08-14).\n\
+        // word before IT rather than the last word of the buffer.\n\
         const i = range ? range.start : text.length;\n\
         const head = text.slice(0, i), tail = text.slice(i);\n\
         const atEnd = !tail;\n\
         let cut = head, unended = false;\n\
         // WHITESPACE IS ITS OWN STEP when it stands between the caret and\n\
-        // something else. A reader whose caret sits after a space is most\n\
-        // often trimming, and taking the space plus the word before it is one\n\
-        // tap doing two things, which is what this key had been doing.\n\
+        // something else: a reader whose caret sits after a space is most\n\
+        // often trimming.\n\
         //\n\
         // At the very END it is absorbed instead, and that is the one place\n\
         // the rule bends. The buffer routinely ends \"…word. \" because a mark\n\
@@ -4263,17 +4161,14 @@ return (async () => {\n\
         if (!atEnd && /\\s$/.test(head)) {\n\
           cut = head.replace(/\\s+$/, '');\n\
           // A PARAGRAPH BREAK closes to a space, not to nothing: the words\n\
-          // either side were never one word, and gluing them was the join\n\
-          // this key made until 2026-09-27 (\"end.Start\").\n\
+          // either side were never one word.\n\
           if (cut && /\\n[^\\S\\n]*\\n/.test(head.slice(cut.length)) && /^\\S/.test(tail)) cut += ' ';\n\
         } else {\n\
           const h = atEnd ? head.replace(/[ \\t]+$/, '') : head;\n\
-          // A trailing mark goes first, whoever wrote it. That used to skip the\n\
-          // pause's own period on the reasoning that it was not the reader's to\n\
-          // delete; now that the period STAYS, removing it is the correction the\n\
-          // button is reached for most, so it is the first thing a tap takes.\n\
+          // A trailing mark goes first, whoever wrote it: taking back the\n\
+          // pause's own period is what the key is reached for most.\n\
           if (/[.,;:!?]$/.test(h)) { unended = /[.!?]$/.test(h); cut = h.slice(0, -1); }\n\
-          else if (/\\n\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
+          else if (/\\n$/.test(h)) cut = h.replace(/\\n+$/, '');\n\
           else {\n\
             cut = h.replace(/[^\\s]+$/, '');\n\
             // And the space that separated the word goes with it, so nothing\n\
@@ -4283,16 +4178,14 @@ return (async () => {\n\
             if (atEnd || /^\\s/.test(tail)) cut = cut.replace(/[ \\t]+$/, '');\n\
           }\n\
         }\n\
+        if (cut === head) return;\n\
+        record();\n\
         text = cut + tail;\n\
         // A caret at the very end IS the null range, which is what the rest of\n\
         // this file reads as \"append here\".\n\
         range = atEnd ? null : { start: cut.length, end: cut.length };\n\
-        // Removing a full stop UN-ENDS the sentence, so the next utterance is\n\
-        // a continuation and its capital comes down. The period and the\n\
-        // capital are one decision in this direction too: taking one back\n\
-        // takes the other with it. Read off the HEAD, since that is where the\n\
-        // next words land whether or not the caret is at the end.\n\
-        continuation = unended || /[,;:]\\s*$/.test(cut);\n\
+        // Removing a full stop UN-ENDS the sentence.\n\
+        if (unended) ranOn = leadIn();\n\
         onText(text);\n\
       },\n\
     };\n\
@@ -4304,6 +4197,7 @@ return (async () => {\n\
       const Ctor = SR();\n\
       if (!Ctor) { wanted = false; return onError('Dictation is not available in this browser'); }\n\
       const r = new Ctor();\n\
+      heard = []; written = [];\n\
       r.continuous = true;\n\
       r.interimResults = true;\n\
       r.lang = opts.lang || (W().navigator && W().navigator.language) || 'en-US';\n\
@@ -4316,27 +4210,16 @@ return (async () => {\n\
         // segment is processed, since this event IS the resumption.\n\
         if (lastFinalAt && !resumedAt) resumedAt = now();\n\
         let live = '';\n\
+        heard = [];\n\
         for (let i = ev.resultIndex; i < ev.results.length; i++) {\n\
-          const t = normalize(ev.results[i][0].transcript);\n\
-          // Normalize and commit one at a time: normalize() reads the\n\
-          // continuation flag that committing clears, so batching would\n\
-          // lower a capital that the first segment's full stop restored.\n\
-          if (ev.results[i].isFinal) { commitFinal(t); continuation = false; }\n\
-          // AND A SEPARATOR BETWEEN HYPOTHESES. normalize() trims each segment,\n\
-          // because the join belongs in one place and that place is spliceIn:\n\
-          // engines disagree about whether a continuation carries a leading\n\
-          // space, so the buffer decides rather than the device. But an engine\n\
-          // that returns SEVERAL non-final results in one event was having them\n\
-          // concatenated raw, and the trim it had just done was what removed\n\
-          // the space between them (\"the point ofthis page\"). It looked like a\n\
-          // rendering glitch because it healed itself: the words separated the\n\
-          // moment they finalized, where spliceIn does put the space in.\n\
-          //\n\
-          // Only ever visible on an engine that splits an utterance mid-flight.\n\
-          // One that returns a single growing hypothesis, which is what the\n\
-          // iPhone appeared to do, never reaches this line twice in an event\n\
-          // and so never showed it.\n\
-          else live += (live ? ' ' : '') + t;\n\
+          const words = ev.results[i][0].transcript.trim().split(/\\s+/);\n\
+          const t = normalize(words.slice(written[i] || 0).join(' '));\n\
+          // Normalize and commit one at a time: normalize() reads the text a\n\
+          // commit has just changed.\n\
+          if (ev.results[i].isFinal) commitFinal(t);\n\
+          // A separator between hypotheses: normalize() trims each, and an\n\
+          // engine may return several in one event.\n\
+          else { heard[i] = words.length; if (t) live += (live ? ' ' : '') + t; }\n\
         }\n\
         interim = live;\n\
         onInterim(interim);\n\
@@ -4355,10 +4238,11 @@ return (async () => {\n\
       };\n\
       r.onend = () => {\n\
         rec = null;\n\
-        interim = '';\n\
-        onInterim('');\n\
-        if (pending) {\n\
-          const q = pending; pending = null; mark(q);\n\
+        // Words the engine ended without finalizing are on screen, so they are\n\
+        // kept, as flush() keeps them.\n\
+        api.flush();\n\
+        if (pending.length) {\n\
+          pending.splice(0).forEach(mark);\n\
           if (wanted) { setTimeout(() => launch(), 0); return; }\n\
           return onState();\n\
         }\n\
@@ -4397,14 +4281,13 @@ return (async () => {\n\
         const cut = splitSpan(range.start);\n\
         if (cut) { splitAt(cut); onText(text); return; }\n\
       }\n\
-      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); continuation = false; onText(text); return; }\n\
-      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; continuation = false; onText(text); return; }\n\
+      if (range) { spliceIn(p === '¶' ? '\\n\\n' : p, true); onText(text); return; }\n\
+      if (p === '¶') { text = text.replace(/\\s*$/, '') + '\\n\\n'; onText(text); return; }\n\
       // Every other mark REPLACES the one already sitting there, whoever wrote\n\
       // it: tapping ',' straight after the pause's '.' means the comma was\n\
       // meant, not '..,'. A mistaken tap is the same gesture and gets the same\n\
       // answer, which is why this reads the text rather than a flag.\n\
       text = text.replace(/\\s*$/, '').replace(/[.,;:!?]$/, '') + p + ' ';\n\
-      continuation = /[,;:]/.test(p);\n\
       onText(text);\n\
     }\n\
     return api;\n\
@@ -4463,18 +4346,13 @@ return (async () => {\n\
   };\n\
 \n\
   // ── The edge pins, shared ────────────────────────────────────────────────\n\
-  // Lifted out of paint() on 2026-08-30 so a second surface could have them.\n\
-  // paint() owns a plain-text buffer and rebuilds its host from a string; the\n\
-  // audit render (pages/audit-render.html) marks boundaries over RENDERED\n\
-  // markdown and cannot hand its DOM over. What the two want is identical and\n\
-  // is this: two pins, one per edge, measured from client rects.\n\
+  // Two pins, one per edge, measured from client rects, for paint() below and\n\
+  // for a surface that marks boundaries over RENDERED markdown and cannot hand\n\
+  // its DOM over (pages/audit-render.html).\n\
   //\n\
   // `first` and `last` are the edges' client rects, a selection's first and\n\
   // last or one collapsed range at each boundary. `clip` is the box an edge\n\
-  // must still sit inside to be worth drawing. Everything below is as it was,\n\
-  // comments included: the treatment is settled and this is a move, not a\n\
-  // rewrite. Returns the set of edges drawn, which is what the caller's own\n\
-  // sweep needs.\n\
+  // must still sit inside to be worth drawing. Returns the set of edges drawn.\n\
   const paintPins = (layer, o = {}) => {\n\
     const doc = layer.ownerDocument;\n\
     const mk = (kind, s, css) => {\n\
@@ -4490,7 +4368,7 @@ return (async () => {\n\
       if (k === 'nudge') stale.remove();\n\
     }\n\
     const first = o.first, last = o.last, clip = o.clip || null;\n\
-      if (!layer.style.position) layer.style.position = 'relative';\n\
+    if (!layer.style.position) layer.style.position = 'relative';\n\
     const lb = layer.getBoundingClientRect ? layer.getBoundingClientRect() : { left: 0, top: 0 };\n\
     const D = 13, BAR = 1.5, PAD = D + 4;\n\
     // ARMING PUTS THE BALL ON A STALK, for a caller that asks (`reach`, in\n\
@@ -4687,7 +4565,7 @@ return (async () => {\n\
     // spliceIn writes at the range and leaves the caret after what it wrote,\n\
     // so the provisional layout matches the settled one exactly and nothing\n\
     // moves when the segment finalizes.\n\
-    const dim = o.interimCss || 'color:#a1a1aa;font-style:italic;';\n\
+    const dim = 'color:#a1a1aa;font-style:italic;';\n\
     const hypothesis = () => {\n\
       if (!interim) return [];\n\
       // The leading space is cosmetic (the engine owns real spacing), so it\n\
@@ -4711,14 +4589,9 @@ return (async () => {\n\
     // A seam a surface has ARMED but not committed. It is marked by a badge\n\
     // hovering over the spot, drawn in the overlay, and by NOTHING in the text.\n\
     //\n\
-    // THE TEXT MUST NOT MOVE. The first cut of this painted the edit in place,\n\
-    // striking the full stop through and drawing the capital behind it in the\n\
-    // case the join would give it. It read well and it was wrong: swapping a\n\
-    // capital for its lower-case twin changes the character's width, so the\n\
-    // whole paragraph reflowed the moment the marker went on and reflowed back\n\
-    // when it came off. A marker that moves the words it is pointing at is\n\
-    // worse than no marker, and a reader looking at a preview of an edit cannot\n\
-    // tell it from the edit having happened.\n\
+    // THE TEXT MUST NOT MOVE. Showing the edit in place would swap a capital\n\
+    // for its lower-case twin, change its width and reflow the paragraph, and a\n\
+    // reader could not tell the preview from the edit having happened.\n\
     //\n\
     // So the seam is wrapped in a span carrying no style, purely to be\n\
     // measured, and everything visible hangs off its client rect in the layer\n\
@@ -4736,18 +4609,9 @@ return (async () => {\n\
     // overlay and touching nothing in the flow. It is the caret's own idiom in\n\
     // a second colour, which is the one shape that fits.\n\
     //\n\
-    // A BADGE ABOVE THE LINE WAS TRIED TWICE AND DOES NOT FIT, and the reason\n\
-    // is arithmetic rather than taste. Any icon big enough to read is around\n\
-    // 22px; the line box is 34px holding roughly 15px of glyph, so a badge\n\
-    // hovering above a seam reaches into the line ABOVE and sits on its words.\n\
-    // Flipping below reaches into the line below and does the same. Only a seam\n\
-    // on the first line has room, because the layer hangs over the header's\n\
-    // white space, and a marker that works on one line out of four is not a\n\
-    // marker. Shots of both are what settled it.\n\
-    //\n\
-    // So the icon lives where there IS room, on the key, which goes amber while\n\
-    // this is up. What stands in the text is the position, and a bar is what a\n\
-    // position looks like here.\n\
+    // It is a bar because nothing taller fits: the line box is 34px holding\n\
+    // roughly 15px of glyph, so an icon big enough to read would sit on the\n\
+    // words of the next line. The icon is on the key, amber while this is up.\n\
     //\n\
     // ITS HIT BOX IS WIDER THAN IT IS, 24px against 3, because it is the way\n\
     // out of the armed state: a confirm step with no cancel is a trap, and the\n\
@@ -4789,8 +4653,7 @@ return (async () => {\n\
 \n\
     const caret = () => {\n\
       ensureCaretStyle(doc);\n\
-      return mk('caret', '', o.caretCss\n\
-        || 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
+      return mk('caret', '', 'display:inline;border-left:2px solid #dc2626;margin:0 -1px;');\n\
     };\n\
 \n\
     if (o.mend && o.mend.end <= text.length) {\n\
@@ -4813,8 +4676,7 @@ return (async () => {\n\
       host.appendChild(mk('text', text.slice(r.start)));\n\
     } else {\n\
       host.appendChild(mk('text', text.slice(0, r.start)));\n\
-      host.appendChild(mk('sel', text.slice(r.start, r.end), o.selCss\n\
-        || 'background:#bfdbfe;border-radius:2px;'));\n\
+      host.appendChild(mk('sel', text.slice(r.start, r.end), 'background:#bfdbfe;border-radius:2px;'));\n\
       // After the selection, which is what speaking will replace: the words\n\
       // arrive where the replacement will sit.\n\
       put(hypothesis());\n\
@@ -5023,7 +4885,7 @@ return (async () => {\n\
   // reads the second tap as a request to zoom.\n\
   const SUPPRESS = 'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;';\n\
 \n\
-  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS, _SPOKEN: SPOKEN };\n\
+  window.Dictate = { create, available, paint, pins: paintPins, offsetAt, rectAt, hitsText, caretStyle: ensureCaretStyle, SUPPRESS };\n\
 })();\n\
 ",
   "lib/kits/prompt-link.js": "// kits/prompt-link.js — mint a link that starts a new session somewhere else.\n\
