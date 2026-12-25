@@ -74009,14 +74009,14 @@ document.addEventListener('alpine:init', function() {\n\
               <span class=\"shrink-0 leading-snug\" x-text=\"work.last && work.last.glyph\"></span>\n\
               <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\"\n\
                    :class=\"lastOpen ? '' : 'line-clamp-2'\"\n\
-                   x-html=\"work.last ? window.markdownHtml.line(work.last.text) : ''\"></div>\n\
+                   x-html=\"work.last ? window.markdownHtml.line(work.last.text, { code: 'font-mono text-sm' }) : ''\"></div>\n\
             </div>\n\
             <template x-for=\"a in (now ? [] : work.asks)\" :key=\"a.key\">\n\
               <div class=\"shrink-0 flex gap-2 items-start text-base rounded-lg bg-base-200/60 px-3 py-2 cursor-pointer\"\n\
                    @click=\"if (!$event.target.closest('a')) lastOpen = !lastOpen\">\n\
                 <span class=\"shrink-0 leading-snug\" x-text=\"a.glyph\"></span>\n\
                 <div class=\"min-w-0 leading-snug [&_a]:link [&_a]:link-primary\" :class=\"lastOpen ? '' : 'line-clamp-2'\">\n\
-                  <span x-html=\"window.markdownHtml.line('**' + a.title + '**' + (a.text ? ' ' + a.text : ''))\"></span>\n\
+                  <span x-html=\"window.markdownHtml.line('**' + a.title + '**' + (a.text ? ' ' + a.text : ''), { code: 'font-mono text-sm' })\"></span>\n\
                   <a :href=\"a.prUrl\" target=\"_blank\" rel=\"noopener\"\n\
                      class=\"ml-1 font-mono text-sm opacity-60 whitespace-nowrap no-underline\"\n\
                      x-text=\"a.repoShort + ' #' + a.pr\"></a>\n\
