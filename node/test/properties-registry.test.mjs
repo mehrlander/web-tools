@@ -38,11 +38,22 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadRegistries, REGISTRY_COLS } from '../build/registries-load.mjs';
+import { mainOnly, readRules } from '../build/commit-rules.mjs';
 
 const reg = loadRegistries(repoRoot);
 
 const decls = reg.properties;
 const byRegistry = new Map(reg.registries.map(r => [r.id, r]));
+
+// The registries docs/commit-rules.csv has written on main only. This tree's
+// copies are behind it: a computed column can be missing, blank or old, and a
+// row can name a file the branch deleted. derived-artifacts.test.mjs writes them all in a
+// copy of the tree and runs this file there with MAIN_ONLY_FILES=current, where
+// nothing below is passed over.
+const behind = new Set(process.env.MAIN_ONLY_FILES === 'current' ? []
+  : readRules(repoRoot).filter(mainOnly).flatMap(r => r.outputs));
+const late = (r, d) => d.mode === 'computed' && behind.has(r.file);
+const whole = (r) => decls.filter(d => d.registry === r.id).every(d => late(r, d));
 
 // A second CSV reader, deliberately not the one under node/build/. This gate
 // asserts what the registries hold, so borrowing the loader's parser would let a
@@ -148,7 +159,7 @@ test('every ungoverned registry says why, and the count is the one on the books'
 });
 
 test('each governed registry holds exactly its key plus its declared properties', () => {
-  for (const r of reg.registries.filter(r => r.fields === 'governed')) {
+  for (const r of reg.registries.filter(r => r.fields === 'governed' && !whole(r))) {
     const declared = new Set(decls.filter(d => d.registry === r.id).map(d => d.property));
     const fields = registryFields(r);
     for (const f of fields) {
@@ -179,7 +190,7 @@ test('every value in a closed domain is in that domain', () => {
       for (const row of rows) {
         const v = row[d.property];
         if (v === undefined || v === '') {
-          assert.notEqual(d.required, 'value',
+          assert.ok(d.required !== 'value' || late(r, d),
             `${r.file}: ${d.property} is blank on a row but declared required:value`);
           continue;
         }
@@ -228,7 +239,7 @@ test('every declared reference names a registry, and every value is one of its k
 // ones that happen to carry a closed domain.
 test('every required:value property is present on every row', () => {
   for (const r of reg.registries.filter(r => r.fields === 'governed')) {
-    const required = decls.filter(d => d.registry === r.id && d.required === 'value');
+    const required = decls.filter(d => d.registry === r.id && d.required === 'value' && !late(r, d));
     if (!required.length) continue;
     const rows = registryRows(r);
     for (const d of required) {
@@ -410,7 +421,7 @@ test('a locator key resolves into the tree, and only a path identity makes one',
     const own = decls.find(d => d.registry === r.id && d.property === r.key);
     if (own) assert.equal(own.column_primitive, r.key_primitive,
       `${r.id}: properties.csv calls its key ${r.key} a ${own.column_primitive}, registries.csv a ${r.key_primitive}`);
-    if (!isPath) continue;
+    if (!isPath || whole(r)) continue;
     const prefix = r.identity.includes(':') ? r.identity.split(':')[1] : '';
     const broken = registryRows(r).map(row => row[r.key])
       .filter(k => !(IGNORED_TARGETS[r.id] || []).includes(k))
@@ -430,7 +441,7 @@ test('a locator key resolves into the tree, and only a path identity makes one',
 import { deriveRendersIn } from '../build/registries-reach.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
-test('renders_in matches its derivation on every registry', () => {
+test('renders_in matches its derivation on every registry', { skip: behind.has('docs/registries.csv') && 'written on main only' }, () => {
   const derived = deriveRendersIn(repoRoot, reg.registries.map(r => r.file));
   for (const r of reg.registries) {
     assert.deepEqual(r.renders_in, derived.get(r.file),

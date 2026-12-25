@@ -19,9 +19,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, readerSettles, repoRoot, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, readerSettles, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -47,6 +45,8 @@ let plan = 'hold';
 let release = null;
 let started = 0;
 const seen = [];
+const mounted = (n) => until(() => started === n, 'the module to mount');
+const frame = () => new Promise((r) => window.requestAnimationFrame(r));
 
 R.modules.unshift({
   id: 'probe', label: 'Probe', icon: 'ph-bug',
@@ -73,9 +73,8 @@ test('show() does not resolve until the module has finished mounting', async () 
   let settled = false;
   const shown = data.show('a.probe', 'x', { local: true }).then(() => { settled = true; });
 
-  // Far past the $nextTick the mount used to be fired and forgotten on.
-  await tick(6);
-  assert.equal(started, 1, 'the module never mounted');
+  await mounted(1);
+  await tick();
   assert.equal(settled, false, 'show() resolved while the mount was still running');
   assert.equal(root.__probe, undefined, 'the mount published before it was allowed to');
 
@@ -103,8 +102,9 @@ test('the pane is visible while the module works, not held behind the spinner', 
   // hide every module's own progress message behind this spinner.
   plan = 'hold';
   release = null;
-  const shown = data.show('c.probe', 'x', { local: true });
-  await tick(6);
+  const n = started, shown = data.show('c.probe', 'x', { local: true });
+  await mounted(n + 1);
+  await tick();
   assert.equal(data.viewLoading, false, 'the spinner is still up during the mount');
   release();
   await shown;
@@ -128,8 +128,8 @@ test('a mount a later show() overtook is told it no longer holds the viewer', as
   plan = 'hold';
   release = null;
   seen.length = 0;
-  const slow = data.show('slow.probe', 'x', { local: true });
-  await tick(6);
+  const n = started, slow = data.show('slow.probe', 'x', { local: true });
+  await mounted(n + 1);
   const free = release;
   assert.equal(seen[0].alive(), true, 'the mount under way holds it');
   plan = 'quick';
@@ -200,7 +200,6 @@ test('a workbook opens on the sheet render with its first sheet drawn', async ()
 test('the grid publishes the same sheets when a reader switches to it', async () => {
   await wbData.show('book.xlsx', XLSX_URI, { local: true });
   await wbData.switchMode('xlsx');
-  await tick(6);
   assert.deepEqual(tabs().map(b => b.textContent), ['Alpha', 'Beta', 'Gamma']);
   assert.deepEqual(Array.from(wbRoot.__sheets.list, s => s.name), ['Alpha', 'Beta', 'Gamma'],
     "a host's deck must survive the reader changing mode");
@@ -216,28 +215,21 @@ test('a sheet chosen the moment show() resolves is not overwritten', async () =>
   // that still opens its first sheet on a frame.
   for (const mode of ['sheet', 'xlsx']) {
     await wbData.show('book.xlsx', XLSX_URI, { local: true });
-    if (wbData.mode !== mode) { await wbData.switchMode(mode); await tick(6); }
+    if (wbData.mode !== mode) { await wbData.switchMode(mode); }
     wbRoot.__sheets.show(2);
-    await tick(6);
+    await frame();
     assert.equal(activeTab(), 2, `${mode}: the mount drew over the sheet the host asked for`);
   }
 });
 
 test('the grid has its first sheet drawn when switchMode resolves, and a frame cannot overwrite a later pick', async () => {
-  // No tick between switchMode and the pick, and a wait longer than jsdom's
-  // ~16ms frame afterwards: tick(6) is shorter than a frame, so a mount that
-  // still opened sheet 0 on a frame would pass the test above unnoticed.
+  // No wait between switchMode and the pick, and a frame afterwards.
   await wbData.show('book.xlsx', XLSX_URI, { local: true });
   await wbData.switchMode('xlsx');
   assert.equal(activeTab(), 0, 'the first sheet is drawn by the time switchMode resolves');
   wbRoot.__sheets.show(2);
-  await new Promise(r => setTimeout(r, 50));
+  await frame();
   assert.equal(activeTab(), 2, 'a frame after the mount drew over the sheet the host asked for');
-});
-
-test('mounting stayed quiet apart from the failure it was told to report', () => {
-  const noise = problems.filter(([, m]) => !/probe module failed to mount/.test(String(m)));
-  assert.deepEqual(noise, []);
 });
 
 // ── selection and the inspector band ─────────────────────────────────────────
@@ -483,10 +475,9 @@ async function workbook(file, load) {
              pane: await readerSettles(wbRoot.querySelector('[data-sheet="root"]')), said };
   } finally { window.gh = was.gh; window.TOKEN = was.token; Alpine.store('toast', was.toast); }
 }
-const run = (p) => { new window.Function(readFileSync(path.join(repoRoot, 'lib', p), 'utf8'))(); };
+const run = (p) => runLib(window, 'lib/' + p);
 
 test('a workbook from a repo offers its range notes, and a local one has none to offer', async () => {
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
   assert.match((await workbook({ repo: 'me/one' }, async (p) => { if (NOTE_KITS.includes(p)) run(p); })).controls, /range notes/i);
   const local = await workbook({ local: true }, async () => {});
   assert.doesNotMatch(local.controls + local.pane, /range notes/i);
@@ -535,4 +526,10 @@ test('notes that could not be read are not "No range notes yet"', async () => {
     assert.match(none.panel, /No range notes yet/, 'a store with no notes file has none');
     assert.equal(none.strip, '');
   } finally { window.GH = wasGH; delete window.__note; }
+});
+
+// Last, so it reads what every case above printed.
+test('mounting stayed quiet apart from the failure it was told to report', () => {
+  const noise = problems.filter(([, m]) => !/probe module failed to mount/.test(String(m)));
+  assert.deepEqual(noise, []);
 });

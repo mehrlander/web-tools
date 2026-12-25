@@ -44,17 +44,15 @@ export default async (page, ctx) => {
     const d = window.__zoneMap();
     d.mapTab = 'zoning';
     d.authed = true;
-    d._docCatalogTried = false; d._catExtraTried = false; d._catMarksTried = false;
-    await d.loadDocCatalog();
-    await d.loadCatGroupFiles();
-    await d.loadCatMarks();
+    d.zoneData = null;
+    await d.loadZoning();
   }, files);
   await page.waitForSelector('[data-zone-kind]', { timeout: 20000 });
   await page.waitForTimeout(500);
 
   const r = await page.evaluate(() => {
     const d = window.__zoneMap(), v = d.zoneView;
-    const placed = d.catCards.reduce((a, c) => a + d.catKinds(c).list.reduce((b, k) => b + k.n, 0), 0);
+    const placed = d.catBands.reduce((a, c) => a + c.kinds.reduce((b, k) => b + k.n, 0), 0);
     const rows = v.flatMap(z => z.desks.flatMap(s => s.kinds.map(k => ({ z: z.key, key: k.key, n: k.n, of: k.of }))));
     const whole = new Map();
     for (const k of rows) whole.set(k.key, (whole.get(k.key) || 0) + k.n);

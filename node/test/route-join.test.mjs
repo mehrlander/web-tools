@@ -128,6 +128,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/route-activity.js',
   'lib/kits/branch-status.js',
+  'lib/kits/pulls.js',
   'lib/kits/route-join.js',
   'lib/alpineComponents/estate.js',
   ...MAP_FILES,
@@ -139,7 +140,11 @@ const view = await mapScope(window.document.getElementById('mp'), Alpine, tick);
 // identity alone (every other estate suite does the same).
 const plain_ = (v) => JSON.parse(JSON.stringify(v));
 
-before(() => view.loadAppViews(true));
+before(async () => {
+  const tab = Alpine.$data(window.document.querySelector('[data-map-part="views"]'));
+  await tab.tabReads();
+  assert.ok(tab.viewsLoadedAt, 'opening the tab reads them');
+});
 
 test('the loader asks for exactly the declared files plus the shell', async () => {
   const { paths, refs } = await asking(() => view.loadAppViews(true));

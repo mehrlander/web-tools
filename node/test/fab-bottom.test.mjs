@@ -183,7 +183,7 @@ test('on a wide screen the panel spans the width under an open sidebar, which en
   const { d, host } = await mountFab();
   try {
     d.toggle(); await tick(3);
-    d.toggleConsole(); await tick(3);
+    d.consoleOpen = !d.consoleOpen; await tick(3);
     assert.equal(d.open, true, 'both stay up');
     assert.equal(d.bottom, 'console');
     assert.doesNotMatch(host.querySelector('[data-fab-bottom]').className, /sm:right-/, 'the panel keeps the full width');
@@ -192,7 +192,7 @@ test('on a wide screen the panel spans the width under an open sidebar, which en
     d.bottomPct = 50; await tick(2);
     assert.equal(drawer.style.getPropertyValue('--fab-floor'), '50%', 'following the header as it is dragged');
     assert.equal(d.yShown, 0, 'and the launcher stays put');
-    d.toggleConsole(); await tick(2);
+    d.consoleOpen = !d.consoleOpen; await tick(2);
     assert.equal(d.bottom, '', 'the row puts it away again');
     assert.doesNotMatch(drawer.className, /sm:bottom-/, 'and the sidebar runs full height again');
   } finally { restore(); host.remove(); }
@@ -395,10 +395,10 @@ test('the menu\'s Peek reads into the panel, which stays on the bottom edge what
     assert.match(panel.className, /\bbottom-0\b/, 'Peek\'s request for the other edge leaves the panel on the bottom');
     assert.doesNotMatch(panel.className, /\btop-0\b/);
     assert.equal(d.yShown, 0, 'and the launcher keeps its place');
-    d.toggleConsole(); await tick(2);
+    d.consoleOpen = !d.consoleOpen; await tick(2);
     assert.equal(d.bottom, 'console', 'the console shares the panel');
     assert.equal(window.Peek.enabled, true, 'without ending Peek');
-    d.toggleConsole(); await tick(2);
+    d.consoleOpen = !d.consoleOpen; await tick(2);
     assert.equal(d.bottom, 'peek', 'closing the console goes back to Peek');
     d.closeFloor(); await tick(2);
     assert.equal(window.Peek.enabled, false, 'putting the panel away ends Peek');

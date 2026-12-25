@@ -67,14 +67,17 @@
 // hook bundle at skills/hooks/ is the one exception: it runs HERE,
 // on platform events, in every session.
 //
-// Run `npm run tools-index` to restamp; `--check` compares instead of writing.
+// Written in two places (docs/commit-rules.csv). The commit hook runs --rows,
+// which keeps one row per file, since a person writes the new row's `role` on
+// the branch; its other fields stay blank there. `npm run tools-index` fills
+// them, on main.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
-import { keepCount, TENTH, QUARTER } from './counts.mjs';
+import { keepCount } from './counts.mjs';
 
 const MANY_CALLERS = 40;
 
@@ -273,6 +276,16 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
   return new Map([...callers].map(([p, c]) => [p, [...(c.size > MANY_CALLERS ? new Set([...c].map(top)) : c)].sort()]));
 }
 
+/** The files the registry has a row for, sorted. */
+export const subjectsOf = (files) => files.filter(f =>
+    ((f.startsWith('node/') || f.startsWith('python/') ||
+      f.startsWith('.claude/') || f.startsWith('skills/hooks/')) &&
+     !f.startsWith('node/test/') &&
+     CODE_EXT.some(e => f.endsWith(e))) ||
+    // Git hooks are extensionless by contract; the folder is the filter.
+    (f.startsWith('.githooks/') && !path.posix.basename(f).includes('.')) ||
+    (f.startsWith('.github/workflows/') && /\.ya?ml$/.test(f))).sort();
+
 /**
  * Derive the machine-visible fields for every harness file on disk.
  * @param {string} repoRoot
@@ -280,14 +293,7 @@ export function deriveCallers(repoRoot, subjects, files, npm) {
  */
 export function deriveTools(repoRoot) {
   const files = tracked(repoRoot);
-  const subjects = files.filter(f =>
-    ((f.startsWith('node/') || f.startsWith('python/') ||
-      f.startsWith('.claude/') || f.startsWith('skills/hooks/')) &&
-     !f.startsWith('node/test/') &&
-     CODE_EXT.some(e => f.endsWith(e))) ||
-    // Git hooks are extensionless by contract; the folder is the filter.
-    (f.startsWith('.githooks/') && !path.posix.basename(f).includes('.')) ||
-    (f.startsWith('.github/workflows/') && /\.ya?ml$/.test(f)));
+  const subjects = subjectsOf(files);
   const hookEvents = pluginHookEvents(repoRoot);
   const npm = npmScriptMap(repoRoot);
   const imported = importedSet(repoRoot, [...subjects, ...files.filter(f => f.startsWith('node/test/'))]);
@@ -315,7 +321,7 @@ export function deriveTools(repoRoot) {
   const inTests = matcher(bases).present(tests);
 
   const out = new Map();
-  for (const rel of subjects.sort()) {
+  for (const rel of subjects) {
     const src = srcs.get(rel);
     const base = path.posix.basename(rel);
     let invocation;
@@ -387,15 +393,17 @@ export function carryMovedRoles(byPath, added, gone) {
   return carried;
 }
 
-// ── CLI: restamp (or --check) docs/tools.csv ───────────────────────────────
+// ── CLI: restamp docs/harness.csv, or with --rows only keep its rows in step ─
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const file = path.join(repoRoot, 'docs', 'harness.csv');
-  const checkOnly = process.argv.includes('--check');
+  const rowsOnly = process.argv.includes('--rows');
   let registry;
   try { registry = { tools: parseCsv(readFileSync(file, 'utf8')) }; }
   catch { registry = { tools: [] }; }
-  const derived = deriveTools(repoRoot);
+  // The folder is in the path itself, so --rows writes it too.
+  const derived = rowsOnly ? new Map(subjectsOf(tracked(repoRoot)).map(p => [p, { layer: path.posix.dirname(p) }]))
+    : deriveTools(repoRoot);
 
   const byPath = new Map((registry.tools || []).map(t => [t.path, t]));
   const added = [];
@@ -414,24 +422,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 
   for (const t of rows) {
     const d = derived.get(t.path);
-    const ordered = { path: t.path, role: t.role || '', ...d, lines: keepCount(t.lines, d.lines, checkOnly ? QUARTER : TENTH) };
-    for (const k of Object.keys(t)) delete t[k];
-    Object.assign(t, ordered);
+    Object.assign(t, d, rowsOnly ? {} : { lines: keepCount(t.lines, d.lines) });
   }
   rows.sort((a, b) => a.path.localeCompare(b.path));
   registry.tools = rows;
 
-  const bytes = writeCsv(registry.tools, HARNESS_COLS);
-  if (checkOnly) {
-    let current = null;
-    try { current = readFileSync(file, 'utf8'); } catch { /* absent counts as stale */ }
-    if (current !== bytes) {
-      console.error('docs/harness.csv is behind its sources; run: npm run tools-index');
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(file, bytes);
+  writeFileSync(file, writeCsv(registry.tools, HARNESS_COLS));
 
   const layers = {};
   for (const t of rows) layers[t.layer] = (layers[t.layer] || 0) + 1;
