@@ -195,6 +195,8 @@ test('a decision filed as Take or Adjust offers both here, and says what it take
   assert.equal(data.answerClass(c, 'Take'), 'btn-primary', 'taking is the recommendation, drawn as one');
   assert.deepEqual([...data.answersOf({ ...c, recommend: '' })], [], 'with nothing recommended there is nothing to take');
   const a = { ...CALLS[1], id: 's1-adjust', options: null, answers: [], open: true };
+  data.adjText['s1-adjust'] = 'half a thought';
+  assert.equal(data.notes['s1-adjust'], undefined, 'text for an adjustment is not the note Take sends');
   data.tapAnswer(a, 'Adjust');
   assert.equal(data.adjOpen['s1-adjust'], true, 'Adjust opens its form and sends nothing');
   const n = posted.length;
@@ -215,6 +217,8 @@ test('a brief that letters its options is read as options, the recommended one n
   assert.equal(b.rec, 'B');
   assert.match(data.rowLine(c), /^B, or A for two: In a row\.?$/);
   assert.equal(data.briefOf({ ...c, brief: 'No letters.' }).options.length, 0);
+  const routed = 'Where? (A) In a file. (B) In a row. Route: owner.';
+  assert.equal(data.briefOf({ ...c, brief: routed }).stem, routed, 'no word of the brief is lost');
 });
 
 test('what moved since filing is counted in the header, which has no refresh of its own', async () => {

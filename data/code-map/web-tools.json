@@ -2955,8 +2955,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2351,
-   "bytes": 167214,
+   "lines": 2354,
+   "bytes": 167440,
    "tests": 7,
    "bundle": {
     "app": {
