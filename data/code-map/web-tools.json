@@ -4368,7 +4368,7 @@
    "family": "alpineComponents/fab",
    "lines": 680,
    "bytes": 39000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 23000,
