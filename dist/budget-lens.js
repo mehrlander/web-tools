@@ -6414,7 +6414,70 @@ window.copy.text = (text) => {\n\
     return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+  function estateMarks() {\n\
+    const asked = new Set();\n\
+    let parents = null;\n\
+    return {\n\
+      markSvgs: {},\n\
+      repoMarkHtml(repo, o = {}) {\n\
+        const e = this.repoEntry(repo);\n\
+        if (e?.icon || e?.mark || !repo) return html(this.markFor(repo), o);\n\
+        const parent = this.satelliteParentOf(repo);\n\
+        const inner = parent ? html(this.markFor(parent), { ...o, cls: 'text-[0.6em]' })\n\
+ \n\
+ \n\
+          : '<span class=\"text-[0.55em] font-semibold leading-none after:content-[attr(data-l)]\" data-l=\"' + window.esc(this.repoShort(repo).charAt(0).toUpperCase()) + '\"></span>';\n\
+        return '<span class=\"relative inline-grid place-items-center size-[1em] shrink-0 ' + window.esc((o.cls || 'text-base') + ' ' + (o.tint || '')) + '\" aria-hidden=\"true\">'\n\
+          + '<span class=\"absolute inset-0 rounded-full border-[1.5px] border-dashed border-current opacity-70\"></span>' + inner + '</span>';\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      satelliteParentOf(repo) {\n\
+        const S = window.__app, confs = S?.estateConfigs;\n\
+        if (!parents || parents.confs !== confs) parents = { confs, map: new Map() };\n\
+        if (parents.map.has(repo)) return parents.map.get(repo);\n\
+        const full = repo.includes('/') ? repo : (this.registry() || '').split('/')[0] + '/' + repo, name = this.repoShort(repo);\n\
+        const parent = S?.satelliteParent?.(full)?.host\n\
+          || Object.keys(confs || {}).filter(n => confs[n]?.estate === true && name.startsWith(this.repoShort(n) + '-'))\n\
+            .sort((a, b) => b.length - a.length)[0] || '';\n\
+        parents.map.set(repo, parent);\n\
+        return parent;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      markFor(repo) {\n\
+        const e = this.repoEntry(repo), s = spec(e, e?.repo || repo);\n\
+        if (!s.mark) return s;\n\
+        const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
+        if (!asked.has(key)) {\n\
+          asked.add(key);\n\
+          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+        }\n\
+        return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "\n\

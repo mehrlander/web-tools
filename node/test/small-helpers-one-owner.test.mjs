@@ -50,6 +50,7 @@ const HELPERS = [
     seen: ["'contents/' + path.split('/').map(encodeURIComponent).join('/')"],
     others: { 'lib/kits/repo-address.js': 'the same rule for a link, on a page with no GH', 'lib/kits/doc-authors.js': 'node/doc-authors-seed.mjs runs it with no GH' } },
   { call: 'window.GH.FRESH', home: 'lib/gh-api.js', shape: /FRESH\)? \|\| \{ ?cache/, seen: ["const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };"] },
+  { call: '...window.RepoMark.estateMarks()', home: 'lib/kits/repo-mark.js', shape: /\bsatelliteParentOf\(repo\) ?\{/, seen: ['      satelliteParentOf(repo){'] },
   { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
     seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],
     not: ["label: n === 1 ? 'turn' : 'turns'"],

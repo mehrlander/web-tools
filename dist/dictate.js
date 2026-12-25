@@ -17914,7 +17914,70 @@ window.copy.text = (text) => {\n\
     return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  // ── The mark as a view of the estate draws it ─────────────────────────────\n\
+  // Methods for such a view's component, spread into it: the Activity tabs and\n\
+  // the Lists view. repoMarkHtml(repo, o) is the whole mark, `o` as html takes\n\
+  // it, so rows, cards and tables cannot draw one repository two ways. The\n\
+  // component brings repoEntry(repo), its manifest's fields, repoShort(repo) and\n\
+  // registry().\n\
+  //\n\
+  // A REPO THAT DECLARES NO MARK OF ITS OWN is drawn from its parent where it\n\
+  // has one: the parent's mark, smaller, inside a dashed ring (the owner's pick\n\
+  // on 2026-11-17, from eleven mocked treatments). Without a parent it is its\n\
+  // first letter in the same ring. Either replaces the neutral glyph, which drew\n\
+  // every such repo alike.\n\
+  //\n\
+  // Files asked for and the parents found are kept here, off the component's\n\
+  // reactive state: a lookup during a render then records nothing and writes\n\
+  // nothing the render reads.\n\
+  function estateMarks() {\n\
+    const asked = new Set();\n\
+    let parents = null;   // { confs, map }: a parent per repository name, for one set of configs\n\
+    return {\n\
+      markSvgs: {},\n\
+      repoMarkHtml(repo, o = {}) {\n\
+        const e = this.repoEntry(repo);\n\
+        if (e?.icon || e?.mark || !repo) return html(this.markFor(repo), o);\n\
+        const parent = this.satelliteParentOf(repo);\n\
+        const inner = parent ? html(this.markFor(parent), { ...o, cls: 'text-[0.6em]' })\n\
+          // The letter is drawn by CSS from an attribute, so the mark adds no\n\
+          // text to what it sits in: a row's text, a table cell's filter.\n\
+          : '<span class=\"text-[0.55em] font-semibold leading-none after:content-[attr(data-l)]\" data-l=\"' + window.esc(this.repoShort(repo).charAt(0).toUpperCase()) + '\"></span>';\n\
+        return '<span class=\"relative inline-grid place-items-center size-[1em] shrink-0 ' + window.esc((o.cls || 'text-base') + ' ' + (o.tint || '')) + '\" aria-hidden=\"true\">'\n\
+          + '<span class=\"absolute inset-0 rounded-full border-[1.5px] border-dashed border-current opacity-70\"></span>' + inner + '</span>';\n\
+      },\n\
+      // The estate member a repo belongs to, as the shell's satellite claims\n\
+      // say (a listing in the parent's `satellites`, else the name rule), and\n\
+      // failing those the name rule applied to a name the claims never see,\n\
+      // such as a folder a session ran in (budget-drs-acfr.partial).\n\
+      satelliteParentOf(repo) {\n\
+        const S = window.__app, confs = S?.estateConfigs;\n\
+        if (!parents || parents.confs !== confs) parents = { confs, map: new Map() };\n\
+        if (parents.map.has(repo)) return parents.map.get(repo);\n\
+        const full = repo.includes('/') ? repo : (this.registry() || '').split('/')[0] + '/' + repo, name = this.repoShort(repo);\n\
+        const parent = S?.satelliteParent?.(full)?.host\n\
+          || Object.keys(confs || {}).filter(n => confs[n]?.estate === true && name.startsWith(this.repoShort(n) + '-'))\n\
+            .sort((a, b) => b.length - a.length)[0] || '';\n\
+        parents.map.set(repo, parent);\n\
+        return parent;\n\
+      },\n\
+      // The spec from the entry as it stands, with its file's read result once\n\
+      // there is one, so a config that changes a glyph or a tone shows on the\n\
+      // next render. The read is asked outside the render that wanted it.\n\
+      markFor(repo) {\n\
+        const e = this.repoEntry(repo), s = spec(e, e?.repo || repo);\n\
+        if (!s.mark) return s;\n\
+        const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
+        if (!asked.has(key)) {\n\
+          asked.add(key);\n\
+          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+        }\n\
+        return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\
