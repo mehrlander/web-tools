@@ -1615,7 +1615,7 @@
    "family": "alpineComponents/looks",
    "lines": 404,
    "bytes": 27143,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 58,
@@ -7975,8 +7975,8 @@
    "path": "node/sibling-checkout.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 60,
-   "bytes": 3159,
+   "lines": 63,
+   "bytes": 3504,
    "tests": 4,
    "invocation": "imported"
   },

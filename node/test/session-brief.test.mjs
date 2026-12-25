@@ -338,6 +338,8 @@ test('the record overwrites what the row lent', () => {
   const d = lent();
   assert.equal(d.record.short, 'b8fae678');
   assert.equal(d.head.title, 'described b8fae678', 'describe owns the name once the record is here');
+  assert.equal(window.document.querySelector('#lent [data-at="cards"]').getAttribute('data-title-tip'),
+    'Read 2 cards one at a time', 'one card per exchange, counted on the button');
 });
 
 // The closing reply, and the fidelity label that said whether it was the whole

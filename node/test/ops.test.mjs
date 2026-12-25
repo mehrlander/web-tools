@@ -558,3 +558,11 @@ test('session-menu: boilerplate every session writes goes to a session that wrot
   assert.ok(IDS.includes(r.id), r.id);
   assert.ok(['on-reply', 'reply-guess'].includes(r.state), r.state);
 });
+
+test('session-menu: a copy holding only a few of a reply\'s words is offered as a guess, not as recognized', () => {
+  const some = SAID.a0000003[2].split(' ').slice(0, 7).join(' ');
+  const r = reply(b64(some + ' then nothing else here resembles whatever anybody previously composed elsewhere, honestly.'));
+  assert.equal(r.id, 'a0000003');
+  assert.equal(r.state, 'reply-guess');
+  assert.equal(header(r.caption).rule, '🌿 reply, best guess');
+});

@@ -68,7 +68,7 @@ test('the set of at-risk pages is non-empty, or this check is silently vacuous',
   assert.ok(atRisk.length >= 3, `expected the pre-build pages, found ${atRisk.length}`);
 });
 
-for (const { file, src } of atRisk) {
+for (const { file, src, code } of atRisk) {
   test(`${file} declares the ready gate before its module script`, () => {
     const decl = src.indexOf('window.__depsReady');
     const mod = src.indexOf('<script type="module">');
@@ -80,9 +80,9 @@ for (const { file, src } of atRisk) {
 
   test(`${file} resolves the gate, and does so even when a load fails`, () => {
     assert.match(src, /window\.__depsDone\(\)/, `${file} never resolves its gate`);
-    const i = src.indexOf('window.__depsDone()');
-    const before = src.slice(Math.max(0, i - 400), i);
-    assert.match(before, /finally/,
+    // The call inside the finally's own braces: a nearby finally, such as the
+    // one that revokes the import's blob URL, does not open the gate.
+    assert.match(code, /finally\s*\{[^{}]*window\.__depsDone\(\)/,
       `${file} resolves its gate outside a finally: one failed load would hang the page `
       + 'behind a gate that never opens, which is worse than the bug being fixed.');
   });

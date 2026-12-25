@@ -420,4 +420,7 @@ test('peekAt updates data-rail-cursor attributes and clearPeek clears it', () =>
   assert.equal(data.peek, null);
 });
 
-
+test('the Derived heading names the registry the caches live in', () => {
+  const group = [...window.document.querySelectorAll('[data-part="group"]')].find(h => /Derived/.test(h.textContent));
+  assert.equal(group.querySelector('[data-part="meta"]').textContent, 'registry/state/');
+});

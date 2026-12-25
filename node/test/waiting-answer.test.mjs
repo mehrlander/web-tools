@@ -542,3 +542,8 @@ test('consultation shares notes with a call without requesting or recording an a
     assert.equal(data.tab, 'comment');
   } finally { data.calls = keep; data.setTab(original); data.syncCount(); }
 });
+
+test('a file is named by its repository and path, without the owner', () => {
+  assert.equal(data.shortFile({ file: 'acme/widget:docs/why.md' }), 'widget/docs/why.md');
+  assert.equal(data.shortFile({ file: 'docs/why.md' }), 'docs/why.md', 'a bare path stands as it is');
+});
