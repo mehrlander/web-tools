@@ -2503,17 +2503,17 @@
    "path": "lib/alpineComponents/quick-find.js",
    "layer": "component",
    "family": "alpineComponents/quick-find",
-   "lines": 1388,
-   "bytes": 83887,
+   "lines": 1385,
+   "bytes": 84031,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 85597,
-     "gz": 26019
+     "raw": 85738,
+     "gz": 26081
     },
     "lib": {
-     "raw": 85597,
-     "gz": 26019
+     "raw": 85738,
+     "gz": 26081
     }
    },
    "reads": [
@@ -4361,17 +4361,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 819,
-   "bytes": 59919,
+   "lines": 813,
+   "bytes": 59730,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 53865,
-     "gz": 14563
+     "raw": 53672,
+     "gz": 14483
     },
     "lib": {
-     "raw": 53865,
-     "gz": 14563
+     "raw": 53672,
+     "gz": 14483
     }
    },
    "reads": [
@@ -4915,17 +4915,17 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 481,
-   "bytes": 27276,
-   "tests": 27,
+   "lines": 520,
+   "bytes": 29444,
+   "tests": 28,
    "bundle": {
     "app": {
-     "raw": 27839,
-     "gz": 10203
+     "raw": 30047,
+     "gz": 10848
     },
     "lib": {
-     "raw": 27839,
-     "gz": 10203
+     "raw": 30047,
+     "gz": 10848
     }
    },
    "reads": [
