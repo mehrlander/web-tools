@@ -102,6 +102,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from '
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
 import { matcher } from './needles.mjs';
+import { keepCount } from './counts.mjs';
 
 // Column order is fixed here so a restamp cannot reorder the file.
 const DOC_COLS = ['path', 'subject', 'status', 'reach', 'words', 'maintenance', 'formerly'];
@@ -317,7 +318,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     let changed = false;
     for (const d of registry.documents) {
       const nextReach = reach.get(d.path).channel;
-      const nextWords = words.get(d.path);
+      const nextWords = keepCount(d.words, words.get(d.path));
       if (d.reach !== nextReach || d.words !== nextWords) changed = true;
       d.reach = nextReach;
       d.words = nextWords;
