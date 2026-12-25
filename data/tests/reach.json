@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "34a2c7112afbe374713706acbc7f9db28105b0c0",
-    "head_sha": "34a2c7112afbe374713706acbc7f9db28105b0c0",
+    "checkout_sha": "cc201e3018333c61a5d8156abdba1ad75dbb3350",
+    "head_sha": "cc201e3018333c61a5d8156abdba1ad75dbb3350",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-25T01:04:07.838Z",
+  "finished_at": "2026-12-25T01:07:03.611Z",
   "tests": [
     {
       "path": "node/test/action-icons.test.mjs",
@@ -1827,7 +1827,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/app-look-address.test.mjs",
@@ -12744,7 +12750,9 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/doc-growth-kit.test.mjs",
