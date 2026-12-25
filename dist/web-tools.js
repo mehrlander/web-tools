@@ -76944,12 +76944,7 @@ const STAGE_PARTS = {\n\
   compare: { path: 'kits/stage-compare.js', ns: 'StageCompare', what: 'The comparison', needs: ['reader'],\n\
     doors: ['openCompare'], rests: ['_cmpDrop', 'invalidateDiff'] },\n\
 };\n\
-\n\
- \n\
-const PART_SEAT = (seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
-                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-stage-part-error>\n\
-                  <span x-text=\"partErr.${key} &amp;&amp; '${STAGE_PARTS[key].what} did not load: ' + partErr.${key}\"></span>\n\
-                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`;\n\
+const PART_SEAT = (...at) => window.partSeat(STAGE_PARTS, ...at);\n\
 \n\
 document.addEventListener('alpine:init', function() {\n\
   Alpine.data('stager', function() {\n\
@@ -202993,11 +202988,13 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+ \n\
+\n\
 \n\
 \n\
  \n\
@@ -203022,7 +203019,7 @@ window.viewParts = (own, where, table, shared) => {\n\
       if (d.get) Object.defineProperty(own, name, d)\n\
     }\n\
     if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats())\n\
+      Object.assign(live().partSeats, part.seats(shared))\n\
       await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
     }\n\
     return true\n\
@@ -203045,6 +203042,11 @@ window.viewParts = (own, where, table, shared) => {\n\
   }\n\
   return own\n\
 }\n\
+\n\
+window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
+                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\
 \n\
 \n\
  \n\

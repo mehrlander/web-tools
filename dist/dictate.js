@@ -14065,12 +14065,14 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
 //   const own = { …the component… }\n\
 //   return viewParts(own, 'alpineComponents/stage.js', {\n\
 //     reader: { path: 'kits/stage-reader.js', ns: 'StageReader', what: 'The reader', doors: ['readerAt'] } })\n\
-// A part's file sets window[ns] to { members(shared), seats() }, as the launcher's\n\
-// kits do. openPart(key) runs the file the first time it is asked and lays the\n\
+// A part's file sets window[ns] to { members(shared), seats(shared) }, as the\n\
+// launcher's kits do. openPart(key) runs the file the first time it is asked and lays the\n\
 // members on the component, so `this` is the component in every file. It answers\n\
 // whether the part is open, once its markup is drawn. seats() is that markup by\n\
 // name, and the component's template has the places:\n\
-//   <div class=\"contents\" x-html=\"partSeats.reader || ''\"></div>\n\
+//   ${partSeat(table, 'reader', 'reader', 'readerAt(0)')}\n\
+// which also says there why a part did not load, with a button that makes that\n\
+// call again. Without a part's key and its call, a place says nothing.\n\
 // In the table:\n\
 //   needs  the parts whose members this one uses, opened with it\n\
 //   doors  its methods another file calls first: the call opens the part, then runs\n\
@@ -14094,7 +14096,7 @@ window.viewParts = (own, where, table, shared) => {\n\
       if (d.get) Object.defineProperty(own, name, d)\n\
     }\n\
     if (part.seats) {\n\
-      Object.assign(live().partSeats, part.seats())\n\
+      Object.assign(live().partSeats, part.seats(shared))\n\
       await new Promise(drawn => window.Alpine.nextTick(drawn))\n\
     }\n\
     return true\n\
@@ -14117,6 +14119,11 @@ window.viewParts = (own, where, table, shared) => {\n\
   }\n\
   return own\n\
 }\n\
+\n\
+window.partSeat = (table, seat, key = '', again = '') => `<div class=\"contents\" x-html=\"partSeats.${seat} || ''\"></div>${key && `\n\
+                <div x-show=\"partErr.${key}\" x-cloak class=\"flex flex-wrap items-center gap-2 text-base text-error\" data-part-error>\n\
+                  <span x-text=\"partErr.${key} &amp;&amp; '${table[key].what} did not load: ' + partErr.${key}\"></span>\n\
+                  <button type=\"button\" @click=\"${again}\" class=\"btn btn-xs\">Try again</button></div>`}`\n\
 \n\
 // ── loadAsset: a library's script or stylesheet, by its address ──\n\
 // One request however many ask, and another after a failure. It settles once a\n\

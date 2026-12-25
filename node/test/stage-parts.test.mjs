@@ -180,7 +180,7 @@ test('a reader that does not load is said, and the next tap opens it', async () 
 test('errands that did not load stand as a line with a way to try again', async () => {
   let fail = true;
   const b = await bench([], async (p) => { if (/errands/.test(p) && fail) throw new Error('offline'); return here(p); });
-  const line = () => [...b.el.querySelectorAll('[data-stage-part-error]')].find(e => e.style.display !== 'none');
+  const line = () => [...b.el.querySelectorAll('[data-part-error]')].find(e => e.style.display !== 'none');
   try {
     await until(line, 'the line');
     assert.match(line().textContent, /The errands did not load: offline/);

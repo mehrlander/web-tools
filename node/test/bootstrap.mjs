@@ -199,7 +199,7 @@ export function withTraffic(w) {
 
 // window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,
 // window.esc, its one way to escape text, window.h, its element builder,
-// window.mountTemplate, which places a component's markup, window.viewParts, which
+// window.mountTemplate, which places a component's markup, window.viewParts and window.partSeat, which
 // opens a component's parts, window.plural, a count and its noun, window.loadAsset, a library by its address, window.saveFile, a download, window.hasWords, a filter box's test,
 // and window.copy,
 // which every page has before its first kit. Only those are given:
@@ -212,7 +212,7 @@ export function withMarkdown(w) {
   const own = Object.create(w, { __vanilla_bundle_loaded: { value: false, writable: true } });
   new Function('window', 'document', readFileSync(VANILLA, 'utf8'))(own, w.document);
   w.markdownHtml = own.markdownHtml;
-  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'viewParts', 'loadAsset', 'saveFile', 'hasWords']) w[k] ??= own[k];
+  for (const k of ['esc', 'plural', 'h', 'copy', 'mountTemplate', 'viewParts', 'partSeat', 'loadAsset', 'saveFile', 'hasWords']) w[k] ??= own[k];
   return w;
 }
 
