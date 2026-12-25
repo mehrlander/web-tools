@@ -159,6 +159,7 @@ test('a tab whose diagram names a series opens on its steps over the first one\'
   assert.deepEqual([row(), part()], ['record', 'record-1'], 'the first step is selected before any tap');
   assert.equal(w.__app.mapCtx.lane, '', 'which the address does not claim as a pick');
   assert.equal(host.querySelectorAll('[data-series-part]').length, 2, 'a tab per part');
+  assert.match(host.querySelector('[data-ls="head"]').textContent, /Writers/, 'the selected part is named under the tabs');
   host.querySelector('[data-series-deck="threads"]').click();
   await tick(3);
   assert.equal(opened.length, 0, 'a row opens no takeover');

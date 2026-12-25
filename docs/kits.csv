@@ -33,7 +33,7 @@ lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,3,pages/bran
 lib/kits/data-shelf.js,dataShelf,shelf record schema + helpers.,73,no,no,1,pages/guides/code-layers.html,yes
 lib/kits/deck-find.js,DeckFind,Ctrl+F inside a deck: find in the slide on screen.,186,no,no,1,app/index.html,yes
 lib/kits/deck-host.js,deckHost,"the host half of swipe-deck's placement contract, for a page that has no host of its own.",286,no,yes,3,lib/kits/demos/deck-host.html;lib/kits/demos/index.html;lib/kits/swipe-deck.js,yes
-lib/kits/diagram-series.js,DiagramSeries,"a series of drawn diagrams, the steps of one process in order, as a list with a detail.",197,no,no,2,lib/alpineComponents/diagram-map.js;lib/alpineComponents/map.js,yes
+lib/kits/diagram-series.js,DiagramSeries,"a series of drawn diagrams, the steps of one process in order, as a list with a detail.",213,no,no,2,lib/alpineComponents/diagram-map.js;lib/alpineComponents/map.js,yes
 lib/kits/diagram.js,Diagram,"a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart…",588,no,no,7,lib/alpineComponents/code-map.js;lib/alpineComponents/floor-anatomy.js;lib/alpineComponents/map-model.js;lib/alpineComponents/map-overview.js;lib/alpineComponents/map-relations.js;lib/alpineComponents/map-skills.js;lib/alpineComponents/map.js,yes
 lib/kits/dictate-handoff.js,dictateHandoff,carry a draft from a composer on a page to the dictation page.,78,no,no,2,lib/kits/annotate.js;pages/dictate.html,yes
 lib/kits/dictate-record.js,DictateRecord,"an edit to one file as data: its changes, and notes kept as records anchored to GitHub's copy, serialized as a `dictate/1` record.",353,no,no,1,pages/dictate.html,yes
