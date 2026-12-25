@@ -13,7 +13,7 @@ const src = readFileSync(path.join(repoRoot, 'lib/kits/page-report.js'), 'utf8')
 
 // The kit reads a browser it must never assume is well formed, so the stub is
 // deliberately thin: anything it does not provide should be handled, not thrown.
-function load({ storage = {}, search = '' } = {}) {
+function load({ storage = {}, search = '', GH } = {}) {
   const window = {};
   const sandbox = {
     window,
@@ -27,10 +27,21 @@ function load({ storage = {}, search = '' } = {}) {
     location: { href: 'https://x/pages/audit-render.html', pathname: '/pages/audit-render.html', search },
     matchMedia: () => ({ matches: true }),
     innerWidth: 430, innerHeight: 900, devicePixelRatio: 3,
-    GH: undefined,
+    GH,
   };
   new Function(...Object.keys(sandbox), src)(...Object.values(sandbox));
   return { P: window.PageReport, storage };
+}
+
+// A signed-in GH that records what the kit saves, for the cases where the write
+// goes through and the kit must remember it.
+function fakeGH() {
+  const saved = [];
+  class GH {
+    constructor({ repo }) { this.repo = repo; this.token = 't'; }
+    async save(path, doc) { saved.push({ repo: this.repo, path, doc }); }
+  }
+  return { GH, saved };
 }
 
 test('silent until a page opts in, and it is the page that opts in', async () => {
@@ -61,15 +72,14 @@ test('a fault, a crumb or a named reason each earn a report', async () => {
 
 test('the same failure is not filed twice inside the quiet window', async () => {
   const storage = {};
-  const mk = () => { const { P } = load({ storage }); P.watch({ quietMinutes: 30 }); return P; };
-  const one = mk();
-  // Stand in for a successful write, since the stub has no GH to reach.
-  one.send = async function (extra) { this._filed = (this._filed || 0) + 1; storage['pageReport:seen'] = JSON.stringify({ [signatureOf(extra)]: Date.now() }); return { ok: true, path: 'x' }; };
-  assert.equal((await one.auto({ faults: [{ line: 'boom' }] })).ok, true);
+  const { GH, saved } = fakeGH();
+  const mk = () => { const { P } = load({ storage, GH }); P.watch({ quietMinutes: 30 }); return P; };
+  assert.equal((await mk().auto({ faults: [{ line: 'boom' }] })).ok, true);
   // A fresh load of the page, same failure: dropped.
   assert.equal((await mk().auto({ faults: [{ line: 'boom' }] })).why, 'already filed');
   // A different failure still gets through.
-  assert.equal((await mk().auto({ faults: [{ line: 'other' }] })).why, 'no GH');
+  assert.equal((await mk().auto({ faults: [{ line: 'other' }] })).ok, true);
+  assert.deepEqual(saved.map(s => s.doc.faults[0].line), ['boom', 'other']);
 });
 
 test('a repeat well inside the quiet window is still dropped', async () => {
@@ -86,10 +96,13 @@ test('a stale signature stops suppressing once the quiet window has passed', asy
 });
 
 test('one load files at most perLoad, so a fault in a loop is not a loop of commits', async () => {
-  const { P } = load();
+  const { GH, saved } = fakeGH();
+  const { P } = load({ GH });
   P.watch({ perLoad: 2 });
-  P._filed = 2;
-  assert.equal((await P.auto({ reason: 'again' })).why, 'enough for one load');
+  assert.equal((await P.auto({ reason: 'one' })).ok, true);
+  assert.equal((await P.auto({ reason: 'two' })).ok, true);
+  assert.equal((await P.auto({ reason: 'three' })).why, 'enough for one load');
+  assert.equal(saved.length, 2);
 });
 
 test('both off switches hold: durable, and one load from the address', async () => {
@@ -127,13 +140,3 @@ test('the report carries what a screenshot cannot', () => {
   assert.equal(doc.resources.count, 0);
   assert.match(doc.at, /^\d{4}-\d\d-\d\dT/);
 });
-
-// The kit keeps its signature private, so the repeat test builds the same one.
-// Kept beside the tests that use it rather than inside them: if this drifts
-// from the kit, the repeat gates go quiet rather than failing, so it is written
-// once and read twice.
-function signatureOf(extra) {
-  const faults = (extra.faults || []).map(f => f.line).join('|');
-  const crumb = extra.crumb ? `crumb:${extra.crumb.stage || extra.crumb}` : '';
-  return [extra.reason || '', crumb, faults].join('~').slice(0, 400);
-}
