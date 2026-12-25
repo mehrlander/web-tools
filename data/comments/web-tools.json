@@ -14694,11 +14694,7 @@
 "docs/view-models.csv. node/test/view-models.test.mjs holds it to this code."
 ],["docs/view-models.csv"],[]],
 
-["comment",[
-"A release stays held while any edit is undecided: one matter's",
-"approval decides its own edits and leaves another's open",
-"(DocReleases' `undecided`)."
-],[],[]],
+["comment","The held list shows at once as this device last read it.",[],[]],
 
 ["comment","The Docs list has no row until its index is read, so it is loading till then.",[],[]],
 
@@ -14707,10 +14703,21 @@
 "rows draw first."
 ],[],[]],
 
+["comment","The holds as read (DocReleases.list), where they are not those on screen.",[],[]],
+
 ["comment",[
-"The matter store, read beside the releases; a failed read leaves every",
-"held row under \"No matter\", and `leftOut` says so."
+"A release stays held while any edit is undecided: one matter's",
+"approval decides its own edits and leaves another's open",
+"(DocReleases' `undecided`)."
 ],[],[]],
+
+["comment",[
+"The matter store, read beside the releases and shown as they are; a",
+"failed read with none shown leaves every held row under \"No matter\", and",
+"`leftOut` says so."
+],[],[]],
+
+["comment","When the list was last known current, while it may not be.",[],[]],
 
 ["comment","What did not read, once an id: a proposition is a matter and its holds.",[],[]],
 
@@ -28660,61 +28667,62 @@
 "which pins the find's panel-tip, and its age. Under the cue, the results:",
 "the hits drawn as the tab's panel draws them (Lists.hitRows: a glyph per",
 "kind, HIT_CAP rows), a pull request's and an inquiry's state read once the",
-"page is read, then \"+N more\", which opens the panel-tip on every hit. Last,",
+"row is on screen, then \"+N more\", which opens the panel-tip on every hit. Last,",
 "the provenance: a muted \"asked in\" line naming the session it was asked in,",
 "with that session's emoji, linking to it. It is a line of its own rather",
 "than a panel-tip's, since the cue's panel-tip opens only on a hover where",
 "the pointer is fine, so on a phone it would never show. A hover on the cue",
 "there opens the find's panel-tip (FIND_TIP): its index, date and origin,",
 "and the owner's own words. Every link opens through floorLink, so it stays",
-"in the app where the app has a place for it. Read on opening the tab, at",
-"most once a minute.",
+"in the app where the app has a place for it. The list is read as",
+"kits/fab-finds.js says (_listRead), its rows at once from this device's last",
+"copy; the sessions' emoji and names follow with the session index, the last",
+"one read standing till then.",
 "",
 "It runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here.",
 "Mounted by the panel inside the tab's page box, so its methods run in the",
-"panel's scope (Alpine merges it), which lends _savedToken, _selfLoad, _age,",
-"noteRegistry, FLOOR_FINDS, _findSeats, _hitGlyph, _askedMark, _askedTitles,",
+"panel's scope (Alpine merges it), which lends _listRead, _listHold,",
+"_listNote, _age, FLOOR_FINDS, _hitGlyph, _askedMark, _askedTitles,",
 "_findHitStates, floorLink and the shared panel-tip (FIND_TIP). The panel",
 "keeps _floorFind, the find an address names (&floor.find=), since its",
 "address reader sets it before the tab mounts. It hands the panel a handle",
 "(floorPartHandle): refresh for the ring, busy for its spinner, rows for",
-"the panel-tip and apply for an address read while it is mounted.",
+"the panel-tip, note for the line beside the switch and apply for an address",
+"read while it is mounted.",
 "Registered as Alpine.data('floorFindsTab'), at once when Alpine is already",
 "running (the panel loads this file on demand), on alpine:init otherwise;",
 "window.__floorParts.finds says it is there."
 ],[],[]],
 
-["comment","How many finds the log holds, and how many \"Show more\" has added.",[],[]],
+["comment",[
+"The finds as last read, { it, at }, newest first (null before the first",
+"reading), and what _listRead keeps."
+],[],[]],
+
+["comment","The rows that have been on screen, by id, and what watches for the rest.",[],[]],
+
+["comment","The rows shown, how many finds the log holds, and _listRead's state.",[],[]],
 
 ["comment",[
-"── The Finds page ──────────────────────────────────────────────────",
-"The owner's finds log, read whole",
-"(Lists.read of lists/finds.json in the registry), on opening the",
-"page, at most once a minute. Without a token it cannot be read (the",
-"registry is private)."
+"A find an address names (&floor.find=) is listed though it is older than",
+"the ones shown, at the foot."
 ],[],[]],
 
 ["comment",[
-"The rows show once the finds are in; the sessions' emoji and names",
-"follow with the session index, the last one read standing till then."
+"The states of what a row's hits link, asked for once the row has been on",
+"screen (at once in a browser that cannot say)."
 ],[],[]],
 
 ["comment",[
-"The newest finds, as many as are shown, as the page draws them: the index",
-"(`n`, which finds.py writes once; 0 for an entry without one), the",
-"cue (the find's own, its key word in **bold**, else its text), the",
-"age, the",
-"hits Lists.hitRows gives, each with its kind's icon where it has no",
-"glyph and without a title that repeats its label (web-tools#1817",
-"titled \"web-tools#1817 Naming study page…\"), every hit for the",
-"\"+N more\" panel, and the session it was asked in (_askedMark).",
-"`seats` is null until the session index is in."
-],[],[]],
-
-["comment",[
-"A find an address names (&floor.find=) is listed though it is older",
-"than the ones shown, at the foot."
+"The finds shown, as the page draws them: the index (`n`, which finds.py",
+"writes once; 0 for an entry without one), the cue (the find's own, its",
+"key word in **bold**, else its text), the age, the hits Lists.hitRows",
+"gives, each with its kind's icon where it has no glyph and without a",
+"title that repeats its label (web-tools#1817 titled \"web-tools#1817",
+"Naming study page…\"), every hit for the \"+N more\" panel, and the session",
+"it was asked in (_askedMark). `seats` is null until the session index is",
+"in."
 ],[],[]],
 
 ["comment",[
@@ -28794,6 +28802,8 @@
 
 ["comment","The state marks, one per placement state (MatterDocket.STATES).",[],[]],
 
+["comment","When the rows were last known current: mattersAsOf while they may not be.",[],[]],
+
 ["comment","The matters and holds that did not read, [{ id, error }] of each.",[],[]],
 
 ["comment","The matter whose reference was just copied (mattersCopy), for its check.",[],[]],
@@ -28836,11 +28846,15 @@
 
 ["comment","A link that arrives on a matter rings its row once the docket draws.",[],[]],
 
+["comment",[
+"The docket and the holds as last given, this device's copies first (`at`,",
+"when those were read). The live counts and holds come with the holds,",
+"which a first visit asks for once the docket is drawn."
+],[],[]],
+
 ["comment","An address may name an old matter by the id it had.",[],[]],
 
-["comment","The live counts and holds, once the holds are read.",[],[]],
-
-["comment","The matters drawn already are kept, so only what the holds changed is drawn again.",[],[]],
+["comment","The matters drawn already are kept, so only what changed is drawn again.",[],[]],
 
 ["comment",[
 "A plain-text reference to a matter's edits, to paste into a",
@@ -28924,11 +28938,9 @@
 "mark has a title-tip. Read on showing the tab, at most once a minute;",
 "FLOOR_FINDS rows, then FLOOR_FINDS more per tap of \"Show more\".",
 "",
-"THE THREE LISTS COME THROUGH kits/kept-files.js: the rows show at once from",
-"this device's last copy, with its age beside the switch, and what GitHub",
-"holds since is drawn over them in one step. The age stays when that read",
-"fails, with the reason. With no copy kept, the rows show once the prompts are",
-"in, and each other list's marks as it arrives.",
+"THE THREE LISTS ARE READ AS kits/fab-finds.js SAYS (_listRead), the rows at",
+"once from this device's last copy. With no copy kept, they show once the",
+"prompts are in, and each other list's marks as it arrives.",
 "",
 "ONLY THE ROWS SHOWN ARE BUILT. A prompt's own list of question ids counts its",
 "questions until theirs are read, and its session's emoji and name follow the",
@@ -28937,8 +28949,8 @@
 "The component runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here.",
 "Mounted by the panel inside the tab's page box, so its methods run in the",
-"panel's scope (Alpine merges it), which provides _savedToken, _selfLoad, _age,",
-"noteRegistry, FLOOR_FINDS, _findSeats, _sessionEmoji, floorLink,",
+"panel's scope (Alpine merges it), which provides _listRead, _listHold,",
+"_listNote, _selfLoad, _age, FLOOR_FINDS, _sessionEmoji, floorLink,",
 "floorStays, recentPageHref, recentGoPage, _painted and openFloor. The component hands the panel",
 "a handle (floorPartHandle): refresh for the ring, busy for its spinner, note",
 "for the line beside the switch.",
@@ -28952,34 +28964,17 @@
 
 ["comment",[
 "What the last readings gave, a list not read yet null: the prompts as",
-"{ p, id, at }, newest first, the other lists whole, and the seats.",
-"`window` is the prompts file's own, the span it covers."
+"{ p, id, at }, newest first, and the other lists whole. `window` is the",
+"prompts file's own, the span it covers."
 ],[],[]],
 
-["comment",[
-"The rows shown, and how many prompts the list holds. floorPromptsAt is",
-"when they were last read whole; floorPromptsAsOf, set while they are not",
-"known to be current, when they last were; floorPromptsError, what the last",
-"read could not do."
-],[],[]],
+["comment","what _listRead keeps",[],[]],
 
-["comment",[
-"The prompts, questions and finds lists of the registry, read on opening",
-"the tab, at most once a minute, and only with a token, since the registry",
-"is private. A timed read of rows read since the last one leaves their age",
-"to the ring."
-],[],[]],
-
-["comment","Unread, they leave a row without an emoji rather than with another's.",[],[]],
+["comment","The rows shown, how many prompts the list holds, and _listRead's state.",[],[]],
 
 ["comment",[
 "The feed's lists (kits/kept-files.js). The kept ones are parsed a task",
 "apart, each drawn as it is; those read since are drawn together."
-],[],[]],
-
-["comment",[
-"The rows drawn again. A reader who has scrolled, or has a row's panel-tip",
-"open, keeps the row in view where it is and every row that was shown."
 ],[],[]],
 
 ["comment",[
@@ -29009,50 +29004,45 @@
 "count where it was asked there more than once. A mark opens the shared",
 "panel-tip (kits/fab-finds.js, FIND_TIP) on that session's askings, a hover on the",
 "words on all of them. FLOOR_FINDS rows, then as many more per tap of \"Show",
-"more\"; the line at the foot says how many of all of them are shown. Read on showing the tab, at most once a minute.",
+"more\"; the line at the foot says how many of all of them are shown. The list",
+"is read as kits/fab-finds.js says (_listRead), its rows at once from this",
+"device's last copy; the sessions' emoji and names follow with the session",
+"index, the last one read standing till then.",
 "",
 "It runs on a page that booted the hub (lib/entry.js), whose theme",
 "registration makes daisyUI's colours resolve in any utility family here.",
 "Mounted by the panel inside the tab's page box, so its methods run in the",
-"panel's scope (Alpine merges it), which lends _savedToken, _selfLoad,",
-"_age, noteRegistry, FLOOR_FINDS, _findSeats, _askedMark, _askedTitles and the",
-"panel-tip.",
+"panel's scope (Alpine merges it), which lends _listRead, _listHold,",
+"_listNote, _age, FLOOR_FINDS, _askedMark, _askedTitles and the panel-tip.",
 "It hands the panel a handle (floorPartHandle): refresh for the ring, busy",
-"for its spinner, rows for the panel-tip. Registered as",
-"Alpine.data('floorQuestionsTab'), at once when Alpine is already running",
-"(the panel loads this file on demand), on alpine:init otherwise;",
-"window.__floorParts.questions says it is there."
-],[],[]],
-
-["comment","The rows shown (loadFloorQuestions), as many as the Finds page shows.",[],[]],
-
-["comment","How many questions the list holds, and how many \"Show more\" has added.",[],[]],
-
-["comment",[
-"The questions the owner asked in sessions (Lists.read of",
-"lists/questions.json in the registry, which sessions/tools/questions.py",
-"there writes from the session archive), read as the Finds page reads",
-"its list: on opening the page, at most once a minute, and only with a",
-"token, since the registry is private."
+"for its spinner, rows for the panel-tip, note for the line beside the",
+"switch. Registered as Alpine.data('floorQuestionsTab'), at once when Alpine",
+"is already running (the panel loads this file on demand), on alpine:init",
+"otherwise; window.__floorParts.questions says it is there."
 ],[],[]],
 
 ["comment",[
-"The rows show once the questions are in; the sessions' emoji and names",
-"follow with the session index, the last one read standing till then."
+"The questions as last read, a group per question, newest first (null",
+"before the first reading), and what _listRead keeps."
+],[],[]],
+
+["comment","The rows shown, how many questions the list holds, and _listRead's state.",[],[]],
+
+["comment",[
+"ONE GROUP PER QUESTION however often it was asked: the items that share a",
+"`repeat` id (questions.py's Repeats, which judges which items ask the",
+"same thing), newest asking first."
 ],[],[]],
 
 ["comment",[
-"The newest questions, as many as are shown, as the page draws them, ONE ROW PER",
-"QUESTION however often it was asked: the items that share a `repeat`",
-"id (questions.py's Repeats, which judges which items ask the same",
-"thing) are one row, led by the newest asking's cue and age, its cue",
-"linking to the turn it was asked in (its pages/turn.html hit) or else",
-"to the session's record. THE FLAIR is one mark per session the",
-"question was asked in, newest first: the session's emoji",
-"(_askedMark), and beside it how many times it was asked there when",
+"The groups shown, as the page draws them: a row is led by the newest",
+"asking's cue and age, its cue linking to the turn it was asked in (its",
+"pages/turn.html hit) or else to the session's record. THE FLAIR is one",
+"mark per session the question was asked in, newest first: the session's",
+"emoji (_askedMark), and beside it how many times it was asked there when",
 "more than once. A mark opens the row's panel-tip on that session's",
 "askings; the cue's hover opens it on every asking. `seats` is null until",
-"the session index is in. Only the rows shown are built."
+"the session index is in."
 ],[],[]]
 ]],
 ["lib/alpineComponents/floor-standing.js",[
@@ -29951,6 +29941,11 @@
 ],[],[]],
 
 ["comment",[
+"when the rows were last known current, while they may not be",
+"the same at any time, and what they were read from"
+],[],[]],
+
+["comment",[
 "the grouping in force, outer level first (ListFacets)",
 "status -> true for a status group drawn as its heading alone",
 "the pill drags' scope (kits/pill-drag.js)",
@@ -30011,6 +30006,13 @@
 ["comment","The floor panel's session emoji, for a session with no seat; without it the marks keep an icon.",[],[]],
 
 ["comment","icons, not emoji",[],[]],
+
+["comment","The rows show at once as this device last read them.",[],[]],
+
+["comment",[
+"The records as read (InquiryRecords.readAll). One whose text has not moved",
+"keeps its row; one that has, and whose card is drawn, is read again there."
+],[],[]],
 
 ["comment",[
 "The sessions index, for each session's short id, and the topics rollup,",
@@ -30540,6 +30542,12 @@
 ["comment","The FAB sets the footer's reserve as a style on the body, after this mounts.",[],[]],
 
 ["comment","The rest arrives as it is read; each paints what it holds.",[],[]],
+
+["comment",[
+"The record as it was read again, in place: the question and the panel open",
+"stay. A Record panel being edited is left as it is; its save says what",
+"moved (kits/md-edit.js)."
+],[],[]],
 
 ["comment","sessions stay named by id",[],[]],
 
@@ -39629,6 +39637,8 @@
 
 ["comment","The kits the view reads through, where the host has not loaded them.",[],[]],
 
+["comment","when what is drawn was last known current, while it may not be",[],[]],
+
 ["comment","The matter's categories (Matters.pairsOf), in words in the header.",[],[]],
 
 ["comment",[
@@ -39665,11 +39675,12 @@
 ["comment","4. WHERE IT CAME FROM",[],[]],
 
 ["comment",[
-"Two reads. The matter's own file and its own releases (Matters.one,",
-"DocReleases.some) draw it first, a few requests in all; the whole",
-"store, read at the same time (a cold read is some 200 blobs), then",
-"redraws it with what reaches past the matter: the titles of the",
-"matters it needs and the releases its edits' needs lead to."
+"Drawn first as this device last read it (kits/kept-files.js), and else",
+"from the matter's own file and its own releases (Matters.one,",
+"DocReleases.some), a few requests in all. The whole store, read at the",
+"same time (a cold read is some 200 blobs), then redraws it with what",
+"reaches past the matter: the titles of the matters it needs and the",
+"releases its edits' needs lead to."
 ],[],[]],
 
 ["comment","an old id reads as the proposition's number",[],[]],
@@ -54092,6 +54103,13 @@
 ["comment","The same, from a log's text.",[],[]],
 
 ["comment",[
+"THE WORDING DECIDED IS THE WORDING SHOWN. A view may hold a hold as this",
+"device last read it, or as an open page read it an hour ago, and a line",
+"decides an edit by its number, so a hold redrafted since is not decided:",
+"its record is read again here, and one with other wording is refused."
+],[],[]],
+
+["comment",[
 "A RELEASE TWO MATTERS SHARE is decided one matter at a time, and",
 "doc-hold.py apply reads only the last line, so each line carries every",
 "verdict an earlier line gave: an edit already confirmed, discarded or",
@@ -54123,6 +54141,8 @@
 "each try reads it, so a retry after a lost race carries what landed in",
 "between (releaseCall); without it the first line is sent again."
 ],[],[]],
+
+["comment","A log that lags behind this page's last line on it (kits/last-write.js).",[],[]],
 
 ["comment",[
 "Branches as branch-brief slides in a deck over whatever is showing: the",
@@ -58932,6 +58952,12 @@
 ["comment","Where this device keeps the list/strip split.",[],[]],
 
 ["comment",[
+"When the calls and the titles of the inquiries they name were last known",
+"current, while they may not be; the calls' at any time, what they were",
+"read from, and load()'s run."
+],[],[]],
+
+["comment",[
 "session short id -> its first ask, from the session index",
 "session short id -> { ask, agent }, every index row, for the Docs list",
 "a dependency's ref (a PR or a task) -> { met, state }, as read",
@@ -59134,6 +59160,17 @@
 
 ["comment","Any view writing to the notes store announces it (kits/notes.js).",[],[]],
 
+["comment","The calls show at once as this device last read them.",[],[]],
+
+["comment","The call the address names, unless it is the one in view.",[],[]],
+
+["comment",[
+"The calls as read (UserCalls.list, DocReleases.list), drawn where they",
+"are not those on screen. A call that did not move is the same object. A",
+"held document's form is drawn once, so one whose hold moved is drawn",
+"again; what the reader had half decided on it is kept by the form."
+],[],[]],
+
 ["comment",[
 "Until the reader picks one, the Calls view's tab is Decisions, or the",
 "first with something in it when Decisions has nothing. The Docs",
@@ -59172,9 +59209,11 @@
 "record that cannot be read is headed by its id."
 ],[],[]],
 
+["comment","One the last copy lacks may be new, so it says nothing of it.",[],[]],
+
 ["comment","Fall back to per-file reads below if the tree-and-blob batch read fails.",[],[]],
 
-["comment","the call stays visible with unavailable context",[],[]],
+["comment","the call stays visible, with the title last read or with unavailable context",[],[]],
 
 ["comment",[
 "`under` is what the row sits under: 'program' or 'inquiry' leaves that",
@@ -59581,9 +59620,16 @@
 ],[],[]],
 
 ["comment",[
+"An answer given here, on the call as it is listed now: a read may have",
+"put another object in its place since the card was drawn."
+],[],[]],
+
+["comment",[
 "One answer line beside the call, commented on its PR first when it",
 "names one, in the call page's words. The call leaves the open list."
 ],[],[]],
+
+["comment","A call shown as this device last read it may have closed since.",[],[]],
 
 ["comment",[
 "WHAT MOVED SINCE THE CALL WAS FILED, read from GitHub rather than asked",
@@ -60412,9 +60458,13 @@
 ],[],[]],
 
 ["comment",[
-"Signing out also deletes the private texts and images the older stores",
-"keep by git sha (UserCalls.shaStore's databases, the app's thumbnails). A",
-"new token leaves them: they are read again by the names it can see."
+"Signing out also deletes every other store of private text and images, each",
+"a database named web-tools- (UserCalls.shaStore's, the app's thumbnails),",
+"and the two below that are not. A new token leaves them: they are read again",
+"by the names it can see. The names here go at once, and are all there is",
+"where a browser does not list its databases. The page is often reloaded",
+"before the list answers, so OWED says until the end that the next load is to",
+"do it again."
 ],[],[]],
 
 ["comment",[
@@ -60875,8 +60925,8 @@
 "itself: gh-api's _send puts an explicit `caller` option, and any code",
 "may set window.__ghCaller around a fetch. Otherwise it is read off the",
 "stack: the first frame in a lib/ file or a page, skipping the library's",
-"own plumbing (the loader, this file, auth, GraphQL, the store) and the",
-"pre-build's module body (dist/). Loaded files carry a sourceURL",
+"own plumbing (the loader, this file, auth, GraphQL, the store, the kept",
+"files) and the pre-build's module body (dist/). Loaded files carry a sourceURL",
 "(gh-api.js, load()), which is what gives their frames a name; where a",
 "browser does not honour it the frames are anonymous, nothing matches,",
 "and the call is filed by its job or view instead (Traffic.callerOf).",
@@ -61585,6 +61635,8 @@
 "readRef), and a sha from a preview branch is the wrong answer for a write",
 "that lands on this one."
 ],[],[]],
+
+["comment","the longest text kits/last-write.js is given to hold",[],[]],
 
 ["comment",[
 "The text a view drew may be the device's kept copy, so an edit of a file",
@@ -72224,7 +72276,12 @@
 "IndexedDB sha cache as kits/user-calls.js (UserCalls.shaStore), returning normalized items",
 "compatible with HeldDoc, HeldEdits, DocsHeld, and Waiting (`DOCS` mode).",
 "",
-"  DocReleases.list({ token, fresh })      -> doc holds from both folders, newest first",
+"  DocReleases.list({ token, fresh, kept }) -> doc holds from both folders, newest first.",
+"                                             `kept(holds, at)`, where given, is called",
+"                                             first with those this device last read, at",
+"                                             `at` (kits/kept-files.js). Two lists with",
+"                                             one `rev` are the same",
+"  DocReleases.kept({ token })             -> those alone, [holds, at], or null",
 "  DocReleases.some(ids, { token })        -> just those holds, from the last list when",
 "                                             it has them all, else by their own files",
 "  DocReleases.fromTree(entries, opts)     -> pure assembly from git tree entries; a path",
@@ -72284,10 +72341,18 @@
 
 ["comment",[
 "`many(shas)`, where given, reads a set of texts at once, as a Map by sha;",
-"`text` reads what it leaves out."
+"`text` reads what it leaves out. Without `text` the store's texts are all",
+"there are, and it is left as it is.",
+"`made` holds the holds already built, by their files' shas."
 ],[],[]],
 
 ["comment","one unreadable hold is not the list failing",[],[]],
+
+["comment",[
+"The holds of a proposition state `at` and of the two folders' listings. A",
+"hold that has not moved is the same object from one to the next, since two",
+"views list them and an answer given in one shows in the other."
+],[],[]],
 
 ["comment","A folder not yet on main reads as empty; one read (sha cache, eviction) covers both.",[],[]],
 
@@ -74227,6 +74292,38 @@
 "its date, linking to its turn."
 ],[],[]],
 
+["comment","The scroller _listHold moved and where to, which no reader's scroll did.",[],[]],
+
+["comment",[
+"── A list of the Prompts tab ──────────────────────────────────────",
+"THE ROWS SHOW AT ONCE from this device's last copy of their files",
+"(kits/kept-files.js), with their age beside the switch (floorNote),",
+"and what GitHub holds since is drawn over them in one step. The age",
+"stays when that read fails, with the reason. Read on showing the",
+"list, at most once a minute, and only with a token, since the",
+"registry is private. A timed read of rows read since the last one",
+"leaves their age to the ring.",
+"",
+"`name` begins the component's state: floor<name>, its rows, and with",
+"Loading, Error (what the last read could not do), At (when they were",
+"last read whole) and AsOf (when they last were, while they are not",
+"known to be current). `l` is the component's own: `paths` to read,",
+"`take(files, how)` and `draw()`, `has(path)` whether that file is",
+"drawn, `titles(token)`, run once the rows and the seats are in, and",
+"here `feed` and `seats` (_findSeats)."
+],[],[]],
+
+["comment","Unread, they leave a row without an emoji rather than with another's.",[],[]],
+
+["comment","What the switch's row says of the rows (floorNote).",[],[]],
+
+["comment",[
+"`draw(last)` draws a list's rows again, each a `[data-fab-<row>]` that",
+"holds its id. A reader who has scrolled, or has a row's panel-tip open",
+"(`tipped`, its id), keeps that row where it is and every row that was",
+"shown: `last` is the last one's id, '' for a reader at the top."
+],[],[]],
+
 ["comment",[
 "── The topic companions ───────────────────────────────────────────",
 "Recent's closing-state lines (_recentStatuses) and the Standing",
@@ -74305,13 +74402,17 @@
 
 ["comment",[
 "A listed pull request's or inquiry's state, read once per URL: for",
-"the hits a row shows once the page is read, and for every hit when",
-"\"+N more\" opens the panel. A pull request from the GitHub API (merged,",
-"open, draft, closed), an inquiry from its record's `status:` front",
-"matter. Color goes to the states still open."
+"the hits of a row once it is on screen, and for every hit when",
+"\"+N more\" opens the panel. A pull request's from the GitHub API",
+"(merged, open, draft, closed), an inquiry's from its record's",
+"`status:` front matter. Color goes to the states still open. One that",
+"could not be read is blank, not left \"…\" for good."
 ],[],[]],
 
-["comment","A state that could not be read is blank, not left \"…\" for good.",[],[]],
+["comment",[
+"A merge is final, so a pull request once read as merged is not asked",
+"for again on this device."
+],[],[]],
 
 ["comment",[
 "A record named by its page is read from inquiries/, else from",
@@ -80431,9 +80532,14 @@
 "record on every app boot (measured 2026-12-12: 109 at boot, and 108 more",
 "when Tasks opened). `fresh` forgets the page's promise; `store` replaces",
 "the sha store (a test passes UserCalls.memStore()).",
-"-> { dir, records: [{ name, text }], unread: [{ name, error }] }, the last",
-"holding each record that did not read and is left out of `records`."
+"-> { dir, records: [{ name, text }], unread: [{ name, error }], rev },",
+"`unread` holding each record that did not read and is left out of",
+"`records`. Two answers with one `rev` are the same. `kept(answer, at)`,",
+"where given, is called first with the records as this device last read",
+"them, at `at` (kits/kept-files.js)."
 ],[],[]],
+
+["comment","The records a listing names, from the store, and by sha where `text` says how.",[],[]],
 
 ["comment","one unreadable record is not the list failing",[],[]],
 
@@ -81059,6 +81165,33 @@
 "  feed.at                     when what is drawn was last known current, 0",
 "                              when nothing is",
 "  KeptFiles.shows(repo, path) whether a view of this page draws that file",
+"  KeptFiles.why(e)            a failed read's reason, in words",
+"  KeptFiles.remember(gh, [[name, value]])   keeps an answer that is no file's",
+"                              text and never changes, such as a merge, with",
+"                              this token's files; it resolves when it is in",
+"  KeptFiles.recall(gh, names) -> Map of those kept, name to value",
+"",
+"A FOLDER OF RECORDS, whose files a kit keeps by blob sha in a store of its",
+"own (kits/user-calls.js, inquiry-records.js, matters.js, propositions.js and",
+"doc-releases.js), draws the same way once its listing is kept too:",
+"",
+"  KeptFiles.tree(gh, dir)     -> { at, entries }, the folder on main as GitHub",
+"                              lists it now, null entries where it has none.",
+"                              What this page wrote stands in for an answer",
+"                              that lags behind it (kits/last-write.js)",
+"  KeptFiles.keepTree(gh, dir, tree)   keeps that, once its texts are kept",
+"  KeptFiles.lastTree(gh, dir) -> the one last kept, or null",
+"  KeptFiles.text(gh, sha)     -> a blob's text",
+"  KeptFiles.whole(gh, dirs, read)   what `read(again)` gives, `again` false,",
+"                              and once more, true, each time this page saved",
+"                              a file of those folders while it ran, since",
+"                              what was asked for before a save would undo it",
+"  KeptFiles.first(now, last, kept)   what `now`, a promise, comes to. Where",
+"                              `last()`, null or [answer, at], comes before it",
+"                              or it fails, `kept(answer, at)` is called first",
+"",
+"Nothing here saves such a file. Each of its writers reads it GH.FRESH and",
+"saves under the sha that gave.",
 "",
 "FOR DRAWING, NEVER FOR WRITING. A save starts from its own GH.FRESH read.",
 "Nothing here gives a blob sha, and gh-store.js refuses a save that is not",
@@ -81072,9 +81205,9 @@
 "",
 "THE STORE is UserCalls.shaStore's, in a database of its own: each text under",
 "its blob sha, and an index naming each file's sha and when it was last",
-"current. One turn on the index writes both, so two tabs cannot part them.",
-"Past MOST characters the files longest unread go. Storage that fails is an",
-"empty one.",
+"current, with the answers and listings above beside them. One turn on the",
+"index writes both, so two tabs cannot part them. Past MOST characters the",
+"files longest unread go. Storage that fails is an empty one.",
 "",
 "WHAT IS KEPT BELONGS TO ONE TOKEN, named by its last four characters in the",
 "index and in localStorage's wt:kept, which is written before any text is. A",
@@ -81087,6 +81220,12 @@
 ["comment",[
 "`got`: key -> { sha, at, text }, a null sha for a file that is gone and no",
 "text for one that has not moved."
+],[],[]],
+
+["comment",[
+"Answers under a name of their own, each beside the token that read it. One",
+"read with a token this browser does not save is not kept: gh-auth.js would",
+"delete it at the next load."
 ],[],[]],
 
 ["comment","A body shorter than GitHub says the file is was cut short on the way.",[],[]],
@@ -81384,17 +81523,49 @@
 "never the clock, so two writers cannot disagree about whose copy is later",
 "for any reason but the documents themselves.",
 "",
+"TWO ANSWERS, by what the caller knows. A fold over a stamped document asks",
+"`reconcile`, which compares the two stamps. A reader of files (a list, an",
+"answer log, a folder's tree) asks `ours`, with the blob sha the read gave: a",
+"sha this page replaced is a replica that has not caught up, and any other is",
+"a write from elsewhere, which stands. A lag lasts seconds, so past LAG the",
+"read is believed, whatever it says: someone may have put the old text back.",
+"",
 "WHAT THIS IS NOT. It is not a cache: nothing here is read to save a request,",
 "and a reader that never writes never sees it. It is not a merge either. It",
 "answers one question, for one file, from one page's own history: is the copy",
 "I was just handed older than the one I put there?"
 ],[],[]],
 
-["comment","repo + path -> { doc, sha, stamp }",[],[]],
+["comment",[
+"file -> what this page last wrote to it: { sha, text, was, at }, `was` the",
+"blob shas its writes replaced (null for no file), and { doc, stamp }."
+],[],[]],
 
 ["comment",[
-"After a successful save. `sha` is the blob sha the PUT returned, which is",
-"the one fact a lagging read cannot supply and the next write needs."
+"After a save: the blob sha it replaced, null for a new file, and what it",
+"left, a null `sha` for a delete. gh-store.js says this of every save and",
+"delete made through it; a writer with a PUT of its own says it itself.",
+"`text` may be left out, and is then read by its sha."
+],[],[]],
+
+["comment","A number that rises with each write this page makes under a folder.",[],[]],
+
+["comment",[
+"What this page wrote, { sha, text }, where `sha`, a read's (null for no",
+"such file), is one it replaced. Null where the read stands."
+],[],[]],
+
+["comment",[
+"A folder's tree entries, with what this page wrote in place of each file",
+"the tree names as it was before."
+],[],[]],
+
+["comment","The text of a blob this page wrote, null for any other.",[],[]],
+
+["comment",[
+"After a successful save of a stamped document. `sha` is the blob sha the",
+"PUT returned, which is the one fact a lagging read cannot supply and the",
+"next write needs."
 ],[],[]],
 
 ["comment",[
@@ -82398,14 +82569,12 @@
 "holding only the newest jot.",
 "",
 "ONE WRITE AT A TIME PER FILE, AND A LAGGING READ IS NOT BELIEVED. GitHub's",
-"contents API is read-after-write eventual (kits/last-write.js has the",
-"measurement), so two quick gestures on one list could each read before the",
-"other's commit showed and the second save would drop the first. Writes from",
-"this page to one file therefore queue behind each other, and the page keeps",
-"the blob sha each write replaced beside the copy it wrote: a read that",
-"answers with the replaced sha (or a 404 for a file this page just created)",
-"is a replica that has not caught up, and the page's own copy stands in for",
-"it. Any other sha is a newer write from elsewhere, and it is the one used.",
+"contents API is read-after-write eventual (kits/last-write.js), so two quick",
+"gestures on one list could each read before the other's commit showed and the",
+"second save would drop the first. Writes from this page to one file therefore",
+"queue behind each other, and a read that answers with a sha one of them",
+"replaced (or a 404 for a file this page just created) gives way to the page's",
+"own copy (LastWrite.ours).",
 "",
 "Attaches window.Lists, loaded via gh.load('kits/lists.js')."
 ],[],[]],
@@ -82556,16 +82725,19 @@
 ],[],[]],
 
 ["comment",[
-"The write in flight to each file, and what this page's last write to it",
-"replaced and produced. Keyed by repo as well, since the pane can switch",
-"registries without reloading."
+"The write in flight to each file. Keyed by repo as well, since the pane can",
+"switch registries without reloading."
+],[],[]],
+
+["comment",[
+"The file as it stands, null for none, with this page's own copy in place",
+"of an answer that lags behind it."
 ],[],[]],
 
 ["comment","`sha` is the file's blob sha, null when the file does not exist.",[],[]],
 
 ["comment",[
 "`was` is the blob sha the write replaces at `path`, null for a new file.",
-"A save that reports no sha leaves nothing to compare a later read with.",
 "",
 "STRICT, UNDER THE SHA THE READ RETURNED. Without a sha, gh-store's save",
 "answered a conflict by fetching the newer sha and putting again, so a",
@@ -84959,7 +85131,7 @@
 "order in which the owner approves their held wording (window.MatterDocket).",
 "The floor panel's Matters tab draws it (alpineComponents/floor-matters.js).",
 "",
-"  MatterDocket.read({ token, fresh })     -> { matters, rows, pairs,",
+"  MatterDocket.read({ token, fresh, kept }) -> { matters, rows, pairs,",
 "                                             versions }: the",
 "                                             matter store, the placement rows",
 "                                             and the categories read for",
@@ -85020,6 +85192,11 @@
 
 ["comment","Rows ascend within a document, so its last row is the current version.",[],[]],
 
+["comment",[
+"`kept(docket, at)`, where given, is called first with the same as this",
+"device last read it, at `at` (kits/kept-files.js)."
+],[],[]],
+
 ["comment","The docket reads without the versions; a failed read leaves them out.",[],[]],
 
 ["comment","THE SEAM: a matter/1 record's own field first, the audit row's after.",[],[]],
@@ -85057,10 +85234,15 @@
 "number, beside the matters not converted, and an old matter's id finds its",
 "proposition.",
 "",
-"  Matters.list({ token, fresh })   -> every matter, newest update first. One",
+"  Matters.list({ token, fresh, kept }) -> every matter, newest update first. One",
 "                                      that did not read or is not valid is",
 "                                      left out, and the array then carries",
-"                                      `unread`, [{ id, error }]",
+"                                      `unread`, [{ id, error }].",
+"                                      `kept(matters, at)`, where given, is",
+"                                      called first with those this device last",
+"                                      read, at `at` (kits/kept-files.js). Two",
+"                                      lists with one `rev` are the same",
+"  Matters.kept({ token })          -> those alone, [matters, at], or null",
 "  Matters.check(m)                 -> error strings, [] for a valid matter",
 "  Matters.filed(m)                 -> whether m carries condition, spot and",
 "                                      placements, so may name no release",
@@ -85112,9 +85294,10 @@
 ],[],[]],
 
 ["comment",[
-"One tree read; each blob through UserCalls.shaStore's sha cache where it",
-"is loaded, as kits/doc-releases.js reads releases, and the ones it lacks in",
-"one read where there are many (gh-fetch.js, folderTexts)."
+"The matters of a proposition state `now` and of a listing of matters/, each",
+"text from UserCalls.shaStore's sha cache where it is loaded, as",
+"kits/doc-releases.js reads releases, and, where `text` says how, the ones it",
+"lacks by sha, in one read where there are many (gh-fetch.js, folderTexts)."
 ],[],[]],
 
 ["comment",[
@@ -88945,10 +89128,8 @@
 "is overwritten. So append() re-reads the file and re-appends on every",
 "conflict, and each PUT carries the sha of the exact bytes it extended.",
 "",
-"A read seconds after a write can be served the version that write replaced",
-"(lib/kits/last-write.js has the measurement). append() remembers the blob it",
-"wrote and the one it replaced, and treats a read that returns the replaced",
-"one as the one it wrote.",
+"A read seconds after a write can be served the version that write replaced,",
+"and kits/last-write.js then gives the one append() wrote.",
 "",
 "Attaches window.Notes, loaded via gh.load('kits/notes.js')."
 ],[],[]],
@@ -89008,8 +89189,6 @@
 ],[],[]],
 
 ["comment","A title carries no closing full stop; a question or an exclamation keeps its mark.",[],[]],
-
-["comment","repo -> { replaced, sha, text }",[],[]],
 
 ["comment","Notes about `about`, oldest first, each with its replies nested the same way.",[],[]],
 
@@ -92630,7 +92809,13 @@
 "                                      -> decision lines, and [{ id, error }]",
 "                                      for each record left out because it or",
 "                                      its decisions did not read; all empty",
-"                                      until the store is converted",
+"                                      until the store is converted. Two",
+"                                      states with one `rev` are the same,",
+"                                      as are two propositions with one in",
+"                                      their `revs`, a Map by n",
+"  Propositions.kept({ token })        -> [state, at], the store as this",
+"                                      device last read it (kits/kept-files.js),",
+"                                      or null",
 "  Propositions.one(ref, { token })    -> the same, for what one id names,",
 "                                      a few reads in place of the store's;",
 "                                      it throws where one of them is unread",
@@ -92665,6 +92850,7 @@
 
 ["comment",[
 "the read in flight, and the last one done",
+"what kept() gave, for naming ids until then",
 "one()'s files by name, so a matter and its holds share them"
 ],[],[]],
 
@@ -92678,6 +92864,11 @@
 "file whose read failed comes as its Error. A proposition whose decisions",
 "did not read is left out with them: shown without them, a decided document",
 "would read as open."
+],[],[]],
+
+["comment",[
+"The records a listing names, from this device's store, and by sha where",
+"`text` says how."
 ],[],[]],
 
 ["comment","An id's own files: ids.json only for an old id.",[],[]],
@@ -105623,12 +105814,19 @@
 "  than leave a file silently short. The plan needs the collection's",
 "  passages (4.5MB), so this is read when a view asks, never at boot.",
 "",
-"  UserCalls.list({ token, fresh })          -> every live user call (the top of",
+"  UserCalls.list({ token, fresh, kept })    -> every live user call (the top of",
 "                                               user-calls/, never closed/), newest",
 "                                               first, each with `answers` and `open`.",
 "                                               A call whose file or answers did not",
 "                                               read is left out, and the array then",
-"                                               carries `unread`, [{ id, error }]",
+"                                               carries `unread`, [{ id, error }].",
+"                                               `kept(calls, at)`, where given, is",
+"                                               called first with the calls as this",
+"                                               device last read them, at `at`",
+"                                               (kits/kept-files.js). Two lists with",
+"                                               one `rev` are the same calls, and a",
+"                                               call that has not moved is the same",
+"                                               object in both",
 "  UserCalls.get(id, { token, fresh })       -> one call by id with its answers,",
 "                                               from the live folder, else closed/;",
 "                                               null when neither holds it",
@@ -105743,7 +105941,9 @@
 "The calls a tree listing describes. `entries` are the tree's entries",
 "({ path, type, sha }), `text(sha)` fetches one blob's text, and `store` is",
 "the sha cache. Pure but for those two, so a test drives it with plain",
-"objects. A cache that throws is treated as empty and its writes as lost."
+"objects. A cache that throws is treated as empty and its writes as lost.",
+"Without `text` the store's texts are all there are, and it is left as it",
+"is. `made` holds the calls already built, by their files' shas."
 ],[],[]],
 
 ["comment",[
@@ -113342,7 +113542,8 @@
 "browser-driven checks are still inventoried even though they omit `.test.`;",
 "a check the suite never runs is exactly the kind of thing that goes quietly",
 "stale. The CommonJS preload only normalizes host command spellings before",
-"those inventoried tests load."
+"those inventoried tests load.",
+"One name a line, in order, so two branches adding a helper seldom conflict."
 ],[],[]],
 
 ["comment",[
@@ -139216,7 +139417,9 @@
 "Lists.hitRows draws them (a glyph per kind, five rows, then \"+N more\");",
 "last, apart from the results, the session it was asked in (the owner,",
 "2026-12-15). Read on opening the page, at most once a minute, again on the",
-"bar's refresh, and not at all without a token."
+"bar's refresh, and not at all without a token. A later visit shows this",
+"device's copy first, with its age (kits/fab-finds.js _listRead, whose",
+"Prompts cases are in fab-prompts-page.test.mjs)."
 ],[],[]],
 
 ["comment",[
@@ -139231,6 +139434,11 @@
 "them; no per-kind count marks and no found state. \"+N more\" opens a",
 "panel-tip on every hit, and the cue's panel-tip holds only its header line",
 "and the owner's words."
+],[],[]],
+
+["comment",[
+"GitHub with the finds, two pull requests and one inquiry record; `marks` is",
+"what was asked for the rows' states."
 ],[],[]],
 
 ["comment",[
@@ -139249,7 +139457,9 @@
 ["comment",[
 "A standing session the owner started has no `spawned` entry; the",
 "registry's .web-tools.json declares it, and its emoji there wins."
-],[],[]]
+],[],[]],
+
+["comment","The read over, and the frame x-show hides the age on.",[],[]]
 ]],
 ["node/test/fab-floor-body.test.mjs",[
 ["header",[
@@ -139386,8 +139596,6 @@
 ["comment","jsdom lays nothing out: give the track and its pages the boxes a scroll puts them in.",[],[]],
 
 ["comment","── The rows of a long list ─────────────────────────────────────────────────",[],[]],
-
-["comment","The Prompts tab reads each file's bytes (kits/kept-files.js, nothing kept), the others through Lists.read.",[],[]],
 
 ["comment","Read again, the panel keeps as many; with no more than it shows, it offers none.",[],[]],
 
@@ -140574,11 +140782,6 @@
 ],[],[]],
 
 ["comment",[
-"GitHub as the tab reads it: the three lists by path, their folder's tree and",
-"their blobs, each read counted. `down`, a status, refuses every read."
-],[],[]],
-
-["comment",[
 "── A later visit ───────────────────────────────────────────────────────────",
 "Each mount is a visit over what the last one kept."
 ],[],[]],
@@ -140594,7 +140797,9 @@
 "was asked in and a count where it was asked there more than once. A mark",
 "opens the shared panel-tip on that session's askings. Read on opening the",
 "page, at most once a minute, again on the bar's refresh, and not at all",
-"without a token."
+"without a token. A later visit shows this device's copy first, with its age",
+"(kits/fab-finds.js _listRead, whose Prompts cases are in",
+"fab-prompts-page.test.mjs)."
 ],[],[]],
 
 ["comment",[
@@ -140607,7 +140812,9 @@
 "in the page box once the tab is shown."
 ],[],[]],
 
-["comment","The rollup's titles, for a session whose item stores none (q-old's).",[],[]]
+["comment","The rollup's titles, for a session whose item stores none (q-old's).",[],[]],
+
+["comment","The read over, and the frame x-show hides the age on.",[],[]]
 ]],
 ["node/test/fab-radial.test.mjs",[
 ["header",[
@@ -143283,6 +143490,11 @@
 ["comment",[
 "The sha a successful write hands back is the one copy of it that no cache can",
 "stale, which is why callers hold their GH rather than minting one per save."
+],[],[]],
+
+["comment",[
+"What a save or a delete replaced and left, told to kits/last-write.js, so a",
+"read that lags behind it can be known for one."
 ],[],[]]
 ]],
 ["node/test/gh-traffic.test.mjs",[
@@ -144705,11 +144917,56 @@
 
 ["comment","── What is drawn, and what is asked ────────────────────────────────────────",[],[]],
 
-["comment","Every database a lib/ file or the app names for itself.",[],[]],
+["comment","What is in each of these databases, as 1 or 0, after putting a private text in it.",[],[]],
 
 ["comment","by a page without gh-auth.js",[],[]],
 
 ["comment","A tree that lags names the older sha again. Its text is gone, so the newer entry stands.",[],[]]
+]],
+["node/test/kept-folders.test.mjs",[
+["header",[
+"The folders of records drawn from this device's last copy: the user calls,",
+"the inquiry records, and the matters and held documents with their",
+"propositions (lib/kits/user-calls.js, inquiry-records.js, matters.js,",
+"doc-releases.js, propositions.js, over kits/kept-files.js and last-write.js).",
+"Run with the real gh-api.js and gh-store.js over a fake GitHub that answers",
+"trees, contents and blobs, and can answer a tree as it was before the last",
+"write, and fake-indexeddb. A page is a new window over the same storage."
+],[],[]],
+
+["comment","The kits' lists, each by its folders, what names one of its records and the state a reader would see.",[],[]],
+
+["comment","A test of each, from the same start, naming the list it failed on.",[],[]],
+
+["comment","Comes back when this device holds the list's folders, and `file` among them.",[],[]],
+
+["comment",[
+"A first visit, and what a later one was given: the last list, with when it",
+"was read, while GitHub has not answered, then what GitHub answers."
+],[],[]],
+
+["comment","── A save, and a tree that lags behind it ──────────────────────────────────",[],[]],
+
+["comment","What is kept is the list with the answer in it.",[],[]],
+
+["comment","Past the lag GitHub has it, and what others do since stands.",[],[]]
+]],
+["node/test/kept-views.test.mjs",[
+["header",[
+"The views over the folders of records (lib/alpineComponents/waiting.js,",
+"docs-held.js and inquiries.js) on a later visit: the rows as this device last",
+"read them, with their age, then what moved, in the rows already there. The",
+"kits' own promises are in kept-folders.test.mjs."
+],[],[]],
+
+["comment","GitHub: `gate`, what a listing waits on, and `down`, the status that refuses it.",[],[]],
+
+["comment",[
+"A visit: a view mounted, the kits forgetting what this page has read and the",
+"store of what the device keeps left as it is."
+],[],[]],
+
+["comment","The Inquiries component's object, without mounting its view.",[],[]]
 ]],
 ["node/test/kits-register.test.mjs",[
 ["header",[
@@ -144940,9 +145197,10 @@
 "twice in a row; the second pass read the first pass's leftovers and its PUT",
 "failed `409 does not match <sha>` against a sha the API kept handing back.",
 "",
-"So the assertions here are about one judgment, made on the documents' own",
-"stamps rather than the clock: is what I was just handed older than what I put",
-"there? No network, no DOM."
+"So the assertions here are about one judgment: is what I was just handed",
+"older than what I put there? A stamped document is judged by its own stamp",
+"(reconcile), any other file by the blob shas this page's writes replaced",
+"(ours, and tree for a folder). No network, no DOM."
 ],[],[]],
 
 ["comment",[
@@ -144955,7 +145213,9 @@
 "nothing about this note."
 ],[],[]],
 
-["comment","nothing to compare on",[],[]]
+["comment","nothing to compare on",[],[]],
+
+["comment","── By the blob sha a read gave ─────────────────────────────────────────────",[],[]]
 ]],
 ["node/test/lenovo-map-kit.test.mjs",[
 ["header",[
@@ -145234,6 +145494,17 @@
 ["comment","A row drawn later is filtered as it lands.",[],[]],
 
 ["comment","The Map's Events tab draws nine rows and then the rest; the pill kept 9.",[],[]]
+]],
+["node/test/lists-github.mjs",[
+["header",[
+"A GitHub for the launcher's lists (kits/kept-files.js): files by path, a",
+"folder's tree and blobs, each read counted. `github(window, texts)` puts it",
+"in window.GH and gives { texts, reads, down, wait }: `texts` is what it holds",
+"now, `down` a status that refuses every read, `wait` a promise each read",
+"waits on, or `waits` one for each of some paths. A path outside lists/ is",
+"another tab's, and answers 404 uncounted.",
+"`later()` is such a promise and what settles it."
+],[],[]]
 ]],
 ["node/test/lists-kit.test.mjs",[
 ["header",[

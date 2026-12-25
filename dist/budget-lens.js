@@ -1508,13 +1508,13 @@ return (async () => {\n\
 \n\
  \n\
 \n\
+\n\
+\n\
+\n\
  \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build)\\.js$/;\n\
+    const CALLER_SKIP = /^(?:gh-api|gh-boot|gh-auth|gh-fetch|gh-store|build|kits\\/kept-files)\\.js$/;\n\
     const frameMemo = new Map();\n\
     const frameName = (line) => {\n\
       let v = frameMemo.get(line);\n\
@@ -2391,12 +2391,31 @@ window.copy.legacy = copyLegacy\n\
       localStorage.removeItem(KEPT);\n\
     } catch {}\n\
   };\n\
-  try { if (localStorage.getItem(KEPT) !== tailOf(readSaved().trim())) dropKept(); } catch {}\n\
- \n\
- \n\
 \n\
-  const PRIVATE = ['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs'].map((n) => 'web-tools-' + n);\n\
-  const dropPrivate = () => { try { for (const n of PRIVATE) indexedDB.deleteDatabase(n); } catch {} };\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+  const PRIVATE = ['wt-session-topics-slim', 'wt-program-paths',\n\
+    ...['user-calls', 'inquiry-records', 'doc-releases', 'matters', 'propositions', 'thumbs', 'errand-files', 'traffic-store'].map((n) => 'web-tools-' + n)];\n\
+  const OWED = 'wt:signedOut';\n\
+  const gone = (name) => new Promise((ok) => { try { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = ok; } catch { ok(); } });\n\
+  const dropPrivate = async () => {\n\
+    const first = PRIVATE.map(gone);\n\
+    try {\n\
+      localStorage.setItem(OWED, '1');\n\
+      const names = (await indexedDB.databases?.() || []).map((d) => d.name);\n\
+      await Promise.all([...first, ...names.filter((n) => /^web-tools-/.test(n)).map(gone)]);\n\
+      localStorage.removeItem(OWED);\n\
+    } catch {}\n\
+  };\n\
+  try {\n\
+    const token = readSaved().trim(), kept = localStorage.getItem(KEPT);\n\
+    if (kept !== tailOf(token)) dropKept();\n\
+    if ((kept && !token) || localStorage.getItem(OWED)) dropPrivate();\n\
+  } catch {}\n\
   const readMeta = () => {\n\
     const token = readSaved();\n\
     if (!token) return null;\n\

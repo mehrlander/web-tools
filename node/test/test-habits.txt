@@ -305,7 +305,7 @@ fab-floor-branches.test.mjs
 fab-floor-dock.test.mjs
   alpine 1, style 1, wait 10
 fab-floor-lists.test.mjs
-  alpine 1, github 1, layout 2, style 1, wait 14
+  alpine 1, layout 2, style 1, wait 14
 fab-guide.test.mjs
   alpine 2, github 6, wait 7
 fab-inline-surface.test.mjs
@@ -329,7 +329,7 @@ fab-page-pill.test.mjs
 fab-pages-review.test.mjs
   alpine 1, github 1, load 3, wait 4
 fab-prompts-page.test.mjs
-  alpine 1, github 1, wait 12
+  alpine 1, wait 12
 fab-questions-page.test.mjs
   alpine 1, style 1, wait 11
 fab-radial.test.mjs
@@ -450,7 +450,7 @@ inquiry-page.test.mjs
   load 3
 inquiry-pending-hook.test.mjs
 inquiry-records-read-all.test.mjs
-  github 1, load 2
+  github 1
 inquiry-records.test.mjs
   github 1, load 1
 invocation.test.mjs
