@@ -8174,7 +8174,7 @@ return (async () => {\n\
   window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
 })();\n\
 ",
-  "lib/kits/standoff.js": "// The standoff annotation: its invariants, the six edits it admits, and the\n\
+  "lib/kits/standoff.js": "// The standoff annotation: its invariants, the edits it admits, and the\n\
 // one serialization both of its writers must agree on.\n\
 //\n\
 // A standoff annotates a document without touching it. Units carry character\n\
@@ -8200,7 +8200,9 @@ return (async () => {\n\
 (() => {\n\
   const sorted = (so) => [...so.units].sort((a, b) => a.start - b.start);\n\
   const words = (text, a, b) => text.slice(a, b).split(/\\s+/).filter(Boolean).length;\n\
-  const at = (so, uid) => sorted(so).findIndex(u => u.uid === uid);\n\
+  // The units in document order, which a file may not hold them in, and the\n\
+  // place of one among them.\n\
+  const at = (so, uid) => { const units = sorted(so); return { units, i: units.findIndex(u => u.uid === uid) }; };\n\
   // UTF-8 length, since a byte count is what the target's digest is over and\n\
   // what Python reports; string length would answer a different question.\n\
   const bytes = (s) => new TextEncoder().encode(s).length;\n\
@@ -8288,14 +8290,15 @@ return (async () => {\n\
     // The halves suffix the parent, so splitting a half gives 046aa/046ab and\n\
     // the uid stays a readable record of how the grain got here.\n\
     split(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i];\n\
+      const { units, i } = at(so, o.uid), u = units[i];\n\
       if (!u || !(u.start < o.at && o.at < u.end)) return null;\n\
       if (!text.slice(u.start, o.at).trim() || !text.slice(o.at, u.end).trim()) return null;\n\
       const half = (a, b, suf) => ({ ...u, uid: u.uid + suf, start: a, end: b,\n\
         words: words(text, a, b), from: 'split:' + u.uid,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
-      so.units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
-      for (const h of so.units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
+      units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
+      so.units = units;\n\
+      for (const h of units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
       // An insertion anchored to this unit's END is anchored to the SECOND\n\
       // half's end now, which is the same boundary in the document. The first\n\
       // half's end is a boundary the split just made, and nobody asked to put\n\
@@ -8304,7 +8307,7 @@ return (async () => {\n\
       return o.uid + 'a';\n\
     },\n\
     merge(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.uid), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
       // A merge DESTROYS the boundary between the two, and an insertion there\n\
       // said text belongs at it. Losing the text would be the smaller problem:\n\
@@ -8323,10 +8326,14 @@ return (async () => {\n\
       // the right. Without it that gesture destroys the subject rather than the\n\
       // ground, so audit-render refused it outright until 2026-09-07.\n\
       const heir = o.keep === 'right' ? n : u;\n\
-      so.units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
+      units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
         kind: kindOf(text, u.start, n.end),\n\
         words: words(text, u.start, n.end), from: `merge:${u.uid}+${n.uid}`,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
+      so.units = units;\n\
+      // The far boundary survives, so text placed after the absorbed unit goes\n\
+      // on standing there, under the name that is left.\n\
+      for (const ins of so.insertions || []) if (ins.after === n.uid) ins.after = heir.uid;\n\
       return heir.uid;\n\
     },\n\
     // A BOUNDARY IS THE OBJECT. `after` names the unit whose end it is, which is\n\
@@ -8339,7 +8346,7 @@ return (async () => {\n\
     // verdict, and any future drag-a-span. The op gave up the name because its\n\
     // object is the one thing the other two are not.\n\
     shift(so, text, o) {\n\
-      const i = at(so, o.after), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.after), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
       if (!(u.start < o.to && o.to < n.end)) return null;\n\
       if (!text.slice(u.start, o.to).trim() || !text.slice(o.to, n.end).trim()) return null;\n\
@@ -8377,7 +8384,7 @@ return (async () => {\n\
       return o.uid;\n\
     },\n\
     // TEXT THE DOCUMENT DOES NOT HAVE, placed at a boundary rather than over a\n\
-    // span. The other five ops move boundaries and labels and leave the bytes\n\
+    // span. The other ops move boundaries and labels and leave the bytes\n\
     // alone, which is what lets target.sha256 stay true across a session; this\n\
     // one states a change to those bytes without making it, so it stays a\n\
     // proposal until something materializes it.\n\
@@ -8419,10 +8426,11 @@ return (async () => {\n\
     for (let n = 0; n < patch.length; n++) {\n\
       const op = patch[n], run = ops[op.op];\n\
       if (!run) return { so: base, complaints: [`op ${n + 1}: unknown operation ${JSON.stringify(op.op)}`] };\n\
+      const name = `${op.op} ${op.uid ?? boundary(op.after)}`;\n\
       if (run(so, text, op) === null)\n\
-        return { so: base, complaints: [`op ${n + 1}: ${op.op} ${op.uid} was refused`] };\n\
+        return { so: base, complaints: [`op ${n + 1}: ${name} was refused`] };\n\
       const bad = check(so, text);\n\
-      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${op.op} ${op.uid}): ${b}`) };\n\
+      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${name}): ${b}`) };\n\
     }\n\
     return { so, complaints: [] };\n\
   }\n\
@@ -8629,7 +8637,7 @@ return (async () => {\n\
   // A BOUNDARY, NOT A NEW FORMAT. Each language stays native inside itself and\n\
   // converts where a number crosses: adopt() on the way in, emit() on the way\n\
   // out for anything Python will read, which is the stored file and the patch.\n\
-  // The 37 places the page indexes the document in between are untouched. A\n\
+  // Where the page indexes the document in between is untouched. A\n\
   // document with no astral character maps to itself, which is every document\n\
   // annotated so far, so this is the identity until the day it is not.\n\
 \n\

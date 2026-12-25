@@ -172254,12 +172254,13 @@ ${body.outerHTML}\n\
     return was && [(early = await stateOf(was.entries)), was.at];\n\
   }\n\
 \n\
+ \n\
 \n\
   async function one(ref, { token } = {}) {\n\
-    if (got) return got;\n\
+    if (got && resolve(ref, got).length) return got;\n\
     const g = client(token), texts = [];\n\
     const file = (name) => {\n\
-      if (!single.has(name)) single.set(name, g.get(DIR + '/' + name).then((f) => f.text, (e) => { if (e?.status === 404) return null; single.delete(name); throw e; }));\n\
+      if (!single.has(name)) single.set(name, g.get(DIR + '/' + name).then((f) => f.text, (e) => { single.delete(name); if (e?.status === 404) return null; throw e; }));\n\
       return single.get(name);\n\
     };\n\
     const add = async (name) => { const text = await file(name); if (text != null) texts.push([name, text]); };\n\
@@ -172807,9 +172808,6 @@ ${body.outerHTML}\n\
 \n\
 (() => {\n\
   const synth = () => (typeof speechSynthesis === 'undefined' ? null : speechSynthesis);\n\
-\n\
- \n\
- \n\
   const supported = typeof speechSynthesis !== 'undefined'\n\
                  && typeof SpeechSynthesisUtterance !== 'undefined';\n\
 \n\
@@ -172878,10 +172876,12 @@ ${body.outerHTML}\n\
 \n\
     s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');\n\
     s = s.replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1');\n\
-    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c));\n\
+    s = s.replace(/`([^`]*)`/g, (_, c) => codeSpan(c).replace(/_/g, '\\uE000'));\n\
     s = s.replace(/<[^<>\\s][^<>]*>/g, ' ');\n\
     s = s.replace(/\\b(?:https?:\\/\\/|www\\.)\\S+/gi, ' ');\n\
-    s = s.replace(/(\\*\\*\\*|___|\\*\\*|__|~~|\\*|_)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
+    s = s.replace(/(\\*\\*\\*|\\*\\*|~~|\\*)(?=\\S)([\\s\\S]*?\\S)\\1/g, '$2');\n\
+ \n\
+    s = s.replace(/(?<![\\p{L}\\p{N}_])(_{1,3})(?=[^\\s_])([\\s\\S]*?[^\\s_])\\1(?![\\p{L}\\p{N}_])/gu, '$2').replace(/\\uE000/g, '_');\n\
     s = s.replace(EMOJI, ' ');\n\
     s = s.replace(/[·•]/g, ', ')\n\
          .replace(/[→⇒]/g, ' to ')\n\
@@ -172904,12 +172904,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
   function chunks(text, max = 180) {\n\
     const pieces = [];\n\
@@ -173008,6 +173002,7 @@ ${body.outerHTML}\n\
         if (mine !== gen) return;\n\
         if (e && /interrupt|cancel/i.test(e.error || '')) return;\n\
         st.state = 'idle'; emit();\n\
+        window.__note?.(new Error(e?.error || 'speech failed'), { where: 'kits/read-aloud.js', why: 'Reading aloud stopped' });\n\
       };\n\
       st.state = 'speaking';\n\
       emit();\n\
@@ -173055,23 +173050,24 @@ ${body.outerHTML}\n\
 \n\
     function step(d) {\n\
       if (!st.items.length) return;\n\
-      const was = st.state;\n\
-      gen++;\n\
-      if (s) s.cancel();\n\
-      prepare(Math.max(0, Math.min(st.i + d, st.items.length - 1)));\n\
-      if (was === 'speaking') speak();\n\
-      else { st.state = was === 'done' ? 'paused' : was; emit(); }\n\
+      point(Math.max(0, Math.min(st.i + d, st.items.length - 1)));\n\
     }\n\
 \n\
  \n\
  \n\
-    function seek(i) {\n\
-      if (!st.items.length || i === st.i) return;\n\
+\n\
+    function point(i) {\n\
+      const was = st.state;\n\
       gen++;\n\
       if (s) s.cancel();\n\
-      const was = st.state;\n\
       prepare(i);\n\
-      if (was === 'speaking') speak(); else emit();\n\
+      if (was === 'speaking') speak(); else { st.state = 'paused'; emit(); }\n\
+    }\n\
+\n\
+ \n\
+    function seek(i) {\n\
+      if (!st.items.length || i === st.i) return;\n\
+      point(i);\n\
     }\n\
 \n\
     function setRate(r) {\n\
@@ -173143,7 +173139,6 @@ ${body.outerHTML}\n\
     };\n\
 \n\
     const player0 = (deck) => window.readAloud.player({\n\
-      rate: rememberedRate(),\n\
       onState: (s) => {\n\
         paint(s.state);\n\
         if (s.state !== 'idle' && deck.active() !== s.i) deck.go(s.i);\n\
@@ -173164,13 +173159,6 @@ ${body.outerHTML}\n\
       adopt: (el) => { if (el) btnEl = el; },\n\
     };\n\
   }\n\
-\n\
- \n\
- \n\
-\n\
-  const rememberedRate = () => {\n\
-    try { return Number(localStorage.getItem('wt:readRate')) || 1; } catch { return 1; }\n\
-  };\n\
 \n\
  \n\
  \n\
@@ -185642,7 +185630,7 @@ ${body.outerHTML}\n\
   };\n\
 })();\n\
 ",
-  "lib/kits/standoff.js": "\n\
+  "lib/kits/standoff.js": " \n\
 \n\
 \n\
  \n\
@@ -185668,7 +185656,9 @@ ${body.outerHTML}\n\
 (() => {\n\
   const sorted = (so) => [...so.units].sort((a, b) => a.start - b.start);\n\
   const words = (text, a, b) => text.slice(a, b).split(/\\s+/).filter(Boolean).length;\n\
-  const at = (so, uid) => sorted(so).findIndex(u => u.uid === uid);\n\
+ \n\
+ \n\
+  const at = (so, uid) => { const units = sorted(so); return { units, i: units.findIndex(u => u.uid === uid) }; };\n\
  \n\
 \n\
   const bytes = (s) => new TextEncoder().encode(s).length;\n\
@@ -185756,14 +185746,15 @@ ${body.outerHTML}\n\
 \n\
 \n\
     split(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i];\n\
+      const { units, i } = at(so, o.uid), u = units[i];\n\
       if (!u || !(u.start < o.at && o.at < u.end)) return null;\n\
       if (!text.slice(u.start, o.at).trim() || !text.slice(o.at, u.end).trim()) return null;\n\
       const half = (a, b, suf) => ({ ...u, uid: u.uid + suf, start: a, end: b,\n\
         words: words(text, a, b), from: 'split:' + u.uid,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
-      so.units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
-      for (const h of so.units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
+      units.splice(i, 1, half(u.start, o.at, 'a'), half(o.at, u.end, 'b'));\n\
+      so.units = units;\n\
+      for (const h of units.slice(i, i + 2)) h.kind = kindOf(text, h.start, h.end);\n\
 \n\
  \n\
 \n\
@@ -185772,7 +185763,7 @@ ${body.outerHTML}\n\
       return o.uid + 'a';\n\
     },\n\
     merge(so, text, o) {\n\
-      const i = at(so, o.uid), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.uid), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
 \n\
 \n\
@@ -185791,10 +185782,14 @@ ${body.outerHTML}\n\
 \n\
 \n\
       const heir = o.keep === 'right' ? n : u;\n\
-      so.units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
+      units.splice(i, 2, { ...heir, start: u.start, end: n.end,\n\
         kind: kindOf(text, u.start, n.end),\n\
         words: words(text, u.start, n.end), from: `merge:${u.uid}+${n.uid}`,\n\
         ...(o.why ? { why: o.why } : {}) });\n\
+      so.units = units;\n\
+\n\
+\n\
+      for (const ins of so.insertions || []) if (ins.after === n.uid) ins.after = heir.uid;\n\
       return heir.uid;\n\
     },\n\
 \n\
@@ -185807,7 +185802,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
     shift(so, text, o) {\n\
-      const i = at(so, o.after), u = so.units[i], n = so.units[i + 1];\n\
+      const { units, i } = at(so, o.after), u = units[i], n = units[i + 1];\n\
       if (!u || !n) return null;\n\
       if (!(u.start < o.to && o.to < n.end)) return null;\n\
       if (!text.slice(u.start, o.to).trim() || !text.slice(o.to, n.end).trim()) return null;\n\
@@ -185887,10 +185882,11 @@ ${body.outerHTML}\n\
     for (let n = 0; n < patch.length; n++) {\n\
       const op = patch[n], run = ops[op.op];\n\
       if (!run) return { so: base, complaints: [`op ${n + 1}: unknown operation ${JSON.stringify(op.op)}`] };\n\
+      const name = `${op.op} ${op.uid ?? boundary(op.after)}`;\n\
       if (run(so, text, op) === null)\n\
-        return { so: base, complaints: [`op ${n + 1}: ${op.op} ${op.uid} was refused`] };\n\
+        return { so: base, complaints: [`op ${n + 1}: ${name} was refused`] };\n\
       const bad = check(so, text);\n\
-      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${op.op} ${op.uid}): ${b}`) };\n\
+      if (bad.length) return { so: base, complaints: bad.map(b => `op ${n + 1} (${name}): ${b}`) };\n\
     }\n\
     return { so, complaints: [] };\n\
   }\n\
