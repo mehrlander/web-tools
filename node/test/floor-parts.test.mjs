@@ -109,7 +109,9 @@ test('a docket row copies a reference to its held edits without showing the matt
     window.copy = (t) => copied.push(t);
     let shown = 0; d.recentGoPage = () => { shown++; };
     d.openFloor('matters');
-    const btn = await until(() => host.querySelector('[data-fab-matter="m1"] [data-fab-matter-copy]'), 'the row\'s copy button');
+    // The row is drawn before its held edits are read.
+    await until(() => host.querySelector('[data-fab-matter="m1"] [data-fab-matter-docs-list]')?.textContent.trim() === '2', 'its two documents');
+    const btn = host.querySelector('[data-fab-matter="m1"] [data-fab-matter-copy]');
     assert.equal(btn.tagName, 'BUTTON');
     assert.equal(btn.getAttribute('data-title-tip'), 'Copy reference to these edits');
     btn.click(); await tick(2);
