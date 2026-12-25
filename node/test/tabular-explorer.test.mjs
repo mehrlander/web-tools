@@ -253,6 +253,10 @@ test('Columns docks beside the table, returns to a tab, and stays a tab below th
   side.querySelector('button[aria-label="Return Columns to a tab"]').click();
   assert.equal(explorer.state().docked, false);
   assert.ok(!tab.classList.contains('hidden'));
+  explorer.fit(TabularExplorer.NARROW_PX - 1);
+  explorer.dock(true);
+  explorer.fit(1000);
+  assert.equal(explorer.state().docked, false, 'a dock refused while narrow is not kept for later');
   window.localStorage.removeItem('tabular-explorer.dock');
   explorer.destroy();
 });

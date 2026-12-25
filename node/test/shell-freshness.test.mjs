@@ -199,7 +199,7 @@ test('a crawl that throws is recorded, keeps the last good reading, and stops sa
   age(h);
   const good = h.shell.cacheCheck.sessions.at;
   let release;
-  h.shell.refreshSessionsCache = () => new Promise((_, rej) => { release = () => rej(new Error('GitHub Error 409')); });
+  h.shell.refreshSessionsCache = () => h.calls.push('sessions') && new Promise((_, rej) => { release = () => rej(new Error('GitHub Error 409')); });
   h.shell.ensureFresh(); await drain();
   assert.equal(h.shell.crawlChecking.sessions, true, 'checking while it runs');
   release(); await drain();
