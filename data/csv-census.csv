@@ -40,7 +40,7 @@ docs/doc-versions.csv,110,4,4800,"[""document"",""version"",""date"",""propositi
 docs/docs.csv,160,7,43000,"[""path"",""subject"",""status"",""reach"",""words"",""maintenance"",""formerly""]"
 docs/document-kinds.csv,7,4,750,"[""kind"",""zone"",""title"",""gloss""]"
 docs/document-types.csv,30,10,3800,"[""type"",""kind"",""zone"",""title"",""gloss"",""unit"",""properties"",""held_in"",""contract"",""check""]"
-docs/dropped-reads.csv,84,2,2500,"[""path"",""dropped""]"
+docs/dropped-reads.csv,71,2,2200,"[""path"",""dropped""]"
 docs/fab-signals.csv,13,10,3200,"[""key"",""facet"",""part"",""label"",""icon"",""tone"",""when"",""gloss"",""note"",""status""]"
 docs/figures.csv,74,11,26000,"[""id"",""file"",""function"",""view"",""gloss"",""source"",""layout"",""interactive"",""drawn"",""name"",""phone""]"
 docs/floor-anatomy.csv,170,13,70000,"[""id"",""tab"",""label"",""template"",""pattern"",""departs"",""loaders"",""part"",""field"",""kind"",""from"",""key"",""note""]"
