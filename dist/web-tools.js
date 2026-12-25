@@ -66379,7 +66379,6 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
 \n\
-\n\
         <div x-show=\"projectPane==='overview'\">\n\
           <div x-show=\"texts.project.loading\" class=\"flex justify-center py-16\">\n\
             <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
@@ -173955,10 +173954,8 @@ window.ShellIntake = {\n\
           }\n\
           const { added } = await window.StageIntake.takeFlavors(flavors);\n\
           if (!added.length) {\n\
- \n\
- \n\
- \n\
- \n\
+\n\
+\n\
             toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);\n\
           } else if (this.view !== 'stage') {\n\
             this.stageFloor(added);\n\
@@ -174663,7 +174660,6 @@ window.ShellMenu = {\n\
           ...this.repoProjects(repo).map(p => ({ key: 'project:' + p.path, label: p.label, title: p.path,\n\
             icon: this.projectGlyph(p), img: this.projectIconSrc(repo, p), current: p.path === this.projectPath,\n\
             run: () => this.goProject(p.path, tab) })),\n\
-\n\
 \n\
           open && { key: 'project-github', label: open.label + ' on GitHub', icon: 'ph-github-logo', external: true,\n\
                     url: this.projectGithubUrl(repo, open), title: open.path + ' on GitHub' },\n\

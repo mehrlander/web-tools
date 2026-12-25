@@ -413,9 +413,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
       <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs"
            x-ref="topNav" x-effect="revealNav(view, appView?.key, appNav.length)">
-        <!-- An entry's badge is a count waiting on the reader (Waiting's open
-             user calls); it carried a `badge` that
-             nothing drew until 2026-10-04. -->
+        <!-- An entry's badge is a count waiting on the reader (the open user calls). -->
         <template x-for="v in estateNav" :key="v.view">
           <button @click="v.go()" :data-title-tip="v.label" :data-nav="v.view" :aria-current="navActive(v) ? 'page' : null"
                   :draggable="dockDefOf(v.view) ? 'true' : 'false'"
@@ -537,9 +535,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            class="shrink-0"></div>
       <nav id="sidebarCrumbs" class="min-w-0 flex-1"
            x-data="crumbBar({ items: () => window.__app.sidebarCrumbs })"></nav>
-      <!-- Every width, now that every width can close it. It was lg:hidden
-           when only a phone could, and a panel that closes with no visible way
-           to close it is the defect that hid. -->
+      <!-- At every width, since every width can close it. -->
       <button @click="sidebarOpen=false" class="btn btn-square btn-ghost shrink-0" data-title-tip="Hide the sidebar"><i class="ph ph-x text-lg"></i></button>
 
       <!-- The repo switcher the crumb opens. -->
@@ -790,8 +786,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 :class="view==='atlas' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
           <i class="ph ph-map-trifold text-base"></i><span>Atlas</span>
         </button>
-        <!-- The repo's own tree beside the file it opens. Until 2026-09-24
-             this row left the repo for the central Search view. -->
+        <!-- The repo's own tree beside the file it opens. -->
         <button @click="goFiles()"
                 class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-base hover:bg-base-200 transition-colors"
                 :class="view==='files' ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content/80'">
@@ -1274,9 +1269,7 @@ const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'm
 const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'session-processing', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
-// the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
-// Reach held it until 2026-10-12, then Contents, every address with its
-// sentence, until Structure took the front of the Overview.
+// the Overview's Structure chart (inquiry app-structure-089kht).
 const MAP_HOME = 'structure';
 const mapLanding = () => window.TOKEN && window.TOKEN !== '🎟️GitHubToken' ? 'connections' : MAP_HOME;
 const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections' : tab;
@@ -1517,9 +1510,7 @@ function app(){
 
   view: 'landing',        // 'repos' | 'lists' | 'branches' | 'sessions' | 'map' | 'tools' | 'landing' | 'pages' | 'atlas' | 'stage' | 'config' | 'app' | 'public'
   // Window-level drag counter for the app-wide drop (init wires the listeners;
-  // nested enter/leave is why it counts rather than flips). The app-wide
-  // PASTE beside it needs no state at all: a paste is instantaneous, so there
-  // is no in-flight moment for a cue to describe.
+  // nested enter/leave is why it counts rather than flips).
   _appDrag: 0,
   _frameDrag: false,      // a link drag over a framed page (kits/shell-intake.js, wireFrameDrop)
   _zoneDrag: false,       // the pointer is over a field or a page zone that takes this drag (dropClaimed)
@@ -1858,10 +1849,8 @@ function app(){
     afterShown('waiting', () => window.GH.job('Count open calls', 'boot', () => this.loadWaitingCount()));
     window.GH.job('Read reviewed material', 'boot', () => this.loadNew());
 
-    // A ref switch keeps the ?ref deep link honest. It used to fire only in the
-    // Files view, where the picker was; the browsed ref is now read by the
-    // atlas, the config form, the pages gallery and mention, so the address
-    // follows it in any of them.
+    // The address follows a ref switch in every view: the atlas, the config form, the
+    // page cards and mention read the browsed ref, as the Files view does.
     this.$watch(() => Alpine.store('browser').ref, () => this.syncUrl());
 
     // Point the browser at a repository, then open what the address names. A #stage=
@@ -2791,10 +2780,8 @@ function app(){
   // in the sidebar and below it elsewhere, flipping when it would otherwise run
   // off an edge.
   repoMenuAt: null,          // { x, y } viewport coords, or null when closed
-  // One width for the panel and for the measure that places it. They used to
-  // be two numbers (a Tailwind class on the panel, a constant here) and they
-  // had drifted 16 px apart, which put a right-aligned panel that far off its
-  // trigger. repoMenuStyle stamps this, so there is nothing to keep in step.
+  // One width for the panel, which repoMenuStyle stamps, and for the measure that places
+  // it.
   MENU_W: 216,
   // A row's height, for anchorMenu to measure with: 26 px for a fine pointer, 32 px for
   // a finger. The .wt-menu-row rule in <style> sizes the rows: keep the two in step.
@@ -3072,9 +3059,7 @@ function app(){
         // default stays out of the URL so a plain ?view=map link keeps working.
         if (this.mapTab && (this.mapTab !== MAP_HOME || mapLanding() !== MAP_HOME)) p.set('tab', this.mapTab);
         // A subview's keys ride with that subview alone: Context's four, Set's
-        // one. Written straight onto the address by map.js and cleared by
-        // nothing, Context's used to follow a picked question onto every later
-        // tab and view.
+        // one.
         for (const [k, tab] of Object.entries(MAP_CTX_TAB))
           if (tab === mapContextTab(this.mapTab) && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
       } },
@@ -3366,14 +3351,11 @@ function app(){
     const r = this.routeFor(this.view);
     const kept = r?.keeps && [p.get('view'), p.get('tab')].includes(r.key) ? r.keeps : [];
     for (const k of this.VIEW_KEYS) if (!kept.includes(k)) p.delete(k);
-    // The browsed ref rides beside the repo, not on a view. It was the Files
-    // view's key while the Files view was the only thing that read it; the
-    // atlas, the config form, the gallery and mention all read it now, so it
-    // is repo-scoped state and belongs where `repo` is.
+    // The browsed ref rides beside the repo, not on a view, since every view of the
+    // repository reads it.
     if (s.ref && s.defaultRef && s.ref !== s.defaultRef) p.set('ref', s.ref);
-    // One lookup where three parallel else-if chains used to be. A row that is
-    // not `ready` stamps nothing rather than a half address naming a view the
-    // shell cannot yet describe.
+    // A row that is not `ready` stamps nothing rather than a half address naming a view
+    // the shell cannot yet describe.
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
       if (!self) p.set('view', r.addr || r.key);
@@ -4069,7 +4051,7 @@ function app(){
   // renders it by reading the shell view (internal key 'activity'). A visit
   // consults the freshness rule (as Repos does), so the cache is warm and
   // self-healing.
-  BRANCH_WINDOW_DEFAULT: 1,   // days; the pane's question is "what am I working on", which is usually today (was 7 until 2026-08-08)
+  BRANCH_WINDOW_DEFAULT: 1,   // days; the pane's question is "what am I working on", which is usually today
   branchWindow: 1,
   setBranchWindow(d){ this.branchWindow = +d || this.BRANCH_WINDOW_DEFAULT; this.syncUrl(); },
   // The window travels in the URL as whole days ('3') or hours ('1h'), so a
