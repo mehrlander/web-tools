@@ -2,7 +2,7 @@
 name: tend
 description: >-
   Cultivate a workspace toward recognized objectives: investigate branches,
-  pull requests, trackers and snags, store each conclusion as a finding, and
+  pull requests, snags and inquiries, store each conclusion as a finding, and
   list in the reply each prepared step that needs the owner's word. Run when
   the owner invokes /tend, or when a session receives a /tend prod request.
 disable-model-invocation: true
@@ -26,10 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the five subjects below. `/tend <subject>` tends one: any named
-subject, such as `snags`, a project folder, or a pull request.
-`/tend prod` instead asks each session with open work to tend its own work
-(Prod, below).
+`/tend` tends the five subjects below. `/tend <subject>` tends one: any named subject, such as `snags`, a project folder, or a pull request. `/tend prod` instead asks each session with open work to tend its own work (Prod, below).
 
 Tend deletes no branch and proposes no deletion. `findings.py` sits beside
 this file; [`lib/kits/findings.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/findings.js) states the
@@ -39,7 +36,7 @@ record.
 2. **Select.** `findings.py candidates` lists what mechanical signals raise. It marks a candidate covered when a finding names its branch or pull request. It marks a covered one for reassessment when that subject changed after the finding's last update. Give a settled finding that needs work again `status: "open"` and a new `next`. Each subject section below adds its own signals.
 3. **Investigate** each candidate not marked covered until the conclusion
    would survive the owner's first question.
-4. **Write** one finding per conclusion with `findings.py add`: its subjects, why it matters, a next step concrete enough to execute, and evidence. Prepare a step that needs the owner's word, such as closing a pull request, for the list in step 6. For a next step that is new work, rather than landing work that exists, ask in the reply whether to file it as a task or drop it; either answer settles the finding. Name as subjects the files the conclusion rests on, including those outside the work. One example is main's copy of a file the work was compared against. Name the narrowest file that holds the claim.
+4. **Write** one finding per conclusion with `findings.py add`: its subjects, why it matters, a next step concrete enough to execute, and evidence. Prepare a step that needs the owner's word, such as closing a pull request, for the list in step 6. When a next step is new work, recommend in the reply opening it as an inquiry or dropping it. Either answer settles the finding. Name as subjects the files the conclusion rests on, including those outside the work. One example is main's copy of a file the work was compared against. Name the narrowest file that holds the claim.
 5. **Act** on each subject's *Act* tier. Record a step done on the finding it
    advanced (`findings.py update`, `did`, and the step that remains); it
    settles only once no next step remains.
@@ -84,17 +81,6 @@ its class:
 - **Act:** report the settled classes as counts, and orphan branches by name.
 - **Find:** a novel branch not marked covered. Its residue is the lines it added (`git diff -U0 <merge-base> origin/<b> -- <path>`) that `git show origin/main:<path>` lacks. Name its origin (`Claude-Session` trailer, session record, or pull request) as a subject. Branches share a finding when they share its conclusion, whichever session made them.
 
-## Trackers
-
-The `tasks` skill owns every tracker rule. Read tasks from `origin/main`, and read each open task's
-premises against the tree, not only its body.
-
-- **Act:** close a task whose `## Done when` a merged pull request meets; add
-  `## Related` entries; drop a `depends-on:` id that is done or missing.
-- **Find:** a stale `in-progress` claim (`in-flight` skill), a task the tree
-  already satisfies, two tasks after one outcome.
-- **Propose:** reframe, split, or supersede a task; file a new one.
-
 ## Pull requests
 
 Read the open topics of sessions that ended since the previous tend pass, and
@@ -133,9 +119,15 @@ reading and triggers nothing.
 
 - **Act:** log a trap this pass hits, as an item or as a date on the item that
   owns it.
-- **Find:** a snag that still bites (no task cites its id, its entry records no
-  fix in place), and items whose titles name the same trap.
-- **Propose:** a task for a snag that still bites.
+- **Find:** an unresolved snag (no inquiry cites its id, its entry records no fix in place), and items whose titles name the same trap.
+- **Propose:** an inquiry for an unresolved snag.
+
+## Environment registries
+
+The environment registries are [`docs/harness-tools.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/harness-tools.csv), [`docs/hook-events.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/hook-events.csv) and [`docs/harness-limits.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/harness-limits.csv) in web-tools. In [`docs/registries.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/registries.csv), the `scope` cells for `harness-tools` and `hook-events` give the date each of the two was last compared with its sources.
+
+- **Act:** read the [Claude Code](https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md), [Gemini CLI](https://raw.githubusercontent.com/google-gemini/gemini-cli/main/docs/changelogs/index.md), [Antigravity](https://antigravity.google/docs/changelog/) and [Codex](https://learn.chatgpt.com/docs/changelog) changelog entries dated since the earlier of the two `scope` dates. Fetch the first two with `curl`, an exception to the GitHub rule under Process. `npm view @anthropic-ai/claude-code time --json` prints the date of each Claude Code version. Add a row for each new tool and each new Claude Code hook event, then set both `scope` dates to the day of the pass.
+- **Act:** probe each limit in `docs/harness-limits.csv` whose `retired` is blank and whose `checked` is blank or more than 60 days old. Set `checked` or `retired` as [Updating these docs](https://github.com/mehrlander/web-tools/blob/main/docs/environment/README.md#updating-these-docs) says. Leave `checked` and `retired` unchanged, and name the limit in the reply, when a probe cannot run in the session, would use up a quota or would push a large file.
 
 ## Inquiries
 
@@ -191,7 +183,7 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
-- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for an inquiry's lead session.
+- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for the [standing session](../programs/SKILL.md#premise) of an inquiry's program.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
   (`/portable:session-logging`).

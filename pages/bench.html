@@ -160,7 +160,8 @@ bench
         chars: s.length, words: (s.match(/\S+/g) || []).length, lines: s.split('\n').length }))
   .def('md',      'markdown to HTML', s => marked.parse(s))
   .def('mdplain', 'markdown to plain text', s => {
-        const d = document.createElement('div'); d.innerHTML = marked.parse(s); return d.textContent.trim() })
+        // Read in a document of its own, where nothing in it loads or runs.
+        return new DOMParser().parseFromString(marked.parse(s), 'text/html').body.textContent.trim() })
   .def('html2md', 'HTML to markdown', s =>
         new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' }).turndown(s))
   .def('yaml',    'YAML to an object', s => jsyaml.load(s))

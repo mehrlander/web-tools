@@ -87,6 +87,12 @@ test('compose substitutes the picked variant per block and leaves everything els
   assert.equal(K.compose(DOC, K.plan('# Nothing here\n\nNo variants.\n', index())), DOC, 'no blocks means no change');
 });
 
+test('compose on a CRLF document replaces the block it planned and keeps the line endings', () => {
+  const crlf = (s) => s.replace(/\n/g, '\r\n');
+  const out = K.compose(crlf(DOC), K.plan(crlf(DOC), index()));
+  assert.equal(out, crlf(DOC.replace(P1, P1_CLARITY).replace(P3, P3_NEW)));
+});
+
 test('compose keeps a block\'s indentation and its trailing newline', () => {
   const listed = `- item\n\n  ${P3}\n\nafter\n`;
   const out = K.compose(listed, K.plan(listed, index()));

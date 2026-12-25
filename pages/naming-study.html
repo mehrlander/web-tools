@@ -687,7 +687,7 @@
       try {
         if (!(window.marked && window.DOMPurify)) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/combine/npm/marked@12.0.2/marked.min.js,npm/dompurify@3.1.6/dist/purify.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('the Markdown renderer did not load')); document.head.appendChild(sc); });
         const body = this.md.replace(/^---\n[\s\S]*?\n---\n/, '');
-        this.docHtml = DOMPurify.sanitize(marked.parse(body));
+        this.docHtml = window.markdownHtml(body);
       } catch (e) { this.src = 'md'; }
     },
     open(id) {

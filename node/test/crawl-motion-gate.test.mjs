@@ -180,6 +180,33 @@ test('an incomplete fold leaves the store looking moved, which it is', () => {
   assert.match(shellSrc, /onBuilt: \(\{ complete \}\) => \{[\s\S]{0,200}?if \(complete\) this\._setMarks\(this\._sessionsMarkKey/);
 });
 
+// Executed: a Refresh has to go and look, and an arrival reads the committed
+// cache and never crawls (2026-12-07).
+test('a Refresh folds the sessions again even when no record has moved', async () => {
+  const h = makeShell();
+  h.shell.hasToken = () => true;
+  h.win.RepoSessionsCache = {};
+  h.win.GH = class {};
+  let folds = 0;
+  h.win.SessionsCrawl = {
+    listRecords: async () => [{ path: 'sessions/a.json', sha: 's1' }],
+    fold: async ({ listing, onBuilt }) => { folds++; assert.equal(listing.length, 1); onBuilt({ complete: true }); return { committed: false }; },
+  };
+  const ls = new Map(), prevLs = globalThis.localStorage;
+  globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
+  try {
+    await h.shell.refreshSessionsCache(true);
+    assert.ok(Number(ls.get(h.shell._sessionsCheckKey)) > 0, 'the pass stamps `checked`');
+    await h.shell.refreshSessionsCache(true);
+    assert.equal(folds, 2, 'the same listing is folded again');
+    assert.equal((await h.shell.refreshSessionsCache(false)).skipped, true);
+    assert.equal(folds, 2, 'an arrival does not crawl');
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
+});
+
 // ── Arrival ────────────────────────────────────────────────────────────────
 
 // Executed rather than read since 2026-10-05: goState routes through the

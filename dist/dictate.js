@@ -6408,12 +6408,13 @@ return (async () => {\n\
   }\n\
 \n\
   // The document with each planned block replaced by its picked variant.\n\
-  // Offsets are md-diff's, which are measured on the CRLF-normalised text, so\n\
-  // the same normalisation is applied here before any slice. A block's leading\n\
+  // Offsets are md-diff's, which index the text as it came, so its line endings\n\
+  // are left alone and the text put in takes them. A block's leading\n\
   // indentation and its trailing newline are kept, since the variant is the\n\
   // paragraph's words and not its place in a list.\n\
   function compose(md, planned) {\n\
-    let src = String(md ?? '').replace(/\\r\\n?/g, '\\n');\n\
+    let src = String(md ?? '');\n\
+    const eol = src.includes('\\r\\n') ? '\\r\\n' : '\\n';\n\
     const sorted = [...planned.blocks].sort((a, b) => b.block.start - a.block.start);\n\
     for (const b of sorted) {\n\
       const rep = b.variants[b.pick]?.to?.text;\n\
@@ -6422,7 +6423,7 @@ return (async () => {\n\
       const lead = /^\\s*/.exec(src.slice(start, end))[0].length;\n\
       start += lead;\n\
       while (end > start && /\\s/.test(src[end - 1])) end--;\n\
-      src = src.slice(0, start) + rep + src.slice(end);\n\
+      src = src.slice(0, start) + rep.replace(/\\r?\\n/g, eol) + src.slice(end);\n\
     }\n\
     return src;\n\
   }\n\
@@ -7225,31 +7226,18 @@ return (async () => {\n\
   // style, and wraps: a skill's description is one long line, and a code\n\
   // block's own scroll hid all but its first words.\n\
   const FRONTMATTER = /^---[ \\t]*\\r?\\n([A-Za-z0-9_.-]+:[\\s\\S]*?)\\r?\\n---[ \\t]*(?:\\r?\\n|$)/;\n\
-  // SANITIZED BY DEFAULT. marked passes inline HTML through, and every caller\n\
-  // lands the result by innerHTML on an origin whose localStorage holds a\n\
-  // GitHub token, while the markdown comes from repo files, #gz= payloads and\n\
-  // drafts nobody vetted. So the output goes through o.sanitize when the\n\
-  // caller passes one, else through window.DOMPurify. With neither, the\n\
-  // render fails closed: the source is shown as escaped text and no markup\n\
-  // is built from it. `sanitize: false` opts out, and is meant only for\n\
-  // markdown the app itself wrote; a caller that passes it says why beside it.\n\
-  // No caller passes it today.\n\
-  const cleaner = (o) => {\n\
-    if (o.sanitize === false) return (h) => h;\n\
-    if (typeof o.sanitize === 'function') return o.sanitize;\n\
-    const p = window.DOMPurify;\n\
-    return p && typeof p.sanitize === 'function' ? (h) => p.sanitize(h) : null;\n\
-  };\n\
+  // SANITIZED, with no way to ask for less: the parse is window.markdownHtml's\n\
+  // (vanilla-bundle.js), since every caller lands the result by innerHTML on\n\
+  // an origin whose localStorage holds a GitHub token. Without DOMPurify the\n\
+  // source is shown as text.\n\
   const asText = (src) => el('pre', { class: 'text-sm font-mono whitespace-pre-wrap m-0', text: src });\n\
   function html(source, o = {}) {\n\
-    const marked = window.marked;\n\
-    if (!marked) return '';\n\
+    if (!window.marked) return '';\n\
     let src = String(source ?? '');\n\
-    const clean = cleaner(o);\n\
-    if (!clean) return asText(src).outerHTML;\n\
+    if (!window.markdownHtml.ready()) return asText(src).outerHTML;\n\
     const fm = FRONTMATTER.exec(src);\n\
     if (fm) src = '```\\n' + fm[1] + '\\n```\\n\\n' + src.slice(fm[0].length);\n\
-    const out = clean(marked.parse(src));\n\
+    const out = window.markdownHtml(src);\n\
     const bare = o.proseClass === '' || o.proseClass === null;\n\
     const box = el('div', { class: bare ? null : (o.proseClass || PROSE), html: out });\n\
     const pre = fm && box.querySelector('pre');\n\
@@ -7428,9 +7416,8 @@ return (async () => {\n\
   // and not at all without the sanitizer: the box then keeps what it showed and\n\
   // the next open reads the file.\n\
   function redraw(box, src, o) {\n\
-    const marked = window.marked, clean = window.DOMPurify;\n\
-    if (!box || !marked || !clean) return false;\n\
-    box.innerHTML = clean.sanitize(marked.parse(String(src ?? '')));\n\
+    if (!box || !window.markdownHtml.ready()) return false;\n\
+    box.innerHTML = window.markdownHtml(src);\n\
     enhance(box, src, o);\n\
     return true;\n\
   }\n\
@@ -7590,15 +7577,14 @@ return (async () => {\n\
   function render(host, source, o = {}) {\n\
     if (!host) return { box: null, sections: [] };\n\
     const src = String(source ?? '');\n\
-    const marked = window.marked, clean = cleaner(o);\n\
     host.textContent = '';\n\
-    if (!marked || !clean) {\n\
+    if (!window.markdownHtml.ready()) {\n\
       const pre = asText(src);\n\
       host.append(pre);\n\
       return { box: pre, sections: [] };\n\
     }\n\
     const box = el('div', { class: o.proseClass || PROSE });\n\
-    box.innerHTML = clean(marked.parse(src));\n\
+    box.innerHTML = window.markdownHtml(src);\n\
     // ATTACHED FIRST, then enhanced, and the order is load-bearing rather than\n\
     // stylistic: enhance() ends by declaring, declaring announces, and a\n\
     // listener's honest question is \"does this document hold a render now\".\n\
@@ -8103,7 +8089,7 @@ return (async () => {\n\
     const empty = { html: '', targets: [], byAddr: {} };\n\
     if (!markdown || !marked || !parser || !purify) return empty;\n\
     let html = '';\n\
-    try { html = purify.sanitize(marked.parse(markdown)); } catch { return empty; }\n\
+    try { html = window.markdownHtml(markdown, { marked, DOMPurify: purify }); } catch { return empty; }\n\
     const resolve = o.resolve || (href => openTarget(href, o.knownRefs));\n\
     const doc = new parser().parseFromString(html, 'text/html');\n\
     const byFile = new Map(), targets = [], byAddr = {};\n\
@@ -14395,6 +14381,35 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+// ── markdownHtml: Markdown on its way into markup ──\n\
+// The one route from Markdown to HTML on a page. marked passes inline HTML\n\
+// through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\
+// or a pasted note would run on the origin whose localStorage holds the GitHub\n\
+// token. The result therefore always goes through DOMPurify. Where marked or\n\
+// DOMPurify is missing, what comes back is the text itself, escaped: never raw\n\
+// markup. node/test/markdown-sanitize.test.mjs refuses any other marked call\n\
+// under lib/, app/ and pages/.\n\
+//\n\
+//   markdownHtml(src)                    -> blocks\n\
+//   markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it\n\
+//   markdownHtml.ready()                 -> whether both libraries are loaded\n\
+//\n\
+// `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
+// `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
+// the caller's to load: they are large, and few pages render Markdown.\n\
+window.markdownHtml = (src, o = {}) => {\n\
+  const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
+  const tokens = Array.isArray(src)\n\
+  if (!marked?.parse || !purify?.sanitize) {\n\
+    const text = window.esc(tokens ? src.map(t => t.raw).join('') : src)\n\
+    return o.inline ? text : '<pre class=\"whitespace-pre-wrap\">' + text + '</pre>'\n\
+  }\n\
+  const text = tokens ? '' : String(src ?? '')\n\
+  const html = tokens ? marked.parser(src) : o.inline ? marked.parseInline(text) : marked.parse(text)\n\
+  return purify.sanitize(html, o.config || {})\n\
+}\n\
+window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+\n\
 // ── branded HTML: a string value fill places as markup, not text ──\n\
 // html(markup) tags a String wrapper with a module-local symbol. It coerces to\n\
 // its markup everywhere a string is expected (interpolation, join, innerHTML),\n\
@@ -14983,7 +14998,7 @@ window.copy.legacy = copyLegacy\n\
     const [owner, name] = (this.repo || '').split('/');\n\
     const out = [];\n\
     const sessions = {};\n\
-    let cursor = null, ordered = false, lastData = null;\n\
+    let cursor = null, ordered = false, lastData = null, more = false;\n\
     while (out.length < max) {\n\
       const page = await this.orderedRefs(\n\
         QUERIES.branchesDatedSessions,\n\
@@ -14998,7 +15013,8 @@ window.copy.legacy = copyLegacy\n\
         const s = lineSession(n.target);\n\
         if (s) sessions[n.name] = s;\n\
       }\n\
-      if (!refs.pageInfo || !refs.pageInfo.hasNextPage) break;\n\
+      more = !!refs.pageInfo?.hasNextPage;\n\
+      if (!more) break;\n\
       cursor = refs.pageInfo.endCursor;\n\
     }\n\
     const branches = out\n\
@@ -15012,7 +15028,7 @@ window.copy.legacy = copyLegacy\n\
     // `capped` whether it cut at all. Together they are the difference between\n\
     // \"the 500 newest branches\" and \"500 of the branches\", which every reading\n\
     // downstream has been treating as the same sentence.\n\
-    const res = { branches, sessions, ordered, capped: out.length >= max };\n\
+    const res = { branches, sessions, ordered, capped: more };\n\
     try {\n\
       if (typeof window !== 'undefined') {\n\
         const duration = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);\n\
@@ -16625,11 +16641,11 @@ window.copy.legacy = copyLegacy\n\
   // A peeked file is whatever its repo holds, often written by someone else, and\n\
   // marked passes inline HTML through: an `<img onerror>` or a `javascript:`\n\
   // link would run on the origin that holds the owner's GitHub token. So the\n\
-  // parse goes through DOMPurify, and without it this throws, which the caller\n\
-  // catches and shows the text escaped.\n\
+  // parse goes through window.markdownHtml (vanilla-bundle.js), and without\n\
+  // DOMPurify this throws, which the caller catches and shows the text escaped.\n\
   function markdownHtml(text) {\n\
     if (!window.DOMPurify) throw new Error('DOMPurify is not loaded');\n\
-    return window.DOMPurify.sanitize(window.marked.parse(text));\n\
+    return window.markdownHtml(text);\n\
   }\n\
 \n\
   // marked and DOMPurify, lazily and once only when a markdown peek is actually opened. The same URLs\n\
@@ -24295,7 +24311,7 @@ if (boot) {\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
         if (n) out.push({ id: 'anchor-here', level: 'warn',\n\
-                          text: n + (n === 1 ? ' link' : ' links') + ' in this file point at #' + from });\n\
+                          text: n + (n === 1 ? ' link in this file points at #' : ' links in this file point at #') + from });\n\
       }\n\
     }\n\
     const base = o.line || 1;\n\
@@ -24598,12 +24614,11 @@ if (boot) {\n\
   // The section rendered as the document would render it, sanitized the way the\n\
   // viewer is. Escaped text where the sanitizer is missing, never raw markup.\n\
   function preview(host, text) {\n\
-    const clean = window.DOMPurify;\n\
-    if (!window.mdDoc || !window.marked || !clean) {\n\
+    if (!window.mdDoc || !window.markdownHtml.ready()) {\n\
       host.replaceChildren(el('pre', { class: 'whitespace-pre-wrap text-sm', text }));\n\
       return host;\n\
     }\n\
-    host.innerHTML = window.mdDoc.html(text, { sanitize: (h) => clean.sanitize(h) });\n\
+    host.innerHTML = window.mdDoc.html(text);\n\
     return host;\n\
   }\n\
 \n\
