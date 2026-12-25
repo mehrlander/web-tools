@@ -180,6 +180,19 @@ test('the key is a slug, and a bare goLists keeps the open list', () => {
   }
 });
 
+test('a list that does not read says so in its tab', async () => {
+  await seed();
+  const FILES = { todo: 'lists/to-do.json', jot: 'lists/jot.json', pin: 'lists/pin.json', snag: 'lists/snag.json', note: 'notes/notes.jsonl' };
+  const load = { todo: 'loadTodos', jot: 'loadJots', pin: 'loadPins', snag: 'loadSnags', note: 'loadNotes' };
+  for (const [name, file] of Object.entries(FILES)) {
+    gh.files[REGISTRY + ':' + file] = 500;
+    window.__app.listsTab = name === 'todo' ? 'to-do' : name;
+    await data[load[name]](reg());
+    const said = window.document.querySelector(`[x-text="${name}Err"]`);
+    await until(() => said.style.display !== 'none' && /^Load failed: /.test(said.textContent), 'the ' + name + ' list to say it was not read');
+  }
+});
+
 test('a link by a renamed list\'s old file name opens it, by its header\'s formerly', async () => {
   await seed({ 'lists/invocations.json': { title: 'Invocations', formerly: ['lists/acronyms.json'], items: [] } });
   window.__app.listsTab = 'acronyms';
