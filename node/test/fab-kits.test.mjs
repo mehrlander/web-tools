@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import { repoRoot } from '../repo-root.mjs';
 import { FAB_KITS, FLOOR_PARTS, FRAME, KIT_FILES, PART_FILES } from './fab-source.mjs';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const acorn = createRequire(import.meta.url)('acorn');
 // Traffic is a component of its own already (traffic-view.js), which fab.js
@@ -245,7 +246,11 @@ test('a note asked for on a phone never opens the sidebar on the way to the form
   } finally { await gone(); }
 });
 
-test('each floor panel tab a kit draws is drawn when it is opened', async () => {
+test('each floor panel tab a kit draws is drawn when it is opened', async (t) => {
+  // The tabs beside an open one are drawn too, and Matters asks the client what it left out.
+  const was = window.GH;
+  t.after(() => { window.GH = was; });
+  window.GH = fakeGH().GH;
   const { host, d, gone } = await mount();
   try {
     const marks = { branches: '[data-fab-floor-older]', new: '[data-fab-pages-list]', search: '[x-ref="floorSearchInput"]', stage: '[data-fab-stage-bar], [data-fab-stage-away]',

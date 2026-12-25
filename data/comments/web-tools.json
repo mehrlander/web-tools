@@ -139367,6 +139367,8 @@
 
 ["comment","The column's undock.",[],[]],
 
+["comment","The track moves as it is told to, and its pages with it.",[],[]],
+
 ["comment","Threads keeps its read in its own component (floor-threads.js).",[],[]],
 
 ["comment",[
@@ -139724,6 +139726,8 @@
 ["comment","A kit brings its members' starting values, so one set before it joins is lost.",[],[]],
 
 ["comment","── A launcher that starts with none of them ────────────────────────────────",[],[]],
+
+["comment","The tabs beside an open one are drawn too, and Matters asks the client what it left out.",[],[]],
 
 ["comment","Its page says it is loading, or could not, by the kit that draws it.",[],[]],
 

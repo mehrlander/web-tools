@@ -93,9 +93,10 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     d.openFloor('new'); await tick(4);
     const track = host.querySelector('[data-fab-floor-track]');
     const asked = [];
-    track.scrollTo = (o) => asked.push(o.behavior);
+    // The track moves as it is told to, and its pages with it.
+    track.scrollTo = (o) => { asked.push(o.behavior); track.scrollLeft = o.left; };
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 });
-    [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => ({ left: i * 400, top: 0, width: 400, height: 300, right: (i + 1) * 400, bottom: 300 }); });
+    [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => { const left = i * 400 - track.scrollLeft; return { left, top: 0, width: 400, height: 300, right: left + 400, bottom: 300 }; }; });
     d.openFloor('threads'); await tick(6);
     assert.ok(asked.length, 'the pill moves the track');
     assert.ok(asked.every(behavior => behavior === 'instant'), 'initial jump retries and the pill both avoid smooth travel');
