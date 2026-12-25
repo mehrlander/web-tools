@@ -1425,17 +1425,17 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 982,
-   "bytes": 56937,
-   "tests": 1,
+   "lines": 994,
+   "bytes": 57888,
+   "tests": 2,
    "bundle": {
     "app": {
-     "raw": 44607,
-     "gz": 11434
+     "raw": 45079,
+     "gz": 11592
     },
     "lib": {
-     "raw": 44607,
-     "gz": 11434
+     "raw": 45079,
+     "gz": 11592
     }
    }
   },
@@ -3306,7 +3306,7 @@
    "family": "kits/browser-*",
    "lines": 58,
    "bytes": 2634,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 1447,
@@ -4208,17 +4208,17 @@
    "path": "lib/kits/fab-new.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 1034,
-   "bytes": 67346,
+   "lines": 1039,
+   "bytes": 67685,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 47123,
-     "gz": 11804
+     "raw": 47307,
+     "gz": 11870
     },
     "lib": {
-     "raw": 47123,
-     "gz": 11804
+     "raw": 47307,
+     "gz": 11870
     }
    },
    "reads": [

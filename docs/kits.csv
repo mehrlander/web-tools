@@ -59,7 +59,7 @@ lib/kits/fab-finds.js,FabFinds,"what the floor panel's Prompts, Finds, Questions
 lib/kits/fab-guide.js,FabGuide,"the body of the sidebar's Render tab, the branch's guide and what surrounds it (window.FabGuide).",887,no,no,2,lib/alpineComponents/fab.js;lib/kits/view-declarations.js,yes
 lib/kits/fab-inspect.js,FabInspect,"the sidebar's Inspect tab, the components and scripts a page loaded (window.FabInspect).",699,no,no,4,lib/alpineComponents/fab.js;lib/alpineComponents/map.js;lib/alpineComponents/program.js;lib/alpineComponents/session-brief.js,yes
 lib/kits/fab-links.js,FabLinks,where a row of the floor panel leads (window.FabLinks).,450,no,no,2,app/index.html;lib/alpineComponents/fab.js,yes
-lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",1034,no,no,4,app/index.html;lib/alpineComponents/fab.js;lib/kits/new-material.js;lib/kits/recent-renders.js,yes
+lib/kits/fab-new.js,FabNew,"the floor panel's New tab, one row per change with the pages it touched (window.FabNew).",1039,no,no,4,app/index.html;lib/alpineComponents/fab.js;lib/kits/new-material.js;lib/kits/recent-renders.js,yes
 lib/kits/fab-notes.js,FabNotes,"the floor panel's Notes tab, a note written on the page in view (window.FabNotes).",525,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-pad.js,FabPad,"the arrow pad, four chevrons round the launcher that send arrow keys to the page (window.FabPad).",128,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/fab-page.js,FabPage,"the floor panel's Page tab, the branches and merges that change the page in view (window.FabPage).",594,no,no,1,lib/alpineComponents/fab.js,no
