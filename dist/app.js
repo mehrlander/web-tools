@@ -17488,7 +17488,7 @@ ${panel ? '' : `\n\
         const s = this.SESSION_STATE[row?.state];\n\
         if (s) return s[1] + '. The session’s own closing state, read from the last reply that carried one.';\n\
         return this.sessionRowBehind(row)\n\
-          ? 'No closing state: this row was summarised before the field existed. A refresh reads it.'\n\
+          ? 'No closing state: this row was summarised before the field existed.'\n\
           : 'No closing state: this session did not end a reply with one.';\n\
       },\n\
 \n\
