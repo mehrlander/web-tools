@@ -3311,12 +3311,6 @@
 ],[],[]],
 
 ["comment",[
-"Work the page starts on its own, run as a job (gh-boot.js, the job ledger)",
-"so the Traffic page can name it. `cause` is why it ran: boot, arrival,",
-"return, timer or tap. A page whose boot predates the ledger runs it bare."
-],[],[]],
-
-["comment",[
 "Each check is a job (gh-boot.js, the job ledger), named for the row State",
 "gives the cache and stamped with why it ran, so the Traffic page can say",
 "which calls a check made and what started it."
@@ -9401,10 +9395,9 @@
 ],[],[]],
 
 ["comment",[
-"Each read runs as a job (gh-boot.js, the job ledger), so the Traffic page can",
-"say which calls it made and why. loadChats checks its guard first and then",
-"re-enters itself inside the job with IN_JOB, so the effect that calls it",
-"opens no job for an attempt it declines."
+"loadChats checks its guard first and then re-enters itself inside the job",
+"with IN_JOB, so the effect that calls it opens no job for an attempt it",
+"declines."
 ],[],[]],
 
 ["comment",[
@@ -9658,11 +9651,6 @@
 "(kits/diagram.js, box()), a figure per layer. Radial and Force draw the",
 "source as a tree and as a graph. A tapped node opens its files and links in a",
 "panel-tip (kits/panel-tip.js) anchored to it; &family= holds the pick."
-],[],[]],
-
-["comment",[
-"The map's read on arrival runs as a job (gh-boot.js, the job ledger), so",
-"the Traffic page can say which calls it made."
 ],[],[]],
 
 ["comment",[
@@ -10048,11 +10036,6 @@
 ["comment","A summary's record name, `<day>-<short>`: its id without the time.",[],[]],
 
 ["comment","For the suite: the parse and the drawing, without a page.",[],[]],
-
-["comment",[
-"The view's reads on arrival run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
 
 ["comment","rows: one per summary file. sel: the open summary's id.",[],[]],
 
@@ -11240,11 +11223,6 @@
 "  cfg.onAnswer(id, entry)  a group release answered call `id`"
 ],[],[]],
 
-["comment",[
-"The view's reads on arrival and on a tap run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
-
 ["comment","The repos whose documentation is staged by folder.",[],[]],
 
 ["comment",[
@@ -11335,8 +11313,6 @@
 ],[],[]],
 
 ["comment","The store folder a doc hold lies in: propositions/, doc-holds/ or doc-releases/.",[],[]],
-
-["comment","A word count in the row's few characters: 940, 2.8k, 15k.",[],[]],
 
 ["comment","An unheld row's stand-ins for the held facts the row template reads.",[],[]],
 
@@ -12161,18 +12137,6 @@
 ],[],[]],
 
 ["comment",[
-"Mark files already asked for (markFor), so a render that wants one asks",
-"once. Bookkeeping no view draws, kept off the",
-"reactive object for the reason the shell keeps PROJECT_ICONS_ASKED off its."
-],[],[]],
-
-["comment",[
-"satelliteParentOf's memo: the configs object it was built against, and a",
-"parent per repo name. Outside Alpine's state, so a lookup during a render",
-"records no dependency and writes nothing reactive."
-],[],[]],
-
-["comment",[
 "knownRepoName's set of the account's short repo names, rebuilt when the",
 "shell's list is replaced."
 ],[],[]],
@@ -12319,10 +12283,8 @@
 ["comment","The Gemini tab's three orderings (&order=), Latest the default.",[],[]],
 
 ["comment",[
-"Work this component starts on a timer, and a view's reads on arrival,",
-"run as a job (gh-boot.js, the job ledger) so the floor panel's Traffic",
-"page can name it; bare where the ledger is absent. One component backs",
-"several views, so a view's job is named for the view it read for."
+"One component backs several views, so a view's job is named for the view",
+"it read for."
 ],[],[]],
 
 ["comment",[
@@ -16819,13 +16781,6 @@
 ["comment","one breath: the entries butt together",[],[]],
 
 ["comment",[
-"A session's own address, 💬 pages/session.html, which takes the short id",
-"and resolves it against the store by suffix match. The pane's other",
-"route into a session (tapping the id) is an in-app takeover with no",
-"address, so this is the only form that survives being sent to somebody."
-],[],[]],
-
-["comment",[
 "The pointer, folded in the kit (RepoSessionsCache.pointerOf) because it",
 "is a pure function of the row and belongs where pathOf and nameOf are.",
 "The shell supplies the two things the kit deliberately does not decide:",
@@ -17728,10 +17683,7 @@
 "skills/hooks/session-detail-caption.py's standing() applies, matching",
 "by the id after `session_`; the declarations arrive through the",
 "shell's sidebarPrograms (lib/alpineComponents/program.js,",
-"Programs.rows), which the sidebar's Programs list already reads."
-],[],[]],
-
-["comment",[
+"Programs.rows), which the sidebar's Programs list already reads.",
 "A record's key is off its claude.ai link; a stub's node key carries",
 "the link it was made from."
 ],[],[]],
@@ -18096,17 +18048,13 @@
 "bar drew the median and the ninetieth percentile at nearly the same",
 "length: it spent a column of ink to say less than the letter does.",
 "",
-"Not durLabel, which stays as it is. That one prints 63h13m for a card",
-"that wants the exact span; this one prints 2.6d for a column that wants",
-"the order of magnitude, and a column of exact spans is what made the",
+"Not Traffic.fmtSpan. That one prints 2d 15h for a card that wants the",
+"span; this one prints 2.6d for a column that wants the order of",
+"magnitude, and a column of exact spans is what made the",
 "reader parse four glyphs per row to compare two rows."
 ],[],[]],
 
-["comment",[
-"A count that reads at a glance rather than exactly: 1_979 is four",
-"glyphs the eye has to parse, 2.0k is one shape. Kept off the sort,",
-"which runs on the number."
-],[],[]],
+["comment","A count that reads at a glance. Kept off the sort, which runs on the number.",[],[]],
 
 ["comment",[
 "Space-joined names as chips. The CELL is chips and the SORT AND FILTER",
@@ -19034,38 +18982,8 @@
 ],[],[]],
 
 ["comment",[
-"The whole mark, drawn by kits/repo-mark.js: the SVG the manifest names,",
-"else the hub's drawn mark for the repo, else the glyph, in its tone and",
-"weight. Every repo mark this view draws goes through here, so the rows,",
-"the cards and the table cannot draw one repository two ways. `o` is",
-"RepoMark.html's.",
-"",
-"A REPO THAT DECLARES NO MARK OF ITS OWN is drawn from its parent where",
-"it has one: the parent's mark, smaller, inside a dashed ring (the",
-"owner's pick on 2026-11-17, from eleven mocked treatments). Without a",
-"parent it is its first letter in the same ring. Either replaces",
-"RepoMark's generic bookmark, which drew every such repo alike."
-],[],[]],
-
-["comment",[
-"The letter is drawn by CSS from an attribute, so the mark adds",
-"no text to what it sits in: a row's text, a table cell's filter."
-],[],[]],
-
-["comment",[
-"The estate member a repo belongs to, as the shell's satellite claims",
-"say (a listing in the parent's `satellites`, else the name rule), and",
-"failing those the name rule applied to a name the claims never see,",
-"such as a folder a session ran in (budget-drs-acfr.partial). Memoised",
-"per name for as long as the estate's configs are the same object."
-],[],[]],
-
-["comment",[
-"The spec from the entry as it stands, with its file's read result once",
-"there is one. Only the read is kept, by file, so a config that changes",
-"a glyph or a tone shows on the next render. The read is asked outside",
-"the render that wanted it, once per file, so a binding never writes the",
-"state it reads (the shell's projectIconSrc does the same)."
+"repoMarkHtml, the mark every row, card and table cell draws, is",
+"RepoMark.estateMarks's, over repoEntry above."
 ],[],[]],
 
 ["comment",[
@@ -19380,10 +19298,7 @@
 "── Authored labels ────────────────────────────────────────────────",
 "A topic name and a topic area are written by the Gemini daemon, the",
 "owner or a session. Each shows the tip",
-"kits/authored-tip.js composes; an unsettled author reads \"not recorded\"."
-],[],[]],
-
-["comment",[
+"kits/authored-tip.js composes; an unsettled author reads \"not recorded\".",
 "A session's topic: the Gemini daemon named it in the session's",
 "companion on the background branch."
 ],[],[]],
@@ -20226,9 +20141,10 @@
 "lives in BranchStatus.dropFileUrl, shared with the branch page."
 ],[],[]],
 
-["comment","Relative time from an ISO date, reusing GH.ago (one throwaway instance).",[],[]],
-
-["comment","Compact form for the dense tables: drop \" ago\", collapse \"just now\".",[],[]],
+["comment",[
+"Relative time from an ISO date, reusing GH.ago (one throwaway instance).",
+"Compact form for the dense tables: drop \" ago\", collapse \"just now\"."
+],[],[]],
 
 ["comment",[
 "── The age pill's reading (see agePill) ─────────────────────────────",
@@ -22868,11 +22784,6 @@
 ],[],[]],
 
 ["comment",[
-"`make` as a named job (gh-boot.js, the job ledger), so the Traffic page",
-"says what asked for its calls."
-],[],[]],
-
-["comment",[
 "A LIST OF THE PANEL, READ. `s` holds its state under `k`: s[k + 'Loading'],",
 "s[k + 'Error'], why the last read failed, in words, and s[k + 'At'],",
 "when it was last read whole; with no `k` they are s.loading, s.error and",
@@ -22882,7 +22793,7 @@
 "and in the error, and `key` where one `what` covers several."
 ],[],[]],
 
-["comment","An age without \"ago\", as the Topics page draws it: 5m, 3h.",[],[]],
+["comment","floor-questions.js's name for GH.agoShort.",[],[]],
 
 ["comment",[
 "Mode detection. previewRef is the ref this view is running off of, if",
@@ -24044,11 +23955,6 @@
 "viewModes and ghLinks, so arming it on thirty list rows would re-run",
 "both getters on every reactive change for an answer nobody reads.",
 "The callback is read at fire time so a host can attach one late."
-],[],[]],
-
-["comment",[
-"Not for an element already gone: Alpine would evaluate the template",
-"against a scope it has popped, and throw once for every expression."
 ],[],[]],
 
 ["comment",[
@@ -25776,7 +25682,7 @@
 
 ["comment",[
 "A commentary's formatting: paragraphs at blank lines, line breaks kept,",
-"*bold** and `code`, everything else escaped."
+"the marks markdownHtml.line reads, everything else escaped."
 ],[],[]],
 
 ["comment","The page's own address, read when the host passes no param(): the hash first, then the query.",[],[]],
@@ -26487,11 +26393,6 @@
 ["comment","What counts as the record moving, in the order the summary names it.",[],[]],
 
 ["comment",[
-"The token as every component gets it: the shell's global, else ghAuth's",
-"reading of the saved one (docs/loader.md, invariant 6)."
-],["docs/loader.md"],[]],
-
-["comment",[
 "A question's number as a button that opens it, for `x`, a part of the record",
 "that names questions."
 ],[],[]],
@@ -26839,17 +26740,6 @@
 ],[],[]],
 
 ["comment",[
-"Mark files already asked for (markFor), and satelliteParentOf's memo,",
-"kept off the reactive object for the reasons estate.js gives for its own."
-],[],[]],
-
-["comment",[
-"Work started on a timer, and each list's read on arrival or return, run",
-"as a job (gh-boot.js, the job ledger) so the Traffic pane can name it;",
-"bare where the ledger is absent."
-],[],[]],
-
-["comment",[
 "One card of a Lists tab drawn as a list and detail, as an element. The",
 "kit hands over an empty slide and the card is Alpine markup that reads",
 "`cardId`, so a form inside it binds to the component as it would in the",
@@ -26897,14 +26787,6 @@
 ],[],[]],
 
 ["comment","Ping shows this many of the latest questions put to Gemini.",[],[]],
-
-["comment",[
-"A read that feeds a write must not come out of the browser's 60-second",
-"HTTP cache, or a gesture writes back a copy older than the file and",
-"drops whatever landed in the meantime, including this pane's own last",
-"write. GH.FRESH is the opt-out, and the fallback keeps a stubbed GH",
-"working in tests."
-],[],[]],
 
 ["comment","Clip an item's text for a commit subject line.",[],[]],
 
@@ -27522,10 +27404,7 @@
 "left out)."
 ],[],[]],
 
-["comment",[
-"The repo mark as estate.js draws it: the declared mark, else the",
-"parent's in a dashed ring, else the first letter in one."
-],[],[]],
+["comment","repoMarkHtml, as the estate's rows draw it",[],[]],
 
 ["comment",[
 "To-do state: the full item list plus a show/hide toggle for the done",
@@ -27931,7 +27810,7 @@
 
 ["comment",[
 "Last bitten first. With text in the add box, only the items that hold",
-"every typed word (in the statement, the entry, the id or the name)",
+"every typed word past two letters (in the statement, the entry, the id or the name)",
 "remain."
 ],[],[]],
 
@@ -28080,8 +27959,7 @@
 ["comment",[
 "A list item's note, for every list that shows one: bold, italics, code",
 "and http links over escaped text, and a run of `- ` lines as a bulleted",
-"list. Code spans are set aside first, so an asterisk inside one stays",
-"an asterisk."
+"list."
 ],[],[]],
 
 ["comment",[
@@ -28475,11 +28353,6 @@
 
 ["comment","The site address of a page with one more key in its fragment.",[],[]],
 
-["comment",[
-"The session page finds a record by its hexadecimal id; a claude.ai id",
-"opens on claude.ai."
-],[],[]],
-
 ["comment","What a row says: the intro, else the first message, else the id.",[],[]],
 
 ["comment","Newest first, by when it was made, then by id, which opens with the day.",[],[]],
@@ -28512,14 +28385,7 @@
 "keeps its column down the list."
 ],[],[]],
 
-["comment",[
-"The view's reads on arrival run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
-
 ["comment","Declared, since a name Alpine finds on no scope goes on the app's own.",[],[]],
-
-["comment","Signed out, the app's window.TOKEN holds a stand-in text.",[],[]],
 
 ["comment",[
 "THE VIEW'S DATA MODEL (kits/view-declarations.js): what one row is and",
@@ -30452,11 +30318,6 @@
 "before the first `- ` line is the policy, `- ` lines its points, a",
 "paragraph after them goes in `after`, and the **Backed by:** line is",
 "its own field."
-],[],[]],
-
-["comment",[
-"Escaped first, then the four marks the entries use: code, bold,",
-"italic and links."
 ],[],[]],
 
 ["comment",[
@@ -33774,12 +33635,6 @@
 ],["docs/CONSTELLATION.md"],["created/2026-06-27-constellation-architecture.md"]],
 
 ["comment",[
-"The view's reads on arrival and on a tab's first opening run as jobs",
-"(gh-boot.js, the job ledger), so the Traffic page can say which calls",
-"they made and why."
-],[],[]],
-
-["comment",[
 "The parts (MAP_PARTS): each one's component once it has answered, the asks",
 "under way, and the call that settles each."
 ],[],[]],
@@ -36158,8 +36013,8 @@
 ],[],[]],
 
 ["comment",[
-"The program whose page carries the session search, the session page a hit",
-"opens, and the finds log, read once per registry."
+"The program whose page carries the session search, and the finds log, read",
+"once per registry."
 ],[],[]],
 
 ["comment",[
@@ -40131,11 +39986,6 @@
 ["comment","\"Oct 11\", in the reader's own zone, with the year only past a year ago.",[],[]],
 
 ["comment",[
-"Hours and minutes up to two days, days and hours past it: 224h 33m",
-"is exact and reads as nothing."
-],[],[]],
-
-["comment",[
 "── The tools panel ───────────────────────────────────────────────────",
 "The Sessions row's tools card, read off the record rather than the",
 "cache's busiest six: every tool, each with its count, the failures",
@@ -40786,11 +40636,6 @@
 "One typed link to what the renderer draws, from user-call-form.js's",
 "shared reading; a PR takes its state's colour from this session's own",
 "branch read."
-],[],[]],
-
-["comment",[
-"Bold, code and http links only, over escaped text: enough for a",
-"closing state or a guide thread, and nothing a record can smuggle."
 ],[],[]],
 
 ["comment",[
@@ -45079,11 +44924,6 @@
 
 ["comment","The group's own line. The ages stay on the rows that own them.",[],[]],
 
-["comment",[
-"The view's reads on arrival and on a tap run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
-
 ["comment","key -> { ticks: [percent], n, newest, partial } : the 24h source strip",[],[]],
 
 ["comment",[
@@ -45728,11 +45568,6 @@
 ["comment","For the suite: the drawing and the vocabulary, without a page.",[],[]],
 
 ["comment",[
-"The view's reads on arrival, on return and on a tap run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
-
-["comment",[
 "Not on `this`: a name Alpine does not know lands on the app. `part` and",
 "`pick` are the legend part and the compaction a tap keeps marked, `mark`",
 "the one marked now, `row` the marked session's id."
@@ -45941,11 +45776,6 @@
 "utility's or a report's words, and a page in a subject repository that",
 "matches neither is that repository's domain."
 ],["docs/tools.csv"],[]],
-
-["comment",[
-"The view's reads run as jobs (gh-boot.js, the job",
-"ledger), so the Traffic page can say which calls they made and why."
-],[],[]],
 
 ["comment","What the hub's two files gave, null for one that could not be read.",[],[]],
 
@@ -48523,17 +48353,18 @@
 
 ["comment","The libraries more than one mode needs, each at one address.",[],[]],
 
-["comment","The extensions Code takes, and what Prism calls each language.",[],[]],
+["comment",[
+"marked and DOMPurify, by markdownHtml.load",
+"The extensions Code takes, and what Prism calls each language."
+],[],[]],
 
 ["comment","A cell's own value as its tip: `tooltip: true` has Tabulator write it as markup.",[],[]],
 
 ["comment",[
-"One request for an address however many viewers ask, and another try after",
-"a failure. Prism again would replace window.Prism, so what the page has",
-"already, from whichever address, is not loaded."
+"Prism again would replace window.Prism, so what the page has already, from",
+"whichever address, is not loaded.",
+"each kept from its first use"
 ],[],[]],
-
-["comment","each kept from its first use",[],[]],
 
 ["comment",[
 "Where Prism's autoloader fetches a language from: JSDELIVR, AND THE SAME",
@@ -51500,15 +51331,6 @@
 "is shown; without it the nearest host outside, if any, does."
 ],[],[]],
 
-["comment",[
-"`isConnected`: a viewer dropped within a tick of mounting would",
-"otherwise init a detached tree, and every expression in the template",
-"above throws against the popped scope. The pdf mode makes that",
-"ordinary rather than exotic, since swipe-deck releases a slide once",
-"the reader is two pages away. Diagnosed and explained in full at the",
-"same guard in alpineComponents/file-review.js."
-],[],[]],
-
 ["comment","What the mode on screen left behind goes with the viewer.",[],[]],
 
 ["comment",[
@@ -53049,8 +52871,10 @@
 ],[],[]],
 
 ["comment",[
-"Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and",
-"as it is where it keeps none."
+"Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), so",
+"the Traffic page can say which calls it made and why, and as it is where it",
+"keeps none: GH.job('Lists: read', 'arrival', () => …). The middle one is the",
+"cause (boot, arrival, return, timer, tap), and may be left out."
 ],[],[]],
 
 ["comment",[
@@ -53123,7 +52947,9 @@
 
 ["comment",[
 "A file's path as part of an address, each part encoded: a # or ? in a name",
-"would end the address there."
+"would end the address there.",
+"The token a request may carry: the page's own, unless that is still the text",
+"a signed-out page holds in its place, else the saved one. '' for none."
 ],[],[]],
 
 ["comment",[
@@ -53295,6 +53121,11 @@
 ],[],[]],
 
 ["comment","The same, URL-safe, for a value that rides in a link.",[],[]],
+
+["comment",[
+"Checksums, in hex: of a text or of bytes, and the id git gives the bytes as",
+"a blob (or another kind of object). A page served without https has neither."
+],[],[]],
 
 ["comment",[
 "Auto-bootstrap when loaded as a page's lib entry point: exposes a",
@@ -54404,8 +54235,11 @@
 "one that does not parse. A static, so a view formats an age without",
 "building a client to do it. One rule for every view: until 2026-10-20",
 "seven copies disagreed, and a 40-hour-old commit read \"1d ago\", \"40h ago\"",
-"or \"2d ago\" depending on which view showed it."
+"or \"2d ago\" depending on which view showed it. A view with a clock of its",
+"own passes its `now`, so the age is drawn again when that moves."
 ],[],[]],
+
+["comment","The same age where a row has no room for the words: \"3d\", \"2h\", \"now\".",[],[]],
 
 ["comment",[
 "'' when the URL names no ref, so the caller picks: repo.js falls back",
@@ -59956,8 +59790,6 @@
 
 ["comment","vanilla-bundle.js, first in the boot chain, has these three.",[],[]],
 
-["comment","the next caller tries again",[],[]],
-
 ["comment",[
 "`!max-w-none`, AND THE BANG IS LOAD-BEARING. Typography's stylesheet is",
 "plain unlayered CSS and sets `.prose{max-width:65ch}`; Tailwind v4 emits",
@@ -64868,7 +64700,6 @@
 "so the headless harness can serve the same bytes through node/render/cdn.mjs.",
 "",
 "  await DomShot.capture(node, { mode: 'element'|'viewport'|'page' })",
-"  DomShot.download(blob, filename, document?)",
 "  DomShot.assess(node)",
 "For page/viewport captures, scope limits content to one element in the same",
 "document while retaining the page or viewport canvas dimensions."
@@ -71586,8 +71417,6 @@
 
 ["comment","gh-api.js's codec, kept under this kit's names for its callers.",[],[]],
 
-["comment","Computes Git object SHA-1: \"<type> <size>\\0<data>\"",[],[]],
-
 ["comment","The header is ASCII text ending with an empty line before the PACK signature",[],[]],
 
 ["comment",[
@@ -71910,12 +71739,7 @@
 "ordinary tap on data-render-addr."
 ],[],[]],
 
-["comment",[
-"marked and DOMPurify, lazily and once per page. DOMPurify is not optional:",
-"see render's note."
-],[],[]],
-
-["comment","the next guide tries again",[],[]]
+["comment","DOMPurify is not optional: see render's note.",[],[]]
 ]],
 ["lib/kits/gz-payload.js",[
 ["header",[
@@ -72553,6 +72377,8 @@
 "AbortError. pasteItems shares the wait, including cancellation by a newer",
 "rich clipboard read."
 ],[],[]],
+
+["comment","A page outside the app loads this file alone, by a script tag.",[],[]],
 
 ["comment",[
 "Start the clipboard operation in the click's user activation. Resolve",
@@ -74326,10 +74152,7 @@
 "session's topic title and, for a standing session, its seat's name.",
 "An older item may carry `found`, where the thing sought stood when it was",
 "logged (landed, open, chat, dropped, none). It is no longer written or",
-"drawn (the owner, 2026-12-15), and readers ignore it."
-],[],[]],
-
-["comment",[
+"drawn (the owner, 2026-12-15), and readers ignore it.",
 "The asking session as a row names it: a standing session by its seat, an",
 "armchair beside it as in the Inquiries view; any other by its topic title,",
 "which the closed row leaves for the open one, since a title runs to most",
@@ -76376,10 +76199,7 @@
 "Full-length sibling of the peek's excerpt: same kind decision, same",
 "frontmatter fencing, same JSON pretty-print, through SourcePeek's",
 "exported pure helpers so the two can never disagree about what a file",
-"looks like, with plain fallbacks for a page that never loaded the peek.",
-"",
-"marked and DOMPurify, once for the page (kits/guide-render.js holds the",
-"one pair of addresses and asks again after a failure)."
+"looks like, with plain fallbacks for a page that never loaded the peek."
 ],[],[]],
 
 ["comment",[
@@ -76388,8 +76208,6 @@
 "relative href into one that means something here. `tag` sees each link with",
 "its href as written; `plain` leaves links and the code in them undressed."
 ],[],[]],
-
-["comment","Any other library behind a script tag; it settles once the tag has run.",[],[]],
 
 ["comment",[
 "kits/md-doc.js, which puts a wide table in its own scroller and a copy",
@@ -77096,8 +76914,6 @@
 ],[],[]],
 
 ["comment","an equal run this short between two changes is noise",[],[]],
-
-["comment","The next caller asks again.",[],[]],
 
 ["comment",[
 "What a drawing needs; `deck` for one with containers. A script that does",
@@ -78437,6 +78253,11 @@
 ],[],[]],
 
 ["comment",[
+"Unhighlighted where it does not load, never broken, and asked again by the",
+"next document."
+],[],[]],
+
+["comment",[
 "The same package the core came from, and a VERSIONED path. viewer.js",
 "learned this the hard way: an unversioned components path 404s, so",
 "every language the autoloader asked for failed and only Prism's four",
@@ -78445,8 +78266,6 @@
 ],[],[]],
 
 ["comment","no autoloader is still a working core",[],[]],
-
-["comment","Unhighlighted, never broken, and asked again by the next document.",[],[]],
 
 ["comment",[
 "Positioned on the PRE rather than in a wrapper, so the block keeps its",
@@ -85893,6 +85712,15 @@
 "the page, and the app under ?use=."
 ],[],[]],
 
+["comment",[
+"A SESSION is named by its claude.ai id (session_…) or by its record's short",
+"id, eight hex characters. sessionId finds the first in a link, a trailer or",
+"an agent field, '' for none. session is where either opens: on claude.ai, or",
+"on the session page, with `tail` ('&turn=3') on its address."
+],[],[]],
+
+["comment","The branch page (pages/branch.html) on a branch, a pull request, or both.",[],[]],
+
 ["comment","A repo-relative path: no scheme, drive, query or climb.",[],[]]
 ]],
 ["lib/kits/repo-checks.js",[
@@ -86299,6 +86127,45 @@
 ["comment",[
 "The file rides a custom property, the one value no utility class can",
 "carry, as the shell's markStyle and the Map's marks do."
+],[],[]],
+
+["comment",[
+"── The mark as a view of the estate draws it ─────────────────────────────",
+"Methods for such a view's component, spread into it: the Activity tabs and",
+"the Lists view. repoMarkHtml(repo, o) is the whole mark, `o` as html takes",
+"it, so rows, cards and tables cannot draw one repository two ways. The",
+"component brings repoEntry(repo), its manifest's fields, repoShort(repo) and",
+"registry().",
+"",
+"A REPO THAT DECLARES NO MARK OF ITS OWN is drawn from its parent where it",
+"has one: the parent's mark, smaller, inside a dashed ring (the owner's pick",
+"on 2026-11-17, from eleven mocked treatments). Without a parent it is its",
+"first letter in the same ring. Either replaces the neutral glyph, which drew",
+"every such repo alike.",
+"",
+"Files asked for and the parents found are kept here, off the component's",
+"reactive state: a lookup during a render then records nothing and writes",
+"nothing the render reads."
+],[],[]],
+
+["comment","{ confs, map }: a parent per repository name, for one set of configs",[],[]],
+
+["comment",[
+"The letter is drawn by CSS from an attribute, so the mark adds no",
+"text to what it sits in: a row's text, a table cell's filter."
+],[],[]],
+
+["comment",[
+"The estate member a repo belongs to, as the shell's satellite claims",
+"say (a listing in the parent's `satellites`, else the name rule), and",
+"failing those the name rule applied to a name the claims never see,",
+"such as a folder a session ran in (budget-drs-acfr.partial)."
+],[],[]],
+
+["comment",[
+"The spec from the entry as it stands, with its file's read result once",
+"there is one, so a config that changes a glyph or a tone shows on the",
+"next render. The read is asked outside the render that wanted it."
 ],[],[]]
 ]],
 ["lib/kits/repo-sessions-cache.js",[
@@ -90037,8 +89904,6 @@
 
 ["comment","The day of an instant on the reader's calendar: \"Nov 9\".",[],[]],
 
-["comment","A count and its noun: \"1 call\", \"1,204 calls\".",[],[]],
-
 ["comment","Names in first-seen order with how often each came: \"2× Read, Bash\".",[],[]],
 
 ["comment",[
@@ -90559,11 +90424,6 @@
 "session detail caption (a line opening on a `M/D h:mm` code span) and the",
 "closing state, each taken out of the reply's own text so it shows once.",
 "The caption drops its context figure (`816k`), which the head carries."
-],[],[]],
-
-["comment",[
-"Bold, code and links. A code span is set aside first, so the marks in a",
-"path such as lib/**/*.js are read as nothing."
 ],[],[]],
 
 ["comment","The lead's link, where the closing state carried one.",[],[]],
@@ -91343,9 +91203,7 @@
 ],[],[]],
 
 ["comment",[
-"marked and DOMPurify, once a markdown peek is opened, from the addresses the",
-"other readers of Markdown use, so a browser fetches one pair. A failed load",
-"is forgotten, so a later peek tries again. DOMPurify is not optional: see",
+"Asked for once a Markdown peek is opened. DOMPurify is not optional: see",
 "markdownHtml's note."
 ],[],[]],
 
@@ -95285,6 +95143,13 @@
 "reads as: this kit's tables say '?', because an absent figure is unknown,",
 "not zero, while a view that would rather show nothing passes ''."
 ],[],[]],
+
+["comment",[
+"How long something ran, from its minutes: \"49m\", \"2h 58m\" up to two days,",
+"\"9d 8h\" past them. '' for none."
+],[],[]],
+
+["comment","A count at a glance, in four characters at most: 940, 2.8k, 15k, 1.2M.",[],[]],
 
 ["comment",[
 "── Classification ────────────────────────────────────────────────────────",
@@ -101099,11 +100964,41 @@
 ],[],[]],
 
 ["comment",[
+"── plural: a count and its noun ──",
+"plural(1, 'file')                1 file",
+"plural(1200, 'file')             1,200 files",
+"plural(3, 'branch', 'branches')  3 branches"
+],[],[]],
+
+["comment",[
+"── hasWords: whether a row holds every word of what was typed ──",
+"  const hit = hasWords(q)",
+"  rows.filter((r) => hit(r.title, r.path))",
+"In any order, in any of the texts, and in either case. No word typed is held",
+"by every row."
+],[],[]],
+
+["comment",[
 "── h: one element, its attributes and its children ──",
 "  h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')",
 "`text` and `html` fill it, `on…` with a function listens, and any other name",
 "is an attribute, left out where the value is null or false. Children may be",
 "nested lists; null and false are left out, so `cond && h(…)` reads as it looks."
+],[],[]],
+
+["comment",[
+"── mountTemplate: a component's markup, placed and started ──",
+"  init() { mountTemplate(this) }                    this.template, as it is now",
+"  init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page",
+"Alpine starts the markup on the next tick, once init() has returned. An",
+"element gone by then is left alone: its scope is popped, and every expression",
+"in the markup would throw."
+],[],[]],
+
+["comment",[
+"── loadAsset: a library's script or stylesheet, by its address ──",
+"One request however many ask, and another after a failure. It settles once a",
+"script has run, and rejects with the file's name."
 ],[],[]],
 
 ["comment",[
@@ -101119,10 +101014,18 @@
 "  markdownHtml(src)                    -> blocks",
 "  markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it",
 "  markdownHtml.ready()                 -> whether both libraries are loaded",
+"  await markdownHtml.load()            -> loads them, where they are not",
+"  markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library",
 "",
 "`src` is text, or an array of marked's own tokens. `config` is DOMPurify's.",
 "`marked` and `DOMPurify` are for a caller outside a page. The libraries are",
-"the caller's to load: they are large, and few pages render Markdown."
+"large and few pages render Markdown, so the caller asks for them."
+],[],[]],
+
+["comment",[
+"`code`, [label](http…), **bold** and *italic* over escaped text, for a row or a",
+"tip drawn before the libraries could load. A code span is set aside first, so a",
+"mark inside one stays as written. `code` and `a` are their classes."
 ],[],[]],
 
 ["comment",[
@@ -101170,6 +101073,12 @@
 "Scope is element containers; for a raw-text target (textarea/style/title) set",
 "text via fill or .value/.textContent. Interpolations are raw: the caller",
 "escapes, with esc() above."
+],[],[]],
+
+["comment",[
+"── saveFile: a download ──",
+"`data` is a Blob, text or bytes. The address outlives the click by a minute,",
+"since a phone may ask before it reads it."
 ],[],[]],
 
 ["comment",[
@@ -116405,10 +116314,10 @@
 "",
 "  node node/test/alpine-teardown.mjs",
 "",
-"Twenty-seven components inject their own template and defer the init:",
+"window.mountTemplate (lib/vanilla-bundle.js) places a component's template and",
+"starts it on the next tick, if the element is still in the page:",
 "",
-"    this.$el.innerHTML = this.template;",
-"    this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });",
+"    view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })",
 "",
 "Without that `isConnected`, an element removed between init() and the tick",
 "it queued gets its tree initialized while detached, and Alpine evaluates",
@@ -116442,7 +116351,7 @@
 ],[],[]],
 
 ["comment",[
-"Mount a file card with the options the branch page hands one, and drop it in",
+"Mount a file card as a host does, and drop it in",
 "the same task: its init() has injected the template and queued the deferred",
 "initTree, and the removal lands before that turn comes. Five cards, so a",
 "count is not one card's accident."
@@ -118855,6 +118764,10 @@
 
 ["comment","gh-store.js's append, over whatever reads and writes the test's client has.",[],[]],
 
+["comment","gh-fetch.js's ages; the short one is made from whatever long one the test has.",[],[]],
+
+["comment","every page has one before its first kit",[],[]],
+
 ["comment",[
 "CDN url → vendored loader. Each must return what the kit's `await import()`",
 "would have resolved to (a module-namespace-like object)."
@@ -118914,8 +118827,11 @@
 
 ["comment",[
 "window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,",
-"window.esc, its one way to escape text, window.h, its element builder, and",
-"window.copy, which every page has before its first kit. Only those are given:",
+"window.esc, its one way to escape text, window.h, its element builder,",
+"window.mountTemplate, which places a component's markup, window.plural, a count",
+"and its noun, window.loadAsset, a library by its address, window.saveFile, a download, window.hasWords, a filter box's test,",
+"and window.copy,",
+"which every page has before its first kit. Only those are given:",
 "a test that needs another of the bundle's helpers runs the bundle. The bundle runs",
 "on a stand-in that reads through to `w`, so marked and DOMPurify are the",
 "ones `w` has at call time."
@@ -118979,6 +118895,8 @@
 "is what fails first. Same rationale as the matchMedia polyfill below."
 ],[],[]],
 
+["comment","The reader is on the page and it is served over https, as a copy needs.",[],[]],
+
 ["comment","matchMedia polyfill with settable matches + change events.",[],[]],
 
 ["comment","Alpine's x-show transitions call these bare in the Node realm.",[],[]],
@@ -118992,6 +118910,8 @@
 "Startup warning/error capture: window console (component code) AND the",
 "Node-global console (Alpine itself runs in the Node realm)."
 ],[],[]],
+
+["comment","loaded ahead of every view",[],[]],
 
 ["comment",[
 "Stop Alpine turning an expression error into a process-level throw.",
@@ -121313,8 +121233,8 @@
 ],[],[]],
 
 ["comment",[
-"The files that still write the clipboard themselves or carry a delegate to",
-"io.copy. The list may only shrink: a new copy button calls copy.text."
+"Two files write the clipboard of a page that is not their own. The list may",
+"only shrink: a new copy button calls copy.text."
 ],[],[]],
 
 ["comment",[
@@ -128704,8 +128624,6 @@
 "pointer this copy control writes carries the page address on its Read:",
 "line, which is where a session address is wanted anyway."
 ],[],[]],
-
-["comment","The helper stays, because the pointer is built from it.",[],[]],
 
 ["comment",[
 "It hung on the card, so a native tooltip fired over every line inside it.",
@@ -151057,6 +150975,14 @@
 "does by knowing the timer jsdom draws them on."
 ],[],[]]
 ]],
+["node/test/small-helpers-one-owner.test.mjs",[
+["header",[
+"ONE HOME FOR EACH SMALL HELPER. Each entry names the helper, the file that",
+"keeps it, and the line a copy of it takes. A copy fails here, so a view that",
+"needs the helper calls it. Files excused on purpose carry their reason, and",
+"the list may only shrink: an excuse a file no longer needs fails too."
+],[],[]]
+]],
 ["node/test/source-bundles.test.mjs",[
 ["header",[
 "python/source-bundles.py: the two source-bundle tables a repository declares",
@@ -161194,14 +161120,9 @@
 ],[],[]],
 
 ["comment",[
-"ON THE WINDOW, not just in scope: kits/md-doc.js lexes headings through",
-"`window.marked` and answers with NO SECTIONS when it cannot find one. A",
-"module-scoped const rendered the page perfectly and split it into nothing,",
-"so the render declared itself, the address worked, and the Section chip",
-"stayed hidden on the one page built to offer it (measured 2026-08-29)."
+"Where they do not load, markdownHtml shows the text and md-doc finds no",
+"sections."
 ],[],[]],
-
-["comment","window.markdownHtml sanitizes through DOMPurify, and shows the text without it.",[],[]],
 
 ["comment","owner/repo[@ref]:path (lib/kits/repo-address.js), or a plain path in this repo.",[],[]],
 
@@ -161547,14 +161468,9 @@
 ],[],[]],
 
 ["comment",[
-"md-doc's html() returns '' with no window.marked, which is a silent empty",
-"render rather than an error. Found by looking at the pixels."
-],[],[]],
-
-["comment",[
 "md-doc sanitizes through DOMPurify and shows the source as text without",
-"it: a #gz= payload is whatever the link's author put there. The same UMD",
-"build the kits load, and a failed load leaves the text view, not a dead page."
+"it: a #gz= payload is whatever the link's author put there. A failed load",
+"leaves the text view, not a dead page."
 ],[],[]],
 
 ["comment","One hue per label. Side decides the family; the label picks the shade.",[],[]],
@@ -171579,8 +171495,6 @@
 "close it, a step's items. A row tied to the picked one is marked."
 ],[],[]],
 
-["comment","The few marks a survey's Markdown cells hold: links and code spans.",[],[]],
-
 ["comment","Icons and words for the row chips, one place for list and card.",[],[]],
 
 ["comment","days: an age at or past this is marked",[],[]],
@@ -172916,13 +172830,13 @@
 "than the paragraphs: what reading aloud leaves out."
 ],[],[]],
 
+["comment","none off https; the byte count still checks",[],[]],
+
 ["comment",[
 "A piece's front matter: one `key: value` a line, each value a YAML",
 "double-quoted scalar (whose escapes are JSON's), a single-quoted one,",
 "or plain. `bodyAt` is where the text after it starts in the file."
 ],[],[]],
-
-["comment","no SubtleCrypto outside a secure context; the byte count still checks",[],[]],
 
 ["comment",[
 "A standoff's runs by label, as spans of the index this page slices by.",
