@@ -169,8 +169,8 @@ test('a refresh that fails keeps the matters drawn and says it was the refresh',
   const part = await until(() => v.el.querySelector('[data-fab-floor-part="matters"]'), 'the tab'), d = Alpine.$data(part);
   await until(() => d.mattersAt && !d.mattersLoading, 'the matters');
   REFUSED = { matters: LIMIT() };
-  await d.loadMatters(true); await tick(3);
-  assert.match(readerSees(part), /Could not refresh the matters: GitHub's hourly limit is used up \(403\)/);
+  await d.loadMatters(true);
+  await until(() => /Could not refresh the matters: GitHub's hourly limit is used up \(403\)/.test(readerSees(part)), 'the words');
   assert.match(readerSees(part), /Matter the first/);
   await v.shut();
 });
