@@ -4763,19 +4763,48 @@ function app(){ searchViewRedirect(); return {
       try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
       return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' };
     }
-    this._sessionsCrawl = this._crawlSessions();
+    this._sessionsCrawl = this._crawlSessions(force);
     try { return await this._sessionsCrawl; } finally { this._sessionsCrawl = null; }
   },
-  async _crawlSessions(){
+  // What the record listing looked like the last time this crawl folded it in.
+  // A single string, not a per-record map: the question here is "did the store
+  // move at all", and the per-record answer is already the blob shas the fold
+  // itself compares.
+  _sessionsMarkKey: 'wt:sessionsListing',
+  async _crawlSessions(force = false){
     const S = window.RepoSessionsCache, C = window.SessionsCrawl;
     const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
     try {
       const listing = await C.listRecords(reg, S);
       if (!listing.length) return { skipped: true, reason: 'no session records in the registry' };
 
+      // THE GATE, and its whole value is that it sits above the read below.
+      // The listing above already carries a blob sha per record, so a store
+      // with the same paths at the same shas cannot hold a record this cache
+      // has not folded in. Reading the cache to discover that costs 371 KB to
+      // learn nothing, on every arrival, which is the price this crawl paid
+      // for the fifteen-minute clock to be worth having.
+      //
+      // A forced pass never gates, for the same reason a forced activity pass
+      // is never quiet: Refresh has to mean go and look.
+      //
+      // The fingerprint is the paths and shas in tree order, joined. It moves
+      // when a record is added, rewritten, or removed, which is the full set of
+      // things that can make this cache wrong.
+      const fingerprint = listing.map(e => e.path + ':' + e.sha).join('\n');
+      const smarks = this._marks(this._sessionsMarkKey);
+      if (!force && smarks.listing === fingerprint){
+        // Stamped, because this pass DID check: the floor above is a debounce
+        // and this is the reading it debounces. Leaving it unstamped would make
+        // "checked" mean "last committed", which is the conflation the State
+        // view's two ages exist to keep apart.
+        try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
+        return { skipped: true, reason: 'no session record has changed since the last crawl' };
+      }
+
       // The fold is the kit's (lib/kits/sessions-crawl.js), shared with the
-      // headless runner. What stays here is what only a browser has: the
-      // progress ticks and the check stamp onBuilt writes.
+      // headless runner. What stays here is what only a browser has: the gate
+      // above, the progress ticks, and the two stamps onBuilt writes.
       return await C.fold({
         reg, S, listing,
         readFold: (path) => this.readForFold(reg, path),
@@ -4786,10 +4815,14 @@ function app(){ searchViewRedirect(); return {
           return window.SessionIndex;
         },
         tick: (patch) => this.tickCrawl('sessions', patch),
-        // Written once the fold is built and before anything is saved,
-        // because this pass did look.
-        onBuilt: () => {
+        // Written once the fold is built and before anything is saved. The
+        // check stamp, because this pass did look. The fingerprint ONLY on a
+        // complete pass: stamping it over a capped or partly failed one would
+        // tell the gate the store had not moved, the deferred records would
+        // never be read again, and every reading on screen would say current.
+        onBuilt: ({ complete }) => {
           try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
+          if (complete) this._setMarks(this._sessionsMarkKey, { listing: fingerprint });
         },
         runs: window.CrawlRuns,
         maxFetch: this.SESSIONS_MAX_FETCH, pool: this.SESSIONS_FETCH_POOL,

@@ -9,8 +9,8 @@
 //     exercised the kit would pass while a copy of it sat in the shell.
 //   * ONE budget. The shell's two constants and the kit's defaults are the same
 //     numbers, or CI reads a different slice of records than the app does.
-//   * COMPLETE means complete. A caller may record the store as unchanged only
-//     after a complete pass, so a capped pass has to say it was not one.
+//   * COMPLETE means complete. The app marks the store unchanged only after a
+//     complete pass, so a capped pass has to say it was not one.
 //   * PAST THE CAP is remembered. A record the fold reads and does not keep
 //     used to read as new on every pass; with 125 of them against 120 reads a
 //     pass (2026-10-05) no pass was ever complete and each read 120 records.

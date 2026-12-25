@@ -63,8 +63,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12074,
-   "bytes": 726285,
+   "lines": 12107,
+   "bytes": 728479,
    "tests": 121,
    "reads": [
     "docs/README.md",
@@ -6231,16 +6231,16 @@
    "path": "lib/kits/sessions-crawl.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 449,
-   "bytes": 26013,
-   "tests": 2,
+   "lines": 450,
+   "bytes": 26100,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 56,
      "gz": 68
     },
     "lib": {
-     "raw": 15617,
+     "raw": 15619,
      "gz": 4445
     }
    },
