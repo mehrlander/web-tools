@@ -288,8 +288,7 @@ test('leaving the Notes tab before saving selects the passage again, and keeps w
   // an engine repaint what it covered, and the block it sat on is nudged.
   assert.equal(mark.size, 0, 'the old mark is cleared, not just dropped');
   assert.equal(p1el.style.opacity, '0.999', 'and the passage is made to repaint');
-  await new Promise(r => setTimeout(r, 60));
-  assert.equal(p1el.style.opacity, '', 'leaving its style as it was');
+  await until(() => p1el.style.opacity === '', 'its style as it was');
   await tick(2);
   const sel = window.getSelection();
   assert.equal(sel.toString(), 'quick brown fox', 'the selection is back on the passage');
@@ -320,8 +319,7 @@ test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Ente
   d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
-  await tick(3);
-  assert.equal(d.bottom, 'notes', 'the composer is in the floor panel');
+  await until(() => d.bottom === 'notes' && host.querySelector('[data-fab-note-ta]'), 'the composer in the floor panel');
   assert.equal(d.noteQuote, '');
   const ta = host.querySelector('[data-fab-note-ta]');
   for (const [key, words] of [['metaKey', 'a thought'], ['ctrlKey', 'a thought about the whole page']]) {

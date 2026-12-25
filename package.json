@@ -13,6 +13,7 @@
     "test:diff": "node node/testing/run.mjs",
     "test:browser": "node node/testing/browser.mjs",
     "test:break": "node node/testing/breaks.mjs",
+    "test:slow-frames": "node --require ./node/testing/slow-frames.cjs --require ./node/test/runtime-command.cjs --test",
     "test:habits": "node node/testing/habits.mjs",
     "job-times": "node node/testing/job-times.mjs",
     "pr-wait": "node node/pr-wait.mjs",
