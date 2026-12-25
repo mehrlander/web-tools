@@ -14827,8 +14827,8 @@ window.copy.text = (text) => {\n\
     });\n\
   };\n\
 \n\
-  proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
   // GraphQL primitive: POST to the v4 endpoint reusing the REST token in\n\
@@ -17952,12 +17952,7 @@ window.copy.text = (text) => {\n\
 // generic open-in-new arrow says \"a link\"; this says WHICH link, which is the\n\
 // whole reason the estate reaches for it.\n\
 //\n\
-// It had nowhere to come from. The same path sat inline in six places\n\
-// (estate.js three times, fab.js, branch-brief.js, pages/session.html), so\n\
-// every new consumer either pasted a seventh copy or improvised an arrow\n\
-// instead, and the swipe deck's header did exactly that. The snag\n\
-// `claude-logomark-copied` named the fix on recurrence and this is it; every\n\
-// one of those copies now reads this file.\n\
+// Every Claude mark in the estate is drawn from this path.\n\
 //\n\
 // gh-boot carries it in the BOOT manifest, so it is on every loader page. That\n\
 // is not generosity: fab.js draws the mark and the FAB is itself standing\n\
@@ -18133,16 +18128,12 @@ window.copy.text = (text) => {\n\
   "lib/kits/assistant-mark.js": "// assistant-mark.js: logomarks and attribution classifier for AI assistants\n\
 // and human contributors across the estate.\n\
 //\n\
-// The classifier reads DECLARATIONS and guesses nothing. A declaration is a\n\
-// branch prefix, a commit trailer, a session URL, or a row in\n\
-// docs/assistant-branches.csv (fed in through `declare`). A branch carrying\n\
-// none of them is `unknown`, which is the classifier finding no signal. It\n\
-// used to be `human`, and that stated a finding the classifier never made:\n\
-// on 2026-09-18 four Gemini branches went out without the prefix and the\n\
-// Activity view reported them as a person's work. The `agent/` prefix was\n\
-// mapped to Gemini by name until 2026-09-20 with three hardcoded exceptions;\n\
-// nothing declares what that prefix means, so it now abstains unless a row\n\
-// names the branch.\n\
+// The classifier reads DECLARATIONS and guesses nothing. A declaration is a row\n\
+// in docs/assistant-branches.csv (fed in through `declare`), a branch prefix, a\n\
+// session URL, or a commit trailer, in that order. A branch carrying none of\n\
+// them is `unknown`, which is the classifier finding no signal, never `human`,\n\
+// which would be a finding it did not make. The `agent/` prefix says nothing of\n\
+// which assistant, so it abstains unless a row names the branch.\n\
 //\n\
 // Extends the visual vocabulary established by claude-mark.js: each assistant\n\
 // receives a matching geometric stroke-based mark with stroke-width 2.2 in its\n\
@@ -18171,67 +18162,6 @@ window.copy.text = (text) => {\n\
     copilot: 'Copilot',\n\
   };\n\
 \n\
-  // 4-parameter OpenAI blossom centerline generator in 24x24 space.\n\
-  // Full-bleed official defaults: h=3.146 (inner hex apothem), d=6.523 (outer\n\
-  // flank distance), R=5.273 (lobe radius), yT=-5.930 (flank tangency height),\n\
-  // scaled by 0.87 so the 1.55px stroke stays padded inside the 24x24 box and\n\
-  // stroke-linejoin=\"round\" matches the official 0.77 elbow fillet.\n\
-  function codexBlossomPath({\n\
-    h = 3.146,\n\
-    d = 6.523,\n\
-    R = 5.273,\n\
-    yT = -5.930,\n\
-    scale = 0.87,\n\
-    rotDeg = 0,\n\
-    cx = 12,\n\
-    cy = 12,\n\
-  } = {}) {\n\
-    const rot = ([x, y], deg) => {\n\
-      const rad = (deg * Math.PI) / 180;\n\
-      const c = Math.cos(rad);\n\
-      const s = Math.sin(rad);\n\
-      return [x * c - y * s, x * s + y * c];\n\
-    };\n\
-    const s3 = Math.sqrt(3);\n\
-    const C0 = [-d + R, yT];\n\
-    const C1 = rot(C0, 60);\n\
-    const dx = C1[0] - C0[0];\n\
-    const dy = C1[1] - C0[1];\n\
-    const dist = Math.hypot(dx, dy);\n\
-    const mx = (C0[0] + C1[0]) / 2;\n\
-    const my = (C0[1] + C1[1]) / 2;\n\
-    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n\
-    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n\
-    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n\
-    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\
-\n\
-    const T0 = [-d, yT];\n\
-    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n\
-    const V0 = [0, (2 * h) / s3];\n\
-\n\
-    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n\
-    while (ccw < 0) ccw += Math.PI * 2;\n\
-    const largeArc = ccw > Math.PI ? 1 : 0;\n\
-\n\
-    const Rs = R * scale;\n\
-    const toAbs = (pt, deg) => {\n\
-      const [rx, ry] = rot(pt, deg);\n\
-      return [cx + rx * scale, cy + ry * scale];\n\
-    };\n\
-    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\
-\n\
-    const arms = [];\n\
-    for (let k = 0; k < 6; k++) {\n\
-      const deg = rotDeg + k * 60;\n\
-      const Pk = toAbs(P0, deg);\n\
-      const Tk = toAbs(T0, deg);\n\
-      const Bk = toAbs(B0, deg);\n\
-      const Vk = toAbs(V0, deg);\n\
-      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n\
-    }\n\
-    return arms.join(' ');\n\
-  }\n\
-\n\
   // Minimalist geometric stroke paths in a 24x24 coordinate space.\n\
   // Claude's 11-ray mark is owned by claude-mark.js and delegated to here.\n\
   const PATH = {\n\
@@ -18240,7 +18170,9 @@ window.copy.text = (text) => {\n\
     // Orbital planet mark for Antigravity\n\
     antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\
     // 6-loop geometric hexagonal blossom (OpenAI / Codex)\n\
-    codex: codexBlossomPath(),\n\
+    codex: 'M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 '\n\
+      + 'M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 '\n\
+      + 'M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58',\n\
     // Mathematical slash mark with top and bottom terminals\n\
     grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\
     // User silhouette outline (drawn only when an explicit human mark is requested)\n\
@@ -18249,26 +18181,32 @@ window.copy.text = (text) => {\n\
     unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n\
   };\n\
 \n\
-  // Declared authorship, keyed `repo@branch` and by bare branch. Rows come\n\
-  // from docs/assistant-branches.csv through `declare`; a row is a claim with\n\
-  // its basis beside it, which is what separates it from the prefix guesses\n\
-  // this kit used to hardcode.\n\
-  const DECLARED = new Map();\n\
+  // Declared authorship, keyed `repo@branch` and by bare branch. A row is a\n\
+  // claim with its basis beside it. ANYWHERE holds the rows that name no\n\
+  // repository; a row that names one speaks for the same branch name elsewhere\n\
+  // only where the caller cannot say which repository it means.\n\
+  const DECLARED = new Map(), ANYWHERE = new Map();\n\
   function declare(rows) {\n\
-    DECLARED.clear();\n\
+    DECLARED.clear(); ANYWHERE.clear();\n\
     for (const r of rows || []) {\n\
       const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n\
       if (!branch || !who) continue;\n\
       const repo = (r.repo || '').trim();\n\
-      if (repo) DECLARED.set(repo + '@' + branch, who);\n\
+      if (repo) DECLARED.set(repo + '@' + branch, who); else ANYWHERE.set(branch, who);\n\
       if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n\
     }\n\
     return DECLARED.size;\n\
   }\n\
   function declared(name, repo) {\n\
     if (!name) return '';\n\
-    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n\
+    return (repo ? DECLARED.get(repo + '@' + name) || ANYWHERE.get(name) : DECLARED.get(name)) || '';\n\
   }\n\
+\n\
+  // The branch prefixes, one list for a label and an attribution, and the ones\n\
+  // that are not their assistant's own name: `antigravity/` is Gemini's IDE\n\
+  // agent, per GEMINI.md, and `agent/` names nobody (see the header).\n\
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  const WHO = { chatgpt: 'codex', antigravity: 'gemini', agent: '' };\n\
 \n\
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
 \n\
@@ -18295,35 +18233,12 @@ window.copy.text = (text) => {\n\
     const name = typeof item === 'string' ? item : (item.name || item.head || '');\n\
     const repo = typeof item === 'object' ? (item.repo || '') : '';\n\
     const session = typeof item === 'object' ? (item.session || '') : '';\n\
-    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n\
-    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\
-\n\
-    // A declared row outranks every inference below it.\n\
+    // A declared row, then the prefix, then the session URL, which may be\n\
+    // inherited from an ancestor commit on the default branch.\n\
     const row = declared(name, repo);\n\
     if (row) return row;\n\
-\n\
-    // Branch prefixes take precedence over session URLs or commit trailers,\n\
-    // which may be inherited from ancestor commits on the default branch.\n\
-    // `antigravity/` is Gemini's IDE agent, per GEMINI.md.\n\
-    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n\
-        || trailer.includes('Co-Authored-By: Gemini')\n\
-        || trailer.includes('Gemini')) {\n\
-      return 'gemini';\n\
-    }\n\
-    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n\
-      return 'codex';\n\
-    }\n\
-    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n\
-      return 'grok';\n\
-    }\n\
-    if (name.startsWith('copilot/')) {\n\
-      return 'copilot';\n\
-    }\n\
-    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n\
-      return 'claude';\n\
-    }\n\
-    if (contributors(trailer).includes('codex')) return 'codex';\n\
-    return 'unknown';\n\
+    const prefix = (PREFIX_RE.exec(name)?.[0] || '').slice(0, -1).toLowerCase();\n\
+    return (WHO[prefix] ?? prefix) || (SESSION_RE.test(session) ? 'claude' : contributors(item)[0]) || 'unknown';\n\
   }\n\
 \n\
   function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n\
@@ -18351,12 +18266,7 @@ window.copy.text = (text) => {\n\
   }\n\
 \n\
   // A branch name without its assistant prefix, for a label: `claude/x-ab12`\n\
-  // reads `x-ab12`. The prefixes are the ones classify() reads above, plus\n\
-  // `agent/`, which attributes nothing (see the header) but is still not part\n\
-  // of the name; a trailing `-grok` is Grok's mark and goes with them. One\n\
-  // list, so a label and an attribution cannot disagree about which part of a\n\
-  // branch name names the assistant.\n\
-  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  // reads `x-ab12`. A trailing `-grok` is Grok's mark and goes with it.\n\
   function shortBranch(name) {\n\
     const s = String(name || '');\n\
     return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n\
@@ -18367,7 +18277,6 @@ window.copy.text = (text) => {\n\
     LABEL,\n\
     PATH,\n\
     PREFIX_RE,\n\
-    codexBlossomPath,\n\
     classify,\n\
     contributors,\n\
     shortBranch,\n\

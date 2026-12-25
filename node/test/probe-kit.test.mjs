@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fakeClock, makeWindow, repoRoot, tick } from './bootstrap.mjs';
+import { fakeClock, makeWindow, repoRoot, runLib, tick } from './bootstrap.mjs';
 
 const src = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 
@@ -510,7 +510,7 @@ test('a filed capture carries what a screenshot cannot, joined by the load id', 
   assert.equal(s.live.obs, 'open=true pinned=false');
   assert.ok(Array.isArray(s.trace) && s.trace.length, 'the whole trace files, not the drawn tail');
   assert.equal(typeof s.conditions.hover, 'boolean');
-  new w.Function(src('lib/kits/page-report.js'))();
+  runLib(w, 'lib/kits/page-report.js');
   const filed = w.PageReport.collect(s);
   assert.equal(filed.environment.ua, w.navigator.userAgent, 'the browser facts stand beside the probe\'s');
   assert.equal(filed.conditions, s.conditions);

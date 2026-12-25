@@ -105510,8 +105510,8 @@ return (async () => {\n\
     });\n\
   };\n\
 \n\
-  proto.branches = async function(per = 100) {\n\
-    return this.req(`branches?per_page=${per}`);\n\
+  proto.branches = async function(per = 100, page = 1) {\n\
+    return this.req(`branches?per_page=${per}` + (page > 1 ? '&page=' + page : ''));\n\
   };\n\
 \n\
 \n\
@@ -107236,15 +107236,11 @@ return (async () => {\n\
   "lib/kits/assistant-mark.js": " \n\
 \n\
 \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
  \n\
  \n\
-\n\
  \n\
 \n\
 \n\
@@ -107274,67 +107270,6 @@ return (async () => {\n\
     copilot: 'Copilot',\n\
   };\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function codexBlossomPath({\n\
-    h = 3.146,\n\
-    d = 6.523,\n\
-    R = 5.273,\n\
-    yT = -5.930,\n\
-    scale = 0.87,\n\
-    rotDeg = 0,\n\
-    cx = 12,\n\
-    cy = 12,\n\
-  } = {}) {\n\
-    const rot = ([x, y], deg) => {\n\
-      const rad = (deg * Math.PI) / 180;\n\
-      const c = Math.cos(rad);\n\
-      const s = Math.sin(rad);\n\
-      return [x * c - y * s, x * s + y * c];\n\
-    };\n\
-    const s3 = Math.sqrt(3);\n\
-    const C0 = [-d + R, yT];\n\
-    const C1 = rot(C0, 60);\n\
-    const dx = C1[0] - C0[0];\n\
-    const dy = C1[1] - C0[1];\n\
-    const dist = Math.hypot(dx, dy);\n\
-    const mx = (C0[0] + C1[0]) / 2;\n\
-    const my = (C0[1] + C1[1]) / 2;\n\
-    const hPerp = Math.sqrt(Math.max(0, R * R - (dist / 2) ** 2));\n\
-    const candA = [mx + hPerp * (dy / dist), my - hPerp * (dx / dist)];\n\
-    const candB = [mx - hPerp * (dy / dist), my + hPerp * (dx / dist)];\n\
-    const P0 = Math.hypot(...candA) >= Math.hypot(...candB) ? candA : candB;\n\
-\n\
-    const T0 = [-d, yT];\n\
-    const B0 = [-d, (h - 0.5 * d) / (s3 / 2)];\n\
-    const V0 = [0, (2 * h) / s3];\n\
-\n\
-    let ccw = Math.atan2(P0[1] - C0[1], P0[0] - C0[0]) - Math.atan2(T0[1] - C0[1], T0[0] - C0[0]);\n\
-    while (ccw < 0) ccw += Math.PI * 2;\n\
-    const largeArc = ccw > Math.PI ? 1 : 0;\n\
-\n\
-    const Rs = R * scale;\n\
-    const toAbs = (pt, deg) => {\n\
-      const [rx, ry] = rot(pt, deg);\n\
-      return [cx + rx * scale, cy + ry * scale];\n\
-    };\n\
-    const fmt = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;\n\
-\n\
-    const arms = [];\n\
-    for (let k = 0; k < 6; k++) {\n\
-      const deg = rotDeg + k * 60;\n\
-      const Pk = toAbs(P0, deg);\n\
-      const Tk = toAbs(T0, deg);\n\
-      const Bk = toAbs(B0, deg);\n\
-      const Vk = toAbs(V0, deg);\n\
-      arms.push(`M${fmt(Pk)} A${Rs.toFixed(2)},${Rs.toFixed(2)} 0 ${largeArc},0 ${fmt(Tk)} L${fmt(Bk)} L${fmt(Vk)}`);\n\
-    }\n\
-    return arms.join(' ');\n\
-  }\n\
-\n\
 \n\
  \n\
   const PATH = {\n\
@@ -107343,7 +107278,9 @@ return (async () => {\n\
 \n\
     antigravity: 'M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5',\n\
 \n\
-    codex: codexBlossomPath(),\n\
+    codex: 'M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 '\n\
+      + 'M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 '\n\
+      + 'M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58',\n\
 \n\
     grok: 'M7,20 L17,4 M4.5,20 L9.5,20 M14.5,4 L19.5,4',\n\
  \n\
@@ -107352,26 +107289,32 @@ return (async () => {\n\
     unknown: 'M9,9 A3,3 0 1,1 12,12 L12,14.5 M12,18.5 L12,18.6',\n\
   };\n\
 \n\
+ \n\
 \n\
  \n\
  \n\
-\n\
-  const DECLARED = new Map();\n\
+  const DECLARED = new Map(), ANYWHERE = new Map();\n\
   function declare(rows) {\n\
-    DECLARED.clear();\n\
+    DECLARED.clear(); ANYWHERE.clear();\n\
     for (const r of rows || []) {\n\
       const branch = (r.branch || '').trim(), who = (r.assistant || '').trim();\n\
       if (!branch || !who) continue;\n\
       const repo = (r.repo || '').trim();\n\
-      if (repo) DECLARED.set(repo + '@' + branch, who);\n\
+      if (repo) DECLARED.set(repo + '@' + branch, who); else ANYWHERE.set(branch, who);\n\
       if (!DECLARED.has(branch)) DECLARED.set(branch, who);\n\
     }\n\
     return DECLARED.size;\n\
   }\n\
   function declared(name, repo) {\n\
     if (!name) return '';\n\
-    return (repo && DECLARED.get(repo + '@' + name)) || DECLARED.get(name) || '';\n\
+    return (repo ? DECLARED.get(repo + '@' + name) || ANYWHERE.get(name) : DECLARED.get(name)) || '';\n\
   }\n\
+\n\
+ \n\
+\n\
+ \n\
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
+  const WHO = { chatgpt: 'codex', antigravity: 'gemini', agent: '' };\n\
 \n\
   const SESSION_RE = /https:\\/\\/claude\\.ai\\/code\\/session_[A-Za-z0-9]+/;\n\
 \n\
@@ -107398,35 +107341,12 @@ return (async () => {\n\
     const name = typeof item === 'string' ? item : (item.name || item.head || '');\n\
     const repo = typeof item === 'object' ? (item.repo || '') : '';\n\
     const session = typeof item === 'object' ? (item.session || '') : '';\n\
-    const subject = typeof item === 'object' ? (item.subject || item.title || item.message || '') : '';\n\
-    const trailer = typeof item === 'object' ? (item.trailer || '') : '';\n\
-\n\
  \n\
+\n\
     const row = declared(name, repo);\n\
     if (row) return row;\n\
-\n\
-\n\
- \n\
-\n\
-    if (name.startsWith('gemini/') || name.startsWith('antigravity/')\n\
-        || trailer.includes('Co-Authored-By: Gemini')\n\
-        || trailer.includes('Gemini')) {\n\
-      return 'gemini';\n\
-    }\n\
-    if (name.startsWith('codex/') || name.startsWith('chatgpt/')) {\n\
-      return 'codex';\n\
-    }\n\
-    if (name.startsWith('grok/') || name.endsWith('-grok') || subject.includes('Grok') || trailer.includes('Grok')) {\n\
-      return 'grok';\n\
-    }\n\
-    if (name.startsWith('copilot/')) {\n\
-      return 'copilot';\n\
-    }\n\
-    if (name.startsWith('claude/') || SESSION_RE.test(session) || trailer.includes('Claude-Session')) {\n\
-      return 'claude';\n\
-    }\n\
-    if (contributors(trailer).includes('codex')) return 'codex';\n\
-    return 'unknown';\n\
+    const prefix = (PREFIX_RE.exec(name)?.[0] || '').slice(0, -1).toLowerCase();\n\
+    return (WHO[prefix] ?? prefix) || (SESSION_RE.test(session) ? 'claude' : contributors(item)[0]) || 'unknown';\n\
   }\n\
 \n\
   function svg(assistant, { cls = 'w-4 h-4 shrink-0', color, showHuman = false } = {}) {\n\
@@ -107454,12 +107374,7 @@ return (async () => {\n\
   }\n\
 \n\
  \n\
-\n\
  \n\
- \n\
- \n\
-\n\
-  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\\//i;\n\
   function shortBranch(name) {\n\
     const s = String(name || '');\n\
     return s.replace(PREFIX_RE, '').replace(/-grok$/i, '') || s;\n\
@@ -107470,7 +107385,6 @@ return (async () => {\n\
     LABEL,\n\
     PATH,\n\
     PREFIX_RE,\n\
-    codexBlossomPath,\n\
     classify,\n\
     contributors,\n\
     shortBranch,\n\
@@ -110975,11 +110889,6 @@ return (async () => {\n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -116512,16 +116421,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-\n\
  \n\
 \n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -116892,7 +116794,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
  \n\
-  async function fulfill(e, { GH, token, now }) {\n\
+  const fulfill = (e, o) => (window.__job ? window.__job('Errand: ' + e.id, { cause: 'tap' }, () => read(e, o)) : read(e, o));\n\
+  async function read(e, { GH, token, now }) {\n\
  \n\
     const ref = e.ref || 'main';\n\
     const base = { id: e.id, action: e.action, repo: e.repo, ref, ranAt: now || new Date().toISOString() };\n\
@@ -116909,14 +116812,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         } };\n\
       }\n\
       if (e.action === 'branches') {\n\
-        const b = await gh.branches();\n\
+        const b = [];\n\
+        for (let page = 1; b.length === (page - 1) * 100; page++) b.push(...await gh.branches(100, page));\n\
         return { ...base, ok: true, data: { branches: b.map(x => ({ name: x.name, sha: x.commit?.sha })) } };\n\
       }\n\
-      const files = [];\n\
-      for (const p of e.paths) {\n\
-        try { const f = await gh.get(p); files.push({ path: p, ok: true, size: f.size, text: f.text }); }\n\
-        catch (err) { files.push({ path: p, ok: false, error: String(err?.message || err) }); }\n\
-      }\n\
+      const files = await Promise.all(e.paths.map(async (path) => {\n\
+        try { const f = await gh.get(path); return { path, ok: true, size: f.size, text: f.text }; }\n\
+        catch (err) { return { path, ok: false, error: String(err?.message || err) }; }\n\
+      }));\n\
       return { ...base, ok: true, data: { files } };\n\
     } catch (err) {\n\
       return { ...base, ok: false, error: String(err?.message || err) };\n\
@@ -116932,19 +116835,26 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   const PING_NAME = /^daemon-\\d{4}-\\d{2}-\\d{2}-ping-[a-z0-9]+\\.json$/;\n\
   const DAEMON_RUNNER = 'mehrlander/web-tools-private@main:sessions/tools/errand_runner.py';\n\
 \n\
-  function pingRequest({ prompt, registry, now }) {\n\
+ \n\
+\n\
+  function filed(prefix, kind, { registry, now }) {\n\
     const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-ping-' + at.getTime().toString(36);\n\
+    return {\n\
+      id: prefix + '-' + at.toISOString().slice(0, 10) + '-' + kind + at.getTime().toString(36),\n\
+      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
+      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
+    };\n\
+  }\n\
+\n\
+  function pingRequest({ prompt, ...o }) {\n\
     const lead = String(prompt || '').replace(/\\s+/g, ' ').trim();\n\
     const title = 'Ping Gemini: ' + (lead.length > 60 ? lead.slice(0, 60) + '...' : lead);\n\
     return {\n\
-      id, title,\n\
+      ...filed('daemon', 'ping-', o), title,\n\
       note: title + '. The Gemini Lenovo daemon answers it. Nothing to do here. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER,\n\
              op: 'ping', args: { prompt: String(prompt || '') } },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -116955,22 +116865,17 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
-  function callCheckRequest({ call, evidence, question, title, registry, now }) {\n\
-    const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-call-check-' + at.getTime().toString(36);\n\
+  function callCheckRequest({ call, evidence, question, title, ...o }) {\n\
     const q = String(question || '').trim().slice(0, 1000);\n\
     const name = (q ? 'Gemini question: ' : 'Gemini check: ') + String(title || call || '').replace(/\\s+/g, ' ').trim().slice(0, 60);\n\
-    const reg = registry || 'mehrlander/web-tools-private';\n\
     const args = { call: String(call || ''), evidence: String(evidence || '').slice(0, 60000) };\n\
     if (q) args.question = q;\n\
     return {\n\
-      id, title: name,\n\
+      ...filed('daemon', 'call-check-', o), title: name,\n\
       note: name + '. The Gemini Lenovo daemon answers it with a note on the call. Nothing to do here. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER,\n\
              op: 'call-check', args },\n\
-      dest: reg + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -116982,7 +116887,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   const AGENT_ERRAND = 'mehrlander/web-tools-private@main:sessions/tools/agent_errand.py';\n\
   const TICKET_AGENTS = ['gemini', 'claude', 'codex'];\n\
-  function ticketRequest({ title, prompt, openTo, subject, note, registry, now }) {\n\
+  function ticketRequest({ title, prompt, openTo, subject, note, ...o }) {\n\
     const task = String(prompt || '').trim(), name = String(title || '').replace(/\\s+/g, ' ').trim();\n\
     if (!task) throw new Error('a ticket needs a prompt');\n\
     if (!name) throw new Error('a ticket needs a title');\n\
@@ -116992,15 +116897,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const args = { prompt: task };\n\
     if (named.length) args.open_to = named;\n\
     if (String(subject || '').trim()) args.subject = String(subject).trim();\n\
-    const at = now ? new Date(now) : new Date();\n\
     return {\n\
-      id: 'ticket-' + at.toISOString().slice(0, 10) + '-' + at.getTime().toString(36),\n\
-      title: name,\n\
+      ...filed('ticket', '', o), title: name,\n\
       note: String(note || '').trim() || name + '. A ticket open to ' + (named.length ? named.join(', ') : 'any assistant') + '. Decline to cancel.',\n\
       purpose: 'get-data',\n\
       run: { method: 'agent-ticket', script: AGENT_ERRAND, args },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
@@ -117022,16 +116923,12 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-  function statusRequest({ registry, now }) {\n\
-    const at = now ? new Date(now) : new Date();\n\
-    const id = 'daemon-' + at.toISOString().slice(0, 10) + '-status-' + at.getTime().toString(36);\n\
+  function statusRequest(o) {\n\
     return {\n\
-      id, title: 'Check that the Gemini Lenovo daemon is running',\n\
+      ...filed('daemon', 'status-', o), title: 'Check that the Gemini Lenovo daemon is running',\n\
       note: 'Check that the Gemini Lenovo daemon is running. Nothing to do here. Decline to cancel.',\n\
       purpose: 'test-script',\n\
       run: { method: 'lenovo-daemon', venue: 'lenovo', script: DAEMON_RUNNER, op: 'status', args: {} },\n\
-      dest: (registry || 'mehrlander/web-tools-private') + '@' + BRANCH + ':' + DIR.res,\n\
-      createdAt: at.toISOString().replace(/\\.\\d{3}Z$/, 'Z'),\n\
     };\n\
   }\n\
 \n\
