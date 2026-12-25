@@ -118863,6 +118863,13 @@
 ["comment","Empty the page first, so components run destroy() while it has a document.",[],[]],
 
 ["comment",[
+"A browser runs the promises a frame's callback left before it calls the next",
+"callback. jsdom calls them all in one go, so Alpine's x-show, whose hide waits on",
+"a promise and whose show does not, could draw a hide over the show after it. Each",
+"callback gets a task of its own here, which puts them in a browser's order."
+],[],[]],
+
+["comment",[
 "jsdom window prepared for the real Alpine runtime. Returns:",
 "  window   — the jsdom window (runScripts: 'dangerously')",
 "  setMedia(matches) — flip every matchMedia query the page has made and fire",
@@ -127283,8 +127290,9 @@
 
 ["comment",[
 "the config cache's answer; null is a registry with none",
-"how long a read takes, in ms",
-"how often the account's repositories were listed"
+"how often the account's repositories were listed",
+"An answer from GitHub takes longer than a frame. Alpine loses the last hide when",
+"a hide, a show and a hide all fall inside one."
 ],[],[]],
 
 ["comment",[
@@ -127292,9 +127300,7 @@
 "prototype, so the stub is a class instance and not a bare object."
 ],[],[]],
 
-["comment","The text of the open view a reader can see: no x-show has put it away.",[],[]],
-
-["comment","longer than a frame, or x-show's late hide lands after the show",[],[]]
+["comment","The text of the open view a reader can see: no x-show has put it away.",[],[]]
 ]],
 ["node/test/estate-rows.test.mjs",[
 ["header",[
@@ -132268,6 +132274,11 @@
 ],[],[]],
 
 ["comment",[
+"The deck reads its position and says where the reader is on a frame, so a case",
+"waits in frames, and a busy machine cannot get ahead of it."
+],[],[]],
+
+["comment",[
 "jsdom has no layout, so the scroll the contents list makes to open on the",
 "reader's own row is absent rather than inert."
 ],[],[]],
@@ -135132,6 +135143,13 @@
 "give again what a compaction loses (their own tests hold that matcher)."
 ],[],[]]
 ]],
+["node/test/jsdom-frames.test.mjs",[
+["header",[
+"bootstrap.mjs gives a test window a browser's order of frames: what one",
+"callback leaves to a promise runs before the next callback. Alpine's x-show",
+"rests on it, since its hide waits on a promise and its show does not."
+],[],[]]
+]],
 ["node/test/jsdom-observer.test.mjs",[
 ["header",[
 "The suite's jsdom patch (bootstrap.mjs) empties a MutationObserver's list of",
@@ -136032,6 +136050,8 @@
 "jsdom has no layout, so the boxes below are given and frames are stepped by",
 "hand. The render is checked by hand in the PR."
 ],[],[]],
+
+["comment","The page's own first frames run before the case takes them over: one still to come would start a second loop.",[],[]],
 
 ["comment","Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.",[],[]]
 ]],
@@ -143551,8 +143571,8 @@
 ],[],[]],
 
 ["comment",[
-"An answer from GitHub takes longer than a frame. One inside the frame lets",
-"Alpine's hide of the list land after its show."
+"An answer from GitHub takes longer than a frame. Alpine loses the last hide when",
+"a hide, a show and a hide all fall inside one."
 ],[],[]],
 
 ["comment",[

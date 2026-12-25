@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="h" x-data="hereView()"></div></body></html>`,
@@ -46,6 +46,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await tick(); };
 // Objects made in the window realm carry its prototypes, which strict equality
 // compares; the assertions are about values.
 const plain = (v) => JSON.parse(JSON.stringify(v));
+const listGone = () => window.document.querySelector('[x-ref="list"]').style.display === 'none';
 await settle();
 
 test('opened on the Page tab, the list is the page\'s storage, read through the courier', () => {
@@ -132,6 +133,7 @@ test('with no page on the line the tab says how to get one, and lists nothing', 
   await data.loadPage();
   assert.equal(data.items.length, 0);
   assert.match(data.pageErr, /courier bookmark/);
+  await until(listGone, 'the list goes with no page to list');
   window.__courier = link;
 });
 
@@ -148,7 +150,7 @@ test('a page whose policy refuses the reader says so, and the list claims nothin
   assert.match(data.pageErr, /^shop\.example's Content Security Policy refuses code sent to the page/);
   assert.match(data.pageErr, /The browser said: EvalError/, 'the directive the browser named is kept');
   assert.equal(data.items.length, 0);
-  assert.equal(window.document.querySelector('[x-ref="list"]').style.display, 'none', 'no section says "none"');
+  await until(listGone, 'the list goes, so no section says "none"');
   window.__courier = link;
 });
 

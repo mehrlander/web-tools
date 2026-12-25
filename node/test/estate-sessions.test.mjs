@@ -302,11 +302,12 @@ test('the branch address is absolute, because the app has moved once already', (
 
 // ── Labels ──────────────────────────────────────────────────────────────────
 
-test('durLabel reads as time, not as a number of minutes', () => {
-  assert.equal(data.durLabel(0), '');
-  assert.equal(data.durLabel(49), '49m');
-  assert.equal(data.durLabel(120), '2h');
-  assert.equal(data.durLabel(178), '2h58m');
+test('a session\'s length reads as time, not as a number of minutes', () => {
+  const { fmtSpan } = window.Traffic;
+  assert.equal(fmtSpan(0), '');
+  assert.equal(fmtSpan(49), '49m');
+  assert.equal(fmtSpan(120), '2h');
+  assert.equal(fmtSpan(178), '2h 58m');
 });
 
 // The row shows the key the list is SORTED on. It showed a duration while
@@ -321,7 +322,7 @@ const spanRow = (startedH, endedH, mins) => ({
 
 test('the row states how long ago it was last active, and it is the sort key', () => {
   const row = spanRow(9, 1, 481);
-  assert.equal(data.agoShort(data.sessionLastAt(row)), '1h', 'the tip is last activity');
+  assert.equal(window.GH.agoShort(data.sessionLastAt(row)), '1h', 'the tip is last activity');
   assert.equal(data.sessionStartAgo(row), '9h', 'and the start leads it');
   const S = window.RepoSessionsCache, at = (short, w) => S.summarize(rec({ ...w, short }), short);
   data.sessionRows_ = [at('aaaaaaa1', spanRow(2, 1.5, 30)), at('aaaaaaa2', row)];
@@ -346,9 +347,9 @@ test('the start is dropped when it rounds to the same label as the tip', () => {
 test('the title gives both ends on the reader-s own clock and the exact duration', () => {
   const t = data.sessionSpanTitle({ started: '2026-09-04T04:53:59Z', ended: '2026-09-04T12:54:39Z', mins: 481 });
   assert.doesNotMatch(t, /T\d\d:|Z/, 'no stored UTC string');
-  assert.match(t, /^\D*\d.+ → .+ · 8h1m/);
+  assert.match(t, /^\D*\d.+ → .+ · 8h 1m/);
   assert.ok(t.includes(new Date('2026-09-04').toLocaleString([], { month: 'short' })), t);
-  assert.equal(data.durLabel(1620), '1d3h');
+  assert.deepEqual([1620, 13473].map(window.Traffic.fmtSpan), ['27h', '9d 8h'], 'hours up to two days, as the session\'s own page has it');
 });
 
 test('the token headline is output, not the cache reads that dwarf it', () => {
@@ -404,10 +405,9 @@ test('the finder\'s open-session event opens the shared brief with the submitted
 // constant compiled into the kit.
 test('the row links the session page at the id the store knows it by', () => {
   const row = window.RepoSessionsCache.summarize(rec(), 'sha1');
-  assert.equal(data.sessionPageUrl(row),
+  assert.equal(window.RepoAddress.session(row.id),
     'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678');
-  assert.equal(data.sessionPageUrl({}),
-    'https://mehrlander.github.io/web-tools/pages/session.html#id=');
+  assert.equal(window.RepoAddress.session(undefined), '', 'no id, no address');
 });
 
 test('copySessionPointer writes the block, with this estate\'s store and the pane\'s duration', async () => {
@@ -424,7 +424,7 @@ test('copySessionPointer writes the block, with this estate\'s store and the pan
   assert.match(copied, /^Query: python3 registry\/sessions\/tools\/search\.py --show b8fae678$/m);
   assert.match(copied, /^In Claude: https:\/\/claude\.ai\/code\/session_01SX$/m);
   // The link the row draws and the link the block carries are one address.
-  assert.ok(copied.includes(data.sessionPageUrl(row)));
+  assert.ok(copied.includes(window.RepoAddress.session(row.id)));
 });
 
 test('the pointer draws on a record row, a stub gets none, and nothing links the page', async () => {
@@ -452,8 +452,7 @@ test('the pointer draws on a record row, a stub gets none, and nothing links the
   // line, which is where a session address is wanted anyway.
   assert.equal(doc.querySelectorAll('a[href*="session.html#id="]').length, 0,
     'and no row links the hosted page directly any more');
-  // The helper stays, because the pointer is built from it.
-  assert.equal(data.sessionPageUrl({ id: 'b8fae678' }),
+  assert.equal(window.RepoAddress.session('b8fae678'),
     'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678');
 });
 

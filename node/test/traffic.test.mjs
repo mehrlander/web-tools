@@ -51,7 +51,7 @@ test('fmtBytes keeps the shape of the figures that matter', () => {
   assert.equal(T.fmtBytes(null, 'not stored'), 'not stored');
   assert.equal(T.fmtCount(14952), '15k');
   assert.equal(T.fmtCount(4952), '5k');
-  assert.equal(T.fmtCount(120), '120');
+  assert.deepEqual([120, 999, 1000, 9949, 9950, 999499, 999500, 1979000].map(T.fmtCount), ['120', '999', '1k', '9.9k', '10k', '999k', '1M', '2M']);
 });
 
 test('classify names GitHub endpoints by shape, and everything else by host', () => {

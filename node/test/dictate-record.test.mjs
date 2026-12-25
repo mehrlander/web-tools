@@ -14,11 +14,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import jsdomPkg from 'jsdom';
 import { marked } from 'marked';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot, withMarkdown } from './bootstrap.mjs';
 
 const { JSDOM } = jsdomPkg;
 const dom = new JSDOM('<!doctype html><body></body>');
-const window = dom.window;
+const window = withMarkdown(dom.window);
 window.mdDoc = { html: (t) => marked.parse(t) };
 window.Diff = (await import('diff')).default ?? (await import('diff'));
 for (const kit of ['standoff.js', 'md-diff.js', 'md-surface.js', 'dictate-record.js']) {

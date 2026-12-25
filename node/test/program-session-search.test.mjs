@@ -163,7 +163,7 @@ test('words answer with ranked sessions named by seat or title, the match quoted
   assert.ok(shown(res));
   const hits = [...res.querySelectorAll('[data-search-hit]')];
   same(hits.map(a => a.dataset.id), ['aaaa1111', 'dddd4444', 'bbbb2222'], 'title, then ask, then said only');
-  assert.equal(hits[0].getAttribute('href'), '../pages/session.html#id=aaaa1111&find=release', 'opens the session page at the match');
+  assert.equal(hits[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=aaaa1111&find=release', 'opens the session page at the match');
   assert.equal(hits[0].querySelector('[data-search-seat]')?.textContent.trim(), 'Sessions', 'a program\'s standing session is named by its seat');
   assert.equal(hits[1].querySelector('[data-search-seat]'), null);
   assert.equal(hits[0].querySelector('[data-search-label] b'), null, 'captured text is escaped');
@@ -189,7 +189,7 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
   await search('3485aecb');
   const named = [...el.querySelectorAll('[data-search-named-hit]')];
   same(named.map(a => a.dataset.id), ['3485aecb']);
-  assert.equal(named[0].getAttribute('href'), '../pages/session.html#id=3485aecb', 'a named session opens at its start');
+  assert.equal(named[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=3485aecb', 'a named session opens at its start');
   assert.match(named[0].textContent, /Calls view worker/);
   assert.ok(calls.some(c => c[0] === 'commit' && c[2].includes(hub) && c[2].includes('mehrlander/web-tools-private')));
   assert.ok(calls.some(c => c[0] === 'sessions'), 'hex may also have been said');
@@ -203,7 +203,7 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
   await search('https://claude.ai/code/session_01SEATcontent');
   assert.equal(calls.some(c => c[0] === 'sessions' || c[0] === 'commit'), false, 'a link is looked up, not searched for');
   assert.equal(el.querySelector('[data-search-named-hit]').dataset.id, 'cccc3333');
-  assert.equal(el.querySelector('[data-search-named-hit]').getAttribute('href'), '../pages/session.html#id=cccc3333', 'a link marks nothing');
+  assert.equal(el.querySelector('[data-search-named-hit]').getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=cccc3333', 'a link marks nothing');
 });
 
 test('a tab tapped over the answer clears the box and shows the tab', async () => {

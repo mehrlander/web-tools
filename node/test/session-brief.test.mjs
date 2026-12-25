@@ -145,7 +145,7 @@ test('a lent row renders the strip and the title without waiting on the record',
   assert.equal(s.calls, 40);
   assert.equal(d.strip.find(f => f.k === 'calls').t, 'tool calls, 1 failed',
     'the one failure rides the wrench');
-  assert.equal(d.timeFacts.span, '3h 0m', 'how long it ran is the time panel\'s');
+  assert.equal(d.timeFacts.span, '3h', 'how long it ran is the time panel\'s');
   assert.equal(s.repos, 'web-tools');
   // Short and friendly (owner, 2026-10-22), with the year only past a year
   // ago, so this holds whichever side of that line the suite runs on.
@@ -654,7 +654,7 @@ test('the checkouts panel lists every branch with work on it, under its reposito
     }, 'two pushed branches in one repository are two lines, a bare checkout branch is none, '
        + 'and a checkout the session only pushed from is still a checkout');
     assert.equal(d.scopePushed, 3, 'the header counts branches pushed');
-    assert.match(d.scopeRows[0].branches[0].url, /branch\.html#gh=me\/home@claude%2Fa-1$/);
+    assert.match(d.scopeRows[0].branches[0].url, /branch\.html#gh=me\/home@claude\/a-1$/);
     // What the page read live, once loadWork has run: the PR, the branch's
     // place in the branch deck, and how many files it changed (files, not
     // renderable views, since 2026-10-22).

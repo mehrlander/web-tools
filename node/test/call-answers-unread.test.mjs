@@ -7,10 +7,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withReads } from './bootstrap.mjs';
+import { repoRoot, withMarkdown, withReads } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
-const window = withReads({ GH: {}, esc: (s) => String(s ?? '') });
+const window = withReads(withMarkdown({ GH: {} }));
 globalThis.window = window;
 let factory = null;
 globalThis.Alpine = { data: (name, f) => { if (name === 'inquiries') factory = f; } };

@@ -37,24 +37,13 @@ test('no file of lib copies through ClipboardJS, which most pages do not load', 
   assert.deepEqual(linesMatching((line) => /\bnew ClipboardJS\b|data-clipboard-text/.test(line))(sources(new Map()).filter((f) => f.startsWith('lib/'))), []);
 });
 
-// The files that still write the clipboard themselves or carry a delegate to
-// io.copy. The list may only shrink: a new copy button calls copy.text.
-const WAITING = new Set(`
-  lib/alpineComponents/estate.js
-  lib/alpineComponents/session-brief.js
-  lib/alpineComponents/state-view.js
-  lib/kits/annotate.js
-  lib/kits/fab-inspect.js
-  lib/kits/fab-notes.js
-  lib/kits/fab-probe.js
-  lib/kits/fab-stage.js
-  lib/kits/map-deck.js
-  lib/kits/peek.js
-`.trim().split(/\s+/));
+// Two files write the clipboard of a page that is not their own. The list may
+// only shrink: a new copy button calls copy.text.
+const WAITING = new Set(['lib/kits/annotate.js', 'lib/kits/peek.js']);
 
 test('a new copy button calls window.copy.text', () => {
   const offenders = linesMatching((line) => /io\??\.copy\(|clipboard\.writeText/.test(line));
-  assert.deepEqual(offenders(sources(new Set([...WAITING, HOME, 'lib/kits/io.js'])).filter((f) => /^lib\/(?!kits\/demos\/)/.test(f))), []);
+  assert.deepEqual(offenders(sources(new Set([...WAITING, HOME, 'lib/kits/io.js'])).filter((f) => /^(lib|app)\/(?!kits\/demos\/)/.test(f))), []);
 });
 
 test('a kit copies inside the click, and fetches nothing for it', () => {

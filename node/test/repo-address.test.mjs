@@ -307,3 +307,17 @@ test('a pasted toss address with a bare percent sign is read as written', () => 
   const got = window.RepoAddress.fromPaste('https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=me/proj:notes/50%-off.md');
   assert.equal(got.path, 'notes/50%-off.md');
 });
+
+test('a session opens on its own page by its short id, on claude.ai by that id, and keeps to a preview', () => {
+  const { sessionId, session } = RA, id = 'session_01AbCdEf';
+  assert.equal(sessionId('Claude-Session: https://claude.ai/code/' + id + '?x=1'), id);
+  assert.deepEqual([sessionId(null), sessionId('b8fae678'), session(''), session(undefined)], ['', '', '', '']);
+  assert.equal(session('https://claude.ai/code/' + id), 'https://claude.ai/code/' + id);
+  assert.equal(session('b8fae678', '&turn=3'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=b8fae678&turn=3');
+});
+
+test('the branch page opens on a branch, a pull request or both, and keeps the slashes in the name', () => {
+  const site = 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=me/proj';
+  assert.deepEqual([RA.branch('me/proj', 'claude/a #1'), RA.branch('me/proj', '', 12), RA.branch('me/proj', 'x', 12)],
+    [site + '@claude/a%20%231', site + '&pr=12', site + '@x&pr=12']);
+});

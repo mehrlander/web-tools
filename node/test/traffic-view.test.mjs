@@ -81,6 +81,6 @@ test('a rate window that has ended is not shown as the one running, and a stop d
   await page(m, 'history');
   assert.equal(m.data.inApp, false);
   assert.equal([...m.el.querySelectorAll('button')].filter((b) => b.textContent === m.data.browserName && b.style.display !== 'none').length, 0, 'outside the app the browser name is no button');
-  assert.equal(T.fmtCount(12345), '12.3k'); m.data.dayCalls = 12345; assert.match(m.data.historyFig(), /^12\.3k/);
+  assert.equal(T.fmtCount(12345), '12k'); m.data.dayCalls = 12345; assert.match(m.data.historyFig(), /^12k/);
   m.done();
 });

@@ -122,7 +122,6 @@
       kindLabel(k) { return this.KIND_LABEL[k] || k; },
       kindIcon(k) { return this.KIND_ICON[k] || 'ph-circle'; },
 
-      relTime(iso) { return window.GH?.ago?.(iso) || ''; },
       dayLabel(iso) {
         if (!iso) return 'Undated';
         const d = new Date(iso);
@@ -424,7 +423,7 @@
                     </span>
                     <span x-show="groupBy!=='topic'" class="badge badge-ghost badge-xs" x-text="topicLabel(it.topic)" data-part="meta"></span>
                     <span x-text="host(it.url)" class="opacity-50" data-part="meta"></span>
-                    <span class="opacity-50" x-text="relTime(when(it))" data-part="meta"></span>
+                    <span class="opacity-50" x-text="window.GH.ago(when(it))" data-part="meta"></span>
                     <span x-show="it.backfilled"
                           class="badge badge-warning badge-xs gap-1" data-part="meta">
                       <i class="ph ph-clock-counter-clockwise"></i> backfilled

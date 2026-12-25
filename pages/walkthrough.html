@@ -158,7 +158,7 @@ document.addEventListener('alpine:init', () => {
     lens: 'documents', sel: {}, filters: { repo: '', outcome: '' }, tab: 'host',
     _swiper: null, _deck: null, _index: new Map(),
 
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },
+    get token() { return window.GH.token(); },
     gh() { return window.RepoAddress.github; },
     get ctx() { return this.env?.context || {}; },
     get docs() { return (this.env?.items || []).filter(i => i.type === 'file'); },

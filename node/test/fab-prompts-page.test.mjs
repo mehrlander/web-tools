@@ -46,7 +46,6 @@ test('the Prompts page draws one row per prompt, newest first, with question and
   try {
     const { reads } = github(files({ prompts: { window: { oldest: '2026-12-19T08:00:00.000Z' }, items: PROMPTS }, questions: { items: QUESTIONS }, finds: { items: FINDS } }));
     d._savedToken = () => 'token';
-    d._age = () => '5m';
     d._findSeats = async () => ({});
     d.openFloor('prompts');
     await until(() => host.querySelector('[data-fab-prompt]') && !d.floorLoading, 'the rows');

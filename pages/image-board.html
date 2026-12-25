@@ -200,8 +200,6 @@
   const sentNow = () => S.sent && JSON.stringify((S.sent.picks || []).map(x => x.id)) === JSON.stringify(S.picks.map(p => p.id))
     && (S.sent.note || '') === S.note.trim();
   const closed = () => !!S.call && (S.call.status === 'closed' || !!S.call.closed);
-  const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
-    return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
   const sendLabel = () => S.sending ? 'Sending' : sentNow() ? 'Sent' : S.sent ? 'Send again' : 'Send';
   const canSend = () => S.picks.length && !S.sending && !sentNow() && !closed();
   // The call form's answer button: ghost, tinted with the primary colour.
@@ -281,7 +279,7 @@
       ${S.call ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2.5 pl-4 pr-20">
         <input id="note" value="${esc(S.note)}" placeholder="Note" class="input input-sm min-w-0 flex-1 max-sm:text-base" ${closed() ? 'disabled' : ''}>
         ${pr && !closed() ? `<label class="flex items-center gap-1 text-sm"><input type="checkbox" id="post" class="checkbox checkbox-xs" ${S.post ? 'checked' : ''}>Post on #${esc(pr.n)}</label>` : ''}
-        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${ago(S.sent.at)}` : 'Not sent'}</span>
+        <span class="text-sm text-base-content/60">${closed() ? 'Closed' : S.sent ? `Sent ${(S.sent.picks || []).length} · ${window.GH.ago(S.sent.at)}` : 'Not sent'}</span>
         ${S.err ? `<span class="w-full text-sm text-error">${esc(S.err)}</span>` : ''}
       </div>` : ''}
       ${S.copied === 'manual' ? `<textarea id="picktext" readonly rows="3" class="textarea textarea-sm mx-4 mb-3 w-[calc(100%-2rem)] font-mono">${esc(pickText())}</textarea>` : ''}`;

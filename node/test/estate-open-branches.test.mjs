@@ -152,10 +152,10 @@ test('a row takes its start from whichever compare the crawl ran', () => {
 test('branchStart: the lifespan reads "15 days → 2 hours", collapsed when equal', () => {
   const [a, b] = data.openBranches;
   assert.equal(data.branchStart(a), '15 days');
-  assert.equal(data.agoShort(a.date), '2 hours');
+  assert.equal(window.GH.agoShort(a.date), '2 hours');
   // feat/b started and was last touched the same rounded distance ago, so the
   // start is dropped: "2 days" is the answer, "2 days → 2 days" is noise.
-  assert.equal(data.agoShort(b.first), data.agoShort(b.date));
+  assert.equal(window.GH.agoShort(b.first), window.GH.agoShort(b.date));
   assert.equal(data.branchStart(b), '');
 });
 
