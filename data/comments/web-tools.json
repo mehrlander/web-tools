@@ -36609,6 +36609,12 @@
 
 ["comment","the scripts whose contents have changed since; null where that is not known",[],[]],
 
+["comment",[
+"The rows are the authored file's, which a branch keeps in step with",
+"its test files; the derived file is written on main only, so in a",
+"preview of a branch a new test has no counts yet."
+],[],[]],
+
 ["comment","A blank count is a browser check's, whose unit is not test().",[],[]],
 
 ["comment",[
@@ -87065,6 +87071,8 @@
 "read of the file (another view, a re-open) is not a minute stale."
 ],[],[]],
 
+["comment","A main-only file (docs/commit-rules.csv, `written`) is not the branch's to regenerate.",["docs/commit-rules.csv"],[]],
+
 ["comment",[
 "Bottom LEFT on a wide screen and lifted on a phone, because the corner the",
 "card would otherwise take is the FAB's."
@@ -88310,8 +88318,8 @@
 ["header",[
 "Which pages and app views a changed file reaches, and whether it is one",
 "page's own file or a shared one (inquiry activity-scope-51a6xp, with",
-"page-changes-abbayb). Read from two registries the commit hook",
-"regenerates: docs/components.csv, whose `pages` column names the UI units",
+"page-changes-abbayb). Read from two generated",
+"registries: docs/components.csv, whose `pages` column names the UI units",
 "a component shows in, and docs/kits.csv, whose `used_by` column names the",
 "pages and components that load a kit. A unit rolls up to its view (a Map",
 "tab to the Map view), since a change list is read per page or view; the",
@@ -92443,14 +92451,13 @@
 "repo's HTML pages. Documents and data files are not renderables (the",
 "owner, 2026-12-08). `routes` is routeActivity.manifest's output and `RA`",
 "the routeActivity kit; without either, this app's views are not read.",
-"Generated files (GENERATED) are left out of the route join: the commit",
-"hook restamps registries such as docs/kits.csv on most commits, and the",
-"route table names them as the Map and Docs views' files, so counting them",
-"would put those views on nearly every PR.",
+"Generated files (GENERATED) are left out of the route join: the route table",
+"names registries such as docs/docs.csv as the Map and Docs views' files, so",
+"counting them would put those views on every PR that adds a document.",
 "Each target: { id, kind: 'view' | 'page' | 'app', label?, repo?, path?,",
 "url?, title }. The FAB floor panel's merged list and the Walkthrough check",
 "(node/walkthrough-check.mjs) both read renderables through this."
-],["docs/kits.csv"],[]],
+],["docs/docs.csv"],[]],
 
 ["comment",[
 "A PR guide's Walkthrough address: the link on the guide's",
@@ -95980,12 +95987,12 @@
 "reads (`tabFiles`: tab key -> exact paths). The app builds Map's from the",
 "links in docs/map-tabs.csv (tabFilesFrom, below). The answer is the tab",
 "most of the hits belong to, and only when one tab leads: a branch that adds",
-"a CSV also restamps data/csv-census.csv, the Data tab's file, so \"every hit",
-"in one tab\" would almost never answer. A tie, or no hit in any tab (the",
+"a document also writes its row in docs/docs.csv, another tab's file, so \"every",
+"hit in one tab\" would seldom answer. A tie, or no hit in any tab (the",
 "component itself is every tab), names none, and the chip stays the route.",
 "Carried from web-tools #850, where the same idea was five substring tests",
 "hard-coded into this kit."
-],["docs/map-tabs.csv"],[]],
+],["docs/map-tabs.csv","docs/docs.csv"],[]],
 
 ["comment",[
 "tabFiles from map-tabs.csv rows: each lede's `refs` (phrase=path pairs),",
@@ -110580,8 +110587,8 @@
 "A family is a reading aid computed from edges and names; it claims nothing",
 "about intent, and the rule is the inquiry's to revise.",
 "",
-"Deterministic: sorted keys, no timestamp. Held fresh by the commit hook",
-"(docs/commit-rules.csv, rule code-map) and node/test/derived-artifacts.test.mjs."
+"Deterministic: sorted keys, no timestamp. Written on main (docs/commit-rules.csv,",
+"rule code-map); --print writes the map of the tree as it stands to stdout."
 ],["docs/kits.csv","docs/components.csv","docs/app-routes.csv","docs/commit-rules.csv","docs/code-layers.md"],[]],
 
 ["comment","A view's data-model declaration names the paths it reads; it is not a read.",[],[]],
@@ -110636,16 +110643,15 @@
 ["comment",[
 "The library's build repeats nearly every entry of the app's, so an entry's",
 "gzipped size is kept for the second build."
-],[],[]],
-
-["comment","absent, or a merge left it unreadable: every count is new",[],[]]
+],[],[]]
 ]],
 ["node/build/commit-rules.mjs",[
 ["header",[
 "node/build/commit-rules.mjs: run the rules in docs/commit-rules.csv.",
 "",
 "  node node/build/commit-rules.mjs                 what .githooks/pre-commit runs",
-"  node node/build/commit-rules.mjs --all           every rule whose repair is yes",
+"  node node/build/commit-rules.mjs --all           every rule whose repair is yes, the main-only ones left out",
+"  node node/build/commit-rules.mjs --all --main    the main-only ones",
 "  node node/build/commit-rules.mjs --kind <kind>   only that kind's rules",
 "  COMMIT_RULES_TIMES=1 git hook run pre-commit     also print each rule's time",
 "",
@@ -110656,6 +110662,15 @@
 "outputs are staged. A check has no outputs, and its command's output is",
 "printed when the command exits nonzero. Nothing here blocks a commit: every",
 "failure is a warning and the exit code is 0.",
+"",
+"WRITTEN ON MAIN. A rule whose `written` is main measures the whole tree, so",
+"two branches that share no source file would still both change its output. The",
+"hook leaves such a rule alone, and .github/workflows/refresh-derived.yml runs",
+"it on main after each push. A branch then holds main's copy as it stood when",
+"the branch last took main in. node/test/derived-artifacts.test.mjs runs the",
+"main-only rules on a copy of the tree, so a branch learns before it merges",
+"that one would fail. A branch whose change needs a new column in such a file",
+"runs the rule's command itself and commits the result.",
 "",
 "Rules run at the same time unless one depends on the other (dependsOn below).",
 "A rule that depends on an earlier one starts after it finishes, so it sees",
@@ -110687,6 +110702,13 @@
 "`npm run <script>` runs the script's own command here, without starting npm.",
 "The PATH below is the one npm would give it. A script with a pre or post",
 "script still goes through npm, which runs those."
+],[],[]],
+
+["comment",[
+"Main-only files this commit changes. A merge is compared with the side it",
+"takes in: MERGE_HEAD, or, in the pre-merge-commit hook, which runs before git",
+"writes that, the GITHEAD_<commit> variable git sets. A file with authored",
+"columns (edit=in-place in .gitattributes) is a branch's to change."
 ],[],[]],
 
 ["comment",[
@@ -110862,7 +110884,7 @@
 "             A component that leads a view draws that view whole; one a",
 "             route names without leading is a piece inside it",
 "  loads      how many other files under lib/, pages/ and app/ name its load",
-"             path (alpineComponents/<name>.js), about (counts.mjs)",
+"             path (alpineComponents/<name>.js)",
 "  mounts     how many files there mount it: one of its names opens an x-data",
 "             value, or a parts table's row names it (mountTest). A component",
 "             that draws its own root is loaded and never mounted by name, so",
@@ -110903,9 +110925,9 @@
 "  seen_label    that block's data-seen: a few words on what the address shows",
 "  tested     its basename or inline name appears in a file under node/test/",
 "",
-"Run `npm run components-index` to restamp; `--check` compares instead of",
-"writing."
-],["docs/components.csv","docs/app-routes.csv","data/ui-units/codebook.md"],[]],
+"docs/commit-rules.csv has it written on main; `npm run components-index`",
+"writes it here."
+],["docs/components.csv","docs/app-routes.csv","data/ui-units/codebook.md","docs/commit-rules.csv"],[]],
 
 ["comment","Fixed here so a restamp cannot reorder the file.",[],[]],
 
@@ -111009,9 +111031,13 @@
 "top-level pages/*.html (`source: 'page'`), excluding library mounts."
 ],[],[]],
 
-["comment","── CLI: restamp (or --check) docs/components.csv ──────────────────────────",["docs/components.csv"],[]],
-
-["comment","absent counts as stale",[],[]]
+["comment",[
+"── CLI: write docs/components.csv, or with --print write it to stdout ─────",
+"",
+"--print answers for the tree as it stands, which a branch's committed copy",
+"does not: docs/components.csv is written on main (docs/commit-rules.csv).",
+"python/look-link.py reads it that way."
+],["docs/components.csv","docs/commit-rules.csv"],[]]
 ]],
 ["node/build/console-suite.mjs",[
 ["header",[
@@ -111033,29 +111059,21 @@
 ]],
 ["node/build/counts.mjs",[
 ["header",[
-"counts.mjs: how a generated file stores the size of something most commits",
-"change: a file's lines or bytes, a document's words, a table's rows.",
+"counts.mjs: how a registry a person also writes in stores a size that most",
+"commits change: a document's words (docs/docs.csv), a script's lines",
+"(docs/harness.csv).",
 "",
-"GitHub merges line by line, so exact counts would put two different numbers",
-"on one line whenever two branches edit one file. A stored count is therefore",
-"rounded to two significant figures, and keeps its value until the true count",
-"is more than a tenth away from it.",
+"The sizes are written on main while branches add and edit rows beside them,",
+"and GitHub merges line by line. A stored count is therefore rounded to two",
+"significant figures and keeps its value until the true count is more than a",
+"tenth away from it, so a row on main seldom changes under a branch.",
 "",
-"The value depends on the one already committed, which a generator passes in.",
-"A second run changes nothing, and neither does a run after a merge that left",
-"the count within a tenth.",
-"",
-"--check allows a quarter. Two branches, each within a tenth, can add",
-"up to more once merged, and that must not fail the pull request: the next run,",
-"or refresh-derived.yml on main, corrects the count.",
-"python/csv-census.py has the same rule in Python."
-],[],[]],
+"The value depends on the one already committed, which a generator passes in,",
+"so a second run changes nothing. python/csv-census.py has the same rule in",
+"Python, for repositories whose branches commit their own census."
+],["docs/docs.csv","docs/harness.csv"],[]],
 
-["comment","How far off a count may be, as one over this: a tenth, and a quarter.",[],[]],
-
-["comment","The value to store for `n`, given the one stored now ('' or undefined for none).",[],[]],
-
-["comment","Sets the count columns of fresh rows from the rows the file holds now.",[],[]]
+["comment","The value to store for `n`, given the one stored now ('' or undefined for none).",[],[]]
 ]],
 ["node/build/diagram-shots.mjs",[
 ["header",[
@@ -111214,8 +111232,8 @@
 ["header",[
 "The derived fields of docs/docs.csv: `reach` (who can get to a document)",
 "and `words` (how much of the folder it is). Both are computed from disk",
-"rather than declared by hand, both are restamped by `npm run docs-reach`,",
-"and both are gated by docs-registry.test.mjs.",
+"rather than declared by hand, and `npm run docs-reach` writes both, on main",
+"(docs/commit-rules.csv). A row a branch adds leaves them blank.",
 "",
 "One module and one npm script for two fields, because both write the same",
 "file: two writers would race on key order and on each other's output. The",
@@ -111304,16 +111322,9 @@
 "own row would be stale the moment it was written. The stamp therefore runs",
 "to a fixpoint. It converges in two passes, because the digits of a value do",
 "not change the token count, and it asserts convergence rather than assuming",
-"it: a derivation that silently failed to settle would produce a file that",
-"fails its own test on every other run."
-],["docs/docs.csv","CLAUDE.md","docs/CONVERSATION.md","docs/README.md","docs/APP.md"],[]],
-
-["comment",[
-"Run it directly (`npm run docs-reach`) to restamp docs/docs.csv after adding",
-"a doc, pointing a skill or page at one, or editing any doc's length. Both",
-"fields are cached copies of the derivation, held to it by",
-"docs-registry.test.mjs."
-],["docs/docs.csv"],[]],
+"it: a derivation that silently failed to settle would write different bytes",
+"on every other run."
+],["docs/docs.csv","docs/commit-rules.csv","CLAUDE.md","docs/CONVERSATION.md","docs/README.md","docs/APP.md"],[]],
 
 ["comment","Column order is fixed here so a restamp cannot reorder the file.",[],[]],
 
@@ -111420,8 +111431,7 @@
 ["header",[
 "Regenerate docs/README.md from docs/docs.csv, the documentation registry.",
 "",
-"  node node/build/docs-readme.mjs         -> writes docs/README.md",
-"  node node/build/docs-readme.mjs --check -> exit 1 if stale (CI-friendly)",
+"  node node/build/docs-readme.mjs",
 "",
 "The README used to be hand-kept and indexed well under half the folder; the",
 "registry's registry is complete by construction (docs-registry.test.mjs), so",
@@ -111704,7 +111714,7 @@
 "             shelf's shape rule makes the public handle (README, rule 3)",
 "  gloss      the first sentence of the leading comment block, the kit's own",
 "             filename prefix stripped; blank where the file opens with code",
-"  lines      file length, about (counts.mjs)",
+"  lines      file length",
 "  boot       yes when gh-boot.js's BOOT manifest or FAB_BOOT loads it on",
 "             every chain-boot page: a fact about cost, not about the folder",
 "  demo       yes when lib/kits/demos/<name>.html exists",
@@ -111717,8 +111727,8 @@
 "             and components a kit reaches (lib/kits/page-reach.js)",
 "  tested     its basename appears in a file under node/test/",
 "",
-"Run `npm run kits-index` to restamp; `--check` compares instead of writing."
-],["docs/kits.csv","docs/harness.csv","lib/kits/README.md"],[]],
+"docs/commit-rules.csv has it written on main; `npm run kits-index` writes it here."
+],["docs/kits.csv","docs/harness.csv","lib/kits/README.md","docs/commit-rules.csv"],[]],
 
 ["comment","Fixed here so a restamp cannot reorder the file.",[],[]],
 
@@ -111776,11 +111786,7 @@
 ["comment",[
 "The app's bundle carries the kits build-app.mjs lists, so the page that",
 "loads the bundle loads them, with no path of its own to say so."
-],[],[]],
-
-["comment","── CLI: restamp (or --check) docs/kits.csv ────────────────────────────────",["docs/kits.csv"],[]],
-
-["comment","absent counts as stale",[],[]]
+],[],[]]
 ]],
 ["node/build/lists-md.mjs",[
 ["header",[
@@ -112176,9 +112182,9 @@
 ["node/build/registries-reach.mjs",[
 ["header",[
 "The derived field of docs/registries.csv: `renders_in`, the app files that",
-"name each registry's path. Restamped by `npm run registries-reach` and",
-"gated by properties-registry.test.mjs, the way docs-reach.mjs and the docs",
-"registry hold `reach` and `words`.",
+"name each registry's path. `npm run registries-reach` writes it, on main",
+"(docs/commit-rules.csv), as docs-reach.mjs writes the docs registry's `reach`",
+"and `words`. A row a branch adds leaves it blank.",
 "",
 "The question it answers is the docs registry's `reach` question one level up.",
 "An audit of the registries found errors in two authored fields",
@@ -112209,7 +112215,7 @@
 "No fixpoint is needed, unlike docs-reach: the stamp writes docs/, the scan",
 "reads lib/ and pages/, and the two do not intersect. The stamped paths are",
 "sorted, so the output is byte-deterministic."
-],["docs/registries.csv","docs/manifest-fields.csv","docs/text-fields.csv"],[]],
+],["docs/registries.csv","docs/commit-rules.csv","docs/manifest-fields.csv","docs/text-fields.csv"],[]],
 
 ["comment",[
 "*",
@@ -112218,8 +112224,6 @@
 "@param {string[]} registryPaths repo-relative paths, one per registry",
 "@returns {Map<string, string[]>}"
 ],[],[]],
-
-["comment","── CLI: restamp docs/registries.csv (--check compares instead) ─────────────",["docs/registries.csv"],[]],
 
 ["comment",[
 "Keyed on `file`, which is the registry's path: what is asked here is which app",
@@ -112639,8 +112643,10 @@
 "new test gets a row with kind `behavior` and a blank `protects`, a deleted",
 "one loses its row, and no value a person wrote is ever changed.",
 "",
-"Run `npm run tests-index` to restamp after adding or changing a test."
-],["docs/tests.csv","docs/tests-authored.csv"],[]],
+"The two are written in two places (docs/commit-rules.csv). The commit hook",
+"runs --rows, which writes the authored file, since a person fills its rows in",
+"on the branch. docs/tests.csv is written on main, by `npm run tests-index`."
+],["docs/tests.csv","docs/tests-authored.csv","docs/commit-rules.csv"],[]],
 
 ["comment","Fixed here so a restamp cannot reorder the file.",[],[]],
 
@@ -112711,30 +112717,11 @@
 "no total absorbs a figure it could not measure."
 ],[],[]],
 
-["comment","── CLI: restamp docs/tests.csv, and keep the authored rows in step ─────────",["docs/tests.csv"],[]],
+["comment","── CLI: write docs/tests.csv, or with --rows the rows of the authored half ──",["docs/tests.csv"],[]],
 
 ["comment",[
-"A blank means NOT ASSERTED, so it reads back as null rather than 0: a browser",
-"check reports no assertion count because test() is not its unit, which is a",
-"different claim from a suite that ran zero."
-],[],[]],
-
-["comment",[
-"Three states, two spellings. A blank cell cannot tell null (not applicable:",
-"test() is not this check's unit) from [] (a suite that declares none), and",
-"both write blank. They are not independent: a check with no assertion count",
-"has no assertions to smoke, so the dependency decides it. Same shape as",
-"deriver-when-computed, and the reason no token is needed here."
-],[],[]],
-
-["comment",[
-"Scaffold rather than fail: a new test file gets an authored row saying",
-"plainly that nobody has said what it protects yet."
-],[],[]],
-
-["comment",[
-"test_names goes last: it is the longest field by far, and a row",
-"whose scannable fields sit above it stays readable in the diff."
+"Scaffold rather than fail: a new test file gets a row saying plainly that",
+"nobody has said what it protects yet."
 ],[],[]]
 ]],
 ["node/build/tools-index.mjs",[
@@ -112808,8 +112795,11 @@
 "hook bundle at skills/hooks/ is the one exception: it runs HERE,",
 "on platform events, in every session.",
 "",
-"Run `npm run tools-index` to restamp; `--check` compares instead of writing."
-],["docs/harness.csv","docs/tools.csv","docs/code-layers.md","docs/tests.csv"],[]],
+"Written in two places (docs/commit-rules.csv). The commit hook runs --rows,",
+"which keeps one row per file, since a person writes the new row's `role` on",
+"the branch; its other fields stay blank there. `npm run tools-index` fills",
+"them, on main."
+],["docs/harness.csv","docs/tools.csv","docs/code-layers.md","docs/tests.csv","docs/commit-rules.csv"],[]],
 
 ["comment","Fixed here so a restamp cannot reorder the file.",[],[]],
 
@@ -112884,14 +112874,16 @@
 
 ["comment","A document that gives the command stands for a reader running it.",[],[]],
 
+["comment","* The files the registry has a row for, sorted.",[],[]],
+
+["comment","Git hooks are extensionless by contract; the folder is the filter.",[],[]],
+
 ["comment",[
 "*",
 "Derive the machine-visible fields for every harness file on disk.",
 "@param {string} repoRoot",
 "@returns {Map<string, object>} path -> derived row fields"
 ],[],[]],
-
-["comment","Git hooks are extensionless by contract; the folder is the filter.",[],[]],
 
 ["comment",[
 "A subject another subject invokes by name (a shell hook calling its",
@@ -112929,9 +112921,9 @@
 "@returns {string[]} one \"from -> to\" line per carried role"
 ],[],[]],
 
-["comment","── CLI: restamp (or --check) docs/tools.csv ───────────────────────────────",["docs/tools.csv"],[]],
+["comment","── CLI: restamp docs/harness.csv, or with --rows only keep its rows in step ─",["docs/harness.csv"],[]],
 
-["comment","absent counts as stale",[],[]]
+["comment","The folder is in the path itself, so --rows writes it too.",[],[]]
 ]],
 ["node/build/toss-inline.mjs",[
 ["header",[
@@ -113638,8 +113630,8 @@
 ]],
 ["node/derived-csv-merge.mjs",[
 ["header",[
-"node/derived-csv-merge.mjs: a git merge driver for this repo's registry",
-"CSVs, so two branches stop conflicting on numbers neither of them wrote.",
+"node/derived-csv-merge.mjs: a git merge driver for the registries a person",
+"writes rows in, so two branches that each add a row beside the other's join.",
 "",
 "  node node/derived-csv-merge.mjs <base> <ours> <theirs> <path>",
 "",
@@ -113647,49 +113639,21 @@
 "means resolved; any non-zero exit leaves git to report a normal conflict,",
 "which is this file's answer to everything it does not fully understand.",
 "",
-"WHY IT EXISTS, measured rather than supposed. docs/docs.csv stores a word",
-"count for every document INCLUDING the generated registries, so appending one",
-"row to docs/tests.csv moves a number in a third file that neither branch",
-"edited. Two branches that each add a test therefore collide on a line no",
-"human wrote. That would be a two-minute annoyance except for what follows it:",
-"a conflicted pull request has no merge ref, a `pull_request` run is computed",
-"against the merge ref, so NO CI RUN STARTS and the head sits at zero checks",
-"with nothing saying why. Both halves are in docs/SNAGS.md, at",
-"`derived-field-conflicts-per-branch` (whose own pointer proposed this fix \"if",
-"it recurs\") and `ci-run-silently-not-started`, which is at six sightings.",
+"Rows are matched on the key column docs/registries.csv declares, and each",
+"side's new rows are kept. A cell is merged three ways: one side changed it,",
+"that side wins; both changed it the same way, fine; both changed it",
+"differently, CONFLICT, because that is a person's sentence and no rule here",
+"can pick. The driver never takes a side whole, which would drop the other",
+"side's rows.",
 "",
-"Dropping the `words` column for generated rows would also end the conflict,",
-"and it is the wrong fix: lib/alpineComponents/map.js weighs the reach bands",
-"in the Map view's Docs tab by `words`, so the number has to stay.",
+"The computed columns of docs/docs.csv, docs/harness.csv and",
+"docs/registries.csv are written on main only (docs/commit-rules.csv), so a",
+"branch leaves them alone and main's values win by the same rule.",
 "",
-"THE DECLARATION IT READS ALREADY EXISTED, which is what makes this safe",
-"rather than clever. docs/properties.csv marks every registry column `computed`",
-"(with the deriver that writes it) or `recorded` (authored by a person), and",
-"docs/registries.csv gives each registry its key column. So the driver never",
-"guesses which cells are safe to overwrite:",
-"",
-"  computed cell  -> the side that changed it, and ours when both did. Where",
-"                    both did, it is wrong on both sides after a merge",
-"                    anyway; the deriver restamps it, and",
-"                    node/test/derived-artifacts.test.mjs fails loudly until",
-"                    someone runs it. A stale number is a red check; a",
-"                    conflict is no check at all, and red beats silent.",
-"  recorded cell  -> a strict three-way merge. Only one side changed it, that",
-"                    side wins. Both changed it the same way, fine. Both",
-"                    changed it differently, CONFLICT, because that is a",
-"                    person's sentence and no rule here can pick.",
-"",
-"Rows are unioned on the key, so each side's new rows survive. That is the",
-"half docs/SNAGS.md `merge-drops-authored-csv-cells` warns about: taking one",
-"side wholesale drops the other side's authored rows, and the deriver then",
-"refills them blank. This driver never takes a side wholesale.",
-"",
-"It is registered per clone by .claude/hooks/session-githooks.sh, beside the",
-"core.hooksPath line, because a merge driver lives in git config and config is",
-"not cloned. A clone that never ran that hook falls back to today's behaviour:",
-"an ordinary conflict, resolved by hand. Nothing here is load-bearing for",
-"correctness, only for friction."
-],["docs/docs.csv","docs/tests.csv","docs/properties.csv","docs/registries.csv"],["docs/SNAGS.md"]],
+"It is registered per clone by `npm run setup`, because a merge driver lives",
+"in git config and config is not cloned. GitHub runs no driver. Without it a",
+"merge reports an ordinary conflict, resolved by hand."
+],["docs/registries.csv","docs/docs.csv","docs/harness.csv","docs/commit-rules.csv"],[]],
 
 ["comment",[
 "Exit 1 is not a failure of this script, it is its considered answer: hand the",
@@ -113713,11 +113677,7 @@
 "whole row-merge below rests on nothing. Refuse."
 ],[],[]],
 
-["comment",[
-"One cell, three ways. A computed one never conflicts: the deriver owns it.",
-"It takes the side that changed it, as GitHub's merge does, since a stored",
-"count (node/build/counts.mjs) keeps the value it is given when that is near."
-],[],[]],
+["comment","One cell, three ways.",[],[]],
 
 ["comment",[
 "Deleted on one side, untouched on the other: honour the deletion. Deleted",
@@ -130204,10 +130164,8 @@
 ["header",[
 "The code map's sums: what a build, a view and a page weigh.",
 "",
-"The committed map (data/code-map/web-tools.json) holds per-file bytes and no",
-"sum over them. Every change in lib/ moves a sum, so while the file held them",
-"two open pull requests nearly always conflicted on lines neither had written.",
-"The view adds them up as it loads (lib/alpineComponents/code-map.js)."
+"The map (data/code-map/web-tools.json) holds per-file bytes and no sum over",
+"them. The view adds them up as it loads (lib/alpineComponents/code-map.js)."
 ],[],[]],
 
 ["comment",[
@@ -130215,7 +130173,9 @@
 "file registers, whose short lines replaced 103 files' sizes: estate.js",
 "counted as 53 bytes. The build drops a file's comments and keeps its line",
 "breaks, two bytes each in the string, which is the least a file can weigh."
-],[],[]]
+],[],[]],
+
+["comment","The map of this tree: the committed one is written on main only.",[],[]]
 ]],
 ["node/test/comment-view.test.mjs",[
 ["header",[
@@ -130327,7 +130287,19 @@
 ["comment",[
 "Rules run at the same time unless one depends on another, so the order that",
 "matters must be one dependsOn sees."
-],[],[]]
+],[],[]],
+
+["comment","docs-reach-again stamps the word count of every docs/ file, so it comes after each rule that writes one.",[],[]],
+
+["comment",[
+"refresh-derived.yml runs the main-only rules after the rest, so nothing the",
+"first pass writes may be made from what the second does. docs/README.md is",
+"left out: doc-versions watches docs/*.md and versions only listed documents."
+],["docs/README.md"],[]],
+
+["comment","The hook over a small repository, with node standing in for each generator.",[],[]],
+
+["comment","Taking main in brings its count, which is no stray; a count of the branch's own still is.",[],[]]
 ]],
 ["node/test/compactions-store.test.mjs",[
 ["header",[
@@ -130390,8 +130362,8 @@
 ],["docs/components.csv"],[]],
 
 ["comment",[
-"The rows as the generator makes them now; derived-artifacts.test.mjs holds",
-"the committed docs/components.csv to the same."
+"The rows as the generator makes them now; the committed docs/components.csv",
+"is written on main only."
 ],["docs/components.csv"],[]],
 
 ["comment",[
@@ -131665,8 +131637,8 @@
 ]],
 ["node/test/derived-csv-merge.test.mjs",[
 ["header",[
-"node/derived-csv-merge.mjs: the merge driver that stops two branches",
-"conflicting on a number neither of them wrote.",
+"node/derived-csv-merge.mjs: the merge driver that joins the rows two branches",
+"each add to a registry.",
 "",
 "Driven as git drives it, by spawning the real script over three temp files",
 "and reading the exit code, because the exit code IS the contract: 0 means",
@@ -131674,12 +131646,9 @@
 "conflict. Every case this file cannot fully understand has to land on the",
 "second, so most of what is asserted below is the refusals.",
 "",
-"The cases use the REAL `docs` registry rather than a fixture one, so the",
-"declaration the driver trusts is the one the repo actually ships: in",
-"docs/properties.csv, `words` and `reach` are computed and `subject`,",
-"`status`, `maintenance` and `formerly` are recorded. If that ever flips, this",
-"file should fail, because the driver's safety is exactly that declaration."
-],["docs/properties.csv"],[]],
+"The cases use the REAL `docs` registry rather than a fixture one, so the key",
+"the driver matches rows on is the one docs/registries.csv ships."
+],["docs/registries.csv"],[]],
 
 ["comment",[
 "The tracked files git itself gives the driver, asked of git rather than read",
@@ -131687,12 +131656,6 @@
 ],[],[]],
 
 ["comment","Run the driver over three sides, as git would, and hand back what it decided.",[],[]],
-
-["comment",[
-"This is the exact shape that cost two silent CI runs: each branch restamped",
-"the same word count against its own tree, so base, ours and theirs all",
-"differ on a line no human touched."
-],[],[]],
 
 ["comment",[
 "With no base row there is no side that left the cell alone, so neither",
@@ -133862,6 +133825,11 @@
 ],["docs/docs.csv"],[]],
 
 ["comment",[
+"`reach` and `words` are filled in on main only (docs/commit-rules.csv), so a",
+"row a branch adds leaves both blank, and neither is held to the tree here."
+],["docs/commit-rules.csv"],[]],
+
+["comment",[
 "`measured` was added 2026-08-05. Five rows were describing that genre in",
 "their maintenance prose (\"per-claim verification dates\", \"re-probe on a new",
 "client\") while their status said living, which is the tell that a vocabulary",
@@ -133876,25 +133844,6 @@
 "honest measure of how much of the folder is unheld. It stood at 15 of 42",
 "when the reach field was added; every one was then rewritten to say what",
 "actually holds the file, or to say plainly that nothing does."
-],[],[]],
-
-["comment",[
-"Reach is derived, never declared. The registry carries a copy so the Docs tab",
-"can render it without walking the repo, and this holds the copy to the",
-"derivation on every run. Add a doc, or name an existing one from a skill or a",
-"page, and the field moves on its own; forget to restamp it and this fails",
-"with the command that fixes it."
-],[],[]],
-
-["comment",[
-"Words is the second derived field and is held the same way. It matters more",
-"than it looks: reach counts files and words weighs them, and on this folder",
-"the two disagree sharply. The 17 orphans are 40% of the files and 17% of the",
-"words, so a registry carrying only the count points at the tail while the",
-"mass sits in a handful of reachable documents.",
-"",
-"The count is stored as node/build/counts.mjs stores one, so a declared value",
-"passes while it is within a quarter."
 ],[],[]],
 
 ["comment",[
@@ -142099,11 +142048,11 @@
 "generated files included.",
 "",
 "GitHub merges line by line and runs no merge driver, and a pull request in",
-"conflict gets no checks. So a generated file must keep the lines of the",
-"source it holds, and must not hold a number that most edits change. Each",
-"test edits one source file twice, far apart, generates from each edit, and",
-"merges the results as GitHub does."
-],[],[]],
+"conflict gets no checks. So a generated file a branch commits must keep the",
+"lines of the source it holds, and a registry a branch adds rows to must not",
+"hold a number that most edits change. The files that count or index the whole",
+"tree are written on main only (docs/commit-rules.csv) and are not held here."
+],["docs/commit-rules.csv"],[]],
 
 ["comment","The three-way text merge, as { text, conflicts }.",[],[]],
 
@@ -142111,13 +142060,7 @@
 
 ["comment","Two blank lines of the source's top level, a quarter and three quarters down.",[],[]],
 
-["comment","node/build/code-map.mjs measures each file by its entry.",[],[]],
-
-["comment",[
-"Each side adds lines, which moves every comment below them. Comments 7 and",
-"8 are neighbours, one rewritten on each side, and both sides edit the long",
-"comment 5, one near its top and one near its end."
-],[],[]]
+["comment","node/build/code-map.mjs measures each file by its entry.",[],[]]
 ]],
 ["node/test/gh-ago.test.mjs",[
 ["header",[
@@ -143102,24 +143045,6 @@
 "test holds their shape, not their truth: one date per release, and a basis",
 "the properties registry declares."
 ],[],[]]
-]],
-["node/test/hook-word-stamp-order.test.mjs",[
-["header",[
-".githooks/pre-commit: a rule that writes under docs/ runs before rule",
-"docs-reach, which stamps every docs/ file's word count into docs/docs.csv",
-"(node/README.md, \"The refresh model\"). Rule themes-graph ran after it, and the",
-"only later restamp runs on a change to docs/docs.csv, so a",
-"commit whose only change was markdown outside skills/, lib/, pages/ and docs/",
-"rewrote docs/themes.csv and left its count stale until CI said so (snag",
-"themes-graph-runs-after-the-word-stamp, seen three times).",
-"",
-"The real hook and its rules run here in a scratch repository, with npm and",
-"python3 stubbed: npm logs each script it is asked to run, and its",
-"themes-graph adds a row to docs/themes.csv as the real generator would. What",
-"is asserted is the order the hook ran them in."
-],["docs/docs.csv","node/README.md","docs/themes.csv"],[]],
-
-["comment","The change: one markdown file outside every folder docs-reach watches.",[],[]]
 ]],
 ["node/test/hop-addresses.test.mjs",[
 ["header",[
@@ -144675,6 +144600,8 @@
 "Estate view's file and not in the app's page, whatever it is called today."
 ],[],[]],
 
+["comment","docs/components.csv is written on main, so a branch's own component is not in it.",["docs/components.csv"],[]],
+
 ["comment","The fixture lives outside the site, so name it the way make was given it.",[],[]],
 
 ["comment",[
@@ -146157,6 +146084,8 @@
 ],[],[]],
 
 ["comment","A file counts under the triggers of what runs it.",[],[]],
+
+["comment","Blank until main fills it in, for a script this branch adds.",[],[]],
 
 ["comment",[
 "A folder lists the files its number counts, its subfolders' included,",
@@ -151033,6 +150962,14 @@
 "act; the record says such a reason is more likely an unchecked assumption",
 "than a fact."
 ],["docs/registries.csv","docs/properties.csv","docs/registries.md"],[]],
+
+["comment",[
+"The registries docs/commit-rules.csv has written on main only. This tree's",
+"copies are behind it: a computed column can be missing, blank or old, and a",
+"row can name a file the branch deleted. derived-artifacts.test.mjs writes them all in a",
+"copy of the tree and runs this file there with MAIN_ONLY_FILES=current, where",
+"nothing below is passed over."
+],["docs/commit-rules.csv"],[]],
 
 ["comment",[
 "A second CSV reader, deliberately not the one under node/build/. This gate",
@@ -163157,7 +163094,10 @@
 ]],
 ["node/test/tests-registry.test.mjs",[
 ["header",[
-"docs/tests.csv — the test registry, and the gate that keeps it honest.",
+"The test registry, and the gate that keeps it honest: docs/tests-authored.csv,",
+"which a branch writes, and the derivation docs/tests.csv holds a copy of. The",
+"copy is written on main only (docs/commit-rules.csv), so what is held here is",
+"the derivation itself, run on this tree.",
 "",
 "This is the documents registry pointed at the suite instead of at docs/. The",
 "registry answers \"what is this file and what keeps it true\"; this answers",
@@ -163177,7 +163117,7 @@
 "said anything about, and the count is the honest measure of how much of the",
 "suite is unexamined. If it climbs, rows are being added to satisfy the gate",
 "rather than to say something."
-],["docs/tests.csv"],[]],
+],["docs/tests-authored.csv","docs/tests.csv","docs/commit-rules.csv"],[]],
 
 ["comment",[
 "The per-value glosses, read from the table that owns them. KINDS itself is",
@@ -163190,32 +163130,10 @@
 ],[],[]],
 
 ["comment",[
-"A blank means NOT ASSERTED, so it reads back as null rather than 0: a browser",
-"check reports no assertion count because test() is not its unit, which is a",
-"different claim from a suite that ran zero."
-],[],[]],
-
-["comment",[
-"Three states, two spellings. A blank cell cannot tell null (not applicable:",
-"test() is not this check's unit) from [] (a suite that declares none), and",
-"both write blank. They are not independent: a check with no assertion count",
-"has no assertions to smoke, so the dependency decides it. Same shape as",
-"deriver-when-computed, and the reason no token is needed here."
-],[],[]],
-
-["comment",[
-"The split of 2026-10-23: what a person writes about a test lives in",
-"docs/tests-authored.csv, one row per test file, and docs/tests.csv carries",
-"only what tests-index derives, so a restamp can never meet a hand edit."
+"What a person writes about a test lives in docs/tests-authored.csv, and",
+"docs/tests.csv carries only what tests-index derives, so a restamp can never",
+"meet a hand edit."
 ],["docs/tests-authored.csv","docs/tests.csv"],[]],
-
-["comment",[
-"The derived half, held the same way reach and words are held in the",
-"documents registry: the registry carries a copy so the app can render it",
-"without walking the repo, and this keeps the copy true."
-],[],[]],
-
-["comment","the completeness test owns this",[],[]],
 
 ["comment",[
 "`test_count` and `test_names` are two independent reads of the same call",
@@ -166046,7 +165964,7 @@
 "  2. Every route is declared or listed in UNDECLARED with a reason.",
 "  3. A declared file source is matched against the code the view reaches,",
 "     with the view's own declaration left out of that code. A whole path",
-"     must be a read site of the code map (data/code-map/web-tools.json,",
+"     must be a read site of the code map (node/build/code-map.mjs,",
 "     files[].reads), or a string in the code, or have its file name in the",
 "     code. A path with a {placeholder} or a folder is matched on the fixed",
 "     text before the placeholder. Where that text is under three characters",
@@ -166100,6 +166018,8 @@
 "Routes with no declaration, and why. A route that is neither declared nor",
 "listed here fails check 2."
 ],[],[]],
+
+["comment","The map of this tree: the committed one is written on main only.",[],[]],
 
 ["comment","What a set of files reaches through loads and mounts, itself included.",[],[]],
 
@@ -185712,21 +185632,19 @@
 "    ...",
 "    ]}",
 "",
-"Each line of a comment is a line here, a blank line parts two blocks, and no",
-"line number is kept: Git then merges two branches that edit one file here as it",
-"merges the file. It does not merge two changed lines that touch, and a line",
-"number would move for every block below an edit. No reader needs one, since",
-"kits/comment-view.js finds the blocks in the file itself.",
+"Each line of a comment is a line here and a blank line parts two blocks, so a",
+"diff shows the lines that changed. No line number is kept: one would move for",
+"every block below an edit, and no reader needs one, since kits/comment-view.js",
+"finds the blocks in the file itself.",
 "",
 "Generated files and the paths content.csv marks supplied or mechanical are",
 "left out, as embedded-prose.py leaves them out.",
 "",
 "Usage:",
-"    python3 python/comment-blocks.py [ROOT] [--skip PREFIX ...] [--emit PATH] [--check]",
+"    python3 python/comment-blocks.py [ROOT] [--skip PREFIX ...] [--emit PATH]",
 "",
 "    --skip    a path prefix to leave out (repeatable)",
-"    --emit    write the payload to PATH instead of stdout",
-"    --check   with --emit, exit 1 if PATH differs from what would be written"
+"    --emit    write the payload to PATH instead of stdout"
 ],[],[]],
 
 ["docstring","Line numbers of the module docstring and of each def or class docstring.",[],[]],
@@ -187077,7 +186995,6 @@
 "Usage:",
 "  python3 python/duplicated-claims.py [PATH]        # default: whole repo",
 "  python3 python/duplicated-claims.py --emit P      # write the graph to P",
-"  python3 python/duplicated-claims.py --emit P --check   # bytes, do not write",
 "  npm run claims-scan",
 "  npm run themes-graph"
 ],["docs/APP.md","docs/text-content.md","docs/themes.csv"],["CONVENTIONS.md"]],
@@ -187141,16 +187058,11 @@
 ],[],[]],
 
 ["comment",[
-"A fixed column order and row order: the artifact has to be byte-stable",
-"or the commit hook writes churn and derived-artifacts.test.mjs cannot",
-"hold it to its source. The quoted cell is a list, joined with \";\" and",
+"A fixed column order and row order, so the artifact is byte-stable. The quoted cell is a list, joined with \";\" and",
 "escaped the way lib/kits/csv.js Csv.join/Csv.list expect."
 ],[],[]],
 
-["comment",[
-"Compare and write bytes: text I/O translates LF to CRLF on Windows,",
-"then hides the difference again when --check reads the artifact."
-],[],[]]
+["comment","Bytes, since text I/O translates LF to CRLF on Windows.",[],[]]
 ]],
 ["python/embedded-prose.py",[
 ["header",[
@@ -187366,7 +187278,6 @@
 "              provisional until a gold set scores it",
 "",
 "  python3 python/glossary-stats.py --emit docs/glossary/stats.csv",
-"  python3 python/glossary-stats.py --emit docs/glossary/stats.csv --check",
 "  python3 python/glossary-stats.py --candidates 40 --also ../home",
 "",
 "--candidates lists phrases of one to three words, bolded where a definition",
@@ -187421,7 +187332,8 @@
 "sets data-at from script, where a miss here may be a name made at run time.",
 "A `component:<name>` anchor is unchecked for the same reason, once its name is",
 "one the hub's registry (docs/components.csv) lists; a name no component",
-"registers is a miss.",
+"registers is a miss. That file is written on main, so a name it lacks is looked",
+"for in the registry of the tree as it stands.",
 "",
 "Usage:",
 "    look-link.py anchors PAGE              the anchors a page declares, one a line",
@@ -187498,6 +187410,13 @@
 "the library: a name on an unrelated page does not validate this page.",
 "Scripted names in a component do not make every unknown page name valid."
 ],[],[]],
+
+["docstring",[
+"Read the mounted components again, from the registry of the tree as it",
+"stands. docs/components.csv is written on main, so on a branch it lacks what",
+"the branch adds. The builder takes about a second, so it runs once per page,",
+"for a listing or an anchor the file does not account for. True if it ran."
+],["docs/components.csv"],[]],
 
 ["comment",[
 "A component anchor names an Alpine component by the name x-data mounts it",
@@ -188519,10 +188438,16 @@
 ["comment",[
 "Files a merge regenerates rather than takes from either side: the builds,",
 "the files the commit hook writes whole (node/README.md, \"The refresh",
-"model\"), and the catalogs .gitattributes merges with the derived-csv driver.",
+"model\"), the registries .gitattributes merges with the derived-csv driver,",
+"and the files docs/commit-rules.csv has written on main only.",
 "Neither side's copy is what the merge produces, so an overlay reads main's",
 "and says so, and they do not count against it as files main also changed."
-],["node/README.md"],[]],
+],["node/README.md","docs/commit-rules.csv"],[]],
+
+["docstring",[
+"The tracked files .gitattributes gives the derived-CSV merge driver, and",
+"the outputs of the main-only commit rules."
+],[],[]],
 
 ["comment",[
 "BRANCH AND COMMIT. A link names the branch beside the commit it pins,",
