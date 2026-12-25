@@ -44130,7 +44130,7 @@ function registerMapAims() {\n\
           const R = window.InquiryRecords;\n\
           const { dir, records } = await R.readAll(new window.GH({ token: window.TOKEN, repo: this.registry() }));\n\
           this.aimsInq = R.byAction(records.map(r => R.parse(r.name, r.text, dir)).filter(r => r?.initiative));\n\
-        } catch (e) { this.aimsInqErr = 'Inquiries not read: ' + (e?.message || e); }\n\
+        } catch (e) { this.aimsInqErr = 'Inquiries not read: ' + window.GH.why(e); }\n\
       },\n\
 \n\
  \n\
@@ -44184,7 +44184,7 @@ function registerMapAims() {\n\
           window.SourcePeek?.seed(this.peek(AIMS_READING), reading);\n\
           this.aims = parsed;\n\
         } catch (e) {\n\
-          this.aimsErr = 'Purpose sources failed to load: ' + (e?.message || e);\n\
+          this.aimsErr = 'Purpose sources failed to load: ' + window.GH.why(e);\n\
         } finally { this.aimsLoading = false; }\n\
       },\n\
     };\n\
@@ -44681,7 +44681,7 @@ function registerMapComments() {\n\
           while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;\n\
           if (m && sc && sc !== document.body) sc.scrollTop += m.getBoundingClientRect().top - sc.getBoundingClientRect().top - 96;\n\
         } catch (e) {\n\
-          card.innerHTML = `<span class=\"text-base text-error font-mono\">${esc('Could not read ' + r.key + ': ' + (e?.message || e))}</span>`;\n\
+          card.innerHTML = `<span class=\"text-base text-error font-mono\">${esc('Could not read ' + r.key + ': ' + window.GH.why(e))}</span>`;\n\
         }\n\
       },\n\
 \n\
@@ -45903,7 +45903,7 @@ function registerMapContext() {\n\
             this.ctxConnectionsErr = '';\n\
             try { return { links: window.Csv.rows(await text(CTX_LINKS)), hooks: JSON.parse(await text(CTX_HOOKS)).hooks || {} }; }\n\
             catch (e) {\n\
-              this.ctxConnectionsErr = e?.status === 404 ? 'Connections unavailable for this revision.' : 'Connections unavailable: ' + (e?.message || e);\n\
+              this.ctxConnectionsErr = e?.status === 404 ? 'Connections unavailable for this revision.' : 'Connections unavailable: ' + window.GH.why(e);\n\
               this.noteOf(e, 'The sources\\' connections are left out');\n\
               return { links: [], hooks: {} };\n\
             }\n\
@@ -46341,7 +46341,7 @@ function registerMapGlossary() {\n\
             variants: window.Csv.list(t.variants), cf: window.Csv.list(t.cf),\n\
             senses: senses.filter(s => s.term === t.term), stats: byTerm[t.term] || null })) };\n\
         } catch (e) {\n\
-          this.glossErr = 'Glossary load failed: ' + (e?.message || e);\n\
+          this.glossErr = 'Glossary load failed: ' + window.GH.why(e);\n\
         } finally { this.glossLoading = false; }\n\
       },\n\
       get glossRows(){\n\
@@ -47925,7 +47925,7 @@ function registerMapHarness() {\n\
           if (err?.moved || err?.status === 409) {\n\
             why = 'the row changed since this tab read it';\n\
             try { this.schedTasks = await readSchedTasks(this.registry(), window.GH.FRESH); why += ' and has been read again; check it, then save'; }\n\
-            catch (x) { why += ', and it could not be read again: ' + (x?.message || x); }\n\
+            catch (x) { why += ', and it could not be read again: ' + window.GH.why(x); }\n\
           }\n\
           e.err = 'Not saved: ' + why;\n\
         } finally { e.busy = false; }\n\
@@ -49287,7 +49287,7 @@ function registerMapLifetimes() {\n\
           window.SourcePeek?.seed(this.peek(LT_DATA), f.text);\n\
           this.ltReg = d;\n\
         } catch (e) {\n\
-          this.ltErr = 'Lifetimes data load failed: ' + (e?.message || e);\n\
+          this.ltErr = 'Lifetimes data load failed: ' + window.GH.why(e);\n\
         } finally { this.ltLoading = false; }\n\
       },\n\
       get ltEv(){ return this.ltReg?.events.find(e => e.id === this.ltEvent) || null; },\n\
@@ -50232,7 +50232,7 @@ function registerMapOverview() {\n\
           for (let i = 0; i < 20 && !window.FabParts; i++) await new Promise(r => setTimeout(r, 150));\n\
           this.structureReg = { routes: window.Csv.rows(routes), signals: window.Csv.rows(signals) };\n\
         } catch (e) {\n\
-          this.structureErr = 'Structure load failed: ' + (e?.message || e);\n\
+          this.structureErr = 'Structure load failed: ' + window.GH.why(e);\n\
         } finally { this.structureLoading = false; }\n\
       },\n\
  \n\
@@ -50436,7 +50436,7 @@ function registerMapOverview() {\n\
             if (pick && this.mapTab === 'diagrams' && rows.some(r => r.id === pick)) this.openDiagramDeck(pick);\n\
           });\n\
         } catch (e) {\n\
-          this.figuresErr = 'Diagrams registry load failed: ' + (e?.message || e);\n\
+          this.figuresErr = 'Diagrams registry load failed: ' + window.GH.why(e);\n\
         } finally { this.figuresLoading = false; }\n\
       },\n\
  \n\
@@ -53127,7 +53127,7 @@ function registerMapRegistries() {\n\
           try {\n\
             const hub = new window.GH({ token, repo: hubRepo, ref });\n\
             configs.set(hubRepo, { config: JSON.parse((await hub.get('.web-tools.json', fresh)).text), ref });\n\
-          } catch (e) { errors.push('Hub declaration unavailable: ' + (e?.message || e)); }\n\
+          } catch (e) { errors.push('Hub declaration unavailable: ' + window.GH.why(e)); }\n\
           if (authed) {\n\
             try {\n\
               const cache = await readConfigsCache(this.registry(), token, force);\n\
@@ -53136,7 +53136,7 @@ function registerMapRegistries() {\n\
                 if (repo !== hubRepo && entry?.config?.estate === true)\n\
                   configs.set(repo, { config: entry.config, ref: selRef(repo, entry.config?.data?.census) });\n\
               }\n\
-            } catch (e) { errors.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
+            } catch (e) { errors.push('Estate declarations unavailable: ' + window.GH.why(e)); }\n\
           }\n\
           if (run !== this._dataRun) return;\n\
           const sources = [...configs].map(([repo, entry]) => {\n\
@@ -53176,7 +53176,7 @@ function registerMapRegistries() {\n\
               });\n\
               if (!seen.has(s.path)) throw new Error('Census does not include itself');\n\
               s.state = s.files.length === 1 ? 'empty' : 'declared';\n\
-            } catch (e) { s.state = 'unavailable'; s.error = e?.message || String(e); s.files = []; }\n\
+            } catch (e) { s.state = 'unavailable'; s.error = window.GH.why(e); s.files = []; }\n\
           }));\n\
           if (run !== this._dataRun) return;\n\
           this.dataCensus = sources;\n\
@@ -53282,7 +53282,7 @@ function registerMapRegistries() {\n\
               if (repo === hubRepo || entry?.config?.estate !== true || !Array.isArray(decl)) continue;\n\
               for (const d of decl) sources.push({ repo, ref: selRef(repo, d?.path), decl: d || {}, rows: [] });\n\
             }\n\
-          } catch (e) { errors.push('Estate declarations unavailable: ' + (e?.message || e)); }\n\
+          } catch (e) { errors.push('Estate declarations unavailable: ' + window.GH.why(e)); }\n\
           if (run !== this._colRun) return;\n\
           await Promise.all(sources.map(async s => {\n\
             try {\n\
@@ -53296,7 +53296,7 @@ function registerMapRegistries() {\n\
                 repo: s.repo, ref: s.ref, table: r[table], file: base + r[table], title: r[table].split('/').pop(),\n\
                 column: r[column], primitive: r.column_primitive || '', key: false, declared: path,\n\
                 origin: s.decl.origin ? r[s.decl.origin] || '' : '', gloss: s.decl.gloss ? r[s.decl.gloss] || '' : '' }));\n\
-            } catch (e) { errors.push(s.repo + ': ' + (e?.message || e)); s.rows = []; }\n\
+            } catch (e) { errors.push(s.repo + ': ' + window.GH.why(e)); s.rows = []; }\n\
           }));\n\
           if (run !== this._colRun) return;\n\
           this.estateColumns = sources;\n\
@@ -55800,7 +55800,7 @@ function registerMapSkills() {\n\
             + this.skillProcessSvg(flow, width, st?.id || '')\n\
             + (st ? this.skillStepHtml(flow, st) : '');\n\
         } catch (e) {\n\
-          if (host.isConnected) { host.classList.replace('hidden', 'flex'); host.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not read the process: ' + (e?.message || e))}</span>`; }\n\
+          if (host.isConnected) { host.classList.replace('hidden', 'flex'); host.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not read the process: ' + window.GH.why(e))}</span>`; }\n\
         }\n\
       },\n\
  \n\
@@ -55842,7 +55842,7 @@ function registerMapSkills() {\n\
               if (it.anchor) this.harnessAnchor(doc, it.anchor);\n\
             }\n\
           } catch (e) {\n\
-            if (doc.isConnected) doc.innerHTML = `<span class=\"text-base text-error font-mono\">${esc('Could not read ' + a.path + ': ' + (e?.message || e))}</span>`;\n\
+            if (doc.isConnected) doc.innerHTML = `<span class=\"text-base text-error font-mono\">${esc('Could not read ' + a.path + ': ' + window.GH.why(e))}</span>`;\n\
           }\n\
         }\n\
         const outputs = el.querySelector('[data-harness-outputs]');\n\
@@ -55854,7 +55854,7 @@ function registerMapSkills() {\n\
               ? bundles.map(b => this.harnessOutputRowHtml(b)).join('')\n\
               : '<span class=\"text-sm text-base-content/50\">No output bundles found.</span>';\n\
           } catch (e) {\n\
-            if (outputs.isConnected) outputs.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not list outputs: ' + (e?.message || e))}</span>`;\n\
+            if (outputs.isConnected) outputs.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not list outputs: ' + window.GH.why(e))}</span>`;\n\
           }\n\
         }\n\
         const files = el.querySelector('[data-harness-files]');\n\
@@ -55869,7 +55869,7 @@ function registerMapSkills() {\n\
                 }).join('')\n\
               : '<span class=\"text-sm text-base-content/50\">Nothing beside SKILL.md.</span>';\n\
           } catch (e) {\n\
-            if (files.isConnected) files.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not list the folder: ' + (e?.message || e))}</span>`;\n\
+            if (files.isConnected) files.innerHTML = `<span class=\"text-sm text-error font-mono\">${esc('Could not list the folder: ' + window.GH.why(e))}</span>`;\n\
           }\n\
         }\n\
         await steps;\n\
@@ -56810,7 +56810,7 @@ function registerMapTests() {\n\
         const opts = force ? window.GH.FRESH : {}, repo = this.registry();\n\
         const rows = await readSchedTasks(repo, opts).catch(e => {\n\
           if ([403, 404].includes(e?.status)) return [];\n\
-          throw new Error('Lenovo jobs unavailable: ' + (e?.message || e));\n\
+          throw new Error('Lenovo jobs unavailable: ' + window.GH.why(e));\n\
         });\n\
         const bg = new window.GH({ token: window.TOKEN, repo, ref: LENOVO_REF });\n\
         let mains;\n\
@@ -56819,7 +56819,7 @@ function registerMapTests() {\n\
           const args = Object.fromEntries((t.with || '').split(';').map(p => [p.split('=')[0], p.slice(p.indexOf('=') + 1)]));\n\
           const entry = window.RepoAddress.parse(t.entry), when = schedWhen(t).words;\n\
           const result = await this.lenovoResult(args, readMains, file => bg.get(file, opts))\n\
-            .catch(e => ({ icon: 'warn', result: 'Result not read: ' + (e?.message || e) }));\n\
+            .catch(e => ({ icon: 'warn', result: 'Result not read: ' + window.GH.why(e) }));\n\
           return { path: t.id, about: t.keeps, checks: 'Checks ' + t.watches + (args.run ? ' with ' + args.run : ''),\n\
             source: entry?.path || t.entry, sourceUrl: entry?.ref ? window.RepoAddress.github.blob(entry.repo, entry.ref, entry.path) : null,\n\
             when: ['Lenovo', when, t.status !== 'on' && t.status].filter(Boolean).join(' · '),\n\
@@ -56995,7 +56995,7 @@ function registerMapTests() {\n\
             if (current()) this.testReach = reach;\n\
           } catch (error) {\n\
             if (!current()) return;\n\
-            this.testObservationError = 'Observed reach unavailable: ' + error.message;\n\
+            this.testObservationError = 'Observed reach unavailable: ' + window.GH.why(error);\n\
             this.noteOf(error, 'Observed reach is left out');\n\
           }\n\
           if (!current()) return;\n\
@@ -57010,7 +57010,7 @@ function registerMapTests() {\n\
               if (current()) { this.testObservedRun = record; this.testObservedRecord = latest.record; }\n\
             } catch (error) {\n\
               if (!current()) return;\n\
-              this.testObservationPrivateError = 'Last observed cost unavailable: ' + error.message;\n\
+              this.testObservationPrivateError = 'Last observed cost unavailable: ' + window.GH.why(error);\n\
               this.noteOf(error, 'Last observed cost is left out');\n\
             }\n\
           }\n\
@@ -57196,7 +57196,7 @@ function registerMapTests() {\n\
         const failed = why => e => { this.noteOf(e, why); return null; };\n\
         const cache = authed && await readConfigsCache(this.registry(), window.TOKEN).catch(e => {\n\
           this.noteOf(e, 'The other repositories\\' checks are left out');\n\
-          if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + (e?.message || e);\n\
+          if (run === this._testReadingRun) this.estateCheckingErr = 'The other repositories\\' declarations were not read: ' + window.GH.why(e);\n\
           return null;\n\
         });\n\
         const groups = await Promise.all(this.checkingSources(cache, query).map(async src => {\n\
@@ -57213,7 +57213,7 @@ function registerMapTests() {\n\
             g.filesRead = !!files;\n\
             g.asOf = asOf || '';\n\
             g.changed = now && this.changedSet(g.byPath, now);\n\
-          } catch (e) { g.err = e?.message || String(e); this.noteOf(e, 'A repository\\'s checks are left out'); }\n\
+          } catch (e) { g.err = window.GH.why(e); this.noteOf(e, 'A repository\\'s checks are left out'); }\n\
           return g;\n\
         }));\n\
         if (run === this._testReadingRun && !this.estateCheckingErr) this.estateChecking = groups;\n\
@@ -57997,7 +57997,7 @@ function registerMapThemes() {\n\
             const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));\n\
             return { text, sha: [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12) };\n\
           });\n\
-        } catch (e) { this.noteOf(e, path + ' is left out of the card'); return { text: '', err: e?.message || String(e) }; }\n\
+        } catch (e) { this.noteOf(e, path + ' is left out of the card'); return { text: '', err: window.GH.why(e) }; }\n\
       },\n\
  \n\
  \n\
@@ -60326,7 +60326,7 @@ function registerMapViews() {\n\
           if (paths.length && !Object.keys(this.viewTouches).length) throw new Error('GitHub gave no date for any of ' + paths.length + ' files at ' + ref);\n\
           this.viewsLoadedAt = new Date().toISOString();\n\
         } catch (e) {\n\
-          this.viewsError = e?.message || String(e);\n\
+          this.viewsError = window.GH.why(e);\n\
           this.noteOf(e, 'The views show no dates');\n\
         } finally { this.viewsBusy = false; }\n\
       },\n\
@@ -62142,7 +62142,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           const mounted = new Promise(done => seated.set(key, done));\n\
           this.partSeated[key] = true;\n\
           return mounted;\n\
-        })().catch(e => { opening.delete(key); this.partFailed[key] = String(e?.message || e); throw e; }));\n\
+        })().catch(e => { opening.delete(key); this.partFailed[key] = window.GH.why(e); throw e; }));\n\
         return opening.get(key);\n\
       },\n\
  \n\
@@ -62212,7 +62212,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
             const got = await read(this.hubGh());\n\
             if (now()) this[into] = got;\n\
           } catch (e) {\n\
-            if (now()) this[stem + 'Err'] = what + ' load failed: ' + (e?.message || e);\n\
+            if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
             opened.delete(this.mapTab);\n\
             this.noteOf(e, what + ' did not load');\n\
           } finally { if (now()) { this[stem + 'Loading'] = false; reading.delete(into); } }\n\
@@ -62233,7 +62233,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           const got = await window.GH.once(picks, into + ' ' + key, async () => Object.assign(await read(), { _key: key }));\n\
           if (now()) this[into] = got;\n\
         } catch (e) {\n\
-          if (now()) this[stem + 'Err'] = what + ' load failed: ' + (e?.message || e);\n\
+          if (now()) this[stem + 'Err'] = what + ' load failed: ' + window.GH.why(e);\n\
           this.noteOf(e, what + ' did not load');\n\
         } finally { if (now()) this[stem + 'Loading'] = false; }\n\
       },\n\
@@ -62285,7 +62285,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
         try {\n\
           if (!window.linkedSwiper) for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js']) await window.gh.load(k);\n\
         } catch (e) {\n\
-          detail.textContent = 'The cards could not be drawn: ' + (e?.message || e);\n\
+          detail.textContent = 'The cards could not be drawn: ' + window.GH.why(e);\n\
           return this.noteOf(e, 'A list\\'s cards are left out');\n\
         }\n\
         const had = strips.get(root);\n\
@@ -62324,7 +62324,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       async openDeck(name, o){\n\
         try { if (!window.swipeDeck) await window.gh.load('kits/swipe-deck.js', { retry: true }); }\n\
         catch (e) {\n\
-          Alpine.store('toast')?.('warning', 'The cards did not open: ' + (e?.message || e), 'alert-error', 4000);\n\
+          Alpine.store('toast')?.('warning', 'The cards did not open: ' + window.GH.why(e), 'alert-error', 4000);\n\
           return this.noteOf(e, 'The full screen cards did not open');\n\
         }\n\
 \n\
@@ -62528,7 +62528,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           this.workSources = sources;\n\
           this.workError = errors.join(' ');\n\
         } catch (e) {\n\
-          if (run === this._workRun) this.workError = 'The declarations were not read: ' + (e?.message || e);\n\
+          if (run === this._workRun) this.workError = 'The declarations were not read: ' + window.GH.why(e);\n\
           this.noteOf(e, 'The estate\\'s declarations are left out');\n\
         } finally { if (run === this._workRun) this.workLoading = false; }\n\
       },\n\
@@ -158434,7 +158434,7 @@ window.FabTraffic = {\n\
                 this.patBlobs[file] = url;\n\
                 for (const el of document.querySelectorAll('img[data-pat-shot=\"' + CSS.escape(file) + '\"]')) el.src = url;\n\
               } catch (e) {\n\
-                unread.push({ id: file, error: e?.message || String(e) });\n\
+                unread.push({ id: file, error: window.GH.why(e) });\n\
                 this.noteOf(e, 'The shot ' + file + ' is left out');\n\
               }\n\
             }\n\

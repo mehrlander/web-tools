@@ -144,7 +144,6 @@ test('gh.load answers a failed path with the same failure, and tries it again on
 
 test('a Markdown library that failed to load is asked for again by the next document', async () => {
   const had = window.DOMPurify; delete window.DOMPurify; delete window.marked;
-  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/guide-render.js'), 'utf8'))();
   const scripts = () => [...document.head.querySelectorAll('script[src*="marked"]')];
   const ask = async () => { const read = window.MapUi.sheetMarked(); read.catch(() => {}); await tick(1); return [read, scripts().at(-1)]; };
   const [first, one] = await ask();
