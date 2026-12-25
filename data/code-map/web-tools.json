@@ -5002,7 +5002,7 @@
    "family": "shared:both",
    "lines": 2975,
    "bytes": 160219,
-   "tests": 22,
+   "tests": 21,
    "bundle": {
     "app": {
      "raw": 106876,
@@ -8046,7 +8046,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 267,
    "invocation": "imported"
   },
   {
@@ -8262,7 +8262,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3670,
-   "tests": 9,
+   "tests": 8,
    "invocation": "argv"
   },
   {
@@ -8621,7 +8621,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 383,
-   "bytes": 16699,
+   "bytes": 16633,
    "tests": 3,
    "invocation": "npm:session-render-links"
   },
@@ -8767,7 +8767,7 @@
    "lines": 128,
    "bytes": 4868,
    "tests": 1,
-   "invocation": "imported"
+   "invocation": "none found"
   },
   {
    "path": "skills/hooks/account-skills.py",
@@ -9002,15 +9002,6 @@
    "bytes": 3045,
    "tests": 1,
    "invocation": "hook:SessionStart"
-  },
-  {
-   "path": "skills/hooks/reply-check.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 249,
-   "bytes": 11593,
-   "tests": 1,
-   "invocation": "hook:Stop"
   },
   {
    "path": "skills/hooks/send-later-guard.sh",
@@ -11143,7 +11134,6 @@
     "skills/hooks/reading-column-guard.sh",
     "skills/hooks/reading-column.py",
     "skills/hooks/refresh-plugin.sh",
-    "skills/hooks/reply-check.py",
     "skills/hooks/send-later-guard.sh",
     "skills/hooks/session-activity.py",
     "skills/hooks/session-detail-caption.py",

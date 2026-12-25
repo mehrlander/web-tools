@@ -17,7 +17,7 @@ for each change the deck cannot reach (commits not pushed to GitHub, and
 whatever showing.py says no link reaches, such as a shell change to the
 top-level document or a file list it could not read), and, for a branch that
 changed a page (an .html file), showing.py's link for each page, so that a
-reply after a page change still has the render link reply-check.py asks for.
+reply after a page change can carry it.
 In the common case, a branch that changed no page and is fully pushed, it
 prints nothing. showing.py's other links and working notes print with --each
 and --notes.
@@ -57,7 +57,7 @@ APP = "https://mehrlander.github.io/web-tools/app/"
 NOTE = re.compile(r"^(why: |look: |! |\()")
 # What showing.py prints when no link reaches a change; these pass through.
 UNREACHED = re.compile(r"^(No render link: |CANNOT TELL: )")
-# A showing.py link line whose label is a page: what reply-check.py accepts.
+# A showing.py link line whose label is a page.
 PAGE_LINK = re.compile(r"^\S+ \[[^\]]*\.html\b[^\]]*\]\(")
 MERGED_TTL = 300
 
