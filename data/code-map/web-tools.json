@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8609,
    "bytes": 499670,
-   "tests": 122,
+   "tests": 123,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 122,
+   "tests": 123,
    "boot": "loader"
   },
   {
@@ -735,7 +735,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21103,
-   "tests": 127,
+   "tests": 131,
    "bundle": {
     "app": {
      "raw": 12987,
@@ -830,7 +830,7 @@
    "family": "alpineComponents/code-map",
    "lines": 900,
    "bytes": 66260,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 60364,
@@ -2291,7 +2291,7 @@
    "family": "alpineComponents/map",
    "lines": 1543,
    "bytes": 95435,
-   "tests": 38,
+   "tests": 40,
    "bundle": {
     "app": {
      "raw": 66966,
@@ -2823,7 +2823,7 @@
    "family": "alpineComponents/tools",
    "lines": 428,
    "bytes": 27887,
-   "tests": 118,
+   "tests": 119,
    "bundle": {
     "app": {
      "raw": 23390,
@@ -2910,7 +2910,7 @@
    "family": "alpineComponents/viewer",
    "lines": 1846,
    "bytes": 104848,
-   "tests": 24,
+   "tests": 27,
    "bundle": {
     "app": {
      "raw": 61055,
@@ -3077,7 +3077,7 @@
    "family": "loader",
    "lines": 297,
    "bytes": 14031,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 9270,
@@ -3735,7 +3735,7 @@
    "family": "shared:app",
    "lines": 600,
    "bytes": 39271,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29380,
@@ -3927,7 +3927,7 @@
    "family": "alpineComponents/viewer",
    "lines": 508,
    "bytes": 24455,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 15181,
@@ -4738,7 +4738,7 @@
    "family": "shared:both",
    "lines": 167,
    "bytes": 7402,
-   "tests": 7,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 4681,
@@ -5213,7 +5213,7 @@
    "family": "kits/md-*",
    "lines": 609,
    "bytes": 31744,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 27055,
@@ -5231,7 +5231,7 @@
    "family": "kits/md-*",
    "lines": 558,
    "bytes": 27824,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 22922,
@@ -5388,7 +5388,7 @@
    "family": "shared:both",
    "lines": 251,
    "bytes": 13447,
-   "tests": 38,
+   "tests": 39,
    "bundle": {
     "app": {
      "raw": 9411,
@@ -5478,7 +5478,7 @@
    "family": "shared:both",
    "lines": 2400,
    "bytes": 119509,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "lib": {
      "raw": 73766,
@@ -5492,7 +5492,7 @@
    "family": "shared:both",
    "lines": 820,
    "bytes": 40952,
-   "tests": 27,
+   "tests": 28,
    "bundle": {
     "app": {
      "raw": 26287,
@@ -6338,7 +6338,7 @@
    "family": "shared:both",
    "lines": 699,
    "bytes": 37568,
-   "tests": 11,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 20502,
@@ -6513,16 +6513,16 @@
    "layer": "kit",
    "family": "alpineComponents/viewer",
    "lines": 1410,
-   "bytes": 76853,
+   "bytes": 76854,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 71331,
-     "gz": 16641
+     "raw": 71332,
+     "gz": 16643
     },
     "lib": {
-     "raw": 71331,
-     "gz": 16641
+     "raw": 71332,
+     "gz": 16643
     }
    }
   },
@@ -7113,7 +7113,7 @@
    "family": "kits/xlsx-*",
    "lines": 814,
    "bytes": 40042,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 26815,
@@ -7131,7 +7131,7 @@
    "family": "alpineComponents/viewer",
    "lines": 396,
    "bytes": 21482,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 17078,
@@ -7149,7 +7149,7 @@
    "family": "alpineComponents/viewer",
    "lines": 364,
    "bytes": 19467,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 13593,
@@ -7181,7 +7181,7 @@
    "family": "kits/xlsx-*",
    "lines": 3538,
    "bytes": 177910,
-   "tests": 8,
+   "tests": 10,
    "bundle": {
     "lib": {
      "raw": 126655,
@@ -7213,7 +7213,7 @@
    "family": "loader",
    "lines": 348,
    "bytes": 16560,
-   "tests": 135,
+   "tests": 139,
    "bundle": {
     "app": {
      "raw": 10158,
@@ -8293,7 +8293,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8618,
-   "tests": 5,
+   "tests": 11,
    "invocation": "npm:test:browser"
   },
   {
