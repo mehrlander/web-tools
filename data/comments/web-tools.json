@@ -158285,6 +158285,21 @@
 
 ["comment","Alpine runs timers of its own, so a run cannot tell these.",[],[]]
 ]],
+["node/test/view-parts.test.mjs",[
+["header",[
+"window.viewParts (lib/vanilla-bundle.js) on a small component of its own: what a",
+"part's file adds, when its place draws, and what a part that does not load leaves",
+"behind. The Stage, Program and Estate parts tests hold what those views do with it."
+],[],[]],
+
+["comment","One component, with a line that reads the part's `note` from the start.",[],[]],
+
+["comment","Places draw in the order they ask, so once a later one is drawn the earlier have had their turn.",[],[]],
+
+["comment","as a browser does once the event is over",[],[]],
+
+["comment","While the file is on its way the last tap alone counts, and leaving drops it.",[],[]]
+]],
 ["node/test/view-search-contract.test.mjs",[
 ["header",[
 "Each view's declared search (lib/kits/app-views.js) checked against the",

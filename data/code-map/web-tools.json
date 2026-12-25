@@ -7752,7 +7752,7 @@
    "family": "loader",
    "lines": 431,
    "bytes": 21369,
-   "tests": 141,
+   "tests": 142,
    "bundle": {
     "app": {
      "raw": 13229,
