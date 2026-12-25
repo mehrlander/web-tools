@@ -27,6 +27,8 @@
 // fit on a 16px circle and said what the block's own index badge already says.
 // So the assertion moved to `data-md-diff-here`, which is the kit's statement
 // of the same fact and is not paint.
+//
+// test:browser: lib/kits/demos/md-diff.html --width 390 --height 700
 export default async function (page) {
   const at = () => page.evaluate(() => {
     const here = document.querySelector('.md-diff-change[data-md-diff-here]');

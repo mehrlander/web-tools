@@ -5,6 +5,8 @@
 //
 //   npm run shot -- app/index.html --query view=stage \
 //     --script node/render/scenarios/stage-keyboard-mode.mjs
+//
+// test:browser: app/index.html --query view=stage
 export default async (page) => {
   await page.evaluate(() => {
     class FakeSR {
