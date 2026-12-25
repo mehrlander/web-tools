@@ -36270,13 +36270,6 @@
 "subview reads for the README's own rows."
 ],[],[]],
 
-["comment",[
-"The search a body code owes, from codes.csv's `search` cell (inquiry",
-"view-search-9l12tr, question 1): a list-like body owes a filter when it",
-"can run longer than one screen, a document owes find in page, and the",
-"rest owe none. Read on the Patterns tab's meta line."
-],[],[]],
-
 ["comment","A body sketch in its frame, a phone sketch in a phone.",[],[]],
 
 ["comment",[
@@ -36310,12 +36303,14 @@
 
 ["comment",[
 "── UI / Patterns: the arrangements a unit's main region takes ──",
-"One item per body code of data/ui-units/codes.csv, most used",
+"One row per body code of data/ui-units/codes.csv, most used",
 "first: its sketch (BODY_SKETCH), its name and definition (gloss),",
-"a line counting its units, how many the markup check loaded that",
-"declare it, the kit that draws it and whether it names parts,",
-"and its units, which open as a deck of their cards at the one",
-"tapped. Reads what loadPatterns() reads (patLedger)."
+"and a square per page coded with it, all on one scale, so the",
+"row's length is its count. A code whose parts can be declared in",
+"markup colors the squares the markup check loaded, by whether",
+"they declare it. A square opens the deck of the pattern's page",
+"cards at its page, and the rest of the row at the first. Reads",
+"what loadPatterns() reads (patLedger)."
 ],[],[]],
 
 ["comment","Declared a List with named parts: each pattern an item.",[],[]],
@@ -36423,9 +36418,15 @@
 
 ["comment",[
 "── UI / Patterns ─────────────────────────────────────────────────────",
-"One row per body code, most used first: the units coded with it (in",
-"the Gallery's order), how many of those the markup check loaded and",
-"how many declare it, the kit that draws it, and whether it names parts."
+"One row per body code, most used first, with the units coded with it.",
+"Where the code's parts can be declared, the units the markup check",
+"loaded come first, those that declare it ahead of those that do not;",
+"the rest keep the Gallery's order."
+],[],[]],
+
+["comment",[
+"What the markup check found of a unit on its pattern's row: 0 declares",
+"the pattern, 1 loaded and does not, 2 nothing to say."
 ],[],[]],
 
 ["comment","A pattern's wireframe, the one the unit cards draw (bodySketch).",[],[]],
