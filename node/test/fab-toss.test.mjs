@@ -738,3 +738,28 @@ test('inside a toss, the ignored-version check reads the frame loader against th
     window.dispatchEvent(new window.CustomEvent('toss-subject'));
   }
 });
+
+// A framed page keeps a launcher off its controls by setting --fab-bottom on its
+// body, which the launcher out here does not inherit: toss-render.html reads it
+// and hands it up with the page's title and icon (announceMark).
+test('the disc rests where the framed page asks, over the footer, and at home once the page is gone', async () => {
+  const toss = readFileSync(path.join(repoRoot, 'pages/toss-render.html'), 'utf8');
+  assert.match(toss, /getComputedStyle\(doc\.body\)\.getPropertyValue\('--fab-bottom'\)/);
+  assert.match(toss, /announceMark\(\{ foot \}\)/);
+  const { el, host } = await mountFab('data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"');
+  const d = Alpine.$data(el);
+  const told = async (mark) => { window.__tossSubjectMark = mark; window.dispatchEvent(new window.CustomEvent('toss-subject-mark')); await new Promise((r) => setTimeout(r, 160)); };
+  try {
+    window.__tossFrame = doc.createElement('iframe');
+    d.footerLift = 0;
+    await told({ icon: null, title: 'Dictate', foot: 'calc(0px + 8.5rem)' });
+    assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 0px\);/);
+    d.footerLift = 30;
+    assert.match(d.wrapStyle, /^--fab-bottom:calc\(calc\(0px \+ 8\.5rem\) \+ 30px\);/);
+    d.bottom = 'threads';
+    assert.match(d.wrapStyle, new RegExp('^--fab-bottom:' + (d.HOME + d.launchLift) + 'px;'), 'on the floor panel, not on the page behind it');
+    d.bottom = '';
+    await told(null);
+    assert.match(d.wrapStyle, /^--fab-bottom:54px;/);
+  } finally { delete window.__tossFrame; delete window.__tossSubjectMark; host.remove(); }
+});
