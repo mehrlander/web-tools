@@ -270,6 +270,34 @@ test('a repo whose tree fails reads as empty and says why', async () => {
   assert.equal(d.loading, false, 'the spinner is cleared on failure');
 });
 
+test('a failed repo\'s message goes when another repo is entered, and the failed one is read again', async () => {
+  let up = false;
+  class FlakyGH extends CountingGH {
+    req(...a) { return this.repo === 'me/broken' && up ? Promise.resolve({ tree: [{ path: 'now.md', type: 'blob' }] }) : super.req(...a); }
+  }
+  const host = window.document.createElement('div');
+  host.setAttribute('x-data', "pathPicker({ mode: 'file', roots: () => ['me/broken', 'me/open'] })");
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await new Promise(r => setTimeout(r, 0));
+  const d = Alpine.$data(host);
+  Alpine.store('browser').gh = new FlakyGH({ token: 't', repo: 'me/open' });
+  await d.ensureTree();
+  const [broken, open] = d.tree;
+  for (const label of ['on its first load', 'when it is already loaded']) {
+    await d.choose(broken);
+    assert.match(d.error, /Could not read me\/broken/);
+    d.up();
+    await d.choose(open);
+    assert.equal(d.error, '', 'the good repo shows no failure ' + label);
+    d.up();
+  }
+  up = true;
+  await d.choose(broken);
+  assert.equal(d.error, '');
+  assert.deepEqual(plain_(d.children().map(n => n.name)), ['now.md']);
+});
+
 // ---- host-driven filtering: the pieces a field drives --------------------
 
 test('setQuery filters the current level and keeps a row active', () => {

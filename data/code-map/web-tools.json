@@ -154,7 +154,7 @@
    "family": "pages:standalone",
    "lines": 230,
    "bytes": 11000,
-   "tests": 1,
+   "tests": 2,
    "boot": "standalone"
   },
   {
@@ -369,7 +369,7 @@
    "family": "pages:loader",
    "lines": 490,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "boot": "loader"
   },
   {
@@ -903,17 +903,17 @@
    "path": "lib/alpineComponents/config.js",
    "layer": "component",
    "family": "alpineComponents/config",
-   "lines": 870,
-   "bytes": 54000,
+   "lines": 770,
+   "bytes": 48000,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 44000,
-     "gz": 8800
+     "raw": 39000,
+     "gz": 7900
     },
     "lib": {
-     "raw": 44000,
-     "gz": 8800
+     "raw": 39000,
+     "gz": 7900
     }
    },
    "reads": [
@@ -932,7 +932,7 @@
    "family": "alpineComponents/connections-map",
    "lines": 670,
    "bytes": 49000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 50000,
@@ -1128,7 +1128,7 @@
    "family": "alpineComponents/drop-zone",
    "lines": 160,
    "bytes": 7400,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "lib": {
      "raw": 6000,
@@ -1962,17 +1962,17 @@
    "path": "lib/alpineComponents/map-projects.js",
    "layer": "component",
    "family": "alpineComponents/map-projects",
-   "lines": 380,
-   "bytes": 26000,
+   "lines": 310,
+   "bytes": 22000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 23000,
-     "gz": 6000
+     "raw": 19000,
+     "gz": 5000
     },
     "lib": {
-     "raw": 23000,
-     "gz": 6000
+     "raw": 19000,
+     "gz": 5000
     }
    },
    "reads": [
@@ -2747,7 +2747,7 @@
    "family": "alpineComponents/stage",
    "lines": 6200,
    "bytes": 360000,
-   "tests": 12,
+   "tests": 14,
    "bundle": {
     "app": {
      "raw": 220000,
@@ -4628,15 +4628,15 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 100,
-   "bytes": 5200,
+   "bytes": 4600,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 2500,
+     "raw": 2300,
      "gz": 830
     },
     "lib": {
-     "raw": 2500,
+     "raw": 2300,
      "gz": 830
     }
    }
@@ -5054,7 +5054,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -5876,17 +5876,17 @@
    "path": "lib/kits/repo-checks.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 320,
-   "bytes": 15000,
+   "lines": 270,
+   "bytes": 12000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8900,
-     "gz": 2500
+     "raw": 7200,
+     "gz": 2200
     },
     "lib": {
-     "raw": 8900,
-     "gz": 2500
+     "raw": 7200,
+     "gz": 2200
     }
    }
   },
@@ -6995,16 +6995,16 @@
    "layer": "scaffolding",
    "family": "loader",
    "lines": 230,
-   "bytes": 10000,
+   "bytes": 12000,
    "tests": 98,
    "bundle": {
     "app": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     },
     "lib": {
-     "raw": 6000,
-     "gz": 2200
+     "raw": 6800,
+     "gz": 2500
     }
    }
   },
@@ -8011,8 +8011,8 @@
    "path": "node/sessions-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 390,
-   "bytes": 16000,
+   "lines": 270,
+   "bytes": 12000,
    "tests": 2,
    "invocation": "npm:sessions-refresh"
   },
@@ -8184,7 +8184,7 @@
    "family": "scripts:python/annotate",
    "lines": 340,
    "bytes": 14000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8427,7 +8427,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 27000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8607,7 +8607,7 @@
    "family": "scripts:python",
    "lines": 270,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "argv"
   },
   {
@@ -8697,7 +8697,7 @@
    "family": "scripts:python",
    "lines": 41,
    "bytes": 1500,
-   "tests": 0,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -8769,7 +8769,7 @@
    "family": "scripts:skills/hooks",
    "lines": 580,
    "bytes": 29000,
-   "tests": 8,
+   "tests": 9,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -17261,6 +17261,11 @@
   {
    "from": "node/sessions-crawl.mjs",
    "to": "node/gh-traffic.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sessions-crawl.mjs",
+   "to": "node/git-gh.mjs",
    "kind": "calls"
   },
   {

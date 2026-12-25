@@ -824,7 +824,7 @@
 
 ["comment",[
 "The rule under each repo icon groups the projects from its cached manifest.",
-"Match the project list inside the repo, including the optional board action."
+"Match the project list inside the repo."
 ],[],[]],
 
 ["comment",[
@@ -920,7 +920,7 @@
 "",
 "The list is read from the OPEN repo's live manifest (repoProjects",
 "prefers it over the estate cache), so it needs no token and follows",
-"the browsed ref. Keep the board action at the same edge in both lists."
+"the browsed ref."
 ],[],[]],
 
 ["comment",[
@@ -1053,7 +1053,7 @@
 "as the project view: the repo mark with the switcher menu, the name,",
 "the App launcher when a companion app is declared, GitHub link,",
 "and metadata badges. Below them, a tabstrip switches between Overview",
-"(the README), App (live iframe), Board (root tracker), Pages (the repo's",
+"(the README), App (live iframe), Pages (the repo's",
 "catalog), Files (file browser), and Atlas."
 ],[],[]],
 
@@ -1066,11 +1066,9 @@
 
 ["comment","Files: fileBrowser component",[],[]],
 
-["comment","Content Panes (Overview, Board, Pages)",[],[]],
+["comment","Content Panes (Overview, Pages)",[],[]],
 
 ["comment","Overview: README reader",[],[]],
-
-["comment","Board: tracker board",[],[]],
 
 ["comment","Pages: gallery component",[],[]],
 
@@ -1079,13 +1077,10 @@
 "Same shape as that overview on purpose (name, a few facts, the front",
 "door rendered), because a project is a repo-sized thing inside a repo",
 "and a reader arriving at one wants what they want when arriving at a",
-"repo. The header's three buttons are the routes out: the workspace as",
-"files, its board, its folder on GitHub. Below them a segmented pill",
-"(the shared internal-tab style) switches the body among Overview,",
-"Board, Pages, and Docs; the header and pills stay put while the body",
-"changes, so the reader never loses which workspace they are standing",
-"in. A FILE board renders as the Board pill (navigable, links resolved",
-"in-app) and drops the header button; a folder board keeps the button.",
+"repo. Below the header a segmented pill (the shared internal-tab",
+"style) switches the body among Overview, Pages, and Docs; the header",
+"and pills stay put while the body changes, so the reader never loses",
+"which workspace they are standing in.",
 "",
 "Overview is the repo's landing decision one level down: an entry",
 "declaring a `landing` gets that page rendered live (toss-render #gh=,",
@@ -1115,8 +1110,7 @@
 "The tab row, beside the masthead, every tab named.",
 "Below sm a tab is its label alone, which is what lets five",
 "fit a phone; the icons return from sm up. Outpost appears",
-"where the workspace declares a PowerShell outpost and Board",
-"where it has a file board. Pages is always offered, disabled",
+"where the workspace declares a PowerShell outpost. Pages is always offered, disabled",
 "where the catalog claims nothing for the workspace, so the",
 "place for pages is visible before there are any. Docs is a",
 "mode of Files (the switch under this row), not a tab.",
@@ -1154,43 +1148,6 @@
 "repo's Overview makes one level up. A landing is the App (the",
 "icon beside the name) and a PowerShell outpost its own tab;",
 "until 2026-10-06 either one took this slot instead."
-],[],[]],
-
-["comment",[
-"Board: the tracker board rendered in-pane, its relative",
-"links resolved into the shell's viewer (onBoardClick), so a",
-"row's task file is one tap without leaving the workspace."
-],[],[]],
-
-["comment","The typed read, when board.csv exists on this ref.",[],[]],
-
-["comment",[
-"data-pattern and data-part declare this a List and name its",
-"parts (data/ui-units/codebook.md, \"Declaring a pattern in",
-"markup\"); nothing at runtime reads them. The review line",
-"rides inside the list element but is not an item."
-],["data/ui-units/codebook.md"],[]],
-
-["comment",[
-"The review line: what a grooming pass asks before it",
-"reads any row. Each count states its own subject, so a",
-"zero reads as an answer rather than a missing number."
-],[],[]],
-
-["comment",[
-"A task an open user call decides links to it in",
-"Waiting, where it is answered."
-],[],[]],
-
-["comment",[
-"Last activity is the signal board.md cannot",
-"carry, and the one that separates a live task",
-"from one that has only been groomed."
-],[],["board.md"]],
-
-["comment",[
-"The markdown fallback, for a ref whose generator predates",
-"board.csv or that has not regenerated since."
 ],[],[]],
 
 ["comment",[
@@ -1940,10 +1897,7 @@
 "to bring into view and its filter picks, as the Docs list keeps its own."
 ],[],[]],
 
-["comment",[
-"held documents, once the tab has read them; its count",
-"call id -> the call, from the badge's read"
-],[],[]],
+["comment","held documents, once the tab has read them; its count",[],[]],
 
 ["comment",[
 "The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map",
@@ -3514,26 +3468,16 @@
 
 ["comment",[
 "── Projects: the workspaces a repo declares in its manifest ──────────────",
-"Rendered indented under the repo's row in the sidebar Repos index. The",
-"defining convention (docs/manifest.md): a workspace running a tracker is",
-"a project, so `projects` is declarative and generatable (home's",
-"tools/generate-tracker-registry.py syncs the field from the trackers it",
-"finds), and the sidebar reads it from the config cache already in hand",
+"Rendered indented under the repo's row in the sidebar Repos index.",
+"`projects` is declarative (docs/manifest.md), and the sidebar reads it from",
+"the config cache already in hand",
 "(estateConfigs) rather than walking any tree, EXCEPT for the open repo,",
 "whose live manifest wins: loadConfig has already read it at the browsed",
 "ref, so inside a repo the honest list is the one on the ref you are",
 "standing on, and it needs no token or cache entry to exist. Entries are",
-"bare folder paths or { path, label, tracker } objects; label defaults to",
-"the path's last segment.",
-"",
-"BOARD is derived rather than declared, because the convention that defines",
-"a project already fixes it: a workspace running a tracker is a project, and",
-"a tracker keeps its generated rollup at <workspace>/tracker/board.md",
-"(skills/tasks/SKILL.md). So the row can offer the board without the manifest",
-"saying anything, which keeps `projects` a list of paths and keeps the",
-"generator that writes it (home's tracker walk) from having to learn a",
-"second field. An entry names its own with `tracker` (a repo-root-relative",
-"board file, or a folder) and drops the button with `tracker: false`.",
+"bare folder paths or { path, label, ... } objects; label defaults to",
+"the path's last segment. A leftover `tracker` key (project boards were",
+"retired on 2026-12-09) is ignored.",
 "",
 "An entry's `icon` is the project's own picture: a repo-root-relative SVG",
 "the repo keeps, drawn wherever the project is named (the masthead mark,",
@@ -3547,11 +3491,11 @@
 "of the cache, and on a cold estate a live scan rather than the cache) passes",
 "it as `cfg` and gets the same normalizing, so the rule for what a project",
 "row IS lives here once rather than in every list that draws one."
-],["docs/manifest.md","skills/tasks/SKILL.md"],[]],
+],["docs/manifest.md"],[]],
 
 ["comment",[
 "`landing` is the repo field one level down: the workspace's own front",
-"page, repo-root-relative like `tracker`, taking the project view's",
+"page, repo-root-relative, taking the project view's",
 "Overview slot ahead of the README the way a repo landing outranks the",
 "overview. Junk (non-string, empty) reads as undeclared."
 ],[],[]],
@@ -3559,15 +3503,11 @@
 ["comment",[
 "`inbox` is the repo field one level down: where a deposit aimed at this",
 "workspace lands, in the same parseBox grammar (a bare folder is",
-"repo-root-relative like `tracker` and `landing`, `@ref:dir` names a",
+"repo-root-relative like `landing`, `@ref:dir` names a",
 "branch, a full address a box in another repo). Optional, so a project",
 "that declares nothing has no inbox and offers no destination.",
 "",
-"DECLARED, NOT DERIVED, which is the one place this parts from `board`",
-"above, and the difference is what the field is FOR. A board is a LINK,",
-"so deriving it from the convention costs a 404 when the guess is wrong,",
-"and the convention is reliable enough to be worth it. An inbox is a",
-"WRITE TARGET: a wrong guess deposits files into a folder nothing",
+"DECLARED, NOT DERIVED, because an inbox is a WRITE TARGET: a wrong guess deposits files into a folder nothing",
 "drains, and they are not missing, they are somewhere plausible. That is",
 "precisely how home grew a second intake tray, from a path typed at the",
 "root instead of into the declared one, invisible to its own map and",
@@ -3655,7 +3595,7 @@
 "── The project view: a workspace's front page ───────────────────────────",
 "A repo's landing is its README; a project's is the README in its folder,",
 "which is the same promise one level down. The pane carries the workspace's",
-"name and path, the three routes out of it (its files, its board, its folder",
+"name and path, the two routes out of it (its files, its folder",
 "on GitHub), and that README rendered.",
 "",
 "The state lives on the SHELL rather than in a nested component, unlike",
@@ -3667,7 +3607,7 @@
 ],[],[]],
 
 ["comment",[
-"'overview' | 'app' | 'outpost' | 'board' | 'pages' | 'files' | 'docs' (Files' Docs mode)",
+"'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)",
 "the PowerShell outpost view's selected file (repo path), stamped as &item=",
 "that file's tab, where a link or a click names one, stamped as &itemtab=",
 "repo@ref:file -> the project icon as a data URL ('' until read, or when the read failed)",
@@ -3676,8 +3616,6 @@
 "the App tab's page query, a route into the app (?view=…), stamped as &item=",
 "a route card's cached shot by thumb path, as a data URL ('' when the cache has none)"
 ],[],[]],
-
-["comment","board.csv's rows; null = no projection on this ref",[],[]],
 
 ["comment","grouped listing; null = not loaded (or the tree read failed)",[],[]],
 
@@ -3693,15 +3631,13 @@
 
 ["comment",[
 "The open project as a row: the declared entry where there is one, so its",
-"label, board, and landing carry, else a minimal one derived from the path",
+"label and landing carry, else a minimal one derived from the path",
 "(a deep link can name a workspace the manifest has not caught up with)."
 ],[],[]],
 
 ["comment",[
-"`inbox` is null rather than derived in the fallback, and that asymmetry",
-"with `board` is deliberate: a board can be guessed from the convention",
-"because a wrong guess is a dead link, while an undeclared inbox has no",
-"safe guess at all. One shape either way, so a consumer need not test for",
+"`inbox` is null rather than derived in the fallback: an undeclared inbox",
+"has no safe guess. One shape either way, so a consumer need not test for",
 "the key's presence."
 ],[],[]],
 
@@ -3743,7 +3679,7 @@
 
 ["comment",[
 "Load what the open tab actually renders, and nothing else: the README",
-"feeds the Overview, the board feeds Board, and the docs listing feeds",
+"feeds the Overview, and the docs listing feeds",
 "Docs (its tree read is the one project fetch worth deferring). Pages is a",
 "derivation off the manifest already in hand; the one read it makes, a",
 "route card's cached shot, is driven from its pane (loadProjectPageThumbs),",
@@ -3837,75 +3773,6 @@
 ],[],[]],
 
 ["comment",[
-"── Board: the tracker board as a navigable surface ───────────────────────",
-"The generated board.md rendered in-pane rather than as a jump out of the",
-"project view, which is the \"first-class trackers\" half of the project",
-"layer: the board is where a workspace says what it is doing, so it reads",
-"where the workspace reads. Only a FILE board gets the pill (the convention",
-"fixes one at <workspace>/tracker/board.md); an entry whose `tracker` names",
-"a folder keeps the header button and the old open-the-folder behavior."
-],[],["board.md"]],
-
-["comment",[
-"board.csv is the TYPED projection, written by the same generator run as",
-"board.md (skills/tasks/SKILL.md). Reading it is what lets this pane answer",
-"questions about a tracker rather than only display it; recovering the same",
-"fields by parsing the rendered markdown would be the display-before-data",
-"inversion. The convention fixes it as a sibling of the board file. The open",
-"tags ride in a second file, board-tags.csv, which this pane does not read:",
-"nothing here selects on an undeclared key."
-],["skills/tasks/SKILL.md"],["board.md"]],
-
-["comment",[
-"Projection first, markdown second. A repo whose generator predates",
-"board.csv, or one that has not regenerated since, has no projection and",
-"must still get its board, so the fallback is not a nicety: it is what",
-"lets this ship before every tracker in the estate has caught up."
-],[],[]],
-
-["comment","logEntries is the one numeric column, and a CSV hands back strings.",[],[]],
-
-["comment","no projection on this ref: fall through to the markdown",[],[]],
-
-["comment",[
-"── The review signals ────────────────────────────────────────────────────",
-"Derived here rather than in the generator where they are not mechanical,",
-"and read off the projection where they are. Pure getters, so the shapes",
-"are testable without a browser."
-],[],[]],
-
-["comment",[
-"The board's four sections, counted, empty ones dropped. Done collapses",
-"because it is the majority of every mature tracker: budget-drs is 86 of",
-"99 rows, and a list that opens on its own history buries the eight things",
-"anyone can act on."
-],[],[]],
-
-["comment",[
-"Days since a task's newest progress-log entry. null when it has no log at",
-"all, which is a different fact from \"old\" and is counted separately: a",
-"task nobody has ever written a line about has not aged, it never started."
-],[],[]],
-
-["comment",[
-"What a review pass asks first, over the OPEN set only. Counts, not names:",
-"naming the tasks is the row list's job and a summary that repeats it is",
-"noise. The 21-day line is a convention, not a measurement."
-],[],[]],
-
-["comment",[
-"A row's task file, resolved the same way onBoardClick resolves a markdown",
-"row's href, so both paths reach the viewer identically."
-],[],[]],
-
-["comment",[
-"What makes the rendered board NAVIGABLE: its relative links (a row's",
-"`tasks/<id>.md`, the protocol README) resolve against the board file's",
-"folder and open in the shell's viewer instead of dangling off the pane's",
-"own URL. Absolute links (a PR, a compare) keep their default behavior."
-],[],[]],
-
-["comment",[
 "The Overview's README, on the same terms: it sits at the workspace root, so",
 "its relative links resolve against the project folder. Without this a README",
 "link to a sibling file resolved against the app's own URL and landed on a 404."
@@ -3991,14 +3858,6 @@
 ],[],[]],
 
 ["comment",[
-"The board, in the app: a FILE board routes to the project view's Board",
-"pill, so every board tap (estate row, repo sidebar row, header button)",
-"lands on the same rendered, navigable surface. A `tracker` naming a folder",
-"rather than a file opens the folder, openPin's rule, since a folder has no",
-"one file to render."
-],[],[]],
-
-["comment",[
 "The project's folder on GitHub (lib/kits/github-links.js does the encoding, so",
 "a branch with slashes in its name survives). The ref follows what a tap on",
 "the row itself would browse: the browsed ref for the open repo, the",
@@ -4010,9 +3869,8 @@
 "Mirrored from the project view: the repo mark with the switcher menu, the name,",
 "the App launcher when a companion app is declared, GitHub link, and metadata",
 "badges. Below them, a tabstrip switches between Overview (the README),",
-"App (live iframe), Board (root tracker), Pages (the repo's catalog), Files,",
-"and Atlas.",
-"'overview' | 'app' | 'board' | 'pages' | 'files'",
+"App (live iframe), Pages (the repo's catalog), Files, and Atlas.",
+"'overview' | 'app' | 'pages' | 'files'",
 "page query for app if any"
 ],[],[]],
 
@@ -4214,9 +4072,8 @@
 ],[],[]],
 
 ["comment",[
-"The open project's own doors, which the masthead no longer draws: its",
-"folder on GitHub, and a task board kept as a folder (a file board is",
-"the Board tab)."
+"The open project's own door, which the masthead no longer draws: its",
+"folder on GitHub."
 ],[],[]],
 
 ["comment",[
@@ -4264,8 +4121,7 @@
 ["comment",[
 "Where the menu's repo lives on GitHub (lib/kits/github-links.js). The ref rides",
 "along only for the OPEN repo, since a ref is meaningless for one you are",
-"not browsing; the task-board row appears only for a repo whose config",
-"declares where its board is."
+"not browsing."
 ],[],[]],
 
 ["comment",[
@@ -5433,11 +5289,6 @@
 ["comment","A pick inside the pane follows in place, as Compactions' does.",[],[]],
 
 ["comment","A pick inside the pane follows in place, as the Inquiries pane's does.",[],[]],
-
-["comment",[
-"A task held by an open user call says so in its awaiting line,",
-"`awaiting: user-call <id>` (skills/tasks/SKILL.md), and the board links it."
-],["skills/tasks/SKILL.md"],[]],
 
 ["comment",[
 "State kicks ALL THREE, which is the reverse of what it used to do, and the",
@@ -12217,14 +12068,18 @@
 ],[],[]],
 
 ["comment",[
+"At one file, over the swiper's own files: `deckFiles` leaves out the",
+"generated ones, and a miss there opened a different file."
+],[],[]],
+
+["comment",[
 "`&file=<path>` on the address, which the standalone page and the",
 "in-app takeover both parse. Three things it will not do, and each one",
 "is a way this could open a deck the reader did not ask for:",
 "",
-"  - a path this branch does not touch opens NOTHING. openFileDeckAt",
-"    falls back to index 0 on a miss, which is right for a tap on a row",
-"    that exists and wrong for an address that may be stale or mistyped:",
-"    a deck of the wrong file reads as an answer.",
+"  - a path this branch does not touch opens NOTHING. An address",
+"    may be stale or mistyped, and a deck of the wrong file reads as an",
+"    answer.",
 "  - a step to another branch cancels it. The deck steps this component",
 "    across slides, so the compare can land after the reader has moved,",
 "    and `pass` is how every other deferred read here says so.",
@@ -13120,7 +12975,7 @@
 
 ["comment",[
 "The nine sections, by number, and the reading order: the plain-language",
-"five open, then the technical four folded."
+"five open, then the technical four, open too."
 ],[],[]],
 
 ["comment","`<day>-<short>-<YYYYMMDDTHHMMSSZ>`, the store's own name for a summary.",[],[]],
@@ -13466,27 +13321,14 @@
 ],[],[]],
 
 ["comment",[
-"Projects: the repo's workspaces. A project is DECLARED here",
-"(the projects array) and DETECTED by Scan, which reads the",
-"tree for the defining convention, a folder carrying",
-"tracker/tasks/. The two are shown in one list because the",
-"interesting states are the disagreements: a workspace running",
-"a tracker that nothing declares, and a declaration whose",
-"workspace no longer carries one. Scan is a button rather than",
-"a load-time read: it is a full recursive tree fetch, and the",
-"form is useful without it."
+"Projects: the repo's workspaces, as the projects array",
+"declares them."
 ],[],[]],
 
 ["comment",[
 "Same container-query grid as General, one level in: the",
-"three fields sit on one line once the card is wide",
+"two fields sit on one line once the card is wide",
 "enough for them and stack when it is not."
-],[],[]],
-
-["comment",[
-"The No board toggle rides the Tracker LABEL line, not",
-"the input line: sharing the cell left the path input",
-"about 90px wide, and the label row was already there."
 ],[],[]],
 
 ["comment",[
@@ -13558,11 +13400,6 @@
 ],[],[]],
 
 ["comment",[
-"workspace paths the last scan detected",
-"a scan has run against THIS repo (so `found` is meaningful)"
-],[],[]],
-
-["comment",[
 "set while a JSON edit rewrites obj, so the form",
 "watch doesn't re-clean the raw text being typed"
 ],[],[]],
@@ -13620,23 +13457,15 @@
 
 ["comment",[
 "── Projects ─────────────────────────────────────────────────────────────",
-"An entry is a bare path string or a { path, label, tracker, landing }",
-"object, and the form KEEPS whichever shape the file already used: a",
-"string stays a string until a field is set on it, at which point it has",
-"to become an object. Converting on sight would rewrite every entry in a",
-"manifest the moment anyone opened the form."
+"An entry is a bare path string or a { path, label, landing } object (a",
+"leftover `tracker` key rides along untouched), and the form KEEPS",
+"whichever shape the file already used: a string stays a string until a",
+"field is set on it, at which point it has to become an object.",
+"Converting on sight would rewrite every entry in a manifest the moment",
+"anyone opened the form."
 ],[],[]],
 
-["comment",[
-"Declared first, in file order, then anything the scan found that nothing",
-"declares. One list, because the disagreements are the point."
-],[],[]],
-
-["comment",[
-"The header count, which is also the scan's only report: a scan that",
-"finds nothing changes no row, so without the found half it would look",
-"like it had not run. Data, not a sentence."
-],[],[]],
+["comment","Declared, in file order.",[],[]],
 
 ["comment",[
 "Write one field. An empty string clears the key rather than storing \"\",",
@@ -13648,15 +13477,6 @@
 "Back to a bare string once nothing but the path is left, so a row that",
 "is set and then cleared does not leave a one-key object behind."
 ],[],[]],
-
-["comment",[
-"Detection, on the defining convention: a folder carrying tracker/tasks/",
-"is a workspace under tracker management, and the tracker at the repo",
-"root marks the repo itself rather than a project (home's",
-"tools/generate-tracker-registry.py keys on exactly this, and its",
-"trackers.md is the same walk). Keying on tasks/ rather than board.md",
-"matters: the board is generated and can be absent from a fresh tracker."
-],[],["trackers.md","board.md"]],
 
 ["comment",[
 "── The two-way sync ─────────────────────────────────────────────────────",
@@ -13681,11 +13501,6 @@
 ],[],[]],
 
 ["comment","the repo changed while this was in flight",[],[]],
-
-["comment",[
-"The scan is per repo and per ref, so a reload retires the old answer",
-"rather than showing another repo's workspaces beside this one's."
-],[],[]],
 
 ["comment","the draft is the source of truth",[],[]],
 
@@ -33988,7 +33803,11 @@
 "overwritten."
 ],[],[]],
 
-["comment","The cron the pickers name: a local hour on a local day, read back in UTC.",[],[]],
+["comment",[
+"The cron the pickers name: a local hour on a local day, read back in UTC",
+"on the next date they name, since the offset moves with the clocks. A",
+"row whose pickers still name the firing it opened on uses that firing."
+],[],[]],
 
 ["comment","A Lenovo row keeps its failure count only until a run succeeds.",[],[]],
 
@@ -34959,11 +34778,6 @@
 ],[],[]],
 
 ["comment",[
-"Board reads already started, by repo@ref:path, kept outside the component",
-"so a render that asks for a board never writes reactive state it read."
-],[],[]],
-
-["comment",[
 "Probes and Exploration share one control set; each section mounts it",
 "in its own toolbar, so the toolbar stays that section's first child."
 ],[],[]],
@@ -34976,21 +34790,15 @@
 
 ["comment",[
 "One table of workspaces: each repository first, as the workspace",
-"its root tracker, inbox and loose research belong to, then its",
-"declared projects under it. Every row has the same columns, so",
-"the parts a workspace can carry read down a column and the open",
-"work compares on one scale. On a narrow pane the columns fold",
+"its inbox and loose research belong to, then its declared",
+"projects under it. Every row has the same columns, so the parts",
+"a workspace can carry read down a column. On a narrow pane the columns fold",
 "into lines under the name and each value takes its own label."
 ],[],[]],
 
 ["comment",[
 "Name: a repository in mono with its glyph; a project",
 "indented under it with its own icon and its folder."
-],[],[]],
-
-["comment",[
-"Open tasks: one bar per board on the fullest board's",
-"scale, in progress first, then on deck, then blocked."
 ],[],[]],
 
 ["comment",[
@@ -35015,27 +34823,13 @@
 
 ["comment",[
 "The Projects tab's rows: every estate repository as a workspace of its",
-"own (its root tracker, its inbox, research filed under no project),",
+"own (its inbox, research filed under no project),",
 "its declared projects under it, all on one set of columns so a glance",
 "down a column compares workspaces. A repository whose projects match",
 "the search keeps its own row as their heading."
 ],[],[]],
 
 ["comment","The projects the rows show, for the toolbar's tally.",[],[]],
-
-["comment",[
-"Open tasks per board, read from the board's CSV twin (skills/tasks/SKILL.md:",
-"board.csv beside board.md), once per repo@ref:path (WORK_BOARDS) and",
-"stored outside the render that asked. null while unread or",
-"unreadable, so a missing board reads as a dash, not as an empty one."
-],["skills/tasks/SKILL.md"],["board.md"]],
-
-["comment",[
-"window.Programs reads the board (alpineComponents/program.js), since a",
-"program's page counts and lists the same rows."
-],[],[]],
-
-["comment","The fullest open board sets the bar's scale, so bars compare down the column.",[],[]],
 
 ["comment",[
 "The parts a workspace can carry beyond its README, in fixed slots:",
@@ -36607,7 +36401,16 @@
 "then. Optional by construction: the tab renders without it."
 ],[],[]],
 
+["comment","Neither tone is a verdict's: green is kept for a pass (RESULT_ICON).",[],[]],
+
 ["comment","A control that opens the Tests tab's one panel-tip on hover, focus or tap.",[],[]],
+
+["comment",[
+"The small control beside a heading or a line that opens what it leaves",
+"out: a job's full account, and what a figure does not show."
+],[],[]],
+
+["comment","Back up from a section under the list, to the link that led there.",[],[]],
 
 ["comment","A check's comparisons, by kind: the hub's own and an estate repository's.",[],[]],
 
@@ -36672,13 +36475,6 @@
 "subtracted from it, because a boot check is cheap evidence, not",
 "no evidence)."
 ],[],[]],
-
-["comment",[
-"How checks run, below the shared toolbar so the toolbar stays",
-"the section's first child. What a run link does and does not",
-"prove is the Tests row of docs/map-tabs.csv, opened from Sources",
-"and methods with the repository declarations, not prose here."
-],["docs/map-tabs.csv"],[]],
 
 ["comment","A single panel preserves the list's geometry while reading a count.",[],[]],
 
@@ -36759,6 +36555,15 @@
 ["comment","The two absences, told apart and counted in files.",[],[]],
 
 ["comment",[
+"What runs the checks and what a run read, under the list the",
+"chart and the filters are about. The list is long, so the",
+"toolbar's two links come straight here. Held back until the",
+"list is drawn, or refused, so that neither moves as it lands.",
+"What a run link does and does not prove is the Tests row of",
+"docs/map-tabs.csv."
+],["docs/map-tabs.csv"],[]],
+
+["comment",[
 "What an event's block says about when it starts, as words: its",
 "filters, or a schedule's cron lines. A dispatch's `inputs` are",
 "parameters, so they are left out."
@@ -36780,6 +36585,14 @@
 ],[],[]],
 
 ["comment","The check cuts its description at 140 characters, a commit status's limit.",[],[]],
+
+["comment",[
+"The line beside a stamp: which run, and anything about it that was not",
+"as it should be. A whole, clean run that passed is just \"Full run\"; the",
+"line's info control says each fact in full (testObservedFacts)."
+],[],[]],
+
+["comment","The standing reasons share one \"Always:\", so a line says it once.",[],[]],
 
 ["comment","test path -> [comparison rows]; null while absent or unread",[],[]],
 
@@ -36865,6 +36678,8 @@
 "The registry's test_count column counts test() declarations."
 ],[],[]],
 
+["comment","A file is its path; a run's card has none, so it is the row itself.",[],[]],
+
 ["comment",[
 "Mobile innerWidth can include offscreen shell content. The client",
 "viewport is the visible width the panel must fit inside."
@@ -36896,14 +36711,20 @@
 "method (how a check reaches its subject), a column per runner (what",
 "runs the file), and in each cell a bar as long as its files against",
 "the fullest cell, split by kind in the kind badge's two tones. A",
-"column's head says what starts it: for the suite, the events of the",
-"workflow run the repository declares for `npm test`, read from the",
-"workflow file; for the browser checks, how many npm scripts run them.",
-"A cell picks its method and runner, the filter the chips set. Phone",
+"column's head says what runs it; what starts the suite is in How checks",
+"run, whose read lands later and would move the list. A cell picks its",
+"method and runner, the filter the chips set, and a pick dims the bars",
+"outside it. Phone",
 "behaviour: three columns that share the pane, nothing scrolls."
 ],[],[]],
 
 ["comment","One selection per dimension, so the three compose as an AND.",[],[]],
+
+["comment",[
+"The pane alone is scrolled: scrollIntoView would move the app's frame",
+"too. The heading stops below the Map's tabs where they are pinned.",
+"Focus follows, so Tab goes on from there."
+],[],[]],
 
 ["comment",[
 "After a pick, the list's head: its filter rows. Where the Map's tabs are",
@@ -39440,7 +39261,9 @@
 
 ["comment",[
 "An unentered repo loads here. Nothing is awaited for a node that is",
-"already loaded, so descent stays synchronous in the common case."
+"already loaded, so descent stays synchronous in the common case.",
+"A repo that could not be read is read again, and entering one clears",
+"the last repo's failure, whether or not this one needs a load."
 ],[],[]],
 
 ["comment",[
@@ -40425,8 +40248,7 @@
 "                                views, areas",
 "                                (its tiles' declarations, each { name, icon,",
 "                                panels }), session (its standing session's",
-"                                claude.ai id), emoji, root (the declaring",
-"                                repository's tracker)",
+"                                claude.ai id), emoji",
 "  Programs.standing(sources)    the standing sessions HOME declares outside",
 "                                any program (`standing`): key, repo, name,",
 "                                label, emoji, session, scope",
@@ -40482,11 +40304,6 @@
 "                                a store's open and draft inquiry records",
 "                                by their program: field:",
 "                                { byProgram }, null when unreadable",
-"  Programs.readBoard(repo, ref, file, token)",
-"                                a tracker's board.csv as open counts, for",
-"                                the Map's Work tab:",
-"                                { deck, doing, blocked, byProject, openByProject },",
-"                                null when unreadable",
 "  Programs.measureName(m)       a measure address's file name",
 "  Programs.viewLabel(v), viewIcon(v)",
 "                                a view address's name and icon: a Map tab's own,",
@@ -40647,12 +40464,6 @@
 "through the InquiryRecords kit's readAll (one fresh tree read, and a",
 "blob only for a record this browser has not kept by sha), which falls",
 "back from inquiries/ to tracker/inquiries/ while the records move."
-],[],[]],
-
-["comment",[
-"A tracker board's open rows by project, for the Map's Work tab until",
-"tracker tasks are removed: the board file's own folder plus the row's",
-"href is the task file."
 ],[],[]],
 
 ["comment","A measure's file name; its locator stays in the row's peek target.",[],[]],
@@ -41866,7 +41677,7 @@
 "                  still offers the deeper passes and the jot.",
 "  skill:name      every file of one kind, from FILE_KINDS' prefixes:",
 "                  `skill:` lists every skill, `skill:sa` narrows by name;",
-"                  also agent:, inquiry:, task:, call:, singular or plural.",
+"                  also agent:, inquiry:, call:, singular or plural.",
 "  h:name          a house policy by its name: `h:` lists them all, `h:sa`",
 "                  narrows to the names holding `sa`. A bare `h` lists them",
 "                  too, under the repos and views it matches. A row opens the Map's",
@@ -42010,11 +41821,6 @@
 "The kind's id, title, icon and path test are kits/doc-kinds.js's, the",
 "one table every surface that names a file's kind reads; what follows is",
 "this finder's own part of each kind it lists, in the order it lists them."
-],[],[]],
-
-["comment",[
-"No view shows one task, so a task opens as the file it is, in the",
-"reader over the current view."
 ],[],[]],
 
 ["comment",[
@@ -42594,9 +42400,9 @@
 "  gh          a GH instance or a factory; defaults to the browser store's,",
 "              re-pointed at `repo`",
 "",
-"The scan runs ON DEMAND (hover, focus, or open) and once per repo: a view",
-"nobody opens the control on pays nothing, and switching repos and back does",
-"not re-fetch. branchesDated gives dates and the newest-first order that makes",
+"The scan runs ON DEMAND (hover, focus, or open) and once while",
+"the repo stays the same: a view nobody opens the control on pays nothing.",
+"The rows of one repo are held, so switching repos and back scans again. branchesDated gives dates and the newest-first order that makes",
 "the list worth reading; a tokenless or GraphQL-less caller degrades to the",
 "REST list, undated and alphabetical, which is stated rather than hidden.",
 "",
@@ -42678,7 +42484,8 @@
 "     a field competing for the same corner.",
 "  3. NEWEST. One button that jumps to the most recently committed branch,",
 "     the branch you are almost always looking for during a session. It hides",
-"     itself once the scan says the newest branch IS the default one.",
+"     itself once the scan finds no branch but the default one, and while",
+"     that branch is the one being ridden.",
 "",
 "The caret at the box's right opens the branch list, which is a convenience",
 "over the box rather than the way in.",
@@ -42750,9 +42557,9 @@
 "The most recently committed branch that is not the default one. The rows",
 "arrive newest-first from branchesDated/branchesForPath, but sorting here",
 "rather than trusting that keeps the pick honest against a caller that",
-"filtered or re-ordered. Null when the default branch IS the newest, which",
-"is what hides the button: \"jump to the newest branch\" is not an offer worth",
-"making when the newest branch is the one you are already on.",
+"filtered or re-ordered. The default branch's own date is not compared, so",
+"the pick stands when the default is newer than every other branch. Null",
+"when no other dated branch exists, which hides the button.",
 "",
 "An UNDATED row can never win, and that is the whole answer for the",
 "token-free fallback: REST's branch list carries no commit date, so every",
@@ -42763,8 +42570,8 @@
 
 ["comment",[
 "Newest. Shown until the scan says otherwise, since before the",
-"load there is no way to know whether the newest branch is the",
-"default one, and an affordance that appears after a hover is",
+"load there is no way to know whether there is a branch to",
+"jump to, and an affordance that appears after a hover is",
 "worse than one that quietly stops appearing."
 ],[],[]],
 
@@ -42967,8 +42774,9 @@
 ["comment","An unsanctioned copy of a document is never the jump target.",[],[]],
 
 ["comment",[
-"Hidden once the scan says there is nowhere to jump: either the",
-"newest branch IS the default, or it is the one already being ridden.",
+"Hidden once the scan says there is nowhere to jump: either",
+"there is no dated branch but the default, or the newest is the one",
+"already being ridden.",
 "The second case used to leave the control up and do nothing legible",
 "when tapped, because go() short-circuits on the ref you are already",
 "at and revert() merely closes the panel. That reads as a dead button,",
@@ -47084,6 +46892,11 @@
 ],[],[]],
 
 ["comment",[
+"For the reader's screen only: half the indentation fits a phone. A copy, a",
+"download, a comparison and a prompt take the file's own text."
+],[],[]],
+
+["comment",[
 "The intake above owns what an arriving thing becomes; the component owns",
 "what the view does with it."
 ],[],[]],
@@ -47792,6 +47605,7 @@
 "loads whatever is still missing. Sharing the cache is what makes the",
 "escalation get cheaper the more you have browsed.",
 "{repo: {paths:[…], truncated:bool}}",
+"{repo: why its last read failed}; cleared by a read that works",
 "repo whose tree is in flight (descent)",
 "the escalation is in flight (all remaining repos)",
 "staged-item indexes for the compare shown NOW",
@@ -47985,6 +47799,13 @@
 "would never be set by the time it read it."
 ],[],[]],
 
+["comment","The base is read where the commit lands, whatever repo is on screen.",[],[]],
+
+["comment",[
+"A deleted path has a null sha, and a file that only moved has a",
+"sha and no bytes: its blob is in the repo already."
+],[],[]],
+
 ["comment",[
 "Whether to offer dictation at all. A getter, not an init-time field:",
 "asked of the window directly so the button is decided before the kit",
@@ -48096,6 +47917,8 @@
 ],[],[]],
 
 ["comment","404: that folder does not exist yet",[],[]],
+
+["comment","One closed since the listing is gone; one that would not load is said.",[],[]],
 
 ["comment",[
 "A read opened by its own link is previewed on arrival: nothing is",
@@ -49574,6 +49397,11 @@
 ],[],[]],
 
 ["comment",[
+"409 is GitHub's answer for a repo with no commits. Any other failure",
+"is kept out of the cache, so opening the repo again reads it again."
+],[],[]],
+
+["comment",[
 "Read every root repo still unread, so Search can run across all of",
 "them. One recursive tree call per repo: the expensive thing here, and",
 "the reason it hangs off the pill tap rather than off a keystroke."
@@ -49605,6 +49433,11 @@
 "basename so an exact hit is not buried under a path that merely",
 "contains the string. The trees were read when the pill was tapped,",
 "so this is local string work per keystroke."
+],[],[]],
+
+["comment",[
+"The reads that failed behind the pane showing: Browse's own repo, or any",
+"repo Search has to go without."
 ],[],[]],
 
 ["comment",[
@@ -49646,7 +49479,8 @@
 
 ["comment",[
 "A forced build reads past the browser's HTTP cache (GH.FRESH), so",
-"the declared re-read returns what GitHub holds now."
+"the declared re-read returns what GitHub holds now. A failure is",
+"not cached: a comparison reads this cache as the file's text."
 ],[],[]],
 
 ["comment",[
@@ -62305,6 +62139,8 @@
 "that is slower than it is."
 ],[],[]],
 
+["comment","The words alone: handoffText always adds the page's address.",[],[]],
+
 ["comment","fall through to the check below",[],[]],
 
 ["comment",[
@@ -66901,12 +66737,9 @@
 "artifact carries no such marker, so the walk cannot descend into a code",
 "fence and print a timestamp inside it.",
 "",
-"EVERY marked result passes DOMPurify on its way in, because a turn quotes",
-"repo files and PR bodies that other people wrote, and marked passes inline",
-"HTML through by design: an `<img onerror>` or a `javascript:` link would run",
-"on the origin whose localStorage holds the owner's GitHub token. Without the",
-"sanitizer the block keeps only its text, read through an inert <template>,",
-"so a failed load degrades to plain prose and never to raw markup."
+"The Markdown, text or marked's tokens, goes in through window.markdownHtml",
+"(vanilla-bundle.js), which sanitizes it: a turn quotes repo files and PR",
+"bodies that other people wrote."
 ],[],[]],
 
 ["comment",[
@@ -67670,6 +67503,11 @@
 ],[],[]],
 
 ["comment","The span a DOM Range covers, or a single line for a collapsed point.",[],[]],
+
+["comment",[
+"A selection of a whole line ends after its newline, at the start of the",
+"next line, which holds none of the selected text."
+],[],[]],
 
 ["comment",[
 "The one line a note carries. `path:12` for a point, `path:12-40` for a run,",
@@ -71847,6 +71685,11 @@
 "refresh() to correct a readout this kit had already painted from a value",
 "the layout refused. Read on every clamp, so a stop that moves with the",
 "container is followed rather than frozen at attach."
+],[],[]],
+
+["comment",[
+"What the handle carried before, put back by destroy(): without the",
+"listeners it is no control, and must not be announced as one."
 ],[],[]],
 
 ["comment",[
@@ -78919,9 +78762,10 @@
 "  - Parse standard Git packfiles (PACK v2/v3, object streams)",
 "  - Inflate object zlib streams and capture exact stream consumption boundaries",
 "  - Apply Git copy/insert deltas (OBJ_OFS_DELTA and OBJ_REF_DELTA)",
-"  - Fetch remote base blobs asynchronously when deltas reference base commits",
+"  - Fetch base blobs and trees asynchronously when deltas reference base commits",
 "  - Hash Git objects according to the Git object format (<type> <size>\\0<data>)",
-"  - Reconstruct head commits, trees, and changed files"
+"  - Reconstruct the head commit and list what it changed against the base tree,",
+"    deleted paths included"
 ],["docs/code-layers.md"],[]],
 
 ["comment","gh-api.js's codec, kept under this kit's names for its callers.",[],[]],
@@ -78970,13 +78814,35 @@
 
 ["comment","Verify trailing 20-byte pack checksum",[],[]],
 
-["comment","Second pass: resolve deltas",[],[]],
+["comment",[
+"A delta names its missing base by sha alone, so it can be a blob or a tree",
+"(a thin pack deltas a large folder against the base's). Blobs are the",
+"common case and are asked for first."
+],[],[]],
 
-["comment","Fetch missing base object asynchronously from GitHub",[],[]],
+["comment","Second pass: resolve deltas",[],[]],
 
 ["comment","Guard against path traversal in tree entries",[],[]],
 
-["comment","Recursively traverses tree objects present in the resolved objects map",[],[]],
+["comment",[
+"GitHub lists a tree as [{ path, mode, sha }], in Git's own order. Written",
+"back as the bytes Git stores, it can serve as a delta's base, and its hash",
+"says whether the list is whole."
+],[],[]],
+
+["comment",[
+"What turns the base tree into the head tree: { path, mode, sha }, with sha",
+"null for a path the head no longer has. A rename is a deletion and an",
+"addition. Folders with the same sha on both sides are not opened."
+],[],[]],
+
+["comment",[
+"The bundle holds only what the head added, so what it deleted, and a file",
+"that only moved, show up against the base tree alone:",
+"  baseTree                the sha of the base commit's tree",
+"  fetchBaseTree(sha)      one folder as GitHub lists it, [{ path, mode, sha }]",
+"  fetchBaseBlob(sha)      one base file, for a delta built on it"
+],[],[]],
 
 ["comment","Verify prerequisites match base",[],[]],
 
@@ -78985,8 +78851,6 @@
 ["comment","Find and parse head commit",[],[]],
 
 ["comment","Verify head tree SHA matches expected_tree",[],[]],
-
-["comment","Collect reconstructed files",[],[]],
 
 ["comment","A top-level `root.<name> =` is the shelf's namespace shape (node/build/kits-index.mjs).",[],[]]
 ]],
@@ -79010,8 +78874,7 @@
 "The row list is deliberately short and fixed. Insights, Settings, Wiki, and",
 "Releases are all one more tap from the repo root and none of them is a place",
 "this shell's reader goes daily; a menu that lists everything is a menu nobody",
-"reads. `tracker` is the one repo-declared row (.web-tools.json), since where",
-"a repo keeps its task board is a repo property, not a GitHub convention."
+"reads. A leftover `tracker` option (the retired task-board row) is ignored."
 ],[],[]],
 
 ["comment","Read at call time: RepoAddress boots ahead of every kit.",[],[]],
@@ -79034,8 +78897,8 @@
 "that knows which ref a row stands for.",
 "",
 "The sidebar's project rows are the reason this exists: they name a",
-"workspace folder rather than a repo, and the task-board row below builds",
-"the same shape, so both read from here rather than each concatenating."
+"workspace folder rather than a repo, so they read from here rather than",
+"each concatenating."
 ],[],[]],
 
 ["comment",[
@@ -79048,13 +78911,8 @@
 "ref, defaultRef  the browsed ref, so the open repo's rows can point at",
 "                 the branch rather than the default (a ref is",
 "                 meaningless for a repo you are not browsing, so a",
-"                 caller with none simply omits it).",
-"tracker          the repo's declared task board (.web-tools.json",
-"                 `tracker`: a board file or a tasks folder), which adds",
-"                 the one row GitHub itself cannot name."
-],[],[]],
-
-["comment","A declared board reads at the browsed ref like any other file.",[],[]]
+"                 caller with none simply omits it)."
+],[],[]]
 ]],
 ["lib/kits/guide-render.js",[
 ["header",[
@@ -86122,15 +85980,10 @@
 ],[],[]],
 
 ["comment",[
-"SANITIZED BY DEFAULT. marked passes inline HTML through, and every caller",
-"lands the result by innerHTML on an origin whose localStorage holds a",
-"GitHub token, while the markdown comes from repo files, #gz= payloads and",
-"drafts nobody vetted. So the output goes through o.sanitize when the",
-"caller passes one, else through window.DOMPurify. With neither, the",
-"render fails closed: the source is shown as escaped text and no markup",
-"is built from it. `sanitize: false` opts out, and is meant only for",
-"markdown the app itself wrote; a caller that passes it says why beside it.",
-"No caller passes it today."
+"SANITIZED, with no way to ask for less: the parse is window.markdownHtml's",
+"(vanilla-bundle.js), since every caller lands the result by innerHTML on",
+"an origin whose localStorage holds a GitHub token. Without DOMPurify the",
+"source is shown as text."
 ],[],[]],
 
 ["comment",[
@@ -87037,9 +86890,10 @@
 
 ["comment",[
 "The document with each planned block replaced by its predecessor: the",
-"text one commit back. Offsets are md-diff's, measured on the",
-"CRLF-normalised text, and the block's indentation and trailing newline",
-"are kept, as md-variants does."
+"text one commit back. Offsets are md-diff's, which index the",
+"text as it came, so its line endings are left alone and the text put in",
+"takes them. The block's indentation and trailing newline are kept, as",
+"md-variants does."
 ],[],[]],
 
 ["comment",[
@@ -87918,8 +87772,8 @@
 
 ["comment",[
 "The document with each planned block replaced by its picked variant.",
-"Offsets are md-diff's, which are measured on the CRLF-normalised text, so",
-"the same normalisation is applied here before any slice. A block's leading",
+"Offsets are md-diff's, which index the text as it came, so its line endings",
+"are left alone and the text put in takes them. A block's leading",
 "indentation and its trailing newline are kept, since the variant is the",
 "paragraph's words and not its place in a list."
 ],[],[]],
@@ -90404,7 +90258,8 @@
 "skill, a legacy import/invocation, or the plugin itself)? Text heuristic on",
 "purpose: presence of intent, not proof of invocation. The retired spelling",
 "remains a signal because this assessment is also how a stale consumer is",
-"found rather than silently classified as unwired."
+"found rather than silently classified as unwired. It counts only as the",
+"command, so a link to this repo or to web-tools-private is not wiring."
 ],["CLAUDE.md"],[]],
 
 ["comment",[
@@ -91847,6 +91702,8 @@
 "",
 "The sheet name is percent-encoded (encodeURIComponent), since a locator",
 "holds no whitespace and a sheet name often does; \"Sheet1\" stays as it is.",
+"In the path only whitespace, `#` and `%` are encoded, so a path without them",
+"reads as it is.",
 "The fragment's grammar is the workbook's for now, and a viewer of another",
 "kind may give the fragment its own (a page, a line span) under the same",
 "rule: the file, then `#`, then a place in it.",
@@ -92682,14 +92539,9 @@
 "draws a non-breaking-space placeholder inside its header."
 ],[],[]],
 
-["comment","a grid destroyed while the deck was open",[],[]],
+["comment","where the reader is as the deck closes",[],[]],
 
-["comment",[
-"`_last` exists only so fromGrid's onClose can ask where the reader ended",
-"up: onClose fires from inside the teardown, after the caller's own handle",
-"reference would be the obvious thing to read and while it still is the",
-"deck being closed. Not part of the API."
-],[],[]]
+["comment","a grid destroyed while the deck was open",[],[]]
 ]],
 ["lib/kits/redact.js",[
 ["header",[
@@ -93331,9 +93183,7 @@
 "    { \"kind\": \"file-age\",   \"path\": \"full-picture.md\", \"staleAfterDays\": 60, \"label\": \"picture\" },",
 "    { \"kind\": \"newer-than\", \"path\": \"dist/web-tools.js\", \"sources\": [\"lib/\"], \"label\": \"prebuild\" },",
 "    { \"kind\": \"absent\",     \"path\": \"**/BRANCH-GUIDE.md\", \"label\": \"stray guide\" },",
-"    { \"kind\": \"dir-count\",  \"path\": \"chron/dump\", \"staleOver\": 5, \"label\": \"dump\" },",
-"    { \"kind\": \"tracker\",    \"path\": \"projects/wps/tracker/board.csv\",",
-"      \"staleAfterDays\": 30, \"label\": \"wps\" }",
+"    { \"kind\": \"dir-count\",  \"path\": \"chron/dump\", \"staleOver\": 5, \"label\": \"dump\" }",
 "  ]",
 "",
 "TWO PHASES, and the split is not tidiness. probe() gathers each check's raw",
@@ -93378,6 +93228,12 @@
 ],["CLAUDE.md"],["chron/sweeps.md","full-picture.md"]],
 
 ["comment",[
+"Kinds that were retired. A repo that still declares one gets no result",
+"for it, rather than an unevaluable check: `tracker` read a tracker's",
+"board.csv until tracker tasks were retired on 2026-12-09."
+],[],[]],
+
+["comment",[
 "Tiny glob → RegExp, enough for the path patterns a check declares:",
 "`**` spans separators, `*` does not, everything else is literal. Not a",
 "general globber; a check pattern that needs more than this is a sign the",
@@ -93400,36 +93256,6 @@
 ["comment","── Phase 1: probe. Gather each check's raw, time-independent fact. ────────",[],[]],
 
 ["comment",[
-"The one CONTENT-typed kind: it reads a tracker's board.csv (the typed",
-"projection, skills/tasks/SKILL.md) rather than a path's shape or age. It fits",
-"the boundary above because a projection is a committed file, so the whole",
-"check is still one API read and nothing runs.",
-"",
-"What it makes visible is the thing a board cannot say from a card: how",
-"many of a workspace's open tasks are waiting on somebody. That is the",
-"authorization half of the detection split this file's header describes,",
-"aimed at the moment someone is choosing what to work on."
-],["skills/tasks/SKILL.md"],[]],
-
-["comment",[
-"Delegated to kits/csv.js, which every caller of this file loads first",
-"(it rides in the pre-build's boot list)."
-],[],[]],
-
-["comment",[
-"A well-formed file of the wrong shape is not a projection, and reading",
-"it as an empty tracker would report a healthy board for one that has",
-"tasks. `status` is the column every projection carries and the one this",
-"check reads, so its absence is the tell."
-],[],[]],
-
-["comment",[
-"The fact stays time-independent, per the two-phase rule: counts and the",
-"OLDEST last-activity date, never an age. The date changes when the",
-"tracker does; an age would change every night and rehash the cache."
-],[],[]],
-
-["comment",[
 "Probe every declared check. Never throws: a reader that rejects yields an",
 "unevaluable result for that check rather than losing the whole panel, since",
 "one broken check should not hide the others."
@@ -93441,14 +93267,6 @@
 "Equal counts as current: one commit that touches a generated file and",
 "its source (which is what the build-on-commit hook produces) shares a",
 "timestamp, and calling that stale would fire on every correct build."
-],[],[]],
-
-["comment",[
-"Two independent triggers, both opt-out. `awaitingOver` defaults to 0,",
-"so any task waiting on somebody speaks: that is the signal this kind",
-"exists for, and a repo that would rather see it only past a threshold",
-"raises the number. `staleAfterDays` is off unless declared, since how",
-"long a backlog may sit quiet is a per-workspace judgment."
 ],[],[]],
 
 ["comment",[
@@ -99749,8 +99567,8 @@
 "A peeked file is whatever its repo holds, often written by someone else, and",
 "marked passes inline HTML through: an `<img onerror>` or a `javascript:`",
 "link would run on the origin that holds the owner's GitHub token. So the",
-"parse goes through DOMPurify, and without it this throws, which the caller",
-"catches and shows the text escaped."
+"parse goes through window.markdownHtml (vanilla-bundle.js), and without",
+"DOMPurify this throws, which the caller catches and shows the text escaped."
 ],[],[]],
 
 ["comment",[
@@ -106990,7 +106808,8 @@
 "",
 "OUTSIDE THE CELLS is where a name travels unnoticed, so those are read too:",
 "the file's creator and last-modified-by, its Manager property, the people",
-"behind threaded comments, and every comment author. The properties never",
+"behind threaded comments, every comment's author and text, and the prompts",
+"and choice lists of a sheet's validation rules. The properties never",
 "travel in an extract; they travel only if the file itself is sent.",
 "",
 "Pure apart from loadLists(): takes an analysed result (xlsxKit.readZip or",
@@ -107004,7 +106823,7 @@
 "      -> { findings, lists, sheets }; a finding is",
 "         { id, kind, sheet, object, col, cell, header, label, evidence,",
 "           count, filled, names }, kind one of column | cell | author |",
-"         property; `lists` is false when the scan ran without them, which",
+"         comment | validation | property; `lists` is false when the scan ran without them, which",
 "         leaves addresses, comment authors and the file's properties",
 "  namesIn(text, lists)      the names and addresses a text holds",
 "  carried(found, picked)    the findings an extract pick carries; picked is",
@@ -107074,14 +106893,21 @@
 ["comment","Comment authors, per sheet where the workbook kit placed the comment.",[],[]],
 
 ["comment",[
+"What a comment says, and what a validation rule prompts or offers: each",
+"travels with the reading that lists it (NOTE_KIND)."
+],[],[]],
+
+["comment",[
 "Authors in a comments part the kit did not attach to a sheet, and the",
 "people behind threaded comments: in the file, in no extract."
 ],[],[]],
 
 ["comment",[
-"The readings that carry a sheet's cell text into an extract. `styles`,",
-"`conditional` and `validations` describe cells without their values."
+"The readings that carry a sheet's cell text into an extract. `styles` and",
+"`conditional` describe cells without their values."
 ],[],[]],
+
+["comment","The one reading that carries a comment's author or text, or a rule's text.",[],[]],
 
 ["comment","Where, in a reader's words: a sheet column, a sheet cell, a cached field.",[],[]]
 ]],
@@ -109518,6 +109344,25 @@
 "property of the SOURCE: it belongs once, at the ingestion boundary where the",
 "provider's behaviour is known, and it is recorded there. No source ingested",
 "here needs it today."
+],[],[]],
+
+["comment",[
+"── markdownHtml: Markdown on its way into markup ──",
+"The one route from Markdown to HTML on a page. marked passes inline HTML",
+"through, so an <img onerror> or a javascript: link in a repo file, a PR body",
+"or a pasted note would run on the origin whose localStorage holds the GitHub",
+"token. The result therefore always goes through DOMPurify. Where marked or",
+"DOMPurify is missing, what comes back is the text itself, escaped: never raw",
+"markup. node/test/markdown-sanitize.test.mjs refuses any other marked call",
+"under lib/, app/ and pages/.",
+"",
+"  markdownHtml(src)                    -> blocks",
+"  markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it",
+"  markdownHtml.ready()                 -> whether both libraries are loaded",
+"",
+"`src` is text, or an array of marked's own tokens. `config` is DOMPurify's.",
+"`marked` and `DOMPurify` are for a caller outside a page. The libraries are",
+"the caller's to load: they are large, and few pages render Markdown."
 ],[],[]],
 
 ["comment",[
@@ -113601,7 +113446,7 @@
 
 ["comment","6. Changed files manifest",[],[]],
 
-["comment","handles renames R100 old new",[],[]],
+["comment","With -z: status, path, and for a rename or copy a second path, the new one.",[],[]],
 
 ["comment","7. Create thin Git bundle",[],[]],
 
@@ -114287,6 +114132,11 @@
 ],[],[]],
 
 ["comment",[
+"The files of a `git --numstat -z` output. With -z a rename leaves the path",
+"empty and gives the old and the new one after it; the file is the new one."
+],[],[]],
+
+["comment",[
 "Parse a jsDelivr `npm/<pkg>[@ver]/<sub>` or unpkg `<pkg>[@ver]/<sub>` spec",
 "into { pkg, sub, esm }. Handles scoped packages and a trailing `+esm`."
 ],[],[]],
@@ -114404,6 +114254,8 @@
 "The merge base and the files that differ from it, as GitHub's compare",
 "gives them. The viewer's Changes mode reads both."
 ],[],[]],
+
+["comment","With -z: status, path, and for a rename a second path, the new one.",[],[]],
 
 ["comment",[
 "Pull requests are not in git; the crawl's cache in the registry is the",
@@ -119284,8 +119136,8 @@
 
 ["comment",[
 "The cards' entries, which the rows read for one thing only: each repo's own",
-"declared icon, the mark its repo chip wears. The chip's menu also reads the",
-"shell's config cache for a repo's declared task board, so that is seeded too."
+"declared icon, the mark its repo chip wears. The config cache is seeded too,",
+"with a leftover `tracker` key the shell ignores."
 ],[],[]],
 
 ["comment",[
@@ -122035,56 +121887,6 @@
 
 ["comment","The shell reads a repo's workspaces from its parsed manifest (repoProjects).",[],[]]
 ]],
-["node/render/scenarios/project-board-review.mjs",[
-["header",[
-"Drive the app's project Board pane to a seeded, token-free state so the",
-"TYPED read renders headlessly (the pane normally fetches board.csv over the",
-"viewer's token, which the sandbox has neither of). Same tactic as",
-"sidebar-projects.mjs: fill the shell's state directly, so the shot proves the",
-"rendering, not the load. The seeded records are budget-drs's real board,",
-"its twelve open tasks plus a sample of Done, so the review line and the size",
-"and awaiting chips carry real values rather than lorem.",
-"",
-"  npm run shot -- app/index.html --script node/render/scenarios/project-board-review.mjs",
-"",
-"DONE=1 additionally expands the collapsed Done section."
-],[],[]],
-
-["comment","the seed stands in for the fetch",[],[]]
-]],
-["node/render/scenarios/project-board-typed.mjs",[
-["header",[
-"screenshot.mjs interaction scenario: the PROJECT VIEW's Board pill reading",
-"the TYPED board, board.csv, which is the read the pane declares a List",
-"(data/ui-units/codebook.md, \"Declaring a pattern in markup\").",
-"",
-"  node node/render/screenshot.mjs app/index.html \\",
-"    --script node/render/scenarios/project-board-typed.mjs \\",
-"    --out node/.preview/project-board-typed.png",
-"",
-"project-board.mjs serves only a board.md, so the pane falls back to the",
-"rendered markdown and declares nothing. This one stubs a manifest with one",
-"stand-in workspace, `board`, and answers its tracker/board.md and board.csv",
-"with web-tools' own root tracker from the working tree the harness serves,",
-"so the rows are this repo's real tasks at this checkout and nothing private",
-"reaches a public shot."
-],["data/ui-units/codebook.md"],["board.md","tracker/board.md"]]
-]],
-["node/render/scenarios/project-board.mjs",[
-["header",[
-"screenshot.mjs interaction scenario: the PROJECT VIEW's Board pill — the",
-"tracker board rendered in-pane, its relative task links resolved into the",
-"shell's viewer (onBoardClick) rather than dangling off the pane's URL.",
-"",
-"  node node/render/screenshot.mjs app/index.html \\",
-"    --script node/render/scenarios/project-board.mjs \\",
-"    --out node/.preview/project-board.png",
-"",
-"Same tactic as project-view.mjs: the sandbox blocks api.github.com, so the",
-"manifest and the board file are served from a stub over the GH instance the",
-"shell holds."
-],[],[]]
-]],
 ["node/render/scenarios/project-docs.mjs",[
 ["header",[
 "screenshot.mjs interaction scenario: the PROJECT VIEW's Docs pill — the",
@@ -123003,7 +122805,7 @@
 "The sandbox blocks api.github.com and the registry is private, so the config",
 "cache (state/configs.json) is stubbed with a fixture shaped like the real one:",
 "one entry per repo carrying its own estate/group/order/icon, plus `projects`",
-"on the hinge repo and `tracker` where the rows' board links read from. Repo",
+"on the hinge repo and a leftover `tracker` key the shell ignores. Repo",
 "and project names mirror the ones the screenshot in the task shows, so the",
 "pixels are comparable to what the user is looking at."
 ],[],[]],
@@ -123033,9 +122835,8 @@
 ],[],[]],
 
 ["comment",[
-"Only web-tools declares a task board, so the shot shows both shapes of the",
-"GitHub menu: the row is there for a repo that tracks work and absent for one",
-"that does not."
+"web-tools keeps a leftover `tracker` key, which adds no row: its GitHub menu",
+"matches every other repo's."
 ],[],[]],
 
 ["comment",[
@@ -124354,8 +124155,6 @@
 ],[],[]],
 
 ["comment","A failed invocation must not leave an earlier completion signal behind.",[],[]],
-
-["comment","On Windows, `git` on PATH goes through cmd/git.exe, adding ~3.5s per spawn.",[],[]],
 
 ["comment",[
 "A record is one blob read whole, and records outgrew the 50 MB this was:",
@@ -126106,8 +125905,8 @@
 ],[],[]],
 
 ["comment",[
-"The header may still render, but goDictate checks the whole string for",
-"words and refuses on the button rather than navigating to a blank page."
+"The header still renders, so goDictate checks the words themselves and",
+"refuses on the button rather than carrying an address alone."
 ],[],[]],
 
 ["comment",[
@@ -126629,7 +126428,8 @@
 "comparison in the Program view, which opens without a program name.",
 "82 to 83 on 2026-12-23: Map › Harness › Session processing, the",
 "Background program's second diagram (the owner).",
-"83 to 84 on 2026-12-24: the Docs view gained Types."
+"83 to 84 on 2026-12-24: the Docs view gained Types.",
+"84 to 83: the Project view's Board tab retired with tracker tasks."
 ],["docs/map-tabs.csv","docs/CONVERSATION.md","docs/figures.csv","docs/context-sources.csv"],[]],
 
 ["comment",[
@@ -127261,7 +127061,9 @@
 ["comment",[
 "The exact shape from Alpine's minified magic registration, plus the other",
 "patterns String.replace would eat."
-],[],[]]
+],[],[]],
+
+["comment","swapIcons as the script holds it, over a one-icon core.",[],[]]
 ]],
 ["node/test/base64-one-owner.test.mjs",[
 ["header",[
@@ -127541,6 +127343,14 @@
 ],[],[]],
 
 ["comment",[
+"window.markdownHtml, vanilla-bundle.js's one route from Markdown to HTML,",
+"which every page has before its first kit. Only that name is given: a test",
+"that needs another of the bundle's helpers runs the bundle. The bundle runs",
+"on a stand-in that reads through to `w`, so marked and DOMPurify are the",
+"ones `w` has at call time."
+],[],[]],
+
+["comment",[
 "Every window makeWindow() hands out is closed once the file's last test has",
 "ended. A timer still pending in an open window (a toast's 8 s, a poll's 15 s)",
 "would keep the process alive until it fired, with nothing left to test. An",
@@ -127803,10 +127613,9 @@
 "the three clauses below are the ones that decide whether a link opens what it",
 "says or something else:",
 "",
-"  - a path this branch does not touch opens NOTHING. openFileDeckAt falls",
-"    back to index 0 on a miss, which is right for a tap on a row that exists",
-"    and wrong for an address, which may be stale or mistyped: a deck of the",
-"    wrong file reads as an answer to the question that was asked.",
+"  - a path this branch does not touch opens NOTHING. An address may be",
+"    stale or mistyped, and a deck of the wrong file reads as an answer to the",
+"    question that was asked.",
 "  - it fires ONCE, so closing the deck and returning to the list does not",
 "    reopen what the reader just dismissed.",
 "  - it needs the compare, and the compare is deferred on a hosted mount, so",
@@ -128167,6 +127976,11 @@
 "deck whenever the guide was up, and the deck button keys x-show on",
 "deckFiles.length, so that took the page's one accented control off the",
 "screen."
+],[],[]],
+
+["comment",[
+"The masthead's deck leaves the generated files out, and the swiper shows",
+"them, so a deck opened from the swiper pages the swiper's own files."
 ],[],[]],
 
 ["comment",[
@@ -129005,152 +128819,6 @@
 "The Traffic page's Browser pill reads kits/browser-perf.js: slow input",
 "events, long animation frames and long tasks, summed into a verdict. The",
 "observers need a browser; the arithmetic below runs against a window stub."
-],[],[]]
-]],
-["node/test/build-board.test.mjs",[
-["header",[
-"skills/tasks/build-board.py — the canonical board generator, bundled",
-"in the portable plugin and run by every tracker in the estate. A regression",
-"here is silent and repo-wide, so the behavior worth pinning is the part with",
-"branches: how `depends-on: <id>[, <id>...]` renders, and that a dormant task",
-"is rendered on no section at all.",
-"",
-"The generator is python3/stdlib, so this drives it the way a tracker does,",
-"through the file system, and reads the board it writes."
-],[],[]],
-
-["comment","Render a board from an object of {id: frontmatter} and return its lines.",[],[]],
-
-["comment",[
-"What a reader actually sees: link targets dropped, link text kept. The board",
-"is markdown, so \"does this leak an id\" is a question about the rendered text,",
-"not about the source."
-],[],[]],
-
-["comment",[
-"The id is a filing handle and means nothing to a reader (TRACKER.md), so it",
-"must not appear as VISIBLE text. It does appear in a row's href, which is",
-"machinery the reader never sees; that is the line the rule draws, and",
-"stripping the link targets is what tests it rather than the raw source."
-],[],["TRACKER.md"]],
-
-["comment",[
-"One phrasing for every unmet dependency, resolved or not, since a list can",
-"mix them: `(needs: A; ` + '`ghost`' + `, which no task file defines)`."
-],[],[]],
-
-["comment",[
-"The retired `track` field carried `independent` and `anchor` as values the",
-"generator never read. Absence replaces both: there is no value meaning \"no",
-"dependency\", because not having the key already says it."
-],[],[]],
-
-["comment",[
-"The point of the status: preserved, not surfaced. A reader of the board",
-"must not meet it; a consumer of the typed projection must still find it."
-],[],[]],
-
-["comment",[
-"Dormant means nobody is going to do it, so waiting on it is not a live",
-"blocker to report; it is a fact about the waiting task's own future."
-],[],[]],
-
-["comment",[
-"The 🎫 marker's form is `🎫 [title](url)` (CONVERSATION.md): the title is the",
-"link, so the board reads as a table of contents and one tap reaches the task",
-"that holds the why and the progress log. This was the one place in the estate",
-"emitting a bare 🎫, which also left the app's board pane resolving relative",
-"hrefs that no board contained."
-],["docs/CONVERSATION.md"],[]],
-
-["comment",[
-"The link targets the file on disk, not the `id` field, so a task whose",
-"frontmatter id drifted from its filename still links to something that",
-"resolves. Nothing else in the schema guarantees the two agree."
-],[],[]],
-
-["comment",[
-"A `]` in a title would truncate the link text and spill the rest as prose.",
-"Not hypothetical: web-tools carries \"One parser for the owner/repo[@ref]:path",
-"address\"."
-],[],[]],
-
-["comment",[
-"The href is relative to the BOARD's folder, not the cwd, because that is the",
-"one base both consumers resolve against: GitHub renders board.md in place,",
-"and the app's onBoardClick resolves against the board file's folder."
-],[],["board.md"]],
-
-["comment",[
-"An open tag is preserved in the file and never reaches the board (TRACKER.md,",
-"the two-layer rule). `next` is the one that got away: rendered for months",
-"while the schema did not define it, so it read as recognized without being",
-"specified anywhere, and on a closed task it printed \"next: done\" under Done.",
-"Held here by name, since it is the key that already breached the rule once."
-],[],["TRACKER.md"]],
-
-["comment",[
-"── size and awaiting ──────────────────────────────────────────────────────",
-"Two independent questions. `status` says whether a session can start a task;",
-"`awaiting` says what is holding it, which is why it renders on backlog rows",
-"and not only blocked ones: a task can be startable in part and still wait on",
-"someone for the rest."
-],[],[]],
-
-["comment",[
-"A finished task's estimate and its old blocker are history, the same rule",
-"that already silences `depends-on:` under Done."
-],[],[]],
-
-["comment",[
-"A free-text field carrying a colon is the natural case for `awaiting:` and",
-"the generator's parser splits on the FIRST colon, so it survives. This is",
-"the case a YAML reader would fail the whole file on."
-],[],[]],
-
-["comment",[
-"── board.csv and board-tags.csv, the typed projection ─────────────────────",
-"Emitted from the same run as board.md so the three cannot drift. They exist",
-"so the app never has to parse the rendered board to recover a field it",
-"could have been handed. Two files because a task carries two grains: the",
-"recognized keys are one row per task, the open tags one row per pair, and a",
-"CSV holds one table."
-],[],["board.md"]],
-
-["comment","Render all three projections and return {md, rows, tags}.",[],[]],
-
-["comment",[
-"Every row carries every column, in the order the generator fixes, so a",
-"reader can address a field by position and a diff shows a changed value",
-"rather than a reshuffled schema."
-],[],[]],
-
-["comment",[
-"The two-layer split survives into the projection as two files: a consumer",
-"must not be able to mistake an unpromoted tag for part of the contract."
-],[],[]],
-
-["comment",[
-"The tag file exists even when nothing is tagged. An absent file and an empty",
-"one read the same to a consumer only if the empty one is guaranteed, and the",
-"derived-artifacts gate compares bytes, so it has to be written either way."
-],[],[]],
-
-["comment",[
-"The signal nothing surfaced before: a task's real freshness is the newest",
-"date in its progress log, not `opened:`. It is what separates a live task",
-"from one that has only been refined."
-],[],[]],
-
-["comment",[
-"A comma in a title is the ordinary case, not an edge one, and an unquoted",
-"one would shift every later column by one without any parser complaining."
-],[],[]],
-
-["comment",[
-"No timestamp anywhere in the artifact: the derived-artifacts gate re-runs the",
-"generator against a clean tree and compare, so a clock in the output would",
-"fail on every run."
 ],[],[]]
 ]],
 ["node/test/bundle-comments.test.mjs",[
@@ -130503,6 +130171,8 @@
 
 ["comment","A phrase referenced as though established but declared nowhere.",[],[]],
 
+["comment","In a git checkout the files come in name order, so ELSE.md is read first.",[],["ELSE.md"]],
+
 ["comment","The reader's common-ground table steers the check both ways.",[],[]],
 
 ["comment","render harness is assumed-tier and below the frequency floor; the reader's grade overrides both.",[],[]]
@@ -130520,22 +130190,13 @@
 "rather than storing \"\", and a field the form does not render survives an edit",
 "to one it does.",
 "",
-"Projects carries one more thing nothing else does: a project is DECLARED (an",
-"entry in the manifest) and DETECTED (a folder carrying tracker/tasks/, the",
-"defining convention), two different facts the form reconciles in one list.",
-"",
 "Real Alpine under jsdom (bootstrap.mjs recipe), with GH stubbed."
 ],[],[]],
 
 ["comment",[
 "The manifest under edit: one bare-string entry, one object with fields, one",
-"object that is nothing but a path. All three shapes are in real manifests."
-],[],[]],
-
-["comment",[
-"The tree the scan reads: three workspaces carry tracker/tasks/, and one of",
-"them (projects/bills) is undeclared. The repo-root tracker marks the repo",
-"itself and must not surface as a project."
+"object that carries only a leftover `tracker` key, which the form no longer",
+"renders and must keep. All three shapes are in real manifests."
 ],[],[]],
 
 ["comment",[
@@ -130552,8 +130213,6 @@
 ["comment","The address kit, which builds the file's GitHub link (every page boots it first).",[],[]],
 
 ["comment","Siblings keep both their values and their authored shapes.",[],[]],
-
-["comment","Still detected, so it comes back as an offer rather than vanishing.",[],[]],
 
 ["comment",[
 "── The other three list fields ──────────────────────────────────────────────",
@@ -131068,6 +130727,11 @@
 ],[],[]],
 
 ["comment",[
+"Executed: a Refresh has to go and look, and an arrival reads the committed",
+"cache and never crawls (2026-12-07)."
+],[],[]],
+
+["comment",[
 "Executed rather than read since 2026-10-05: goState routes through the",
 "shell's checkCache, the path the freshness rule uses, so the harness can",
 "stage each crawl's answer and watch what the arrival does with it."
@@ -131395,6 +131059,11 @@
 ["comment",[
 "The gate. Everything above pins the classifier against a fixture; this is the",
 "only assertion about the tree, and it is the one that keeps the sweep swept."
+],[],[]],
+
+["comment",[
+"A colour with a hyphen of its own (base-200, primary-content) is one colour,",
+"so bg-base-200 is in family bg and not in a family bg-base."
 ],[],[]]
 ]],
 ["node/test/dead-links-captures.test.mjs",[
@@ -135359,6 +135028,8 @@
 "otherwise reads as the snag's short name and the kit's counter. The menu's",
 "list is in the page only while it is open."
 ],[],[]],
+
+["comment","A form drawn before the reader has opened any reply takes no focus.",[],[]],
 
 ["comment",[
 "One meta line: what it is about, a finding's kind and state, the",
@@ -140430,6 +140101,8 @@
 "again on a tap of the ring, never on the clock's tick, and not without a token."
 ],[],[]],
 
+["comment","A registry whose background branch holds no workthreads list.",[],[]],
+
 ["comment",[
 "The tab's own state lives in its component (floor-threads.js), mounted in",
 "the page box once the tab is shown."
@@ -140772,6 +140445,21 @@
 "since V8's async frames, which name the running job, do not cross into jsdom's.",
 "The pane that shows the record: traffic-failures.test.mjs."
 ],[],[]]
+]],
+["node/test/fake-github-repo.mjs",[
+["header",[
+"A GitHub Git Data API over a real local repository, for tests of the change",
+"packages Stage applies. The trees, hashes and refusals are Git's own."
+],[],[]],
+
+["comment",[
+"A source repository with a base commit and a head commit on `branch`, a",
+"second repository holding only the base (what GitHub has before the change",
+"lands), and the git-change/1 envelope between them. `base` and `head` write",
+"and stage their files, given the source folder and a git runner."
+],[],[]],
+
+["comment","GH.req's paths, answered from `dir`. `asked` collects them.",[],[]]
 ]],
 ["node/test/figure-lanes.test.mjs",[
 ["header",[
@@ -142415,6 +142103,8 @@
 
 ["comment","Check content of large.txt matches expected modified text",[],[]],
 
+["comment","A list that lost an entry would read as a deletion.",[],[]],
+
 ["comment",[
 "Adjacent pack entries are separate zlib members, not concatenated streams.",
 "The bootstrap's pinned pako-git alias matches the browser's Pako 2.1.0."
@@ -142538,13 +142228,6 @@
 ["comment","Every row leaves the app, so every row carries the out-arrow flag.",[],[]],
 
 ["comment",[
-"A path with an extension is a blob; HEAD stands in for the default branch,",
-"which this list never has to know the name of."
-],[],[]],
-
-["comment","A bare path is a folder, so it is a tree.",[],[]],
-
-["comment",[
 "Pull requests, issues, branches and actions are repo-wide: a ref would be",
 "noise at best and a 404 at worst."
 ],[],[]],
@@ -142557,7 +142240,7 @@
 ["comment","The sidebar's project rows: a workspace folder, at the default branch.",[],[]],
 
 ["comment",[
-"A board file is a blob, and the ref given is stamped as given: this one",
+"A file is a blob, and the ref given is stamped as given: this one",
 "takes no defaultRef and makes no judgment about whether to name it."
 ],[],[]],
 
@@ -145283,6 +144966,11 @@
 "Map's Programs list shares with the Program view."
 ],[],[]],
 
+["comment",[
+"Tracker tasks were retired on 2026-12-09. A `tracker` key another repo's",
+".web-tools.json still carries is ignored, not an error."
+],[],[]],
+
 ["comment","A probe's card links its page, at the version the view runs at.",[],[]],
 
 ["comment",[
@@ -146014,6 +145702,22 @@
 ["comment","seven hours behind UTC all year",[],[]],
 
 ["comment",[
+"A local hour has two UTC readings across a clock change. The editor read the",
+"hour off the next firing and wrote it back on a day in the first week of the",
+"month, so a row opened and saved in a changing month moved by an hour."
+],[],[]],
+
+["comment","The component runs in the window, whose Date is its own.",[],[]],
+
+["comment",[
+"after the spring change",
+"half an hour before it",
+"after the autumn change"
+],[],[]],
+
+["comment","A new pick is read on the next date it names.",[],[]],
+
+["comment",[
 "The Scheduled tab's editor opens a schedule in the pickers it fits, writes",
 "the cron the pickers name, and saves by rewriting one row's two cells in the",
 "registry file as read, guarded by its sha; a row that moved is refused."
@@ -146054,12 +145758,13 @@
 ["node/test/markdown-sanitize.test.mjs",[
 ["header",[
 "Markdown from repo files, PR bodies, chat turns and #gz= payloads reaches the",
-"page through four kits that run marked: source-peek.js (a peeked file),",
-"guide-render.js (a PR's guide), chat-render.js (a session's turns) and",
-"md-doc.js (the Map view's sheet, Dictate, audit-render). marked passes inline",
-"HTML through by design, and the result lands via innerHTML on the origin",
-"whose localStorage holds the owner's GitHub token. Each kit must therefore",
-"run its output through DOMPurify, as lib/alpineComponents/viewer.js does.",
+"page through one function, window.markdownHtml (lib/vanilla-bundle.js).",
+"marked passes inline HTML through by design, and the result lands via",
+"innerHTML on the origin whose localStorage holds the owner's GitHub token, so",
+"that function runs it through DOMPurify and, without DOMPurify, returns the",
+"text escaped. The first half here renders hostile Markdown through the",
+"function and the kits that call it. The last test reads every file under",
+"lib/, app/ and pages/ and refuses a marked call anywhere else.",
 "",
 "Real marked and real DOMPurify, not stubs: the question is what survives the",
 "pair, and a stub would only answer what the stub was written to answer."
@@ -146076,6 +145781,27 @@
 ["comment",[
 "md-doc sanitizes when the caller passes no sanitize option, which is how",
 "md-surface.js, map.js's sheet, audit-render.html and dictate.html call it."
+],[],[]],
+
+["comment",[
+"ONE ROUTE. A call that turns Markdown into HTML, or a second Markdown",
+"library, is refused in every file but the owner. Reading marked's tokens",
+"(marked.lexer) is not a render and is allowed."
+],[],[]],
+
+["comment","How many such calls each exception may hold, and why it is one.",[],[]],
+
+["comment","The Map's own drawing of a document where kits/md-doc.js did not load.",[],[]],
+
+["comment",[
+"`md` answers with HTML that the page shows as text, and `mdplain` reads",
+"text out of a parsed document in which nothing loads or runs. The page",
+"boots no library."
+],[],[]],
+
+["comment",[
+"pages/links.html draws a dossier with a few rules of its own rather than",
+"marked, so the scan above cannot see it."
 ],[],[]]
 ]],
 ["node/test/markup-nesting.test.mjs",[
@@ -150907,19 +150633,38 @@
 ]],
 ["node/test/python-ls-files-z.test.mjs",[
 ["header",[
-"Every Python script that lists tracked files asks git for NUL-separated",
-"output (`git ls-files -z`). Without -z, git quotes and octal-escapes any path",
-"that is not plain ASCII, so a script receives a name that is not on disk:",
-"web-tools-private held fifteen such paths on 2026-10-20 (an emoji in three",
-"shortcut names, Danish in another), and ten of the fourteen wrappers here",
-"read them that way. dead-links.py also split on any whitespace, so a path",
-"with a space came back in pieces.",
+"Every script that reads file names from git asks for NUL-separated output",
+"(`-z`). Without it git quotes and octal-escapes any path that is not plain",
+"ASCII or that holds a quote, a tab or a backslash, so a script receives a",
+"name that is not on disk: web-tools-private held fifteen such paths on",
+"2026-10-20 (an emoji in three shortcut names, Danish in another), and ten of",
+"the fourteen Python wrappers here read them that way. dead-links.py also",
+"split on any whitespace, so a path with a space came back in pieces.",
+"`core.quotePath=false` is only half of it: a quote or a backslash in a name",
+"is escaped either way.",
 "",
 "The scripts stay self-contained rather than sharing a helper: the portable",
 "ones are fetched one file at a time into another repo's .web-tools-scripts/,",
 "where a sibling import would not resolve. So the rule is checked here, in",
 "each file."
-],[],[]]
+],[],[]],
+
+["comment",[
+"The argument list around each quoted option that makes git print paths: the",
+"nearest bracket or parenthesis enclosing it. `git status` is not here, since",
+"most of its callers ask only whether the output is empty."
+],[],[]],
+
+["comment",[
+"Tests and desktop checks are left out: they build their own trees, and",
+"their fakes compare against these option names."
+],[],[]],
+
+["comment","A repository whose names hold a space, a quote, and letters outside ASCII.",[],[]],
+
+["comment","A script's own function, called on the fixture. `m` is the module.",[],[]],
+
+["comment","A rename is one entry with two paths.",[],[]]
 ]],
 ["node/test/quick-find.test.mjs",[
 ["header",[
@@ -151013,7 +150758,7 @@
 ],[],[]],
 
 ["comment",[
-"── Recognized kinds: policies, skills, tasks ──────────────────────────────",
+"── Recognized kinds: policies, skills, inquiries ──────────────────────────────",
 "The hub is the finder's default, mehrlander/web-tools, made an estate member",
 "for these tests so the index scope admits it."
 ],[],[]],
@@ -151024,11 +150769,11 @@
 
 ["comment","The policy's generated skill file is the policy, so no other heading lists it.",[],[]],
 
+["comment","A leftover task file has no heading of its own: it is a file like any other.",[],[]],
+
 ["comment","A hub skill opens its card on the Map's Skills tab, not the file.",[],[]],
 
 ["comment","An inquiry's materials are files, not inquiries.",[],[]],
-
-["comment","No view shows one task, so a task is a file row.",[],[]],
 
 ["comment","An archived skill outside the hub is not a retired card either.",[],[]],
 
@@ -151534,7 +151279,7 @@
 
 ["comment","Order in the array is not trusted: the pick is by date.",[],[]],
 
-["comment","The default branch IS the newest: nothing to jump to.",[],[]],
+["comment","Only the default branch: nothing to jump to.",[],[]],
 
 ["comment","Undated rows (the token-free REST list) are not evidence about newest.",[],[]],
 
@@ -152101,17 +151846,12 @@
 ["node/test/repo-checks.test.mjs",[
 ["header",[
 "repo-checks.js — the pure declared-check evaluator. Run the IIFE against a",
-"window stub and exercise each of the six kinds with a stubbed reader, plus",
+"window stub and exercise each of the five kinds with a stubbed reader, plus",
 "the three-valued `ok` that keeps an unevaluable check from reading as a pass.",
 "",
 "The reader is stubbed rather than mocked over fetch on purpose: the module's",
 "whole contract is that it does no network, so a test that needed one would be",
 "testing the wrong thing."
-],[],[]],
-
-["comment",[
-"kits/csv.js first: the tracker kind delegates its row parsing to it, the same",
-"way every page that loads repo-checks gets it from the pre-build's boot list."
 ],[],[]],
 
 ["comment",[
@@ -152166,47 +151906,10 @@
 ],[],[]],
 
 ["comment",[
-"── tracker ────────────────────────────────────────────────────────────────",
-"The one CONTENT-typed kind: it reads a tracker's board.csv (the typed",
-"projection, docs/TRACKER.md) rather than a path's shape or age. What it makes",
-"visible from a card is how many of a workspace's open tasks wait on somebody."
-],[],["docs/TRACKER.md"]],
-
-["comment",[
-"`awaitingOver` is the opt-out: a repo that expects to carry pending decisions",
-"raises the bar rather than dropping the check."
-],[],[]],
-
-["comment",[
-"Quiet is measured from the OLDEST open task, and only when declared: how long",
-"a backlog may sit is a per-workspace judgment, not a default."
-],[],[]],
-
-["comment",[
-"A done task is history and must not hold the tracker stale, which it would if",
-"the oldest date were taken across every row."
-],[],[]],
-
-["comment",[
-"A never-logged task has no date to be oldest, and is reported as its own",
-"fact: it has not aged, it never started."
-],[],[]],
-
-["comment",[
-"The three-valued `ok`: a projection that vanished or stopped being one is",
-"unevaluable, not passing. Silence there is the failure this file prevents."
-],[],[]],
-
-["comment",[
-"A CSV parser accepts nearly any bytes, so the shape check is what catches a",
-"file that is not a projection: a header with no `status` column, and a file",
-"with no rows at all."
-],[],[]],
-
-["comment",[
-"The two-phase rule: a fact must be time-independent, or the activity cache",
-"rehashes every entry every night. This kind stores counts and a DATE, never",
-"an age, so the same tracker probes identically at any clock."
+"── a retired kind ─────────────────────────────────────────────────────────",
+"`tracker` read a tracker's board.csv until tracker tasks were retired on",
+"2026-12-09. Another repo's .web-tools.json may still declare one; it is",
+"dropped before probing, so it yields no result rather than an unevaluable one."
 ],[],[]]
 ]],
 ["node/test/repo-config-cache.test.mjs",[
@@ -154139,6 +153842,8 @@
 "Views are created with html '', and a fill that waited for html to be",
 "undefined read none of them: every document in the strip rendered blank."
 ],[],[]],
+
+["comment","what it strips is markdown-sanitize.test.mjs's",[],[]],
 
 ["comment",[
 "The page drew two: the head and a views card exactly one screen tall,",
@@ -156417,6 +156122,8 @@
 
 ["comment","The hourly pass is a dispatch from the scheduled-tasks workflow (scheduled-tasks.yml).",[],[]],
 
+["comment","Its own copy of the reader left a 2 s timer running after every --git pass.",[],[]],
+
 ["comment","A shard is saved as its compact text; a later read parses it.",[],[]],
 
 ["comment",[
@@ -156659,82 +156366,6 @@
 ["comment",[
 "The title is announced on its own, ahead of the icon: gating the cheap",
 "fact on the expensive one would leave the tab unnamed for the fetch."
-],[],[]]
-]],
-["node/test/shell-board-review.test.mjs",[
-["header",[
-"The app's Board pane, reading the TYPED projection.",
-"",
-"The pane used to fetch board.md and hand it to marked, so the app's",
-"understanding of a tracker was a string: it could display the list and answer",
-"nothing about it. It now reads board.csv (docs/TRACKER.md, the typed",
-"projection) and derives the review signals from it.",
-"",
-"Two things are worth pinning and neither is cosmetic. The FALLBACK, because",
-"it is what lets this ship before every tracker in the estate has regenerated:",
-"a ref with no projection must still get its board. And the DERIVATIONS, whose",
-"edge cases (\"no log\" is not \"old\") are the whole reason a review surface is",
-"more than a renderer.",
-"",
-"The shell's app() lives inline in app/index.html, so this drives it through",
-"the shared shell.mjs harness."
-],[],["board.md","docs/TRACKER.md"]],
-
-["comment","A fixed clock, so age assertions are not a function of when the suite runs.",[],[]],
-
-["comment","The projection as the generator writes it: a fixed header, every row filled.",[],[]],
-
-["comment",[
-"`project` is derived from projectPath, so a test opens a workspace rather",
-"than assigning the object; the derived board is <path>/tracker/board.md."
-],[],[]],
-
-["comment","Drive loadProjectBoard with a stubbed gh whose get() answers per path.",[],[]],
-
-["comment",[
-"The fallback is load-bearing: it is what lets the pane ship before every",
-"tracker in the estate has regenerated through the new generator."
-],[],[]],
-
-["comment",[
-"A CSV parser accepts almost any bytes, so \"unparseable\" is not the failure",
-"mode here; a header with no rows under it is. Accepting it would paint an",
-"empty board over a tracker that has one."
-],[],[]],
-
-["comment",[
-"logEntries is the one numeric column and a CSV hands back strings, so the",
-"read coerces it; the age line does arithmetic on the count beside it."
-],[],[]],
-
-["comment",[
-"\"Never logged\" is a different fact from \"old\" and must not collapse into it:",
-"a task nobody has written a line about has not aged, it never started."
-],[],[]],
-
-["comment",[
-"fresh",
-"stale",
-"never logged",
-"awaiting",
-"excluded"
-],[],[]],
-
-["comment",[
-"An unlogged task must not be counted stale as well: its age is null, and a",
-"naive `>= 21` on a null would have made it both."
-],[],[]],
-
-["comment",[
-"Rows reach the viewer the same way a markdown row does, resolving against the",
-"board FILE's folder rather than the pane's own URL."
-],[],[]],
-
-["comment","The markup half: a getter nothing renders is a getter that silently rots.",[],[]],
-
-["comment",[
-"A task an open user call decides says `awaiting: user-call <id>`, and the",
-"board links it to the call in the Calls view by the call's name, read with the badge."
 ],[],[]]
 ]],
 ["node/test/shell-branch-addresses.test.mjs",[
@@ -157274,11 +156905,10 @@
 ["node/test/shell-projects.test.mjs",[
 ["header",[
 "The sidebar Repos index's PROJECT rows: a repo carrying several workspaces",
-"declares them in its manifest's `projects` field (the defining convention:",
-"a workspace running a tracker is a project; the repo root's tracker marks",
-"the repo itself), and the shell renders them indented under the repo's row.",
+"declares them in its manifest's `projects` field, and the shell renders them",
+"indented under the repo's row.",
 "This holds the halves that could drift apart silently: the normalizer",
-"(repoProjects: string/object entries, the derived board, junk dropped), the",
+"(repoProjects: string/object entries, junk dropped), the",
 "PROJECT VIEW a row opens (goProject, its deep link, the README read), and the",
 "markup wiring for both sidebar lists, the estate's nested one and the repo's",
 "own.",
@@ -157293,16 +156923,8 @@
 ["comment","stray slashes trimmed",[],[]],
 
 ["comment",[
-"named elsewhere",
-"a folder, trailing slash",
-"no board button",
-"empty falls back"
-],[],[]],
-
-["comment",[
-"The workspace's own tray, and the reason it is DECLARED where `board` above",
-"is derived: a board is a link, so a wrong guess costs a 404, while an inbox",
-"is a write target and a wrong guess files a deposit into a plausible folder",
+"The workspace's own tray, and the reason it is DECLARED rather than derived:",
+"an inbox is a write target and a wrong guess files a deposit into a plausible folder",
 "nothing drains. repoProjects guards on the kit's absence, which is why every",
 "other test here reads inbox: null; this one loads the real parser the way the",
 "page does, as an IIFE assigning window.RepoAddress."
@@ -157321,34 +156943,6 @@
 "Any other repo still reads the cache, which is all there is for one you are",
 "not standing in."
 ],[],[]],
-
-["comment",[
-"A file board lands on the rendered, navigable pill, so every board tap",
-"(estate row, repo sidebar row, header button) reads the same surface."
-],[],[]],
-
-["comment","A `tracker` naming a folder has no one file to render: openPin's rule.",[],[]],
-
-["comment",[
-"A project with no board never reaches the browser at all (the button is",
-"hidden too, but the method is what would run if it were tapped)."
-],[],[]],
-
-["comment",[
-"The typed projection is tried first (docs/TRACKER.md, board.csv). This",
-"stub answers every path with the same markdown, which reads as a CSV with a",
-"header and no rows, so the loader falls through to the markdown board:",
-"exactly the path a tracker that has not regenerated yet takes. Both fetches",
-"are the correct trace for that case; the projection's own path is covered",
-"in shell-board-review.test.mjs."
-],[],["docs/TRACKER.md"]],
-
-["comment",[
-"marked is unloadable under the harness, so the render falls back to the",
-"escaped <pre>; the loader having produced SOMETHING is the contract here."
-],[],[]],
-
-["comment","A folder board earns no pill; the header button keeps the folder route.",[],[]],
 
 ["comment",[
 "The Overview renders the workspace README, whose relative links name its",
@@ -157569,7 +157163,7 @@
 ["node/test/shell-repos.test.mjs",[
 ["header",[
 "The repo landing view: masthead with repo mark & switcher, metadata badges,",
-"and the tabstrip (Overview README, App toss-render frame, Board tracker,",
+"and the tabstrip (Overview README, App toss-render frame,",
 "Pages gallery, Files browser, Atlas link). Holds the methods and markup",
 "wiring to ensure repo presentation matches project presentation."
 ],[],[]],
@@ -157592,13 +157186,15 @@
 
 ["comment","Clicking another repo navigates",[],[]],
 
+["comment","The retired Board tab is not a tab any more.",[],[]],
+
 ["comment","A leading ? on the route is dropped, since repoLandingUrl adds its own.",[],[]],
 
 ["comment","Unknown falls back to overview",[],[]],
 
 ["comment","Overview stamps ?repo=owner/repo with no tab",[],[]],
 
-["comment","Board stamps &tab=board",[],[]],
+["comment","Pages stamps &tab=pages",[],[]],
 
 ["comment","App stamps &tab=app and &item=route",[],[]],
 
@@ -157606,7 +157202,7 @@
 
 ["comment","URL naming repo without view routes to landing overview",[],[]],
 
-["comment","URL with tab=board",[],[]],
+["comment","URL with tab=pages",[],[]],
 
 ["comment","URL with tab=app and item",[],[]],
 
@@ -159440,6 +159036,8 @@
 "so the commit body can be decoded and checked byte for byte."
 ],[],[]],
 
+["comment","The Git Data API, over whatever repository the test in hand has set up.",[],[]],
+
 ["comment",[
 "The page's GH class carries gh-api.js's base64, which the #gz= codec under",
 "pasted-file links encodes through. The Stage builds no client from it here."
@@ -159487,6 +159085,8 @@
 "showing on. stage.js gh.loads both on demand in a browser; here they are",
 "present up front, since there is no loader in this realm."
 ],[],[]],
+
+["comment","The real one-commit write, on window.GH's prototype for the tests that run it.",[],[]],
 
 ["comment",[
 "The reader is a deck mounted on document.body, so it outlives a store reset",
@@ -159821,6 +159421,8 @@
 ["comment","Browsing one repo pays for it...",[],[]],
 
 ["comment","...and tapping Search reads what is left, not what is already in hand.",[],[]],
+
+["comment","A repo with no commits answers 409, and that one is empty.",[],[]],
 
 ["comment",[
 "Each side is the staged address, nothing more. The per-side ref override",
@@ -160196,6 +159798,8 @@
 ],[],[]],
 
 ["comment","the second call finds nothing open",[],[]],
+
+["comment","Enough files that Git packs the changed folder as a delta of the base's.",[],[]],
 
 ["comment","First tap arms",[],[]],
 
@@ -164165,29 +163769,6 @@
 "all the viewer ever sees. It has to keep its own scrolling."
 ],[],[]]
 ]],
-["node/test/tracker-assessments.test.mjs",[
-["header",[
-"tracker/assessments/ holds dated tracker-assessment records: authored",
-"judgment about the tracker as a whole, anchored to a commit of main",
-"(skills/tasks/SKILL.md, \"Assessment\"). The tracker-assessment/1 contract is",
-"four required keys; every other section is authored and deliberately",
-"unchecked, the record-level analogue of an open tag. So this gate holds only",
-"the identity convention and the required keys. Nothing here checks that the",
-"task ids a record cites still exist: an assessment is a historical record,",
-"and a cited task closing or renaming later is aging, not error."
-],["skills/tasks/SKILL.md"],[]],
-
-["comment",[
-"The commit is the record's real anchor: a full sha, so a reader can",
-"resolve the cited task ids against the exact tree that was assessed."
-],[],[]],
-
-["comment",[
-"The filename is the handle and assessedAt is the timestamp; the two carrying",
-"different dates would make the directory listing lie about when a judgment",
-"was rendered."
-],[],[]]
-]],
 ["node/test/tracker-inquiries.test.mjs",[
 ["header",[
 "The inquiry record's contract in skills/inquiries/SKILL.md, made",
@@ -164201,33 +163782,6 @@
 ["comment","inquiries/ at the store's root; tracker/inquiries/ until that move lands.",[],[]],
 
 ["comment","A seed is an idea no program keeps yet, so it may name none, then or once dropped.",[],[]]
-]],
-["node/test/tracker-tasks.test.mjs",[
-["header",[
-"Two rules skills/tasks/SKILL.md already states about task files, made checkable.",
-"",
-"The first is its \"no em dashes\" rule. The second is the",
-"Related block's check that listed repository paths exist on `main`. Both were stated and",
-"neither was enforced, so the 2026-09-17 grooming pass introduced two em",
-"dashes and rewrote a live cross-repo path into one that does not exist,",
-"inside the same pass that added the pointer convention. A pointer section",
-"whose pointers are not checked is worth less than the prose it replaced.",
-"",
-"The path rule keys on the shape skills/tasks/SKILL.md's own example shows: a Related",
-"bullet opening with backticked tokens before its first colon. Those are",
-"repository paths. A bullet opening with `task ` or `PR ` is a reference of",
-"another kind, and backticks after the colon are prose (a command, a field",
-"name, a heading), so neither is path-checked. Writing a path that does not",
-"exist yet is still possible; put it after the colon, where it reads as a",
-"description rather than as a pointer to open."
-],["skills/tasks/SKILL.md"],[]],
-
-["comment","Bullets of a `## Related` section, as [file, lineNumber, bulletText].",[],[]],
-
-["comment",[
-"A head is a pointer only if backticks are all it holds, so a prose lead-in",
-"that happens to quote something is not read as a path."
-],[],[]]
 ]],
 ["node/test/traffic-callers.test.mjs",[
 ["header",[
@@ -165742,7 +165296,12 @@
 "a registry's card as a Figure above its List."
 ],[],[]],
 
-["comment","Local work, in both its mounts",[],[]]
+["comment","Local work, in both its mounts",[],[]],
+
+["comment",[
+"Where a tab's own box shows, its text is the page's content size, 16px, which",
+"is also the least iOS leaves unzoomed when the box is tapped."
+],[],[]]
 ]],
 ["node/test/viewer-docx.mjs",[
 ["header",[
@@ -167876,6 +167435,11 @@
 ["comment","openpyxl's path for a comments part, not Excel's comments1.xml.",[],[]],
 
 ["comment",[
+"Totals also gets a comment that names someone and two validation rules: a",
+"prompt, and a choice list written into the rule."
+],[],[]],
+
+["comment",[
 "A long column is judged on a sample and counted in full, so the check does",
 "not grow with the rows and the count it reports is still every cell."
 ],[],[]],
@@ -169062,6 +168626,8 @@
 "so the render declared itself, the address worked, and the Section chip",
 "stayed hidden on the one page built to offer it (measured 2026-08-29)."
 ],[],[]],
+
+["comment","window.markdownHtml sanitizes through DOMPurify, and shows the text without it.",[],[]],
 
 ["comment","owner/repo[@ref]:path (lib/kits/repo-address.js), or a plain path in this repo.",[],[]],
 
@@ -170750,6 +170316,8 @@
 "below exercises the same bench.call the shortcut uses, so the page is testable",
 "in a desktop browser with no device in the loop."
 ],[],["docs/shortcuts-format-notes.md"]],
+
+["comment","Read in a document of its own, where nothing in it loads or runs.",[],[]],
 
 ["comment",[
 "Built as nodes rather than interpolated markup. A call's output is arbitrary",
@@ -176886,6 +176454,8 @@
 "Classes are baked into the output rather than applied by a descendant",
 "rule, since x-html injects this markup and a utility cannot reach it."
 ],[],[]],
+
+["comment","Escaped first, and a link keeps its address only on a web or mail scheme.",[],[]],
 
 ["comment",[
 "A grid with items-start, not CSS column-count: balancing minimises",
@@ -184088,7 +183658,9 @@
 "marker as a value is therefore kept per file, keyed by its size and",
 "modification time as git keys its own index, and only a file whose stat",
 "changed is read again."
-],[],[]]
+],[],[]],
+
+["comment","status, path, and a rename's new path",[],[]]
 ]],
 ["python/annotate/audit-payload.py",[
 ["header",[
@@ -184850,8 +184422,8 @@
 "",
 "The script emits structure, links, and icons. It leaves the optional gloss",
 "column to be filled by hand, since a one-line \"what this is\" needs judgement",
-"the walker does not have (same split as build-board.py: the tool does the",
-"rollup, the human writes the prose).",
+"the walker does not have (the tool does the rollup, the human writes the",
+"prose).",
 "",
 "Usage:",
 "  build-tree.py <root> [options]",
@@ -185611,7 +185183,9 @@
 "",
 "`shadow` is the one exception measured: the arbitrary form leaves",
 "--tw-shadow-color unset, so a shadow tint has to be written another way."
-],[],[]]
+],[],[]],
+
+["comment","The colour may hold a hyphen of its own (base-200, primary-content).",[],[]]
 ]],
 ["python/dead-links.py",[
 ["header",[
@@ -186058,11 +185632,6 @@
 "hook, so the chart leaves them out."
 ],[],[]],
 
-["docstring",[
-"(old, new) from a numstat path field, which spells a rename as",
-"`old => new` or `pre/{old => new}/post`; (field, field) otherwise."
-],[],[]],
-
 ["comment",[
 "--- edits: which commits touched what --------------------------------------",
 "The log runs newest first, so a rename is met before the older commits",
@@ -186071,6 +185640,10 @@
 ],[],[]],
 
 ["comment","current path -> [commit time]",[],[]],
+
+["comment","git's break after a commit's line",[],[]],
+
+["comment","With -z a rename leaves the path empty and gives old, then new.",[],[]],
 
 ["comment","--- word counts, one read per distinct blob ------------------------------",[],[]],
 
@@ -187836,11 +187409,12 @@
 ],[],[]],
 
 ["comment",[
-"Parsed by pattern rather than by column, because sh() strips the whole",
-"output and porcelain's status field is two characters wide with a leading",
-"space in the common case: the strip eats it, and a fixed l[3:] then bites",
-"the first character off the first filename and nothing else's."
+"--branch puts a line of its own first. sh() strips the whole output, and",
+"without that line the strip takes the leading space off the first file's",
+"two-character status, which moves the columns read below."
 ],[],[]],
+
+["comment","a rename's old path follows its new one",[],[]],
 
 ["docstring",[
 "The SHA, and whether it is pushed. Both are mechanism, and both are where",
@@ -187954,6 +187528,8 @@
 "Whether an overlay of `paths` on main is the merge preview. Reads git, or,",
 "for tests, the --main-changed / --removed / --behind fixtures."
 ],[],[]],
+
+["comment","Without -M a rename reads as its old path removed and its new one added.",[],[]],
 
 ["comment",[
 "LEVEL WITH MAIN: main has no commit the branch lacks, so a merge would",
@@ -188193,9 +187769,9 @@
 ],[],[]],
 
 ["comment",[
-"Tracker boards are generated wherever a tracker lives (docs/TRACKER.md), so",
-"a board is never the document a branch is about."
-],[],["docs/TRACKER.md"]],
+"Tracker boards, archived since tracker tasks were retired, are never the",
+"document a branch is about."
+],[],[]],
 
 ["docstring",[
 "Add the changed documents to a decision. Alone, they ARE the decision;",
@@ -188291,13 +187867,6 @@
 "--path answers \"link this file\", at the commit --ref names. Until 2026-10-19",
 "a session built that link by hand from the toss grammar, and the one hint the",
 "script gave pointed at --files, a test hook that writes a zero commit."
-],[],[]],
-
-["comment",[
-"?w=: THE WIDTH THE PAGE RENDERS AT, on the renderer's own query, such as 390",
-"for a phone. It keeps the page in a frame (toss-render reads ?top only when",
-"no ?w= is present), so it outranks ?top, and this says so rather than letting",
-"one flag cancel the other unseen."
 ],[],[]],
 
 ["comment",[
@@ -189496,6 +189065,8 @@
 ],["docs/CONVERSATION.md"],[]],
 
 ["comment","A gloss in parentheses right after the mention also grounds it.",[],[]],
+
+["comment","A hub's definition is the governing one, wherever its file sorts.",[],[]],
 
 ["docstring",[
 "A reader's common-ground table (mehrlander/home me/common-ground.csv):",
@@ -191102,6 +190673,12 @@
 "quotePath off: otherwise git prints docs/Møde.md quoted and escaped, which",
 "matches no document, and its change goes unchecked."
 ],[],["docs/Møde.md"]],
+
+["docstring",[
+"(status, path) for each file in `git diff --name-status -z`, a rename or",
+"a copy under its new path. Without -z git still quotes a name holding a",
+"quote or a backslash, quotePath off or not."
+],[],[]],
 
 ["docstring","(repo, branch, path) from a call's or release's `file`, owner/repo[@branch]:path, or None.",[],[]],
 
@@ -193236,6 +192813,11 @@
 "exact answer over a few hundred refs is worth more than a fast wrong one."
 ],[],[]],
 
+["comment",[
+"origin/HEAD is an alias of another branch. Its short name is `origin`,",
+"so it is told by where it points."
+],[],[]],
+
 ["docstring",[
 "For one live branch: paths it touched, and which of those still differ",
 "from base. Zero unlanded paths on a branch that is ahead means the content",
@@ -193279,25 +192861,25 @@
 ],[],[]],
 
 ["docstring",[
-"The skills/tasks/SKILL.md parser contract: a leading --- block of flat key: value",
+"The tracker record parser contract: a leading --- block of flat key: value",
 "scalars, split on the first colon. Malformed input degrades to fewer keys,",
 "never to an exception, because task files arrive from channels that never",
 "ran a YAML validator."
-],["skills/tasks/SKILL.md"],[]],
+],[],[]],
 
 ["comment","An inquiry record sits at the repo's root folder, never under skills/.",[],[]],
 
 ["docstring",[
 "Task and inquiry record paths as the BASE branch has them.",
 "",
-"Tracker state lives on the base branch by design (see skills/tasks/SKILL.md): that is",
+"Tracker state lives on the base branch by design: that is",
 "what makes it the one place every session checks. Reading the working tree",
 "instead reads whatever the checked-out branch happens to carry, which is",
 "stale the moment another session commits a task to base, and which reports a",
 "task closed on base as still in progress. This was measured on this repo:",
 "three tasks closed on main went on reading as in-progress from a feature",
 "branch until the source moved here."
-],["skills/tasks/SKILL.md"],[]],
+],[],[]],
 
 ["docstring",[
 "Tasks marked in-progress, across every tracker in the repo, and open",
@@ -193872,7 +193454,9 @@
 "watched entry: a month of a broad program runs to hundreds of commits.",
 "A path in another repository is named owner/repo:path, and its commits",
 "are that repository's."
-],[],[]]
+],[],[]],
+
+["comment","git's break after a commit's line",[],[]]
 ]],
 ["skills/programs/watches.py",[
 ["header",[
@@ -193980,124 +193564,6 @@
 ["comment",[
 "Fill these two blocks with the document before and after, HTML-escaped (& < >).",
 "Set the .name label below to the document under review. Nothing else to change."
-],[],[]]
-]],
-["skills/tasks/build-board.py",[
-["comment",[
-"Where a row's link points, as a path relative to the BOARD's folder rather",
-"than to the cwd, so the same href resolves on GitHub (relative to board.md)",
-"and in the app's board pane (onBoardClick resolves against the board file's",
-"folder). Computed rather than hardcoded to `tasks/`, since the generator takes",
-"both directories as arguments and a repo may lay them out differently."
-],[],["board.md"]],
-
-["comment",[
-"Recognized keys act on the board; everything else is an open tag, preserved",
-"and never rendered (skills/tasks/SKILL.md, Task file contract). The split survives into",
-"the projection as two files rather than as a nested key.",
-"A tuple, not a set, and that is load-bearing rather than stylistic: it fixes",
-"which frontmatter keys are recognized AND, through BOARD_COLS below, the",
-"column order of the emitted CSV. Set iteration would leak Python's",
-"per-process string hash randomization into the byte layout, so the same input",
-"would produce a different file on every run, which is exactly what the",
-"no-timestamp rule at the bottom of this file exists to prevent. Membership",
-"tests against ten strings cost nothing."
-],["skills/tasks/SKILL.md"],[]],
-
-["comment",[
-"The three derived values the task file does not state, plus the two locators.",
-"Spelled out rather than appended dynamically, since a column that appears or",
-"moves depending on which tasks happen to carry a field is not a schema."
-],[],[]],
-
-["comment",[
-"Same quoting as the estate's other CSV writers (node/build/registries-load.mjs):",
-"quote only when the cell holds a comma, a quote, or a newline, and double",
-"an interior quote. Kept here rather than imported because this file is",
-"portable and stdlib-only, and `csv` would emit CRLF by default."
-],[],[]],
-
-["comment",[
-"The link targets the file on disk, not `id`, so a file whose `id:` drifted",
-"from its name still links to something that exists."
-],[],[]],
-
-["comment",[
-"Derived, for board.csv only. A task's real freshness is the newest date",
-"in its progress log, not `opened:`; nothing else surfaces it, and it is",
-"what separates a live task from one that has only been refined."
-],[],[]],
-
-["comment",[
-"`dormant` is preserved-but-not-surfaced: the task and its history stay in",
-"tasks/ and in board.csv, and it is rendered on no board section at all. That",
-"is the whole point of the status, so it takes a bucket the section list below",
-"never reads rather than a section nobody scrolls to. An unknown status still",
-"falls to backlog, which is the safe default for a typo but would have been the",
-"wrong one here: before dormant was recognized it put the task on On deck."
-],[],[]],
-
-["comment","Statuses whose open-task decorations are history rather than current state.",[],[]],
-
-["comment",[
-"`depends-on: <id>[, <id>...]` names the tasks this one waits on. Render a",
-"dependency only while it still bites: an unmet one on a task that is",
-"itself unsettled. A satisfied dependency is history, and a settled task's",
-"dependency is history twice over, so both stay quiet. Resolve each id to",
-"its title, because the id means nothing to a reader who did not write the",
-"task (skills/tasks/SKILL.md).",
-"",
-"The value is a comma-separated scalar rather than a YAML list, because the",
-"parser contract is flat `key: value` pairs and a real list is the one",
-"thing that would force a YAML dependency. Absence means no dependency, so",
-"there is no value that means \"independent\": that was the whole content of",
-"the retired `track` field, and an absent key says it without a row."
-],["skills/tasks/SKILL.md"],[]],
-
-["comment",[
-"`size` and `awaiting` answer independent questions and both belong to an",
-"open task only: a finished task's estimate and its old blocker are",
-"history, the same rule that already silences `depends-on` on a settled task.",
-"`status` says whether a session can start this; `awaiting` says what is",
-"holding it, which is why it renders on backlog rows too and not only on",
-"blocked ones. A task can be startable in part and still be waiting on",
-"someone for the rest."
-],[],[]],
-
-["comment",[
-"🎫 marks a tracker task wherever one is surfaced (see CONVENTIONS.md /",
-"skills/tasks/SKILL.md): the ticket says \"this is a filed task.\" The title is the",
-"link, per CONVERSATION.md's 🎫 form, so the board is a table of contents",
-"rather than a list of strings: one tap reaches the task that holds the",
-"why, the definition of done, and the progress log. Brackets in a title",
-"are escaped, since one unescaped `]` would truncate the link text."
-],["skills/tasks/SKILL.md","docs/CONVERSATION.md"],["CONVENTIONS.md"]],
-
-["comment","Awaiting sits last because it is the only free-text field and the longest.",[],[]],
-
-["comment",[
-"One row per task, recognized keys only. A blank cell is \"not asserted\",",
-"which is what an absent frontmatter key means, so nothing is written to",
-"stand in for it."
-],[],[]],
-
-["comment","the rendered phrase, parens off",[],[]],
-
-["comment",[
-"The open layer, one row per pair, keyed by the task's id so it joins to",
-"board.csv. A task with no id cannot be joined to, so its tags are dropped",
-"rather than orphaned; that is the same reason the board keys on id."
-],[],[]],
-
-["comment",[
-"No timestamp: the artifact must be byte-identical for the same input, or the",
-"lockstep checks that re-run the generator would fail on every clean tree."
-],[],[]],
-
-["comment",[
-"Sorted by (task, tag) so the file does not reorder when a task file's",
-"frontmatter is reordered; the task order in board.csv follows the filename",
-"sort that produced `tasks`, and this one has no such order to inherit."
 ],[],[]]
 ]],
 ["skills/tend/branches.py",[
