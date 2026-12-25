@@ -11344,7 +11344,7 @@ const ESTATE_PARTS = {\n\
   card: { path: 'kits/estate-card.js', ns: 'EstateCard', what: 'The card',\n\
     taps: ['openRowCard', 'openSessionCard', 'openSessionTopicCard', 'hoverRowCard', 'hoverSessionCard', 'hoverCard'], rests: ['closeRowCard', 'hoverLeaveRowCard'] },\n\
   decks: { path: 'kits/estate-decks.js', ns: 'EstateDecks', what: 'The open row', ahead: ['kits/swipe-deck.js', 'kits/linked-swiper.js', 'kits/drag-splitter.js'],\n\
-    taps: ['mountDeck', 'mountSessionDeck'] },\n\
+    taps: ['mountDeck'], rests: ['dressDeck', 'dropSubjects'] },\n\
 };\n\
  \n\
 \n\
@@ -11384,6 +11384,64 @@ document.addEventListener('alpine:init', function() {\n\
     if (p) cmp.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
   };\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+  const ITEMS = {\n\
+    branches: {\n\
+      key: 'detail', set: 'branches', layout: 'branchTab', cards: 'branchCards', here: () => true,\n\
+      id: (r) => r.repo + '@' + r.name,\n\
+      bare: (id) => { const m = /^([^/\\s]+\\/[^/@\\s]+)@(.+)$/.exec(id); return m && { repo: m[1], name: m[2] }; },\n\
+      known: (r) => !!r.def,\n\
+      all: (v) => v.allBranchRows, rows: (v) => v.openRows,\n\
+      stamp: (r, open, o) => window.__app?.setDetail?.(r ? ITEMS.branches.id(r) : '', o),\n\
+\n\
+      asked: (v, p) => {\n\
+        const pane = p.get('pane'), file = p.get('file');\n\
+        if (pane === 'files' || pane === 'guide' || file)\n\
+          v._openFiles = { ...(v._openFiles || {}), pane: pane === 'guide' ? 'guide' : 'files', ...(file ? { file } : {}) };\n\
+      },\n\
+    },\n\
+    sessions: {\n\
+      key: 'session', set: '', layout: 'sessionTab', cards: 'sessionCards', here: (v) => v.sessionLayoutTab,\n\
+      id: (r) => r.id,\n\
+      bare: (id) => ({ id }),\n\
+      known: (r) => !!r.repos,\n\
+      all: (v) => v.allSessionRows, rows: (v) => v.sessionDeckRows,\n\
+      stamp: (r, open, o) => r ? window.__app?.setSession?.(r.id, open.find || '', open.places?.[r.id], ...(o ? [o] : []))\n\
+        : window.__app?.setSession?.(''),\n\
+ \n\
+\n\
+ \n\
+      asked: (v, p) => {\n\
+        const pane = p.get('itemtab') || p.get('pane'), start = parseInt(p.get('card'), 10);\n\
+        const at = (p.get('at') || '').trim(), find = (p.get('find') || '').trim();\n\
+        if (SESSION_PANES.includes(pane) || at || Number.isInteger(start) || find)\n\
+          v._openCard = { ...(SESSION_PANES.includes(pane) ? { pane } : {}), ...(at ? { at } : {}),\n\
+                          ...(Number.isInteger(start) ? { start } : {}), ...(find ? { find } : {}) };\n\
+      },\n\
+ \n\
+ \n\
+      holds: (v, rows, row) => {\n\
+        const ask = v._openCard, q = v.activityQuery.trim();\n\
+        const compact = !ask?.pane && !ask?.at && !Number.isInteger(ask?.start) && v.sessionDiscussion && !!q;\n\
+        const find = String(ask?.find ?? (compact ? q : '')).trim();\n\
+        return { find, compact, finds: { ...(compact ? Object.fromEntries(rows.map(r => [r.id, q])) : {}), ...(compact || find ? { [row.id]: find } : {}) } };\n\
+      },\n\
+    },\n\
+  };\n\
 \n\
  \n\
 \n\
@@ -11515,12 +11573,12 @@ document.addEventListener('alpine:init', function() {\n\
       return window.PanelTip || null;\n\
     };\n\
  \n\
-\n\
+ \n\
 \n\
     const CACHES = {\n\
       configs:  { path: 'state/configs.json', take: 'takeConfigs' },\n\
-      activity: { path: 'state/activity.json', take: 'takeActivity', busy: 'activityLoading', open: 'openDetailFromUrl' },\n\
-      sessions: { path: 'state/sessions.json', take: 'takeSessions', busy: 'sessionsLoading', open: 'openSessionFromUrl' },\n\
+      activity: { path: 'state/activity.json', take: 'takeActivity', busy: 'activityLoading', items: 'branches' },\n\
+      sessions: { path: 'state/sessions.json', take: 'takeSessions', busy: 'sessionsLoading', items: 'sessions' },\n\
     };\n\
 \n\
  \n\
@@ -12006,7 +12064,7 @@ document.addEventListener('alpine:init', function() {\n\
       OPEN_ROW: ' border-y-2 border-r-2 -my-0.5 pr-2.5 shadow-md',\n\
       SHUT_ROW: ' pr-3',\n\
       branchIsOpen(row){\n\
-        const d = this.detailRow;\n\
+        const d = this.itemRow('branches');\n\
         return !!d && !!row && d.repo === row.repo && d.name === row.name;\n\
       },\n\
 \n\
@@ -12289,17 +12347,10 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         this._loadedToken = this.hasToken() ? window.TOKEN : '';\n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        this.$nextTick(() => this.openDetailFromUrl());\n\
-\n\
  \n\
 \n\
- \n\
-        this.$nextTick(() => this.openSessionFromUrl());\n\
+\n\
+        this.$nextTick(() => { for (const kind in ITEMS) this.openItemFromUrl(kind); });\n\
  \n\
  \n\
  \n\
@@ -12350,27 +12401,9 @@ document.addEventListener('alpine:init', function() {\n\
           this._openCard = { find: String(find || '').trim(), ...(SESSION_PANES.includes(pane) ? { pane } : {}), ...(at ? { at } : {}) };\n\
           this.openSessionDetail(row, undefined, { replace: moved });\n\
         });\n\
-        document.addEventListener('web-tools:restore-session', (e) => this.restoreSession(e.detail || {}));\n\
  \n\
-\n\
- \n\
-\n\
-        document.addEventListener('web-tools:restore-branches', () => this.$nextTick(() => {\n\
-          const spec = addressRecord('branches', 'detail');\n\
-          const set = !!new URLSearchParams(location.search).get('branches');\n\
-          if (this.detail && !set) {\n\
-\n\
-            if (!spec) { if (this.branchStrip) this.closeDetail(); return; }\n\
-            const i = this.detail.rows.findIndex(r => r.repo + '@' + r.name === spec);\n\
-            if (i >= 0) {\n\
-              if (i !== this.detail.i && this._strip && !this._deck) this._strip.pick(spec, 'restore');\n\
-              return;\n\
-            }\n\
-          }\n\
-          if (!spec && !set) return;\n\
-          this._deckFromUrl = this._detailFromUrl = false;\n\
-          this.openDetailFromUrl();\n\
-        }));\n\
+        document.addEventListener('web-tools:restore-session', () => this.restoreItem('sessions'));\n\
+        document.addEventListener('web-tools:restore-branches', () => this.$nextTick(() => this.restoreItem('branches')));\n\
  \n\
  \n\
  \n\
@@ -12385,8 +12418,7 @@ document.addEventListener('alpine:init', function() {\n\
         this.$watch('tab', v => this.loadFor(v));\n\
  \n\
  \n\
-        this.$watch(() => this.branchTab, () => { if (this.branchStrip) this.closeDetail(); });\n\
-        this.$watch(() => this.sessionTab, () => { if (this.sessionStrip) this.closeSessionDetail(); });\n\
+        for (const kind in ITEMS) this.$watch(() => this[ITEMS[kind].layout], () => { if (this.strips[kind]) this.closeItem(kind); });\n\
       },\n\
 \n\
  \n\
@@ -12669,13 +12701,13 @@ document.addEventListener('alpine:init', function() {\n\
           this.cacheAt = { ...this.cacheAt, [key]: at };\n\
         });\n\
       },\n\
-\n\
  \n\
+\n\
 \n\
  \n\
       cacheSettled(key){\n\
-        const open = CACHES[key].open;\n\
-        if (open) this.$nextTick(() => this[open]());\n\
+        const { items } = CACHES[key];\n\
+        if (items) this.$nextTick(() => this.openItemFromUrl(items));\n\
       },\n\
  \n\
       async readCache(key, opts){\n\
@@ -12754,15 +12786,7 @@ document.addEventListener('alpine:init', function() {\n\
         this.sessionRows_ = this.joinSessionTopics(this.sessionRows_);\n\
  \n\
  \n\
-\n\
- \n\
- \n\
-        const deck = this.sessionDeck;\n\
-        if (deck && Array.isArray(deck.rows)) {\n\
-          const by = new Map(this.sessionRows_.map(r => [r.id, r]));\n\
-          deck.rows.forEach((r, k) => { const next = by.get(r?.id); if (next) deck.rows[k] = next; });\n\
-          this._sDeck?.setTitle?.(this.sessionChrome(deck.i).title);\n\
-        }\n\
+        this.takeLateRows('sessions', true);\n\
       },\n\
       joinSessionTopics(rows){\n\
         const join = window.RepoSessionsCache?.withTopics;\n\
@@ -13712,210 +13736,170 @@ document.addEventListener('alpine:init', function() {\n\
           this.sessionDetailErr = 'Could not open ' + row.id + ': ' + window.GH.why(e);\n\
         } finally { this.sessionDetailLoading = false; }\n\
       },\n\
-\n\
-\n\
  \n\
 \n\
 \n\
-      sessionDeck: null,\n\
-      _sDeck: null,\n\
-\n\
  \n\
  \n\
-      sessionStrip: false,\n\
-      _sStrip: null,\n\
-      _sStripKeys: null,\n\
 \n\
-      sessionStripAccent: {},\n\
+\n\
+\n\
+\n\
  \n\
-\n\
-      sessionStripRows: [],\n\
-\n\
-\n\
+      items: { branches: null, sessions: null },\n\
+      decks: { branches: null, sessions: null },\n\
+      strips: { branches: null, sessions: null },\n\
+      _fromUrl: { branches: false, sessions: false },\n\
+      itemRow(kind){ const open = this.items[kind]; return open ? open.rows[open.i] : null; },\n\
+      stampItem(kind, o){ ITEMS[kind].stamp(this.itemRow(kind), this.items[kind], o); },\n\
 \n\
 \n\
 \n\
       get sessionDeckRows(){\n\
         return this.sessionNodes.filter(n => n.kind === 'record' && n.row).map(n => n.row);\n\
       },\n\
-      get sessionDeckRow(){\n\
-        return this.sessionDeck ? this.sessionDeck.rows[this.sessionDeck.i] : null;\n\
+      openSessionDetail(row, siblings, o){ this.openItem('sessions', row, siblings, o); },\n\
+ \n\
+ \n\
+      openBranchDetail(row, siblings, o){\n\
+        window.__app?.setDeck?.('');\n\
+        this.openItem('branches', row, siblings, o);\n\
       },\n\
 \n\
 \n\
- \n\
-      openSessionDetail(row, siblings, { replace = false } = {}){\n\
-        if (!row) return;\n\
-        const wasOpen = !!this.sessionDeck;\n\
-        if (!wasOpen && this.sessionStripHere()) keepListPlace(this.$refs?.sessionCards);\n\
-        this.dropSessionStrip();\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-        const replacing = !!this._sDeck;\n\
-        if (this._sDeck) { const old = this._sDeck; this._sDeck = null; old.drop(); }\n\
-        const rows = [...(siblings && siblings.length ? siblings : this.sessionDeckRows)];\n\
-        const i = rows.findIndex(r => r.id === row.id);\n\
-\n\
- \n\
- \n\
-        const compact = !this._openCard?.pane && !this._openCard?.at && !Number.isInteger(this._openCard?.start)\n\
-          && this.sessionDiscussion && !!this.activityQuery.trim();\n\
-        const find = String(this._openCard?.find ?? (compact ? this.activityQuery : '')).trim();\n\
-        const deckRows = i >= 0 ? rows : [row];\n\
-        const finds = compact ? { ...Object.fromEntries(deckRows.map(r => [r.id, this.activityQuery.trim()])), [row.id]: find }\n\
-          : find ? { [row.id]: find } : {};\n\
-        this.sessionDeck = { rows: deckRows, i: Math.max(i, 0), find, finds, compact };\n\
-        this.listenRowKeys();\n\
-        if (this.sessionStripHere()) this.stampSession({ push: !replace && !wasOpen && !replacing });\n\
-        this.mountSessionDeck(replacing || replace);\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      sessionStripHere(){ return this.tab === 'sessions' && this.sessionLayoutTab; },\n\
-\n\
- \n\
-      dropSessionStrip(){\n\
-        const s = this._sStrip;\n\
-        if (!s && !this.sessionStrip) return;\n\
-        this._sStrip = null;\n\
-        this.sessionStrip = false;\n\
-        this.sessionStripRows = [];\n\
-        if (s) s.destroy();\n\
-        this.$refs?.sStripCard?.replaceChildren();\n\
-        for (const k of this._sStripKeys || []) if (k) delete window[k];\n\
-        this._sStripKeys = null;\n\
-        if (this.sessionTab === 'table') this.$nextTick(() => { try { this.tabulator?.redraw?.(); } catch {} });\n\
-      },\n\
-\n\
- \n\
-\n\
-      sessionChrome(i){\n\
-        const r = (this.sessionDeck?.rows || [])[i];\n\
-        if (!r) return {};\n\
-        const m = SLIDE_META.get(r.id), agent = r.agent || m?.agent;\n\
-        return {\n\
-\n\
- \n\
-\n\
-          title: this.sessionLabel(r) || m?.title || r.id,\n\
-          subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
-          icon: 'ph-terminal-window',\n\
-\n\
- \n\
-          link: agent ? { href: agent, title: 'Open this session in Claude Code', icon: 'ph-terminal-window',\n\
-                          svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
-        };\n\
-      },\n\
-\n\
-      closeSessionDetail(){\n\
-        const d = this._sDeck;\n\
-        const strip = this.sessionStrip;\n\
-        this.dropSessionStrip();\n\
-        if (d) d.close();\n\
-        else { this.sessionDeck = null; this.stampSession(); }\n\
-        if (strip) {\n\
- \n\
-          try { if (window.history.state?.wtStrip) window.history.replaceState(null, '', location.href); } catch {}\n\
-          restoreListPlace(this);\n\
-        }\n\
-      },\n\
-\n\
-      restoreSession({ id = '', find = '', pane, at, card } = {}){\n\
-        find = String(find || '').trim();\n\
- \n\
- \n\
- \n\
-        if (!id) {\n\
-          if (this._sDeck) this._sDeck.drop();\n\
-          if (this.sessionStrip) { this.dropSessionStrip(); restoreListPlace(this); }\n\
-          this.sessionDeck = null; this._openCard = null;\n\
-          return;\n\
-        }\n\
-        if (this.sessionDeckRow?.id === id && this.sessionDeck?.find === find) return;\n\
- \n\
-        const held = this.sessionStrip && !this._sDeck ? (this.sessionDeck?.rows || []).findIndex(r => r.id === id) : -1;\n\
-        if (held >= 0) { this._sStrip?.pick(id, 'restore'); return; }\n\
-        const start = parseInt(card, 10);\n\
-        this._openCard = { find,\n\
-          ...(SESSION_PANES.includes(pane) ? { pane } : {}),\n\
-          ...(at ? { at } : {}),\n\
-          ...(Number.isInteger(start) ? { start } : {}) };\n\
-        const row = this.sessionDeckRows.find(r => r.id === id)\n\
-          || this.allSessionRows.find(r => r.id === id) || { id };\n\
-        this.openSessionDetail(row, undefined, { replace: true });\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      stampSession(o){\n\
-        const id = this.sessionDeckRow?.id || '';\n\
-        window.__app?.setSession?.(id, this.sessionDeck?.find || '', this.sessionDeck?.places?.[id], ...(o ? [o] : []));\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      _sessionFromUrl: false,\n\
+      _openFiles: null,\n\
       _openCard: null,\n\
 \n\
-\n\
+ \n\
+ \n\
+      openItem(kind, row, siblings, { replace = false } = {}){\n\
+        if (!row) return;\n\
+        const o = ITEMS[kind], wasOpen = !!this.items[kind], old = this.decks[kind], strip = this.stripHere(kind);\n\
+        if (!wasOpen && strip) keepListPlace(this.$refs?.[o.cards]);\n\
+        this.dropStrip(kind);\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+        if (old) { this.decks[kind] = null; old.drop(); }\n\
 \n\
  \n\
 \n\
+        const id = o.id(row), list = [...(siblings?.length ? siblings : o.rows(this))];\n\
+        const i = list.findIndex(r => o.id(r) === id), rows = i < 0 ? [row] : list;\n\
+        this.items[kind] = { rows, i: Math.max(i, 0), ...o.holds?.(this, rows, row) };\n\
+        this._fromUrl[kind] = true;\n\
+        this.listenRowKeys();\n\
+\n\
+ \n\
+        if (strip) this.stampItem(kind, { push: !replace && !wasOpen && !old });\n\
+        this.mountDeck(kind, replace || !!old);\n\
+      },\n\
+ \n\
+ \n\
+      stripHere(kind){ return this.tab === kind && !!ITEMS[kind].here(this); },\n\
+ \n\
+ \n\
+      dropStrip(kind){\n\
+        const strip = this.strips[kind];\n\
+        if (!strip) return;\n\
+        this.strips[kind] = null;\n\
+ \n\
+ \n\
+        if (this[ITEMS[kind].layout] === 'table') this.$nextTick(() => { try { this.tabulator?.redraw?.(); } catch {} });\n\
+        strip.swiper?.destroy();\n\
+        this.$refs?.[kind + 'StripCard']?.replaceChildren();\n\
+        for (const k of strip.keys) if (k) delete window[k];\n\
+        if (kind === 'branches') this.dropSubjects();\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      closeItem(kind){\n\
+        const deck = this.decks[kind], strip = this.strips[kind];\n\
+        this.decks[kind] = null;\n\
+        this.dropStrip(kind);\n\
+        this.items[kind] = this._openFiles = this._openCard = null;\n\
+        this.stampItem(kind);\n\
+        if (kind === 'branches') window.__app?.setDeck?.('');\n\
+        deck?.close();\n\
+        if (!strip) return;\n\
+ \n\
+        try { if (window.history.state?.wtStrip) window.history.replaceState(null, '', location.href); } catch {}\n\
+        restoreListPlace(this);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      escapeStrip(kind){\n\
+        if (this.tab === kind && this.strips[kind] && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+      closeStrip(kind){\n\
+        if (window.history.state?.wtStrip === kind) window.history.back(); else this.closeItem(kind);\n\
+      },\n\
+\n\
  \n\
 \n\
 \n\
 \n\
  \n\
  \n\
+      restoreItem(kind){\n\
+        const o = ITEMS[kind], p = new URLSearchParams(location.search), id = addressRecord(kind, o.key);\n\
+        const open = this.items[kind], strip = this.strips[kind], deck = this.decks[kind];\n\
+        if (!p.get(o.set)) {\n\
+          if (!id) { deck?.drop(); if (this.items[kind]) this.closeItem(kind); return; }\n\
+          if (open && o.id(this.itemRow(kind)) === id && (open.find || '') === (p.get('find') || '').trim()) return;\n\
+          if (strip && !deck && open.rows.some(r => o.id(r) === id)) { strip.swiper?.pick(id, 'restore'); return; }\n\
+        }\n\
+        this._fromUrl[kind] = false;\n\
+        this.openItemFromUrl(kind);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+      openItemFromUrl(kind){\n\
+        if (kind === 'sessions') this.takeSessionListFromUrl();\n\
+        const o = ITEMS[kind], p = new URLSearchParams(location.search), id = addressRecord(kind, o.key);\n\
+        const named = (x) => o.all(this).find(r => o.id(r) === x) || o.bare(x);\n\
+        const set = (p.get(o.set) || '').split(',').filter(Boolean).map(x => named(x.trim())).filter(Boolean);\n\
+        const listed = id && !set.length && o.rows(this).find(r => o.id(r) === id), first = this.itemRow(kind);\n\
+        const late = listed && first && !o.known(first) && this.items[kind].rows.length === 1 && o.id(first) === id;\n\
+        if (this._fromUrl[kind] && !late) return this.takeLateRows(kind);\n\
+        const row = set.find(r => o.id(r) === id) || set[0] || listed || (id && named(id));\n\
+        if (!row) return;\n\
+        if (!set.length) o.asked(this, p);\n\
+        this.openItem(kind, row, set, { replace: true });\n\
+      },\n\
+\n\
+ \n\
+\n\
+      takeLateRows(kind, all){\n\
+        const o = ITEMS[kind], rows = this.items[kind]?.rows, late = (r) => all || !o.known(r);\n\
+        if (!rows?.some(late)) return;\n\
+        const by = new Map(o.all(this).map(r => [o.id(r), r]));\n\
+        rows.forEach((r, i) => { const next = late(r) && by.get(o.id(r)); if (next) rows[i] = next; });\n\
+        this.strips[kind]?.rename?.();\n\
+        if (this.decks[kind]) this.dressDeck(kind);\n\
+      },\n\
+ \n\
 \n\
 \n\
 \n\
+\n\
+\n\
+ \n\
       _listFromUrl: false,\n\
       takeSessionListFromUrl(){\n\
         if (this._listFromUrl || !this.sessionListActive) return;\n\
         this._listFromUrl = true;\n\
         this.sessionScope = 'list';\n\
-      },\n\
-      openSessionFromUrl(){\n\
-        this.takeSessionListFromUrl();\n\
-        const id = addressRecord('sessions', 'session');\n\
-        if (!id) return;\n\
-        const inList = this.sessionDeckRows.find(r => r.id === id);\n\
-        if (this._sessionFromUrl) {\n\
-          if (!this.sessionDeck || this.sessionDeck.rows.length > 1 || !inList) return;\n\
-          if (this.sessionDeckRow?.id !== id) return;\n\
-        }\n\
-        this._sessionFromUrl = true;\n\
- \n\
- \n\
-\n\
-\n\
-        const p2 = new URLSearchParams(location.search);\n\
- \n\
- \n\
-        const pane = p2.get('itemtab') || p2.get('pane'), card = parseInt(p2.get('card'), 10);\n\
-        const at = (p2.get('at') || '').trim();\n\
-        const find = (p2.get('find') || '').trim();\n\
-        if (SESSION_PANES.includes(pane) || at || Number.isInteger(card) || find) {\n\
-          this._openCard = { ...(SESSION_PANES.includes(pane) ? { pane } : {}),\n\
-                             ...(at ? { at } : {}),\n\
-                             ...(Number.isInteger(card) ? { start: card } : {}),\n\
-                             ...(find ? { find } : {}) };\n\
-        }\n\
-        const row = inList || this.allSessionRows.find(r => r.id === id) || { id };\n\
-        this.openSessionDetail(row, undefined, { replace: true });\n\
       },\n\
 \n\
       get activityBusy(){ return !!window.__app?.activityRefreshing; },\n\
@@ -14862,26 +14846,6 @@ document.addEventListener('alpine:init', function() {\n\
         const ok = await window.copy.text(text), toast = window.Alpine.store('toast');\n\
         if (ok) toast?.('check', msg, 'alert-success', 2400); else toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800);\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-      branchStrip: false,\n\
-      branchStripRows: [],\n\
-      _strip: null,\n\
-      _stripKeys: null,\n\
-      detail: null,\n\
-      _deck: null,\n\
  \n\
  \n\
 \n\
@@ -14987,184 +14951,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       freshRows: {},\n\
 \n\
-      _openFiles: null,\n\
-\n\
- \n\
- \n\
- \n\
-      openBranchDetail(row, siblings, keepDeck = false, { replace = false } = {}){\n\
- \n\
- \n\
-        if (!keepDeck) window.__app?.setDeck?.('');\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        const replacing = !!this._deck;\n\
-        if (this._deck) { const old = this._deck; this._deck = null; old.drop(); }\n\
-        const wasOpen = !!this.detail;\n\
-        if (!wasOpen && this.stripHere()) keepListPlace(this.$refs?.branchCards);\n\
-        this.dropStrip();\n\
-\n\
- \n\
-        const rows = [...(siblings && siblings.length ? siblings : this.openRows)];\n\
-        const key = row.repo + '/' + row.name;\n\
-        const i = rows.findIndex(r => r.repo + '/' + r.name === key);\n\
- \n\
- \n\
- \n\
- \n\
-        this.detail = i >= 0 ? { rows, i } : { rows: [row], i: 0 };\n\
-        this.listenRowKeys();\n\
- \n\
-\n\
-        if (this.stripHere()) this.stampDetail({ push: !replace && !wasOpen });\n\
-        this.mountDeck(replacing);\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-      stripHere(){ return this.tab === 'branches'; },\n\
-\n\
-\n\
-      dropStrip(){\n\
-        const s = this._strip;\n\
-        if (!s && !this.branchStrip) return;\n\
-        this._strip = null;\n\
-        this.branchStrip = false;\n\
-        this.branchStripRows = [];\n\
-\n\
-\n\
-        if (this.branchTab === 'table') this.$nextTick(() => { try { this.tabulator?.redraw?.(); } catch {} });\n\
-        if (s) s.destroy();\n\
-        this.$refs?.bStripCard?.replaceChildren();\n\
-        for (const k of this._stripKeys || []) if (k) delete window[k];\n\
-        this._stripKeys = null;\n\
-        this._bChan?.release(); this._bChan = null;\n\
-        this._slideSubject = {};\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      closeDetail(){\n\
-        const d = this._deck;\n\
-        const strip = this.branchStrip;\n\
-        this._deck = null;\n\
-        this.dropStrip();\n\
-        this.detail = null;\n\
-        this.stampDetail();\n\
-        window.__app?.setDeck?.('');\n\
-        if (d) d.close();\n\
-        if (strip) {\n\
- \n\
-          try { if (window.history.state?.wtStrip) window.history.replaceState(null, '', location.href); } catch {}\n\
-          restoreListPlace(this);\n\
-        }\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-      escapeStrip(kind){\n\
-        const open = this.tab === kind && (kind === 'branches' ? this.branchStrip : this.sessionStrip);\n\
-        if (open && !window.swipeDeck?.top?.() && !this.branchTip && !this.geminiTip && !this.timeMenu) this.closeStrip(kind);\n\
-      },\n\
-      closeStrip(kind){\n\
-        if (window.history.state?.wtStrip === kind) { window.history.back(); return; }\n\
-        if (kind === 'branches') this.closeDetail(); else this.closeSessionDetail();\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      stampDetail(o){\n\
-        const r = this.detailRow;\n\
-        window.__app?.setDetail?.(r ? r.repo + '@' + r.name : '', o);\n\
-      },\n\
- \n\
- \n\
-\n\
-      openDetailFromUrl(){\n\
-        if (this.openDeckFromUrl()) return;\n\
-        const spec = addressRecord('branches', 'detail');\n\
-        if (!spec) return;\n\
-        const m = String(spec).match(/^([^/\\s]+\\/[^/@\\s]+)@(.+)$/);\n\
-        if (!m) { this._detailFromUrl = true; return; }\n\
-        const [, repo, name] = m;\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-        const inList = this.openRows.find(r => r.repo === repo && r.name === name);\n\
-        if (this._detailFromUrl) {\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-          if (!this.detail || this.detail.rows.length > 1 || !inList) return;\n\
-          if (this.detailRow?.name !== name) return;\n\
-        }\n\
-        this._detailFromUrl = true;\n\
-\n\
- \n\
- \n\
-\n\
-        const p2 = new URLSearchParams(location.search);\n\
-        const pane = p2.get('pane'), file = p2.get('file');\n\
-        if (pane === 'files' || pane === 'guide' || file)\n\
-          this._openFiles = { ...(this._openFiles || {}),\n\
-                              pane: pane === 'guide' ? 'guide' : 'files',\n\
-                              ...(file ? { file } : {}) };\n\
-        this.openBranchDetail(inList || this.branchRowFor(repo, name) || { repo, name }, undefined, false, { replace: true });\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      openDeckFromUrl(){\n\
-        const p = new URLSearchParams(location.search);\n\
-        const specs = String(p.get('branches') || '').split(',').map(x => x.trim())\n\
-          .map(x => x.match(/^([^/\\s]+\\/[^/@\\s]+)@(.+)$/)).filter(Boolean);\n\
-        if (!specs.length) return false;\n\
-        if (this._deckFromUrl) return true;\n\
-        this._deckFromUrl = this._detailFromUrl = true;\n\
-        const rows = specs.map(([, repo, name]) => this.branchRowFor(repo, name) || { repo, name });\n\
-        const at = addressRecord('branches', 'detail');\n\
-        const i = Math.max(0, rows.findIndex(r => r.repo + '@' + r.name === at));\n\
-        this.openBranchDetail(rows[i], rows, true, { replace: true });\n\
-        return true;\n\
-      },\n\
-      get detailRow(){ return this.detail ? this.detail.rows[this.detail.i] : null; },\n\
-\n\
- \n\
-      get detailPrNumber(){ return this.detailRow?.pr?.number || 0; },\n\
-\n\
       repoShort(repo){ return (repo || '').split('/')[1] || repo; },\n\
 \n\
 \n\
@@ -15254,7 +15040,7 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
     };\n\
-    return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
+    return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ITEMS, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
       estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
   });\n\
 });\n\
@@ -104020,7 +103806,7 @@ window.EstateBranchRow = {\n\
         if (!P || !this.$refs.branchTip || this._branchTipWired) return P;\n\
         this._branchTipWired = true;\n\
  \n\
-        this.$watch('detail', (v) => { if (v) this.closeBranchTip(); });\n\
+        this.$watch('items.branches', (v) => { if (v) this.closeBranchTip(); });\n\
 \n\
 \n\
  \n\
@@ -104688,7 +104474,7 @@ window.EstateBranches = {\n\
           note: 'Every branch the crawl scanned, in every group.' },\n\
       ],\n\
       setBranchLayout(k){\n\
-        if (this._strip) this.closeDetail();\n\
+        if (this.strips.branches) this.closeItem('branches');\n\
         this.branchTab = k === 'table' ? 'table' : 'cards';\n\
         window.__app?.goBranchesTab?.(this.branchTab === 'table' ? 'table' : '');\n\
       },\n\
@@ -104764,7 +104550,7 @@ window.EstateBranches = {\n\
     };\n\
   },\n\
   seats(shared) {\n\
-    const { agePill, chipLit, crawlBar, crawlLine, estatePill, moreButton, partPane, readFailure, signedOut } = shared, branchRowBody = window.EstateBranchRow.body(shared);\n\
+    const { agePill, chipLit, crawlBar, crawlLine, estatePill, moreButton, partPane, readFailure, seat, signedOut } = shared, branchRowBody = window.EstateBranchRow.body(shared);\n\
     return {\n\
       branches: `\n\
 \n\
@@ -104920,7 +104706,7 @@ window.EstateBranches = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && openBranches.length && branchTab !== 'table' && !branchStrip\" class=\"flex flex-col gap-2\"\n\
+            <div x-show=\"authed && openBranches.length && branchTab !== 'table' && !strips.branches\" class=\"flex flex-col gap-2\"\n\
                  x-ref=\"branchCards\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -104937,47 +104723,7 @@ window.EstateBranches = {\n\
               ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
             </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && branchStrip\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"branch-strip\" @keydown.escape.window.capture=\"escapeStrip('branches')\">\n\
-              <div class=\"flex items-center gap-2\">\n\
-                <button type=\"button\" @click=\"closeStrip('branches')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
-                        data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
-                  <i class=\"ph ph-caret-left\"></i><span>All branches</span></button>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"window.plural(branchStripRows.length, 'branch', 'branches')\"></span>\n\
-              </div>\n\
-              <div x-ref=\"bStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
-                <div x-ref=\"bStripList\" role=\"listbox\" aria-label=\"Branches\" class=\"max-sm:px-4\">\n\
-                  <template x-for=\"r in branchStripRows\" :key=\"r.repo + '/' + r.name\">\n\
-                    <div :data-brow=\"r.repo + '@' + r.name\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
-                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
-                         :class=\"branchAccent(r)\" :data-title-tip=\"r.repo + ' / ' + r.name\">\n\
-                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                        <span class=\"font-mono text-sm font-semibold truncate\" x-text=\"branchShort(r.name)\"></span>\n\
-                        <span x-show=\"rowPR(r)\" class=\"ml-auto flex-none flex items-center gap-1 font-mono text-xs text-base-content/60\">\n\
-                          <i x-show=\"branchLineMark(r)\" class=\"ph\" :class=\"branchLineMark(r) ? branchLineMark(r).icon + ' ' + branchLineMark(r).cls : ''\"></i>\n\
-                          <span x-text=\"'#' + rowPR(r)?.number\"></span></span>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
-                        <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(r.repo)\"></span>\n\
-                        <span class=\"truncate\" x-text=\"repoShort(r.repo)\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-                <div x-ref=\"bStripCard\"></div>\n\
-              </div>\n\
-            </div>\n\
+            ${seat('branchesStrip')}\n\
 \n\
             ${partPane('table', 'tableOpen', 'branchTable')}`,\n\
     };\n\
@@ -106994,11 +106740,14 @@ window.EstateCounts = {\n\
 ",
   "lib/kits/estate-decks.js": " \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
  \n\
  \n\
 window.EstateDecks = {\n\
-  members({ ROW_DECKS, SLIDE_META, WHERE, scrollerOf }) {\n\
+  members({ ITEMS, ROW_DECKS, SLIDE_META, WHERE, scrollerOf }) {\n\
 \n\
  \n\
 \n\
@@ -107015,31 +106764,385 @@ window.EstateDecks = {\n\
       const s = scrollerOf(box);\n\
       if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
     };\n\
-\n\
-\n\
-    const stripIcon = (icon) => `<i class=\"ph ${icon} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`;\n\
     const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
+\n\
  \n\
-    const deckFailed = (e, what) => {\n\
-      window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
-      Alpine.store('toast')?.('warning-circle', 'Could not open the ' + what + ': ' + (e?.message || e), 'alert-error', 5000);\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const SLIDES = {\n\
+      branches: {\n\
+        noun: 'branch', icon: 'ph-git-branch', key: 'brow', brief: 'branchBrief', box: 'h-full',\n\
+\n\
+        kits: ['kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'],\n\
+        warm: (r) => ({ repo: r.repo, branch: r.name, base: r.def || '' }),\n\
+        head: (v, r) => ({ code: v.repoShort(r.repo), title: v.branchShort(r.name) }),\n\
+        options(v) {\n\
+          const files = v._openFiles; v._openFiles = null;\n\
+          return (r, i) => ({\n\
+\n\
+ \n\
+\n\
+ \n\
+            repo: r.repo, branch: r.name, base: r.def || v.defOf(r.repo),\n\
+\n\
+ \n\
+            sha: r.sha || '',\n\
+            pr: r.pr ? String(r.pr.number) : '',\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+            facts: { ahead: r.ahead, behind: r.behind, firstDate: r.first || '',\n\
+                     lastDate: r.date || '', sessions: r.sessions || [],\n\
+\n\
+ \n\
+\n\
+                     sessionsExact: !!r.sessionsExact },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+            scan: v.verdictOf(r),\n\
+\n\
+\n\
+\n\
+            showing: v.showingOf(r.repo),\n\
+            pages: r.pages || [],\n\
+            stats: r.stats || null,\n\
+            autoCompare: i === v.items.branches?.i,\n\
+ \n\
+\n\
+            ...(files && i === v.items.branches?.i ? files : {}),\n\
+            onSubject: (sub) => v.onSlideSubject(i, sub),\n\
+ \n\
+ \n\
+\n\
+            sessionRows: () => v.sessionRows_,\n\
+          });\n\
+        },\n\
+        chrome: (v, r, m) => {\n\
+          const n = m?.pr || v.rowPR(r)?.number || 0;\n\
+          return {\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+            title: v.branchShort(r.name),\n\
+            subtitle: [v.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
+            icon: v.repoIcon(r.repo) || 'ph-git-branch',\n\
+            link: n ? { href: v.prUrl(r.repo, n), icon: 'ph-git-pull-request', title: 'Pull request #' + n } : null,\n\
+          };\n\
+        },\n\
+        says: (r, m) => r.repo === m.repo && r.name === m.branch,\n\
+ \n\
+ \n\
+        link: (r, open) => ({ pane: open.pane === 'files' ? 'files' : '' }),\n\
+\n\
+        step: () => ({ pane: '' }),\n\
+        reveal: (v, id) => { const i = v.openRows.findIndex(r => ITEMS.branches.id(r) === id); if (i >= v.branchShowN) v.branchShowN = i + 1; },\n\
+        arrived: (v) => v.announceDeckSubject(),\n\
+        left: (v, i) => { delete v._slideSubject[i]; },\n\
+        shown: (view) => { if (view?.brief?.pending) view.ensureCompare(); },\n\
+      },\n\
+      sessions: {\n\
+        noun: 'session', icon: 'ph-terminal-window', key: 'srow', brief: 'sessionBrief', box: 'h-full overflow-y-auto',\n\
+        kits: [],\n\
+        warm: (r) => ({ id: r.id, day: r.day }),\n\
+ \n\
+        head: (v, r) => ({ title: v.branchShort(v.sessionLabel(r) || '') || r.id }),\n\
+        options(v, rows) {\n\
+          let ask = v._openCard; v._openCard = null;\n\
+          const store = v.registry(), first = v.items.sessions.i;\n\
+          const place = (id, p) => { v.items.sessions = { ...v.items.sessions, places: { ...v.items.sessions.places, [id]: { tab: p?.tab || '', at: p?.at || '' } } }; };\n\
+ \n\
+ \n\
+          if (ask?.pane || ask?.at) place(rows[first].id, { tab: ask.at && !ask.pane ? 'turns' : ask.pane, at: ask.at });\n\
+          return (r, i) => {\n\
+            const named = i === first ? ask : null;\n\
+            if (named) ask = null;\n\
+            const live = () => v.items.sessions?.rows === rows, active = () => v.items.sessions.i === i;\n\
+            return {\n\
+              id: r.id, day: r.day, repo: store,\n\
+              compact: !!v.items.sessions?.compact,\n\
+\n\
+\n\
+\n\
+\n\
+              fileHref: (path) => v.sessionFileUrl(r, path),\n\
+              find: v.items.sessions?.finds?.[r.id] || '',\n\
+ \n\
+              ...(named || {}),\n\
+\n\
+ \n\
+\n\
+              facts: { ...r, title: v.sessionLabel(r) },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+              get pages(){ return v.sessionPages(r); },\n\
+\n\
+ \n\
+\n\
+              onPlace: (p) => { if (live()) { place(r.id, p); if (active()) v.stampItem('sessions'); } },\n\
+\n\
+ \n\
+              onFind: (find) => {\n\
+                if (!live()) return;\n\
+                find = String(find || '').trim();\n\
+                const open = v.items.sessions;\n\
+                v.items.sessions = { ...open, ...(active() ? { find } : {}), finds: { ...open.finds, [r.id]: find } };\n\
+                if (active()) v.stampItem('sessions');\n\
+              },\n\
+            };\n\
+          };\n\
+        },\n\
+        chrome: (v, r, m) => {\n\
+          const agent = r.agent || m?.agent;\n\
+          return {\n\
+\n\
+ \n\
+\n\
+            title: v.sessionLabel(r) || m?.title || r.id,\n\
+            subtitle: [r.day, r.id].filter(Boolean).join(' · '),\n\
+            icon: 'ph-terminal-window',\n\
+\n\
+ \n\
+            link: agent ? { href: agent, title: 'Open this session in Claude Code', icon: 'ph-terminal-window',\n\
+                            svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
+          };\n\
+        },\n\
+        says: () => true,\n\
+ \n\
+        link: (r, open) => {\n\
+          const { tab = '', at = '' } = open.places?.[r.id] || {};\n\
+          return { find: open.find, itemtab: tab, at: tab === 'turns' ? at : '' };\n\
+        },\n\
+        step: (r, open) => ({ find: open.finds?.[r?.id] || '' }),\n\
+        reveal: (v, id) => { const n = v.sessionNodes.find(n => n.row?.id === id); if (n) v.revealSessionNode(n.key); },\n\
+        accent: (v) => Object.fromEntries(v.sessionNodes.filter(n => n.row).map(n => [n.row.id, v.sessionAccent(n)])),\n\
+      },\n\
+    };\n\
+ \n\
+    const showSlide = (kind, track, i) => {\n\
+      const { shown, brief } = SLIDES[kind], el = shown && track?.children?.[i]?.querySelector?.(`[x-data*=\"${brief}\"]`);\n\
+      if (el) shown(window.Alpine.$data(el));\n\
     };\n\
     return {\n\
+\n\
+ \n\
+ \n\
+      async mountDeck(kind, replace, door = false){\n\
+        const S = SLIDES[kind], { id, stamp } = ITEMS[kind], rows = this.items[kind]?.rows || [];\n\
+        const live = () => this.items[kind]?.rows === rows;\n\
+        if (!rows.length) return;\n\
+        try { for (const k of ['kits/swipe-deck.js', ...S.kits]) await gh.load(k); }\n\
+        catch (e) {\n\
+ \n\
+          window.__note?.(e, { where: WHERE, why: 'The ' + S.noun + ' does not open' });\n\
+          Alpine.store('toast')?.('warning-circle', 'Could not open the ' + S.noun + ': ' + (e?.message || e), 'alert-error', 5000);\n\
+          if (live()) { this.items[kind] = null; this.stampItem(kind); }\n\
+          return;\n\
+        }\n\
+        if (!live()) return;\n\
+\n\
+ \n\
+ \n\
+        const options = S.options(this, rows), near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean).map(S.warm);\n\
+\n\
+ \n\
+ \n\
+ \n\
+        const keys = [];\n\
+        const release = (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } };\n\
+        const render = (i, slide, ctx) => {\n\
+          const r = rows[i];\n\
+          if (!r) return;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+          const key = keys[i] = '__' + S.noun + 'Slide_' + (this._slideSeq = (this._slideSeq || 0) + 1);\n\
+ \n\
+ \n\
+          window[key] = Object.assign(options(r, i), { framed: true, warm: near(i), chrome: ctx?.setChrome, onMeta: (m) => this.onSlideMeta(kind, i, m) });\n\
+          const el = document.createElement('div');\n\
+          el.className = S.box;\n\
+          el.setAttribute('x-data', `${S.brief}(window.${key})`);\n\
+          slide.append(el);\n\
+          window.Alpine.initTree(el);\n\
+        };\n\
+        if (!door && this.stripHere(kind) && await this.mountStrip(kind, rows, { render, release, keys })) return;\n\
+\n\
+\n\
+ \n\
+        if (!door && !replace) stamp(null);\n\
+        const chrome = (i) => { const r = rows[i]; return r ? S.chrome(this, r, SLIDE_META.get(id(r))) : {}; };\n\
+        this.decks[kind] = rowDeck(window.swipeDeck.open({\n\
+          count: rows.length, start: this.items[kind].i, render, replace: !!replace,\n\
+\n\
+ \n\
+          slideScroll: false,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+ \n\
+ \n\
+          release: (i) => { release(i); if (!door) S.left?.(this, i); },\n\
+          ...chrome(this.items[kind].i),\n\
+ \n\
+\n\
+\n\
+          index: (i) => { const c = chrome(i); return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon }; },\n\
+          actions: [{ icon: 'ph-link', title: `Copy a link that opens this ${S.noun} here`, onClick: () => this.copyItemLink(kind) }],\n\
+\n\
+ \n\
+\n\
+          onClose: () => {\n\
+            this.decks[kind] = null;\n\
+            const under = door && this.strips[kind], row = this.itemRow(kind);\n\
+\n\
+ \n\
+            if (kind === 'branches') { this._bChan?.release(); this._bChan = null; if (!under) this._slideSubject = {}; }\n\
+\n\
+            if (under) {\n\
+              if (row) under.swiper?.show(id(row));\n\
+              this.stampItem(kind);\n\
+              S.arrived?.(this);\n\
+              return;\n\
+            }\n\
+            if (row) { this.items[kind] = null; this.stampItem(kind); }\n\
+            if (kind === 'branches') window.__app?.setDeck?.('');\n\
+          },\n\
+        }));\n\
+        this.decks[kind].deck.onSlide((i) => this.onDeckSlide(kind, i));\n\
+        if (!door) this.stampItem(kind);\n\
+      },\n\
+\n\
+      openFull(kind){\n\
+        if (this.items[kind] && !this.decks[kind]) this.mountDeck(kind, false, true);\n\
+      },\n\
+\n\
+      async mountStrip(kind, rows, { render, release, keys }){\n\
+        const S = SLIDES[kind], { id } = ITEMS[kind], live = () => this.items[kind]?.rows === rows;\n\
+        try { for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k); }\n\
+        catch (e) { console.warn(S.noun + ' strip:', e?.message || e); }\n\
+\n\
+        if (!window.linkedSwiper || !await this.openPart(kind)) return false;\n\
+        if (!live()) return true;\n\
+\n\
+ \n\
+        this.strips[kind] = { rows, keys, swiper: null, accent: S.accent?.(this) || {} };\n\
+        await this.$nextTick();\n\
+        const [root, list, detail] = ['', 'List', 'Card'].map(x => this.$refs[kind + 'Strip' + x]);\n\
+        if (!root || !list || !detail || !live()) return true;\n\
+        const ids = rows.map(id), at = (x) => ids.indexOf(String(x));\n\
+ \n\
+ \n\
+\n\
+\n\
+        const names = () => rows.map(r => S.head(this, r));\n\
+        let heads = names();\n\
+        const swiper = window.linkedSwiper.attach({\n\
+          root, list, detail, key: S.key, noun: S.noun,\n\
+          dragSplitter: 'web-tools:' + kind + '-strip', listMax: 'max-h-[36dvh]',\n\
+          ids: () => ids,\n\
+          sel: () => ids[this.items[kind]?.i ?? 0],\n\
+ \n\
+ \n\
+          head: ({ i, n, tight }) => `<i class=\"ph ${S.icon} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`\n\
+            + window.linkedSwiper.head(heads[i] || {}, i, n, S.noun, { tight, deck: true }),\n\
+          deck: () => this.openFull(kind),\n\
+\n\
+          body: (x, el, sub, ctx) => { render(at(x), el, ctx); },\n\
+          release: (i) => { release(i); S.left?.(this, i); },\n\
+          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
+          onPick: (x) => this.onStripPick(kind, at(x)),\n\
+        });\n\
+        Object.assign(this.strips[kind], { swiper, rename: () => {\n\
+          heads = names(); swiper.paint();\n\
+          this.strips[kind].accent = S.accent?.(this) || {};\n\
+        } });\n\
+        S.arrived?.(this);\n\
+        stripInView(root);\n\
+        return true;\n\
+      },\n\
+\n\
+\n\
+      stepTo(kind, i){\n\
+        const open = this.items[kind];\n\
+        if (!open || i < 0 || i === open.i) return false;\n\
+        this.items[kind] = { ...open, i, ...SLIDES[kind].step(open.rows[i], open) };\n\
+        this.stampItem(kind);\n\
+        SLIDES[kind].arrived?.(this);\n\
+        return true;\n\
+      },\n\
+      onStripPick(kind, i){\n\
+        if (!this.stepTo(kind, i)) return;\n\
+        requestAnimationFrame(() => showSlide(kind, this.$refs[kind + 'StripCard']?.querySelector('[data-ls=\"body\"]')?.firstElementChild, i));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      onDeckSlide(kind, i){\n\
+        if (!this.stepTo(kind, i)) return;\n\
+        this.followOpenRow(kind);\n\
+        const row = this.itemRow(kind);\n\
+        if (row) this.strips[kind]?.swiper?.show(ITEMS[kind].id(row));\n\
+        this.dressDeck(kind);\n\
+        showSlide(kind, this.decks[kind]?.deck?.track, i);\n\
+      },\n\
+      dressDeck(kind){\n\
+        const row = this.itemRow(kind), deck = this.decks[kind];\n\
+        if (!row || !deck) return;\n\
+        const c = SLIDES[kind].chrome(this, row, SLIDE_META.get(ITEMS[kind].id(row)));\n\
+        deck.setTitle?.(c.title);\n\
+        deck.setSubtitle?.(c.subtitle);\n\
+        deck.setIcon?.(c.icon);\n\
+        deck.setLink?.(c.link);\n\
+      },\n\
+\n\
+\n\
+ \n\
+      onSlideMeta(kind, i, m){\n\
+        const open = this.items[kind], r = open?.rows[i];\n\
+        if (!r || !m || !SLIDES[kind].says(r, m)) return;\n\
+        if (kind === 'sessions' || m.pr) SLIDE_META.set(ITEMS[kind].id(r), m);\n\
+        if (i !== open.i || !(this.decks[kind] || this.strips[kind]?.swiper)) return;\n\
+        if (kind === 'branches') open.pane = m.pane || '';\n\
+        this.dressDeck(kind);\n\
+      },\n\
+      itemLink(kind){\n\
+        const row = this.itemRow(kind);\n\
+        return row ? this.viewLink(kind, { item: ITEMS[kind].id(row), ...SLIDES[kind].link(row, this.items[kind]) }) : '';\n\
+      },\n\
+      copyItemLink(kind){\n\
+        const url = this.itemLink(kind);\n\
+        return url && this.copyText(url, `Link to this ${SLIDES[kind].noun} copied`);\n\
+      },\n\
 \n\
 \n\
 \n\
       followOpenRow(kind){\n\
         if (document.documentElement.dataset.deckPane !== 'dock') return;\n\
-        if (kind === 'branch' && this.detailRow){\n\
-          const k = this.detailRow.repo + '/' + this.detailRow.name;\n\
-          const i = this.openRows.findIndex(r => r.repo + '/' + r.name === k);\n\
-          if (i >= this.branchShowN) this.branchShowN = i + 1;\n\
-        }\n\
-        if (kind === 'session' && this.sessionDeckRow){\n\
-          const id = this.sessionDeckRow.id;\n\
-          const n = this.sessionNodes.find(n => n.row?.id === id);\n\
-          if (n) this.revealSessionNode(n.key);\n\
-        }\n\
+        const row = this.itemRow(kind);\n\
+        if (row) SLIDES[kind].reveal(this, ITEMS[kind].id(row));\n\
 \n\
  \n\
  \n\
@@ -107048,6 +107151,76 @@ window.EstateDecks = {\n\
             .find(e => e.offsetParent);\n\
           el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
         });\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      onSlideSubject(i, sub){\n\
+        this._slideSubject[i] = sub || null;\n\
+        if (i === this.items.branches?.i) this.announceDeckSubject();\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      announceDeckSubject(){\n\
+        const deck = this.decks.branches, stripOn = !!this.strips.branches?.swiper && !window.swipeDeck?.top?.();\n\
+        if (!stripOn && !deck?.onTop) return;\n\
+        const sub = this._slideSubject[this.items.branches?.i];\n\
+        if (!sub) {\n\
+\n\
+ \n\
+          this._bChan?.release(); this._bChan = null;\n\
+          return;\n\
+        }\n\
+        if (!this._bChan) {\n\
+          if (!window.subjectChannel) return;\n\
+\n\
+ \n\
+\n\
+\n\
+          this._bChan = window.subjectChannel.open({ bridge: true });\n\
+        }\n\
+        this._bChan.announce(sub);\n\
+      },\n\
+      dropSubjects(){\n\
+        this._bChan?.release(); this._bChan = null;\n\
+        this._slideSubject = {};\n\
+      },\n\
+\n\
+\n\
+\n\
+      repoIcon(repo){\n\
+        return this.repoEntry(repo)?.icon || 'ph-bookmark-simple';\n\
+      },\n\
+ \n\
+\n\
+      sessionStripRepo(r){\n\
+        const xs = r?.repos || [];\n\
+        const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
+        if (!x) return '';\n\
+        const name = this.sessionRepoName(x);\n\
+        return this.estateRepoFor(name) || name;\n\
       },\n\
  \n\
 \n\
@@ -107095,581 +107268,60 @@ window.EstateDecks = {\n\
         }\n\
         return m;\n\
       },\n\
-\n\
- \n\
-      async mountSessionDeck(replace, door = false){\n\
-        const rows = this.sessionDeck?.rows || [];\n\
-        if (!rows.length) return;\n\
- \n\
-        try { await gh.load('kits/swipe-deck.js'); }\n\
-        catch (e) {\n\
-          deckFailed(e, 'session');\n\
-          if (this.sessionDeck?.rows === rows) { this.sessionDeck = null; this.stampSession(); }\n\
-          return;\n\
-        }\n\
-        if (this.sessionDeck?.rows !== rows) return;\n\
-\n\
-        const store = this.registry();\n\
-\n\
-\n\
-        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
-          .map(r => ({ id: r.id, day: r.day }));\n\
-        const keys = [];\n\
- \n\
- \n\
-\n\
-        let openAt = this._openCard; this._openCard = null;\n\
-        const openIndex = this.sessionDeck.i;\n\
-\n\
- \n\
-        const askedRow = rows[openIndex];\n\
-        if (askedRow && (openAt?.pane || openAt?.at))\n\
-          this.sessionDeck = { ...this.sessionDeck, places: { ...this.sessionDeck.places,\n\
-            [askedRow.id]: { tab: openAt.at && !openAt.pane ? 'turns' : openAt.pane || '', at: openAt.at || '' } } };\n\
-        const render = (i, slide, ctx) => {\n\
-          const r = rows[i];\n\
-          if (!r) return;\n\
-          const initial = i === openIndex ? openAt : null;\n\
-          if (initial) openAt = null;\n\
-          const key = keys[i] = '__sessionSlide_' + (this._sSeq = (this._sSeq || 0) + 1);\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-          window[key] = {\n\
-            id: r.id, day: r.day, repo: store, framed: true,\n\
-            compact: !!this.sessionDeck?.compact,\n\
-\n\
- \n\
- \n\
-            chrome: ctx?.setChrome,\n\
-\n\
-\n\
-\n\
-\n\
-            fileHref: (path) => this.sessionFileUrl(r, path),\n\
-            find: this.sessionDeck?.finds?.[r.id] || '',\n\
- \n\
-\n\
- \n\
-            ...(initial || {}),\n\
-\n\
- \n\
-\n\
-            facts: { ...r, title: this.sessionLabel(r) },\n\
- \n\
- \n\
- \n\
- \n\
-            pages: this.sessionPages(r),\n\
-            warm: near(i),\n\
-            onMeta: (m) => this.onSessionSlideMeta(i, m),\n\
-\n\
- \n\
-\n\
-            onPlace: (place) => {\n\
-              if (this.sessionDeck?.rows !== rows) return;\n\
-              this.sessionDeck = { ...this.sessionDeck,\n\
-                places: { ...this.sessionDeck.places, [r.id]: { tab: place?.tab || '', at: place?.at || '' } } };\n\
-              if (this.sessionDeck.i === i) this.stampSession();\n\
-            },\n\
-            onFind: (find) => {\n\
-\n\
- \n\
-              if (this.sessionDeck?.rows !== rows) return;\n\
-              find = String(find || '').trim();\n\
-              const active = this.sessionDeck.i === i;\n\
-              this.sessionDeck = { ...this.sessionDeck,\n\
-                ...(active ? { find } : {}), finds: { ...this.sessionDeck.finds, [r.id]: find } };\n\
-              if (active) this.stampSession();\n\
-            },\n\
-          };\n\
-          const el = document.createElement('div');\n\
-          el.className = 'h-full overflow-y-auto';\n\
-          el.setAttribute('x-data', `sessionBrief(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
-        };\n\
-\n\
-        if (!door && this.sessionStripHere() && await this.mountSessionStrip(rows, render, keys)) return;\n\
-\n\
-\n\
- \n\
-        if (!replace && !door) window.__app?.setSession?.('');\n\
-        this._sDeck = rowDeck(window.swipeDeck.open({\n\
-          count: rows.length, start: this.sessionDeck.i, render, replace: !!replace,\n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-\n\
- \n\
- \n\
-          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
-          ...this.sessionChrome(this.sessionDeck.i),\n\
-          index: (i) => {\n\
-            const c = this.sessionChrome(i);\n\
-            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
-          },\n\
-          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this session here',\n\
-                      onClick: () => this.copySessionDeckLink() }],\n\
-          onClose: () => {\n\
-            this._sDeck = null;\n\
- \n\
-            if (door && this._sStrip) {\n\
-              const r = this.sessionDeckRow;\n\
-              if (r) this._sStrip?.show(r.id);\n\
-              this.stampSession();\n\
-              return;\n\
-            }\n\
-            if (this.sessionDeck) { this.sessionDeck = null; this.stampSession(); }\n\
-          },\n\
-        }));\n\
-        this._sDeck.deck.onSlide((i) => this.onSessionDeckSlide(i));\n\
-        this.stampSession();\n\
-      },\n\
- \n\
-      openSessionFull(){\n\
-        if (this.sessionDeck && !this._sDeck) this.mountSessionDeck(false, true);\n\
-      },\n\
- \n\
- \n\
-      async mountSessionStrip(rows, render, keys){\n\
-        try {\n\
-          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        } catch (e) { console.warn('session strip:', e?.message || e); }\n\
-        if (!window.linkedSwiper || !await this.openPart('sessions')) return false;\n\
-        if (!this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
-        this.sessionStripAccent = Object.fromEntries(this.sessionNodes.filter(n => n.row).map(n => [n.row.id, this.sessionAccent(n)]));\n\
-        this.sessionStripRows = rows;\n\
-        this.sessionStrip = true;\n\
-        await this.$nextTick();\n\
-        const root = this.$refs.sStrip, list = this.$refs.sStripList, card = this.$refs.sStripCard;\n\
-        if (!root || !list || !card || !this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
-        const ids = rows.map(r => r.id);\n\
-        const at = id => ids.indexOf(String(id));\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-        const titles = rows.map(r => this.branchShort(this.sessionLabel(r) || '') || r.id);\n\
-        this._sStripKeys = keys;\n\
-        this._sStrip = window.linkedSwiper.attach({\n\
-          root, list, detail: card, key: 'srow', noun: 'session',\n\
-          dragSplitter: 'web-tools:sessions-strip', listMax: 'max-h-[36dvh]',\n\
-          ids: () => ids,\n\
-          sel: () => ids[this.sessionDeck?.i ?? 0],\n\
-          head: ({ i, n, tight }) => stripIcon('ph-terminal-window')\n\
-            + window.linkedSwiper.head({ title: titles[i] || '' }, i, n, 'session', { tight, deck: true }),\n\
-          deck: () => this.openSessionFull(),\n\
- \n\
- \n\
-          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
-          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
-          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
-          onPick: (id) => this.onSessionStripPick(at(id)),\n\
-        });\n\
-        stripInView(root);\n\
-        return true;\n\
-      },\n\
- \n\
- \n\
-      onSessionStripPick(i){\n\
-        if (!this.sessionDeck || i < 0 || i === this.sessionDeck.i) return;\n\
-        const row = this.sessionDeck.rows[i];\n\
-        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
-        this.stampSession();\n\
-      },\n\
-      onSessionDeckSlide(i){\n\
-        if (!this.sessionDeck || i === this.sessionDeck.i) return;\n\
-        const row = this.sessionDeck.rows[i];\n\
-        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
-        this.stampSession();\n\
-        this.followOpenRow('session');\n\
-        if (row) this._sStrip?.show(row.id);\n\
-        this.dressSessionDeck(i);\n\
-      },\n\
-      dressSessionDeck(i){\n\
-        const c = this.sessionChrome(i);\n\
-        this._sDeck?.setTitle?.(c.title);\n\
-        this._sDeck?.setSubtitle?.(c.subtitle);\n\
-        this._sDeck?.setLink?.(c.link || null);\n\
-      },\n\
- \n\
-\n\
-      onSessionSlideMeta(i, m){\n\
-        const r = this.sessionDeck?.rows[i];\n\
-        if (!r || !m) return;\n\
-        SLIDE_META.set(r.id, m);\n\
-        if (i === this.sessionDeck.i) this.dressSessionDeck(i);\n\
-      },\n\
-      sessionDeckLink(){\n\
-        const r = this.sessionDeckRow;\n\
-        if (!r) return '';\n\
- \n\
-        const { tab = '', at = '' } = this.sessionDeck.places?.[r.id] || {};\n\
-        return this.viewLink('sessions', { item: r.id, find: this.sessionDeck.find, itemtab: tab, at: tab === 'turns' ? at : '' });\n\
-      },\n\
-      async copySessionDeckLink(){\n\
-        const url = this.sessionDeckLink();\n\
-        if (!url) return;\n\
-        return this.copyText(url, 'Link to this session copied');\n\
-      },\n\
-\n\
-\n\
-\n\
-      repoIcon(repo){\n\
-        return this.repoEntry(repo)?.icon || 'ph-bookmark-simple';\n\
-      },\n\
-\n\
- \n\
-      async mountDeck(replace, door = false){\n\
-        const rows = this.detail?.rows || [];\n\
-        if (!rows.length) return;\n\
-\n\
- \n\
- \n\
-\n\
-        try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'])\n\
-            await gh.load(k);\n\
-        } catch (e) {\n\
-          deckFailed(e, 'branch');\n\
-          if (this.detail?.rows === rows) { this.detail = null; this.stampDetail(); }\n\
-          return;\n\
-        }\n\
-        if (this.detail?.rows !== rows) return;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
-          .map(r => ({ repo: r.repo, branch: r.name, base: r.def || '' }));\n\
-\n\
- \n\
- \n\
- \n\
-        const keys = [];\n\
-\n\
-\n\
-\n\
-        const openFiles = this._openFiles; this._openFiles = null;\n\
-        const render = (i, slide, ctx) => {\n\
-          const r = rows[i];\n\
-          if (!r) return;\n\
-          const key = keys[i] = '__branchSlide_' + (this._slideSeq = (this._slideSeq || 0) + 1);\n\
-          window[key] = {\n\
-\n\
- \n\
-\n\
- \n\
-            repo: r.repo, branch: r.name, base: r.def || this.defOf(r.repo),\n\
-\n\
- \n\
-            sha: r.sha || '',\n\
-            pr: r.pr ? String(r.pr.number) : '',\n\
-            framed: true, warm: near(i),\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-            facts: { ahead: r.ahead, behind: r.behind, firstDate: r.first || '',\n\
-                     lastDate: r.date || '', sessions: r.sessions || [],\n\
-\n\
- \n\
-\n\
-                     sessionsExact: !!r.sessionsExact },\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-            scan: this.verdictOf(r),\n\
-\n\
-\n\
-\n\
-            showing: this.showingOf(r.repo),\n\
-            pages: r.pages || [],\n\
-            stats: r.stats || null,\n\
-            autoCompare: i === this.detail?.i,\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-            ...(openFiles && i === this.detail?.i ? openFiles : {}),\n\
-            onMeta: (m) => this.onSlideMeta(i, m),\n\
-            onSubject: (sub) => this.onSlideSubject(i, sub),\n\
-\n\
-\n\
-            chrome: ctx?.setChrome,\n\
- \n\
- \n\
-\n\
-            sessionRows: () => this.sessionRows_,\n\
-          };\n\
-          const el = document.createElement('div');\n\
-          el.className = 'h-full';\n\
-          el.setAttribute('x-data', `branchBrief(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
-        };\n\
-\n\
-        if (!door && this.stripHere() && await this.mountStrip(rows, render, keys)) return;\n\
-\n\
- \n\
-\n\
-        if (!door && !replace) window.__app?.setDetail?.('');\n\
-        this._deck = rowDeck(window.swipeDeck.open({\n\
-          count: rows.length, start: this.detail.i, render, replace: !!replace,\n\
- \n\
- \n\
- \n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-          release: (i) => {\n\
-            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
- \n\
-\n\
-\n\
-            if (!door) delete this._slideSubject[i];\n\
-          },\n\
-          ...this.deckChrome(this.detail.i),\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          index: (i) => {\n\
-            const c = this.deckChrome(i);\n\
-            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
-          },\n\
-          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this branch here',\n\
-                      onClick: () => this.copyDetailLink() }],\n\
-\n\
-\n\
- \n\
-          onClose: () => {\n\
-            this._deck = null;\n\
-\n\
-\n\
-            this._bChan?.release(); this._bChan = null;\n\
-\n\
-            if (door && this._strip) {\n\
-              const r = this.detailRow;\n\
-              if (r) this._strip?.show(r.repo + '@' + r.name);\n\
-              this.stampDetail();\n\
-              this.announceDeckSubject();\n\
-              return;\n\
-            }\n\
-            this._slideSubject = {};\n\
-            if (this.detail) { this.detail = null; this.stampDetail(); }\n\
-            window.__app?.setDeck?.('');\n\
-          },\n\
-        }));\n\
-        this._deck.deck.onSlide((i) => this.onDeckSlide(i));\n\
-        if (!door) this.stampDetail();\n\
-      },\n\
- \n\
-\n\
-      openBranchFull(){\n\
-        if (this.detail && !this._deck) this.mountDeck(false, true);\n\
-      },\n\
- \n\
- \n\
-      async mountStrip(rows, render, keys){\n\
-        try {\n\
-          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        } catch (e) { console.warn('branch strip:', e?.message || e); }\n\
-\n\
-        if (!window.linkedSwiper || !await this.openPart('branches')) return false;\n\
-        if (!this.detail || this.detail.rows !== rows) return true;\n\
-        this.branchStripRows = rows;\n\
-        this.branchStrip = true;\n\
-        await this.$nextTick();\n\
-        const root = this.$refs.bStrip, list = this.$refs.bStripList, card = this.$refs.bStripCard;\n\
-        if (!root || !list || !card || !this.detail || this.detail.rows !== rows) return true;\n\
-        const ids = rows.map(r => r.repo + '@' + r.name);\n\
-        const at = id => ids.indexOf(String(id));\n\
- \n\
-        const names = rows.map(r => ({ code: this.repoShort(r.repo), title: this.branchShort(r.name) }));\n\
-        this._stripKeys = keys;\n\
-        this._strip = window.linkedSwiper.attach({\n\
-          root, list, detail: card, key: 'brow', noun: 'branch',\n\
-          dragSplitter: 'web-tools:branches-strip', listMax: 'max-h-[36dvh]',\n\
-          ids: () => ids,\n\
-          sel: () => ids[this.detail?.i ?? 0],\n\
-\n\
-\n\
-          head: ({ i, n, tight }) => stripIcon('ph-git-branch')\n\
-            + window.linkedSwiper.head(names[i] || {}, i, n, 'branch', { tight, deck: true }),\n\
-          deck: () => this.openBranchFull(),\n\
-\n\
-\n\
-          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
-          release: (i) => {\n\
-            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
-            delete this._slideSubject[i];\n\
-          },\n\
-          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
-          onPick: (id) => this.onStripPick(at(id)),\n\
-        });\n\
-        this.announceDeckSubject();\n\
-        stripInView(root);\n\
-        return true;\n\
-      },\n\
- \n\
- \n\
-      onStripPick(i){\n\
-        if (!this.detail || i < 0 || i === this.detail.i) return;\n\
-        this.detail = { ...this.detail, i, pane: '' };\n\
-        this.stampDetail();\n\
-        this.announceDeckSubject();\n\
-        requestAnimationFrame(() => {\n\
-          const track = this.$refs.bStripCard?.querySelector('[data-ls=\"body\"]')?.firstElementChild;\n\
-          const slideRoot = track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
-          const bData = slideRoot && window.Alpine?.$data?.(slideRoot);\n\
-          if (bData?.brief?.pending) bData.ensureCompare();\n\
-        });\n\
-      },\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      onDeckSlide(i){\n\
-        if (!this.detail || i === this.detail.i) return;\n\
- \n\
-\n\
- \n\
- \n\
-        this.detail = { ...this.detail, i, pane: '' };\n\
-        this.stampDetail();\n\
-        this.followOpenRow('branch');\n\
-        const r = this.detail.rows[i];\n\
-        if (r) this._strip?.show(r.repo + '@' + r.name);\n\
-        this.dressDeck(i);\n\
-        this.announceDeckSubject();\n\
-        const slideRoot = this._deck?.deck?.track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
-        if (slideRoot && window.Alpine?.$data) {\n\
-          const bData = window.Alpine.$data(slideRoot);\n\
-          if (bData?.brief?.pending) bData.ensureCompare();\n\
-        }\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      onSlideSubject(i, sub){\n\
-        this._slideSubject[i] = sub || null;\n\
-        if (i === this.detail?.i) this.announceDeckSubject();\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-      announceDeckSubject(){\n\
-        const stripOn = !!this._strip && !window.swipeDeck?.top?.();\n\
-        if (!stripOn && (!this._deck || !this._deck.onTop)) return;\n\
-        const sub = this._slideSubject[this.detail?.i];\n\
-        if (!sub) {\n\
-\n\
- \n\
-          this._bChan?.release(); this._bChan = null;\n\
-          return;\n\
-        }\n\
-        if (!this._bChan) {\n\
-          if (!window.subjectChannel) return;\n\
-\n\
- \n\
-\n\
-\n\
-          this._bChan = window.subjectChannel.open({ bridge: true });\n\
-        }\n\
-        this._bChan.announce(sub);\n\
-      },\n\
-\n\
- \n\
- \n\
-      deckChrome(i){\n\
-        const r = (this.detail?.rows || [])[i];\n\
-        if (!r) return {};\n\
-        const m = SLIDE_META.get(r.repo + '@' + r.name), n = m?.pr || this.rowPR(r)?.number || 0;\n\
-        return {\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          title: this.branchShort(r.name),\n\
-          subtitle: [this.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
-          icon: this.repoIcon(r.repo) || 'ph-git-branch',\n\
-          link: n ? { href: this.prUrl(r.repo, n), icon: 'ph-git-pull-request',\n\
-                      title: 'Pull request #' + n } : null,\n\
-        };\n\
-      },\n\
-      dressDeck(i){\n\
-        const c = this.deckChrome(i);\n\
-        if (!this._deck || !c.title) return;\n\
-        this._deck.setTitle(c.title);\n\
-        this._deck.setSubtitle(c.subtitle);\n\
-        this._deck.setIcon(c.icon);\n\
-        this._deck.setLink(c.link);\n\
-      },\n\
-\n\
- \n\
- \n\
-      onSlideMeta(i, m){\n\
-        const r = this.detail?.rows[i];\n\
-        if (!r || r.repo !== m?.repo || r.name !== m?.branch) return;\n\
-        if (m.pr) SLIDE_META.set(r.repo + '@' + r.name, m);\n\
-        if (i !== this.detail.i || !(this._deck || this._strip)) return;\n\
-        this.detail.pane = m.pane || '';\n\
-        if (m.pr) this.dressDeck(i);\n\
-      },\n\
-      detailLink(){\n\
-        const r = this.detailRow;\n\
-        if (!r) return '';\n\
-\n\
- \n\
- \n\
-        return this.viewLink('branches', { item: r.repo + '@' + r.name, pane: this.detail.pane === 'files' ? 'files' : '' });\n\
-      },\n\
-      copyDetailLink(){\n\
-        const url = this.detailLink();\n\
-        return url && this.copyText(url, 'Link to this branch copied');\n\
-      },\n\
+    };\n\
+  },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+  seats() {\n\
+ \n\
+    const strip = (kind, { at, key, nouns, id, rail, tip, line, under }) => `\n\
+            <div x-show=\"authed && strips.${kind} && stripHere('${kind}')\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
+                 data-at=\"${at}\" @keydown.escape.window.capture=\"escapeStrip('${kind}')\">\n\
+              <div class=\"flex items-center gap-2\">\n\
+                <button type=\"button\" @click=\"closeStrip('${kind}')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
+                        data-at=\"${at}-close\" data-title-tip=\"Back to all ${kind} (Esc)\">\n\
+                  <i class=\"ph ph-caret-left\"></i><span>All ${kind}</span></button>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
+                      x-text=\"window.plural(strips.${kind}?.rows.length || 0, ${nouns})\"></span>\n\
+              </div>\n\
+              <div x-ref=\"${kind}Strip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+                <div x-ref=\"${kind}StripList\" role=\"listbox\" aria-label=\"${kind[0].toUpperCase() + kind.slice(1)}\" class=\"max-sm:px-4\">\n\
+                  <template x-for=\"r in strips.${kind}?.rows || []\" :key=\"${id}\">\n\
+                    <div :data-${key}=\"${id}\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
+                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
+                         :class=\"${rail}\" :data-title-tip=\"${tip}\">\n\
+                      <div class=\"flex items-center gap-1.5 min-w-0\">${line}\n\
+                      </div>\n\
+                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">${under}\n\
+                      </div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-ref=\"${kind}StripCard\"></div>\n\
+              </div>\n\
+            </div>`;\n\
+    return {\n\
+      branchesStrip: strip('branches', { at: 'branch-strip', key: 'brow', nouns: \"'branch', 'branches'\",\n\
+        id: \"r.repo + '@' + r.name\", rail: 'branchAccent(r)', tip: \"r.repo + ' / ' + r.name\",\n\
+        line: `\n\
+                        <span class=\"font-mono text-sm font-semibold truncate\" x-text=\"branchShort(r.name)\"></span>\n\
+                        <span x-show=\"rowPR(r)\" class=\"ml-auto flex-none flex items-center gap-1 font-mono text-xs text-base-content/60\">\n\
+                          <i x-show=\"branchLineMark(r)\" class=\"ph\" :class=\"branchLineMark(r) ? branchLineMark(r).icon + ' ' + branchLineMark(r).cls : ''\"></i>\n\
+                          <span x-text=\"'#' + rowPR(r)?.number\"></span></span>`,\n\
+        under: `\n\
+                        <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(r.repo)\"></span>\n\
+                        <span class=\"truncate\" x-text=\"repoShort(r.repo)\"></span>` }),\n\
+      sessionsStrip: strip('sessions', { at: 'session-strip', key: 'srow', nouns: \"'session'\",\n\
+        id: 'r.id', rail: \"strips.sessions?.accent[r.id] || 'border-base-300 bg-base-100'\", tip: 'sessionLabel(r) || r.id',\n\
+        line: `\n\
+                        <span class=\"text-sm font-semibold truncate\" x-text=\"sessionLabel(r) || r.id\"></span>\n\
+                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"window.GH.agoShort(sessionLastAt(r))\"></span>`,\n\
+        under: `\n\
+                        <span x-show=\"sessionStripRepo(r)\" class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(sessionStripRepo(r))\"></span>\n\
+                        <span class=\"truncate\" x-text=\"repoShort(sessionStripRepo(r)) || r.day\"></span>` }),\n\
     };\n\
   },\n\
 };\n\
@@ -109862,7 +109514,7 @@ window.EstateSessions = {\n\
     return {\n\
       showAttention: false,\n\
       sessionIsOpen(n){\n\
-        const d = this.sessionDeckRow;\n\
+        const d = this.itemRow('sessions');\n\
         return !!d && !!n?.row && n.row.id === d.id;\n\
       },\n\
       get sessionNodesShown(){ return this.sessionNodes.slice(0, this.sessionShowN); },\n\
@@ -110376,15 +110028,6 @@ window.EstateSessions = {\n\
              + ' · cache read ' + (t.cache_read || 0) + ' · cache write ' + (t.cache_write || 0);\n\
       },\n\
  \n\
-\n\
-      sessionStripRepo(r){\n\
-        const xs = r?.repos || [];\n\
-        const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
-        if (!x) return '';\n\
-        const name = this.sessionRepoName(x);\n\
-        return this.estateRepoFor(name) || name;\n\
-      },\n\
- \n\
  \n\
       sessionFindings(row){\n\
         if (!window.Findings || !row?.id || !row?.day) return [];\n\
@@ -110592,7 +110235,7 @@ window.EstateSessions = {\n\
             </div>\n\
             ${readFailure('sessions', 'sessions')}\n\
             ${seat('standing')}\n\
-            <h3 x-show=\"authed && sessionTab === 'list' && !sessionStrip && activeSessionScope !== 'list' && standingRows.length && sessionNodes.length\"\n\
+            <h3 x-show=\"authed && sessionTab === 'list' && !strips.sessions && activeSessionScope !== 'list' && standingRows.length && sessionNodes.length\"\n\
                 class=\"px-2 mb-2 text-sm font-semibold uppercase tracking-wide text-base-content/50\" data-standing-other>Other</h3>\n\
 \n\
 \n\
@@ -110801,7 +110444,7 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-              <div :class=\"sessionTab === 'list' && sessionNodes.length && sessionRailSpan.ms && !sessionStrip ? '' : 'hidden'\">\n\
+              <div :class=\"sessionTab === 'list' && sessionNodes.length && sessionRailSpan.ms && !strips.sessions ? '' : 'hidden'\">\n\
               ${seat('lane')}\n\
               </div>\n\
              </div>\n\
@@ -110838,7 +110481,7 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
+            <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !strips.sessions\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
                  x-ref=\"sessionCards\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -111430,44 +111073,7 @@ window.EstateSessions = {\n\
               </div>\n\
             </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
-              <div class=\"flex items-center gap-2\">\n\
-                <button type=\"button\" @click=\"closeStrip('sessions')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
-                        data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
-                  <i class=\"ph ph-caret-left\"></i><span>All sessions</span></button>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"window.plural(sessionStripRows.length, 'session')\"></span>\n\
-              </div>\n\
-              <div x-ref=\"sStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
-                <div x-ref=\"sStripList\" role=\"listbox\" aria-label=\"Sessions\" class=\"max-sm:px-4\">\n\
-                  <template x-for=\"r in sessionStripRows\" :key=\"r.id\">\n\
-                    <div :data-srow=\"r.id\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
-                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
-                         :class=\"sessionStripAccent[r.id] || 'border-base-300 bg-base-100'\" :data-title-tip=\"sessionLabel(r) || r.id\">\n\
-                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                        <span class=\"text-sm font-semibold truncate\" x-text=\"sessionLabel(r) || r.id\"></span>\n\
-                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"window.GH.agoShort(sessionLastAt(r))\"></span>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
-                        <span x-show=\"sessionStripRepo(r)\" class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(sessionStripRepo(r))\"></span>\n\
-                        <span class=\"truncate\" x-text=\"repoShort(sessionStripRepo(r)) || r.day\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-                <div x-ref=\"sStripCard\"></div>\n\
-              </div>\n\
-            </div>\n\
+            ${seat('sessionsStrip')}\n\
 \n\
             ${partPane('table', 'tableOpen', 'sessionTable')}\n\
 \n\
@@ -111524,7 +111130,7 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionAttention.length && !sessionStrip && !['repos', 'gemini', 'compactions', 'local'].includes(sessionTab)\" class=\"mt-6\">\n\
+            <div x-show=\"authed && sessionAttention.length && !strips.sessions && !['repos', 'gemini', 'compactions', 'local'].includes(sessionTab)\" class=\"mt-6\">\n\
               <button @click=\"showAttention = !showAttention\"\n\
                       class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
                 <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
@@ -111767,7 +111373,7 @@ window.EstateStanding = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
+            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !strips.sessions && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
               <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
@@ -112902,7 +112508,7 @@ window.EstateTable = {\n\
 \n\
 \n\
 \n\
-              <div x-show=\"sessionTab === 'table' && !sessionStrip\" class=\"flex flex-1 max-sm:basis-full flex-wrap items-center gap-2 min-w-0\" data-at=\"table-controls\">\n\
+              <div x-show=\"sessionTab === 'table' && !strips.sessions\" class=\"flex flex-1 max-sm:basis-full flex-wrap items-center gap-2 min-w-0\" data-at=\"table-controls\">\n\
                 <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"tablist\" aria-label=\"One row per\">\n\
                   <template x-for=\"g in SESSION_GRAINS\" :key=\"g.key\">\n\
                     <button role=\"tab\" @click=\"setGrain(g.key)\" :data-title-tip=\"g.note\" :aria-selected=\"tableGrain === g.key\"\n\
@@ -112935,7 +112541,7 @@ window.EstateTable = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && sessionTab === 'table' && !sessionStrip\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
+            <div x-show=\"authed && sessionTab === 'table' && !strips.sessions\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
                            && $nextTick(() => mountTable())\">\n\
 \n\
@@ -112968,7 +112574,7 @@ window.EstateTable = {\n\
 \n\
 \n\
 \n\
-            <div x-show=\"authed && branchTab === 'table' && !branchStrip\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
+            <div x-show=\"authed && branchTab === 'table' && !strips.branches\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
                  x-effect=\"tab === 'branches' && branchTab === 'table' && authed && $nextTick(() => mountTable())\">\n\
               <div class=\"flex items-center gap-2 mb-2\">\n\
                 ${columnMenu}\n\

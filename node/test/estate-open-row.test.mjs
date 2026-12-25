@@ -124,14 +124,14 @@ async function openAt(i) {
   seed();
   await Alpine.nextTick();
   data.openBranchDetail(data.openBranches[i]);
-  await until(() => data._deck && slides.length >= 2, 'the deck opened with both slides');
+  await until(() => data.decks.branches && slides.length >= 2, 'the deck opened with both slides');
   await Alpine.nextTick();
   return window.swipeDeck.top();
 }
 const shut = async () => {
   delete doc.documentElement.dataset.deckPane;
-  data.closeDetail();
-  await until(() => !data.detail && !window.swipeDeck.top() && !marked(branchRows()).length, 'the deck to close and the mark to go');
+  data.closeItem('branches');
+  await until(() => !data.items.branches && !window.swipeDeck.top() && !marked(branchRows()).length, 'the deck to close and the mark to go');
 };
 
 test('the Branches list marks the row the deck shows, and the mark follows the deck', async () => {
@@ -145,7 +145,7 @@ test('the Branches list marks the row the deck shows, and the mark follows the d
   assert.equal(off.hasAttribute('aria-current'), false, 'an unmarked row carries no attribute at all');
   assert.notEqual(on[0].className, off.className, 'and the two are drawn apart');
 
-  data.onDeckSlide(1);
+  data.onDeckSlide('branches', 1);
   await Alpine.nextTick();
   const now = marked(branchRows());
   assert.equal(now.length, 1);
@@ -158,11 +158,11 @@ test('a session row and a branch tile under it carry the mark too', async () => 
 
   // The marks are read off which row the deck holds, so the state alone is
   // enough here; the deck that sets it is the other tests' subject.
-  data.sessionDeck = { rows: data.sessionDeckRows, i: 0, find: '', finds: {} };
+  data.items.sessions = { rows: data.sessionDeckRows, i: 0, find: '', finds: {} };
   await Alpine.nextTick();
   assert.equal(card().getAttribute('aria-current'), 'true', 'the session row is marked');
   const lit = card().className;
-  data.sessionDeck = null;
+  data.items.sessions = null;
   await Alpine.nextTick();
   assert.equal(card().hasAttribute('aria-current'), false);
   assert.notEqual(card().className, lit, 'and is drawn apart while it is');
@@ -171,11 +171,11 @@ test('a session row and a branch tile under it carry the mark too', async () => 
   assert.doesNotMatch(tile().className, /bg-(success|warning|error|secondary)/,
     'no state fill: the state is the mark after the number');
   const plain = tile().className;
-  data.detail = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
+  data.items.branches = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
   await Alpine.nextTick();
   assert.equal(tile().getAttribute('aria-current'), 'true', 'a branch deck marks the line for that branch');
   assert.notEqual(tile().className, plain);
-  data.detail = null;
+  data.items.branches = null;
 
   // Every state a pull request can be in has a mark, ready included.
   for (const [pr, label] of [[{ state: 'open' }, 'Open, ready for review'], [{ state: 'open', draft: true }, 'Open, draft'],
@@ -205,9 +205,9 @@ test('a branch line opens the branch panel-tip, which draws the whole tile', asy
 
   line.click();
   await until(() => data.branchTip, 'the panel again');
-  data.detail = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
+  data.items.branches = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
   await until(() => data.branchTip === null, 'opening the branch deck to close it');
-  data.detail = null;
+  data.items.branches = null;
   await leave();
 });
 
@@ -310,11 +310,11 @@ test('ArrowDown and ArrowUp step a docked deck, and the list follows', async () 
   shown.length = 0;
   const down = key('ArrowDown');
   assert.equal(down.defaultPrevented, true, 'the key is taken, so the page does not scroll as well');
-  await until(() => data.detail?.i === 1, 'ArrowDown moved the deck to the next row');
+  await until(() => data.items.branches?.i === 1, 'ArrowDown moved the deck to the next row');
   await until(() => shown.some(el => el.getAttribute('aria-current') === 'true'), 'the list to scroll to the marked row');
   assert.ok(named(marked(branchRows())[0], 'feat/b'), 'the mark moves with it, onto a row the list grew to show');
   key('ArrowUp');
-  await until(() => data.detail?.i === 0, 'ArrowUp moved it back');
+  await until(() => data.items.branches?.i === 0, 'ArrowUp moved it back');
   await shut();
 });
 
@@ -363,7 +363,7 @@ test('Escape closes the strip on screen, after whatever is open over it', () => 
   data.closeStrip = (kind) => closed.push(kind);
   const esc = () => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   try {
-    data.sessionStrip = true;
+    data.strips.sessions = { rows: [], keys: [] };
     shell.view = 'branches';
     esc();
     assert.deepEqual(closed, [], 'not one left open on a hidden view');
@@ -378,7 +378,7 @@ test('Escape closes the strip on screen, after whatever is open over it', () => 
     data.branchTip = null;
     esc();
     assert.deepEqual(closed, ['sessions']);
-  } finally { data.closeStrip = real; data.sessionStrip = false; data.timeMenu = false; data.branchTip = null; shell.view = view; }
+  } finally { data.closeStrip = real; data.strips.sessions = null; data.timeMenu = false; data.branchTip = null; shell.view = view; }
 });
 
 
@@ -409,14 +409,14 @@ test('a branch opens in a strip beside the others, a pick there moves the addres
     await until(() => told.at(-1) === 'me/tools@feat/b', 'the address');
     assert.deepEqual(lit('branch'), ['me/tools@feat/b']);
     strip('branch').querySelector('[data-swipe-cards]').click();
-    await until(() => data._deck, 'the full view');
-    data.onDeckSlide(0);
+    await until(() => data.decks.branches, 'the full view');
+    data.onDeckSlide('branches', 0);
     await until(() => lit('branch').join() === 'me/tools@feat/a', 'the strip under it to follow');
     doc.querySelector('[data-title-tip="Copy a link that opens this branch here"]').click();
     await until(() => copied.length, 'the link');
     assert.match(copied[0], /item=me(\/|%2F)tools(@|%40)feat(\/|%2F)a/);
-    data._deck.close();
-    await until(() => !data._deck && lit('branch').join() === 'me/tools@feat/a', 'the strip where the full view was left');
+    data.decks.branches.close();
+    await until(() => !data.decks.branches && lit('branch').join() === 'me/tools@feat/a', 'the strip where the full view was left');
     doc.querySelector('[data-at="branch-strip-close"]').click();
     await until(() => !up('branch') && told.at(-1) === '', 'the list again');
     assert.equal(branchRows().length, 2);
@@ -433,12 +433,77 @@ test('a session opens in a strip the same way, and its link names it', async () 
     await until(() => up('session') && lit('session').join() === 'b8fae678', 'the strip on the session');
     strip('session').querySelector('[data-srow="c1111111"]').click();
     await until(() => told.at(-1) === 'c1111111', 'the address');
-    await data.copySessionDeckLink();
+    await data.copyItemLink('sessions');
     assert.match(copied[0], /view=sessions&item=c1111111/);
     doc.querySelector('[data-at="session-strip-close"]').click();
     await until(() => !up('session') && told.at(-1) === '', 'the list again');
   });
   await leave();
+});
+
+// An address naming a row, opened before its list has come: the pane's own caches answer
+// late, and hold the row where the list on screen does not show it.
+const arrive = async (kind, key, id, land) => {
+  window.history.replaceState(null, '', '/?view=' + kind + '&item=' + id);
+  data._fromUrl[kind] = false;
+  data.cacheSettled(key);                       // the read is over, with no rows yet
+  const at = kind === 'branches' ? 'branch' : 'session';
+  await until(() => up(at) && lit(at).join() === id, 'the strip on the bare name');
+  const slide = await until(() => strip(at).querySelector('[data-ls="body"] [x-data]'), 'a slide');
+  land(); data.cacheSettled(key);
+  return { at, slide, text: () => strip(at).querySelector('[role=option]').textContent, head: () => strip(at).querySelector('[data-ls="head"]').textContent };
+};
+const leaveStrip = async (kind) => { data.closeItem(kind); window.history.replaceState(null, '', '/'); await until(() => !data.strips[kind], 'the strip to go'); };
+
+test('a session an address opened before its row came is named by the row once it has, in the strip and its head', async () => {
+  const leave = await openSessions();
+  data.sessionRows_ = [];
+  await withStrip(async () => {
+    const old = window.RepoSessionsCache.summarize(rec({ session_id: 'd2222222-x', short: 'd2222222', day: '2025-01-04', started: '2025-01-04T13:00:00Z', ended: '2025-01-04T16:00:00Z', agent_session: '', repos: [{ name: 'tools', branch: 'claude/old-question', lines: 0 }] }), 'sha3');
+    data.sessionScope = 'day';
+    const s = await arrive('sessions', 'sessions', 'd2222222', () => { data.sessionRows_ = [old]; });
+    assert.equal(data.sessionNodes.length, 0, 'the list on screen does not hold it');
+    await until(() => /old-question/.test(s.text()), 'its name in the list');
+    assert.match(s.head(), /old-question/);
+    assert.match(s.text(), /tools/, 'and its repository');
+    assert.ok(strip('session').querySelector('[data-ls="body"] [x-data]') === s.slide, 'the session open is not drawn again');
+    await leaveStrip('sessions');
+  });
+  data.sessionScope = 'all';
+  await leave();
+});
+
+test('a branch an address opened before its row came has its pull request and state once it has', async () => {
+  shell.view = 'branches'; data.activity = {}; data.branchScope = 'open';
+  await withStrip(async () => {
+    const s = await arrive('branches', 'activity', 'me/tools@feat/gone', () => {
+      data.activity = { 'me/tools': { defaultBranch: 'main', openPRs: [], branchPRs: [{ number: 41, title: 'gone', head: 'feat/gone', state: 'merged' }],
+        scan: { branches: [{ name: 'feat/gone', sha: 'g1', group: 'landed', date: '2026-01-19T22:00:00Z', subject: 'gone' }] } } };
+    });
+    assert.equal(data.openRows.length, 0, 'the list on screen does not hold it');
+    await until(() => /#41/.test(s.text()), 'its pull request in the list');
+    assert.ok(strip('branch').querySelector('[role=option] i.ph-git-merge'), 'and what became of it');
+    assert.ok(strip('branch').querySelector('[data-ls="body"] [x-data]') === s.slide, 'the branch open is not drawn again');
+    await leaveStrip('branches');
+  });
+});
+
+test('a row opened by a tap stays as it is when its cache lands again', async () => {
+  seed(); shell.view = 'branches';
+  await withStrip(async () => {
+    window.history.replaceState(null, '', '/?view=branches');
+    data._fromUrl.branches = false;
+    data.cacheSettled('activity');
+    data.openBranchDetail(data.openRows[0]);
+    await until(() => up('branch') && strip('branch').querySelector('[data-ls="body"] [x-data]'), 'the strip');
+    window.history.replaceState(null, '', '/?view=branches&item=me/tools@feat/a');   // as the shell stamps it
+    const slide = strip('branch').querySelector('[data-ls="body"] [x-data]');
+    data.activity = { ...data.activity }; data.cacheSettled('activity');
+    // own way: that nothing is drawn again
+    await tick(6);
+    assert.ok(strip('branch').querySelector('[data-ls="body"] [x-data]') === slide, 'the same slide');
+    await leaveStrip('branches');
+  });
 });
 
 test('nothing reported a console error along the way', () => {

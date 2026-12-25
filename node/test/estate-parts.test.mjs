@@ -57,7 +57,7 @@ const bench = async (t, view, loader = here) => {
   window.__app.view = 'inquiries';
   load = loader; asked.length = said.length = noted.length = 0;
   const m = await mount(window, 'estate()'), d = m.data;
-  t.after(() => { load = here; d._deck?.drop(); m.done(); });
+  t.after(() => { load = here; d.decks.branches?.drop(); m.done(); });
   await until(() => d.authed, 'the estate to load');
   d._loaded = { activity: true, sessions: true, notes: true };
   d.activity = { 'me/tools': { defaultBranch: 'main', scan: { branches: [branch('claude/one'), branch('claude/two')] }, recentCommits: [] } };
@@ -119,18 +119,18 @@ test('of two branches opened while the deck is on its way, one deck opens, on th
   const h = held(), b = await bench(t, 'sessions', h.only(/estate-decks/)), [one, two] = [{ repo: 'me/tools', name: 'claude/one' }, { repo: 'me/tools', name: 'claude/two' }];
   b.d.openBranchDetail(one); b.d.openBranchDetail(two);
   await until(() => partsAsked().includes('decks'), 'the decks');
-  assert.equal(b.d._deck, null); assert.equal(b.d.detailRow.name, 'claude/two', 'the address has it already');
+  assert.equal(b.d.decks.branches, null); assert.equal(b.d.itemRow('branches').name, 'claude/two', 'the address has it already');
   h.arrive();
-  await until(() => b.d._deck && doc.body.textContent.includes('claude/two'), 'the deck');
+  await until(() => b.d.decks.branches && doc.body.textContent.includes('claude/two'), 'the deck');
   assert.equal(window.swipeDeck.top() && doc.querySelectorAll('[data-swipe-deck], .swipe-deck').length <= 1, true);
-  assert.equal(b.d.detailRow.name, 'claude/two');
-  b.d.closeDetail();
+  assert.equal(b.d.itemRow('branches').name, 'claude/two');
+  b.d.closeItem('branches');
   const g = held(), c = await bench(t, 'sessions', g.only(/estate-decks/));
-  c.d.openBranchDetail(one); c.d.closeDetail(); g.arrive();
+  c.d.openBranchDetail(one); c.d.closeItem('branches'); g.arrive();
   await until(() => window.EstateDecks, 'the decks again');
   // own way: that no deck opens
   await tick(4);
-  assert.equal(c.d._deck, null);
+  assert.equal(c.d.decks.branches, null);
 });
 
 test('a branch an address names opens beside its list, though the list and the strip come after it', async (t) => {
@@ -138,11 +138,11 @@ test('a branch an address names opens beside its list, though the list and the s
   b.d.openBranchDetail({ repo: 'me/tools', name: 'claude/two' });
   await until(() => partsAsked().includes('decks') && partsAsked().includes('branches'), 'both to be asked for');
   h.arrive();
-  await until(() => b.d._strip, 'the strip');
-  assert.equal(b.d._deck, null, 'and not the full view');
-  await until(() => b.d.$refs.bStripCard.querySelector('[x-data^="branchBrief"]'), 'the branch in it');
-  b.d.closeDetail();
-  assert.equal(b.d.branchStrip, false);
+  await until(() => b.d.strips.branches?.swiper, 'the strip');
+  assert.equal(b.d.decks.branches, null, 'and not the full view');
+  await until(() => b.d.$refs.branchesStripCard.querySelector('[x-data^="branchBrief"]'), 'the branch in it');
+  b.d.closeItem('branches');
+  assert.equal(b.d.strips.branches, null);
 });
 
 test('a pane whose file did not load says why where the pane would be, and Try again draws it', async (t) => {

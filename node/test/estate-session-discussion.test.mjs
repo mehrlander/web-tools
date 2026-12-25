@@ -222,18 +222,18 @@ test('the aggregate rail follows asynchronous membership and the row-text fallba
 test('Activity seeds the discussion query into every reader card without changing direct links', async () => {
   const { data } = await estate();
   await data.refreshSessionDiscussion();
-  data.mountSessionDeck = () => {};
+  data.mountDeck = () => {};
   const rows = data.sessionDeckRows;
   data.openSessionDetail(rows[0]);
-  assert.equal(data.sessionDeck.compact, true);
-  assert.deepEqual(data.sessionDeck.finds, Object.fromEntries(rows.map(r => [r.id, 'cobalt'])));
+  assert.equal(data.items.sessions.compact, true);
+  assert.deepEqual(data.items.sessions.finds, Object.fromEntries(rows.map(r => [r.id, 'cobalt'])));
   data._openCard = { find: 'specific phrase' };
   data.openSessionDetail(rows[0]);
-  assert.equal(data.sessionDeck.compact, true, 'a cold/Forward find restores the compact reading');
-  assert.equal(data.sessionDeck.finds[rows[0].id], 'specific phrase');
-  assert.equal(data.sessionDeck.finds[rows[1].id], 'cobalt', 'other cards retain the Activity question');
+  assert.equal(data.items.sessions.compact, true, 'a cold/Forward find restores the compact reading');
+  assert.equal(data.items.sessions.finds[rows[0].id], 'specific phrase');
+  assert.equal(data.items.sessions.finds[rows[1].id], 'cobalt', 'other cards retain the Activity question');
   data._openCard = { find: 'specific phrase', start: 0 };
   data.openSessionDetail(rows[0]);
-  assert.equal(data.sessionDeck.compact, false);
-  assert.deepEqual(data.sessionDeck.finds, { [rows[0].id]: 'specific phrase' });
+  assert.equal(data.items.sessions.compact, false);
+  assert.deepEqual(data.items.sessions.finds, { [rows[0].id]: 'specific phrase' });
 });
