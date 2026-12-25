@@ -23,6 +23,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShell, page } from './shell.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { shell } = makeShell({ browserStore: { repo: '' } });
 const rows = shell.VIEWS;
@@ -469,7 +470,7 @@ async function booted(view) {
   s.parseUrl = () => ({ view });
   s.routeFromUrl = async () => { s.view = view; };
   s.syncDeckFrame = () => synced.push(s.sidebarOpen);
-  win.GH = class {};
+  win.GH = fakeGH().GH;
   const frame = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = () => {};
   try { await s.init(); } finally { globalThis.requestAnimationFrame = frame; }

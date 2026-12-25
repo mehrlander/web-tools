@@ -13,9 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { mount, repoRoot } from './bootstrap.mjs';
+import { mount, runLib } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 import { drawPart, SIDEBAR, LANDING } from './shell-draw.mjs';
@@ -184,12 +182,13 @@ test('both switchers, the masthead and the repo sidebar draw satellites', async 
 
   // The crumb switcher and the masthead's menu: the same rows, a satellite
   // indented under its member on the rule, with the project it serves.
-  new Function('document', 'Alpine', 'window', readFileSync(path.join(repoRoot, 'lib/alpineComponents/repo-menu.js'), 'utf8'))(
-    { addEventListener: (type, run) => run() }, window.Alpine, window);
+  runLib(window, 'lib/alpineComponents/repo-menu.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
   side.app.menuKind = 'repos';
   const menu = await mount(window, 'repoMenu()');
   const name = (b) => b.querySelector('.flex-1').textContent;
   for (const buttons of [side.seen('.max-h-\\[60vh\\] button'), [...menu.el.querySelectorAll('button')]]) {
+    // own way: the rule beside a row is what marks it as another's
     assert.deepEqual(buttons.map((b) => (b.parentElement.classList.contains('border-l') ? '  ' : '') + name(b)),
       ['home', '  home-tools-old', '  ledger-reports', 'budget-wa']);
     const hint = [...buttons[2].querySelectorAll('span')].find((s) => s.textContent === '› Ledger');

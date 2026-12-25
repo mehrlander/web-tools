@@ -158925,7 +158925,7 @@
 
 ["comment","── The sidebar's Programs, and the program mark's switcher ─────────────────",[],[]],
 
-["comment","Signed in, a read would go out through this.",[],[]],
+["comment","own way: the case is about a client that must never be called",[],[]],
 
 ["comment","The row is compact, with full-size text and the other sidebar actions' target width.",[],[]],
 
@@ -159341,6 +159341,8 @@
 "The crumb switcher and the masthead's menu: the same rows, a satellite",
 "indented under its member on the rule, with the project it serves."
 ],[],[]],
+
+["comment","own way: the rule beside a row is what marks it as another's",[],[]],
 
 ["comment","The sidebar's section lists the member in view.",[],[]],
 

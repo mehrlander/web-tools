@@ -41,6 +41,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { OUT, JSON_OUT, COLS, SHAPES, KINDS, ROLES, declarations, floorDeclarations, routeIds, deriveRows, deriveJson, stripModels, pageFiles, pageId } from '../build/view-models.mjs';
 import { writeCsv } from '../build/registries-load.mjs';
 import { floorFiles, floorViews, floorSource, readDeclaration } from '../build/floor-anatomy.mjs';
@@ -390,8 +391,9 @@ test('a source whose path is set at run time claims no fetch', () => {
 
 test('the Data tab is built only while open, with no timer and one listener', async (t) => {
   const { window } = makeWindow({ url: 'https://localhost/app/index.html' });
-  let reads = 0, heard = 0, answer = async () => { throw new Error('HTTP 500'); };
-  window.gh = { get: (p) => { reads++; return answer(p); } };
+  let heard = 0;
+  const gh = fakeGH({ files: { [JSON_OUT]: 500 } });
+  window.gh = new gh.GH({ repo: 'o/r' });
   await startAlpine(window, ['lib/kits/view-declarations.js', 'lib/kits/fab-data.js']);
   const { document, ViewDeclarations: D, FabData } = window;
   let view = 'one';
@@ -412,7 +414,7 @@ test('the Data tab is built only while open, with no timer and one listener', as
   assert.match(at('row').textContent, /One thing\./);
   assert.equal(at('source').dataset.state, 'none');
   assert.match(at('source').textContent, /no fetch recorded/);
-  assert.equal(reads, 0, 'a declared model needs no read');
+  assert.equal(gh.reads.length, 0, 'a declared model needs no read');
 
   // The shell's view changes, and the bundle holds no model for this one.
   window.__app = window.Alpine.reactive({ view });
@@ -421,14 +423,14 @@ test('the Data tab is built only while open, with no timer and one listener', as
   view = window.__app.view = 'inquiries';
   await until(() => at('retry')?.style.display === '', 'the failed read');
   assert.match(at('none').textContent, /could not be read/);
-  assert.equal(reads, 1);
+  assert.equal(gh.reads.length, 1);
   el.querySelector('[data-fab-data-pane]').dispatchEvent(new window.Event('pointerenter'));
   await tick();
-  assert.equal(reads, 1, 'a redraw does not read the models again after a failed read');
-  answer = async () => ({ text: read(JSON_OUT) });
+  assert.equal(gh.reads.length, 1, 'a redraw does not read the models again after a failed read');
+  gh.files[JSON_OUT] = read(JSON_OUT);
   at('retry').click();
   await until(() => at('row'), 'the model the bundle left out');
-  assert.equal(reads, 2, 'Try again does');
+  assert.equal(gh.reads.length, 2, 'Try again does');
   assert.match(at('row').textContent, /inquiry/);
 
   data.activeTab = 'session'; await tick();

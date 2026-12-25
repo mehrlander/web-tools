@@ -1095,7 +1095,7 @@ test('programs keep their plot buttons in the row without a disclosure or a char
   const { shell, win } = made;
   withPrograms(win);
   window.Programs = win.Programs;
-  // Signed in, a read would go out through this.
+  // own way: the case is about a client that must never be called
   win.GH = class { constructor() { assert.fail('the row read a charter'); } };
   const went = [];
   shell.goProgram = (name, tab, plot) => went.push([name, plot]);
