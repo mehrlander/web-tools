@@ -38,14 +38,15 @@
 // drawn something, shows no spinner and no aria-busy, its card has finished
 // looking for its target, and either nothing has been in flight for QUIET ms
 // or its text has held still for STILL ms. The second is for the app, which
-// goes on reading for half a minute behind a view it has finished drawing. The way on is the card's own: the ringed
-// control when the stop asks for a tap, then the forward arrow, and Go where a
-// card stands for a stop on another page. Go is pressed twice at most. A page
-// that rewrites its address so that the kit no longer recognises it offers Go
-// forever. A stop the card cannot reach is a failure, and is then opened by
-// its own address so the stops after it are still tested.
+// goes on reading for half a minute behind a view it has finished drawing. The
+// way on is the card's own: the ringed control when the stop asks for a tap,
+// then the forward arrow, and Go where a card stands for a stop on another
+// page. Go is pressed twice at most, since a page that rewrites its address so
+// that the kit no longer recognises it offers Go forever. A stop the card
+// cannot reach is a failure, and is then opened by its own address so the
+// stops after it are still tested.
 //
-// Everything above main() is free of a browser and is what
+// What comes before the in-page functions is free of a browser and is what
 // node/test/walkthrough-run.test.mjs asserts.
 
 import { execFile } from 'node:child_process';
@@ -474,6 +475,7 @@ async function walk(browser, o, dir) {
     if (c?.wantsTap && !c.missing) seen.tapped = await tapTarget(page, c, card);
     const v = judge(seen);
     if (j && !stops[j - 1].card) v.notes.push(`opened by its own address, since stop ${j} has no card to go on from`);
+    if (!j && !c) v.notes.push('with no card there is no count of stops, so any after this one were not tested');
     if (blocked) v.notes.push(`${blocked} request${blocked === 1 ? '' : 's'} other than a GET blocked`);
     v.notes.push(...readNotes(refused, v.ok));
     stops.push({ n: j + 1, of: n, ...v, address, card: !!c, say: c?.say || '', shot: drew ? shot : '', seconds: (Date.now() - t0) / 1000 });
