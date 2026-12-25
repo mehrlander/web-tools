@@ -35,3 +35,17 @@ test('the view adds up each build, and what each view and page reaches', () => {
   assert.deepEqual(data.routes[0].bundle, { raw: 300, gz: 30, files: 2 }, 'loads and mounts are followed, a call is not, and a framed page is left out');
   assert.deepEqual(data.files.filter(f => f.reach).map(f => [f.path, f.reach]), [['pages/p.html', { raw: 800, gz: 80, files: 1 }], ['pages/q.html', { raw: 0, gz: 0, files: 0 }]]);
 });
+
+// Until 2026-12-25 the builder also read the build's second table, what each
+// file registers, whose short lines replaced 103 files' sizes: estate.js
+// counted as 53 bytes. The build drops a file's comments and keeps its line
+// breaks, two bytes each in the string, which is the least a file can weigh.
+test('a file\'s size in a build is its source, not another line naming it', () => {
+  const map = JSON.parse(read('data/code-map/web-tools.json'));
+  const small = map.files.flatMap(f => Object.entries(f.bundle || {}).filter(([, b]) => b.raw < 2 * (f.lines - 1)).map(([k, b]) => `${f.path} (${f.lines} lines) is ${b.raw} bytes in ${k}`));
+  assert.deepEqual(small, []);
+  for (const { key, path: out } of map.bundles) {
+    const sum = map.files.reduce((t, f) => t + (f.bundle?.[key]?.raw || 0), 0), size = Buffer.byteLength(read(out));
+    assert.ok(sum > size * 0.9 && sum < size, `${key}: its files add up to ${sum} of ${out}'s ${size} bytes`);
+  }
+});

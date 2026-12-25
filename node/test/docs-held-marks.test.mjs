@@ -194,3 +194,17 @@ test('every row draws the same marks once: one size figure, one sessions mark, t
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
   assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
 });
+
+test('a held row marks what sets it apart: no size, no lone session, no critic pass; a repository where a group mixes them', () => {
+  const shown = (id, sel) => { const e = rowEl(id).querySelector(sel); return e.style.display !== 'none' && !e.classList.contains('invisible'); };
+  assert.equal(shown('c1', '[data-docs-size]'), false, 'the size of its change alone');
+  assert.equal(shown('c1', '[data-docs-sessions]'), true, 'three sessions hold it');
+  assert.equal(shown('c4', '[data-docs-sessions]'), false, 'one session does');
+  assert.equal(shown('c1', '[data-docs-verdict]'), !row('c1').verdict.pass, 'a mark only where the critic did not pass it');
+  assert.ok(!data.callFacts({ ...CALLS[0], review: null }).verdict.pass, 'no run recorded is marked');
+  const facts = (verdict) => data.callFacts({ ...CALLS[0], review: { runs: [{ verdict }] } }).verdict;
+  assert.equal(facts('pass').pass, true, 'a pass goes unmarked');
+  assert.ok(!facts('fail').pass);
+  assert.equal(shown('c1', '[data-docs-repo]'), false, 'one repository in the group');
+  assert.equal(data.spansRepos({ rows: [{ repo: 'a/x' }, { repo: 'a/y' }] }), true);
+});

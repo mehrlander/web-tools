@@ -70,3 +70,14 @@ test('sessions are counted per day, and the span holds every day between', () =>
   assert.deepEqual(own(span('2026-10-30', '2026-11-02')), ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']);
   assert.deepEqual(own(span('', '2026-11-02')), []);
 });
+
+test('a branch worked in two sessions is one branch, and the sessions naming no repo are counted by assistant', () => {
+  const m = model([
+    row('a', '2026-12-01', [['home', 'claude/x']]), row('b', '2026-12-02', [['home', 'claude/x']]),
+    { ...row('c', '2026-12-02', []), assistant: 'codex' }, { ...row('d', '2026-12-03', []), assistant: 'gemini' }, { ...row('e', '2026-12-03', []), assistant: 'codex' },
+  ]);
+  assert.equal(m.repos[0].branches, 1);
+  assert.equal(m.all.branches, 1);
+  assert.deepEqual(own(m.none), { codex: 2, gemini: 1 });
+  assert.equal(m.all.sessions + 3, 5, 'the repos and the rest account for every row');
+});
