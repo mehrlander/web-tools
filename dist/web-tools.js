@@ -121060,9 +121060,6 @@ return (async () => {\n\
     return out;\n\
   }\n\
 \n\
-\n\
-  const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
-\n\
  \n\
  \n\
  \n\
@@ -121075,6 +121072,9 @@ return (async () => {\n\
     }\n\
     return records.filter(l => l.trim()).map(parseLine);\n\
   }\n\
+\n\
+\n\
+  const line = cells => cells.map(v => /[\",\\r\\n]/.test(v = String(v ?? '')) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v).join(',');\n\
 \n\
 \n\
   function rows(text) {\n\
@@ -121109,7 +121109,7 @@ return (async () => {\n\
   const join = (xs) => xs.map(x => String(x).replace(/\\\\/g, '\\\\\\\\').replace(/;/g, '\\\\;')).join(';');\n\
   const list = (s) => (s ? split(s).map(x => x.trim()).filter(Boolean) : []);\n\
 \n\
-  window.Csv = { parseLine, cells, line, rows, list, split, join };\n\
+  window.Csv = { parseLine, line, cells, rows, list, split, join };\n\
 })();\n\
 ",
   "lib/kits/data-payload.js": "\n\
