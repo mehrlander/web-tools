@@ -26,22 +26,20 @@ import { repoRoot } from '../repo-root.mjs';
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 
-const CEILINGS = [
-  // 354 words when set (2026-12-24).
-  ['docs/WORKING-MANDATE.md', 450],
-  // 216 words when set (2026-09-12), four rules and a scope line; the ceiling
-  // leaves room to explain a rule without room to grow a second document.
-  ['docs/QUALIFIED-WRITING.md', 600],
-  // 1,461 words when set (2026-09-09); the ceiling sits a stretch of growth
-  // above that. The way under it is cutting, not moving material into a file
-  // made only to hold it.
-  ['docs/CONVERSATION.md', 1800],
-];
+const under = (file, limit) => () => {
+  const n = words(read(file));
+  assert.ok(n < limit, `${file} is ${n} words, over its ${limit}-word ceiling. ` +
+    'It loads at every session start. Trim it. Raising the limit requires user approval.');
+};
 
-for (const [file, limit] of CEILINGS) {
-  test(`${file} stays under its ceiling`, () => {
-    const n = words(read(file));
-    assert.ok(n < limit, `${file} is ${n} words, over its ${limit}-word ceiling. ` +
-      'It loads at every session start. Trim it. Raising the limit requires user approval.');
-  });
-}
+// 354 words when set (2026-12-24).
+test('docs/WORKING-MANDATE.md stays under its ceiling', under('docs/WORKING-MANDATE.md', 450));
+
+// 216 words when set (2026-09-12), four rules and a scope line; the ceiling
+// leaves room to explain a rule without room to grow a second document.
+test('docs/QUALIFIED-WRITING.md stays under its ceiling', under('docs/QUALIFIED-WRITING.md', 600));
+
+// 1,461 words when set (2026-09-09); the ceiling sits a stretch of growth
+// above that. The way under it is cutting, not moving material into a file
+// made only to hold it.
+test('docs/CONVERSATION.md stays under its ceiling', under('docs/CONVERSATION.md', 1800));
