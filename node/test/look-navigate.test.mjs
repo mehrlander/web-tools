@@ -150,6 +150,31 @@ test('a route that carries the running walkthrough to its next stop is not a sec
   assert.equal(card(w), before, 'the same dock, so the run was not replaced');
 });
 
+test('steps the link carries win over a stored id beside them, and the same address again is not a second start', async () => {
+  const own = [{ at: 'b', say: 'From the link' }];
+  const hash = 'look=' + ID + '&steps=' + Buffer.from(JSON.stringify(own)).toString('base64url');
+  const { w, reads } = await realm(hash);
+  await wait(20);
+  assert.equal(said(w), 'From the link');
+  const before = card(w);
+  w.Look.arrive();
+  await wait(40);
+  assert.equal(card(w), before, 'the same run');
+  assert.equal((await w.Look.resolveHash('#' + hash)).steps.map(s => s.say).join(), 'From the link', 'read without a run, the same answer');
+  assert.equal(reads.length, 0, 'and the store is never asked');
+});
+
+test('a changed stop= in the fragment moves the running walkthrough there', async () => {
+  // A stop on another record of the same page arrives this way: the same
+  // steps, with only the page's own keys and the stop changed (2026-11-27).
+  const { w } = await realm('id=one&steps=' + Buffer.from(JSON.stringify(STEPS)).toString('base64url'));
+  await wait(20);
+  assert.equal(said(w), 'First');
+  w.location.hash = w.location.hash.replace('id=one', 'id=two').replace(/&stop=1$/, '') + '&stop=2';
+  await wait(60);
+  assert.equal(said(w), 'Second');
+});
+
 test('a page rewriting its own keys with replaceState is not an ask', async () => {
   const { w } = await realm('tab=x');
   w.history.replaceState(null, '', '/app/?view=files#tab=y');
