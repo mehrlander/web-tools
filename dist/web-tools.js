@@ -11382,10 +11382,11 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-  const onceShown = (fn) => queueMicrotask(() => requestAnimationFrame(fn));\n\
+ \n\
+  const onceDrawn = async (fn) => { for (let i = 0; i < 3; i++) await null; requestAnimationFrame(fn); };\n\
   const restoreListPlace = () => {\n\
     const p = listPlace; listPlace = null;\n\
-    if (p) onceShown(() => { p.s.scrollTop = p.top; });\n\
+    if (p) onceDrawn(() => { p.s.scrollTop = p.top; });\n\
   };\n\
 \n\
  \n\
@@ -11393,7 +11394,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
-  const stripInView = (root) => onceShown(() => {\n\
+  const stripInView = (root) => onceDrawn(() => {\n\
     const box = root.closest('[data-at]');\n\
     if (box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
     if (!listPlace) keepListPlace(box);\n\
