@@ -8045,7 +8045,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 269,
    "invocation": "imported"
   },
   {
@@ -8173,6 +8173,15 @@
    "bytes": 9828,
    "tests": 1,
    "invocation": "imported"
+  },
+  {
+   "path": "node/testing/slow-frames.cjs",
+   "layer": "script",
+   "family": "scripts:node/testing",
+   "lines": 11,
+   "bytes": 657,
+   "tests": 1,
+   "invocation": "none found"
   },
   {
    "path": "node/testing/suite.mjs",
@@ -11019,6 +11028,7 @@
     "node/testing/records.mjs",
     "node/testing/run.mjs",
     "node/testing/select.mjs",
+    "node/testing/slow-frames.cjs",
     "node/testing/suite.mjs",
     "node/testing/summary.mjs"
    ]

@@ -155504,6 +155504,12 @@
 "would link a SKILL.md that is not there."
 ],[],[]]
 ]],
+["node/test/slow-frames.test.mjs",[
+["header",[
+"npm run test:slow-frames still slows the frames of a jsdom window, which it",
+"does by knowing the timer jsdom draws them on."
+],[],[]]
+]],
 ["node/test/source-bundles.test.mjs",[
 ["header",[
 "python/source-bundles.py: the two source-bundle tables a repository declares",
