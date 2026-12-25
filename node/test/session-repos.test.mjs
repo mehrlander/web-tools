@@ -112,8 +112,7 @@ test('the tab draws again on a second visit, and says nothing is being drawn onc
   }
   rows = []; state = 'failed';
   const { el } = await visit();
-  // Alpine hides an x-show a frame after the data changes, so both are waited for.
-  const hidden = (node) => node?.style.display === 'none';
-  await until(() => hidden(el.querySelector('.loading')?.parentElement), 'the spinner hidden: the view above says the read failed');
-  await until(() => hidden(el.querySelector('p')), 'and no claim made of the store');
+  // The spinner's x-show runs a tick after the paragraph is in the page, so wait for what it settles on.
+  await until(() => el.querySelector('.loading')?.parentElement.style.display === 'none', 'the spinner gone: the view above says the read failed');
+  assert.equal(el.querySelector('p').style.display, 'none', 'and no claim is made of the store');
 });
