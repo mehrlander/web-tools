@@ -2,7 +2,8 @@
 //
 //   const { window, gh, notes, refused, open } = await mapPage();
 //   const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });
-//   m.part   the tab's own component      m.frame  the Map around it
+//   m.part   the tab's own component, null where the frame mounts one it does not own
+//   m.frame  the Map around it
 //   m.sees() what a reader can see        m.done() takes it down
 //
 // `open` starts from the committed files every tab reads (SHARED) and the ones
@@ -41,8 +42,8 @@ export async function mapPage({ answers = {} } = {}) {
       hasToken: () => token, goMapTab() {}, goDocs() {}, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, ...app });
     const m = await mount(window, `<div data-pane="map"><div x-data="map(${host ? `{ host: '${host}' }` : ''})"></div></div>`);
     const frame = Alpine.$data(m.el.firstElementChild);
-    const part = await until(() => { const p = m.el.querySelector('[data-map-part]'); return p?._x_dataStack && Alpine.$data(p); }, 'the ' + tab + ' tab');
-    return { ...m, frame, part, sees: () => readerSees(m.el) };
+    const mounted = await until(() => { const p = m.el.querySelector('[data-map-part]'); return p ? p._x_dataStack && p : !frame.partWait && m.el; }, 'the ' + tab + ' tab');
+    return { ...m, frame, part: mounted === m.el ? null : Alpine.$data(mounted), sees: () => readerSees(m.el) };
   };
   return { ...made, Alpine, gh, notes, refused, shown, open };
 }

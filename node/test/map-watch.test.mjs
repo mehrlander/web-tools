@@ -55,3 +55,18 @@ test('a card escapes what the registry holds and labels only the fields a row ha
   assert.equal(box.querySelector('b'), null);
   assert.doesNotMatch(box.textContent, /Text that reaches it|Sources/);
 });
+
+test('a set of Public counts the files it lists, and a search cuts the list alone', async () => {
+  const hit = { n: 1, hits: [[1, 'me@example.com']] }, today = new Date().toISOString();
+  const pub = await open('public', { host: '', token: true, files: { ...committed('docs/machines.csv'), [REGISTRY + ':data/design/triggers.csv']: triggers,
+    [REGISTRY + ':state/watch.json']: { marks: [{ key: 'email', label: 'Emails' }, { key: 'repo', label: 'Repositories' }], sources: {}, public: { repo: HUB, files: [
+      { path: 'a/new.md', folder: 'a', date: today, marks: { email: hit } }, { path: 'a/old.md', folder: 'a', date: '2020-01-01' }, { path: 'b/pic.png', folder: 'b', kind: 'image', date: '2020-01-02' }] } } } });
+  await until(() => pub.part.watchModes.length > 1, 'the sets');
+  const sets = plain(pub.part.watchModes.map(m => [m.key, m.n]));
+  assert.deepEqual(sets, [['marked', 1], ['email', 1], ['repo', 0], ['recent', 1], ['images', 1], ['all', 3]]);
+  for (const [key, n] of sets) { pub.part.watchMode = key; assert.equal(pub.part.watchFiles.length, n, key); }
+  pub.part.watchMode = 'all'; pub.part.watchQ = 'example';
+  assert.deepEqual(plain(pub.part.watchFiles.map(f => f.path)), ['a/new.md']);
+  assert.equal(pub.part.watchModes.at(-1).n, 3);
+  pub.done();
+});
