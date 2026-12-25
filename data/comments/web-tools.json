@@ -144390,7 +144390,7 @@
 "question needs a tighter height budget.\""
 ],[],[]],
 
-["comment","own way: jsdom lays nothing out, so the class is what says the list scrolls",[],[]],
+["comment","own way: jsdom lays nothing out, so the class is what says it is one line",[],[]],
 
 ["comment","The component itself, its methods run on a record with no page drawn.",[],[]],
 

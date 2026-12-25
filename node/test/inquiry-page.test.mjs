@@ -256,9 +256,9 @@ test('the frame has a measured height, and the list and the open question each s
   const brief = window.Alpine.$data(document.getElementById('mount'));
   assert.ok(brief.fit > 0);
   assert.equal(part('frame').style.height, brief.fit + 'px');
-  // own way: jsdom lays nothing out, so the class is what says the list scrolls
   assert.ok(part('lines').classList.contains('@3xl:overflow-y-auto'), 'the list scrolls by itself');
   const title = [...$('[data-row="q1"]').children].find((el) => words(el) === 'First');
+  // own way: jsdom lays nothing out, so the class is what says it is one line
   assert.ok(title.classList.contains('truncate'), 'a question is one line in the list');
   const after = (a, b) => Boolean(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(after($('[data-part="frame"] aside'), part('next')) && !part('next').closest('aside, main, article'), 'Next stands at the foot, outside what scrolls');
