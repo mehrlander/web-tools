@@ -7197,7 +7197,7 @@
    "family": "scripts:node",
    "lines": 430,
    "bytes": 21000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:activity-refresh"
   },
   {
@@ -7683,7 +7683,7 @@
    "family": "scripts:node",
    "lines": 100,
    "bytes": 4100,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -7721,6 +7721,15 @@
    "bytes": 3000,
    "tests": 0,
    "invocation": "argv"
+  },
+  {
+   "path": "node/pr-wait.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 170,
+   "bytes": 8500,
+   "tests": 2,
+   "invocation": "npm:pr-wait"
   },
   {
    "path": "node/private-root.mjs",
@@ -7872,7 +7881,7 @@
    "family": "scripts:node/render",
    "lines": 100,
    "bytes": 6000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8007,7 +8016,7 @@
    "family": "scripts:node",
    "lines": 390,
    "bytes": 16000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:sessions-refresh"
   },
   {
@@ -8061,7 +8070,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 9600,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:job-times"
   },
   {
@@ -8079,7 +8088,7 @@
    "family": "scripts:node/testing",
    "lines": 180,
    "bytes": 10000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8196,7 +8205,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3700,
-   "tests": 7,
+   "tests": 8,
    "invocation": "argv"
   },
   {
@@ -8277,7 +8286,7 @@
    "family": "scripts:python",
    "lines": 280,
    "bytes": 12000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:cite"
   },
   {
@@ -8457,7 +8466,7 @@
    "family": "scripts:python",
    "lines": 860,
    "bytes": 41000,
-   "tests": 7,
+   "tests": 8,
    "invocation": "imported"
   },
   {
@@ -8520,7 +8529,7 @@
    "family": "scripts:python",
    "lines": 550,
    "bytes": 25000,
-   "tests": 3,
+   "tests": 4,
    "invocation": "imported"
   },
   {
@@ -8547,7 +8556,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -8556,7 +8565,7 @@
    "family": "scripts:python",
    "lines": 380,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:session-render-links"
   },
   {
@@ -8763,7 +8772,7 @@
    "family": "scripts:skills/hooks",
    "lines": 580,
    "bytes": 29000,
-   "tests": 7,
+   "tests": 8,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8862,7 +8871,7 @@
    "family": "scripts:skills/hooks",
    "lines": 300,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "hook:PreToolUse"
   },
   {
@@ -8889,7 +8898,7 @@
    "family": "scripts:skills/hooks",
    "lines": 180,
    "bytes": 6700,
-   "tests": 2,
+   "tests": 3,
    "invocation": "hook:UserPromptSubmit"
   },
   {
@@ -9006,7 +9015,7 @@
    "family": "scripts:skills/hooks",
    "lines": 180,
    "bytes": 7900,
-   "tests": 2,
+   "tests": 3,
    "invocation": "hook:SessionStart"
   },
   {
@@ -9033,7 +9042,7 @@
    "family": "scripts:skills/hooks",
    "lines": 420,
    "bytes": 20000,
-   "tests": 5,
+   "tests": 6,
    "invocation": "hook:SessionStart"
   },
   {
@@ -10816,6 +10825,7 @@
     "node/git-gh.mjs",
     "node/gold-set.mjs",
     "node/powershell-units.mjs",
+    "node/pr-wait.mjs",
     "node/private-root.mjs",
     "node/reception-link.mjs",
     "node/repo-root.mjs",
@@ -17244,6 +17254,11 @@
   {
    "from": "node/render/walkthrough-run.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {
