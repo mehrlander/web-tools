@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateSkip } from '../private-root.mjs';
+import { scratch, scratchRepo } from './scratch-git.mjs';
 
 const at = (...p) => join(repoRoot, ...p);
 const HOLD = at('skills/documentation/doc-hold.py'), CONVERT = at('skills/documentation/convert-propositions.py');
@@ -145,21 +146,20 @@ test('every proposition in the sibling web-tools-private checkout is valid, and 
   for (const [old, v] of Object.entries(read(LIVE, 'ids.json'))) for (const n of [].concat(v)) assert.ok(ns.has(n), old + ' names ' + n);
 });
 
+// The store's files, by path, as they were and once converted.
+const storeFiles = (root) => Object.fromEntries(['.web-tools.json', ...['doc-holds', 'matters', 'propositions'].flatMap((d) => existsSync(join(root, d)) ? readdirSync(join(root, d)).map((f) => d + '/' + f) : [])]
+  .map((p) => [p, readFileSync(join(root, p), 'utf8')]));
+const OLD = scratch('props-');
+put(OLD, oldStore());
+const BEFORE = storeFiles(OLD);
+assert.equal(convert(OLD, '--shared', join(OLD, 'shared.json'), '--write').status, 0);
+const CONVERTED = storeFiles(OLD);
+
 // A converted store with a remote, and the repository its documents are in.
-function sandbox(seed = null) {
-  const box = mkdtempSync(join(tmpdir(), 'props-')), init = (name, files) => {
-    const origin = join(box, 'acme', name + '.git'), work = join(box, 'acme', name);
-    mkdirSync(origin, { recursive: true }); mkdirSync(join(box, 'acme'), { recursive: true });
-    git(origin, 'init', '-q', '--bare', '-b', 'main'); git(box, 'clone', '-q', origin, work); git(work, 'checkout', '-q', '-b', 'main');
-    put(work, files);
-    return work;
-  };
-  const push = (w, m = 'seed') => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
-  const store = init('store', seed || oldStore());
-  if (!seed) assert.equal(convert(store, '--shared', join(store, 'shared.json'), '--write').status, 0);
-  push(store);
-  const repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
-  push(repo);
+function sandbox(seed = CONVERTED) {
+  const box = scratch('props-'), init = (name, files) => scratchRepo({ files, origin: true, at: join(box, 'acme', name) }).dir;
+  const push = (w, m) => { git(w, 'add', '-A'); git(w, 'commit', '-qm', m); git(w, 'push', '-q', 'origin', 'main'); git(w, 'fetch', '-q', 'origin'); };
+  const store = init('store', seed), repo = init('widget', { 'docs/guide.md': GUIDE, 'docs/b.md': '# B\n\nOne sentence of B.\n' });
   const S = ['--store', join(store, 'doc-holds')];
   const run = (...a) => spawnSync('python3', ['-B', HOLD, ...a, ...S], { cwd: repo, env: ENV, encoding: 'utf8' });
   const ok = (...a) => { const r = run(...a); assert.equal(r.status, 0, a.join(' ') + '\n' + r.stderr); return r.stdout; };
@@ -460,12 +460,8 @@ class FakeGH {
 window.GH = FakeGH; window.TOKEN = 't'; window.Diff = {}; window.MdSurface = { patch: () => 'PATCH' }; window.TextDecoder = TextDecoder;
 for (const k of ['lib/vanilla-bundle.js', 'lib/alpineComponents/user-call-form.js']) new window.Function(readFileSync(at(k), 'utf8'))();
 const load = (converted = true) => {
-  const root = mkdtempSync(join(tmpdir(), 'props-'));
-  put(root, oldStore());
-  if (converted) assert.equal(convert(root, '--shared', join(root, 'shared.json'), '--write').status, 0);
   files.clear();
-  for (const d of ['doc-holds', 'matters', 'propositions']) if (existsSync(join(root, d))) for (const f of readdirSync(join(root, d))) files.set(d + '/' + f, readFileSync(join(root, d, f), 'utf8'));
-  rmSync(root, { recursive: true, force: true });
+  for (const [p, text] of Object.entries(converted ? CONVERTED : BEFORE)) files.set(p, text);
   for (const k of ['Matters', 'DocReleases', 'Propositions']) window[k].clear();
 };
 

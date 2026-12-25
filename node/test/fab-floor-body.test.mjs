@@ -8,22 +8,18 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, mount } from './bootstrap.mjs';
 
-async function mount() {
+async function mountFab() {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
-  const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { window, host, d: Alpine.$data(host.firstElementChild) };
+  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+  const { el, data } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { window, host: el, d: data };
 }
 const body = (host) => host.querySelectorAll('[data-fab-floor-page]').length;
 
 test('a closed panel holds no body until the reader reaches for it, and keeps it once built', async () => {
-  const { window, host, d } = await mount();
+  const { window, host, d } = await mountFab();
   const head = host.querySelector('[data-fab-bottom-head]');
   assert.ok(head, 'the footer strip is in the page');
   assert.equal(body(host), 0, 'no tab page is built while the panel has not been reached for');
@@ -36,8 +32,15 @@ test('a closed panel holds no body until the reader reaches for it, and keeps it
   assert.ok(body(host) > 0, 'a closed panel keeps the body it built, and its tabs their state');
 });
 
+test('focus entering the strip builds the body too', async () => {
+  const { window, host } = await mountFab();
+  host.querySelector('[data-fab-bottom-head]').dispatchEvent(new window.Event('focusin'));
+  await tick(3);
+  assert.ok(body(host) > 0);
+});
+
 test('the first open builds the body when nothing reached for the strip first', async () => {
-  const { host, d } = await mount();
+  const { host, d } = await mountFab();
   assert.equal(body(host), 0);
   d.openFloor('new'); await tick(3);
   assert.ok(body(host) > 0);

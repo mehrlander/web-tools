@@ -96,16 +96,17 @@ const DOORS = [
     count: "plural(g.units.length, 'page')", pending: false, tone: 'ghost' },
 ];
 
-const src = (d) => d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
-
-// The deck button's own class attribute, found by the handler that makes it the
-// deck button. Anchoring on the handler rather than on the class string is the
+// The deck button's own markup, found by the handler that makes it the deck
+// button. Anchoring on the handler rather than on a class or a glyph is the
 // point: a test that grepped for the string could only ever confirm itself.
-const deckBtnClasses = (d) => {
-  const text = src(d);
-  const at = text.indexOf(d.anchor);
+const src = (d) => {
+  const text = d.file.endsWith('/map.js') ? mapSource() : readFileSync(path.join(repoRoot, d.file), 'utf8');
+  const at = text.search(new RegExp('@click(\\.\\w+)*="' + d.anchor.replace(/[()[\]$.]/g, '\\$&')));
   assert.ok(at > 0, `${d.file} no longer has a button calling ${d.anchor}`);
-  const m = /class="([^"]+)"/.exec(text.slice(at, at + 600));
+  return text.slice(text.lastIndexOf('<button', at), text.indexOf('</button>', at));
+};
+const deckBtnClasses = (d) => {
+  const m = /[^:]class="([^"]+)"/.exec(src(d));
   assert.ok(m, 'the deck button has no literal class attribute');
   return m[1].split(/\s+/).filter(Boolean).sort().join(' ');
 };

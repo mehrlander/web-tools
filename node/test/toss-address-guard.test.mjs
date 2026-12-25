@@ -8,41 +8,20 @@
 // were normalized by fetch()'s URL parser and climbed out of
 // `/repos/<owner>/<name>/contents/` into another repository on api.github.com.
 //
-// Lifts the real functions out of pages/toss-render.html by brace matching, the
-// same tactic as toss-inline-deps.test.mjs.
+// The page's own functions are run, lifted out of it by lift.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
-
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  if (SRC.slice(start - 6, start) === 'async ') start -= 6;
-
-  const open = SRC.indexOf('(', start);
-  let depth = 0, afterParams = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { afterParams = j + 1; break; }
-  }
-  assert.notEqual(afterParams, -1, `unbalanced parens lifting ${name}`);
-
-  depth = 0;
-  for (let j = SRC.indexOf('{', afterParams); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
 
 // The address grammar node/build/toss-inline.mjs writes into the page.
 const ADDRESS = (SRC.match(/\/\/ <toss-inline:address from [^>]+>\n([\s\S]*?)\n {2}\/\/ <\/toss-inline:address>/) || [])[1];
 assert.ok(ADDRESS, 'the address region not found in toss-render.html');
 
-const repoContentsUrl = new Function(`${lift('repoContentsUrl')}; return repoContentsUrl;`)();
+const repoContentsUrl = new Function(`${lift(SRC, 'repoContentsUrl')}; return repoContentsUrl;`)();
 
 test('ordinary repository paths resolve under the repository contents endpoint', () => {
   assert.equal(
@@ -85,10 +64,10 @@ test('showAddress refuses a traversal path before calling fetch', async () => {
     const TOP = false;
     function ghHeaders() { return {}; }
     function showEmpty(msg) { empties.push(msg); }
-    ${lift('refForIn')}
+    ${lift(SRC, 'refForIn')}
     ${ADDRESS}
-    ${lift('repoContentsUrl')}
-    ${lift('showAddress')}
+    ${lift(SRC, 'repoContentsUrl')}
+    ${lift(SRC, 'showAddress')}
     return showAddress;
   `;
   const showAddress = new Function('fetch', 'empties', scope)(

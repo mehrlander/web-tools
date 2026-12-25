@@ -103,14 +103,10 @@ test('no pane is declared that the nav cannot reach', () => {
 });
 
 // ── The Activity group's front door ──────────────────────────────────────
-// The group opened on Branches because Branches was the pane that existed
-// first. The front door answers "what have I been doing", which is the
-// session's question, and the Sessions pane nests the Branches row itself
-// under the session that made it, so nothing is lost by arriving there.
-//
-// Every deep link into the Branches pane (a branch-detail event, a repo's
-// abandoned set, the branch-count badge) still goes there.
-test('the Activity nav and the signed-in front door both open Sessions', () => {
+// The group opens on Inquiries. Every deep link into the Branches pane (a
+// branch-detail event, a repo's abandoned set, the branch-count badge) still
+// goes there.
+test('the Activity nav and the signed-in front door both open Inquiries', () => {
   const { shell } = makeShell();
   const activity = shell.estateNav.find(v => v.label === 'Activity');
   assert.ok(activity, 'the Activity stop is still in the nav');
@@ -144,6 +140,7 @@ test('arriving at Sessions checks both caches it renders', () => {
   shell.syncUrl = () => {};
   shell.checkCache = (key) => { called.push(key); return Promise.resolve(null); };
   shell.goSessions();
+  assert.equal(shell.view, 'sessions');
   assert.deepEqual(called.sort(), ['activity', 'sessions']);
 });
 

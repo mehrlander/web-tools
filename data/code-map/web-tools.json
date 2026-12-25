@@ -350,7 +350,7 @@
    "family": "pages:prebuild",
    "lines": 1200,
    "bytes": 87000,
-   "tests": 1,
+   "tests": 2,
    "boot": "prebuild"
   },
   {
@@ -656,7 +656,7 @@
    "family": "pages:loader",
    "lines": 1700,
    "bytes": 92000,
-   "tests": 3,
+   "tests": 4,
    "boot": "loader"
   },
   {
@@ -3104,7 +3104,7 @@
    "family": "loader",
    "lines": 350,
    "bytes": 16000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -3794,7 +3794,7 @@
    "family": "kits/dictate-*",
    "lines": 1900,
    "bytes": 110000,
-   "tests": 9,
+   "tests": 8,
    "bundle": {
     "lib": {
      "raw": 41000,
@@ -4359,7 +4359,7 @@
    "family": "alpineComponents/fab",
    "lines": 680,
    "bytes": 39000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 23000,
@@ -4827,7 +4827,7 @@
    "family": "shared:both",
    "lines": 120,
    "bytes": 6500,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 2700,
@@ -5191,7 +5191,7 @@
    "family": "kits/md-*",
    "lines": 2400,
    "bytes": 130000,
-   "tests": 16,
+   "tests": 11,
    "bundle": {
     "app": {
      "raw": 71000,
@@ -5209,7 +5209,7 @@
    "family": "kits/md-*",
    "lines": 1100,
    "bytes": 59000,
-   "tests": 10,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 27000,
@@ -5302,7 +5302,7 @@
    "family": "kits/md-*",
    "lines": 1200,
    "bytes": 64000,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 41000,
@@ -5875,7 +5875,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 15000,
-   "tests": 86,
+   "tests": 78,
    "bundle": {
     "app": {
      "raw": 6000,
@@ -6334,7 +6334,7 @@
    "family": "shared:both",
    "lines": 120,
    "bytes": 5500,
-   "tests": 7,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 2000,
@@ -6370,7 +6370,7 @@
    "family": "shared:both",
    "lines": 660,
    "bytes": 36000,
-   "tests": 10,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 18000,
@@ -6510,7 +6510,7 @@
    "family": "kits/text-*",
    "lines": 560,
    "bytes": 28000,
-   "tests": 6,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 20000,
