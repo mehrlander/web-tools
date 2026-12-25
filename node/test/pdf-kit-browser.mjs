@@ -146,7 +146,7 @@ const openBytes = await buildOpenFixture();
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'fixture.pdf'), pdfBytes);
 
-const kit = readFileSync(path.join(root, 'lib', 'kits', 'pdf.js'), 'utf8');
+const kit = ['pdf.js', 'pdf-tables.js'].map((f) => readFileSync(path.join(root, 'lib', 'kits', f), 'utf8')).join('\n');
 const pdfjs = readFileSync(path.join(root, 'node_modules', 'pdfjs-dist', 'build', 'pdf.min.js'));
 const worker = readFileSync(path.join(root, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.min.js'));
 const pdflib = readFileSync(path.join(root, 'node_modules', 'pdf-lib', 'dist', 'pdf-lib.min.js'));
