@@ -159,7 +159,9 @@ const localKit = kit
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdf-lib@[\d.]+\/dist\/pdf-lib\.min\.js/, '/pdf-lib.min.js');
 
 const { server, port } = await serve({
-  '/': `<!doctype html><meta charset="utf-8"><title>pdf kit</title><script>${localKit}</script>`,
+  '/': `<!doctype html><meta charset="utf-8"><title>pdf kit</title><script src="/vanilla.js"></script><script>${localKit}</script>`,
+  // The kit loads its libraries through this file's loadAsset.
+  '/vanilla.js': readFileSync(path.join(root, 'lib', 'vanilla-bundle.js')),
   '/pdf.min.js': pdfjs,
   '/pdf.worker.min.js': worker,
   '/pdf-lib.min.js': pdflib,

@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 // The registry's files, by path.
@@ -275,4 +275,44 @@ test('a read that fails keeps what the rows had, and is asked for again after a 
     assert.ok(reads > n);
     assert.equal(data.standingThreads, null, 'a registry with no workthreads file puts the rows on topics');
   } finally { window.GH.prototype.get = get; window.Date.now = now; }
+});
+
+test('a standing row opens on what the session carries, and its count opens the sessions it started', async () => {
+  seedGroups();
+  window.TextEncoder ||= TextEncoder;
+  Object.assign(window.__app, { view: 'sessions', sessionTab: 'list' });
+  data.openedPanes.sessions = true;
+  data.standingThreads = [{ id: 'wt1', title: 'Settle the replies', state: 'open', waitsOn: 'owner', waiting: 'a word', next: 'Draft the rule', href: 'pages/inquiry.html#id=replies-1', sessions: ['01Standi'] }];
+  data.activity = { 'acme/widget': { defaultBranch: 'main', openPRs: [{ number: 5, head: 'claude/x', title: 'The rule', draft: true, createdAt: '2026-11-29T00:00:00Z' }],
+    scan: { branches: [{ name: 'claude/x', sha: 'a1', group: 'active', date: '2026-11-29T00:00:00Z', sessions: ['https://claude.ai/code/session_01StandingAAA'] }] } } };
+  const doc = window.document;
+  const row = await until(() => doc.querySelector('[data-standing-program="sessions"]'), 'the row');
+  row.querySelector('[data-standing-disclosure]').click();
+  const links = await until(() => row.querySelector('[data-part="links"]'), 'what it carries');
+  assert.match(readerSees(links), /Settle the replies[\s\S]*Draft the rule/);
+  assert.deepEqual([...links.querySelectorAll('a[href]')].filter((a) => /pull|inquiry/.test(a.href)).map((a) => [a.textContent.trim().replace(/\s+/g, ' '), a.href]),
+    [['widget #5 The rule draft', 'https://github.com/acme/widget/pull/5'], ['Settle the replies', 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=replies-1']]);
+
+  const heads = () => [...doc.querySelectorAll('[data-session-group]')].map((h) => readerSees(h).split('\n').map((t) => t.trim()).filter((t) => t && !t.startsWith('[')).slice(0, 2).join(' '));
+  assert.deepEqual(heads(), ['Sessions 2', 'Other sessions 1']);
+  const cards = () => [...doc.querySelectorAll('[data-session-item="card"]')].length;
+  assert.equal(cards(), 0);
+  const seen = [];
+  doc.querySelector('[data-session-group="sessions"]').scrollIntoView = () => seen.push('Sessions');
+  row.querySelector('[data-standing-workers]').click();
+  await until(() => cards() === 2, 'the two it started');
+  await until(() => seen.length, 'the group brought into view');
+});
+
+test('a long group draws a page of its sessions, and more on a tap', async () => {
+  const many = Array.from({ length: 70 }, (_, i) => record('many' + String(1000 + i), '2026-11-20', 'https://claude.ai/code/session_01Many' + i));
+  data.sessionRows_ = [...GROUP_ROWS, ...many];
+  data.sessionGroupsOpen = { 'g:other': true };
+  const doc = window.document, cards = () => doc.querySelectorAll('[data-session-item="card"]').length;
+  await until(() => cards() === data.LIST_PAGE, 'one page');
+  doc.querySelector('[data-session-item="more"] button').click();
+  await until(() => cards() === 71, 'the rest');
+  assert.equal(doc.querySelector('[data-session-item="more"]'), null);
+  data.sessionRows_ = ROWS;
+  await until(() => cards() < 71, 'the first rows back');
 });

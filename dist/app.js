@@ -40742,7 +40742,7 @@ function registerMapComments() {\n\
             <div x-show=\"cmtData && cmtRows.length\" data-comments-root data-pattern=\"linked-swiper\" data-at=\"comments-strip\"\n\
                  x-effect=\"mapTab === 'comments' && cmtRows.length && [cmtRows] && $nextTick(() => cmtMount($el))\">\n\
               <div data-comments-list role=\"listbox\" aria-label=\"Files\" data-slot=\"list\" data-part=\"list\">\n\
-                <template x-for=\"r in cmtRows\" :key=\"r.id\">\n\
+                <template x-for=\"r in cmtRows.slice(0, cmtDrawn)\" :key=\"r.id\">\n\
                   <div :data-row=\"r.id\" data-part=\"item\" role=\"option\" :tabindex=\"r.id === cmtSel ? 0 : -1\" :aria-selected=\"String(r.id === cmtSel)\"\n\
                        class=\"flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-2 hover:bg-base-200 aria-selected:bg-primary/10\">\n\
                     <i class=\"ph shrink-0 text-base-content/40\" :class=\"'ph-file-code'\" aria-hidden=\"true\"></i>\n\
@@ -40765,6 +40765,7 @@ function registerMapComments() {\n\
 \n\
       cmtQ: window.__app?.mapCtx?.about || '',\n\
       cmtData: null, cmtLoading: false, cmtErr: '', cmtSel: null,\n\
+      cmtDrawn: 40,\n\
       cmtFacet: { kind: '', top: '' },\n\
 \n\
       estateComments: null, cmtReposLoading: false, cmtReposErr: '', cmtRepo: '',\n\
@@ -40786,7 +40787,8 @@ function registerMapComments() {\n\
         return this.readPick('cmtData', 'cmt', 'Comments payload', repo + '@' + ref + ':' + path, async () =>\n\
           this.cmtIndex(JSON.parse((await new window.GH({ token: window.TOKEN, repo, ref }).get(path)).text), repo, ref));\n\
       },\n\
- \n\
+\n\
+\n\
       cmtIndex(p, repo, ref){\n\
         const files = [], blocks = [], docs = new Map();\n\
         for (const [path, rows] of p.files || []) {\n\
@@ -40798,8 +40800,7 @@ function registerMapComments() {\n\
  \n\
             const [kind, lines, refs = [], gone = []] = typeof row[0] === 'number' ? row.slice(1) : row;\n\
             const text = [].concat(lines).join('\\n');\n\
-            const b = { i: blocks.length, f: fi, kind, text, refs, gone, low: text.toLowerCase().replace(/\\s+/g, ' '),\n\
-                        words: (text.match(/[A-Za-z][\\w'’-]*/g) || []).length };\n\
+            const b = { i: blocks.length, f: fi, kind, text, refs, gone };\n\
             blocks.push(b); f.blocks.push(b.i);\n\
             for (const r of refs) (docs.get(r) || docs.set(r, []).get(r)).push(b.i);\n\
           }\n\
@@ -40814,11 +40815,13 @@ function registerMapComments() {\n\
       },\n\
 \n\
  \n\
+\n\
       get cmtTopic(){\n\
-        const d = this.cmtData, q = this.cmtQ.trim().toLowerCase().replace(/\\s+/g, ' ');\n\
+        const d = Alpine.raw(this.cmtData), q = this.cmtQ.trim().toLowerCase().replace(/\\s+/g, ' ');\n\
         if (!d) return { terms: [], hits: [] };\n\
         const memo = CMT_MEMO.get('topic:' + d._key);\n\
         if (memo?.q === q) return memo;\n\
+        for (const b of d.blocks) b.low ??= b.text.toLowerCase().replace(/\\s+/g, ' ');\n\
         const terms = [...q.matchAll(/\"([^\"]+)\"|(\\S+)/g)].map(m => m[1] || m[2]);\n\
         const phrase = !q.includes('\"') && terms.length > 1 ? q : '';\n\
         let hits = phrase ? d.blocks.filter(b => b.low.includes(phrase)) : [];\n\
@@ -40828,7 +40831,7 @@ function registerMapComments() {\n\
       },\n\
       get cmtTerms(){ return this.cmtTopic.terms; },\n\
       get cmtHits(){\n\
-        const d = this.cmtData;\n\
+        const d = Alpine.raw(this.cmtData);\n\
         if (!d) return [];\n\
         const mode = this.cmtMode;\n\
         if (mode === 'all') return d.blocks;\n\
@@ -40847,17 +40850,18 @@ function registerMapComments() {\n\
         const own = t.match(/^\\S*\\.\\w+\\s*(?:[:\\u2014]|--?)\\s+/);\n\
         return own && own[0].includes(r.base) ? t.slice(own[0].length) : t;\n\
       },\n\
-      cmtPass(b, skip){\n\
-        const f = this.cmtFacet;\n\
-        return (skip === 'kind' || !f.kind || b.kind === f.kind) && (skip === 'top' || !f.top || this.cmtData.files[b.f].top === f.top);\n\
+ \n\
+      cmtPass(skip){\n\
+        const { kind, top } = this.cmtFacet, { files } = Alpine.raw(this.cmtData);\n\
+        return b => (skip === 'kind' || !kind || b.kind === kind) && (skip === 'top' || !top || files[b.f].top === top);\n\
       },\n\
  \n\
       cmtFacetOpts(k){\n\
-        const d = this.cmtData;\n\
+        const d = Alpine.raw(this.cmtData), pass = d && this.cmtPass(k);\n\
         if (!d) return [];\n\
         if (k === 'doc') return this.cmtDocOpts;\n\
         const count = new Map();\n\
-        for (const b of this.cmtHits) if (this.cmtPass(b, k)) {\n\
+        for (const b of this.cmtHits) if (pass(b)) {\n\
           const v = k === 'kind' ? b.kind : d.files[b.f].top;\n\
           count.set(v, (count.get(v) || 0) + 1);\n\
         }\n\
@@ -40868,8 +40872,8 @@ function registerMapComments() {\n\
  \n\
  \n\
       get cmtDocOpts(){\n\
-        const d = this.cmtData, picked = this.cmtPicked('doc'), count = new Map();\n\
-        for (const b of picked ? d.blocks : this.cmtHits) if (b.refs.length && this.cmtPass(b)) for (const r of b.refs) count.set(r, (count.get(r) || 0) + 1);\n\
+        const d = Alpine.raw(this.cmtData), picked = this.cmtPicked('doc'), count = new Map(), pass = this.cmtPass();\n\
+        for (const b of picked ? d.blocks : this.cmtHits) if (b.refs.length && pass(b)) for (const r of b.refs) count.set(r, (count.get(r) || 0) + 1);\n\
         if (picked && !count.has(picked)) count.set(picked, 0);\n\
         const base = (p) => p.split('/').pop(), same = new Map();\n\
         for (const p of d.docs.keys()) same.set(base(p), (same.get(base(p)) || 0) + 1);\n\
@@ -40879,12 +40883,12 @@ function registerMapComments() {\n\
  \n\
 \n\
       get cmtRows(){\n\
-        const d = this.cmtData;\n\
+        const d = Alpine.raw(this.cmtData);\n\
         if (!d) return [];\n\
         const key = d._key + '|' + this.cmtQ.trim() + '|' + this.cmtFacet.kind + '|' + this.cmtFacet.top;\n\
         const memo = CMT_MEMO.get('rows:' + d._key);\n\
         if (memo?.key === key) return memo.rows;\n\
-        const shown = this.cmtHits.filter(b => this.cmtPass(b)), by = new Map();\n\
+        const shown = this.cmtHits.filter(this.cmtPass()), by = new Map();\n\
         for (const b of shown) (by.get(b.f) || by.set(b.f, []).get(b.f)).push(b);\n\
         const rows = [...by.entries()].map(([fi, bs]) => {\n\
           const f = d.files[fi];\n\
@@ -40944,7 +40948,7 @@ function registerMapComments() {\n\
       },\n\
       cmtMount(root){\n\
         const rows = () => this.cmtRows;\n\
-        return this.strip(root, { sel: 'cmtSel', rows, name: r => ({ title: r.key }),\n\
+        return this.strip(root, { sel: 'cmtSel', upTo: 'cmtDrawn', rows, name: r => ({ title: r.key }),\n\
           card: (r, el) => { el.innerHTML = this.cmtCard(r); this.cmtFill(el, r); },\n\
 \n\
 \n\
@@ -57980,6 +57984,14 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
       async strip(root, o){\n\
         const id = o.id || (r => r.id), rows = o.rows, find = x => rows().find(r => id(r) === x), at = x => rows().findIndex(r => id(r) === x);\n\
         if (!root || !rows().length) return;\n\
@@ -57994,8 +58006,17 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           detail.textContent = 'The cards could not be drawn: ' + window.GH.why(e);\n\
           return this.noteOf(e, 'A list\\'s cards are left out');\n\
         }\n\
-        const had = strips.get(root);\n\
-        if (had) { had.mount(); return had; }\n\
+        const had = strips.get(root), list = root.querySelector('[data-part=\"list\"]');\n\
+        const step = had ? had.step : window.IntersectionObserver ? this[o.upTo] : Infinity;\n\
+\n\
+        const reach = i => {\n\
+          if (!o.upTo || i + 1 < this[o.upTo]) return null;\n\
+          this[o.upTo] = i + step;\n\
+          return this.$nextTick();\n\
+        };\n\
+        if (o.upTo && had?.rows !== rows()) this[o.upTo] = step;\n\
+        const far = reach(at(this[o.sel])), mark = () => window.linkedSwiper.mark(list, 'row', this[o.sel]);\n\
+        if (had) { had.rows = rows(); await far; had.mount(); had.watch?.(); return had; }\n\
         let deck = null;\n\
         const draw = (r, el, full) => { const html = o.card(r, el, full); if (typeof html === 'string') el.innerHTML = html; };\n\
         const open = typeof o.deck === 'function' ? o.deck : () => {\n\
@@ -58007,19 +58028,31 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
           o.decked?.();\n\
         };\n\
         const swiper = window.linkedSwiper.attach({\n\
-          root, detail, list: root.querySelector('[data-part=\"list\"]'), key: 'row',\n\
+          root, detail, list, key: 'row',\n\
           noun: o.noun, dragSplitter: o.splitter, listMax: o.listMax, head: o.head,\n\
           ids: () => rows().map(id), sel: () => this[o.sel],\n\
           name: x => find(x) ? o.name(find(x)) : {},\n\
           body: (x, el) => { if (find(x)) draw(find(x), el, false); }, drawn: el => o.drawn?.(el, false),\n\
           onPick: (x, via) => {\n\
             this[o.sel] = x;\n\
+            reach(at(x))?.then(mark);\n\
             o.picked?.(x, via);\n\
             if (deck && via !== 'deck') deck.deck.go(at(x), 'instant');\n\
           },\n\
           deck: o.deck && open,\n\
         });\n\
         swiper.closeDeck = () => deck?.close();\n\
+        far?.then(mark);\n\
+        Object.assign(swiper, { rows: rows(), step });\n\
+        if (o.upTo && window.IntersectionObserver) {\n\
+          const end = list.appendChild(document.createElement('div'));\n\
+          const near = new IntersectionObserver(seen => {\n\
+            if (seen.at(-1).isIntersecting && this[o.upTo] < rows().length) reach(this[o.upTo]).then(swiper.watch);\n\
+          }, { root: list, rootMargin: '100% 0px' });\n\
+ \n\
+          swiper.watch = () => { near.disconnect(); near.observe(end); };\n\
+          swiper.watch();\n\
+        }\n\
         strips.set(root, swiper);\n\
         return swiper;\n\
       },\n\
@@ -90363,7 +90396,7 @@ window.__trafficViewRegistered = true;\n\
         show(id) {\n\
           this.act = (id && this.gloss.find((g) => g.id === id)) || null;\n\
           this.lite(this.act?.id);\n\
-          if (this.act && this.at === this.notesAt) this.$nextTick(() => this.revealNote(this.act.id));\n\
+          if (this.act && this.at === this.notesAt) this.$nextTick(() => this.act && this.revealNote(this.act.id));\n\
         },\n\
         get notes() {\n\
           const k = this.gloss.length + '|' + (this.chainHTML || '').length + '|' + this.chained;\n\
@@ -103608,6 +103641,7 @@ return (async () => {\n\
     return '<span class=\"inline-flex h-3 w-24 shrink-0 overflow-hidden rounded-sm bg-base-200 max-sm:w-14\" role=\"img\" data-cv-length aria-label=\"' + st.share + '% comment\" data-title-tip-lead=\"The file, first line to last\" data-title-tip=\"Comments fill ' + st.share + '% of its non-blank lines\">'\n\
       + cells.map((v) => '<span class=\"h-full flex-1 ' + (['', 'bg-primary/25', 'bg-primary/50', 'bg-primary/75', 'bg-primary'][Math.ceil(Math.min(1, v) * 4)] || '') + '\"></span>').join('') + '</span>';\n\
   }\n\
+  const PANE = 24;\n\
   function render(el, src, ext, o = {}) {\n\
     ext = String(ext).toLowerCase();\n\
     const lines = src.split('\\n'), segs = segments(src, ext), lang = LANG[ext] || 'none';\n\
@@ -103631,9 +103665,21 @@ return (async () => {\n\
         + (!o.kind ? 'border-primary/30' : s.kind === o.kind ? 'border-primary' : 'border-base-300 opacity-40') + '\">'\n\
         + tag + prose(s.text, o.mark) + '</div>';\n\
     };\n\
+\n\
+\n\
+\n\
+ \n\
+    const panes = [], talls = [], fits = Math.max(30, ((el.clientWidth || 700) - 60) / 8);\n\
+    for (let i = 0; i < segs.length; i += PANE) {\n\
+      const part = segs.slice(i, i + PANE);\n\
+      talls.push(part.reduce((n, s) => n + 4 + 24 * (s.t === 'code' ? 1 : Math.ceil(s.text.length / fits)), -4));\n\
+      panes.push('<div data-cv-pane class=\"grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-1.5 gap-y-1 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-x-2 [content-visibility:auto] [contain-intrinsic-size:auto_var(--tall)]\">'\n\
+        + part.map((s) => s.t === 'code' ? bar(s) : block(s)).join('') + '</div>');\n\
+    }\n\
     el.innerHTML = '<div class=\"flex min-w-0 flex-col gap-2\" data-cv>'\n\
       + (o.counts === false ? '' : '<div class=\"flex items-center gap-3 text-sm text-base-content/50\">' + statsHtml(st) + '</div>')\n\
-      + '<div class=\"grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-1.5 gap-y-1 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-x-2\">' + segs.map((s) => s.t === 'code' ? bar(s) : block(s)).join('') + '</div></div>';\n\
+      + '<div class=\"flex min-w-0 flex-col gap-1\">' + panes.join('') + '</div></div>';\n\
+    el.querySelectorAll('[data-cv-pane]').forEach((p, i) => p.style.setProperty('--tall', talls[i] + 'px'));\n\
     const open = (btn, on) => {\n\
       const [a, b] = btn.dataset.cvCode.split('-').map(Number);\n\
       btn.setAttribute('aria-expanded', String(on));\n\
@@ -104805,10 +104851,14 @@ return (async () => {\n\
     ui.count.textContent = !q ? '' : !hits.length ? 'None' : (at + 1) + '/' + hits.length + (more ? '+' : '');\n\
     ui.prev.disabled = ui.next.disabled = !hits.length;\n\
   };\n\
+ \n\
+\n\
+ \n\
   const reveal = () => {\n\
-    const r = hits[at];\n\
-    const el = r && (r.startContainer.parentElement);\n\
-    el?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'smooth' });\n\
+    const el = hits[at]?.startContainer.parentElement;\n\
+    if (!el) return;\n\
+    const far = Math.abs(el.getBoundingClientRect().top) > 2 * window.innerHeight;\n\
+    el.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: far ? 'instant' : 'smooth' });\n\
   };\n\
   const run = () => {\n\
     clearMarks();\n\
@@ -165247,7 +165297,7 @@ ${body.outerHTML}\n\
         if (view === 'columns') renderColumnsView();\n\
         else if (view === 'pivot') renderPivotView();\n\
         else if (view === 'data' && tabulatorInstance) {\n\
-          requestAnimationFrame(() => tabulatorInstance.redraw(true));\n\
+          requestAnimationFrame(() => tabulatorInstance?.redraw(true));\n\
         }\n\
       }\n\
 \n\
@@ -176154,10 +176204,14 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
 \n\
           const stageRepo = reception ? String(reception.reception.repo || '').split('/').pop() : '';\n\
 \n\
-          const receptionBand = () => {\n\
+\n\
+          const receptionDest = () => {\n\
             const r = reception.reception;\n\
             const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
-            const dest = [r.repo, t.dest].filter(Boolean).join(':');\n\
+            return '→ ' + [r.repo, t.dest].filter(Boolean).join(':') + '/' + t.file;\n\
+          };\n\
+          const receptionBand = () => {\n\
+            const r = reception.reception;\n\
 \n\
  \n\
 \n\
@@ -176169,7 +176223,7 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
                 <button data-xs=\"ex-stage\" class=\"btn btn-xs btn-primary ml-auto\" disabled>\n\
                   <i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}</button>\n\
               </div>\n\
-              <div class=\"pt-1 font-mono text-xs opacity-70\">→ ${esc(dest)}/${esc(t.file)}</div>\n\
+              <div data-xs=\"ex-dest\" class=\"pt-1 font-mono text-xs opacity-70\">${esc(receptionDest())}</div>\n\
             </div>`;\n\
           };\n\
 \n\
@@ -176484,6 +176538,8 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
             };\n\
             const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
             if (list) { const top = list.scrollTop; list.innerHTML = listSurface(); list.scrollTop = top; }\n\
+            const dest = box.querySelector('[data-xs=\"ex-dest\"]');\n\
+            if (dest) dest.textContent = receptionDest();\n\
             const roster = box.querySelector('[data-xs=\"ex-roster\"]');\n\
             if (roster) roster.outerHTML = rosterSurface();\n\
             const kinds = box.querySelector('[data-xs=\"ov-kinds\"]');\n\

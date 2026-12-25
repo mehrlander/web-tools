@@ -77,6 +77,24 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   el.remove();
 });
 
+test('a match screens away is gone to at once, and a near one smoothly', async () => {
+  const el = deck(), went = [], front = el.querySelector('[data-front]');
+  front.innerHTML = '<p>delta near</p><p>delta far</p>';
+  [...front.children].forEach((p, i) => {
+    p.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: i * 100000 });
+    p.scrollIntoView = (o) => went.push([p.textContent, o.behavior]);
+  });
+  press();
+  const input = el.querySelector('[data-deck-find] input');
+  input.value = 'delta';
+  input.dispatchEvent(new window.Event('input'));
+  await until(() => DF.state().hits, 'the matches');
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
+  assert.deepEqual(went, [['delta near', 'smooth'], ['delta far', 'instant']]);
+  DF.close();
+  el.remove();
+});
+
 test('a swipe to another slide runs the query again there', async () => {
   const el = deck();
   press();

@@ -28,7 +28,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
@@ -813,4 +813,92 @@ test('a table library that loads on the second try takes its error away', async 
     assert.equal(await data.ensureTabulator(), true);
     assert.equal(data.tabulatorErr, '');
   } finally { delete window.Tabulator; delete window.ViewRegistry; }
+});
+
+// ── The table a reader has on screen ─────────────────────────────────────────
+// Tabulator's place is taken by one that draws the shown columns' cells with the
+// formatters it is handed and answers a tap, which is what this repository gives it.
+class DrawnTable {
+  constructor(host, opts) {
+    Object.assign(this, { host, opts, on_: {} });
+    host.innerHTML = '';
+    this.shown = opts.columns.filter((c) => c.visible);
+    for (const d of opts.data) {
+      const tr = host.appendChild(window.document.createElement('div')), row = { getData: () => d };
+      tr.className = 'row';
+      for (const c of this.shown) {
+        const cell = { getValue: () => d[c.field], getRow: () => row }, td = tr.appendChild(window.document.createElement('span'));
+        td.dataset.field = c.field;
+        const drawn = c.formatter ? c.formatter(cell) : d[c.field] ?? '';
+        if (typeof drawn === 'object') td.append(drawn); else td.innerHTML = String(drawn);
+        td.addEventListener('click', (e) => c.cellClick?.(e, cell));
+      }
+      tr.addEventListener('click', (e) => this.on_.rowClick?.(e, row));
+    }
+    setTimeout(() => this.on_.tableBuilt?.());
+  }
+  on(name, fn) { this.on_[name] = fn; }
+  getDataCount() { return this.opts.data.length; }
+  getData() { return this.opts.data; }
+  replaceData() { return Promise.resolve(); }
+  setHeight() {}
+  redraw() {}
+  destroy() { this.host.innerHTML = ''; }
+}
+
+test('each table draws its rows in words, and a tap on a row, a count or a badge opens what it names', async () => {
+  const doc = window.document, was = data.sessionRows_, opened = [];
+  window.Tabulator = DrawnTable;
+  runLib(window, 'lib/kits/repo-sessions-cache.js');   // a session's title
+  const open = { openSessionDetail: data.openSessionDetail, openBranchDetail: data.openBranchDetail };
+  data.openSessionDetail = (row, rows) => opened.push('session ' + row.id + ' of ' + (rows?.length ?? 1));
+  data.openBranchDetail = (row, rows) => opened.push('branch ' + row.name + ' of ' + (rows?.length ?? 1));
+  const drawn = (id) => until(() => [...doc.querySelectorAll('.row')].find((r) => r.textContent.includes(id)), id);
+  const cell = (row, field) => row.querySelector('[data-field="' + field + '"]')?.textContent;
+  const all = (row) => [...row.querySelectorAll('[data-field]')].map((c) => c.textContent.trim()).join(' | ');
+  try {
+    const named = SESSIONS.map((r, i) => ({ ...r, title: ['Swipe', 'Lattice'][i] }));
+    data.sessionRows_ = [...named, { ...SESSIONS[1], id: 'review01', kind: 'guardian_review', parent: { short: 'aaa11111' } }];
+    useGrain('session');
+    data.setSessionTab('table');
+    data.tableCols_ = null;   // the columns a reader starts with
+    await data.mountTable();
+    let row = await drawn('Swipe');
+    assert.deepEqual([cell(row, 'branches'), cell(row, 'calls'), cell(row, 'failures')], ['1', '90', '0']);
+    assert.equal(cell(await drawn('Lattice'), 'failures'), '3');
+    row.click();
+    row.querySelector('[data-branch-count]').click();
+    row.querySelector('[data-reviews]').click();
+    // One session's every column, with none of them switched off.
+    for (const c of data.tableColumns) if (!data.tableCols.includes(c.field)) data.toggleCol(c.field);
+    await data.mountTable();
+    row = await drawn('Swipe');
+    assert.match(cell(row, 'mins'), /42m/);
+    assert.doesNotMatch(all(row), /undefined|NaN|\[object/);
+
+    data.sessionTab = 'list';
+    useGrain('branch');
+    data.branchTab = 'table';
+    data.activity = { 'me/web-tools': { ...ACTIVITY['me/web-tools'], branchPRs: [{ number: 12, head: 'claude/deck-swipe', state: 'merged', title: 'Swipe the deck' }],
+      scan: { branches: [{ ...ACTIVITY['me/web-tools'].scan.branches[0], stats: { n: 5, additions: 1500, deletions: 3 } }] } } };
+    for (const c of data.tableColumns) if (!data.tableCols.includes(c.field)) data.toggleCol(c.field);
+    await data.mountTable();
+    row = await drawn('claude/deck-swipe');
+    assert.deepEqual([cell(row, 'pr'), cell(row, 'subject'), cell(row, 'ahead'), cell(row, 'files'), cell(row, 'adds'), cell(row, 'dels')], ['#12merged', 'Swipe the deck', '3', '5', '+1.5k', '−3']);
+    assert.doesNotMatch(all(row), /undefined|NaN|\[object/);
+    row.click();
+
+    data.branchTab = 'cards';
+    useGrain('edge');
+    data.sessionTab = 'table';
+    await data.mountTable();
+    row = await drawn('claude/pdf-lattice');
+    assert.match(all(row), /claude\/pdf-lattice/);
+    row.click();
+    assert.deepEqual(opened, ['session aaa11111 of 2', 'branch claude/deck-swipe of 1', 'session review01 of 1', 'branch claude/deck-swipe of 1', 'session bbb22222 of 1']);
+  } finally {
+    delete window.Tabulator;
+    Object.assign(data, open, { sessionRows_: was, activity: ACTIVITY, tabulator: null, _tableGrain: '', sessionTab: 'list', branchTab: 'cards' });
+    useGrain('session');
+  }
 });
