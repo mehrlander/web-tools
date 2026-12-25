@@ -146,7 +146,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   // On screen, those rows and nothing else that names a pull request.
   const rows = d.pageBands.flatMap(b => b.rows);
   assert.equal(rows.map(r => r.number).join(), '2,9,1', 'one row per pull request, newest change first');
-  assert.equal(host.querySelectorAll('[data-fab-page-row]').length, rows.length);
+  await until(() => host.querySelectorAll('[data-fab-page-row]').length === rows.length, 'a row drawn for each pull request');
   assert.ok(host.querySelector('[data-fab-pages-band] h3'), 'the rows sit under a band heading');
   assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-pages]').textContent), 'no session id on screen');
   const pr2 = [...host.querySelectorAll('[data-fab-page-row][data-state="open"] [data-fab-page-state]')].map(e => e.textContent.trim());
@@ -264,7 +264,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
     assert.equal((await plan(2, 'pages/b.html')).stays, true);
     assert.equal(button('pages/b.html').getAttribute('data-fab-stays'), 'yes');
     assert.ok(button('pages/b.html').hasAttribute('data-fab-page-pill'), 'the page\'s pill, not its row: the row opens the diff');
-    assert.equal(button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display, 'none', 'no arrow on a button that stays');
+    await until(() => button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display === 'none', 'no arrow on a button that stays');
     await openFile(card(2), 'pages/b.html');
     assert.match(opened[0].href, /\?app=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
     // A page a repo declares as an app view (budget-drs's showing block).

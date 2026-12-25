@@ -60,6 +60,8 @@ test('the FAB lifts the dock in every same-origin document while the floor panel
     Alpine.initTree(host);
     await tick(3);
     const d = Alpine.$data(host.firstElementChild);
+    // The page's own first frames run before the case takes them over: one still to come would start a second loop.
+    for (let i = 0; i < 2; i++) await new Promise((r) => window.requestAnimationFrame(() => setTimeout(r)));
     // Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.
     let queue = new Map(), id = 0;
     window.requestAnimationFrame = (fn) => { queue.set(++id, fn); return id; };
