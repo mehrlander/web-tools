@@ -1267,7 +1267,7 @@
    "path": "lib/alpineComponents/floor-anatomy.js",
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
-   "lines": 260,
+   "lines": 240,
    "bytes": 16000,
    "tests": 0,
    "bundle": {
@@ -1638,17 +1638,17 @@
    "path": "lib/alpineComponents/map-aims.js",
    "layer": "component",
    "family": "alpineComponents/map-aims",
-   "lines": 150,
-   "bytes": 8200,
+   "lines": 200,
+   "bytes": 11000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 7800,
-     "gz": 2200
+     "raw": 11000,
+     "gz": 3100
     },
     "lib": {
-     "raw": 7800,
-     "gz": 2200
+     "raw": 11000,
+     "gz": 3100
     }
    },
    "reads": [
@@ -1662,17 +1662,17 @@
    "path": "lib/alpineComponents/map-attributes.js",
    "layer": "component",
    "family": "alpineComponents/map-attributes",
-   "lines": 210,
-   "bytes": 14000,
+   "lines": 260,
+   "bytes": 19000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 13000,
-     "gz": 3900
+     "raw": 17000,
+     "gz": 5000
     },
     "lib": {
-     "raw": 13000,
-     "gz": 3900
+     "raw": 17000,
+     "gz": 5000
     }
    }
   },
@@ -12589,6 +12589,11 @@
   {
    "from": "lib/alpineComponents/looks.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-aims.js",
+   "to": "lib/kits/inquiry-records.js",
    "kind": "loads"
   },
   {

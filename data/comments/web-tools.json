@@ -28529,12 +28529,12 @@
 "node/test/floor-anatomy.test.mjs holds to the code. Nothing here is",
 "authored: an edit to a tab edits its declaration beside it.",
 "",
-"Two figures, both through the shared kit (kits/diagram.js flow): with no tab",
-"picked, every tab beside every source it reads, each source drawn once so",
-"tabs reading the same file meet at one box; with a tab picked, its",
-"template, its parts with their fields listed inside, and an edge from each",
-"part to each source its fields bind to. &floortab= holds the pick through the",
-"shell's setMapCtx, so a link names one tab. Under 48rem the figure draws as",
+"With no tab picked, a table: a row per source, grouped by kind with the",
+"shared ones first, a column per tab, and a mark where the tab reads the",
+"source. With a tab picked, its flow (kits/diagram.js): its template, its",
+"parts with their fields listed inside, and an edge from each part to each",
+"source its fields bind to. &floortab= holds the pick through the",
+"shell's setMapCtx, so a link names one tab. Under 48rem the flow draws as",
 "the kit's indented tree, and the field table below it carries the detail."
 ],["data/ui-units/codebook.md","docs/floor-anatomy.csv"],[]],
 
@@ -28548,23 +28548,26 @@
 ],[],[]],
 
 ["comment",[
-"The compact form (floor-anatomy-sources): a row per tab, a",
-"square per source it reads. Capped so the kit's tiles stay",
-"in their compact form at every width.",
-"reading-column-ok: the cap holds a figure, not copy."
+"Every tab's sources (floor-anatomy-sources): a source a row,",
+"a tab a column, side by side by kind where the pane is wide."
 ],[],[]],
-
-["comment","The tabs in FLOOR_VIEWS order (the CSV keeps it), each with its field count.",[],[]],
 
 ["comment",[
-"The compact form: every tab as a row and every source it reads as a",
-"square, toned by the binding's kind. A file's mark says whose",
-"repository holds it, the part of `from` before the colon; a source two",
-"or more tabs read carries that number as its mark, and picking it rings",
-"each of its squares. Derived fields have no source and are not drawn."
+"The tabs in FLOOR_VIEWS order (the CSV keeps it), each with its counts of",
+"fields and of the distinct sources they read."
 ],[],[]],
 
-["comment","The figure, as SVG markup for x-html.",[],[]]
+["comment",[
+"Each source once, with the tabs that read it and the fields each binds",
+"to it. Derived fields have no source and are not listed."
+],[],[]],
+
+["comment",[
+"A file with a fixed path in a named repository opens on GitHub; one with",
+"a {placeholder} in it names no single file."
+],[],[]],
+
+["comment","The picked tab's flow, as SVG markup for x-html.",[],[]]
 ]],
 ["lib/alpineComponents/floor-finds.js",[
 ["header",[
@@ -32912,6 +32915,22 @@
 ],[],[]],
 
 ["comment",[
+"The inquiries that name an initiative, by status. The",
+"picked status lists each initiative's records under it."
+],[],[]],
+
+["comment",[
+"The inquiry records that name an initiative, from the private",
+"registry: read with a token, through the store the Inquiries view",
+"keeps, and left out without one."
+],[],[]],
+
+["comment",[
+"Counted over the initiatives this page lists, so a pill's number is",
+"the number of records it shows."
+],[],[]],
+
+["comment",[
 "Markdown from the manifest, not from the DOM: the page is one rendering",
 "of docs/aims.json and this is another, so both move when the file does."
 ],[],[]]
@@ -32938,8 +32957,10 @@
 "block per attribute, its heading naming who defines it: git or",
 "GitHub, linked to their documentation, or docs/vocabularies.csv",
 "for the estate's own. A row per value, with its definition where",
-"the estate gives one and the files that carry it. A row opens to",
-"the lines that assign the value and its files."
+"the estate gives one and the files that carry it. A picked row's",
+"detail lists its files under the line that assigns each, beside",
+"the values where the pane is wide and in their place, with a",
+"Back control, where it is not."
 ],["docs/vocabularies.csv"],[]],
 
 ["comment",[
@@ -32948,10 +32969,22 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"The other values some of these files carry and some do not,",
+"each with both counts, to list either part."
+],[],[]],
+
+["comment",[
+"Each line of .gitattributes over the files that take the value",
+"from it; a line naming one file is that file's row."
+],[],[]],
+
+["comment",[
 "── Attributes ────────────────────────────────────────────────────────",
 "One repository's tree and its .gitattributes, resolved once per load",
 "into attribute -> value -> { files, rules }, so the search only filters."
 ],[],[]],
+
+["comment","a value the picked files are narrowed by: '+key' has it, '-key' lacks it",[],[]],
 
 ["comment",[
 "The tree's files, its .gitattributes, and their resolver, once per",
@@ -32962,7 +32995,24 @@
 "Attributes and values in docs/vocabularies.csv's order, then any it",
 "does not define, by name. An attribute git or GitHub acts on carries",
 "the link to its documentation, and its values need no definition here."
-],["docs/vocabularies.csv"],[]]
+],["docs/vocabularies.csv"],[]],
+
+["comment",[
+"git's and GitHub's attributes have no order of their own here, so",
+"the values fewest files carry, the exceptions, come first."
+],[],[]],
+
+["comment",[
+"A definition's first statement; the detail holds the rest of one that",
+"goes on after a colon."
+],[],[]],
+
+["comment",[
+"The picked value, or until one is picked the first attribute's value",
+"fewest files carry, which a wide pane shows beside the list and a",
+"narrow one does not: its files under the line that decides each, and the",
+"values that divide them, those some of the files carry and some lack."
+],[],[]]
 ]],
 ["lib/alpineComponents/map-comments.js",[
 ["header",[
@@ -34868,9 +34918,18 @@
 "reads (route, group, stop, fab, work)."
 ],["docs/app-routes.csv"],[]],
 
-["comment","A stop that gathers several views is a box of its own.",[],[]],
+["comment",[
+"The stops run as the app's header does. One that gathers several",
+"views is a box of its own."
+],[],[]],
 
 ["comment","Projects and research, from the declarations the Projects tab reads.",[],[]],
+
+["comment",[
+"Beside the chart, the detail opens on the view the reader is in: the",
+"Map. Once, in place of the entry, and only where the two fit side by",
+"side (figW is the chart's column, 0 while the list stands in for it)."
+],[],[]],
 
 ["comment",[
 "Drawn at the width its column has, so a box's type stays at its",
@@ -34878,13 +34937,8 @@
 ],[],[]],
 
 ["comment",[
-"The phone's diagram, above its list: the same tree as a compact tile",
-"tree (Diagram.tiles), a row per group and a square per view or FAB",
-"part under it, stops and the projects under the Project view folded",
-"into their view. A square carries its node's key, so a tap selects",
-"what the chart's box selects (figTap) and the detail names it. A",
-"view's mark is the one the app's header or finder draws for it",
-"(viewIconOf); the FAB parts' marks are literals here."
+"A row's mark in the phone's list: a view's is the one the app's header",
+"or finder draws for it (viewIconOf); the FAB parts' are literals here."
 ],[],[]],
 
 ["comment",[
@@ -35558,7 +35612,7 @@
 ],[],[]],
 
 ["comment",[
-"What a registry is, as a legend for the list below: the list's",
+"What a registry is, drawn from the toolbar's Parts of a registry: the list's",
 "own table object for docs/docs.csv, drawn with the list's marks",
 "and opening its definition panel, with numbered parts named",
 "in a legend, then the model's two other rules as tabs.",
@@ -35611,6 +35665,11 @@
 ],["data/ui-units/codebook.md"],[]],
 
 ["comment",[
+"Beside the name, what holds the table and what draws it, in",
+"two places every row keeps, so a gap shows going down."
+],[],[]],
+
+["comment",[
 "One panel for a table or one of its columns, so the list keeps",
 "its geometry while a definition is read. kits/panel-tip.js",
 "owns the way out."
@@ -35619,6 +35678,11 @@
 ["comment",[
 "The anatomy card's state: its tab, the part a tap pinned, the part",
 "or column under the pointer (regLit, regColLit)."
+],[],[]],
+
+["comment",[
+"The Registries tab's two gaps, each a chip that narrows the list to",
+"the registries with it."
 ],[],[]],
 
 ["comment",[
@@ -35671,7 +35735,7 @@
 
 ["comment",[
 "A compound key (task+tag) is no one column: it is listed as the",
-"registry declares it, and each of its parts is drawn as a key."
+"registry declares it, and the Tables list draws its parts."
 ],[],[]],
 
 ["comment",[
@@ -35682,6 +35746,11 @@
 "declared column the header lacks follows the header, outlined."
 ],[],[]],
 
+["comment",[
+"`joint` is the compound key a column is one part of: the parts are",
+"drawn as keys, and the joined name, which no header holds, is not."
+],[],[]],
+
 ["comment","A header can repeat a name, so a column is told apart by place.",[],[]],
 
 ["comment",[
@@ -35689,6 +35758,8 @@
 "first screen under All shows marks rather than the grey of tables",
 "nothing declares (owner, 2026-10-24)."
 ],[],[]],
+
+["comment","Registries whose file name another registry's repeats.",[],[]],
 
 ["comment",[
 "Narrowed by the Registries chip, the repository and the query, not by",
@@ -35700,6 +35771,11 @@
 "is, under docs/vocabularies.csv's rows for key_primitive, locators",
 "first, since a reader looking for a file's registry starts there."
 ],["docs/vocabularies.csv"],[]],
+
+["comment",[
+"A table its repository's census was read and does not list. A census",
+"that failed to load says nothing of its tables."
+],[],[]],
 
 ["comment",[
 "── The Data tab's panel-tip ──────────────────────────────────────────",
@@ -35836,31 +35912,16 @@
 ],["docs/registries.csv","docs/properties.csv"],[]],
 
 ["comment",[
-"── Data: every table the estate declares, one line each ───────",
-"A line joins three reads: the CSVs each repository's census",
-"lists (data.census), the hub's registry pair, and the column",
-"registries another repository declares (data.columns). Each",
-"column is a chip in its primitive's mark and colour, grey where",
-"nothing declares it. A table's name or a chip opens the",
-"panel-tip; ?tab=registries narrows the list to the hub's",
-"registries, grouped by what their keys are."
-],[],[]],
-
-["comment",[
-"Relations: the registries that hold one another's keys, drawn from",
-"the references column of docs/properties.csv, which the properties",
-"gate holds, by kits/diagram.js's flow (relationsSvg). A box per",
-"registry lists its key and its referencing columns; an arrow",
-"runs from a referencing registry to the one it names, so a",
-"registry sits left of the ones it references. Below 640px of",
-"pane the flow is one indented stack. A tap opens the file."
+"Relations: the registries that hold one another's keys, from the",
+"references column of docs/properties.csv, which the properties",
+"gate holds. The matrix shows every reference; beside it, or",
+"under it where the pane is narrow, the picked registry among",
+"the registries it joins, drawn by kits/diagram.js's flow."
 ],["docs/properties.csv"],[]],
 
 ["comment",[
-"Every registry and every reference on one screen: a row for a",
-"registry that holds keys, a column for one whose keys are held.",
-"A tapped mark is named in the caption, and its registry's box",
-"below comes into view."
+"A row for a registry that holds keys, a column for one whose",
+"keys are held. The tab opens with a mark picked."
 ],[],[]],
 
 ["comment",[
@@ -35875,7 +35936,7 @@
 "640px of pane): flow's indented stack, each join named in its box."
 ],["docs/properties.csv"],[]],
 
-["comment","One SVG string a group, drawn at the pane's width.",[],[]],
+["comment","The picked registry's group as one SVG string, at its column's width.",[],[]],
 
 ["comment","A box is as wide as a column allows, but no wider than a card needs.",[],[]],
 
@@ -35886,26 +35947,23 @@
 "each registry another references, most referenced first; and a last",
 "column, Itself, for a registry that references its own keys. A cell",
 "holds a mark where the row's registry has a column naming the column's",
-"registry, and the count where it has more than one. So a full column",
-"is a registry many others name, a full row one that names many, and a",
-"row marked only under Itself stands alone. Every coordinate is",
+"registry, and the count where it has more than one. A row's name",
+"carries the number of registries it names, the order the rows run in. Every coordinate is",
 "computed here, so the figure is the same size at every pane width.",
 "relationsPick is 'r:<registry>' or 'e:<from>:<to>' ('e:<id>:<id>' for",
-"a self-reference)."
+"a self-reference); before a tap it is the first mark."
 ],[],[]],
 
+["comment","its own keys are marked under Itself",[],[]],
+
+["comment","Where the names meet: the rows point across and up to the columns.",[],[]],
+
 ["comment",[
-"A tapped name or mark is named in the caption, and the registry's box",
-"in the long drawing is ringed and scrolled into view (a mark's is the",
-"registry that holds the column)."
+"A tapped name or mark is named in the caption, and its registry drawn",
+"among those it joins (a mark's is the registry that holds the column)."
 ],[],[]],
 
-["comment","The long drawing redraws with the ring first; its new box is the one to show.",[],[]],
-
-["comment",[
-"A tap on a registry's box opens its file on GitHub, as the card's",
-"icon did before the figure moved onto the kit."
-],[],[]]
+["comment","A tap on a registry's box opens its file on GitHub.",[],[]]
 ]],
 ["lib/alpineComponents/map-set.js",[
 ["header",[
@@ -37568,8 +37626,7 @@
 ["comment",[
 "Which shot the cards show, and the count, held together",
 "so a phone keeps them on one line under the scope",
-"chips. The count drops the hand-built figure there,",
-"since the hand-built chip carries it."
+"chips."
 ],[],[]],
 
 ["comment",[
@@ -37635,10 +37692,10 @@
 "starts it over."
 ],[],[]],
 
-["comment","The two apps, one at a time.",[],[]],
+["comment","The repositories the pages belong to, one at a time, most pages first.",[],[]],
 
 ["comment",[
-"A repository chip's count: its units under the hand-built chip and,",
+"A repository chip's count: its pages under the repeats-a-kit chip and,",
 "in the Gallery, under every other filter as well."
 ],[],[]],
 
@@ -37680,6 +37737,11 @@
 ],[],[]],
 
 ["comment",[
+"The picked code with its dimension: the first code until one is picked,",
+"which a wide pane shows beside the bars and a narrow one does not."
+],[],[]],
+
+["comment",[
 "How a dimension is decided, from its basis in dimensions.csv",
 "(data/ui-units/codebook.md, \"Fields\"), so a reader's judgment is",
 "labelled as one."
@@ -37705,8 +37767,13 @@
 ],[],[]],
 
 ["comment",[
-"What a unit's markup declares and how the check came out, for a card's",
-"mark: holds, fails (a broken promise, a missing part, or a code the",
+"The parts a check found that the code does not name. The checker also",
+"writes here that a code names no parts, which is no fault of the page."
+],[],[]],
+
+["comment",[
+"What a unit's markup declares and how the check came out, for its",
+"record; a card marks only a failure: holds, fails (a broken promise, a missing part, or a code the",
 "reader did not give), unchecked (hidden or empty at its address), or",
 "contains (a declared pattern that is not the unit's body); null where",
 "the unit declares nothing."
@@ -37723,7 +37790,7 @@
 "declaration states the body and nothing is checked against it."
 ],[],[]],
 
-["comment","What follows the units' tally on Dimensions and Gallery.",[],[]],
+["comment","Wrap cost and Squeeze are what a page without a phone layout does.",[],[]],
 
 ["comment",[
 "Whether a unit passes every filter but `skip`'s, so a row's counts",
@@ -69494,6 +69561,8 @@
 "a control, so it takes the focus and answers a hover."
 ],[],[]],
 
+["comment","`still` draws a figure nothing answers a tap on, so no box is a control.",[],[]],
+
 ["comment",[
 "The tip is a title-tip (kits/title-tip.js), in the DOM where a phone",
 "and a screenshot reach it. A box that selects or routes keeps its tap,",
@@ -69559,7 +69628,8 @@
 "columns it passes, and otherwise drops to its own lane below them. With `columns: false` (the phone variant) the",
 "flow is one indented stack: each node under its first source, joined by",
 "a rail, and an edge from any other source named in a line of its box.",
-"An edge is { from, to, dashed?, tip? }.",
+"An edge is { from, to, dashed?, tip? }. `still: true` draws the boxes as",
+"plain marks, for a flow no tap acts on.",
 "",
 "With `bands` ([{ key, label, note? }], top to bottom) the flow is also",
 "banded: each node's `band` names its row, and a box keeps its column,",
@@ -83831,9 +83901,9 @@
 ],[],[]],
 
 ["comment",[
-"Two yes-or-no chips beside the repositories: hand-built, which is no",
+"Two yes-or-no chips beside the repositories: repeats a kit, which is no",
 "dimension and so narrows Dimensions too (patRows), and whether a unit",
-"has a layout of its own below 640 pixels (anything but Same)."
+"has a layout of its own below 640 pixels (patOwnPhone)."
 ],[],[]],
 
 ["comment","Leaving Respond drops its answer pick, and the sections by Answer.",[],[]],
@@ -84320,6 +84390,13 @@
 ],[],[]],
 
 ["comment",[
+"A detail that takes its list's place in a narrow pane: openDetail, called",
+"as a row is picked, puts the detail's head in view where the list has gone,",
+"and closeDetail returns the pane to the row it was picked from. Beside a",
+"list that stays, neither moves the pane."
+],[],[]],
+
+["comment",[
 "A list of questions, each answered by picking it. The Context tab's",
 "questions and the Set tab's how-to questions are one form."
 ],[],[]],
@@ -84344,7 +84421,7 @@
 "their place (house style, list and detail): a tap opens the detail with",
 "a Back control, and Back returns to the list where it was scrolled.",
 "`rows` is an expression for the list's rows ({ key, depth, title, sub,",
-"tone, kids }), `title` one for the detail's heading, `detail` the",
+"tone, kids, icon? }), an icon standing in for the tone's dot, `title` one for the detail's heading, `detail` the",
 "detail's markup, drawn in both places."
 ],[],[]],
 
@@ -111337,6 +111414,11 @@
 ],[],[]],
 
 ["comment",[
+"The toolbar's Parts of a registry opens the card, and the tabs' flow is",
+"drawn for a picked tab."
+],[],[]],
+
+["comment",[
 "The app frames pages/repo-atlas.html, and a selector does not reach into",
 "a frame, so the page itself is opened."
 ],[],[]],
@@ -131841,7 +131923,7 @@
 
 ["comment",[
 "The tenth, 2026-10-04: the Map's Patterns tab, over the units one code",
-"covers. Counted in units, since a unit is what the census codes; ghost,",
+"covers. Counted in pages, the tab's own name for what the census codes; ghost,",
 "like every Map door, because the rows are the subject and the deck is one",
 "way of reading them."
 ],[],[]],
@@ -146223,6 +146305,16 @@
 "Under All the Data tab leads with the folders whose tables a registry",
 "declares, so its first screen shows marks and colours rather than the grey",
 "of tables nothing declares (owner, 2026-10-24)."
+],[],[]],
+
+["comment",[
+"A key made of several columns is drawn as its parts, each a key; the joined",
+"name is no column of any file, so it is neither drawn nor counted."
+],[],[]],
+
+["comment",[
+"The checker writes \"is not a code with parts\" as a stray where nothing was",
+"checked, and a page's own seal is a warning only where a check failed."
 ],[],[]],
 
 ["comment",[

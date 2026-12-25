@@ -1572,6 +1572,39 @@ test('the Data tab lists folders holding a declared column first', async () => {
   } finally { Object.assign(data, old); }
 });
 
+// A key made of several columns is drawn as its parts, each a key; the joined
+// name is no column of any file, so it is neither drawn nor counted.
+test('a compound key is drawn as its parts, and a gap chip narrows the registries', async () => {
+  await data.loadPropsReg();
+  const old = { mapTab: data.mapTab, dataCensus: data.dataCensus, regGap: data.regGap };
+  try {
+    Object.assign(data, { mapTab: 'registries', dataCensus: null, regGap: '' });
+    const compound = data.propsReg.registries.filter(r => r.key.includes('+'));
+    assert.ok(compound.length, 'some registry has a compound key, or this proves nothing');
+    for (const r of compound) {
+      const t = data.tableAll.find(x => x.reg?.id === r.id);
+      const keys = t.cols.filter(c => c.key).map(c => c.name);
+      assert.ok(!t.cols.some(c => c.name === r.key), r.id + ': the joined name is drawn as a column');
+      assert.deepEqual([...keys].sort(), r.key.split('+').sort(), r.id + ': its key parts are not all drawn as keys');
+    }
+    for (const g of data.regGaps) {
+      data.regGap = g.k;
+      assert.equal(data.tableShown.length, g.count, g.n + ': the chip shows what it counts');
+    }
+  } finally { Object.assign(data, old); }
+});
+
+// The checker writes "is not a code with parts" as a stray where nothing was
+// checked, and a page's own seal is a warning only where a check failed.
+test('a declared pattern with nothing to check is not a failed one', () => {
+  const at = (inst, body = 'figure') => data.patDeclared({ body, inst: { declared: 'figure', contract: 'no promise checked for this code', missing: '', stray: '', ...inst } })?.state;
+  assert.equal(at({ stray: 'figure is not a code with parts' }), 'declared');
+  assert.equal(at({ stray: 'figure is not a code with parts; item outside a list' }), 'fails');
+  assert.equal(at({ missing: 'item' }), 'fails');
+  assert.equal(data.patOwnPhone({ phoneCode: 'stack' }), true);
+  for (const code of ['same', 'wrap-cost', 'squeeze', '']) assert.equal(data.patOwnPhone({ phoneCode: code }), false, code + ' is no layout of its own');
+});
+
 test('every field the Data tab reads off a registry exists on a registry row', async () => {
   await data.loadPropsReg();
   const row = data.registryRows[0];
