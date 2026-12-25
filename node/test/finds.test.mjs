@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -67,7 +67,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   assert.equal(e.hits.length, 5);
   assert.match(e.note, /web-tools#1705/, 'the list row keeps a note until it draws hits itself');
   assert.equal(git(reg, 'branch', '--show-current').trim(), 'claude/elsewhere');
-  assert.equal(existsSync(path.join(reg, 'lists', 'finds.json')), true);
+  assert.equal(git(reg, 'status', '--porcelain', 'lists'), '', 'and its files are as they were');
 });
 
 test('a find with no hits says nothing found and records no state', () => {
@@ -88,11 +88,14 @@ test('a find with hits records no found state either', () => {
 });
 
 test('again dates a repeat ask, adds new hits once, and says Updated', () => {
-  const r = run('again', 'f-dropping-links-onto-the', '--hit', 'pr', PR, '--hit', 'branch',
+  run('add', 'A find asked for twice', '--ask', 'Where was it?', '--hit', 'pr', PR, '--hit', 'commit', COMMIT,
+    '--hit', 'file', FILE, '--hit', 'session', SESSION, '--hit', 'inquiry', INQUIRY);
+  const { id } = onMain()[0];
+  const r = run('again', id, '--hit', 'pr', PR, '--hit', 'branch',
     'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/app-link-drop');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^📌 \[Updated Finds\]/);
-  const e = onMain().find((x) => x.id === 'f-dropping-links-onto-the');
+  const e = onMain().find((x) => x.id === id);
   assert.equal(e.again.length, 1);
   assert.equal(e.hits.length, 6, 'the known PR is not added twice');
   assert.match(r.stdout, /- \+1 more in \[Finds\]/, 'rows cap at five');
@@ -221,7 +224,8 @@ test('harvest lists find-shaped owner asks since the date, sharded records inclu
 });
 
 test('add --session --at records the asking session and time, and harvest then skips it', () => {
-  const r = run('add', 'The sharded loader', '--ask', 'Did the sharded loader land?', '--session', 'bbbbbbbb',
+  // Its own words, so only the session and the time can tie it to the ask.
+  const r = run('add', 'The sharded loader', '--ask', 'Is the loader in?', '--session', 'bbbbbbbb',
     '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions');
   assert.equal(r.status, 0, r.stderr);
   const e = onMain()[0];

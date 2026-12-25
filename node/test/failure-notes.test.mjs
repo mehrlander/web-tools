@@ -4,15 +4,18 @@
 // The pane that shows the record: traffic-failures.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { fakeClock } from './fake-browser.mjs';
 
 const tick = () => new Promise((r) => setTimeout(r, 1));
 
 async function boot() {
   const win = {
-    gh: { async load() {}, async get() { return { text: '' }; }, async read() {} },
+    // A class, since gh-boot wraps these methods on the loader's prototype.
+    gh: new (class { async load() {} async get() { return { text: '' }; } async read() {} })(),
     fetch: async () => ({ status: 200, headers: { get: () => null } }),
     location: { hash: '' }, addEventListener() {}, fired: 0, dispatchEvent() { win.fired++; },
   };
@@ -85,16 +88,20 @@ test('a note never throws and is safe to call before gh-boot has run', async () 
     for (const at of [undefined, null, {}, { where: null, why: 3 }]) assert.doesNotThrow(() => win.__note(e, at));
   win.__notes = null;
   assert.doesNotThrow(() => win.__note(new Error('x'), { where: 'a.js' }));
-  const bare = {};
-  assert.doesNotThrow(() => bare.__note?.(new Error('x'), { where: 'a.js' }));
+  // Before gh-boot there is no __note, so every caller has to ask for it.
+  const callers = execFileSync('git', ['-C', repoRoot, 'grep', '-nE', '__note(\\?\\.)?\\(', '--', 'lib', 'app', 'pages', 'userscripts'], { encoding: 'utf8' }).trim().split('\n')
+    .filter((l) => !/:\s*\/\//.test(l));
+  assert.ok(callers.length > 10, 'the callers were found');
+  assert.deepEqual(callers.filter((l) => !l.includes('window.__note?.(')), []);
 });
 
-test('a note redraws the pane as a job or a call does', async () => {
+test('a note redraws the pane as a job or a call does', async (t) => {
+  const time = fakeClock(t);
   const win = await boot();
-  await new Promise((r) => setTimeout(r, 300));
+  await time.advance(300);
   win.fired = 0;
   win.__note(new Error('x'), { where: 'a.js' });
   assert.equal(win.fired, 0, 'the caller does not wait for the redraw');
-  await new Promise((r) => setTimeout(r, 300));
+  await time.advance(300);
   assert.equal(win.fired, 1);
 });

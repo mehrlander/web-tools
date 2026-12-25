@@ -2157,7 +2157,7 @@
    "family": "alpineComponents/map-themes",
    "lines": 730,
    "bytes": 51000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 40000,
@@ -5078,7 +5078,7 @@
    "family": "kits/map-*",
    "lines": 680,
    "bytes": 47000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 29000,
@@ -8091,7 +8091,7 @@
    "family": "scripts:node/testing",
    "lines": 170,
    "bytes": 8600,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:test:browser"
   },
   {
