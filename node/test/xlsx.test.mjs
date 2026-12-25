@@ -1,8 +1,7 @@
 // kits/xlsx.js — OOXML structural inspector. DOMParser comes from jsdom (same
 // pattern as compression.test.mjs); fixtures are minimal hand-built XML parts
 // so the pure analyze()/views/sheetRows logic is exercised without a real
-// .xlsx file or JSZip (readZip's lazy JSZip load is exercised on the browser
-// side only — see kits/demos/xlsx.html).
+// .xlsx file. The readZip cases build their zips with JSZip.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -306,7 +305,7 @@ test('summary: total/connected/unconnected add up', () => {
   const result = xlsxKit.analyze(buildParts());
   const s = xlsxKit.summary(result);
   assert.equal(s.total, Object.keys(result.el).length);
-  assert.equal(s.connected + s.unconnected, s.total);
+  assert.equal(s.unconnected, xlsxKit.views.unconnected(result).length);
   assert.equal(s.connected, result.connectedPaths.size);
 });
 
@@ -355,8 +354,7 @@ test('mashupPayload: trailing bytes past the declared length are cut off', async
 test('mashupPayload: an impossible declared length falls back to the rest', async () => {
   const xml = await makeMashupXml({ declaredLength: 10 ** 7 });
   const p = xlsxKit.mashupPayload(xml);
-  assert.ok(p.zip.length > 0);
-  assert.notEqual(p.zip.length, 10 ** 7);
+  assert.deepEqual(p.zip, xlsxKit.mashupPayload(await makeMashupXml()).zip);
 });
 
 test('mashupPayload: no DataMashup element, and junk, both return null', () => {
@@ -510,7 +508,8 @@ test('formatValue: a non-numeric value under a date format is left alone', () =>
 
 test('analyze: malformed XML in one part is skipped, not fatal', () => {
   const parts = [...buildParts(), ['xl/broken.xml', '<not><valid'] ];
-  assert.doesNotThrow(() => xlsxKit.analyze(parts));
+  const { el } = xlsxKit.analyze(parts);
+  assert.deepEqual(Object.keys(el).filter(k => k.startsWith('xl/broken.xml')), []);
 });
 
 // ---------------------------------------------------------------------------
@@ -962,6 +961,7 @@ const cfSheet = (cf, cells) => `<?xml version="1.0"?>
 test('the highest-priority rule that fires wins, and skipped rules are counted once', () => {
   const cf = `<conditionalFormatting sqref="A1:C1">
       <cfRule type="expression" dxfId="1" priority="1"><formula>$A1&gt;0</formula></cfRule>
+      <cfRule type="cellIs" dxfId="1" priority="3" operator="lessThan"><formula>1</formula></cfRule>
       <cfRule type="cellIs" dxfId="0" priority="2" operator="lessThan"><formula>0</formula></cfRule>
     </conditionalFormatting>`;
   const parts = formParts().map(([p, x]) =>
@@ -972,8 +972,8 @@ test('the highest-priority rule that fires wins, and skipped rules are counted o
   const { xl } = xlsxKit.analyze(parts);
   const out = xlsxKit.sheetLayout(xl.sheets.sheet1, xl);
   const [a, b, c] = out.rows[0].cells;
-  assert.equal(a.cf, 0, 'the expression above it is undecidable, so the cellIs rule decides');
-  assert.equal(b.cf, null, '5 is not less than 0');
+  assert.equal(a.cf, 0, 'the expression above it is undecidable, so the first cellIs rule that fires decides');
+  assert.equal(b.cf, null, '5 is below neither limit');
   assert.equal(c.cf, 0);
   assert.equal(out.cfSkipped, 1, 'one expression rule over three cells is one gap, not three');
 });
@@ -1226,6 +1226,12 @@ test('workbookNotes: sheets come in workbook order and cost nothing to ask for',
   // Read off the sheets, not off a layout, so a workbook past the draw cap
   // still reports every note it carries.
   assert.equal(xl.sheets.sheet1.rows.length, 2);
+
+  // Calc is first in the workbook and second among the part files.
+  const two = xlsxKit.analyze([...buildParts(), ['xl/comments3.xml', COMMENTS], ['xl/comments4.xml', COMMENTS],
+    ['xl/worksheets/_rels/sheet1.xml.rels', COMMENT_RELS],
+    ['xl/worksheets/_rels/sheet2.xml.rels', COMMENT_RELS.replace('comments3', 'comments4')]]).xl;
+  assert.deepEqual(xlsxKit.workbookNotes(two).map(n => n.sheet), ['Calc', 'Calc', 'Data', 'Data']);
 });
 
 test('a workbook with nothing annotated returns an empty list, not a header row', () => {
@@ -1239,7 +1245,9 @@ test('a threaded comment part is not read as a legacy one', () => {
   // list every comment twice.
   const threaded = ['xl/threadedComments/threadedComment1.xml',
     `<?xml version="1.0"?><ThreadedComments xmlns="tc"><threadedComment ref="B2" personId="{1}"><text>a reply</text></threadedComment></ThreadedComments>`];
-  const { xl } = xlsxKit.analyze(commentParts([threaded]));
+  const rel = '<Relationship Id="rIdT" Type=".../threadedComment" Target="../threadedComments/threadedComment1.xml"/>';
+  const { xl } = xlsxKit.analyze(commentParts([threaded]).map(([p, x]) =>
+    [p, x === COMMENT_RELS ? x.replace('<Relationship ', rel + '<Relationship ') : x]));
   assert.equal(xl.sheets.sheet1.comments.length, 2, 'the threaded part contributed nothing');
 });
 

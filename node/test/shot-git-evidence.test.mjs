@@ -6,6 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn, REPO } from '../render/cdn.mjs';
 
@@ -33,6 +36,21 @@ test('a folder listing at a ref carries git\'s blob and tree shas', () => {
     assert.equal(file.type, 'file');
     assert.equal(file.sha, git('rev-parse', 'HEAD:lib/kits/findings.js'));
   } finally { delete process.env.SHOT_GIT_API; }
+});
+
+test('a ref other than HEAD is answered from that ref', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'shot-git-'));
+  const run = (...a) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' }).trim();
+  const commit = (text) => { writeFileSync(path.join(root, 'a.txt'), text); run('add', 'a.txt'); run('commit', '-qm', text); };
+  process.env.SHOT_GIT_API = '1';
+  try {
+    run('init', '-q', '-b', 'main');
+    commit('first'); run('branch', 'old'); commit('second');
+    const at = (p) => body(resolveCdn(`https://api.github.com/repos/${REPO}/${p}`, root, null, {}));
+    assert.equal(at('branches/old').commit.sha, run('rev-parse', 'old'));
+    assert.equal(at('contents/?ref=old')[0].sha, run('rev-parse', 'old:a.txt'));
+    assert.equal(Buffer.from(at('contents/a.txt?ref=old').content, 'base64').toString(), 'first');
+  } finally { delete process.env.SHOT_GIT_API; rmSync(root, { recursive: true, force: true }); }
 });
 
 test('a branch tip, a compare, and a miss', () => {

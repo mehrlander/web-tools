@@ -20,7 +20,8 @@ const blank = (s) => s.replace(/[^\n]/g, ' ');
 const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
 
 // [offset, what is wrong] for each fault in a piece of markup.
-function faults(markup) {
+// `whole` adds each element left open at the end.
+function faults(markup, whole) {
   const found = [], open = [];
   for (const { 1: close, 2: name, 3: attrs, 4: self, index } of markup.replace(/<!--[\s\S]*?-->/g, blank).matchAll(TAG)) {
     if (VOID.test(name)) continue;
@@ -31,9 +32,9 @@ function faults(markup) {
       continue;
     }
     if (top?.one && top.kids++) found.push([index, `a second element in <template ${top.one}>: <${name}>`]);
-    if (!self) open.push({ name, one: name === 'template' && /\bx-(if|for)\b/.exec(attrs)?.[0], kids: 0 });
+    if (!self) open.push({ name, index, one: name === 'template' && /\bx-(if|for)\b/.exec(attrs)?.[0], kids: 0 });
   }
-  return found;
+  return whole ? [...found, ...open.map((t) => [t.index, `<${t.name}> is never closed`])] : found;
 }
 
 // Each template string of a script, an expression left as blanks so that every
@@ -55,7 +56,7 @@ function strings(src) {
   return out;
 }
 
-const said = (src, base, markup, file) => faults(markup)
+const said = (src, base, markup, file, whole) => faults(markup, whole)
   .map(([i, what]) => `${file}:${src.slice(0, base + i).split('\n').length} ${what}`);
 
 test('the scan sees both faults, and passes markup that is whole', () => {
@@ -63,9 +64,10 @@ test('the scan sees both faults, and passes markup that is whole', () => {
   assert.deepEqual(faults('</div><div>').length, 0, 'a part of a larger piece');
   assert.match(faults('<template x-if="p"><div></div><div></div></template>')[0][1], /second element/);
   assert.match(faults('<section><div></section>')[0][1], /<\/section> closes a <div>/);
+  assert.deepEqual(faults('<div><p></p>', true), [[0, '<div> is never closed']]);
 });
 
-test('every component and kit closes what it opens', () => {
+test('no string in a component or kit closes a tag over one still open', () => {
   const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'lib'], { encoding: 'utf8' }).split('\n')
     .filter((f) => /\.js$/.test(f) && !/\/demos?\//.test(f));
   const found = files.flatMap((f) => {
@@ -79,23 +81,24 @@ const SCRIPT = /<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
 // Comments go first, since one can mention a <script> tag.
 const outside = (src) => src.replace(/<!--[\s\S]*?-->/g, blank).replace(SCRIPT, blank);
 
-test('the app shell closes what it opens', () => {
-  const src = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  assert.deepEqual(said(src, 0, outside(src), 'app/index.html'), []);
+// The faults in an HTML file, in its body and in its scripts' strings.
+function page(f) {
+  const src = readFileSync(path.join(repoRoot, f), 'utf8');
+  const scripts = [...src.matchAll(SCRIPT)].filter(([, tag, attrs, code]) =>
+    tag.toLowerCase() === 'script' && /<\w/.test(code) && (!/\btype=/.test(attrs) || /type="?(module|text\/javascript)/.test(attrs)));
+  return [...said(src, 0, outside(src), f, true), ...scripts.flatMap((m) => {
+    const base = m.index + m[0].indexOf('>') + 1;
+    // A string that holds a whole document writes its own end tag as <\/script>.
+    return strings(m[3]).flatMap(([at, text]) => said(src, base + at, outside(text.replaceAll('<\\/', ' </')), f));
+  })];
+}
+
+test('the app shell closes what it opens, in its body and in its scripts\' strings', () => {
+  assert.deepEqual(page('app/index.html'), []);
 });
 
 test('every page closes what it opens, in its body and in its scripts\' strings', () => {
   const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'pages'], { encoding: 'utf8' }).split('\n')
     .filter((f) => f.endsWith('.html'));
-  const found = files.flatMap((f) => {
-    const src = readFileSync(path.join(repoRoot, f), 'utf8');
-    const scripts = [...src.matchAll(SCRIPT)].filter(([, tag, attrs, code]) =>
-      tag.toLowerCase() === 'script' && /<\w/.test(code) && (!/\btype=/.test(attrs) || /type="?(module|text\/javascript)/.test(attrs)));
-    return [...said(src, 0, outside(src), f), ...scripts.flatMap((m) => {
-      const base = m.index + m[0].indexOf('>') + 1;
-      // A string that holds a whole document writes its own end tag as <\/script>.
-      return strings(m[3]).flatMap(([at, text]) => said(src, base + at, outside(text.replaceAll('<\\/', ' </')), f));
-    })];
-  });
-  assert.deepEqual(found, []);
+  assert.deepEqual(files.flatMap(page), []);
 });

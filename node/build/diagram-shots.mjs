@@ -75,7 +75,6 @@ const tapCall = (call, ms = 1500) => `(async () => { const e = [...document.quer
 const LIVE = 'It draws from session files the app reads through the live GitHub API, which a headless run keeps off unless it is started with SHOT_LIVE_API=proxy.';
 const LIVE_ON = process.env.SHOT_LIVE_API === 'proxy';
 const RECIPES = {
-  'map-growth-scatter': { why: 'It is inside the panel-tip of one file in the Growth list, and a scripted click on the file\'s trigger did not open that panel in a headless run.' },
   // One box draws all three; a reader's last choice is kept, so each is tapped.
   'map-themes-ribbons': { act: tap('[data-theme-view="ribbons"]') },
   'map-themes-bars': { act: tap('[data-theme-view="bars"]') },
@@ -83,6 +82,10 @@ const RECIPES = {
   // The hub's folders: its tree is the one a headless run answers locally.
   // Its card's folder button is the one whose card names web-tools alone.
   'map-repos-radial': { act: `(async () => { const e = [...document.querySelectorAll('button[aria-pressed]')].find(x => (x.getAttribute('@click.stop') || '').includes('folderRepo') && /(^|\\n)\\s*web-tools\\s*(\\n|$)/.test(x.parentElement.parentElement.innerText)); if (e) e.click(); ${sleep(5000)} return !!e; })()` },
+  // The toolbar's Parts of a registry opens the card, and the tabs' flow is
+  // drawn for a picked tab.
+  'map-registry-card': { act: tap('[data-at="registry-figure-toggle"]') },
+  'floor-anatomy': { query: 'view=map&tab=anatomy&floortab=new' },
   'map-context-paths': { act: tap('[data-context-question]', 2500) },
   'viewer-xlsx-chart': { query: 'repo=mehrlander/web-tools&file=docs/examples/demonstration-charts.xlsx', wait: 12000 },
   // The app frames pages/repo-atlas.html, and a selector does not reach into

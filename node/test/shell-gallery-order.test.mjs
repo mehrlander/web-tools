@@ -61,8 +61,8 @@ test('entries sharing a weight keep their catalog positions, not their alphabeti
 
 test('a non-numeric order is ignored rather than poisoning the sort', async () => {
   const paths = await catalog([
-    { path: 'pages/first.html', order: 'soon' },
     { path: 'pages/second.html', order: 10 },
+    { path: 'pages/first.html', order: 'soon' },
   ]);
   assert.deepEqual(paths, ['pages/first.html', 'pages/second.html'],
     'NaN must not propagate: Number.isFinite gates the read');

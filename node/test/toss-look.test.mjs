@@ -8,34 +8,17 @@
 // the page's own scripts, at the Web Tools version the render boots, and a
 // failed fetch must cost the marker and nothing else.
 //
-// Lifted out of the page by brace matching and run against stubs, the tactic
+// Lifted out of the page and run against stubs, the tactic
 // toss-inline-deps.test.mjs uses for the inliner beside it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { lift } from './lift.mjs';
 
 const SRC = fs.readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 const shell = new JSDOM(SRC).window;
-
-function lift(name) {
-  let start = SRC.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} not found in toss-render.html`);
-  if (SRC.slice(start - 6, start) === 'async ') start -= 6;
-  const open = SRC.indexOf('(', start);
-  let depth = 0, after = -1;
-  for (let j = open; j < SRC.length; j++) {
-    if (SRC[j] === '(') depth++;
-    else if (SRC[j] === ')' && --depth === 0) { after = j + 1; break; }
-  }
-  depth = 0;
-  for (let j = SRC.indexOf('{', after); j < SRC.length; j++) {
-    if (SRC[j] === '{') depth++;
-    else if (SRC[j] === '}' && --depth === 0) return SRC.slice(start, j + 1);
-  }
-  throw new Error(`unbalanced braces lifting ${name}`);
-}
 
 const KITS = {
   'lib/kits/land.js': 'window.Land = { mark() {} };',
@@ -50,7 +33,7 @@ function build(files = KITS, manifest = CHUNKS) {
   const fetched = [];
   const styleFetches = [], warnings = [];
   const fn = new Function('ghText', 'document', 'fetch', 'console',
-    `${lift('escapeClose')}\n${lift('lookEquipment')}\n${lift('lookThemeHref')}\n${lift('withLook')}\nreturn withLook;`);
+    lift(SRC, 'escapeClose', 'lookEquipment', 'lookThemeHref', 'withLook') + 'return withLook;');
   const ghText = async (owner, name, ref, p) => {
     fetched.push(`${owner}/${name}@${ref}:${p}`);
     if (!(p in files)) throw new Error('HTTP 404');
@@ -67,7 +50,7 @@ function equipment(html = PAGE, state = {}) {
   const w = new JSDOM(html).window;
   Object.assign(w, state);
   const warnings = [];
-  const run = new Function('window', 'document', 'console', lift('lookEquipment') + '\nreturn lookEquipment;')(
+  const run = new Function('window', 'document', 'console', lift(SRC, 'lookEquipment') + 'return lookEquipment;')(
     w, w.document, { warn: (...args) => warnings.push(args) });
   return { run, w, warnings };
 }
@@ -174,7 +157,7 @@ test('an address prelude naming a selected loader file is not mistaken for the p
   // Exercise the real address prelude. Its history, params and fetch shims
   // are unrelated to the equipment decision and can be empty here.
   const wrap = new Function('SELECTED', 'refForSource', 'topHistoryShim', 'topParamsShim', 'hashNavigationShim', 'fetchShim',
-    lift('addressHtml') + '\nreturn addressHtml;');
+    lift(SRC, 'addressHtml') + 'return addressHtml;');
   for (const path of ['lib/gh-api.js', 'dist/app.js']) {
     const addressHtml = wrap({ ['mehrlander/web-tools:' + path]: 'preview' }, 'function(){}', () => '', () => '', () => '', () => '');
     const html = addressHtml(PAGE, { owner: 'mehrlander', name: 'web-tools-private', ref: 'private-pin', path: 'research/map.html',

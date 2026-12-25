@@ -64,7 +64,7 @@ test('full-page capture downscales a long phone page and reports likely omission
   const r = await window.DomShot.capture(window.document.documentElement, { mode: 'page' });
   const o = calls[0].options;
   assert.deepEqual([r.cssWidth, r.cssHeight], [390, 12000]);
-  assert.ok(o.scale < 3, 'the output is reduced below device scale to stay under the iOS canvas cap');
+  assert.ok(r.width * r.height <= 4_801_000, 'the output is reduced to stay under the iOS canvas cap');
   assert.ok(r.warnings.some(w => /cross-origin image/.test(w)));
   assert.ok(r.warnings.some(w => /canvas/.test(w)));
   assert.ok(r.warnings.some(w => /downscaled/.test(w)));

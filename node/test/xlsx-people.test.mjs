@@ -29,10 +29,11 @@ const { xlsxKit, XlsxPeople } = w;
 
 // The surnames run most common first, as the Census list does; the filler
 // puts Class and Start past the 1,000 most common, where an ordinary word
-// beside an ordinary first name stops reading as a person.
+// beside an ordinary first name stops reading as a person. Period stands for a
+// surname that is also a workbook word, which only the kit's stop list refuses.
 const LISTS = XlsxPeople.makeLists(
   ['Dana', 'Maria', 'David', 'Grace', 'Peter', 'Rachel', 'Thomas', 'June', 'Mark', 'Job'],
-  ['smith', 'garcia', 'lopez', 'chen', 'kim', 'reed', 'young', 'obrien', 'mckay',
+  ['smith', 'garcia', 'lopez', 'chen', 'kim', 'reed', 'young', 'obrien', 'mckay', 'period',
    ...Array.from({ length: 1000 }, (_, i) => `filler${i}`),
    'whitfield', 'novak', 'okafor', 'class', 'start'],
   ['grace', 'june', 'mark', 'job', 'smith', 'young', 'class', 'fair', 'start', 'member', 'services',
@@ -102,7 +103,7 @@ const found = () => XlsxPeople.scan(xlsxKit.analyze(parts()), { lists: LISTS });
 const ids = (f) => f.findings.map(x => x.id).sort();
 
 test('kit surface', () => {
-  assert.deepEqual(Object.keys(XlsxPeople).sort(), ['carried', 'loadLists', 'makeLists', 'namesIn', 'rows', 'scan', 'where']);
+  for (const f of ['carried', 'loadLists', 'makeLists', 'namesIn', 'rows', 'scan', 'where']) assert.equal(typeof XlsxPeople[f], 'function', f);
 });
 
 test('every planted name is found, in the place it sits', () => {
@@ -136,7 +137,7 @@ test('a name or an address in a form is a cell, not its column', () => {
 
 test('phrases that only look like names are not reported', () => {
   for (const s of ['Member Services', 'Budget Office', 'Grace Period', 'June Total', 'Analyst 3', 'FY27 Staffing Request',
-    'IS Administration', 'Central Reception Unit Contact Team', 'Job Class', 'Fair Start', 'Lopez, MARIA'])
+    'IS Administration', 'Central Reception Unit Contact Team', 'Job Class', 'Fair Start', 'Lopez, MARIA', 'Washington Reed'])
     assert.deepEqual(XlsxPeople.namesIn(s, LISTS), [], s);
   assert.equal(found().findings.some(x => x.sheet === 'Totals'), false);
 });

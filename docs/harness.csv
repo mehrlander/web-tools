@@ -63,7 +63,7 @@ node/build/tools-index.mjs,restamp the derived half of this registry,node/build,
 node/build/toss-inline.mjs,,node/build,150,npm:toss-inline,node/build/commit-rules.mjs,yes,no,yes
 node/build/ui-instances.mjs,"check the UI pattern each unit's markup declares (data-pattern, data-part) against the reader's coding, the code's kits and the code's behavior driven headless, and write instances.csv beside each store's coded.csv",node/build,260,npm:ui-instances,,yes,yes,no
 node/build/ui-recipes.mjs,"the recipe for reaching a UI unit headless, shared by ui-shots.mjs and ui-instances.mjs: the two stores' paths, each unit's query and fixtures, its focus, and the call into the render tool that serves it",node/build,370,imported,node/build/component-shots.mjs;node/build/diagram-shots.mjs;node/build/ui-instances.mjs;node/build/ui-shots.mjs;node/test/,yes,no,yes
-node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,290,npm:ui-shots,,yes,yes,no
+node/build/ui-shots.mjs,"shoot every coded UI unit (data/ui-units/coded.csv) at desktop and phone width and write the JPEG thumbnails and thumbs.csv the Map's UI > Patterns gallery reads, into web-tools-private's thumbs/ for web-tools' units and home's",node/build,290,npm:ui-shots,,yes,yes,yes
 node/build/vendor-docs.mjs,"copies each traveling doc from docs/ into the default skill, where the plugin ships it; --check compares bytes",node/build,68,npm:vendor-docs,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/verify-build.mjs,prove a page's dist build renders byte-identical to its live gh.load chain,node/build,87,npm:verify-build,,no,yes,no
 node/build/view-models.mjs,,node/build,200,npm:view-models,node/build/bundle-text.mjs;node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/test/,yes,no,yes
@@ -88,15 +88,16 @@ node/render/boot/capture.mjs,"filmstrip and request log of a page load, cold the
 node/render/boot/filmstrip.py,"one contact sheet of a capture run's visually distinct frames, labeled in seconds",node/render/boot,22,none found,,no,no,no
 node/render/boot/milestones.py,"first paint, visually complete and request totals of a capture run",node/render/boot,34,none found,,no,no,no
 node/render/boot/views.py,"per-view readings of a capture run: time to visually complete, requests, duplicate reads and the longest serial chain",node/render/boot,71,none found,,no,no,no
-node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,990,imported,node/build/repo-pages-shots.mjs;node/render/fab-surfaces.mjs;node/render/floor-timing.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-harness.mjs;node/render/route-audit.mjs;node/render/scenarios/branch-guide.mjs;node/render/scenarios/map-openers-measure.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
+node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,990,imported,node/build/repo-pages-shots.mjs;node/render/fab-surfaces.mjs;node/render/floor-timing.mjs;node/render/git-reads.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-harness.mjs;node/render/route-audit.mjs;node/render/scenarios/branch-guide.mjs;node/render/scenarios/map-openers-measure.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/chromium.mjs,,node/render,29,imported,node/build/component-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-shots.mjs;node/render/boot-timing.mjs;node/render/fab-surfaces.mjs;node/render/floor-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,no,yes,yes
 node/render/fab-parts.mjs,,node/render,12,imported,node/render/scenarios/fab-branch-view.mjs;node/render/scenarios/fab-guide.mjs;node/render/scenarios/fab-no-clearance.mjs;node/render/scenarios/fab-page-changes.mjs;node/render/scenarios/fab-pages-list.mjs;node/render/scenarios/fab-pages-session.mjs;node/render/scenarios/fab-text-match.mjs;node/render/scenarios/fab-traffic.mjs;node/render/scenarios/fab-watch.mjs;node/render/scenarios/fab-width-bar.mjs;node/render/scenarios/nest-probe.mjs;node/render/scenarios/pick-md.mjs;node/render/scenarios/routed-subject.mjs;node/render/scenarios/sidebar-compare.mjs,no,no,no
 node/render/fab-surfaces.mjs,,node/render,310,argv,,yes,no,no
 node/render/floor-timing.mjs,,node/render,190,argv,,no,no,yes
+node/render/git-reads.mjs,,node/render,130,imported,node/render/live-proxy.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
 node/render/hops.mjs,,node/render,130,npm:hops,node/test/,no,no,yes
 node/render/hover-latency.mjs,"pointer-move latency on a page headless: move-to-frame-end per move, Event Timing, long tasks, main-thread phases and a CPU profile under CPU throttling; --idle and --before separate background work and test an ablation",node/render,220,npm:hover-idle,,yes,no,no
 node/render/live-budget.mjs,,node/render,110,imported,node/render/boot/capture.mjs;node/render/live-proxy.mjs;node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
-node/render/live-proxy.mjs,,node/render,66,imported,node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,no,no,yes
+node/render/live-proxy.mjs,,node/render,100,imported,node/render/route-audit.mjs;node/render/screenshot.mjs;node/render/walkthrough-run.mjs;node/test/,yes,no,yes
 node/render/map-tabs.mjs,,node/render,190,argv,,yes,no,no
 node/render/measure.mjs,,node/render,190,imported,node/render/page-measures.mjs;node/render/screenshot.mjs,no,no,yes
 node/render/net-harness.mjs,,node/render,120,imported,node/render/boot-timing.mjs;node/render/floor-timing.mjs;node/render/hops.mjs;node/render/hover-latency.mjs;node/render/map-tabs.mjs;node/render/net-wait-sweep.mjs;node/render/netlog.mjs;node/render/route-audit.mjs;node/render/scenarios/css-pages.mjs;node/render/scenarios/css-probe-audit.mjs;node/render/scenarios/css-style-diff.mjs;node/render/scenarios/css-timing.mjs;node/test/,no,no,yes
@@ -414,8 +415,10 @@ node/sessions-crawl.mjs,"refresh state/sessions.json, the phone's state/session-
 node/sibling-checkout.mjs,,node,63,imported,node/private-root.mjs;node/test/,no,no,yes
 node/stage-link.mjs,"mint a Web Tools #gz= stage link that carries local files whole as text and opens the Stage reader on the first (&mode=read) or on a comparison (--diff), so a session can hand over a script with no commit, no repo and no token",node,66,npm:stage-link,node/test/;skills/hooks/standing-pass.py,no,yes,yes
 node/testing/block-github.mjs,,node/testing,11,none found,,no,no,no
+node/testing/breaks.mjs,,node/testing,75,npm:test:break,node/test/,yes,no,yes
 node/testing/browser.mjs,,node/testing,170,npm:test:browser,,yes,yes,yes
 node/testing/daily.mjs,,node/testing,130,imported,node/test/;node/testing/publish.mjs,no,no,yes
+node/testing/habits.mjs,,node/testing,180,npm:test:habits,node/test/,yes,no,yes
 node/testing/job-times.mjs,,node/testing,170,npm:job-times,node/test/,yes,no,yes
 node/testing/observe.cjs,,node/testing,280,none found,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,180,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,no,yes
