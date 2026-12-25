@@ -35411,6 +35411,11 @@
 ],[],[]],
 
 ["comment",[
+"The edits this page still holds, newer than what was stored: a save",
+"that failed, or one under way when the view was last closed."
+],[],[]],
+
+["comment",[
 "How a save of the file component's draft ended. The list takes the copy",
 "again, unless a later edit is in it, since a read of the saved drafts may",
 "have replaced it meanwhile."
@@ -142209,6 +142214,8 @@
 ["comment","Two dropped files are refused in Changes, which opens on the message.",[],[]],
 
 ["comment","A record that fails after the reader opened another file.",[],[]],
+
+["comment","The view closed and opened again on the same page: a new component.",[],[]],
 
 ["comment","Drafts that cannot be read: the list stays, and nothing is typed over them.",[],[]],
 

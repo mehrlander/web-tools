@@ -2404,17 +2404,17 @@
    "path": "lib/alpineComponents/powershell-outpost-view.js",
    "layer": "component",
    "family": "alpineComponents/powershell-outpost-view",
-   "lines": 2481,
-   "bytes": 182621,
+   "lines": 2485,
+   "bytes": 182887,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 157389,
-     "gz": 35314
+     "raw": 157511,
+     "gz": 35368
     },
     "lib": {
-     "raw": 157389,
-     "gz": 35314
+     "raw": 157511,
+     "gz": 35368
     }
    }
   },
