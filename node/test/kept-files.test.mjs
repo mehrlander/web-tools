@@ -78,8 +78,7 @@ const view = (win, paths = ABC) => {
 };
 // A first visit, stored and left.
 const visited = async (paths = ABC) => {
-  const v = view(await page(), paths); await v.read(); await soon();
-  for (const end = Date.now() + 2000; Date.now() < end; await soon(5)) { const s = await stored(); if (s && paths.every((p) => s.has(shaOf(git[p])))) break; }
+  const v = view(await page(), paths); await v.read(); await keeps(...paths.map((p) => git[p]));
   calls = []; return v;
 };
 const stored = () => new Promise((res) => {
@@ -88,6 +87,17 @@ const stored = () => new Promise((res) => {
   q.onerror = () => res(null);
   q.onsuccess = () => { const s = q.result.transaction('blobs').objectStore('blobs'), k = s.getAllKeys(), v = s.getAll(); v.onsuccess = () => { q.result.close(); res(new Map(k.result.map((x, i) => [x, v.result[i]]))); }; };
 });
+// What is stored, once `ok` holds of it. The kit keeps a file after it is drawn.
+const storedOnce = async (ok, what) => {
+  for (const end = Date.now() + 8000; ; await soon(5)) {
+    const s = await stored();
+    if (ok(s)) return s;
+    if (Date.now() > end) assert.fail('timed out waiting for ' + what);
+  }
+};
+const keeps = (...texts) => storedOnce((s) => s && texts.every((t) => s.has(shaOf(t))), 'the copies kept');
+const drops = (text) => storedOnce((s) => !s?.has(shaOf(text)), 'the old copy dropped');
+const forgotten = () => storedOnce((s) => s === null, 'the database deleted');
 
 // ── What is drawn, and what is asked ────────────────────────────────────────
 test('a first visit says there is no kept copy, then draws each file as it arrives, a read each', async () => {
@@ -126,8 +136,7 @@ test('one file moved: the tree and that file are read, and that file alone is dr
   assert.deepEqual(calls, ['git/trees/main:lists', 'git/blobs/' + shaOf('b two')]);
   assert.deepEqual(v.drew, [['kept', ...ABC], ['read', B]]);
   assert.deepEqual(v.on, git);
-  await soon();
-  assert.equal((await stored()).has(shaOf('b one')), false, 'the copy it replaced is dropped');
+  await drops('b one');   // the copy it replaced
 });
 
 test('files that moved together are drawn together, in the order the view names them', async () => {
@@ -165,7 +174,7 @@ test('a file its folder no longer lists is drawn as null, which is not an empty 
   await v.read();
   assert.equal(v.on[B], '');
   assert.deepEqual([v.drew.at(-1), v.on[C]], [['read', C], null]);
-  await soon();
+  await drops('c one');
   const next = view(await page());
   await next.read();
   assert.deepEqual(next.drew[0], ['kept', A, B], 'and is not kept');
@@ -177,7 +186,7 @@ test('files in two folders are settled by a tree each, and a folder with nothing
   const v = view(await page(), [A, 'state/s.json']);
   await v.read();
   assert.deepEqual(calls.sort(), ['contents/state/s.json', 'git/trees/main:lists']);
-  await soon(); calls = [];
+  await keeps('s one'); calls = [];
   await view(await page(), [A, 'state/s.json']).read();
   assert.deepEqual(calls.sort(), ['git/trees/main:lists', 'git/trees/main:state']);
 });
@@ -247,7 +256,7 @@ test('one of several files fails: the others are drawn and kept, and the age sta
   await assert.rejects(() => v.read(), (e) => e.failed.join() === B);
   assert.deepEqual([v.on[A], v.on[B]], ['a two', 'b one']);
   assert.equal(v.feed.at, v.at);
-  await soon(); broken = null; calls = [];
+  await keeps('a two'); broken = null; calls = [];
   const next = view(await page());
   await next.read();
   assert.deepEqual([next.drew, calls.length], [[['kept', ...ABC], ['read', B]], 2]);
@@ -263,10 +272,10 @@ test('a view that cannot draw a file leaves it unkept, and the read says so', as
 // ── Whose copy it is ────────────────────────────────────────────────────────
 test('signing out drops what the token read, and the copy is gone from the device', async () => {
   const win = await page();
-  await view(win).read(); await soon();
-  assert.equal((await stored()).get(shaOf('a one')), 'a one');
-  win.ghAuth.clear(); await soon();
-  assert.equal(await stored(), null, 'the database is deleted, though this page holds it open');
+  await view(win).read();
+  assert.equal((await keeps('a one')).get(shaOf('a one')), 'a one');
+  win.ghAuth.clear();
+  await forgotten();   // though this page holds it open
   assert.equal(storage.has('wt:kept'), false);
 });
 
@@ -327,8 +336,8 @@ test('where the browser does not list its databases, signing out deletes each on
 test('another token never sees the first one\'s copy, however the token was changed', async () => {
   await visited();
   storage.set('ghToken', 'ghp_second_bbbb');   // by a page without gh-auth.js
-  const v = view(await page()); await soon();
-  assert.equal(await stored(), null, 'dropped as the next page loads');
+  const v = view(await page());
+  await forgotten();   // dropped as the next page loads
   await v.read();
   assert.deepEqual(v.drew[0], ['kept'], 'nothing kept');
   const win = await page(), other = [];
@@ -341,7 +350,7 @@ test('a read under way when the token changes draws nothing more and keeps nothi
   const win = await page(), v = view(win);
   let answer; const waits = new Promise((r) => { answer = r; });
   broken = async () => { await waits; };
-  const reading = v.read(); await soon();
+  const reading = v.read(); await until(() => calls.length, 'the read to be out');
   win.ghAuth.save('ghp_second_bbbb'); answer();
   await assert.rejects(() => reading, /token changed/);
   await soon();
@@ -352,7 +361,7 @@ test('nor does one that had drawn some of its files', async () => {
   const win = await page(), v = view(win, [A, B]);
   let answer; const waits = new Promise((r) => { answer = r; });
   broken = async (at) => { if (at.includes(B)) await waits; };
-  const reading = v.read(); await soon();
+  const reading = v.read(); await until(() => A in v.on, 'the first file drawn');
   win.ghAuth.clear(); answer();
   await assert.rejects(() => reading, /token changed/);
   await soon();
@@ -368,8 +377,8 @@ test('an answer kept under a name is this token\'s alone, and goes with it', asy
   const other = client(win, 'ghp_third_cccc');
   await win.KeptFiles.remember(other, [['merged:2', 'x']]);
   assert.deepEqual([await known(other), await known(gh)], [[], [['merged:1', '2026-12-01']]], 'a token this browser does not save keeps nothing');
-  win.ghAuth.clear(); await soon();
-  assert.equal(await stored(), null);
+  win.ghAuth.clear();
+  await forgotten();
 });
 
 test('the token is not in what is kept', async () => {
@@ -413,9 +422,9 @@ test('what is kept has a bound: the files longest unread go first', async () => 
   const big = 'x'.repeat(9e6);
   for (const n of ['1', '2', '3']) {
     git['big/' + n + '.json'] = n + big;
-    await view(await page(), ['big/' + n + '.json']).read(); await soon(60);
+    await view(await page(), ['big/' + n + '.json']).read(); await keeps(n + big);
   }
-  const all = await stored();
+  const all = await drops('1' + big);
   assert.deepEqual(['1', '2', '3'].map((n) => all.has(shaOf(n + big))), [false, true, true]);
 });
 
@@ -436,12 +445,11 @@ test('two tabs writing at once lose none of each other\'s files, and a stale one
   const [w1, w2] = [await page(), await page()];
   globalThis.window = w1;
   await Promise.all([view(w1, [A, B]).read(), view(w2, [C]).read()]);
-  await soon(60);
-  const ix = JSON.parse((await stored()).get('index'));
+  const ix = JSON.parse((await keeps('a one', 'b one', 'c one')).get('index'));
   assert.deepEqual(Object.keys(ix.files).sort(), ABC.map((p) => REPO + '@main:' + p));
   // A tree that lags names the older sha again. Its text is gone, so the newer entry stands.
   const late = view(w1); await late.read(); await soon();
-  git[A] = 'a two'; await view(w2).read(); await soon();
+  git[A] = 'a two'; await view(w2).read(); await keeps('a two');
   git[A] = 'a one'; await late.read(); await soon();
   git[A] = 'a two';
   const v = view(await page()); await v.read();

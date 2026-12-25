@@ -129208,7 +129208,8 @@
 "Mount one, the way a deck slide does: imperative, options by reference",
 "through a keyed global, because inside an x-data EXPRESSION Alpine puts",
 "every registered component name in scope and a bare `repo` would resolve to",
-"the repo data provider rather than to this string."
+"the repo data provider rather than to this string.",
+"It resolves once the mount has read all it reads unasked."
 ],[],[]],
 
 ["comment",[
@@ -129243,8 +129244,8 @@
 ],[],[]],
 
 ["comment",[
-"The warm runs at the end of load(), before Files was opened, so this one is",
-"the reader's own compare. Re-warming is what carries the neighbours."
+"The warm at the end of load() ran before Files was opened, so it is the",
+"reader's own compare that brings the neighbours'."
 ],[],[]],
 
 ["comment",[
@@ -129291,7 +129292,7 @@
 
 ["comment","── The load, under a host that swaps branches ──────────────────────────────",[],[]],
 
-["comment","a different mount finishes first",[],[]],
+["comment","the same view steps on",[],[]],
 
 ["comment",[
 "The deck is the primary route to the files, which means it cannot require",
@@ -129303,11 +129304,6 @@
 ["comment","no parent: this is the standalone shape",[],[]],
 
 ["comment",[
-"The compare landing re-renders the pane and re-warms; let both settle",
-"inside this test rather than under the next mount's teardown."
-],[],[]],
-
-["comment",[
 "The other side of the switch, and the reason it is the switch. A cold",
 "pages/branch.html has no row to lend from, so the compare is the only thing",
 "that can say whether the branch is live, how far ahead it is, or how long it",
@@ -129315,7 +129311,7 @@
 "on a page whose standing claim is that its facts are read at open time."
 ],[],[]],
 
-["comment","no facts: the standalone page",[],[]],
+["comment","the standalone page",[],[]],
 
 ["comment",[
 "AND IT MEASURES WHAT IT READ. A host lends `scan` so its slide draws the",
@@ -129587,7 +129583,10 @@
 "crawl reads each open PR through the same compareFields this page uses."
 ],[],[]],
 
-["comment","Read, and the lent numbers are gone rather than merged: compare() is 2/1.",[],[]],
+["comment",[
+"Read, and the lent facts are gone rather than merged: this compare is 2/1,",
+"and its commits name no session."
+],[],[]],
 
 ["comment",[
 "── every PR the branch has had ─────────────────────────────────────────────",
@@ -130628,15 +130627,8 @@
 ],[],[]],
 
 ["comment",[
-"chat-render dereferences `marked` bare, so the stub goes on the global the",
-"module body actually reaches. It records what it was handed: these tests",
+"The stub records what it was handed: these tests",
 "assert which turns reach markdown, not what marked does with them."
-],[],[]],
-
-["comment",[
-"openTranscript dereferences addEventListener/removeEventListener/history bare",
-"too (it locks background scroll and pushes a history entry so the phone back",
-"button dismisses it). Point them at the jsdom realm."
 ],[],[]],
 
 ["comment",[
@@ -134566,7 +134558,10 @@
 ["comment","The next run recounts what the store holds, so the unknown is resolved.",[],[]]
 ]],
 ["node/test/doc-releases-kit.test.mjs",[
-["header","kits/doc-releases.js: tree parsing, sha caching, legacy fallback, and href/decisionsPath helpers.",[],[]],
+["header",[
+"kits/doc-releases.js: releases read from the trees of doc-holds/ and",
+"doc-releases/ alone, sha caching, and the href and decisionsPath helpers."
+],[],[]],
 
 ["comment","Second parse hits memStore for unchanged shas and evicts dropped shas.",[],[]]
 ]],
@@ -142993,10 +142988,11 @@
 ]],
 ["node/test/gh-api.test.mjs",[
 ["header",[
-"gh-api.test.mjs — unit tests for GH.recentFiles(): the batched-parallel",
-"walk that feeds the app's sidebar Recent panel. gh-api.js is a plain ES",
-"module whose window-only paths (console capture, jsDelivr bootstrap) are",
-"guarded, so Node imports it directly; req() is stubbed with canned data."
+"The GitHub client, lib/gh-api.js: recentFiles, and the walk that feeds the",
+"app's Recent panel; req and its retries, its minute memo and its ETags; file",
+"and blob reads; and what a read that failed is called. gh-api.js is a plain",
+"ES module whose window-only paths are guarded, so Node imports it directly.",
+"No case reaches the network: req or fetch is replaced."
 ],[],[]],
 
 ["comment",[
@@ -144711,11 +144707,19 @@
 
 ["comment","A first visit, stored and left.",[],[]],
 
+["comment","What is stored, once `ok` holds of it. The kit keeps a file after it is drawn.",[],[]],
+
 ["comment","── What is drawn, and what is asked ────────────────────────────────────────",[],[]],
+
+["comment","the copy it replaced",[],[]],
+
+["comment","though this page holds it open",[],[]],
 
 ["comment","What is in each of these databases, as 1 or 0, after putting a private text in it.",[],[]],
 
 ["comment","by a page without gh-auth.js",[],[]],
+
+["comment","dropped as the next page loads",[],[]],
 
 ["comment","A tree that lags names the older sha again. Its text is gone, so the newer entry stands.",[],[]]
 ]],
@@ -145351,6 +145355,8 @@
 ],[],[]],
 
 ["comment","The key is FNV-1a over UTF-8; web-tools-private's sessions/tools/test-list-names.py holds the same three values.",[],[]],
+
+["comment","fab-finds-page.test.mjs has the page itself.",[],[]],
 
 ["comment",[
 "A find's hits (finds.py writes them): each drawn by kind, the way the",
@@ -147300,7 +147306,12 @@
 "releases from in-memory trees, and nothing is written."
 ],[],[]],
 
-["comment","Mount the view for `id` over the given store files and read what it offers.",[],[]]
+["comment",[
+"Mount the view for `id` over the given store files and read what it offers,",
+"or what `act` gives."
+],[],[]],
+
+["comment","Approve sends each release's own decisions; another matter's edit is left as it stands.",[],[]]
 ]],
 ["node/test/matter-docket.test.mjs",[
 ["header",[
@@ -147379,8 +147390,6 @@
 
 ["comment","A filed matter: framed before any wording is held, so it names no release.",[],[]],
 
-["comment","matters.py's errors() on each object, one Python run.",[],[]],
-
 ["comment",[
 "The live store, where this workspace has the registry checked out beside",
 "this repo and current; skipped elsewhere (CI has no private checkout). A",
@@ -147388,7 +147397,14 @@
 "the move, in doc-hold.py's order."
 ],[],[]],
 
-["comment","A throwaway store and document repo, as doc-release-script.test.mjs builds them.",[],[]],
+["comment",[
+"A throwaway store, `files` in it, beside the document repository `docs`, both",
+"with an origin. `run` is the script in that repository."
+],[],[]],
+
+["comment","A reviewed draft of `file` as `text`, a reason on each edit.",[],[]],
+
+["comment","A file as the store's main holds it.",[],[]],
 
 ["comment",[
 "The store repairs of 2026-12-18 (Words program's matter docket): a hold",
@@ -147399,11 +147415,12 @@
 ],[],[]],
 
 ["comment",[
-"The replacing hold names no matter: its one edit overlaps the old",
-"edit 2 and so inherits the matter."
+"The replacing hold names no matter: its second edit overlaps the old",
+"edit 2 and so inherits the matter, and its first, which overlaps",
+"neither, goes under it too."
 ],[],[]],
 
-["comment","matters counts the live hold's edit and shows the closed hold's apart.",[],[]],
+["comment","matters counts the live hold's edits and shows the closed hold's apart.",[],[]],
 
 ["comment","matter assign puts a held hold under a second, new matter.",[],[]],
 
@@ -151460,6 +151477,8 @@
 "the weekday and past a fortnight, and one older than the grid."
 ],[],[]],
 
+["comment","One file the Reply area links, touched inside the grid's weeks.",[],[]],
+
 ["comment",[
 "A busy file, past a page of a hundred inside the grid's weeks: the last",
 "twenty days, which the four weeks hold whatever the weekday."
@@ -151555,6 +151574,8 @@
 "grid packs the rows in the charter's order, with no dense reflow. Height:",
 "a tile is its own."
 ],[],[]],
+
+["comment","own way: the classes that stretch a tile are all that shows its height here, with no layout",[],[]],
 
 ["comment",[
 "The heat grid: in the top line beside the name, the icon's height; a",
@@ -152081,6 +152102,8 @@
 
 ["comment","A hold an older script writes under a converted matter joins it.",[],[]],
 
+["comment","The store's files, by path, as they were and once converted.",[],[]],
+
 ["comment","A converted store with a remote, and the repository its documents are in.",[],[]],
 
 ["comment","the line that names no document decides none",[],[]],
@@ -152219,12 +152242,10 @@
 ["comment",[
 "\"<path>\" -> parsed JSON served from the registry",
 "every save call: { repo, path, value, message }",
-"\"<repo>\" -> [blob paths] served from git/trees"
-],[],[]],
-
-["comment",[
+"\"<repo>\" -> [blob paths] served from git/trees",
+"\"<repo>:<path>\" -> raw text served from any repo",
 "\"<repo>\" -> [file names] served from contents/lists",
-"\"<repo>\" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // \"<repo>:<path>\" -> raw text served from any repo"
+"\"<repo>\" -> { name: { sha, commit: { message, author } } } served from commits/<sha>"
 ],[],[]],
 
 ["comment",[
@@ -152233,6 +152254,8 @@
 ],[],[]],
 
 ["comment","The views' search prefixes the finder reads (its former VIEW_PREFIXES).",[],[]],
+
+["comment","The rows acted on here type into no box: its own case has the real one.",[],[]],
 
 ["comment",[
 "Alpine data lives in the jsdom realm, so its arrays fail deepEqual's",
@@ -152362,9 +152385,7 @@
 ["comment",[
 "me/tools is an estate repo, so tools: is its address head, not the Map's",
 "Tools tab."
-],[],[]],
-
-["comment","Earlier cases acted on rows that seed for real; let their retries lapse.",[],[]]
+],[],[]]
 ]],
 ["node/test/range-notes-kit.test.mjs",[
 ["header",[
@@ -158439,10 +158460,7 @@
 "list naming the set was updated except the one that acts on it."
 ],[],[]],
 
-["comment",[
-"The arms, read out of goSub's own body so a `goSub('x')` written elsewhere",
-"in the component cannot pass for one."
-],[],[]],
+["comment","The estate component as Alpine would make it, beside this window.",[],[]],
 
 ["comment",[
 "A nav entry reaches every view it declares, not just its primary one:",
@@ -158454,13 +158472,9 @@
 
 ["comment",[
 "── The Activity group's front door ──────────────────────────────────────",
-"The group opened on Branches because Branches was the pane that existed",
-"first. The front door answers \"what have I been doing\", which is the",
-"session's question, and the Sessions pane nests the Branches row itself",
-"under the session that made it, so nothing is lost by arriving there.",
-"",
-"Every deep link into the Branches pane (a branch-detail event, a repo's",
-"abandoned set, the branch-count badge) still goes there."
+"The group opens on Inquiries. Every deep link into the Branches pane (a",
+"branch-detail event, a repo's abandoned set, the branch-count badge) still",
+"goes there."
 ],[],[]],
 
 ["comment","The Repos grid is the Map's Estate › Repos subview since 2026-12-16.",[],[]],
@@ -169758,6 +169772,11 @@
 ],[],[]],
 
 ["comment","The names of the cases that failed, and whether the file passed.",[],[]],
+
+["comment",[
+"Python knows its compiled copy of a file by size and second, so one kept from",
+"a break would outlive a quick repair of the same length."
+],[],[]],
 
 ["comment","so a test of this file can call it",[],[]],
 
