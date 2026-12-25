@@ -7368,7 +7368,7 @@
    "family": "scripts:node/build",
    "lines": 360,
    "bytes": 19000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:docs-reach"
   },
   {
