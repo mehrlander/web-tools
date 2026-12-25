@@ -4167,6 +4167,8 @@ test('noteSubject survives a stage that no longer holds the subject', () => {
 
 // ── Git Change Handoff Tests ────────────────────────────────────────────────
 
+// git-change.js unpacks with the page's pako where there is one.
+window.pako = (await import('pako-git')).default;
 function makeTestGitChange(opts = {}) {
   const tempDir = mkdtempSync(path.join(tmpdir(), 'git-change-stage-test-'));
   const git = (args) => execFileSync('git', args.split(' '), { cwd: tempDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });

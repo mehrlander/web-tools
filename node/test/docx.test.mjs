@@ -258,6 +258,14 @@ test('fixHeaderRefs: even-page references go unless the document enabled even an
   assert.ok(!refsOf(none.getElementsByTagNameNS(W, 'sectPr')[0]).includes('header:even'), 'no settings part is off');
 });
 
+test('fixHeaderRefs: a section naming one type of header keeps the others of the section before', () => {
+  const doc = parse(HEADERS.replace('<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar', '<w:sectPr><w:headerReference w:type="first" r:id="own"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar'));
+  docxKit.fixHeaderRefs(doc, null);
+  const body = [...doc.getElementsByTagNameNS(W, 'sectPr')][1];
+  assert.deepEqual(refsOf(body), ['header:first', 'header:default', 'footer:default', 'footer:first']);
+  assert.match(new window.XMLSerializer().serializeToString(body), /w:type="first" r:id="own"/, 'its own first-page header stands');
+});
+
 test('fixHeaderRefs: idempotent', () => {
   const doc = parse(HEADERS);
   docxKit.fixHeaderRefs(doc, null);

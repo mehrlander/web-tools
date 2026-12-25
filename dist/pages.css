@@ -13753,9 +13753,6 @@
     :is(:where(.group):hover .group-hover\:block) {
       display: block;
     }
-    :is(:where(.group):hover .group-hover\:inline-flex) {
-      display: inline-flex;
-    }
     :is(:where(.group):hover .group-hover\:border-\[var\(--program\)\]) {
       border-color: var(--program);
     }
@@ -14955,9 +14952,6 @@
       content: var(--tw-content);
       color: var(--color-primary);
     }
-  }
-  .focus\:inline-flex:focus {
-    display: inline-flex;
   }
   .focus\:border-primary:focus {
     border-color: var(--color-primary);

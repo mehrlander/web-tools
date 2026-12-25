@@ -41409,7 +41409,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
   function pageRows(R, index, pulls, looks) {\n\
     const prs = (pulls || []).map((p) => {\n\
-      const g = R.guideEntry(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
+      const g = window.RecentRenders.readGuide(p.body), sha = String(p.merge_commit_sha || '').slice(0, 12);\n\
       return { number: p.number, title: p.title || '', merged: p.merged_at || '', files: p.files || [],\n\
         sentence: g.sentence, look: g.look, sha, session: sessionHref(g.session) };\n\
     });\n\
@@ -41604,6 +41604,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     async deps() {\n\
       if (!window.PageReach) await gh.load('kits/page-reach.js');\n\
+      if (!window.RecentRenders) await gh.load('kits/recent-renders.js');\n\
+      if (!window.Csv) await gh.load('kits/csv.js');\n\
       if (!window.Pulls) await gh.load('kits/pulls.js');\n\
       if (!window.TitleTip) await gh.load('kits/title-tip.js');\n\
       if (!window.swipeDeck) await gh.load('kits/swipe-deck.js');\n\
@@ -41624,7 +41626,7 @@ document.addEventListener('alpine:init', function() {\n\
           hub.get('docs/components.csv'), hub.get('docs/kits.csv'),\n\
           hub.req('pulls?state=closed&sort=updated&direction=desc&per_page=100'),\n\
         ]);\n\
-        const index = R.index(R.csv(comp.text), R.csv(kits.text));\n\
+        const index = R.index(window.Csv.rows(comp.text), window.Csv.rows(kits.text));\n\
         const merged = (closed || []).filter((p) => p.merged_at)\n\
           .sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, MERGED);\n\
         const idOf = (p) => ({ repo: HUB, number: p.number, nodeId: p.node_id });\n\
@@ -115634,22 +115636,23 @@ return (async () => {\n\
   const sectPrs = (doc) => byNs(doc, 'sectPr').filter(s => ['pPr', 'body'].includes(tag(s.parentNode)));\n\
 \n\
 \n\
-\n\
  \n\
 \n\
- \n\
+\n\
+\n\
   function fixHeaderRefs(doc, settingsXml) {\n\
     let n = 0;\n\
-    let prev = { headerReference: [], footerReference: [] };\n\
+    const held = { headerReference: new Map(), footerReference: new Map() };\n\
+    const typeOf = (ref) => attrW(ref, 'type') || 'default';\n\
     for (const sect of sectPrs(doc)) {\n\
-      for (const kind of ['headerReference', 'footerReference']) {\n\
-        const own = kidsNamed(sect, kind);\n\
-        if (own.length) { prev[kind] = own; continue; }\n\
-        if (!prev[kind].length) continue;\n\
+      for (const [kind, last] of Object.entries(held)) {\n\
+        const own = kidsNamed(sect, kind), named = new Set(own.map(typeOf));\n\
+ \n\
 \n\
-\n\
-        const before = kind === 'footerReference' ? (kidsNamed(sect, 'headerReference').pop()?.nextSibling ?? sect.firstChild) : sect.firstChild;\n\
-        for (const ref of prev[kind]) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        const lead = own.at(-1) || (kind === 'footerReference' && kidsNamed(sect, 'headerReference').at(-1));\n\
+        const before = lead ? lead.nextSibling : sect.firstChild;\n\
+        for (const [type, ref] of last) if (!named.has(type)) { sect.insertBefore(ref.cloneNode(true), before); n++; }\n\
+        for (const ref of own) last.set(typeOf(ref), ref);\n\
       }\n\
     }\n\
     const evenOdd = /<w:evenAndOddHeaders\\b(?![^>]*w:val=\"(?:0|false)\")/.test(String(settingsXml || ''));\n\
@@ -115855,7 +115858,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
@@ -115880,9 +115882,9 @@ return (async () => {\n\
       script.onload = () => w.modernScreenshot?.domToCanvas\n\
         ? resolve(w.modernScreenshot)\n\
         : reject(new Error('modern-screenshot did not load'));\n\
-      script.onerror = () => reject(new Error('modern-screenshot could not be loaded'));\n\
+      script.onerror = () => { script.remove(); reject(new Error('modern-screenshot could not be loaded')); };\n\
       (w.document.head || w.document.documentElement).appendChild(script);\n\
-    }));\n\
+    }).catch((e) => { rendererPromises.delete(w); throw e; }));\n\
     return rendererPromises.get(w);\n\
   };\n\
 \n\
@@ -116055,14 +116057,7 @@ return (async () => {\n\
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);\n\
   };\n\
 \n\
-  const save = async (node, o = {}) => {\n\
-    const result = await capture(node, o);\n\
-    result.filename = o.filename || filename(node, result.mode);\n\
-    download(result.blob, result.filename, o.downloadDocument || document);\n\
-    return result;\n\
-  };\n\
-\n\
-  window.DomShot = { capture, save, download, assess, filename, version: VERSION };\n\
+  window.DomShot = { capture, download, assess, filename, version: VERSION };\n\
 })();\n\
 ",
   "lib/kits/drag-splitter.js": "\n\
@@ -120299,11 +120294,12 @@ window.FabGuide = {\n\
         if (!this.hasToken) { this.pageChangesNote = 'Save a GitHub token to list this page\\'s merged changes.'; return; }\n\
         this.pageChangesBusy = true;\n\
         try {\n\
-          const [R, P] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls')]);\n\
+          const [R, P, G, C] = await Promise.all([this._need('kits/page-reach.js', 'PageReach'), this._need('kits/pulls.js', 'Pulls'),\n\
+            this._need('kits/recent-renders.js', 'RecentRenders'), this._need('kits/csv.js', 'Csv')]);\n\
           const token = this._savedToken(), hub = new window.GH({ repo, ref: base, token }), where = 'kits/fab-guide.js';\n\
           const [comp, kits] = await Promise.all(['docs/components.csv', 'docs/kits.csv'].map(f => hub.get(f)));\n\
           const target = page ? 'web-tools:' + path : R.target('web-tools:view/' + view);\n\
-          const files = R.ownFiles(R.index(R.csv(comp.text), R.csv(kits.text)), target).slice(0, 8);\n\
+          const files = R.ownFiles(R.index(C.rows(comp.text), C.rows(kits.text)), target).slice(0, 8);\n\
           const { got: lists, unread } = await window.GH.readEach(files, f => hub.req('commits?path=' + encodeURIComponent(f) + '&sha=' + encodeURIComponent(base) + '&per_page=8', { quiet: true }), { where, what: 'history of' });\n\
           const seen = new Set(), when = c => String(c.commit?.committer?.date || '');\n\
           const commits = lists.flat().filter(c => c && c.sha && !seen.has(c.sha) && seen.add(c.sha))\n\
@@ -120312,7 +120308,7 @@ window.FabGuide = {\n\
           if (this._changesFor !== key) return;\n\
           const prs = new Map(got.flat().filter(p => p.base === base).map(p => [p.number, p]));\n\
           this.pageChanges = [...prs.values()].filter(p => p.sha).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8).map(p => {\n\
-            const g = R.guideEntry(p.body), sha = p.sha.slice(0, 12);\n\
+            const g = G.readGuide(p.body), sha = p.sha.slice(0, 12);\n\
             return {\n\
               number: p.number, title: p.title, sentence: g.sentence, sha, ref: base + '@' + sha,\n\
               ago: this._ago(p.at),\n\
@@ -131484,7 +131480,7 @@ window.FabTraffic = {\n\
   window.GitAttributes = { parse, compile, word, BUILT_IN };\n\
 })();\n\
 ",
-  "lib/kits/git-change.js": "\n\
+  "lib/kits/git-change.js": " \n\
  \n\
 \n\
 \n\
@@ -131526,22 +131522,9 @@ window.FabTraffic = {\n\
 \n\
   let pakoMod;\n\
   const loadPako = async () => {\n\
-    if (pakoMod) return pakoMod;\n\
-    if (typeof window !== 'undefined' && window.pako) return (pakoMod = window.pako);\n\
-    if (typeof globalThis !== 'undefined' && globalThis.pako) return (pakoMod = globalThis.pako);\n\
-    if (typeof window !== 'undefined' && window.__testImport) {\n\
-      try {\n\
-        const mod = await window.__testImport('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-        return (pakoMod = mod?.default ?? mod);\n\
-      } catch {}\n\
-    }\n\
-    try {\n\
-      const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    } catch {\n\
-      const mod = await import('pako');\n\
-      return (pakoMod = mod?.default ?? mod);\n\
-    }\n\
+    if (pakoMod || window.pako) return pakoMod ||= window.pako;\n\
+    const mod = await import('https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm');\n\
+    return pakoMod = mod?.default ?? mod;\n\
   };\n\
 \n\
  \n\
@@ -131568,24 +131551,9 @@ window.FabTraffic = {\n\
   const fromBase64 = (b64) => window.GH.decodeBytes(b64 || '');\n\
   const toBase64 = (bytes) => window.GH.toBase64(bytes);\n\
 \n\
-  const getSubtleCrypto = () => {\n\
-    if (typeof window !== 'undefined' && window.crypto?.subtle) return window.crypto.subtle;\n\
-    if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) return globalThis.crypto.subtle;\n\
-    if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;\n\
-    throw new Error('Web Crypto API (crypto.subtle) is required for hash operations');\n\
-  };\n\
-\n\
-  const sha256Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-256', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
-\n\
-  const sha1Hex = async (bytes) => {\n\
-    const subtle = getSubtleCrypto();\n\
-    const digest = await subtle.digest('SHA-1', bytes);\n\
-    return toHex(new Uint8Array(digest));\n\
-  };\n\
+  const digestHex = async (algorithm, bytes) => toHex(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)));\n\
+  const sha256Hex = (bytes) => digestHex('SHA-256', bytes);\n\
+  const sha1Hex = (bytes) => digestHex('SHA-1', bytes);\n\
 \n\
 \n\
   const hashGitObject = async (type, data) => {\n\
@@ -131899,11 +131867,11 @@ window.FabTraffic = {\n\
       }\n\
     }\n\
 \n\
+\n\
  \n\
     if (offset + 20 > packBytes.length) {\n\
       throw new Error('Packfile missing 20-byte trailer checksum');\n\
     }\n\
-    const packChecksum = toHex(packBytes.subarray(offset, offset + 20));\n\
 \n\
 \n\
 \n\
@@ -131973,7 +131941,6 @@ window.FabTraffic = {\n\
 \n\
     return {\n\
       objects: resolvedObjects,\n\
-      packChecksum,\n\
       totalCount: numObjects,\n\
     };\n\
   };\n\
@@ -132130,10 +132097,9 @@ window.FabTraffic = {\n\
 \n\
  \n\
 \n\
-  const exported = {\n\
+  window.GitChange = {\n\
     SCHEMA,\n\
     toHex,\n\
-    fromHex,\n\
     toBase64,\n\
     fromBase64,\n\
     sha1Hex,\n\
@@ -132147,12 +132113,6 @@ window.FabTraffic = {\n\
     parseTree,\n\
     inspectChange,\n\
   };\n\
-\n\
- \n\
-  const root = typeof window !== 'undefined' ? window : globalThis;\n\
-  root.GitChange = exported;\n\
-  if (root !== globalThis) globalThis.GitChange = exported;\n\
-  if (typeof module !== 'undefined' && module.exports) module.exports = exported;\n\
 })();\n\
 ",
   "lib/kits/github-links.js": " \n\
@@ -137781,8 +137741,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
  \n\
  \n\
 (() => {\n\
@@ -137917,19 +137875,9 @@ window.FabTraffic = {\n\
     return rows.filter((r) => hit(r) && fs.every((f) => passes(r, f, picks[f.key])));\n\
   }\n\
 \n\
-  function counts(rows, facets, picks = {}, hit = () => true) {\n\
-    const fs = facets.filter((f) => f.filter), active = facets.filter((f) => f.filter || isFiltered(picks[f.key])), out = {};\n\
-    for (const f of fs) {\n\
-      const by = new Map();\n\
-      for (const r of rows) {\n\
-        if (!hit(r) || !active.every((o) => o === f || passes(r, o, picks[o.key]))) continue;\n\
-        for (const v of vals(f, r)) by.set(v, (by.get(v) || 0) + 1);\n\
-      }\n\
-      for (const v of parsePick(picks[f.key]).values) if (!by.has(v)) by.set(v, 0);\n\
-      out[f.key] = [...by];\n\
-    }\n\
-    return out;\n\
-  }\n\
+ \n\
+  const counts = (rows, facets, picks = {}, hit = () => true) =>\n\
+    Object.fromEntries(facets.filter((f) => f.filter).map((f) => [f.key, facetCounts(rows, facets, f.key, picks, hit)]));\n\
 \n\
   const cmp = (f) => (a, b) => {\n\
     if ((a === NONE) !== (b === NONE)) return a === NONE ? 1 : -1;\n\
@@ -138037,7 +137985,6 @@ window.FabTraffic = {\n\
 \n\
 \n\
  \n\
-  const LABEL = 'data-pill-from=\"row\" :data-pill-scope=\"dragScope\"';\n\
   const PILL = 'select-none [-webkit-touch-callout:none]';\n\
 \n\
  \n\
@@ -138053,9 +138000,10 @@ window.FabTraffic = {\n\
     'sticky top-8 z-[1] flex h-7 items-center gap-1.5 border-b border-l-4 border-base-300 border-l-[color-mix(in_oklab,var(--color-primary)_45%,transparent)] bg-base-200 pl-6 pr-3 text-sm font-medium text-base-content/80',\n\
   ];\n\
 \n\
- \n\
-  const ON_HINT = 'Tap to ungroup; drag to reorder or remove; right-click or tap caret to filter';\n\
-  const OFF_DRAG = 'drag between the levels to set its level; right-click or tap caret to filter';\n\
+\n\
+\n\
+  const ON_HINT = 'Tap to ungroup; drag to reorder or remove';\n\
+  const OFF_DRAG = 'drag between the levels to set its level';\n\
 \n\
  \n\
   const FILTERABLE_EXPR = \"(typeof facetFilterable === 'function' && facetFilterable(k))\";\n\
@@ -138131,7 +138079,7 @@ window.FabTraffic = {\n\
               <span class=\"inline-flex items-stretch overflow-hidden rounded hover:bg-base-200/70\">\n\
                 <button type=\"button\" class=\"flex cursor-pointer items-center gap-1 px-1.5 py-0.5 font-medium text-base-content hover:bg-base-200 ${PILL}\" :data-crumb=\"k\"\n\
                         :data-pill-drag=\"k\" data-pill-from=\"group\" :data-pill-scope=\"dragScope\"\n\
-                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove; right-click to filter\"\n\
+                        :data-facet-peek=\"k\" data-facet-peek-hint=\"Tap to change; drag to reorder or remove\"\n\
                         :aria-label=\"'Grouped by ' + facetLabel(k).toLowerCase() + ': tap to change'\"\n\
                         @click=\"open = !open\">\n\
                   <i x-show=\"facetIcon(k)\" class=\"ph text-xs\" :class=\"facetIcon(k)\" aria-hidden=\"true\"></i><span x-text=\"facetLabel(k)\"></span><i class=\"ph ph-caret-down text-xs text-base-content/40\" aria-hidden=\"true\"></i></button>\n\
@@ -138228,7 +138176,7 @@ window.FabTraffic = {\n\
         + `<input type=\"checkbox\" class=\"checkbox checkbox-xs flex-none\" data-facet-check=\"${idx}\" ${checked ? 'checked' : ''}>`\n\
         + `<span class=\"flex min-w-0 flex-1 items-center gap-1.5 truncate${checked ? '' : ' opacity-45 line-through'}\">${body}</span>`\n\
         + `</label>`\n\
-        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"hidden flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary hover:bg-primary/10 group-hover:inline-flex focus:inline-flex\">Only</button>`\n\
+        + `<button type=\"button\" data-facet-only=\"${idx}\" class=\"flex-none cursor-pointer rounded px-1 text-[11px] font-medium text-primary opacity-0 hover:bg-primary/10 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60\">Only</button>`\n\
         + `<span class=\"flex-none font-mono text-xs tabular-nums text-base-content/60\">${x.n}</span></li>`;\n\
     }).join('') + `</ul>`;\n\
     const foot = el?.dataset?.facetPeekHint && !filterable\n\
@@ -138365,7 +138313,7 @@ window.FabTraffic = {\n\
     NONE, DEPTH,\n\
     parsePick, formatPick, isFiltered, isValueIncluded, toggleValue, excludeValue, onlyValue, filterSummary, readPick, stampPick,\n\
     passes, filter, counts, facetCounts, values, place, group, toggle, read, stamp, drop, tag, swap,\n\
-    groupRow, crumbs, peekOn, peek, unpeek, HEAD, LABEL, PILL,\n\
+    groupRow, crumbs, peekOn, peek, unpeek, HEAD,\n\
   };\n\
 })();\n\
 ",
@@ -138417,17 +138365,23 @@ window.FabTraffic = {\n\
     const terms = String(box.value || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
     const items = own(list, 'item');\n\
     let shown = 0;\n\
-    box.__applying = true;\n\
     for (const it of items) {\n\
       const hit = !terms.length || terms.every(t => it.textContent.toLowerCase().includes(t));\n\
       if (it.hidden === hit) it.hidden = !hit;\n\
       if (hit) shown++;\n\
     }\n\
-    for (const g of own(list, 'group')) {\n\
-      const any = !terms.length || own(list, 'item').some(it => g.contains(it) && !it.hidden);\n\
+    const groups = own(list, 'group'), after = (a, b) => !!(a.compareDocumentPosition(b) & 4);\n\
+    groups.forEach((g, i) => {\n\
+\n\
+\n\
+ \n\
+      let at = g;\n\
+      while (at !== list && !items.some(it => at.contains(it))) at = at.parentElement;\n\
+      const next = groups[i + 1];\n\
+      const of = at === list ? (it) => after(g, it) && !(next && after(next, it)) : (it) => at.contains(it);\n\
+      const any = !terms.length || items.some(it => !it.hidden && of(it));\n\
       if (g.hidden === any) g.hidden = !any;\n\
-    }\n\
-    box.__applying = false;\n\
+    });\n\
     box.dataset.findCount = String(shown);\n\
  \n\
 \n\
@@ -138455,8 +138409,7 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
-    box.__watch = new MutationObserver(() => apply(box));\n\
-    box.__watch.observe(list, { childList: true, subtree: true });\n\
+    new MutationObserver(() => apply(box)).observe(list, { childList: true, subtree: true });\n\
     list.before(box, box.__empty);\n\
     apply(box);\n\
     return box;\n\
@@ -144185,7 +144138,8 @@ window.FabTraffic = {\n\
     return {\n\
       condition: m.condition || row.condition || m.why || '',\n\
       spot: Array.isArray(m.spot) ? m.spot.join(' | ') : (m.spot || row.passages || ''),\n\
-      state: row.state || 'unplaced',\n\
+\n\
+      state: STATES.some((s) => s.key === row.state) ? row.state : 'unplaced',\n\
       order: Number.isFinite(order) && order > 0 ? order : Infinity,\n\
       waits: row.blocked_by_or_duplicate_of || '',\n\
       documents: list(row.documents).map((f) => docRef(f)),\n\
@@ -144195,15 +144149,6 @@ window.FabTraffic = {\n\
   }\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-  const docName = (file) => {\n\
-    const parts = pathOf(file).split('/').filter(Boolean), base = parts.pop() || '';\n\
-    if (/^SKILL\\.md$/i.test(base) && parts.length) return parts.pop();\n\
-    if (/^README\\.md$/i.test(base) && parts.length) return parts.pop() + '/' + base;\n\
-    return base;\n\
-  };\n\
   const held = (m, rels) => (m.releases || []).map((x) => x.id).filter((id) => rels.get(id)?.status === 'held');\n\
 \n\
  \n\
@@ -144268,7 +144213,7 @@ window.FabTraffic = {\n\
     for (const members of groups.values()) {\n\
       members.sort(cmp);\n\
       const shared = [...new Set(members.flatMap((it) => it.holds))].filter((h) => members.filter((it) => it.holds.includes(h)).length > 1);\n\
-      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? docName(r.file) : '' }; });\n\
+      const sharedRefs = shared.map((id) => { const r = rels?.get(id); return { id, href: r ? window.DocReleases?.href?.(r) || '' : '', doc: r ? window.DocKinds.label(pathOf(r.file)) : '' }; });\n\
       const docs = [...new Set(sharedRefs.map((h) => h.doc).filter(Boolean))];\n\
       const home = members.some((it) => DEFAULT_DOCS.some((d) => onDoc(it, d.path))) ? 'default' : members[0].state;\n\
       out.find((s) => s.key === home)?.groups.push({ key: members[0].id, items: members, shared: sharedRefs, docs });\n\
@@ -153066,37 +153011,7 @@ window.FabTraffic = {\n\
     }\n\
     return [...out].sort();\n\
   }\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-  function guideEntry(body) {\n\
-    const all = String(body || '');\n\
-    const cut = /\\[\\/\\/\\]: # \\(guide\\)([\\s\\S]*?)\\[\\/\\/\\]: # \\(\\/guide\\)/.exec(all);\n\
-    const text = cut ? cut[1] : all;\n\
-    const line = /^##\\s*What this PR does[ \\t]*\\r?\\n\\s*([^\\n#][^\\n]*)/mi.exec(text);\n\
-    const look = /[#&?]look=([\\w-]+)/.exec(text);\n\
-    const session = /claude\\.ai\\/code\\/(session_\\w+)/.exec(all);\n\
-    return { sentence: line ? line[1].trim() : '', look: look ? look[1] : '', session: session ? session[1] : '' };\n\
-  }\n\
-\n\
-  function csv(text) {\n\
-    const out = [];\n\
-    let row = [], cell = '', q = false;\n\
-    for (let i = 0; i < text.length; i++) {\n\
-      const ch = text[i];\n\
-      if (q) { if (ch === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; } else if (ch === '\"') q = false; else cell += ch; }\n\
-      else if (ch === '\"') q = true;\n\
-      else if (ch === ',') { row.push(cell); cell = ''; }\n\
-      else if (ch === '\\n') { row.push(cell); out.push(row); row = []; cell = ''; }\n\
-      else if (ch !== '\\r') cell += ch;\n\
-    }\n\
-    if (cell || row.length) { row.push(cell); out.push(row); }\n\
-    const [head, ...body] = out;\n\
-    return body.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));\n\
-  }\n\
-  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles, guideEntry, csv };\n\
+  window.PageReach = { index, of, change, target, ofPage, targets, ownFiles };\n\
 })();\n\
 ",
   "lib/kits/page-report.js": " \n\
@@ -159287,8 +159202,6 @@ ${body.outerHTML}\n\
  \n\
 (() => {\n\
  \n\
-\n\
-\n\
   const VIEWABLE = /\\.(html?|md|markdown|csv|tsv|json|txt|ya?ml)$/i;\n\
  \n\
  \n\
@@ -159412,37 +159325,30 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
  \n\
 \n\
  \n\
  \n\
-  function walkthrough(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const m = /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(guide);\n\
-    return m ? m[1] : '';\n\
+  function readGuide(body) {\n\
+    const all = String(body || ''), open = '[//]: # (guide)';\n\
+    const a = all.indexOf(open), b = all.indexOf('[//]: # (/guide)');\n\
+    const text = (a >= 0 && b > a ? all.slice(a + open.length, b) : all).trim();\n\
+    const lines = text.split(/\\r?\\n/).map(l => l.trim());\n\
+    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does$/i.test(l));\n\
+    const first = h < 0 ? '' : lines.slice(h + 1).find(l => l && !/\\[Walkthrough\\]\\(/.test(l)) || '';\n\
+    return { text,\n\
+      sentence: /^(#{1,6}\\s|---+$)/.test(first) ? '' : first.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1'),\n\
+      walk: /\\[Walkthrough\\]\\((\\S+?[#&?]look=[^)\\s]+)\\)/.exec(text)?.[1] || '',\n\
+      look: /[#&?]look=([\\w-]+)/.exec(text)?.[1] || '',\n\
+      session: /claude\\.ai\\/code\\/(session_\\w+)/.exec(all)?.[1] || '' };\n\
   }\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  function summary(body) {\n\
-    const text = String(body || '');\n\
-    const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');\n\
-    const guide = a >= 0 && b > a ? text.slice(a, b) : text;\n\
-    const lines = guide.split(/\\r?\\n/);\n\
-    const h = lines.findIndex(l => /^#{1,6}\\s*What this PR does\\s*$/i.test(l.trim()));\n\
-    if (h < 0) return '';\n\
-    for (const l of lines.slice(h + 1)) {\n\
-      const t = l.trim();\n\
-      if (!t || /\\[Walkthrough\\]\\(/.test(t)) continue;\n\
-      if (/^#{1,6}\\s/.test(t) || /^---+$/.test(t)) return '';\n\
-      return t.replace(/\\*\\*([^*]+)\\*\\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1');\n\
-    }\n\
-    return '';\n\
-  }\n\
+  const walkthrough = (body) => readGuide(body).walk, summary = (body) => readGuide(body).sentence;\n\
 \n\
 \n\
  \n\
@@ -159760,7 +159666,7 @@ ${body.outerHTML}\n\
   const walkWords = shape => !shape ? '' : shape.steps + (shape.steps === 1 ? ' step' : ' steps')\n\
     + (shape.kinds.length ? ': ' + shape.kinds.map(k => k.n + ' ' + (k.n === 1 ? k.one : k.many)).join(', ') : '');\n\
 \n\
-  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
+  window.RecentRenders = { VIEWABLE, GENERATED, viewable, prs, filesKey, rows, cards, targets, readGuide, walkthrough, summary, changes, diffHref, sessionId, sessionQuery, landed, sessionShort, label,\n\
     WALK_KINDS, walkShape, walkRef, walkPath, walkWords, walkKindWords, walkPlaceLabel, walkHref, APP_CODE };\n\
 })();\n\
 ",
@@ -160663,11 +160569,10 @@ ${body.outerHTML}\n\
 ",
   "lib/kits/repo-checks.js": " \n\
 \n\
-\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -160748,7 +160653,7 @@ ${body.outerHTML}\n\
     for (let i = 0; i < s.length; i++) {\n\
       const c = s[i];\n\
       if (c === '*') {\n\
-        if (s[i + 1] === '*') { out += '.*'; i++; if (s[i + 1] === '/') i++; }\n\
+        if (s[i + 1] === '*') { i++; if (s[i + 1] === '/') { out += '(?:.*/)?'; i++; } else out += '.*'; }\n\
         else out += '[^/]*';\n\
       } else if ('\\\\^$.|?+()[]{}'.includes(c)) out += '\\\\' + c;\n\
       else out += c;\n\
@@ -160784,6 +160689,16 @@ ${body.outerHTML}\n\
   const HIT_CAP = 10;\n\
 \n\
  \n\
+ \n\
+ \n\
+  async function gone(paths, reader) {\n\
+    const tree = await Promise.resolve(reader.tree()).catch(() => null);\n\
+    if (!tree) return [];\n\
+    const all = tree.map(f => String(f && f.path != null ? f.path : f));\n\
+    return paths.filter(p => { const at = String(p).replace(/\\/+$/, ''); return !all.some(x => x === at || x.startsWith(at + '/')); });\n\
+  }\n\
+\n\
+ \n\
   async function probeOne(c, reader) {\n\
     const out = { check: c || {}, fact: null, error: null };\n\
     if (!c || !KINDS.includes(c.kind)) {\n\
@@ -160803,6 +160718,11 @@ ${body.outerHTML}\n\
       return out;\n\
     }\n\
 \n\
+    if (c.kind === 'file-age' || c.kind === 'newer-than') {\n\
+      const lost = await gone([c.path, ...(Array.isArray(c.sources) ? c.sources : [])], reader);\n\
+      if (lost.length) { out.error = `${lost.join(', ')} not found`; return out; }\n\
+    }\n\
+\n\
     if (c.kind === 'file-age') {\n\
       const iso = await reader.lastCommitDate(c.path);\n\
       if (iso == null) { out.error = `no commit found for ${c.path}`; return out; }\n\
@@ -160816,8 +160736,9 @@ ${body.outerHTML}\n\
       if (!parseDate(ownISO)) { out.error = `no commit found for ${c.path}`; return out; }\n\
       const srcs = Array.isArray(c.sources) ? c.sources : [];\n\
       if (!srcs.length) { out.error = 'no sources declared'; return out; }\n\
-      const isos = (await Promise.all(srcs.map(s => reader.lastCommitDate(s)))).filter(s => parseDate(s));\n\
-      if (!isos.length) { out.error = 'no commits found for any source'; return out; }\n\
+      const isos = await Promise.all(srcs.map(s => reader.lastCommitDate(s)));\n\
+      const undated = srcs.filter((s, i) => !parseDate(isos[i]));\n\
+      if (undated.length) { out.error = `no commit found for ${undated.join(', ')}`; return out; }\n\
       const newest = isos.reduce((a, b) => (parseDate(a) > parseDate(b) ? a : b));\n\
       out.fact = { own: ownISO, newest };\n\
       return out;\n\
@@ -160867,6 +160788,7 @@ ${body.outerHTML}\n\
       const d = parseDate(f.date);\n\
       if (!d) return res(c, null, `\"${f.date}\" is not a date`);\n\
       const age = days(d, now), limit = c.staleAfterDays;\n\
+      if (!Number.isFinite(limit)) return res(c, null, 'no staleAfterDays declared');\n\
       const over = age > limit;\n\
       return res(c, !over, c.kind === 'content-date'\n\
         ? `${age}d since ${f.date}${over ? `, over ${limit}d` : ''}`\n\

@@ -122,3 +122,19 @@ test('a rendered blob can be downloaded later, after a preview', () => {
   window.DomShot.download(new window.Blob(['png']), 'later.png', window.document);
   assert.deepEqual(clicks, [['blob:shot', 'later.png']]);
 });
+
+test('a drawing library that did not load is asked for again', async () => {
+  const { window } = boot(), kept = window.modernScreenshot, asked = [];
+  delete window.modernScreenshot;
+  const { head } = window.document, append = head.appendChild;
+  head.appendChild = (el) => {
+    asked.push(el.src);
+    if (asked.length > 1) { window.modernScreenshot = kept; el.onload(); } else el.onerror();
+    return el;
+  };
+  const shoot = () => window.DomShot.capture(window.document.getElementById('subject'), { mode: 'element' });
+  await assert.rejects(shoot(), /could not be loaded/);
+  assert.equal((await shoot()).mode, 'element');
+  head.appendChild = append;
+  assert.equal(asked.length, 2);
+});
