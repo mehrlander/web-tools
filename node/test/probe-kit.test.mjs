@@ -297,6 +297,52 @@ test('the kit stays the model: no second stylesheet, no second DOM', async () =>
   w.Probe.stop();
 });
 
+test('the window page is asked for again after a failed fetch, and never on a phone', async () => {
+  const w = boot(), notes = [], jobs = [];
+  let answers = [() => { throw new Error('Load failed'); }, () => ({ text: 'THE PAGE' })];
+  // own way: this is the loader's gh.get, which reads one file, not a GitHub client
+  w.gh = { get: async () => answers.shift()() };
+  w.__note = (e, about) => notes.push(e.message + ' | ' + about.where);
+  w.__job = (name, o, fn) => { jobs.push(name); return fn(); };
+  w.URL.createObjectURL = () => 'blob:1';
+  w.open = () => makeWindow().window;
+  w.Probe.arm(hostOf(w));
+  await tick();
+  assert.deepEqual(notes, ['Load failed | kits/probe.js']);
+  assert.equal(w.Probe.openWindow(), false, 'nothing to open yet, and the page is asked for');
+  await tick();
+  assert.equal(w.Probe.openWindow(), true);
+  assert.deepEqual(jobs, ['Probe window page', 'Probe window page']);
+  w.Probe.stop();
+
+  const phone = boot();
+  let asked = 0;
+  phone.matchMedia = (q) => ({ matches: q.includes('coarse') });
+  // own way: as above
+  phone.gh = { get: async () => { asked++; return { text: '' }; } };
+  phone.Probe.arm(hostOf(phone));
+  await tick();
+  assert.equal(asked, 0, 'no key opens it there');
+  phone.Probe.stop();
+});
+
+test('the trace is cut to its room with one measurement', () => {
+  const w = boot({ search: '?probe=on' });
+  let read = 0;
+  const heights = { scrollHeight: (n) => n * 10, clientHeight: () => 105 };
+  for (const [k, of] of Object.entries(heights)) Object.defineProperty(w.HTMLElement.prototype, k, { configurable: true,
+    get() { if (this.className === 'wt-p-tail') read++; return of(this.childElementCount); } });
+  for (let i = 0; i < 40; i++) w.Probe.log('line' + i);
+  read = 0;
+  w.Probe.log('newest');
+  const tail = w.document.querySelector('.wt-p-tail');
+  const lines = [...tail.children].map((l) => l.textContent);
+  assert.equal(lines.length, 10);
+  assert.match(lines.at(-1), /newest/);
+  assert.ok(read <= 4, read + ' measurements');
+  w.Probe.stop();
+});
+
 test('a live line is read at draw time, not at registration', () => {
   const w = boot({ search: '?probe=on' });
   let n = 0;
@@ -439,11 +485,12 @@ test('filing fetches the reporter on the key press, and refuses in words', async
   // With a loader present the kit fetches page-report.js rather than asking
   // every adopting page to carry a writer most loads never reach.
   const asked = [];
-  w.gh = { load: (p) => { asked.push(p); w.PageReport = { watch() {}, send: async (d) => ({ ok: true, path: 'logs/page/x.json', doc: d }) }; return Promise.resolve(); } };
+  w.gh = { load: (p) => { asked.push(p); w.PageReport = { watch() { this.watching = true; }, send: async (d) => ({ ok: true, path: 'logs/page/x.json', doc: d }) }; return Promise.resolve(); } };
   r = await w.Probe.file('probe:test');
   assert.deepEqual(asked, ['kits/page-report.js']);
   assert.equal(r.ok, true);
   assert.equal(r.doc.reason, 'probe:test');
+  assert.equal(w.PageReport.watching, undefined, 'one capture filed by hand does not turn reporting on');
   assert.equal(r.doc.probeId, w.Probe.id, 'the filed capture carries the overlay id');
   assert.match(w.document.getElementById('wt-probe').textContent, /filed/,
     'and the overlay says so, so the screenshot proves the capture landed');
@@ -462,7 +509,11 @@ test('a filed capture carries what a screenshot cannot, joined by the load id', 
   assert.equal(typeof s.probeAt, 'number');
   assert.equal(s.live.obs, 'open=true pinned=false');
   assert.ok(Array.isArray(s.trace) && s.trace.length, 'the whole trace files, not the drawn tail');
-  assert.equal(typeof s.environment.hover, 'boolean');
+  assert.equal(typeof s.conditions.hover, 'boolean');
+  new w.Function(src('lib/kits/page-report.js'))();
+  const filed = w.PageReport.collect(s);
+  assert.equal(filed.environment.ua, w.navigator.userAgent, 'the browser facts stand beside the probe\'s');
+  assert.equal(filed.conditions, s.conditions);
   w.document.elementFromPoint = () => w.document.getElementById('trigger');
   w.document.dispatchEvent(new w.MouseEvent('pointermove', { clientX: 12, clientY: 34, bubbles: true }));
   const { x, y, under } = w.Probe.state().pointer;

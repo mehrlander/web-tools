@@ -170854,15 +170854,11 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -171006,7 +171002,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
   const idle = () => ({\n\
-    on: false, id: ID, nav, snapshot: snap, memo: setMemo,\n\
+    on: false, id: ID, nav, snapshot, memo: setMemo,\n\
     log() {}, watch() {}, unwatch() {}, file() { return Promise.resolve({ ok: false, why: 'probe off' }); },\n\
     state() { return {}; }, trace() { return []; }, stop() { return false; }, host() { return false; }, unhost() { return false; },\n\
     arm(opts) { return start(opts); },\n\
@@ -171078,6 +171074,10 @@ ${body.outerHTML}\n\
  \n\
 \n\
   const watchers = new Map();\n\
+ \n\
+  const readWatchers = () => Object.fromEntries([...watchers].map(([name, fn]) => {\n\
+    try { return [name, String(fn())]; } catch (e) { return [name, '!' + (e && e.message)]; }\n\
+  }));\n\
   const t0 = performance.now();\n\
   const stamp = () => (performance.now() - t0) / 1000;\n\
 \n\
@@ -171086,7 +171086,7 @@ ${body.outerHTML}\n\
   let lastUnder = '';\n\
 \n\
 \n\
- \n\
+\n\
  \n\
   function log(tag, detail) {\n\
  \n\
@@ -171097,9 +171097,7 @@ ${body.outerHTML}\n\
     const t = stamp();\n\
     const last = trace.length ? trace[trace.length - 1] : null;\n\
     const tg = String(tag), dt = detail == null ? '' : String(detail);\n\
- \n\
 \n\
- \n\
  \n\
 \n\
     if (last && last.tag === tg && last.detail === dt) {\n\
@@ -171149,8 +171147,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -171169,11 +171166,8 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
- \n\
- \n\
- \n\
 \n\
   let sawCard = false;\n\
   const hookable = () => {\n\
@@ -171259,11 +171253,7 @@ ${body.outerHTML}\n\
                       span('wt-p-dim', '  coarse '), yn(e.coarse),\n\
                       span('wt-p-dim', '  touch ' + e.touch + '  ' + e.w + '\\u00d7' + e.h)));\n\
 \n\
-    for (const [name, fn] of watchers) {\n\
-      let v;\n\
-      try { v = fn(); } catch (err) { v = '!' + (err && err.message); }\n\
-      f.appendChild(row(span('wt-p-dim', name + ' '), span('', v)));\n\
-    }\n\
+    for (const [name, v] of Object.entries(readWatchers())) f.appendChild(row(span('wt-p-dim', name + ' '), span('', v)));\n\
     f.appendChild(row(span('wt-p-dim', 'under '), span('', lastUnder || '(no pointer yet)')));\n\
     renderNav(f);\n\
     f.appendChild(rule());\n\
@@ -171296,7 +171286,15 @@ ${body.outerHTML}\n\
  \n\
  \n\
 \n\
+\n\
+ \n\
+  let navRows = null, navKey = '';\n\
   function renderNav(f) {\n\
+    const T = window.__trafficTotals || {}, key = [memo, T.calls, T.wire, T.errors, (window.__traffic || []).length, window.__trafficRate, document.readyState].join('|');\n\
+    if (!navRows || key !== navKey) { navKey = key; navRows = row(); drawNav(navRows); }\n\
+    f.appendChild(navRows);\n\
+  }\n\
+  function drawNav(f) {\n\
     const gs = nav.groups();\n\
     const g = gs[gs.length - 1] || [];\n\
     let t = '';\n\
@@ -171343,7 +171341,9 @@ ${body.outerHTML}\n\
  \n\
 \n\
       const tail = hostEl && box.querySelector('.wt-p-tail');\n\
-      if (tail) while (tail.childElementCount > 1 && tail.scrollHeight > tail.clientHeight) tail.removeChild(tail.firstElementChild);\n\
+\n\
+      const n = tail ? tail.childElementCount : 0, over = n > 1 ? tail.scrollHeight - tail.clientHeight : 0;\n\
+      if (over > 0) for (let i = Math.min(n - 1, Math.ceil(over / (tail.scrollHeight / n))); i > 0; i--) tail.firstElementChild.remove();\n\
     });\n\
   }\n\
 \n\
@@ -171358,22 +171358,10 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
 \n\
- \n\
 \n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
 \n\
   let win = null, winWatch = null;\n\
  \n\
@@ -171388,28 +171376,16 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
   function view() {\n\
     const e = env();\n\
     const cfg = (window.PageReport && window.PageReport.config) || {};\n\
-    const live = {};\n\
-    for (const [name, fn] of watchers) {\n\
-      try { live[name] = String(fn()); } catch (err) { live[name] = '!' + (err && err.message); }\n\
-    }\n\
     return {\n\
       id: ID,\n\
       title: (() => { try { return document.title || ''; } catch (x) { return ''; } })().slice(0, 60),\n\
       at: stamp(),\n\
-      live,\n\
+      live: readWatchers(),\n\
       under: lastUnder || '(no pointer yet)',\n\
       held, filing,\n\
       note: fileNote,\n\
@@ -171427,11 +171403,10 @@ ${body.outerHTML}\n\
         { k: '', v: e.w + '\\u00d7' + e.h, bad: false },\n\
       ],\n\
       dest: (cfg.repo || 'mehrlander/web-tools-private') + '  \\u203a  '\n\
-        + (cfg.dir || 'logs/page') + '/' + new Date().toISOString().slice(0, 10)\n\
-        + '/\\u2039page\\u203a-\\u2039time\\u203a-' + ID + '.json',\n\
+        + (cfg.dir || 'logs/page') + '/' + new Date().toISOString().slice(0, 10) + '/',\n\
       holds: 'conditions \\u00b7 decisions (' + trace.length + ') \\u00b7 panels \\u00b7 pointer'\n\
         + ' \\u00b7 browser \\u00b7 network \\u00b7 address',\n\
-      omits: 'token \\u00b7 cookies \\u00b7 storage \\u00b7 form values \\u00b7 page text',\n\
+      omits: 'token \\u00b7 cookies \\u00b7 storage \\u00b7 form values \\u00b7 page text outside open cards',\n\
     };\n\
   }\n\
 \n\
@@ -171448,20 +171423,21 @@ ${body.outerHTML}\n\
 \n\
 \n\
   let winSrc = null, winAsked = false;\n\
-  const prefetchWin = () => (async () => {\n\
-    if (winAsked) return;\n\
+  const prefetchWin = async () => {\n\
+    const e = env();\n\
+    if (winAsked || !window.gh?.get || (e.coarse && !e.hover)) return;\n\
     winAsked = true;\n\
+    const read = () => window.gh.get('pages/probe-window.html');\n\
     try {\n\
-      if (window.gh && typeof window.gh.get === 'function') {\n\
-        const f = await window.gh.get('pages/probe-window.html');\n\
-        winSrc = URL.createObjectURL(new Blob([f.text], { type: 'text/html;charset=utf-8' }));\n\
-      }\n\
-    } catch (e) { winSrc = null; winAsked = false; }\n\
-  })();\n\
+      const f = await (window.__job ? window.__job('Probe window page', { cause: 'arm' }, read) : read());\n\
+      winSrc = URL.createObjectURL(new Blob([f.text], { type: 'text/html;charset=utf-8' }));\n\
+    } catch (err) { winAsked = false; window.__note?.(err, { where: 'kits/probe.js', why: 'The probe window has no page to open' }); }\n\
+  };\n\
 \n\
   function openWindow() {\n\
     if (winAlive()) { try { win.focus(); } catch (e) {} return true; }\n\
     if (!winSrc) {\n\
+      prefetchWin();\n\
       note(window.gh ? 'the window page has not arrived yet, try again' : 'no gh on this page', 6000);\n\
       return false;\n\
     }\n\
@@ -171505,11 +171481,7 @@ ${body.outerHTML}\n\
     setTimeout(() => { if (fileNote === s) { fileNote = ''; draw(); } }, ms);\n\
   }\n\
 \n\
-  function snapshot() {\n\
-    const live = {};\n\
-    for (const [name, fn] of watchers) {\n\
-      try { live[name] = String(fn()); } catch (e) { live[name] = '!' + (e && e.message); }\n\
-    }\n\
+  function state() {\n\
  \n\
 \n\
  \n\
@@ -171527,14 +171499,10 @@ ${body.outerHTML}\n\
       }\n\
     } catch (e) {}\n\
     return {\n\
- \n\
 \n\
- \n\
-\n\
- \n\
 \n\
       probeId: ID, probe: param('probe'), probeAt: stamp(),\n\
-      environment: env(), live, pointer: { x: px, y: py, under: lastUnder },\n\
+      conditions: env(), live: readWatchers(), pointer: { x: px, y: py, under: lastUnder },\n\
       panels, trace: trace.slice(),\n\
     };\n\
   }\n\
@@ -171597,9 +171565,9 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
-  function snap(opts) {\n\
+  function snapshot(opts) {\n\
     const o = opts || {};\n\
-    const doc = snapshot();\n\
+    const doc = state();\n\
     doc.note = String(o.note != null ? o.note : memo).slice(0, 300);\n\
     if (o.errand) doc.errand = String(o.errand).slice(0, 80);\n\
     doc.chain = nav.chain();\n\
@@ -171611,7 +171579,7 @@ ${body.outerHTML}\n\
   async function file(reason, built) {\n\
     if (filing) return { ok: false, why: 'already filing' };\n\
     filing = true;\n\
-    try { return await fileNow(reason, built && built.probeId ? built : snap(built).doc); } finally { filing = false; draw(); }\n\
+    try { return await fileNow(reason, built && built.probeId ? built : snapshot(built).doc); } finally { filing = false; draw(); }\n\
   }\n\
 \n\
   async function fileNow(reason, doc) {\n\
@@ -171630,7 +171598,6 @@ ${body.outerHTML}\n\
       return { ok: false, why };\n\
     }\n\
     try {\n\
-      window.PageReport.watch();\n\
       const res = await window.PageReport.send(doc);\n\
       note(res.ok ? 'filed ' + String(res.path).split('/').pop() : 'not filed: ' + res.why, 8000);\n\
       return res;\n\
@@ -171678,14 +171645,6 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
   const onErr = (ev) => {\n\
     let m = '';\n\
     try { m = String((ev && (ev.message || (ev.error && ev.error.message))) || ev); } catch (e) { m = '?'; }\n\
@@ -171694,12 +171653,8 @@ ${body.outerHTML}\n\
 \n\
  \n\
 \n\
- \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
  \n\
  \n\
@@ -171739,7 +171694,7 @@ ${body.outerHTML}\n\
     on: true,\n\
     id: ID,\n\
     nav,\n\
-    snapshot: snap,\n\
+    snapshot,\n\
     memo: setMemo,\n\
     log,\n\
 \n\
@@ -171755,7 +171710,7 @@ ${body.outerHTML}\n\
     get hosted() { return !!hostEl; },\n\
     get windowOpen() { return winAlive(); },\n\
     get held() { return held; },\n\
-    state: snapshot,\n\
+    state,\n\
     trace() { return trace.slice(); },\n\
     describe,\n\
     adopt,\n\
@@ -171765,7 +171720,6 @@ ${body.outerHTML}\n\
 \n\
 \n\
 \n\
- \n\
   function start(opts) {\n\
     if (live) return api;\n\
     live = true;\n\
