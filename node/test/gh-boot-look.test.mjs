@@ -46,6 +46,7 @@ test('a look key at boot loads Land, then Look', async () => {
   // The whole boot asks for them too.
   const all = [], win = Object.assign(new EventTarget(), { location: { hash: '#show=row', search: '' } });
   win.gh = new (class { async load(p) { all.push(p); } async get() {} async read() {} })();
+  // own way: the boot file itself, given a loader and a window that only record
   await new Function('gh', 'window', 'document', 'console', SRC)(win.gh, win, undefined, { log() {}, warn() {} });
   await tick(); await tick();
   assert.deepEqual(all.filter(p => loaded.includes(p)), loaded);

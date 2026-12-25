@@ -143156,7 +143156,9 @@
 "a stub loader and a stub window rather than driven live."
 ],[],[]],
 
-["comment","The whole boot asks for them too.",[],[]]
+["comment","The whole boot asks for them too.",[],[]],
+
+["comment","own way: the boot file itself, given a loader and a window that only record",[],[]]
 ]],
 ["node/test/gh-boot-page-loads.test.mjs",[
 ["header",[
@@ -152826,6 +152828,8 @@
 ],[],["SNAGS.md"]],
 
 ["comment","A branch list in the shape branchesForPath returns, newest first.",[],[]],
+
+["comment","The scan a riding page starts when idle is held, so each case scans when it asks to.",[],[]],
 
 ["comment","The address bar, moved the way a real navigation would leave it.",[],[]],
 

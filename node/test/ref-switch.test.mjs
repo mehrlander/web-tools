@@ -35,6 +35,9 @@ const BRANCHES = [
 ];
 
 const { window } = makeWindow({ url: LIVE });
+// The scan a riding page starts when idle is held, so each case scans when it asks to.
+let idle = 0;
+globalThis.requestIdleCallback = window.requestIdleCallback = () => { idle++; };
 const Alpine = await startAlpine(window, ['lib/alpineComponents/ref-switch.js']);
 const { rideUrl, liveUrl, newestBranch, RENDERER } = window.RefSwitch;
 
@@ -269,7 +272,7 @@ test('when the newest branch is the one being ridden, there is nowhere to jump',
   stubGH();
   const { data } = await mount();
   assert.equal(data.riding, true);
-
+  assert.ok(idle, 'a page that rides a branch asks for its scan');
   assert.equal(data.showNewest, true, 'before the scan there is no way to know');
   assert.equal(data.onNewest, false, 'and the dot claims nothing until it does');
   await data.load();
