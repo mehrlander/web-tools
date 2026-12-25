@@ -130709,11 +130709,6 @@
 ["comment","came back intact",[],[]],
 
 ["comment",[
-"MutationObserver and its debounce each need a turn; a busy parallel suite",
-"can deliver the observer after a fixed 40ms timer was already queued."
-],[],[]],
-
-["comment",[
 "default rel: content key contains caption key",
 "X joins /x/full, Y unmatched"
 ],[],[]],
@@ -130816,11 +130811,7 @@
 
 ["comment","a rerender eats a row",[],[]],
 
-["comment","healed to what the selector finds",[],[]],
-
 ["comment","note: no .row class",[],[]],
-
-["comment","new member picked up",[],[]],
 
 ["comment","healing would make this 4",[],[]],
 
@@ -131004,10 +130995,9 @@
 "Delete an entry when its row lands; a new hook gets a row, not an entry."
 ],[],[]],
 
-["comment",[
-"A topic spoken to only by private rows is legitimate; without the",
-"private half this direction cannot be decided."
-],[],[]]
+["comment","Topics no public row names, because the rows that do are in the private half.",[],[]],
+
+["comment","Without the private half, a topic only its rows name has to be known here.",[],[]]
 ]],
 ["node/test/counter.test.mjs",[
 ["header",[
@@ -131033,15 +131023,14 @@
 "work on whether its source moved, which is evidence rather than a guess, and",
 "what remains of the clock is one shared debounce nothing renders.",
 "",
-"The gates are read out of source rather than executed, for the same reason",
-"activity-watermark-gate.test.mjs reads its own: they live in the shell's",
-"inline script and need a live GitHub to run. What can be held here is the",
-"SHAPE, and the shape is where the bugs are. Every clause below is a way a gate",
-"could be wrong that would look right on screen, and the worst of them fail by",
-"serving stale data rather than by throwing.",
+"The gates run here through the shell harness, over fake-gh.mjs's GitHub. Each",
+"clause is a way a gate could be wrong that would look right on screen, and the",
+"worst of them fail by serving stale data rather than by throwing.",
 "",
 "No network, no pixels."
 ],[],[]],
+
+["comment","This browser's storage, one for the file: each case that crawls starts it empty.",[],[]],
 
 ["comment","── The clock is a debounce now, not a policy ──────────────────────────────",[],[]],
 
@@ -131049,12 +131038,6 @@
 "Three constants became one. The old names are asserted absent rather than",
 "merely unused: a reintroduced CONFIG_CACHE_INTERVAL_MS would gate a crawl",
 "on the clock again with nothing else in the suite to notice."
-],[],[]],
-
-["comment",[
-"One, not three: since 2026-12-07 the sessions crawl and since 2026-12-14",
-"the activity crawl run only on a forced Refresh (an arrival reads the",
-"committed cache), so only configs debounces an unforced pass."
 ],[],[]],
 
 ["comment",[
@@ -131069,9 +131052,11 @@
 ["comment","── The config gate: a repo that cannot have moved is not read ─────────────",[],[]],
 
 ["comment",[
-"One listing, two jobs. Paying a second call to learn what the first one",
-"returned is what would make per-repo gating not worth having."
+"A shell over an account of repositories and when each was last pushed. The",
+"second pass of these cases is the one a gate can decline part of."
 ],[],[]],
+
+["comment","One crawl past the floor: the repositories whose manifest it read.",[],[]],
 
 ["comment",[
 "A skip serves the stored entry through buildCache's `carry`. A repo with",
@@ -131085,50 +131070,28 @@
 "it saves."
 ],[],[]],
 
-["comment",[
-"Stamping one for a repo whose read threw would make the failure permanent:",
-"the next pass would call it quiet and carry forward an entry nothing",
-"refreshed. The stamp sits after the fetch, beside it in `fetched`."
-],[],[]],
-
 ["comment","── The sessions gate: the listing is the evidence ─────────────────────────",[],[]],
 
 ["comment",[
 "The gate is the shell's; the fold behind it is lib/kits/sessions-crawl.js,",
-"shared with the headless runner since 2026-10-05."
+"held by sessions-crawl.test.mjs. The gate declines an unforced pass, which",
+"only _crawlSessions can be asked for: refreshSessionsCache returns first."
 ],[],[]],
 
 ["comment",[
-"A record edited in place keeps its path and changes its blob sha. Paths",
-"alone would gate that out and the cache would hold the old body forever."
-],[],[]],
-
-["comment",[
-"Reading state/sessions.json to discover nothing moved costs 371 KB on every",
-"arrival, which is the expense the fifteen-minute clock was buying off.",
 "The cache is read inside the kit's fold, so the gate has to return before",
 "the shell calls it."
 ],[],[]],
 
 ["comment",[
-"The floor above is a debounce; this is the reading it debounces. Leaving it",
-"unstamped would make \"checked\" mean \"last committed\", which is exactly the",
-"conflation the State view's two ages exist to keep apart."
+"A capped pass, or one whose blob read threw, leaves records for the next",
+"pass. Stamping the fingerprint anyway would tell that pass the store had not",
+"moved, and those records would never be read again."
 ],[],[]],
 
 ["comment",[
-"THE CLAUSE THIS GATE IS WRONG WITHOUT. `stale` can exceed SESSIONS_MAX_FETCH",
-"and a record whose blob read threw is not in `fetched` either; both stay",
-"stale for the next pass. Stamping the fingerprint anyway would tell that",
-"pass the store had not moved, and those records would never be read again:",
-"the cache would sit permanently short with every reading on screen saying",
-"it was current.",
-"The kit decides what complete means; the shell marks only on it."
-],[],[]],
-
-["comment",[
-"Executed: a Refresh has to go and look, and an arrival reads the committed",
-"cache and never crawls (2026-12-07)."
+"A Refresh has to go and look, and an arrival reads the committed cache and",
+"never crawls."
 ],[],[]],
 
 ["comment",[
@@ -131137,14 +131100,7 @@
 "stage each crawl's answer and watch what the arrival does with it."
 ],[],[]],
 
-["comment",[
-"It used to run none, on the argument that a view whose subject is age must",
-"not answer its own question before you read it. That held while a crawl",
-"cost a full pass; with the gates inside, a look that finds nothing costs",
-"about one call each, and the view someone opens BECAUSE they suspect a lag",
-"should not be the one view that declines to fix it. Unlike the freshness",
-"rule, it checks all three whatever their age: arriving here is asking."
-],[],[]],
+["comment","Unlike the freshness rule, whatever their age: arriving here is asking.",[],[]],
 
 ["comment",[
 "A forced pass skips every gate by design. Arriving with force would make",
@@ -131173,6 +131129,8 @@
 "And once at the end: a crawl that committed also moved `written`, which no",
 "localStorage read can see."
 ],[],[]],
+
+["comment","The view's own listeners, over a document of its own, counting its re-reads.",[],[]],
 
 ["comment",[
 "The cheap pass reads localStorage only. Calling load() on every kick would",
