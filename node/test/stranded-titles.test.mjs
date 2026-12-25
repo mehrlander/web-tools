@@ -63,20 +63,20 @@ test('an ancestor several levels up still counts as reachable', () => {
   assert.equal(r.reachable, 1);
 });
 
-// A void element must not be pushed onto the stack. An unclosed <i> would
+// A void element must not be pushed onto the stack. An unclosed <input> would
 // otherwise make every later title in the file look like its child, and in a
 // UI file full of icon glyphs that silently marks the whole file reachable.
 test('a void element does not swallow the titles that follow it', () => {
-  const r = scan('<button><i class="ph"></i></button><div><span title="after the icon">x</span></div>');
-  assert.equal(r.stranded, 1, 'the span after the button is not inside it');
-  assert.deepEqual(r.values, ['after the icon']);
+  const r = scan('<div><input class="ph"><span title="after the box">x</span></div>');
+  assert.equal(r.stranded, 1, 'the span after the input is not inside it');
+  assert.deepEqual(r.values, ['after the box']);
 });
 
 // TRAP 2. `<` occurs inside attribute values. This is what put the first hand
 // pass at 88: walking back to the nearest `<` lands inside `guideIdx <= 0`
 // rather than at the tag that opens the element, so the ancestor is never seen.
-test('a "<" inside an attribute value does not break the tag walk', () => {
-  const r = scan('<button :disabled="i <= 0" @click="step()" title="newer PR"><i></i></button>');
+test('a "<" or ">" inside an attribute value does not break the tag walk', () => {
+  const r = scan('<button :disabled="i <= 0 || i >= 9" @click="step()" title="newer PR"><i></i></button>');
   assert.equal(r.reachable, 1, 'the button is still recognised as a button');
   assert.equal(r.stranded, 0);
 });
@@ -158,13 +158,15 @@ test('a // inside a URL is not a comment, so titles after it survive', () => {
     + 'const h = `<span title="after the url">x</span>`;\n</script>');
   assert.equal(r.stranded, 1);
   assert.deepEqual(r.values, ['after the url']);
+  const bare = scan('<script type="text/plain">see https://example.com/x <span title="after a bare url">x</span></script>');
+  assert.deepEqual(bare.values, ['after a bare url']);
 });
 
 // 36 regex literals across this estate carry a quote. A scanner that read `/`
 // as division would take the quote as a string opener and swallow the markup
 // after it, so this is the case that forces mask_js to be a lexer.
 test('a regex literal holding a quote does not swallow what follows', () => {
-  const r = scan('<script>\nconst q = s.replace(/[\'"]/g, "");\n'
+  const r = scan('<script>\nconst q = s.replace(/[\'"]/g, "");\n// a <button> in prose\n'
     + 'const h = `<span title="after the regex">x</span>`;\n</script>');
   assert.equal(r.stranded, 1);
   assert.deepEqual(r.values, ['after the regex']);

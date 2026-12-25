@@ -132,10 +132,10 @@ test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot 
   assert.ok(container.querySelector('[role=tab] i.ph-columns'));
   assert.ok(container.querySelector('button i.ph-square-split-horizontal'));
 
-  // Card button is icon-only (no text label)
+  // The card button carries the row count, the set it browses
   const cardBtn = container.querySelector('button i.ph-cards-three')?.parentElement;
   assert.ok(cardBtn);
-  assert.equal(cardBtn.querySelectorAll('span').length, 0);
+  assert.equal(cardBtn.textContent.trim(), '3 rows');
 
   // Three-dot menu exists for options
   assert.ok(container.querySelector('details summary i.ph-dots-three-vertical'));

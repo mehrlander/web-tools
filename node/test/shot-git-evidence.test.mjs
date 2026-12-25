@@ -43,6 +43,19 @@ test('a folder listing at a ref carries git\'s blob and tree shas', () => {
   } finally { delete process.env.SHOT_GIT_API; }
 });
 
+test('a ref other than HEAD is answered from that ref', () => {
+  const repo = scratchRepo({ files: { 'a.txt': 'first' } });
+  repo.git('branch', 'old');
+  repo.commit('second', { 'a.txt': 'second' });
+  process.env.SHOT_GIT_API = '1';
+  try {
+    const at = (p) => body(resolveCdn(`https://api.github.com/repos/${REPO}/${p}`, repo.dir, null, {}));
+    assert.equal(at('branches/old').commit.sha, repo.git('rev-parse', 'old'));
+    assert.equal(at('contents/?ref=old')[0].sha, repo.git('rev-parse', 'old:a.txt'));
+    assert.equal(Buffer.from(at('contents/a.txt?ref=old').content, 'base64').toString(), 'first');
+  } finally { delete process.env.SHOT_GIT_API; }
+});
+
 test('a branch tip, a compare, and a miss', () => {
   process.env.SHOT_GIT_API = '1';
   try {

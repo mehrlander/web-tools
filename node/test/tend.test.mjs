@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
@@ -39,6 +40,10 @@ test('tend writes findings with its own script and offers no branch deletion', (
   assert.ok(existsSync(path.join(repoRoot, 'skills', 'tend', 'findings.py')), 'skills/tend/findings.py must exist');
   for (const cmd of ['findings.py check', 'findings.py candidates', 'findings.py add', 'findings.py update']) {
     assert.ok(content.includes(cmd), `tend SKILL.md should name ${cmd}`);
+  }
+  for (const sub of new Set([...content.matchAll(/findings\.py ([a-z]+)/g)].map(m => m[1]))) {
+    const r = spawnSync('python3', ['skills/tend/findings.py', sub, '--help'], { cwd: repoRoot, encoding: 'utf8' });
+    assert.equal(r.status, 0, `findings.py ${sub}: ${r.stderr}`);
   }
   assert.doesNotMatch(content, /push origin --delete|delete a (?:merged|novel|content)/, 'no tier may offer a branch deletion');
 });
