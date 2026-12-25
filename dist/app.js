@@ -176303,10 +176303,14 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
 \n\
           const stageRepo = reception ? String(reception.reception.repo || '').split('/').pop() : '';\n\
 \n\
-          const receptionBand = () => {\n\
+\n\
+          const receptionDest = () => {\n\
             const r = reception.reception;\n\
             const t = X.receptionTarget(r, source(), null, picked.sheets.size === 1 ? [...picked.sheets.keys()][0] : '');\n\
-            const dest = [r.repo, t.dest].filter(Boolean).join(':');\n\
+            return '→ ' + [r.repo, t.dest].filter(Boolean).join(':') + '/' + t.file;\n\
+          };\n\
+          const receptionBand = () => {\n\
+            const r = reception.reception;\n\
 \n\
  \n\
 \n\
@@ -176318,7 +176322,7 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
                 <button data-xs=\"ex-stage\" class=\"btn btn-xs btn-primary ml-auto\" disabled>\n\
                   <i class=\"ph ph-stack\"></i> Stage for ${esc(stageRepo)}</button>\n\
               </div>\n\
-              <div class=\"pt-1 font-mono text-xs opacity-70\">→ ${esc(dest)}/${esc(t.file)}</div>\n\
+              <div data-xs=\"ex-dest\" class=\"pt-1 font-mono text-xs opacity-70\">${esc(receptionDest())}</div>\n\
             </div>`;\n\
           };\n\
 \n\
@@ -176633,6 +176637,8 @@ window.ViewerStructure = (ViewRegistry) => ({\n\
             };\n\
             const list = box.querySelector('[data-xs=\"ov-list\"]');\n\
             if (list) { const top = list.scrollTop; list.innerHTML = listSurface(); list.scrollTop = top; }\n\
+            const dest = box.querySelector('[data-xs=\"ex-dest\"]');\n\
+            if (dest) dest.textContent = receptionDest();\n\
             const roster = box.querySelector('[data-xs=\"ex-roster\"]');\n\
             if (roster) roster.outerHTML = rosterSurface();\n\
             const kinds = box.querySelector('[data-xs=\"ov-kinds\"]');\n\
