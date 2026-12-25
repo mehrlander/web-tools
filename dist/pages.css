@@ -15632,6 +15632,9 @@
     .max-lg\:hidden {
       display: none;
     }
+    .max-lg\:\!h-auto {
+      height: auto !important;
+    }
     .max-lg\:border-b {
       border-bottom-style: var(--tw-border-style);
       border-bottom-width: 1px;

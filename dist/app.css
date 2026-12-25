@@ -13521,6 +13521,9 @@
     .max-lg\:hidden {
       display: none;
     }
+    .max-lg\:\!h-auto {
+      height: auto !important;
+    }
     .max-lg\:w-\[21rem\] {
       width: 21rem;
     }

@@ -52144,7 +52144,7 @@ function registerMapReach() {\n\
           tip: 'The ' + name + ' repository' };\n\
       },\n\
       outpostsReg: null,\n\
-      outpostsLoading: false,\n\
+      outpostsLoading: false, _outpostsRead: null,\n\
       outpostsErr: '',\n\
       accountObs: null,\n\
       outpostRead: {},\n\
@@ -57998,7 +57998,6 @@ function registerMapTypes() {\n\
     return {\n\
       init() {\n\
         this.partOpened('types', this);\n\
-        window.addEventListener('resize', () => this.dtFit());\n\
         window.addEventListener('popstate', () => { if (this.dtDeep) this.dtShut(); });\n\
       },\n\
 \n\
@@ -58017,7 +58016,7 @@ function registerMapTypes() {\n\
                     <input type=\"search\" class=\"grow\" placeholder=\"Documents by path or summary\" data-find-input x-model.debounce.150ms=\"dtQ\" @input=\"dtMore = 0; dtOnly = ''; dtRepo = ''\" data-find-noun=\"document\" :data-find-count=\"dtFound\">\n\
                   </label>`)}\n\
             <p x-show=\"dtErr\" class=\"text-base text-error font-mono\" x-text=\"dtErr\"></p>\n\
-            <div x-show=\"docTypes\" x-ref=\"dtPanes\" class=\"grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
+            <div x-show=\"docTypes\" x-ref=\"dtPanes\" class=\"max-lg:!h-auto grid gap-4 lg:grid-rows-1 lg:overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]\">\n\
 \n\
 \n\
 \n\
@@ -58138,7 +58137,7 @@ function registerMapTypes() {\n\
       dtRepo: '',\n\
  \n\
 \n\
-      dtDeep: false,\n\
+      dtDeep: false, _dtTop: 0,\n\
       dtMarks: MARKS,\n\
       placed: null,\n\
       dtRuled: null,\n\
@@ -58293,15 +58292,11 @@ function registerMapTypes() {\n\
       dtShut(){\n\
         this.dtDeep = false; this.dtOnly = '';\n\
         const pane = this.$root.closest('[data-pane], [data-map-pane]');\n\
-        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop || 0; });\n\
+        this.$nextTick(() => { if (pane) pane.scrollTop = this._dtTop; });\n\
       },\n\
  \n\
  \n\
-      dtFit(){\n\
-        const el = this.$refs.dtPanes;\n\
-        if (!el || this.mapTab !== 'types') return;\n\
-        if (matchMedia('(min-width: 64rem)').matches) this.paneFit(el, 420); else el.style.height = '';\n\
-      },\n\
+      dtFit(){ if (this.$refs.dtPanes) this.fitOnResize(this.$refs.dtPanes, 420); },\n\
 \n\
       dtOpen(part){\n\
         const owner = this.hub().split('/')[0], parts = this.dtDocs.flatMap(d => d.parts);\n\
