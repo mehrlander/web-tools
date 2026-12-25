@@ -2057,17 +2057,17 @@
    "path": "lib/alpineComponents/map-set.js",
    "layer": "component",
    "family": "alpineComponents/map-set",
-   "lines": 570,
-   "bytes": 44000,
+   "lines": 500,
+   "bytes": 38000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 38000,
-     "gz": 10000
+     "raw": 34000,
+     "gz": 8300
     },
     "lib": {
-     "raw": 38000,
-     "gz": 10000
+     "raw": 34000,
+     "gz": 8300
     }
    },
    "reads": [

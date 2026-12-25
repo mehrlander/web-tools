@@ -53152,7 +53152,7 @@ if (window.Alpine?.data) registerMapRelations();\n\
 else document.addEventListener('alpine:init', registerMapRelations);\n\
 (window.__mapParts = window.__mapParts || {}).relations = true;\n\
 ",
-  "lib/alpineComponents/map-set.js": " \n\
+  "lib/alpineComponents/map-set.js": "\n\
 \n\
  \n\
 \n\
@@ -53164,8 +53164,7 @@ else document.addEventListener('alpine:init', registerMapRelations);\n\
 function registerMapSet() {\n\
   Alpine.data('mapSet', function () {\n\
     const {\n\
-      useRef, esc, PROPS_VOCAB, mapToolbar, MAP_PANE, MACHINES_CSV, mapQuestionGrid, mapQuestionRow,\n\
-      mapQuestionOn, mapQuestionOff,\n\
+      useRef, PROPS_VOCAB, mapToolbar, MACHINES_CSV,\n\
     } = window.MapUi;\n\
 \n\
 \n\
@@ -53174,12 +53173,16 @@ function registerMapSet() {\n\
     const INTENTS_CSV = 'docs/intents.csv';\n\
     const DIRECT_TO_MAIN = 'docs/direct-to-main.csv';\n\
     const CREDENTIALS_CSV = 'docs/credentials.csv';\n\
-\n\
  \n\
+    const askedLayout = () => { try { return new URLSearchParams(location.search).get('setLayout') === 'b' ? 'b' : 'a'; } catch { return 'a'; } };\n\
+    const CAVEAT = key => `<p x-show=\"writersCaveat(${key})\" class=\"flex items-start gap-1.5 text-base font-medium\"><i class=\"ph ph-warning-circle mt-1 shrink-0\"></i><span x-text=\"writersCaveat(${key})\"></span></p>`;\n\
 \n\
+    const MACHINE_LINKS = `<span class=\"ml-auto flex gap-3 text-sm font-normal\"><template x-for=\"t in writersMachineTabs(g.machine)\" :key=\"t.tab\"><a :href=\"'?view=map&tab=' + t.tab\" :data-set-tab=\"t.tab\" @click.prevent=\"goAddr('?view=map&tab=' + t.tab)\" class=\"link link-primary\" x-text=\"t.name\"></a></template></span>`;\n\
+    const ROWS = 'grid grid-cols-1 @3xl:grid-cols-[4rem_4.5rem_4rem_minmax(0,1fr)_7rem_9.5rem_4rem]';\n\
+ \n\
     const writersCard = `\n\
               <template x-if=\"writersPicked\">\n\
-                <div class=\"rounded-box border border-base-300 p-4 flex flex-col gap-3\">\n\
+                <div class=\"rounded-box border border-primary p-4 flex flex-col gap-3 scroll-mt-28\" data-part=\"detail\">\n\
                   <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                     <h3 class=\"text-lg font-semibold\" x-text=\"writersPicked.name\"></h3>\n\
                     <span class=\"badge badge-sm badge-ghost\" x-text=\"writersVocab('kind', writersPicked.kind, 'label')\"\n\
@@ -53188,22 +53191,22 @@ function registerMapSet() {\n\
                        class=\"sm:ml-auto font-mono text-xs text-base-content/50 hover:text-primary break-all\" x-text=\"writersPicked.defined_in\"></a>\n\
                   </div>\n\
                   <p class=\"text-base\" x-text=\"writersPicked.gloss\"></p>\n\
-                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm\">\n\
+                  <dl class=\"grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base\">\n\
                     <template x-for=\"f in writersFacts(writersPicked)\" :key=\"f.k\">\n\
                       <div class=\"contents\">\n\
-                        <dt class=\"text-base-content/50\" x-text=\"f.k\"></dt>\n\
+                        <dt class=\"text-base-content/60\" x-text=\"f.k\"></dt>\n\
                         <dd :class=\"f.warn && 'text-warning'\">\n\
                           <span x-text=\"f.text\"></span>\n\
                           <template x-for=\"(o, i) in f.writers || []\" :key=\"o.writer\">\n\
-                            <span><button type=\"button\" class=\"link link-hover\" @click=\"writersTap(o.writer)\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
+                            <span><button type=\"button\" class=\"link link-primary cursor-pointer\" @click=\"writersPick = o.writer\" x-text=\"o.name\"></button><span x-text=\"i < f.writers.length - 1 ? ', ' : ''\"></span></span>\n\
                           </template>\n\
                           <span x-show=\"f.after\" class=\"text-base-content/60\" x-text=\"f.after\"></span>\n\
                         </dd>\n\
                       </div>\n\
                     </template>\n\
                   </dl>\n\
-                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-sm\">\n\
-                    <div class=\"text-base-content/50 mb-1\">Sets on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
+                  <div x-show=\"writersMainPaths(writersPicked).length\" class=\"text-base\">\n\
+                    <div class=\"text-base-content/60 mb-1\">Changes on main directly <a x-blob=\"peek(DIRECT_TO_MAIN)\" class=\"font-mono text-xs hover:text-primary\" x-text=\"'(' + DIRECT_TO_MAIN + ')'\"></a></div>\n\
                     <template x-for=\"d in writersMainPaths(writersPicked)\" :key=\"d.process\">\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap min-w-0\">\n\
                         <span class=\"font-medium\" x-text=\"d.process\"></span>\n\
@@ -53238,10 +53241,14 @@ function registerMapSet() {\n\
 \n\
 \n\
           <section x-show=\"mapTab==='set'\" x-effect=\"writersIntent; mapTab === 'set' && writersReg && propsReg && $nextTick(() => writersMeasure())\">\n\
-            ${mapToolbar(`<span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>starts it, or receives what it sets</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"2 4\"/></svg>one writer starts another</span>\n\
-              <span class=\"flex items-center gap-1.5\"><svg width=\"24\" height=\"6\" aria-hidden=\"true\" class=\"text-base-content/40\"><path d=\"M2 3H22\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"7 4\"/></svg>found by polling</span>`)}\n\
-\n\
+            ${mapToolbar(`<span x-show=\"setLayout === 'b'\" class=\"hidden sm:flex items-center gap-4 text-base\">\n\
+                <span class=\"flex items-center gap-1.5\"><svg width=\"28\" height=\"6\" aria-hidden=\"true\"><path d=\"M2 3H26\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"2 4\"/></svg>starts another</span>\n\
+                <span class=\"flex items-center gap-1.5\"><svg width=\"28\" height=\"6\" aria-hidden=\"true\"><path d=\"M2 3H26\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"7 4\"/></svg>leaves work another polls for</span></span>`, '', `<div class=\"join\" role=\"radiogroup\" aria-label=\"Version\" data-set-switch>\n\
+                <template x-for=\"k in ['a', 'b']\" :key=\"k\">\n\
+                  <button type=\"button\" role=\"radio\" :aria-checked=\"setLayout === k ? 'true' : 'false'\" @click=\"setSetLayout(k)\"\n\
+                          class=\"btn btn-sm join-item\" :class=\"setLayout === k && 'btn-primary'\" x-text=\"'Version ' + k.toUpperCase()\"></button>\n\
+                </template>\n\
+              </div>`)}\n\
             <div x-show=\"writersLoading && !writersReg\" class=\"flex justify-center py-10\">\n\
               <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
             </div>\n\
@@ -53251,110 +53258,140 @@ function registerMapSet() {\n\
 \n\
 \n\
 \n\
+            <div x-show=\"writersReg\" class=\"@container/set\"><div class=\"grid grid-cols-1 @5xl/set:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)] gap-x-8 gap-y-4 items-start\">\n\
+            <label class=\"@5xl/set:hidden flex items-center gap-2\" x-show=\"writersIntents.length\">\n\
+              <i class=\"ph ph-question text-xl text-primary\" aria-hidden=\"true\"></i>\n\
+              <select class=\"select w-full min-w-0 flex-1 text-base truncate pr-9\" aria-label=\"How do I\" @change=\"writersWant($event.target.value)\">\n\
+                <option value=\"\" :selected=\"!writersIntent\">How do I…</option>\n\
+                <template x-for=\"i in writersIntents\" :key=\"i.intent\"><option :value=\"i.intent\" :selected=\"writersIntent === i.intent\" x-text=\"writersAsk(i)\"></option></template>\n\
+              </select>\n\
+            </label>\n\
+            <div class=\"min-w-0\" data-at=\"diagram-map-set-writers\">\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"min-w-0 mb-6 flex flex-col gap-3\" data-pattern=\"figure\" data-at=\"diagram-map-set-machines\"\n\
-                 @click=\"writersCompactClick($event)\">\n\
-              <div class=\"min-w-0 overflow-x-auto\" x-html=\"writersCompactHtml\"></div>\n\
-              <div x-show=\"writersFrom === 'compact'\">${writersCard}</div>\n\
+            <div x-show=\"setLayout === 'a'\" class=\"@container min-w-0\" data-part=\"list\">\n\
+              <div class=\"hidden @3xl:grid ${ROWS} sticky top-0 z-10 bg-base-100 border-b border-base-300 py-1.5 items-end text-base\">\n\
+                <span class=\"col-span-3 px-1 text-sm text-base-content/60\">What starts it</span><span class=\"px-2 text-sm text-base-content/60\">What changes a repository, by the machine it runs on</span><span class=\"col-span-3 px-1 text-sm text-base-content/60\">Where its changes go</span>\n\
+                <template x-for=\"k in WRITERS_ENDS\" :key=\"k\">\n\
+                  <button type=\"button\" @click=\"writersTap(k)\" :aria-pressed=\"writersPick === k ? 'true' : 'false'\" :data-title-tip=\"writersEnd(k).gloss\"\n\
+                          class=\"flex flex-col items-center gap-0.5 rounded-lg px-1 py-1 cursor-pointer hover:text-primary\" :class=\"[writersLit(k) && 'bg-primary/10 text-primary', k === 'dest:local' && 'col-start-5']\">\n\
+                    <i class=\"ph text-xl\" :class=\"writersEnd(k).icon\"></i><span x-text=\"writersEnd(k).label\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+              <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
+                <div :class=\"!g.writers.some(r => writersLit(r.writer)) && writersIntent && '@max-3xl:hidden'\">\n\
+                  <h3 class=\"flex items-center gap-2 px-1 pt-4 pb-1 text-base font-semibold border-b border-base-300/70\"><i class=\"ph text-xl text-base-content/60\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>${MACHINE_LINKS}</h3>\n\
+                  <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
+                    <div class=\"${ROWS} items-center border-b border-base-300/70 py-2 @3xl:py-1.5 px-1 @3xl:px-0 text-base cursor-pointer hover:bg-base-200/60\" data-part=\"item\" :data-writer-row=\"r.writer\"\n\
+                         @click=\"writersTap(r.writer)\" :class=\"[writersPick === r.writer ? 'bg-primary/10' : '', writersDim(r.writer) && 'opacity-35 @max-3xl:hidden']\">\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(0, 3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <div class=\"min-w-0 @3xl:px-2\">\n\
+                        <button type=\"button\" class=\"flex items-center gap-2 text-left font-medium cursor-pointer\" :aria-pressed=\"writersPick === r.writer ? 'true' : 'false'\" data-part=\"title\">\n\
+                          <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[r.kind]\" :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
+                          <span :class=\"writersPick && writersPick !== r.writer && !writersPick.includes(':') && writersLit(r.writer) && 'text-primary'\" x-text=\"r.name\"></span><span x-show=\"r.model\" class=\"badge badge-ghost\" x-text=\"writersVocab('model', r.model, 'label')\"></span></button>\n\
+                        <div x-show=\"r.started_by_writer.length\" class=\"hidden @3xl:block pl-6.5\" :class=\"writersIntent && writersLit(r.writer) && r.started_by_writer.some(id => writersLit(id)) ? 'text-primary' : 'text-base-content/60'\" x-text=\"writersAfter(r)\"></div>\n\
+                        <div class=\"@3xl:hidden flex flex-wrap items-center gap-x-1.5 pl-6.5 text-base-content/70\">\n\
+                          <span x-text=\"[...r.starts.map(x => writersVocab('starts', x, 'label')), ...r.started_by_writer.map(x => writersName(x))].join(', ')\"></span>\n\
+                          <i class=\"ph ph-arrow-right text-primary\" aria-hidden=\"true\"></i>\n\
+                          <span x-text=\"r.sets_on.map(x => writersEnd('dest:' + x).label).join(', ')\"></span></div>\n\
+                        ${CAVEAT('r.writer')}\n\
+                        <template x-for=\"k in WRITERS_ENDS\" :key=\"k\"><div x-show=\"writersIntent && writersOn(r, k)\">${CAVEAT('k')}</div></template>\n\
+                      </div>\n\
+                      <template x-for=\"k in WRITERS_ENDS.slice(3)\" :key=\"k\"><span class=\"hidden @3xl:flex justify-center\">\n\
+                        <i x-show=\"writersHas(r, k)\" class=\"ph text-xl\" :class=\"[writersEnd(k).icon, writersOn(r, k) ? 'text-primary' : writersIntent ? 'text-base-content/30' : 'text-base-content/70']\" :aria-label=\"writersEnd(k).label\"></i></span></template>\n\
+                      <template x-if=\"writersPick === r.writer\"><div class=\"@5xl/set:hidden col-span-full pt-2 cursor-auto\" @click.stop>${writersCard}</div></template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+              </template>\n\
             </div>\n\
-            <div x-ref=\"writersFit\" class=\"min-w-0\" data-pattern=\"figure\" :class=\"writersStacked && 'flex flex-col'\"\n\
-                 :style=\"writersStacked && writersFitH ? 'height:' + writersFitH + 'px' : ''\">\n\
-            <div x-ref=\"writersBody\" class=\"min-w-0\" data-at=\"diagram-map-set-writers\" :class=\"writersStacked && 'flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4'\">\n\
-            <div x-ref=\"writers\" x-show=\"writersReg\" data-part=\"list\" data-diagram=\"map-set-writers\" @click.capture=\"writersFrom = ''\"\n\
+\n\
+            <div x-show=\"setLayout === 'b'\" class=\"@container min-w-0\">\n\
+            <div x-ref=\"writers\" data-diagram=\"map-set-writers\" data-pattern=\"figure\"\n\
                  x-init=\"window.ResizeObserver && new ResizeObserver(() => writersMeasure()).observe($el)\"\n\
-                 class=\"relative grid grid-cols-1 gap-y-6 @3xl:gap-y-0 @3xl:grid-cols-[minmax(8rem,auto)_minmax(4rem,1fr)_minmax(17rem,auto)_minmax(4rem,1fr)_minmax(10rem,auto)]\">\n\
+                 class=\"relative grid grid-cols-1 gap-y-6 @3xl:gap-y-0 @3xl:grid-cols-[minmax(6rem,auto)_minmax(3rem,1fr)_minmax(17rem,auto)_minmax(3rem,1fr)_minmax(9rem,auto)]\">\n\
 \n\
               <svg class=\"absolute inset-0 w-full h-full overflow-visible pointer-events-none\" aria-hidden=\"true\" x-html=\"writersSvg\"></svg>\n\
 \n\
-              <div class=\"relative @3xl:col-start-1 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What starts it</h3>\n\
+              <div class=\"relative @3xl:col-start-1 self-start flex flex-col gap-2\">\n\
+                <h3 class=\"text-base font-semibold\">What starts it</h3>\n\
                 <div class=\"flex flex-row flex-wrap gap-2 @3xl:flex-col\">\n\
                   <template x-for=\"s in WRITERS_STARTS\" :key=\"s\">\n\
                     <div class=\"contents\">\n\
                     <button type=\"button\" :data-set-start=\"s\" @click=\"writersTap('start:' + s)\"\n\
                             @mouseenter=\"writersHot = 'start:' + s\" @mouseleave=\"writersHot = ''\"\n\
                             :aria-pressed=\"writersPick === 'start:' + s\" :data-title-tip=\"writersVocab('starts', s, 'gloss')\"\n\
-                            class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                            :class=\"[writersLit('start:' + s) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('start:' + s) && 'opacity-40']\">\n\
+                            class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left cursor-pointer transition-colors\"\n\
+                            :class=\"[writersLit('start:' + s) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('start:' + s) && 'opacity-40 @max-3xl:hidden']\">\n\
                       <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[s]\"></i>\n\
                       <span class=\"text-base\" x-text=\"writersVocab('starts', s, 'label')\"></span>\n\
                     </button>\n\
-                    <p x-show=\"writersCaveat('start:' + s)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('start:' + s)\"></span></p>\n\
+                    <p x-show=\"writersCaveat('start:' + s)\" class=\"flex items-start gap-1.5 px-3 text-base font-medium w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('start:' + s)\"></span></p>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
               </div>\n\
 \n\
               <div class=\"relative @3xl:col-start-3 flex flex-col gap-3\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">What sets, by the machine it runs on</h3>\n\
+                <h3 class=\"text-base font-semibold\">What changes a repository, by the machine it runs on</h3>\n\
                 <template x-for=\"g in writersByMachine\" :key=\"g.machine || 'browser'\">\n\
-                  <div class=\"rounded-box border border-base-300 bg-base-200/40 p-2 flex flex-col gap-1.5\" data-part=\"item\">\n\
+                  <div class=\"rounded-box border border-base-300 bg-base-200/40 p-2 flex flex-col gap-1.5\" data-part=\"item\" :class=\"writersIntent && !g.writers.some(r => writersLit(r.writer)) && '@max-3xl:hidden'\">\n\
                     <div class=\"flex items-center gap-1.5 px-1 text-sm text-base-content/60\" :data-title-tip=\"writersVocab('machine', g.machine, 'gloss')\">\n\
-                      <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>\n\
+                      <i class=\"ph\" :class=\"g.icon\"></i><span x-text=\"writersVocab('machine', g.machine, 'label')\"></span>${MACHINE_LINKS}\n\
                     </div>\n\
                     <template x-for=\"r in g.writers\" :key=\"r.writer\">\n\
                       <div class=\"contents\">\n\
                       <button type=\"button\" :data-writer=\"r.writer\" @click=\"writersTap(r.writer)\"\n\
                               @mouseenter=\"writersHot = r.writer\" @mouseleave=\"writersHot = ''\" :aria-pressed=\"writersPick === r.writer\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersPick === r.writer ? 'border-primary bg-primary/10' : writersLit(r.writer) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim(r.writer) && 'opacity-40']\">\n\
+                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left cursor-pointer transition-colors\"\n\
+                              :class=\"[writersPick === r.writer ? 'border-primary bg-primary/10' : writersLit(r.writer) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim(r.writer) && 'opacity-40 @max-3xl:hidden']\">\n\
                         <i class=\"ph text-base text-base-content/50\" :class=\"WRITERS_ICON[r.kind]\"\n\
                            :data-title-tip=\"writersVocab('kind', r.kind, 'label')\"></i>\n\
                         <span class=\"text-base\" x-text=\"r.name\"></span>\n\
                         <span x-show=\"r.model\" class=\"badge badge-sm badge-ghost ml-auto\" x-text=\"writersVocab('model', r.model, 'label')\"></span>\n\
                       </button>\n\
-                      <p x-show=\"writersCaveat(r.writer)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat(r.writer)\"></span></p>\n\
+                      <p x-show=\"writersCaveat(r.writer)\" class=\"flex items-start gap-1.5 px-3 text-base font-medium w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat(r.writer)\"></span></p>\n\
+                      <template x-if=\"writersPick === r.writer\"><div class=\"@5xl/set:hidden col-span-full pt-2 cursor-auto\" @click.stop>${writersCard}</div></template>\n\
                       </div>\n\
                     </template>\n\
                   </div>\n\
                 </template>\n\
               </div>\n\
 \n\
-              <div class=\"relative @3xl:col-start-5 @3xl:self-center flex flex-col gap-2\">\n\
-                <h3 class=\"text-sm font-semibold text-base-content/50\">Where it sets</h3>\n\
+              <div class=\"relative @3xl:col-start-5 self-start flex flex-col gap-2\">\n\
+                <h3 class=\"text-base font-semibold\">Where its changes go</h3>\n\
                 <div class=\"flex flex-row flex-wrap items-center gap-2 @3xl:flex-col @3xl:items-stretch\">\n\
                   <template x-for=\"d in WRITERS_DESTS\" :key=\"d\">\n\
                     <div class=\"contents\">\n\
                       <button type=\"button\" :data-set-dest=\"d\" @click=\"writersTap('dest:' + d)\"\n\
                               @mouseenter=\"writersHot = 'dest:' + d\" @mouseleave=\"writersHot = ''\"\n\
                               :aria-pressed=\"writersPick === 'dest:' + d\" :data-title-tip=\"writersVocab('sets_on', d, 'gloss')\"\n\
-                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left transition-colors\"\n\
-                              :class=\"[writersLit('dest:' + d) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('dest:' + d) && 'opacity-40']\">\n\
+                              class=\"flex items-center gap-2 px-3 py-1.5 rounded-box bg-base-100 border-2 text-left cursor-pointer transition-colors\"\n\
+                              :class=\"[writersLit('dest:' + d) ? 'border-primary' : 'border-base-300 hover:border-primary/60', writersDim('dest:' + d) && 'opacity-40 @max-3xl:hidden']\">\n\
                         <i class=\"ph text-lg text-base-content/60\" :class=\"WRITERS_ICON[d]\"></i>\n\
                         <span class=\"text-base\" :class=\"d === 'main' && 'font-mono'\" x-text=\"writersVocab('sets_on', d, 'label')\"></span>\n\
                       </button>\n\
-                      <span x-show=\"d === 'branch'\" class=\"flex items-center gap-1 px-2 text-xs text-base-content/50\">\n\
+                      <span x-show=\"d === 'branch'\" class=\"flex items-center gap-1 px-2 text-sm text-base-content/60\">\n\
                         <i class=\"ph ph-arrow-down\"></i>merged by a pull request</span>\n\
-                      <p x-show=\"writersCaveat('dest:' + d)\" class=\"flex items-start gap-1.5 px-3 text-sm text-primary w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('dest:' + d)\"></span></p>\n\
+                      <p x-show=\"writersCaveat('dest:' + d)\" class=\"flex items-start gap-1.5 px-3 text-base font-medium w-0 min-w-full\"><i class=\"ph ph-warning-circle mt-0.5 shrink-0\"></i><span x-text=\"writersCaveat('dest:' + d)\"></span></p>\n\
                     </div>\n\
                   </template>\n\
                 </div>\n\
               </div>\n\
             </div>\n\
-\n\
-\n\
-\n\
-            <div x-show=\"writersReg\" class=\"mt-6\">\n\
-              <p x-show=\"!writersPicked\" class=\"text-sm text-base-content/50\">Pick one to see what starts it, what it starts, and where it sets.</p>\n\
-              <div x-show=\"writersFrom !== 'compact'\">${writersCard}</div>\n\
             </div>\n\
             </div>\n\
-            <div x-show=\"writersReg && writersIntents.length\" class=\"min-w-0\" data-at=\"set-intents\"\n\
-                 :class=\"writersStacked ? 'shrink-0 max-h-[40%] overflow-y-auto overscroll-contain border-t border-base-300 pt-1' : 'mt-8'\">\n\
-              <div class=\"${mapQuestionGrid}\">\n\
+            <div class=\"hidden @5xl/set:flex flex-col gap-6 min-w-0 sticky top-28 max-h-[calc(100dvh-10rem)] overflow-y-auto\" data-set-side>\n\
+              <div x-show=\"writersIntents.length\" class=\"flex flex-col gap-0.5\" data-at=\"set-intents\">\n\
+                <h3 class=\"px-3 pb-1 text-base font-semibold\">How do I…</h3>\n\
                 <template x-for=\"i in writersIntents\" :key=\"i.intent\">\n\
                   <button type=\"button\" @click=\"writersWant(i.intent)\" :data-intent=\"i.intent\" :aria-pressed=\"writersIntent === i.intent\"\n\
-                          class=\"${mapQuestionRow}\" :class=\"writersIntent === i.intent ? '${mapQuestionOn}' : '${mapQuestionOff}'\" x-text=\"i.label\"></button>\n\
+                          class=\"rounded-lg px-3 py-1.5 text-left text-base cursor-pointer\" :class=\"writersIntent === i.intent ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-base-200'\" x-text=\"writersAsk(i)\"></button>\n\
                 </template>\n\
               </div>\n\
+              ${writersCard}\n\
             </div>\n\
-            </div>\n\
+            </div></div>\n\
           </section>\n\
       `,\n\
 \n\
@@ -53375,10 +53412,12 @@ function registerMapSet() {\n\
       writersPaths: [],\n\
       writersIntents: [],\n\
 \n\
+      writersAsk(i){ return i.label.replace(/^How do I /, ''); },\n\
+\n\
 \n\
       writersIntent: (q => q.get('view') === 'map' && q.get('tab') === 'set' && q.get('setintent') || '')(new URLSearchParams(location.search)),\n\
-      writersStacked: false,\n\
-      writersFitH: 0,\n\
+      setLayout: askedLayout(),\n\
+      WRITERS_ENDS: ['start:you', 'start:event', 'start:time', 'dest:local', 'dest:branch', 'dest:main'],\n\
       DIRECT_TO_MAIN,\n\
       writersMain: [],\n\
  \n\
@@ -53423,6 +53462,8 @@ function registerMapSet() {\n\
 \n\
           this.writersIntents = wants ? window.Csv.rows(wants.text).map(r => ({ ...r, steps: window.Csv.list(r.path) })) : [];\n\
           if (wants) window.SourcePeek?.seed(this.peek(INTENTS_CSV), wants.text);\n\
+\n\
+          if (innerWidth >= 1280 && !this.writersIntent && !this.writersPick) this.writersPick = rows[0].writer || '';\n\
           this.writersReg = rows;\n\
         } catch (e) {\n\
           this.writersErr = 'Writers load failed: ' + (e?.message || e);\n\
@@ -53448,183 +53489,68 @@ function registerMapSet() {\n\
                 { machine: '', icon: 'ph-browser', writers: rows.filter(r => !r.machine) }]\n\
           .filter(g => g.writers.length);\n\
       },\n\
+      writersMachineTabs(key){\n\
+        const m = this.writersMachines.find(v => v.machine === key);\n\
+        return [this.tabLedes?.[key] && { tab: key, name: 'Its own tab' }, m?.runners?.length && { tab: 'scheduled', name: 'Scheduled tasks' }].filter(Boolean);\n\
+      },\n\
       get writersPicked(){ return (this.writersReg || []).find(r => r.writer === this.writersPick) || null; },\n\
-      writersTap(key){ this.writersIntent = ''; this.writersPick = this.writersPick === key ? '' : key; },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      writersFrom: '',\n\
-      writersLane: null,\n\
-      get writersCompact(){\n\
-        const rows = this.writersReg;\n\
-        if (!rows) return null;\n\
-        const T = { tile: 36, gap: 18, pad: 4, icon: 28, top: 10, foot: 6, lane: 6 };\n\
-        const page = rows.some(r => !r.machine);\n\
-        const lanes = [...this.writersMachines.map(v => ({ key: v.machine, label: v.label || v.machine, icon: v.icon || 'ph-desktop', note: v.gloss || '', runners: window.Csv.list(v.runners || '') })),\n\
-          ...(page ? [{ key: '', label: this.writersVocab('machine', '', 'label'), icon: 'ph-browser', note: this.writersVocab('machine', '', 'gloss') }] : [])];\n\
-        const startsOf = id => rows.filter(o => o.started_by_writer.includes(id)).map(o => o.writer);\n\
-        const at = new Map();\n\
-        lanes.forEach((l, li) => {\n\
-          const mine = rows.filter(r => (r.machine || '') === l.key), taken = new Set();\n\
-          const place = (r, c) => { taken.add(c); at.set(r.writer, { li, col: c }); };\n\
-          const free = () => { let c = 0; while (taken.has(c)) c++; return c; };\n\
- \n\
- \n\
-          const rest = [];\n\
-          for (const r of mine) {\n\
-            const c = [...r.started_by_writer, ...startsOf(r.writer)].map(id => at.get(id)).find(p => p && p.li !== li)?.col;\n\
-            if (c != null && !taken.has(c)) place(r, c); else rest.push(r);\n\
-          }\n\
- \n\
-          const leads = r => startsOf(r.writer).some(id => mine.some(m => m.writer === id));\n\
-          for (const r of [...rest.filter(leads), ...rest.filter(r => !leads(r))]) place(r, free());\n\
-          l.n = mine.length;\n\
-        });\n\
-        const cols = Math.max(1, ...[...at.values()].map(p => p.col + 1));\n\
-        const x0 = T.pad + T.icon + T.pad, w = x0 + cols * T.tile + (cols - 1) * T.gap + T.pad, laneH = T.top + T.tile + T.foot;\n\
-        lanes.forEach((l, i) => Object.assign(l, { x: 0, y: i * (laneH + T.lane), w, h: laneH }));\n\
-        const tiles = rows.map(r => { const p = at.get(r.writer), l = lanes[p.li];\n\
-          return { id: r.writer, row: r, li: p.li, col: p.col, x: x0 + p.col * (T.tile + T.gap), y: l.y + T.top, size: T.tile }; });\n\
-        const byId = new Map(tiles.map(t => [t.id, t]));\n\
-        const arrows = [];\n\
-        for (const b of tiles) for (const id of b.row.started_by_writer) {\n\
-          const a = byId.get(id);\n\
-          if (!a) continue;\n\
-          const A = { cx: a.x + T.tile / 2, cy: a.y + T.tile / 2, r: a.x + T.tile, b: a.y + T.tile }, B = { cx: b.x + T.tile / 2, cy: b.y + T.tile / 2, r: b.x + T.tile, b: b.y + T.tile };\n\
-          const s = Math.sign(b.col - a.col), bl = lanes[b.li];\n\
-          let d;\n\
-          if (a.li === b.li) d = Math.abs(b.col - a.col) === 1\n\
-            ? `M${s > 0 ? A.r + 1 : a.x - 1} ${A.cy}H${s > 0 ? b.x - 3 : B.r + 3}`\n\
-            : `M${A.cx + s * 8} ${a.y - 1}V${bl.y + 3}H${B.cx - s * 8}V${b.y - 3}`;\n\
-          else if (a.li < b.li) d = a.col === b.col ? `M${A.cx} ${A.b + 1}V${b.y - 3}` : `M${A.cx} ${A.b + 1}V${bl.y - 3}H${B.cx}V${b.y - 3}`;\n\
-          else d = a.col === b.col ? `M${A.cx} ${a.y - 1}V${B.b + 3}` : `M${A.cx} ${a.y - 1}V${bl.y + bl.h + 3}H${B.cx}V${B.b + 3}`;\n\
-          arrows.push({ from: a.id, to: b.id, style: b.row.polls ? 'poll' : 'starts', d });\n\
-        }\n\
-        return { w, h: lanes.length * (laneH + T.lane) - T.lane, lanes, tiles, arrows, T };\n\
-      },\n\
-      get writersCompactHtml(){\n\
-        const c = this.writersCompact;\n\
-        if (!c) return '';\n\
-        const lane = this.writersLane, sel = lane == null && this.writersFrom === 'compact' ? this.writersPick : '';\n\
-        const ic = (name, cls, fill) => `<i class=\"${fill ? 'ph-fill' : 'ph'} ${name} ${cls}\" aria-hidden=\"true\"></i>`;\n\
-        const v = (p, x) => this.writersVocab(p, x, 'label');\n\
- \n\
-        const MARKS = { you: ['-top-1.5 -right-1.5', 'text-base-content/70', false], event: ['-top-1.5 -left-1.5', 'text-warning', true], time: ['-bottom-1.5 -right-1.5', 'text-info', true] };\n\
-        const face = (k, cls) => ic(this.WRITERS_ICON[k] || 'ph-circle', cls);\n\
-        const marks = r => r.starts.filter(k => MARKS[k]).map(k => `<span class=\"absolute ${MARKS[k][0]} inline-flex rounded-full bg-base-100\" data-part=\"start\" data-start=\"${k}\">`\n\
-          + ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-sm ' + MARKS[k][1], MARKS[k][2]) + '</span>').join('');\n\
-        const glyphs = r => face(r.kind, 'text-xl text-base-content/80') + marks(r);\n\
-        const tile = t => `<button type=\"button\" data-node=\"${esc(t.id)}\" data-part=\"tile\" aria-pressed=\"${sel === t.id}\" aria-label=\"${esc(t.row.name)}\" data-title-tip=\"${esc(t.row.name)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg border border-base-300 bg-base-100 cursor-pointer transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${t.x}px;top:${t.y}px;width:${t.size}px;height:${t.size}px\">${glyphs(t.row)}</button>`;\n\
-        const laneHtml = l => `<div class=\"absolute rounded-box bg-base-200/70\" data-part=\"lane\" data-lane=\"${esc(l.key)}\" style=\"left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px\"></div>`\n\
-          + `<button type=\"button\" data-lane-pick=\"${esc(l.key)}\" aria-pressed=\"${lane === l.key}\" data-title-tip=\"${esc(l.label)}\" aria-label=\"${esc(l.label)}\"`\n\
-          + ` class=\"absolute inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\"`\n\
-          + ` style=\"left:${l.x + c.T.pad}px;top:${l.y + c.T.top}px;width:${c.T.icon}px;height:${c.T.tile}px\">${ic(l.icon, 'text-xl ' + (l.n ? 'text-primary' : 'text-base-content/40'))}</button>`;\n\
-        const arrow = a => { const on = sel && (a.from === sel || a.to === sel);\n\
-          return `<path d=\"${a.d}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"${on ? 2 : 1.5}\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"${a.style === 'poll' ? '7 4' : '2 4'}\"`\n\
-            + ` class=\"${on ? 'text-primary' : 'text-base-content/60'}\" marker-end=\"url(#set-machines-arrow)\"/>`; };\n\
-        const two = (icon, first, second, more = '') => icon + `<span class=\"min-w-0 flex flex-col\"><span class=\"font-semibold [overflow-wrap:anywhere]\">${esc(first)}</span>`\n\
-          + (second ? `<span class=\"[overflow-wrap:anywhere]\">${esc(second)}</span>` : '') + more + '</span>';\n\
-        const keyPick = String(lane || '').startsWith('key:') ? lane.slice(4).split(':') : null;\n\
-        const r = sel && c.tiles.find(t => t.id === sel)?.row, ln = lane != null && !keyPick && c.lanes.find(l => l.key === lane);\n\
-        const by = r && [...r.starts.map(s => v('starts', s)), ...r.started_by_writer.map(id => this.writersName(id))].join(', ');\n\
-\n\
- \n\
- \n\
-\n\
-        const tabs = ln ? [...(this.tabLedes?.[ln.key] ? [[ln.key, 'Its own tab']] : []), ...(ln.runners?.length ? [['scheduled', 'Scheduled tasks']] : [])] : [];\n\
-        const links = tabs.map(([tab, text]) => `<a href=\"?view=map&tab=${esc(tab)}\" data-set-tab=\"${esc(tab)}\" class=\"link link-primary\">${esc(text)}</a>`).join(' · ');\n\
- \n\
-        const keyIcon = (p, k) => p === 'kind' ? face(k, 'text-xl text-base-content/80') : ic(this.WRITERS_ICON[k] || 'ph-circle', 'text-base ' + MARKS[k][1], MARKS[k][2]);\n\
-        const chip = (p, k) => `<button type=\"button\" data-lane-pick=\"key:${p}:${k}\" aria-pressed=\"${lane === 'key:' + p + ':' + k}\" aria-label=\"${esc(v(p, k))}\" data-title-tip=\"${esc(v(p, k))}\"`\n\
-          + ` class=\"inline-flex items-center justify-center h-8 w-8 rounded-lg cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-pressed:bg-primary/15 aria-pressed:ring-2 aria-pressed:ring-[var(--color-primary)]\">${keyIcon(p, k)}</button>`;\n\
-        const key = `<div class=\"flex items-center gap-1 text-sm text-base-content/60\" data-part=\"key\" style=\"width:${c.w}px\"><span class=\"mr-1\">Key</span>`\n\
-          + ['agent', 'process', 'person'].map(k => chip('kind', k)).join('') + '<span class=\"mx-1 h-5 border-l border-base-300\"></span>' + this.WRITERS_STARTS.map(k => chip('starts', k)).join('') + '</div>';\n\
-        const caption = keyPick ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${keyIcon(...keyPick)}</span>`, (keyPick[0] === 'kind' ? 'A tile\\'s icon: ' : 'A mark at a tile\\'s corner: started by ') + v(...keyPick), this.writersVocab(...keyPick, 'gloss'))\n\
-          : ln ? two(ic(ln.icon, 'shrink-0 text-xl text-primary'), ln.label + (ln.n ? '' : ': no writer runs here'), ln.note, links ? `<span>${links}</span>` : '')\n\
-          : r ? two(`<span class=\"shrink-0 inline-flex items-center h-6\">${face(r.kind, 'text-xl text-base-content/80')}</span>`, r.name,\n\
-              (by ? 'Started by ' + by + (r.polls ? ', found by polling' : '') + ' · ' : '') + 'sets on ' + r.sets_on.map(w => v('sets_on', w)).map(x => x.charAt(0).toLowerCase() + x.slice(1)).join(', '))\n\
-          : ic('ph-hand-tap', 'shrink-0 text-xl text-primary') + '<span>Tap a tile for the writer, or a lane\\'s icon for the machine</span>';\n\
-        return `<div class=\"flex flex-col gap-1 min-w-0\" data-diagram=\"map-set-machines\">` + key\n\
-          + `<div class=\"relative shrink-0\" style=\"width:${c.w}px;height:${c.h}px\">` + c.lanes.map(laneHtml).join('')\n\
-          + `<svg class=\"absolute inset-0 pointer-events-none\" width=\"${c.w}\" height=\"${c.h}\" viewBox=\"0 0 ${c.w} ${c.h}\" aria-hidden=\"true\">`\n\
-          + '<defs><marker id=\"set-machines-arrow\" viewBox=\"0 0 6 6\" refX=\"3\" refY=\"3\" markerUnits=\"userSpaceOnUse\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0L6 3L0 6z\" fill=\"context-stroke\"/></marker></defs>'\n\
-          + c.arrows.map(arrow).join('') + '</svg>' + c.tiles.map(tile).join('') + '</div>'\n\
-          + `<div class=\"flex items-start gap-1.5 min-h-12 min-w-0 text-base leading-6\" data-part=\"compact-caption\" aria-live=\"polite\">${caption}</div></div>`;\n\
-      },\n\
-      writersCompactClick(e){\n\
-        const tab = e.target.closest?.('[data-set-tab]');\n\
-        if (tab) { e.preventDefault(); this.goAddr('?view=map&tab=' + tab.getAttribute('data-set-tab')); return; }\n\
-        const lane = e.target.closest?.('[data-lane-pick]'), tile = e.target.closest?.('[data-node]');\n\
-        if (lane) { const k = lane.getAttribute('data-lane-pick'); this.writersLane = this.writersLane === k ? null : k; return; }\n\
-        if (!tile) return;\n\
-        this.writersLane = null;\n\
-        const id = tile.getAttribute('data-node'), same = this.writersFrom === 'compact' && this.writersPick === id;\n\
+      writersTap(key){\n\
         this.writersIntent = '';\n\
-        this.writersPick = same ? '' : id;\n\
-        this.writersFrom = same ? '' : 'compact';\n\
+        this.writersPick = this.writersPick === key ? '' : key;\n\
+\n\
+        this.$nextTick(() => this.$root.querySelector('[data-set-side] [data-part=\"detail\"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));\n\
       },\n\
+      setSetLayout(k){\n\
+        this.setLayout = k;\n\
+        const u = new URL(location.href);\n\
+        u.searchParams.set('setLayout', k);\n\
+        try { history.replaceState(history.state, '', u); } catch {}\n\
+        this.$nextTick(() => this.writersMeasure());\n\
+      },\n\
+ \n\
+      writersEnd(key){\n\
+        const [side, v] = key.split(':'), p = side === 'start' ? 'starts' : 'sets_on';\n\
+        const label = this.writersVocab(p, v, 'label').replace(/^An? /, '');\n\
+        return { icon: this.WRITERS_ICON[v], gloss: this.writersVocab(p, v, 'gloss'), label: v === 'main' ? label : label.charAt(0).toUpperCase() + label.slice(1) };\n\
+      },\n\
+      writersHas(r, key){ const [side, v] = key.split(':'); return (side === 'start' ? r.starts : r.sets_on).includes(v); },\n\
+ \n\
+      writersOn(r, key){\n\
+        const w = this.writersWanted;\n\
+        if (w) { const i = w.steps.indexOf(r.writer); return i >= 0 && (w.steps[i - 1] === key || w.steps[i + 1] === key); }\n\
+        return this.writersHas(r, key) && (this.writersPick === r.writer || this.writersPick === key);\n\
+      },\n\
+      writersAfter(r){ return 'Started by ' + r.started_by_writer.map(id => this.writersName(id)).join(', ') + (r.polls ? ', found by polling' : ''); },\n\
  \n\
  \n\
 \n\
       writersWant(id){\n\
         this.writersPick = '';\n\
         this.writersIntent = this.writersIntent === id ? '' : id;\n\
-        if (this.writersStacked && this.writersIntent) this.$nextTick(() => this.writersShowPath());\n\
       },\n\
 \n\
  \n\
       syncSetAddress(){\n\
         if (this.mapTab === 'set') window.__app?.setMapCtx?.({ setintent: this.writersIntent });\n\
       },\n\
-\n\
-      writersFit(){\n\
-        const fit = this.$refs?.writersFit, pane = fit?.closest(MAP_PANE);\n\
-        if (!fit || !pane || !this.writersStacked) { this.writersFitH = 0; return; }\n\
-        const layout = fit.closest('[data-map-layout]');\n\
-        const stack = parseFloat(layout && getComputedStyle(layout).getPropertyValue('--map-stack-h')) || 0;\n\
-        this.writersFitH = Math.max(320, Math.floor(pane.clientHeight - stack - 8));\n\
-      },\n\
- \n\
- \n\
-      writersShowPath(){\n\
-        const fit = this.$refs.writersFit, body = this.$refs.writersBody, w = this.writersWanted;\n\
-        if (!fit || !body || !w) return;\n\
-        fit.scrollIntoView({ block: 'start', behavior: 'smooth' });\n\
-        const first = w.steps.map(k => body.querySelector('[data-writer=\"' + k + '\"]')).find(Boolean);\n\
-        if (first) body.scrollTo({ top: body.scrollTop + first.getBoundingClientRect().top - body.getBoundingClientRect().top - 64, behavior: 'smooth' });\n\
-      },\n\
       get writersWanted(){ return this.writersIntents.find(r => r.intent === this.writersIntent) || null; },\n\
-      writersDim(key){ return !!this.writersWanted && !this.writersHot && !this.writersLit(key); },\n\
+      writersDim(key){ return !this.writersHot && (!!this.writersWanted || this.writersPick.includes(':')) && !this.writersLit(key); },\n\
 \n\
 \n\
       writersCaveat(key){ const w = this.writersWanted; return w && w.caveat_at === key ? w.caveat : ''; },\n\
  \n\
  \n\
-\n\
+ \n\
       writersLit(key){\n\
         const want = !this.writersHot && this.writersWanted;\n\
         if (want) return want.steps.includes(key);\n\
         const hot = this.writersHot || this.writersPick;\n\
         if (!hot) return false;\n\
         if (hot === key) return true;\n\
-        const ends = (p) => [p.writer, p.end, p.from];\n\
-        return this.writersPaths.some(p => ends(p).includes(hot) && ends(p).includes(key));\n\
+        return (this.writersReg || []).some(r => {\n\
+          const near = [...r.starts.map(s => 'start:' + s), ...r.started_by_writer, ...r.sets_on.map(d => 'dest:' + d)];\n\
+          return (r.writer === hot && near.includes(key)) || (r.writer === key && near.includes(hot));\n\
+        });\n\
       },\n\
       writersName(id){ return (this.writersReg || []).find(r => r.writer === id)?.name || id; },\n\
 \n\
@@ -53641,7 +53567,7 @@ function registerMapSet() {\n\
         if (by.length) facts.push({ k: r.starts.length ? 'Also started by' : 'Started by', text: '', writers: by,\n\
                                     after: r.polls ? '(found by polling)' : '' });\n\
         if (starts.length) facts.push({ k: 'Starts', text: '', writers: starts });\n\
-        facts.push({ k: 'Sets on', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
+        facts.push({ k: 'Changes go to', text: r.sets_on.map(w => v('sets_on', w)).join(', ') });\n\
         facts.push({ k: 'How', text: r.mode.map(m => v('mode', m)).join(', ') });\n\
  \n\
 \n\
@@ -53675,9 +53601,7 @@ function registerMapSet() {\n\
         const q = (attr, v) => box(root.querySelector('[' + attr + '=\"' + v + '\"]'));\n\
         const aWriter = box(root.querySelector('[data-writer]'));\n\
         const aStart = box(root.querySelector('[data-set-start]'));\n\
-        this.writersStacked = !!(aWriter && aStart && aWriter.l < aStart.r + 8);\n\
-        this.writersFit();\n\
-        if (!aWriter || !aStart || this.writersStacked) { this.writersPaths = []; return; }\n\
+        if (!aWriter || !aStart || aWriter.l < aStart.r + 8) { this.writersPaths = []; return; }\n\
         const curve = (x1, y1, x2, y2) => 'M' + x1 + ' ' + y1 + ' C' + (x1 + x2) / 2 + ' ' + y1 + ' '\n\
           + (x1 + x2) / 2 + ' ' + y2 + ' ' + x2 + ' ' + y2;\n\
         const paths = [];\n\
@@ -61341,7 +61265,7 @@ else document.addEventListener('alpine:init', registerMapZoning);\n\
  \n\
 \n\
         { k: 'session-processing', n: 'Session processing', i: 'ph-path' },\n\
-        { k: 'set', n: 'Set', i: 'ph-flow-arrow' },\n\
+        { k: 'set', n: 'Writers', i: 'ph-flow-arrow' },\n\
         { k: 'tests', n: 'Tests', i: 'ph-flask' },\n\
  \n\
         { k: 'distribution', n: 'Distribution', i: 'ph-package' },\n\

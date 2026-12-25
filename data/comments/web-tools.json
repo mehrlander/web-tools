@@ -36221,7 +36221,7 @@
 ]],
 ["lib/alpineComponents/map-set.js",[
 ["header",[
-"map-set.js: the Map's Set tab (map.js, MAP_PARTS), in a file of its own.",
+"map-set.js: the Map's Writers tab (map.js, MAP_PARTS; ?tab=set), in a file of its own.",
 "docs/writers.csv: what sets state in the estate, by the machine it runs on,",
 "with the credentials and the question each writer answers.",
 "",
@@ -36237,11 +36237,11 @@
 "both public, so read like any docs CSV."
 ],[],[]],
 
-["comment",[
-"The Set tab's card for the picked writer. It is written once and placed",
-"twice: under the compact figure when the pick was made there, and under",
-"the grouped drawing otherwise."
-],[],[]],
+["comment","The two versions under trial, picked by ?setLayout= or the tab's switch.",[],[]],
+
+["comment","A machine's other work is drawn on other tabs: one of its own, and its scheduled tasks.",[],[]],
+
+["comment","The picked writer, in the column beside either version.",[],[]],
 
 ["comment","A link to one of Set's questions, or Back and Forward to one.",[],[]],
 
@@ -36256,25 +36256,16 @@
 ],["docs/writers.csv"],[]],
 
 ["comment",[
-"The diagram opens the tab (docs/map-tabs.csv, opener); under it,",
-"how-to questions: docs/intents.csv, listed as the Context tab lists",
-"its questions. Picking one lights its path through the diagram,",
-"start to landing, and its caveat appears under the step it",
-"concerns, so the answer is the diagram itself."
-],["docs/map-tabs.csv","docs/intents.csv"],[]],
+"The programs and people that change a repository, once, beside",
+"the how-to questions (docs/intents.csv). A question lights its",
+"path from start to landing, with its caveat at the step it",
+"concerns; on one column the rows off that path are not drawn,",
+"so the answer is on screen with the question."
+],["docs/intents.csv"],[]],
 
-["comment",[
-"Stacked, as on a phone, the diagram and the questions are two",
-"panes in one box the height of the screen under the pinned",
-"tabs, each scrolling on its own, so a question and its path are",
-"on screen together. Side by side the box is not drawn."
-],[],[]],
+["comment","Version A: a row per writer, what starts it at the left and where its changes go at the right.",[],[]],
 
-["comment",[
-"The writers on one screen: a lane per machine, a tile per",
-"writer, an arrow where one writer starts another. A tapped tile",
-"is named in the caption and opens its card beneath."
-],[],[]],
+["comment","Version B: the same writers as boxes, with a line for each start and each place their changes go.",[],[]],
 
 ["comment","Markup, not x-for: a <template> inside <svg> is an SVG element.",[],[]],
 
@@ -36283,12 +36274,6 @@
 ["comment","The writers, grouped by the machine they run on",[],[]],
 
 ["comment","Where what they set lands",[],[]],
-
-["comment",[
-"The picked writer in words: what the lines say, and what they",
-"cannot: how it sets, which files it sets on main directly, and",
-"how its commits read in the Writes view."
-],[],[]],
 
 ["comment",[
 "── Set: what can set state in the estate, and where ─────────────────",
@@ -36301,6 +36286,8 @@
 "Skills tab's groups are; the Writes view kind is write-kinds.js's own",
 "label. The icons are this tab's alone."
 ],["docs/writers.csv","docs/direct-to-main.csv","docs/vocabularies.csv"],[]],
+
+["comment","A question without the words the list's heading already says.",[],[]],
 
 ["comment",[
 "The picked question rides in the address as ?setintent= while Set is",
@@ -36315,6 +36302,8 @@
 
 ["comment","The intents are a lens on the diagram, so the diagram draws without them.",[],[]],
 
+["comment","Where the card is beside the list, one writer is picked from the start.",[],[]],
+
 ["comment",[
 "A machine's label and gloss are docs/machines.csv's. A page names no",
 "machine: it runs in whatever browser opens it."
@@ -36325,43 +36314,11 @@
 "which run in whatever browser opens them."
 ],[],[]],
 
-["comment",[
-"── The writers by machine, on one screen ─────────────────────────────",
-"The compact form of the Lenovo jobs figure (kits/figure-lanes.js,",
-"compactHtml), on this tab's model: a lane per row of docs/machines.csv",
-"in the registry's order, one more for the pages, and a 36 px tile with",
-"no words per writer. A tile's icon is the writer's kind (WRITERS_ICON);",
-"a mark at a corner is what starts it, one corner each for you, an",
-"event and time, and a writer only another writer starts has none,",
-"since its arrow says so. The key above the lanes holds the six icons,",
-"and a tapped one is named in the caption. A lane with no writer is",
-"drawn empty. An arrow",
-"runs from a writer to one it starts, dotted, or dashed where the",
-"started writer finds its start by polling, as the tab's legend draws",
-"them. Every coordinate is computed here, so nothing is measured.",
-"Limits: a line between two lanes runs straight through the lanes",
-"between them and would cross a tile there (today the one lane crossed,",
-"OpenAI's cloud, is empty); two writers in one lane",
-"that each start a writer two or more tiles away share the lane's bus."
-],["docs/machines.csv"],[]],
+["comment","Beside the list, the card may start below the ten questions.",[],[]],
 
-["comment",[
-"A writer joined to one in a lane already placed takes that one's",
-"column, so the line between them is straight."
-],[],[]],
+["comment","One start or one landing place: its words, short enough for a column head.",[],[]],
 
-["comment","Then a writer that starts another in its lane, ahead of the others.",[],[]],
-
-["comment","What starts a writer, one corner each, as the Lenovo figure marks a condition and a schedule.",[],[]],
-
-["comment",[
-"A machine's other work is drawn on other tabs: its scheduled tasks",
-"where docs/machines.csv names a runner there, and a tab of its own",
-"where one carries the machine's key. The counts would need the",
-"registry repo, which this tab does not read."
-],["docs/machines.csv"],[]],
-
-["comment","The key: the three kinds a tile's icon shows, then the three marks.",[],[]],
+["comment","A mark is on where the picked question passes through it, or where it or its row is picked.",[],[]],
 
 ["comment",[
 "An intent lights one path through the diagram, from what starts it to",
@@ -36374,13 +36331,6 @@
 "setintent only while Set is open."
 ],[],[]],
 
-["comment","The stacked box is the map pane's visible height under the pinned tabs.",[],[]],
-
-["comment",[
-"On a phone a pick brings the box under the tabs and the diagram pane",
-"to the path's first writer, so the lit path is in view."
-],[],[]],
-
 ["comment",[
 "Shown while the question is chosen, hover or not, so the boxes do not",
 "move under the pointer."
@@ -36389,7 +36339,7 @@
 ["comment",[
 "Lit: the key itself, or anything one line away from what is hot. A",
 "start lights its writers, a writer its starts, the writers it starts",
-"and where it sets. Stacked there are no lines, so only the key itself is."
+"and where it sets."
 ],[],[]],
 
 ["comment","The card's rows, which say in words what the lines draw.",[],[]],
@@ -146467,6 +146417,13 @@
 "without being one of the tabs above, so a refresh must re-read what was asked",
 "for rather than what the open tab needs."
 ],[],[]]
+]],
+["node/test/map-set.test.mjs",[
+["header",[
+"The Map view's Writers tab: docs/writers.csv drawn as rows and as boxes, and",
+"docs/intents.csv's questions, each lighting its path through them. Both files",
+"are read as committed, so a writer or a question the page cannot draw fails here."
+],["docs/writers.csv","docs/intents.csv"],[]]
 ]],
 ["node/test/map-source.mjs",[
 ["header",[
