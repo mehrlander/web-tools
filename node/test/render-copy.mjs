@@ -124,9 +124,9 @@ for (const c of CASES) {
   const live = await open(`${origin}/${c.page}`);
   const out = await live.page.evaluate(async ({ readPath, value, pagePath }) => {
     if (!window.gh) return { error: 'page did not boot gh' };
-    // Count the page's OWN chain first: the kit is loaded here by the test, so it
+    // List the page's OWN chain first: the kit is loaded here by the test, so it
     // lands in the cache but is never booted by the copy.
-    const before = (window.__loadedScripts || []).length;
+    const before = (window.__loadedScripts || []).map(s => s.path);
     const text = (document.body.innerText || '').trim().length;
     if (!window.exporter) await window.gh.load('kits/export.js');
     try {
@@ -177,7 +177,7 @@ for (const c of CASES) {
   const copy = await open(`${origin}/__copy__.html`, { block: true });
   const state = await copy.page.evaluate(async readPath => ({
     builtOffline: window.__builtOffline === true,
-    scripts: (window.__loadedScripts || []).length,
+    scripts: (window.__loadedScripts || []).map(s => s.path),
     text: (document.body.innerText || '').trim().length,
     readBack: window.gh ? await window.gh.read(readPath).catch(e => 'ERR ' + e.message) : null,
   }), READ_PATH).catch(e => ({ error: String(e) }));
@@ -196,8 +196,12 @@ for (const c of CASES) {
     (viaCdn.length === 0) === (out.cdnRefs === 0),
     `${viaCdn.length} attempted, cdnRefs=${out.cdnRefs}`);
   check(`${c.page}: the copy booted from its inlined cache`, state.builtOffline === true);
-  check(`${c.page}: it loaded the same module set`, state.scripts === liveScripts,
-    `${state.scripts} of ${liveScripts}`);
+  // But for the launcher's panel, which only a page that reads files by address
+  // reads ahead of a tap (fab.js, init); the copy carries it.
+  const ran = (paths) => [...new Set(paths)].filter(p => p !== 'kits/fab-floor.js').sort().join(' ');
+  check(`${c.page}: it loaded the same module set`, !!state.scripts?.length && ran(state.scripts) === ran(liveScripts),
+    `${state.scripts?.length} of ${liveScripts.length}`);
+  check(`${c.page}: the copy carries the launcher's panel`, out.html.includes('"lib/kits/fab-floor.js"'));
   // Against the live page, since how much a page says is its own business: the
   // two hundred characters this once asked for are more than shorter.html has.
   check(`${c.page}: it rendered what the live page shows`,
