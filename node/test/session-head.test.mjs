@@ -21,9 +21,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const at = n => '2026-10-01T10:' + String(n).padStart(2, '0') + ':00Z';
@@ -48,18 +46,11 @@ window.GH = fakeGH().GH;
 window.chatRender = {};
 window.readAloud = {};
 window.TitleTip = {};
-for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/repo-mark.js', 'lib/kits/closing-state.js',
-                    'lib/kits/session-render.js', 'lib/kits/swipe-deck.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(window);
-}
-window.sessionRender.open = async () => ({});
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 // No deck is open over the page; the hosted mount's "header" is a host of the
 // test's own, which is what setChrome hands it.
 let top = null;
-window.swipeDeck.top = () => top;
-window.Element.prototype.scrollIntoView = function () {};
-window.Element.prototype.scrollTo = function () {};
+fakeLayout(window);
 const chromes = [];
 const header = window.document.createElement('header');
 window.document.body.append(header);
@@ -74,17 +65,13 @@ window.__found = { record, repo: 'me/private', framed: true, find: 'launch' };
 const slideChrome = { A: [], B: [] };
 window.__slideA = { record, repo: 'me/private', framed: true, chrome: (c) => slideChrome.A.push(c) };
 window.__slideB = { record: { ...record, short: 'feedbeef', calls_total: 99 }, repo: 'me/private', framed: true, chrome: (c) => slideChrome.B.push(c) };
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8') + readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))();
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/repo-mark.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js',
+  'lib/kits/swipe-deck.js', 'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/session-brief.js']);
+window.sessionRender.open = async () => ({});
+window.swipeDeck.top = () => top;
 await tick(8);
 const el = (id) => window.document.getElementById(id);
 const data = (id) => Alpine.$data(el(id));
-// Up to two seconds: the field runs its search 200ms after the last keystroke.
-const until = async (ok) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); return ok(); };
 const key = (o) => window.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...o }));
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));

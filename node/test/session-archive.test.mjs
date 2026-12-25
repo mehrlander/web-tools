@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadKit, makeWindow, repoRoot } from './bootstrap.mjs';
+import { loadKit, makeWindow, repoRoot, startAlpine } from './bootstrap.mjs';
 
 const { default: GH } = await import(pathToFileURL(path.join(repoRoot, 'lib/gh-api.js')).href);
 const STORE = 'mehrlander/web-tools-private', ARCHIVE = 'mehrlander/session-histories';
@@ -122,13 +122,8 @@ Object.assign(window, { GH, TOKEN: 't', claudeMark: { svg: () => '<svg></svg>' }
   Traffic: { fmtBytes: (n) => n + ' B' } });
 window.gh = { load: async (k) => { if (/session-record|session-evidence|gz-payload|repo-sessions-cache/.test(k)) loadKit(k.replace('kits/', ''), { window }); } };
 for (const k of ['repo-address.js', 'session-record.js', 'turn-views.js']) loadKit(k, { window });
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = globalThis.Alpine = Alpine;
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-// In Node's realm, where the client's fetch and bytes are. Its timers are the
-// page's, so closing the window ends them.
-new Function('window', 'document', 'location', 'setTimeout', readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8'))(window, window.document, window.location, window.setTimeout.bind(window));
-Alpine.start();
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']);
+globalThis.Alpine = Alpine;
 
 let mounts = 0;
 async function panel(opts) {
@@ -202,7 +197,8 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
   try {
     p.record = { short: 'abc12345' };
     p.turn = { from: '2026-11-02T02:05:09Z' };
-    assert.match(p.title, /^abc12345 · Nov 1, 7:05\sPM$/);
+    // In the words of whatever language the machine is set to.
+    assert.equal(p.title, 'abc12345 · ' + new Date(p.turn.from).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }));
     p.turn = {};
     assert.equal(p.title, 'abc12345');
     p.record.repos = [{ name: 'web-tools' }];
@@ -212,7 +208,8 @@ test('turn.html heads a turn with the time on the reader\'s clock', () => {
 
 test('turn.html still offers a reload for a turn just asked, without reading the archive', async () => {
   fresh(404);
-  const p = await turn({ id: 'ffff1111', at: new Date().toISOString() });
+  // The archive holds this session, and the page has its listing already.
+  const p = await turn({ id: '4ffa8342', at: new Date().toISOString() });
   assert.deepEqual([p.pending, p.err], [true, '']);
   assert.equal(asked(/session-histories/), 0);
 });

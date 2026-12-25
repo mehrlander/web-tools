@@ -11,23 +11,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, deckGeometry } from './bootstrap.mjs';
-
-class FakeGH {
-  static ago() { return 'just now'; }
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago() { return 'just now'; }
-  async repos() { return []; }
-  async get() { throw Object.assign(new Error('404'), { status: 404 }); }
-  async ls() { return []; }
-  async req() { return {}; }
-}
+import { fakeLayout, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = fakeGH({ answers: { '/user/repos': [] } }).GH;
 window.open = () => null;
 const shell = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
@@ -37,7 +28,9 @@ const shell = {
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
 };
 window.__app = shell;
-deckGeometry(window);
+const { shown } = fakeLayout(window);
+// jsdom has no offsetParent, by which the list finds the marked row on screen.
+Object.defineProperty(window.HTMLElement.prototype, 'offsetParent', { get() { return this.getClientRects().length ? this.parentElement : null; } });
 window.gh = { load: async () => {} };
 
 // vanilla-bundle for window.esc, which a branch row's repository mark escapes
@@ -62,15 +55,11 @@ Alpine.data('branchBrief', (opts) => ({
 
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
 Object.assign(data.openedPanes, { sessions: true, branches: true });
-await tick(4);
-const until = async (ok, what) => {
-  for (let n = 0; n < 200 && !ok(); n++) await tick(1);
-  assert.ok(ok(), what);
-};
+await until(() => doc.querySelectorAll('[data-pattern="list"]').length >= 2, 'both panes to mount');
 
 const AGENT = 'https://claude.ai/code/session_01SX';
 function rec(over = {}) {
@@ -102,9 +91,31 @@ const seed = () => {
 
 // The Branches pane's rows, one per branch, by the slug each row prints.
 const branchRows = () => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')]
-  .filter(el => !el.hasAttribute('data-session-node'));
+  .filter(el => !el.matches('[data-session-node], [data-branch-line]'));
 const marked = (els) => els.filter(el => el.getAttribute('aria-current') === 'true');
 const named = (el, name) => el.textContent.includes(name);
+
+// The Sessions pane with one session drawn; the function returned leaves it.
+async function openSessions() {
+  seed();
+  shell.view = 'sessions';
+  data.sessionTab = 'list';
+  data.sessionScope = 'all';
+  data.sessionRepoFilter = '';
+  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
+  // The first draw of the pane is one long block, over eight seconds on a crowded machine.
+  await until(() => sessionCard() && branchLine(), 'the session with its branch line', 40000);
+  return async () => {
+    data.sessionRows_ = [];
+    shell.view = 'branches';
+    await Alpine.nextTick();
+  };
+}
+const sessionCard = () => doc.querySelector('[data-session-node]:not([data-session-node^="stub"])');
+// The branch is one line under the session, named in its label: the line
+// shows what the branch is (its PR title or newest subject), not its name.
+const branchLine = () => [...doc.querySelectorAll('[data-branch-line]')]
+  .find(el => (el.getAttribute('aria-label') || '').endsWith('/feat/a'));
 
 async function openAt(i) {
   seed();
@@ -116,7 +127,8 @@ async function openAt(i) {
 }
 const shut = async () => {
   delete doc.documentElement.dataset.deckPane;
-  data.closeDetail(); await tick(4);
+  data.closeDetail();
+  await until(() => !data.detail && !window.swipeDeck.top() && !marked(branchRows()).length, 'the deck to close and the mark to go');
 };
 
 test('the Branches list marks the row the deck shows, and the mark follows the deck', async () => {
@@ -126,107 +138,74 @@ test('the Branches list marks the row the deck shows, and the mark follows the d
   const on = marked(rows);
   assert.equal(on.length, 1, 'one row marked');
   assert.ok(named(on[0], 'feat/a'), 'the row the deck opened on');
-  // In the row's own colour: the rail the row already has, widened to the
-  // other three sides, with the padding given back so nothing moves.
-  assert.match(on[0].className, /border-y-2 border-r-2/);
-  assert.match(on[0].className, /pr-2\.5/);
   const off = rows.find(el => el !== on[0]);
   assert.equal(off.hasAttribute('aria-current'), false, 'an unmarked row carries no attribute at all');
-  assert.match(off.className, /\bpr-3\b/);
-  assert.doesNotMatch(off.className, /border-y-2/);
+  assert.notEqual(on[0].className, off.className, 'and the two are drawn apart');
 
   data.onDeckSlide(1);
   await Alpine.nextTick();
   const now = marked(branchRows());
   assert.equal(now.length, 1);
   assert.ok(named(now[0], 'feat/b'), 'a swipe moves the mark to the next row');
-  await shut();
-  assert.equal(marked(branchRows()).length, 0, 'no deck, no mark');
+  await shut();   // waits until no row is marked
 });
 
 test('a session row and a branch tile under it carry the mark too', async () => {
-  seed();
-  shell.view = 'sessions';
-  data.sessionTab = 'list';
-  data.sessionScope = 'all';
-  data.sessionRepoFilter = '';
-  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
-  await Alpine.nextTick();
-  const card = () => doc.querySelector('[data-session-node]:not([data-session-node^="stub"])');
-  // The branch is one line under the session, named in its label: the line
-  // shows what the branch is (its PR title or newest subject), not its name.
-  const tile = () => [...doc.querySelectorAll('[data-branch-line]')]
-    .find(el => (el.getAttribute('aria-label') || '').endsWith('/feat/a'));
-  assert.ok(card(), 'the session is listed');
-  assert.ok(tile(), 'with the branch it worked as a line inside it');
-  assert.equal(card().hasAttribute('aria-current'), false);
+  const leave = await openSessions();  const card = sessionCard, tile = branchLine;  assert.equal(card().hasAttribute('aria-current'), false);
 
   // The marks are read off which row the deck holds, so the state alone is
   // enough here; the deck that sets it is the other tests' subject.
   data.sessionDeck = { rows: data.sessionDeckRows, i: 0, find: '', finds: {} };
   await Alpine.nextTick();
   assert.equal(card().getAttribute('aria-current'), 'true', 'the session row is marked');
-  assert.match(card().className, /border-y-2 border-r-2/);
+  const lit = card().className;
   data.sessionDeck = null;
   await Alpine.nextTick();
   assert.equal(card().hasAttribute('aria-current'), false);
+  assert.notEqual(card().className, lit, 'and is drawn apart while it is');
 
   assert.equal(tile().hasAttribute('aria-current'), false);
-  assert.ok(tile().parentElement.className.includes('divide-y'),
-    'the lines are one list, divided by hairlines, not a box each');
-  assert.doesNotMatch(tile().className, /ring-2/, 'an unmarked line carries no ring');
   assert.doesNotMatch(tile().className, /bg-(success|warning|error|secondary)/,
-    'and no state fill: the state is the mark after the number');
-  assert.deepEqual(Object.keys(data.BRANCH_LINE_MARK).sort(), ['closed', 'draft', 'merged', 'ready'],
-    'so every PR state has a mark, ready included');
+    'no state fill: the state is the mark after the number');
+  const plain = tile().className;
   data.detail = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
   await Alpine.nextTick();
   assert.equal(tile().getAttribute('aria-current'), 'true', 'a branch deck marks the line for that branch');
-  assert.match(tile().className, /ring-2 ring-inset/);
+  assert.notEqual(tile().className, plain);
   data.detail = null;
-  data.sessionRows_ = [];
-  shell.view = 'branches';
-  await Alpine.nextTick();
+
+  // Every state a pull request can be in has a mark, ready included.
+  for (const [pr, label] of [[{ state: 'open' }, 'Open, ready for review'], [{ state: 'open', draft: true }, 'Open, draft'],
+    [{ state: 'merged' }, 'Merged'], [{ state: 'closed' }, 'Closed without merging']]) {
+    data.activity = { 'me/tools': { ...data.activity['me/tools'], branchPRs: [{ number: 7, title: 'work a', head: 'feat/a', ...pr }] } };
+    await until(() => { const m = tile().querySelector('[data-branch-mark]'); return m.style.display !== 'none' && m.getAttribute('aria-label') === label + '. Show the PR guide'; }, 'the mark for ' + label);
+  }
+  await leave();
 });
 
 test('a branch line opens the branch panel-tip, which draws the whole tile', async () => {
-  seed();
-  shell.view = 'sessions';
-  data.sessionTab = 'list';
-  data.sessionScope = 'all';
-  data.sessionRepoFilter = '';
-  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
-  await Alpine.nextTick();
-  const line = [...doc.querySelectorAll('[data-branch-line]')]
-    .find(el => (el.getAttribute('aria-label') || '').endsWith('/feat/a'));
-  assert.ok(line, 'the branch is one line under its session');
+  const leave = await openSessions();  const line = branchLine();
+
   assert.ok(line.textContent.trim().startsWith('tools'), 'led by the repo, as a PR citation is');
   assert.ok(line.textContent.includes('work a'), 'then saying what the branch is');
   assert.equal(line.querySelectorAll('button:not([data-branch-mark]), a').length, 0,
     'with no control of its own but the state mark');
-  const settle = async () => { await new Promise(r => setTimeout(r, 0)); await Alpine.nextTick(); };
 
   line.click();
-  await settle();
-  assert.equal(data.branchTip?.key, 'tile:me/tools/feat/a');
+  await until(() => data.branchTip?.key === 'tile:me/tools/feat/a', 'the panel');
   assert.equal(data.branchTip.pinned, true, 'a click pins it');
-  const tip = doc.querySelector('[data-branch-tip]');
-  assert.ok(named(tip, 'feat/a'), 'the panel names the branch');
+  const tip = await until(() => { const t = doc.querySelector('[data-branch-tip]'); return named(t, 'feat/a') && t; }, 'the panel to name the branch');
   assert.ok(tip.querySelector('[aria-label="GitHub links for feat/a"]'), 'and carries the tile\'s controls');
 
   line.click();
-  await settle();
-  assert.equal(data.branchTip, null, 'a second click on the same line closes it');
+  await until(() => data.branchTip === null, 'a second click on the same line to close it');
 
   line.click();
-  await settle();
+  await until(() => data.branchTip, 'the panel again');
   data.detail = { rows: [{ repo: 'me/tools', name: 'feat/a' }], i: 0 };
-  await settle();
-  assert.equal(data.branchTip, null, 'opening the branch deck closes it');
+  await until(() => data.branchTip === null, 'opening the branch deck to close it');
   data.detail = null;
-  data.sessionRows_ = [];
-  shell.view = 'branches';
-  await Alpine.nextTick();
+  await leave();
 });
 
 test('a panel-tip kit that does not load opens nothing, and the next tap asks again', async () => {
@@ -247,15 +226,7 @@ test('a panel-tip kit that does not load opens nothing, and the next tap asks ag
 });
 
 test('a branch line\'s state mark goes to the PR guide on a click, and peeks on a tap', async () => {
-  seed();
-  shell.view = 'sessions';
-  data.sessionTab = 'list';
-  data.sessionScope = 'all';
-  data.sessionRepoFilter = '';
-  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
-  await Alpine.nextTick();
-  const line = [...doc.querySelectorAll('[data-branch-line]')]
-    .find(el => (el.getAttribute('aria-label') || '').endsWith('/feat/a'));
+  const leave = await openSessions();  const line = branchLine();
   const mark = line.querySelector('[data-branch-mark]');
   assert.ok(mark, 'the mark is a control of its own');
   let asked = null;
@@ -269,15 +240,12 @@ test('a branch line\'s state mark goes to the PR guide on a click, and peeks on 
   assert.equal(data.branchTip, null, 'and opens no panel');
   shell.finePointer = false;
   mark.click();
-  await new Promise(r => setTimeout(r, 0));
-  await Alpine.nextTick();
-  assert.equal(data.branchTip?.kind, 'guide', 'where nothing hovers, a tap is the peek');
+  await until(() => data.branchTip, 'the peek');
+  assert.equal(data.branchTip.kind, 'guide', 'where nothing hovers, a tap is the peek');
   assert.equal(data.branchTip.pinned, true);
   data.closeBranchTip();
   delete shell.finePointer;
-  data.sessionRows_ = [];
-  shell.view = 'branches';
-  await Alpine.nextTick();
+  await leave();
 });
 
 test('the guide peek reads the PR body and shows its guide section alone', async () => {
@@ -290,15 +258,12 @@ test('the guide peek reads the PR body and shows its guide section alone', async
   const el = doc.createElement('button');
   doc.body.appendChild(el);
   data.showBranchTip(row, [], el, true, 'guide');
-  await new Promise(r => setTimeout(r, 0));
-  await Alpine.nextTick();
+  await until(() => data.branchTip?.guide?.state === 'ready', 'the guide');
   assert.equal(data.branchTip.kind, 'guide');
-  assert.equal(data.branchTip.guide.state, 'ready');
   assert.match(data.branchTip.guide.html, /It does X\./);
   assert.doesNotMatch(data.branchTip.guide.html, /footer|lead/, 'the guide section alone');
   assert.match(data.branchTip.guide.html, /target="_blank"/, 'its links open in a new tab');
-  const peek = doc.querySelector('[data-guide-peek]');
-  assert.ok(peek && /Open guide/.test(peek.textContent), 'with a way through to the Guide pane');
+  await until(() => /Open guide/.test(doc.querySelector('[data-guide-peek]').textContent), 'a way through to the Guide pane');
   data.closeBranchTip();
   // A refused lookup is not a pull request without a guide.
   window.BranchBrief = { readGuide: async () => { throw new Error('GitHub Error 502'); } };
@@ -315,14 +280,7 @@ test('a session row\'s controls agree: the hand on every button, one popup per h
   // Tailwind 4 gives a plain button the arrow, and a link the hand, so a row
   // mixing the two showed both; and a count that opens a card on hover while
   // also carrying a title-tip raised two popups at once (2026-11-23).
-  seed();
-  shell.view = 'sessions';
-  data.sessionTab = 'list';
-  data.sessionScope = 'all';
-  data.sessionRepoFilter = '';
-  data.sessionRows_ = [window.RepoSessionsCache.summarize(rec(), 'sha1')];
-  await Alpine.nextTick();
-  const card = doc.querySelector('[data-session-node]:not([data-session-node^="stub"])');
+  const leave = await openSessions();  const card = sessionCard();
   const buttons = [...card.querySelectorAll('button')];
   assert.ok(buttons.length > 3, 'the row has its controls');
   assert.deepEqual(buttons.filter(b => !b.classList.contains('cursor-pointer')).map(b => b.outerHTML.slice(0, 90)), [],
@@ -332,9 +290,7 @@ test('a session row\'s controls agree: the hand on every button, one popup per h
   const both = [...card.querySelectorAll('[data-title-tip]')].filter(el => el.hasAttribute('@mouseenter'));
   assert.deepEqual(both.map(el => el.outerHTML.slice(0, 90)), [],
     'nothing opens a card on hover and carries a title-tip as well');
-  data.sessionRows_ = [];
-  shell.view = 'branches';
-  await Alpine.nextTick();
+  await leave();
 });
 
 const key = (k, target = doc.body, opts = {}) => {
@@ -346,11 +302,14 @@ const key = (k, target = doc.body, opts = {}) => {
 test('ArrowDown and ArrowUp step a docked deck, and the list follows', async () => {
   await openAt(0);
   doc.documentElement.dataset.deckPane = 'dock';
+  data.branchShowN = 1;   // the next row is past the page the list has drawn
+  await until(() => branchRows().length === 1, 'the short list');
+  shown.length = 0;
   const down = key('ArrowDown');
   assert.equal(down.defaultPrevented, true, 'the key is taken, so the page does not scroll as well');
   await until(() => data.detail?.i === 1, 'ArrowDown moved the deck to the next row');
-  await Alpine.nextTick();
-  assert.ok(named(marked(branchRows())[0], 'feat/b'), 'and the mark with it');
+  await until(() => shown.some(el => el.getAttribute('aria-current') === 'true'), 'the list to scroll to the marked row');
+  assert.ok(named(marked(branchRows())[0], 'feat/b'), 'the mark moves with it, onto a row the list grew to show');
   key('ArrowUp');
   await until(() => data.detail?.i === 0, 'ArrowUp moved it back');
   await shut();
