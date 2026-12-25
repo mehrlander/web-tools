@@ -14,6 +14,14 @@
 //
 // test:browser: pages/audit-render.html --width 430 --touch
 
+async function tapPin(page, { x, y }) {
+  await page.touchscreen.tap(x, y);
+  const armed = await page.waitForFunction(() => Alpine.$data(document.body).armed, null, { timeout: 10000 }).catch(() => null);
+  if (armed) return;
+  const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [x, y]);
+  throw new Error(`a tap at ${x},${y} armed no pin; there now: ${under}`);
+}
+
 export default async function (page) {
   await page.waitForSelector('[x-ref="doc"] span');
   // The pin and the words are tapped by position, which a late font moves.
@@ -27,10 +35,15 @@ export default async function (page) {
       d.sel = { ...u };
       document.querySelector(`[data-uid="${CSS.escape(u.uid)}"]`)?.scrollIntoView({ block: 'center' });
       d.placePins();
-      await new Promise(r => setTimeout(r, 80));
+      // The pin is read once it has stopped moving, and only where a finger
+      // would reach it: nothing else may lie on top.
+      for (let was = '', now = null; was !== now;) {
+        was = now; await new Promise(r => setTimeout(r, 120));
+        now = JSON.stringify([...document.querySelectorAll('[data-edge]')].map(x => x.getBoundingClientRect()));
+      }
       const e = [...document.querySelectorAll('[data-edge]')]
         .map(x => ({ e: x.getAttribute('data-edge'), r: x.getBoundingClientRect() }))
-        .find(x => x.e === 'end');
+        .find(x => x.e === 'end' && document.elementFromPoint(x.r.left + x.r.width / 2, x.r.top + x.r.height / 2)?.closest('[data-edge="end"]'));
       if (e) return { uid: u.uid, count: d.units.length, patch: d.patch.length,
                       sel: { start: u.start, end: u.end },
                       far: { start: d.units[k + 2].start, end: d.units[k + 2].end },
@@ -40,8 +53,7 @@ export default async function (page) {
   });
   if (!f) throw new Error('no prose unit with two spans past it');
 
-  await page.touchscreen.tap(f.pin.x, f.pin.y);
-  await page.waitForFunction(() => Alpine.$data(document.body).armed, null, { timeout: 10000 });
+  await tapPin(page, f.pin);
   const aim = await page.evaluate((f) => {
     const d = Alpine.$data(document.body);
     for (let at = f.far.start + 4; at < f.far.end - 1; at++) {
@@ -109,10 +121,15 @@ export default async function (page) {
       d.sel = { ...u };
       document.querySelector(`[data-uid="${CSS.escape(u.uid)}"]`)?.scrollIntoView({ block: 'center' });
       d.placePins();
-      await new Promise(r => setTimeout(r, 80));
+      // The pin is read once it has stopped moving, and only where a finger
+      // would reach it: nothing else may lie on top.
+      for (let was = '', now = null; was !== now;) {
+        was = now; await new Promise(r => setTimeout(r, 120));
+        now = JSON.stringify([...document.querySelectorAll('[data-edge]')].map(x => x.getBoundingClientRect()));
+      }
       const s = [...document.querySelectorAll('[data-edge]')]
         .map(x => ({ e: x.getAttribute('data-edge'), r: x.getBoundingClientRect() }))
-        .find(x => x.e === 'start');
+        .find(x => x.e === 'start' && document.elementFromPoint(x.r.left + x.r.width / 2, x.r.top + x.r.height / 2)?.closest('[data-edge="start"]'));
       if (s) return { uid: u.uid, count: d.units.length, sel: { start: u.start, end: u.end },
                       back: { start: d.units[k - 3].start, end: d.units[k - 3].end },
                       pin: { x: s.r.left + s.r.width / 2, y: s.r.top + s.r.height / 2 } };
@@ -120,8 +137,7 @@ export default async function (page) {
     return null;
   });
   if (!b) throw new Error('no unit with three spans before it');
-  await page.touchscreen.tap(b.pin.x, b.pin.y);
-  await page.waitForFunction(() => Alpine.$data(document.body).armed, null, { timeout: 10000 });
+  await tapPin(page, b.pin);
 
   // Scrolled in AND not under the panel: the panel floats over the document, so
   // a point inside the text can still be under a button. An earlier version of
