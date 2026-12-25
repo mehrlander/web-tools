@@ -839,6 +839,93 @@
         transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1) 0s, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1) 0s;
       }
     }
+    .\!tab:is(.tabs > .\!tab) {
+      position: relative !important;
+      display: inline-flex !important;
+      cursor: pointer !important;
+      appearance: none !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+      webkit-user-select: none !important;
+      user-select: none !important;
+      &:hover {
+        @media (hover: hover) {
+          color: var(--color-base-content) !important;
+        }
+      }
+      --tab-p: 0.75rem !important;
+      --tab-bg: var(--color-base-100) !important;
+      --tab-border-color: var(--color-base-300) !important;
+      --tab-radius-ss: 0 !important;
+      --tab-radius-se: 0 !important;
+      --tab-radius-es: 0 !important;
+      --tab-radius-ee: 0 !important;
+      --tab-order: 0 !important;
+      --tab-radius-min: calc(0.75rem - var(--border)) !important;
+      --tab-radius-limit: min(var(--radius-field), var(--tab-radius-min)) !important;
+      --tab-radius-grad: #0000 calc(69% - var(--border)), var(--tab-border-color) calc(69% - var(--border) + 0.25px),
+        var(--tab-border-color) 69%, var(--tab-bg) calc(69% + 0.25px) !important;
+      border-color: #0000 !important;
+      order: var(--tab-order) !important;
+      height: var(--tab-height) !important;
+      font-size: 0.875rem !important;
+      padding-inline: var(--tab-p) !important;
+      &:is(input[type="radio"]) {
+        min-width: fit-content !important;
+        &:after {
+          --tw-content: attr(aria-label) !important;
+          content: var(--tw-content) !important;
+        }
+      }
+      &:is(label) {
+        position: relative !important;
+        input {
+          position: absolute !important;
+          inset: 0px !important;
+          cursor: pointer !important;
+          appearance: none !important;
+          opacity: 0% !important;
+        }
+      }
+      &:checked, &:is(label:has(:checked)), &:is(.tab-active, [aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""]) ) {
+        & + .tab-content {
+          display: block !important;
+        }
+        @media (forced-colors: active) {
+          &:not(.tabs-border > *) {
+            border: 1px solid !important;
+          }
+        }
+      }
+      &:not(:checked, label:has(:checked), :hover, .tab-active, [aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""]) ) {
+        color: var(--color-base-content) !important;
+        @supports (color: color-mix(in lab, red, red)) {
+          color: color-mix(in oklab, var(--color-base-content) 50%, transparent) !important;
+        }
+      }
+      &:not(input):empty {
+        flex-grow: 1 !important;
+        cursor: default !important;
+      }
+      &:focus {
+        --tw-outline-style: none !important;
+        outline-style: none !important;
+        @media (forced-colors: active) {
+          outline: 2px solid transparent !important;
+          outline-offset: 2px !important;
+        }
+      }
+      &:focus-visible, &:is(label:has(:checked:focus-visible)) {
+        outline: 2px solid currentColor !important;
+        outline-offset: -5px !important;
+      }
+      &[disabled] {
+        pointer-events: none !important;
+        opacity: 40% !important;
+      }
+    }
     .tab:is(.tabs > .tab) {
       position: relative;
       display: inline-flex;

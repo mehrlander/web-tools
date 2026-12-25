@@ -61120,6 +61120,10 @@ document.addEventListener('alpine:init', () => {\n\
 document.addEventListener('alpine:init', () => {\n\
  \n\
   const phIcon = name => name.startsWith('ph-') ? name : 'ph-' + name;\n\
+  const tab = (key, icon, name, when = '', more = '') => `<button role=\"tab\" ${when}@click=\"goLandingTab('${key}')\" :aria-selected=\"landingPane==='${key}'\"\n\
+                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                  :class=\"landingPane==='${key}' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+            <i class=\"ph ${icon} text-base hidden sm:inline\"></i>${name}${more}</button>`;\n\
   const TEMPLATE = `\n\
       <div class=\"shrink-0 px-6 pt-6\">\n\
 \n\
@@ -61178,27 +61182,12 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
         <div class=\"mt-2 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
-          <button role=\"tab\" @click=\"goLandingTab('overview')\" :aria-selected=\"landingPane==='overview'\"\n\
-                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                  :class=\"landingPane==='overview' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-            <i class=\"ph ph-house text-base hidden sm:inline\"></i>Overview</button>\n\
-          <button role=\"tab\" x-show=\"repoLanding\" @click=\"goLandingTab('app')\" :aria-selected=\"landingPane==='app'\"\n\
-                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                  :class=\"landingPane==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-            <i class=\"ph ph-app-window text-base hidden sm:inline\"></i>App</button>\n\
-          <button role=\"tab\" x-show=\"repoPagesCount > 0 || isDefaultRepo\" @click=\"goLandingTab('pages')\" :aria-selected=\"landingPane==='pages'\"\n\
-                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                  :class=\"landingPane==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-            <i class=\"ph ph-squares-four text-base hidden sm:inline\"></i>Pages\n\
-            <span x-show=\"repoPagesCount\" class=\"font-mono text-xs opacity-60\" x-text=\"repoPagesCount\"></span></button>\n\
-          <button role=\"tab\" @click=\"goLandingTab('files')\" :aria-selected=\"landingPane==='files'\"\n\
-                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                  :class=\"landingPane==='files' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-            <i class=\"ph ph-folder-simple text-base hidden sm:inline\"></i>Files</button>\n\
-          <button role=\"tab\" @click=\"goLandingTab('atlas')\" :aria-selected=\"landingPane==='atlas'\"\n\
-                  class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                  :class=\"landingPane==='atlas' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-            <i class=\"ph ph-map-trifold text-base hidden sm:inline\"></i>Atlas</button>\n\
+          ${tab('overview', 'ph-house', 'Overview')}\n\
+          ${tab('app', 'ph-app-window', 'App', 'x-show=\"repoLanding\" ')}\n\
+          ${tab('pages', 'ph-squares-four', 'Pages', 'x-show=\"repoPagesCount > 0 || isDefaultRepo\" ', `\n\
+            <span x-show=\"repoPagesCount\" class=\"font-mono text-xs opacity-60\" x-text=\"repoPagesCount\"></span>`)}\n\
+          ${tab('files', 'ph-folder-simple', 'Files')}\n\
+          ${tab('atlas', 'ph-map-trifold', 'Atlas')}\n\
         </div>\n\
       </div>\n\
 \n\
@@ -174057,14 +174046,11 @@ window.ShellIntake = {\n\
  \n\
       sessionFacts(row){\n\
         const when = (t) => String(t || '').replace('T', ' ').replace(/:\\d\\d(\\.\\d+)?Z$/, 'Z');\n\
-        const m = Number(row.mins) || 0;\n\
-        const span = m >= 1440 ? Math.floor(m / 1440) + ' d ' + Math.floor(m % 1440 / 60) + ' h'\n\
-          : m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m ? m + ' min' : '';\n\
  \n\
 \n\
         return [\n\
           row.title ? ['Title', row.title] : ['Ask', String(row.ask || '').split('\\n')[0].slice(0, 120)],\n\
-          ['Record', row.id], ['Started', when(row.started)], ['Ended', when(row.ended)], ['Length', span],\n\
+          ['Record', row.id], ['Started', when(row.started)], ['Ended', when(row.ended)], ['Length', window.Traffic.fmtSpan(row.mins)],\n\
           ['State', row.state || ''], ['Repos', (row.attached || []).join(', ')],\n\
         ].filter(([, v]) => v);\n\
       },\n\
@@ -174264,27 +174250,13 @@ window.ShellMark = {\n\
  \n\
       APP_ICON_PX: 180,\n\
       _appIconKey: '',\n\
-      _baseIcon: '',\n\
-      _baseTouchIcon: '',\n\
+      _base: {},\n\
+\n\
 \n\
  \n\
  \n\
 \n\
-      baseIcon(){\n\
-        if (!this._baseIcon) {\n\
-          const el = document.querySelector('link[rel~=\"icon\"]');\n\
-          this._baseIcon = (el && el.getAttribute('href')) || '';\n\
-        }\n\
-        return this._baseIcon;\n\
-      },\n\
-\n\
-      baseTouchIcon(){\n\
-        if (!this._baseTouchIcon) {\n\
-          const el = document.querySelector('link[rel~=\"apple-touch-icon\"]');\n\
-          this._baseTouchIcon = (el && el.getAttribute('href')) || '';\n\
-        }\n\
-        return this._baseTouchIcon;\n\
-      },\n\
+      base(rel){ return this._base[rel] ??= document.querySelector(`link[rel~=\"${rel}\"]`)?.getAttribute('href') || ''; },\n\
 \n\
 \n\
  \n\
@@ -174303,8 +174275,7 @@ window.ShellMark = {\n\
       resetAppIcon(){\n\
         if (!this._appIconKey) return;\n\
         this._appIconKey = '';\n\
-        this.setFavicon(this.baseIcon(), 'icon');\n\
-        this.setFavicon(this.baseTouchIcon(), 'apple-touch-icon');\n\
+        for (const rel of ['icon', 'apple-touch-icon']) this.setFavicon(this.base(rel), rel);\n\
       },\n\
 \n\
  \n\
@@ -174326,8 +174297,7 @@ window.ShellMark = {\n\
 \n\
 \n\
       async applyAppIcon(key, src){\n\
-        this.baseIcon();\n\
-        this.baseTouchIcon();\n\
+        this.base('icon'); this.base('apple-touch-icon');\n\
         const png = await this.iconPng(src);\n\
 \n\
         if (this.view !== 'app' || !this.appView || this.appView.key !== key) return;\n\

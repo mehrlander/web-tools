@@ -1406,6 +1406,9 @@ const dataOf = name => {
   return el?._x_dataStack ? Alpine.$data(el) : null;
 };
 
+// The keys a view writes in its address, those that have a value, in this order.
+const put = (p, keys) => { for (const [k, v] of Object.entries(keys)) if (v) p.set(k, v); };
+
 // The views of one repository. Every other is the estate's, beside its sidebar.
 const REPO_VIEWS = ['landing', 'pages', 'atlas', 'files', 'project', 'config'];
 // The parts of a fragment that are this app's, whatever page it frames: a stage
@@ -1469,7 +1472,7 @@ const SHELL_PARTS = {
       'takeCorrespondence', 'takeCorrespondenceFile', 'openLinkRoute', 'openBranchSpec'], rests: ['noteLinkDrag', 'endLinkDrag'] },
   dock: { path: 'kits/shell-dock.js', ns: 'ShellDock', what: 'The dock', needs: ['intake'],
     doors: ['measureDropRoom', 'dockFrameLoad'], rests: ['viewDragStart', 'viewDragEnd', 'tabDragStart'] },
-  menu: { path: 'kits/shell-menu.js', ns: 'ShellMenu', what: 'The repo menu', doors: ['openRepoMenu', 'toggleRepoHidden'] },
+  menu: { path: 'kits/shell-menu.js', ns: 'ShellMenu', what: 'The repo menu', doors: ['toggleRepoHidden'], taps: ['openRepoMenu'] },
   mark: { path: 'kits/shell-mark.js', ns: 'ShellMark', what: 'The mark of the app view', doors: ['onSubjectMark'], rests: ['resetAppIcon'] },
   swipe: { path: 'kits/shell-swipe.js', ns: 'ShellSwipe', what: 'The swipe between views',
     rests: ['onSwipeStart', 'onSwipeMove', 'onSwipeEnd', 'onSwipeCancel'] },
@@ -2820,7 +2823,7 @@ function app(){
   // no-op the pointer cannot undo without leaving the row.
   toggleRepoMenu(repo, ev, kind = 'actions', opts = {}){
     if (this.repoMenuAt && this.menuRepo === repo && this.menuKind === kind) return this.closeRepoMenu();
-    this.openRepoMenu(repo, triggerOf(ev), kind, opts);
+    this.openRepoMenu(repo, ev, kind, opts);
   },
   // Anchor the actions menu beside the whole sidebar row, clear of the list.
   rowMenu(repo, ev){
@@ -2898,9 +2901,7 @@ function app(){
     { key: 'landing', self: true,
       open(u){ this.goLanding(u?.tab, u?.item); },
       stamp(p, s){
-        if (s.repo) p.set('repo', s.repo);
-        if (this.landingTab && this.landingTab !== 'overview') p.set('tab', this.landingTab);
-        if (this.landingTab === 'app' && this.landingAppRoute) p.set('item', this.landingAppRoute);
+        put(p, { repo: s.repo, tab: this.landingTab !== 'overview' && this.landingTab, item: this.landingTab === 'app' && this.landingAppRoute });
       } },
     { key: 'pages', keeps: ['q', 'filter'], open(){ this.goPages(); } },
     { key: 'atlas',    open(){ this.goAtlas(); } },
@@ -2912,34 +2913,27 @@ function app(){
       open(u){ this.goProject(u.project, u.tab, u.item, u.itemtab); },
       ready(){ return !!this.projectPath; },
       stamp(p){
-        p.set('project', this.projectPath);
-        if (this.projectTab && this.projectTab !== 'overview') p.set('tab', this.projectTab);
-        if (this.projectTab === 'outpost' && this.powershellOutpostItem) {
-          p.set('item', this.powershellOutpostItem);
-          if (this.powershellOutpostTab) p.set('itemtab', this.powershellOutpostTab);
-        }
-        if (this.projectTab === 'docs' && this.projectDocSel) p.set('item', this.projectPath + '/' + this.projectDocSel);
-        if (this.projectTab === 'app' && this.projectAppRoute) p.set('item', this.projectAppRoute);
+        const tab = this.projectTab, item = { outpost: this.powershellOutpostItem, app: this.projectAppRoute,
+          docs: this.projectDocSel && this.projectPath + '/' + this.projectDocSel }[tab];
+        put(p, { project: this.projectPath, tab: tab !== 'overview' && tab, item, itemtab: tab === 'outpost' && item && this.powershellOutpostTab });
       } },
     // The Stage's one tab value is not a tab: `&tab=errands` opens the errand
     // panel, which the courier navigates to from our own origin when it has
     // nothing to run on the page you are reading. Same key as Project and Map
     // use for a sub-address, so it parses, clears and restamps with them.
     { key: 'stage', open(u){ this.goStage(u.tab); },
-      stamp(p){ if (this.stageTab) p.set('tab', this.stageTab); } },
+      stamp(p){ put(p, { tab: this.stageTab }); } },
     { key: 'public',   open(){ this.goPublicBrowse(); } },
     // `next` is where This browser sends the reader back to, so a reload of
     // the view keeps its way out.
     { key: 'here', open(u){ this.goHere(u.next || '', undefined, u.tab || 'token', u.item); },
       stamp(p){
-        if (this.hereNext) p.set('next', this.hereNext);
-        if (this.hereTab !== 'token') p.set('tab', this.hereTab);
-        if (this.hereTab !== 'token' && this.hereItem) p.set('item', this.hereItem);
+        put(p, { next: this.hereNext, ...(this.hereTab !== 'token' && { tab: this.hereTab, item: this.hereItem }) });
       } },
     // The open list rides as &tab=, To-do staying out of the URL as Map's
     // home tab does.
     { key: 'lists', open(u){ this.goLists(u.tab); },
-      stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
+      stamp(p){ put(p, { tab: this.listsTab !== LISTS_HOME && this.listsTab }); } },
     { key: 'branches', open(u = {}){
         this.detailSpec = u.item || u.detail || ''; this.deckSpec = u.branches || '';
         // The layout: `&tab=table` is the Table, anything else the Cards.
@@ -2953,21 +2947,13 @@ function app(){
           document.dispatchEvent(new CustomEvent('web-tools:restore-branches'));
       },
       stamp(p){
-        // The branch open in the takeover, when one is. Being inside the swiper
-        // is a state worth linking to and was the one state here without an
-        // address: the list had ?view=branches, the branch had its standalone
-        // page, and the reader in between could only be reached by tapping.
-        if (this.detailSpec) p.set('item', this.detailSpec);
-        // The set the deck swipes through, when a link named one (&branches=):
-        // kept while the deck is open, so a reload reopens the same set.
-        if (this.deckSpec) p.set('branches', this.deckSpec);
-        // The Table layout; Cards, the default, stays out of the address.
-        if (this.branchesTab === 'table') p.set('tab', 'table');
-        // The window is a reading parameter, so it travels with the link:
-        // without it a shared ?view=branches silently lands the reader on a
-        // different slice than the one that was being discussed.
+        // The branch open in the takeover, when one is; the set the deck swipes through,
+        // when a link named one, kept while the deck is open, so a reload reopens the same
+        // set; and the window, a reading parameter, without which a shared link lands on
+        // another slice than the one that was being discussed.
         const w = this.branchWindow;
-        if (w && w !== this.BRANCH_WINDOW_DEFAULT) p.set('window', this.windowParam(w));
+        put(p, { item: this.detailSpec, branches: this.deckSpec, tab: this.branchesTab === 'table' && 'table',
+          window: w && w !== this.BRANCH_WINDOW_DEFAULT && this.windowParam(w) });
       } },
     { key: 'sessions',
       open(u = {}){
@@ -3001,36 +2987,21 @@ function app(){
         }));
       },
       stamp(p){
-        // The open session, by its record's short id.
-        if (this.sessionSpec) p.set(SESSION_TAB_ITEM.includes(this.sessionTab) ? 'session' : 'item', this.sessionSpec);
-        if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
-        if (this.sessionSpec && this.sessionPlace.tab) p.set('itemtab', this.sessionPlace.tab);
-        if (this.sessionSpec && this.sessionPlace.tab === 'turns' && this.sessionPlace.at) p.set('at', this.sessionPlace.at);
-        const search = this.sessionSearchSeed;
-        if (search?.q) p.set('aq', search.q);
-        if (search?.scope && search.scope !== 'day') p.set('ascope', search.scope);
-        if (search?.repo) p.set('arepo', search.repo);
-        if (search?.state && search.state !== 'all') p.set('astate', search.state);
-        // The launched filter: `only` the sessions another session started, or
-        // `hide` them. Showing every session is the default and stays silent.
-        if (search?.launched) p.set('alaunched', search.launched);
-        // The list the pane is narrowed to, which outlives the open session: short ids,
-        // comma-separated (estate.js, sessionListIds).
-        if (this.sessionListSpec) p.set('list', this.sessionListSpec);
-        // The TOPIC, a filter on the follow-up's topics (estate.js,
-        // sessionTopic), stamped for the reason the list is: a list narrowed to
-        // one topic is the thing a link to it is for.
-        if (this.sessionTopicSpec) p.set('topic', this.sessionTopicSpec);
-        // The default of each is silent, so the shortest address that means
-        // "the Sessions pane as it opens" is still ?view=sessions alone.
-        if (this.sessionTab && this.sessionTab !== 'list') p.set('tab', this.sessionTab);
-        if (this.sessionGrain && this.sessionGrain !== 'session') p.set('grain', this.sessionGrain);
-        // The repo open in the Repos tab (lib/alpineComponents/session-repos.js).
-        if (this.sessionTab === 'repos' && this.sessionReposItem) p.set('item', this.sessionReposItem);
-        // The summary open on the Compactions tab (lib/alpineComponents/compactions.js).
-        if (this.sessionTab === 'compactions' && this.compactionsItem) p.set('item', this.compactionsItem);
-        // The Gemini tab's ordering; Latest, the default, stays silent.
-        if (this.sessionTab === 'gemini' && this.sessionOrder && this.sessionOrder !== 'latest') p.set('order', this.sessionOrder);
+        const tab = this.sessionTab, at = this.sessionPlace, { q, scope, repo, state, launched } = this.sessionSearchSeed || {};
+        // The open session, by its record's short id, and the place in it.
+        if (this.sessionSpec) put(p, { [SESSION_TAB_ITEM.includes(tab) ? 'session' : 'item']: this.sessionSpec, find: this.sessionFind,
+          itemtab: at.tab, at: at.tab === 'turns' && at.at });
+        // The default of each is silent, so the shortest address that means "the Sessions
+        // pane as it opens" is still ?view=sessions alone. `alaunched` is `only` the
+        // sessions another session started, or `hide` them; `list` the short ids the pane is
+        // narrowed to, which outlive the open session (estate.js, sessionListIds), and
+        // `topic` one of the follow-up's topics.
+        put(p, { aq: q, ascope: scope !== 'day' && scope, arepo: repo, astate: state !== 'all' && state, alaunched: launched,
+          list: this.sessionListSpec, topic: this.sessionTopicSpec, tab: tab !== 'list' && tab, grain: this.sessionGrain !== 'session' && this.sessionGrain });
+        // The repo open in the Repos tab, the summary on the Compactions tab
+        // (session-repos.js, compactions.js), and the Gemini tab's ordering.
+        put(p, { item: { repos: this.sessionReposItem, compactions: this.compactionsItem }[tab],
+          order: tab === 'gemini' && this.sessionOrder !== 'latest' && this.sessionOrder });
       } },
     { key: 'writes',   open(){ this.goWrites(); } },
     { key: 'chats',    open(){ this.goChats(); } },
@@ -3040,8 +3011,7 @@ function app(){
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item, repo: '' }); },
       stamp(p){
-        if (this.tendingTab) p.set('tab', this.tendingTab);
-        if (this.tendingItem) p.set('item', this.tendingItem);
+        put(p, { tab: this.tendingTab, item: this.tendingItem });
       } },
     { key: 'map',
       open(u){
@@ -3070,20 +3040,15 @@ function app(){
       open(u){ this.goProgram(u.program, u.tab, u.area, u); },
       stamp(p){
         if (!this.programName) return;
-        p.set('program', this.programName);
-        if (this.programTab && this.programTab !== PROGRAM_TABS[0]) p.set('tab', this.programTab);
-        else if (this.programArea) p.set('area', this.programArea);
-        if (this.programPick) p.set('pick', this.programPick);
-        else if (this.programBoard) p.set('board', this.programBoard);
+        const tab = this.programTab !== PROGRAM_TABS[0] && this.programTab;
+        put(p, { program: this.programName, tab, area: !tab && this.programArea, pick: this.programPick, board: !this.programPick && this.programBoard });
       } },
     // The repo's Files view (alpineComponents/file-browser.js): `path` is the folder
     // the tree opens on, and `file` the open file, which routeFromUrl hands to
     // openFile.
     { key: 'files', open(u){ this.goFiles(u.path || '', ''); },
       stamp(p){
-        if (this.filesPath) p.set('path', this.filesPath);
-        if (this.filesFile) p.set('file', this.filesFile);
-        if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
+        put(p, { path: this.filesPath, file: this.filesFile, ...(this.filesFile && this.filesAt) });
       } },
     { key: 'tools', addr: 'content', open(){ this.goTools(); } },
     // Calls: `tab` is the kind, decision when absent; `item` the call in view;
@@ -3091,10 +3056,7 @@ function app(){
     // by its inquiry.
     { key: 'calls',   open(u){ this.goWaiting(u.item || u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
-        if (this.waitingGroup) p.set('group', this.waitingGroup);
-        if (this.waitingCall) p.set('item', this.waitingCall);
-        if (this.waitingTab && this.waitingTab !== CALLS_TABS[0]) p.set('tab', this.waitingTab);
-        if (this.waitingSession) p.set('session', this.waitingSession);
+        put(p, { group: this.waitingGroup, item: this.waitingCall, tab: this.waitingTab !== CALLS_TABS[0] && this.waitingTab, session: this.waitingSession });
       } },
     // Docs: the list, with its selected document as `item`, its `group` and its filter
     // picks; or a section (DOCS_SECTIONS, with its MAP_CTX_TAB keys) or a tab of its
@@ -3118,14 +3080,8 @@ function app(){
             if (tab === this.docsTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
           return;
         }
-        if (DOCS_OWN.includes(this.docsTab)) {
-          p.set('tab', this.docsTab);
-          if (this.docsDefaultItem) p.set('item', this.docsDefaultItem);
-          return;
-        }
-        if (this.docsGroup) p.set('group', this.docsGroup);
-        if (this.docsCall) p.set('item', this.docsCall);
-        for (const k of ['in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        if (DOCS_OWN.includes(this.docsTab)) return put(p, { tab: this.docsTab, item: this.docsDefaultItem });
+        put(p, { group: this.docsGroup, item: this.docsCall, ...this.docsPicks });
       } },
     // Props: `item` the selected hold or held document, `matter` the proposition
     // brought into view, `session` the session whose holds alone it lists, and the
@@ -3133,11 +3089,7 @@ function app(){
     { key: 'props', open(u){ this.goProps({ item: u.item || u.call || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
                                    picks: { in: u.in, watch: u.watch, author: u.author || '' } }); },
       stamp(p){
-        if (this.propsGroup) p.set('group', this.propsGroup);
-        if (this.propsMatter) p.set('matter', this.propsMatter);
-        if (this.propsCall) p.set('item', this.propsCall);
-        if (this.propsSession) p.set('session', this.propsSession);
-        for (const k of ['in', 'watch', 'author']) if (this.propsPicks[k]) p.set(k, this.propsPicks[k]);
+        put(p, { group: this.propsGroup, matter: this.propsMatter, item: this.propsCall, session: this.propsSession, ...this.propsPicks });
       } },
     // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -3145,16 +3097,14 @@ function app(){
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
                                    picks: { status: u.status || '', program: u.program || '', subject: u.subject || '' } }); },
       stamp(p){
-        if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
-        for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
-        if (this.inquiriesItem) p.set('item', this.inquiriesItem);
+        put(p, { group: this.inquiriesGroup, ...this.inquiriesPicks, item: this.inquiriesItem });
       } },
     // Research: the estate's research declarations, an Activity pill; `item`
     // the open entry as <owner/repo>:<path>.
     { key: 'research', open(u){ this.goResearch({ item: u.item }); },
-      stamp(p){ if (this.researchItem) p.set('item', this.researchItem); } },
+      stamp(p){ put(p, { item: this.researchItem }); } },
     { key: 'state', open(u){ this.goState(u.item); },
-      stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
+      stamp(p){ put(p, { item: this.stateItem }); } },
     // Token usage: where token spending goes across the sessions, an Activity
     // pill. ?view=usage, its key until 2026-12-14, opens it (parseUrl).
     // Its five readings are pills inside the pane, with no address.
@@ -3165,8 +3115,7 @@ function app(){
     // the default By page, and `item` the open row's target.
     { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
       stamp(p){
-        if (this.renderedTab) p.set('tab', this.renderedTab);
-        if (this.renderedItem && !this.renderedTab) p.set('item', this.renderedItem);
+        put(p, { tab: this.renderedTab, item: !this.renderedTab && this.renderedItem });
       } },
     // App views, by the promoted page and not the open repository. ?app= takes a slug a
     // manifest declares, or `owner/repo[@ref]:path`; the five appRepo… keys, the older
@@ -3202,20 +3151,13 @@ function app(){
         // The short form wherever the view has a slug, so that a short link stays
         // short. It carries no label or icon: a slug resolves only with the config
         // cache, which has both.
-        if (this.appView.slug) {
-          const v = this.appView;
-          p.set('app', v.slug + (v.pinned ? '@' + (v.branch ? v.branch + '@' : '') + v.ref : ''));
-          return;
-        }
-        p.set('appRepo', this.appView.repo);
-        p.set('appPath', this.appView.path);
         // A pinned view writes branch@commit, which the read splits back.
-        if (this.appView.ref) p.set('appRef', (this.appView.branch ? this.appView.branch + '@' : '') + this.appView.ref);
+        const v = this.appView, at = v.ref && (v.branch ? v.branch + '@' : '') + v.ref;
+        if (v.slug) return p.set('app', v.slug + (v.pinned ? '@' + at : ''));
         // Carry the label/icon so a deep link is self-describing: the sidebar
         // entry reads "News" with its icon even before the config cache
         // (main-only discovery) has the entry.
-        if (this.appView.label) p.set('appLabel', this.appView.label);
-        if (this.appView.icon) p.set('appIcon', this.appView.icon);
+        put(p, { appRepo: v.repo, appPath: v.path, appRef: at, appLabel: v.label, appIcon: v.icon });
       } },
   ],
 
@@ -3985,40 +3927,22 @@ function app(){
     if ('picks' in opts) this.inquiriesPicks = { status: '', program: '', subject: '', ...opts.picks };
     this.syncUrl();
   },
-  // A filter pick in the pane, stamped in place as a pick of a record is.
-  setInquiriesPicks(picks){
-    const next = { status: '', program: '', subject: '', ...picks };
-    if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
-    this.inquiriesPicks = next;
-    if (this.view !== 'inquiries') return;
-    this.syncUrl({ replace: true });
+  // A pick inside a pane: the entry the reader is on follows it, while `view` is that
+  // pane's.
+  pickIn(view, key, value){
+    if (JSON.stringify(value) === JSON.stringify(this[key])) return;
+    this[key] = value;
+    if (this.view === view) this.syncUrl({ replace: true });
   },
-  // A change of grouping in the pane, stamped in place as a pick is.
-  setInquiriesGroup(v){
-    if ((v || '') === this.inquiriesGroup) return;
-    this.inquiriesGroup = v || '';
-    if (this.view !== 'inquiries') return;
-    this.syncUrl({ replace: true });
-  },
-  // A pick inside the pane follows in place, as Compactions' does.
-  setInquiriesItem(id){
-    if (!id || id === this.inquiriesItem) return;
-    this.inquiriesItem = id;
-    if (this.view !== 'inquiries') return;
-    this.syncUrl({ replace: true });
-  },
+  setInquiriesPicks(picks){ this.pickIn('inquiries', 'inquiriesPicks', { status: '', program: '', subject: '', ...picks }); },
+  setInquiriesGroup(v){ this.pickIn('inquiries', 'inquiriesGroup', v || ''); },
+  setInquiriesItem(id){ if (id) this.pickIn('inquiries', 'inquiriesItem', id); },
   goResearch(opts = {}){
     this.estateSeen = true; this.researchSeen = true; this.view = 'research';
     if ('item' in opts) this.researchItem = opts.item || '';
     this.syncUrl();
   },
-  // A pick inside the pane follows in place, as the Inquiries pane's does.
-  setResearchItem(id){
-    if (!id || id === this.researchItem) return;
-    this.researchItem = id;
-    if (this.view !== 'research') return;
-    this.syncUrl({ replace: true });
-  },
+  setResearchItem(id){ if (id) this.pickIn('research', 'researchItem', id); },
   // The file open in the State view's strip (state-view.js): a pick restamps `&item=`,
   // and the strip's open from the cards (`push`) is its one entry, as setDetail's is.
   setStateItem(key, { push = false } = {}){
