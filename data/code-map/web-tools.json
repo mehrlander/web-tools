@@ -1307,16 +1307,16 @@
    "layer": "component",
    "family": "alpineComponents/floor-matters",
    "lines": 531,
-   "bytes": 41841,
+   "bytes": 41903,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 30597,
-     "gz": 7597
+     "raw": 30659,
+     "gz": 7610
     },
     "lib": {
-     "raw": 30597,
-     "gz": 7597
+     "raw": 30659,
+     "gz": 7610
     }
    }
   },

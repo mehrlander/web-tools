@@ -137,3 +137,19 @@ for (const key of ['matters', 'threads', 'standing', 'prompts']) {
     } finally { live.host.remove(); window.localStorage.clear(); await tick(2); }
   });
 }
+
+test('a matter opened from the docked Matters page shows, and closes with the dock', async () => {
+  window.localStorage.setItem('fab-floor-dock', 'matters');
+  const { host, d } = await mount();
+  d._savedToken = () => '';
+  try {
+    d.openFloor('branches');
+    await until(() => host.querySelector('[data-fab-matter-overlay]'), 'the docked Matters page');
+    const over = host.querySelector('[data-fab-matter-overlay]'), shows = () => over.style.display !== 'none';
+    assert.equal(shows(), false);
+    Alpine.$data(over).floorMatter = 'aaaa1111-one'; await tick(2);
+    assert.equal(shows(), true, 'the row tapped is in the dock, and the matter is over the view');
+    d.floorDockSet(''); await tick(2);
+    assert.equal(shows(), false, 'nothing in view opened it');
+  } finally { host.remove(); window.localStorage.clear(); await tick(2); }
+});
