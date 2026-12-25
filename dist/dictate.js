@@ -20508,7 +20508,10 @@ window.copy.text = (text) => {\n\
   async function registryToken() {\n\
     if (!window.GH) {\n\
       const at = siteAt();\n\
-      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js');\n\
+      // A copy of its own (?look). gh-api.js boots the page only for the import\n\
+      // lib/entry.js makes, and a module runs once: loaded here first, under the\n\
+      // address entry.js names, it left a page still starting with no `gh`.\n\
+      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js?look');\n\
       if (!window.GH) window.GH = m.default;\n\
     }\n\
     const loader = window.gh && typeof window.gh.load === 'function' ? window.gh\n\

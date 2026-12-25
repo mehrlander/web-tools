@@ -135786,7 +135786,10 @@ window.FabTraffic = {\n\
   async function registryToken() {\n\
     if (!window.GH) {\n\
       const at = siteAt();\n\
-      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js');\n\
+\n\
+ \n\
+\n\
+      const m = await import(at.origin + siteRoot(at) + 'lib/gh-api.js?look');\n\
       if (!window.GH) window.GH = m.default;\n\
     }\n\
     const loader = window.gh && typeof window.gh.load === 'function' ? window.gh\n\
