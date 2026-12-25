@@ -160210,11 +160210,12 @@ window.FabTraffic = {\n\
  \n\
  \n\
     if (!controls.trim() && !f.html && !actions.trim()) return '';\n\
-    return `\n\
+\n\
+    return `${!controls.trim() && !actions.trim() ? '' : `\n\
     <div class=\"flex items-start gap-2 mb-3 max-sm:mb-2 min-w-0\" data-slot=\"frame:toolbar\">\n\
       <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2 grow min-w-0 min-h-8 text-sm text-base-content/60\">${controls}</div>\n\
       ${actions.trim() ? '<div class=\"flex items-center gap-1 shrink-0\" data-slot=\"frame:actions\">' + actions + '</div>' : ''}\n\
-    </div>${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
+    </div>`}${f.html ? '<div' + (f.show ? ' x-show=\"' + f.show + '\"' : '') + ' class=\"' + mapPillStrip + ' items-center gap-2 mb-3 text-sm\" data-slot=\"frame:filters\">' + f.html + '</div>' : ''}`;\n\
   };\n\
 \n\
  \n\

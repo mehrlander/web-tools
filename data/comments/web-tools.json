@@ -84852,6 +84852,8 @@
 "the tab is and reads lives in the app drawer's About tab, not here."
 ],[],[]],
 
+["comment","Filters alone draw their own row, with no empty toolbar above it.",[],[]],
+
 ["comment",[
 "The Peeves subview. The list ships in the plugin, so it is public; the",
 "owner's own words behind each row are not, and are read from the",
