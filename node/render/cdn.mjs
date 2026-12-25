@@ -545,6 +545,10 @@ function gitEvidence(u, repoRoot, headers = {}) {
       });
       return json(entries, `${name} dir ${rel || '/'} @${ref}`);
     }
+    // gh.rawText asks for the raw media type, which GitHub answers with the file itself.
+    if (found?.type === 'blob' && /\.raw\b/.test(headers.accept || '')) {
+      return { kind: 'fulfill', contentType: 'text/plain; charset=utf-8', tag: `git-api raw ${name} ${rel} @${ref}`, body: found.bytes };
+    }
     if (found?.type === 'blob') {
       // The raw media type answers the file itself, as GitHub does and as the
       // sibling route in resolve() does.
