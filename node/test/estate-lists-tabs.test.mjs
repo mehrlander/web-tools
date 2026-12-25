@@ -98,10 +98,22 @@ test('the tabs run To-do, Jot, Pin, Snag, Ping and Note, then the created lists 
   await seed();
   const tabs = plain(data.listTabs);
   assert.deepEqual(tabs.map(t => t.key), ['to-do', 'jot', 'pin', 'snag', 'ping', 'note', 'aphorisms', 'useful-words']);
-  assert.deepEqual(tabs.filter(t => t.first).map(t => t.key), ['aphorisms'], 'the hairline sits before the first created list');
+  assert.deepEqual(tabs.filter(t => t.first).map(t => t.key), [], 'no hairline without a list a run writes');
   assert.equal(tabs.find(t => t.key === 'useful-words').count, 1);
   assert.equal(tabs.find(t => t.key === 'to-do').count, 2, 'To-do counts its open items');
   assert.equal(tabs.find(t => t.key === 'to-do').hot, 1, 'and carries how many are hot');
+});
+
+test('the lists a scheduled run writes follow a hairline, and a list that checks off counts its open items', async () => {
+  await seed({
+    'lists/log.json': json({ title: 'Asked', window: { rows: 2 }, items: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b' }] }),
+    'lists/again.json': json({ title: 'Again', repeats_by: 'gemini', items: [] }),
+    'lists/seeds.json': json({ title: 'Seeds', capabilities: ['done'], items: [{ id: 'a', text: 'a', done: true }, { id: 'b', text: 'b' }] }),
+  });
+  const tabs = plain(data.listTabs);
+  assert.deepEqual(tabs.map(t => t.title).slice(6), ['Aphorisms', 'Seeds', 'Useful words and phrases', 'Again', 'Asked']);
+  assert.deepEqual(tabs.filter(t => t.first).map(t => t.title), ['Again'], 'one hairline, before the first of them');
+  assert.equal(tabs.find(t => t.title === 'Seeds').count, 1);
 });
 
 test('a key no list answers to opens To-do, but not while the created lists are still read', async () => {

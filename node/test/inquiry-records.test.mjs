@@ -143,3 +143,11 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
   assert.deepEqual(R.workthreads(null), []);
   assert.equal(R.WORKTHREADS, 'sessions/workthreads/current.json');
 });
+
+test('a title quoted for YAML reads without its quotes, and a quoted word inside one stays', () => {
+  const title = (v) => R.parse('a.md', `---\nid: a\ntitle: ${v}\n---\n`).title;
+  assert.equal(title('"Tabs: New, Threads and Matters"'), 'Tabs: New, Threads and Matters');
+  assert.equal(title("'The panel''s header: a footer'"), "The panel's header: a footer");
+  assert.equal(title('A "New" badge on app material'), 'A "New" badge on app material');
+  assert.equal(title('"New" and "Old"'), '"New" and "Old"');
+});

@@ -78,7 +78,7 @@ test('a document with a held edit carries a mark that opens it in Props', async 
 
 test('the list draws a page at a time, rows by name and word count', async () => {
   assert.equal(data.shown.length, 253);
-  assert.equal(data.visible.length, 200);
+  assert.equal(data.order.length, 200);
   assert.equal(data.more, 53);
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
   assert.ok(row, 'the row is drawn');
@@ -88,7 +88,7 @@ test('the list draws a page at a time, rows by name and word count', async () =>
   assert.match(size.textContent, /1\.7k/, 'and beside it, in a few characters');
   el.querySelector('[data-docs-more]').click();
   await tick();
-  assert.equal(data.visible.length, 253);
+  assert.equal(data.order.length, 253);
   assert.equal(data.more, 0);
 });
 
@@ -101,7 +101,7 @@ test('a document an address selects opens its repo\'s documents and is drawn', a
   await tick();
   assert.equal(data.picks.repo, 'mehrlander/home', 'the pick moves to its repo');
   assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
-  assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
+  assert.ok(data.order.includes(selected), 'the selected row is drawn past the page');
   data.setPick('repo', '');
   data.reveal();
   assert.equal(data.picks.repo, '', 'where no pick hides it, none is set');
@@ -139,10 +139,11 @@ test('Author is independent of holders, counts overlapping membership once, and 
 
 test('multi-contributor grouping repeats membership but the review strip visits every row only once', () => {
   data.setBy(['author']);
+  data.limit = 500; // past the largest group, so every group is drawn
   const app = data.rows.find((r) => r.path === 'docs/APP.md');
   const groups = data.groups.filter((g) => g.rows.some((r) => r.id === app.id));
   assert.deepEqual(Array.from(groups, (g) => g.label), ['ChatGPT', 'Gemini']);
   assert.equal(data.order.filter((id) => id === app.id).length, 1);
-  assert.equal(data.order.length, new Set(data.visible.map((r) => r.id)).size);
+  assert.equal(data.order.length, data.shown.length);
   data.setBy(['repo', 'folder']);
 });

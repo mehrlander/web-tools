@@ -583,12 +583,13 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            class="mr-2 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
       <!-- data-slot names the unit slot an element fills (data/ui-units/
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
-      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs">
+      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs"
+           x-ref="topNav" x-effect="revealNav(view, appView?.key, appNav.length)">
         <!-- An entry's badge is a count waiting on the reader (Waiting's open
              user calls); it carried a `badge` that
              nothing drew until 2026-10-04. -->
         <template x-for="v in estateNav" :key="v.view">
-          <button @click="v.go()" :data-title-tip="v.label" :data-nav="v.view"
+          <button @click="v.go()" :data-title-tip="v.label" :data-nav="v.view" :aria-current="navActive(v) ? 'page' : null"
                   :draggable="dockDefOf(v.view) ? 'true' : 'false'"
                   @dragstart="viewDragStart($event, v.view)" @dragend="viewDragEnd()"
                   class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-base font-medium transition-colors"
@@ -599,7 +600,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
         <div x-show="appNav.length" class="shrink-0 mx-1.5 h-5 w-px bg-base-300"></div>
         <template x-for="v in appNav" :key="v.key">
-          <button @click="v.go()" :data-title-tip="v.title"
+          <button @click="v.go()" :data-title-tip="v.title" :aria-current="navActive(v) ? 'page' : null"
                   class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-base font-medium transition-colors"
                   :class="navActive(v) ? 'text-primary bg-primary/10' : 'text-base-content/70 hover:bg-base-200'">
             <i class="ph text-base leading-none" :class="v.icon"></i><span x-text="v.label"></span>
@@ -1420,13 +1421,19 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <!-- App view: a page promoted to an estate-level entry (appView flag),
          rendered live through toss-render's #gh= address mode, the same way a
          custom landing embeds. Full-bleed, beside Repos / Stage. -->
-    <div x-show="view==='app'" class="h-full">
+    <div x-show="view==='app'" class="relative h-full">
+      <!-- What is coming, until the page it names has drawn something. -->
+      <div x-show="appView && !fullAppExit && !appFrameUp" class="absolute inset-0 flex flex-col items-center justify-center gap-4" role="status">
+        <span class="flex items-center gap-2 text-xl text-base-content/70"><i class="ph" :class="appView?.icon || 'ph-app-window'"></i><span x-text="appTabName(appView)"></span></span>
+        <span class="loading loading-dots loading-md opacity-60"></span>
+      </div>
       <!-- Keyed on the address, so a new address is a new frame rather than a
            navigation of this one: a loaded frame's navigation adds a history
            entry of its own, which Back then spends before the app's
            (followSubjectRoute). appFrameNonce reloads it at the same address. -->
       <template x-for="src in (appView && !fullAppExit ? [appViewUrl] : [])" :key="src + ' ' + appFrameNonce">
-        <iframe :src="src" data-pattern="host" class="w-full h-full border-0 bg-base-100"
+        <iframe :src="src" data-pattern="host" class="relative w-full h-full border-0 bg-base-100"
+                x-init="appFrameUp = false" @load="watchAppFrame($el)" :class="appFrameUp || 'opacity-0'"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
       </template>
     </div>
@@ -1465,13 +1472,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
         <div>
           <div x-data="gallery()">
-            <p x-show="isDefault" class="text-base-content/50 text-base mb-6">
-              Pages that run in the browser. Cards toggle between a
-              <span class="font-medium">screenshot</span>, a <span class="font-medium">live</span> preview,
-              and the <span class="font-medium">source</span>. Use the sidebar to open a file,
-              the atlas, or another repo.
-            </p>
-
             <div x-show="!loaded" class="flex justify-center py-20">
               <span class="loading loading-dots loading-md opacity-30"></span>
             </div>
@@ -1483,17 +1483,20 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                  frame's, so the declaration holds the groups alone. -->
             <template x-if="loaded">
             <div>
-              <div class="flex flex-wrap items-center gap-1.5 mb-8" data-slot="frame:count-chips">
+              <div class="flex items-center gap-3 mb-8">
+                <!-- One line that scrolls sideways on a phone, wrapping above it. -->
+                <div class="flex grow min-w-0 items-center gap-1.5 sm:flex-wrap max-sm:overflow-x-auto max-sm:pr-6 no-scrollbar max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
+                     data-slot="frame:count-chips">
                 <template x-for="c in chips" :key="c.key">
-                  <button class="btn font-mono"
+                  <button class="btn font-mono shrink-0"
                           :class="filter===c.key ? 'btn-primary' : 'btn-ghost text-base-content/60'"
                           @click="filter=c.key">
-                    <span><span class="opacity-50 font-normal" x-text="c.pre"></span><span x-text="c.seg"></span></span>
-                    <span class="opacity-50" x-text="c.count"></span>
+                    <span><span class="opacity-80 font-normal" x-text="c.pre"></span><span x-text="c.seg"></span></span>
+                    <span class="opacity-80 font-normal" x-text="c.count"></span>
                   </button>
                 </template>
-                <div class="grow"></div>
-                <label class="input input-bordered flex items-center gap-1.5 w-48" data-slot="frame:search">
+                </div>
+                <label class="input input-bordered flex shrink-0 items-center gap-1.5 w-48" data-slot="frame:search">
                   <i class="ph ph-magnifying-glass opacity-50"></i>
                   <!-- data-find-input: the Pages view's own filter, so a bare
                        keystroke narrows this list instead of opening the
@@ -1521,10 +1524,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                       <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
                         <img :src="p.thumb" :alt="p.label" loading="lazy"
                              class="w-full h-full object-cover object-top"
-                             @error="p.shotMissing = true" x-show="!p.shotMissing">
+                             @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
                         <div x-show="p.shotMissing"
                              class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
-                          <i class="ph ph-image-broken"></i> no screenshot
+                          <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
                         </div>
                       </a>
                       <template x-if="p.view==='live'">
@@ -1536,32 +1539,32 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                            class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
                            x-text="p.source"></pre>
 
-                      <div class="join absolute top-1.5 right-1.5 shadow" data-part="actions">
-                        <button class="btn join-item" :class="p.view==='shot' && 'btn-primary btn-active'"
-                                @click="show(p,'shot')" data-title-tip="Screenshot"><i class="ph ph-image"></i></button>
-                        <button class="btn join-item" :class="p.view==='live' && 'btn-primary btn-active'"
-                                @click="show(p,'live')" data-title-tip="Live preview"><i class="ph ph-play"></i></button>
-                        <button class="btn join-item" :class="p.view==='html' && 'btn-primary btn-active'"
-                                @click="show(p,'html')" data-title-tip="HTML source"><i class="ph ph-code"></i></button>
-                      </div>
                     </div>
 
                     <!-- Tinted, so the footer reads as the card's own rather
                          than as page under the shot. -->
                     <div class="card-body p-3 gap-1 bg-base-200/60">
-                      <div class="flex items-baseline justify-between gap-2">
+                      <div class="flex items-baseline gap-2 min-w-0">
                         <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
-                           x-text="p.label" data-part="title"></a>
-                        <div class="flex items-center gap-1.5 shrink-0" data-part="links">
-                          <button @click="inspect(p)" data-title-tip="Open the source in the file browser"
-                                  class="text-base-content/30 hover:text-primary transition-colors cursor-pointer">
-                            <i class="ph ph-sidebar-simple"></i></button>
-                          <a :href="p.code" target="_blank"
-                             class="text-base-content/30 hover:text-base-content/60" data-title-tip="Source on GitHub">
-                            <i class="ph ph-github-logo"></i></a>
-                        </div>
+                           x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
+                        <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
+                              x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
                       </div>
-                      <p class="text-base text-base-content/50" x-text="p.note || p.title" data-part="summary"></p>
+                      <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
+                      <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
+                        <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
+                          <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
+                                  :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
+                                  @click="show(p, v)"><i class="ph" :class="icon"></i></button>
+                        </template>
+                        <span class="grow"></span>
+                        <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
+                                class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+                          <i class="ph ph-arrow-right"></i></button>
+                        <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
+                           class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+                          <i class="ph ph-github-logo"></i></a>
+                      </div>
                     </div>
 
                       </div>
@@ -1569,15 +1572,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                   </div>
                 </section>
               </template>
-              </div>
-
-              <div x-show="isDefault" class="mt-8 pt-4 border-t border-base-200">
-                <a href="https://github.com/mehrlander/web-tools/blob/main/pages/README.md"
-                   class="text-base text-base-content/40 hover:text-base-content/70 flex items-center gap-1.5 transition-colors"
-                   target="_blank">
-                  <i class="ph ph-list-bullets"></i>
-                  Full catalog — every page incl. nested, with rendered + source links
-                </a>
               </div>
             </div>
             </template>
@@ -1669,8 +1663,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                     class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                     :class="landingPane==='files' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
               <i class="ph ph-folder-simple text-base hidden sm:inline"></i>Files</button>
-            <button role="tab" @click="goAtlas()"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors text-base-content/60 hover:text-base-content">
+            <button role="tab" @click="goLandingTab('atlas')" :aria-selected="landingPane==='atlas'"
+                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
+                    :class="landingPane==='atlas' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
               <i class="ph ph-map-trifold text-base hidden sm:inline"></i>Atlas</button>
           </div>
         </div>
@@ -1678,6 +1673,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <!-- App: live toss-render iframe -->
         <template x-if="landingPane==='app'">
           <iframe :src="repoLandingUrl" data-pattern="host" class="grow w-full border-0 bg-base-100 mt-4"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
+        </template>
+
+        <!-- Atlas: the same frame ?view=atlas fills the window with -->
+        <template x-if="landingPane==='atlas'">
+          <iframe :src="atlasUrl" data-pattern="figure" class="grow w-full border-0 bg-base-100 mt-4"
                   sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
         </template>
 
@@ -1691,7 +1692,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         </template>
 
         <!-- Content Panes (Overview, Pages) -->
-        <div x-show="landingPane!=='files' && landingPane!=='app'"
+        <div x-show="!['files', 'app', 'atlas'].includes(landingPane)"
              class="grow min-h-0 overflow-y-auto px-6 pb-8 mt-4">
 
           <!-- Overview: README reader -->
@@ -1699,7 +1700,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             <div x-show="loading" class="flex justify-center py-16">
               <span class="loading loading-dots loading-md opacity-30"></span>
             </div>
-            <article x-show="!loading && html" data-pattern="document" class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
+            <article x-show="!loading && html" data-pattern="document" class="prose !text-xl !leading-8 !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
                      @click="onRepoReadmeClick($event)"
                      x-html="html"></article>
             <p x-show="!loading && !html" class="text-base-content/40 italic text-base py-8">
@@ -1732,10 +1733,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                                 <a :href="p.href" x-show="p.view==='shot'" class="block w-full h-full">
                                   <img :src="p.thumb" :alt="p.label" loading="lazy"
                                        class="w-full h-full object-cover object-top"
-                                       @error="p.shotMissing = true" x-show="!p.shotMissing">
+                                       @error="p.shotMissing = true; p.shotWhy = 'failed'" x-show="!p.shotMissing">
                                   <div x-show="p.shotMissing"
                                        class="w-full h-full flex items-center justify-center text-base-content/30 text-base gap-1">
-                                    <i class="ph ph-image-broken"></i> no screenshot
+                                    <i class="ph" :class="SHOT_FACE[p.shotWhy][0]"></i><span x-text="SHOT_FACE[p.shotWhy][1]"></span>
                                   </div>
                                 </a>
                                 <template x-if="p.view==='live'">
@@ -1746,29 +1747,29 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                                 <pre x-show="p.view==='html'"
                                      class="w-full h-full overflow-auto m-0 p-2 text-base leading-snug bg-base-100"
                                      x-text="p.source"></pre>
-                                <div class="join absolute top-1.5 right-1.5 shadow" data-part="actions">
-                                  <button class="btn join-item" :class="p.view==='shot' && 'btn-primary btn-active'"
-                                          @click="show(p,'shot')" data-title-tip="Screenshot"><i class="ph ph-image"></i></button>
-                                  <button class="btn join-item" :class="p.view==='live' && 'btn-primary btn-active'"
-                                          @click="show(p,'live')" data-title-tip="Live preview"><i class="ph ph-play"></i></button>
-                                  <button class="btn join-item" :class="p.view==='html' && 'btn-primary btn-active'"
-                                          @click="show(p,'html')" data-title-tip="HTML source"><i class="ph ph-code"></i></button>
-                                </div>
                               </div>
                               <div class="card-body p-3 gap-1 bg-base-200/60">
-                                <div class="flex items-baseline justify-between gap-2">
+                                <div class="flex items-baseline gap-2 min-w-0">
                                   <a :href="p.href" class="font-semibold text-base hover:text-primary transition-colors truncate"
-                                     x-text="p.label" data-part="title"></a>
-                                  <div class="flex items-center gap-1.5 shrink-0" data-part="links">
-                                    <button @click="inspect(p)" data-title-tip="Open the source in the file browser"
-                                            class="text-base-content/30 hover:text-primary transition-colors cursor-pointer">
-                                      <i class="ph ph-sidebar-simple"></i></button>
-                                    <a :href="p.code" target="_blank"
-                                       class="text-base-content/30 hover:text-base-content/60" data-title-tip="Source on GitHub">
-                                      <i class="ph ph-github-logo"></i></a>
-                                  </div>
+                                     x-text="cardName(p)" :data-title-tip="cardName(p)" data-part="title"></a>
+                                  <span x-show="cardFile(p)" class="font-mono text-sm text-base-content/50 truncate shrink-[4] min-w-16"
+                                        x-text="cardFile(p)" :data-title-tip="cardFile(p)" data-part="meta"></span>
                                 </div>
-                                <p class="text-base text-base-content/50" x-text="p.note || p.title" data-part="summary"></p>
+                                <p x-show="p.note" class="text-base text-base-content/60" x-text="p.note" data-part="summary"></p>
+                                <div class="flex items-center gap-1 mt-auto pt-1" data-part="actions">
+                                  <template x-for="[v, icon, tip] in CARD_FACES" :key="v">
+                                    <button class="btn btn-sm btn-square text-base" :data-title-tip="tip" :aria-label="tip" :aria-pressed="p.view===v"
+                                            :class="p.view!==v ? 'btn-ghost text-base-content/50' : (v===p.home ? 'btn-active' : 'btn-primary')"
+                                            @click="show(p, v)"><i class="ph" :class="icon"></i></button>
+                                  </template>
+                                  <span class="grow"></span>
+                                  <button @click="inspect(p)" data-title-tip="Open in Files" aria-label="Open in Files"
+                                          class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+                                    <i class="ph ph-arrow-right"></i></button>
+                                  <a :href="p.code" target="_blank" data-title-tip="Source on GitHub" aria-label="Source on GitHub"
+                                     class="btn btn-sm btn-square btn-ghost text-base text-base-content/50 hover:text-primary">
+                                    <i class="ph ph-github-logo"></i></a>
+                                </div>
                               </div>
                             </div>
                           </template>
@@ -2158,7 +2159,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
             <template x-for="s in [...docsLead.map(docsSectionTab), { k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.filter(k => !docsLead.includes(k)).map(docsSectionTab)]" :key="s.k">
+              <!-- A tab opened from an address can sit past the strip's edge: scroll the strip alone. -->
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
+                      x-effect="view === 'docs' && docsTab === s.k && $nextTick(() => { const a = $el.getBoundingClientRect(), p = $el.parentElement, b = p.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) p.scrollLeft += a.left < b.left ? a.left - b.left - 8 : a.right - b.right + 8; })"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
                 <i class="ph text-base" :class="s.i"></i><span x-text="s.n"></span></button>
@@ -2842,6 +2845,7 @@ function app(){ searchViewRedirect(); return {
   hereItem: '',           // the stored item open in its detail (&item=): ls:<key> | idb:<database>/<store>
   courierHost: '',        // the host of the page a courier bookmark opened this window from, once it has spoken (stage.js)
   authFail: null,         // the gh-auth failure record that sent the reader to This browser, if one did
+  appFrameUp: false,      // the app view's page has drawn something (watchAppFrame)
   appFrameNonce: 0,       // bumped to reload the app view's frame at the same address (reloadAppFrame)
   _booted: false,         // boot routing has finished; an earlier auth failure waits for it (see init)
   _restoring: false,      // true while restoring state from a popstate (see syncUrl)
@@ -5574,7 +5578,17 @@ function app(){ searchViewRedirect(); return {
   openRelativeLink(e, base){
     const a = e.target.closest('a');
     const href = a?.getAttribute('href');
-    if (!href || /^(https?:|mailto:|#)/.test(href)) return;
+    // A link into the same document scrolls the pane to that heading. The slug
+    // is matched here rather than written as an id, since a README's heading
+    // may be called what an element of this shell is.
+    if (href?.startsWith('#')) {
+      const slug = decodeURIComponent(href.slice(1)).toLowerCase();
+      const at = window.mdDoc && [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')]
+        .find(h => window.mdDoc._slugify(h.textContent) === slug);
+      if (at) { e.preventDefault(); at.scrollIntoView({ block: 'start' }); }
+      return;
+    }
+    if (!href || /^(https?:|mailto:)/.test(href)) return;
     e.preventDefault();
     const path = this.resolveRepoRelative(base, href);
     if (!path) return;
@@ -5850,7 +5864,7 @@ function app(){ searchViewRedirect(); return {
     return t;
   },
   goLanding(tab, item){
-    this.landingTab = ['pages', 'files', 'app'].includes(tab) ? tab : 'overview';
+    this.landingTab = ['pages', 'files', 'app', 'atlas'].includes(tab) ? tab : 'overview';
     if (this.landingTab === 'app') this.landingAppRoute = typeof item === 'string' ? item.replace(/^\?/, '') : '';
     this.view = 'landing';
     this.syncUrl();
@@ -6121,8 +6135,7 @@ function app(){ searchViewRedirect(); return {
   // A menu about a repo is opened from somewhere, and that somewhere sometimes
   // has an action only it can offer: the Activity view's chip contributes
   // "Show only this repo", which acts on that view's filter and would be
-  // meaningless from the sidebar, and an estate card with a nested -private
-  // companion contributes its face switch. Each carries its own `run`, so the
+  // meaningless from the sidebar. Each carries its own `run`, so the
   // shell hosts them without knowing what they do. Accepted for the actions
   // and repo kinds alike, and the whole of the views kind (the Program view's
   // views); the GitHub list stays purely destinations.
@@ -7189,6 +7202,16 @@ function app(){ searchViewRedirect(); return {
       const list = JSON.parse(localStorage.getItem('wt:navHistory') || '[]');
       return Array.isArray(list) ? list : [];
     } catch { return []; }
+  },
+  // The open view's tab, brought into sight when the row is wider than the
+  // window. The arguments are what the calling effect re-runs on.
+  revealNav(){
+    this.$nextTick(() => {
+      const row = this.$refs.topNav, tab = row?.querySelector('[aria-current=page]');
+      if (!tab) return;
+      const r = row.getBoundingClientRect(), t = tab.getBoundingClientRect();
+      if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+    });
   },
   navLabel(){
     if (this.view === 'app') return this.appTabName(this.appView) || 'App view';
@@ -9802,6 +9825,27 @@ function app(){ searchViewRedirect(); return {
     return q === was && q !== shown;
   },
   reloadAppFrame(){ this.appFrameNonce++; },
+
+  // toss-render's own load comes before the page it fetches, so the frame stays
+  // clear until that page has a body, or toss-render shows something of its own
+  // (an error, a data file). Whatever happens, it shows within ten seconds.
+  watchAppFrame(el){
+    const until = Date.now() + 10000;
+    const drawn = () => {
+      try {
+        const d = el.contentDocument, f = d.getElementById('frame');
+        if (!f) return true;
+        if (f.classList.contains('hidden')) return ['empty', 'toss-data'].some(id => d.getElementById(id)?.classList.contains('hidden') === false);
+        const g = f.contentDocument;
+        return !g || (g.URL !== 'about:blank' && g.readyState !== 'loading' && !!g.body?.children.length);
+      } catch { return true; }
+    };
+    const look = () => {
+      if (!el.isConnected) return;
+      if (drawn() || Date.now() > until) this.appFrameUp = true; else setTimeout(look, 100);
+    };
+    look();
+  },
   // Run by an x-effect on <main>, which also catches a cold link whose
   // manifest arrives after the route. The top window, as the FAB's bust-out
   // does: when this app is itself tossed, its own location is the frame.
@@ -11204,7 +11248,7 @@ function gallery(){
               thumb: '', shot: p.thumb,
               live: REBASE + p.href + '?use=main',
               repo, path: null,
-              view: 'shot', source: '', shotMissing: true,
+              view: 'shot', home: 'shot', source: '', shotMissing: true, shotWhy: 'loading',
             });
           }
           this.groups = [...byGroup.values()];
@@ -11264,7 +11308,7 @@ function gallery(){
             title: p.title || '', note: p.note || '',
             code: window.RepoAddress.github.blob(t.repo, blobRef, t.path),
             repo: t.repo, ref: t.ref, path: t.path, query: q,
-            view: app ? 'shot' : 'live', source: '', shotMissing: app,
+            view: app ? 'shot' : 'live', home: app ? 'shot' : 'live', source: '', shotMissing: app, shotWhy: 'loading',
           };
         });
         // Assigned first, so the thumbs land through the reactive copy.
@@ -11281,16 +11325,19 @@ function gallery(){
     // URL and an <img src> cannot carry auth. A tile with a cached shot defaults
     // to it (a fast, clickable link); one without keeps its default, live for a
     // page and the missing-shot face for an app. No token, no cache read.
+    // A face the reader has already picked stays; only a card at rest moves.
     async loadThumbs(items){
       const shell = window.__app;
-      if (!shell?.hasToken?.() || !window.GH) return;
+      if (!shell?.hasToken?.() || !window.GH) { for (const it of items) it.shotWhy = 'token'; return; }
       // Read once this gallery is on screen (ThumbCache.whenShown), and through
       // the shared cache: one tree read, then only the images not yet stored.
       ThumbCache.whenShown(this.$el, () => Promise.all(items.map(async it => {
         try {
           const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
-          if (url) { it.thumb = url; it.view = 'shot'; it.shotMissing = false; }
-        } catch { /* unreadable: keep the live default */ }
+          if (!url) { it.shotWhy = 'none'; return; }
+          it.thumb = url; it.home = 'shot'; it.shotMissing = false;
+          if (!it.picked) it.view = 'shot';
+        } catch { it.shotWhy = 'failed'; /* unreadable: keep the live default */ }
       })));
     },
 
@@ -11311,8 +11358,10 @@ function gallery(){
       const path = t => t === 'kit-demos' ? ['lib/', 'kits/demos/']
         : t === 'skill-demos' ? ['skills/', '*/demo.html'] : ['pages/', t + '/'];
       return [
-        { key: 'main', pre: '', seg: 'pages/', count: countTop('main') },
         { key: 'all',  pre: '', seg: 'All',    count: all },
+        // The pages directly in the folder, so named by what it matches:
+        // pages/ alone reads as the parent of the folders after it.
+        { key: 'main', pre: 'pages/', seg: '*.html', count: countTop('main') },
         ...tops.map(t => ({ key: t, pre: path(t)[0], seg: path(t)[1], count: countTop(t) })),
       ];
     },
@@ -11328,8 +11377,24 @@ function gallery(){
           (p.label + ' ' + (p.title || '') + ' ' + (p.note || '')).toLowerCase().includes(q)) }))
         .filter(g => g.items.length);
     },
+    CARD_FACES: [['shot', 'ph-image', 'Screenshot'], ['live', 'ph-play', 'Live preview'], ['html', 'ph-code', 'HTML source']],
+    // Why a card has no picture, so a wait never reads as an absence.
+    SHOT_FACE: {
+      loading: ['ph-circle-notch animate-spin', 'Loading screenshot'],
+      token: ['ph-key', 'Screenshots need a token'],
+      failed: ['ph-warning-circle', 'Screenshot could not be read'],
+      none: ['ph-image-broken', 'No screenshot taken'],
+    },
+    // A card is named by what the page calls itself. Its file name stands
+    // beside that only where the two say different things.
+    cardName(p){ return p.title || p.label; },
+    cardFile(p){
+      const file = String(p.path || p.href || '').split(/[?#]/)[0].split('/').pop().replace(/\.html$/, '');
+      const flat = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
+      return flat(file) === flat(this.cardName(p)) ? '' : file;
+    },
     async show(p, v){
-      p.view = v;
+      p.view = v; p.picked = true;
       if (v === 'html' && !p.source){
         p.source = 'Loading…';
         try {
@@ -11644,7 +11709,9 @@ function overview(){ return {
       try { res = await gh.get(p); break; } catch {}
     }
     if (res){
-      try { await loadMarked(); this.html = mdHtml(res.text); }
+      // The masthead just above names the repo, so a first heading that only
+      // repeats it goes, as it does on a project's Overview.
+      try { await loadMarked(); this.html = window.__app.dropRepeatedTitle(mdHtml(res.text), this.repo.split('/')[1]); }
       catch { this.html = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
     }
     this.loading = false;

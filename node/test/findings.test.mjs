@@ -136,6 +136,9 @@ test('a branch row matches by the branch or by a pull request it heads', () => {
   assert.equal(F.touchesBranch(f, 'acme/widget', 'claude/other', [12]), true);
   assert.equal(F.touchesBranch(f, 'acme/widget', 'claude/other', [13]), false);
   assert.equal(F.touchesRepo(f, 'acme/widget'), true);
+  const [g] = F.fold([{ ...ROOT, about: 'acme/widget@claude/x', finding: { ...ROOT.finding, subjects: ['acme/widget@claude/x'] } }]);
+  assert.equal(F.touchesBranch(g, 'acme/widget', 'claude/x'), true);
+  assert.equal(F.touchesBranch(g, 'acme/widget', 'claude/other'), false);
 });
 
 test('open findings read by kind, then newest', () => {

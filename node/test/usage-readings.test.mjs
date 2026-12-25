@@ -67,9 +67,12 @@ test('every dollar is priced from the session-usage table: the kit holds no pric
   close(dearer.UsageReadings.fold(extracts, { now: NOW }).spend.parts.reload, 2 * 11.28 + 2.0, 'the one-hour multiple doubled, the five-minute one left');
   const src = readFileSync(path.join(repoRoot, 'lib/kits/usage-readings.js'), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   assert.doesNotMatch(src, /\b(input|output|cacheRead|read|w1|w5)\s*:\s*(?:[1-9][\d.]*|0?\.\d*[1-9]\d*)\s*[,}]/, 'a price written into the kit');
-  assert.match(src, /U\.PRICES\[model\]/);
-  assert.match(src, /U\.WRITE_1H/);
-  assert.match(src, /U\.WRITE_5M/);
+  const other = kits(), S = other.SessionUsage;
+  for (const p of Object.values(S.PRICES)) for (const k of Object.keys(p)) p[k] *= 3;
+  S.WRITE_1H *= 2;
+  S.WRITE_5M *= 2;
+  const { parts } = other.UsageReadings.fold(extracts, { now: NOW }).spend;
+  for (const [k, by] of Object.entries({ output: 3, reload: 6, write: 6, read: 3 })) close(parts[k], r.spend.parts[k] * by, k + ' follows the table');
 });
 
 test('the same extract prices to the same total as SessionUsage.fromExtract', () => {

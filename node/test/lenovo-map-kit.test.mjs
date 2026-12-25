@@ -110,3 +110,139 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   assert.equal(jobs.data.pick, 'step1', 'a restored address moves the pick');
   jobs.done();
 });
+
+// ── A diagram with a series: the overview, its decks and the lanes ─────────
+const mark = '<rect x="0" y="0" width="9" height="9"/><text x="0" y="20">1</text>';
+const SERIES = { read: '2026-12-24', overview: { title: 'From talk to thread', rows: [{ deck: 'record', title: 'A record', h: 100, svg: mark }, { deck: 'threads', title: 'Threads', h: 100, svg: mark }] },
+  decks: [{ key: 'record', title: 'A record', chips: ['one run'], cards: [{ id: 'record-1', n: 1, title: 'Writers', h: 50, svg: mark }, { id: 'record-see', title: 'You see it in', h: 50, svg: mark }] },
+    { key: 'threads', title: 'Threads', chips: [], cards: [{ id: 'threads-1', n: 1, title: 'Inputs', when: 'by hand', h: 50, svg: mark, fault: { label: 'Open: question 6', href: 'https://example.test/q' } }] }] };
+
+test('the series kit draws marks only, and the last card of a deck names the next diagram', () => {
+  run('lib/kits/diagram-series.js');
+  const D = window.DiagramSeries, bad = svg => D.usable({ ...SERIES, overview: { ...SERIES.overview, rows: [{ ...SERIES.overview.rows[0], svg }] } });
+  assert.equal(D.usable(SERIES), true);
+  for (const svg of ['<script>1</script>', '<g onload="x()"/>', '<image href="x"/>', '<foreignObject/>', undefined]) assert.equal(bad(svg), false, String(svg));
+  assert.equal(D.usable({}), false);
+  assert.deepEqual([D.find(SERIES, 'threads').i, D.find(SERIES, 'record-see').i, D.find(SERIES, 'topics')], [0, 1, null]);
+  assert.match(D.cardHtml(SERIES, SERIES.decks[0], 1, { next: true }), /data-series-next="threads"/);
+  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 1), /data-series-next/, 'in the panel a swipe goes on, so no button does');
+  assert.doesNotMatch(D.cardHtml(SERIES, SERIES.decks[0], 0, { next: true }), /data-series-next|data-series-fault/);
+  assert.match(D.cardHtml(SERIES, SERIES.decks[1], 0), /data-series-fault/);
+  const [deck] = SERIES.decks.slice(1), faultAfterDrawing = below => {
+    const html = D.cardHtml(SERIES, { ...deck, cards: [{ ...deck.cards[0], fault: { ...deck.cards[0].fault, below } }] }, 0);
+    return html.indexOf('data-series-fault') > html.indexOf('<svg');
+  };
+  assert.equal(faultAfterDrawing(false), false);
+  assert.equal(faultAfterDrawing(true), true);
+});
+
+// The same series as a wide pane reads it: headings, a step fed by another than
+// the one before it, and a part whose title is its heading's own.
+const WIDE = { ...SERIES, zones: [{ key: 'made', icon: 'ph-gear-six', title: 'How it is made' }, { key: 'see', icon: 'ph-device-mobile', title: 'You see it in' }],
+  overview: { title: 'From talk to thread', rows: [...SERIES.overview.rows.map((r, i) => i ? { ...r, from: 'record' } : r), { deck: 'lists', title: 'Lists', h: 48, svg: mark, from: 'record', waits: [{ label: 'each reading' }, { label: 'by hand', slow: true, icon: 'ph-hand-tap' }], flow: { w: 226, h: 25, svg: mark } }] },
+  decks: [{ ...SERIES.decks[0], cards: [{ ...SERIES.decks[0].cards[1], zone: 'see' }, { ...SERIES.decks[0].cards[0], zone: 'made' }] }, SERIES.decks[1], { key: 'lists', title: 'Lists', cards: [{ id: 'lists-1', n: 1, title: 'Four counts', zone: 'made', h: 50, svg: mark }] }] };
+
+test('a step fed by another than the one before it names that step, stacked and across', () => {
+  run('lib/kits/diagram-series.js');
+  const D = window.DiagramSeries;
+  assert.equal(D.usable(WIDE), true);
+  assert.equal(D.usable({ ...WIDE, overview: { ...WIDE.overview, rows: WIDE.overview.rows.map(r => r.flow ? { ...r, flow: { ...r.flow, svg: '<image href="x"/>' } } : r) } }), false, 'a flow holds marks only too');
+  const across = D.listHtml(WIDE, true);
+  assert.equal(across.match(/data-series-from/g).length, 1, 'an arrow is enough for the step after its feeder');
+  assert.match(across.slice(across.indexOf('data-series-from')), /from step 1/);
+  assert.match(D.listHtml(WIDE).split('data-series-deck').at(-1), /from step 1/);
+  assert.match(across, /each reading[\s\S]*ph-hand-tap[\s\S]*by hand/, 'a step that starts two ways shows both');
+});
+
+test('the wide form\'s columns fit the pane at the largest size, keep the parts in order, and give a pane too short the least to scroll', () => {
+  run('lib/kits/diagram-series.js');
+  const C = window.DiagramSeries.columns, parts = [486, 488, 152, 348, 88, 106].map(h => ({ h }));
+  for (const [W, H] of [[2324, 900], [1584, 540], [1024, 470], [700, 500]]) {
+    const a = C(parts, W, H);
+    assert.equal([...a.cols].flat().join(), '0,1,2,3,4,5');
+    assert.ok(a.ws.reduce((x, w) => x + w, 0) + 28 * (a.cols.length - 1) <= W, W + ' wide');
+    assert.ok(a.ws.every(w => w >= 358 * .86 - 1), 'no drawing under .86 of its size');
+  }
+  assert.ok(C(parts, 2324, 900).high <= 901);
+  assert.ok(Math.min(...C(parts, 2324, 900).ws) > 358 * 1.2, 'room is used to enlarge the drawings');
+});
+
+test('on a wide pane every part of the selected step stands under its heading, with no part tabs, and a click on a step redraws it', async () => {
+  const w = makeWindow({ html: '<!doctype html><html><body><div id="x"></div></body></html>' }).window;
+  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/linked-swiper.js'); runIn('lib/kits/diagram-series.js');
+  Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get: () => 1600 });
+  Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', { get: () => 700 });
+  w.HTMLElement.prototype.scrollIntoView = () => {};
+  const root = w.document.getElementById('x'), picks = [], opened = [];
+  w.swipeDeck = { open: o => { opened.push(o); return { close() {}, drop() {} }; } };
+  const kit = w.DiagramSeries.attach(root, WIDE, { onPick: id => picks.push(id) }), flow = root.querySelector('[data-series-whole]');
+  const cards = () => [...flow.querySelectorAll('[data-series-card]')].map(x => x.dataset.seriesCard), heads = () => [...flow.querySelectorAll('h3')].map(x => x.textContent);
+  assert.deepEqual([cards(), heads()], [['record-1', 'record-see'], ['How it is made', 'You see it in']], 'in the headings\' order, not the file\'s');
+  assert.doesNotMatch(flow.textContent, /You see it in.*You see it in/s, 'a title that repeats its heading is left out');
+  assert.ok(root.querySelector('[data-series-panel]').hidden, 'the panel with part tabs is away');
+  root.querySelector('[data-series-deck="lists"]').click();
+  assert.deepEqual([cards(), picks], [['lists-1'], ['lists-1']]);
+  kit.show('record-1');
+  assert.ok(flow.querySelector('[data-series-card="record-1"]').classList.contains('outline-2'), 'a part an address names is outlined');
+  root.querySelector('[data-series-full]').click();
+  assert.equal(opened[0].start, 1, 'full screen opens at that part');
+  opened[0].onClose();
+  flow.querySelector('[data-series-card="record-see"] svg').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(opened[1].start, 0, 'a click on a part opens that part');
+  const slide = w.document.createElement('div');
+  opened[1].render(0, slide);
+  assert.deepEqual([slide.querySelector('[data-series-card]').dataset.seriesCard, [...slide.querySelectorAll('[data-series-go]')].map(b => b.dataset.seriesGo)], ['record-see', ['1']], 'with the part after it at its side');
+  kit.destroy();
+});
+
+test('a tab whose diagram names a series opens on its steps over the first one\'s parts; the takeover is opened from the panel, and an address naming a lane opens the lanes', async () => {
+  // The set is read once per page, so this component starts from its own copy.
+  const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window;
+  const runIn = f => new w.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
+  runIn('lib/vanilla-bundle.js'); runIn('lib/kits/csv.js');
+  const A = await startAlpine(w, ['lib/alpineComponents/diagram-map.js']);
+  const opened = [];
+  w.swipeDeck = { open: o => { const h = { o, close: () => o.onClose(), drop: () => o.onClose() }; opened.push(h); o.onSlide(o.start); return h; } };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: { lane: '' }, setMapCtx(s) { this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem() {} });
+  const files = { ...FILES, 'series.json': JSON.stringify(SERIES), '.web-tools.json': JSON.stringify({ diagrams: [DIAGRAMS[0], { ...DIAGRAMS[1], series: 'series.json' }] }) };
+  w.GH = class { async get(f) { return { text: files[f] }; } };
+  w.gh = { load: async f => { if (/program\.js|figure-lanes\.js|diagram-series\.js|linked-swiper\.js/.test(f)) runIn('lib/' + f); } };
+  const host = w.document.createElement('div');
+  host.innerHTML = TABS['Session processing'];
+  w.document.body.appendChild(host);
+  A.initTree(host);
+  for (let i = 0; i < 12; i++) await tick(3);
+  const ids = () => [...host.querySelectorAll('[data-diagram]')].map(n => n.dataset.diagram);
+  const on = q => host.querySelector(q + '[aria-selected="true"]')?.dataset, row = () => on('[data-series-deck]')?.seriesDeck, part = () => on('[data-series-part]')?.seriesPart;
+  const settle = async () => { await tick(3); await new Promise(r => setTimeout(r, 90)); await tick(3); };
+  assert.deepEqual([row(), part()], ['record', 'record-1'], 'the first step is selected before any tap');
+  assert.equal(w.__app.mapCtx.lane, '', 'which the address does not claim as a pick');
+  assert.equal(host.querySelectorAll('[data-series-part]').length, 2, 'a tab per part');
+  assert.match(host.querySelector('[data-ls="head"]').textContent, /Writers/, 'the selected part is named under the tabs');
+  host.querySelector('[data-series-deck="threads"]').click();
+  await tick(3);
+  assert.equal(opened.length, 0, 'a row opens no takeover');
+  assert.deepEqual([row(), part(), w.__app.mapCtx.lane], ['threads', 'threads-1', 'threads-1']);
+  assert.equal(host.querySelectorAll('[data-series-deck]').length, 2, 'the list stays');
+  w.__app.mapCtx = { lane: 'record-1' };
+  await tick(3);
+  assert.deepEqual([row(), part()], ['record', 'record-1'], 'an address naming a part selects it');
+  host.querySelector('[data-series-part="record-see"]').click();
+  await tick(3);
+  assert.equal(w.__app.mapCtx.lane, 'record-see');
+  host.querySelector('[data-swipe-cards]').click();
+  assert.deepEqual([opened[0].o.count, opened[0].o.start, opened[0].o.title], [2, 1, 'Step 1 of 2'], 'the takeover opens at the part shown');
+  const slide = w.document.createElement('div');
+  opened[0].o.render(1, slide);
+  slide.querySelector('[data-series-next]').click();
+  await tick(3);
+  assert.equal(opened[1].o.replace, true, 'the next step takes the deck\'s place');
+  assert.equal(part(), 'threads-1', 'and the panel follows it');
+  opened[1].close();
+  await settle();
+  assert.deepEqual([part(), w.__app.mapCtx.lane], ['threads-1', 'threads-1'], 'closing leaves the last part selected');
+  w.__app.mapCtx = { lane: 'topics' };
+  for (let i = 0; i < 4; i++) await tick(3);
+  assert.deepEqual(ids().slice(-2), ['program-figure-stages-compact', 'program-figure-stages'], 'an address naming a lane opens the lanes');
+});
