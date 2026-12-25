@@ -8,9 +8,9 @@
 // `document`, which does not exist here.
 //
 // The cases that carry real risk are the ones where a peek could mislead: a
-// truncated excerpt that does not say it is truncated, a JSON shape read off
-// bytes that do not parse, and an address built with a ref the caller did not
-// name. Each has a test.
+// truncated excerpt that does not say it is truncated, and an address built with
+// a ref the caller did not name. Each has a test; the card's own are in
+// source-peek-card.test.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,17 +68,13 @@ test('trailing blank lines do not inflate the count', () => {
   assert.equal(SP.excerpt('').total, 0);
 });
 
-test('JSON is pretty-printed and its top level named', () => {
+test('JSON is pretty-printed', () => {
   const raw = '{"routes":[1,2,3],"hub":"me/web-tools"}';
-  assert.equal(SP.shape(raw), 'object · 2 keys');
-  assert.equal(SP.shape('[1,2,3]'), 'array · 3 items');
-  assert.equal(SP.shape('[1]'), 'array · 1 item');
   assert.match(SP.jsonText(raw), /^\{\n {2}"routes"/);
 });
 
-test('unparseable JSON is left alone and says so', () => {
+test('unparseable JSON is left alone', () => {
   const broken = '{ "a": 1,,, }';
-  assert.equal(SP.shape(broken), 'not valid JSON');
   assert.equal(SP.jsonText(broken), broken);   // shown as written, not mangled
 });
 
@@ -91,7 +87,7 @@ test('a long file peeks; only the reformat is skipped when it is huge', () => {
   const out = SP.body('docs/APP.md', big);
   assert.equal(out.kind, 'markdown');
   assert.equal(out.text.split('\n')[0], '# Title');
-  assert.equal(out.note, `first ${SP.LINES} of 20001 lines`);
+  assert.equal(out.text.split('\n').length, SP.LINES);
 
   const hugeJson = '{"a":[' + '1,'.repeat(400000) + '1]}';
   assert.ok(hugeJson.length > 512 * 1024);
@@ -102,17 +98,16 @@ test('a long file peeks; only the reformat is skipped when it is huge', () => {
 test('the body pulls the three decisions together', () => {
   const md = SP.body('docs/x.md', '# Title\n\nSome prose.');
   assert.equal(md.kind, 'markdown');
-  assert.equal(md.note, '3 lines');
+  assert.equal(md.truncated, false);
 
   const json = SP.body('docs/routes.json', '{"a":1,"b":2}');
   assert.equal(json.kind, 'json');
   assert.equal(json.text.split('\n')[0], '{');       // pretty-printed, not raw
-  assert.match(json.note, /^object · 2 keys/);
 
   const long = SP.body('lib/big.js', Array.from({ length: 80 }, (_, i) => 'x' + i).join('\n'));
   assert.equal(long.kind, 'source');
   assert.equal(long.truncated, true);
-  assert.equal(long.note, `first ${SP.LINES} of 80 lines`);
+  assert.equal(long.text.split('\n').length, SP.LINES);
 });
 
 test('markdown frontmatter comes back as fields, not as prose or fenced YAML', () => {
@@ -301,6 +296,10 @@ test('a table peek names its size in the header and gives each column a pill', (
   const html = SP.colsHtml(columns);
   assert.match(html, /data-peek-col="id"/);
   assert.match(html, /data-peek-col="a &quot;b&quot;"/);
+});
+
+test('a line break inside quotes stays in its cell, and a byte order mark is no part of the first header', () => {
+  assert.deepEqual(SP.cellsOf('x.csv', '\uFEFFid,note\na,"one\ntwo"\nb,"say ""hi"""\n'), [['id', 'note'], ['a', 'one\ntwo'], ['b', 'say "hi"']]);
 });
 
 // An image is seeded as a URL with kind 'image' and drawn whole inside the

@@ -8,8 +8,9 @@ Modelled on budget-drs's data/design/catalog/tools/build-tooltips.py, with its
 columns unchanged: placement, file, line, mechanism, form, text, expression,
 words, source.
 
-The commit rule `tooltips` in docs/commit-rules.csv runs it whenever a staged file
-under lib/, app/, pages/ or userscripts/ changes.
+The rule `tooltips` in docs/commit-rules.csv runs it on main only: refresh-derived.yml
+writes the table after each push, since its line numbers move in most commits
+that touch lib/. A branch's own copy is not compared with the code.
 
 Scope: every tracked .html, .js and .mjs file under lib/, app/, pages/ and
 userscripts/, less vendored code and the outputs docs/commit-rules.csv declares

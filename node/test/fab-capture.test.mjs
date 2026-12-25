@@ -66,15 +66,9 @@ test('captureData serializes the collected state with honest fidelity', () => {
   assert.deepEqual([...(pt.actions || [])], ['Do it']);
 });
 
-test('the take grid carries Capture and runs it onto the clipboard', async () => {
-  let written = '';
-  window.navigator.clipboard = { writeText: async t => { written = t; } };
+test('the take grid carries Capture, which the deck copies whole', () => {
   const copy = [...fab.takeGroups].find(g => g.kind === 'Copy');
   assert.ok([...copy.items].some(i => i.key === 'capture'), 'Capture rides the Copy group, on the default tab');
-  await fab.runTake('capture');
-  assert.ok(written.length > 100, 'the JSON landed on the clipboard');
-  assert.equal(JSON.parse(written).capture, 'fab/1', 'and parses back');
-  assert.match(fab.outMsg, /^Copied a \d+K capture$/, 'reported on the shared output line');
 });
 
 // The takes scoped to a PART of the page are Peek's verbs on the picked
@@ -94,11 +88,13 @@ test('Peek opens with three verbs on the picked element: Note, Copy page and PNG
   assert.equal(fab.open, false, 'the drawer closes so the page can be tapped');
   let copied = '';
   const priorIo = window.io;
-  window.io = { copy: async (t) => { copied = t; } };
+  window.io = { copy: async (t) => { copied = t; return true; } };
   try {
     const msg = await calls[0].verbs.find(v => v.label === 'Copy page').run(window.document.body);
     assert.equal(copied, '<!doctype html><p>BODY</p>', 'Copy page takes the wrapped element');
     assert.equal(msg, 'Copied');
+    window.io = { copy: async () => false };
+    assert.equal(await calls[0].verbs.find(v => v.label === 'Copy page').run(window.document.body), 'Copy failed', 'a refused clipboard is said');
   } finally { window.io = priorIo; }
 });
 
@@ -146,6 +142,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     vendor: [], bytes: 1000, tokens: 250, cap: 100000, wholeLib: false,
   };
   const copied = [];
+  let clipboardShut = false;
   const downloaded = [];
   const revoked = [];
   window.brief = {
@@ -153,12 +150,12 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assemble: async () => ({ text: '# raw LLM brief', tokens: 42, plan }),
   };
   window.exporter = {
-    renderCopy: async () => ({ html: '<!doctype html>\n<title>Raw output</title>', bytes: 42 }),
+    renderCopy: async () => ({ html: '<!doctype html>\n<title>Raw output</title>', bytes: 42, dropped: ['data/x.json'], cdnRefs: 2, relRefs: 0 }),
     build: async () => ({ filename: 'example-export.zip', files: [
       { path: 'pages/example.html', data: '<main>Example</main>' },
     ] }),
   };
-  window.io = { copy: async text => copied.push(text), saveZip: async () => {} };
+  window.io = { copy: async text => !clipboardShut && !!copied.push(text), saveZip: async () => {} };
   window.URL.createObjectURL = () => 'blob:take-image';
   window.URL.revokeObjectURL = url => revoked.push(url);
   window.DomShot = {
@@ -183,8 +180,8 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.equal(handle.options.slideScroll, false, 'the raw content owns its vertical scroll');
     assert.match(handle.slide.querySelector('pre').textContent, /<!doctype html>/,
       'a small HTML closure loads as the first slide without another tap');
-    assert.equal(handle.slide.textContent, handle.slide.querySelector('pre').textContent,
-      'and nothing else is on the slide');
+    assert.equal(handle.slide.textContent, handle.slide.querySelector('[data-fab-take-notes]').textContent + handle.slide.querySelector('pre').textContent,
+      'and nothing else is on the slide but what the copy will lack');
     assert.equal(header.title, 'HTML', 'the header starts on the active output');
     assert.match(header.subtitle, /^1K HTML \u00b7 /);
     assert.equal(header.icon, 'ph-code');
@@ -193,6 +190,13 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.equal(header.actions[0].title, 'Copy HTML', 'the loaded HTML is immediately copyable');
     await header.actions[0].onClick(null, null);
     assert.deepEqual(copied, ['<!doctype html>\n<title>Raw output</title>']);
+    assert.equal(handle.slide.querySelector('[data-fab-take-notes]').textContent,
+      '1 read could not be included; 2 files are still fetched from the site', 'what the copy will lack is said over it');
+    clipboardShut = true;
+    const button = window.document.createElement('button');
+    await header.actions[0].onClick(null, button);
+    assert.equal(button.dataset.titleTip, 'The clipboard refused the copy', 'a refused copy shows no check mark');
+    clipboardShut = false;
 
     const captureAt = fab.takeDeckItems.findIndex(a => a.key === 'capture');
     handle.setActive(captureAt);
@@ -200,6 +204,8 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.match(header.subtitle, /^\d+K JSON \u00b7 /);
     assert.equal(header.icon, 'ph-stethoscope');
     assert.equal(header.actions[0].title, 'Copy capture');
+    await header.actions[0].onClick(null, null);
+    assert.equal(JSON.parse(copied.at(-1)).capture, 'fab/1', 'the capture is copied whole');
     const captureSlide = window.document.createElement('div');
     handle.el.append(captureSlide);
     handle.options.render(captureAt, captureSlide);
@@ -308,8 +314,8 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
       return handle;
     },
   };
-  await fab.runTake('shot-view');
-  await fab.runTake('shot-page');
+  await fab.previewDomShot('viewport');
+  await fab.previewDomShot('page');
   assert.deepEqual(captures.map(s => s.o.mode), ['viewport', 'page']);
   assert.ok(captures.every(s => s.node === window.document.documentElement));
   assert.deepEqual(previews.map(p => p.options.title), ['Visible view', 'Full page']);

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot, makeWindow, startAlpine, tick, until, mount } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 import { makeShell } from './shell.mjs';
 
 const kit = {};
@@ -85,29 +86,22 @@ test('changes(session): only the session\'s open pull requests, beside the merge
 test('the launcher: floorAddress opens New narrowed to the session, from one commit search and one pull request read per commit', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
-  const calls = [];
-  class FakeGH {
-    constructor(o) { this.repo = o.repo; }
-    static ago() { return '1h ago'; }
-    async get(p) { calls.push(this.repo + ' get ' + p); throw Object.assign(new Error('404'), { status: 404 }); }
-    async req(p) {
-      calls.push(this.repo + ' req ' + p);
-      if (p.startsWith('/search/commits')) return { items: commits.map(c => ({ sha: c.sha, repository: { full_name: c.repo },
-        commit: { message: c.subject + '\n\nClaude-Session: ' + URL_, committer: { date: c.at } } })) };
-      if (p.startsWith('/search/issues')) return { total_count: 0, items: [] };
-      let m = /^commits\/(\w+)\/pulls$/.exec(p);
-      if (m) return PULLS[m[1]];
-      m = /^commits\/(\w+)$/.exec(p);
-      if (m) return { files: COMMIT_FILES[m[1]] || [] };
-      throw Object.assign(new Error('404'), { status: 404 });
-    }
-  }
-  FakeGH.FRESH = { cache: 'no-store' };
-  window.GH = FakeGH;
+  const listed = (paths) => paths.map(filename => ({ filename, status: 'modified' }));
+  const gh = fakeGH({ answers: {
+    '/search/commits': { items: commits.map(c => ({ sha: c.sha, repository: { full_name: c.repo },
+      commit: { message: c.subject + '\n\nClaude-Session: ' + URL_, committer: { date: c.at } } })) },
+    '/search/issues': { total_count: 0, items: [] },
+    'commits/*/pulls': (r) => PULLS[r.path.split('/')[1]],
+    'commits/*': (r) => ({ files: COMMIT_FILES[r.path.split('/')[1]] || [] }),
+    'pulls/*/files': (r) => listed(FILES[r.repo + '#' + r.path.split('/')[1]] || []),
+  } });
+  const asked = (re) => gh.requests.map(r => r.repo ? r.repo + ' ' + r.path : r.full).filter(u => re.test(u));
+  window.GH = gh.GH;
   await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
     'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js',
+    'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js',
     'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
-  window.GH = FakeGH;
+  window.GH = gh.GH;
   const told = [];
   window.__app = { floorMoved: () => told.push(1) };
   const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
@@ -117,26 +111,25 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
   d.loadRecent = async () => { d._recentRepos = repos; d.recentAt = Date.now(); };
   d.loadNews = async () => {};
   d._needGuideKit = async () => {};
-  d._prFiles = async (pr) => { calls.push('files ' + pr); return FILES[pr] || []; };
   d._routeManifest = async () => ({ shell: 'app/index.html', routes: [] });
   window.routeActivity = { routesTouched: () => ({ on: [], near: [] }), viewUrl: () => '' };
   d._hubPageTitles = async () => ({});
   d._repoPageTitles = async () => ({});
   d._repoTone = async () => '';
-  const read = async () => { await until(() => d.pagesAt && !d.pagesLoading, 'the pages to be read'); await tick(3); };
+  const read = async () => { await until(() => d.pagesAt && !d.pagesLoading, 'the pages to be read'); await d._pagesFill(); await tick(3); };
   try {
     d.floorAddress({ session: URL_ });
     await read();
     assert.equal(d.bottom, 'new', 'a filter alone opens New, the Pages list');
     assert.equal(d.pagesSession, ID);
-    const search = calls.filter(c => c.includes('/search/commits'));
+    const search = gh.requests.filter(r => r.full === '/search/commits');
     assert.equal(search.length, 1, 'one commit search');
-    assert.match(decodeURIComponent(search[0]), new RegExp(`"session_${ID}" user:mehrlander`));
-    assert.equal(calls.filter(c => c.includes('/search/issues')).length, 0, 'narrowed, the two-week merged search is not read');
-    assert.equal(calls.filter(c => / req commits\/c\d\/pulls$/.test(c)).length, 4, 'one pull request read per commit');
-    assert.deepEqual(calls.filter(c => c.startsWith('files ')), ['files mehrlander/web-tools#1901', 'files mehrlander/budget-drs#12'],
+    assert.match(search[0].query.q, new RegExp(`"session_${ID}" user:mehrlander`));
+    assert.deepEqual(asked(/search\/issues/), [], 'narrowed, the two-week merged search is not read');
+    assert.equal(asked(/ commits\/c\d\/pulls$/).length, 4, 'one pull request read per commit');
+    assert.deepEqual(asked(/\/files$/), ['mehrlander/web-tools pulls/1901/files', 'mehrlander/budget-drs pulls/12/files'],
       'each merged pull request\'s files once, however many of its commits the session made');
-    assert.deepEqual(calls.filter(c => / req commits\/c\d$/.test(c)).map(c => c.split(' ').pop()), ['commits/c0'],
+    assert.deepEqual(asked(/ commits\/c\d$/), ['mehrlander/web-tools commits/c0'],
       'a commit no pull request brought in is read at the commit');
     assert.deepEqual([...d.pageItems.map(r => r.state + ':' + r.repo.split('/')[1] + ':' + r.path)], [
       'open:web-tools:pages/open.html',
@@ -154,9 +147,9 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
     assert.ok(told.length > 0, 'the launcher tells the app, which keeps the address');
 
     // A second read of the same session asks no commit for its pull request twice.
-    const before = calls.filter(c => / req commits\//.test(c)).length;
+    const before = asked(/ commits\/|\/files$/).length;
     await d.loadPages(true); await tick(3);
-    assert.equal(calls.filter(c => / req commits\//.test(c)).length, before, 'a landed commit\'s pull request is read once');
+    assert.equal(asked(/ commits\/|\/files$/).length, before, 'a landed commit\'s pull request is read once');
 
     // The strip's clear goes back to every session's work.
     d.pagesFilterClear();
@@ -164,7 +157,7 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
     assert.equal(d.pagesSession, '');
     await until(() => strip.style.display === 'none', 'the strip goes with the filter');
     assert.ok(d.pageItems.some(r => r.path === 'pages/other.html'), 'every session\'s open pull requests list again');
-    assert.ok(calls.some(c => c.includes('/search/issues')), 'and the merged search is read again');
+    assert.ok(asked(/search\/issues/).length, 'and the merged search is read again');
     d.closeFloor(); d.floorAddress({ tab: 'renders' }); await tick(2);
     assert.equal(d.bottom, 'new', 'floor=renders opens the Pages list');
   } finally { delete window.__app; d.closeFloor(); }
