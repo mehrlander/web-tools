@@ -502,6 +502,20 @@ q=json.load(sys.stdin);print(json.dumps([sorted(m.PUBLIC_REPOS),{k:m.private_lin
   const [py, got] = JSON.parse(out.stdout);
   assert.deepEqual(py, names, 'doc-hold.py and public-github-links.test.mjs name the same public repositories');
   assert.deepEqual(got, { adds: [1, [1]], moves: [0, [2]], drops: [-1, []], fresh: [1, []], away: [0, []] });
+
+  // The hold itself, on a checkout whose origin is web-tools.
+  const s = sandbox();
+  try {
+    const { work } = initRepo(join(s.box, 'mehr' + 'lander'), 'web-tools', { 'docs/x.md': '# X\n\nSee it.\n' });
+    const file = join(work, 'docs/x.md'), draft = join(s.box, 'x.json');
+    writeFileSync(file, `# X\n\nSee [it](${at}secret-repo/blob/main/a.md).\n`);
+    assert.equal(s.run(work, ['draft', file, '--session', 'dddd1111', '--slug', 'x-link', '--summary', 'Link it', '-o', draft]).status, 0);
+    s.passReport(draft, file);
+    const h = s.run(work, ['hold', draft, '--store', s.storeDir, ...M]);
+    assert.equal(h.status, 1);
+    assert.match(h.stderr, /doc-hold: edit\(s\) 1: .*Name the path in backticks, without a link/);
+    assert.deepEqual(JSON.parse(s.run(work, ['list', '--json', '--store', s.storeDir]).stdout), []);
+  } finally { s.done(); }
 });
 
 test('apply lands only what was decided: a grant binds its delegate, an open edit waits, and the owner can be quoted', () => {
@@ -546,6 +560,9 @@ test('apply lands only what was decided: a grant binds its delegate, an open edi
     const mk = (...more) => at(['grant', '--to', 'gemini:g1', '--ids', rid, '--words', 'Release the "guide" edit', '--said', 'chat', ...more]).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
     const decide = (gid, act, by, ...more) => at(['decide', rid, act, '--grant', gid, '--by', by, ...more]);
     assert.match(at(['grant', '--to', 'gemini:g1', '--ids', 'nope-missing', '--words', 'w', '--said', 's']).stderr, /no hold nope-missing/);
+    const other = hold('bbbb2222', 'guide-other', base.replace('# Guide', '# The guide'));
+    const elsewhere = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']).stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.match(decide(elsewhere, 'released', 'gemini:g1').stderr, /does not list aaaa1111-guide-grant/);
     const g1 = mk('--allow', 'released');
     assert.deepEqual(JSON.parse(at(['grant', 'show', g1]).stdout).holds, [rid]);
     assert.match(decide(g1, 'released', 'codex:c1').stderr, /is to gemini:g1, not codex:c1/);

@@ -58,7 +58,9 @@ passed.append("a complete artifact chain validates")
 
 wrong = copy.deepcopy(base)
 wrong["actions"][2]["target"] = "m1"
-assert not run(wrong)["valid"]
+wrong["actions"][2]["inputs"] = ["m1"]
+wrong["artifacts"][2]["parents"] = ["s1", "m1"]
+assert run(wrong)["errors"] == ["a3: wrong target kind"], run(wrong)["errors"]
 passed.append("a build action rejects a model target in place of a sketch")
 
 over = copy.deepcopy(base)
