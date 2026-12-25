@@ -44534,7 +44534,7 @@ else document.addEventListener('alpine:init', registerMapHarness);\n\
 function registerMapIcons() {\n\
   Alpine.data('mapIcons', function () {\n\
     const {\n\
-      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar, tipOn, tipPanel,\n\
+      useRef, CONV_DOC, tally, PROPS_VOCAB, mapStickGroup, mapToolbar, tipOn, tipPanel, memo,\n\
     } = window.MapUi;\n\
 \n\
  \n\
@@ -44553,6 +44553,7 @@ function registerMapIcons() {\n\
 \n\
  \n\
     const iconDirs = new Set();\n\
+    const foundOf = memo();\n\
 \n\
     return {\n\
 \n\
@@ -44573,7 +44574,7 @@ function registerMapIcons() {\n\
 \n\
 \n\
 \n\
-          <section x-show=\"mapTab==='icons'\" data-map-icons aria-busy=\"true\" :aria-busy=\"mapTab === 'icons' && (iconsLoading || workLoading) ? 'true' : 'false'\">\n\
+          <section x-show=\"mapTab==='icons'\" x-effect=\"iconAll = iconEvery()\" data-map-icons aria-busy=\"true\" :aria-busy=\"mapTab === 'icons' && (iconsLoading || workLoading) ? 'true' : 'false'\">\n\
             ${mapToolbar(`<label class=\"input input-sm text-base input-bordered flex items-center gap-2 grow max-w-md\" data-slot=\"frame:search\">\n\
                 <i class=\"ph ph-magnifying-glass\"></i><input type=\"search\" data-find-input x-model=\"iconQ\" data-find-noun=\"icon\" :data-find-count=\"iconHits\" placeholder=\"Icons by name or glyph\" class=\"grow min-w-0\"></label>\n\
               ${tally('icon', 'iconDistinct')}\n\
@@ -44886,7 +44887,11 @@ function registerMapIcons() {\n\
         }\n\
         return /^ph-|\\[mask:/.test(v) ? { ph: v } : { emoji: v };\n\
       },\n\
-      get iconAll(){\n\
+ \n\
+ \n\
+ \n\
+      iconAll: [],\n\
+      iconEvery(){\n\
         const all = (this.iconsReg || []).map(f => {\n\
           const reader = this.ICON_READERS[f.family];\n\
           const read = reader ? reader.call(this) : this.iconRead[f.family];\n\
@@ -44900,7 +44905,7 @@ function registerMapIcons() {\n\
         const uses = new Map();\n\
         for (const f of all) for (const m of f.members) if (this.iconGlyph(m)) uses.set(this.iconGlyph(m), (uses.get(this.iconGlyph(m)) || 0) + 1);\n\
         for (const f of all) for (const m of f.members) m.uses = uses.get(this.iconGlyph(m)) || 0;\n\
-        return all;\n\
+        return Object.freeze(all);\n\
       },\n\
 \n\
 \n\
@@ -44955,8 +44960,12 @@ function registerMapIcons() {\n\
 \n\
 \n\
       get iconFamilies(){\n\
-        const q = this.iconQ.trim(), hit = window.hasWords(q);\n\
-        return this.iconAll.map(f => ({ ...f, members: f.members.filter(m => hit(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, m.rows || [])) }))\n\
+        const q = this.iconQ.trim(), all = this.iconAll;\n\
+        return foundOf([q, all], () => this.iconFound(q, all));\n\
+      },\n\
+      iconFound(q, all){\n\
+        const hit = window.hasWords(q);\n\
+        return all.map(f => ({ ...f, members: f.members.filter(m => hit(m.name, m.full, m.file, m.sub, m.page, m.icon, f.label, m.rows || [])) }))\n\
           .filter(f => !q || f.members.length);\n\
       },\n\
 \n\
