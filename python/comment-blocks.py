@@ -18,13 +18,21 @@ resolved against the tracked tree (as written, beside the file, then by a
 basename only one tracked file has). A name that resolves nowhere is kept
 apart as `gone`.
 
-The payload holds one code file per line, sorted by path, each block as
-[line, kind, text, refs, gone]:
+The payload holds the code files sorted by path, and each file's blocks in
+line order, one block per line as [kind, text, refs, gone]:
 
     {"files": [
-    ["lib/kits/look.js", [[1, "header", "look markers: ...", ["docs/..."], []]]],
+    ["lib/kits/look.js", [
+    ["header", "look markers: ...", ["docs/..."], []],
+    ["comment", "...", [], []]
+    ]],
     ...
     ]}
+
+One block per line, and no line numbers: Git then merges two branches that
+edit one file here as it merges the file. A number would move for every block
+below an edit, and no reader needs one, since kits/comment-view.js finds the
+blocks in the file itself.
 
 Generated files and the paths content.csv marks supplied or mechanical are
 left out, as embedded-prose.py leaves them out.
@@ -249,7 +257,7 @@ def build(root, skips):
         blocks = hit[1] if hit and hit[0] == digest else [list(b) for b in blocks_of(rel, src)]
         kept[rel] = [digest, blocks]
         rows = []
-        for line, kind, text in blocks:
+        for _line, kind, text in blocks:
             refs, gone = [], []
             # Every reference ends in .md or .csv; most blocks name neither.
             names = DOC_REF.finditer(text) if ".md" in text or ".csv" in text else ()
@@ -259,7 +267,7 @@ def build(root, skips):
                     refs.append(hit)
                 elif miss and miss not in gone:
                     gone.append(miss)
-            rows.append([line, kind, text, refs, gone])
+            rows.append([kind, text, refs, gone])
         if rows:
             files.append([rel, rows])
     if cache_at and kept != cached:
@@ -273,7 +281,9 @@ def _all_tracked(root):
 
 
 def render(files):
-    body = ",\n".join(json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in files)
+    def dump(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    body = ",\n".join("[" + dump(rel) + ",[\n" + ",\n".join(map(dump, rows)) + "\n]]" for rel, rows in files)
     return '{"files":[\n' + body + "\n]}\n"
 
 
@@ -309,8 +319,8 @@ def main(argv):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
-    n = sum(len(f[1]) for f in json.loads(text)["files"])
-    print(f"comment-blocks: {n} blocks in {text.count(chr(10)) - 2} files -> {emit}", file=sys.stderr)
+    held = json.loads(text)["files"]
+    print(f"comment-blocks: {sum(len(f[1]) for f in held)} blocks in {len(held)} files -> {emit}", file=sys.stderr)
     return 0
 
 

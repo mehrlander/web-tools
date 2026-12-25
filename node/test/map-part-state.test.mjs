@@ -49,6 +49,16 @@ test('a link to Comments or to Growth keeps what it names, though the part mount
   g.close();
 });
 
+test('Comments reads a payload of one block a line, and an older one that puts the line number first', async () => {
+  const c = await mount("{ host: 'docs' }", { docsTab: 'comments' });
+  const of = rows => c.part('comments').cmtIndex({ files: [['lib/x.js', rows]] }, 'o/r', 'main');
+  const now = of([['header', 'Read docs/x.md first', ['docs/x.md'], []], ['comment', 'then this', [], []]]);
+  assert.deepEqual(now.blocks.map(b => [b.kind, b.text, b.refs]), [['header', 'Read docs/x.md first', ['docs/x.md']], ['comment', 'then this', []]]);
+  assert.deepEqual([...now.docs.keys()], ['docs/x.md']);
+  assert.deepEqual(of([[1, 'header', 'Read docs/x.md first', ['docs/x.md'], []], [40, 'comment', 'then this', [], []]]).blocks, now.blocks);
+  c.close();
+});
+
 test('a pick in Tests shows a phone the list\'s head, its filter rows, clear of the pinned tabs', async () => {
   const m = await mount('', { mapTab: 'tests' });
   const nav = m.el.querySelector('[data-map-sticky="nav"]'), filters = m.el.querySelector('[data-test-filters]');

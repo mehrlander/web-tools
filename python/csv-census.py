@@ -5,6 +5,12 @@ Run from any checkout: python python/csv-census.py [--root DIR] [--check].
 The output path is the `data.census` path in that checkout's .web-tools.json.
 Only paths returned by git ls-files enter the population. The inventory is
 itself a tracked CSV, so its own byte count is solved as a fixed point.
+
+`rows` and `bytes` are rounded to two significant figures, and each keeps the
+value the inventory holds until the true one is more than a tenth away from it.
+Most commits change some CSV, so exact figures made any two branches write
+different numbers on one line, and Git could not merge them.
+node/build/counts.mjs is the same rule in JavaScript.
 """
 import argparse
 import csv
@@ -15,6 +21,28 @@ import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 FIELDS = ("path", "rows", "columns", "bytes", "headers")
+
+
+def about(n):
+    k = 10 ** max(0, len(str(n)) - 2)
+    return (n + k // 2) // k * k
+
+
+def keep_count(stored, n):
+    """The value to store for n, given the one stored now (None for none)."""
+    if stored is not None and about(stored) == stored and abs(stored - n) * 10 <= n:
+        return stored
+    return about(n)
+
+
+def stored_counts(target):
+    """{path: (rows, bytes)} the inventory holds now; a row it cannot read counts as none."""
+    try:
+        with target.open(encoding="utf-8", newline="") as stream:
+            found = list(csv.DictReader(stream))
+        return {r["path"]: (int(r["rows"]), int(r["bytes"])) for r in found}
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, csv.Error):
+        return {}
 
 
 def valid_path(value):
@@ -99,7 +127,7 @@ def emit(rows):
     return stream.getvalue().encode("utf-8")
 
 
-def expected(root, output, paths):
+def expected(root, output, paths, stored):
     sources = [(rel, oid) for rel, oid in paths.items() if rel != output]
     rows = []
     if sources:
@@ -111,16 +139,21 @@ def expected(root, output, paths):
             status = batch.wait()
             if status:
                 raise subprocess.CalledProcessError(status, command)
+    for row in rows:
+        was = stored.get(row[0], (None, None))
+        row[1], row[3] = keep_count(was[0], row[1]), keep_count(was[1], row[3])
     if output in paths:
-        own = [output, len(paths), len(FIELDS), 0,
+        was = stored.get(output, (None, None))
+        own = [output, keep_count(was[0], len(paths)), len(FIELDS), 0,
                json.dumps(list(FIELDS), separators=(",", ":"))]
         rows.append(own)
         rows.sort(key=lambda r: r[0])
         for _ in range(20):
             content = emit(rows)
-            if own[3] == len(content):
+            size = keep_count(was[1], len(content))
+            if own[3] == size:
                 return content
-            own[3] = len(content)
+            own[3] = size
         raise ValueError("inventory byte count did not converge")
     return emit(sorted(rows, key=lambda r: r[0]))
 
@@ -142,7 +175,7 @@ def main():
     # Before the first git add, include the prospective output; after that, the
     # exact tracked set is used. Check mode never makes this allowance.
     paths.setdefault(output, None)
-    content = expected(root, output, paths)
+    content = expected(root, output, paths, stored_counts(target))
     if args.check:
         if not target.is_file() or target.read_bytes() != content:
             raise ValueError(f"{output} differs from the tracked CSV census; regenerate it")
