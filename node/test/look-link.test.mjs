@@ -128,6 +128,19 @@ test('make and save reject sequences the runtime would discard or silently trunc
   }
 });
 
+test('save refuses a page that carries its anchor, and gives the step to write', () => {
+  const steps = [{ page: 'pages/data-view.html?src=o/r@main:SKILL.md!text:Process', say: 'What sessions use.' }];
+  const save = (s) => spawnSync('python3', [SCRIPT, 'save', '-', '--page', 'app/?view=map', '--dry-run'], { cwd: repoRoot, input: JSON.stringify(s), encoding: 'utf8' });
+  const r = save(steps);
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /step 1: `page` takes a page alone/);
+  const fixed = JSON.parse(r.stderr.slice(r.stderr.indexOf('Write {') + 6));
+  assert.deepEqual(fixed, { page: 'pages/data-view.html?src=o/r@main:SKILL.md', at: 'text:Process', say: 'What sessions use.' });
+  assert.equal(save([fixed]).status, 0, 'the corrected step is accepted');
+  assert.equal(save([{ at: steps[0].page, say: 'x' }]).status, 0, 'the same address in `at` stays valid');
+});
+
 test('save validates site paths against its checkout and checks cross-page destinations before storing', () => {
   const save = (page, steps, cwd = repoRoot) => spawnSync('python3', [SCRIPT, 'save', '-', '--dry-run', '--page', page],
     { cwd, input: JSON.stringify(steps), encoding: 'utf8' });
