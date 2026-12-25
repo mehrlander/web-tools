@@ -146,8 +146,10 @@ test('an unframed page is one host, not two', () => {
   const heard = [];
   const on = () => heard.push(1);
   window.addEventListener('toss-subject', on);
+  window.__fabHosted = true;   // toss-render's mark, here with the parent still this window
   const chan = window.subjectChannel.open();
   chan.announce({ repo: 'me/a', path: 'lib/x.js' });
+  delete window.__fabHosted;
   assert.equal(heard.length, 1);
   window.removeEventListener('toss-subject', on);
   chan.release();

@@ -15,31 +15,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { put, scratch } from './scratch-git.mjs';
 
 const SCRIPT = 'python/stranded-titles.py';
 
-// Run the scan over one snippet and return { counts, stranded: [values] }.
+// Run the scan over one snippet and return its counts, the stranded
+// values, and `out`, the report itself.
 // `ext` picks how the script reads the file: an .html is JavaScript only inside
 // its <script> blocks, a .js is JavaScript from the first byte.
 function scan(html, ext = 'html') {
-  const dir = mkdtempSync(join(tmpdir(), 'stranded-titles-'));
-  try {
-    const file = join(dir, `probe.${ext}`);
-    writeFileSync(file, html);
-    const out = execFileSync('python3', [SCRIPT, file], { encoding: 'utf8' });
-    if (/no title attributes found/.test(out))
-      return { total: 0, reachable: 0, echo: 0, stranded: 0, values: [] };
-    const tally = out.match(/(\d+) titles; (\d+) reachable by tap, (\d+) echo visible text, (\d+) stranded/);
-    assert.ok(tally, `no tally line in:\n${out}`);
-    const stranded = [...out.matchAll(/^\s+\d+\s+<[\w:-]+>\s+(.*)$/gm)].map(m => m[1].trim());
-    return { total: +tally[1], reachable: +tally[2], echo: +tally[3],
-             stranded: +tally[4], values: stranded };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const file = `probe.${ext}`;
+  const out = execFileSync('python3', [SCRIPT, join(put(scratch('stranded-titles-'), { [file]: html }), file)], { encoding: 'utf8' });
+  if (/no title attributes found/.test(out))
+    return { total: 0, reachable: 0, echo: 0, stranded: 0, values: [], out };
+  const tally = out.match(/(\d+) titles; (\d+) reachable by tap, (\d+) echo visible text, (\d+) stranded/);
+  assert.ok(tally, `no tally line in:\n${out}`);
+  const stranded = [...out.matchAll(/^\s+\d+\s+<[\w:-]+>\s+(.*)$/gm)].map(m => m[1].trim());
+  return { total: +tally[1], reachable: +tally[2], echo: +tally[3],
+           stranded: +tally[4], values: stranded, out };
 }
 
 test('a title on a bare span, with nothing to tap, is stranded', () => {
@@ -117,15 +111,8 @@ test('both title and :title are read', () => {
 // a list of line numbers with no statement of what is wrong is the tooltip
 // problem one level up.
 test('the report names the rule when it finds something', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'stranded-titles-'));
-  try {
-    const file = join(dir, 'probe.html');
-    writeFileSync(file, '<div><span title="stranded fact">*</span></div>');
-    const out = execFileSync('python3', [SCRIPT, file], { encoding: 'utf8' });
-    assert.match(out, /a tooltip worth having is worth building/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { out } = scan('<div><span title="stranded fact">*</span></div>');
+  assert.match(out, /a tooltip worth having is worth building/);
 });
 
 test('a clean file says so and reports nothing to fix', () => {
@@ -187,16 +174,9 @@ test('a regex literal holding a quote does not swallow what follows', () => {
 // points at the real line in the real file. A report off by the length of the
 // comments above it is worse than no report.
 test('line numbers still point into the unmasked file', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'stranded-titles-'));
-  try {
-    const file = join(dir, 'probe.html');
-    writeFileSync(file, '<script>\n/* a\n   multi\n   line <button> */\n'
-      + 'const h = `<span title="on line five">x</span>`;\n</script>');
-    const out = execFileSync('python3', [SCRIPT, file], { encoding: 'utf8' });
-    assert.match(out, /^\s+5\s+<span>/m);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { out } = scan('<script>\n/* a\n   multi\n   line <button> */\n'
+    + 'const h = `<span title="on line five">x</span>`;\n</script>');
+  assert.match(out, /^\s+5\s+<span>/m);
 });
 
 // The default listing is the stranded titles only; --all lists the rest.
@@ -206,15 +186,8 @@ test('the default report lists only stranded titles', () => {
 });
 
 test('a title set from script is counted on its own line', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'stranded-titles-'));
-  try {
-    const file = join(dir, 'probe.js');
-    writeFileSync(file, "const b = document.createElement('b');\nb.title = 'set late';\ndocument.title = 'not this one';\nel.setAttribute('title', t);\n");
-    const out = execFileSync('python3', [SCRIPT, file], { encoding: 'utf8' });
-    assert.match(out, /2 more set from script/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { out } = scan("const b = document.createElement('b');\nb.title = 'set late';\ndocument.title = 'not this one';\nel.setAttribute('title', t);\n", 'js');
+  assert.match(out, /2 more set from script/);
 });
 
 // Not tooltips, and the task that converted the rest says they stay: an
