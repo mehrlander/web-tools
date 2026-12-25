@@ -7388,7 +7388,6 @@ document.addEventListener('alpine:init', () => {\n\
         const count = new Map(pairs.map(p => [[p.from,p.to].sort().join('+'),p.count]));\n\
         const most = Math.max(1,...shown.flatMap(a => shown.map(b => count.get([a.name,b.name].sort().join('+')) || 0)));\n\
         const mark = name => this.lens==='type' ? this.icon(name) : '';\n\
-        const short = n => n<1000 ? String(n) : (n/1000).toFixed(n<9950 ? 1 : 0)+'k';\n\
         const holds = g => {\n\
           const t = {};\n\
           for (const n of buckets.get(g.name) || []) t[n.type] = (t[n.type] || 0) + 1;\n\
@@ -7400,7 +7399,7 @@ document.addEventListener('alpine:init', () => {\n\
           cols:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:''})),\n\
           rows:shown.map(g => ({key:g.name,label:g.name,icon:mark(g.name),img:'',count:g.count,on:g.name===picked,holds:this.lens==='role' ? holds(g) : [],\n\
             cells:shown.map(o => { const n = count.get([g.name,o.name].sort().join('+')) || 0;\n\
-              return {key:o.name,pair:'',count:n,short:short(n),on:false,style:shade(n/most),say:number(n)+' references between '+g.name+' and '+o.name}; })}))};\n\
+              return {key:o.name,pair:'',count:n,short:window.Traffic.fmtCount(n),on:false,style:shade(n/most),say:number(n)+' references between '+g.name+' and '+o.name}; })}))};\n\
       },\n\
 \n\
  \n\
@@ -8752,8 +8751,6 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   const holdDir = (c) => (c?.proposition ? 'propositions' : /^doc-holds\\//.test(String(c?._path || '')) ? 'doc-holds' : 'doc-releases');\n\
 \n\
-  const compact = (n) => (n == null ? '' : n < 1000 ? String(n) : n < 9950 ? (n / 1000).toFixed(1) + 'k' : Math.round(n / 1000) + 'k');\n\
-\n\
  \n\
   const NO_FLAGS = Object.freeze([]);\n\
   const NO_VERDICT = Object.freeze({ icon: '', tone: '', text: '', tip: '' });\n\
@@ -9971,7 +9968,7 @@ ${ROWS('h')}\n\
         if (del) segs.push({ l: on(pct(main - del)), w: on(pct(del)), add: false });\n\
         if (add) segs.push({ l: on(pct(main)), w: on(pct(add)), add: true });\n\
       }\n\
-      return { w, kept: pct(main - del), del: pct(del), add: pct(add), segs, text: compact(main),\n\
+      return { w, kept: pct(main - del), del: pct(del), add: pct(add), segs, text: window.Traffic.fmtCount(main),\n\
                tip: main.toLocaleString('en-US') + ' words on main' + (del || add ? '; this call takes ' + del + ' out and puts ' + add + ' in' : '') };\n\
     },\n\
 \n\
@@ -10332,7 +10329,7 @@ ${ROWS('h')}\n\
    };\n\
   }));\n\
 \n\
-  window.DocsHeld = { parse, kindOf, folderBranch, linkTargets, landedEdits, editSpots, compact, mdLine };\n\
+  window.DocsHeld = { parse, kindOf, folderBranch, linkTargets, landedEdits, editSpots, mdLine };\n\
 })();\n\
 ",
   "lib/alpineComponents/drag-splitter.js": " \n\
@@ -18150,10 +18147,7 @@ ${panel ? '' : `\n\
  \n\
 \n\
  \n\
-      tokenShort(row){\n\
-        const o = row.tokens?.output || 0;\n\
-        return o >= 1000 ? Math.round(o / 1000) + 'k' : String(o);\n\
-      },\n\
+      tokenShort(row){ return window.Traffic.fmtCount(row.tokens?.output || 0); },\n\
       tokenLabel(row){\n\
         const t = row.tokens || {};\n\
         return 'output ' + (t.output || 0) + ' · input ' + (t.input || 0)\n\
@@ -19952,15 +19946,8 @@ ${panel ? '' : `\n\
         const d = h / 24;\n\
         return (d < 10 ? d.toFixed(1) : Math.round(d)) + 'd';\n\
       },\n\
-\n\
  \n\
- \n\
-      shortNum(n){\n\
-        const v = Number(n) || 0;\n\
-        if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M';\n\
-        if (v >= 1e3) return (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k';\n\
-        return String(v);\n\
-      },\n\
+      shortNum(n){ return window.Traffic.fmtCount(Number(n) || 0); },\n\
 \n\
  \n\
  \n\
@@ -73877,7 +73864,7 @@ document.addEventListener('alpine:init', function() {\n\
         const tv = window.TurnViews?.of(this.record, k + 1);\n\
         const card = this.turnInfo.cards[k] || [];\n\
         const at = (card.find((t) => t.role === 'user') || card[0] || {}).ts || '';\n\
-        const kt = (x) => (x >= 1000 ? Math.round(x / 1000) + 'k' : String(x));\n\
+        const kt = window.Traffic.fmtCount;\n\
         const u = tv?.usage;\n\
         const use = u ? kt(u.start) + (u.end !== u.start ? (u.end > u.start ? '+' : '\\u2212') + kt(Math.abs(u.end - u.start)) : '') : '';\n\
         const closing = tv?.closing;\n\
@@ -173152,11 +173139,11 @@ ${body.outerHTML}\n\
     return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
   }\n\
 \n\
+\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
-    if (n < 1000) return String(n);\n\
-    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n\
-    return Math.round(n / 1000) + 'k';\n\
+    const of = (v, u) => (v < 9.95 ? v.toFixed(1).replace(/\\.0$/, '') : Math.round(v)) + u;\n\
+    return n < 1000 ? String(n) : n < 999500 ? of(n / 1000, 'k') : of(n / 1e6, 'M');\n\
   }\n\
 \n\
 \n\

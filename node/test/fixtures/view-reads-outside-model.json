@@ -62,8 +62,7 @@
  "lib/alpineComponents/lists-view.js": [
   "mehrlander/web-tools-private:lists/finds.json",
   "mehrlander/web-tools-private:lists/questions.json",
-  "mehrlander/web-tools-private:lists/prompts.json",
-  "mehrlander/web-tools-private:state/session-topics.json"
+  "mehrlander/web-tools-private:lists/prompts.json"
  ],
  "lib/alpineComponents/looks.js": [
   "mehrlander/web-tools-private:state/session-menu.json",

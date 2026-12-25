@@ -16591,11 +16591,11 @@ window.copy.text = (text) => {\n\
     return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
   }\n\
 \n\
+  // A count at a glance, in four characters at most: 940, 2.8k, 15k, 1.2M.\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
-    if (n < 1000) return String(n);\n\
-    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n\
-    return Math.round(n / 1000) + 'k';\n\
+    const of = (v, u) => (v < 9.95 ? v.toFixed(1).replace(/\\.0$/, '') : Math.round(v)) + u;\n\
+    return n < 1000 ? String(n) : n < 999500 ? of(n / 1000, 'k') : of(n / 1e6, 'M');\n\
   }\n\
 \n\
   // ── Classification ────────────────────────────────────────────────────────\n\
