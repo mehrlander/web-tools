@@ -137320,6 +137320,8 @@
 
 ["comment","own way: what is waited for is that the tab asks for nothing more.",[],[]],
 
+["comment","A tab that reads what the Map around it does not names a file it read. Model names the document behind its tables, and Peeves the source its table is built from, whose note names the table.",[],[]],
+
 ["comment",[
 "Of a folder's drawings or documents, one stands for all, and a file many",
 "tabs read is tried on two of them: this is slow enough."
@@ -137518,6 +137520,23 @@
 "docs/intents.csv's questions, each lighting its path through them. Both files",
 "are read as committed, so a writer or a question the page cannot draw fails here."
 ],["docs/writers.csv","docs/intents.csv"],[]]
+]],
+["node/test/map-shows.test.mjs",[
+["header","What a reader sees on each tab of the Map, over small made-up registries whose order, counts and labels are not the committed files': the rows and their order, each count, what a search or a filter leaves, one row's detail and what About says.",[],[]],
+
+["comment","An element's words on one line, a tip that repeats its label once.",[],[]],
+
+["comment","A CSV written with | between its cells.",[],[]],
+
+["comment","An open tab. `reads` waits until each part of the text it is given, split at ' ... ', stands in the page after the part before it.",[],[]],
+
+["comment","What a tap left for the next tick runs before the tab goes.",[],[]],
+
+["comment","The deck on top: its head, then the words of the card it shows.",[],[]],
+
+["comment","The lanes in the order given, and only a link past the seed one stands between two of them.",[],[]],
+
+["comment","own way: a step off the path is dimmed, and nothing else on the row says so.",[],[]]
 ]],
 ["node/test/map-skills.test.mjs",[
 ["header","The Map's Skills and Agents tabs over a small library: a card says how a skill is used and how its process runs, and a link on a card opens what it names.",[],[]],

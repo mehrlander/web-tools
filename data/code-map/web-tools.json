@@ -65,7 +65,7 @@
    "family": "app/index",
    "lines": 8633,
    "bytes": 501184,
-   "tests": 126,
+   "tests": 127,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -328,7 +328,7 @@
    "family": "pages:loader",
    "lines": 1428,
    "bytes": 60180,
-   "tests": 126,
+   "tests": 127,
    "boot": "loader"
   },
   {
@@ -2289,7 +2289,7 @@
    "family": "alpineComponents/map",
    "lines": 1585,
    "bytes": 98330,
-   "tests": 41,
+   "tests": 42,
    "bundle": {
     "app": {
      "raw": 69400,
@@ -2817,7 +2817,7 @@
    "family": "alpineComponents/tools",
    "lines": 428,
    "bytes": 27887,
-   "tests": 122,
+   "tests": 123,
    "bundle": {
     "app": {
      "raw": 23390,
@@ -3615,7 +3615,7 @@
    "family": "shared:both",
    "lines": 84,
    "bytes": 3706,
-   "tests": 91,
+   "tests": 92,
    "bundle": {
     "app": {
      "raw": 2287,
@@ -7806,7 +7806,7 @@
    "family": "scripts:.githooks",
    "lines": 34,
    "bytes": 1470,
-   "tests": 7,
+   "tests": 8,
    "invocation": "git:pre-commit"
   },
   {
@@ -7923,7 +7923,7 @@
    "family": "scripts:.github/workflows",
    "lines": 283,
    "bytes": 14460,
-   "tests": 8,
+   "tests": 9,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -9102,7 +9102,7 @@
    "family": "scripts:python",
    "lines": 278,
    "bytes": 12254,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:cite"
   },
   {
@@ -9120,7 +9120,7 @@
    "family": "scripts:python",
    "lines": 328,
    "bytes": 12477,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:comment-blocks"
   },
   {
