@@ -1083,6 +1083,9 @@ test('Events lays out every kind of event in the order a change meets them, with
     await tick(2);
     assert.equal(host.querySelectorAll('[data-event-kind]').length, 4);
     assert.ok(host.querySelector('[data-event-kind="git"] [data-hook-rules]'), 'the rules are drawn under pre-commit');
+    const mainOnly = [...host.querySelectorAll('[data-hook-rules] .badge')].filter(b => b.textContent === 'main only' && b.style.display !== 'none');
+    assert.equal(mainOnly.length, preCommit.rules.filter(r => r.written === 'main').length, 'a rule only main runs says so');
+    assert.ok(mainOnly.length);
     state.pickTrigger(state.automationTriggers.find(t => t.k === 'hand'));
     assert.equal(state.mapTab, 'harness');
     assert.ok(state.harnessDirFiles.length, 'a file trigger lands on a folder holding its files');

@@ -14,7 +14,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/net-wait.yml,,.github/workflows,78,ci:workflow_dispatch,,no,no,no
 .github/workflows/page-measures.yml,measures the pages a pull request changes in headless Chromium and reports; a finding never fails it,.github/workflows,90,ci:pull_request+workflow_dispatch,,no,yes,no
 .github/workflows/progress-digest.yml,,.github/workflows,92,ci:workflow_dispatch,,yes,no,no
-.github/workflows/refresh-derived.yml,runs the commit rules on main after each push,.github/workflows,and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes
+.github/workflows/refresh-derived.yml,"runs the commit rules on main after each push, the main-only ones included, and commits what moved",.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
 .github/workflows/scheduled-tasks.yml,"the scheduled-tasks workflow: fires hourly and starts each task in web-tools-private's scheduled-tasks registry whose schedule has fired, running the statute check itself and dispatching the other workflows",.github/workflows,89,ci:schedule+workflow_dispatch,,no,yes,yes
 .github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,280,ci:pull_request+push+workflow_dispatch,,no,yes,yes
 .github/workflows/walkthrough.yml,reports whether a pull request that changes a page or app view carries a Walkthrough line in its guide; never fails it,.github/workflows,51,ci:pull_request,,no,no,yes
