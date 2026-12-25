@@ -12,9 +12,7 @@
 //      ref when a repo wants one. That is the folder-vs-branch question
 //      settled as a per-repo choice with the discoverable option as default.
 //
-// The three older copies of the grammar (StageLink.parseItem,
-// DataPayload.parseSpec, ShorterPayload.parseSpec) now DELEGATE here, keeping
-// their exported names. What is tested below is that they return this module's
+// StageLink.parseItem and DataPayload.parseSpec DELEGATE here. What is tested below is that they return this module's
 // answer rather than merely agreeing with it, including for the case where they
 // used to differ, and that every page loading one of them loads this module
 // first. That load order is the delegation's one real constraint: a component
@@ -128,10 +126,9 @@ test('box() reads the field off a config, or reports nothing declared', () => {
 const CASES = ['me/proj:a.md', 'me/proj@feat/x:a/b.md', 'me.dash/a.b-c:x/y.json',
                'a/b@feat/x:p', 'bare/path.md', 'README.md', ''];
 
-test('the three entry points return this module\'s answer, not their own', () => {
-  runLib(window, 'lib/kits/shorter-payload.js', 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js');
+test('both entry points return this module\'s answer, not their own', () => {
+  runLib(window, 'lib/kits/data-payload.js', 'lib/alpineComponents/stage.js');
   const readers = {
-    'ShorterPayload.parseSpec': window.ShorterPayload.parseSpec,
     'DataPayload.parseSpec': window.DataPayload.parseSpec,
     'StageLink.parseItem': window.StageLink.parseItem,
   };

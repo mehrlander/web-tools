@@ -154880,44 +154880,36 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
-    const adopt = (db) => {\n\
-      db.onversionchange = () => { db.close(); dbp = null; };\n\
-      return db;\n\
-    };\n\
-\n\
-    const ensureDb = () => new Promise((resolve, reject) => {\n\
-      const req = indexedDB.open(dbName);\n\
+    const open = (version) => new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName, version);\n\
       req.onerror = () => reject(req.error);\n\
       req.onblocked = () => reject(new Error(`persistence: open blocked for \"${dbName}\"`));\n\
       req.onupgradeneeded = () => {\n\
- \n\
-        req.result.createObjectStore(storeName);\n\
+        if (!req.result.objectStoreNames.contains(storeName)) req.result.createObjectStore(storeName);\n\
       };\n\
       req.onsuccess = () => {\n\
-        const db = req.result;\n\
-        if (db.objectStoreNames.contains(storeName)) { resolve(adopt(db)); return; }\n\
-\n\
-\n\
-        const v = db.version;\n\
-        db.close();\n\
-        const up = indexedDB.open(dbName, v + 1);\n\
-        up.onerror = () => reject(up.error);\n\
-        up.onblocked = () => reject(new Error(`persistence: upgrade blocked for \"${dbName}\"`));\n\
-        up.onupgradeneeded = () => {\n\
-          const db2 = up.result;\n\
-          if (!db2.objectStoreNames.contains(storeName)) db2.createObjectStore(storeName);\n\
-        };\n\
-        up.onsuccess = () => resolve(adopt(up.result));\n\
+        req.result.onversionchange = () => { req.result.close(); dbp = null; };\n\
+        resolve(req.result);\n\
       };\n\
     });\n\
+\n\
+ \n\
+\n\
+    const ensureDb = async () => {\n\
+      for (let version; ;) {\n\
+        const db = await open(version).catch(e => { if (e?.name !== 'VersionError') throw e; });\n\
+        if (db?.objectStoreNames.contains(storeName)) return db;\n\
+        version = db && db.version + 1;\n\
+        db?.close();\n\
+      }\n\
+    };\n\
 \n\
     return (txMode, callback) => {\n\
 \n\
  \n\
       const run = (attempt) => {\n\
-        dbp ??= ensureDb();\n\
+        dbp ??= ensureDb().catch((e) => { dbp = null; throw e; });\n\
         return dbp.then((db) => {\n\
           try {\n\
             return callback(db.transaction(storeName, txMode).objectStore(storeName));\n\
@@ -155037,12 +155029,25 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  const openDb = (dbName) => new Promise((resolve, reject) => {\n\
-    const req = indexedDB.open(dbName);\n\
-    req.onsuccess = () => resolve(req.result);\n\
-    req.onerror = () => reject(req.error);\n\
-    req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
-  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const withDb = async (dbName, none, fn) => {\n\
+    const db = await new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName);\n\
+      let absent = false;\n\
+      req.onupgradeneeded = () => { absent = true; req.transaction.abort(); };\n\
+      req.onsuccess = () => resolve(req.result);\n\
+      req.onerror = () => absent ? resolve(null) : reject(req.error);\n\
+      req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
+    });\n\
+    if (!db) return none;\n\
+    try { return await fn(db); } finally { db.close(); }\n\
+  };\n\
+\n\
+  const withStore = (dbName, storeName, none, fn) => withDb(dbName, none, (db) =>\n\
+    db.objectStoreNames.contains(storeName) ? fn(db.transaction(storeName, 'readonly').objectStore(storeName)) : none);\n\
 \n\
   const reqPromise = (r) => new Promise((res, rej) => {\n\
     r.onsuccess = () => res(r.result);\n\
@@ -155050,70 +155055,30 @@ ${body.outerHTML}\n\
   });\n\
 \n\
   const idb = {\n\
-    async databases() {\n\
-\n\
-\n\
  \n\
-      if (typeof indexedDB.databases !== 'function') return [];\n\
-      try { return await indexedDB.databases(); }\n\
-      catch { return []; }\n\
-    },\n\
-    async stores(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
-      db.close();\n\
-      return names;\n\
-    },\n\
+\n\
+    databases: async () => typeof indexedDB.databases === 'function' ? indexedDB.databases() : [],\n\
+    stores: (dbName) => withDb(dbName, [], (db) => Array.from(db.objectStoreNames)),\n\
 \n\
  \n\
 \n\
-    async storesDetail(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
+    storesDetail: (dbName) => withDb(dbName, [], async (db) => {\n\
       const out = [];\n\
-      for (const sn of names) {\n\
-        const s = db.transaction(sn, 'readonly').objectStore(sn);\n\
-        const count = await reqPromise(s.count());\n\
-        out.push({\n\
-          name: sn,\n\
-          count,\n\
-          keyPath: s.keyPath || '(key)',\n\
-          autoIncrement: s.autoIncrement\n\
-        });\n\
+      for (const name of db.objectStoreNames) {\n\
+        const s = db.transaction(name, 'readonly').objectStore(name);\n\
+        out.push({ name, count: await reqPromise(s.count()), keyPath: s.keyPath || '(key)', autoIncrement: s.autoIncrement });\n\
       }\n\
-      db.close();\n\
       return out;\n\
-    },\n\
-    async count(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return 0; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).count();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    }),\n\
+    count: (dbName, storeName) => withStore(dbName, storeName, 0, (s) => reqPromise(s.count())),\n\
+    readAll: (dbName, storeName) => withStore(dbName, storeName, [], (s) => reqPromise(s.getAll())),\n\
 \n\
 \n\
  \n\
-    async readEntries(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      const s = db.transaction(storeName, 'readonly').objectStore(storeName);\n\
-      try {\n\
-        const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
-        return keys.map((key, i) => ({ key, value: values[i] }));\n\
-      } finally { db.close(); }\n\
-    },\n\
-    async readAll(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    readEntries: (dbName, storeName) => withStore(dbName, storeName, [], async (s) => {\n\
+      const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
+      return keys.map((key, i) => ({ key, value: values[i] }));\n\
+    }),\n\
 \n\
 \n\
 \n\
@@ -155122,17 +155087,12 @@ ${body.outerHTML}\n\
  \n\
  \n\
     admin: {\n\
-      async clearStore(dbName, storeName) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) { db.close(); return; }\n\
-        try {\n\
-          await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
-        } finally { db.close(); }\n\
-      },\n\
+      clearStore: (dbName, storeName) => withDb(dbName, undefined, async (db) => {\n\
+        if (db.objectStoreNames.contains(storeName)) await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
+      }),\n\
       async deleteStore(dbName, storeName) {\n\
-        const probe = await openDb(dbName);\n\
-        const nextVer = probe.version + 1;\n\
-        probe.close();\n\
+        const nextVer = await withDb(dbName, 0, (db) => db.version + 1);\n\
+        if (!nextVer) return;\n\
         await new Promise((resolve, reject) => {\n\
           const r = indexedDB.open(dbName, nextVer);\n\
           r.onupgradeneeded = e => {\n\
@@ -155152,38 +155112,32 @@ ${body.outerHTML}\n\
           r.onblocked = () => reject(new Error(`idb: delete database blocked for \"${dbName}\"`));\n\
         });\n\
       },\n\
-      async replaceAll(dbName, storeName, records) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) {\n\
-          db.close();\n\
-          throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
-        }\n\
+      replaceAll: (dbName, storeName, records) => withDb(dbName, null, async (db) => {\n\
+        if (!db.objectStoreNames.contains(storeName)) throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
  \n\
  \n\
  \n\
  \n\
  \n\
-        try {\n\
-          const plain = JSON.parse(JSON.stringify(records));\n\
-          await new Promise((resolve, reject) => {\n\
-            const tx = db.transaction(storeName, 'readwrite');\n\
-            let writeError;\n\
-            tx.oncomplete = () => resolve();\n\
-            tx.onabort = () => reject(writeError || tx.error ||\n\
-              new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
-            try {\n\
-              const store = tx.objectStore(storeName);\n\
-              store.clear();\n\
-              for (const rec of plain) store.put(rec);\n\
-            } catch (e) {\n\
+        const plain = JSON.parse(JSON.stringify(records));\n\
+        await new Promise((resolve, reject) => {\n\
+          const tx = db.transaction(storeName, 'readwrite');\n\
+          let writeError;\n\
+          tx.oncomplete = () => resolve();\n\
+          tx.onabort = () => reject(writeError || tx.error ||\n\
+            new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
+          try {\n\
+            const store = tx.objectStore(storeName);\n\
+            store.clear();\n\
+            for (const rec of plain) store.put(rec);\n\
+          } catch (e) {\n\
 \n\
 \n\
-              writeError = e;\n\
-              tx.abort();\n\
-            }\n\
-          });\n\
-        } finally { db.close(); }\n\
-      }\n\
+            writeError = e;\n\
+            tx.abort();\n\
+          }\n\
+        });\n\
+      }),\n\
     }\n\
   };\n\
 \n\

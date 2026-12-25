@@ -19,7 +19,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadKit, makeWindow, until } from './bootstrap.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadKit, makeWindow, repoRoot, until } from './bootstrap.mjs';
 
 const { window } = makeWindow();
 // jsdom ships no Web Animations API and example() animates its entrance.
@@ -149,4 +151,14 @@ test('the prose rail carries the kicker, the title and the commentary', () => {
   assert.match(rail.textContent, /1\.1/);
   assert.match(rail.textContent, /A title/);
   assert.match(rail.textContent, /commentary/);
+});
+
+test('a kit a demo injects into its frames reads nothing the frame does not have', () => {
+  // A proof frame holds the injected kit alone: no GH, no loader, no other kit.
+  for (const f of readdirSync(join(repoRoot, 'lib/kits/demos')).filter((f) => f.endsWith('.html'))) {
+    const page = readFileSync(join(repoRoot, 'lib/kits/demos', f), 'utf8');
+    for (const [, list] of page.matchAll(/inject(?: =|:) (\[[^\]]+\])/g))
+      for (const [, kit] of list.matchAll(/'(kits\/[\w-]+\.js)'/g))
+        assert.doesNotMatch(readFileSync(join(repoRoot, 'lib', kit), 'utf8'), /window\.(GH|gh|GzPayload)\b/, `${f} injects ${kit}`);
+  }
 });

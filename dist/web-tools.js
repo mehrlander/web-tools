@@ -119705,11 +119705,7 @@ return (async () => {\n\
 \n\
  \n\
  \n\
-\n\
-\n\
  \n\
- \n\
-\n\
 \n\
 \n\
 \n\
@@ -119720,107 +119716,54 @@ return (async () => {\n\
 \n\
 \n\
  \n\
+\n\
+\n\
+\n\
 \n\
 (() => {\n\
+ \n\
+ \n\
+  const codec = (tag, alg, pack, unpack) => {\n\
+    const head = new RegExp(`^${tag}(?:\\\\(\"([^\"]*|.*?)\"\\\\))?:`);\n\
+\n\
+    const wrap = (body, label) => tag + (label ? `(\"${label.replace(/[\"<]/g, '')}\")` : '') + ':' + body;\n\
+    const compressRaw = async text => window.GH.toBase64(await pack(new TextEncoder().encode(text)));\n\
+    const decompressRaw = async b64 => new TextDecoder().decode(await unpack(window.GH.decodeBytes(b64)));\n\
+    const compress = async (text, label) => wrap(await compressRaw(text), label);\n\
+    return Object.assign(compress, {\n\
+      wrap, compress, compressRaw, decompressRaw,\n\
+      decompress: str => decompressRaw(str.replace(head, '')),\n\
+      detect: str => {\n\
+        const m = str.match(head);\n\
+        return m ? { alg, label: m[1] ?? null, prefixLen: m[0].length } : null;\n\
+      },\n\
+      findChunks: str => [...str.matchAll(new RegExp(`${tag}(?::|\\\\(\"([^\"]*)\"\\\\):)([A-Za-z0-9+/=]+)`, 'g'))]\n\
+        .map(m => ({ alg, label: m[1] ?? null, start: m.index, end: m.index + m[0].length, text: m[0] })),\n\
+    });\n\
+  };\n\
 \n\
   let brotliMod;\n\
   const loadBrotli = async () =>\n\
     brotliMod ??= await import('https://unpkg.com/brotli-wasm@3.0.0/index.web.js?module').then(m => m.default);\n\
-  const brRe = /^BR64(?:\\(\"([^\"]*)\"\\))?:/;\n\
+  const brotli = codec('BR64', 'brotli',\n\
+    async bytes => (await loadBrotli()).compress(bytes), async bytes => (await loadBrotli()).decompress(bytes));\n\
 \n\
-  const brotli = async (text, label) => {\n\
-    const m = await loadBrotli();\n\
-    const hdr = label ? `BR64(\"${label}\"):` : 'BR64:';\n\
-    return hdr + window.GH.toBase64(m.compress(new TextEncoder().encode(text)));\n\
-  };\n\
-  brotli.compress = brotli;\n\
-  brotli.decompress = async str => {\n\
-    const m = await loadBrotli();\n\
-    return new TextDecoder().decode(\n\
-      m.decompress(window.GH.decodeBytes(str.replace(brRe, '')))\n\
-    );\n\
-  };\n\
- \n\
- \n\
-  brotli.compressRaw = async text => {\n\
-    const m = await loadBrotli();\n\
-    return window.GH.toBase64(m.compress(new TextEncoder().encode(text)));\n\
-  };\n\
-  brotli.decompressRaw = async b64 => {\n\
-    const m = await loadBrotli();\n\
-    return new TextDecoder().decode(\n\
-      m.decompress(window.GH.decodeBytes(b64))\n\
-    );\n\
-  };\n\
-  brotli.detect = str => {\n\
-    const m = str.match(brRe);\n\
-    return m ? { alg: 'brotli', label: m[1] ?? null, prefixLen: m[0].length } : null;\n\
-  };\n\
-  brotli.findChunks = str => {\n\
-    const chunks = [];\n\
-    const r = /BR64(?::|\\(\"([^\"]*)\"\\):)([A-Za-z0-9+/=]+)/g;\n\
-    let m;\n\
-    while ((m = r.exec(str))) {\n\
-      chunks.push({ alg: 'brotli', label: m[1] ?? null, start: m.index, end: m.index + m[0].length, text: m[0] });\n\
-    }\n\
-    return chunks;\n\
-  };\n\
-\n\
-\n\
-  const gzRe = /^GZ64(?:\\(\"([^\"]*)\"\\))?:/;\n\
-\n\
-  const gzStream = async (compress, data) => {\n\
-    const s = new Blob([data]).stream().pipeThrough(\n\
-      new (compress ? CompressionStream : DecompressionStream)('gzip')\n\
-    );\n\
-    const chunks = [];\n\
-    for (const r = s.getReader();;) {\n\
-      const { done, value } = await r.read();\n\
-      if (done) break;\n\
-      chunks.push(value);\n\
-    }\n\
-    const u8 = new Uint8Array(chunks.reduce((a, c) => a + c.length, 0));\n\
-    let o = 0;\n\
-    for (const c of chunks) { u8.set(c, o); o += c.length; }\n\
-    return u8;\n\
-  };\n\
-\n\
-  const gzip = async (text, label) => {\n\
-    const hdr = label ? `GZ64(\"${label}\"):` : 'GZ64:';\n\
-    return hdr + window.GH.toBase64(await gzStream(true, new TextEncoder().encode(text)));\n\
-  };\n\
-  gzip.compress = gzip;\n\
-  gzip.decompress = async str => new TextDecoder().decode(\n\
-    await gzStream(false, window.GH.decodeBytes(str.replace(gzRe, '')))\n\
-  );\n\
-  gzip.detect = str => {\n\
-    const m = str.match(gzRe);\n\
-    return m ? { alg: 'gzip', label: m[1] ?? null, prefixLen: m[0].length } : null;\n\
-  };\n\
-  gzip.findChunks = str => {\n\
-    const chunks = [];\n\
-    const r = /GZ64(?::|\\(\"([^\"]*)\"\\):)([A-Za-z0-9+/=]+)/g;\n\
-    let m;\n\
-    while ((m = r.exec(str))) {\n\
-      chunks.push({ alg: 'gzip', label: m[1] ?? null, start: m.index, end: m.index + m[0].length, text: m[0] });\n\
-    }\n\
-    return chunks;\n\
-  };\n\
-  gzip.sizeOf = async text => (await gzStream(true, new TextEncoder().encode(text))).length;\n\
- \n\
-\n\
-  gzip.compressRaw = async text =>\n\
-    window.GH.toBase64(await gzStream(true, new TextEncoder().encode(text)));\n\
-  gzip.decompressRaw = async b64 => new TextDecoder().decode(\n\
-    await gzStream(false, window.GH.decodeBytes(b64))\n\
-  );\n\
+  const gz = async () => window.GzPayload ?? (await window.gh.load('kits/gz-payload.js'), window.GzPayload);\n\
+  const gzip = codec('GZ64', 'gzip',\n\
+    async bytes => (await gz()).gzip(bytes), async bytes => (await gz()).gunzipBytes(bytes));\n\
+  gzip.sizeOf = async text => (await (await gz()).gzip(text)).length;\n\
 \n\
 \n\
   let acornMod;\n\
   const acorn = async () =>\n\
     acornMod ??= await import('https://unpkg.com/acorn@8.11.3/dist/acorn.mjs');\n\
   acorn.parse = async (text, opts) => (await acorn()).parse(text, { ecmaVersion: 2022, ...opts });\n\
-  acorn.isJS = async text => { try { await acorn.parse(text); return true; } catch { return false; } };\n\
+\n\
+  acorn.isJS = async text => {\n\
+    const mod = await acorn().catch(e => { window.__note?.(e, { where: 'kits/compression.js', why: 'JavaScript is not told from text' }); });\n\
+    if (!mod) return null;\n\
+    try { mod.parse(text, { ecmaVersion: 2022 }); return true; } catch { return false; }\n\
+  };\n\
 \n\
  \n\
   const text = {};\n\
@@ -119908,7 +119851,9 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-  text.assess = async input => {\n\
+\n\
+  text.assess = async input => (await measure(input)).info;\n\
+  const measure = async input => {\n\
     let raw = input;\n\
     let inner = null;\n\
     let outer = null;\n\
@@ -119944,39 +119889,43 @@ return (async () => {\n\
         }\n\
       }\n\
     } else {\n\
-      const det = text.detectCompressionType(input);\n\
+      const det = text.detectCompressionType(trimmed);\n\
       if (det) {\n\
         inner = { alg: det.alg, label: det.label };\n\
-        compChunk = input;\n\
-        raw = det.alg === 'brotli' ? await brotli.decompress(input)\n\
-                                   : await gzip.decompress(input);\n\
+        compChunk = trimmed;\n\
+        raw = det.alg === 'brotli' ? await brotli.decompress(trimmed)\n\
+                                   : await gzip.decompress(trimmed);\n\
       }\n\
     }\n\
 \n\
     const isJavaScript = await acorn.isJS(raw);\n\
-    const br = await brotli(raw);\n\
-    const gz = await gzip(raw);\n\
-    return {\n\
+    const bodies = {\n\
+      brotli: await brotli.compressRaw(raw).catch(e => { window.__note?.(e, { where: 'kits/compression.js', why: 'the Brotli size is unknown' }); return null; }),\n\
+      gzip: await gzip.compressRaw(raw),\n\
+    };\n\
+    const info = {\n\
       raw,\n\
       isCompressed: !!inner,\n\
       compAlg: inner?.alg ?? null,\n\
       compChunk,\n\
       wrapper: { outer, inner, dataUrl, error },\n\
       isJavaScript,\n\
-      sizes: { raw: raw.length, brotli: br.length, gzip: gz.length }\n\
+      sizes: { raw: raw.length, brotli: bodies.brotli && brotli.wrap(bodies.brotli).length, gzip: gzip.wrap(bodies.gzip).length }\n\
     };\n\
+    return { info, bodies };\n\
   };\n\
 \n\
  \n\
 \n\
+  const inAddress = s => s.replace(/[%\\r\\n\\t]/g, encodeURIComponent);\n\
+\n\
+ \n\
  \n\
 \n\
 \n\
  \n\
   text.pack = (content, opts = {}) => {\n\
-    let { isJavaScript = false, target, packed = 'bookmarklet', popup, alg } = opts;\n\
-    if (typeof packed === 'boolean') packed = packed ? 'bookmarklet' : 'none';\n\
-    if (target === undefined) target = popup === false ? 'tab' : 'popup';\n\
+    const { isJavaScript = false, target = 'popup', packed = 'bookmarklet', alg } = opts;\n\
 \n\
     const mkResult = packingSegments => ({\n\
       packingSegments,\n\
@@ -119993,9 +119942,9 @@ return (async () => {\n\
       const prefix = 'data:text/html;charset=utf-8;base64,';\n\
       let html;\n\
       if (det) {\n\
-        html = text.templates.dataShell({ alg: det.alg, prefixLen: det.prefixLen }).replace('__SEED__', content);\n\
+        html = text.templates.dataShell({ alg: det.alg, prefixLen: det.prefixLen }).replace('__SEED__', () => content);\n\
       } else if (alg === 'brotli' || alg === 'gzip') {\n\
-        html = text.templates.dataShell({ alg, prefixLen: 0 }).replace('__SEED__', content);\n\
+        html = text.templates.dataShell({ alg, prefixLen: 0 }).replace('__SEED__', () => content);\n\
       } else {\n\
         html = content;\n\
       }\n\
@@ -120014,7 +119963,7 @@ return (async () => {\n\
       const exec = isJavaScript ? text.templates.jsExec() : text.templates.htmlExec(popupFlag);\n\
       return mkResult([\n\
         { t: 'packing', v: `javascript:(async function(){const s='` },\n\
-        { t: 'payload', v: content },\n\
+        { t: 'payload', v: inAddress(content.replace(/[\\\\']/g, '\\\\$&')) },\n\
         { t: 'packing', v: `';try{${decomp}console.log('Decompressed content:\\\\n',d);${exec}}catch(e){console.error(e)}})();` }\n\
       ]);\n\
     }\n\
@@ -120022,39 +119971,30 @@ return (async () => {\n\
     if (isJavaScript) {\n\
       return mkResult([\n\
         { t: 'packing', v: 'javascript:(()=>{' },\n\
-        { t: 'payload', v: content },\n\
-        { t: 'packing', v: '})()' }\n\
+        { t: 'payload', v: inAddress(content) },\n\
+        { t: 'packing', v: '%0A})()' }\n\
       ]);\n\
     }\n\
 \n\
     const winOpts = popupFlag ? \",'width=600,height=400'\" : '';\n\
     return mkResult([\n\
       { t: 'packing', v: `javascript:(()=>{const w=window.open('','_blank'${winOpts});w.document.write(` },\n\
-      { t: 'payload', v: JSON.stringify(content) },\n\
+      { t: 'payload', v: inAddress(JSON.stringify(content)) },\n\
       { t: 'packing', v: ');w.document.close()})()' }\n\
     ]);\n\
   };\n\
 \n\
  \n\
- \n\
   text.process = async (input, opts = {}) => {\n\
-    let { compressed = true, packed = 'bookmarklet', alg = 'brotli',\n\
-          target, label = '', popup } = opts;\n\
-    if (typeof packed === 'boolean') packed = packed ? 'bookmarklet' : 'none';\n\
-    if (target === undefined) target = popup === false ? 'tab' : 'popup';\n\
-\n\
-    const info = await text.assess(input);\n\
+    const { compressed = true, packed = 'bookmarklet', alg = 'brotli', target, label = '' } = opts;\n\
+    const { info, bodies } = await measure(input);\n\
 \n\
     if (info.wrapper.error) throw new Error(info.wrapper.error);\n\
+    if (packed === 'bookmarklet' && info.isJavaScript === null) throw new Error('The JavaScript parser did not load, so a bookmarklet cannot be made.');\n\
 \n\
-    let work;\n\
-    if (info.isCompressed) {\n\
-      work = compressed ? info.compChunk : info.raw;\n\
-    } else {\n\
-      work = compressed\n\
-        ? (alg === 'gzip' ? await gzip(info.raw, label) : await brotli(info.raw, label))\n\
-        : info.raw;\n\
-    }\n\
+    const kit = alg === 'gzip' ? gzip : brotli;\n\
+    const work = !compressed ? info.raw : info.compChunk\n\
+      ?? kit.wrap(bodies[alg] ?? await kit.compressRaw(info.raw), label);\n\
 \n\
     const parcel = text.pack(work, { isJavaScript: info.isJavaScript, target, packed });\n\
     return { ...info, outAlg: alg, ...parcel, outSize: parcel.output.length };\n\
@@ -168611,44 +168551,36 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
 \n\
-    const adopt = (db) => {\n\
-      db.onversionchange = () => { db.close(); dbp = null; };\n\
-      return db;\n\
-    };\n\
-\n\
-    const ensureDb = () => new Promise((resolve, reject) => {\n\
-      const req = indexedDB.open(dbName);\n\
+    const open = (version) => new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName, version);\n\
       req.onerror = () => reject(req.error);\n\
       req.onblocked = () => reject(new Error(`persistence: open blocked for \"${dbName}\"`));\n\
       req.onupgradeneeded = () => {\n\
- \n\
-        req.result.createObjectStore(storeName);\n\
+        if (!req.result.objectStoreNames.contains(storeName)) req.result.createObjectStore(storeName);\n\
       };\n\
       req.onsuccess = () => {\n\
-        const db = req.result;\n\
-        if (db.objectStoreNames.contains(storeName)) { resolve(adopt(db)); return; }\n\
-\n\
-\n\
-        const v = db.version;\n\
-        db.close();\n\
-        const up = indexedDB.open(dbName, v + 1);\n\
-        up.onerror = () => reject(up.error);\n\
-        up.onblocked = () => reject(new Error(`persistence: upgrade blocked for \"${dbName}\"`));\n\
-        up.onupgradeneeded = () => {\n\
-          const db2 = up.result;\n\
-          if (!db2.objectStoreNames.contains(storeName)) db2.createObjectStore(storeName);\n\
-        };\n\
-        up.onsuccess = () => resolve(adopt(up.result));\n\
+        req.result.onversionchange = () => { req.result.close(); dbp = null; };\n\
+        resolve(req.result);\n\
       };\n\
     });\n\
+\n\
+ \n\
+\n\
+    const ensureDb = async () => {\n\
+      for (let version; ;) {\n\
+        const db = await open(version).catch(e => { if (e?.name !== 'VersionError') throw e; });\n\
+        if (db?.objectStoreNames.contains(storeName)) return db;\n\
+        version = db && db.version + 1;\n\
+        db?.close();\n\
+      }\n\
+    };\n\
 \n\
     return (txMode, callback) => {\n\
 \n\
  \n\
       const run = (attempt) => {\n\
-        dbp ??= ensureDb();\n\
+        dbp ??= ensureDb().catch((e) => { dbp = null; throw e; });\n\
         return dbp.then((db) => {\n\
           try {\n\
             return callback(db.transaction(storeName, txMode).objectStore(storeName));\n\
@@ -168768,12 +168700,25 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
-  const openDb = (dbName) => new Promise((resolve, reject) => {\n\
-    const req = indexedDB.open(dbName);\n\
-    req.onsuccess = () => resolve(req.result);\n\
-    req.onerror = () => reject(req.error);\n\
-    req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
-  });\n\
+\n\
+ \n\
+ \n\
+ \n\
+  const withDb = async (dbName, none, fn) => {\n\
+    const db = await new Promise((resolve, reject) => {\n\
+      const req = indexedDB.open(dbName);\n\
+      let absent = false;\n\
+      req.onupgradeneeded = () => { absent = true; req.transaction.abort(); };\n\
+      req.onsuccess = () => resolve(req.result);\n\
+      req.onerror = () => absent ? resolve(null) : reject(req.error);\n\
+      req.onblocked = () => reject(new Error(`idb: open blocked for \"${dbName}\"`));\n\
+    });\n\
+    if (!db) return none;\n\
+    try { return await fn(db); } finally { db.close(); }\n\
+  };\n\
+\n\
+  const withStore = (dbName, storeName, none, fn) => withDb(dbName, none, (db) =>\n\
+    db.objectStoreNames.contains(storeName) ? fn(db.transaction(storeName, 'readonly').objectStore(storeName)) : none);\n\
 \n\
   const reqPromise = (r) => new Promise((res, rej) => {\n\
     r.onsuccess = () => res(r.result);\n\
@@ -168781,70 +168726,30 @@ ${body.outerHTML}\n\
   });\n\
 \n\
   const idb = {\n\
-    async databases() {\n\
-\n\
-\n\
  \n\
-      if (typeof indexedDB.databases !== 'function') return [];\n\
-      try { return await indexedDB.databases(); }\n\
-      catch { return []; }\n\
-    },\n\
-    async stores(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
-      db.close();\n\
-      return names;\n\
-    },\n\
+\n\
+    databases: async () => typeof indexedDB.databases === 'function' ? indexedDB.databases() : [],\n\
+    stores: (dbName) => withDb(dbName, [], (db) => Array.from(db.objectStoreNames)),\n\
 \n\
  \n\
 \n\
-    async storesDetail(dbName) {\n\
-      const db = await openDb(dbName);\n\
-      const names = Array.from(db.objectStoreNames);\n\
+    storesDetail: (dbName) => withDb(dbName, [], async (db) => {\n\
       const out = [];\n\
-      for (const sn of names) {\n\
-        const s = db.transaction(sn, 'readonly').objectStore(sn);\n\
-        const count = await reqPromise(s.count());\n\
-        out.push({\n\
-          name: sn,\n\
-          count,\n\
-          keyPath: s.keyPath || '(key)',\n\
-          autoIncrement: s.autoIncrement\n\
-        });\n\
+      for (const name of db.objectStoreNames) {\n\
+        const s = db.transaction(name, 'readonly').objectStore(name);\n\
+        out.push({ name, count: await reqPromise(s.count()), keyPath: s.keyPath || '(key)', autoIncrement: s.autoIncrement });\n\
       }\n\
-      db.close();\n\
       return out;\n\
-    },\n\
-    async count(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return 0; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).count();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    }),\n\
+    count: (dbName, storeName) => withStore(dbName, storeName, 0, (s) => reqPromise(s.count())),\n\
+    readAll: (dbName, storeName) => withStore(dbName, storeName, [], (s) => reqPromise(s.getAll())),\n\
 \n\
 \n\
  \n\
-    async readEntries(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      const s = db.transaction(storeName, 'readonly').objectStore(storeName);\n\
-      try {\n\
-        const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
-        return keys.map((key, i) => ({ key, value: values[i] }));\n\
-      } finally { db.close(); }\n\
-    },\n\
-    async readAll(dbName, storeName) {\n\
-      const db = await openDb(dbName);\n\
-      if (!db.objectStoreNames.contains(storeName)) { db.close(); return []; }\n\
-      return new Promise((resolve, reject) => {\n\
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();\n\
-        req.onsuccess = () => { db.close(); resolve(req.result); };\n\
-        req.onerror = () => { db.close(); reject(req.error); };\n\
-      });\n\
-    },\n\
+    readEntries: (dbName, storeName) => withStore(dbName, storeName, [], async (s) => {\n\
+      const [keys, values] = await Promise.all([reqPromise(s.getAllKeys()), reqPromise(s.getAll())]);\n\
+      return keys.map((key, i) => ({ key, value: values[i] }));\n\
+    }),\n\
 \n\
 \n\
 \n\
@@ -168853,17 +168758,12 @@ ${body.outerHTML}\n\
  \n\
  \n\
     admin: {\n\
-      async clearStore(dbName, storeName) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) { db.close(); return; }\n\
-        try {\n\
-          await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
-        } finally { db.close(); }\n\
-      },\n\
+      clearStore: (dbName, storeName) => withDb(dbName, undefined, async (db) => {\n\
+        if (db.objectStoreNames.contains(storeName)) await reqPromise(db.transaction(storeName, 'readwrite').objectStore(storeName).clear());\n\
+      }),\n\
       async deleteStore(dbName, storeName) {\n\
-        const probe = await openDb(dbName);\n\
-        const nextVer = probe.version + 1;\n\
-        probe.close();\n\
+        const nextVer = await withDb(dbName, 0, (db) => db.version + 1);\n\
+        if (!nextVer) return;\n\
         await new Promise((resolve, reject) => {\n\
           const r = indexedDB.open(dbName, nextVer);\n\
           r.onupgradeneeded = e => {\n\
@@ -168883,38 +168783,32 @@ ${body.outerHTML}\n\
           r.onblocked = () => reject(new Error(`idb: delete database blocked for \"${dbName}\"`));\n\
         });\n\
       },\n\
-      async replaceAll(dbName, storeName, records) {\n\
-        const db = await openDb(dbName);\n\
-        if (!db.objectStoreNames.contains(storeName)) {\n\
-          db.close();\n\
-          throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
-        }\n\
+      replaceAll: (dbName, storeName, records) => withDb(dbName, null, async (db) => {\n\
+        if (!db.objectStoreNames.contains(storeName)) throw new Error(`idb: store \"${storeName}\" not in \"${dbName}\"`);\n\
  \n\
  \n\
  \n\
  \n\
  \n\
-        try {\n\
-          const plain = JSON.parse(JSON.stringify(records));\n\
-          await new Promise((resolve, reject) => {\n\
-            const tx = db.transaction(storeName, 'readwrite');\n\
-            let writeError;\n\
-            tx.oncomplete = () => resolve();\n\
-            tx.onabort = () => reject(writeError || tx.error ||\n\
-              new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
-            try {\n\
-              const store = tx.objectStore(storeName);\n\
-              store.clear();\n\
-              for (const rec of plain) store.put(rec);\n\
-            } catch (e) {\n\
+        const plain = JSON.parse(JSON.stringify(records));\n\
+        await new Promise((resolve, reject) => {\n\
+          const tx = db.transaction(storeName, 'readwrite');\n\
+          let writeError;\n\
+          tx.oncomplete = () => resolve();\n\
+          tx.onabort = () => reject(writeError || tx.error ||\n\
+            new DOMException('IndexedDB replacement aborted', 'AbortError'));\n\
+          try {\n\
+            const store = tx.objectStore(storeName);\n\
+            store.clear();\n\
+            for (const rec of plain) store.put(rec);\n\
+          } catch (e) {\n\
 \n\
 \n\
-              writeError = e;\n\
-              tx.abort();\n\
-            }\n\
-          });\n\
-        } finally { db.close(); }\n\
-      }\n\
+            writeError = e;\n\
+            tx.abort();\n\
+          }\n\
+        });\n\
+      }),\n\
     }\n\
   };\n\
 \n\
@@ -185079,18 +184973,6 @@ ${body.outerHTML}\n\
 \n\
   const str = (v) => (typeof v === 'string' ? v : '');\n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-  function parseSpec(spec) {\n\
-    if (!window.RepoAddress) throw new Error('kits/shorter-payload.js requires window.RepoAddress (load repo-address.js first)');\n\
-    return window.RepoAddress.parse(spec);\n\
-  }\n\
-\n\
   function isEnvelope(v) {\n\
     if (!v || typeof v !== 'object' || Array.isArray(v)) return false;\n\
  \n\
@@ -185123,7 +185005,7 @@ ${body.outerHTML}\n\
  \n\
   const isReviewable = (p) => !!(p && p.original.trim() && p.proposal.trim());\n\
 \n\
-  window.ShorterPayload = { KIND, read, isEnvelope, isReviewable, parseSpec };\n\
+  window.ShorterPayload = { KIND, read, isEnvelope, isReviewable };\n\
 })();\n\
 ",
   "lib/kits/skill-outputs.js": " \n\
