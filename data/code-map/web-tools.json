@@ -1143,8 +1143,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13504,
-   "bytes": 873214,
+   "lines": 13541,
+   "bytes": 876241,
    "tests": 55,
    "bundle": {
     "app": {
