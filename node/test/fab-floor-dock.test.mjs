@@ -138,7 +138,7 @@ for (const key of ['matters', 'threads', 'standing', 'prompts']) {
   });
 }
 
-test('a matter opened from the docked Matters page shows, and closes with the dock', async () => {
+test('a matter opened from the docked Matters page shows, and goes with the dock', async () => {
   window.localStorage.setItem('fab-floor-dock', 'matters');
   const { host, d } = await mount();
   d._savedToken = () => '';
@@ -147,9 +147,9 @@ test('a matter opened from the docked Matters page shows, and closes with the do
     await until(() => window.document.querySelector('[data-fab-matter-overlay]'), 'the docked Matters page');
     const over = window.document.querySelector('[data-fab-matter-overlay]'), shows = () => over.style.display !== 'none';
     assert.equal(shows(), false);
-    Alpine.$data(over).floorMatter = 'aaaa1111-one'; await tick(2);
-    assert.equal(shows(), true, 'the row tapped is in the dock, and the matter is over the view');
-    d.floorUndock(); await tick(2);
-    assert.equal(shows(), false, 'nothing in view opened it');
+    Alpine.$data(over).floorMatter = 'aaaa1111-one';
+    await until(shows, 'the matter over the view, its row tapped in the dock');
+    d.floorUndock();
+    await until(() => !shows(), 'the matter to close, its page out of view');
   } finally { host.remove(); window.localStorage.clear(); await tick(2); }
 });
