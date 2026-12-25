@@ -33307,6 +33307,7 @@ document.addEventListener('alpine:init', function () {\n\
       'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
       'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
       'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-looks': { label: 'Walkthroughs the Rendered view has read', src: 'lib/alpineComponents/looks.js' },\n\
       'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\

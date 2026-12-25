@@ -127,7 +127,7 @@ test('a file is read under its whole name, at the selected ref, and at the defau
     await until(() => v.el.querySelector('[data-img="el"]')?.src, 'the picture');
     const last = () => gh.requests.filter((r) => r.path.startsWith('contents/')).at(-1);
     assert.equal(last().path, 'contents/docs/FY#26?.png');
-    assert.equal(last().query.ref, '', 'no ref named, so GitHub answers from the default branch');
+    assert.equal(last().query.ref || '', '', 'no ref named, so GitHub answers from the default branch');
     assert.match(v.data.fileUrls.find((u) => u.l === 'Raw').u, /docs\/FY%2326%3F\.png$/);
     window.__refFor = (repo) => repo === 'o/r' ? 'feature' : '';
     await v.data.show('pic.png', '', { repo: 'o/r', ref: '' });
