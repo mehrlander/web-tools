@@ -2,8 +2,8 @@
 // environment's setup script, saved and run by the first of two lines in
 // claude.ai's environment settings, and the startup hook that reports which
 // version of it built the container. The script's own contract (it records
-// itself to ~/.claude/environment-setup.ran) is held by reading it; running it
-// would install a plugin. The hook is run against a temporary HOME.
+// itself to ~/.claude/environment-setup.ran) is held by running it with stand-ins
+// for `claude` and `git`. Both run against a temporary HOME.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,9 +36,19 @@ const writeCurrent = (home, text) => {
 };
 
 test('the setup script installs the plugin and records itself where the hook reads it', () => {
-  assert.match(body, /claude plugin install -s user portable@web-tools/);
-  assert.match(body, /~\/\.claude\/environment-setup\.ran/);
-  assert.match(body, /cat "\$0"/, 'it copies the file that ran, so the record is its own text');
+  withHome(home => {
+    const bin = path.join(home, 'bin'), log = path.join(home, 'claude.log');
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "$@" >> '${log}'\n`, { mode: 0o755 });
+    writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nprintf "abcdef1234567890\\trefs/heads/main\\n"\n', { mode: 0o755 });
+    const file = path.join(home, 's');
+    writeFileSync(file, body);
+    execFileSync('bash', [file], { env: { ...homeEnv(home), PATH: bin + path.delimiter + process.env.PATH }, stdio: 'pipe' });
+    assert.match(readFileSync(log, 'utf8'), /^plugin install -s user portable@web-tools$/m);
+    writeCurrent(home, body);
+    assert.match(run(home), /^Environment built \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ from \.claude\/environment-setup\.sh at abcdef1\.$/,
+      'one line: the record is the text of the file that ran');
+  });
 });
 
 test('the setup script allows add_repo in user settings, merged and idempotent', () => {

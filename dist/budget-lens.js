@@ -7574,6 +7574,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
  \n\
+ \n\
 \n\
  \n\
  \n\
@@ -8619,7 +8620,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
     const pill = h('div', { 'data-sd-count': '1', class: (total > 1 ? 'block' : 'hidden')\n\
       + ' shrink-0 rounded-full border border-base-300 bg-base-200 px-3 py-1 font-mono text-xs tabular-nums text-base-content/60' },\n\
-      curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total)));\n\
+      ...(o.part ? [o.part + ' ', curEl, ' of ' + total]\n\
+        : [curEl, h('span', { class: 'mx-0.5 opacity-40' }, '/'), h('span', {}, String(total))]));\n\
  \n\
 \n\
 \n\

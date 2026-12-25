@@ -8,8 +8,9 @@
 //
 // This check reads source, not a browser. It flags a `dragenter`,
 // `dragover` or `drop` handler that calls preventDefault() unconditionally
-// (an Alpine `.prevent` modifier, or a handler whose first statement is the
-// call), unless its element carries `data-own-drop`.
+// (an Alpine `.prevent` modifier, or a call in the handler with no condition
+// before it), unless its element carries `data-own-drop`. A handler that calls a
+// named function is not followed into it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,13 +38,19 @@ const tagAround = (src, i) => {
   return src.slice(start, next + (stop < 0 ? rest.length : stop + 2));
 };
 
+// Whether a handler's text calls `v`.preventDefault() with no condition before it.
+const prevents = (text, v) => {
+  const [before, ...rest] = text.split(v + '.preventDefault()');
+  return rest.length > 0 && !/\bif\b|&&|\|\||\?/.test(before);
+};
+
 export function findUnguarded(src) {
   const out = [];
   // Alpine: @drop.prevent, x-on:dragover.prevent="…", @dragover="…".
   const attr = /(?:@|x-on:)(dragenter|dragover|drop)((?:\.[\w-]+)*)(?:="([^"]*)")?/g;
   for (let m; (m = attr.exec(src));) {
     const [, ev, mods, body = ''] = m;
-    const unconditional = /\.prevent\b/.test(mods) || /^\s*\$event\.preventDefault\(\)/.test(body);
+    const unconditional = /\.prevent\b/.test(mods) || prevents(body, '$event');
     if (!unconditional) continue;
     if (/data-own-drop/.test(tagAround(src, m.index))) continue;
     out.push({ at: line(src, m.index), ev, text: m[0].slice(0, 80) });
@@ -52,9 +59,9 @@ export function findUnguarded(src) {
   const lis = /addEventListener\(\s*['"](dragenter|dragover|drop)['"]\s*,\s*(?:async\s*)?(?:\(?\s*(\w+)\s*\)?|function\s*\(\s*(\w+)\s*\))\s*(?:=>)?\s*(\{?)/g;
   for (let m; (m = lis.exec(src));) {
     const v = m[2] || m[3];
-    const after = src.slice(m.index + m[0].length, m.index + m[0].length + 200);
-    const first = m[4] ? after.replace(/^\s*(\/\/[^\n]*\n\s*)*/, '') : after;
-    if (new RegExp('^\\s*' + v + '\\.preventDefault\\(\\)').test(first)) out.push({ at: line(src, m.index), ev: m[1], text: m[0].slice(0, 80) });
+    // The handler's text: to the `})` that closes a block, else to the line's end.
+    const after = src.slice(m.index + m[0].length).split(m[4] ? /\}\s*[,)]/ : '\n')[0].replace(/\/\/[^\n]*/g, '');
+    if (prevents(after, v)) out.push({ at: line(src, m.index), ev: m[1], text: m[0].slice(0, 80) });
   }
   return out;
 }
@@ -66,9 +73,11 @@ test('the check flags an unguarded prevent and passes a guarded one', () => {
   assert.equal(findUnguarded("el.addEventListener('dragover', ev => ev.preventDefault());").length, 1);
   assert.equal(findUnguarded("el.addEventListener('dragover', ev => { if (ok(ev)) ev.preventDefault(); });").length, 0);
   assert.equal(findUnguarded("w.addEventListener('drop', (e) => {\n  e.preventDefault();").length, 1);
+  assert.equal(findUnguarded('<div @drop="hot = false; $event.preventDefault()">').length, 1);
+  assert.equal(findUnguarded("w.addEventListener('drop', (e) => {\n  hot = false;\n  e.preventDefault();\n});").length, 1);
 });
 
-test('every drop handler in app, lib and pages tests the drag or declares data-own-drop', () => {
+test('no inline drop handler in app, lib and pages prevents every drag without data-own-drop', () => {
   const found = files.flatMap(f => findUnguarded(readFileSync(f, 'utf8'))
     .map(h => `${path.relative(root, f)}:${h.at} ${h.text}`));
   assert.deepEqual(found, [], 'A drop handler prevents every drag. Test dataTransfer.types (or an own-drag flag) before preventDefault(), or mark a zone that takes every drag with data-own-drop:\n' + found.join('\n'));

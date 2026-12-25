@@ -1066,17 +1066,17 @@
    "path": "lib/alpineComponents/diagram-map.js",
    "layer": "component",
    "family": "alpineComponents/diagram-map",
-   "lines": 250,
-   "bytes": 16000,
+   "lines": 320,
+   "bytes": 20000,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 14000,
-     "gz": 4600
+     "raw": 17000,
+     "gz": 5400
     },
     "lib": {
-     "raw": 14000,
-     "gz": 4600
+     "raw": 17000,
+     "gz": 5400
     }
    },
    "reads": [
@@ -2177,7 +2177,7 @@
    "family": "alpineComponents/map-tools",
    "lines": 350,
    "bytes": 28000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 26000,
@@ -2331,6 +2331,7 @@
     "programs/background/README.md",
     "programs/background/gemini-edges.csv",
     "programs/background/gemini-jobs.csv",
+    "programs/background/session-diagrams.json",
     "programs/background/session-flow-edges.csv",
     "programs/background/session-flow.csv",
     "sessions/unified/README.md",
@@ -3726,6 +3727,24 @@
    }
   },
   {
+   "path": "lib/kits/diagram-series.js",
+   "layer": "kit",
+   "family": "alpineComponents/diagram-map",
+   "lines": 350,
+   "bytes": 30000,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 26000,
+     "gz": 8000
+    },
+    "lib": {
+     "raw": 26000,
+     "gz": 8000
+    }
+   }
+  },
+  {
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
@@ -4614,7 +4633,7 @@
    "family": "alpineComponents/stage",
    "lines": 640,
    "bytes": 24000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -4883,7 +4902,7 @@
    "family": "shared:both",
    "lines": 650,
    "bytes": 34000,
-   "tests": 11,
+   "tests": 13,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5828,7 +5847,7 @@
    "family": "alpineComponents/stage",
    "lines": 590,
    "bytes": 32000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 25000,
@@ -6853,7 +6872,7 @@
    "family": "kits/wsl-*",
    "lines": 400,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 15000,
@@ -7350,7 +7369,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:diagram-shots"
   },
   {
@@ -7521,7 +7540,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 8900,
-   "tests": 1,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -7602,7 +7621,7 @@
    "family": "scripts:node/build",
    "lines": 290,
    "bytes": 18000,
-   "tests": 0,
+   "tests": 1,
    "invocation": "npm:ui-shots"
   },
   {
@@ -8160,7 +8179,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:ui-units"
   },
   {
@@ -9278,6 +9297,7 @@
    "layer": "component",
    "files": [
     "lib/alpineComponents/diagram-map.js",
+    "lib/kits/diagram-series.js",
     "lib/kits/figure-lanes.js"
    ],
    "head": "lib/alpineComponents/diagram-map.js"
@@ -11684,6 +11704,11 @@
   {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/diagram-map.js",
+   "to": "lib/kits/diagram-series.js",
    "kind": "loads"
   },
   {
