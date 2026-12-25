@@ -199477,7 +199477,7 @@ window.wring = {\n\
   window.WriteKinds = { KINDS, BY_KEY, classify, tally, stateShare };\n\
 })();\n\
 ",
-  "lib/kits/wsl-core.js": "\n\
+  "lib/kits/wsl-core.js": " \n\
  \n\
 \n\
  \n\
@@ -199495,6 +199495,7 @@ window.wring = {\n\
  \n\
  \n\
 \n\
+ \n\
  \n\
  \n\
  \n\
@@ -199519,8 +199520,7 @@ window.wring = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
   const bienniumName = (s) => `${s}-${String((s + 1) % 100).padStart(2, '0')}`;\n\
   const openBiennium = (d = new Date()) => {\n\
     const y = d.getUTCFullYear(), dec = d.getUTCMonth() === 11;\n\
@@ -199532,6 +199532,7 @@ window.wring = {\n\
   };\n\
   const currentBiennium = openBiennium;\n\
   const startYear = (biennium) => +String(biennium).slice(0, 4);\n\
+  const bienniumBefore = (biennium) => bienniumName(startYear(biennium) - 2);\n\
 \n\
  \n\
  \n\
@@ -199639,7 +199640,7 @@ window.wring = {\n\
     return groups;\n\
   };\n\
 \n\
- \n\
+\n\
   const PENSION_MAP = {\n\
     systems: {\n\
       \"JRS\":   { ch: \"2.10\",  name: \"Judges 1971-1988\" },\n\
@@ -199753,13 +199754,19 @@ window.wring = {\n\
 \n\
  \n\
     const parser = new XMLParser({\n\
-      ignoreNameSpace: true,\n\
-      parseAttributeValue: true,\n\
       parseTagValue: false,\n\
       isArray: (name) => ['RcwCiteAffected','LegislationInfo','CommitteeAction','CommitteeReferral','LegislativeStatus','CommitteeRecommendation'].includes(name)\n\
     });\n\
 \n\
     const parseXml = (xmlText) => parser.parse(xmlText);\n\
+ \n\
+ \n\
+    const parseList = (xmlText) => {\n\
+      const p = parseXml(xmlText);\n\
+      if (!Object.keys(p).some((k) => /^(\\w+:)?ArrayOf/.test(k)))\n\
+        throw new Error('Not a list from the Legislature: ' + String(xmlText).replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 80));\n\
+      return p;\n\
+    };\n\
 \n\
     const transform = r => {\n\
       if (!r) return null;\n\
@@ -199789,7 +199796,7 @@ window.wring = {\n\
     };\n\
 \n\
     const parseBillList = (xmlText) => {\n\
-      const parsed = parseXml(xmlText);\n\
+      const parsed = parseList(xmlText);\n\
       const arr = findArray(parsed) || [parsed];\n\
       return arr\n\
         .filter(item => {\n\
@@ -199802,13 +199809,13 @@ window.wring = {\n\
     };\n\
 \n\
     const parseSponsorsXml = (xmlText) => {\n\
-      const parsed = parseXml(xmlText);\n\
+      const parsed = parseList(xmlText);\n\
       const arr = findArray(parsed) || [parsed];\n\
       return arr.map(transform).filter(Boolean);\n\
     };\n\
 \n\
     const parseRcwXml = (xmlText, billId) => {\n\
-      const parsed = parseXml(xmlText);\n\
+      const parsed = parseList(xmlText);\n\
       const arr = findArray(parsed) || [parsed];\n\
       const records = arr.map(transform).filter(Boolean);\n\
       const rcws = records.map(r => r.RcwCite).filter(Boolean);\n\
@@ -199832,7 +199839,7 @@ window.wring = {\n\
     };\n\
 \n\
     const parseActionsXml = (xmlText, billNumber) => {\n\
-      const p = parseXml(xmlText);\n\
+      const p = parseList(xmlText);\n\
       return (p.ArrayOfCommitteeAction?.CommitteeAction || []).map(a => ({\n\
         BillNumber: billNumber,\n\
         AgendaId:       String(a.AgendaId),\n\
@@ -199849,7 +199856,7 @@ window.wring = {\n\
     };\n\
 \n\
     const parseHistoryXml = (xmlText, billNumber) => {\n\
-      const p = parseXml(xmlText);\n\
+      const p = parseList(xmlText);\n\
       return (p.ArrayOfLegislativeStatus?.LegislativeStatus || []).map(s => ({\n\
         BillNumber: billNumber,\n\
         BillId:          s.BillId,\n\
@@ -199870,7 +199877,7 @@ window.wring = {\n\
 \n\
   const root = (typeof window !== 'undefined' ? window : globalThis);\n\
   root.wslCore = {\n\
-    BASE, URLS, ABBR, sanitize, openBiennium, closingBiennium, currentBiennium,\n\
+    BASE, URLS, ABBR, sanitize, openBiennium, closingBiennium, currentBiennium, bienniumBefore,\n\
     PENSION_MAP, classifyPensionBill,\n\
     consolidate, findArray, getBillNumber, groupWithCompanions,\n\
     makeParsers\n\
@@ -199890,10 +199897,12 @@ window.wring = {\n\
 \n\
  \n\
  \n\
+\n\
  \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
  \n\
 \n\
@@ -199923,59 +199932,64 @@ return (async () => {\n\
   const parseHistoryXml     = lazy('parseHistoryXml');\n\
   const parseActionsXml     = lazy('parseActionsXml');\n\
 \n\
-\n\
-  const BIENNIUM = '2025-26';\n\
-  const KEYED = new Set(['rcws', 'history', 'actions']);\n\
-  const dbKey = (k, b = BIENNIUM) => `wsl-${b}-${k}`;\n\
-\n\
-  const fetchStore = async (k, base) => {\n\
-    try {\n\
-      const r = await fetch(`${base}/${k}.json`, { cache: 'no-cache' });\n\
-      if (r.ok) return await r.json();\n\
-    } catch {   }\n\
-    return KEYED.has(k) ? {} : [];\n\
+  const note = (e, why) => window.__note?.(e, { where: 'kits/wsl.js', why });\n\
+  const job = (name, fn) => window.__job ? window.__job(name, { cause: 'arrival' }, fn) : fn();\n\
+  const getJson = async (path) => {\n\
+    const r = await fetch(path, { cache: 'no-cache' });\n\
+    if (!r.ok) throw Object.assign(new Error(r.status + ' for ' + path), { status: r.status });\n\
+    return r.json();\n\
   };\n\
 \n\
+\n\
+  const open = core.openBiennium(), offered = [open, core.bienniumBefore(open)];\n\
+  const metas = await Promise.all(offered.map((b) => getJson(`./data/${b}/meta.json`).catch((e) => {\n\
+    if (e.status !== 404) note(e, 'The snapshot of ' + b + ' could not be looked up');\n\
+    return null;\n\
+  })));\n\
+  const asked = /[?&]biennium=(20\\d\\d-\\d\\d)\\b/.exec(globalThis.location?.search || '')?.[1];\n\
+  const BIENNIUM = asked || offered[metas[0] ? 0 : 1];\n\
+  const OTHER = offered.find((b, i) => metas[i] && b !== BIENNIUM) || '';\n\
+  const fetchedAt = metas[offered.indexOf(BIENNIUM)]?.fetchedAt || '';\n\
 \n\
  \n\
+  const KEYED = new Set(['rcws', 'history', 'actions']);\n\
+  const dbKey = (k) => `wsl-${BIENNIUM}-${k}`;\n\
 \n\
 \n\
-  const loadStore = async ({ stores, biennium = BIENNIUM, base = `./data/${biennium}`, overlay = true } = {}) => {\n\
+\n\
+  const loadStore = ({ stores }) => job('Load bill snapshot', async () => {\n\
     const out = {};\n\
-    await Promise.all(stores.map(async k => {\n\
-      let val = await fetchStore(k, base);\n\
-      if (overlay && KEYED.has(k)) {\n\
-        const saved = await get(dbKey(k, biennium));\n\
-        if (saved && typeof saved === 'object') val = { ...val, ...saved };\n\
-      }\n\
-      out[k] = val;\n\
-    }));\n\
-    return out;\n\
+    const { unread } = await window.GH.readEach(stores, async (k) => {\n\
+      const none = KEYED.has(k) ? {} : [];\n\
+      const saved = out[k] = KEYED.has(k) ? await get(dbKey(k)) || none : none;\n\
+      const file = await window.GH.found(getJson(`./data/${BIENNIUM}/${k}.json`), none);\n\
+      out[k] = !KEYED.has(k) ? file\n\
+        : (await get(dbKey(k) + '-at') || '') > fetchedAt ? { ...file, ...saved } : { ...saved, ...file };\n\
+    }, { where: 'kits/wsl.js', what: 'snapshot file' });\n\
+    return { ...out, unread };\n\
+  });\n\
+  const saveStore = async (k, value) => { await set(dbKey(k), value); await set(dbKey(k) + '-at', new Date().toISOString()); };\n\
+\n\
+\n\
+  const fetchText = async (url) => {\n\
+    const r = await fetch(url);\n\
+    if (!r.ok) throw new Error(`The Legislature answered ${r.status} for ${new URL(url).pathname.split('/').pop()}`);\n\
+    return r.text();\n\
   };\n\
-  const saveStore = (k, value) => set(dbKey(k), value);\n\
-\n\
-\n\
-  const getLegislation = async (sinceDate) =>\n\
-    parseLegislationXml(await (await fetch(core.URLS.legislation(sinceDate))).text());\n\
-  const getPrefiles = async () =>\n\
-    parsePrefilesXml(await (await fetch(core.URLS.prefiles())).text());\n\
-  const getSponsors = async (biennium) =>\n\
-    parseSponsorsXml(await (await fetch(core.URLS.sponsors(biennium))).text());\n\
+  const getLegislation = async (sinceDate) => parseLegislationXml(await fetchText(core.URLS.legislation(sinceDate)));\n\
+  const getPrefiles = async () => parsePrefilesXml(await fetchText(core.URLS.prefiles()));\n\
+  const getSponsors = async (biennium) => parseSponsorsXml(await fetchText(core.URLS.sponsors(biennium)));\n\
   const getRcwFor = async (b, biennium = BIENNIUM) => {\n\
     const billId = b?.BillId || b;\n\
-    if (!billId) return null;\n\
-    return parseRcwXml(await (await fetch(core.URLS.rcwFor(billId, biennium))).text(), billId);\n\
+    return billId ? parseRcwXml(await fetchText(core.URLS.rcwFor(billId, biennium)), billId) : null;\n\
   };\n\
   const getActionsFor = async (b, biennium = BIENNIUM) => {\n\
     const bn = core.getBillNumber(b);\n\
-    if (!bn) return [];\n\
-    return parseActionsXml(await (await fetch(core.URLS.actionsFor(bn, biennium))).text(), bn);\n\
+    return bn ? parseActionsXml(await fetchText(core.URLS.actionsFor(bn, biennium)), bn) : [];\n\
   };\n\
-  const getHistoryFor = async (b, biennium = BIENNIUM, beginDate = `1/1/${biennium.slice(0, 4)}`,\n\
-                               endDate = `12/31/${+biennium.slice(0, 4) + 1}`) => {\n\
+  const getHistoryFor = async (b, biennium = BIENNIUM) => {\n\
     const bn = core.getBillNumber(b);\n\
-    if (!bn) return [];\n\
-    return parseHistoryXml(await (await fetch(core.URLS.historyFor(bn, biennium, beginDate, endDate))).text(), bn);\n\
+    return bn ? parseHistoryXml(await fetchText(core.URLS.historyFor(bn, biennium)), bn) : [];\n\
   };\n\
 \n\
  \n\
@@ -199986,30 +200000,15 @@ return (async () => {\n\
 \n\
   let byChapter = null, byTitle = null, byCite = null;\n\
 \n\
-  const preload = async () => {\n\
+\n\
+  const preload = () => job('Load RCW names', async () => {\n\
     if (byChapter) return;\n\
-    const [chapters, titles, full] = await Promise.all([\n\
-      fetch('./rcw/rcw-chapters.json').then(r => r.json()),\n\
-      fetch('./rcw/rcw-titles.json').then(r => r.json()),\n\
-      fetch('./rcw/rcw-full.json').then(r => r.json())\n\
-    ]);\n\
+    const [chapters, titles, full] = await Promise.all(['chapters', 'titles', 'full'].map((n) =>\n\
+      getJson(`./rcw/rcw-${n}.json`).catch((e) => { note(e, 'The RCW ' + n + ' have no names'); return []; })));\n\
     byChapter = Object.fromEntries(chapters.map(c => [c.Chapter, c]));\n\
     byTitle   = Object.fromEntries(titles.map(t => [t.title.toUpperCase(), t]));\n\
     byCite    = Object.fromEntries(full.map(f => [f.Cite, f]));\n\
-  };\n\
-\n\
-  const getChapterInfo = ch   => byChapter?.[ch];\n\
-  const getTitleInfo   = t    => byTitle?.[t.toUpperCase()];\n\
-  const getCiteInfo    = cite => byCite?.[cite];\n\
-\n\
-  const groupByChapter = (fullRcws) => {\n\
-    const byChap = {};\n\
-    (fullRcws || '').split('|').filter(Boolean).forEach(r => {\n\
-      const ch = r.split('.').slice(0, 2).join('.');\n\
-      (byChap[ch] = byChap[ch] || []).push(r);\n\
-    });\n\
-    return byChap;\n\
-  };\n\
+  });\n\
 \n\
   const groupByTitle = (rcwList) => {\n\
     const byTit = {};\n\
@@ -200031,17 +200030,6 @@ return (async () => {\n\
     return null;\n\
   };\n\
 \n\
-  const linkifyList = (chapterStr, fullRcws) => {\n\
-    if (!chapterStr || !byChapter) return chapterStr || '';\n\
-    const byChap = groupByChapter(fullRcws);\n\
-    return chapterStr.split(', ').filter(Boolean).map(ch => {\n\
-      const info = byChapter[ch];\n\
-      const rcws = byChap[ch] || [];\n\
-      if (!info) return ch;\n\
-      return `<a href=\"${info.URL}\" target=\"_blank\" rel=\"noopener\" class=\"link link-primary\" data-chapter=\"${ch}\" data-rcws=\"${rcws.join('|')}\">${ch}</a>`;\n\
-    }).join(', ');\n\
-  };\n\
-\n\
   const linkifyTitles = titleStr => {\n\
     if (!titleStr || !byTitle) return titleStr || '';\n\
     return titleStr.split(', ').filter(Boolean).map(t => {\n\
@@ -200049,17 +200037,6 @@ return (async () => {\n\
       if (!info) return t;\n\
       return `<a href=\"${rcwUrl(t)}\" target=\"_blank\" rel=\"noopener\" class=\"link link-primary\" data-title=\"${t}\">${t}</a>`;\n\
     }).join(', ');\n\
-  };\n\
-\n\
-  const chapterTooltip = (e) => {\n\
-    const ch = e.target?.dataset?.chapter;\n\
-    if (!ch) return;\n\
-    const info = byChapter?.[ch];\n\
-    if (!info) return ch;\n\
-    const rcws = (e.target?.dataset?.rcws || '').split('|').filter(Boolean);\n\
-    const sections = rcws.map(r => r.split('.').slice(2).join('.')).filter(Boolean).sort((a, b) => +a - +b);\n\
-    const detail = sections.length ? `\\nSections: ${sections.join(', ')}` : '';\n\
-    return `${ch}: ${info.Description}${detail}`;\n\
   };\n\
 \n\
   const titleTooltip = (e) => {\n\
@@ -200136,45 +200113,8 @@ return (async () => {\n\
   const buildPensionPopup  = (rcwListStr) => buildRcwPopup(rcwListStr, { emptyMessage: 'No pension RCWs',  badgeClass: 'badge-secondary' });\n\
   const buildAdjacentPopup = (rcwListStr) => buildRcwPopup(rcwListStr, { emptyMessage: 'No adjacent RCWs', badgeClass: 'badge-warning' });\n\
 \n\
-  const buildChapterPopup = (chapter, rcwListStr) => {\n\
-    const rcwList = (rcwListStr || '').split('|').filter(Boolean).filter(r => r.startsWith(chapter + '.'));\n\
-    if (!rcwList.length) return `<div class=\"p-3 text-base-content/50\">No sections in ${chapter}</div>`;\n\
-\n\
-    const chInfo = byCite?.[chapter];\n\
-    const chName = chInfo?.Name || byChapter?.[chapter]?.Description || '';\n\
-    const chMeta = getChapterLabel(chapter);\n\
-    const chBadge = chMeta ? `<span class=\"badge badge-xs badge-secondary ml-1\">${chMeta.label}</span>` : '';\n\
-\n\
-    const sectionHtml = rcwList\n\
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))\n\
-      .map(rcw => {\n\
-        const secInfo = byCite?.[rcw];\n\
-        const secName = secInfo?.Name || '';\n\
-        const special = PENSION_MAP.special[rcw];\n\
-        const badge = special ? `<span class=\"badge badge-xs badge-primary ml-1\">${special}</span>` : '';\n\
-        return `<div class=\"py-0.5\">\n\
-                <a href=\"${rcwUrl(rcw)}\" target=\"_blank\" class=\"link link-primary\">${rcw}</a>\n\
-                <span class=\"text-base-content/60 text-sm\">${secName}</span>${badge}\n\
-            </div>`;\n\
-      }).join('');\n\
-\n\
-    return `<div class=\"p-3 max-w-md max-h-96 overflow-auto\">\n\
-        <div class=\"font-bold border-b border-base-300 pb-1 mb-2\">\n\
-            <a href=\"${rcwUrl(chapter)}\" target=\"_blank\" class=\"link\">${chapter}</a>\n\
-            <span class=\"text-base-content/80\">${chName}</span>${chBadge}\n\
-        </div>\n\
-        ${sectionHtml}\n\
-    </div>`;\n\
-  };\n\
-\n\
-  const buildTitlePopup = (title, rcwListStr) => {\n\
-    const rcwList = (rcwListStr || '').split('|').filter(Boolean).filter(r => r.split('.')[0] === title);\n\
-    if (!rcwList.length) return `<div class=\"p-3 text-base-content/50\">No RCWs in Title ${title}</div>`;\n\
-    return buildTitleBlock(title, rcwList);\n\
-  };\n\
-\n\
   window.wsl = {\n\
-    BIENNIUM, dbKey, loadStore, saveStore,\n\
+    BIENNIUM, OTHER, loadStore, saveStore,\n\
     URLS: core.URLS, PENSION_MAP,\n\
     classifyPensionBill: core.classifyPensionBill,\n\
     consolidate: core.consolidate,\n\
@@ -200183,9 +200123,7 @@ return (async () => {\n\
     parseLegislationXml, parsePrefilesXml, parseSponsorsXml,\n\
     parseRcwXml, parseHistoryXml, parseActionsXml,\n\
     getLegislation, getPrefiles, getSponsors, getRcwFor, getActionsFor, getHistoryFor,\n\
-    preload, getChapterInfo, getTitleInfo, getCiteInfo,\n\
-    linkifyList, linkifyTitles, chapterTooltip, titleTooltip,\n\
-    buildRcwPopup, buildPensionPopup, buildAdjacentPopup, buildChapterPopup, buildTitlePopup\n\
+    preload, linkifyTitles, titleTooltip, buildPensionPopup, buildAdjacentPopup\n\
   };\n\
 })();\n\
 ",
