@@ -354,7 +354,7 @@ test('the estate card\'s entry carries neither pins nor projects', () => {
   const made = {};
   const read = (f) => readFileSync(path.join(repoRoot, 'lib/alpineComponents', f), 'utf8');
   new Function('document', 'Alpine', 'window', read('estate.js'))(
-    { addEventListener: (type, run) => run() }, { data: (name, build) => { made[name] = build; } }, {});
+    { addEventListener: (type, run) => run() }, { data: (name, build) => { made[name] = build; } }, runLib({}, 'lib/kits/repo-mark.js'));
   const entry = made.estate().entryFor('me/home', { note: 'The home repo', pins: ['pinned.md'], projects: ['projects/a'] });
   assert.equal(entry.note, 'The home repo');
   assert.doesNotMatch(JSON.stringify(entry), /pinned\.md|projects\/a/);

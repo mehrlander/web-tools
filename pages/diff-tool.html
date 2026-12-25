@@ -796,7 +796,7 @@ function diffApp() {
       const c = this.slots[id].content;
       if (!c) return 'empty';
       const n = c.split('\n').length;
-      return n.toLocaleString() + (n === 1 ? ' line' : ' lines');
+      return window.plural(n, 'line');
     },
 
     resetSlot(id) {
@@ -1395,7 +1395,7 @@ function diffApp() {
 
     saveJSON() {
       const base = this.nameA().replace(/\.[^.]+$/, '') || 'comparison';
-      this.download(base + '.diff.json', JSON.stringify(this.state(), null, 2), 'application/json');
+      window.saveFile(JSON.stringify(this.state(), null, 2), base + '.diff.json', 'application/json');
     },
 
     async openStateFile(e) {
@@ -1467,14 +1467,7 @@ function diffApp() {
         + this.stats.add + ' lines added, ' + this.stats.del + ' removed, ' + this.stats.sim + '% match.\n\n';
       this.copy(head + '```diff\n' + this.patch + '```\n', 'Patch copied for an LLM');
     },
-    downloadPatch() { this.download(this.nameB() + '.patch', this.patch, 'text/x-patch'); },
-    download(name, text, mime) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: mime }));
-      a.download = name;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    },
+    downloadPatch() { window.saveFile(this.patch, this.nameB() + '.patch', 'text/x-patch'); },
     showToast(msg) {
       this.toast = msg;
       clearTimeout(this._toastT);

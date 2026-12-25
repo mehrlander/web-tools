@@ -3,10 +3,10 @@
 //
 //   node node/test/alpine-teardown.mjs
 //
-// Twenty-seven components inject their own template and defer the init:
+// window.mountTemplate (lib/vanilla-bundle.js) places a component's template and
+// starts it on the next tick, if the element is still in the page:
 //
-//     this.$el.innerHTML = this.template;
-//     this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });
+//     view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })
 //
 // Without that `isConnected`, an element removed between init() and the tick
 // it queued gets its tree initialized while detached, and Alpine evaluates
@@ -57,10 +57,9 @@ docs/,hybrid-authored,exclude,The docs
 dist/,mechanical,exclude,The pre-build
 `;
 
-const libs = ['lib/kits/repo-address.js','lib/kits/traffic.js','lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
+const libs = ['lib/vanilla-bundle.js','lib/kits/repo-address.js','lib/kits/traffic.js','lib/kits/csv.js','lib/kits/branch-status.js','lib/kits/branch-brief.js','lib/kits/content-registry.js',
               'lib/alpineComponents/file-review.js','lib/alpineComponents/branch-brief.js'];
-const GUARD = 'this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });';
-const BARE  = 'this.$nextTick(() => Alpine.initTree(this.$el));';
+const GUARD = 'if (el.isConnected) {', BARE = '{';
 const read5 = async (guarded) => {
   const out = {};
   for (const f of libs) {
@@ -119,7 +118,7 @@ const ok = (name, cond, detail = '') => {
   else { console.log(`  FAIL  ${name}${detail ? ' — ' + detail : ''}`); failures.push(name); }
 };
 
-// Mount a file card with the options the branch page hands one, and drop it in
+// Mount a file card as a host does, and drop it in
 // the same task: its init() has injected the template and queued the deferred
 // initTree, and the removal lands before that turn comes. Five cards, so a
 // count is not one card's accident.
@@ -128,8 +127,7 @@ const cycle = async () => {
   await page.waitForFunction(() => window.Alpine?.$data(document.getElementById('m')).listFiles?.length, null, { timeout: 20000 });
   errs.length = 0;                      // only what the drop produces
   await page.evaluate(() => {
-    const d = Alpine.$data(document.getElementById('m'));
-    window.__card = d.cardOpts(d.listFiles[0]);
+    window.__card = { repo: 'me/tools', path: 'lib/a.js', base: 'main', ref: 'feat/x', hosted: true };
     for (let k = 0; k < 5; k++) {
       const el = document.createElement('div');
       el.setAttribute('x-data', 'fileReview(window.__card)');

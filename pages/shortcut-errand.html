@@ -170,7 +170,7 @@
 <script>
 document.addEventListener('alpine:init', () => {
   const REGISTRY = 'mehrlander/web-tools-private';
-  const token = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  const token = () => window.GH.token();
   // Hash first, then query: a context that strips fragments keeps the query.
   const param = (k) => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
   const store = {

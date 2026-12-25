@@ -14,6 +14,7 @@ const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 const load = () => {
   const { window } = makeWindow();
   window.eval(read('lib/vanilla-bundle.js'));
+  window.eval(read('lib/kits/repo-address.js'));
   window.eval(read('lib/kits/claude-mark.js'));
   window.eval(read('lib/kits/session-marks.js'));
   return window;

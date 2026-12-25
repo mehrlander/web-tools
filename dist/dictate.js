@@ -413,9 +413,13 @@ class GH {
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
       && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
-  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and
-  // as it is where it keeps none.
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), so
+  // the Traffic page can say which calls it made and why, and as it is where it
+  // keeps none: GH.job('Lists: read', 'arrival', () => …). The middle one is the
+  // cause (boot, arrival, return, timer, tap), and may be left out.
+  static job(name, cause, fn = cause) {
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();
+  }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
   static _forgetRepo(url) {
     const match = /\/repos\/([^/]+\/[^/]+)\//.exec(String(url || ''));
@@ -587,6 +591,13 @@ class GH {
 
   // A file's path as part of an address, each part encoded: a # or ? in a name
   // would end the address there.
+  // The token a request may carry: the page's own, unless that is still the text
+  // a signed-out page holds in its place, else the saved one. '' for none.
+  static token() {
+    const t = String(window.TOKEN || '');
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';
+  }
+
   static path(p) { return String(p ?? '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'); }
 
   // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is
@@ -910,6 +921,16 @@ class GH {
   // The same, URL-safe, for a value that rides in a link.
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // Checksums, in hex: of a text or of bytes, and the id git gives the bytes as
+  // a blob (or another kind of object). A page served without https has neither.
+  static async sha256(data, algorithm = 'SHA-256') {
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  static async gitSha(bytes, type = 'blob') {
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\0', bytes]).arrayBuffer(), 'SHA-1');
   }
 }
 
@@ -2474,25 +2495,24 @@ return (async () => {\n\
     const cut = path.lastIndexOf('/');\n\
     if (cut > 0) {\n\
       try {\n\
-        const rows = await gh.ls(path.slice(0, cut), { ...FRESH(), ref: gh.ref });\n\
+        const rows = await gh.ls(path.slice(0, cut), { ...window.GH.FRESH, ref: gh.ref });\n\
         const hit = (rows || []).find(r => r.name === path.slice(cut + 1));\n\
         if (hit && hit.sha) return hit.sha;\n\
       } catch (e) { if (e?.status === 404) return null; }\n\
     }\n\
-    const cur = await gh.get(path, { ...FRESH(), ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
+    const cur = await gh.get(path, { ...window.GH.FRESH, ref: gh.ref }).catch(ge => { if (ge?.status === 404) return null; throw ge; });\n\
     return cur ? cur.sha : null;\n\
   }\n\
 \n\
   // The blob sha of a file that holds this content, '' where it holds another or\n\
   // cannot be read, and then the save's own failure is what the caller hears.\n\
   async function holds(gh, path, content) {\n\
-    try { const f = await gh.bytes(path, { ...FRESH(), ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
+    try { const f = await gh.bytes(path, { ...window.GH.FRESH, ref: gh.ref }); return bytesToBase64(f.bytes) === content ? f.sha : ''; }\n\
     catch (e) { window.__note?.(e, { where: 'gh-store.js', why: 'Whether ' + path + ' was saved could not be checked' }); return ''; }\n\
   }\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
-  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
     // The text a view drew may be the device's kept copy, so an edit of a file\n\
@@ -2568,7 +2588,7 @@ return (async () => {\n\
   window.GH.prototype.append = async function(path, make, message) {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     for (let attempt = 1; ; attempt++) {\n\
-      const f = await window.GH.found(this.get(path, { ...FRESH(), ref: this.ref }));\n\
+      const f = await window.GH.found(this.get(path, { ...window.GH.FRESH, ref: this.ref }));\n\
       // An answer that lags behind this page's last write gives way to it.\n\
       const mine = window.LastWrite?.ours(this.repo, path, f?.sha, this.ref), cur = mine?.text != null ? mine : f;\n\
       const text = make(cur?.text || '');\n\
@@ -2603,7 +2623,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message, opts = {}) {\n\
     let sha = opts.sha || null;\n\
     if (!sha) try {\n\
-      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), window.GH.FRESH);\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -2667,7 +2687,6 @@ return (async () => {\n\
 // Attaches window.Lists, loaded via gh.load('kits/lists.js').\n\
 (() => {\n\
   const DIR = 'lists';\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const DEFAULT_ICON = 'list-bullets';\n\
 \n\
   const CAPABILITIES = {\n\
@@ -2787,7 +2806,6 @@ return (async () => {\n\
   // An older item may carry `found`, where the thing sought stood when it was\n\
   // logged (landed, open, chat, dropped, none). It is no longer written or\n\
   // drawn (the owner, 2026-12-15), and readers ignore it.\n\
-  const SESSION_PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   // The asking session as a row names it: a standing session by its seat, an\n\
   // armchair beside it as in the Inquiries view; any other by its topic title,\n\
   // which the closed row leaves for the open one, since a title runs to most\n\
@@ -2798,7 +2816,7 @@ return (async () => {\n\
     const a = (it && it.asked && typeof it.asked === 'object') ? it.asked : {};\n\
     const standing = String(a.standing || '').trim();\n\
     const title = String(a.title || '').trim();\n\
-    return { short, standing, title, href: SESSION_PAGE + encodeURIComponent(short),\n\
+    return { short, standing, title, href: window.RepoAddress.session(short),\n\
              icon: standing ? 'ph-armchair' : 'ph-user-circle',\n\
              full: standing ? standing + ' standing session' + (title ? ': ' + title : '') : (title || 'Session ' + short) };\n\
   };\n\
@@ -2968,7 +2986,7 @@ return (async () => {\n\
   // of an answer that lags behind it.\n\
   async function fetchFile(reg, path) {\n\
     let got = null;\n\
-    try { const r = await reg.get(path, FRESH()); got = { text: r.text, sha: r.sha }; }\n\
+    try { const r = await reg.get(path, window.GH.FRESH); got = { text: r.text, sha: r.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(reg.repo, path, got && got.sha, reg.ref);\n\
     return !mine ? got : !mine.sha ? null : mine.text != null ? mine : got;\n\
@@ -3045,7 +3063,7 @@ return (async () => {\n\
   const byTitle = (a, b) => a.title.localeCompare(b.title);\n\
   const naming = (lists, unread) => (unread.length ? Object.assign(lists, { unread }) : lists);\n\
   async function discover(reg) {\n\
-    const entries = await window.GH.found(reg.req('contents/' + DIR, FRESH()), []);\n\
+    const entries = await window.GH.found(reg.req('contents/' + DIR, window.GH.FRESH), []);\n\
     const paths = (Array.isArray(entries) ? entries : [])\n\
       .filter(e => e && e.type === 'file' && /\\.json$/.test(e.name || ''))\n\
       .map(e => DIR + '/' + e.name)\n\
@@ -6750,30 +6768,19 @@ return (async () => {\n\
   const PRISM_JS =\n\
     'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js';\n\
 \n\
-  let prismAsked = null;\n\
-  function needPrism() {\n\
-    if (window.Prism) return Promise.resolve(window.Prism);\n\
-    if (prismAsked) return prismAsked;\n\
-    prismAsked = new Promise((done) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = PRISM_JS;\n\
-      sc.onload = () => {\n\
-        // The same package the core came from, and a VERSIONED path. viewer.js\n\
-        // learned this the hard way: an unversioned components path 404s, so\n\
-        // every language the autoloader asked for failed and only Prism's four\n\
-        // bundled grammars highlighted. Pointing at npm/prismjs keeps the two\n\
-        // halves on one version.\n\
-        try {\n\
-          window.Prism.plugins.autoloader.languages_path =\n\
-            'https://cdn.jsdelivr.net/npm/prismjs/components/';\n\
-        } catch (e) { /* no autoloader is still a working core */ }\n\
-        done(window.Prism);\n\
-      };\n\
-      // Unhighlighted, never broken, and asked again by the next document.\n\
-      sc.onerror = () => { prismAsked = null; sc.remove(); done(null); };\n\
-      document.head.append(sc);\n\
-    });\n\
-    return prismAsked;\n\
+  // Unhighlighted where it does not load, never broken, and asked again by the\n\
+  // next document.\n\
+  async function needPrism() {\n\
+    if (window.Prism) return window.Prism;\n\
+    try { await window.loadAsset(PRISM_JS); } catch { return null; }\n\
+    // The same package the core came from, and a VERSIONED path. viewer.js\n\
+    // learned this the hard way: an unversioned components path 404s, so\n\
+    // every language the autoloader asked for failed and only Prism's four\n\
+    // bundled grammars highlighted. Pointing at npm/prismjs keeps the two\n\
+    // halves on one version.\n\
+    try { window.Prism.plugins.autoloader.languages_path = 'https://cdn.jsdelivr.net/npm/prismjs/components/'; }\n\
+    catch (e) { /* no autoloader is still a working core */ }\n\
+    return window.Prism;\n\
   }\n\
 \n\
   const LANG_NAME = {\n\
@@ -7061,7 +7068,7 @@ return (async () => {\n\
     const read = () => new window.GH({ token: window.TOKEN, repo, ref }).req('git/trees/' + encodeURIComponent(ref) + '?recursive=1');\n\
     const kept = (e) => window.__note?.(e, { where: 'kits/md-doc.js', why: 'Links to files the list of ' + repo + ' did not show stay as written' });\n\
     let tree;\n\
-    try { tree = await (window.__job ? window.__job('Document: find its links', { cause: 'arrival' }, read) : read()); }\n\
+    try { tree = await window.GH.job('Document: find its links', 'arrival', read); }\n\
     catch (e) { kept(e); return 0; }\n\
     if (tree.truncated) kept(new Error('GitHub cut the list of files short'));\n\
     const paths = new Set(tree.tree.map((t) => t.path));\n\
@@ -8017,21 +8024,10 @@ return (async () => {\n\
     return { html: doc.body.innerHTML, targets, byAddr };\n\
   }\n\
 \n\
-  // marked and DOMPurify, lazily and once per page. DOMPurify is not optional:\n\
-  // see render's note.\n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; throw e; });   // the next guide tries again\n\
+  // DOMPurify is not optional: see render's note.\n\
+  const needMarked = () => window.markdownHtml.load();\n\
 \n\
-  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, script, needMarked };\n\
+  window.GuideRender = { BASE, MARK, CSS, bodyClass, ensureStyle, splitBlobRef, renderTarget, pageTargets, openTarget, render, needMarked };\n\
 })();\n\
 ",
   "lib/kits/standoff.js": "// The standoff annotation: its invariants, the edits it admits, and the\n\
@@ -9950,17 +9946,9 @@ return (async () => {\n\
   const DIFF_JS = 'https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js';\n\
   const ABSORB = 4;        // an equal run this short between two changes is noise\n\
 \n\
-  let diffAsked = null;\n\
-  function needDiff() {\n\
-    if (window.Diff) return Promise.resolve(window.Diff);\n\
-    return diffAsked ||= new Promise((done, fail) => {\n\
-      const sc = document.createElement('script');\n\
-      sc.src = DIFF_JS;\n\
-      sc.onload = () => done(window.Diff);\n\
-      // The next caller asks again.\n\
-      sc.onerror = () => { diffAsked = null; sc.remove(); fail(new Error('jsdiff did not load (' + DIFF_JS + ')')); };\n\
-      document.head.append(sc);\n\
-    });\n\
+  async function needDiff() {\n\
+    if (!window.Diff) await window.loadAsset(DIFF_JS);\n\
+    return window.Diff;\n\
   }\n\
 \n\
   // What a drawing needs; `deck` for one with containers. A script that does\n\
@@ -12374,7 +12362,6 @@ return (async () => {\n\
     return out.map((l) => l.trimEnd());\n\
   };\n\
   const noteLines = (n) => ['**Note:** ' + n.text, ''];\n\
-  const plural = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');\n\
 \n\
   const markdown = (rec) => {\n\
     const t = rec.target || {}, L = [];\n\
@@ -12382,8 +12369,8 @@ return (async () => {\n\
     L.push('# ' + String(t.path || '').split('/').pop());\n\
     L.push('`' + t.repository + (t.ref ? '@' + t.ref : '') + ':' + t.path + '`'\n\
       + (t.blob ? ' · blob ' + t.blob.slice(0, 7) : '') + ' · ' + String(rec.at || '').slice(0, 10));\n\
-    L.push((rec.changes.length ? plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
-      + ' · ' + (rec.notes.length ? plural(rec.notes.length, 'note') : 'no notes'), '');\n\
+    L.push((rec.changes.length ? window.plural(rec.changes.length, 'change') + (accepted ? ' (' + accepted + ' accepted)' : '') : 'No changes')\n\
+      + ' · ' + (rec.notes.length ? window.plural(rec.notes.length, 'note') : 'no notes'), '');\n\
     const pos = (r) => (r.lines ? r.lines.start : r.after != null ? r.after + 0.5 : Infinity);\n\
     const items = [\n\
       ...rec.changes.map((c) => ({ c, at: pos(c) })),\n\
@@ -14007,6 +13994,26 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+// ── plural: a count and its noun ──\n\
+//   plural(1, 'file')                1 file\n\
+//   plural(1200, 'file')             1,200 files\n\
+//   plural(3, 'branch', 'branches')  3 branches\n\
+window.plural = (n, one, many = one + 's') => (n ?? 0).toLocaleString() + ' ' + (n === 1 ? one : many)\n\
+\n\
+// ── hasWords: whether a row holds every word of what was typed ──\n\
+//   const hit = hasWords(q)\n\
+//   rows.filter((r) => hit(r.title, r.path))\n\
+// In any order, in any of the texts, and in either case. No word typed is held\n\
+// by every row.\n\
+window.hasWords = (query) => {\n\
+  const words = String(query ?? '').toLowerCase().split(/\\s+/).filter(Boolean)\n\
+  return (...texts) => {\n\
+    if (!words.length) return true\n\
+    const text = texts.flat().join('\\n').toLowerCase()\n\
+    return words.every((w) => text.includes(w))\n\
+  }\n\
+}\n\
+\n\
 // ── h: one element, its attributes and its children ──\n\
 //   h('button', { class: 'btn', onClick: go }, h('i', { class: 'ph ph-x' }), 'Close')\n\
 // `text` and `html` fill it, `on…` with a function listens, and any other name\n\
@@ -14025,6 +14032,33 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
   return n\n\
 }\n\
 \n\
+// ── mountTemplate: a component's markup, placed and started ──\n\
+//   init() { mountTemplate(this) }                    this.template, as it is now\n\
+//   init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page\n\
+// Alpine starts the markup on the next tick, once init() has returned. An\n\
+// element gone by then is left alone: its scope is popped, and every expression\n\
+// in the markup would throw.\n\
+window.mountTemplate = (view, html = view.template, then) => {\n\
+  const el = view.$el\n\
+  el.innerHTML = html\n\
+  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+}\n\
+\n\
+// ── loadAsset: a library's script or stylesheet, by its address ──\n\
+// One request however many ask, and another after a failure. It settles once a\n\
+// script has run, and rejects with the file's name.\n\
+const assets = new Map()\n\
+window.loadAsset = (url) => {\n\
+  if (!assets.has(url)) assets.set(url, new Promise((done, fail) => {\n\
+    const css = url.includes('.css'), el = document.createElement(css ? 'link' : 'script')\n\
+    Object.assign(el, css ? { rel: 'stylesheet', href: url } : { src: url })\n\
+    el.onload = () => done()\n\
+    el.onerror = () => { assets.delete(url); el.remove(); fail(new Error(url.split('/').pop() + ' did not load')) }\n\
+    document.head.appendChild(el)\n\
+  }))\n\
+  return assets.get(url)\n\
+}\n\
+\n\
 // ── markdownHtml: Markdown on its way into markup ──\n\
 // The one route from Markdown to HTML on a page. marked passes inline HTML\n\
 // through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\
@@ -14037,10 +14071,12 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
 //   markdownHtml(src)                    -> blocks\n\
 //   markdownHtml(src, { inline: true })  -> a sentence, with no <p> around it\n\
 //   markdownHtml.ready()                 -> whether both libraries are loaded\n\
+//   await markdownHtml.load()            -> loads them, where they are not\n\
+//   markdownHtml.line('**a** `b`')       -> a line's few marks, with neither library\n\
 //\n\
 // `src` is text, or an array of marked's own tokens. `config` is DOMPurify's.\n\
 // `marked` and `DOMPurify` are for a caller outside a page. The libraries are\n\
-// the caller's to load: they are large, and few pages render Markdown.\n\
+// large and few pages render Markdown, so the caller asks for them.\n\
 window.markdownHtml = (src, o = {}) => {\n\
   const marked = o.marked || window.marked, purify = o.DOMPurify || window.DOMPurify\n\
   const tokens = Array.isArray(src)\n\
@@ -14053,6 +14089,21 @@ window.markdownHtml = (src, o = {}) => {\n\
   return purify.sanitize(html, o.config || {})\n\
 }\n\
 window.markdownHtml.ready = () => !!(window.marked?.parse && window.DOMPurify?.sanitize)\n\
+window.markdownHtml.load = () => Promise.all([\n\
+  window.marked || window.loadAsset('https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js'),\n\
+  window.DOMPurify || window.loadAsset('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js'),\n\
+])\n\
+// `code`, [label](http…), **bold** and *italic* over escaped text, for a row or a\n\
+// tip drawn before the libraries could load. A code span is set aside first, so a\n\
+// mark inside one stays as written. `code` and `a` are their classes.\n\
+window.markdownHtml.line = (text, { code = 'font-mono text-[0.9em]', a = 'link link-primary' } = {}) => {\n\
+  const spans = []\n\
+  return window.esc(String(text ?? '')).replace(/`([^`]+)`/g, (_, c) => '\\0' + (spans.push(c) - 1) + '\\0')\n\
+    .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, `<a href=\"$2\" class=\"${a}\" target=\"_blank\" rel=\"noopener\">$1</a>`)\n\
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n\
+    .replace(/(^|[\\s(])\\*([^*\\s][^*]*?)\\*(?=[\\s).,;:]|$)/g, '$1<em>$2</em>')\n\
+    .replace(/\\0(\\d+)\\0/g, (_, i) => `<code class=\"${code}\">${spans[i]}</code>`)\n\
+}\n\
 \n\
 // ── branded HTML: a string value fill places as markup, not text ──\n\
 // html(markup) tags a String wrapper with a module-local symbol. It coerces to\n\
@@ -14168,6 +14219,19 @@ window.route = (root, type, routes) =>\n\
       if (match) return fn(e, match)\n\
     }\n\
   })\n\
+\n\
+// ── saveFile: a download ──\n\
+// `data` is a Blob, text or bytes. The address outlives the click by a minute,\n\
+// since a phone may ask before it reads it.\n\
+window.saveFile = (data, name, type = 'application/octet-stream') => {\n\
+  const { URL, Blob } = window\n\
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))\n\
+  const a = window.h('a', { href: url, download: name, hidden: '' })\n\
+  document.body.append(a)\n\
+  a.click()\n\
+  a.remove()\n\
+  setTimeout(() => URL.revokeObjectURL(url), 60000)\n\
+}\n\
 \n\
 // ── clipboard ──\n\
 // The hidden-textarea write, for a context with no clipboard API or one that\n\
@@ -14707,17 +14771,20 @@ window.copy.text = (text) => {\n\
   // one that does not parse. A static, so a view formats an age without\n\
   // building a client to do it. One rule for every view: until 2026-10-20\n\
   // seven copies disagreed, and a 40-hour-old commit read \"1d ago\", \"40h ago\"\n\
-  // or \"2d ago\" depending on which view showed it.\n\
-  window.GH.ago = function(date) {\n\
+  // or \"2d ago\" depending on which view showed it. A view with a clock of its\n\
+  // own passes its `now`, so the age is drawn again when that moves.\n\
+  window.GH.ago = function(date, now = Date.now()) {\n\
     const t = date instanceof Date ? date.getTime() : typeof date === 'number' ? date : Date.parse(date);\n\
     if (date == null || date === '' || !Number.isFinite(t)) return '';\n\
-    const s = (Date.now() - t) / 1000;\n\
+    const s = (now - t) / 1000;\n\
     for (const [unit, v] of [['y', 31536000], ['mo', 2592000], ['d', 86400], ['h', 3600], ['m', 60]]) {\n\
       if (s >= v) return `${Math.floor(s / v)}${unit} ago`;\n\
     }\n\
     return 'just now';\n\
   };\n\
   proto.ago = function(date) { return window.GH.ago(date); };\n\
+  // The same age where a row has no room for the words: \"3d\", \"2h\", \"now\".\n\
+  window.GH.agoShort = (date, now) => window.GH.ago(date, now).replace(' ago', '').replace('just now', 'now');\n\
 \n\
   proto.parseUrl = function(url) {\n\
     const m = url.match(/github\\.com\\/([^\\/]+)\\/([^\\/]+)(?:\\/(?:tree|blob)\\/([^\\/]+))?(?:\\/(.+))?/);\n\
@@ -15012,10 +15079,20 @@ window.copy.text = (text) => {\n\
   const app = (query) => SITE + 'app/?' + (running() ? 'use=' + enc(running()) + '&' : '')\n\
     + Object.entries(query).map(([k, v]) => k + '=' + enc(v).replace(/%3A/g, ':').replace(/%40/g, '@')).join('&');\n\
 \n\
+  // A SESSION is named by its claude.ai id (session_…) or by its record's short\n\
+  // id, eight hex characters. sessionId finds the first in a link, a trailer or\n\
+  // an agent field, '' for none. session is where either opens: on claude.ai, or\n\
+  // on the session page, with `tail` ('&turn=3') on its address.\n\
+  const sessionId = (text) => (/session_[A-Za-z0-9]+/.exec(String(text || '')) || [''])[0];\n\
+  const session = (id, tail = '') => sessionId(id) ? 'https://claude.ai/code/' + sessionId(id)\n\
+    : id ? page('session.html', '#id=' + enc(String(id).slice(0, 8)) + tail) : '';\n\
+  // The branch page (pages/branch.html) on a branch, a pull request, or both.\n\
+  const branch = (repo, name, pr) => page('branch.html', '#gh=' + repo + (name ? '@' + enc(name) : '') + (pr ? '&pr=' + pr : ''));\n\
+\n\
   // A repo-relative path: no scheme, drive, query or climb.\n\
   const isPath = (path) => typeof path === 'string' && !/[:\\\\\\r\\n?#]/.test(path) && path.split('/').every((s) => s && s !== '.' && s !== '..');\n\
 \n\
-  window.RepoAddress = { page, app, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
+  window.RepoAddress = { page, app, session, sessionId, branch, isPath, parse, parseRepo, splitPin, ref, fmt, fromPaste, parseBox, box, github, watches, watchEntries, watching, ADDR_RE };\n\
 })();\n\
 ",
   "lib/kits/doc-kinds.js": "// What kind of document a path names, in one place.\n\
@@ -16039,7 +16116,7 @@ window.copy.text = (text) => {\n\
       }\n\
     };\n\
     // A failed read is not kept, so the next hover asks again.\n\
-    const p = Promise.resolve(window.__job ? window.__job('Peek at a file', { cause: 'hover' }, load) : load())\n\
+    const p = Promise.resolve(window.GH.job('Peek at a file', 'hover', load))\n\
       .then(out => { if (out.err) cache.delete(addr); else cache.set(addr, out); return out; });\n\
     cache.set(addr, p);\n\
     return p;\n\
@@ -16055,21 +16132,10 @@ window.copy.text = (text) => {\n\
     return window.markdownHtml(text);\n\
   }\n\
 \n\
-  // marked and DOMPurify, once a markdown peek is opened, from the addresses the\n\
-  // other readers of Markdown use, so a browser fetches one pair. A failed load\n\
-  // is forgotten, so a later peek tries again. DOMPurify is not optional: see\n\
+  // Asked for once a Markdown peek is opened. DOMPurify is not optional: see\n\
   // markdownHtml's note.\n\
-  let markedP = null;\n\
-  const script = (src) => new Promise((res, rej) => {\n\
-    const s = document.createElement('script');\n\
-    s.src = src;\n\
-    s.onload = res; s.onerror = () => rej(new Error(src + ' failed to load'));\n\
-    document.head.appendChild(s);\n\
-  });\n\
-  const needMarked = () => markedP ||= Promise.all([\n\
-    window.marked || script('https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'),\n\
-    window.DOMPurify || script('https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js'),\n\
-  ]).catch((e) => { markedP = null; window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
+  const needMarked = () => window.markdownHtml.load()\n\
+    .catch((e) => { window.__note?.(e, { where: 'kits/source-peek.js', why: 'Markdown is shown as its source' }); throw e; });\n\
 \n\
   // Tabulator and kits/row-menu.js, lazily and once, only when a table peek is\n\
   // opened: the build the viewer's Table mode and chat-render.js load, so the\n\
@@ -16079,13 +16145,7 @@ window.copy.text = (text) => {\n\
                      'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'];\n\
   let gridP = null;\n\
   const needGrid = () => gridP ||= (async () => {\n\
-    if (!window.Tabulator) await Promise.all(TABULATOR.map(url => new Promise((res, rej) => {\n\
-      const css = url.endsWith('.css');\n\
-      const el = document.createElement(css ? 'link' : 'script');\n\
-      if (css) Object.assign(el, { rel: 'stylesheet', href: url }); else el.src = url;\n\
-      el.onload = res; el.onerror = () => rej(new Error('Tabulator failed to load'));\n\
-      document.head.appendChild(el);\n\
-    })));\n\
+    if (!window.Tabulator) await Promise.all(TABULATOR.map(window.loadAsset));\n\
     if (!window.rowMenu) await window.gh?.load?.('kits/row-menu.js')?.catch?.(() => {});\n\
     if (!window.Land) await window.gh?.load?.('kits/land.js')?.catch?.(() => {});\n\
     if (!window.Tabulator) throw new Error('Tabulator is not on the page');\n\
@@ -16524,11 +16584,18 @@ window.copy.text = (text) => {\n\
     return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';\n\
   }\n\
 \n\
+  // How long something ran, from its minutes: \"49m\", \"2h 58m\" up to two days,\n\
+  // \"9d 8h\" past them. '' for none.\n\
+  function fmtSpan(mins) {\n\
+    const m = Math.round(mins) || 0, h = Math.floor(m / 60), two = (a, u, b, v) => a + u + (b ? ' ' + b + v : '');\n\
+    return m <= 0 ? '' : m < 60 ? m + 'm' : h < 48 ? two(h, 'h', m % 60, 'm') : two(Math.floor(h / 24), 'd', h % 24, 'h');\n\
+  }\n\
+\n\
+  // A count at a glance, in four characters at most: 940, 2.8k, 15k, 1.2M.\n\
   function fmtCount(n) {\n\
     if (n == null || !isFinite(n)) return '?';\n\
-    if (n < 1000) return String(n);\n\
-    if (n < 100000) return (n / 1000).toFixed(1).replace(/\\.0$/, '') + 'k';\n\
-    return Math.round(n / 1000) + 'k';\n\
+    const of = (v, u) => (v < 9.95 ? v.toFixed(1).replace(/\\.0$/, '') : Math.round(v)) + u;\n\
+    return n < 1000 ? String(n) : n < 999500 ? of(n / 1000, 'k') : of(n / 1e6, 'M');\n\
   }\n\
 \n\
   // ── Classification ────────────────────────────────────────────────────────\n\
@@ -17296,7 +17363,7 @@ window.copy.text = (text) => {\n\
   };\n\
 \n\
   window.Traffic = {\n\
-    fmtBytes, fmtMs, fmtCount, clock,\n\
+    fmtBytes, fmtMs, fmtSpan, fmtCount, clock,\n\
     classify, label, hostOf, isWrite, repoOf, repoGroups,\n\
     boot, bootGroups, bootRow, GROUP_LABEL,\n\
     apiGroups, apiTotals,\n\
@@ -17410,9 +17477,8 @@ window.copy.text = (text) => {\n\
 //\n\
 // Read at render time, like claude-mark.js, so a BOOT entry is sufficient.\n\
 (() => {\n\
-  const PAGE = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';\n\
   const esc = (s) => window.esc(s);   // lib/vanilla-bundle.js, loaded earlier in BOOT\n\
-  const keyOf = (u) => (/session_([A-Za-z0-9]+)/.exec(String(u || '')) || [])[1] || '';\n\
+  const keyOf = (u) => window.RepoAddress.sessionId(u);\n\
   const mark = (cls) => window.claudeMark?.svg?.({ cls }) || '';\n\
 \n\
   function entries(urls, o = {}) {\n\
@@ -17428,7 +17494,7 @@ window.copy.text = (text) => {\n\
       const label = seat ? seat + ' standing session'\n\
                   : (r?.title || r?.topicTitle || r?.ask || '').trim()\n\
                   || 'Session ' + (i + 1) + ' of ' + list.length;\n\
-      return { url, label, day: r?.day || '', page: r?.id ? PAGE + encodeURIComponent(r.id) : '' };\n\
+      return { url, label, day: r?.day || '', page: window.RepoAddress.session(r?.id) };\n\
     });\n\
   }\n\
 \n\
@@ -17869,7 +17935,70 @@ window.copy.text = (text) => {\n\
     return `<i class=\"${WEIGHTS[sp.weight]} ${esc(sp.glyph)} shrink-0 leading-none ${esc(cls + ' ' + ink)}\" aria-hidden=\"true\"></i>`;\n\
   }\n\
 \n\
-  window.RepoMark = { spec, load, of, manifest, html, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
+  // ── The mark as a view of the estate draws it ─────────────────────────────\n\
+  // Methods for such a view's component, spread into it: the Activity tabs and\n\
+  // the Lists view. repoMarkHtml(repo, o) is the whole mark, `o` as html takes\n\
+  // it, so rows, cards and tables cannot draw one repository two ways. The\n\
+  // component brings repoEntry(repo), its manifest's fields, repoShort(repo) and\n\
+  // registry().\n\
+  //\n\
+  // A REPO THAT DECLARES NO MARK OF ITS OWN is drawn from its parent where it\n\
+  // has one: the parent's mark, smaller, inside a dashed ring (the owner's pick\n\
+  // on 2026-11-17, from eleven mocked treatments). Without a parent it is its\n\
+  // first letter in the same ring. Either replaces the neutral glyph, which drew\n\
+  // every such repo alike.\n\
+  //\n\
+  // Files asked for and the parents found are kept here, off the component's\n\
+  // reactive state: a lookup during a render then records nothing and writes\n\
+  // nothing the render reads.\n\
+  function estateMarks() {\n\
+    const asked = new Set();\n\
+    let parents = null;   // { confs, map }: a parent per repository name, for one set of configs\n\
+    return {\n\
+      markSvgs: {},\n\
+      repoMarkHtml(repo, o = {}) {\n\
+        const e = this.repoEntry(repo);\n\
+        if (e?.icon || e?.mark || !repo) return html(this.markFor(repo), o);\n\
+        const parent = this.satelliteParentOf(repo);\n\
+        const inner = parent ? html(this.markFor(parent), { ...o, cls: 'text-[0.6em]' })\n\
+          // The letter is drawn by CSS from an attribute, so the mark adds no\n\
+          // text to what it sits in: a row's text, a table cell's filter.\n\
+          : '<span class=\"text-[0.55em] font-semibold leading-none after:content-[attr(data-l)]\" data-l=\"' + window.esc(this.repoShort(repo).charAt(0).toUpperCase()) + '\"></span>';\n\
+        return '<span class=\"relative inline-grid place-items-center size-[1em] shrink-0 ' + window.esc((o.cls || 'text-base') + ' ' + (o.tint || '')) + '\" aria-hidden=\"true\">'\n\
+          + '<span class=\"absolute inset-0 rounded-full border-[1.5px] border-dashed border-current opacity-70\"></span>' + inner + '</span>';\n\
+      },\n\
+      // The estate member a repo belongs to, as the shell's satellite claims\n\
+      // say (a listing in the parent's `satellites`, else the name rule), and\n\
+      // failing those the name rule applied to a name the claims never see,\n\
+      // such as a folder a session ran in (budget-drs-acfr.partial).\n\
+      satelliteParentOf(repo) {\n\
+        const S = window.__app, confs = S?.estateConfigs;\n\
+        if (!parents || parents.confs !== confs) parents = { confs, map: new Map() };\n\
+        if (parents.map.has(repo)) return parents.map.get(repo);\n\
+        const full = repo.includes('/') ? repo : (this.registry() || '').split('/')[0] + '/' + repo, name = this.repoShort(repo);\n\
+        const parent = S?.satelliteParent?.(full)?.host\n\
+          || Object.keys(confs || {}).filter(n => confs[n]?.estate === true && name.startsWith(this.repoShort(n) + '-'))\n\
+            .sort((a, b) => b.length - a.length)[0] || '';\n\
+        parents.map.set(repo, parent);\n\
+        return parent;\n\
+      },\n\
+      // The spec from the entry as it stands, with its file's read result once\n\
+      // there is one, so a config that changes a glyph or a tone shows on the\n\
+      // next render. The read is asked outside the render that wanted it.\n\
+      markFor(repo) {\n\
+        const e = this.repoEntry(repo), s = spec(e, e?.repo || repo);\n\
+        if (!s.mark) return s;\n\
+        const key = s.mark.repo + '@' + s.mark.ref + ':' + s.mark.path;\n\
+        if (!asked.has(key)) {\n\
+          asked.add(key);\n\
+          queueMicrotask(() => window.GH.job('Repository mark', 'draw', () => load(s)).then((l) => { this.markSvgs = { ...this.markSvgs, [key]: l.svg }; }));\n\
+        }\n\
+        return key in this.markSvgs ? { ...s, svg: this.markSvgs[key] } : s;\n\
+      },\n\
+    };\n\
+  }\n\
+\n\
+  window.RepoMark = { spec, load, of, manifest, html, estateMarks, drawable, markRef, TONES, WEIGHTS, NEUTRAL };\n\
 })();\n\
 ",
   "lib/kits/console.js": "// kits/console.js — console retention + subscribe layer.\n\
@@ -18317,7 +18446,7 @@ window.copy.text = (text) => {\n\
       read = read || (async (p) => (await window.gh.get(p, { quiet: true })).text);\n\
       failed = false;\n\
       const fetchText = async () => await read(MODELS);\n\
-      const text = window.__job ? window.__job('View models', { cause: 'the Data tab opened' }, fetchText) : fetchText();\n\
+      const text = window.GH.job('View models', 'the Data tab opened', fetchText);\n\
       return (loading = text.then((text) => {\n\
         const all = JSON.parse(text), out = {};\n\
         for (const id of Object.keys(all)) { const m = normModel(all[id]); if (m) out[id] = m; }\n\
@@ -22022,9 +22151,13 @@ export default class GH {\n\
     return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)\n\
       && !/\\/(status|statuses|check-runs|check-suites|pulls)\\b/.test(path);\n\
   }\n\
-  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), and\n\
-  // as it is where it keeps none.\n\
-  static job(name, opts, fn = opts) { return typeof window !== 'undefined' && window.__job ? window.__job(name, opts, fn) : fn(); }\n\
+  // Run `fn` as a named job where the page keeps a job ledger (gh-boot.js), so\n\
+  // the Traffic page can say which calls it made and why, and as it is where it\n\
+  // keeps none: GH.job('Lists: read', 'arrival', () => …). The middle one is the\n\
+  // cause (boot, arrival, return, timer, tap), and may be left out.\n\
+  static job(name, cause, fn = cause) {\n\
+    return typeof window !== 'undefined' && window.__job ? window.__job(name, typeof cause === 'string' ? { cause } : cause, fn) : fn();\n\
+  }\n\
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }\n\
   static _forgetRepo(url) {\n\
     const match = /\\/repos\\/([^/]+\\/[^/]+)\\//.exec(String(url || ''));\n\
@@ -22196,6 +22329,13 @@ export default class GH {\n\
 \n\
   // A file's path as part of an address, each part encoded: a # or ? in a name\n\
   // would end the address there.\n\
+  // The token a request may carry: the page's own, unless that is still the text\n\
+  // a signed-out page holds in its place, else the saved one. '' for none.\n\
+  static token() {\n\
+    const t = String(window.TOKEN || '');\n\
+    return t && !t.includes('🎟') ? t : window.ghAuth?.resolve?.() || '';\n\
+  }\n\
+\n\
   static path(p) { return String(p ?? '').replace(/^\\/+/, '').split('/').map(encodeURIComponent).join('/'); }\n\
 \n\
   // The bytes, undecoded. `get` is this plus UTF-8, which loses anything that is\n\
@@ -22520,6 +22660,16 @@ export default class GH {\n\
   static toBase64url(input) {\n\
     return GH.toBase64(input).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\n\
   }\n\
+  // Checksums, in hex: of a text or of bytes, and the id git gives the bytes as\n\
+  // a blob (or another kind of object). A page served without https has neither.\n\
+  static async sha256(data, algorithm = 'SHA-256') {\n\
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');\n\
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);\n\
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');\n\
+  }\n\
+  static async gitSha(bytes, type = 'blob') {\n\
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\\0', bytes]).arrayBuffer(), 'SHA-1');\n\
+  }\n\
 }\n\
 \n\
 // Auto-bootstrap when loaded as a page's lib entry point: exposes a\n\
@@ -22727,19 +22877,6 @@ if (boot) {\n\
   const PY_EDGE = /^(?:\\p{White_Space}|[\\u001c-\\u001f])+|(?:\\p{White_Space}|[\\u001c-\\u001f])+$/gu;\n\
   const edgeTrim = value => String(value ?? '').replace(PY_EDGE, '');\n\
 \n\
-  const encoder = () => {\n\
-    const Encoder = window.TextEncoder || globalThis.TextEncoder;\n\
-    if (!Encoder) throw new Error('TextCollection requires TextEncoder');\n\
-    return new Encoder();\n\
-  };\n\
-\n\
-  async function sha256(value) {\n\
-    const crypt = window.crypto?.subtle ? window.crypto : globalThis.crypto;\n\
-    if (!crypt?.subtle) throw new Error('TextCollection requires Web Crypto');\n\
-    const digest = await crypt.subtle.digest('SHA-256', encoder().encode(value));\n\
-    return [...new Uint8Array(digest)].map(n => n.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   // Python json.dumps(..., ensure_ascii=False, sort_keys=True) uses a space\n\
   // after each comma and colon. Variant ids hash that exact representation.\n\
   function pythonJson(value) {\n\
@@ -22755,8 +22892,8 @@ if (boot) {\n\
     return out;\n\
   }\n\
 \n\
-  const passageId = text => sha256(edgeTrim(text));\n\
-  const variantId = ({ from, to, author, purpose }) => sha256(pythonJson({ from, to, author, purpose }));\n\
+  const passageId = text => window.GH.sha256(edgeTrim(text));\n\
+  const variantId = ({ from, to, author, purpose }) => window.GH.sha256(pythonJson({ from, to, author, purpose }));\n\
 \n\
   function parseJsonl(text, path) {\n\
     const rows = [];\n\
@@ -23050,7 +23187,7 @@ if (boot) {\n\
       loads.delete(key);\n\
     }\n\
     const readOptions = {\n\
-      ...(fresh ? (window.GH?.FRESH || { cache: 'no-store' }) : {}),\n\
+      ...(fresh ? window.GH.FRESH : {}),\n\
       ...(quiet ? { quiet: true } : {}),\n\
     };\n\
     // A failed read cannot tell the reader WHY. A 404 on a private repository\n\
@@ -23084,7 +23221,7 @@ if (boot) {\n\
       for (const w of index.warnings) window.__note?.(new Error(w), { where: 'kits/text-collection.js', why: 'Part of the Text collection is not shown' });\n\
       return index;\n\
     };\n\
-    const promise = window.__job ? window.__job('Text collection', { cause: 'arrival' }, run) : run();\n\
+    const promise = window.GH.job('Text collection', 'arrival', run);\n\
     // A fresh read takes the held copy's place once it has answered, so one that\n\
     // fails leaves the copy in hand.\n\
     const entry = { promise, failedAt: 0, n: ++nthLoad };\n\
@@ -23297,7 +23434,6 @@ if (boot) {\n\
   const needTransfer = () => (window.GH && window.GH.prototype.createPull) ? Promise.resolve()\n\
     : ghRef.load('gh-transfer.js');\n\
 \n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   // A commit, full or abbreviated: links pin one as a short sha (showing.py\n\
   // mints `@<12 hex>`), and a write cannot land on a commit. A branch named in\n\
   // nothing but hex would read as one too, which costs it the pencil only.\n\
@@ -23412,7 +23548,7 @@ if (boot) {\n\
                    text: 'Anchor #' + from + ' becomes #' + to });\n\
         const n = o.body ? countAnchor(o.body, from) : 0;\n\
         if (n) out.push({ id: 'anchor-here', level: 'warn',\n\
-                          text: n + (n === 1 ? ' link in this file points at #' : ' links in this file point at #') + from });\n\
+                          text: window.plural(n, 'link in this file points at #', 'links in this file point at #') + from });\n\
       }\n\
     }\n\
     const base = o.line || 1;\n\
@@ -23553,7 +23689,7 @@ if (boot) {\n\
     drop(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },\n\
   };\n\
 \n\
-  const job = (name, fn, cause = 'tap') => (window.__job ? window.__job(name, { cause }, fn) : fn());\n\
+  const job = (name, fn, cause = 'tap') => window.GH.job(name, cause, fn);\n\
 \n\
   // Per repo@ref: the repository's metadata and its commit rules, read once for\n\
   // a token. A read that failed is not kept: `unread` says why, and the next\n\
@@ -24001,7 +24137,7 @@ if (boot) {\n\
     const jobs = [];\n\
     const links = newLinks(sec.raw, next);\n\
     if (links.length) {\n\
-      const row = { id: 'links', level: 'wait', text: 'Checking ' + links.length + (links.length === 1 ? ' new link' : ' new links') };\n\
+      const row = { id: 'links', level: 'wait', text: 'Checking ' + window.plural(links.length, 'new link') };\n\
       jobs.push({ row, done: job('Check the new links', async () => {\n\
         const slugs = new Set((window.mdDoc.split(newBody) || []).map(x => x.slug));\n\
         const tree = await G.req('git/trees/' + encodeURIComponent(addr.ref) + '?recursive=1');\n\
@@ -24078,7 +24214,7 @@ if (boot) {\n\
       // Read where the edit started, not on a branch made a moment ago: a new\n\
       // branch is the same tree, and a read of it can be answered by a replica\n\
       // that has not heard of it yet. A second round is the branch's own.\n\
-      const cur = await G.get(addr.path, { ...FRESH(), ref: branch || addr.ref });\n\
+      const cur = await G.get(addr.path, { ...window.GH.FRESH, ref: branch || addr.ref });\n\
       let text, merged = false;\n\
       if (cur.text === full) text = place(full, at, sec, next);\n\
       else {\n\
@@ -24206,7 +24342,7 @@ if (boot) {\n\
     paint();\n\
 \n\
     const G = client(addr.repo, ref);\n\
-    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', FRESH())\n\
+    const runs = (at) => G.req('commits/' + at + '/check-runs?per_page=50', window.GH.FRESH)\n\
       .then(r => summarize(r && r.check_runs)).catch(e => ({ state: 'error', why: window.GH.why(e) }));\n\
     const t0 = Date.now();\n\
     const tick = async () => {\n\
@@ -24217,7 +24353,7 @@ if (boot) {\n\
       // started; \"none\" only after a minute of silence.\n\
       state.checks = sum && sum.state === 'none' && age < 60_000 ? { state: 'pending' } : sum;\n\
       if (repairs && !state.repair) {\n\
-        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', FRESH()).catch(() => []);\n\
+        const recent = await G.req('commits?sha=' + encodeURIComponent(addr.ref) + '&per_page=8', window.GH.FRESH).catch(() => []);\n\
         const hit = (recent || []).find(c => (c.commit?.message || '').startsWith('Refresh derived files after ' + sha7));\n\
         if (hit) state.repair = { sha: hit.sha, html_url: hit.html_url };\n\
       }\n\
@@ -26511,7 +26647,6 @@ if (boot) {\n\
 \n\
   const VOTES = ['up', 'down'];\n\
   const KINDS_OF_NOTE = ['run'];\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
   const last = async () => {\n\
     if (!window.LastWrite && window.gh?.load) await window.gh.load('kits/last-write.js').catch(() => {});\n\
     return window.LastWrite;\n\
@@ -26584,7 +26719,7 @@ if (boot) {\n\
 \n\
   async function read(gh) {\n\
     let got = { text: '', sha: null };\n\
-    try { const f = await gh.get(PATH, FRESH()); got = { text: f.text, sha: f.sha }; }\n\
+    try { const f = await gh.get(PATH, window.GH.FRESH); got = { text: f.text, sha: f.sha }; }\n\
     catch (e) { if (!e || e.status !== 404) throw e; }\n\
     const mine = (await last())?.ours(gh.repo, PATH, got.sha, gh.ref);\n\
     return mine?.text != null ? mine : got;\n\
@@ -26594,7 +26729,7 @@ if (boot) {\n\
   // store's notes (Lists, Activity, Tending) shows the same ones.\n\
   const publish = (gh, text) => {\n\
     const notes = parse(text), lost = String(text || '').split('\\n').filter(l => l.trim()).length - notes.length;\n\
-    if (lost) window.__note?.(new Error(lost + (lost === 1 ? ' line is' : ' lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
+    if (lost) window.__note?.(new Error(window.plural(lost, 'line is', 'lines are') + ' not JSON'), { where: 'kits/notes.js', why: 'Not every line of ' + PATH + ' is shown as a note' });\n\
     const E = window.CustomEvent;\n\
     if (E && window.dispatchEvent) window.dispatchEvent(new E('notes:changed', { detail: { repo: gh.repo, notes } }));\n\
     return notes;\n\
@@ -27045,7 +27180,7 @@ if (boot) {\n\
       chipIcon.className = 'ph text-lg ' + (n ? 'ph-warning text-warning' : 'ph-check-circle text-base-content/50');\n\
       chipN.textContent = String(n);\n\
       chipN.hidden = !n;\n\
-      chip.setAttribute('aria-label', n ? 'Checks: ' + n + (n === 1 ? ' warning' : ' warnings') : 'Checks');\n\
+      chip.setAttribute('aria-label', n ? 'Checks: ' + window.plural(n, 'warning') : 'Checks');\n\
       publish.disabled = !d.any;\n\
       paintSub();\n\
       if (checksOpen) paintChecks();\n\
@@ -27089,7 +27224,7 @@ if (boot) {\n\
     const pendingRows = (text) => {\n\
       const out = [];\n\
       const n = window.mdEdit && window.mdEdit.newLinks ? window.mdEdit.newLinks(api.original, text).length : 0;\n\
-      if (n) out.push({ level: 'wait', text: 'Checking ' + n + (n === 1 ? ' new link' : ' new links') });\n\
+      if (n) out.push({ level: 'wait', text: 'Checking ' + window.plural(n, 'new link') });\n\
       const a = found.find(r => r.id === 'anchor');\n\
       if (a) out.push({ level: 'wait', text: 'Looking for links to #' + a.slug + ' in other files' });\n\
       return out;\n\
@@ -28933,7 +29068,7 @@ if (boot) {\n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
 \n\
   // Runs an exported search in a job of its own, which Traffic names.\n\
-  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+  const inJob = (what, fn) => (o) => window.GH.job('Search: ' + what, () => fn(o));\n\
 \n\
   // ONE FILE KEPT in `box`, its read shared while it runs. A failure answers\n\
   // null, with its reason in `box.error`, and is kept for TREE_RETRY_MS, so a\n\
@@ -29131,7 +29266,7 @@ if (boot) {\n\
   const threadOf = (r) => String(r?.capture?.sources?.history?.projection?.thread_id || '');\n\
   async function sessionsById({ id, registry, token, cap = 5 } = {}) {\n\
     const raw = String(id || '').trim();\n\
-    const link = raw.match(/session_[A-Za-z0-9]+/)?.[0] || '';\n\
+    const link = window.RepoAddress.sessionId(raw);\n\
     const hex = link ? '' : raw.toLowerCase();\n\
     if (!link && !/^[0-9a-f][0-9a-f-]{5,}$/.test(hex)) return [];\n\
     const { cache } = await sessionRows(registry, token);\n\
@@ -29433,10 +29568,7 @@ if (boot) {\n\
   // WHICH segment to quote, and a segment holding all the terms is the honest\n\
   // one to show. Nothing is quoted when the terms are spread across fields.\n\
   function matchesEvery(text, q) {\n\
-    const terms = String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!terms.length) return true;\n\
-    const hay = String(text || '').toLowerCase();\n\
-    return terms.every(t => hay.includes(t));\n\
+    return window.hasWords(q)(text);\n\
   }\n\
   // What `clip` should centre on. It takes one needle, and a multi-term query\n\
   // has no single one, so the first term stands in: it is the one the reader\n\
@@ -29696,13 +29828,6 @@ if (boot) {\n\
     throw new Error('Session shard ' + path + ' did not read as text or bytes.');\n\
   }\n\
 \n\
-  async function sha256(bytes) {\n\
-    const subtle = globalThis.crypto?.subtle || (typeof window !== 'undefined' && window.crypto?.subtle);\n\
-    if (!subtle) throw new Error('Session shard verification is unavailable (no crypto.subtle).');\n\
-    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));\n\
-    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   // A field's ops in the order listed, each against the list as the previous\n\
   // op left it. Mutates `state`.\n\
   function applyOps(state, ops) {\n\
@@ -29742,7 +29867,7 @@ if (boot) {\n\
         }\n\
         if (got == null) throw new Error('Session record is missing shard ' + e.path);\n\
         const raw = rawBytes(got, e.path);\n\
-        if (await sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
+        if (await window.GH.sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
         raws[n] = raw;\n\
       }\n\
     };\n\
@@ -29803,7 +29928,7 @@ if (boot) {\n\
   }\n\
 \n\
   const clientOf = (repo) => new window.GH({ token: window.TOKEN, repo, ref: 'main' });\n\
-  const asJob = (what, fn) => window.__job ? window.__job('Session: ' + what, fn) : fn();\n\
+  const asJob = (what, fn) => window.GH.job('Session: ' + what, fn);\n\
 \n\
   // Thrown whole, with no status of its own: a 404 here is about the archive,\n\
   // never about the session.\n\
@@ -30024,13 +30149,6 @@ if (boot) {\n\
     return window.GzPayload.fromB64url(value);\n\
   }\n\
 \n\
-  async function hash(bytes, algorithm = 'SHA-256') {\n\
-    const subtle = globalThis.crypto?.subtle || window.crypto?.subtle;\n\
-    if (!subtle) throw new Error('Session evidence verification is unavailable.');\n\
-    const digest = new Uint8Array(await subtle.digest(algorithm, bytes));\n\
-    return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   function rawBytes(value) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -30108,18 +30226,15 @@ if (boot) {\n\
   async function chunkBytes(descriptor, load_chunk) {\n\
     const path = CHUNK_PATH.exec(descriptor.path);\n\
     const raw = rawBytes(await load_chunk(descriptor));\n\
-    if (await hash(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
-    const header = new TextEncoder().encode('blob ' + raw.byteLength + '\\0');\n\
-    const gitBytes = new Uint8Array(header.byteLength + raw.byteLength);\n\
-    gitBytes.set(header); gitBytes.set(raw, header.byteLength);\n\
-    if (await hash(gitBytes, 'SHA-1') !== descriptor.blob)\n\
+    if (await window.GH.sha256(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
+    if (await window.GH.gitSha(raw) !== descriptor.blob)\n\
       throw new Error('Session evidence chunk Git blob identity does not match.');\n\
     const sidecar = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(raw));\n\
     if (!exactKeys(sidecar, new Set(['format', 'sha256', 'bytes', 'payload']))\n\
         || sidecar.format !== CHUNK_FORMAT || sidecar.sha256 !== descriptor.sha256 || sidecar.bytes !== descriptor.bytes)\n\
       throw new Error('Session evidence chunk metadata does not match.');\n\
     const bytes = base64(sidecar.payload, 'Session evidence chunk');\n\
-    if (bytes.byteLength !== descriptor.bytes || await hash(bytes) !== descriptor.sha256)\n\
+    if (bytes.byteLength !== descriptor.bytes || await window.GH.sha256(bytes) !== descriptor.sha256)\n\
       throw new Error('Session evidence chunk content checksum or size does not match.');\n\
     return bytes;\n\
   }\n\
@@ -30180,7 +30295,7 @@ if (boot) {\n\
     const bytes = await window.GzPayload.gunzipBytes(compressed, { maxBytes: encoding.original_bytes });\n\
     if (bytes.byteLength !== encoding.original_bytes)\n\
       throw new Error('Session evidence original size does not match.');\n\
-    const actual = await hash(bytes);\n\
+    const actual = await window.GH.sha256(bytes);\n\
     if (actual !== encoding.sha256) throw new Error('Session evidence checksum does not match.');\n\
     const data = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(bytes));\n\
     if (!data || Array.isArray(data) || typeof data !== 'object'\n\

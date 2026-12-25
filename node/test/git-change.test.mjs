@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadKit } from './bootstrap.mjs';
+import { RealGH, loadKit } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
 import { githubOver, scratchRepo, sourceAndRemote } from './scratch-git.mjs';
 
@@ -92,7 +92,7 @@ test('hashGitObject: matches standard Git SHA-1 hashing', async () => {
 test('verifyEnvelope: validates schema, size, and SHA-256 integrity', async () => {
   const bundlePayload = new Uint8Array([1, 2, 3, 4, 5]);
   const b64 = GitChange.toBase64(bundlePayload);
-  const sha256 = await GitChange.sha256Hex(bundlePayload);
+  const sha256 = await RealGH.sha256(bundlePayload);
 
   const validEnvelope = {
     schema: 'git-change/1',
@@ -160,7 +160,7 @@ test('unpackPackfile & inspectChange: round-trips a real Git thin bundle with de
     return null;
   };
 
-  const sha256 = await GitChange.sha256Hex(bundleBytes);
+  const sha256 = await RealGH.sha256(bundleBytes);
   const envelope = {
     schema: 'git-change/1',
     repository: 'test/repo',
@@ -276,7 +276,7 @@ test('parseTree: rejects illegal path names and directory traversal', () => {
 test('inspectChange: rejects mismatch between commit tree and expected_tree', async () => {
   const fixture = createTempGitBundle();
   const { baseSha, headSha, headTreeSha, bundleBytes } = fixture;
-  const sha256 = await GitChange.sha256Hex(bundleBytes);
+  const sha256 = await RealGH.sha256(bundleBytes);
 
   const baseLargeBlobSha = fixture.git('rev-parse', `${baseSha}:large.txt`);
   const baseLargeBytes = new TextEncoder().encode('A'.repeat(5000) + '\n');

@@ -56,7 +56,7 @@ test('Open holds the open findings; Settled holds the rest', () => {
   const controls = [...el.querySelectorAll('button:not([aria-expanded]), input, select, textarea')].map(b => b.textContent.trim());
   assert.deepEqual(controls, ['Open3', 'Settled3', ''], 'the view asks nothing itself: two tabs and Reload');
   const call = [...el.querySelectorAll('a')].find(a => a.textContent.includes('user call close-735'));
-  assert.equal(call.getAttribute('href'), '../pages/user-call.html#src=me/registry:user-calls/5f95d663-close-735.json');
+  assert.equal(call.getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/user-call.html#src=me/registry:user-calls/5f95d663-close-735.json');
 });
 
 test('an overtaken finding with a step left shows the step on the row, unopened', () => {

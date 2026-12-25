@@ -352,7 +352,7 @@ function mountedList(GH) {
   let looks;
   w.Alpine = { data: (name, make) => { looks = make(); } };
   Object.assign(w, { GH, TOKEN: 't0ken' });
-  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
+  runLib(w, 'lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/looks.js');
   w.document.dispatchEvent(new w.Event('alpine:init'));
   return looks;
 }

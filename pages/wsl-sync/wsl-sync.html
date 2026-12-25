@@ -472,7 +472,7 @@ function syncApp() {
                     const nums = value.split(' / ');
                     const links = nums.map((num, i) => {
                         const histCt = (store.history[num] || []).length;
-                        const badge = histCt ? `<span style="position:absolute;top:0;right:0;transform:translate(70%,-55%)" class="text-[10px] leading-none font-mono font-bold text-sky-600" data-title-tip="${histCt} recorded history action${histCt === 1 ? '' : 's'} for bill ${num}">${histCt}</span>` : '';
+                        const badge = histCt ? `<span style="position:absolute;top:0;right:0;transform:translate(70%,-55%)" class="text-[10px] leading-none font-mono font-bold text-sky-600" data-title-tip="${window.plural(histCt, 'recorded history action')} for bill ${num}">${histCt}</span>` : '';
                         const sep = i ? `<span class="opacity-30 mx-1 font-normal">/</span>` : '';
                         return `${sep}<span style="position:relative;display:inline-block">${badge}<a href="https://app.leg.wa.gov/billsummary?BillNumber=${num}&Year=${YEAR}" target="_blank" class="link link-primary font-bold">${num}</a></span>`;
                     }).join('');
@@ -515,7 +515,7 @@ function syncApp() {
             const mode = this.view.mode, run = () => this.fetchMode(mode);
             this.syncing = true;
             try {
-                await (window.__job ? window.__job('Sync ' + mode, { cause: 'tap' }, run) : run());
+                await window.GH.job('Sync ' + mode, 'tap', run);
             } catch (e) {
                 window.__note?.(e, { where: 'wsl-sync.html', why: mode + ' did not sync' });
                 alert(`${e.message}\n\nIf this is a CORS error, enable "Paste mode" in the header to use the manual-fetch fallback.`);

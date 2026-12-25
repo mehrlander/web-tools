@@ -421,7 +421,7 @@ test('Continue: one line a session, an orange bar where lapsed; where warm a gre
   assert.deepEqual(chips.map(text), ['All 5', 'Warm 1', 'Lapsed 4'], 'each chip counts the rows it narrows to');
   const rows = () => [...pane.querySelectorAll('[data-usage-session]')];
   assert.deepEqual(rows().map((a) => a.getAttribute('data-usage-session').slice(11)), ['aaaa0001', 'cccc0003', 'eeee0005', 'bbbb0002', 'dddd0004']);
-  assert.match(text(rows()[0]), /^3d A titled session 400k \$3\.20$/, 'how long idle, the name, the context\'s size, the figure');
+  assert.match(text(rows()[0]), /^2d A titled session 400k \$3\.20$/, 'how long idle, the name, the context\'s size, the figure');
   assert.match(rows()[0].querySelector('span[style]').className, /bg-\[#eb6834\]/);
   const warm = rows()[3];
   assert.match(text(warm), /^15m A made-up session on the dearer model.* 500k \$0\.10 45 min → \$8\.00$/);

@@ -19,7 +19,7 @@ import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
+const win = { GH: { FRESH: { cache: 'no-store' } }, esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/headlines.js'), 'utf8'))(win);
 const H = win.Headlines;
