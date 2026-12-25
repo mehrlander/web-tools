@@ -1032,8 +1032,8 @@ def address(case, page, sha, slug, view=None, at="", query="", entries=None, pag
 # literal is the fallback for a copy of this script fetched alone.
 DATA_EXT_FALLBACK = ("md", "markdown", "csv", "tsv", "json", "txt", "log", "yml", "yaml")
 DOC_CAP = 6
-# Tracker boards are generated wherever a tracker lives (docs/TRACKER.md), so
-# a board is never the document a branch is about.
+# Tracker boards, archived since tracker tasks were retired, are never the
+# document a branch is about.
 BOARD_FILES = ("board.md", "board.csv", "board-tags.csv")
 
 
