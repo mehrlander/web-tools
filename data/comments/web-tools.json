@@ -133505,7 +133505,9 @@
 "The Map's drawing of what each floor panel tab reads (floor-anatomy.js), on",
 "the registry itself: a column per tab, a dot where a tab reads a source, a",
 "tap that opens a tab's flow, and a registry that could not be read."
-],[],[]]
+],[],[]],
+
+["comment","A file of one path opens on GitHub; one named by a {placeholder} is many files.",[],[]]
 ]],
 ["node/test/floor-anatomy.test.mjs",[
 ["header",[
@@ -137563,6 +137565,8 @@
 ["comment","seven hours behind UTC all year",[],[]],
 
 ["comment","── Records and Code, components of their own ──────────────────────────────",[],[]],
+
+["comment","The hub's own glyph is the thirteenth, and the leaf and the house are one icon each.",[],[]],
 
 ["comment","── What a tab leaves behind ───────────────────────────────────────────────",[],[]],
 

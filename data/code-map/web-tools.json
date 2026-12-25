@@ -346,7 +346,7 @@
    "family": "pages:prebuild",
    "lines": 1239,
    "bytes": 86841,
-   "tests": 2,
+   "tests": 3,
    "boot": "prebuild"
   },
   {
@@ -3165,7 +3165,7 @@
    "family": "shared:app",
    "lines": 167,
    "bytes": 7568,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 5649,
@@ -3784,7 +3784,7 @@
    "family": "kits/dictate-*",
    "lines": 1800,
    "bytes": 99092,
-   "tests": 10,
+   "tests": 11,
    "bundle": {
     "lib": {
      "raw": 41001,
@@ -3816,7 +3816,7 @@
    "family": "alpineComponents/fab",
    "lines": 151,
    "bytes": 8203,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 5085,
@@ -4661,7 +4661,7 @@
    "family": "shared:both",
    "lines": 53,
    "bytes": 2822,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 1648,
@@ -4859,7 +4859,7 @@
    "family": "kits/link-*",
    "lines": 639,
    "bytes": 37355,
-   "tests": 7,
+   "tests": 8,
    "bundle": {
     "app": {
      "raw": 24099,
@@ -6621,7 +6621,7 @@
    "family": "shared:both",
    "lines": 2129,
    "bytes": 121912,
-   "tests": 82,
+   "tests": 83,
    "bundle": {
     "app": {
      "raw": 52647,
