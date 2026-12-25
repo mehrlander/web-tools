@@ -11,14 +11,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, runLib, tick, until } from './bootstrap.mjs';
 // Objects made in the jsdom window, compared as plain data.
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
-const Alpine = await startAlpine(window, [
+await startAlpine(window, [
   'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/repo-address.js', 'lib/kits/search-groups.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
@@ -41,12 +40,7 @@ window.EstateSearch = {
 window.FileIndex = {}; window.SessionIndex = {}; window.ContentIndex = { SKIP: {} }; window.chatArchive = {};
 
 const mount = async () => {
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>');
   d._savedToken = () => 'tkn';
   return { host, d };
 };
@@ -229,15 +223,14 @@ test('the per-kind table gives each kind one home, and the viewer\'s kinds', () 
   const exts = homes.flatMap(h => h.ext);
   assert.equal(new Set(exts).size, exts.length, 'an extension has one row');
   // Each kind and resting view is the shared viewer's (viewer.js KIND_VIEW).
-  const viewer = readFileSync(new URL('../../lib/alpineComponents/viewer.js', import.meta.url), 'utf8');
-  const kv = Object.fromEntries([...viewer.match(/KIND_VIEW: \{([\s\S]*?)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[1], m[2]]));
+  runLib(window, 'lib/alpineComponents/viewer.js');
+  const { KIND_VIEW: kv, IMAGE_MIME } = window.ViewRegistry;
   for (const h of homes) {
     if (h.kind === 'records') { assert.equal(kv.records, 'table'); assert.equal(kv.tree, 'tree'); continue; }
     assert.ok(h.kind in kv, h.kind + ' is a viewer kind');
     if (h.home === 'file') assert.equal(h.view, kv[h.kind], h.kind + ' rests in the viewer\'s view');
   }
-  const mime = viewer.match(/IMAGE_MIME: \{([\s\S]*?)\}/)[1];
-  assert.deepEqual(plain(homes.find(h => h.kind === 'image').ext).sort(), [...mime.matchAll(/(\w+): '/g)].map(m => m[1]).sort());
+  assert.deepEqual(plain(homes.find(h => h.kind === 'image').ext).sort(), Object.keys(IMAGE_MIME).sort());
 });
 
 test('Sessions, Chats and Policies answer under their own pills', async () => {
@@ -270,7 +263,7 @@ test('Sessions, Chats and Policies answer under their own pills', async () => {
 
 test('Lists: a list or a folder of them that does not read is named above the results, and an empty answer is not "none found"', async () => {
   reset();
-  (0, window.Function)(readFileSync(new URL('../../lib/kits/lists.js', import.meta.url), 'utf8'))();
+  runLib(window, 'lib/kits/lists.js');
   const { host, d } = await mount(), GH = window.GH;
   const files = { 'lists/jot.json': { items: [{ id: 'j1', text: 'a floor plan' }] }, 'lists/a.json': { title: 'Floors', items: [] }, 'lists/b.json': { title: 'Bricks', items: [] } };
   let refuse = (p) => p === 'lists/b.json';
@@ -339,6 +332,7 @@ test('the address keys follow the ran search', async () => {
   try {
     await d.floorSearchOpen({ q: 'plan', repo: 'me/a', path: 'docs' });
     await until(() => !d.floorSearchBusy);
+    d.floorSearchQ = 'typed, not run';
     assert.equal(JSON.stringify(d.floorSearchSpec), JSON.stringify({ q: 'plan', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: '' }));
     const p = window.SearchGroups.floorParams(new URLSearchParams('floor=search'), d.floorSearchSpec);
     assert.equal(p.toString(), 'floor=search&floor.q=plan&floor.repo=me%2Fa&floor.path=docs');

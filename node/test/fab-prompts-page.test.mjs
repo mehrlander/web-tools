@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { files, github as fake, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -36,12 +36,8 @@ const FINDS = [
 const github = (texts) => fake(window, texts);
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="prompts"]'); return el ? Alpine.$data(el) : {}; };
 
@@ -53,7 +49,7 @@ test('the Prompts page draws one row per prompt, newest first, with question and
     d._age = () => '5m';
     d._findSeats = async () => ({});
     d.openFloor('prompts');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
+    await until(() => host.querySelector('[data-fab-prompt]') && !d.floorLoading, 'the rows');
     assert.deepEqual([...reads].sort(), ['lists/finds.json', 'lists/prompts.json', 'lists/questions.json'], 'read on opening: ' + tab(host).floorPromptsError);
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'prompts' && v.label === 'Prompts'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="prompts"]');
@@ -74,8 +70,8 @@ test('the Prompts page draws one row per prompt, newest first, with question and
     assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title on the page');
 
     rows[2].querySelector('[data-fab-prompt-finds]').click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     const tip = window.document.querySelector('[data-fab-prompts-tip]');
+    await until(() => /near this prompt/.test(tip.textContent), 'its words');
     assert.ok(tab(host).promptsTip, 'the panel-tip opens');
     assert.match(tip.textContent, /A find near this prompt/);
     assert.match(tip.textContent, /Approximate/);
@@ -86,7 +82,7 @@ test('the Prompts page draws one row per prompt, newest first, with question and
     d.openFloor('branches'); await tick(2);
     d.openFloor('prompts'); await tick(2);
     assert.equal(reads.length, 3, 'not again within the minute');
-    d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
+    d.floorRefresh(); await until(() => reads.length > 3 && !d.floorLoading, 'the refresh');
     assert.deepEqual(reads.slice(3), ['git/trees/main:lists'], 'the refresh button reads again, one read while nothing has moved');
     assert.equal(d.floorRefreshTip, 'Read the prompts again');
   } finally { host.remove(); }
@@ -109,12 +105,13 @@ test('Finds and Questions are lists of the Prompts tab, and their old addresses 
   try {
     d._savedToken = () => '';
     assert.equal(window.FabParts.floorViews.map(v => v.key).filter(k => ['prompts', 'finds', 'questions'].includes(k)).join(), 'prompts', 'one pill');
-    d.floorAddress({ tab: 'finds', find: 'f-acronyms' }); await tick(3); await new Promise(r => setTimeout(r, 60));
-    assert.deepEqual([d.bottom, d.floorList, d.floorShown], ['prompts', 'finds', 'finds']);
+    d.floorAddress({ tab: 'finds', find: 'f-acronyms' });
     const lists = () => [...host.querySelectorAll('[data-fab-floor-list]')].filter(e => e.style.display !== 'none').map(e => e.dataset.fabFloorList);
-    assert.deepEqual(lists(), ['finds'], 'one list shows');
-    host.querySelector('[data-fab-floor-list-pick="questions"]').click(); await tick(3); await new Promise(r => setTimeout(r, 60));
-    assert.deepEqual([d.bottom, d.floorShown, ...lists()], ['prompts', 'questions', 'questions']);
+    await until(() => lists().join() === 'finds', 'one list shows');
+    assert.deepEqual([d.bottom, d.floorList, d.floorShown], ['prompts', 'finds', 'finds']);
+    host.querySelector('[data-fab-floor-list-pick="questions"]').click();
+    await until(() => lists().join() === 'questions', 'the list picked');
+    assert.deepEqual([d.bottom, d.floorShown], ['prompts', 'questions']);
     d.openFloor('new'); await tick(2);
     assert.equal(d.floorShown, 'new');
   } finally { host.remove(); }
@@ -130,8 +127,9 @@ const visit = async () => {
   await until(() => host.querySelector('[data-fab-floor-part="prompts"]'), 'the tab');
   const q = (sel) => host.querySelector(sel), shown = (el) => !!el && el.style.display !== 'none';
   return { host, d, note: () => { const n = q('[data-fab-floor-note]'); return shown(n) ? n.textContent : ''; }, rows: () => [...host.querySelectorAll('[data-fab-prompt]')],
-           body: () => [...q('[data-fab-prompts] [data-fab-floor-part]').querySelectorAll('.text-sm.px-1')].filter(shown).map(e => e.textContent).join(), // The read over, and what x-show puts off by a timer drawn.
-           quiet: async () => { await tick(2); await until(() => d.floorShown === 'prompts' && !d.floorLoading, 'the read'); await new Promise(r => setTimeout(r, 30)); } };
+           body: () => [...q('[data-fab-prompts] [data-fab-floor-part]').querySelectorAll('.text-sm.px-1')].filter(shown).map(e => e.textContent).join(),
+           // The read over, and the frame x-show hides the age on.
+           quiet: async () => { await tick(2); await until(() => d.floorShown === 'prompts' && !d.floorLoading, 'the read'); await new Promise(r => window.requestAnimationFrame(r)); await tick(1); } };
 };
 const kept = async (lists = { prompts: { items: PROMPTS }, questions: { items: QUESTIONS }, finds: { items: FINDS } }) => {
   window.localStorage.clear();

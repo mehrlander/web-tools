@@ -11,7 +11,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 import { files, github, later } from './lists-github.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -46,12 +46,8 @@ const ITEMS = [
 ];
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
 };
 // The tab's own state lives in its component (floor-questions.js), mounted
 // in the page box once the tab is shown.
@@ -67,7 +63,7 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     // The rollup's titles, for a session whose item stores none (q-old's).
     window.RepoSessionsCache.readSlimTopics = async (gh) => { assert.equal(gh.ref, 'background'); return { doc: { sessions: { bbbbbbbb: { title: 'Slow boot' } } } }; };
     d.openFloor('questions');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
+    await until(() => host.querySelector('[data-fab-question="q-old"] [aria-label="Asked in Slow boot"]') && !d.floorLoading, 'the rows, and the title the rollup holds');
     assert.deepEqual(reads, ['lists/questions.json'], 'read on opening: ' + tab(host).floorQuestionsError);
     assert.equal(d.floorShown, 'questions', 'a list of the Prompts tab');
     const page = host.querySelector('[data-fab-floor-list="questions"]');
@@ -77,7 +73,8 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.equal(link.getAttribute('href'), TURN, 'the question links to its turn');
     assert.match(link.textContent, /Did a repo move\?/);
     assert.equal(link.getAttribute('aria-label'), 'Did a repo move? Is that the problem?', 'the whole text for a screen reader');
-    assert.equal(rows[0].querySelectorAll('[data-fab-question-hit]').length, 0, 'no hit rows: the flair carries the session');
+    assert.equal(rows[0].querySelectorAll('a').length, 1, 'and nothing else in the row does: the flair carries the session');
+    assert.match(rows[2].querySelector('a').getAttribute('href'), /pages\/session\.html#id=bbbbbbbb$/, 'one whose turn is not known links to its session');
     assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title on the page');
 
     const marks = (row) => [...row.querySelectorAll('[data-fab-question-session]')].map(m => {
@@ -97,10 +94,10 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     const em = sub.querySelector('[data-fab-question-session] span');
     assert.match(em.className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    await until(() => tip.querySelector('[data-part="ask"]'), 'the askings');
     assert.equal(d.findTip && d.findTip.list, 'questions');
     assert.equal(d.findTip.kind, 'aaaaaaaa');
-    const tip = window.document.querySelector('[data-fab-find-tip]');
     const asks = [...tip.querySelectorAll('[data-part="ask"]')];
     assert.deepEqual(asks.map(a => a.getAttribute('href')), ['s2', 's1'].map(at => turn('aaaaaaaa', at).url), "that session's askings, newest first, each to its turn");
     assert.match(asks[0].textContent, /“Where are we on sub sessions versus sub agents\?”/);
@@ -109,15 +106,14 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.equal(d.findTip, null, 'a second tap closes it');
 
     sub.querySelector('[data-fab-question-session="eeeeeeee"]').click();
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const head = tip.querySelector('[data-part="asks-head"]');
+    const head = await until(() => { const h = tip.querySelector('[data-part="asks-head"]'); return /House Policies/.test(h?.textContent) && h; }, 'the session\'s title');
     assert.equal(head.textContent.replace(/\s+/g, ' ').trim(), '⛺ Asked in House Policies', "a tent opens its session's title");
     assert.match(head.getAttribute('href'), /pages\/session\.html#id=eeeeeeee$/, 'which links the session');
     d.findTipShut(); await tick(2);
 
     d.findTipToggle(tab(host).floorQuestions.find(q => q.id === 'r-sub'), sub);
-    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const who = [...tip.querySelectorAll('[data-part="ask-session"]')];
+    const named = () => [...tip.querySelectorAll('[data-part="ask-session"]')];
+    const who = await until(() => named().length === 5 && named(), 'every asking');
     assert.deepEqual(who.map(a => a.textContent.replace(/\s+/g, ' ').trim()),
       ['📚 Content', '🔎 Search', '⛺ Cross-repo cleanup', '🔎 Search', '⛺ House Policies'], 'from the words, each asking names its session');
     assert.match(who[2].getAttribute('href'), /pages\/session\.html#id=cccccccc$/, 'and links it');
@@ -126,7 +122,7 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     d.openFloor('branches'); await tick(2);
     d.openFloor('questions'); await tick(2);
     assert.equal(reads.length, 1, 'not again within the minute');
-    d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
+    d.floorRefresh(); await until(() => reads.length > 1 && !d.floorLoading, 'the refresh');
     assert.deepEqual(reads.slice(1), ['git/trees/main:lists'], 'the refresh button reads again');
     assert.equal(d.floorRefreshTip, 'Read the questions again');
   } finally { host.remove(); }

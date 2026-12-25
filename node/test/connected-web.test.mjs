@@ -58,3 +58,15 @@ test('a user call that names several clauses of one inquiry links to that inquir
   assert.equal(csv.split('\n').filter(l => l.includes('user-call inquiry_record')).length, 3);
   assert.deepEqual(map.nodes.map(n => n[0]).filter(k => /inquiries\/\d\.md/.test(k)), [], 'no clause read as an inquiry');
 });
+
+test('an inquiry links to the charter of the program it names, and a blank one to nothing', () => {
+  const { csv } = build({ 'README.md': '# Home\n' }, {
+    'programs/content/README.md': '# Content\n',
+    'inquiries/one.md': '---\nid: one\nprogram: content\n---\n# One\n',
+    'inquiries/two.md': '---\nid: two\nprogram:\nstatus: open\n---\n# Two\n',
+    'inquiries/three.md': '---\nprogram: gone\n---\n# Three\n',
+  });
+  const rows = csv.split('\n').filter(l => l.includes(',inquiry program,')).map(l => l.split(',').filter(c => /^web|direct|missing/.test(c)).join(' '));
+  assert.deepEqual(rows, ['web-tools-private:inquiries/one.md web-tools-private:programs/content/README.md direct',
+    'web-tools-private:inquiries/three.md web-tools-private:programs/gone/README.md missing']);
+});

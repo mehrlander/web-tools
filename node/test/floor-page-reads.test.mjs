@@ -4,7 +4,7 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, mount, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount, readerSees, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REPO = 'me/app', iso = (days) => new Date(Date.now() - days * 86400000).toISOString();
@@ -12,7 +12,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-address.js',
   'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/repo-activity-cache.js', 'lib/kits/user-calls.js', 'lib/kits/kept-files.js',
   'lib/kits/pulls.js', 'lib/alpineComponents/fab.js']);
-let d, done, gh, notes, tokens = 3000;
+let host, d, done, gh, notes, tokens = 3000;
 const pull = (number, ref) => ({ number, title: 'PR ' + number, head: { ref, sha: 's' + number }, base: { ref: 'main' }, updated_at: iso(1), body: '' });
 
 beforeEach(async () => {
@@ -23,12 +23,14 @@ beforeEach(async () => {
       'compare/**': { files: [{ filename: 'b.html', status: 'modified' }] }, '/user': { login: 'me' } },
   });
   window.GH = gh.GH;
-  ({ data: d, done } = await mount(window, `<div x-data="fab()" data-repo="${REPO}" data-path="a.html"></div>`));
+  ({ el: host, data: d, done } = await mount(window, `<div x-data="fab()" data-repo="${REPO}" data-path="a.html"></div>`));
   const token = 'tok' + ++tokens;
   d._savedToken = () => token;
   d.detect = d.refreshLayers = () => {};
 });
 afterEach(() => { done(); window.sessionStorage.clear(); });
+// What the page says in one of its parts, once it is open there.
+const says = (part, re) => { d.openFloor('branches'); return until(() => { const el = host.querySelector(`[data-fab-floor-${part}]`); return el && readerSees(el) && re.test(el.textContent); }, re + ' on the page'); };
 const names = () => [...d.floorFirst].map((b) => b.name);
 
 test('a page opened while another\'s branches are being read gets its own', async () => {
@@ -59,6 +61,8 @@ test('a list that could not be read is named, and is read again on the next visi
   gh.answers.pulls = 500;
   await d.loadFloorBranches();
   assert.match(window.GH.leftOut(d.floorUnread).text, /open pull requests/);
+  await says('left', /open pull requests/);
+  assert.equal(d.floorBranchesNote, '', 'and not that no branch changes the page');
   gh.answers.pulls = [pull(1, 'claude/one')];
   await d.loadFloorBranches();
   assert.equal(d.floorUnread.length, 0);
@@ -68,7 +72,7 @@ test('a list that could not be read is named, and is read again on the next visi
 test('what landed says it could not be read', async () => {
   gh.answers.commits = 403;
   await d.loadFloorBranches();
-  assert.match(d.floorLandedError, /Could not read what landed: GitHub refused the read \(403\)/);
+  await says('landed-left', /Could not read what landed: GitHub refused the read \(403\)/);
   gh.answers.commits = [{ sha: 'c1', commit: { message: 'Merge pull request #7 from me/x' } }];
   gh.answers['pulls/7'] = { number: 7, title: 'Seven', merged_at: iso(1), base: { ref: 'trunk' }, head: { ref: 'x' }, body: '' };
   await d.loadFloorBranches(true);

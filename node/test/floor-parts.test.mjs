@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { floorPartFiles } from '../build/floor-anatomy.mjs';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, mount as mountOn, tick, until } from './bootstrap.mjs';
 
 const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
 const PARTS = floorPartFiles(FAB);
@@ -23,12 +23,23 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const mount = async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  return { host, d: Alpine.$data(host.firstElementChild) };
+  const { el: host, data: d } = await mountOn(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
+  return { host, d };
+};
+// A store of matters and holds, for the tab to read through
+// kits/matter-docket.js, whose placement CSV is empty here. Returns what takes
+// it away.
+const stub = (d, { matters = [], releases = [], counts = [], edits = () => null, page = () => '#page' } = {}) => {
+  const { GH } = window;
+  Object.assign(window, {
+    Matters: { list: async () => matters, href: () => '#docs', page, edits },
+    DocReleases: { list: async () => releases, href: (r) => 'https://x.test/docs#rel=' + r.id },
+    WordCounts: { edits: () => counts },
+    GH: class { async get() { return { text: '' }; } },
+  });
+  window.MatterDocket.clear();
+  d._savedToken = () => 'token';
+  return () => { for (const k of ['Matters', 'DocReleases', 'WordCounts']) delete window[k]; window.GH = GH; };
 };
 
 test('every FLOOR_PARTS file is a flat component that registers its tab', () => {
@@ -36,38 +47,26 @@ test('every FLOOR_PARTS file is a flat component that registers its tab', () => 
   for (const f of PARTS) {
     assert.match(f, /^lib\/alpineComponents\/floor-[\w-]+\.js$/, f + ' sits flat in lib/alpineComponents/ as floor-<tab>.js');
     const key = f.match(/floor-([\w-]+)\.js$/)[1];
-    const src = readFileSync(path.join(repoRoot, f), 'utf8');
-    assert.match(src, new RegExp(`window\\.__floorParts[^\\n]*\\.${key} = true`), f + ' sets window.__floorParts.' + key);
-    assert.ok(window.__floorParts[key], f + ' registered itself in the test window');
+    assert.equal(window.__floorParts[key], true, f + ' registered itself in the test window');
   }
 });
 
 test('a FLOOR_PARTS tab mounts on first show, not before', async () => {
   const { host, d } = await mount();
-  const wasGH = window.GH;
+  const unstub = stub(d, { matters: [{ id: 'm1', title: 'T', why: 'Why one', status: 'open', drafted: true, updated: '2026-12-15', releases: [{ edits: [1, 2] }] }] });
   try {
-    window.Matters = { list: async () => [{ id: 'm1', title: 'T', why: 'Why one', status: 'open', drafted: true, updated: '2026-12-15', releases: [{ edits: [1, 2] }] }],
-                       href: () => '#docs', page: () => '#page', edits: () => null };
-    // The tab reads through kits/matter-docket.js: the placement CSV (none
-    // here, so the matter is unplaced) and then the held releases.
-    window.GH = class { async get() { return { text: '' }; } };
-    window.DocReleases = { list: async () => [] };
-    window.WordCounts = { edits: () => [] };
-    window.MatterDocket.clear();
-    d._savedToken = () => 'token';
     d.openFloor('new'); await tick(3);
     const box = host.querySelector('[data-fab-floor-page="matters"]');
     assert.ok(box, 'the page box is on the track while another tab shows');
     assert.equal(box.querySelector('[data-fab-floor-part="matters"]'), null, 'not mounted before the tab is shown');
-    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    const part = box.querySelector('[data-fab-floor-part="matters"]');
-    assert.ok(part, 'mounted once shown');
-    await tick(3);
+    d.openFloor('matters');
+    const part = await until(() => box.querySelector('[data-fab-floor-part="matters"]'), 'the part, once shown');
+    await until(() => part.querySelector('[data-fab-matter]'), 'its rows');
     assert.deepEqual([...part.querySelectorAll('[data-fab-matter]')].map(e => e.dataset.fabMatter), ['m1'], 'the part read and drew its rows');
     assert.ok(part.querySelector('[data-fab-matter-drafted]'), 'its markup came with it');
     d.openFloor('new'); await tick(2);
     assert.ok(box.querySelector('[data-fab-floor-part="matters"]'), 'stays mounted once shown');
-  } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
+  } finally { unstub(); host.remove(); await tick(2); }
 });
 
 // A part that listens on the window takes its listeners off when it is
@@ -82,23 +81,16 @@ test('a destroyed Matters part leaves no listener on the window', async () => {
   function fnId(fn) { if (!ids.has(fn)) ids.set(fn, ++next); return ids.get(fn); }
   const { host, d } = await mount();
   const before = new Set(live.keys());
-  const wasGH = window.GH;
+  const unstub = stub(d);
   try {
-    window.Matters = { list: async () => [], href: () => '', page: () => '', edits: () => null };
-    window.GH = class { async get() { return { text: '' }; } };
-    window.DocReleases = { list: async () => [] };
-    window.WordCounts = { edits: () => [] };
-    window.MatterDocket.clear();
-    d._savedToken = () => 'token';
-    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(2);
-    assert.ok(host.querySelector('[data-fab-floor-part="matters"]'), 'the part mounted');
-    const mine = [...live.keys()].filter(k => !before.has(k));
-    assert.ok(mine.length, 'the mounted part listens on the window');
+    d.openFloor('matters');
+    await until(() => host.querySelector('[data-fab-floor-part="matters"]'), 'the part');
+    const mine = await until(() => { const ks = [...live.keys()].filter(k => !before.has(k)); return ks.length && ks; }, 'the part to listen on the window');
     host.remove(); await tick(3);
     assert.deepEqual(mine.filter(k => live.has(k)), [], 'removing the panel takes the part\'s listeners off');
   } finally {
     window.addEventListener = add; window.removeEventListener = rm;
-    delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2);
+    unstub(); host.remove(); await tick(2);
   }
 });
 
@@ -107,26 +99,19 @@ test('a destroyed Matters part leaves no listener on the window', async () => {
 // tap neither shows the matter nor opens a tip.
 test('a docket row copies a reference to its held edits without showing the matter', async () => {
   const { host, d } = await mount();
-  const wasGH = window.GH, wasCopy = window.copy;
-  const copied = [];
+  const wasCopy = window.copy, copied = [];
+  const unstub = stub(d, {
+    matters: [{ id: 'm1', title: 'Say what a hold is', why: 'Why', status: 'open', updated: '2026-12-15', releases: [{ id: 'r-a' }, { id: 'r-b' }] }],
+    releases: [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:docs/a.md' },
+               { id: 'r-b', status: 'held', new: true, file: 'mehrlander/web-tools:docs/b.md' }],
+    counts: [{ edit: 1, added: 2, removed: 1 }], page: () => 'https://x.test/matter#id=m1' });
   try {
     window.copy = (t) => copied.push(t);
-    window.Matters = { list: async () => [{ id: 'm1', title: 'Say what a hold is', why: 'Why', status: 'open', updated: '2026-12-15',
-                                            releases: [{ id: 'r-a' }, { id: 'r-b' }] }],
-                       href: () => '#docs', page: () => 'https://x.test/matter#id=m1', edits: () => null };
-    window.GH = class { async get() { return { text: '' }; } };
-    window.DocReleases = { list: async () => [
-      { id: 'r-a', status: 'held', file: 'mehrlander/web-tools:docs/a.md' },
-      { id: 'r-b', status: 'held', new: true, file: 'mehrlander/web-tools:docs/b.md' },
-    ], href: (r) => 'https://x.test/docs#rel=' + r.id };
-    window.WordCounts = { edits: () => [{ edit: 1, added: 2, removed: 1 }] };
-    window.MatterDocket.clear();
-    d._savedToken = () => 'token';
     let shown = 0; d.recentGoPage = () => { shown++; };
-    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(4);
-    const part = host.querySelector('[data-fab-floor-part="matters"]');
-    const btn = part.querySelector('[data-fab-matter="m1"] [data-fab-matter-copy]');
-    assert.ok(btn, 'the row has a copy button');
+    d.openFloor('matters');
+    // The row is drawn before its held edits are read.
+    await until(() => host.querySelector('[data-fab-matter="m1"] [data-fab-matter-docs-list]')?.textContent.trim() === '2', 'its two documents');
+    const btn = host.querySelector('[data-fab-matter="m1"] [data-fab-matter-copy]');
     assert.equal(btn.tagName, 'BUTTON');
     assert.equal(btn.getAttribute('data-title-tip'), 'Copy reference to these edits');
     btn.click(); await tick(2);
@@ -136,31 +121,26 @@ test('a docket row copies a reference to its held edits without showing the matt
     assert.equal(shown, 0, 'the tap does not show the matter');
     assert.ok(btn.querySelector('i').classList.contains('ph-check'), 'the button shows it copied');
     assert.equal(btn.getAttribute('data-title-tip'), 'Copied');
-  } finally { window.copy = wasCopy; delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
+  } finally { window.copy = wasCopy; unstub(); host.remove(); await tick(2); }
 });
 
 // A group (matters whose edits sit in one hold) says what they share,
 // not that they land together: its link mark's tip names the documents.
 test('a group of matters names the documents they share in its tip', async () => {
   const { host, d } = await mount();
-  const wasGH = window.GH;
+  const unstub = stub(d, {
+    matters: [{ id: 'm1', title: 'One', why: 'W', status: 'open', updated: '2026-12-15', releases: [{ id: 'r-a', edits: [1] }] },
+              { id: 'm2', title: 'Two', why: 'W', status: 'open', updated: '2026-12-14', releases: [{ id: 'r-a', edits: [2] }] }],
+    edits: (m, rid) => m.releases.find((x) => x.id === rid)?.edits ?? null,
+    releases: [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:skills/find-session/SKILL.md' }],
+    counts: [{ edit: 1, added: 1, removed: 0 }, { edit: 2, added: 1, removed: 0 }] });
   try {
-    window.Matters = { list: async () => [
-        { id: 'm1', title: 'One', why: 'W', status: 'open', updated: '2026-12-15', releases: [{ id: 'r-a', edits: [1] }] },
-        { id: 'm2', title: 'Two', why: 'W', status: 'open', updated: '2026-12-14', releases: [{ id: 'r-a', edits: [2] }] }],
-      href: () => '#docs', page: () => '#page', edits: (m, rid) => m.releases.find((x) => x.id === rid)?.edits ?? null };
-    window.GH = class { async get() { return { text: '' }; } };
-    window.DocReleases = { list: async () => [{ id: 'r-a', status: 'held', file: 'mehrlander/web-tools:skills/find-session/SKILL.md' }], href: (r) => '#rel=' + r.id };
-    window.WordCounts = { edits: () => [{ edit: 1, added: 1, removed: 0 }, { edit: 2, added: 1, removed: 0 }] };
-    window.MatterDocket.clear();
-    d._savedToken = () => 'token';
-    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(4);
-    const mark = host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]');
-    assert.ok(mark, 'the two matters sit in one group');
+    d.openFloor('matters');
+    const mark = await until(() => host.querySelector('[data-fab-matter-group] [data-fab-matter-holds]'), 'the two matters in one group');
     assert.equal(mark.getAttribute('data-title-tip'), '2 matters have edits held on the same document: find-session');
     const part = Alpine.$data(host.querySelector('[data-fab-floor-part="matters"]'));
     assert.equal(part.mattersGroupTip({ items: [1, 2], shared: [1, 2, 3, 4], docs: ['a', 'b', 'c', 'd'] }), '2 matters have edits held on the same documents: 4 documents', 'a count past three names');
-  } finally { delete window.Matters; delete window.DocReleases; delete window.WordCounts; window.GH = wasGH; host.remove(); await tick(2); }
+  } finally { unstub(); host.remove(); await tick(2); }
 });
 
 test('a page that cannot load the file says so in the box', async () => {
