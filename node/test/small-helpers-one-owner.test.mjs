@@ -4,8 +4,9 @@
 // the list may only shrink: an excuse a file no longer needs fails too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { excusesHold, linesMatching, sources } from './one-home.mjs';
-import { runLib } from './bootstrap.mjs';
+import { RealGH, runLib } from './bootstrap.mjs';
 
 const VANILLA = 'lib/vanilla-bundle.js';
 const HELPERS = [
@@ -21,6 +22,8 @@ const HELPERS = [
     others: { 'lib/alpineComponents/fab.js': 'a clock that counts seconds as the reader watches', 'lib/ops/session-menu.js': 'a shortcut runs it with no page' } },
   { call: 'window.Traffic.fmtSpan(mins)', home: 'lib/kits/traffic.js', shape: /'h ?' \+ \(+\w+ % 60\b/,
     seen: ["return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';", "h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')"] },
+  { call: 'window.GH.sha256(data) or GH.gitSha(bytes)', home: 'lib/gh-api.js', shape: /subtle\b.*\.digest\(/,
+    seen: ["const hash = await window.crypto.subtle.digest('SHA-256', bytes);"] },
   { call: "window.plural(n, 'file')", home: VANILLA, shape: /=== 1 \? (?:''|"") : ['"]e?s['"]|([\w$.\])]+) \+ (?:' ' \+ )?\(\1 === 1 \? /,
     seen: ["const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');", "x-text=\"rows.length + (rows.length === 1 ? ' row' : ' rows')\"", '`${n} file${n === 1 ? \'\' : \'s\'}`'],
     not: ["label: n === 1 ? 'turn' : 'turns'"],
@@ -43,6 +46,13 @@ for (const { call, home, shape, seen, not = [], others = {} } of HELPERS) {
     for (const line of not) assert.equal(offenders(['x.js'], () => line).length, 0, 'no copy: ' + line);
   });
 }
+
+test('a checksum is the one node and git give', async () => {
+  const text = 'caf\u00e9\n', bytes = new TextEncoder().encode(text);
+  assert.equal(await RealGH.sha256(text), createHash('sha256').update(text).digest('hex'));
+  assert.equal(await RealGH.sha256(bytes), await RealGH.sha256(text));
+  assert.equal(await RealGH.gitSha(new TextEncoder().encode('hello\n')), 'ce013625030ba8dba906f756967f9e9ca394464a', 'as `git hash-object` says');
+});
 
 test('mountTemplate starts the markup on the next tick, and not for an element gone by then', () => {
   const started = [], ticks = [], w = { Alpine: { initTree: (el) => started.push(el) } };

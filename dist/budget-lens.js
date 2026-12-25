@@ -912,6 +912,16 @@ class GH {
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
+
+
+  static async sha256(data, algorithm = 'SHA-256') {
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  static async gitSha(bytes, type = 'blob') {
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\0', bytes]).arrayBuffer(), 'SHA-1');
+  }
 }
 
 const __REPO = "mehrlander/web-tools";

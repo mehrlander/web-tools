@@ -922,6 +922,16 @@ class GH {
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
+
+
+  static async sha256(data, algorithm = 'SHA-256') {
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  static async gitSha(bytes, type = 'blob') {
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\0', bytes]).arrayBuffer(), 'SHA-1');
+  }
 }
 
 const __REPO = "mehrlander/web-tools";
@@ -53970,8 +53980,7 @@ function registerMapThemes() {\n\
         try {\n\
           return await window.GH.once(THEME_FILES, useRef() + ':' + path, async () => {\n\
             const { text } = await this.hubGh().get(path);\n\
-            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));\n\
-            return { text, sha: [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12) };\n\
+            return { text, sha: (await window.GH.sha256(text)).slice(0, 12) };\n\
           });\n\
         } catch (e) { this.noteOf(e, path + ' is left out of the card'); return { text: '', err: window.GH.why(e) }; }\n\
       },\n\
@@ -62141,7 +62150,7 @@ ${DIFF_ROWS}\n\
         this.compareError = ''; this.compareRetry = null;\n\
         try {\n\
           const github = await this.githubText(item);\n\
-          const sha256 = await K().digest(text);\n\
+          const sha256 = await window.GH.sha256(text);\n\
           if (!this.sameSelection(selection)) return true;\n\
           const exact = text === github;\n\
           const lineEndingsOnly = !exact && text.replace(/\\r\\n?/g, '\\n') === github.replace(/\\r\\n?/g, '\\n');\n\
@@ -62703,7 +62712,7 @@ ${DIFF_ROWS}\n\
         try {\n\
           const parts = [];\n\
           for (const it of this.placeable(this.item)) {\n\
-            parts.push({ selection: this.selectionOf(it), sha256: await K().digest(await this.githubText(it)), method: this.lastTransfer[it.path] || 'reported' });\n\
+            parts.push({ selection: this.selectionOf(it), sha256: await window.GH.sha256(await this.githubText(it)), method: this.lastTransfer[it.path] || 'reported' });\n\
           }\n\
           if (!this.sameSelection(selection)) return;\n\
           const many = parts.length > 1;\n\
@@ -85576,14 +85585,7 @@ function registerTrafficView() {\n\
                     </div>`;\n\
     const clockTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });\n\
  \n\
-    const wait = (ms) => {\n\
-      const s = Math.max(0, Math.round(ms / 1000));\n\
-      if (s < 60) return s + 's';\n\
-      const m = Math.round(s / 60);\n\
-      if (m < 60) return m + 'm';\n\
-      const h = Math.floor(m / 60);\n\
-      return h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');\n\
-    };\n\
+    const wait = (ms) => ms < 59500 ? Math.max(0, Math.round(ms / 1000)) + 's' : window.Traffic.fmtSpan(ms / 60000);\n\
 \n\
     return {\n\
       jobs: [], calls: [], armed: {}, notes: [],\n\
@@ -126848,11 +126850,6 @@ window.FabTraffic = {\n\
         + '. Choose its encoding and try again. ' + (e?.message || e));\n\
     }\n\
   };\n\
-  const digest = async text => {\n\
-    const bytes = new TextEncoder().encode(text);\n\
-    const hash = await window.crypto.subtle.digest('SHA-256', bytes);\n\
-    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');\n\
-  };\n\
   const collection = kind => {\n\
     if (!window.persistence) throw new Error('Browser-local correspondence storage is unavailable.');\n\
     return window.persistence.collection(ROOT + '.' + kind);\n\
@@ -126945,7 +126942,7 @@ window.FabTraffic = {\n\
     const recordValue = {\n\
       checkedAt: new Date().toISOString(), repo: target.repo, branch: target.ref || '',\n\
       revision: sha, path: target.path, blobSha: file.sha,\n\
-      incomingName, source, incomingSha256: await digest(text), content: text, exact, lineEndingsOnly,\n\
+      incomingName, source, incomingSha256: await window.GH.sha256(text), content: text, exact, lineEndingsOnly,\n\
       observation: exact ? 'Submitted text matched this repository revision exactly.'\n\
         : lineEndingsOnly ? 'Submitted text differed only in line endings from this repository revision.'\n\
                           : 'Submitted text differed from this repository revision.',\n\
@@ -128112,19 +128109,7 @@ window.FabTraffic = {\n\
   const fromBase64 = (b64) => window.GH.decodeBytes(b64 || '');\n\
   const toBase64 = (bytes) => window.GH.toBase64(bytes);\n\
 \n\
-  const digestHex = async (algorithm, bytes) => toHex(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)));\n\
-  const sha256Hex = (bytes) => digestHex('SHA-256', bytes);\n\
-  const sha1Hex = (bytes) => digestHex('SHA-1', bytes);\n\
-\n\
-\n\
-  const hashGitObject = async (type, data) => {\n\
-    const headerStr = `${type} ${data.length}\\0`;\n\
-    const headerBytes = new TextEncoder().encode(headerStr);\n\
-    const combined = new Uint8Array(headerBytes.length + data.length);\n\
-    combined.set(headerBytes, 0);\n\
-    combined.set(data, headerBytes.length);\n\
-    return sha1Hex(combined);\n\
-  };\n\
+  const hashGitObject = (type, data) => window.GH.gitSha(data, type);\n\
 \n\
 \n\
 \n\
@@ -128172,7 +128157,7 @@ window.FabTraffic = {\n\
     }\n\
 \n\
     if (payload.sha256) {\n\
-      const actualSha256 = await sha256Hex(bundleBytes);\n\
+      const actualSha256 = await window.GH.sha256(bundleBytes);\n\
       if (actualSha256.toLowerCase() !== payload.sha256.toLowerCase()) {\n\
         throw new Error(`Payload SHA-256 checksum mismatch: declared ${payload.sha256}, calculated ${actualSha256}`);\n\
       }\n\
@@ -128663,8 +128648,6 @@ window.FabTraffic = {\n\
     toHex,\n\
     toBase64,\n\
     fromBase64,\n\
-    sha1Hex,\n\
-    sha256Hex,\n\
     hashGitObject,\n\
     verifyEnvelope,\n\
     parseBundleHeader,\n\
@@ -152399,11 +152382,6 @@ ${body.outerHTML}\n\
 \n\
   const cell = v => /[\",\\r\\n]/.test(v) ? '\"' + v.replace(/\"/g, '\"\"') + '\"' : v;\n\
   const line = r => HEADER.map(h => cell(String(r[h] ?? ''))).join(',');\n\
-  const digest = async text => {\n\
-    const bytes = new TextEncoder().encode(text);\n\
-    const hash = await window.crypto.subtle.digest('SHA-256', bytes);\n\
-    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');\n\
-  };\n\
 \n\
 \n\
 \n\
@@ -152429,9 +152407,9 @@ ${body.outerHTML}\n\
     const units = [];\n\
     for (const u of review.units.filter(u => ids.includes(u.id))) units.push({ name: u.name, kind: u.kind, action: u.action,\n\
       start: u.start, end: u.end, after_start: u.afterStart, after_end: u.afterEnd,\n\
-      before_sha256: await digest(u.before), after_sha256: await digest(u.after) });\n\
+      before_sha256: await window.GH.sha256(u.before), after_sha256: await window.GH.sha256(u.after) });\n\
     return validateUnitRecord({ date, path: selection.path, revision: selection.revision, blob_sha: selection.blobSha,\n\
-      before_sha256: await digest(review.before), result_sha256: await digest(resultText), units, note: String(note).trim() });\n\
+      before_sha256: await window.GH.sha256(review.before), result_sha256: await window.GH.sha256(resultText), units, note: String(note).trim() });\n\
   };\n\
 \n\
  \n\
@@ -152447,7 +152425,7 @@ ${body.outerHTML}\n\
       for (const u of r.units) placed.add(u.kind + '\\u0000' + u.name + '\\u0000' + u.after_sha256);\n\
 \n\
 \n\
-    const placedAt = async (u, text) => placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await digest(text));\n\
+    const placedAt = async (u, text) => placed.has(u.kind + '\\u0000' + u.name + '\\u0000' + await window.GH.sha256(text));\n\
     const changes = [];\n\
     for (const u of review?.units || []) if (!u.formatOnly)\n\
       changes.push({ id: u.id, adopted: await placedAt(u, u.after) || await placedAt(u, '\\uFEFF' + u.after) });\n\
@@ -152591,7 +152569,7 @@ ${body.outerHTML}\n\
 \n\
   window.PowerShellOutpost = { HEADER, KINDS, STATES, LABELS, manifest, place, inventory, groups,\n\
     edges, uses, applicationFiles, installSet, resourceKey, resources, neighbours, composition, reach, pendingOf,\n\
-    observations, historyFor, derive, summary, row, fromCheck, isRecorded, line, digest, append, whitespaceOnly, matchOf,\n\
+    observations, historyFor, derive, summary, row, fromCheck, isRecorded, line, append, whitespaceOnly, matchOf,\n\
     unitObservations, unitRecord, validateUnitRecord, adoption };\n\
 })();\n\
 ",
@@ -153061,20 +153039,13 @@ ${body.outerHTML}\n\
     return { revision, manifest, items, groups: window.PowerShellOutpost.groups(items, manifest), observationsPath,\n\
       tree: tree.tree, treeSha: tree.sha, manifestPath };\n\
   };\n\
-  const gitHash = async bytes => {\n\
-    const prefix = new TextEncoder().encode('blob ' + bytes.length + '\\0');\n\
-    const input = new Uint8Array(prefix.length + bytes.length);\n\
-    input.set(prefix); input.set(bytes, prefix.length);\n\
-    const hash = await window.crypto.subtle.digest('SHA-1', input);\n\
-    return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');\n\
-  };\n\
   const blobBytes = async (gh, sha) => {\n\
     const blob = await gh.req('git/blobs/' + sha);\n\
     if (blob?.encoding !== 'base64' || typeof blob.content !== 'string' || (blob.sha && blob.sha !== sha)) fail('GitHub returned an invalid source blob.');\n\
     let bytes;\n\
     try { bytes = window.GH.decodeBytes(blob.content); }\n\
     catch { fail('GitHub returned an invalid source encoding.'); }\n\
-    if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
+    if (await window.GH.gitSha(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
     return bytes;\n\
   };\n\
   const textOf = bytes => {\n\
@@ -153092,7 +153063,7 @@ ${body.outerHTML}\n\
     if (!gh?.req || !validPath(path) || !SHA.test(revision || '')) fail('Reading source requires a file and immutable revision.');\n\
     if (blobSha) return { bytes: await blobBytes(gh, blobSha), sha: blobSha, revision };\n\
     const { bytes, sha } = await pinned(gh, revision).bytes(path);\n\
-    if (await gitHash(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
+    if (await window.GH.gitSha(bytes) !== sha) fail('The source bytes do not match their Git blob.');\n\
     return { bytes, sha, revision };\n\
   };\n\
   const readFile = async args => {\n\
@@ -161068,13 +161039,6 @@ ${body.outerHTML}\n\
     return window.GzPayload.fromB64url(value);\n\
   }\n\
 \n\
-  async function hash(bytes, algorithm = 'SHA-256') {\n\
-    const subtle = globalThis.crypto?.subtle || window.crypto?.subtle;\n\
-    if (!subtle) throw new Error('Session evidence verification is unavailable.');\n\
-    const digest = new Uint8Array(await subtle.digest(algorithm, bytes));\n\
-    return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   function rawBytes(value) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -161152,18 +161116,15 @@ ${body.outerHTML}\n\
   async function chunkBytes(descriptor, load_chunk) {\n\
     const path = CHUNK_PATH.exec(descriptor.path);\n\
     const raw = rawBytes(await load_chunk(descriptor));\n\
-    if (await hash(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
-    const header = new TextEncoder().encode('blob ' + raw.byteLength + '\\0');\n\
-    const gitBytes = new Uint8Array(header.byteLength + raw.byteLength);\n\
-    gitBytes.set(header); gitBytes.set(raw, header.byteLength);\n\
-    if (await hash(gitBytes, 'SHA-1') !== descriptor.blob)\n\
+    if (await window.GH.sha256(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
+    if (await window.GH.gitSha(raw) !== descriptor.blob)\n\
       throw new Error('Session evidence chunk Git blob identity does not match.');\n\
     const sidecar = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(raw));\n\
     if (!exactKeys(sidecar, new Set(['format', 'sha256', 'bytes', 'payload']))\n\
         || sidecar.format !== CHUNK_FORMAT || sidecar.sha256 !== descriptor.sha256 || sidecar.bytes !== descriptor.bytes)\n\
       throw new Error('Session evidence chunk metadata does not match.');\n\
     const bytes = base64(sidecar.payload, 'Session evidence chunk');\n\
-    if (bytes.byteLength !== descriptor.bytes || await hash(bytes) !== descriptor.sha256)\n\
+    if (bytes.byteLength !== descriptor.bytes || await window.GH.sha256(bytes) !== descriptor.sha256)\n\
       throw new Error('Session evidence chunk content checksum or size does not match.');\n\
     return bytes;\n\
   }\n\
@@ -161224,7 +161185,7 @@ ${body.outerHTML}\n\
     const bytes = await window.GzPayload.gunzipBytes(compressed, { maxBytes: encoding.original_bytes });\n\
     if (bytes.byteLength !== encoding.original_bytes)\n\
       throw new Error('Session evidence original size does not match.');\n\
-    const actual = await hash(bytes);\n\
+    const actual = await window.GH.sha256(bytes);\n\
     if (actual !== encoding.sha256) throw new Error('Session evidence checksum does not match.');\n\
     const data = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(bytes));\n\
     if (!data || Array.isArray(data) || typeof data !== 'object'\n\
@@ -162928,13 +162889,6 @@ ${body.outerHTML}\n\
     throw new Error('Session shard ' + path + ' did not read as text or bytes.');\n\
   }\n\
 \n\
-  async function sha256(bytes) {\n\
-    const subtle = globalThis.crypto?.subtle || (typeof window !== 'undefined' && window.crypto?.subtle);\n\
-    if (!subtle) throw new Error('Session shard verification is unavailable (no crypto.subtle).');\n\
-    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));\n\
-    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
  \n\
  \n\
   function applyOps(state, ops) {\n\
@@ -162974,7 +162928,7 @@ ${body.outerHTML}\n\
         }\n\
         if (got == null) throw new Error('Session record is missing shard ' + e.path);\n\
         const raw = rawBytes(got, e.path);\n\
-        if (await sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
+        if (await window.GH.sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
         raws[n] = raw;\n\
       }\n\
     };\n\
@@ -171435,19 +171389,6 @@ ${body.outerHTML}\n\
   const PY_EDGE = /^(?:\\p{White_Space}|[\\u001c-\\u001f])+|(?:\\p{White_Space}|[\\u001c-\\u001f])+$/gu;\n\
   const edgeTrim = value => String(value ?? '').replace(PY_EDGE, '');\n\
 \n\
-  const encoder = () => {\n\
-    const Encoder = window.TextEncoder || globalThis.TextEncoder;\n\
-    if (!Encoder) throw new Error('TextCollection requires TextEncoder');\n\
-    return new Encoder();\n\
-  };\n\
-\n\
-  async function sha256(value) {\n\
-    const crypt = window.crypto?.subtle ? window.crypto : globalThis.crypto;\n\
-    if (!crypt?.subtle) throw new Error('TextCollection requires Web Crypto');\n\
-    const digest = await crypt.subtle.digest('SHA-256', encoder().encode(value));\n\
-    return [...new Uint8Array(digest)].map(n => n.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
  \n\
 \n\
   function pythonJson(value) {\n\
@@ -171463,8 +171404,8 @@ ${body.outerHTML}\n\
     return out;\n\
   }\n\
 \n\
-  const passageId = text => sha256(edgeTrim(text));\n\
-  const variantId = ({ from, to, author, purpose }) => sha256(pythonJson({ from, to, author, purpose }));\n\
+  const passageId = text => window.GH.sha256(edgeTrim(text));\n\
+  const variantId = ({ from, to, author, purpose }) => window.GH.sha256(pythonJson({ from, to, author, purpose }));\n\
 \n\
   function parseJsonl(text, path) {\n\
     const rows = [];\n\

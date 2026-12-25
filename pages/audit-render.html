@@ -783,9 +783,7 @@ window.__audit = {
     async join(got) {
       if (got.kind !== 'standoff/1') return got;
       const text = (await gh.get(got.target.path)).text;
-      const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
-        .map(b => b.toString(16).padStart(2, '0')).join('');
-      if (got.target.sha256 && digest !== got.target.sha256)
+      if (got.target.sha256 && await window.GH.sha256(text) !== got.target.sha256)
         fault(`${got.target.path} has changed since this annotation was made; its spans may point at the wrong text`);
       return { schema: 'audit/1', title: got.target.path.split('/').pop(), standoff: got, text };
     },

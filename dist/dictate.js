@@ -915,6 +915,16 @@ class GH {
   static toBase64url(input) {
     return GH.toBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
+  // Checksums, in hex: of a text or of bytes, and the id git gives the bytes as
+  // a blob (or another kind of object). A page served without https has neither.
+  static async sha256(data, algorithm = 'SHA-256') {
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  static async gitSha(bytes, type = 'blob') {
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\0', bytes]).arrayBuffer(), 'SHA-1');
+  }
 }
 
 const __REPO = "mehrlander/web-tools";
@@ -22555,6 +22565,16 @@ export default class GH {\n\
   static toBase64url(input) {\n\
     return GH.toBase64(input).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\n\
   }\n\
+  // Checksums, in hex: of a text or of bytes, and the id git gives the bytes as\n\
+  // a blob (or another kind of object). A page served without https has neither.\n\
+  static async sha256(data, algorithm = 'SHA-256') {\n\
+    if (!globalThis.crypto?.subtle) throw new Error('This page cannot work out a checksum: its address is not https');\n\
+    const sum = await crypto.subtle.digest(algorithm, typeof data === 'string' ? new TextEncoder().encode(data) : data);\n\
+    return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');\n\
+  }\n\
+  static async gitSha(bytes, type = 'blob') {\n\
+    return GH.sha256(await new Blob([type + ' ' + bytes.length + '\\0', bytes]).arrayBuffer(), 'SHA-1');\n\
+  }\n\
 }\n\
 \n\
 // Auto-bootstrap when loaded as a page's lib entry point: exposes a\n\
@@ -22762,19 +22782,6 @@ if (boot) {\n\
   const PY_EDGE = /^(?:\\p{White_Space}|[\\u001c-\\u001f])+|(?:\\p{White_Space}|[\\u001c-\\u001f])+$/gu;\n\
   const edgeTrim = value => String(value ?? '').replace(PY_EDGE, '');\n\
 \n\
-  const encoder = () => {\n\
-    const Encoder = window.TextEncoder || globalThis.TextEncoder;\n\
-    if (!Encoder) throw new Error('TextCollection requires TextEncoder');\n\
-    return new Encoder();\n\
-  };\n\
-\n\
-  async function sha256(value) {\n\
-    const crypt = window.crypto?.subtle ? window.crypto : globalThis.crypto;\n\
-    if (!crypt?.subtle) throw new Error('TextCollection requires Web Crypto');\n\
-    const digest = await crypt.subtle.digest('SHA-256', encoder().encode(value));\n\
-    return [...new Uint8Array(digest)].map(n => n.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   // Python json.dumps(..., ensure_ascii=False, sort_keys=True) uses a space\n\
   // after each comma and colon. Variant ids hash that exact representation.\n\
   function pythonJson(value) {\n\
@@ -22790,8 +22797,8 @@ if (boot) {\n\
     return out;\n\
   }\n\
 \n\
-  const passageId = text => sha256(edgeTrim(text));\n\
-  const variantId = ({ from, to, author, purpose }) => sha256(pythonJson({ from, to, author, purpose }));\n\
+  const passageId = text => window.GH.sha256(edgeTrim(text));\n\
+  const variantId = ({ from, to, author, purpose }) => window.GH.sha256(pythonJson({ from, to, author, purpose }));\n\
 \n\
   function parseJsonl(text, path) {\n\
     const rows = [];\n\
@@ -29731,13 +29738,6 @@ if (boot) {\n\
     throw new Error('Session shard ' + path + ' did not read as text or bytes.');\n\
   }\n\
 \n\
-  async function sha256(bytes) {\n\
-    const subtle = globalThis.crypto?.subtle || (typeof window !== 'undefined' && window.crypto?.subtle);\n\
-    if (!subtle) throw new Error('Session shard verification is unavailable (no crypto.subtle).');\n\
-    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));\n\
-    return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   // A field's ops in the order listed, each against the list as the previous\n\
   // op left it. Mutates `state`.\n\
   function applyOps(state, ops) {\n\
@@ -29777,7 +29777,7 @@ if (boot) {\n\
         }\n\
         if (got == null) throw new Error('Session record is missing shard ' + e.path);\n\
         const raw = rawBytes(got, e.path);\n\
-        if (await sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
+        if (await window.GH.sha256(raw) !== e.sha256) throw new Error('Session shard ' + e.path + ' does not match its sha256');\n\
         raws[n] = raw;\n\
       }\n\
     };\n\
@@ -30059,13 +30059,6 @@ if (boot) {\n\
     return window.GzPayload.fromB64url(value);\n\
   }\n\
 \n\
-  async function hash(bytes, algorithm = 'SHA-256') {\n\
-    const subtle = globalThis.crypto?.subtle || window.crypto?.subtle;\n\
-    if (!subtle) throw new Error('Session evidence verification is unavailable.');\n\
-    const digest = new Uint8Array(await subtle.digest(algorithm, bytes));\n\
-    return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');\n\
-  }\n\
-\n\
   function rawBytes(value) {\n\
     if (typeof value === 'string') return new TextEncoder().encode(value);\n\
     if (value instanceof ArrayBuffer) return new Uint8Array(value);\n\
@@ -30143,18 +30136,15 @@ if (boot) {\n\
   async function chunkBytes(descriptor, load_chunk) {\n\
     const path = CHUNK_PATH.exec(descriptor.path);\n\
     const raw = rawBytes(await load_chunk(descriptor));\n\
-    if (await hash(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
-    const header = new TextEncoder().encode('blob ' + raw.byteLength + '\\0');\n\
-    const gitBytes = new Uint8Array(header.byteLength + raw.byteLength);\n\
-    gitBytes.set(header); gitBytes.set(raw, header.byteLength);\n\
-    if (await hash(gitBytes, 'SHA-1') !== descriptor.blob)\n\
+    if (await window.GH.sha256(raw) !== path[1]) throw new Error('Session evidence chunk path checksum does not match.');\n\
+    if (await window.GH.gitSha(raw) !== descriptor.blob)\n\
       throw new Error('Session evidence chunk Git blob identity does not match.');\n\
     const sidecar = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(raw));\n\
     if (!exactKeys(sidecar, new Set(['format', 'sha256', 'bytes', 'payload']))\n\
         || sidecar.format !== CHUNK_FORMAT || sidecar.sha256 !== descriptor.sha256 || sidecar.bytes !== descriptor.bytes)\n\
       throw new Error('Session evidence chunk metadata does not match.');\n\
     const bytes = base64(sidecar.payload, 'Session evidence chunk');\n\
-    if (bytes.byteLength !== descriptor.bytes || await hash(bytes) !== descriptor.sha256)\n\
+    if (bytes.byteLength !== descriptor.bytes || await window.GH.sha256(bytes) !== descriptor.sha256)\n\
       throw new Error('Session evidence chunk content checksum or size does not match.');\n\
     return bytes;\n\
   }\n\
@@ -30215,7 +30205,7 @@ if (boot) {\n\
     const bytes = await window.GzPayload.gunzipBytes(compressed, { maxBytes: encoding.original_bytes });\n\
     if (bytes.byteLength !== encoding.original_bytes)\n\
       throw new Error('Session evidence original size does not match.');\n\
-    const actual = await hash(bytes);\n\
+    const actual = await window.GH.sha256(bytes);\n\
     if (actual !== encoding.sha256) throw new Error('Session evidence checksum does not match.');\n\
     const data = parseUnique(new TextDecoder('utf-8', { fatal: true }).decode(bytes));\n\
     if (!data || Array.isArray(data) || typeof data !== 'object'\n\
