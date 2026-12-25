@@ -29,10 +29,9 @@ import { sibling, reportStale } from '../sibling-checkout.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
-const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
 // The component waits for a page; the reading of a declaration does not.
 globalThis.document = { addEventListener() {} };
-const { Programs } = loadKit(repoRoot, 'lib/alpineComponents/program.js');
+const { Programs, RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js', 'lib/alpineComponents/program.js');
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
 
@@ -170,6 +169,15 @@ const charterAreas = md => {
 // one or draws nothing (python/blank-icons.py, which reads no JSON).
 const FONT = path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css');
 const glyphs = existsSync(FONT) ? new Set([...readFileSync(FONT, 'utf8').matchAll(/\.ph\.ph-([a-z0-9-]+):before/g)].map(m => 'ph-' + m[1])) : null;
+
+// With no private checkout the cases here have few declarations to read, so
+// what they ask of the Programs view's code is asked of a small one too.
+test("a declaration's groups name their icon and the file each row opens", () => {
+  const pn = { kind: 'groups', registry: 'a.csv', by: 'kind', label: 'name', icons: { one: 'ph-star' }, file: 'docs/{name}.md' };
+  const { groups } = Programs.groups([{ kind: 'one', name: 'a' }, { kind: 'one', name: 'b' }], pn);
+  assert.deepEqual(groups.map(g => [g.key, g.icon, g.rows.map(r => Programs.rowFile(pn.file, r)).join()]), [['one', 'ph-star', 'docs/a.md,docs/b.md']]);
+  assert.equal(Programs.rowFile(pn.file, { name: '../x' }), '', 'a path that climbs out of the repository opens nothing');
+});
 
 test('every declared area names a charter row, an icon the font carries, and panels that read real columns', async (t) => {
   const gaps = [], unread = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
