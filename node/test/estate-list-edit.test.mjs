@@ -374,18 +374,15 @@ test('the row stands its other controls down while the field is open', async () 
   // The flag rides with the text in one x-if, so an edit unmounts it and a
   // cancel mounts a new one: look it up each time rather than hold it.
   const flag = () => row.querySelector('button[aria-label="Clear urgent"]');
-  assert.ok(more && shown(more) && more.querySelector('button[aria-label="More"]'), "the row's menu button is present at rest");
-  assert.ok(shown(flag()), 'and the flag of an urgent row');
+  await until(() => more && shown(more) && more.querySelector('button[aria-label="More"]'), "the row's menu button, at rest");
+  await until(() => shown(flag()), 'and the flag of an urgent row');
 
   data.startTodoEdit(data.todoItems[0]);
-  await settle();
-  assert.equal(shown(more), false, 'the menu steps aside mid-edit');
-  assert.equal(shown(flag()), false, 'and so does the flag');
+  await until(() => !shown(more), 'the menu to step aside mid-edit');
+  await until(() => !shown(flag()), 'and so does the flag');
 
   data.cancelEdit();
-  await settle();
-  assert.equal(shown(more), true, 'both come back');
-  assert.equal(shown(flag()), true);
+  await until(() => shown(more) && shown(flag()), 'both to come back');
 });
 
 test("a to-do row shows the state it has, and its verbs are behind one menu", async () => {
@@ -403,20 +400,20 @@ test("a to-do row shows the state it has, and its verbs are behind one menu", as
   // The text and its chips share one wrapping line, a div with no part of its own.
   const visible = (row) => [...row.querySelectorAll(':scope > span, :scope > button, :scope > [data-part="actions"], '
     + ':scope > div:not([data-part]) > span, :scope > div:not([data-part]) > button')].filter(shown);
+  await until(() => shown(plain.querySelector('[data-part="actions"]')) && shown(busy.querySelector('.badge')), 'the rows to be drawn');
   assert.equal(visible(plain).length, 3, 'the text, its age and the menu');
   assert.equal(plain.querySelector('[data-part="meta"] [data-title-tip]').getAttribute('data-title-tip'), 'Added 2026-09-01');
-  assert.ok(shown(busy.querySelector('.badge')), 'a due date shows as its chip');
-  assert.ok(shown(busy.querySelector('button[aria-label="Clear urgent"]')), 'and an urgent row its flag');
+  await until(() => shown(busy.querySelector('.badge')), 'a due date as its chip');
+  await until(() => shown(busy.querySelector('button[aria-label="Clear urgent"]')), 'and an urgent row its flag');
   assert.equal(plain.querySelector('i.ph-pencil-simple'), null, 'no verb sits in the row');
 
   plain.querySelector('[data-part="actions"] button[aria-label="More"]').click();
-  await settle();
+  await until(() => plain.querySelector('[role="menu"]'), 'the menu to open');
   const items = [...plain.querySelectorAll('[role="menu"] [role="menuitem"]')].map(el => el.getAttribute('aria-label'));
   assert.deepEqual(items, ['Set a due date', 'Mark urgent', 'Notes', 'Edit', 'Delete']);
   plain.querySelector('[role="menuitem"][aria-label="Edit"]').click();
-  await settle();
+  await until(() => !plain.querySelector('[role="menu"]'), 'the menu to close');
   assert.equal(data.editId, 't1', 'a menu row runs its verb');
-  assert.equal(plain.querySelector('[role="menu"]'), null, 'and closes the menu');
   data.cancelEdit();
   await settle();
 });
