@@ -33976,12 +33976,20 @@ document.addEventListener('alpine:init', function () {\n\
           this.err = 'Sign in with a GitHub token to read inquiry records from ' + reg + '.';\n\
           return;\n\
         }\n\
-        asJob('standing sessions', cause, () => this.loadStanding());\n\
-        asJob('session index', cause, () => this.loadSessions(force));\n\
         const gh = new window.GH({ token: window.TOKEN, repo: reg, ref: 'main' });\n\
         const from = Date.now();\n\
 \n\
-        this.take(await R.readAll(gh, { fresh: force, kept: this.rows.length ? null : (got, at) => { this.asOf = this._at = at; this.take(got); } }));\n\
+        let marked = false;\n\
+        const mark = () => {\n\
+          if (marked || !this.rows.length) return;\n\
+          marked = true;\n\
+          asJob('standing sessions', cause, () => this.loadStanding());\n\
+          asJob('session index', cause, () => this.loadSessions(force));\n\
+        };\n\
+        mark();\n\
+\n\
+        this.take(await R.readAll(gh, { fresh: force, kept: this.rows.length ? null : (got, at) => { this.asOf = this._at = at; this.take(got); mark(); } }));\n\
+        mark();\n\
         this.asOf = 0; this._at = from;\n\
         asJob('calls', cause, () => this.loadCalls(force));\n\
       } catch (e) {\n\

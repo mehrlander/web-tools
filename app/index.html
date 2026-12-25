@@ -2381,6 +2381,8 @@ function app(){ searchViewRedirect(); return {
   newFabReady: false,
   async loadNew(){
     if (!await waitFor(() => typeof this._fabData()?.loadPages === 'function', 15000)) return;
+    // Behind the view's own rows, since this device may hold the files of both.
+    await this.sidebarRead;
     this.newFabReady = true;
     await this._fabData().loadPages();
   },
