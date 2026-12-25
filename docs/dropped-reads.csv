@@ -33,14 +33,13 @@ lib/alpineComponents/matter-brief.js,4
 lib/alpineComponents/mention.js,1
 lib/alpineComponents/powershell-outpost-view.js,2
 lib/alpineComponents/probe-record.js,2
-lib/alpineComponents/program.js,8
-lib/alpineComponents/quick-find.js,3
+lib/alpineComponents/program.js,5
+lib/alpineComponents/quick-find.js,1
 lib/alpineComponents/ref-picker.js,1
 lib/alpineComponents/ref-switch.js,3
 lib/alpineComponents/repo.js,2
 lib/alpineComponents/repos-view.js,3
 lib/alpineComponents/stage.js,3
-lib/alpineComponents/state-view.js,5
 lib/alpineComponents/tools.js,2
 lib/alpineComponents/user-call-form.js,6
 lib/alpineComponents/viewer.js,1
@@ -56,7 +55,6 @@ lib/kits/call-answer.js,1
 lib/kits/content-index.js,1
 lib/kits/doc-copies.js,3
 lib/kits/doc-index.js,1
-lib/kits/estate-search.js,7
 lib/kits/fab-drawer.js,1
 lib/kits/fab-finds.js,2
 lib/kits/fab-guide.js,3

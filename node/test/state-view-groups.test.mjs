@@ -85,6 +85,8 @@ test('a grouped row surrenders its own button, an ungrouped one keeps it', () =>
   // and the fold above turn on: they cannot disagree.
   assert.equal(data.rows.find(r => r.key === 'configs').group, undefined);
   for (const r of group().rows) assert.equal(r.group, 'activity');
+  const presses = (key) => window.document.querySelectorAll('#state-' + key + ' button[data-part="actions"]').length;
+  assert.deepEqual(['configs', 'activity', 'files', 'sessions'].map(presses), [1, 0, 0, 0]);
 });
 
 test('one press runs the group, not a member', () => {
@@ -203,6 +205,11 @@ test('a chip carries the label and the shell method a tap needs', () => {
   const manifest = Object.fromEntries(window.Csv.rows(ROUTES_CSV).map(r => [r.key, r.label]));
   for (const v of Object.keys(data.routeReads)) {
     assert.equal(data.viewLabel(v), manifest[v], `${v}: the chip label and the manifest have parted`);
+    const was = window.__app, asked = [];
+    window.__app = new Proxy({}, { get: (_, name) => () => asked.push(name) });
+    try { data.goView(v); } finally { window.__app = was; }
+    // own way: the shell cannot be run here, as in the case above
+    assert.match(shellSrc, new RegExp('^ +(async )?' + asked[0] + '\\s*\\(', 'm'), v + ': ' + asked[0] + ' is no method of the shell');
   }
 });
 

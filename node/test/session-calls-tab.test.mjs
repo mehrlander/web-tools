@@ -195,9 +195,16 @@ test('a row is one line linking to the call in the Calls view', () => {
 
 test('a call whose answers could not be read is marked, and is not counted as waiting', async () => {
   const s = data('slide'), row = () => el('slide').querySelector('[data-call="c0ffee01-size"] [data-call-state]');
+  const asked = s.asked, tint = () => el('slide').querySelector('[data-session-calls-tab] span').className;
+  s.asked = '';
+  assert.equal(s.pane, 'calls', 'the row opens where a call waits');
   s.callUnread = { 'c0ffee01-size': 'GitHub refused the read (403)' };
   s.relistCalls();
+  await tick(2);
   assert.equal(s.openCallCount, 0);
+  assert.equal(s.pane, 'overview');
+  assert.doesNotMatch(tint(), /bg-warning/);
+  s.asked = asked;
   assert.equal(row().getAttribute('aria-label'), 'Could not read its answers: GitHub refused the read (403)');
   assert.ok(row().querySelector('.ph-warning'));
   s.callUnread = {};

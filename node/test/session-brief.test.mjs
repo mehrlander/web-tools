@@ -409,6 +409,7 @@ test('files are listed by the cache\'s own weight', async () => {
   assert.equal(rows[0].path, 'web-tools/docs/read-a-lot.md');
   assert.equal(rows[1].path, 'web-tools/lib/edited.js');
   assert.equal(rows.at(-1).path, 'home/untouched.md');
+  assert.deepEqual(Array.from(rows, r => r.weight), [9, 7, 1]);
 });
 
 test('an empty list says which kind of empty it is', async () => {

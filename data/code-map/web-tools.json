@@ -1112,7 +1112,7 @@
    "family": "alpineComponents/drag-splitter",
    "lines": 130,
    "bytes": 6000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 4000,
@@ -2507,7 +2507,7 @@
    "family": "alpineComponents/quick-find",
    "lines": 1400,
    "bytes": 84000,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 58000,
@@ -2773,16 +2773,16 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 3100,
-   "bytes": 190000,
+   "lines": 2000,
+   "bytes": 120000,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 110000,
+     "raw": 99000,
      "gz": 24000
     },
     "lib": {
-     "raw": 110000,
+     "raw": 99000,
      "gz": 24000
     }
    },
@@ -2792,11 +2792,6 @@
    ],
    "emits": [
     "web-tools:hard-refresh"
-   ],
-   "hears": [
-    "web-tools:auth-state",
-    "web-tools:cache-checked",
-    "web-tools:state-item"
    ]
   },
   {
@@ -3381,7 +3376,7 @@
    "family": "kits/chat-*",
    "lines": 330,
    "bytes": 17000,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 7400,
@@ -3575,7 +3570,7 @@
    "family": "kits/content-*",
    "lines": 380,
    "bytes": 21000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 14000,
@@ -3977,7 +3972,7 @@
    "family": "shared:both",
    "lines": 270,
    "bytes": 15000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 11000,
@@ -4013,15 +4008,15 @@
    "family": "shared:both",
    "lines": 850,
    "bytes": 47000,
-   "tests": 10,
+   "tests": 12,
    "bundle": {
     "app": {
      "raw": 28000,
-     "gz": 7500
+     "gz": 8400
     },
     "lib": {
      "raw": 28000,
-     "gz": 7500
+     "gz": 8400
     }
    },
    "reads": [
@@ -4554,7 +4549,7 @@
    "family": "kits/file-*",
    "lines": 200,
    "bytes": 9800,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 6300,
@@ -6160,7 +6155,7 @@
    "family": "kits/session-*",
    "lines": 560,
    "bytes": 28000,
-   "tests": 8,
+   "tests": 9,
    "bundle": {
     "app": {
      "raw": 13000,
@@ -6764,7 +6759,7 @@
    "family": "shared:app",
    "lines": 420,
    "bytes": 23000,
-   "tests": 4,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 14000,
@@ -13722,6 +13717,11 @@
   },
   {
    "from": "lib/alpineComponents/state-view.js",
+   "to": "lib/kits/io.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/state-view.js",
    "to": "lib/kits/land.js",
    "kind": "loads"
   },
@@ -17896,21 +17896,6 @@
    "from": "app/index.html",
    "to": "lib/alpineComponents/research.js",
    "event": "web-tools:configs-refreshed"
-  },
-  {
-   "from": "app/index.html",
-   "to": "lib/alpineComponents/state-view.js",
-   "event": "web-tools:auth-state"
-  },
-  {
-   "from": "app/index.html",
-   "to": "lib/alpineComponents/state-view.js",
-   "event": "web-tools:cache-checked"
-  },
-  {
-   "from": "app/index.html",
-   "to": "lib/alpineComponents/state-view.js",
-   "event": "web-tools:state-item"
   },
   {
    "from": "app/index.html",

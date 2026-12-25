@@ -97,6 +97,7 @@ test('a call the store no longer holds still goes to the view, which picks its t
 
 test('a lent slide, as the app mounts one, and an address naming no call stay', async () => {
   const lent = mountAt('id=c0ffee01&user-call=size', { lent: true, framed: true });
+  await until(() => lent().calls.length === 2);   // while the address still names the call
   const plain = mountAt('id=c0ffee01');
   await until(() => lent().calls.length === 2 && plain().calls.length === 2);
   await tick(10);

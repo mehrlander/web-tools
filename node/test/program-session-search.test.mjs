@@ -59,10 +59,12 @@ window.GH = class {
 const calls = [];
 const seats = { session_01SEATsessions: 'aaaa1111', session_01SEATcontent: 'cccc3333' };
 window.SessionIndex = {};
+let unread = false;
 window.EstateSearch = {
   async sessions(o){
     calls.push(['sessions', o.q, o.older]);
-    return { indexed: 3, from: '2026-10', fromAll: '2026-06', hits: [
+    if (unread) return { indexed: 1, note: '1 month could not be read: 2026-08.', hits: [] };
+    return { indexed: 3, note: '', from: '2026-10', fromAll: '2026-06', hits: [
       { id: 'bbbb2222', day: '2026-11-30', title: 'Newest, said only', where: [{ in: 'said', label: 'conversation', text: '' }] },
       { id: 'aaaa1111', day: '2026-11-01', title: 'Release <b>tools</b>',
         where: [{ in: 'title', label: 'title', text: 'Release <b>tools</b>' }, { in: 'files', label: 'file', text: 'lib/release.js' }, { in: 'said', label: 'conversation', text: '' }] },
@@ -72,12 +74,14 @@ window.EstateSearch = {
   },
   async sessionsById({ id }){
     calls.push(['byId', id]);
+    if (unread) throw Object.assign(new Error('refused'), { status: 403 });
     if (seats[id]) return [{ id: seats[id], day: '2026-11-01', title: '' }];
     return id.startsWith('3485') ? [{ id: '3485aecb', day: '2026-12-01', title: 'Calls view worker' }] : [];
   },
   async commitSessions({ sha, repos }){
     calls.push(['commit', sha, repos]);
-    return sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [];
+    if (unread) return { hits: [], unread: [{ id: hub, error: 'GitHub refused the read (403)' }] };
+    return { unread: [], hits: sha === 'abcdef1' ? [{ repo: hub, sha: 'abcdef1234', subject: 'Add the Release button', session: { id: 'eeee5555', day: '2026-11-28', title: 'Release work' } }] : [] };
   },
 };
 runLib(window, 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/program.js');
@@ -105,6 +109,19 @@ test('queryKind tells an id, a link, a page address and a sha from words', () =>
   same(K('01a15a0d-77c1'), { kind: 'hex', id: '01a15a0d-77c1', sha: '' }, 'a Codex thread id is no sha');
   assert.equal(K('1234567').kind, 'text', 'digits alone are words (a PR number, a count)');
   assert.equal(K('release button').kind, 'text');
+});
+
+test('an answer some of which could not be read is not "nothing found"', async () => {
+  const tally = () => el.querySelector('[data-search-tally]').textContent;
+  try {
+    unread = true;
+    await search('zzz words');
+    assert.equal(data.sf.err, '1 month could not be read: 2026-08.');
+    assert.equal(tally(), 'Nothing found in what was read');
+    await search('abcdef1');
+    assert.match(data.sf.err, /The list of sessions could not be read: GitHub refused the read \(403\)\./);
+    assert.match(data.sf.err, /Could not be read: web-tools\./);
+  } finally { unread = false; }
 });
 
 test('rankSessions puts a named session over one where the words were only said, newer first on a tie', () => {
@@ -137,6 +154,7 @@ test('the box is drawn on the Sessions program alone, as the view\'s find input'
 });
 
 test('words answer with ranked sessions named by seat or title, the match quoted, and finds, over a hidden tab body', async () => {
+  calls.length = 0;
   await search('release');
   same(calls.find(c => c[0] === 'sessions'), ['sessions', 'release', false]);
   assert.equal(calls.some(c => c[0] === 'commit'), false, 'words read no commits');

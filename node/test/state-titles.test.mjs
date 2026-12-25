@@ -91,7 +91,7 @@ test('the row exists before anything is read', () => {
   const fresh = data.titlesOf(null);
   assert.equal(fresh.total, 0);
   assert.equal(fresh.named, 0);
-  assert.equal(fresh.ago, '', 'no export read means no age claimed');
+  assert.equal(fresh.iso, '', 'no export read means no age claimed');
 });
 
 test('the export states its own date, not the moment it was read', () => {
@@ -102,7 +102,7 @@ test('the export states its own date, not the moment it was read', () => {
   // view guessing on the source's behalf.
   assert.equal(data.titles.at, SESSIONS.titlesAt);
   assert.equal(data.titles.from, SESSIONS.titlesFrom);
-  assert.equal(data.titles.ago, 'aged:' + SESSIONS.titlesAt + 'T00:00:00Z',
+  assert.equal(data.ago(data.titles.iso), 'aged:' + SESSIONS.titlesAt + 'T00:00:00Z',
     'the age is taken off the export date, not off the read');
 });
 
@@ -191,7 +191,7 @@ test('the row sits with Sessions, which is where the hand-off lands', async () =
   const { repoRoot } = await import('./bootstrap.mjs');
   const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
   const groups = src.indexOf('x-for="g in rowGroups"');
-  const titles = src.indexOf('x-if="titles"');
+  const titles = src.indexOf('${TITLES_CARD}');
   // The offline card is a const (OFFLINE_CARD, also the strip's detail
   // since 2026-12-18); where the list template places it is the order.
   const offline = src.indexOf('${OFFLINE_CARD}');

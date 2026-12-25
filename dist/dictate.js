@@ -25229,7 +25229,7 @@ if (boot) {\n\
         // Markdown alone: the index holds code and data too, and only a\n\
         // Markdown file links a heading this way.\n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
-        if (!res.indexed || res.missing.length) throw new Error('not indexed');\n\
+        if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
         const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
         const from = [];\n\
@@ -29081,6 +29081,9 @@ if (boot) {\n\
   // silent miss is not.\n\
   const EDGE = /^[_.\\-/]+|[_.\\-/]+$/g;\n\
   const normalize = (term) => String(term || '').toLowerCase().replace(EDGE, '');\n\
+  // A query's terms. It parts wherever a run would, so '#1234', '(gzip)' and a\n\
+  // pasted address find what they name.\n\
+  const queryTerms = (q) => [...new Set(String(q || '').toLowerCase().split(/[^\\p{L}\\p{M}\\p{N}_.\\-/]+/u).map(normalize).filter(Boolean))];\n\
 \n\
   /**\n\
    * Every term in a piece of text, as a Set. Compounds are kept whole AND\n\
@@ -29332,10 +29335,8 @@ if (boot) {\n\
    * in the header).\n\
    */\n\
   function search(shards, query) {\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!words.length) return new Set();\n\
     let acc = null;\n\
-    for (const w of words) {\n\
+    for (const w of queryTerms(query)) {\n\
       const hits = hitsFor(shards, w);\n\
       if (!hits.size) return new Set();\n\
       acc = acc === null ? hits : new Set([...acc].filter(id => hits.has(id)));\n\
@@ -29514,7 +29515,7 @@ if (boot) {\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, windowsOf,\n\
+    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -29891,10 +29892,8 @@ if (boot) {\n\
   /**\n\
    * The files of one repo matching a query, from its shards: every word\n\
    * present, AND across words (session-index.js's rule, phrase order lost).\n\
-   * Quote marks are dropped rather than matched: no term holds one, so a\n\
-   * quoted word (the Map hands over `\"ph-flask\"`) would otherwise find nothing.\n\
    */\n\
-  const search = (shards, q) => [...window.SessionIndex.search(shards, String(q || '').replace(/[\"'‘’“”]/g, ' '))].sort();\n\
+  const search = (shards, q) => [...window.SessionIndex.search(shards, q)].sort();\n\
 \n\
   window.ContentIndex = {\n\
     MANIFEST, SHARD_DIR, RULES, READ, BUCKET_DOCS, BUCKET_POSTINGS, FETCH_CAP, SIZE_CAP, DATA_CAP,\n\
@@ -29949,15 +29948,14 @@ if (boot) {\n\
 //   policies(...)      the house policies' names and titles, from the hub's\n\
 //                      docs/house-policies.md headings, for the finder's\n\
 //                      Policies section.\n\
-//   sessions(...)      a client-side grep of the captured session records\n\
 //   sessionsById(...)  a session by short id, Codex thread id or claude.ai link\n\
-//   commitSessions(...) the session that made a commit, by sha across repos\n\
+//   commitSessions(...) the session that made a commit, by sha across repos:\n\
+//                      { hits, unread }\n\
+//   sessions(...)      a client-side grep of the captured session records\n\
 //                      (web-tools-private sessions/, via state/sessions.json):\n\
 //                      what was SAID across every stored prompt and reply,\n\
-//                      answered from kits/session-index.js rather than by\n\
-//                      opening the records: 1.0 MB of monthly shards against\n\
-//                      156 MB of store, 89 ms to load and 2 to 9 ms a query.\n\
-//                      Unioned with what the ROW says (searchSegs: the two\n\
+//                      answered from kits/session-index.js's monthly shards\n\
+//                      rather than by opening the records. Unioned with what the ROW says (searchSegs: the two\n\
 //                      names, the opening ask, attachments, repos, files),\n\
 //                      because those are two halves of one question and the\n\
 //                      rows are already in hand. A hit says which side\n\
@@ -29978,9 +29976,15 @@ if (boot) {\n\
 //                      --catalog is the cheap semantic pass, full text the\n\
 //                      exhaustive one).\n\
 //\n\
+// WHAT DID NOT READ. A search that could not read all it asks says so: `unread`\n\
+// is [{ id, error }], as GH.readEach gives it, and `note` the line a caller\n\
+// shows beside the hits, with `noteTip` for its reasons. \"Nothing matched\" is\n\
+// true only where `note` is ''.\n\
+//\n\
 // Attaches to window.EstateSearch, loaded via gh.load('kits/estate-search.js').\n\
 (() => {\n\
-  const TREE_RETRY_MS = 30_000;   // a failed tree fetch may retry after this\n\
+  const WHERE = 'kits/estate-search.js';\n\
+  const TREE_RETRY_MS = 30_000;   // a failed read may be tried again after this\n\
   const trees = {};               // \"repo@ref\" -> { paths, sizes, truncated }\n\
   const treeFailedAt = {};        // \"repo@ref\" -> epoch ms of the last failure\n\
   const treeInFlight = {};        // \"repo@ref\" -> Promise\n\
@@ -29991,12 +29995,9 @@ if (boot) {\n\
   let sessionCache = null;\n\
   // The registry's file-name index (state/files.json, lib/kits/file-index.js),\n\
   // read once per page and kept: the crawl rewrites it at most once per push to\n\
-  // a default branch, so a second read in one visit would almost never differ.\n\
-  // `false` marks an index that could not be read, so a keystroke loop does not\n\
-  // re-request it; reset() clears either.\n\
+  // a default branch.\n\
   const FILES_PATH = 'state/files.json';\n\
-  let fileIdx = null;\n\
-  let fileIdxInFlight = null;\n\
+  let fileBox = {};               // { registry, token } and what keep() holds\n\
   // Months the chats lane has folded. The ROWS live in chat-archive's own memo\n\
   // (immutable shards, never re-fetched once read), so this is a count for the\n\
   // State view rather than a second copy of anything.\n\
@@ -30005,13 +30006,8 @@ if (boot) {\n\
   // Successful session shards stay in the active cache. Failed months remain\n\
   // retryable on the next query, and overlapping readers share their promises.\n\
   const SHARD_POOL = 4;\n\
-  // When this cache was last emptied, page load counting as the first empty.\n\
-  // It is the only age these caches have: nothing here is built, only fetched\n\
-  // and kept, so there is no build timestamp to report. The State view renders\n\
-  // it as \"cleared 30m ago, 11 trees\", which is the honest answer to the\n\
-  // question the Search view's own control kept being asked (\"are these\n\
-  // results cached?\").\n\
-  let clearedAt = Date.now();\n\
+  // When these caches were last emptied, which the State view says.\n\
+  let clearedAt = 0;   // never\n\
 \n\
   // ~one line of context around the first case-insensitive hit.\n\
   // `lead` is how much comes before the hit; a narrow row wants it short, or\n\
@@ -30024,16 +30020,40 @@ if (boot) {\n\
     return (from > 0 ? '…' : '') + s.slice(from, from + 120) + (from + 120 < s.length ? '…' : '');\n\
   }\n\
 \n\
-  // The blob paths of a repo at a ref ('' or 'HEAD' both mean the default\n\
-  // branch, resolved server-side), plus `sizes`, the same entries' byte counts\n\
-  // keyed by path. Throws on failure so a caller can say so; the failure is\n\
-  // remembered only long enough to stop a keystroke loop from hammering a dead\n\
-  // endpoint.\n\
   // A registry file's text in one read whatever its size (GH.rawText), else\n\
   // through get(): the index shards and state files read here are mostly over\n\
   // the contents API's 1 MB body cap, which get() pays for with a second read.\n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
 \n\
+  // Runs an exported search in a job of its own, which Traffic names.\n\
+  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+\n\
+  // ONE FILE KEPT in `box`, its read shared while it runs. A failure answers\n\
+  // null, with its reason in `box.error`, and is kept for TREE_RETRY_MS, so a\n\
+  // burst of keystrokes asks once. So is a file that is not there, with no error.\n\
+  async function keep(box, why, read) {\n\
+    if (box.value !== undefined) return box.value;\n\
+    if (box.failedAt && Date.now() - box.failedAt < TREE_RETRY_MS) return null;\n\
+    return box.flight ||= (async () => {\n\
+      box.error = '';\n\
+      try {\n\
+        const got = await window.GH.found(read());\n\
+        if (got == null) box.failedAt = Date.now(); else box.value = got;\n\
+        return got;\n\
+      } catch (e) {\n\
+        box.failedAt = Date.now(); box.error = window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why });\n\
+        return null;\n\
+      } finally { box.flight = null; }\n\
+    })();\n\
+  }\n\
+  const jsonOf = async (gh, path) => JSON.parse(await textOf(gh, path));\n\
+\n\
+  // The blob paths of a repo at a ref ('' or 'HEAD' both mean the default\n\
+  // branch, resolved server-side), plus `sizes`, the same entries' byte counts\n\
+  // keyed by path. Throws on failure so a caller can say so; the failure is\n\
+  // remembered only long enough to stop a keystroke loop from hammering a dead\n\
+  // endpoint.\n\
   async function tree(repo, ref, token) {\n\
     const key = repo + '@' + (ref || 'HEAD');\n\
     if (trees[key]) return trees[key];\n\
@@ -30086,7 +30106,7 @@ if (boot) {\n\
           if (!inScope(p)) continue;\n\
           if (p.toLowerCase().includes(ql)) hits.push({ repo, ref: ref || '', path: p, size: t.sizes[p] });\n\
         }\n\
-      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + (e?.message || e)); }\n\
+      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + window.GH.why(e)); }\n\
     }));\n\
     hits.sort((a, b) => a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path));\n\
     return { hits: hits.slice(0, cap), total: hits.length, truncated, errors };\n\
@@ -30132,37 +30152,12 @@ if (boot) {\n\
     };\n\
   }\n\
 \n\
-  // WHAT A SESSION IS CALLED used to be folded in here, as `nameSegs`. It is\n\
-  // gone because RepoSessionsCache.searchSegs carries the same two names in\n\
-  // the same two spellings and eleven more fields besides, and one definition\n\
-  // of \"what a row says\" beats two that can drift. The argument it carried is\n\
-  // worth keeping: search.py holds --name apart from --grep because a name is\n\
-  // ASSIGNED and not said, so a hit on one must be distinguishable from a hit\n\
-  // on the other. The labelled segments do that here, and the sessions lane\n\
-  // below says which side answered on every hit.\n\
-\n\
-  // Session search, over the index rather than the store.\n\
-  //\n\
-  // IT USED TO OPEN EVERY RECORD. The registry holds 372 of them and 156 MB,\n\
-  // six at a time, and the first search of a session paid for all of it. What\n\
-  // that grep read was the prose, 22 MB of the 156, and kits/session-index.js\n\
-  // turns those into 1.0 MB of monthly shards over the wire. Measured: 89 ms\n\
-  // to load every shard and 2 to 9 ms a query, against tens of seconds and the\n\
-  // whole store.\n\
-  //\n\
-  // TWO SOURCES, UNIONED, because they answer different halves and always did.\n\
-  // The INDEX answers what was SAID, across every prompt and reply. The ROW\n\
-  // answers what the session IS: its exported title, its derived name, its\n\
-  // opening ask, its attachments, the repos and files it worked\n\
-  // (RepoSessionsCache.searchSegs). Folding them keeps the old promise that\n\
-  // either spelling finds the session, and it costs nothing, since the rows\n\
-  // are already read for the shard months anyway.\n\
-  //\n\
-  // WHAT A HIT CANNOT CARRY ANY MORE is a quoted fragment of the conversation.\n\
-  // The index holds terms, not text, so a match on what was said has nothing\n\
-  // to quote; the row's own ask stands in and the note line says which side\n\
-  // answered. Reading the sentence means opening the session, which fetches\n\
-  // that one record rather than all of them.\n\
+  // Session search, over two sources. The INDEX answers what was said, across\n\
+  // every prompt and reply (kits/session-index.js); the ROW answers what the\n\
+  // session is: its names, its opening ask, its attachments, the repos and files\n\
+  // it worked (RepoSessionsCache.searchSegs). Each hit says which side answered.\n\
+  // The index holds terms and not text, so a match on what was said has nothing\n\
+  // to quote.\n\
   // Capped summaries still leave a path and source blob in the cache. Those\n\
   // identities can place an indexed hit without guessing its assistant, thread\n\
   // kind, activity time, or work. Conflicting identities are not projected.\n\
@@ -30184,18 +30179,14 @@ if (boot) {\n\
   // after their records leave main (kits/sessions-crawl.js, keptIds), and the\n\
   // cache lists main's records alone, so an archived hit is placed from the\n\
   // archive's file tree (SessionRecord.archived, one read per page), asked only\n\
-  // when a hit needs it. A tree that cannot be read places nothing, and is\n\
-  // asked again after a moment.\n\
+  // when a hit needs it.\n\
   async function archivedRows(cache, registry) {\n\
-    if (cache.archived) return cache.archived;\n\
-    if (cache.archivedFailedAt && Date.now() - cache.archivedFailedAt < TREE_RETRY_MS) return new Map();\n\
-    try {\n\
+    return await keep(cache.archived, 'Search leaves out archived sessions', async () => {\n\
       if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
       const R = window.SessionRecord;\n\
       const held = registry === R.STORE ? await R.archived() : new Map();\n\
-      cache.archived = overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
-      return cache.archived;\n\
-    } catch { cache.archivedFailedAt = Date.now(); return new Map(); }\n\
+      return overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
+    }) || new Map();\n\
   }\n\
 \n\
   // The registry's session cache, with its rows read. Shared by sessions()\n\
@@ -30203,8 +30194,8 @@ if (boot) {\n\
   async function sessionRows(registry, token) {\n\
     let cache = sessionCaches.get(registry);\n\
     if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(),\n\
-                topics: undefined, topicsFlight: null, topicsFailedAt: 0, joined: null };\n\
+      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: {}, reach: {}, archived: {}, joined: null };\n\
       sessionCaches.set(registry, cache);\n\
     }\n\
     sessionCache = cache;\n\
@@ -30215,7 +30206,7 @@ if (boot) {\n\
       // literal stays as the fallback for a boot where the kit has not loaded.\n\
       const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
       if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = JSON.parse(await textOf(reg, path));\n\
+        const doc = await jsonOf(reg, path);\n\
         cache.overflow = overflowRows(doc.capped);\n\
         return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
       })().finally(() => { cache.rowsFlight = null; });\n\
@@ -30253,43 +30244,34 @@ if (boot) {\n\
   // sessionsById. A commit without one (an older Codex commit or a hand\n\
   // commit) still answers with its repo, subject and author, so the reader\n\
   // learns where it is and why no session is named. One read per repo, in\n\
-  // parallel; a repo that lacks the sha answers 404 and is skipped.\n\
+  // parallel; `unread` names each that did not answer.\n\
   async function commitSessions({ sha, repos = [], registry, token } = {}) {\n\
     const want = String(sha || '').trim().toLowerCase();\n\
-    if (!/^[0-9a-f]{7,40}$/.test(want)) return [];\n\
-    const found = (await Promise.all(repos.map(async (repo) => {\n\
-      try {\n\
-        const c = await new window.GH({ token, repo }).req('commits/' + want);\n\
-        if (!c?.sha) return null;\n\
-        const msg = String(c.commit?.message || '');\n\
-        // Claude names its session by link; Codex by its thread id\n\
-        // (CODEX_THREAD_ID, AGENTS.md), which sessionsById also resolves.\n\
-        const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
-          || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
-        const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
-        return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
-                 author: coauthor || c.commit?.author?.name || '', link };\n\
-      } catch { return null; }\n\
-    }))).filter(Boolean);\n\
-    for (const f of found) {\n\
-      f.session = f.link ? (await sessionsById({ id: f.link, registry, token }))[0] || null : null;\n\
-    }\n\
-    return found;\n\
+    if (!/^[0-9a-f]{7,40}$/.test(want)) return { hits: [], unread: [] };\n\
+    const { got: hits, unread } = await window.GH.readEach(repos, async (repo) => {\n\
+      let c;\n\
+      try { c = await new window.GH({ token, repo }).req('commits/' + want, { quiet: true }); }\n\
+      // 422 for a sha the repo does not hold, 409 for a repo with no commit.\n\
+      catch (e) { if ([404, 409, 422].includes(e?.status)) return null; throw e; }\n\
+      if (!c?.sha) return null;\n\
+      const msg = String(c.commit?.message || '');\n\
+      // Claude names its session by link; Codex by its thread id\n\
+      // (CODEX_THREAD_ID, AGENTS.md), which sessionsById also resolves.\n\
+      const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
+        || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
+      const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
+      return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
+               author: coauthor || c.commit?.author?.name || '', link };\n\
+    }, { where: WHERE, what: 'commits of' });\n\
+    const named = await window.GH.readEach(hits.filter((h) => h.link), async (h) => {\n\
+      h.session = (await sessionsById({ id: h.link, registry, token }))[0] || null;\n\
+    }, { where: WHERE, what: 'session of', id: () => 'the list of sessions' });\n\
+    for (const h of hits) h.sessionUnread = !!h.link && h.session === undefined;\n\
+    return { hits, unread: [...unread, ...named.unread] };\n\
   }\n\
 \n\
-  // The reach summary, read once per registry and credential. Null when the\n\
-  // crawl has not written one or the read fails; a failure is remembered as\n\
-  // briefly as a tree's, so a burst of queries reads it once.\n\
-  async function sessionReach(cache, reg) {\n\
-    if (cache.reach !== undefined) return cache.reach;\n\
-    if (cache.reachFailedAt && Date.now() - cache.reachFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.reachFlight) cache.reachFlight = (async () => {\n\
-      try { cache.reach = JSON.parse(await textOf(reg, window.SessionIndex.REACH.PATH)); }\n\
-      catch { cache.reachFailedAt = Date.now(); return null; }\n\
-      return cache.reach;\n\
-    })().finally(() => { cache.reachFlight = null; });\n\
-    return cache.reachFlight;\n\
-  }\n\
+  // The reach summary, or null where the crawl has not written one.\n\
+  const sessionReach = (cache, reg) => keep(cache.reach, 'Search reads the months its sessions began in', () => jsonOf(reg, window.SessionIndex.REACH.PATH));\n\
 \n\
   async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0, hidden = [] } = {}) {\n\
     const { cache, reg } = await sessionRows(registry, token);\n\
@@ -30305,7 +30287,8 @@ if (boot) {\n\
     // 565 of the 616 indexed sessions outside the cache have one.\n\
     // `summaries: false` declines the rollup join. Indexed hits outside the\n\
     // summaries still carry an identity-only row for the Activity pane.\n\
-    const rows = summaries ? await joinedRows(cache, registry, token) : cache.rows;\n\
+    // Asked for together: neither needs the other's answer.\n\
+    const [rows, reach] = await Promise.all([summaries ? joinedRows(cache, registry, token) : cache.rows, X ? sessionReach(cache, reg) : null]);\n\
     // THE MONTHS THERE ARE, from the reach summary (SessionIndex.REACH) when\n\
     // the crawl has written one. A shard holds the talk of its month\n\
     // (kits/session-index.js, \"Filing by the month a turn was said\"), so the\n\
@@ -30313,7 +30296,6 @@ if (boot) {\n\
     // when every session talking in it began earlier. Without the summary,\n\
     // the months the rows began in stand in, as they did before the shards\n\
     // were filed by turn.\n\
-    const reach = X ? await sessionReach(cache, reg) : null;\n\
     const startMonths = X\n\
       ? [...new Set([...rows, ...cache.overflow.values()].map(r => X.monthOf(r)).filter(Boolean))].sort().reverse()\n\
       : [];\n\
@@ -30337,9 +30319,13 @@ if (boot) {\n\
         if (!flight) {\n\
           flight = (async () => {\n\
             try {\n\
-              const shard = JSON.parse(await textOf(reg, X.shardPath(m)));\n\
+              cache.failed.delete(m);\n\
+              const shard = await window.GH.found(jsonOf(reg, X.shardPath(m)));\n\
               if (shard && typeof shard === 'object') cache.shards.set(m, shard);\n\
-            } catch { /* missing this time; a later query can retry */ }\n\
+            } catch (e) {   // asked for again by the next query\n\
+              cache.failed.set(m, window.GH.why(e));\n\
+              window.__note?.(e, { where: WHERE, why: 'Search leaves out what was said in ' + m });\n\
+            }\n\
           })().finally(() => { if (cache.flights.get(m) === flight) cache.flights.delete(m); });\n\
           cache.flights.set(m, flight);\n\
         }\n\
@@ -30356,7 +30342,7 @@ if (boot) {\n\
     const outside = [...said].filter(id => !have.has(id));\n\
     const archive = outside.some(id => !cache.overflow.has(id)) ? await archivedRows(cache, registry) : new Map();\n\
     let light = outside.map(id => cache.overflow.get(id) || archive.get(id)).filter(Boolean).map(row => ({ ...row }));\n\
-    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics);\n\
+    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics.value);\n\
     const candidates = rows.concat(light);\n\
     const searched = new Set(rows.map(row => row.id));\n\
     const indexedIds = new Set(shards.flatMap(shard => shard.docs || []));\n\
@@ -30399,7 +30385,7 @@ if (boot) {\n\
         id: row.id, day: row.day || '', ask: row.ask || '',\n\
         ...(row.light ? { light: true, path: row.path, sha: row.sha } : {}),\n\
         title: window.RepoSessionsCache?.labelOf?.(row) || '',\n\
-        frag: seg ? clip(seg, firstTerm(q)) : 'said in the conversation',\n\
+        frag: seg ? clip(seg, firstTerm(q)) : onDiscussion ? 'said in the conversation' : onRow ? 'Session details match' : 'Activity details match',\n\
         onRow: !!onRow, onDiscussion, onActivity,\n\
         matchNote: onRow ? (seg ? clip(seg, firstTerm(q)) : 'Session details match') : onActivity ? 'Activity details match' : '',\n\
         where,\n\
@@ -30413,14 +30399,21 @@ if (boot) {\n\
     const short = (n) => String(n).split('/').pop(), names = new Set((await hidden || []).map(short));\n\
     const veiled = window.RepoSessionsCache?.unhide?.(names) || names;\n\
     if (veiled.size) hits.splice(0, hits.length, ...hits.filter(h => !h.repos.some(n => veiled.has(short(n)))));\n\
-    // `indexed` says whether the deep half ran at all. A registry whose crawl\n\
-    // has not written a shard yet answers on rows alone, and a consumer that\n\
-    // reported that as a complete result would be claiming a search it did not\n\
-    // perform.\n\
+    // `missing` are the months with no shard in hand, and `unread` what GitHub\n\
+    // did not give: the ones of those that are there, and the two files beside\n\
+    // the shards. `indexed` is how many shards answered.\n\
+    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+      ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
+        .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
+    const absent = missing.filter(m => !cache.failed.has(m));\n\
+    const note = [window.GH.leftOut(unread)?.text, !X ? 'The conversation index did not load: session details only' : absent.length\n\
+      ? shards.length ? absent.length + ' month' + (absent.length === 1 ? ' is' : 's are') + ' not indexed' : !unread.length && 'No conversation index yet: session details only' : '']\n\
+      .filter(Boolean).join('. ');\n\
     // `searched` and `from` are the reach, for a consumer to state: how many\n\
     // sessions the query ran over, and the oldest month whose conversations\n\
     // it read. `fromAll` is the oldest month `older` would reach.\n\
-    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing,\n\
+    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing, unread,\n\
+             note: note && note + '.', noteTip: window.GH.leftOut(unread)?.tip || '',\n\
              searched: searched.size, from: months[months.length - 1] || '',\n\
              fromAll: everyMonth[everyMonth.length - 1] || '', older: !!older,\n\
              // What was loaded and what the rest would cost, from the summary:\n\
@@ -30437,23 +30430,11 @@ if (boot) {\n\
     repo: 'branch', branch: 'branch', attached: 'branch',\n\
   };\n\
 \n\
-  // The follow-up's rollup, read once per registry and credential. A registry\n\
-  // with none, or a read that fails, answers null and the rows stand as the\n\
-  // cache drew them; the failure is remembered only briefly, like a tree's.\n\
-  async function sessionTopics(cache, registry, token) {\n\
-    if (cache.topics !== undefined) return cache.topics;\n\
-    if (cache.topicsFailedAt && Date.now() - cache.topicsFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.topicsFlight) cache.topicsFlight = (async () => {\n\
-      const S = window.RepoSessionsCache;\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' });\n\
-        cache.topics = JSON.parse(await textOf(gh, S?.TOPICS_PATH || 'state/session-topics.json'));\n\
-        cache.joined = null;\n\
-      } catch { cache.topicsFailedAt = Date.now(); return null; }\n\
-      return cache.topics;\n\
-    })().finally(() => { cache.topicsFlight = null; });\n\
-    return cache.topicsFlight;\n\
-  }\n\
+  // The follow-up's rollup. Without it the rows stand as the cache drew them.\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', () => {\n\
+    const S = window.RepoSessionsCache;\n\
+    return jsonOf(new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' }), S?.TOPICS_PATH || 'state/session-topics.json');\n\
+  });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
     const join = window.RepoSessionsCache?.withTopics;\n\
@@ -30486,8 +30467,8 @@ if (boot) {\n\
   // A MISSING SHARD IS NOT AN ERROR. Most months have exactly one of the two\n\
   // layers, and chat-archive's loadMonth throws only when BOTH are absent,\n\
   // which for a month the frontier named means the archive is inconsistent\n\
-  // rather than that the search failed. Those months are counted and reported\n\
-  // beside the hits, never thrown, so one bad month does not empty the answer.\n\
+  // rather than that the search failed. `missing` lists those months, and with\n\
+  // them the ones that did not read, which `unread` names with the reason.\n\
   async function chats({ q, repo, token, ref, months = 0, onProgress } = {}) {\n\
     const A = window.chatArchive;\n\
     if (!A) throw new Error('The chat archive kit has not loaded (kits/chat-archive.js).');\n\
@@ -30495,7 +30476,7 @@ if (boot) {\n\
     const all = A.monthsDesc(frontier);\n\
     const take = months > 0 ? all.slice(0, months) : all;\n\
     const rowsByMonth = {};\n\
-    const missing = [];\n\
+    const missing = [], unread = [];\n\
     let done = 0, next = 0;\n\
     const tick = () => { try { onProgress?.({ done: ++done, total: take.length }); } catch {} };\n\
     const worker = async () => {\n\
@@ -30504,7 +30485,13 @@ if (boot) {\n\
         try {\n\
           rowsByMonth[m] = await A.loadMonth({ repo, token, ref, month: m });\n\
           chatMonthsRead.add(repo + ':' + m);\n\
-        } catch { missing.push(m); }\n\
+        } catch (e) {\n\
+          missing.push(m);\n\
+          if (!e?.noShard) {\n\
+            unread.push({ id: m, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'Search leaves out the chats of ' + m });\n\
+          }\n\
+        }\n\
         tick();\n\
       }\n\
     };\n\
@@ -30529,7 +30516,9 @@ if (boot) {\n\
     // newest-first across months, so this is only a tiebreak for rows whose\n\
     // dates disagree with their shard.\n\
     hits.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));\n\
-    return { hits, total: hits.length, months: take.length, of: all.length, missing };\n\
+    const absent = missing.filter(m => !unread.some(u => u.id === m)).sort().reverse(), left = window.GH.leftOut(unread);\n\
+    return { hits, total: hits.length, months: take.length, of: all.length, missing, unread, noteTip: left?.tip || '',\n\
+             note: [left && left.text + '.', absent.length && 'No catalog shard for ' + absent.join(', ') + '; those months were not searched.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
   // One segment holding every term. The per-row test is chat-archive's\n\
@@ -30549,28 +30538,17 @@ if (boot) {\n\
     return String(q || '').trim().split(/\\s+/)[0] || '';\n\
   }\n\
 \n\
-  // Forget everything fetched, so the next search reads fresh. The Search\n\
-  // view's refresh control; a finder consumer clears its own copies too.\n\
   // The index document, or null when the registry has none yet (a crawl has\n\
   // not written it) or it cannot be read. Never throws: the callers fall back\n\
-  // to the live tree reads above, which is what they did before it existed.\n\
+  // to the live tree reads above.\n\
   async function fileIndex({ registry, token }) {\n\
-    if (fileIdx) return fileIdx;\n\
-    if (fileIdx === false) return null;\n\
-    if (fileIdxInFlight) return fileIdxInFlight;\n\
-    fileIdxInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: 'main' });\n\
-        fileIdx = JSON.parse(await textOf(gh, FILES_PATH));\n\
-        return fileIdx;\n\
-      } catch { fileIdx = false; return null; }\n\
-      finally { fileIdxInFlight = null; }\n\
-    })();\n\
-    return fileIdxInFlight;\n\
+    if (fileBox.registry && (fileBox.registry !== registry || fileBox.token !== token)) fileBox = {};\n\
+    Object.assign(fileBox, { registry, token });\n\
+    return keep(fileBox, 'File names are read from each repository', () => jsonOf(new window.GH({ token, repo: registry, ref: 'main' }), FILES_PATH));\n\
   }\n\
   // A crawl that just wrote the index hands it here, so this page sees what it\n\
   // committed without reading it back.\n\
-  function setFileIndex(doc) { if (doc?.repos) fileIdx = doc; }\n\
+  function setFileIndex(doc) { if (doc?.repos) fileBox = { value: doc }; }\n\
 \n\
   // File-name search over the index: every indexed repo, default branches, in\n\
   // one pass with no network after the first read. `repos` narrows it (the\n\
@@ -30624,7 +30602,7 @@ if (boot) {\n\
     const scope = String(under || '').replace(/^\\/+|\\/+$/g, '');\n\
     const inScope = (p) => !scope || p === scope || p.startsWith(scope + '/');\n\
     const order = new Map(repos.map((r, i) => [r, i]));\n\
-    const hits = [], missing = [];\n\
+    const hits = [], missing = [], unread = [];\n\
     let pending = 0;\n\
     await Promise.all(repos.map(async (repo) => {\n\
       const e = man?.repos?.[repo];\n\
@@ -30636,13 +30614,16 @@ if (boot) {\n\
           const kind = CI.kindOf ? CI.kindOf(p) : '';\n\
           if (inScope(p) && (!kinds?.length || kinds.includes(kind))) hits.push({ repo, ref: '', path: p, kind });\n\
         }\n\
-      } catch { missing.push(repo); }\n\
+      } catch (e) {\n\
+        unread.push({ id: repo, error: window.GH.why(e) });\n\
+        window.__note?.(e, { where: WHERE, why: 'Search leaves out the words of ' + repo });\n\
+      }\n\
     }));\n\
     hits.sort((a, b) => order.get(a.repo) - order.get(b.repo) || a.path.localeCompare(b.path));\n\
     missing.sort((a, b) => order.get(a) - order.get(b));\n\
-    // `indexed` says whether a manifest exists at all, so a caller can tell\n\
-    // \"nothing matched\" from \"nothing has been built yet\".\n\
-    return { hits, total: hits.length, indexed: !!man, missing, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
+    // `indexed` says whether a manifest exists at all, `missing` the repos it\n\
+    // does not hold, and `unread` those whose shards did not read.\n\
+    return { hits, total: hits.length, indexed: !!man, missing, unread, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
   }\n\
   // ── Files: the Names and Contents lanes as one call ─────────────────────\n\
   // The floor panel's Search page (fab.js) asks the same\n\
@@ -30670,16 +30651,19 @@ if (boot) {\n\
       const res = await ES.contents({ q, repos: list, registry, token, under, kinds });\n\
       const SKIP = window.ContentIndex.SKIP || {};\n\
       const unbuilt = res.missing.filter(r => !SKIP[r]);\n\
+      const left = window.GH.leftOut(res.unread, 'index');\n\
       const note = !res.indexed ? 'No contents index yet. The hourly crawl builds it.'\n\
+        : left ? left.text + '.'\n\
         : unbuilt.length ? 'Not indexed yet: ' + unbuilt.map(short).join(', ') + '.'\n\
         : res.pending ? 'Index still filling: ' + res.pending.toLocaleString() + ' files to read.'\n\
         : repo && SKIP[repo] ? short(repo) + ' is left out of the contents index.' : '';\n\
-      return { ...res, truncated: false, errors: [], note };\n\
+      return { ...res, truncated: false, errors: [], note, noteTip: left?.tip || '' };\n\
     }\n\
     const estateWide = !repo && !ref && !under;\n\
     const res = (estateWide && await ES.indexNames({ q, registry, token, repos: list, cap }))\n\
       || await ES.names({ q, repos: (list || []).map(r => ({ repo: r, ref })), token, cap, under });\n\
-    return { ...res, note: res.errors.length ? 'Some trees could not be read: ' + res.errors.join('; ') : '' };\n\
+    return { ...res, note: [res.errors.length && 'Some trees could not be read: ' + res.errors.join('; '),\n\
+                            res.truncated && 'GitHub truncated a tree; deep paths may be missing.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
   // One hit's quoted line: the file at its default branch, clipped around the\n\
@@ -30694,10 +30678,9 @@ if (boot) {\n\
   // One read per page, for the finder's Policies section. Only the headings\n\
   // are parsed, `### Title · \\`h:name\\`` under a `## Group`, which is the same\n\
   // heading grammar node/build/policy-skills.mjs and the Map's Policy tab\n\
-  // read; the body stays theirs. Null when the file cannot be read, and the\n\
-  // failure is not kept, so a later call asks again.\n\
+  // read; the body stays theirs. Null when the file cannot be read.\n\
   const POLICIES_PATH = 'docs/house-policies.md';\n\
-  let policyList = null, policiesInFlight = null;\n\
+  let policyBox = {};\n\
   function policyHeadings(text) {\n\
     const out = [];\n\
     let group = '';\n\
@@ -30710,33 +30693,20 @@ if (boot) {\n\
     }\n\
     return out;\n\
   }\n\
-  async function policies({ hub, ref = 'main', token } = {}) {\n\
-    if (policyList) return policyList;\n\
-    if (policiesInFlight) return policiesInFlight;\n\
-    policiesInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: hub, ref });\n\
-        policyList = policyHeadings((await gh.get(POLICIES_PATH)).text);\n\
-        return policyList;\n\
-      } catch { return null; }\n\
-      finally { policiesInFlight = null; }\n\
-    })();\n\
-    return policiesInFlight;\n\
-  }\n\
+  const policies = ({ hub, ref = 'main', token } = {}) => keep(policyBox, 'The finder names no house policies',\n\
+    async () => policyHeadings((await new window.GH({ token, repo: hub, ref }).get(POLICIES_PATH)).text));\n\
 \n\
+  // Forget everything fetched, so the next search reads fresh.\n\
   function reset() {\n\
-    fileIdx = null;\n\
-    policyList = null;\n\
+    fileBox = {};\n\
+    policyBox = {};\n\
     contentCaches.clear();\n\
     for (const k of Object.keys(trees)) delete trees[k];\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
-    // The chat shards are immutable once committed, so chat-archive keeps them\n\
-    // and only its failure backoff is worth clearing: a retry must not be told\n\
-    // to wait, and re-fetching a shard that read fine would be a reload of\n\
-    // everything already on screen for nothing. The count is this lane's own,\n\
-    // so it resets with the rest.\n\
+    // The chat shards never change once committed: chat-archive keeps them, and\n\
+    // forgets its failures.\n\
     chatMonthsRead.clear();\n\
     window.chatArchive?.forget?.();\n\
     clearedAt = Date.now();\n\
@@ -30745,7 +30715,7 @@ if (boot) {\n\
   function stats() {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
-      fileIndex: !!fileIdx,\n\
+      fileIndex: !!fileBox.value,\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
@@ -30754,7 +30724,8 @@ if (boot) {\n\
     };\n\
   }\n\
 \n\
-  window.EstateSearch = { clip, tree, names, level, sessions, sessionsById, commitSessions, chats, contents, files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
+  window.EstateSearch = { clip, tree, names: inJob('file names', names), level, sessions: inJob('sessions', sessions), sessionsById,\n\
+    commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
 ",
   "lib/kits/session-record.js": "// A session record, whole however it is stored. Most records under sessions/\n\

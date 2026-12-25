@@ -17992,9 +17992,7 @@ ${panel ? '' : `\n\
           this.discussionHits = result.hits.map(h => h.id);\n\
           this.discussionRows_ = result.lightRows || [];\n\
           this.discussionSearched = result.searched || 0;\n\
-          this.discussionError = !result.indexed ? 'No discussion index. Session details only.'\n\
-            : result.missing?.length ? result.missing.length + ' unindexed month'\n\
-              + (result.missing.length === 1 ? '.' : 's.') : '';\n\
+          this.discussionError = result.note;\n\
         } catch (e) {\n\
           if (!current()) return;\n\
           this.discussionError = (e?.message || 'Discussion search failed.') + ' Session details only.';\n\
@@ -70168,15 +70166,20 @@ ${sessionSearchResults}\n\
         this.sf = { ...this.sfBlank(q), busy: true, kind: k.kind, find: k.kind === 'id' ? '' : q, older };\n\
         if (!this.hasToken() || !ES) { this.sf.busy = false; this.sf.ran = true; return; }\n\
         this.sfSeatsRead(registry, token);\n\
+\n\
+ \n\
+        const left = (text) => { if (live() && text) this.sf.err = [this.sf.err, text].filter(Boolean).join(' '); };\n\
         const lanes = [];\n\
         if (k.kind !== 'text') lanes.push((async () => {\n\
           const [ids, commits] = await Promise.all([\n\
-            ES.sessionsById({ id: k.id, registry, token }).catch(() => []),\n\
-            k.sha && ES.commitSessions ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }).catch(() => []) : []]);\n\
+            ES.sessionsById({ id: k.id, registry, token }).catch(e => { left('The list of sessions could not be read: ' + window.GH.why(e) + '.'); return []; }),\n\
+            k.sha ? ES.commitSessions({ sha: k.sha, repos: this.sfRepos(), registry, token }) : { hits: [], unread: [] }]);\n\
           if (!live()) return;\n\
+          const missed = window.GH.leftOut(commits.unread);\n\
+          left(missed && missed.text + '.');\n\
           const rows = (ids || []).map(s => ({ key: 's:' + s.id, id: s.id, day: s.day, icon: 'ph-chat-circle-text',\n\
             label: s.title || s.id, sub: s.title ? s.id : '' }));\n\
-          for (const c of commits || []) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
+          for (const c of commits.hits) if (c.session) rows.push({ key: 'c:' + c.repo + c.sha, id: c.session.id, day: c.session.day,\n\
             icon: 'ph-git-commit', label: c.session.title || c.session.id,\n\
             sub: c.repo.split('/').pop() + '@' + c.sha.slice(0, 7) + ' · ' + c.subject });\n\
           this.sf.named = rows;\n\
@@ -70187,24 +70190,23 @@ ${sessionSearchResults}\n\
           const res = await ES.sessions({ q, registry, token, older });\n\
           if (!live()) return;\n\
           this.sf.reach = res.from ? { from: res.from, fromAll: res.fromAll || res.from } : null;\n\
-          if (!res.indexed) this.sf.err = 'No conversation index yet: session details only.';\n\
+          left(res.note);\n\
           this.sf.hits = window.Programs.rankSessions(res.hits).map(h => ({ id: h.id, day: h.day || '', where: h.where || [],\n\
             label: h.title || String(h.ask || '').replace(/\\s+/g, ' ').slice(0, 100) || h.id }));\n\
-        })().catch(e => { if (live()) this.sf.err = 'Session search failed: ' + (e?.message || e); }));\n\
-        lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); }));\n\
+        })().catch(e => left('Session search failed: ' + window.GH.why(e) + '.')));\n\
+        lanes.push(this.sfFindsList(registry, token).then(items => { if (live()) this.sf.finds = window.Programs.matchFinds(items, q); })\n\
+          .catch(e => left('The finds could not be read: ' + window.GH.why(e) + '.')));\n\
         await Promise.all(lanes);\n\
         if (live()) { this.sf.busy = false; this.sf.ran = true; }\n\
       },\n\
 \n\
       sfRepos(){ return [...new Set([HUB, ...this.estateRepos(), this.registry()])]; },\n\
-\n\
-\n\
+ \n\
       sfFindsList(registry, token){\n\
-        if (!FINDS.has(registry)) FINDS.set(registry, (async () => {\n\
-          const doc = JSON.parse((await new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH)).text);\n\
-          return Array.isArray(doc?.items) ? doc.items : [];\n\
-        })().catch(() => { FINDS.delete(registry); return []; }));\n\
-        return FINDS.get(registry);\n\
+        return window.GH.once(FINDS, registry, async () => {\n\
+          const file = await window.GH.found(new window.GH({ token, repo: registry, ref: 'main' }).get(FINDS_PATH));\n\
+          return file && JSON.parse(file.text)?.items || [];\n\
+        });\n\
       },\n\
  \n\
  \n\
@@ -70214,7 +70216,7 @@ ${sessionSearchResults}\n\
         for (const p of this.rows.filter(r => r.session))\n\
           window.EstateSearch.sessionsById({ id: p.session, registry, token }).then(ids => {\n\
             if (ids?.[0]?.id) this.sfSeats = { ...this.sfSeats, [ids[0].id]: p };\n\
-          }).catch(() => {});\n\
+          }).catch(() => { this._sfSeated = false; });\n\
       },\n\
       sfSeat(id){ return this.sfSeats[id] || null; },\n\
       sfHref(id, find){ return SESSION_PAGE + encodeURIComponent(id) + (find ? '&find=' + encodeURIComponent(find) : ''); },\n\
@@ -70228,7 +70230,7 @@ ${sessionSearchResults}\n\
         if (this.sf.busy) return 'Searching…';\n\
         if (!this.sf.ran || !this.hasToken()) return '';\n\
         const { named, finds, hits } = this.sf;\n\
-        if (!named.length && !finds.length && !hits.length) return 'Nothing found';\n\
+        if (!named.length && !finds.length && !hits.length) return this.sf.err ? 'Nothing found in what was read' : 'Nothing found';\n\
         return [hits.length && this.plural(hits.length, 'session'), finds.length && this.plural(finds.length, 'find')].filter(Boolean).join(' · ')\n\
           || this.plural(named.length, 'session');\n\
       },\n\
@@ -72092,6 +72094,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
   if (!Alpine.store('finder')) Alpine.store('finder', { open: false });\n\
+  const WHERE = 'alpineComponents/quick-find.js';\n\
   Alpine.data('quickFind', function () {\n\
     const JOT_PATH = 'lists/jot.json';\n\
     const CAP = 8;\n\
@@ -72436,7 +72439,7 @@ document.addEventListener('alpine:init', function () {\n\
         } catch (e) {\n\
           this._listsNext = Date.now() + 60000;\n\
           this.listsLeft_ = { text: 'The lists could not be read', tip: e?.message || String(e) };\n\
-          window.__note?.(e, { where: 'alpineComponents/quick-find.js', why: 'The finder answers without the lists' });\n\
+          window.__note?.(e, { where: WHERE, why: 'The finder answers without the lists' });\n\
         }\n\
         this.rev_++;\n\
       },\n\
@@ -72526,6 +72529,10 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
+\n\
+\n\
+      leftRow(key, text, tip) { return text ? [{ key, icon: 'ph-warning', kind: 'noop', wrap: true, label: text, tip: tip || '' }] : []; },\n\
+ \n\
  \n\
  \n\
 \n\
@@ -72536,8 +72543,12 @@ document.addEventListener('alpine:init', function () {\n\
           const hits = await window.EstateSearch.sessionsById(\n\
             { id: q, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
           if (this.sid_?.q === q) { this.sid_ = { q, hits }; this.rev_++; }\n\
-        } catch { if (this.sid_?.q === q) this.sid_ = null; }\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The finder does not say which session ' + q + ' names' });\n\
+          if (this.sid_?.q === q) { this.sid_ = { q: '', of: q, hits: [], err: 'The list of sessions could not be read: ' + window.GH.why(e) }; this.rev_++; }\n\
+        }\n\
       },\n\
+      sidLeft(q) { return this.sid_?.of === q ? this.leftRow('sid:left', this.sid_.err) : []; },\n\
  \n\
  \n\
  \n\
@@ -72547,27 +72558,24 @@ document.addEventListener('alpine:init', function () {\n\
         this.rev_++;\n\
         try {\n\
           const repos = (window.__app?.estateRepos || []).map(r => r.repo);\n\
-          const hits = await window.EstateSearch.commitSessions(\n\
+          const { hits, unread } = await window.EstateSearch.commitSessions(\n\
             { sha: q, repos, registry: window.__app?.REGISTRY_REPO, token: window.TOKEN });\n\
-          this.cmt_ = { q, hits, loading: false };\n\
-        } catch { this.cmt_ = { q, hits: [], loading: false }; }\n\
+          this.cmt_ = { q, hits, left: window.GH.leftOut(unread), loading: false };\n\
+        } catch (e) { this.cmt_ = { q, hits: [], left: { text: 'The commit could not be looked up: ' + window.GH.why(e) }, loading: false }; }\n\
         this.rev_++;\n\
       },\n\
       async searchSessions(q) {\n\
         if (this.sess_?.loading) return;\n\
-        this.sess_ = { q, hits: [], loading: true, error: '' };\n\
+        this.sess_ = { q, hits: [], loading: true };\n\
         this.rev_++;\n\
         try {\n\
           const S = window.__app;\n\
-\n\
- \n\
- \n\
  \n\
           if (!window.SessionIndex) await window.gh?.load?.('kits/session-index.js');\n\
-          const { hits } = await window.EstateSearch.sessions(\n\
+          const { hits, note, noteTip } = await window.EstateSearch.sessions(\n\
             { q, registry: S.REGISTRY_REPO, token: window.TOKEN, hidden: S.estateHidden });\n\
-          this.sess_ = { q, hits, loading: false, error: '' };\n\
-        } catch (e) { this.sess_ = { q, hits: [], loading: false, error: String(e?.message || e) }; }\n\
+          this.sess_ = { q, hits, loading: false, note, noteTip };\n\
+        } catch (e) { this.sess_ = { q, hits: [], loading: false, note: 'Session search failed: ' + window.GH.why(e) }; }\n\
         this.rev_++;\n\
  \n\
 \n\
@@ -72755,7 +72763,7 @@ document.addEventListener('alpine:init', function () {\n\
         };\n\
 \n\
 \n\
-        const listsLeft = this.listsLeft_ ? [{ key: 'lists-unread', icon: 'ph-warning', kind: 'noop', wrap: true, label: this.listsLeft_.text, tip: this.listsLeft_.tip }] : [];\n\
+        const listsLeft = this.leftRow('lists-unread', this.listsLeft_?.text, this.listsLeft_?.tip);\n\
 \n\
 \n\
         if (q.startsWith('+')) {\n\
@@ -72807,6 +72815,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
           if (v.inline && frag) {\n\
+            rows.push(...this.sidLeft(frag));\n\
             if (this.sid_?.q === frag) {\n\
               rows.push(...this.sid_.hits.map(h => ({\n\
                 key: 'sid:' + h.id, icon: 'ph-chat-circle-text', mono: true,\n\
@@ -72816,15 +72825,14 @@ document.addEventListener('alpine:init', function () {\n\
             const slot = this.sess_?.q === frag ? this.sess_ : null;\n\
             if (slot?.loading || (!slot && frag.length >= 3 && S.hasToken?.())) {\n\
               rows.push({ key: 'vs:load', icon: 'ph-circle-notch', kind: 'noop', spin: true, dim: true, label: 'Searching sessions…' });\n\
-            } else if (slot?.error) {\n\
-              rows.push({ key: 'vs:err', icon: 'ph-warning', kind: 'noop', label: 'Session search failed', note: slot.error });\n\
             } else if (slot) {\n\
               rows.push(...slot.hits.slice(0, FILES_MORE).map(h => ({\n\
                 key: 's:' + h.id, icon: 'ph-chat-circle-text',\n\
                 label: h.ask ? String(h.ask).replace(/\\s+/g, ' ').slice(0, 80) : h.id,\n\
                 sub: h.day, note: h.frag, kind: 'session', id: h.id, day: h.day, find: slot.q,\n\
               })));\n\
-              if (!slot.hits.length) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
+              rows.push(...this.leftRow('vs:left', slot.note, slot.noteTip));\n\
+              if (!slot.hits.length && !slot.note) rows.push({ key: 'vs:none', icon: 'ph-chat-circle-text', kind: 'noop', dim: true, label: 'No session holds it' });\n\
             }\n\
           }\n\
           rows.push({ key: 'vp:' + v.id, icon: 'ph-arrow-right', kind: 'view-seed', dim: rows.length > 0, vp: v, frag,\n\
@@ -73013,6 +73021,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
           const floorRow = { key: 'floor', icon: 'ph-rows', kind: 'floor', label: 'List results in the floor panel', sub: 'Enter' };\n\
           if (this.sid_?.q !== q || !this.sid_.hits.length) sec('floor', '', [floorRow]);\n\
+          sec('session-ids', 'Sessions', this.sidLeft(q));\n\
 \n\
           if (this.sid_?.q === q) {\n\
             sec('session-ids', 'Sessions', this.sid_.hits.map(h => ({\n\
@@ -73027,17 +73036,17 @@ document.addEventListener('alpine:init', function () {\n\
           if (/^(?=[0-9]*[a-f])[0-9a-f]{7,40}$/.test(ql) && S.hasToken?.()) {\n\
             const c = this.cmt_?.q === q ? this.cmt_ : null;\n\
             sec('commits', 'Commits', c && !c.loading\n\
-              ? (c.hits.length ? c.hits.map(h => h.session ? {\n\
+              ? [...c.hits.map(h => h.session ? {\n\
                   key: 'c:' + h.repo + h.sha, icon: 'ph-git-commit', mono: true,\n\
                   label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.session.id,\n\
                   note: h.subject, kind: 'session', id: h.session.id, day: h.session.day,\n\
                 } : {\n\
                   key: 'c:' + h.repo + h.sha, icon: 'ph-git-commit', mono: true,\n\
-                  label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.link ? 'session not on file' : 'no session trailer',\n\
+                  label: short(h.repo) + '@' + h.sha.slice(0, 9), sub: h.sessionUnread ? 'session not read' : h.link ? 'session not on file' : 'no session trailer',\n\
                   note: h.subject + (h.author ? ' · ' + h.author : ''), kind: 'url',\n\
                   url: window.RepoAddress?.github.commit(h.repo, h.sha) || '',\n\
-                }) : [{ key: 'c-none', icon: 'ph-git-commit', kind: 'noop', dim: true,\n\
-                        label: 'No repo has this commit' }])\n\
+                }), ...this.leftRow('c-left', c.left?.text, c.left?.tip),\n\
+                 ...(c.hits.length || c.left ? [] : [{ key: 'c-none', icon: 'ph-git-commit', kind: 'noop', dim: true, label: 'No repo has this commit' }])]\n\
               : [{ key: 'c-gate', icon: c?.loading ? 'ph-circle-notch' : 'ph-git-commit', spin: !!c?.loading,\n\
                    kind: c?.loading ? 'noop' : 'commit-gate', label: 'Commit ' + q.slice(0, 9),\n\
                    sub: c?.loading ? 'reading every repo…' : 'find it and its session' }]);\n\
@@ -87680,6 +87689,8 @@ git checkout ${branch}`;\n\
 \n\
  \n\
   let stripKit = null, listPlace = null;\n\
+ \n\
+  const clear = (el) => { for (const c of el?.querySelectorAll('[x-data]') || []) Alpine.destroyTree(c); el?.replaceChildren(); };\n\
   const scrollerOf = (el) => {\n\
     for (let e = el?.parentElement; e && e !== document.body; e = e.parentElement) {\n\
       const y = getComputedStyle(e).overflowY;\n\
@@ -87688,75 +87699,8 @@ git checkout ${branch}`;\n\
     return document.scrollingElement;\n\
   };\n\
   Alpine.data('stateView', function () {\n\
- \n\
-\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -87765,18 +87709,13 @@ git checkout ${branch}`;\n\
  \n\
 \n\
  \n\
+ \n\
+ \n\
+ \n\
+ \n\
+    const WHERE = 'alpineComponents/state-view.js';\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
 \n\
@@ -87786,80 +87725,12 @@ git checkout ${branch}`;\n\
 \n\
  \n\
  \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
     const SPANS = [168, 24];\n\
-\n\
-\n\
  \n\
     const spanLabel = (h) => h >= 48 && h % 24 === 0 ? (h / 24) + 'd' : h + 'h';\n\
 \n\
  \n\
- \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
     const STREAM_TONE = {\n\
@@ -87868,25 +87739,7 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -87944,30 +87797,12 @@ git checkout ${branch}`;\n\
     }\n\
 \n\
     const TICKS = (r) => `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       <template x-if=\"${r}.stream && pulse[${r}.key]\">\n\
       <div class=\"-my-0.5 flex flex-col gap-1\" data-part=\"body\">\n\
         <template x-for=\"s in SPANS\" :key=\"s\">\n\
 \n\
-\n\
-\n\
         <div class=\"flex flex-col gap-0.5\">\n\
         <div class=\"flex items-center gap-2\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
           <span class=\"shrink-0 w-6 text-right text-[10px] leading-none text-base-content/40 tabular-nums\"\n\
                 :data-title-tip=\"pulseTitle(${r}, s)\"\n\
@@ -87978,28 +87813,16 @@ git checkout ${branch}`;\n\
                @pointerleave=\"clearPeek()\"\n\
                @click=\"peekAt(${r}, s, $event)\">\n\
 \n\
-\n\
-\n\
-\n\
             <template x-for=\"(w, i) in workSpans(s)\" :key=\"i\">\n\
               <div class=\"absolute inset-y-0 bg-base-200\"\n\
                    :style=\"'left:' + w.a + '%;width:' + (w.b - w.a) + '%'\"></div>\n\
             </template>\n\
-\n\
-\n\
-\n\
             <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20\"></div>\n\
-\n\
-\n\
-\n\
-\n\
 \n\
             <template x-for=\"(t, i) in (pulse[${r}.key]?.[s]?.ticks || [])\" :key=\"i\">\n\
               <div class=\"absolute top-1/2 w-px h-3 -translate-y-1/2\" :class=\"tone(${r}).tick\"\n\
                    :style=\"'left:' + t + '%'\"></div>\n\
             </template>\n\
-\n\
-\n\
 \n\
             <template x-if=\"peek && peek.key === ${r}.key && peek.span === s\">\n\
               <div class=\"absolute top-1/2 w-0.5 h-4 -translate-y-1/2 -translate-x-px rounded-full\"\n\
@@ -88012,9 +87835,7 @@ git checkout ${branch}`;\n\
           </div>\n\
         </div>\n\
 \n\
-\n\
-\n\
-        <div class=\"flex\">\n\
+        <div class=\"flex gap-2\">\n\
           <span class=\"w-6 shrink-0\"></span>\n\
           <div class=\"relative flex-1 h-1\">\n\
             <template x-for=\"d in daySpans(s)\" :key=\"d.k\">\n\
@@ -88025,13 +87846,7 @@ git checkout ${branch}`;\n\
           </div>\n\
         </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        <div class=\"flex\">\n\
+        <div class=\"flex gap-2\">\n\
           <span class=\"w-6 shrink-0\"></span>\n\
           <div class=\"relative flex-1 h-2.5 text-[9px] leading-[10px] text-base-content/40\">\n\
             <template x-for=\"(l, i) in railLabels(s)\" :key=\"i\">\n\
@@ -88049,26 +87864,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
- \n\
-    const PEEK = () => '';\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
     const PROGRESS = (r) => `\n\
       <div x-show=\"busy(${r})\" class=\"flex flex-col gap-1\" data-part=\"body\">\n\
-\n\
-\n\
 \n\
         <div class=\"h-1 w-full rounded-full bg-base-300 overflow-hidden\" role=\"progressbar\"\n\
              :aria-valuenow=\"progPct(${r})\" aria-valuemin=\"0\" aria-valuemax=\"100\">\n\
@@ -88082,82 +87879,12 @@ git checkout ${branch}`;\n\
         </div>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <div class=\"flex items-baseline gap-2 font-mono text-xs text-base-content/40\">\n\
           <span class=\"truncate\" :data-title-tip=\"wireFull(${r})\" x-text=\"wireLine(${r})\"></span>\n\
           <span class=\"ml-auto shrink-0 tabular-nums\" x-show=\"wireCount(${r})\"\n\
                 x-text=\"wireCount(${r}) + ' calls'\"></span>\n\
         </div>\n\
       </div>`;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -88167,21 +87894,6 @@ git checkout ${branch}`;\n\
          target=\"_blank\" rel=\"noopener\"\n\
          class=\"text-base-content/30 hover:text-primary transition-colors shrink-0 self-center\"\n\
          :data-title-tip=\"'Open state/' + ${r}.file + ' on GitHub'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         <i class=\"ph ph-github-logo text-base relative -top-px\"></i>\n\
       </a>`;\n\
 \n\
@@ -88200,47 +87912,16 @@ git checkout ${branch}`;\n\
 \n\
  \n\
 \n\
-\n\
  \n\
- \n\
-\n\
-\n\
     const TABS = (r) => `\n\
       <div role=\"tablist\" class=\"tabs tabs-sm tabs-bordered self-start\">\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'contents')\"\n\
                 class=\"tab\" :class=\"tab === 'contents' && 'tab-active'\">Contents</button>\n\
         <button role=\"tab\" @click=\"showTab(${r}, 'history')\"\n\
                 class=\"tab\" :class=\"tab === 'history' && 'tab-active'\">History</button>\n\
-\n\
-\n\
-\n\
-        <button role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
+        <button x-show=\"${r}.log\" role=\"tab\" @click=\"showTab(${r}, 'calls')\"\n\
                 class=\"tab\" :class=\"tab === 'calls' && 'tab-active'\">Calls</button>\n\
       </div>`;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
 \n\
 \n\
     const CONTENTS_TAB = `\n\
@@ -88250,7 +87931,7 @@ git checkout ${branch}`;\n\
           <template x-if=\"!peekErr\">\n\
             <div class=\"flex flex-col min-h-0\">\n\
               <div class=\"flex items-center gap-2 pb-1.5 text-sm text-base-content/40\">\n\
-                <span class=\"font-mono\" x-text=\"peekLines\"></span>\n\
+                <span class=\"font-mono\" x-text=\"peekText && peekText.split('\\\\n').length.toLocaleString() + ' lines'\"></span>\n\
                 <div class=\"grow\"></div>\n\
                 <button @click=\"copyPeek()\" class=\"btn btn-xs btn-ghost gap-1 px-1.5\"\n\
                         :class=\"peekCopied && 'text-success'\" data-title-tip=\"Copy the whole file\">\n\
@@ -88269,49 +87950,8 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
 \n\
     const HISTORY_TAB = (r) => `\n\
       <template x-if=\"tab === 'history'\">\n\
@@ -88321,43 +87961,20 @@ git checkout ${branch}`;\n\
             <div class=\"flex flex-col min-h-0 gap-2\">\n\
               <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap text-sm\">\n\
                 <span class=\"text-base-content/70\" x-text=\"histSummary()\"></span>\n\
-                <span x-show=\"!${r}.refresh\" class=\"text-base-content/40\">rebuilt by hand</span>\n\
+                <span x-show=\"${r}.byHand\" class=\"text-base-content/40\">rebuilt by hand</span>\n\
               </div>\n\
               <div class=\"max-h-[55vh] overflow-auto -mx-1 px-1\">\n\
                 <template x-for=\"(h, i) in histRows\" :key=\"h.sha\">\n\
                   <div class=\"border-b border-base-200 last:border-0 py-1.5\">\n\
-\n\
-\n\
-\n\
-\n\
                     <div class=\"flex items-baseline gap-2 text-sm flex-wrap\">\n\
                       <span class=\"font-mono text-base-content/70 shrink-0\"\n\
                             :data-title-tip=\"h.date\" x-text=\"h.stamp\"></span>\n\
-                      <span class=\"text-base-content/40 shrink-0\" x-text=\"h.ago\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
+                      <span class=\"text-base-content/40 shrink-0\" x-text=\"ago(h.date)\"></span>\n\
                       <span class=\"text-base-content/30 font-mono shrink-0\" x-text=\"h.gap\"\n\
                             :data-title-tip=\"h.gap ? 'Since the change before it. A crawl dates a change when it noticed it, not when it happened, so this bounds the interval rather than measuring it.' : ''\"></span>\n\
-\n\
-\n\
-\n\
-\n\
                       <span x-show=\"h.run\" class=\"font-mono text-base-content/50 shrink-0\"\n\
                             :data-title-tip=\"h.runWhy\" x-text=\"h.took\"></span>\n\
                       <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                       <button x-show=\"i < histRows.length - 1\" @click=\"diffAt(${r}, i)\"\n\
                               class=\"btn btn-xs btn-ghost gap-1 px-1.5 shrink-0\"\n\
@@ -88368,9 +87985,6 @@ git checkout ${branch}`;\n\
                                    : (histDiff[i]?.line ? 'ph-caret-down' : 'ph-caret-right')\"></i>\n\
                         <span x-show=\"histDiff[i]?.line\" x-text=\"histDiff[i]?.line\"></span>\n\
                       </button>\n\
-\n\
-\n\
-\n\
                       <span x-show=\"i === histRows.length - 1\"\n\
                             class=\"text-sm text-base-content/30 shrink-0\">oldest in window</span>\n\
                     </div>\n\
@@ -88395,41 +88009,25 @@ git checkout ${branch}`;\n\
       </template>`;\n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
     const CALLS_TAB = (r) => `\n\
       <template x-if=\"tab === 'calls'\">\n\
         <div class=\"flex flex-col min-h-0 gap-2\">\n\
           <div x-show=\"callsErr\" class=\"text-sm text-error font-mono py-2\" x-text=\"callsErr\"></div>\n\
-          <div x-show=\"!callsErr && !callsBusy && !callsRun\"\n\
+          <div x-show=\"!callsErr && callsBusy !== ${r}.key && !callsRun\"\n\
                class=\"text-base text-base-content/50 py-2\">\n\
             No run logged yet. The next Refresh writes one.\n\
           </div>\n\
           <template x-if=\"callsRun\">\n\
             <div class=\"flex flex-col min-h-0 gap-2\">\n\
-\n\
               <div class=\"flex items-baseline gap-x-3 gap-y-1 flex-wrap text-base\">\n\
                 <span class=\"text-base-content/70\" x-text=\"callsRun.verb\"></span>\n\
                 <span class=\"text-base-content/40\" x-text=\"ago(callsRun.at)\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-text=\"humanSecs(callsRun.ms)\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-text=\"callsRun.calls + ' calls'\"></span>\n\
                 <span class=\"font-mono text-base-content/50\" x-show=\"callsBytes()\" x-text=\"callsBytes()\"></span>\n\
-\n\
-\n\
-                <span x-show=\"callsRun.passes > 1\" class=\"text-base-content/40\"\n\
-                      x-text=\"callsRun.passes + ' passes'\"></span>\n\
               </div>\n\
-\n\
-\n\
               <div x-show=\"callsRun.truncated\" class=\"text-sm text-warning\">\n\
                 The ledger trimmed this run, so the rows below are its tail rather than all of it.\n\
               </div>\n\
@@ -88469,29 +88067,32 @@ git checkout ${branch}`;\n\
       </template>`;\n\
 \n\
 \n\
-\n\
  \n\
-    const PANEL = (r) => `\n\
-      <template x-if=\"open === ${r}.key && detail\">\n\
-        <div class=\"flex flex-col min-h-0 gap-2 border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm pb-1\">\n\
-            <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-              <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + ${r}.file\"></span>\n\
-              ${FILE_LINK(r)}\n\
-            </span>\n\
-            ${GRAIN(r)}\n\
-            <span class=\"text-base-content/30\">used by</span>\n\
+    const USED_BY = (r) => `\n\
+            <span x-show=\"routeErr || feedsOf(${r}.key).length || ${r}.pages\" class=\"text-base-content/30\">used by</span>\n\
+            <span x-show=\"routeErr\" class=\"text-error\" x-text=\"'not read: ' + routeErr\"></span>\n\
             <template x-for=\"v in feedsOf(${r}.key)\" :key=\"v\">\n\
               <button @click=\"goView(v)\" class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
                       :data-title-tip=\"'Open ' + viewLabel(v)\">\n\
                 <i class=\"ph text-sm\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span>\n\
               </button>\n\
             </template>\n\
+            <template x-for=\"pg in ${r}.pages || []\" :key=\"pg.path\">\n\
+              <a :href=\"pageUrl(pg.path)\" target=\"_blank\" rel=\"noopener\"\n\
+                 class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\" :data-title-tip=\"pg.path\">\n\
+                <i class=\"ph ph-arrow-square-out text-sm\"></i><span x-text=\"pg.label\"></span>\n\
+              </a>\n\
+            </template>`;\n\
+    const PANEL = (r) => `\n\
+      <template x-if=\"open === ${r}.key && detail\">\n\
+        <div class=\"flex flex-col min-h-0 gap-2 border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
+          <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm pb-1\">\n\
+            <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
+              <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + ${r}.file\"></span>\n\
+              ${FILE_LINK(r)}\n\
+            </span>\n\
+            ${GRAIN(r)}\n\
+            ${USED_BY(r)}\n\
           </div>\n\
           ${TABS(r)}\n\
           ${CONTENTS_TAB}\n\
@@ -88507,19 +88108,9 @@ git checkout ${branch}`;\n\
 \n\
     const REGISTRY = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
     const HUB = 'mehrlander/web-tools';\n\
- \n\
-\n\
-\n\
 \n\
 \n\
     const HIST_DEPTH = 20;\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
     const GRAIN = (r) => `\n\
@@ -88531,39 +88122,15 @@ git checkout ${branch}`;\n\
  \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
     const ROUTES_REPO = 'mehrlander/web-tools';\n\
     const ROUTES_MANIFEST = 'docs/app-routes.csv';\n\
 \n\
 \n\
- \n\
-\n\
     const CALLS_PATH = 'state/calls.json';\n\
 \n\
-\n\
+ \n\
  \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
     const VIEWS = {\n\
       branches: { label: 'Branches', icon: 'ph-git-branch',       go: 'goBranches' },\n\
       activity: { label: 'Branches', icon: 'ph-git-branch',       go: 'goBranches' },\n\
@@ -88582,36 +88149,20 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
 \n\
- \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
  \n\
     const CACHES = [\n\
       { key: 'configs', file: 'configs.json', label: 'Repo configs', icon: 'ph-sliders-horizontal',\n\
         grain: 'repo', scope: 'every account repo', records: 'repos',\n\
         cost: 'one config read per account repo',\n\
-        checkedKey: 'wt:configCacheCheckedAt',\n\
+        checkedKey: 'wt:configCacheCheckedAt', log: 'configs',\n\
         refresh: 'refreshConfigs', busy: 'configRefreshing' },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
       { key: 'activity', file: 'activity.json', label: 'Branches', icon: 'ph-git-branch',\n\
         grain: 'repo', scope: 'estate members', records: 'repos', group: 'activity',\n\
-\n\
- \n\
-\n\
         stream: 'commits',\n\
         cost: 'a quick pass in seconds, then a branch scan per repo that took a push',\n\
-        checkedKey: 'wt:activityCacheCheckedAt',\n\
+        checkedKey: 'wt:activityCacheCheckedAt', log: 'activity',\n\
         refresh: 'refreshActivity', busy: 'activityRefreshing' },\n\
  \n\
 \n\
@@ -88619,40 +88170,23 @@ git checkout ${branch}`;\n\
       { key: 'files', file: 'files.json', label: 'File names', icon: 'ph-files',\n\
         grain: 'repo', scope: 'estate members', records: 'repos', group: 'activity',\n\
         cost: 'one tree read per repo whose default branch moved',\n\
-        checkedKey: 'wt:activityCacheCheckedAt',\n\
+        checkedKey: 'wt:activityCacheCheckedAt', log: 'activity',\n\
         refresh: 'refreshActivity', busy: 'activityRefreshing' },\n\
       { key: 'sessions', file: 'sessions.json', label: 'Sessions', icon: 'ph-terminal-window',\n\
         grain: 'session', scope: 'every captured record', records: 'rows', group: 'activity',\n\
         stream: 'sessions',\n\
         cost: 'one tree read plus a blob per new record',\n\
-        checkedKey: 'wt:sessionsCacheCheckedAt',\n\
+        checkedKey: 'wt:sessionsCacheCheckedAt', log: 'sessions',\n\
         refresh: 'refreshSessions', busy: 'sessionsRefreshing' },\n\
     ];\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
-\n\
-\n\
     const GROUPS = {\n\
-\n\
-\n\
       activity: { key: 'activity', label: 'Activity', icon: 'ph-pulse',\n\
                   note: 'two crawls, one press', refresh: 'refreshActivityGroup' },\n\
     };\n\
 \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
     const OFFLINE = {\n\
@@ -88662,39 +88196,10 @@ git checkout ${branch}`;\n\
               { path: 'pages/citations.html', label: 'Citations' }],\n\
       cost: '~30 min of model time over ~4,000 files in seven checkouts',\n\
       builder: 'projects/text/instruments/concept-lab/build-entity-index.py',\n\
-      builderRepo: 'mehrlander/home',\n\
+      builderRepo: 'mehrlander/home', byHand: true,\n\
     };\n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
  \n\
  \n\
  \n\
@@ -88702,10 +88207,6 @@ git checkout ${branch}`;\n\
       key: 'titles', label: 'Session titles', icon: 'ph-textbox',\n\
       repo: 'mehrlander/chat-histories',\n\
  \n\
- \n\
- \n\
- \n\
-\n\
       via: 'sessions',\n\
       venue: 'a Dispatch capture on the desktop',\n\
       why: 'The export is written by Dispatch, on the desktop where the browser login lives. '\n\
@@ -88722,13 +88223,6 @@ git checkout ${branch}`;\n\
     };\n\
 \n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
     const SCHEDULED = {\n\
       key: 'scheduled', file: 'scheduled-tasks.json', label: 'Scheduled tasks', icon: 'ph-clock-clockwise',\n\
@@ -88738,119 +88232,85 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-    const OFFLINE_CARD = `\n\
-            <template x-if=\"offline\">\n\
-              <div :id=\"'state-' + offline.key\"\n\
+    const HAND_CARD = (r, note, meta, foot) => `\n\
+            <template x-if=\"${r}\">\n\
+              <div :id=\"'state-' + ${r}.key\"\n\
                    class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === offline.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
+                   :class=\"item === ${r}.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
                 <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"offline.icon\" data-part=\"meta\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <span class=\"font-semibold\" x-text=\"offline.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
+                  <div class=\"min-w-0 flex-1 flex items-baseline gap-2 flex-wrap\">\n\
+                    <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"${r}.icon\" data-part=\"meta\"></i>\n\
+                    <span class=\"font-semibold\" x-text=\"${r}.label\" data-part=\"title\"></span>\n\
                   </div>\n\
                   <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        :data-title-tip=\"'Rebuilding costs ' + offline.cost\" data-part=\"meta\">no refresh here</span>\n\
+                        :data-title-tip=\"${note}\" data-part=\"meta\">no refresh here</span>\n\
                 </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"offline.builtAt || 'no commit found'\">\n\
-                    <i class=\"ph ph-git-commit text-base-content/40\"></i>\n\
-                    <span class=\"text-base-content/40\">built</span>\n\
-                    <span :class=\"offline.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
-                          x-text=\"offline.builtAgo || 'unknown'\"></span>\n\
-                  </span>\n\
-                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
-                    <i class=\"ph ph-terminal\"></i>\n\
-                    <a :href=\"hubGh(offline.builder, offline.builderRepo)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-sm hover:text-primary transition-colors\"\n\
-                       x-text=\"(offline.builderRepo ? offline.builderRepo.split('/')[1] + ': ' : '') + offline.builder\"></a>\n\
-                  </span>\n\
-                </div>\n\
-                <div class=\"flex items-start gap-2\">\n\
-                  <div class=\"grow\"></div>\n\
-                  ${FILE_CONTROLS('offline')}\n\
-                </div>\n\
-\n\
-                <template x-if=\"open === offline.key && detail\">\n\
-                  <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm border-t border-base-300 pt-2 -mx-3 px-3\" data-part=\"body\">\n\
-                    <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-                      <span class=\"font-mono text-base-content/50\" x-text=\"'state/' + offline.file\"></span>\n\
-                      ${FILE_LINK('offline')}\n\
-                    </span>\n\
-                    ${GRAIN('offline')}\n\
-                    <span class=\"text-base-content/30\">used by</span>\n\
-                    <template x-for=\"pg in offline.pages\" :key=\"pg.path\">\n\
-                      <a :href=\"pageUrl(pg.path)\" target=\"_blank\" rel=\"noopener\"\n\
-                         class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
-                         :data-title-tip=\"pg.path\">\n\
-                        <i class=\"ph ph-arrow-square-out text-sm\"></i><span x-text=\"pg.label\"></span>\n\
-                      </a>\n\
-                    </template>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-                ${PANEL('offline')}\n\
+                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">${meta}\n\
+                </div>${foot}\n\
               </div>\n\
             </template>`;\n\
-    const SCHEDULED_CARD = `\n\
-            <template x-if=\"scheduled\">\n\
-              <div :id=\"'state-' + scheduled.key\"\n\
-                   class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === scheduled.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-                <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"scheduled.icon\" data-part=\"meta\"></i>\n\
-                      <span class=\"font-semibold\" x-text=\"scheduled.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                  <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        data-title-tip=\"The scheduled-tasks workflow writes it from GitHub's machines; a press here would be a second writer\"\n\
-                        data-part=\"meta\">no refresh here</span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"scheduled.builtAt || 'no commit found'\">\n\
+\n\
+    const WRITTEN = (r, verb, href, name) => `\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"${r}.builtAt || ${r}.unread || 'no commit found'\">\n\
                     <i class=\"ph ph-git-commit text-base-content/40\"></i>\n\
-                    <span class=\"text-base-content/40\">written</span>\n\
-                    <span class=\"text-base-content/70\" x-text=\"scheduled.builtAgo || (scheduled.loaded ? 'not yet' : 'unknown')\"></span>\n\
+                    <span class=\"text-base-content/40\">${verb}</span>\n\
+                    <span :class=\"${r}.stale ? 'text-warning font-medium' : 'text-base-content/70'\" x-text=\"builtAgo(${r})\"></span>\n\
                   </span>\n\
                   <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
                     <i class=\"ph ph-terminal\"></i>\n\
-                    <a :href=\"hubGh(scheduled.writer)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-sm hover:text-primary transition-colors\" x-text=\"scheduled.writer\"></a>\n\
-                  </span>\n\
-                </div>\n\
+                    <a :href=\"${href}\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"font-mono text-sm hover:text-primary transition-colors\" x-text=\"${name}\"></a>\n\
+                  </span>`;\n\
+    const OPEN = (r) => `\n\
+                <div class=\"flex justify-end\">${FILE_CONTROLS(r)}</div>\n\
+                ${PANEL(r)}`;\n\
+    const OFFLINE_CARD = HAND_CARD('offline', \"'Rebuilding costs ' + offline.cost\",\n\
+      WRITTEN('offline', 'built', 'hubGh(offline.builder, offline.builderRepo)', \"offline.builderRepo.split('/')[1] + ': ' + offline.builder\"),\n\
+      OPEN('offline'));\n\
+    const SCHEDULED_CARD = HAND_CARD('scheduled', \"'The scheduled-tasks workflow writes it from GitHub\\\\'s machines; a press here would be a second writer'\",\n\
+      WRITTEN('scheduled', 'written', 'hubGh(scheduled.writer)', 'scheduled.writer'), `\n\
                 <template x-for=\"t in scheduled.tasks || []\" :key=\"t.id\">\n\
                   <p class=\"text-sm text-base-content/70\"><span class=\"font-mono\" x-text=\"t.id\"></span> <span x-text=\"t.line\"></span></p>\n\
                 </template>\n\
-                <p x-show=\"scheduled.loaded && !(scheduled.tasks || []).length\" class=\"text-sm text-base-content/50\">No task run inside the scheduled-tasks workflow has written yet.</p>\n\
-                <div class=\"flex items-start gap-2\">\n\
-                  <div class=\"grow\"></div>\n\
-                  ${FILE_CONTROLS('scheduled')}\n\
-                </div>\n\
-                ${PANEL('scheduled')}\n\
-              </div>\n\
-            </template>`;\n\
+                <p x-show=\"scheduled.tasksErr\" class=\"text-sm text-error\" x-text=\"'The tasks could not be read: ' + scheduled.tasksErr\"></p>\n\
+                <p x-show=\"scheduled.tasks && !scheduled.tasks.length\" class=\"text-sm text-base-content/50\">No task run inside the scheduled-tasks workflow has written yet.</p>`\n\
+      + OPEN('scheduled'));\n\
+    const TITLES_CARD = HAND_CARD('titles', 'titles.why', `\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"titles.err || titles.at || 'no export read'\">\n\
+                    <i class=\"ph ph-calendar-dot text-base-content/40\"></i>\n\
+                    <span class=\"text-base-content/40\" x-text=\"titles.verb || 'exported'\"></span>\n\
+                    <span :class=\"titles.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
+                          x-text=\"ago(titles.iso) || unreadOr(titles, 'unknown')\"></span>\n\
+                  </span>\n\
+                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"coverWhy()\">\n\
+                    <i class=\"ph ph-textbox text-base-content/40\"></i>\n\
+                    <span x-text=\"titles.total == null ? unreadOr(titles, '') : titles.named + ' of ' + titles.total\"\n\
+                          class=\"text-base-content/70 tabular-nums\"></span>\n\
+                    <span class=\"text-base-content/40\">named</span>\n\
+                  </span>\n\
+                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
+                    <i class=\"ph ph-arrow-u-down-left\"></i>\n\
+                    <span x-text=\"titles.venue\"></span>\n\
+                  </span>`, `\n\
+                <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm\" data-part=\"links\">\n\
+                  <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
+                    <span class=\"font-mono text-base-content/50 truncate\"\n\
+                          x-text=\"titles.repo.split('/')[1] + '/' + (titles.from || 'no export')\"></span>\n\
+                    <a x-show=\"titles.from\" :href=\"titlesGh()\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"text-base-content/30 hover:text-primary transition-colors shrink-0\"\n\
+                       :data-title-tip=\"'Open ' + titles.from + ' on GitHub'\">\n\
+                      <i class=\"ph ph-github-logo\"></i>\n\
+                    </a>\n\
+                  </span>\n\
+                  ${USED_BY('titles')}\n\
+                </div>`);\n\
 \n\
 \n\
 \n\
- \n\
  \n\
     const STRIP = `\n\
       <div x-show=\"stripOpen\" x-cloak class=\"flex flex-col gap-2 min-w-0\" data-at=\"state-strip\"\n\
-           @keydown.escape.window=\"stripOpen && !window.swipeDeck?.top?.() && closeStrip()\">\n\
+           @keydown.escape.window=\"stripOpen && !$event.defaultPrevented && !window.swipeDeck?.top?.() && closeStrip()\">\n\
         <div class=\"flex items-center gap-2\">\n\
           <button type=\"button\" @click=\"closeStrip()\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
                   data-at=\"state-strip-close\" data-title-tip=\"Back to all state (Esc)\">\n\
@@ -88880,43 +88340,13 @@ git checkout ${branch}`;\n\
                 <div :id=\"'state-' + r.key\"\n\
                      class=\"rounded-box border bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
                      :class=\"item === r.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <div class=\"flex items-start gap-2 min-w-0\">\n\
                     <div class=\"min-w-0 flex-1\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
                         <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"r.icon\" data-part=\"meta\"></i>\n\
                         <span class=\"font-semibold\" x-text=\"r.label\" data-part=\"title\"></span>\n\
                       </div>\n\
                     </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
                     <template x-if=\"!r.group\">\n\
                       <button @click=\"run(r)\" :disabled=\"!authed() || busy(r)\" data-part=\"actions\"\n\
@@ -88929,29 +88359,7 @@ git checkout ${branch}`;\n\
                     </template>\n\
                   </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                   <div class=\"flex items-center gap-x-2 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <template x-if=\"checking(r)\">\n\
                       <span class=\"flex items-center gap-2 text-base-content/70\">\n\
                         <i class=\"ph ph-arrows-clockwise text-base-content/40 animate-spin\"></i>\n\
@@ -88964,18 +88372,10 @@ git checkout ${branch}`;\n\
                         <span class=\"text-base-content/40\">checked</span>\n\
                         <span class=\"text-base-content/70 font-medium\"\n\
                               :data-title-tip=\"'This browser\\\\'s stamp (' + r.checkedKey + ')'\"\n\
-                              x-text=\"r.checkedAgo || 'not yet'\"></span>\n\
+                              x-text=\"checkedAgo(r.checkedKey) || 'not yet'\"></span>\n\
                       </span>\n\
                     </template>\n\
                     <span class=\"text-base-content/30\">·</span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
                     <span class=\"text-base-content/40\"\n\
@@ -88986,47 +88386,18 @@ git checkout ${branch}`;\n\
 \n\
                   ${TICKS('r')}\n\
 \n\
-\n\
-\n\
-\n\
                   ${PROGRESS('r')}\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex items-start gap-2\">\n\
-                    <div class=\"grow\"></div>\n\
-                    ${FILE_CONTROLS('r')}\n\
-                  </div>\n\
-\n\
-                  ${PANEL('r')}\n\
+                  ${OPEN('r')}\n\
                 </div>\n\
 `;\n\
 \n\
- \n\
- \n\
-\n\
- \n\
  \n\
     const GROUP_HEAD = `\n\
       <template x-if=\"g.group\">\n\
         <div class=\"flex items-center gap-2 px-1 pt-0.5\" data-part=\"group\">\n\
           <i class=\"ph text-lg text-base-content/50\" :class=\"g.group.icon\" data-part=\"meta\"></i>\n\
           <span class=\"font-semibold\" x-text=\"g.group.label\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <span class=\"text-sm text-base-content/30 hidden sm:inline\" x-text=\"g.group.note\" data-part=\"summary\"></span>\n\
           <div class=\"grow\"></div>\n\
           <button @click=\"runGroup(g)\" :disabled=\"!authed() || groupBusy(g)\"\n\
@@ -89041,18 +88412,25 @@ git checkout ${branch}`;\n\
 \n\
  \n\
 \n\
+    const AGES = 'Re-read the ages';\n\
     const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
     return {\n\
-      description: 'State view: the estate’s derived state in one list: the five caches in the private registry (configs, branches, file names, sessions, entities) with when each was last built and last checked, plus the two local caches (search, the page itself). Each row carries its store, its builder, what it costs, and two ages: when this browser last checked it, and when it last actually changed. Nothing advertises a schedule, because there is none: arriving here runs all three crawls, and each gates itself per unit of work on whether its source moved. Branches, File names and Sessions sit in one Activity group under a single Refresh, since one push or one session ending moves them together; repo configs keeps its own button, and the entity index says plainly that it has none.',\n\
+      description: 'State view: each file the estate derives and keeps in the private registry, and each cache this browser holds, with when it was last checked, when it last changed and what builds it.',\n\
 \n\
       rows: [],\n\
  \n\
       pulse: {},\n\
+      pulseErr: {},\n\
       _events: {},\n\
       offline: null,\n\
       scheduled: null,\n\
       titles: null,\n\
       loading: false,\n\
+      routeErr: '',\n\
+ \n\
+\n\
+ \n\
+      _ends: new window.AbortController(), _fade: 0, _want: '', _vers: null,\n\
       err: '',\n\
       note: '',\n\
       now: Date.now(),\n\
@@ -89061,8 +88439,8 @@ git checkout ${branch}`;\n\
       open: '',\n\
 \n\
  \n\
- \n\
 \n\
+ \n\
       stripOpen: false,\n\
       detail: false,\n\
       stripIds: [],\n\
@@ -89070,16 +88448,15 @@ git checkout ${branch}`;\n\
       peekBusy: '',\n\
       peekErr: '',\n\
       peekText: '',\n\
-      peekLines: '',\n\
       peekCopied: false,\n\
       histBusy: '',\n\
       histErr: '',\n\
       histRows: [],\n\
       histDiff: {},\n\
-      callsBusy: false,\n\
+      callsBusy: '',\n\
       callsErr: '',\n\
       callsRun: null,\n\
-      graphQLRepo: '',\n\
+      graphQLRepo: 'all',\n\
       graphQLLoading: false,\n\
       graphQLErr: '',\n\
       graphQLTab: 'response',\n\
@@ -89087,15 +88464,6 @@ git checkout ${branch}`;\n\
 \n\
       template: `\n\
         <div class=\"w-full\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"note\" class=\"text-base text-base-content/50 mb-4 flex items-center gap-1.5\">\n\
             <i class=\"ph ph-info shrink-0\"></i><span x-text=\"note\"></span>\n\
           </div>\n\
@@ -89105,11 +88473,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
           <div x-show=\"!stripOpen\" class=\"grid gap-6 @3xl:grid-cols-2 @3xl:items-start\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div class=\"min-w-0 flex flex-col\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
 \n\
@@ -89135,94 +88498,8 @@ git checkout ${branch}`;\n\
             </template>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <template x-if=\"titles\">\n\
-              <div :id=\"'state-' + titles.key\"\n\
-                   class=\"rounded-box border border-dashed bg-base-100 p-3 flex flex-col gap-2 transition-colors duration-500\"\n\
-                   :class=\"item === titles.key ? 'border-primary bg-primary/10' : 'border-base-300'\" data-part=\"item\">\n\
-                <div class=\"flex items-start gap-2 min-w-0\">\n\
-                  <div class=\"min-w-0 flex-1\">\n\
-                    <div class=\"flex items-baseline gap-2 flex-wrap\">\n\
-                      <i class=\"ph text-lg text-base-content/50 self-center\" :class=\"titles.icon\" data-part=\"meta\"></i>\n\
-                      <span class=\"font-semibold\" x-text=\"titles.label\" data-part=\"title\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                  <span class=\"text-sm text-base-content/40 italic shrink-0 pt-1.5\"\n\
-                        :data-title-tip=\"titles.why\" data-part=\"meta\">no refresh here</span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-4 gap-y-1 flex-wrap text-base\" data-part=\"meta\">\n\
-\n\
-\n\
-\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"titles.at || 'no export read'\">\n\
-                    <i class=\"ph ph-calendar-dot text-base-content/40\"></i>\n\
-\n\
-\n\
-\n\
-                    <span class=\"text-base-content/40\" x-text=\"titles.verb || 'exported'\"></span>\n\
-                    <span :class=\"titles.stale ? 'text-warning font-medium' : 'text-base-content/70'\"\n\
-                          x-text=\"titles.ago || 'unknown'\"></span>\n\
-                  </span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span class=\"flex items-center gap-1.5\" :data-title-tip=\"coverWhy()\">\n\
-                    <i class=\"ph ph-textbox text-base-content/40\"></i>\n\
-                    <span x-text=\"titles.named + ' of ' + titles.total\"\n\
-                          class=\"text-base-content/70 tabular-nums\"></span>\n\
-                    <span class=\"text-base-content/40\">named</span>\n\
-                  </span>\n\
-                  <span class=\"flex items-center gap-1.5 text-base-content/40\">\n\
-                    <i class=\"ph ph-arrow-u-down-left\"></i>\n\
-                    <span x-text=\"titles.venue\"></span>\n\
-                  </span>\n\
-                </div>\n\
-                <div class=\"flex items-center gap-x-3 gap-y-1 flex-wrap text-sm\" data-part=\"links\">\n\
-                  <span class=\"inline-flex items-baseline gap-1.5 min-w-0\">\n\
-                    <span class=\"font-mono text-base-content/50 truncate\"\n\
-                          x-text=\"titles.repo.split('/')[1] + '/' + (titles.from || 'no export')\"></span>\n\
-                    <a x-show=\"titles.from\" :href=\"titlesGh()\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"text-base-content/30 hover:text-primary transition-colors shrink-0\"\n\
-                       :data-title-tip=\"'Open ' + titles.from + ' on GitHub'\">\n\
-                      <i class=\"ph ph-github-logo\"></i>\n\
-                    </a>\n\
-                  </span>\n\
-                  <span class=\"text-base-content/30\">used by</span>\n\
-                  <template x-for=\"v in feedsOf(titles.key)\" :key=\"v\">\n\
-                    <button @click=\"goView(v)\" class=\"btn btn-xs btn-ghost gap-1 px-1.5 text-base-content/60 hover:text-primary\"\n\
-                            :data-title-tip=\"'Open ' + viewLabel(v)\">\n\
-                      <i class=\"ph text-sm\" :class=\"viewIcon(v)\"></i><span x-text=\"viewLabel(v)\"></span>\n\
-                    </button>\n\
-                  </template>\n\
-                </div>\n\
-              </div>\n\
-            </template>\n\
-\n\
-\n\
-\n\
-\n\
+            ${TITLES_CARD}\n\
             ${OFFLINE_CARD}\n\
-\n\
-\n\
-\n\
-\n\
             ${SCHEDULED_CARD}\n\
 \n\
           </div>\n\
@@ -89333,7 +88610,7 @@ git checkout ${branch}`;\n\
                 </div>\n\
 \n\
 \n\
-                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono\"\n\
+                <div x-show=\"graphQLErr\" class=\"rounded-lg bg-error/10 border border-error/30 text-error p-2.5 text-xs font-mono whitespace-pre-line\"\n\
                      x-text=\"graphQLErr\"></div>\n\
 \n\
 \n\
@@ -89451,18 +88728,7 @@ git checkout ${branch}`;\n\
       init() {\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
-        if (!this.graphQLRepo) {\n\
-          this.graphQLRepo = 'all';\n\
-        }\n\
- \n\
-\n\
- \n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -89486,97 +88752,55 @@ git checkout ${branch}`;\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('state', { refresh: [{\n\
-          label: 'Re-read the ages', kind: 're-read', default: true, run: () => asJob('State: ages', 'tap', () => this.load()) }] });\n\
-        asJob('State: ages', 'arrival', () => this.load());\n\
-\n\
- \n\
- \n\
+          label: AGES, kind: 're-read', default: true, run: () => this.load({}, 'tap') }] });\n\
+        this.load();\n\
         asJob('State: route reads', 'arrival', () => this.loadRouteReads());\n\
  \n\
 \n\
  \n\
 \n\
         this.aim(window.__app?.stateItem);\n\
-        this._aim = (e) => this.aim(e.detail);\n\
-        document.addEventListener('web-tools:state-item', this._aim);\n\
+        const { signal } = this._ends, on = (name, fn) => document.addEventListener('web-tools:' + name, fn, { signal });\n\
+        on('state-item', (e) => this.aim(e.detail));\n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-        this._tick = setInterval(() => { this.now = Date.now(); }, 60_000);\n\
-\n\
-\n\
+        const tick = setInterval(() => { this.now = Date.now(); this.restrip(); }, 60_000);\n\
+        signal.addEventListener('abort', () => clearInterval(tick));\n\
 \n\
 \n\
  \n\
- \n\
-        this._done = (e) => {\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-          const key = e?.type === 'web-tools:activity-refreshed' ? 'activity'\n\
-                    : e?.type === 'web-tools:sessions-refreshed' ? 'sessions' : '';\n\
-          const seed = key && e?.detail?.cache ? { [key]: e.detail.cache } : {};\n\
-          this.load(seed);\n\
-          const r = this.rows.find(x => x.key === this.open);\n\
-          if (r && this.tab === 'calls') { this.callsRun = null; this.callsErr = ''; this.loadCalls(r); }\n\
+\n\
+        const done = (e, key) => {\n\
+          this.load(key && e.detail?.cache ? { [key]: e.detail.cache } : {}, 'crawl');\n\
+          const r = this.rowOf(this.open);\n\
+          if (r && this.tab === 'calls') this.loadCalls(r);\n\
         };\n\
-        for (const ev of ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'])\n\
-          document.addEventListener('web-tools:' + ev, this._done);\n\
+        on('configs-refreshed', (e) => done(e));\n\
+        on('activity-refreshed', (e) => done(e, 'activity'));\n\
+        on('sessions-refreshed', (e) => done(e, 'sessions'));\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
- \n\
+        on('cache-checked', (e) => { if (e.detail?.settled) this.load({}, 'crawl'); else this.now = Date.now(); });\n\
 \n\
-\n\
-\n\
-\n\
-        this._checked = (e) => {\n\
+        on('auth-state', (e) => { if (e.detail === 'auth') this.load(); });\n\
  \n\
 \n\
-          if (e.detail?.settled) { this.load(); return; }\n\
-          this.rows = this.rows.map(r => ({ ...r, checkedAgo: this.checkedAgo(r.checkedKey) }));\n\
-        };\n\
-        document.addEventListener('web-tools:cache-checked', this._checked);\n\
-        this._auth = (e) => { if (e.detail === 'auth') asJob('State: ages', 'arrival', () => this.load()); };\n\
-        document.addEventListener('web-tools:auth-state', this._auth);\n\
-\n\
-\n\
- \n\
- \n\
-        this._wire = () => { this.wireAt = Date.now(); };\n\
-        window.addEventListener('traffic', this._wire);\n\
+        window.addEventListener('traffic', () => { this.wireAt = Date.now(); }, { signal });\n\
       },\n\
       destroy() {\n\
-        clearInterval(this._tick);\n\
+ \n\
+ \n\
+        this.dropStrip();\n\
+        this._ends.abort();\n\
         clearTimeout(this._noteT);\n\
-        window.TitleTip?.close?.();\n\
-        for (const ev of ['configs-refreshed', 'activity-refreshed', 'sessions-refreshed'])\n\
-          document.removeEventListener('web-tools:' + ev, this._done);\n\
-        document.removeEventListener('web-tools:cache-checked', this._checked);\n\
-        document.removeEventListener('web-tools:state-item', this._aim);\n\
-        document.removeEventListener('web-tools:auth-state', this._auth);\n\
-        window.removeEventListener('traffic', this._wire);\n\
         clearTimeout(this._fade);\n\
+        window.TitleTip?.close?.();\n\
+        window.ViewDeclarations?.forget?.('state', AGES);\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
- \n\
- \n\
 \n\
 \n\
- \n\
+\n\
       aim(key) {\n\
         key = key || '';\n\
         if (!key) { if (this.stripOpen) this.dropStrip(); }\n\
@@ -89585,17 +88809,6 @@ git checkout ${branch}`;\n\
         this.item = key || '';\n\
         clearTimeout(this._fade);\n\
         if (!this.item) return;\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
 \n\
         this.$nextTick(async () => {\n\
           const el = document.getElementById('state-' + this.item);\n\
@@ -89612,15 +88825,6 @@ git checkout ${branch}`;\n\
       authed() { return !!window.__app?.hasToken?.(); },\n\
 \n\
  \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
       routeReads: {},\n\
       async loadRouteReads() {\n\
         if (Object.keys(this.routeReads).length) return;\n\
@@ -89634,24 +88838,22 @@ git checkout ${branch}`;\n\
             if (list.length) out[r.key] = list;\n\
           }\n\
           this.routeReads = out;\n\
-        } catch {   }\n\
+        } catch (e) {\n\
+          this.routeErr = window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'The files do not say which views use them' });\n\
+        }\n\
       },\n\
       feedsOf(key) {\n\
         return Object.keys(this.routeReads).filter(v => this.routeReads[v].includes(key));\n\
       },\n\
       viewLabel(v) { return VIEWS[v]?.label || v; },\n\
       viewIcon(v) { return VIEWS[v]?.icon || 'ph-square'; },\n\
-\n\
-\n\
-\n\
       goView(v) { const go = VIEWS[v]?.go; if (go) window.__app?.[go]?.(); },\n\
       pageUrl(path) { return 'https://mehrlander.github.io/web-tools/' + path; },\n\
 \n\
 \n\
 \n\
  \n\
- \n\
-\n\
 \n\
       async toggleOpen(r) {\n\
         if (!this.authed()) return;\n\
@@ -89666,6 +88868,7 @@ git checkout ${branch}`;\n\
         this.peekErr = ''; this.peekText = ''; this.peekCopied = false;\n\
         this.histErr = ''; this.histRows = []; this.histDiff = {};\n\
         this.callsErr = ''; this.callsRun = null;\n\
+        if (this.tab === 'calls' && !r.log) this.tab = 'contents';\n\
         await this.load1(r);\n\
       },\n\
 \n\
@@ -89690,7 +88893,7 @@ git checkout ${branch}`;\n\
       stripRow(k) {\n\
         const r = this.rowOf(k) || {};\n\
         return { icon: r.icon || 'ph-file', label: r.label || k, file: r.file || '',\n\
-                 ago: r.checkedAgo || r.builtAgo || this.changeAgo?.(r) || '' };\n\
+                 ago: this.checkedAgo(r.checkedKey) || this.ago(r.builtAt) || this.changeAgo(r) };\n\
       },\n\
  \n\
 \n\
@@ -89736,8 +88939,9 @@ git checkout ${branch}`;\n\
  \n\
           head: ({ i, n, tight }) => `<i class=\"ph ${heads[i]?.icon || 'ph-file'} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`\n\
             + window.linkedSwiper.head({ title: heads[i]?.label || '' }, i, n, 'file', { tight }),\n\
-          body: (id, el) => { el.innerHTML = this.stripCard(id); window.Alpine.initTree(el.firstElementChild); },\n\
-          release: (i, el) => { el.replaceChildren(); },\n\
+\n\
+          body: (id, el) => { if (!this.stripOpen) return; el.innerHTML = this.stripCard(id); Alpine.initTree(el.firstElementChild); },\n\
+          release: (i, el) => clear(el),\n\
           onPick: (id) => { this.select(this.rowOf(id)); window.__app?.setStateItem?.(id); },\n\
         });\n\
         const box = root.closest('[data-at]');\n\
@@ -89753,71 +88957,58 @@ git checkout ${branch}`;\n\
       },\n\
       dropStrip() {\n\
         if (stripKit) { stripKit.destroy(); stripKit = null; }\n\
-        this.$refs.stStripCard?.replaceChildren();\n\
+        clear(this.$refs.stStripCard);\n\
         this.stripOpen = false; this.open = ''; this.stripIds = [];\n\
         const p = listPlace; listPlace = null;\n\
         if (p) this.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
       },\n\
-      busyRow(r) { return this.peekBusy === r.key || this.histBusy === r.key || (this.callsBusy && this.open === r.key); },\n\
+      busyRow(r) { return [this.peekBusy, this.histBusy, this.callsBusy].includes(r.key); },\n\
 \n\
  \n\
+ \n\
+ \n\
+      async reading(kind, r, read) {\n\
+        const here = () => this.open === r.key;\n\
+        this[kind + 'Err'] = ''; this[kind + 'Busy'] = r.key;\n\
+        try {\n\
+          const got = await asJob('State: ' + { peek: 'contents', hist: 'history', calls: 'calls' }[kind] + ' of ' + r.file, 'tap', () => read(this.registry()));\n\
+          return here() ? got : undefined;\n\
+        } catch (e) { if (here()) this[kind + 'Err'] = window.GH.why(e); }\n\
+        finally { if (this[kind + 'Busy'] === r.key) this[kind + 'Busy'] = ''; }\n\
+      },\n\
+      registry(ref = 'main') { return new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref }); },\n\
 \n\
       async loadContents(r) {\n\
-        this.peekErr = ''; this.peekText = '';\n\
-        this.peekBusy = r.key;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const text = (await reg.get('state/' + r.file)).text;\n\
-          if (this.open !== r.key) return;\n\
-          this.peekText = text;\n\
-          this.peekLines = text.split('\\n').length.toLocaleString() + ' lines';\n\
-        } catch (e) {\n\
-          this.peekErr = String(e?.message || e);\n\
-        } finally { this.peekBusy = ''; }\n\
+        this.peekText = '';\n\
+        const file = await this.reading('peek', r, (reg) => reg.get('state/' + r.file));\n\
+        if (file) this.peekText = file.text;\n\
       },\n\
-      async copyPeek() {\n\
-        try {\n\
-          await navigator.clipboard.writeText(this.peekText);\n\
-          this.peekCopied = true;\n\
-          setTimeout(() => { this.peekCopied = false; }, 1600);\n\
-        } catch {}\n\
+      copyPeek() { return this.copy(this.peekText, 'peekCopied'); },\n\
+ \n\
+      async copy(text, field) {\n\
+        if (!window.io) await window.gh.load('kits/io.js');\n\
+        if (!await window.io.copy(text)) return Alpine.store('toast')?.('warning-circle', 'Copy failed', 'alert-warning', 3800);\n\
+        this[field] = true;\n\
+        setTimeout(() => { this[field] = false; }, 1600);\n\
       },\n\
  \n\
- \n\
- \n\
-\n\
-\n\
       async loadHistory(r) {\n\
-        this.histErr = ''; this.histRows = []; this.histDiff = {};\n\
-        this.histBusy = r.key;\n\
+        this.histRows = []; this.histDiff = {};\n\
+        const commits = await this.reading('hist', r, (reg) => reg.history('state/' + r.file, HIST_DEPTH));\n\
+        if (!commits) return;\n\
+        this.histRows = commits.map((c, i) => {\n\
+          const prev = commits[i + 1];\n\
+          const gapMs = prev ? +new Date(c.date) - +new Date(prev.date) : 0;\n\
+          return { sha: c.sha, date: c.date, stamp: this.stamp(c.date), gapMs, gap: gapMs ? '+' + this.humanMs(gapMs) : '' };\n\
+        });\n\
+\n\
+\n\
+\n\
+        if (!commits[0]) return;\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const commits = await reg.history('state/' + r.file, HIST_DEPTH);\n\
-          if (this.open !== r.key) return;\n\
-          this.histRows = commits.map((c, i) => {\n\
-            const prev = commits[i + 1];\n\
-            const gapMs = prev ? +new Date(c.date) - +new Date(prev.date) : 0;\n\
-            return { sha: c.sha, date: c.date, stamp: this.stamp(c.date), ago: this.ago(c.date),\n\
-                     gapMs, gap: gapMs ? '+' + this.humanMs(gapMs) : '' };\n\
-          });\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-          if (commits[0]) {\n\
-            try {\n\
-              const runs = (await this.version(commits[0].sha, r.file))?.runs;\n\
-              if (this.open !== r.key) return;\n\
-              this.attachRuns(runs);\n\
-            } catch {}\n\
-          }\n\
-        } catch (e) {\n\
-          this.histErr = String(e?.message || e);\n\
-        } finally { this.histBusy = ''; }\n\
+          const { runs } = await this.version(commits[0].sha, r.file);\n\
+          if (this.open === r.key) this.attachRuns(runs);\n\
+        } catch (e) { window.__note?.(e, { where: WHERE, why: 'The history of ' + r.file + ' shows no durations' }); }\n\
       },\n\
 \n\
 \n\
@@ -89839,11 +89030,8 @@ git checkout ${branch}`;\n\
         });\n\
       },\n\
 \n\
+\n\
  \n\
- \n\
-\n\
-\n\
-\n\
       histSummary() {\n\
         const n = this.histRows.length;\n\
         if (!n) return 'no commits found';\n\
@@ -89860,69 +89048,36 @@ git checkout ${branch}`;\n\
         ].filter(Boolean).join(' · ');\n\
       },\n\
 \n\
-\n\
-\n\
  \n\
 \n\
       async diffAt(r, i) {\n\
         const cur = this.histDiff[i];\n\
         if (cur?.busy) return;\n\
         if (cur) { const { [i]: _drop, ...rest } = this.histDiff; this.histDiff = rest; return; }\n\
-\n\
- \n\
-\n\
-        this.histDiff = { ...this.histDiff, [i]: { busy: true, line: 'reading ' + r.file + ' at both commits…' } };\n\
+        const rows = this.histRows, put = (d) => { if (this.histRows === rows) this.histDiff = { ...this.histDiff, [i]: d }; };\n\
+        put({ busy: true, line: 'reading ' + r.file + ' at both commits…' });\n\
         try {\n\
-          const [next, prev] = await Promise.all([\n\
-            this.version(this.histRows[i].sha, r.file),\n\
-            this.version(this.histRows[i + 1].sha, r.file),\n\
-          ]);\n\
+          const [next, prev] = await asJob('State: a change to ' + r.file, 'tap', () => Promise.all([\n\
+            this.version(rows[i].sha, r.file), this.version(rows[i + 1].sha, r.file)]));\n\
           const records = this.changedRecords(r, prev, next);\n\
           const total = Object.keys(this.recordsOf(next, r)).length;\n\
-          const pct = total ? Math.round(records.length / total * 100) : 0;\n\
           const noun = r.grain + (total === 1 ? '' : 's');\n\
-          this.histDiff = { ...this.histDiff, [i]: {\n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-            line: !total ? 'no ' + noun + ' to count'\n\
-                : records.length ? records.length + ' of ' + total + ' ' + noun + ' changed · ' + pct + '%'\n\
-                : 'no ' + r.grain + ' changed',\n\
-            records,\n\
-          } };\n\
-        } catch (e) {\n\
-          this.histDiff = { ...this.histDiff, [i]: { err: String(e?.message || e), line: 'failed' } };\n\
-        }\n\
+          put({ records, line: !total ? 'no ' + noun + ' to count'\n\
+            : records.length ? records.length + ' of ' + total + ' ' + noun + ' changed · ' + Math.round(records.length / total * 100) + '%'\n\
+            : 'no ' + r.grain + ' changed' });\n\
+        } catch (e) { put({ err: window.GH.why(e), line: 'failed' }); }\n\
       },\n\
-\n\
-\n\
-\n\
 \n\
 \n\
       async version(sha, file) {\n\
         this._vers ||= new Map();\n\
         const key = sha + ':' + file;\n\
         if (!this._vers.has(key)) {\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: sha });\n\
-          this._vers.set(key, JSON.parse((await gh.get('state/' + file)).text));\n\
+          this._vers.set(key, JSON.parse((await this.registry(sha).get('state/' + file)).text));\n\
         }\n\
         return this._vers.get(key);\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -89932,6 +89087,10 @@ git checkout ${branch}`;\n\
         if (Array.isArray(v)) return Object.fromEntries(v.map(x => [x.id || x.path || x.sha, x]));\n\
         return v || doc?.byPath || {};\n\
       },\n\
+ \n\
+ \n\
+\n\
+\n\
       changedRecords(r, prev, next) {\n\
         const pr = this.recordsOf(prev, r), nx = this.recordsOf(next, r);\n\
         const fp = (e) => {\n\
@@ -89956,8 +89115,6 @@ git checkout ${branch}`;\n\
                 .replace(/^sessions\\/\\d{4}\\/\\d{2}\\//, '').replace(/\\.json$/, '');\n\
       },\n\
 \n\
-\n\
- \n\
       stamp(iso) {\n\
         const d = new Date(iso || NaN), two = (n) => String(n).padStart(2, '0');\n\
         return isNaN(d) ? '' : two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());\n\
@@ -89972,15 +89129,16 @@ git checkout ${branch}`;\n\
       peekAddr(f) { return REGISTRY() + '@main:state/' + f; },\n\
       hubGh(p, repo) { return window.RepoAddress.github.blob(repo || HUB, 'main', p); },\n\
 \n\
- \n\
       async scheduledTasks(reg) {\n\
         try {\n\
-          const doc = JSON.parse((await reg.get('state/' + SCHEDULED.file)).text);\n\
-          const when = (iso) => iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';\n\
-          return Object.entries(doc.tasks || {}).map(([id, t]) => ({ id,\n\
-            line: t.outcome + ', ' + (this.ago(t.last_run) || when(t.last_run))\n\
-              + (t.failures ? '; failed ' + t.failures + ' in a row' : '') + (t.next_at ? '; next ' + when(t.next_at) : '') }));\n\
-        } catch { return []; }\n\
+          const file = await window.GH.found(reg.get('state/' + SCHEDULED.file));\n\
+          return { tasks: Object.entries(file ? JSON.parse(file.text).tasks || {} : {}).map(([id, t]) => ({ id,\n\
+            line: t.outcome + ', ' + this.ago(t.last_run) + (t.failures ? '; failed ' + t.failures + ' in a row' : '')\n\
+              + (t.next_at ? '; next ' + new Date(t.next_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') })) };\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The scheduled tasks show no last runs' });\n\
+          return { tasksErr: window.GH.why(e) };\n\
+        }\n\
       },\n\
 \n\
 \n\
@@ -90037,6 +89195,7 @@ git checkout ${branch}`;\n\
         };\n\
       },\n\
       get currentGraphQL() {\n\
+        void this.graphQLLoading;\n\
         if (this.graphQLRepo === 'all' || !this.graphQLRepo) {\n\
           const all = this.allGraphQL;\n\
           return (all && all.repoCount > 0) ? all : null;\n\
@@ -90075,105 +89234,32 @@ git checkout ${branch}`;\n\
       async fetchActivityGraphQL(repo, force = false) {\n\
         const target = repo || this.graphQLRepo || 'all';\n\
         this.graphQLRepo = target;\n\
-        this.graphQLErr = '';\n\
+        this.graphQLErr = !this.authed() ? 'Signed out: Please set a GitHub token in the account control to query GraphQL.' : '';\n\
+        if (this.graphQLErr) return;\n\
+        const repos = (target === 'all' ? this.graphQLReposList.slice(1) : [target]).filter(r => force || !window.__graphQLByRepo?.[r]);\n\
         this.graphQLLoading = true;\n\
-        try {\n\
-          const GH = window.GH || Object;\n\
-          const token = (typeof window !== 'undefined' && (\n\
-            (window.TOKEN && !window.TOKEN.includes('🎟')) ? window.TOKEN :\n\
-            (window.ghAuth?.resolve() || window.__app?.gh?.token || '')\n\
-          )) || '';\n\
-\n\
-          if (!token) {\n\
-            throw new Error('Signed out: Please set a GitHub token in the account control to query GraphQL.');\n\
-          }\n\
-\n\
-          if (target === 'all') {\n\
-            const repos = this.graphQLReposList.filter(r => r !== 'all' && typeof r === 'string' && r.includes('/'));\n\
-            if (!repos.length) throw new Error('No estate repositories found to query');\n\
-            const results = await Promise.allSettled(repos.map(async (r) => {\n\
-              const gh = new GH({ token, repo: r });\n\
-              if (typeof gh.branchesDatedSessions === 'function') {\n\
-                return await gh.branchesDatedSessions(25, 25, 8);\n\
-              }\n\
-              throw new Error(`GraphQL branchesDatedSessions not available on GH client for ${r}`);\n\
-            }));\n\
-\n\
-            const failures = results.filter(res => res.status === 'rejected');\n\
-            if (failures.length === repos.length) {\n\
-              const firstErr = failures[0].reason?.message || String(failures[0].reason);\n\
-              throw new Error(`All ${repos.length} queries failed: ${firstErr}`);\n\
-            } else if (failures.length > 0) {\n\
-              const firstErr = failures[0].reason?.message || String(failures[0].reason);\n\
-              this.graphQLErr = `Warning: ${failures.length}/${repos.length} repos failed: ${firstErr}`;\n\
-            }\n\
-          } else {\n\
-            if (!force && window.__graphQLByRepo?.[target]) return;\n\
-            const gh = new GH({ token, repo: target });\n\
-            if (typeof gh.branchesDatedSessions === 'function') {\n\
-              await gh.branchesDatedSessions(25, 25, 8);\n\
-            } else {\n\
-              throw new Error('GraphQL branchesDatedSessions not available on GH client');\n\
-            }\n\
-          }\n\
-        } catch (e) {\n\
-          this.graphQLErr = e?.message || String(e);\n\
-        } finally {\n\
-          this.graphQLLoading = false;\n\
-        }\n\
+        const { unread } = await asJob('State: discovery', 'tap', () => window.GH.readEach(repos,\n\
+          (repo) => new window.GH({ token: window.TOKEN, repo }).branchesDatedSessions(25, 25, 8), { where: WHERE, what: 'branches of' }));\n\
+        this.graphQLErr = window.GH.leftOut(unread, 'repo')?.tip || '';\n\
+        this.graphQLLoading = false;\n\
       },\n\
       copyGraphQLText(text) {\n\
-        if (!text) return;\n\
-        const str = typeof text === 'string' ? text : JSON.stringify(text, null, 2);\n\
-        try {\n\
-          navigator.clipboard?.writeText(str).then(() => {\n\
-            this.graphQLCopied = true;\n\
-            setTimeout(() => { this.graphQLCopied = false; }, 2000);\n\
-          });\n\
-        } catch {}\n\
+        if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
       },\n\
 \n\
- \n\
- \n\
 \n\
  \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
 \n\
       SPANS,\n\
       spanLabel,\n\
- \n\
- \n\
- \n\
       tone(r) { return STREAM_TONE[r?.stream] || STREAM_TONE.commits; },\n\
 \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
       daySpans(spanH) { return daySpansAt(new Date(this.now), spanH); },\n\
       workSpans(spanH) { return workSpansAt(new Date(this.now), spanH); },\n\
  \n\
  \n\
- \n\
- \n\
-\n\
       WIDTH_FOR_LETTER: 8,\n\
       railLabels(spanH) {\n\
         const now = new Date(this.now);\n\
@@ -90186,19 +89272,13 @@ git checkout ${branch}`;\n\
         return rows.map(l => ({ ...l, anchor: this.anchorFor(l.pct) }));\n\
       },\n\
  \n\
-\n\
-\n\
-\n\
- \n\
- \n\
       EDGE_PCT: 4,\n\
       anchorFor(pct) {\n\
         return pct < this.EDGE_PCT ? 'start'\n\
              : pct > 100 - this.EDGE_PCT ? 'end' : 'middle';\n\
       },\n\
- \n\
- \n\
       hourLabel(H) { return H === 0 ? '12a' : H === 12 ? 'noon' : H > 12 ? (H - 12) + 'p' : H + 'a'; },\n\
+ \n\
       restrip() {\n\
         const next = {};\n\
         for (const [key, events] of Object.entries(this._events || {})) {\n\
@@ -90208,8 +89288,6 @@ git checkout ${branch}`;\n\
         this.pulse = next;\n\
       },\n\
 \n\
- \n\
- \n\
       stripSpans(events, capped) {\n\
         const now = Date.now();\n\
         const out = {};\n\
@@ -90219,18 +89297,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       _noteT: 0,\n\
       noteSoon(el) {\n\
@@ -90289,25 +89355,24 @@ git checkout ${branch}`;\n\
       },\n\
       async loadPulse(seed = {}) {\n\
         if (!this.authed()) return;\n\
-        const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-\n\
-\n\
- \n\
-        const read = async (path) => JSON.parse((await reg.get(path)).text);\n\
-        const jobs = CACHES.filter(c => c.stream).map(async (c) => {\n\
+        const reg = this.registry();\n\
+        await Promise.all(CACHES.filter(c => c.stream).map(async (c) => {\n\
+          let err = '';\n\
           try {\n\
-            const doc = seed[c.key] || await read('state/' + c.file);\n\
-\n\
-\n\
- \n\
+            const doc = seed[c.key] || JSON.parse((await reg.get('state/' + c.file)).text);\n\
 \n\
             if (c.key === 'sessions') this.titles = this.titlesOf(doc);\n\
             const { events, capped } = this.eventsOf(c, doc);\n\
             this._events = { ...this._events, [c.key]: events };\n\
             this.pulse = { ...this.pulse, [c.key]: this.stripSpans(events, capped) };\n\
-          } catch {   }\n\
-        });\n\
-        await Promise.all(jobs);\n\
+          } catch (e) {\n\
+\n\
+            err = window.GH.why(e);\n\
+            window.__note?.(e, { where: WHERE, why: 'The ' + c.label + ' row does not say when its source last changed' });\n\
+            if (c.key === 'sessions') this.titles = { ...this.titles, err };\n\
+          }\n\
+          this.pulseErr = { ...this.pulseErr, [c.key]: err };\n\
+        }));\n\
       },\n\
 \n\
 \n\
@@ -90315,8 +89380,6 @@ git checkout ${branch}`;\n\
 \n\
       eventsOf(c, doc) {\n\
         if (c.key === 'activity') {\n\
-\n\
- \n\
 \n\
           const all = window.RepoActivityCache?.recentStream?.(doc, Infinity) || [];\n\
           const events = all.map(x => ({\n\
@@ -90328,24 +89391,7 @@ git checkout ${branch}`;\n\
           return { events, capped: all.length ? Date.parse(all[all.length - 1].date) : null };\n\
         }\n\
  \n\
-\n\
  \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
         const rows = doc?.rows || [];\n\
         const events = rows.map(x => {\n\
           const repo = (x.repos && x.repos[0]?.name) || x.repo || '';\n\
@@ -90355,54 +89401,39 @@ git checkout ${branch}`;\n\
             name: this.shortKey(repo) || 'session',\n\
             branch: branch || '',\n\
             title: x.title || '',\n\
-\n\
- \n\
-\n\
             detail: Number.isFinite(x.mins) ? this.humanMs(x.mins * 60000) : '',\n\
           };\n\
         }).filter(e => Number.isFinite(e.t));\n\
         return { events, capped: events.length ? Math.min(...events.map(e => e.t)) : null };\n\
       },\n\
  \n\
- \n\
-\n\
 \n\
  \n\
       titlesOf(doc) {\n\
         const rows = doc?.rows || [];\n\
         const named = rows.filter(r => r.title).length;\n\
-\n\
- \n\
- \n\
  \n\
  \n\
         const unjoinable = rows.filter(r => !r.agent && !r.title).length;\n\
         const at = doc?.titlesAt || '';\n\
- \n\
-\n\
- \n\
 \n\
         const iso = /^\\d{4}-\\d{2}-\\d{2}$/.test(at) ? at + 'T00:00:00Z' : at;\n\
         const seen = String(doc?.titlesFrom || '').startsWith('state/');\n\
         return {\n\
           ...TITLES, ...(seen ? { ...TITLES_SEEN, repo: REGISTRY() } : {}), at, from: doc?.titlesFrom || '',\n\
-          ago: iso ? this.ago(iso) : '',\n\
-          named, total: rows.length, unjoinable,\n\
-\n\
+          iso, named, total: rows.length, unjoinable,\n\
  \n\
-\n\
           stale: iso ? (Date.now() - +new Date(iso)) > 7 * 86400 * 1000 : false,\n\
         };\n\
       },\n\
       titlesGh() {\n\
         return window.RepoAddress.github.blob(this.titles?.repo || TITLES.repo, 'main', this.titles?.from || '');\n\
       },\n\
- \n\
- \n\
+\n\
  \n\
       coverWhy() {\n\
         const t = this.titles;\n\
-        if (!t || !t.total) return 'No sessions cache read yet.';\n\
+        if (!t?.total) return t?.err || 'No sessions cache read yet.';\n\
         const rest = t.total - t.named;\n\
         if (!rest) return 'Every row in the cache carries its title.';\n\
         const tail = t.unjoinable\n\
@@ -90413,20 +89444,17 @@ git checkout ${branch}`;\n\
              + 'the join sits on rather than a failure.' + tail;\n\
       },\n\
 \n\
- \n\
 \n\
       strip(events, since, capped, spanH) {\n\
         const span = spanH * 3600 * 1000;\n\
         const inWindow = events.filter(e => e.t >= since).sort((a, b) => a.t - b.t);\n\
         const at = (t) => Math.min(100, Math.max(0, (t - since) / span * 100));\n\
         return {\n\
- \n\
- \n\
           marks: inWindow.map(e => ({ ...e, left: at(e.t) })),\n\
           ticks: inWindow.map(e => at(e.t)),\n\
           n: inWindow.length,\n\
           newest: events.length ? new Date(Math.max(...events.map(e => e.t))).toISOString() : '',\n\
-\n\
+ \n\
 \n\
           partial: capped != null && capped > since,\n\
         };\n\
@@ -90434,38 +89462,32 @@ git checkout ${branch}`;\n\
       pulseTitle(r, span) {\n\
         const p = this.pulse[r.key]?.[span];\n\
         if (!p) return '';\n\
-\n\
- \n\
         const commits = r.stream === 'commits';\n\
         const noun = commits ? 'commit' : 'session';\n\
         const verb = commits ? '' : ' active';\n\
         const when = ' in the last ' + spanLabel(span);\n\
         const head = p.n ? p.n + ' ' + noun + (p.n === 1 ? '' : 's') + verb + when\n\
                          : 'No ' + noun + verb + when;\n\
-\n\
- \n\
-\n\
         const frame = ' Shaded ' + this.hourLabel(WORK_FROM) + ' to ' + this.hourLabel(WORK_TO)\n\
                     + ', every day, in your timezone rather than the one the work ran in.';\n\
- \n\
- \n\
         return head + (p.partial\n\
           ? '. The stored list runs out inside the window, so the rail left of the '\n\
             + 'first tick is unknown rather than quiet.'\n\
           : '.') + frame;\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
  \n\
       widest(key) { return this.pulse[key]?.[SPANS[0]]; },\n\
+\n\
+\n\
       changeAgo(r) {\n\
+        if (!r.stream) return this.builtAgo(r);\n\
         const p = this.widest(r.key);\n\
-        if (r.stream && p?.newest) return this.ago(p.newest);\n\
-        if (r.stream && p) return 'none in ' + spanLabel(SPANS[0]);\n\
-        return r.builtAgo || 'unknown';\n\
+        return p?.newest ? this.ago(p.newest) : p ? 'none in ' + spanLabel(SPANS[0])\n\
+          : this.pulseErr[r.key] ? 'unread' : this.note ? 'unknown' : 'reading';\n\
       },\n\
+      builtAgo(r) { return this.ago(r.builtAt) || this.unreadOr(r, 'unknown'); },\n\
+\n\
+      unreadOr(r, none) { return r.unread || r.err ? 'unread' : this.loading ? 'reading' : none; },\n\
       changeTitle(r) {\n\
         const p = this.widest(r.key);\n\
         if (r.stream && p?.newest)\n\
@@ -90473,8 +89495,9 @@ git checkout ${branch}`;\n\
                    ? 'The newest commit this cache holds'\n\
                    : 'The last moment any session was active')\n\
                + ' (' + p.newest + '), which is when the source last moved.';\n\
+        if (r.stream) return this.pulseErr[r.key] || '';\n\
         return r.builtAt ? 'When this cache file was last committed (' + r.builtAt + ').'\n\
-                         : 'no commit found';\n\
+                         : r.unread || 'no commit found';\n\
       },\n\
 \n\
       busy(r) { return !!window.__app?.[r.busy]; },\n\
@@ -90487,8 +89510,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
-\n\
- \n\
       get rowGroups() {\n\
         const out = [], byKey = new Map();\n\
         for (const r of this.rows) {\n\
@@ -90502,16 +89523,7 @@ git checkout ${branch}`;\n\
       },\n\
       runGroup(g) { window.__app?.[g.group.refresh]?.(); },\n\
 \n\
-\n\
- \n\
-\n\
       groupBusy(g) { return g.rows.some(r => this.busy(r)); },\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
       groupWhy(g) {\n\
         return 'Force both crawls now, past the gate that arriving here already ran. '\n\
              + g.rows.map(r => r.label + ': ' + r.cost).join('. ') + '.';\n\
@@ -90523,13 +89535,6 @@ git checkout ${branch}`;\n\
 \n\
 \n\
       prog(r) { return window.__app?.crawlProgress?.[r.key] || null; },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
       progPct(r) {\n\
         const p = this.prog(r);\n\
         return p?.total ? Math.round(p.done / p.total * 100) : 0;\n\
@@ -90541,27 +89546,13 @@ git checkout ${branch}`;\n\
         if (!p) return '';\n\
         return p.verb + (p.total ? ' · ' + p.done + ' of ' + p.total + ' ' + p.unit : '');\n\
       },\n\
- \n\
-\n\
-\n\
 \n\
       progActive(r) { return (this.prog(r)?.active || []).map(k => this.shortKey(k)).join(', '); },\n\
 \n\
  \n\
  \n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
       wireEntry() {\n\
-\n\
- \n\
- \n\
-\n\
         void this.wireAt;\n\
         const t = window.__traffic;\n\
         if (!Array.isArray(t)) return null;\n\
@@ -90570,7 +89561,6 @@ git checkout ${branch}`;\n\
         return null;\n\
       },\n\
       wireFull(r) { return this.busy(r) ? (this.wireEntry()?.url || '') : ''; },\n\
-\n\
  \n\
       wireLine(r) {\n\
         if (!this.busy(r)) return '';\n\
@@ -90581,9 +89571,6 @@ git checkout ${branch}`;\n\
         return e.method + ' ' + path + bad;\n\
       },\n\
  \n\
-\n\
-\n\
- \n\
       wireCount(r) {\n\
         void this.wireAt;\n\
         const p = this.prog(r);\n\
@@ -90593,34 +89580,18 @@ git checkout ${branch}`;\n\
       },\n\
 \n\
  \n\
- \n\
- \n\
- \n\
-\n\
       async loadCalls(r) {\n\
-        this.callsErr = ''; this.callsRun = null;\n\
-        this.callsBusy = true;\n\
-        try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const doc = JSON.parse((await reg.get(CALLS_PATH)).text);\n\
-          if (this.open !== r.key) return;\n\
-          this.callsRun = doc?.runs?.[r.key] || null;\n\
-        } catch (e) {\n\
- \n\
- \n\
-          if (e?.status !== 404) this.callsErr = String(e?.message || e);\n\
-        } finally { this.callsBusy = false; }\n\
+        const run = await this.reading('calls', r, async (reg) => {\n\
+          const file = await window.GH.found(reg.get(CALLS_PATH));\n\
+          return file && JSON.parse(file.text)?.runs?.[r.log];\n\
+        });\n\
+        if (this.open === r.key && !this.callsErr) this.callsRun = run || null;\n\
       },\n\
 \n\
-\n\
- \n\
       callsBytes() {\n\
         const n = (this.callsRun?.rows || []).reduce((a, c) => a + (c.b || 0), 0);\n\
         return n ? this.humanBytes(n) : '';\n\
       },\n\
- \n\
- \n\
- \n\
 \n\
  \n\
       callShape(u) {\n\
@@ -90645,56 +89616,39 @@ git checkout ${branch}`;\n\
 \n\
 \n\
  \n\
-\n\
  \n\
-      async load(seed = {}) {\n\
-\n\
-\n\
-        this.rows = CACHES.map(c => ({ ...c, checkedAgo: this.checkedAgo(c.checkedKey) }));\n\
-        this.offline = { ...OFFLINE };\n\
-        this.scheduled = { ...SCHEDULED };\n\
-        this.titles = { ...TITLES, named: 0, total: 0, unjoined: 0, at: '', ago: '', from: '' };\n\
-        if (!this.authed()) { this.note = 'Signed out: the registry rows show no ages until a token is set.'; return; }\n\
-        this.note = '';\n\
+      load(seed = {}, cause = 'arrival') { return asJob('State: ages', cause, () => this.readAges(seed)); },\n\
+      async readAges(seed) {\n\
+ \n\
+        const was = new Map([...this.rows, this.offline, this.scheduled].filter(Boolean).map(r => [r.key, r]));\n\
+        this.rows = CACHES.map(c => ({ ...was.get(c.key), ...c }));\n\
+        this.offline = { ...was.get(OFFLINE.key), ...OFFLINE };\n\
+        this.scheduled = { ...was.get(SCHEDULED.key), ...SCHEDULED };\n\
+        this.titles ||= { ...TITLES };\n\
+        this.note = this.authed() ? '' : 'Signed out: the registry rows show no ages until a token is set.';\n\
+        if (this.note) return;\n\
         if (this._want) { const k = this._want; this._want = ''; this.$nextTick(() => this.openStrip(k)); }\n\
         this.loading = true; this.err = '';\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: REGISTRY(), ref: 'main' });\n\
-          const sizes = {};\n\
-          try {\n\
-            for (const f of await reg.ls('state')) sizes[f.name] = f.size;\n\
-          } catch {}\n\
-          const all = [...CACHES, OFFLINE, SCHEDULED];\n\
-          const dates = await Promise.all(all.map(c =>\n\
-            reg.history('state/' + c.file, 1).then(h => h[0]?.date || '').catch(() => '')));\n\
-          const stamp = (c, i) => ({\n\
-            size: this.humanBytes(sizes[c.file]),\n\
-            builtAt: dates[i],\n\
-            builtAgo: dates[i] ? this.ago(dates[i]) : '',\n\
-\n\
-\n\
- \n\
- \n\
+          const reg = this.registry(), built = {}, all = [...CACHES, OFFLINE, SCHEDULED];\n\
+          const [{ got: [listing] }, { unread }, tasks] = await Promise.all([\n\
+            window.GH.readEach(['state'], (dir) => reg.ls(dir), { where: WHERE, what: 'file sizes of' }),\n\
+            window.GH.readEach(all, async (c) => { built[c.key] = (await reg.history('state/' + c.file, 1))[0]?.date || ''; },\n\
+              { where: WHERE, what: 'last commit of', id: (c) => c.file }),\n\
+            this.scheduledTasks(reg)]);\n\
+          const stamp = (c) => ({ ...c, stale: false, builtAt: built[c.key] ?? was.get(c.key)?.builtAt ?? '', unread: unread.find(u => u.id === c.file)?.error || '',\n\
+            size: this.humanBytes((listing || []).find(x => x.name === c.file)?.size) });\n\
+          this.rows = CACHES.map(stamp);\n\
  \n\
 \n\
- \n\
-            stale: c.refresh ? false\n\
-              : dates[i] ? (Date.now() - +new Date(dates[i])) > 30 * 86400 * 1000 : false,\n\
-          });\n\
-          this.rows = CACHES.map((c, i) => ({ ...c, ...stamp(c, i), checkedAgo: this.checkedAgo(c.checkedKey) }));\n\
-          this.offline = { ...OFFLINE, ...stamp(OFFLINE, CACHES.length) };\n\
-          this.scheduled = { ...SCHEDULED, ...stamp(SCHEDULED, CACHES.length + 1), stale: false, loaded: true,\n\
-                         tasks: await this.scheduledTasks(reg) };\n\
-\n\
- \n\
-          this.loadPulse(seed);\n\
+          this.offline = stamp(OFFLINE);\n\
+          this.offline.stale = !!this.offline.builtAt && Date.now() - +new Date(this.offline.builtAt) > 30 * 86400 * 1000;\n\
+          this.scheduled = { ...stamp(SCHEDULED), ...tasks };\n\
+          await asJob('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
         } catch (e) {\n\
-          this.err = String(e?.message || e);\n\
+          this.err = window.GH.why(e);\n\
         } finally { this.loading = false; }\n\
       },\n\
-\n\
- \n\
-\n\
 \n\
  \n\
       refreshWhy(r) {\n\
@@ -90702,7 +89656,8 @@ git checkout ${branch}`;\n\
              + 'Costs ' + r.cost + '. Arriving here already ran the gated pass.';\n\
       },\n\
 \n\
-      ago(iso) { return window.GH?.ago?.(iso) || ''; },\n\
+ \n\
+      ago(iso) { void this.now; return window.GH?.ago?.(iso) || ''; },\n\
       checkedAgo(key) {\n\
         try {\n\
           const t = +localStorage.getItem(key) || 0;\n\
@@ -90710,42 +89665,26 @@ git checkout ${branch}`;\n\
         } catch { return ''; }\n\
       },\n\
 \n\
-\n\
- \n\
       humanSecs(ms) {\n\
-        if (!ms) return '';\n\
-        const s = ms / 1000;\n\
-        return s < 1 ? '<1s' : s < 90 ? Math.round(s) + 's'\n\
-             : Math.floor(s / 60) + 'm' + String(Math.round(s % 60)).padStart(2, '0') + 's';\n\
+        const s = Math.round((ms || 0) / 1000);\n\
+        return !ms ? '' : ms < 1000 ? '<1s' : s < 90 ? s + 's' : Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0') + 's';\n\
       },\n\
-\n\
-\n\
-\n\
+ \n\
       humanMs(ms) {\n\
-        if (ms >= 86400e3) {\n\
-          let d = Math.floor(ms / 86400e3), h = Math.round((ms % 86400e3) / 3600e3);\n\
-          if (h === 24) { d += 1; h = 0; }\n\
-          return h ? d + 'd' + h + 'h' : d + 'd';\n\
-        }\n\
-        return ms >= 3600e3 ? Math.round(ms / 3600e3) + 'h' : Math.round(ms / 60e3) + 'm';\n\
+        const m = Math.round(ms / 60e3), h = Math.round(ms / 3600e3), d = Math.floor(h / 24);\n\
+        return m < 60 ? m + 'm' : h < 24 ? h + 'h' : d + 'd' + (h % 24 ? h % 24 + 'h' : '');\n\
       },\n\
       humanBytes(n) { return n ? window.Traffic.fmtBytes(n, '') : ''; },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      searchStats() { return window.EstateSearch?.stats?.() || { trees: 0, records: 0 }; },\n\
+      searchStats() { void this.now; return window.EstateSearch?.stats() || { trees: 0, rows: 0, clearedAt: 0 }; },\n\
       searchLine() {\n\
         const s = this.searchStats();\n\
-        return s.trees + ' tree' + (s.trees === 1 ? '' : 's') + ' · ' +\n\
-               s.records + ' record' + (s.records === 1 ? '' : 's');\n\
+        return s.trees + ' tree' + (s.trees === 1 ? '' : 's') + ' · ' + s.rows + ' record' + (s.rows === 1 ? '' : 's');\n\
       },\n\
       searchClearedAgo() {\n\
         const t = this.searchStats().clearedAt;\n\
-        return t ? this.ago(new Date(t).toISOString()) : '';\n\
+        return t ? this.ago(new Date(t).toISOString()) : 'never';\n\
       },\n\
       clearSearch() { window.EstateSearch?.reset?.(); this.now = Date.now(); },\n\
 \n\
@@ -90754,15 +89693,11 @@ git checkout ${branch}`;\n\
         return this.ago(new Date(t).toISOString());\n\
       },\n\
  \n\
-\n\
- \n\
       libRef() {\n\
         const r = (window.gh && window.gh.ref) || new URLSearchParams(location.search).get('use');\n\
         return r && r !== 'main' ? 'lib pinned at ' + r : 'lib at main';\n\
       },\n\
 \n\
- \n\
- \n\
       hardRefresh() { document.dispatchEvent(new CustomEvent('web-tools:hard-refresh')); },\n\
     };\n\
   });\n\
@@ -123904,9 +122839,7 @@ return (async () => {\n\
  \n\
  \n\
  \n\
-\n\
- \n\
-  const search = (shards, q) => [...window.SessionIndex.search(shards, String(q || '').replace(/[\"'‘’“”]/g, ' '))].sort();\n\
+  const search = (shards, q) => [...window.SessionIndex.search(shards, q)].sort();\n\
 \n\
   window.ContentIndex = {\n\
     MANIFEST, SHARD_DIR, RULES, READ, BUCKET_DOCS, BUCKET_POSTINGS, FETCH_CAP, SIZE_CAP, DATA_CAP,\n\
@@ -131051,6 +129984,24 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
 \n\
@@ -131059,29 +130010,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
  \n\
  \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
  \n\
  \n\
 \n\
  \n\
 (() => {\n\
+  const WHERE = 'kits/estate-search.js';\n\
   const TREE_RETRY_MS = 30_000;\n\
   const trees = {};\n\
   const treeFailedAt = {};\n\
@@ -131093,12 +130031,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   let sessionCache = null;\n\
  \n\
  \n\
- \n\
 \n\
- \n\
   const FILES_PATH = 'state/files.json';\n\
-  let fileIdx = null;\n\
-  let fileIdxInFlight = null;\n\
+  let fileBox = {};\n\
  \n\
  \n\
  \n\
@@ -131108,12 +130043,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   const SHARD_POOL = 4;\n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-  let clearedAt = Date.now();\n\
+  let clearedAt = 0;\n\
 \n\
 \n\
  \n\
@@ -131127,14 +130057,38 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   }\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
- \n\
 \n\
 \n\
   const textOf = async (gh, path) => gh.rawText ? gh.rawText(path) : (await gh.get(path)).text;\n\
+\n\
+\n\
+  const inJob = (what, fn) => (o) => window.__job ? window.__job('Search: ' + what, () => fn(o)) : fn(o);\n\
+\n\
+\n\
+ \n\
+ \n\
+  async function keep(box, why, read) {\n\
+    if (box.value !== undefined) return box.value;\n\
+    if (box.failedAt && Date.now() - box.failedAt < TREE_RETRY_MS) return null;\n\
+    return box.flight ||= (async () => {\n\
+      box.error = '';\n\
+      try {\n\
+        const got = await window.GH.found(read());\n\
+        if (got == null) box.failedAt = Date.now(); else box.value = got;\n\
+        return got;\n\
+      } catch (e) {\n\
+        box.failedAt = Date.now(); box.error = window.GH.why(e);\n\
+        window.__note?.(e, { where: WHERE, why });\n\
+        return null;\n\
+      } finally { box.flight = null; }\n\
+    })();\n\
+  }\n\
+  const jsonOf = async (gh, path) => JSON.parse(await textOf(gh, path));\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
 \n\
   async function tree(repo, ref, token) {\n\
     const key = repo + '@' + (ref || 'HEAD');\n\
@@ -131188,7 +130142,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
           if (!inScope(p)) continue;\n\
           if (p.toLowerCase().includes(ql)) hits.push({ repo, ref: ref || '', path: p, size: t.sizes[p] });\n\
         }\n\
-      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + (e?.message || e)); }\n\
+      } catch (e) { errors.push(repo + (ref ? '@' + ref : '') + ': ' + window.GH.why(e)); }\n\
     }));\n\
     hits.sort((a, b) => a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path));\n\
     return { hits: hits.slice(0, cap), total: hits.length, truncated, errors };\n\
@@ -131237,33 +130191,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
  \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -131286,18 +130215,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
   async function archivedRows(cache, registry) {\n\
-    if (cache.archived) return cache.archived;\n\
-    if (cache.archivedFailedAt && Date.now() - cache.archivedFailedAt < TREE_RETRY_MS) return new Map();\n\
-    try {\n\
+    return await keep(cache.archived, 'Search leaves out archived sessions', async () => {\n\
       if (!window.SessionRecord) await window.gh.load('kits/session-record.js');\n\
       const R = window.SessionRecord;\n\
       const held = registry === R.STORE ? await R.archived() : new Map();\n\
-      cache.archived = overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
-      return cache.archived;\n\
-    } catch { cache.archivedFailedAt = Date.now(); return new Map(); }\n\
+      return overflowRows(Object.fromEntries([...held].map(([path, place]) => [path, place.sha])));\n\
+    }) || new Map();\n\
   }\n\
 \n\
 \n\
@@ -131305,8 +130230,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   async function sessionRows(registry, token) {\n\
     let cache = sessionCaches.get(registry);\n\
     if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(),\n\
-                topics: undefined, topicsFlight: null, topicsFailedAt: 0, joined: null };\n\
+      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: {}, reach: {}, archived: {}, joined: null };\n\
       sessionCaches.set(registry, cache);\n\
     }\n\
     sessionCache = cache;\n\
@@ -131317,7 +130242,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
       const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
       if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = JSON.parse(await textOf(reg, path));\n\
+        const doc = await jsonOf(reg, path);\n\
         cache.overflow = overflowRows(doc.capped);\n\
         return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
       })().finally(() => { cache.rowsFlight = null; });\n\
@@ -131358,40 +130283,31 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
   async function commitSessions({ sha, repos = [], registry, token } = {}) {\n\
     const want = String(sha || '').trim().toLowerCase();\n\
-    if (!/^[0-9a-f]{7,40}$/.test(want)) return [];\n\
-    const found = (await Promise.all(repos.map(async (repo) => {\n\
-      try {\n\
-        const c = await new window.GH({ token, repo }).req('commits/' + want);\n\
-        if (!c?.sha) return null;\n\
-        const msg = String(c.commit?.message || '');\n\
+    if (!/^[0-9a-f]{7,40}$/.test(want)) return { hits: [], unread: [] };\n\
+    const { got: hits, unread } = await window.GH.readEach(repos, async (repo) => {\n\
+      let c;\n\
+      try { c = await new window.GH({ token, repo }).req('commits/' + want, { quiet: true }); }\n\
+\n\
+      catch (e) { if ([404, 409, 422].includes(e?.status)) return null; throw e; }\n\
+      if (!c?.sha) return null;\n\
+      const msg = String(c.commit?.message || '');\n\
  \n\
 \n\
-        const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
-          || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
-        const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
-        return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
-                 author: coauthor || c.commit?.author?.name || '', link };\n\
-      } catch { return null; }\n\
-    }))).filter(Boolean);\n\
-    for (const f of found) {\n\
-      f.session = f.link ? (await sessionsById({ id: f.link, registry, token }))[0] || null : null;\n\
-    }\n\
-    return found;\n\
+      const link = msg.match(/^Claude-Session:\\s*(\\S+)/m)?.[1]\n\
+        || msg.match(/^Codex-Session:\\s*(\\S+)/m)?.[1] || '';\n\
+      const coauthor = msg.match(/^Co-Authored-By:\\s*([^<\\n]+)/mi)?.[1]?.trim() || '';\n\
+      return { repo, sha: c.sha, subject: msg.split('\\n')[0], date: c.commit?.author?.date || '',\n\
+               author: coauthor || c.commit?.author?.name || '', link };\n\
+    }, { where: WHERE, what: 'commits of' });\n\
+    const named = await window.GH.readEach(hits.filter((h) => h.link), async (h) => {\n\
+      h.session = (await sessionsById({ id: h.link, registry, token }))[0] || null;\n\
+    }, { where: WHERE, what: 'session of', id: () => 'the list of sessions' });\n\
+    for (const h of hits) h.sessionUnread = !!h.link && h.session === undefined;\n\
+    return { hits, unread: [...unread, ...named.unread] };\n\
   }\n\
 \n\
- \n\
 \n\
- \n\
-  async function sessionReach(cache, reg) {\n\
-    if (cache.reach !== undefined) return cache.reach;\n\
-    if (cache.reachFailedAt && Date.now() - cache.reachFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.reachFlight) cache.reachFlight = (async () => {\n\
-      try { cache.reach = JSON.parse(await textOf(reg, window.SessionIndex.REACH.PATH)); }\n\
-      catch { cache.reachFailedAt = Date.now(); return null; }\n\
-      return cache.reach;\n\
-    })().finally(() => { cache.reachFlight = null; });\n\
-    return cache.reachFlight;\n\
-  }\n\
+  const sessionReach = (cache, reg) => keep(cache.reach, 'Search reads the months its sessions began in', () => jsonOf(reg, window.SessionIndex.REACH.PATH));\n\
 \n\
   async function sessions({ q, registry, token, onProgress, includeIds = [], summaries = true, older = false, recent = 0, hidden = [] } = {}) {\n\
     const { cache, reg } = await sessionRows(registry, token);\n\
@@ -131407,7 +130323,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
 \n\
-    const rows = summaries ? await joinedRows(cache, registry, token) : cache.rows;\n\
+ \n\
+    const [rows, reach] = await Promise.all([summaries ? joinedRows(cache, registry, token) : cache.rows, X ? sessionReach(cache, reg) : null]);\n\
 \n\
 \n\
 \n\
@@ -131415,7 +130332,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
 \n\
-    const reach = X ? await sessionReach(cache, reg) : null;\n\
     const startMonths = X\n\
       ? [...new Set([...rows, ...cache.overflow.values()].map(r => X.monthOf(r)).filter(Boolean))].sort().reverse()\n\
       : [];\n\
@@ -131439,9 +130355,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         if (!flight) {\n\
           flight = (async () => {\n\
             try {\n\
-              const shard = JSON.parse(await textOf(reg, X.shardPath(m)));\n\
+              cache.failed.delete(m);\n\
+              const shard = await window.GH.found(jsonOf(reg, X.shardPath(m)));\n\
               if (shard && typeof shard === 'object') cache.shards.set(m, shard);\n\
-            } catch {   }\n\
+            } catch (e) {\n\
+              cache.failed.set(m, window.GH.why(e));\n\
+              window.__note?.(e, { where: WHERE, why: 'Search leaves out what was said in ' + m });\n\
+            }\n\
           })().finally(() => { if (cache.flights.get(m) === flight) cache.flights.delete(m); });\n\
           cache.flights.set(m, flight);\n\
         }\n\
@@ -131458,7 +130378,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const outside = [...said].filter(id => !have.has(id));\n\
     const archive = outside.some(id => !cache.overflow.has(id)) ? await archivedRows(cache, registry) : new Map();\n\
     let light = outside.map(id => cache.overflow.get(id) || archive.get(id)).filter(Boolean).map(row => ({ ...row }));\n\
-    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics);\n\
+    if (summaries && window.RepoSessionsCache?.withTopics) light = window.RepoSessionsCache.withTopics(light, cache.topics.value);\n\
     const candidates = rows.concat(light);\n\
     const searched = new Set(rows.map(row => row.id));\n\
     const indexedIds = new Set(shards.flatMap(shard => shard.docs || []));\n\
@@ -131501,7 +130421,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         id: row.id, day: row.day || '', ask: row.ask || '',\n\
         ...(row.light ? { light: true, path: row.path, sha: row.sha } : {}),\n\
         title: window.RepoSessionsCache?.labelOf?.(row) || '',\n\
-        frag: seg ? clip(seg, firstTerm(q)) : 'said in the conversation',\n\
+        frag: seg ? clip(seg, firstTerm(q)) : onDiscussion ? 'said in the conversation' : onRow ? 'Session details match' : 'Activity details match',\n\
         onRow: !!onRow, onDiscussion, onActivity,\n\
         matchNote: onRow ? (seg ? clip(seg, firstTerm(q)) : 'Session details match') : onActivity ? 'Activity details match' : '',\n\
         where,\n\
@@ -131518,11 +130438,18 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-\n\
+    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+      ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
+        .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
+    const absent = missing.filter(m => !cache.failed.has(m));\n\
+    const note = [window.GH.leftOut(unread)?.text, !X ? 'The conversation index did not load: session details only' : absent.length\n\
+      ? shards.length ? absent.length + ' month' + (absent.length === 1 ? ' is' : 's are') + ' not indexed' : !unread.length && 'No conversation index yet: session details only' : '']\n\
+      .filter(Boolean).join('. ');\n\
  \n\
 \n\
  \n\
-    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing,\n\
+    return { hits, lightRows: light, total: hits.length, indexed: shards.length, months: months.length, missing, unread,\n\
+             note: note && note + '.', noteTip: window.GH.leftOut(unread)?.tip || '',\n\
              searched: searched.size, from: months[months.length - 1] || '',\n\
              fromAll: everyMonth[everyMonth.length - 1] || '', older: !!older,\n\
  \n\
@@ -131539,23 +130466,11 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     repo: 'branch', branch: 'branch', attached: 'branch',\n\
   };\n\
 \n\
- \n\
- \n\
 \n\
-  async function sessionTopics(cache, registry, token) {\n\
-    if (cache.topics !== undefined) return cache.topics;\n\
-    if (cache.topicsFailedAt && Date.now() - cache.topicsFailedAt < TREE_RETRY_MS) return null;\n\
-    if (!cache.topicsFlight) cache.topicsFlight = (async () => {\n\
-      const S = window.RepoSessionsCache;\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' });\n\
-        cache.topics = JSON.parse(await textOf(gh, S?.TOPICS_PATH || 'state/session-topics.json'));\n\
-        cache.joined = null;\n\
-      } catch { cache.topicsFailedAt = Date.now(); return null; }\n\
-      return cache.topics;\n\
-    })().finally(() => { cache.topicsFlight = null; });\n\
-    return cache.topicsFlight;\n\
-  }\n\
+  const sessionTopics = (cache, registry, token) => keep(cache.topics, 'Search leaves out the session summaries', () => {\n\
+    const S = window.RepoSessionsCache;\n\
+    return jsonOf(new window.GH({ token, repo: registry, ref: S?.TOPICS_REF || 'background' }), S?.TOPICS_PATH || 'state/session-topics.json');\n\
+  });\n\
   async function joinedRows(cache, registry, token) {\n\
     const doc = await sessionTopics(cache, registry, token);\n\
     const join = window.RepoSessionsCache?.withTopics;\n\
@@ -131588,8 +130503,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-\n\
  \n\
+\n\
   async function chats({ q, repo, token, ref, months = 0, onProgress } = {}) {\n\
     const A = window.chatArchive;\n\
     if (!A) throw new Error('The chat archive kit has not loaded (kits/chat-archive.js).');\n\
@@ -131597,7 +130512,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const all = A.monthsDesc(frontier);\n\
     const take = months > 0 ? all.slice(0, months) : all;\n\
     const rowsByMonth = {};\n\
-    const missing = [];\n\
+    const missing = [], unread = [];\n\
     let done = 0, next = 0;\n\
     const tick = () => { try { onProgress?.({ done: ++done, total: take.length }); } catch {} };\n\
     const worker = async () => {\n\
@@ -131606,7 +130521,13 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         try {\n\
           rowsByMonth[m] = await A.loadMonth({ repo, token, ref, month: m });\n\
           chatMonthsRead.add(repo + ':' + m);\n\
-        } catch { missing.push(m); }\n\
+        } catch (e) {\n\
+          missing.push(m);\n\
+          if (!e?.noShard) {\n\
+            unread.push({ id: m, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'Search leaves out the chats of ' + m });\n\
+          }\n\
+        }\n\
         tick();\n\
       }\n\
     };\n\
@@ -131631,7 +130552,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
  \n\
     hits.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));\n\
-    return { hits, total: hits.length, months: take.length, of: all.length, missing };\n\
+    const absent = missing.filter(m => !unread.some(u => u.id === m)).sort().reverse(), left = window.GH.leftOut(unread);\n\
+    return { hits, total: hits.length, months: take.length, of: all.length, missing, unread, noteTip: left?.tip || '',\n\
+             note: [left && left.text + '.', absent.length && 'No catalog shard for ' + absent.join(', ') + '; those months were not searched.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
  \n\
@@ -131654,25 +130577,14 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
 \n\
-\n\
-\n\
   async function fileIndex({ registry, token }) {\n\
-    if (fileIdx) return fileIdx;\n\
-    if (fileIdx === false) return null;\n\
-    if (fileIdxInFlight) return fileIdxInFlight;\n\
-    fileIdxInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: registry, ref: 'main' });\n\
-        fileIdx = JSON.parse(await textOf(gh, FILES_PATH));\n\
-        return fileIdx;\n\
-      } catch { fileIdx = false; return null; }\n\
-      finally { fileIdxInFlight = null; }\n\
-    })();\n\
-    return fileIdxInFlight;\n\
+    if (fileBox.registry && (fileBox.registry !== registry || fileBox.token !== token)) fileBox = {};\n\
+    Object.assign(fileBox, { registry, token });\n\
+    return keep(fileBox, 'File names are read from each repository', () => jsonOf(new window.GH({ token, repo: registry, ref: 'main' }), FILES_PATH));\n\
   }\n\
  \n\
  \n\
-  function setFileIndex(doc) { if (doc?.repos) fileIdx = doc; }\n\
+  function setFileIndex(doc) { if (doc?.repos) fileBox = { value: doc }; }\n\
 \n\
  \n\
 \n\
@@ -131726,7 +130638,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const scope = String(under || '').replace(/^\\/+|\\/+$/g, '');\n\
     const inScope = (p) => !scope || p === scope || p.startsWith(scope + '/');\n\
     const order = new Map(repos.map((r, i) => [r, i]));\n\
-    const hits = [], missing = [];\n\
+    const hits = [], missing = [], unread = [];\n\
     let pending = 0;\n\
     await Promise.all(repos.map(async (repo) => {\n\
       const e = man?.repos?.[repo];\n\
@@ -131738,13 +130650,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
           const kind = CI.kindOf ? CI.kindOf(p) : '';\n\
           if (inScope(p) && (!kinds?.length || kinds.includes(kind))) hits.push({ repo, ref: '', path: p, kind });\n\
         }\n\
-      } catch { missing.push(repo); }\n\
+      } catch (e) {\n\
+        unread.push({ id: repo, error: window.GH.why(e) });\n\
+        window.__note?.(e, { where: WHERE, why: 'Search leaves out the words of ' + repo });\n\
+      }\n\
     }));\n\
     hits.sort((a, b) => order.get(a.repo) - order.get(b.repo) || a.path.localeCompare(b.path));\n\
     missing.sort((a, b) => order.get(a) - order.get(b));\n\
  \n\
-\n\
-    return { hits, total: hits.length, indexed: !!man, missing, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
+ \n\
+    return { hits, total: hits.length, indexed: !!man, missing, unread, pending, at: man?.generatedAt || '', coverage: man?.coverage || null };\n\
   }\n\
 \n\
  \n\
@@ -131772,16 +130687,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
       const res = await ES.contents({ q, repos: list, registry, token, under, kinds });\n\
       const SKIP = window.ContentIndex.SKIP || {};\n\
       const unbuilt = res.missing.filter(r => !SKIP[r]);\n\
+      const left = window.GH.leftOut(res.unread, 'index');\n\
       const note = !res.indexed ? 'No contents index yet. The hourly crawl builds it.'\n\
+        : left ? left.text + '.'\n\
         : unbuilt.length ? 'Not indexed yet: ' + unbuilt.map(short).join(', ') + '.'\n\
         : res.pending ? 'Index still filling: ' + res.pending.toLocaleString() + ' files to read.'\n\
         : repo && SKIP[repo] ? short(repo) + ' is left out of the contents index.' : '';\n\
-      return { ...res, truncated: false, errors: [], note };\n\
+      return { ...res, truncated: false, errors: [], note, noteTip: left?.tip || '' };\n\
     }\n\
     const estateWide = !repo && !ref && !under;\n\
     const res = (estateWide && await ES.indexNames({ q, registry, token, repos: list, cap }))\n\
       || await ES.names({ q, repos: (list || []).map(r => ({ repo: r, ref })), token, cap, under });\n\
-    return { ...res, note: res.errors.length ? 'Some trees could not be read: ' + res.errors.join('; ') : '' };\n\
+    return { ...res, note: [res.errors.length && 'Some trees could not be read: ' + res.errors.join('; '),\n\
+                            res.truncated && 'GitHub truncated a tree; deep paths may be missing.'].filter(Boolean).join(' ') };\n\
   }\n\
 \n\
 \n\
@@ -131796,10 +130714,9 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
  \n\
  \n\
-\n\
-\n\
+ \n\
   const POLICIES_PATH = 'docs/house-policies.md';\n\
-  let policyList = null, policiesInFlight = null;\n\
+  let policyBox = {};\n\
   function policyHeadings(text) {\n\
     const out = [];\n\
     let group = '';\n\
@@ -131812,32 +130729,19 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     }\n\
     return out;\n\
   }\n\
-  async function policies({ hub, ref = 'main', token } = {}) {\n\
-    if (policyList) return policyList;\n\
-    if (policiesInFlight) return policiesInFlight;\n\
-    policiesInFlight = (async () => {\n\
-      try {\n\
-        const gh = new window.GH({ token, repo: hub, ref });\n\
-        policyList = policyHeadings((await gh.get(POLICIES_PATH)).text);\n\
-        return policyList;\n\
-      } catch { return null; }\n\
-      finally { policiesInFlight = null; }\n\
-    })();\n\
-    return policiesInFlight;\n\
-  }\n\
+  const policies = ({ hub, ref = 'main', token } = {}) => keep(policyBox, 'The finder names no house policies',\n\
+    async () => policyHeadings((await new window.GH({ token, repo: hub, ref }).get(POLICIES_PATH)).text));\n\
 \n\
+ \n\
   function reset() {\n\
-    fileIdx = null;\n\
-    policyList = null;\n\
+    fileBox = {};\n\
+    policyBox = {};\n\
     contentCaches.clear();\n\
     for (const k of Object.keys(trees)) delete trees[k];\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
  \n\
     chatMonthsRead.clear();\n\
     window.chatArchive?.forget?.();\n\
@@ -131847,7 +130751,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   function stats() {\n\
     return {\n\
       trees: Object.keys(trees).length,\n\
-      fileIndex: !!fileIdx,\n\
+      fileIndex: !!fileBox.value,\n\
       rows: sessionCache?.rows?.length || 0,\n\
       shards: sessionCache?.shards.size || 0,\n\
       chatMonths: chatMonthsRead.size,\n\
@@ -131856,7 +130760,8 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     };\n\
   }\n\
 \n\
-  window.EstateSearch = { clip, tree, names, level, sessions, sessionsById, commitSessions, chats, contents, files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
+  window.EstateSearch = { clip, tree, names: inJob('file names', names), level, sessions: inJob('sessions', sessions), sessionsById,\n\
+    commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
 ",
   "lib/kits/export.js": " \n\
@@ -165309,7 +164214,7 @@ window.FabTraffic = {\n\
 \n\
 \n\
         const res = await window.EstateSearch.contents({ q: base + ' ' + renamed.slug, repos: [addr.repo], registry, token: token(), kinds: ['md'] });\n\
-        if (!res.indexed || res.missing.length) throw new Error('not indexed');\n\
+        if (!res.indexed || res.missing.length || res.unread.length) throw new Error('not indexed');\n\
         const hits = res.hits.map(h => h.path).filter(p => p !== addr.path).slice(0, 8);\n\
         const re = new RegExp(escRe(base) + '#' + escRe(renamed.slug) + '(?![\\\\w-])');\n\
         const from = [];\n\
@@ -186519,6 +185424,9 @@ ${body.outerHTML}\n\
   const normalize = (term) => String(term || '').toLowerCase().replace(EDGE, '');\n\
 \n\
 \n\
+  const queryTerms = (q) => [...new Set(String(q || '').toLowerCase().split(/[^\\p{L}\\p{M}\\p{N}_.\\-/]+/u).map(normalize).filter(Boolean))];\n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -186768,10 +185676,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
   function search(shards, query) {\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    if (!words.length) return new Set();\n\
     let acc = null;\n\
-    for (const w of words) {\n\
+    for (const w of queryTerms(query)) {\n\
       const hits = hitsFor(shards, w);\n\
       if (!hits.size) return new Set();\n\
       acc = acc === null ? hits : new Set([...acc].filter(id => hits.has(id)));\n\
@@ -186950,7 +185856,7 @@ ${body.outerHTML}\n\
 \n\
   window.SessionIndex = {\n\
     SHARD_DIR, SHARD_V, TURN_V, TERM_MIN, TERM_MAX,\n\
-    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, windowsOf,\n\
+    tokens, docText, TECHNICAL, monthOf, shardPath, normalize, queryTerms, windowsOf,\n\
     monthAt, turnsByMonth, fileByMonth,\n\
     encode, decode, buildShard, readShard, readCounts, mergeShard, shardChanged, shardText,\n\
     REACH, reachMonth, buildReach, reachChanged,\n\
@@ -188380,14 +187286,11 @@ ${body.outerHTML}\n\
     : !t.origin ? 'You' : /^\\s*</.test(t.md || '') ? 'Notification' : 'Another session';\n\
 \n\
   function findTerms(query) {\n\
+\n\
+\n\
  \n\
- \n\
-    const normalize = window.SessionIndex?.normalize\n\
-      || (term => String(term || '').toLowerCase().replace(/^[_.\\-/]+|[_.\\-/]+$/g, ''));\n\
-    const words = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);\n\
-    const terms = [...new Set(words.map(normalize))];\n\
- \n\
-    return terms.some(t => !t) ? [] : terms;\n\
+    return [...new Set(String(query || '').toLowerCase().split(/\\s+/)\n\
+      .map(t => t.replace(/^[(\"'\\[#_.\\-/]+|[)\"'\\],;:!?_.\\-/]+$/g, '')).filter(Boolean))];\n\
   }\n\
 \n\
   function findPassage(turn, terms) {\n\

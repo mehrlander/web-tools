@@ -732,7 +732,7 @@ test('find uses term matching, not phrase order or regular expressions', () => {
   assert.equal(find(r, 'merge guide').hits[0].allTerms, true);
   assert.equal(find(r, 'a.*b').total, 1);
   assert.equal(find(findRecord([say('axxxb', 0)]), 'a.*b').total, 0);
-  assert.equal(find(r, '"merge guide"').total, 0, 'quotes are literal, not an undocumented phrase mode');
+  assert.equal(find(r, '"merge guide"').hits[0].allTerms, true, 'quotes are no phrase mode');
 });
 
 test('find path normalization agrees with SessionIndex with and without that kit loaded', () => {
@@ -740,7 +740,7 @@ test('find path normalization agrees with SessionIndex with and without that kit
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-index.js'), 'utf8'))(w);
   const r = findRecord([say('Read lib/kits/estate-search.js and .claude/uploads/ROW_V.', 0)]);
   const shard = w.SessionIndex.buildShard({ sample: w.SessionIndex.tokens(w.SessionIndex.docText(r)) });
-  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /']) {
+  for (const query of ['.claude/uploads/', 'SEARCH.JS', '/lib/kits/ row_v', '.js', '..', 'lib /', '(ROW_V),', '#estate-search']) {
     const fallback = find(r, query);
     window.SessionIndex = w.SessionIndex;
     let loaded;
@@ -752,7 +752,7 @@ test('find path normalization agrees with SessionIndex with and without that kit
 });
 
 test('empty and normalized-empty AND queries return an explicit empty result', () => {
-  for (const query of ['', ' \n\t ', null, undefined, '///', 'merge /']) {
+  for (const query of ['', ' \n\t ', null, undefined, '///', '( # )']) {
     assert.deepEqual(find(REC, query), { terms: [], hits: [], total: 0, occurrenceTotal: 0, matchedTerms: [], allTerms: false });
   }
   const none = find(REC, 'not-captured');
@@ -989,7 +989,7 @@ test('source marking shares find eligibility, normalization and empty-query hand
     files: { 'needle.md': { read: 1 } },
   });
   for (const [query, start, count] of [['NEEDLE', 0, 2], ['/.claude/uploads/', 0, 1],
-    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 0]]) {
+    ['needle', 1, 0], ['needle', 2, 0], ['', 0, 0], ['needle /', 0, 2], ['/', 0, 0]]) {
     const { dom, host, built } = await renderFindDeck(r, query, start);
     try {
       assert.equal(host.querySelectorAll('[data-session-prose-match]').length, count, `${query}, card ${start}`);

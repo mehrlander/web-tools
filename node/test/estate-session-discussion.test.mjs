@@ -12,7 +12,7 @@ const row = (id, age, title, extra = {}) => ({ id, title, day: iso(age).slice(0,
   branches: [], state: 'ready', beats: [0], ...extra });
 const ids = rows => rows.map(r => r.id);
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
-const result = (ids, extra = {}) => ({ hits: ids.map(id => ({ id })), indexed: true, missing: [], ...extra });
+const result = (ids, extra = {}) => ({ hits: ids.map(id => ({ id })), indexed: true, missing: [], note: '', ...extra });
 
 function estate(search = async () => result(['aaaa1111', 'cccc3333', 'dddd4444'])) {
   const { window } = makeWindow();
@@ -157,9 +157,9 @@ test('late results cannot restore an old query, disabled mode or old credential'
 });
 
 test('missing shards and failures leave metadata available with a concise incomplete status', async () => {
-  const { data, window } = estate(async () => result(['aaaa1111'], { missing: ['2026/09'] }));
+  const { data, window } = estate(async () => result(['aaaa1111'], { missing: ['2026/09'], note: '1 month is not indexed.' }));
   await data.refreshSessionDiscussion();
-  assert.equal(data.discussionError, '1 unindexed month.');
+  assert.equal(data.discussionError, '1 month is not indexed.');
   assert.equal(data.sessionDeckRows.length, 3);
   window.EstateSearch.sessions = async () => { throw new Error('Unavailable'); };
   await data.refreshSessionDiscussion(true);

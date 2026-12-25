@@ -182,6 +182,16 @@ test('no session on the branch says so, and says why one might be missing', asyn
   assert.equal(d.record, null);
 });
 
+test('the latest start of the day wins wherever its file stands, and any checkout counts', async () => {
+  const day = 'sessions/2026/08/2026-08-29-';
+  Object.assign(RECORDS, {
+    [day + '00000001.json']: { short: '00000001', started: '2026-08-29T20:00:00Z', repos: [{ name: 'web-tools', branch: 'claude/elsewhere' }, { name: 'home', branch: 'claude/two' }] },
+    [day + '99999999.json']: { short: '99999999', started: '2026-08-29T08:00:00Z', repos: [{ name: 'web-tools', branch: 'claude/two' }] },
+  });
+  try { assert.equal((await mount({ branch: 'claude/two' })).record.short, '00000001'); }
+  finally { delete RECORDS[day + '00000001.json']; delete RECORDS[day + '99999999.json']; }
+});
+
 test('a walk that reaches its cap names the number it read', async () => {
   const extra = Array.from({ length: 30 }, (_, i) => 'sessions/2026/09/2026-09-01-' + String(i).padStart(8, '0') + '.json');
   for (const p of extra) RECORDS[p] = { short: p.slice(-13, -5), repos: [] };
