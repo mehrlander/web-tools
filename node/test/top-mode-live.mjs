@@ -23,6 +23,8 @@
 // device's. Output is a line per step and a final `RESULT {json}` line, which
 // is what a session reads back from the job log. Exit code 1 when any step
 // lost part of the selection or the drawer logged a warning.
+//
+// test:browser: skip, reads live GitHub, for a commit it is given
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
