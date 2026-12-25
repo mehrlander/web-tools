@@ -211,6 +211,102 @@ test('a view whose kit did not load says so, and a second tap tries again', asyn
   window.TableStats = TableStats; done();
 });
 
+// A drag, as the browser gives one: the chip taken up, then let go over a place.
+const drag = (from, to) => {
+  const ev = (type) => Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), { dataTransfer: { setData() {}, getData: () => '', types: [], files: [] } });
+  from.dispatchEvent(ev('dragstart')); to.dispatchEvent(ev('dragover')); to.dispatchEvent(ev('drop')); from.dispatchEvent(ev('dragend'));
+};
+
+test('columns dragged onto the pivot group and spread it, and Save hands over the function that makes it', async () => {
+  window.__saved = [];
+  const { el, wb, done } = await open('{ onSaveRecipe: (r) => window.__saved.push(r) }');
+  const rows = [{ fund: 'A', year: 'y1', amount: '2' }, { fund: 'B', year: 'y1', amount: '5' }, { fund: 'A', year: 'y2', amount: '4' }];
+  await paste(wb, JSON.stringify(rows));
+  wb.switchTo('pivot'); await tick(3);
+  wb.pvDims = []; wb.pvColDims = []; wb.pvSetMeasure(''); wb.pvSetMeasure('amount'); await tick(3);
+  assert.equal(wb.pvAgg, 'sum', 'a measure is summed, where counting was on');
+  const chip = (words) => [...el.querySelectorAll('[draggable=true]')].find((n) => n.offsetParent !== undefined && n.textContent.includes(words));
+  drag(chip('fund'), el.querySelector('[data-pv="rows"]')); await tick(3);
+  drag(chip('year'), el.querySelector('[data-pv="cols"]')); await tick(3);
+  const table = () => plain(wb.pvOut.rows).map((r) => [r.fund, r.y1, r.y2, r.total]);
+  assert.deepEqual(table(), [['', 7, 4, 11], ['A', 2, 4, 6], ['B', 5, '', 5]]);
+  await until(() => el.querySelector('[data-title-tip^="Save this pi"]')?.style.display !== 'none', 'Save');
+  el.querySelector('[data-title-tip^="Save this pi"]').click();
+  const got = window.__saved[0];
+  assert.deepEqual([got.kind, got.name, [...got.columns]], ['pivot', 'pivot_fund_year', ['fund', 'year', 'amount']]);
+  assert.deepEqual(new Function('return (' + got.fnSrc + ')')()(rows), plain(wb.pvOut.rows));
+  // Moved to the rows, then dragged back among the columns not used.
+  drag(chip('year'), el.querySelector('[data-pv="rows"]')); await tick(3);
+  assert.deepEqual([[...wb.pvDims], [...wb.pvColDims]], [['fund', 'year'], []]);
+  drag(chip('year'), chip('amount').parentElement); await tick(3);
+  assert.deepEqual([...wb.pvDims], ['fund']);
+  wb.add('rows => rows.slice(0, 1)'); await wb.run(); await tick(2);
+  el.querySelector('[data-title-tip^="Save t"]:not([data-title-tip^="Save this pi"])').click();
+  assert.deepEqual([window.__saved.at(-1).kind, window.__saved.at(-1).fnSrc, [...window.__saved.at(-1).outputColumns]], ['tab', 'rows => rows.slice(0, 1)', ['fund', 'year', 'amount']]);
+  done();
+});
+
+test('the dimension pane finds which columns a key fixes, splits them off into tables, and shows where a pick does not hold', async () => {
+  const { el, wb, done, sees } = await open();
+  const rows = Array.from({ length: 12 }, (_, i) => ({ line: 'L' + i, dept: 'd' + (i % 3), deptName: 'Dept ' + (i % 3), city: 'c' + (i % 4), amount: i }));
+  await paste(wb, JSON.stringify(rows));
+  wb.wizOpen = true; wb.scanDims(); await tick(3);
+  const entry = [...wb.wizCands].find((c) => wb.kLabel(c) === 'dept' || wb.kLabel(c) === 'deptName');
+  assert.ok(entry, 'the department is a key');
+  assert.deepEqual([...entry.cols].sort(), ['dept', 'deptName']);
+  // + dim makes the table, and the fact table keeps the key alone.
+  wb.wizFact = true;
+  wb.addDim(entry);
+  await wb.run();
+  const out = Object.fromEntries(wb.tabs.map((t) => [t.name, plain(t.rows)])), dim = wb.tabs.find((t) => t.dim);
+  assert.deepEqual(out[dim.name].map((r) => r.deptName).sort(), ['Dept 0', 'Dept 1', 'Dept 2']);
+  assert.equal(out.fact.length, 12);
+  assert.equal(Object.keys(out.fact[0]).filter((c) => /dept/.test(c)).length, 1);
+  // A pick by hand: dept does not fix the city, and the preview says so.
+  wb.wizScanned = 0; wb.setActive(0);
+  await until(() => wb.wizScanned, 'the scan the switch asks for'); await tick(3);
+  const pill = (c) => [...el.querySelectorAll('[data-title-tip^="Tap: include"]')].find((b) => b.textContent.includes(c));
+  pill('city').click();
+  const deptPill = [...el.querySelectorAll('[data-title-tip^="Tap: include"]')].find((b) => b.querySelector('span').textContent === 'dept');
+  deptPill.click(); deptPill.click();
+  assert.deepEqual([[...wb.pickKeys()], wb.wizPick.city], [['dept'], 1]);
+  await tick(3);
+  el.querySelector('[data-title-tip^="Show the table this pick"]').click(); await tick(3);
+  const report = plain(wb.previewData.report)[0];
+  assert.deepEqual([report.Column, report['Split keys'], report['Of keys']], ['city', 3, 3]);
+  assert.match(wb.previewOn, /3 keys/);
+  // Kept in the menu, and taken out of it.
+  const label = 'dept + city', menu = () => [...wb.wizCands].map((c) => wb.kLabel(c));
+  pill('city').click(); wb.addToMenu(); await tick(3);
+  assert.ok(menu().some((l) => l === label || l === 'city + dept'), menu().join());
+  wb.removeCustom([...wb.wizCands].find((c) => c.custom)); await tick(3);
+  assert.ok(![...wb.wizCands].some((c) => c.custom));
+  done();
+});
+
+test('batches are looked at one at a time or together, and one taken away leaves its rows out of what runs next', async () => {
+  window.__recipes = [{ name: 'identity', scope: 'universal', fnSrc: 'rows => rows' }, { name: 'firsts', fnSrc: 'rows => rows.slice(0, 1)' }];
+  const { el, wb, done } = await open('{ recipes: window.__recipes }');
+  await paste(wb, '[{"a":1},{"a":2}]');
+  wb.addDataset([{ a: 3 }], 'later'); wb.combine = false; wb.modeChanged(); await until(() => !wb.running, 'the run'); await tick(2);
+  const shown = () => plain(wb.tabs[wb.active].rows).map((r) => r.a);
+  await wb.setScope('later'); assert.deepEqual(shown(), [3]);
+  await wb.setScope('__all'); assert.deepEqual(shown(), [1, 2, 3]);
+  wb.addRecipe('firsts');
+  assert.deepEqual([wb.tabs[wb.active].name, wb.addableRecipes().length], ['firsts', 0]);
+  await wb.run(); await wb.setScope('__all'); assert.deepEqual(shown(), [1]);
+  wb.removeDataset(0);
+  assert.deepEqual([plain(wb.raw).map((r) => r.a), wb.ran], [[3], false], 'gone from the input, and what was made from it with it');
+  await wb.run(); await tick(2);
+  assert.deepEqual(shown(), [3]);
+  // A file let go over the pane is read as a paste is.
+  const file = { text: async () => 'a\n9\n' }, drop = Object.assign(new window.Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { types: ['Files'], files: [file] } });
+  el.querySelector('[data-own-drop="files"]').dispatchEvent(drop);
+  await until(() => plain(wb.raw).some((r) => String(r.a) === '9'), 'the file\'s rows');
+  assert.equal(drop.defaultPrevented, true, 'the browser does not open it');
+  done();
+});
+
 test('every page that mounts a component of lib boots through the loader', () => {
   const pages = readdirSync(path.join(repoRoot, 'pages')).filter((f) => f.endsWith('.html'));
   assert.deepEqual(pages.filter((f) => /<script[^>]+src=["'][^"']*lib\/alpineComponents\//.test(readFileSync(path.join(repoRoot, 'pages', f), 'utf8'))), []);
