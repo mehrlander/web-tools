@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSettles, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
@@ -24,9 +24,9 @@ Alpine.store('browser', { repo: 'me/a', ref: 'main', defaultRef: 'main', gh: new
 Alpine.store('toast', (icon, msg) => toasts.push(msg));
 
 const put = (repo, v) => { gh.files[FILE(repo)] = v; };
-const view = async () => { const m = await mount(window, 'config()'); await until(() => !m.data.loading, 'the settings'); await tick(3); return m; };
+const view = async () => { const m = await mount(window, 'config()'); await until(() => !m.data.loading, 'the settings'); await Alpine.nextTick(); return m; };
 const dialog = async () => { const m = await mount(window, 'repo({ inline: true })'); m.data.auth = true; return m; };
-const type = async (el, text) => { el.value = text; el.dispatchEvent(new window.Event('input', { bubbles: true })); await tick(3); };
+const type = async (el, text) => { el.value = text; el.dispatchEvent(new window.Event('input', { bubbles: true })); await Alpine.nextTick(); };
 // A read that waits to be let go.
 const slow = (v) => { let go; const wait = new Promise((r) => { go = r; }); return [async () => { await wait; return v; }, go]; };
 
@@ -95,15 +95,15 @@ test('moving to another repository during a save leaves that one alone, and typi
   m.data.draft = '{ "icon": "ph-sun" }'; m.data.jsonEdited();
   const out = m.data.save();
   Alpine.store('browser').repo = 'me/b';
-  await out; await until(() => m.data.repo === 'me/b' && !m.data.loading, 'the other repository'); await tick(3);
+  await out; await until(() => m.data.repo === 'me/b' && !m.data.loading, 'the other repository'); await Alpine.nextTick();
   assert.deepEqual([m.data.obj.icon, m.data.dirty, ...saved], ['ph-moon', false, 'me/a']);
   Alpine.store('browser').repo = 'me/a';
-  await until(() => m.data.repo === 'me/a' && !m.data.loading, 'the way back'); await tick(3);
+  await until(() => m.data.repo === 'me/a' && !m.data.loading, 'the way back'); await Alpine.nextTick();
   assert.deepEqual([m.data.obj.icon, m.data.dirty], ['ph-sun', false], 'what was saved is no unsaved edit');
   m.data.draft = '{ "icon": "ph-leaf" }'; m.data.jsonEdited();
   const again = m.data.save();
   m.data.draft = '{ "icon": "ph-leaf", "note": "more" }'; m.data.jsonEdited();
-  await again; await tick(3);
+  await again; await Alpine.nextTick();
   assert.deepEqual([JSON.parse(m.data.draft).note, m.data.dirty], ['more', true]);
   await m.data.save(); assert.equal(gh.writes.at(-1).value.note, 'more');
   m.done();

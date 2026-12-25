@@ -17,6 +17,7 @@ window.Alpine = { data: (name, f) => { if (name === 'compactions') factory = f; 
 runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/session-usage.js', 'lib/kits/usage-chart.js', 'lib/alpineComponents/compactions.js');
 window.document.dispatchEvent(new window.Event('alpine:init'));
 
+window.GH = {};   // its statics, which the page's client has
 const extract = JSON.parse(readFileSync(path.join(repoRoot, 'node/test/fixtures/session-usage/extract.json'), 'utf8'));
 const u = window.SessionUsage.fromExtract(extract);
 const C = window.UsageChart;

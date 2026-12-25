@@ -5181,9 +5181,9 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
  \n\
 \n\
-\n\
  \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
@@ -5251,6 +5251,9 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
   const USAGE = new Map();\n\
   const USAGE_READING = new Set();\n\
+\n\
+ \n\
+  const USAGE_FAILED = new Set();\n\
   const USAGE_ROOT = 'sessions/usage';\n\
  \n\
  \n\
@@ -5413,14 +5416,19 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/compactions.js', why });\n\
   document.addEventListener('alpine:init', () => Alpine.data('compactions', (cfg = null) => ({\n\
     description: 'Compactions: the sessions whose context was compacted, newest first, one opened beside or under the list: a tab per compaction, the session\\'s context chart, and the open summary with every section open, the plain-language ones first and the technical ones last.',\n\
     cfg,\n\
 \n\
     loading: true, error: '', rows: [], sel: '',\n\
+ \n\
+ \n\
+    gh: null, _swiper: null, _deck: null, _cards: null, _charts: null, _chartObs: null, _groups: null, _groupsOf: null,\n\
+    _keys: null, _onScroll: null, _sec: 0, _secFrame: 0,\n\
     get standalone() { return !this.cfg; },\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
 \n\
     template: `\n\
       <template x-if=\"standalone\">\n\
@@ -5492,11 +5500,13 @@ document.addEventListener('alpine:init', () => {\n\
       if (!window.dragSplitter) await gh.load('kits/drag-splitter.js');\n\
       if (!window.linkedSwiper) await gh.load('kits/linked-swiper.js');\n\
       if (!window.Traffic) await gh.load('kits/traffic.js');\n\
+      if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
     },\n\
 \n\
     async start() {\n\
       try {\n\
         await this.deps();\n\
+        if (!this.token) { this.error = 'Compactions reads the private registry: add a token on Repos.'; return; }\n\
         this.gh = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         [this.rows] = await Promise.all([this.list(), this.listUsage()]);\n\
         if (!this.rows.length) { this.error = 'No compaction summaries in ' + this.store + ' ' + ROOT; return; }\n\
@@ -5505,6 +5515,7 @@ document.addEventListener('alpine:init', () => {\n\
         this.$nextTick(() => this.mount());\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
+        note(e, 'no compaction is listed');\n\
       } finally {\n\
         this.loading = false;\n\
       }\n\
@@ -5575,32 +5586,20 @@ document.addEventListener('alpine:init', () => {\n\
       return this.cfg ? '?view=sessions&tab=compactions&item=' + encodeURIComponent(id) : '#at=' + encodeURIComponent(id);\n\
     },\n\
 \n\
-\n\
     async list() {\n\
-      const dirs = (xs) => xs.filter(x => x.type === 'dir' && /^\\d+$/.test(x.name)).map(x => x.path);\n\
-      const years = dirs(await this.gh.ls(ROOT));\n\
-      const months = (await Promise.all(years.map(y => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map(m => this.gh.ls(m)))).flat();\n\
       const rows = [];\n\
-      for (const f of files) {\n\
-        if (f.type !== 'file' || !f.name.endsWith('.json')) continue;\n\
-        const id = f.name.slice(0, -5), n = parseName(id);\n\
-        if (n) rows.push({ id, path: f.path, size: f.size || 0, ...n });\n\
+      for (const { name: id, path, size } of await window.DatedStore.files(this.gh, ROOT)) {\n\
+        const n = parseName(id);\n\
+        if (n) rows.push({ id, path, size, ...n });\n\
       }\n\
       return rows.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));\n\
     },\n\
 \n\
  \n\
 \n\
-\n\
     async listUsage() {\n\
-      try {\n\
-        const dirs = (xs) => xs.filter(x => x.type === 'dir' && /^\\d+$/.test(x.name)).map(x => x.path);\n\
-        const years = dirs(await this.gh.ls(USAGE_ROOT));\n\
-        const months = (await Promise.all(years.map(y => this.gh.ls(y)))).flatMap(dirs);\n\
-        const files = (await Promise.all(months.map(m => this.gh.ls(m)))).flat();\n\
-        HAS = new Set(files.filter(f => f.type === 'file' && f.name.endsWith('.json')).map(f => f.name.slice(0, -5)));\n\
-      } catch { HAS = null; }\n\
+      try { HAS = new Set((await window.DatedStore.files(this.gh, USAGE_ROOT)).map((f) => f.name)); }\n\
+      catch (e) { HAS = null; note(e, 'each card finds out for itself whether its session has a chart'); }\n\
     },\n\
 \n\
 \n\
@@ -5659,6 +5658,7 @@ document.addEventListener('alpine:init', () => {\n\
           const sec = this.carries(this.sel, id, via) ? this._sec || 0 : 0;\n\
           this.sel = id;\n\
           this._sec = sec;\n\
+          this.forget(id);\n\
           this.position(id, sec);\n\
           this.address();\n\
           this.read(id);\n\
@@ -5753,7 +5753,13 @@ document.addEventListener('alpine:init', () => {\n\
       if (this._swiper) { this._swiper.pick(recordName(id), 'api', id); return; }\n\
       this.sel = id;\n\
       this.address();\n\
+      this.forget(id);\n\
       this.read(id);\n\
+    },\n\
+\n\
+    forget(id) {\n\
+      if (DOCS.get(id)?.error) DOCS.delete(id);\n\
+      USAGE_FAILED.delete(recordName(id));\n\
     },\n\
 \n\
 \n\
@@ -5795,30 +5801,29 @@ document.addEventListener('alpine:init', () => {\n\
       const r = this.byId(id);\n\
       if (!r || DOCS.has(id) || READING.has(id)) return;\n\
       READING.set(id, (async () => {\n\
-        try { DOCS.set(id, parseDoc((await this.gh.get(r.path)).text)); }\n\
-        catch (e) { DOCS.set(id, { error: e?.message || String(e) }); }\n\
+        try { DOCS.set(id, parseDoc((await asJob('Compactions: a summary', id === this.sel ? 'tap' : 'read-ahead', () => this.gh.get(r.path))).text)); }\n\
+        catch (e) { DOCS.set(id, { error: e?.message || String(e) }); note(e, 'the summary ' + id + ' is not shown'); }\n\
         READING.delete(id);\n\
         this.repaint(recordName(id));\n\
       })());\n\
     },\n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
     readUsage(r) {\n\
       const name = recordName(r.id);\n\
-      if (USAGE.has(name) || USAGE_READING.has(name)) return;\n\
+      if (USAGE.has(name) || USAGE_READING.has(name) || USAGE_FAILED.has(name)) return;\n\
       USAGE_READING.add(name);\n\
       (async () => {\n\
-        let u = null;\n\
         try {\n\
           if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
           if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
-          const raw = JSON.parse((await this.gh.get(usagePath(r))).text);\n\
-          if (raw.opening_ask) ASKS.set(name, String(raw.opening_ask));\n\
-          u = window.SessionUsage.fromExtract(raw);\n\
-          if (!u.prompts.length) u = null;\n\
-        } catch { u = null; }\n\
-        USAGE.set(name, u);\n\
+          const file = await asJob('Compactions: a cost chart', recordName(this.sel) === name ? 'tap' : 'read-ahead', () => window.GH.found(this.gh.get(usagePath(r))));\n\
+          const raw = file && JSON.parse(file.text), u = raw && window.SessionUsage.fromExtract(raw);\n\
+          if (raw?.opening_ask) ASKS.set(name, String(raw.opening_ask));\n\
+          USAGE.set(name, u?.prompts.length ? u : null);\n\
+        } catch (e) { USAGE_FAILED.add(name); note(e, 'the cost chart of ' + name + ' is not drawn'); }\n\
         USAGE_READING.delete(name);\n\
         for (const host of this._charts || []) if (host._rec === name) this.drawChart(host, true);\n\
         this.repaint(name);\n\
@@ -5863,7 +5868,7 @@ document.addEventListener('alpine:init', () => {\n\
         return;\n\
       }\n\
       const u = USAGE.get(host._rec), C = window.UsageChart;\n\
-      if (!u || !C) { if (host.firstChild) host.replaceChildren(); return; }\n\
+      if (!u || !C) { host.textContent = USAGE_FAILED.has(host._rec) ? 'The cost chart could not be read.' : ''; return; }\n\
       const w = Math.floor(host.parentElement?.clientWidth || 0);\n\
       if (!w) return;\n\
       if (!force && w === host._w && host.firstChild) return;\n\
@@ -5949,6 +5954,11 @@ document.addEventListener('alpine:init', () => {\n\
         const warn = document.createElement('div');\n\
         warn.className = 'alert alert-warning';\n\
         warn.textContent = r.path + ': ' + d.error;\n\
+        const again = document.createElement('button');\n\
+        again.className = 'btn btn-ghost btn-sm text-base';\n\
+        again.textContent = 'Read again';\n\
+        again.onclick = () => { this.forget(id); this.read(id); };\n\
+        warn.append(again);\n\
         rest.replaceChildren(warn);\n\
       } else {\n\
         rest.replaceChildren(...this.summaryEls(d));\n\
@@ -33418,19 +33428,41 @@ document.addEventListener('alpine:init', function () {\n\
       [/^trafficLog:seen$/, 'Traffic findings filed lately', 'lib/kits/traffic-log.js'],\n\
       [/^trafficLog:off$/, 'Traffic log switched off', 'lib/kits/traffic-log.js'],\n\
       [/^(diffTool\\.v2|diff_url[AB])$/, 'Diff tool', 'pages/diff-tool.html'],\n\
+      [/^wt:signedOut$/, 'Private stores still to be deleted after signing out', 'lib/gh-auth.js'],\n\
+      [/^(wt:(defaultFilesAt|appViews|fullApps)|findPill:|wt_bridge_url$)/, 'App state', 'the app shell'],\n\
+      [/^wt:(fab-bottom-height|recentSeen)/, 'Launcher state', 'lib/alpineComponents/fab.js'],\n\
+      [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
+      [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
+      [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/alpineComponents/estate.js'],\n\
+      [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
+      [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
+      [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
+      [/^mdEdit:/, 'Markdown editor', 'lib/kits/md-edit.js'],\n\
+      [/^json-explorer:/, 'JSON explorer layout', 'lib/kits/json-explorer.js'],\n\
+      [/^transform-workbench/, 'Transform workbench', 'lib/alpineComponents/transform-workbench.js'],\n\
     ];\n\
     const lsOwner = (k) => {\n\
       const hit = LS_OWNERS.find(([re]) => re.test(k));\n\
       return hit ? { label: hit[1], src: hit[2] } : null;\n\
     };\n\
 \n\
- \n\
+\n\
+\n\
  \n\
     const IDB_OWNERS = {\n\
       dataShelf: { label: 'Data shelf records', src: 'popups/data-shelf.html' },\n\
       pdfInspect: { label: 'Saved views of the PDF inspector', src: 'pages/pdf-inspect.html' },\n\
       'web-tools-kept-files': { label: 'Files read from GitHub, shown until they are read again', src: 'lib/kits/kept-files.js' },\n\
-      usage: { label: 'Usage extracts the Token usage tab has read', src: 'lib/alpineComponents/token-usage.js' },\n\
+      'web-tools-usage': { label: 'Usage extracts the Token usage tab has read', src: 'lib/alpineComponents/token-usage.js' },\n\
+      'web-tools-user-calls': { label: 'User calls', src: 'lib/kits/user-calls.js' },\n\
+      'web-tools-inquiry-records': { label: 'Inquiry records', src: 'lib/kits/inquiry-records.js' },\n\
+      'web-tools-doc-releases': { label: 'Held documents', src: 'lib/kits/doc-releases.js' },\n\
+      'web-tools-propositions': { label: 'Propositions', src: 'lib/kits/propositions.js' },\n\
+      'web-tools-matters': { label: 'Matters', src: 'lib/kits/matters.js' },\n\
+      'web-tools-errand-files': { label: 'Files errands name', src: 'lib/alpineComponents/lists-view.js' },\n\
+      'web-tools-traffic-store': { label: 'Stored traffic files', src: 'lib/kits/traffic-log.js' },\n\
+      'web-tools-thumbs': { label: 'Page thumbnails', src: 'the app shell' },\n\
       'demo-persistence': { label: 'The persistence kit\\'s page', src: 'lib/kits/demos/persistence.html' },\n\
       DataJarDB: { label: 'DataJar, the older bookmarklet', legacy: true },\n\
       DataShelfDB: { label: 'DataShelf version 1', legacy: true },\n\
@@ -33442,22 +33474,21 @@ document.addEventListener('alpine:init', function () {\n\
       catch (e) { return new Date(ms).toISOString(); }\n\
     };\n\
 \n\
- \n\
 \n\
 \n\
  \n\
-    const lsShown = (key) => {\n\
-      let v = '';\n\
-      try { v = localStorage.getItem(key) ?? ''; } catch (e) {}\n\
-      if (key === 'ghToken' || window.ghAuth?.looksLikeToken?.(v.trim())) {\n\
-        return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
-      }\n\
+ \n\
+    const shown = (key, value) => {\n\
+      const v = String(value ?? '');\n\
+      if (key === 'ghToken' || window.ghAuth?.looksLikeToken?.(v.trim())) return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
       try {\n\
         const parsed = JSON.parse(v);\n\
         if (parsed !== null && typeof parsed === 'object') return { name: key + '.json', content: JSON.stringify(parsed, null, 2) };\n\
       } catch (e) {}\n\
       return { name: key + '.txt', content: v };\n\
     };\n\
+    const table = (it, rows) => ({ name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) });\n\
+    const said = (e) => (e && e.message) || String(e);\n\
  \n\
  \n\
     const mounted = new Set();\n\
@@ -33482,7 +33513,11 @@ document.addEventListener('alpine:init', function () {\n\
     const lsSub = (r) => [r.owner && r.owner.label, r.owner && r.owner.src, r.size].filter(Boolean).join(' · ');\n\
 \n\
  \n\
-    let sd = null;\n\
+ \n\
+    let sd = null, deck = null, deckItem = '';\n\
+\n\
+ \n\
+    let asked = 0;\n\
 \n\
     return {\n\
       description: 'This browser: the GitHub token and why a read failed, a note naming the browser, what this origin stores in localStorage and IndexedDB, and, from the courier, what the page it was opened from stores',\n\
@@ -33914,7 +33949,8 @@ document.addEventListener('alpine:init', function () {\n\
         try {\n\
           const headers = { Accept: 'application/vnd.github+json' };\n\
           if (this.saved) headers.Authorization = 'Bearer ' + this.saved.trim();\n\
-          const res = await fetch('https://api.github.com/' + (this.saved ? 'user' : 'rate_limit'), { headers, cache: 'no-store' });\n\
+          const ask = () => fetch('https://api.github.com/' + (this.saved ? 'user' : 'rate_limit'), { headers, cache: 'no-store' });\n\
+          const res = await (window.__job ? window.__job('This browser: token check', { cause: 'arrival' }, ask) : ask());\n\
           const num = (h) => { const v = res.headers.get(h); return v == null || v === '' ? null : Number(v); };\n\
           c.rateRem = num('x-ratelimit-remaining');\n\
           c.rateLimit = num('x-ratelimit-limit');\n\
@@ -34060,21 +34096,23 @@ document.addEventListener('alpine:init', function () {\n\
       plural(n, noun) { return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
  \n\
  \n\
+\n\
+\n\
  \n\
       async itemContent(it) {\n\
-        if (this.source === 'page') return this.pageContent(it);\n\
-        if (it.id.startsWith('ls:')) return lsShown(it.id.slice(3));\n\
-        const rows = await this.storeRows(it);\n\
-        return { name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) };\n\
-      },\n\
-      async storeRows(it) {\n\
-        const id = it.db + '/' + it.store;\n\
-        if (storeCache.has(id)) return storeCache.get(id);\n\
-        let rows = [];\n\
-        try { rows = entriesToRows(await window.persistence.idb.readEntries(it.db, it.store), it.keyPath === '(key)'); }\n\
-        catch (e) { rows = []; }\n\
-        storeCache.set(id, rows);\n\
-        return rows;\n\
+        const cache = storeCache, page = this.source === 'page', key = it.id.startsWith('ls:') && it.id.slice(3), id = it.db + '/' + it.store;\n\
+        try {\n\
+          if (key) return shown(key, page ? (await this.askPage({ read: 'ls', key })).value : localStorage.getItem(key));\n\
+          if (!cache.has(id)) {\n\
+            const got = page ? await this.askPage({ read: 'store', db: it.db, store: it.store })\n\
+              : { entries: await window.persistence.idb.readEntries(it.db, it.store), keyPath: it.keyPath === '(key)' ? null : it.keyPath };\n\
+            cache.set(id, entriesToRows(got.entries || [], got.keyPath == null));\n\
+          }\n\
+          return table(it, cache.get(id));\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: 'alpineComponents/here-view.js', why: it.title + ' is not shown' });\n\
+          return { name: it.title + '.txt', content: (page ? 'The page did not answer: ' : 'Not readable: ') + said(e) };\n\
+        }\n\
       },\n\
 \n\
  \n\
@@ -34153,9 +34191,9 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       async expand() {\n\
         const items = this.items.slice();\n\
-        if (!items.length || this._deck) return;\n\
+        if (!items.length || deck) return;\n\
         await window.gh.load('kits/swipe-deck.js');\n\
-        this._deck = window.swipeDeck.open({\n\
+        deck = window.swipeDeck.open({\n\
           count: items.length, start: this.at, icon: 'ph-hard-drives',\n\
           title: items[this.at].title, subtitle: items[this.at].meta,\n\
           index: (n) => ({ title: items[n].title, subtitle: items[n].meta }),\n\
@@ -34176,8 +34214,8 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
           onClose: () => {\n\
-            const id = this._deckItem;\n\
-            this._deck = null; this._deckItem = '';\n\
+            const id = deckItem;\n\
+            deck = null; deckItem = '';\n\
             const sh = window.__app;\n\
             const land = (tries = 20) => {\n\
               if (sh && sh._restoring && tries > 0) return setTimeout(() => land(tries - 1), 50);\n\
@@ -34187,18 +34225,19 @@ document.addEventListener('alpine:init', function () {\n\
             setTimeout(land, 60);\n\
           },\n\
         });\n\
-        this._deckItem = items[this.at].id;\n\
-        this._deck.deck.onSlide((n) => {\n\
+        deckItem = items[this.at].id;\n\
+        deck.deck.onSlide((n) => {\n\
           if (!items[n]) return;\n\
-          this._deckItem = items[n].id;\n\
-          this._deck?.setTitle?.(items[n].title);\n\
-          this._deck?.setSubtitle?.(items[n].meta);\n\
+          deckItem = items[n].id;\n\
+          deck?.setTitle?.(items[n].title);\n\
+          deck?.setSubtitle?.(items[n].meta);\n\
         });\n\
       },\n\
 \n\
       reload() { return this.source === 'page' ? this.loadPage() : this.loadStorage(); },\n\
 \n\
       async loadStorage() {\n\
+        const n = ++asked;\n\
         storeCache = new Map();\n\
         mounted.clear();\n\
         this.panels().forEach(p => p.replaceChildren());\n\
@@ -34214,16 +34253,17 @@ document.addEventListener('alpine:init', function () {\n\
             const bytes = (k.length + v.length) * 2;\n\
             rows.push({ key: k, bytes, size: fmtBytes(bytes), owner: lsOwner(k) });\n\
           }\n\
-        } catch (e) { this.lsErr = 'not readable: ' + ((e && e.message) || e); }\n\
+        } catch (e) { this.lsErr = 'not readable: ' + said(e); }\n\
         rows.sort((a, b) => a.key.localeCompare(b.key));\n\
         this.lsRows = rows;\n\
 \n\
-        try { const est = await navigator.storage.estimate(); this.usage = est.usage ?? null; this.quota = est.quota ?? null; }\n\
-        catch (e) { this.usage = null; this.quota = null; }\n\
-        try { this.persisted = await navigator.storage.persisted(); } catch (e) { this.persisted = null; }\n\
-\n\
         this.dbState = 'loading';\n\
         this.dbErr = '';\n\
+        const [est, persisted] = await Promise.all([navigator.storage?.estimate?.().catch(() => null), navigator.storage?.persisted?.().catch(() => null)]);\n\
+        if (n !== asked) return;\n\
+        this.usage = est?.usage ?? null; this.quota = est?.quota ?? null;\n\
+        this.persisted = persisted ?? null;\n\
+\n\
         try {\n\
           if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') {\n\
             this.dbs = []; this.dbState = 'unlisted';\n\
@@ -34236,19 +34276,22 @@ document.addEventListener('alpine:init', function () {\n\
             .sort((a, b) => a.name.localeCompare(b.name));\n\
           const out = [];\n\
           for (const d of list) {\n\
+            if (n !== asked) return;\n\
             const row = { name: d.name, stores: [], records: 0, error: '', owner: IDB_OWNERS[d.name] || null };\n\
             try {\n\
               row.stores = await idb.storesDetail(d.name);\n\
               row.records = row.stores.reduce((n, s) => n + (s.count || 0), 0);\n\
-            } catch (e) { row.error = 'not opened: ' + ((e && e.message) || e); }\n\
+            } catch (e) { row.error = 'not opened: ' + said(e); }\n\
             out.push(row);\n\
           }\n\
+          if (n !== asked) return;\n\
           this.dbs = out;\n\
           this.dbState = 'ok';\n\
         } catch (e) {\n\
+          if (n !== asked) return;\n\
           this.dbs = [];\n\
           this.dbState = 'error';\n\
-          this.dbErr = 'not readable: ' + ((e && e.message) || e);\n\
+          this.dbErr = 'not readable: ' + said(e);\n\
         }\n\
 \n\
  \n\
@@ -34266,6 +34309,7 @@ document.addEventListener('alpine:init', function () {\n\
         return JSON.parse(await link.ask(window.PageStorage.script(), request));\n\
       },\n\
       async loadPage() {\n\
+        const n = ++asked;\n\
         storeCache = new Map();\n\
         mounted.clear();\n\
         this.panels().forEach(p => p.replaceChildren());\n\
@@ -34279,16 +34323,17 @@ document.addEventListener('alpine:init', function () {\n\
         let inv;\n\
         try { inv = await this.askPage({ read: 'inventory' }); }\n\
         catch (e) {\n\
+          if (n !== asked) return;\n\
           this.dbState = 'idle';\n\
 \n\
 \n\
-          const said = String((e && e.message) || e);\n\
-          this.pageErr = /eval|Content Security/i.test(said)\n\
-            ? this.courierHost + \"'s Content Security Policy refuses code sent to the page, so its storage cannot be read from here. The browser said: \" + said\n\
-            : 'The page did not answer: ' + said;\n\
+          const why = said(e);\n\
+          this.pageErr = /eval|Content Security/i.test(why)\n\
+            ? this.courierHost + \"'s Content Security Policy refuses code sent to the page, so its storage cannot be read from here. The browser said: \" + why\n\
+            : 'The page did not answer: ' + why;\n\
           return;\n\
         }\n\
-        if (this.source !== 'page') return;\n\
+        if (n !== asked) return;\n\
         this.srcHost = inv.host || this.courierHost;\n\
         this.lsErr = inv.lsErr || '';\n\
         this.lsRows = (inv.ls || []).map(r => ({ key: r.key, bytes: r.bytes, size: fmtBytes(r.bytes), owner: null }))\n\
@@ -34298,33 +34343,6 @@ document.addEventListener('alpine:init', function () {\n\
         this.dbState = inv.dbState || 'ok';\n\
         this.dbErr = inv.dbErr || '';\n\
         this.$nextTick(() => { this.jump(); this.reveal(); });\n\
-      },\n\
-\n\
- \n\
-\n\
-      async pageContent(it) {\n\
-        try {\n\
-          if (it.id.startsWith('ls:')) {\n\
-            const key = it.id.slice(3);\n\
-            const v = String((await this.askPage({ read: 'ls', key })).value ?? '');\n\
-            if (window.ghAuth?.looksLikeToken?.(v.trim())) return { name: key + '.txt', content: '…' + v.trim().slice(-4) };\n\
-            try {\n\
-              const parsed = JSON.parse(v);\n\
-              if (parsed !== null && typeof parsed === 'object') return { name: key + '.json', content: JSON.stringify(parsed, null, 2) };\n\
-            } catch (e) {}\n\
-            return { name: key + '.txt', content: v };\n\
-          }\n\
-          const id = it.db + '/' + it.store;\n\
-          let rows = storeCache.get(id);\n\
-          if (!rows) {\n\
-            const got = await this.askPage({ read: 'store', db: it.db, store: it.store });\n\
-            rows = entriesToRows(got.entries || [], got.keyPath == null);\n\
-            storeCache.set(id, rows);\n\
-          }\n\
-          return { name: it.db + '.' + it.store + '.json', content: JSON.stringify(rows, null, 2) };\n\
-        } catch (e) {\n\
-          return { name: it.title + '.txt', content: 'The page did not answer: ' + ((e && e.message) || e) };\n\
-        }\n\
       },\n\
     };\n\
   });\n\
@@ -87957,21 +87975,6 @@ git checkout ${branch}`;\n\
  \n\
 \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -87980,6 +87983,20 @@ git checkout ${branch}`;\n\
 \n\
  \n\
 \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
 \n\
 \n\
 \n\
@@ -88004,6 +88021,10 @@ git checkout ${branch}`;\n\
 \n\
 \n\
 \n\
+\n\
+ \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -88017,7 +88038,7 @@ git checkout ${branch}`;\n\
  \n\
 (() => {\n\
   const ROOT = 'sessions/usage';\n\
-  const CACHE = 'usage.extracts';\n\
+  const CACHE = 'web-tools-usage';\n\
  \n\
  \n\
 \n\
@@ -88102,7 +88123,10 @@ git checkout ${branch}`;\n\
 \n\
 \n\
   const OUT = '-m-1.5 flex shrink-0 self-center rounded p-1.5 text-base leading-none text-base-content/50 hover:text-primary';\n\
-  const out = (href, tap, tip) => `<a :href=\"${href}\" @click=\"${tap}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-up-right\"></i></a>`;\n\
+  const out = (href, tip) => `<a href=\"${esc(href)}\" data-usage-out aria-label=\"${tip}\" data-title-tip=\"${tip}\" class=\"${OUT}\"><i class=\"ph ph-arrow-up-right\"></i></a>`;\n\
+\n\
+  const rowOf = (kind, id, grid, on, cells) => `<div data-usage-${kind}=\"${esc(id)}\" class=\"${grid} ${LINE} ${TAPS} ${on ? MARKED : HOVER}\"${on ? ' data-usage-marked' : ''}>${cells.filter(Boolean).join(' ')}</div>`;\n\
+  const span = (cls, text, tip) => `<span class=\"${cls}\"${tip ? ` data-title-tip=\"${esc(tip)}\"` : ''}>${esc(text)}</span>`;\n\
 \n\
 \n\
 \n\
@@ -88200,18 +88224,25 @@ git checkout ${branch}`;\n\
   }\n\
 \n\
  \n\
-  window.TokenUsage = { scatter, day: dayOf, PANES, PARTS, ENDERS, TIPS, EXTRACTS, ROOT, PLOT, HOLD };\n\
+  window.TokenUsage = { scatter, day: dayOf, PANES, EXTRACTS, PLOT, HOLD };\n\
 \n\
  \n\
 \n\
   const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
-  document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => ({\n\
+  const note = (e, why) => window.__note?.(e, { where: 'alpineComponents/token-usage.js', why });\n\
+  document.addEventListener('alpine:init', () => Alpine.data('tokenUsage', (cfg = null) => {\n\
+ \n\
+\n\
+ \n\
+  let root = null, reader = null, clock = 0, size = null, plot = null;\n\
+  let part = '', pick = '', mark = null, row = '';\n\
+  return {\n\
     description: 'Token usage: where token spending goes across every recorded session, read from the session store\\'s usage extracts. Five readings behind five pills: the spend split four ways and per session, model calls per prompt, idle re-loads by what ended the gap, what the next message to each session would cost now, and what each compaction cost against what it saved.',\n\
     cfg,\n\
-    loading: true, error: '', done: 0, of: 0, missed: 0,\n\
+    loading: true, error: '', done: 0, of: 0, missed: 0, old: 0,\n\
     pane: 'spend', scope: 'all', r: null, readAt: 0,\n\
     get store() { return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-    get token() { return window.TOKEN || window.ghAuth?.resolve() || ''; },\n\
+    get token() { return [window.TOKEN, window.ghAuth?.resolve()].find((t) => t && !t.includes('🎟')) || ''; },\n\
 \n\
     template: `\n\
       <div class=\"@container flex min-w-0 flex-col gap-3\" data-usage>\n\
@@ -88247,7 +88278,7 @@ git checkout ${branch}`;\n\
         <div x-show=\"error\" class=\"alert alert-error px-3 py-2\">\n\
           <i class=\"ph ph-warning-circle\"></i><span x-text=\"error\"></span>\n\
         </div>\n\
-        <p x-show=\"missed\" class=\"text-base text-warning\" x-text=\"missed === 1 ? '1 file unread, left out' : missed + ' files unread, left out'\"></p>\n\
+        <p x-show=\"missed || old\" class=\"text-base text-warning\" data-usage-unread x-text=\"unreadNote\"></p>\n\
 \n\
         <div x-show=\"r\" data-pattern=\"figure\" class=\"min-w-0\">\n\
 \n\
@@ -88270,21 +88301,7 @@ git checkout ${branch}`;\n\
                     </span>\n\
                   </div>\n\
                 </div>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\">\n\
-                  <template x-for=\"s in r.spend.rows\" :key=\"s.id\">\n\
-                    <div :data-usage-session=\"s.id\" class=\"${SPEND} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"day(s.day)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(s)\"></span>\n\
-                        ${out('costHref(s)', \"openSession(s, $event, 'cost')\", \"Open the session's Cost tab\")}\n\
-                      </span>\n\
-                      <span class=\"${FACT}\" x-text=\"plural(prompts(s), 'prompt')\"></span>\n\
-                      <span class=\"${FACT}\" x-text=\"plural(reloads(s), 're-load')\"></span>\n\
-                      <span class=\"${BAR}\" :data-title-tip=\"spendTip(s)\" x-html=\"bar(s.parts, r.spend.max)\"></span>\n\
-                      <span class=\"${FIG}\" x-text=\"money(s.cost)\"></span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"spendRows\"></div>\n\
                 <p x-show=\"r.spend.unpriced.length\" class=\"text-base text-base-content/60\" x-text=\"unpricedNote\"></p>\n\
               </div>\n\
             </template>\n\
@@ -88368,23 +88385,7 @@ git checkout ${branch}`;\n\
                   </template>\n\
                 </div>\n\
                 <p x-show=\"!continueRows.length\" class=\"text-base text-base-content/60\" x-text=\"scope === 'warm' ? 'No warm session.' : 'No session.'\"></p>\n\
-                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\">\n\
-                  <template x-for=\"s in continueRows\" :key=\"s.id\">\n\
-                    <div :data-usage-session=\"s.id\" class=\"${CONT} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"ago(s.continue.t)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(s)\"></span>\n\
-                        ${out('sessionHref(s)', 'openSession(s, $event)', 'Open the session')}\n\
-                        <span class=\"${WHEN} ml-auto shrink-0\" x-text=\"tok(s.continue.context)\"></span>\n\
-                      </span>\n\
-                      <span class=\"${BAR} @2xl:col-start-4\" x-html=\"continueBar(s)\"></span>\n\
-                      <span class=\"${FIG} @2xl:col-start-5\" :class=\"s.continue.cost == null && 'text-base-content/50'\" x-text=\"s.continue.cost == null ? 'no price' : money(s.continue.cost)\"></span>\n\
-                      <template x-if=\"warm(s)\">\n\
-                        <span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead x-text=\"ahead(s)\"></span>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                <div class=\"flex min-w-0 flex-col border-t border-base-200\" @click=\"rowTap($event)\" x-html=\"continueHtml\"></div>\n\
               </div>\n\
             </template>\n\
           </section>\n\
@@ -88408,23 +88409,7 @@ git checkout ${branch}`;\n\
                      x-effect=\"drawScatter($el, r)\"\n\
                      @pointerover=\"dotOver($event)\" @focusin=\"dotOver($event)\" @pointerleave=\"unhover()\" @click=\"dotTap($event)\"></div>\n\
                 <div class=\"flex min-w-0 flex-col border-t border-base-200\" x-ref=\"comps\"\n\
-                     @pointerover=\"rowOver($event)\" @focusin=\"rowOver($event)\" @pointerleave=\"unhover()\" @click=\"compTap($event)\">\n\
-                  <template x-for=\"c in r.compactions.rows\" :key=\"c.name\">\n\
-                    <div :data-usage-compaction=\"c.name\" class=\"${COMP} ${LINE} ${TAPS} ${HOVER}\">\n\
-                      <span class=\"${WHEN}\" x-text=\"day(c.at)\"></span>\n\
-                      <span class=\"flex min-w-0 items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 truncate text-base\" x-text=\"name(c)\"></span>\n\
-                        ${out('compactionHref(c)', 'openCompaction(c, $event)', 'Open the summary')}\n\
-                      </span>\n\
-                      <span class=\"text-right text-base tabular-nums @2xl:order-2\"><span x-text=\"c.calls == null ? '' : count(c.calls)\"></span><span class=\"text-base-content/60\" x-text=\"c.calls == null ? '' : (c.calls === 1 ? ' call' : ' calls')\"></span></span>\n\
-                      <span class=\"col-span-3 grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] items-baseline gap-x-2 text-base tabular-nums @2xl:contents\">\n\
-                        <span class=\"@2xl:order-1 @2xl:text-right\" x-text=\"tok(c.before) + ' → ' + tok(c.after)\"></span>\n\
-                        <span class=\"text-right @2xl:order-3\" :data-title-tip=\"evenTip(c)\"><span class=\"text-base-content/60\" x-text=\"c.cost == null ? '' : '≈ '\"></span><span x-text=\"c.cost == null ? 'no price' : money(c.cost)\"></span></span>\n\
-                        <span class=\"text-right @2xl:order-4\"><span class=\"font-medium\" x-text=\"c.saved == null ? '' : money(c.saved)\"></span><span class=\"text-base-content/60\" x-text=\"c.saved == null ? '' : ' saved'\"></span></span>\n\
-                      </span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
+                     @pointerover=\"rowOver($event)\" @focusin=\"rowOver($event)\" @pointerleave=\"unhover()\" @click=\"compTap($event)\" x-html=\"compactionRows\"></div>\n\
               </div>\n\
             </template>\n\
           </section>\n\
@@ -88433,11 +88418,13 @@ git checkout ${branch}`;\n\
       </div>`,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = this.template;\n\
+      root = this.$el;\n\
+      root.innerHTML = this.template;\n\
       this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
  \n\
-      this._clock = setInterval(() => {\n\
-        if (this.$el.isConnected && this.r && this.pane === 'continue' && this.cfg?.shown?.() !== false) this.refold();\n\
+\n\
+      clock = setInterval(() => {\n\
+        if (root.isConnected && this.r && this.pane === 'continue' && this.cfg?.shown?.() !== false && !root.contains(document.activeElement)) this.refold();\n\
       }, 60000);\n\
  \n\
       if (this.cfg?.shown) this.$watch(() => this.cfg.shown(), (on) => {\n\
@@ -88453,7 +88440,7 @@ git checkout ${branch}`;\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
  \n\
  \n\
@@ -88465,9 +88452,9 @@ git checkout ${branch}`;\n\
     },\n\
     destroy() {\n\
       window.ViewDeclarations?.forget('token-usage', 'Read the usage files again');\n\
-      clearInterval(this._clock);\n\
-      this._size?.disconnect();\n\
-      this._size = null;\n\
+      clearInterval(clock);\n\
+      size?.disconnect();\n\
+      size = null;\n\
     },\n\
 \n\
     async deps() {\n\
@@ -88475,16 +88462,19 @@ git checkout ${branch}`;\n\
       if (!window.SessionUsage) await gh.load('kits/session-usage.js');\n\
       if (!window.UsageChart) await gh.load('kits/usage-chart.js');\n\
       if (!window.UsageReadings) await gh.load('kits/usage-readings.js');\n\
+      if (!window.DatedStore) await gh.load('kits/dated-store.js');\n\
+      if (!window.UserCalls) await gh.load('kits/user-calls.js');\n\
     },\n\
 \n\
     async start() {\n\
       try {\n\
         await this.deps();\n\
         if (!this.token) return;\n\
-        this.gh = this.gh || new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
+        reader = new GH({ token: this.token, repo: this.store, ref: 'main' });\n\
         await this.read();\n\
       } catch (e) {\n\
         this.error = ROOT + ': ' + (e?.message || e);\n\
+        note(e, this.r ? 'the readings stay as they were last drawn' : 'there is nothing to draw');\n\
       } finally {\n\
         this.loading = false;\n\
       }\n\
@@ -88495,60 +88485,40 @@ git checkout ${branch}`;\n\
       await asJob('Token usage: usage records', cause, () => this.start());\n\
     },\n\
 \n\
- \n\
- \n\
-    async list() {\n\
-      const dirs = (xs) => xs.filter((x) => x.type === 'dir' && /^\\d+$/.test(x.name)).map((x) => x.path);\n\
-      const years = dirs(await this.gh.ls(ROOT));\n\
-      const months = (await Promise.all(years.map((y) => this.gh.ls(y)))).flatMap(dirs);\n\
-      const files = (await Promise.all(months.map((m) => this.gh.ls(m)))).flat();\n\
-      return files.filter((f) => f.type === 'file' && f.name.endsWith('.json') && f.sha)\n\
-        .map((f) => ({ name: f.name.slice(0, -5), sha: f.sha }));\n\
-    },\n\
 \n\
- \n\
-    async kept() {\n\
-      try {\n\
-        const all = window.persistence.collection(CACHE).all();\n\
-        const rows = await Promise.race([all, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);\n\
-        return new Map(rows.filter((x) => x && x.id && x.sha && x.data).map((x) => [x.id, x]));\n\
-      } catch { return new Map(); }\n\
-    },\n\
-    keep(name, sha, data) {\n\
-      try { window.persistence.collection(CACHE).put({ id: name, sha, data }).catch(() => {}); } catch {}\n\
-    },\n\
-    drop(name) {\n\
-      try { window.persistence.collection(CACHE).delete(name).catch(() => {}); } catch {}\n\
-    },\n\
-\n\
-    async blob(sha) {\n\
-      const b = await this.gh.req('git/blobs/' + sha);\n\
-      return JSON.parse(window.GH.decode(b.content));\n\
-    },\n\
+    async blob(sha) { return window.GH.decode((await reader.req('git/blobs/' + sha)).content); },\n\
 \n\
     async read() {\n\
-      const files = await this.list();\n\
-      const stale = files.filter((f) => EXTRACTS.get(f.name)?.sha !== f.sha);\n\
-      const kept = stale.length ? await this.kept() : new Map();\n\
-      const want = [];\n\
+      const files = await window.DatedStore.files(reader, ROOT);\n\
+      const stale = files.filter((f) => EXTRACTS.get(f.name)?.sha !== f.sha), had = EXTRACTS.size;\n\
+\n\
+\n\
+      const store = window.UserCalls.shaStore(CACHE);\n\
+      let kept = new Map();\n\
+      if (stale.length) {\n\
+        try { kept = await Promise.race([store.getMany(stale.map((f) => f.sha)), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]); }\n\
+        catch (e) { note(e, 'this device keeps no usage file, so each visit reads them all again'); }\n\
+      }\n\
+      const want = [], fetched = [];\n\
       for (const f of stale) {\n\
-        const hit = kept.get(f.name);\n\
-        if (hit && hit.sha === f.sha) EXTRACTS.set(f.name, { sha: f.sha, data: hit.data });\n\
+        if (kept.has(f.sha)) EXTRACTS.set(f.name, { sha: f.sha, data: JSON.parse(kept.get(f.sha)) });\n\
         else want.push(f);\n\
       }\n\
-      this.of = want.length; this.done = 0; this.missed = 0;\n\
+      this.of = want.length; this.done = this.missed = this.old = 0;\n\
       let next = 0;\n\
       const worker = async () => {\n\
         while (next < want.length) {\n\
           const f = want[next++];\n\
           try {\n\
-            const data = await this.blob(f.sha);\n\
-            EXTRACTS.set(f.name, { sha: f.sha, data });\n\
-            this.keep(f.name, f.sha, data);\n\
+            const text = await this.blob(f.sha);\n\
+            EXTRACTS.set(f.name, { sha: f.sha, data: JSON.parse(text) });\n\
+            fetched.push([f.sha, text]);\n\
           } catch (e) {\n\
 \n\
+\n\
             if (e?.status === 401 || e?.status === 403) throw e;\n\
-            this.missed++;\n\
+            note(e, 'the usage of ' + f.name + ' is not up to date');\n\
+            if (EXTRACTS.has(f.name)) this.old++; else this.missed++;\n\
           }\n\
           this.done++;\n\
         }\n\
@@ -88556,23 +88526,27 @@ git checkout ${branch}`;\n\
       await Promise.all(Array.from({ length: Math.min(READS, want.length) }, worker));\n\
  \n\
       const listed = new Set(files.map((f) => f.name));\n\
-      for (const name of [...EXTRACTS.keys()]) if (!listed.has(name)) { EXTRACTS.delete(name); this.drop(name); }\n\
-      for (const name of kept.keys()) if (!listed.has(name)) this.drop(name);\n\
+      for (const name of [...EXTRACTS.keys()]) if (!listed.has(name)) EXTRACTS.delete(name);\n\
+ \n\
+\n\
+      if (stale.length || EXTRACTS.size < had) store.putMany(fetched).then(() => store.keep(new Set(files.map((f) => f.sha))))\n\
+        .catch((e) => note(e, 'this device keeps no usage file, so each visit reads them all again'));\n\
+      try { indexedDB.deleteDatabase('usage'); } catch {}\n\
       this.readAt = Date.now();\n\
       this.refold();\n\
     },\n\
 \n\
  \n\
     refold() {\n\
-      this._part = '';\n\
-      this.markPart(this.$el, '');\n\
+      part = '';\n\
+      this.markPart(root, '');\n\
       this.r = Object.freeze(window.UsageReadings.fold([...EXTRACTS.values()].map((x) => x.data), { now: Date.now() }));\n\
     },\n\
 \n\
  \n\
     show(key) {\n\
       this.pane = key;\n\
-      this._part = this._pick = '';\n\
+      part = pick = row = '';\n\
       if (key === 'continue' && this.r && Date.now() - this.r.now > 30000) this.refold();\n\
     },\n\
 \n\
@@ -88638,6 +88612,10 @@ git checkout ${branch}`;\n\
     get spendLabel() {\n\
       return this.spendParts.map((p) => p.label + ' ' + this.money(p.cost)).join(', ');\n\
     },\n\
+    get unreadNote() {\n\
+      const files = (n) => window.UsageChart.plural(n, 'file') + ' unread, ';\n\
+      return [this.missed && files(this.missed) + 'left out', this.old && files(this.old) + 'shown as last read'].filter(Boolean).join('; ');\n\
+    },\n\
     get unpricedNote() {\n\
       return 'No price: ' + this.r.spend.unpriced.map((u) => u.model + ' (' + window.UsageChart.plural(u.sessions, 'session') + ')').join(', ');\n\
     },\n\
@@ -88674,11 +88652,42 @@ git checkout ${branch}`;\n\
       return Math.max(0, ...this.r.continue.rows.map((s) => Math.max(s.continue.cost || 0, s.continue.lapsed ? 0 : s.continue.cold || 0)));\n\
     },\n\
 \n\
+\n\
+    who(s, href, tip, more = '') {\n\
+      return `<span class=\"flex min-w-0 items-baseline gap-2\">${span('min-w-0 truncate text-base', this.name(s))} ${out(href, tip)} ${more}</span>`;\n\
+    },\n\
+    get spendRows() {\n\
+      const { rows, max } = this.r.spend;\n\
+      return rows.map((s) => rowOf('session', s.id, SPEND, s.id === row,\n\
+        [span(WHEN, dayOf(s.day)), this.who(s, this.costHref(s), \"Open the session's Cost tab\"),\n\
+          span(FACT, this.plural(this.prompts(s), 'prompt')), span(FACT, this.plural(this.reloads(s), 're-load')),\n\
+          `<span class=\"${BAR}\" data-title-tip=\"${esc(this.spendTip(s))}\">${this.bar(s.parts, max)}</span>`, span(FIG, this.money(s.cost))])).join('');\n\
+    },\n\
+    get continueHtml() {\n\
+      return this.continueRows.map((s) => {\n\
+        const c = s.continue, cost = c.cost == null ? 'no price' : this.money(c.cost);\n\
+        return rowOf('session', s.id, CONT, s.id === row,\n\
+          [span(WHEN, this.ago(c.t)), this.who(s, this.sessionHref(s), 'Open the session', span(WHEN + ' ml-auto shrink-0', this.tok(c.context))),\n\
+            `<span class=\"${BAR} @2xl:col-start-4\">${this.continueBar(s)}</span>`, span(FIG + ' @2xl:col-start-5' + (c.cost == null ? ' text-base-content/50' : ''), cost),\n\
+            this.warm(s) && `<span class=\"col-span-full whitespace-nowrap text-right text-base tabular-nums text-base-content/70 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-1\" data-usage-ahead>${esc(this.ahead(s))}</span>`]);\n\
+      }).join('');\n\
+    },\n\
+    get compactionRows() {\n\
+      const dim = (t) => span('text-base-content/60', t);\n\
+      return this.r.compactions.rows.map((c) => rowOf('compaction', c.name, COMP, c.name === pick,\n\
+        [span(WHEN, dayOf(c.at)), this.who(c, this.compactionHref(c), 'Open the summary'),\n\
+          `<span class=\"text-right text-base tabular-nums @2xl:order-2\">${c.calls == null ? '' : count(c.calls) + dim(c.calls === 1 ? ' call' : ' calls')}</span>`,\n\
+          `<span class=\"col-span-3 grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] items-baseline gap-x-2 text-base tabular-nums @2xl:contents\">`\n\
+          + span('@2xl:order-1 @2xl:text-right', this.tok(c.before) + ' → ' + this.tok(c.after))\n\
+          + ` <span class=\"text-right @2xl:order-3\" data-title-tip=\"${esc(this.evenTip(c))}\">${c.cost == null ? 'no price' : dim('≈ ') + esc(this.money(c.cost))}</span>`\n\
+          + ` <span class=\"text-right @2xl:order-4\">${c.saved == null ? '' : span('font-medium', this.money(c.saved)) + dim(' saved')}</span></span>`])).join('');\n\
+    },\n\
+\n\
  \n\
 \n\
     bar(parts, max) {\n\
       const t = this.tone;\n\
-      return PARTS.map((p) => `<span class=\"h-full ${t[p.key]}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], max)}%\"></span>`).join('');\n\
+      return PARTS.map((p) => `<span class=\"h-full ${t[p.key]}${part && p.key !== part ? ' opacity-25' : ''}\" data-usage-part=\"${p.key}\" style=\"width:${this.width(parts[p.key], max)}%\"></span>`).join('');\n\
     },\n\
  \n\
 \n\
@@ -88703,15 +88712,15 @@ git checkout ${branch}`;\n\
     markPart(root, key) {\n\
       for (const x of root.querySelectorAll('[data-usage-part]')) x.classList.toggle('opacity-25', !!key && x.getAttribute('data-usage-part') !== key);\n\
     },\n\
-    partOver(e) { this.markPart(e.currentTarget, this.partOf(e) || this._part || ''); },\n\
-    partLeave(e) { this.markPart(e.currentTarget, this._part || ''); },\n\
+    partOver(e) { this.markPart(e.currentTarget, this.partOf(e) || part || ''); },\n\
+    partLeave(e) { this.markPart(e.currentTarget, part || ''); },\n\
     partTap(e) {\n\
       if (!(e.target instanceof Element) || e.target.closest('[data-usage-out]')) return;\n\
       const key = this.partOf(e);\n\
  \n\
       if (!key && e.target.closest('[data-usage-session]')) return;\n\
-      this._part = key && key !== this._part ? key : '';\n\
-      this.markPart(e.currentTarget, this._part);\n\
+      part = key && key !== part ? key : '';\n\
+      this.markPart(e.currentTarget, part);\n\
     },\n\
 \n\
  \n\
@@ -88725,11 +88734,14 @@ git checkout ${branch}`;\n\
     },\n\
     rowTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
-      const row = t?.closest('[data-usage-session]');\n\
-      if (!row || t.closest('[data-usage-out], [data-usage-part]')) return;\n\
-      const on = !row.hasAttribute('data-usage-marked');\n\
+      const el = t?.closest('[data-usage-session]');\n\
+      if (!el) return;\n\
+      const id = el.getAttribute('data-usage-session');\n\
+      if (t.closest('[data-usage-out]')) return this.openSession([...this.r.spend.rows, ...this.r.continue.rows].find((s) => s.id === id), e, this.pane === 'spend' ? 'cost' : '');\n\
+      if (t.closest('[data-usage-part]')) return;\n\
+      row = el.hasAttribute('data-usage-marked') ? '' : id;\n\
       for (const x of e.currentTarget.querySelectorAll('[data-usage-marked]')) this.setMark(x, false);\n\
-      this.setMark(row, on);\n\
+      if (row) this.setMark(el, true);\n\
     },\n\
 \n\
  \n\
@@ -88742,10 +88754,10 @@ git checkout ${branch}`;\n\
       e.preventDefault();\n\
       document.dispatchEvent(new CustomEvent('web-tools:open-session', { detail: { id: s.short, day: s.day, ...(pane ? { pane } : {}) } }));\n\
     },\n\
-    openCompaction(c, e) {\n\
+    openCompaction(name, e) {\n\
       if (e.metaKey || e.ctrlKey || e.shiftKey || !this.cfg?.openCompaction) return;\n\
       e.preventDefault();\n\
-      this.cfg.openCompaction(c.name);\n\
+      this.cfg.openCompaction(name);\n\
     },\n\
 \n\
  \n\
@@ -88754,8 +88766,8 @@ git checkout ${branch}`;\n\
 \n\
     drawScatter(host, r) {\n\
       if (!r || !host) return;\n\
-      if (!this._size && window.ResizeObserver) this._size = new ResizeObserver((es) => { for (const e of es) this.paintScatter(e.target); });\n\
-      if (host !== this._scatter) { this._scatter && this._size?.unobserve(this._scatter); this._scatter = host; this._size?.observe(host); }\n\
+      if (!size && window.ResizeObserver) size = new ResizeObserver((es) => { for (const e of es) this.paintScatter(e.target); });\n\
+      if (host !== plot) { plot && size?.unobserve(plot); plot = host; size?.observe(host); }\n\
       host._w = 0;\n\
       requestAnimationFrame(() => this.paintScatter(host));\n\
     },\n\
@@ -88766,25 +88778,25 @@ git checkout ${branch}`;\n\
       host._w = w;\n\
       host.innerHTML = scatter(this.r.compactions, w, { ph: w < PLOT.at ? PLOT.narrow : PLOT.wide, name: (c) => this.name(c) });\n\
  \n\
-      this._marked = null;\n\
-      this.markCompaction(this._pick || '');\n\
+      mark = null;\n\
+      this.markCompaction(pick || '');\n\
     },\n\
  \n\
 \n\
     markCompaction(name) {\n\
-      if (name === this._marked) return;\n\
-      this._marked = name;\n\
-      const host = this._scatter, list = this.$refs.comps;\n\
-      const mark = host?.querySelector('[data-usage-mark]');\n\
+      if (name === mark) return;\n\
+      mark = name;\n\
+      const host = plot, list = this.$refs.comps;\n\
+      const ring = host?.querySelector('[data-usage-mark]');\n\
       const dot = name ? [...(host?.querySelectorAll('[data-usage-dot]') || [])].find((d) => d.getAttribute('data-usage-dot') === name) : null;\n\
-      if (mark) {\n\
+      if (ring) {\n\
         const c = dot?.querySelector('circle');\n\
-        if (c) { mark.setAttribute('cx', c.getAttribute('cx')); mark.setAttribute('cy', c.getAttribute('cy')); }\n\
-        mark.setAttribute('visibility', c ? 'visible' : 'hidden');\n\
+        if (c) { ring.setAttribute('cx', c.getAttribute('cx')); ring.setAttribute('cy', c.getAttribute('cy')); }\n\
+        ring.setAttribute('visibility', c ? 'visible' : 'hidden');\n\
       }\n\
       for (const row of list?.querySelectorAll('[data-usage-marked]') || []) this.setMark(row, false);\n\
-      const row = name ? [...(list?.querySelectorAll('[data-usage-compaction]') || [])].find((x) => x.getAttribute('data-usage-compaction') === name) : null;\n\
-      if (row) this.setMark(row, true);\n\
+      const at = name ? [...(list?.querySelectorAll('[data-usage-compaction]') || [])].find((x) => x.getAttribute('data-usage-compaction') === name) : null;\n\
+      if (at) this.setMark(at, true);\n\
     },\n\
  \n\
  \n\
@@ -88794,14 +88806,14 @@ git checkout ${branch}`;\n\
       const name = e.target instanceof Element ? e.target.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction') : '';\n\
       if (name) this.markCompaction(name);\n\
     },\n\
-    unhover() { this.markCompaction(this._pick || ''); },\n\
+    unhover() { this.markCompaction(pick || ''); },\n\
 \n\
  \n\
  \n\
     dotTap(e) {\n\
       const dot = this.dotOf(e);\n\
-      this._pick = dot ? dot.getAttribute('data-usage-dot') : '';\n\
-      this.markCompaction(this._pick);\n\
+      pick = dot ? dot.getAttribute('data-usage-dot') : '';\n\
+      this.markCompaction(pick);\n\
       if (dot) window.TitleTip?.open?.(dot);\n\
     },\n\
 \n\
@@ -88809,11 +88821,13 @@ git checkout ${branch}`;\n\
     compTap(e) {\n\
       const t = e.target instanceof Element ? e.target : null;\n\
       const name = t?.closest('[data-usage-compaction]')?.getAttribute('data-usage-compaction');\n\
-      if (!name || t.closest('[data-usage-out]')) return;\n\
-      this._pick = name === this._pick ? '' : name;\n\
-      this.markCompaction(this._pick);\n\
+      if (!name) return;\n\
+      if (t.closest('[data-usage-out]')) return this.openCompaction(name, e);\n\
+      pick = name === pick ? '' : name;\n\
+      this.markCompaction(pick);\n\
     },\n\
-  })));\n\
+  };\n\
+  }));\n\
 })();\n\
 ",
   "lib/alpineComponents/tools.js": "document.addEventListener('alpine:init', function() {\n\
@@ -88872,8 +88886,6 @@ git checkout ${branch}`;\n\
       { k: 'operational', n: 'Operational', i: 'ph-gauge', tip: 'How the system works: maps, dashboards, reports' },\n\
       { k: 'tool', n: 'Tool', i: 'ph-wrench', tip: 'A utility, such as the diff tool' },\n\
     ];\n\
- \n\
-\n\
     const SCHEMES = {\n\
       three: { n: 'Three', kinds: KINDS },\n\
       two: { n: 'Two', kinds: [\n\
@@ -88891,6 +88903,8 @@ git checkout ${branch}`;\n\
         : ({ subject: 'domain', system: 'operational' })[r.kind] || r.kind;\n\
       return ({ subject: 'domain', system: 'operational', reference: 'operational' })[r.kind] || r.kind;\n\
     };\n\
+ \n\
+\n\
     const SYSTEM_REPOS = /^mehrlander\\/(web-tools|web-tools-private|home)$/;\n\
     const TOOL_WORDS = /\\b(diff|tool|transform|convert|compress|shorter|render|viewer|editor|picker|generator|helper|playground|clipboard)/i;\n\
     const OPS_WORDS = /\\b(map|atlas|dashboard|report|board|status|growth|session|program|monitor|audit|approve|compaction|entit|inventory|census|activity)/i;\n\
@@ -88909,8 +88923,11 @@ git checkout ${branch}`;\n\
  \n\
 \n\
     const asJob = (name, cause, fn) => window.__job ? window.__job(name, { cause }, fn) : fn();\n\
+    const WHERE = 'alpineComponents/tools.js';\n\
+ \n\
+    let utilities = null, catalog = null;\n\
     return {\n\
-      description: 'Content view (?view=content, the Tools view until 2026-12-14): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
+      description: 'Content view (?view=content): every page the estate\\'s manifests declare, plus the hub utilities named in docs/tools.csv, grouped by repo in a list beside a live preview of the selected page, filtered by kind (domain, operational, tool; declared or inferred); an on-demand scan lists undeclared pages.',\n\
       KINDS,\n\
       SCHEMES,\n\
       get schemeKinds(){ return SCHEMES[this.scheme].kinds; },\n\
@@ -88934,29 +88951,30 @@ git checkout ${branch}`;\n\
             <button class=\"btn btn-xs btn-ghost border border-base-300 font-normal\" @click=\"scanUndeclared()\" :disabled=\"!!scanning\">\n\
               <i class=\"ph ph-file-dashed\"></i>\n\
               <span x-text=\"scanning ? 'Scanning ' + scanning : (scanned ? undeclaredTotal + ' undeclared' : 'Find undeclared')\"></span>\n\
+              <span data-unscanned class=\"text-warning\" :class=\"unscanned ? '' : 'hidden'\" x-text=\"unscanned?.text\" :data-title-tip=\"unscanned?.tip\"></span>\n\
             </button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"kinds\" data-at=\"content-kinds\">\n\
             <span class=\"text-xs text-base-content/50 mr-1 w-8\">Kind</span>\n\
             <button class=\"btn btn-xs rounded-full font-normal\" :class=\"!kind ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                    @click=\"kind = ''\">All <span class=\"font-mono opacity-60\" x-text=\"declaredCount\"></span></button>\n\
+                    @click=\"kind = ''\">All <span class=\"font-mono opacity-60\" x-text=\"kindCount()\"></span></button>\n\
             <template x-for=\"k in schemeKinds\" :key=\"k.k\">\n\
               <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"kind === k.k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      :title=\"k.tip\" @click=\"kind = kind === k.k ? '' : k.k\" :data-kind=\"k.k\">\n\
+                      :data-title-tip=\"k.tip\" @click=\"kind = kind === k.k ? '' : k.k\" :data-kind=\"k.k\">\n\
                 <i class=\"ph\" :class=\"k.i\"></i><span x-text=\"k.n\"></span>\n\
                 <span class=\"font-mono opacity-60\" x-text=\"kindCount(k.k)\"></span>\n\
               </button>\n\
             </template>\n\
             <span class=\"mx-1 h-4 w-px shrink-0 bg-base-300\"></span>\n\
             <button class=\"btn btn-xs rounded-full font-normal gap-1 italic\" :class=\"onlyInferred ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                    title=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
+                    data-title-tip=\"Only pages that declare no kind (pages[].kind), whose kind is inferred\" @click=\"onlyInferred = !onlyInferred\" data-at=\"content-inferred\">\n\
               Inferred <span class=\"font-mono opacity-60 not-italic\" x-text=\"inferredCount\"></span></button>\n\
           </div>\n\
           <div class=\"flex items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]\" data-part=\"schemes\" data-at=\"content-schemes\">\n\
-            <span class=\"text-xs text-base-content/50 mr-1 w-8\" title=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
+            <span class=\"text-xs text-base-content/50 mr-1 w-8\" data-title-tip=\"Which set of kinds sorts the list (?kinds=): inquiry top-level-views, question 1\">Set</span>\n\
             <template x-for=\"[k, sc] in Object.entries(SCHEMES)\" :key=\"k\">\n\
               <button class=\"btn btn-xs rounded-full font-normal gap-1\" :class=\"scheme === k ? 'btn-primary' : 'btn-ghost border-base-300'\"\n\
-                      @click=\"setScheme(k)\" :data-scheme=\"k\" :title=\"sc.kinds.map(x => x.n).join(', ')\">\n\
+                      @click=\"setScheme(k)\" :data-scheme=\"k\" :data-title-tip=\"sc.kinds.map(x => x.n).join(', ')\">\n\
                 <span x-text=\"sc.n\"></span><span class=\"opacity-60\" x-text=\"sc.kinds.length + ' kinds'\"></span></button>\n\
             </template>\n\
           </div>\n\
@@ -88974,7 +88992,7 @@ git checkout ${branch}`;\n\
           </div>\n\
 \n\
           <div x-show=\"loading\" class=\"flex justify-center py-12\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
-          <div x-show=\"err\" class=\"text-base text-error font-mono\" x-text=\"err\"></div>\n\
+          <div data-content-unread class=\"text-base text-warning\" :class=\"unread ? '' : 'hidden'\" x-text=\"unread\"></div>\n\
 \n\
           <div x-show=\"!loading\" class=\"flex-1 min-h-0 grid gap-3 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] @3xl:grid-rows-1 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]\">\n\
             <div class=\"min-h-0 overflow-y-auto border border-base-300 rounded-box outline-none\" tabindex=\"0\"\n\
@@ -88992,7 +89010,7 @@ git checkout ${branch}`;\n\
                       <i class=\"ph shrink-0\" :class=\"r.undeclared ? 'ph-file-dashed text-base-content/40' : r.icon + ' text-base-content/50'\"></i>\n\
                       <span class=\"truncate\" :class=\"r.undeclared && 'font-mono text-sm text-base-content/60'\" x-text=\"r.title\"></span>\n\
                       <span x-show=\"!r.undeclared\" class=\"ml-auto shrink-0 text-xs text-base-content/40\" :class=\"r.kindInferred && 'italic'\"\n\
-                            :title=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
+                            :data-title-tip=\"r.kindInferred ? 'Inferred; the page declares no kind' : 'Declared in the manifest'\" x-text=\"kindOf(r)\"></span>\n\
                     </button>\n\
                   </template>\n\
                 </div>\n\
@@ -89009,7 +89027,7 @@ git checkout ${branch}`;\n\
                       <span x-text=\"current.title\"></span>\n\
                     </span>\n\
                     <span x-show=\"!current.undeclared\" class=\"badge badge-sm badge-ghost gap-1\" :class=\"current.kindInferred && 'italic'\" data-at=\"content-kind\"\n\
-                          :title=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
+                          :data-title-tip=\"current.kindInferred ? 'Inferred; the page declares no kind (pages[].kind)' : 'Declared in the manifest (pages[].kind)'\"\n\
                           x-text=\"kindOf(current) + (current.kindInferred ? ', inferred' : '')\"></span>\n\
                     <a :href=\"current.sourceUrl\" target=\"_blank\" rel=\"noopener\"\n\
                        class=\"font-mono text-xs text-base-content/50 hover:text-primary truncate\"\n\
@@ -89019,8 +89037,13 @@ git checkout ${branch}`;\n\
                     <a :href=\"current.ownUrl\" target=\"_blank\" rel=\"noopener\" class=\"btn btn-xs btn-ghost border-base-300 font-normal\"><i class=\"ph ph-arrow-square-out\"></i>Own address</a>\n\
                     <p x-show=\"current.note\" class=\"hidden @3xl:block basis-full text-sm text-base-content/70\" x-text=\"current.note\"></p>\n\
                   </div>\n\
-                  <iframe :src=\"current.previewUrl\" loading=\"lazy\" class=\"flex-1 min-h-0 w-full bg-base-100 border-0\"\n\
-                          sandbox=\"allow-scripts allow-same-origin allow-popups allow-forms\"></iframe>\n\
+\n\
+\n\
+\n\
+                  <template x-for=\"src in [current.previewUrl]\" :key=\"src\">\n\
+                    <iframe :src=\"src\" loading=\"lazy\" class=\"flex-1 min-h-0 w-full bg-base-100 border-0\"\n\
+                            sandbox=\"allow-scripts allow-same-origin allow-popups allow-forms\"></iframe>\n\
+                  </template>\n\
                 </div>\n\
               </template>\n\
             </div>\n\
@@ -89028,7 +89051,7 @@ git checkout ${branch}`;\n\
         </div>`,\n\
 \n\
       loading: false,\n\
-      err: '',\n\
+      unread: '',\n\
       q: '',\n\
       pageRepo: '',\n\
       kind: '',\n\
@@ -89042,8 +89065,7 @@ git checkout ${branch}`;\n\
       undeclared: {},\n\
       scanning: '',\n\
       scanned: false,\n\
-\n\
-      pageIdentity: {},\n\
+      unscanned: null,\n\
 \n\
       init(){\n\
 \n\
@@ -89062,9 +89084,10 @@ git checkout ${branch}`;\n\
         this.$el.innerHTML = this.template;\n\
         this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         asJob('Content: pages', 'arrival', () => this.load());\n\
+ \n\
+        this.$watch(() => window.__app?.estateConfigs, () => this.build());\n\
       },\n\
 \n\
-      MANIFEST,\n\
  \n\
       previewUrl(repo, ref, path, query){\n\
         const shell = window.__app;\n\
@@ -89094,7 +89117,7 @@ git checkout ${branch}`;\n\
           icon: pg.icon || 'ph-browser',\n\
           path: t.path,\n\
           page: t.repo + ':' + t.path,\n\
-          appHref: pg.fullApp ? own : '?app=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path,\n\
+          appHref: pg.fullApp ? own : '?app=' + t.repo + (t.ref ? '@' + t.ref : '') + ':' + t.path + (query ? '&on=' + encodeURIComponent(query) : ''),\n\
           ownUrl: own,\n\
           previewUrl: pg.fullApp ? own : this.previewUrl(t.repo, t.ref, t.path, query),\n\
           sourceUrl: window.RepoAddress.github.blob(t.repo, t.ref || 'main', t.path),\n\
@@ -89104,53 +89127,56 @@ git checkout ${branch}`;\n\
         };\n\
       },\n\
 \n\
+ \n\
+ \n\
       async load(){\n\
         this.loading = true;\n\
-        this.err = '';\n\
-        const shell = window.__app;\n\
-        try {\n\
+        const shell = window.__app, unread = [];\n\
+        try { await shell?.appViewsReady; } catch {}\n\
+        this.build();\n\
+        this.loading = !this.rows.length;\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
+        const read = async (path, what) => {\n\
+          try { return window.Csv.rows((await gh.get(path)).text); }\n\
+          catch (e) { window.__note?.(e, { where: WHERE, why: 'the ' + what + ' are missing' }); unread.push(what + ' (' + window.GH.why(e) + ')'); return null; }\n\
+        };\n\
+        [utilities, catalog] = await Promise.all([read(MANIFEST, 'hub utilities'), read('pages/pages.csv', 'titles of hub utilities')]);\n\
+        if (shell?.estateReposErr) unread.push('declared pages (' + shell.estateReposErr + ')');\n\
+        this.unread = unread.length ? 'Not read: ' + unread.join(', ') : '';\n\
+        this.build();\n\
+        this.loading = false;\n\
+      },\n\
+      build(){\n\
+        const shell = window.__app, configs = shell?.estateConfigs || {};\n\
+        const hidden = shell?.resolveHidden ? shell.resolveHidden(configs[shell.REGISTRY_REPO]) : new Set();\n\
+        const marks = Object.fromEntries((shell?.estateRepos || []).map(r => [r.repo, r]));\n\
+ \n\
 \n\
- \n\
-          const gh = new window.GH({ token: window.TOKEN, repo: HUB });\n\
-          const [manifest, pages] = await Promise.all([\n\
-            gh.get(MANIFEST),\n\
-            gh.get('pages/pages.csv').catch(() => null),\n\
-          ]);\n\
-          this.pageIdentity = pages ? Object.fromEntries(\n\
-            window.Csv.rows(pages.text).map(p => ['pages/' + p.href, { title: p.title, note: p.note }])) : {};\n\
-          if (shell) { try { await shell.appViewsReady; } catch {} }\n\
-          const configs = shell?.estateConfigs || {};\n\
-          const hidden = shell?.resolveHidden ? shell.resolveHidden(configs[shell.REGISTRY_REPO]) : new Set();\n\
-          const marks = Object.fromEntries((shell?.estateRepos || []).map(r => [r.repo, r]));\n\
- \n\
-\n\
-          const rows = [], seen = new Set();\n\
-          const add = r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push(r); } };\n\
-          for (const [repo, cfg] of Object.entries(configs)) {\n\
-            if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
-            for (const pg of cfg.pages) {\n\
-              if (!pg?.path) continue;\n\
-              const t = window.RepoAddress.parse(pg.path) || { repo, ref: '', path: pg.path };\n\
-              add(this.row(repo, cfg, marks[repo], t, pg));\n\
-            }\n\
+        const rows = [], seen = new Set();\n\
+        const add = r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push(r); } };\n\
+        for (const [repo, cfg] of Object.entries(configs)) {\n\
+          if (hidden.has(repo) || !Array.isArray(cfg?.pages)) continue;\n\
+          for (const pg of cfg.pages) {\n\
+            if (!pg?.path) continue;\n\
+            const t = window.RepoAddress.parse(pg.path) || { repo, ref: '', path: pg.path };\n\
+            add(this.row(repo, cfg, marks[repo], t, pg));\n\
           }\n\
-          for (const it of window.Csv.rows(manifest.text)) {\n\
-            const t = window.RepoAddress.parse(it.path) || { repo: HUB, ref: '', path: it.path };\n\
+        }\n\
+        const titles = new Map((catalog || []).map(p => ['pages/' + p.href, p]));\n\
+        for (const it of utilities || []) {\n\
+          const t = window.RepoAddress.parse(it.path) || { repo: HUB, ref: '', path: it.path };\n\
  \n\
-            if (rows.some(r => r.page === t.repo + ':' + t.path)) continue;\n\
-            const id = t.repo === HUB ? this.pageIdentity[t.path] : null;\n\
-            add(this.row(t.repo, configs[t.repo], marks[t.repo], t,\n\
-              { title: id?.title, note: id?.note, icon: it.icon || 'ph-wrench', order: 100, kind: it.kind }, true));\n\
-          }\n\
-          this.rows = rows;\n\
-          if (!this.sel && this.flat.length) this.sel = this.flat[0].key;\n\
-        } catch (e) {\n\
-          this.err = 'Could not load the page list: ' + (e?.message || e);\n\
-        } finally { this.loading = false; }\n\
+          if (rows.some(r => r.page === t.repo + ':' + t.path)) continue;\n\
+          const id = t.repo === HUB ? titles.get(t.path) : null;\n\
+          add(this.row(t.repo, configs[t.repo], marks[t.repo], t,\n\
+            { title: id?.title, note: id?.note, icon: it.icon || 'ph-wrench', order: 100, kind: it.kind }, true));\n\
+        }\n\
+        this.rows = rows;\n\
+        if (!this.sel && this.flat.length) this.sel = this.flat[0].key;\n\
       },\n\
 \n\
       get declaredCount(){ return this.rows.length; },\n\
-      kindCount(k){ return this.rows.filter(r => this.kindOf(r) === k && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
+      kindCount(k){ return this.rows.filter(r => (!k || this.kindOf(r) === k) && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
       get inferredCount(){ return this.rows.filter(r => r.kindInferred && (!this.pageRepo || r.repo === this.pageRepo)).length; },\n\
  \n\
       get groups(){\n\
@@ -89198,28 +89224,37 @@ git checkout ${branch}`;\n\
           .find(e => e.dataset.key === this.sel)?.scrollIntoView?.({ block: 'nearest' }));\n\
       },\n\
 \n\
+ \n\
+ \n\
 \n\
-\n\
+ \n\
       async scanUndeclared(){\n\
         if (this.scanning) return;\n\
-        const declared = new Set(this.rows.map(r => r.page));\n\
-        for (const href of Object.keys(this.pageIdentity)) declared.add(HUB + ':' + href);\n\
-        const found = {};\n\
-        for (const g of this.groups) {\n\
-          this.scanning = g.short;\n\
+        const declared = new Set([...this.rows.map(r => r.page), ...(catalog || []).map(p => HUB + ':pages/' + p.href)]);\n\
+        const found = {}, unread = [], queue = [...this.groups];\n\
+        const scan = async ({ repo, short }) => {\n\
+          this.scanning = short;\n\
           try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: g.repo });\n\
-            const res = await gh.req('git/trees/HEAD?recursive=1');\n\
-            if (res.truncated) continue;\n\
+            if (repo === HUB && !catalog) throw new Error('pages/pages.csv, which declares its pages, was not read');\n\
+            const res = await new window.GH({ token: window.TOKEN, repo }).req('git/trees/HEAD?recursive=1');\n\
+            if (res.truncated) throw new Error('GitHub cut its list of files short');\n\
             const list = (res.tree || [])\n\
               .filter(e => e.type === 'blob' && /\\.html?$/i.test(e.path) && !NOT_PAGES.test(e.path))\n\
               .map(e => e.path)\n\
-              .filter(path => !declared.has(g.repo + ':' + path))\n\
+              .filter(path => !declared.has(repo + ':' + path))\n\
               .sort();\n\
-            if (list.length) found[g.repo] = list;\n\
-          } catch {}\n\
-        }\n\
+            if (list.length) found[repo] = list;\n\
+          } catch (e) {\n\
+            unread.push({ id: repo, error: window.GH.why(e) });\n\
+            window.__note?.(e, { where: WHERE, why: 'the undeclared pages of ' + repo + ' are not counted' });\n\
+          }\n\
+        };\n\
+        this.unscanned = null;\n\
+        await asJob('Content: undeclared pages', 'tap', () => Promise.all(Array.from({ length: 4 }, async () => {\n\
+          for (let g; (g = queue.shift());) await scan(g);\n\
+        })));\n\
         this.undeclared = found;\n\
+        this.unscanned = window.GH.leftOut(unread, 'repo');\n\
         this.scanning = '';\n\
         this.scanned = true;\n\
       },\n\
@@ -120892,6 +120927,24 @@ return (async () => {\n\
     describeRejection,\n\
     coerceShelfRecord\n\
   };\n\
+})();\n\
+",
+  "lib/kits/dated-store.js": "\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+(() => {\n\
+  async function files(gh, dir) {\n\
+    const t = await gh.req('git/trees/' + encodeURIComponent(gh.ref || 'main') + ':' + dir + '?recursive=1');\n\
+    if (t.truncated) throw new Error('GitHub cut the list of ' + dir + ' short');\n\
+    return t.tree.filter((e) => e.type === 'blob' && /^\\d{4}\\/\\d{2}\\/[^/]+\\.json$/.test(e.path))\n\
+      .map((e) => ({ name: e.path.slice(8, -5), path: dir + '/' + e.path, size: e.size || 0, sha: e.sha }));\n\
+  }\n\
+  window.DatedStore = { files };\n\
 })();\n\
 ",
   "lib/kits/deck-find.js": " \n\
