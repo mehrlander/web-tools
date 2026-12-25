@@ -121,6 +121,11 @@ test('a docket row copies a reference to its held edits without showing the matt
     assert.equal(shown, 0, 'the tap does not show the matter');
     assert.ok(btn.querySelector('i').classList.contains('ph-check'), 'the button shows it copied');
     assert.equal(btn.getAttribute('data-title-tip'), 'Copied');
+    // Copied before the held edits are read, the text says what it lacks.
+    const part = window.Alpine.$data(btn), bare = { ...part.mattersItems[0], documents: [] };
+    assert.doesNotMatch(part.mattersReference(bare), /not listed/, 'read, and there are none');
+    part.mattersLive = false;
+    assert.match(part.mattersReference(bare), /\n- Its documents are not listed: its held edits had not been read yet\.$/);
   } finally { window.copy = wasCopy; unstub(); host.remove(); await tick(2); }
 });
 

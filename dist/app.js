@@ -31515,6 +31515,7 @@ function registerFloorMatters() {\n\
       const lines = [(it.n ? 'Proposition ' + it.n + ': ' : '') + it.title, this.mattersPage(it)];\n\
       for (const d of it.documents || [])\n\
         lines.push('- ' + (d.repo ? d.repo + ':' : '') + d.path + (d.new ? ' (new document)' : '') + (d.id ? ' · ' + d.id : '') + (d.href ? ' · ' + d.href : ''));\n\
+      if (!it.documents?.length && !this.mattersLive) lines.push('- Its documents are not listed: its held edits had not been read yet.');\n\
       return lines.filter(Boolean).join('\\n');\n\
     },\n\
     mattersCopy(it) {\n\
@@ -127595,7 +127596,7 @@ window.FabStage = {\n\
       async _stageShow(r) {\n\
         this.stageErr = '';\n\
         try { await this._stageRead(r); }\n\
-        catch (e) { this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
+        catch (e) { if (this.stageOpen === r.key) this.stageErr = 'Could not read ' + r.label + ': ' + (e?.message || e); }\n\
       },\n\
       async _stageClip(text, msg) {\n\
         const toast = Alpine.store('toast');\n\
