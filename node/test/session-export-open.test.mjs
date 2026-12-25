@@ -30,7 +30,7 @@ import { repoRoot, makeWindow } from './bootstrap.mjs';
 // markdown through it, and because session-brief's `ready()` now loads it
 // before this view is built. A file that left it out would test the fallback
 // and call it the behaviour.
-const KITS = ['lib/kits/claude-mark.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
+const KITS = ['lib/vanilla-bundle.js', 'lib/kits/claude-mark.js', 'lib/kits/swipe-deck.js', 'lib/kits/chat-render.js',
               'lib/kits/closing-state.js',
               'lib/kits/session-render.js', 'lib/kits/session-export.js',
               'lib/kits/read-aloud.js'];
@@ -73,8 +73,6 @@ window.marked = globalThis.marked = {
   parser: (toks) => mdHtml(toks.map(t => t.raw).join('\n\n')),
   parse: mdHtml,
 };
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-window.esc = window.esc || (s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]));
 
 for (const f of KITS) new window.Function(readFileSync(path.join(repoRoot, f), 'utf8'))();
 const SE = window.sessionExport;

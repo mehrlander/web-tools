@@ -50,14 +50,13 @@ test('markup in a paste is escaped, never mounted', () => {
 
 test('the copy control says whether the copy was made', async () => {
   for (const [made, says] of [[true, 'Copied'], [false, 'Not copied']]) {
-    window.io = { copy: async () => made };
+    window.copy = { text: async () => made };
     const { el } = body({ role: 'user', md: PASTE });
     const copy = [...el.querySelectorAll('button')].find((b) => /Copy/.test(b.textContent));
     copy.click();
     await until(() => !/^\s*Copy\s*$/.test(copy.textContent));
     assert.equal(copy.textContent.trim(), says);
   }
-  delete window.io;
 });
 
 test('an assistant turn still goes through markdown', () => {

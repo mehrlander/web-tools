@@ -116202,7 +116202,6 @@ return (async () => {\n\
  \n\
 \n\
  \n\
- \n\
 \n\
 (() => {\n\
 \n\
@@ -116216,7 +116215,7 @@ return (async () => {\n\
     'alpineComponents/fab.js':      'The floating action button: render/inspect drawer, branch scan, export.',\n\
     'alpineComponents/console.js':  'Console panel rendered inside the FAB drawer.',\n\
     'alpine-bundle.js':             'Loads Alpine + plugins from the CDN and starts it.',\n\
-    'vanilla-bundle.js':            'Loads the framework-free helper bundle from the CDN.',\n\
+    'vanilla-bundle.js':            'Framework-free DOM helpers: ids, ui, esc, h, copy.',\n\
   };\n\
 \n\
  \n\
@@ -116232,8 +116231,6 @@ return (async () => {\n\
  \n\
 \n\
 \n\
-\n\
- \n\
  \n\
   const BRIEF_CAP = 120000;\n\
 \n\
@@ -116260,12 +116257,12 @@ return (async () => {\n\
     } catch { return [String(u)]; }\n\
   };\n\
 \n\
-  const vendors = () => {\n\
-    const out = new Set();\n\
-    for (const n of document.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
+  const vendors = (doc) => {\n\
+    const out = new Set(), own = [doc.defaultView?.location?.origin, 'https://mehrlander.github.io'];\n\
+    for (const n of doc.querySelectorAll('script[src], link[rel=stylesheet]')) {\n\
       const u = n.src || n.href || '';\n\
       if (!/^https?:/i.test(u)) continue;\n\
-      if (u.includes('/mehrlander/')) continue;\n\
+      if (u.includes('/mehrlander/') || own.includes(new URL(u).origin)) continue;\n\
       for (const v of vendorNames(u)) out.add(v);\n\
     }\n\
  \n\
@@ -116277,7 +116274,7 @@ return (async () => {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
  \n\
   const plan = (opts = {}) => {\n\
     const gh = opts.gh || window.gh;\n\
@@ -116304,17 +116301,10 @@ return (async () => {\n\
       repo: (gh && gh.repo) || 'mehrlander/web-tools',\n\
       ref: (gh && gh.ref) || window.__bundleRef || 'main',\n\
       own, floor, reads,\n\
-      vendor: vendors(),\n\
+      vendor: vendors(opts.document || document),\n\
       bytes, tokens: est, cap: BRIEF_CAP,\n\
       wholeLib: est > BRIEF_CAP,\n\
     };\n\
-  };\n\
-\n\
-\n\
- \n\
-  const getModule = async (gh, p) => {\n\
-    const { text } = await gh.get('lib/' + p);\n\
-    return text;\n\
   };\n\
 \n\
 \n\
@@ -116329,12 +116319,11 @@ return (async () => {\n\
         + Math.round(BRIEF_CAP / 1000) + 'K cap. Pick a Region instead (the FAB\\'s take grid), or pass force.');\n\
     }\n\
 \n\
-    const pageSrc = (await gh.get(p.path)).text;\n\
-    const mods = [];\n\
-    for (const m of p.own) {\n\
-      try { mods.push({ path: 'lib/' + m.path, src: await getModule(gh, m.path), by: m.by }); }\n\
-      catch (e) { mods.push({ path: 'lib/' + m.path, src: null, err: (e && e.message) || String(e) }); }\n\
-    }\n\
+ \n\
+    const [{ text: pageSrc }, ...mods] = await Promise.all([gh.get(p.path), ...p.own.map(async ({ path, by }) => {\n\
+      try { return { path: 'lib/' + path, src: (await gh.get('lib/' + path)).text, by }; }\n\
+      catch (e) { return { path: 'lib/' + path, src: null, err: (e && e.message) || String(e) }; }\n\
+    })]);\n\
 \n\
     const L = [];\n\
     if (opts.ask) L.push(opts.ask.trim(), '');\n\
@@ -116371,21 +116360,6 @@ return (async () => {\n\
     return { text, bytes: text.length, tokens: tokens(text.length), path: p.path, modules: mods.length, plan: p };\n\
   };\n\
 \n\
-  const ensureIo = async () => {\n\
-    if (window.io?.copy) return;\n\
-    if (window.gh?.load) { try { await window.gh.load('kits/io.js'); } catch (e) {} }\n\
-    if (!window.io?.copy) throw new Error('io.copy unavailable (kits/io.js failed to load)');\n\
-  };\n\
-\n\
-\n\
-\n\
-  const copy = async (opts = {}) => {\n\
-    await ensureIo();\n\
-    const b = await assemble(opts);\n\
-    await window.io.copy(b.text);\n\
-    return b;\n\
-  };\n\
-\n\
 \n\
  \n\
  \n\
@@ -116407,7 +116381,7 @@ return (async () => {\n\
     return u;\n\
   };\n\
 \n\
-  window.brief = { plan, assemble, copy, stageUrl, FLOOR, BRIEF_CAP };\n\
+  window.brief = { plan, assemble, stageUrl, FLOOR, BRIEF_CAP };\n\
 })();\n\
 ",
   "lib/kits/browser-kind.js": " \n\
@@ -117354,31 +117328,8 @@ return (async () => {\n\
 (() => {\n\
   const ghRef = typeof gh !== 'undefined' ? gh : (window.gh || null);\n\
 \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const n = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (k === 'class') n.className = v;\n\
-      else if (k === 'html') n.innerHTML = v;\n\
-      else n.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids) n.append(k);\n\
-    return n;\n\
-  };\n\
- \n\
-  const esc = s => window.esc(s);\n\
- \n\
 \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-  if (!window.io && ghRef) ghRef.load('kits/io.js').catch(() => {});\n\
-  const copyText = async (text) => {\n\
-    if (window.io && typeof window.io.copy === 'function') return window.io.copy(text);\n\
-    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }\n\
-  };\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
   const loadedAssets = new Set();\n\
@@ -117421,7 +117372,7 @@ return (async () => {\n\
     return b;\n\
   };\n\
   const copyBtn = getText => iconBtn('ph-copy', 'Copy', async ({ ic, tx }) => {\n\
-    const ok = await copyText(getText());\n\
+    const ok = await window.copy.text(getText());\n\
     ic.className = 'ph ' + (ok ? 'ph-check' : 'ph-warning') + ' text-[13px]'; tx.textContent = ok ? 'Copied' : 'Not copied';\n\
     setTimeout(() => { ic.className = 'ph ph-copy text-[13px]'; tx.textContent = 'Copy'; }, 1300);\n\
   });\n\
@@ -138121,14 +138072,15 @@ window.FabTake = {\n\
         }\n\
 \n\
 \n\
-        let files = null;\n\
+        let files = null, page = null;\n\
         const surface = this._subjectSurface();\n\
-        try { files = surface?.win.__ghFiles || null; } catch (e) {}\n\
+        try { files = surface?.win.__ghFiles || null; page = surface?.win.document || null; } catch (e) {}\n\
         return {\n\
           gh: surface?.gh || gh,\n\
           scripts: this.subjectScripts || [],\n\
           reads: this.subjectReads || [],\n\
           files,\n\
+          document: page,\n\
           path: this.takePath,\n\
           reachable: this.subjectReached,\n\
         };\n\
@@ -138141,8 +138093,7 @@ window.FabTake = {\n\
 \n\
       get takePlan() {\n\
         if (!this.briefReady || !window.brief) return null;\n\
-        const t = this.takeTarget;\n\
-        try { return window.brief.plan({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads, files: t.files }); }\n\
+        try { return window.brief.plan(this.takeTarget); }\n\
         catch (e) { return null; }\n\
       },\n\
 \n\
@@ -138407,8 +138358,7 @@ window.FabTake = {\n\
           }\n\
           if (a.key === 'brief') {\n\
             await this._need('kits/brief.js', 'brief');\n\
-            const result = await window.brief.assemble({ path: t.path, gh: t.gh, scripts: t.scripts,\n\
-                                                         reads: t.reads, files: t.files });\n\
+            const result = await window.brief.assemble(t);\n\
             return asText(result.text, '~' + result.tokens.toLocaleString() + ' tokens');\n\
           }\n\
           if (a.key === 'stage') {\n\
@@ -138538,9 +138488,7 @@ window.FabTake = {\n\
  \n\
       async openStage() {\n\
         await this._need('kits/brief.js', 'brief');\n\
-        const t = this.takeTarget;\n\
-        const u = window.brief.stageUrl({ path: t.path, gh: t.gh, scripts: t.scripts, reads: t.reads,\n\
-                                          prompts: BRIEF_PROMPTS });\n\
+        const u = window.brief.stageUrl({ ...this.takeTarget, prompts: BRIEF_PROMPTS });\n\
         if (!u) throw new Error('No page path to stage');\n\
         window.open(u, '_blank', 'noopener');\n\
         this.outMsg = 'Opened on the stage';\n\
@@ -174679,8 +174627,7 @@ ${body.outerHTML}\n\
       copy() {\n\
         if (this.view === 'text') {\n\
           if (this.text === null) return raw.cfg.toast('The text is still being read', true);\n\
-          navigator.clipboard.writeText(this.text)\n\
-            .then(() => raw.cfg.toast('Copied the text'), () => raw.cfg.toast('Copy blocked here', true));\n\
+          window.copy.text(this.text).then((ok) => ok ? raw.cfg.toast('Copied the text') : raw.cfg.toast('Copy blocked here', true));\n\
           return;\n\
         }\n\
         const png = this.result();\n\
@@ -189484,22 +189431,7 @@ ${body.outerHTML}\n\
  \n\
  \n\
 (() => {\n\
- \n\
-  const h = (tag, attrs = {}, ...kids) => {\n\
-    const el = document.createElement(tag);\n\
-    for (const [k, v] of Object.entries(attrs)) {\n\
-      if (v == null || v === false) continue;\n\
-      if (k === 'text') el.textContent = v;\n\
-      else if (k === 'html') el.innerHTML = v;\n\
-      else if (k.startsWith('on') && typeof v === 'function') {\n\
-        el.addEventListener(k.slice(2).toLowerCase(), v);\n\
-      } else el.setAttribute(k, v);\n\
-    }\n\
-    for (const k of kids.flat()) if (k != null && k !== false) el.append(k);\n\
-    return el;\n\
-  };\n\
-\n\
-  const esc = (s) => window.esc(s);\n\
+  const h = (...a) => window.h(...a), esc = (s) => window.esc(s);\n\
 \n\
  \n\
 \n\
@@ -190410,8 +190342,7 @@ ${body.outerHTML}\n\
         const clean = (v) => v == null ? '' : String(v).replace(/[\\t\\r\\n]+/g, ' ');\n\
         const text = [cols.map(c => clean(c.title)), ...flat.map(r => cols.map(c => clean(r[c.field])))]\n\
           .map(r => r.join('\\t')).join('\\n');\n\
-        try { if (window.io?.copy) return await window.io.copy(text); await navigator.clipboard.writeText(text); return true; }\n\
-        catch { return false; }\n\
+        return window.copy.text(text);\n\
       }\n\
 \n\
  \n\
@@ -207643,6 +207574,24 @@ window.grab = (root = document) => Object.fromEntries(\n\
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }\n\
 window.esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ESCAPES[c])\n\
 \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+window.h = (tag, attrs = {}, ...kids) => {\n\
+  const n = document.createElement(tag)\n\
+  for (const [k, v] of Object.entries(attrs)) {\n\
+    if (v == null || v === false) continue\n\
+    if (k === 'text') n.textContent = v\n\
+    else if (k === 'html') n.innerHTML = v\n\
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v)\n\
+    else n.setAttribute(k, v)\n\
+  }\n\
+  n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
+  return n\n\
+}\n\
+\n\
  \n\
 \n\
  \n\
@@ -207799,9 +207748,6 @@ window.route = (root, type, routes) =>\n\
 \n\
  \n\
  \n\
-\n\
- \n\
- \n\
 const copyLegacy = (text) => {\n\
   const t = document.createElement('textarea')\n\
   t.value = text\n\
@@ -207838,6 +207784,31 @@ window.copy = (v) => {\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) {   }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
 };
