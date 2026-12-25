@@ -13,7 +13,7 @@ import { repoRoot } from '../repo-root.mjs';
 
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 const src = read('lib/alpineComponents/code-map.js');
-const withTotals = new Function(src.slice(src.indexOf('  const reacher = data'), src.indexOf('  // The settled force layout')) + '; return withTotals;')();
+const withTotals = new Function(src.slice(src.indexOf('  const reacher = data'), src.indexOf('  // The Bands form\'s build')) + '; return withTotals;')();
 
 test('the committed map holds no sum that every change in lib/ would move', () => {
   const map = JSON.parse(read('data/code-map/web-tools.json'));

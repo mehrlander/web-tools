@@ -4200,12 +4200,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
 \n\
  \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -4276,8 +4272,8 @@ document.addEventListener('alpine:init', () => {\n\
     return data;\n\
   };\n\
  \n\
- \n\
-  let FG = null, FIG = null;\n\
+\n\
+  let FIG = null;\n\
 \n\
  \n\
   const MEMO = new WeakMap();\n\
@@ -4293,10 +4289,14 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
   let OV = null;\n\
+\n\
+  const life = new AbortController(), on = { signal: life.signal };\n\
+  const watching = O => { life.signal.addEventListener('abort', () => O.disconnect()); return O; };\n\
   return ({\n\
     host: opts.host || 'map',\n\
-    data: null, err: '', sel: '', width: 1100, rem: 16, boxH: 0, figW: 1100, figH: 600, at: 'app', tipOpen: false, tipAt: { x: 0, y: 0, w: 320, h: 480 }, tipClose: '', layer: '', form: 'overview', grain: 'files', size: 'bundle', shared: true, eventLinks: true,\n\
+    data: null, err: '', sel: '', boxH: 0, figW: 1100, figH: 600, at: 'app', tipOpen: false, tipAt: { x: 0, y: 0, w: 320, h: 480 }, layer: '', form: 'overview', grain: 'files', size: 'bundle', shared: true, eventLinks: true,\n\
 \n\
+    destroy() { life.abort(); OV?.destroy(); OV = null; },\n\
     async init() {\n\
       this.$el.innerHTML = `\n\
         <section x-ref=\"box\" class=\"min-w-0 flex flex-col pt-1\" data-code-map :style=\"boxH ? { height: boxH + 'px' } : {}\">\n\
@@ -4306,7 +4306,7 @@ document.addEventListener('alpine:init', () => {\n\
             <div class=\"min-w-0 flex flex-col flex-1 min-h-0\">\n\
                 <div class=\"flex items-center gap-1.5 overflow-x-auto pb-2 shrink-0\" role=\"group\" aria-label=\"Layers\" data-part=\"filters\" data-at=\"code-layers\">\n\
                   <div class=\"join shrink-0 mr-1\" role=\"group\" aria-label=\"Form\" data-at=\"code-form\">\n\
-                    <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'overview' && 'btn-active'\" @click=\"setForm('overview')\" aria-label=\"Overview\" data-title-tip=\"Shell, views, components and kits top-down, pages beside, sized by bundle bytes\"><i class=\"ph ph-stack text-lg\"></i></button>\n\
+                    <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'overview' && 'btn-active'\" @click=\"setForm('overview')\" aria-label=\"Overview\" data-title-tip=\"A treemap by bytes\"><i class=\"ph ph-stack text-lg\"></i></button>\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'bands' && 'btn-active'\" @click=\"setForm('bands')\" aria-label=\"Bands\" data-title-tip=\"Families as tiles in layer bands\"><i class=\"ph ph-rows text-lg\"></i></button>\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'radial' && 'btn-active'\" @click=\"setForm('radial')\" aria-label=\"Radial\" data-title-tip=\"Layers, families and files as a radial tree\"><i class=\"ph ph-circles-three text-lg\"></i></button>\n\
                     <button type=\"button\" class=\"btn btn-sm join-item cursor-pointer\" :class=\"form === 'force' && 'btn-active'\" @click=\"setForm('force')\" aria-label=\"Force\" data-title-tip=\"Files or families as a force-directed graph\"><i class=\"ph ph-graph text-lg\"></i></button>\n\
@@ -4361,7 +4361,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <template x-if=\"form === 'radial' || form === 'force'\"><div class=\"absolute inset-0 flex justify-center overflow-hidden\" :data-diagram=\"form === 'radial' ? 'map-code-radial' : 'map-code-force'\" x-html=\"form === 'radial' ? radial : force\"></div></template>\n\
                   <template x-if=\"form === 'bands'\">\n\
                     <div class=\"absolute inset-0 overflow-y-auto overscroll-contain flex flex-col gap-4 min-w-0\" data-diagram=\"map-code-families\">\n\
-                      <template x-for=\"g in figure.main\" :key=\"g.key\">\n\
+                      <template x-for=\"g in figure\" :key=\"g.key\">\n\
                         <section class=\"min-w-0\" :data-group=\"g.key\">\n\
                           <h3 class=\"flex items-baseline gap-2 pb-1 min-w-0\"><span class=\"font-semibold text-sm shrink-0\" x-text=\"g.label\"></span><span class=\"text-xs text-base-content/60 truncate\" x-text=\"g.note\"></span></h3>\n\
                           <div class=\"min-w-0 overflow-y-auto overscroll-contain\" :style=\"{ maxHeight: Math.round(figH * 0.85) + 'px' }\" x-html=\"g.svg\"></div>\n\
@@ -4376,7 +4376,6 @@ document.addEventListener('alpine:init', () => {\n\
           <div x-ref=\"tip\" x-show=\"tipOpen && detail\" role=\"dialog\" :aria-label=\"detail ? detail.title : ''\" data-part=\"detail\" data-at=\"code-detail\"\n\
                class=\"fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2.5 text-sm flex flex-col gap-2 overflow-hidden\"\n\
                :style=\"{ left: tipAt.x + 'px', top: tipAt.y + 'px', width: tipAt.w + 'px', maxHeight: tipAt.h + 'px' }\">\n\
-            <div x-html=\"tipClose\"></div>\n\
             <template x-if=\"detail\">\n\
               <div class=\"flex flex-col gap-2 min-h-0 overflow-y-auto overscroll-contain\">\n\
                 <div class=\"flex items-start gap-2 min-w-0\">\n\
@@ -4420,13 +4419,13 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
  \n\
       const stampAt = () => { try { const u = new URL(location.href); if ((u.searchParams.get('at') || 'app') === this.at) return; if (this.at !== 'app') u.searchParams.set('at', this.at); else u.searchParams.delete('at'); history.replaceState(history.state, '', u); } catch {} };\n\
-      window.addEventListener('popstate', () => { readAt(); this.tipOpen = false; setTimeout(stampAt, 50); });\n\
+      window.addEventListener('popstate', () => { readAt(); this.tipOpen = false; setTimeout(stampAt, 50); }, on);\n\
  \n\
       this.$watch('at', () => this.drawOverview());\n\
       this.$watch('sel', () => OV?.paint());\n\
       const retheme = () => { if (OV?.canvas.isConnected) { OV.colors = this.resolveColors(); OV.retheme(OV.colors.theme); } };\n\
-      new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });\n\
-      matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme);\n\
+      watching(new MutationObserver(retheme)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });\n\
+      matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme, on);\n\
 \n\
  \n\
 \n\
@@ -4443,27 +4442,26 @@ document.addEventListener('alpine:init', () => {\n\
         } else room = innerHeight - top - 16;\n\
         this.boxH = Math.max(320, Math.floor(room));\n\
       };\n\
-      new ResizeObserver(() => {\n\
-        const w = this.$el.clientWidth;\n\
-        if (w) { this.width = Math.max(300, Math.round(w)); this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }\n\
-        fit();\n\
-      }).observe(this.$el);\n\
-      const pane = this.$el.closest('[data-pane]');\n\
-      if (pane) new ResizeObserver(fit).observe(pane);\n\
-      window.addEventListener('resize', fit);\n\
+      const box = watching(new ResizeObserver(fit)), pane = this.$el.closest('[data-pane]');\n\
+      box.observe(this.$el);\n\
+      if (pane) box.observe(pane);\n\
+      window.addEventListener('resize', fit, on);\n\
  \n\
-      const area = new ResizeObserver(() => { const f = this.$el.querySelector('[data-at=code-figure]'); if (f && f.clientWidth) { this.figW = Math.round(f.clientWidth); this.figH = Math.max(200, Math.round(f.clientHeight)); } });\n\
+      const area = watching(new ResizeObserver(() => { const f = this.$el.querySelector('[data-at=code-figure]'); if (f && f.clientWidth) { this.figW = Math.round(f.clientWidth); this.figH = Math.max(200, Math.round(f.clientHeight)); } }));\n\
       this.$watch('data', () => setTimeout(() => { fit(); const f = this.$el.querySelector('[data-at=code-figure]'); if (f) area.observe(f); }, 0));\n\
-      await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
-      if (window.PanelTip && this.$refs.tip) window.PanelTip.wire(this.$refs.tip, { onClose: () => { this.tipOpen = false; }, except: ['[data-node]', 'canvas[data-overview]'], stale: 'geometry' });\n\
-      if (!window.Diagram) await window.gh?.load?.('kits/diagram.js').catch(() => {});\n\
-      if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js').catch(() => {});\n\
-      if (!window.Traffic?.fmtBytes) await window.gh?.load?.('kits/traffic.js').catch(() => {});\n\
-      if (!window.treemap?.squarify) await window.gh?.load?.('kits/treemap.js').catch(() => {});\n\
+      const kit = (has, path, why) => has || window.gh?.load?.(path).catch(e => window.__note?.(e, { where: 'code-map.js', why }));\n\
+      kit(window.TitleTip, 'kits/title-tip.js', 'The figure\\'s marks show no tips');\n\
+      await Promise.all([kit(window.PanelTip, 'kits/panel-tip.js', 'A tapped file opens no panel'), kit(window.Diagram, 'kits/diagram.js', 'Three of the four forms are not drawn'),\n\
+        kit(window.Traffic?.fmtBytes, 'kits/traffic.js', 'Sizes show as bare counts'), kit(window.treemap?.squarify, 'kits/treemap.js', 'The Overview is not drawn')]);\n\
+      if (life.signal.aborted) return;\n\
+      const wire = this.$refs.tip && window.PanelTip?.wire(this.$refs.tip, { onClose: () => { this.tipOpen = false; }, except: ['[data-node]', 'canvas[data-overview]'], stale: 'geometry' });\n\
+      life.signal.addEventListener('abort', () => wire?.detach());\n\
       try {\n\
         const gh = new window.GH({ token: window.TOKEN, repo: HUB(), ref: useRef() });\n\
         this.data = withTotals(JSON.parse((await asJob((this.host === 'view' ? 'Code' : 'Map') + ': code map', 'arrival', () => gh.get(PAYLOAD))).text));\n\
-      } catch (e) { this.err = 'Code map load failed: ' + (e?.message || e); }\n\
+        const missing = [!window.treemap?.view && 'kits/treemap.js', !window.Diagram && 'kits/diagram.js'].filter(Boolean);\n\
+        if (missing.length) this.err = 'Not every form can be drawn: ' + missing.join(' and ') + ' did not load.';\n\
+      } catch (e) { this.err = 'Code map load failed: ' + window.GH.why(e); window.__note?.(e, { where: 'code-map.js', why: 'The Code tab is empty' }); }\n\
       if (this.data) this.$nextTick(() => { window.__loadReady?.(this.host === 'view' ? 'code' : 'map'); if (this.sel) this.openTip(); });\n\
     },\n\
 \n\
@@ -4486,7 +4484,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
     get famEdges() { return memo(this.data, 'famEdges', data => {\n\
-      const fam = new Map((data?.files || []).map(f => [f.path, f.family])), out = new Map();\n\
+      const fam = this.famOfFile, out = new Map();\n\
       for (const e of data?.edges || []) {\n\
         const a = fam.get(e.from), b = fam.get(e.to);\n\
         if (!a || !b || a === b) continue;\n\
@@ -4568,19 +4566,17 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
       const at = t => { const p = P.place(el, t, { width: innerWidth >= 768 ? 400 : 340, maxHeight: Math.min(innerHeight * 0.75, 560), ...(t && t.offsetHeight ? {} : { height: 420 }), align: 'center', gutter: 8, gap: 6 });\n\
         return { x: p.left, y: p.top, w: p.width, h: p.maxHeight || Math.min(innerHeight * 0.75, 560) }; };\n\
-      this.tipClose = P.closeHTML(true);\n\
       this.tipAt = at(null);\n\
       this.tipOpen = true;\n\
       this.$nextTick(() => requestAnimationFrame(() => { if (this.tipOpen && this.$refs.tip) this.tipAt = at(this.$refs.tip); }));\n\
     },\n\
  \n\
-\n\
+ \n\
     get figure() {\n\
       const key = [this.form, this.figW, this.sel, this.layer, this.size, this.grain, this.shared].join('|');\n\
       if (FIG?.key === key && FIG.data === this.data) return FIG.v;\n\
-      const none = { main: [], side: [] };\n\
-      const v = this.data && this.form === 'bands' ? this.bandGroups : none;\n\
-      if (v.main.some(g => g.svg)) FIG = { key, data: this.data, v };\n\
+      const v = this.data && this.form === 'bands' ? this.bandGroups : [];\n\
+      if (v.some(g => g.svg)) FIG = { key, data: this.data, v };\n\
       return v;\n\
     },\n\
  \n\
@@ -4647,7 +4643,6 @@ document.addEventListener('alpine:init', () => {\n\
     get tree() { return this.data ? memo(this.data, 'tree', data => {\n\
       const fileBy = this.fileBy;\n\
       const fileLeaf = (p, w, sub) => ({ key: 'file:' + p, title: base(p), weight: w, layer: fileBy.get(p)?.layer || 'kit', sub });\n\
-      const fam = new Map(data.families.map(F => [F.key, F]));\n\
       const LAYERS = [['component', ['component']], ['kit', ['kit']], ['loader', ['scaffolding', 'op']]];\n\
       const label = k => data.layers.find(L => L.key === (k === 'loader' ? 'scaffolding' : k))?.label || k;\n\
       const famNodes = (pre, keys, w) => data.families.filter(F => keys.includes(F.layer)).map(F => {\n\
@@ -4695,8 +4690,7 @@ document.addEventListener('alpine:init', () => {\n\
     get crumbNote() {\n\
       const t = this.trail(this.at), n = t[t.length - 1];\n\
       if (!n) return '';\n\
-      const k = (n.children || []).length, g = (n.children || []).some(c => c.children);\n\
-      return t.length === 1 ? n.note : fmt(n.weight) + ' · ' + k + (g ? (k === 1 ? ' group' : ' groups') : (k === 1 ? ' file' : ' files'));\n\
+      return t.length === 1 ? n.note : fmt(n.weight) + ' · ' + groupCount(n);\n\
     },\n\
     drill(at) {\n\
       if (at === this.at) return;\n\
@@ -4874,7 +4868,7 @@ document.addEventListener('alpine:init', () => {\n\
       return out;\n\
     },\n\
     dataFams(key) {\n\
-      const fam = new Map((this.data?.files || []).map(f => [f.path, f.family])), out = new Map();\n\
+      const fam = this.famOfFile, out = new Map();\n\
       for (const e of this.dataEdges) {\n\
         const a = fam.get(e.from), b = fam.get(e.to);\n\
         if (a === b || (a !== key && b !== key)) continue;\n\
@@ -4884,12 +4878,14 @@ document.addEventListener('alpine:init', () => {\n\
       }\n\
       return [...out].map(([k, v]) => [k, [...v]]).sort((x, y) => y[1].length - x[1].length);\n\
     },\n\
+ \n\
+\n\
     get forceGraph() {\n\
-      const data = this.data;\n\
-      if (!data) return null;\n\
-      const W = Math.max(280, this.figW), H = Math.max(200, this.figH);\n\
-      const key = [this.grain, this.shared, this.eventLinks, this.layer, W, H].join('|');\n\
-      if (FG?.key === key && FG.data === data) return FG;\n\
+      if (!this.data) return null;\n\
+      const tall = this.figH > this.figW;\n\
+      return memo(this.data, ['force', this.grain, this.shared, this.eventLinks, this.layer, tall].join('|'), data => this.settle(data, tall ? 700 : 1000, tall ? 1000 : 700));\n\
+    },\n\
+    settle(data, W, H) {\n\
       const files = data.files.filter(f => !this.layer || f.layer === this.layer || f.path === 'app/index.html');\n\
       const users = new Map();\n\
       for (const e of data.edges) users.set(e.to, (users.get(e.to) || 0) + 1);\n\
@@ -4902,7 +4898,7 @@ document.addEventListener('alpine:init', () => {\n\
         }\n\
         nodes = [...fams.values()]; idOf = p => files.find(f => f.path === p)?.family;\n\
       } else {\n\
-        nodes = files.map(f => ({ id: f.path, fam: f.family, label: f.path === 'app/index.html' ? 'App shell' : f.path.split('/').pop().replace(/\\.(js|html)$/, ''), layer: f.layer, lines: f.lines, bytes: f.bytes, bundle: bundleOf(f), users: users.get(f.path) || 0, tests: f.tests || 0, files: [f.path] }));\n\
+        nodes = files.map(f => ({ id: f.path, fam: f.family, label: f.path === 'app/index.html' ? 'App shell' : base(f.path), layer: f.layer, lines: f.lines, bytes: f.bytes, bundle: bundleOf(f), users: users.get(f.path) || 0, tests: f.tests || 0, files: [f.path] }));\n\
         idOf = p => p;\n\
       }\n\
       const at = new Map(nodes.map((n, i) => [n.id, i]));\n\
@@ -4951,12 +4947,13 @@ document.addEventListener('alpine:init', () => {\n\
           n.y = Math.min(H - 12, Math.max(12, n.y + (n.dy / d) * m));\n\
         }\n\
       }\n\
-      FG = { key, data, W, H, nodes, links };\n\
-      return FG;\n\
+      return { W, H, nodes, links };\n\
     },\n\
     get force() {\n\
-      const D = window.Diagram, g = this.forceGraph;\n\
-      if (!D || !g) return '';\n\
+      const D = window.Diagram, laid = this.forceGraph;\n\
+      if (!D || !laid) return '';\n\
+      const W = Math.max(280, this.figW), H = Math.max(200, this.figH);\n\
+      const g = { ...laid, W, H, nodes: laid.nodes.map(n => ({ ...n, x: n.x * W / laid.W, y: n.y * H / laid.H })) };\n\
       const live = this.liveReads, draw = this.liveDraw;\n\
       const metric = n => this.size === 'reads' ? n.files.reduce((s, p) => s + (live.get(p) || 0), 0)\n\
         : this.size === 'draw' ? Math.max(0, ...n.files.map(p => draw.get(p) || 0)) : n[this.size] || 0;\n\
@@ -5042,7 +5039,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
 \n\
       let wires = '';\n\
-      const famOf = new Map(data.files.map(f => [f.path, f.family]));\n\
+      const famOf = this.famOfFile;\n\
       if (this.sel) for (const e of data.edges) {\n\
         const fa = famOf.get(e.from), fb = famOf.get(e.to);\n\
         if (fa === fb || (fa !== this.sel && fb !== this.sel) || !fileAt.has(e.from) || !fileAt.has(e.to)) continue;\n\
@@ -5060,7 +5057,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
     get bandGroups() {\n\
       const D = window.Diagram, data = this.data;\n\
-      if (!D || !data) return { main: [], side: [] };\n\
+      if (!D || !data) return [];\n\
       const W = Math.max(280, this.figW - 12), gap = 6;\n\
       const ncol = Math.max(2, Math.floor(W / 150)), cw = (W - gap * (ncol - 1)) / ncol;\n\
       const out = new Set(), inn = new Set(), users = this.famUsers;\n\
@@ -5086,11 +5083,11 @@ document.addEventListener('alpine:init', () => {\n\
           svg += b.svg; colY[c] += b.h + gap;\n\
         }\n\
         const H = Math.max(1, Math.ceil(Math.max(...colY) - gap));\n\
-        main.push({ key: L.key, label: L.label, scroll: true,\n\
+        main.push({ key: L.key, label: L.label,\n\
           note: fams.length + (fams.length === 1 ? ' family' : ' families') + ' · ' + lines.toLocaleString() + ' ln' + (bytes ? ' · ' + fmt(bytes) : '') + ' · ' + L.note,\n\
           svg: `<svg viewBox=\"0 0 ${W} ${H}\" class=\"block w-full h-auto\" font-family=\"inherit\" role=\"img\" aria-label=\"${D.esc(L.label)}: families by layer\">${svg}</svg>` });\n\
       }\n\
-      return { main, side: [] };\n\
+      return main;\n\
     },\n\
   });\n\
   });\n\
@@ -8287,7 +8284,10 @@ document.addEventListener('alpine:init', () => {\n\
   const dataRef = () => { const r = new URLSearchParams(location.search).get('data') || ''; return /^[\\w][\\w./-]*$/.test(r) ? r : 'main'; };\n\
   const hasToken = () => !!window.__app?.hasToken?.();\n\
   const kitReady = () => !!(window.Programs && window.FigureLanes);\n\
+  const noted = (e, why) => { window.__note?.(e, { where: 'diagram-map.js', why }); return window.GH.why(e); };\n\
+  const kit = (has, path, why) => has || window.gh?.load?.(path).catch(e => noted(e, why));\n\
   const icon = v => /^ph-[a-z0-9-]+$/.test(v || '') ? v : 'ph-flow-arrow';\n\
+\n\
 \n\
   let SET = null, LOADING = null;\n\
 \n\
@@ -8314,16 +8314,16 @@ document.addEventListener('alpine:init', () => {\n\
           if (!window.DiagramSeries) await window.gh.load('kits/diagram-series.js');\n\
           drawn = JSON.parse((await gh.get(s.series)).text);\n\
           if (!window.DiagramSeries.usable(drawn)) throw new Error('it is not in the shape kits/diagram-series.js draws');\n\
-        } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + (e?.message || e); }\n\
+        } catch (e) { drawn = null; seriesErr = s.series + ' did not load: ' + noted(e, s.label + ' shows its jobs in place of its series'); }\n\
         return { ...s, nodeRows, edgeRows, drawn, seriesErr };\n\
-      } catch (e) { return { ...s, err: s.label + ' did not load: ' + (e?.message || e) }; }\n\
+      } catch (e) { return { ...s, err: s.label + ' did not load: ' + noted(e, s.label + ' is left out') }; }\n\
     }));\n\
     return { diagrams, labels: Object.fromEntries((manifest.programs || []).map(p => [p.name, p.label || p.name])) };\n\
   }\n\
 \n\
   Alpine.data('diagramMap', (key, { heading = false } = {}) => {\n\
- \n\
-    let strip = null, deck = null, series = null, refit = null;\n\
+\n\
+    let strip = null, series = null, refit = null;\n\
     const at = TABS[key] || {};\n\
     return {\n\
  \n\
@@ -8370,21 +8370,19 @@ document.addEventListener('alpine:init', () => {\n\
       destroy() { strip?.destroy?.(); strip = null; this.dropSeries(); },\n\
 \n\
       async load() {\n\
-        if (SET) { this.set = SET; await this.loadKit(); return void this.land(this.asked); }\n\
-        if (!this.authed) return;\n\
+        if (!SET && !this.authed) return;\n\
         try {\n\
-          SET = await (LOADING ||= read());\n\
-          this.set = SET;\n\
+          this.set = SET || await (LOADING ||= window.__job ? window.__job('Map: diagram rows', { cause: 'arrival' }, read) : read());\n\
+          if (this.set.diagrams.some(d => d.err || d.seriesErr)) LOADING = null; else SET = this.set;\n\
           await this.loadKit();\n\
           this.land(this.asked);\n\
         } catch (e) {\n\
           LOADING = null;\n\
-          this.err = 'The diagram did not load: ' + (e?.message || e);\n\
+          this.err = 'The diagram did not load: ' + noted(e, 'The diagram is not drawn');\n\
         }\n\
       },\n\
       async loadKit() {\n\
-        if (!window.Programs && window.gh?.load) await window.gh.load('alpineComponents/program.js').catch(() => {});\n\
-        if (!window.FigureLanes && window.gh?.load) await window.gh.load('kits/figure-lanes.js').catch(() => {});\n\
+        await Promise.all([kit(window.Programs, 'alpineComponents/program.js', 'The diagram is not drawn'), kit(window.FigureLanes, 'kits/figure-lanes.js', 'The diagram is not drawn')]);\n\
         this.kit = kitReady();\n\
         if (!this.kit && this.d) this.err = 'The diagram did not load: its drawing code did not arrive';\n\
         if (this.kit && at.rest && !this.rest) this.loadRest(at.rest);\n\
@@ -8450,8 +8448,7 @@ document.addEventListener('alpine:init', () => {\n\
         return !this.lanes || !strip;\n\
       },\n\
       async mountSeries(el) {\n\
-        for (const [has, f] of [['swipeDeck', 'swipe-deck'], ['linkedSwiper', 'linked-swiper']]) if (!window[has] && window.gh?.load) await window.gh.load('kits/' + f + '.js').catch(() => {});\n\
-        if (!window.linkedSwiper || !el.isConnected || this.lanes) return;\n\
+        if (!await this.swiper(el) || this.lanes) return;\n\
  \n\
 \n\
         const size = () => {\n\
@@ -8494,12 +8491,16 @@ document.addEventListener('alpine:init', () => {\n\
         return `<dl class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm\">${(this.detailOf(id)?.rows || []).map(r =>\n\
           `<div class=\"contents\"><dt class=\"text-base-content/50 whitespace-nowrap\">${esc(r.k)}</dt><dd class=\"min-w-0 break-words\">${value(r)}</dd></div>`).join('')}</dl>`;\n\
       },\n\
+ \n\
+      async swiper(el) {\n\
+        await Promise.all([kit(window.swipeDeck, 'kits/swipe-deck.js', 'The cards do not open full screen'), kit(window.linkedSwiper, 'kits/linked-swiper.js', 'The cards are left out')]);\n\
+        if (!window.linkedSwiper) el.innerHTML = '<p class=\"text-error text-sm\">The cards could not be drawn: kits/linked-swiper.js did not load.</p>';\n\
+        return !!window.linkedSwiper && el.isConnected;\n\
+      },\n\
       async mountStrip(el) {\n\
         const ids = this.items.map(x => x.id);\n\
         this.pick = ids.includes(this.asked) ? this.asked : ids[0] || '';\n\
-        if (!window.swipeDeck && window.gh?.load) await window.gh.load('kits/swipe-deck.js').catch(() => {});\n\
-        if (!window.linkedSwiper && window.gh?.load) await window.gh.load('kits/linked-swiper.js').catch(() => {});\n\
-        if (!window.linkedSwiper || !el.isConnected) return;\n\
+        if (!await this.swiper(el)) return;\n\
         const grid = el.parentElement;\n\
         strip = window.linkedSwiper.attach({\n\
           detail: el, noun: this.d.layout === 'lanes' ? 'job' : 'lane', width: () => grid.clientWidth,\n\
@@ -8521,7 +8522,7 @@ document.addEventListener('alpine:init', () => {\n\
       openDeck(id) {\n\
         const all = this.items, d = this.d;\n\
         if (!window.swipeDeck || !all.length) return;\n\
-        deck = window.swipeDeck.open({\n\
+        window.swipeDeck.open({\n\
           count: all.length, start: Math.max(0, all.findIndex(x => x.id === id)), title: d.label, icon: d.icon,\n\
           index: i => ({ title: all[i].title, subtitle: all[i].group }),\n\
           render: (i, el) => {\n\
@@ -8529,7 +8530,6 @@ document.addEventListener('alpine:init', () => {\n\
             el.innerHTML = `<h3 class=\"font-semibold text-xl leading-tight\">${window.esc(x.title)}</h3>${x.group ? `<p class=\"text-sm text-base-content/60\">${window.esc(x.group)}</p>` : ''}<div class=\"pt-3\">${this.card(x.id)}</div>`;\n\
           },\n\
           onSlide: i => { if (all[i].id !== this.pick) strip?.pick(all[i].id, 'deck'); },\n\
-          onClose: () => { deck = null; },\n\
         });\n\
       },\n\
 \n\
@@ -37930,7 +37930,7 @@ document.addEventListener('alpine:init', () => {\n\
             <ul class=\"grid grid-cols-1 @2xl:grid-cols-2 gap-x-6 gap-y-1 min-w-0\">\n\
               <template x-for=\"p in places\" :key=\"p.n\">\n\
                 <li class=\"min-w-0\">\n\
-                  <a :href=\"placeHref(p)\" @click=\"goPlace($event, p)\" :target=\"p.path ? '_blank' : null\" :rel=\"p.path ? 'noopener' : null\" :data-lenovo-place=\"p.n\"\n\
+                  <a :href=\"placeHref(p)\" @click=\"follow($event)\" :target=\"p.path ? '_blank' : null\" :rel=\"p.path ? 'noopener' : null\" :data-lenovo-place=\"p.n\"\n\
                      class=\"flex items-start gap-2.5 rounded-box px-2 py-1.5 hover:bg-base-200 min-w-0\">\n\
                     <i class=\"ph text-lg text-base-content/60 shrink-0 mt-0.5\" :class=\"p.i\" aria-hidden=\"true\"></i>\n\
                     <span class=\"min-w-0\">\n\
@@ -37952,11 +37952,7 @@ document.addEventListener('alpine:init', () => {\n\
       if (p.view) return app(p.view);\n\
       return blob(p.repo === 'private' ? registry() : p.repo, p.path);\n\
     },\n\
-    goPlace(e, p) {\n\
-      const a = window.__app;\n\
-      if (p.map && a?.goMap) { e.preventDefault(); a.goMap(p.map); }\n\
-      else if (p.program && a?.goProgram) { e.preventDefault(); a.goProgram(p.program); }\n\
-    },\n\
+    follow(e) { return window.LinkRoute?.follow(e); },\n\
   }));\n\
 });\n\
 ",
@@ -49390,7 +49386,7 @@ function registerMapPeeves() {\n\
       peeveSel: (() => { try { const q = new URLSearchParams(location.search); return q.get('tab') === 'peeves' ? q.get('peeve') : null; } catch { return null; } })(),\n\
  \n\
       peeveQuotes: null,\n\
-      peeveQuotesErr: '',\n\
+      peeveQuotesLoading: false, peeveQuotesErr: '',\n\
       async loadPeeves(){\n\
         await this.readOnce('peevesReg', 'peeves', 'Peeves', async gh => {\n\
           const { text } = await gh.get(PEEVES_LIST);\n\
@@ -51725,7 +51721,7 @@ function registerMapRegistries() {\n\
       `,\n\
 \n\
       regFig: null,\n\
-      regFigLoading: false,\n\
+      regFigLoading: false, regFigErr: '',\n\
  \n\
 \n\
       regOpen: false, regTab: 'anatomy', regPart: 0, regHot: 0, regCol: '',\n\
@@ -60323,7 +60319,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
       nodeTip: null, _nodeTipWired: false,\n\
       async showNodeTip(el, body){\n\
-        await window.gh?.load?.('kits/panel-tip.js').catch(() => {});\n\
+        if (!window.PanelTip) await window.gh?.load?.('kits/panel-tip.js').catch(e => this.noteOf(e, 'A tapped mark opens no panel'));\n\
         if (!window.PanelTip || !this.$refs.nodeTip) return body.run?.();\n\
         if (!this._nodeTipWired) {\n\
           this._nodeTipWired = true;\n\
@@ -61319,6 +61315,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
  \n\
  \n\
       FIG_CTX: { structure: 'node', model: 'term' },\n\
+      _compFrames: 0,\n\
       _figLocal: {},\n\
       _figScroll: {},\n\
       _figPushed: {},\n\
@@ -71069,8 +71066,6 @@ document.addEventListener('alpine:init', () => {\n\
     analog: { i: 'ph-approximate-equals', tint: 'text-secondary', badge: 'badge-secondary' },\n\
     native: { i: 'ph-fingerprint', tint: 'text-base-content/60', badge: 'badge-neutral' },\n\
   };\n\
-  const chip = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1 max-sm:px-2 max-sm:py-0.5 text-sm whitespace-nowrap transition-colors cursor-pointer';\n\
-  const chipOn = 'bg-primary/10 text-primary', chipOff = 'bg-base-200/60 text-base-content/60 hover:text-base-content';\n\
   const pillRow = 'flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 min-w-0';\n\
   const rowLabel = 'text-xs text-base-content/50 w-14 @md:w-20 shrink-0';\n\
   const hatch = 'bg-[repeating-linear-gradient(135deg,transparent_0_5px,var(--color-base-200)_5px_7px)]';\n\
@@ -71080,10 +71075,10 @@ document.addEventListener('alpine:init', () => {\n\
   let ROWS = null, LOADING = null;\n\
 \n\
   Alpine.data('recordsMap', () => ({\n\
-    rows: ROWS, err: '', authed: hasToken(), rel: '', cover: '', part: '', renamedOnly: false, hover: '', local: '',\n\
+    rows: ROWS, err: '', authed: hasToken(), rel: '', cover: '', part: '', renamedOnly: false, hover: '',\n\
 \n\
-    async init() {\n\
-      const P = () => window.Crosswalk?.PROGRAMS || [];\n\
+    init() {\n\
+      const { mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
       this.$el.innerHTML = `\n\
         <section class=\"min-w-0 py-1\" data-records-map data-at=\"records\">\n\
           <p x-show=\"!authed\" class=\"text-base text-base-content/60\" x-text=\"'Records reads ' + registry + ', which only a token reads.'\"></p>\n\
@@ -71096,7 +71091,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"${rowLabel}\">relation</span>\n\
                   <template x-for=\"r in rels\" :key=\"r\">\n\
                     <button type=\"button\" role=\"radio\" :aria-checked=\"String(rel === r)\" @click=\"rel = rel === r ? '' : r\" :data-rec-rel=\"r\"\n\
-                            class=\"${chip}\" :class=\"rel === r ? '${chipOn}' : '${chipOff}'\">\n\
+                            class=\"${chip} cursor-pointer\" :class=\"rel === r ? '${chipOn}' : '${chipOff}'\">\n\
                       <i class=\"ph text-base\" :class=\"relOf(r).i\" aria-hidden=\"true\"></i><span x-text=\"r\"></span>\n\
                       <span class=\"tabular-nums opacity-70\" x-text=\"count('rel', r)\"></span></button>\n\
                   </template>\n\
@@ -71105,7 +71100,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"${rowLabel}\">kept by</span>\n\
                   <template x-for=\"c in covers\" :key=\"c\">\n\
                     <button type=\"button\" role=\"radio\" :aria-checked=\"String(cover === c)\" @click=\"cover = cover === c ? '' : c\" :data-rec-cover=\"c\"\n\
-                            class=\"${chip}\" :class=\"cover === c ? '${chipOn}' : '${chipOff}'\">\n\
+                            class=\"${chip} cursor-pointer\" :class=\"cover === c ? '${chipOn}' : '${chipOff}'\">\n\
                       <span class=\"flex gap-0.5\" aria-hidden=\"true\"><template x-for=\"p in programs\" :key=\"p.k\"><span class=\"inline-block size-2 rounded-full\" :class=\"c.split('+').includes(p.k) ? tone(p.k)[0] : 'bg-base-300'\"></span></template></span>\n\
                       <span x-text=\"coverLabel(c)\"></span><span class=\"tabular-nums opacity-70\" x-text=\"count('cover', c)\"></span></button>\n\
                   </template>\n\
@@ -71114,7 +71109,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <span class=\"${rowLabel}\">part</span>\n\
                   <template x-for=\"s in parts\" :key=\"s\">\n\
                     <button type=\"button\" role=\"radio\" :aria-checked=\"String(part === s)\" @click=\"part = part === s ? '' : s\" :data-rec-part=\"s\"\n\
-                            class=\"${chip}\" :class=\"part === s ? '${chipOn}' : '${chipOff}'\">\n\
+                            class=\"${chip} cursor-pointer\" :class=\"part === s ? '${chipOn}' : '${chipOff}'\">\n\
                       <span x-text=\"s\"></span><span class=\"tabular-nums opacity-70\" x-text=\"count('part', s)\"></span></button>\n\
                   </template>\n\
                   <span class=\"w-px h-5 bg-base-300 shrink-0\" aria-hidden=\"true\"></span>\n\
@@ -71212,18 +71207,17 @@ document.addEventListener('alpine:init', () => {\n\
       if (ROWS) { this.rows = ROWS; return this.reveal(); }\n\
       if (!this.authed) return;\n\
       try {\n\
-        if (!LOADING) LOADING = (async () => {\n\
-          if (!window.Csv && window.gh?.load) await window.gh.load('kits/csv.js');\n\
-          if (!window.Crosswalk && window.gh?.load) await window.gh.load('kits/crosswalk.js');\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' });\n\
-          return window.Crosswalk.rows((await gh.get(SOURCE)).text);\n\
-        })();\n\
-        ROWS = await LOADING;\n\
+        const read = async () => {\n\
+          if (!window.Crosswalk) await window.gh.load('kits/crosswalk.js');\n\
+          return window.Crosswalk.rows((await new window.GH({ token: window.TOKEN, repo: registry(), ref: 'main' }).get(SOURCE)).text);\n\
+        };\n\
+        ROWS = await (LOADING ||= window.__job ? window.__job('Map: records crosswalk', { cause: 'arrival' }, read) : read());\n\
         this.rows = ROWS;\n\
         this.reveal();\n\
       } catch (e) {\n\
         LOADING = null;\n\
-        this.err = 'Records did not load (' + registry() + ':' + SOURCE + '): ' + (e?.message || e);\n\
+        this.err = 'Records did not load (' + registry() + ':' + SOURCE + '): ' + window.GH.why(e);\n\
+        window.__note?.(e, { where: 'records-map.js', why: 'The Records tab is empty' });\n\
       }\n\
     },\n\
 \n\
@@ -71259,18 +71253,18 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
     count(dim, v) { return (this.rows || []).filter(r => this.match(r, dim) && (dim === 'rel' ? r.compared && r.relation : r[dim]) === v).length; },\n\
     get shown() { return (this.rows || []).filter(r => this.match(r)); },\n\
- \n\
-    get pick() { return window.__app?.setMapCtx ? String(window.__app.mapCtx?.field || '') : this.local; },\n\
+\n\
+    get pick() { return String(window.__app?.mapCtx?.field || ''); },\n\
     get cur() { return (this.rows || []).find(r => r.unified === this.pick) || null; },\n\
     choose(id, scroll = false) {\n\
-      if (window.__app?.setMapCtx) window.__app.setMapCtx({ field: id }); else this.local = id;\n\
+      window.__app?.setMapCtx?.({ field: id });\n\
       if (scroll) this.reveal();\n\
     },\n\
  \n\
     reveal() {\n\
       this.$nextTick(() => {\n\
         const id = this.pick; if (!id) return;\n\
-        const row = [...this.$el.querySelectorAll('[data-rec-field]')].find(el => el.dataset.recField === id);\n\
+        const row = [...this.$root.querySelectorAll('[data-rec-field]')].find(el => el.dataset.recField === id);\n\
         row?.scrollIntoView({ block: \"nearest\", inline: \"nearest\" });\n\
       });\n\
     },\n\
@@ -115397,33 +115391,11 @@ return (async () => {\n\
   const MODE_ORDER = ['human-authored', 'hybrid-authored', 'model-authored',\n\
                       'mixed', 'supplied', 'undeclared', 'mechanical'];\n\
 \n\
-\n\
-\n\
-\n\
- \n\
-  const parseCsvLine = (line) => window.Csv.parseLine(line);\n\
-\n\
  \n\
  \n\
 \n\
-  function parse(text) {\n\
-    const lines = String(text || '').split(/\\r?\\n/).filter(l => l.trim());\n\
-    if (!lines.length) return [];\n\
-    const head = parseCsvLine(lines[0]).map(h => h.trim().toLowerCase());\n\
-    const col = (name) => head.indexOf(name);\n\
-    const iL = col('locator'), iM = col('creation_mode'), iU = col('analysis_use'), iD = col('description');\n\
-    if (iL < 0 || iM < 0) return [];\n\
-    const rows = [];\n\
-    for (const line of lines.slice(1)) {\n\
-      const f = parseCsvLine(line);\n\
-      const locator = (f[iL] || '').trim();\n\
-      if (!locator || locator.includes('#')) continue;\n\
-      rows.push({ locator, mode: (f[iM] || '').trim(),\n\
-                  use: iU >= 0 ? (f[iU] || '').trim() : '',\n\
-                  description: iD >= 0 ? (f[iD] || '').trim() : '' });\n\
-    }\n\
-    return rows;\n\
-  }\n\
+  const parse = (text) => window.Csv.rows(text).filter(r => r.locator && !r.locator.includes('#') && 'creation_mode' in r)\n\
+    .map(r => ({ locator: r.locator, mode: r.creation_mode, use: r.analysis_use || '', description: r.description || '' }));\n\
 \n\
  \n\
 \n\
@@ -140564,7 +140536,19 @@ window.FabTraffic = {\n\
     return out;\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };\n\
+ \n\
+ \n\
+ \n\
+  function follow(e, href = e.currentTarget?.href) {\n\
+    const a = window.__app;\n\
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !a?.openLinkRoute) return;\n\
+    const r = a.linkRoute(href, 'drop');\n\
+    if (r?.kind !== 'app' || !r.here) return;\n\
+    e.preventDefault();\n\
+    return a.openLinkRoute(r);\n\
+  }\n\
+\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
 })();\n\
 ",
   "lib/kits/linked-swiper.js": " \n\
@@ -188038,7 +188022,7 @@ ${body.outerHTML}\n\
 \n\
 \n\
  \n\
- \n\
+\n\
  \n\
  \n\
 \n\
@@ -188053,28 +188037,12 @@ ${body.outerHTML}\n\
 \n\
  \n\
 (() => {\n\
-  const colLetter = (n) => {\n\
-    let s = '';\n\
-    for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;\n\
-    return s;\n\
-  };\n\
+ \n\
+  const colLetter = (n) => window.xlsxKit.colLetter(n);\n\
 \n\
   const sheetsOf = (xl) => Object.entries(xl?.sheets || {})\n\
     .map(([key, s]) => ({ key, s, name: s.name || key }))\n\
     .sort((a, b) => (a.s.index ?? 1e9) - (b.s.index ?? 1e9) || a.key.localeCompare(b.key));\n\
-\n\
-\n\
- \n\
-  const resolve = (from, target) => {\n\
-    const t = String(target || '');\n\
-    if (t.startsWith('/')) return t.slice(1);\n\
-    const out = [];\n\
-    for (const seg of (from.slice(0, from.lastIndexOf('/') + 1) + t).split('/')) {\n\
-      if (seg === '' || seg === '.') continue;\n\
-      if (seg === '..') out.pop(); else out.push(seg);\n\
-    }\n\
-    return out.join('/');\n\
-  };\n\
 \n\
   const fileName = (path) => decodeURIComponent(String(path || '').split(/[\\\\/]/).pop() || path || '');\n\
   const lower = (s) => String(s || '').toLowerCase();\n\
@@ -188103,7 +188071,7 @@ ${body.outerHTML}\n\
     const wbRels = Object.fromEntries((xl.relationships['xl/workbook.xml'] || []).map(r => [r.id, r.target]));\n\
     const order = [...(el['xl/workbook.xml::workbook.externalReferences.externalReference']?.attr?.['@r:id'] || [])];\n\
     const externals = order.map((rid, i) => {\n\
-      const part = wbRels[rid] ? resolve('xl/workbook.xml', wbRels[rid]) : null;\n\
+      const part = wbRels[rid] ? window.xlsxKit.normalizePath('xl/workbook.xml', wbRels[rid]) : null;\n\
       const file = part ? (xl.relationships[part] || [])[0]?.target : null;\n\
       return file ? fileName(file) : `external workbook [${i + 1}]`;\n\
     });\n\
@@ -188286,7 +188254,7 @@ ${body.outerHTML}\n\
     const loaded = new Set();\n\
     for (const [part, t] of Object.entries(xl.tables || {})) {\n\
       const rel = (xl.relationships[part] || []).find(r => /queryTable/i.test(r.type) || /queryTable\\d*\\.xml$/i.test(r.target));\n\
-      const hit = rel && loads(resolve(part, rel.target), xl.sheets[t.sheet]?.name);\n\
+      const hit = rel && loads(window.xlsxKit.normalizePath(part, rel.target), xl.sheets[t.sheet]?.name);\n\
       if (!hit) continue;\n\
       loaded.add(hit.c);\n\
       const from = hit.q ? node('query', hit.q) : node('connection', hit.c.name || `Connection ${hit.c.id}`);\n\
@@ -188295,7 +188263,7 @@ ${body.outerHTML}\n\
     for (const { key, name } of sheetsOf(xl)) {\n\
       for (const rel of xl.relationships[`xl/worksheets/${key}.xml`] || []) {\n\
         if (!/queryTable/i.test(rel.type)) continue;\n\
-        const hit = loads(resolve(`xl/worksheets/${key}.xml`, rel.target), name);\n\
+        const hit = loads(window.xlsxKit.normalizePath(`xl/worksheets/${key}.xml`, rel.target), name);\n\
         if (!hit) continue;\n\
         loaded.add(hit.c);\n\
         const from = hit.q ? node('query', hit.q) : node('connection', hit.c.name || `Connection ${hit.c.id}`);\n\

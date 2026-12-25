@@ -13,7 +13,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, runLib, until, tick } from './bootstrap.mjs';
+import { makeWindow, mount as mountIn, startAlpine, runLib, until, tick } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 const { window } = makeWindow();
 const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
@@ -103,6 +104,43 @@ test('each tab draws its own diagram once the kits arrive, its compact form firs
   await tick(3);
   assert.equal(jobs.data.pick, 'step1', 'a restored address moves the pick');
   jobs.done();
+});
+
+test('a plain click on a place the app holds takes the app there, and a click for a new tab is the browser\'s', async () => {
+  signIn();
+  runLib(window, 'lib/kits/repo-address.js', 'lib/kits/link-route.js');
+  const routed = [];
+  Object.assign(window.__app, { linkRoute: href => ({ kind: 'app', here: /view=/.test(href), href }), openLinkRoute: r => routed.push(new URL(r.href).search) });
+  const m = await mount(TABS.Lenovo), place = await until(() => m.host.querySelector('[data-lenovo-place="Local sessions"]'), 'the places');
+  const click = o => { const e = new window.MouseEvent('click', { bubbles: true, cancelable: true, ...o }); place.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(click({ ctrlKey: true }), false);
+  assert.equal(click({ metaKey: true }), false);
+  assert.deepEqual(routed, []);
+  assert.equal(click({}), true);
+  assert.deepEqual(routed, ['?view=sessions&tab=local']);
+  m.done();
+});
+
+test('a diagram whose rows did not load is read again on the next visit', async () => {
+  // The set is kept once per page, so this component starts from its own copy.
+  const w = makeWindow({ html: '<!doctype html><html><body></body></html>' }).window, noted = [];
+  w.__note = (e, o) => noted.push(o.why);
+  const A = await startAlpine(w, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/figure-lanes.js', 'lib/alpineComponents/diagram-map.js']);
+  w.Programs = {}; w.gh = { load: async () => {} };
+  w.__app = A.reactive({ hasToken: () => true, mapCtx: {}, setMapCtx() {} });
+  const gh = fakeGH({ files: { '.web-tools.json': { diagrams: DIAGRAMS }, ...FILES, 'flow.csv': 502 } });
+  w.GH = gh.GH;
+  const visit = async () => {
+    const { data, done } = await mountIn(w, TABS['Session processing']);
+    await until(() => data.error || data.ready, 'the diagram, or its error');
+    const said = data.error;
+    done();
+    return said;
+  };
+  assert.match(await visit(), /Session processing did not load: GitHub had a fault/);
+  assert.ok(noted.includes('Session processing is left out'));
+  Object.assign(gh.files, FILES);
+  assert.equal(await visit(), '');
 });
 
 // ── A diagram with a series: the overview, its decks and the lanes ─────────

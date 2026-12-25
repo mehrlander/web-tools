@@ -5193,12 +5193,6 @@
 ],[],[]],
 
 ["comment",[
-"The Map's declared re-read (map.js init): the Map mounted again on the",
-"tab and address it shows, its reads fresh for the next few seconds, since",
-"its tab loaders keep what they hold and take no force flag."
-],[],[]],
-
-["comment",[
 "One house policy, by its h: name: the address a `h:name` citation links",
 "(?view=map&tab=policy&h=name), reached from inside the app by the finder's",
 "Policies rows."
@@ -12702,18 +12696,14 @@
 "classification went stale). Inquiry code-map in web-tools-private holds",
 "what a family is and what joins this figure next (measures, tests).",
 "",
-"The Overview form, the default, reads top-down: the shell over the app's",
-"views, its components, its kits and its scaffolding, each a treemap sized by",
-"the bytes it adds to dist/app.js, with the pages beside. It is drawn on a",
-"canvas by the treemap kit (kits/treemap.js, treemap.view), the renderer",
-"the repo atlas uses: the same hover card, drill animation, breadcrumb and",
-"keyboard focus layer. A view's size is",
-"what its declared files reach, so views overlap and do not sum to the shell.",
-"The Bands form gives each layer its families as tiles (kits/diagram.js's",
-"box()). Both forms draw a group per layer, its header above it and its",
-"figure in its own container, which scrolls inside itself when taller than",
-"the viewport allows. A tapped node opens its files and links in a",
-"panel-tip (kits/panel-tip.js) anchored to it. &family= holds the pick."
+"Four forms, each filling the tab. The Overview, the default, is a treemap on",
+"a canvas (kits/treemap.js, treemap.view) of one of four roots: the app's",
+"build, its views, the pages or the source, each by one measure in bytes. A",
+"view's size is what its declared files reach, so views overlap and do not sum",
+"to the build. The Bands form gives each layer its families as tiles",
+"(kits/diagram.js, box()), a figure per layer. Radial and Force draw the",
+"source as a tree and as a graph. A tapped node opens its files and links in a",
+"panel-tip (kits/panel-tip.js) anchored to it; &family= holds the pick."
 ],[],[]],
 
 ["comment",[
@@ -12750,8 +12740,8 @@
 ],[],[]],
 
 ["comment",[
-"The settled force layout, kept outside Alpine's reactive state so reading",
-"it from a getter never schedules another render."
+"The Bands form's build, kept outside Alpine's reactive state so reading it",
+"from a getter never schedules another render."
 ],[],[]],
 
 ["comment",[
@@ -12763,6 +12753,8 @@
 "The Overview's canvas view (treemap.view), kept out of Alpine's reactive",
 "state so drawing never runs through its proxy."
 ],[],[]],
+
+["comment","Ends the window listeners and the observers with the component.",[],[]],
 
 ["comment",[
 "The other three forms draw the whole source, so Source is",
@@ -12831,7 +12823,7 @@
 
 ["comment",[
 "The figure as groups, each a header and an SVG in its own container,",
-"memoised so the template's two columns read one build."
+"memoised across the template's reads."
 ],[],[]],
 
 ["comment","How many other families use each family: its fan-in at family grain.",[],[]],
@@ -12932,6 +12924,11 @@
 ["comment",[
 "Pairs of files that name the same data file, each with the files' paths",
 "and the data file between them."
+],[],[]],
+
+["comment",[
+"Laid out once per choice, in a box of 700 by 1,000, and drawn to the",
+"figure's own size (force)."
 ],[],[]],
 
 ["comment","A seeded start: each layer on its own arc, so the run is repeatable.",[],[]],
@@ -14126,7 +14123,10 @@
 "count, and the tab that lists them all."
 ],[],[]],
 
-["comment","Read once per page: a remount on the tab's return reads these.",[],[]],
+["comment",[
+"Read once per page: a remount on the tab's return reads these. Answers",
+"with a diagram or a series missing are read again on the next visit."
+],[],[]],
 
 ["comment","The diagram a link chip opened, until its tab has mounted.",[],[]],
 
@@ -14134,7 +14134,7 @@
 
 ["comment","A series that does not load leaves the lanes, and says why.",[],[]],
 
-["comment","The strip and the open deck, DOM objects kept out of the reactive state.",[],[]],
+["comment","The strip and the series, DOM objects kept out of the reactive state.",[],[]],
 
 ["comment",[
 "`kit` starts true only when every kit the getters read is already",
@@ -14164,6 +14164,8 @@
 ],[],[]],
 
 ["comment","Again once the loading mark, which stood under it, has gone.",[],[]],
+
+["comment","The kits the cards stand on; without them the column says so.",[],[]],
 
 ["comment","The group goes on its own line, so the head row keeps the name whole.",[],[]],
 
@@ -42246,7 +42248,7 @@
 "counts what picking it would show."
 ],[],[]],
 
-["comment","The pick lives in the shell's address (&field=); outside the app, here.",[],[]],
+["comment","The pick lives in the shell's address (&field=).",[],[]],
 
 ["comment","Keep the picked row in view with the rows around it (html-style rule 14).",[],[]]
 ]],
@@ -67973,13 +67975,6 @@
 ],[],[]],
 
 ["comment",[
-"The line splitter lives in kits/csv.js, which every caller loads first",
-"(pages/branch.html, branch-brief.js's lazy path, and the pre-build's boot",
-"list). It was a private copy here until 2026-08-16, when the registry index",
-"needed a third one and the estate's third-recurrence rule came due."
-],[],[]],
-
-["comment",[
 "CSV text -> rows [{ locator, mode, use, description }], header-driven so a",
 "column reorder upstream cannot silently shift meanings. Fragment locators",
 "are dropped here, per the path-resolution rule above."
@@ -81120,7 +81115,13 @@
 
 ["comment","A GitHub URL's own parts, read whether or not a rule placed it.",[],[]],
 
-["comment","The page an app address frames, or the page itself beside the app.",[],[]]
+["comment","The page an app address frames, or the page itself beside the app.",[],[]],
+
+["comment",[
+"A plain click on a link the open app answers in place takes the app there,",
+"without loading it again. A modified click, and any other link, stays the",
+"browser's own. For an @click: LinkRoute.follow($event)."
+],[],[]]
 ]],
 ["lib/kits/linked-swiper.js",[
 ["header",[
@@ -106947,7 +106948,7 @@
 "  XlsxMap.links(result)        every link, [{ kind, from, to, count, cells, via, detail }]",
 "  XlsxMap.gist(result)         per sheet, in workbook order: size, shape, header, facts",
 "  XlsxMap.queries(result)      each Power Query by name, [{ name, section, m }]",
-"  XlsxMap.refs(text, ctx)      the sheets, tables and names one formula reaches",
+"  XlsxMap.refs(text, result, self)   the sheets, tables and names one formula reaches",
 "  XlsxMap.words(link)          a link as { from, verb, to }, for a table's columns",
 "  XlsxMap.phrase(link)         the same as one line a reader can check",
 "",
@@ -106963,10 +106964,7 @@
 "same sheets. Attaches to window.XlsxMap; loaded via gh.load('kits/xlsx-map.js')."
 ],[],[]],
 
-["comment",[
-"kits/xlsx.js's own rule for a relationship target, repeated rather than",
-"exported: a target is relative to the folder of the part that owns it."
-],[],[]],
+["comment","kits/xlsx.js parsed the workbook, so it is on the page.",[],[]],
 
 ["comment","---- the context a formula is read against -------------------------------",[],[]],
 
@@ -144398,6 +144396,8 @@
 
 ["comment","── With a token: the declaration read, drawn and linked ───────────────────",[],[]],
 
+["comment","The set is kept once per page, so this component starts from its own copy.",[],[]],
+
 ["comment","── A diagram with a series: the overview, its decks and the lanes ─────────",[],[]],
 
 ["comment",[
@@ -145641,6 +145641,13 @@
 "placement rule (LinkRoute.place)."
 ],[],[]]
 ]],
+["node/test/map-frame.test.mjs",[
+["header",[
+"What the Map gives every tab (lib/alpineComponents/map.js, \"What the Map",
+"gives a tab\"): one read, one list beside its cards, one panel. Each case is",
+"about the piece, through a tab that uses it, so a tab needs none of its own."
+],[],[]]
+]],
 ["node/test/map-names.test.mjs",[
 ["header",[
 "A name a Map file reads is one it can reach.",
@@ -145666,6 +145673,26 @@
 ["comment",[
 "figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",
 "README is part of a file name in a link, not a constant."
+],[],[]],
+
+["comment",[
+"── The one way each thing is done ─────────────────────────────────────────",
+"The Map gives a tab one read, one list beside its cards and one panel (map.js,",
+"\"What the Map gives a tab\"). A tab with its own of any of them has its own",
+"bugs: a spinner left on, a listener left behind, a panel that outlives its tab.",
+"",
+"LATER lists what is still to move, with what it still does its own way. A",
+"file leaves the list as it is converted; none is added."
+],[],[]],
+
+["comment",[
+"A definition that opens over a panel, and the loads that answer a Refresh",
+"or a sign-out while they run."
+],[],[]],
+
+["comment",[
+"A member written and not declared lands on the app's shell, which another",
+"tab, or another Map, then reads."
 ],[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
@@ -145710,6 +145737,22 @@
 ["comment",[
 "The other direction, for the helpers only: opener() and treeOpener() say",
 "\"this is the tab's opener\", so the registry row must agree."
+],[],[]]
+]],
+["node/test/map-page.mjs",[
+["header",[
+"A page holding the Map over the shared fake GitHub, for a test of one tab.",
+"",
+"  const { window, gh, notes, refused, open } = await mapPage();",
+"  const m = await open('zoning', { files: { 'me/repo:a.csv': 'x', 'b.json': 500 }, token: true });",
+"  m.part   the tab's own component      m.frame  the Map around it",
+"  m.sees() what a reader can see        m.done() takes it down",
+"",
+"`open` starts from the committed files every tab reads (SHARED) and the ones",
+"it is given. A section of the Context view opens with host 'docs', any other",
+"tab with host ''. `notes` holds what window.__note was told since the last",
+"open. A kit loads as a page's loader runs it, unless its path is in `refused`.",
+"`shown` holds the elements scrolled into view."
 ],[],[]]
 ]],
 ["node/test/map-part-state.test.mjs",[
@@ -145804,6 +145847,18 @@
 ],[],[]],
 
 ["comment","A method runs in the scope it belongs to, as Alpine runs it.",[],[]]
+]],
+["node/test/map-tab-reads.test.mjs",[
+["header",[
+"Each of these Map tabs reads several files. A case fails one and asks what a",
+"reader is told, or moves something under a tab and asks what it draws."
+],[],[]],
+
+["comment","The page previews and saves what python/scheduled-tasks.py then runs.",[],[]],
+
+["comment","seven hours behind UTC all year",[],[]],
+
+["comment","── Records and Code, components of their own ──────────────────────────────",[],[]]
 ]],
 ["node/test/map-tabs.test.mjs",[
 ["header",[

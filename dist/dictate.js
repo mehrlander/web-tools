@@ -16409,7 +16409,19 @@ window.copy.legacy = copyLegacy\n\
     return out;\n\
   }\n\
 \n\
-  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, describe, firstUri, branch, place, mapSearch };\n\
+  // A plain click on a link the open app answers in place takes the app there,\n\
+  // without loading it again. A modified click, and any other link, stays the\n\
+  // browser's own. For an @click: LinkRoute.follow($event).\n\
+  function follow(e, href = e.currentTarget?.href) {\n\
+    const a = window.__app;\n\
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !a?.openLinkRoute) return;\n\
+    const r = a.linkRoute(href, 'drop');\n\
+    if (r?.kind !== 'app' || !r.here) return;\n\
+    e.preventDefault();\n\
+    return a.openLinkRoute(r);\n\
+  }\n\
+\n\
+  window.LinkRoute = { RULES, PLACES, PAGE_FORWARDS, resolve, follow, describe, firstUri, branch, place, mapSearch };\n\
 })();\n\
 ",
   "lib/kits/source-peek.js": "// source-peek.js — the hover card behind an exact-file GitHub jump-over.\n\

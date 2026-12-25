@@ -835,7 +835,7 @@
    "family": "alpineComponents/code-map",
    "lines": 870,
    "bytes": 64000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 58000,
@@ -1703,7 +1703,7 @@
    "family": "alpineComponents/map-components",
    "lines": 850,
    "bytes": 65000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 53000,
@@ -1989,7 +1989,7 @@
    "family": "alpineComponents/map-reach",
    "lines": 1000,
    "bytes": 75000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 65000,
@@ -2013,7 +2013,7 @@
    "family": "alpineComponents/map-registries",
    "lines": 1100,
    "bytes": 77000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 68000,
@@ -2057,7 +2057,7 @@
    "family": "alpineComponents/map-set",
    "lines": 570,
    "bytes": 44000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 38000,
@@ -2082,7 +2082,7 @@
    "family": "alpineComponents/map-showing",
    "lines": 400,
    "bytes": 27000,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -2128,7 +2128,7 @@
    "family": "alpineComponents/map-tests",
    "lines": 1400,
    "bytes": 100000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 91000,
@@ -2198,7 +2198,7 @@
    "family": "alpineComponents/map-types",
    "lines": 220,
    "bytes": 16000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 15000,
@@ -2264,7 +2264,7 @@
    "family": "alpineComponents/map-watch",
    "lines": 380,
    "bytes": 29000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 28000,
@@ -2535,7 +2535,7 @@
    "family": "alpineComponents/records-map",
    "lines": 240,
    "bytes": 16000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 16000,
@@ -3593,17 +3593,17 @@
    "path": "lib/kits/content-registry.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 110,
-   "bytes": 5400,
+   "lines": 89,
+   "bytes": 4400,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 2700,
-     "gz": 1000
+     "raw": 2000,
+     "gz": 800
     },
     "lib": {
-     "raw": 2700,
-     "gz": 1000
+     "raw": 2000,
+     "gz": 800
     }
    },
    "reads": [
@@ -3634,7 +3634,7 @@
    "family": "alpineComponents/records-map",
    "lines": 65,
    "bytes": 3500,
-   "tests": 1,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 2100,
@@ -4882,7 +4882,7 @@
    "family": "kits/link-*",
    "lines": 630,
    "bytes": 37000,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 24000,
@@ -5038,7 +5038,7 @@
    "family": "kits/map-*",
    "lines": 930,
    "bytes": 52000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 43000,
@@ -7187,7 +7187,7 @@
    "family": "scripts:.github/workflows",
    "lines": 280,
    "bytes": 14000,
-   "tests": 7,
+   "tests": 8,
    "invocation": "ci:pull_request+push+workflow_dispatch"
   },
   {
@@ -8258,7 +8258,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3700,
-   "tests": 8,
+   "tests": 9,
    "invocation": "argv"
   },
   {
@@ -8609,7 +8609,7 @@
    "family": "scripts:python",
    "lines": 590,
    "bytes": 28000,
-   "tests": 2,
+   "tests": 3,
    "invocation": "imported"
   },
   {
@@ -13267,11 +13267,6 @@
   {
    "from": "lib/alpineComponents/records-map.js",
    "to": "lib/kits/crosswalk.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/records-map.js",
-   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {
