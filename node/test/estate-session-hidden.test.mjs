@@ -11,6 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, readerSees, startAlpine, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const REGISTRY = 'me/registry';
@@ -41,10 +42,11 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/branch-status.js',
   'lib/kits/prompt-link.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+await openEstateParts(data);
 const now = new Date().toISOString();
 const row = (id, repos, attached = []) => ({
   id, day: now.slice(0, 10), started: now, ended: now,

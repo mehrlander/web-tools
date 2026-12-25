@@ -10507,7 +10507,34 @@ document.addEventListener('alpine:init', function () {\n\
   });\n\
 });\n\
 ",
-  "lib/alpineComponents/estate.js": "document.addEventListener('alpine:init', function() {\n\
+  "lib/alpineComponents/estate.js": "\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+const ESTATE_PARTS = {\n\
+  sessions: { path: 'kits/estate-sessions.js', ns: 'EstateSessions', what: 'The Sessions list', needs: ['rail', 'standing'] },\n\
+  rail: { path: 'kits/estate-rail.js', ns: 'EstateRail', what: 'The timeline' },\n\
+  standing: { path: 'kits/estate-standing.js', ns: 'EstateStanding', what: 'The standing sessions' },\n\
+  table: { path: 'kits/estate-table.js', ns: 'EstateTable', what: 'The Table' },\n\
+  gemini: { path: 'kits/estate-gemini.js', ns: 'EstateGemini', what: 'The Gemini tab' },\n\
+  counts: { path: 'kits/estate-counts.js', ns: 'EstateCounts', what: 'The Counts tab' },\n\
+  branches: { path: 'kits/estate-branches.js', ns: 'EstateBranches', what: 'The Branches list', needs: ['row'] },\n\
+  row: { path: 'kits/estate-branch-row.js', ns: 'EstateBranchRow', what: 'The branch',\n\
+    taps: ['toggleBranchTip', 'hoverBranchTip', 'tapBranchMark'], rests: ['leaveBranchTip', 'leaveBranchMark', 'holdBranchTip', 'closeBranchTip'] },\n\
+  writes: { path: 'kits/estate-writes.js', ns: 'EstateWrites', what: 'The Writes pane' },\n\
+  card: { path: 'kits/estate-card.js', ns: 'EstateCard', what: 'The card',\n\
+    taps: ['openRowCard', 'openSessionCard', 'openSessionTopicCard', 'hoverRowCard', 'hoverSessionCard', 'hoverCard'], rests: ['closeRowCard', 'hoverLeaveRowCard'] },\n\
+  decks: { path: 'kits/estate-decks.js', ns: 'EstateDecks', what: 'The open row', ahead: ['kits/swipe-deck.js', 'kits/linked-swiper.js', 'kits/drag-splitter.js'],\n\
+    taps: ['mountDeck', 'mountSessionDeck'] },\n\
+};\n\
+ \n\
+\n\
+const seat = (...at) => window.partSeat(ESTATE_PARTS, ...at);\n\
+const partPane = (key, when, name = key) => `<div class=\"contents\" x-effect=\"${when} && openPart('${key}')\">${seat(name, key, `openPart('${key}')`)}</div>`;\n\
+\n\
+document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
 \n\
@@ -10539,79 +10566,8 @@ document.addEventListener('alpine:init', function () {\n\
     const p = listPlace; listPlace = null;\n\
     if (p) cmp.$nextTick(() => requestAnimationFrame(() => { p.s.scrollTop = p.top; }));\n\
   };\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-  const stripInView = (root) => {\n\
-    const box = root?.closest('[data-at]');\n\
-    if (!box || box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
-    box.scrollIntoView({ block: 'start', behavior: 'instant' });\n\
-    const r = box.getBoundingClientRect();\n\
-    let e = document.elementFromPoint(r.left + 8, r.top + 4);\n\
-    if (!e || box.contains(e)) return;\n\
-    while (e.parentElement && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement;\n\
-    const s = scrollerOf(box);\n\
-    if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
-  };\n\
-\n\
-\n\
-  const stripIcon = (icon) => `<i class=\"ph ${icon} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`;\n\
   const SESSION_PANES = ['overview', 'turns', 'cost', 'outline', 'log', 'schema', 'raw', 'record', 'calls', 'views', 'files'];\n\
 \n\
- \n\
- \n\
-  let replyMounted = null;\n\
-\n\
- \n\
-  let branchTipEl = null;\n\
-\n\
- \n\
-  let geminiTipEl = null;\n\
- \n\
-\n\
-\n\
-\n\
-  const defaultFiles = new Map();\n\
- \n\
-  const defaultFilesErr = new Map();\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-  let turnMarks = [], cardRow = null, hereFrame = 0;\n\
- \n\
-  let mountSeq = 0;\n\
-\n\
- \n\
-  let railHeld = false;\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-  let railSpan = null;\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-  const RAIL_BINS = 1000;\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-  let railAll = null;\n\
  \n\
 \n\
   const ROWS_REV = new WeakMap();\n\
@@ -10622,102 +10578,14 @@ document.addEventListener('alpine:init', function () {\n\
   const otherDay = (a, b) => new Date(a).toDateString() !== new Date(b).toDateString();\n\
 \n\
 \n\
-  let flashT = 0;\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-  const NOTE_REST = 140;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-  const RAIL_HEAD = 150;\n\
-\n\
-\n\
   let KNOWN_NAMES = null;\n\
-  let noteT = 0;\n\
-\n\
- \n\
- \n\
-  function railNoteSoon(el) {\n\
-    clearTimeout(noteT);\n\
-    window.TitleTip?.close?.();\n\
-    if (el) noteT = setTimeout(() => window.TitleTip?.open?.(el), NOTE_REST);\n\
-  }\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-  let hotEls = [];\n\
-  function railHot(k) {\n\
-    if (!document.getElementById('wt-rail-hot')) {\n\
-      const st = document.createElement('style');\n\
-      st.id = 'wt-rail-hot';\n\
-\n\
-\n\
- \n\
-      st.textContent = '[data-tick][data-hot]{background-color:var(--color-primary);'\n\
-                     + 'transform:scale(1.5,1.35)}';\n\
-      document.head.appendChild(st);\n\
-    }\n\
-    for (const e of hotEls) e.removeAttribute('data-hot');\n\
-    hotEls = (k === null || k === undefined) ? []\n\
-      : [...document.querySelectorAll('[data-tick=\"' + k + '\"]')];\n\
-    for (const e of hotEls) e.setAttribute('data-hot', '');\n\
-  }\n\
- \n\
-  let settleSeq = 0;\n\
- \n\
-  let deckOpen = false;\n\
 \n\
 \n\
 \n\
   const ROW_DECKS = new WeakSet();\n\
-  const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
   let rowKeysOn = false;\n\
- \n\
-  const COMPANIONS = new Map();\n\
 \n\
   const SLIDE_META = new Map();\n\
-\n\
-  const PROSE_READS = new Map();\n\
 \n\
   Alpine.data('estate', function() {\n\
  \n\
@@ -10743,7 +10611,7 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
-    let treeMemo = null, hitMemo = null, rowHitMemo = null, nodesMemo = null, scopeMemo = null, reposMemo = null, shownMemo = null, topicWebMemo = null;\n\
+    let treeMemo = null, hitMemo = null, rowHitMemo = null, nodesMemo = null, scopeMemo = null, reposMemo = null, shownMemo = null;\n\
     let parentMemo = null, groupsMemo = null;\n\
 \n\
 \n\
@@ -10757,10 +10625,6 @@ document.addEventListener('alpine:init', function () {\n\
       MEMO.set(name, { inputs, v });\n\
       return v;\n\
     };\n\
- \n\
- \n\
-\n\
-    const standingRead = new Map(), STANDING_MS = 5 * 60000;\n\
     let discussionSeq = 0, discussionKey = '', discussionRowsMemo = null;\n\
 \n\
  \n\
@@ -10775,24 +10639,6 @@ document.addEventListener('alpine:init', function () {\n\
     const estatePill = 'shrink-0 flex items-center gap-1.5 rounded-full px-2.5 py-1.5 max-sm:px-2 max-sm:py-0.5 text-sm font-medium';\n\
  \n\
     const chipLit = (on) => `${on} ? 'bg-primary/10 text-primary' : 'bg-base-200/60 text-base-content/60 hover:text-base-content'`;\n\
-\n\
- \n\
- \n\
-    const topicItemRow = `\n\
-      <div class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
-        <i class=\"ph text-base-content/50 shrink-0 self-center\" :class=\"topicKindIcon(i.kind)\"\n\
-           :data-title-tip=\"(TOPIC_KINDS.find(k => k.key === i.kind) || {}).label || 'No kind'\"></i>\n\
-        <button @click=\"openTopicItem(i)\" class=\"min-w-0 truncate text-left cursor-pointer hover:text-primary\"\n\
-                :data-title-tip=\"i.title\" data-title-tip-lead=\"Session\" x-text=\"i.topic\"></button>\n\
-        <span class=\"ml-auto flex items-baseline gap-2 shrink-0\">\n\
-          <template x-for=\"p in i.prs.slice(0, 3)\" :key=\"p\">\n\
-            <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
-          </template>\n\
-          <span x-show=\"i.prs.length > 3\" class=\"font-mono text-xs text-base-content/40\" x-text=\"'+' + (i.prs.length - 3)\"></span>\n\
-          <span class=\"text-xs text-base-content/40 max-sm:hidden\" x-text=\"i.sub || i.area || ''\"></span>\n\
-          <span class=\"font-mono text-xs text-base-content/40 tabular-nums\" x-text=\"i.day\"></span>\n\
-        </span>\n\
-      </div>`;\n\
  \n\
 \n\
  \n\
@@ -10830,7 +10676,7 @@ document.addEventListener('alpine:init', function () {\n\
             <template x-if=\"${p.seen}\"><div ${p.mount}></div></template>\n\
           </div>`;\n\
  \n\
- \n\
+\n\
     const SESSION_TABS = ['list', 'table', 'repos', 'counts', 'gemini', 'compactions', 'local'];\n\
  \n\
     const GEMINI_ORDERS = ['latest', 'area', 'topic'];\n\
@@ -10860,25 +10706,9 @@ document.addEventListener('alpine:init', function () {\n\
       sessions: { path: 'state/sessions.json', take: 'takeSessions', busy: 'sessionsLoading', open: 'openSessionFromUrl' },\n\
     };\n\
 \n\
-\n\
-\n\
- \n\
-    const ROUTES_REPO = 'mehrlander/web-tools';\n\
- \n\
-    const deckFailed = (e, what) => {\n\
-      window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
-      Alpine.store('toast')?.('warning-circle', 'Could not open the ' + what + ': ' + (e?.message || e), 'alert-error', 5000);\n\
-    };\n\
-\n\
  \n\
  \n\
-\n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -10889,9 +10719,6 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -10947,7 +10774,6 @@ document.addEventListener('alpine:init', function () {\n\
                       </template>\n\
                       <span class=\"text-base-content/50\" x-text=\"window.GH.agoShort(${last})\"></span>\n\
                     </span>`;\n\
-    const branchLifespan = lifespan('branchStart(row)', 'row.date', 'branchSpanTitle(row)', 'row.date');\n\
  \n\
  \n\
     const findingLines = (list) => `\n\
@@ -10957,29 +10783,6 @@ document.addEventListener('alpine:init', function () {\n\
                       <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
                       <span x-text=\"f.title\"></span></button>\n\
                   </template>`;\n\
-\n\
-\n\
- \n\
-    const columnMenu = `\n\
-                <div class=\"dropdown dropdown-end ml-auto\">\n\
-                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
-                    <i class=\"ph ph-columns\"></i><span x-text=\"tableOpen ? tableCols.length : ''\"></span></button>\n\
-                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
-                    <template x-for=\"c in tableOpen ? tableColumns : []\" :key=\"c.field\">\n\
-                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
-                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
-                        <span x-text=\"c.title\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </div>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>`;\n\
-    const tableError = `\n\
-              <div x-show=\"tabulatorErr\"\n\
-                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
-                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
-                <span>The table library did not load.</span>\n\
-                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
-              </div>`;\n\
 \n\
 \n\
     const moreButton = (shown, total, act, when = '') => `\n\
@@ -11026,435 +10829,11 @@ document.addEventListener('alpine:init', function () {\n\
              x-text=\"crawlLabel('${key}') + (crawlActive('${key}') ? ' · ' + crawlActive('${key}') : '')\"></div>\n\
       </div>`;\n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-    const branchRowBody = (panel = false) => `\n\
-                  <div class=\"flex items-center gap-2 min-w-0\" data-part=\"title\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click.stop=\"repoChipMenu(row.repo, $event)\"\n\
-                            @mouseenter=\"repoChipHover(row.repo, $event)\" @mouseleave=\"repoChipLeave()\"\n\
-                            :aria-label=\"'Repo menu: ' + row.repo\"\n\
-                            class=\"cursor-pointer flex items-center gap-1.5 shrink-0 font-mono text-base text-base-content/50 hover:text-primary transition-colors\">\n\
-                      <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(row.repo)\"></span>\n\
-\n\
-\n\
-                      <span class=\"max-sm:hidden\" x-text=\"repoShort(row.repo)\"></span></button>\n\
-                    <span class=\"max-sm:hidden text-base-content/30 shrink-0\">/</span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click=\"openBranchDetail(row, typeof siblings === 'undefined' ? null : siblings)\"\n\
-                            class=\"cursor-pointer font-mono text-base font-semibold truncate hover:text-primary transition-colors text-left min-w-0\"\n\
-                            :data-title-tip=\"'Open ' + row.name + ' here; swipe or arrow through the list'\">\n\
-                      <span class=\"sm:hidden\" x-text=\"branchShort(row.name)\"></span>\n\
-                      <span class=\"hidden sm:inline\" x-text=\"row.name\"></span>\n\
-                    </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <template x-if=\"rowPR(row)\">\n\
-                      <a :href=\"prUrl(row.repo, rowPR(row).number)\" target=\"_blank\"\n\
-                         :data-title-tip=\"(rowPR(row).title || 'Pull request #' + rowPR(row).number)\n\
-                                 + ': ' + BRANCH_STATE_NOTE[branchState(row)]\n\
-                                 + (rowPR(row).count > 1\n\
-                                     ? '\\\\n' + rowPR(row).count + ' pull requests have been opened for this branch; this is the newest'\n\
-                                     : '')\"\n\
-                         class=\"flex items-baseline gap-1 shrink-0 font-mono text-base hover:text-primary transition-colors\">\n\
-                        <span class=\"font-bold text-base-content/90\"\n\
-                              x-text=\"'#' + rowPR(row).number\"></span>\n\
-                        <span x-show=\"rowPR(row).count > 1\" class=\"text-xs text-base-content/40\"\n\
-                              x-text=\"'+' + (rowPR(row).count - 1)\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                        <template x-if=\"branchStateMark(row)\">\n\
-                          <span class=\"flex items-baseline gap-1\" :class=\"branchStateMark(row).cls\">\n\
-                            <i class=\"ph text-sm self-center\" :class=\"branchStateMark(row).icon\"></i>\n\
-                            <span class=\"hidden sm:inline text-xs font-medium\"\n\
-                                  x-text=\"branchState(row)\"></span>\n\
-                          </span>\n\
-                        </template>\n\
-                      </a>\n\
-                    </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"!rowPR(row) && branchState(row) === 'nopr'\"\n\
-                          data-title-tip=\"No pull request has ever been opened for this branch\"\n\
-                          class=\"font-mono text-base text-base-content/40 shrink-0\">no&nbsp;PR</span>\n\
-                    <span x-show=\"!rowPR(row) && branchState(row) === 'unknown'\"\n\
-                          :data-title-tip=\"'The crawl reads the newest pull requests per repo, and this branch is older than that read reaches'\n\
-                                  + (row.prReach ? ' (back to ' + row.prReach.slice(0, 10) + ')' : '')\n\
-                                  + ', so whether it ever had one is not known here. Open the branch to check.'\"\n\
-                          class=\"font-mono text-base text-base-content/20 shrink-0\">PR&nbsp;?</span>\n\
-                    <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    ${panel ? '' : branchLifespan}\n\
-                  </div>\n\
-                  <p x-show=\"branchLine(row)\" data-part=\"summary\"\n\
-                     class=\"${panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
-                     :class=\"branchLine(row)?.pr\n\
-                               ? 'text-base text-base-content/60'\n\
-                               : 'font-mono text-sm text-base-content/60'\"\n\
-                     :data-title-tip=\"branchLineTitle(row)\"\n\
-                     x-text=\"branchLine(row)?.text\"></p>\n\
-                  ${findingLines('rowFindings(row)')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"flex items-start gap-x-3 mt-2 text-base\" data-part=\"actions\">\n\
-                    <div class=\"min-w-0 flex-1 flex items-center flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5\">\n\
-\n\
-\n\
-                    ${panel ? branchLifespan : ''}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click.stop=\"openBranchMenu(row, $event)\"\n\
-                            @mouseenter=\"hoverBranchMenu(row, $event)\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
-                            :aria-label=\"'GitHub links for ' + row.name\"\n\
-                            class=\"cursor-pointer flex items-center gap-0.5 shrink-0 text-base-content/70 hover:text-primary transition-colors\">\n\
-                      <i class=\"ph ph-github-logo text-lg\"></i><i\n\
-                        class=\"ph ph-caret-down text-xs opacity-50\"></i></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-${panel ? '' : `\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span class=\"w-6 shrink-0 flex justify-center\">\n\
-                    <template x-if=\"branchSessionUrl(row)\">\n\
-                      <span class=\"contents\" x-html=\"branchSessionMarks(row)\"></span>\n\
-                    </template>\n\
-\n\
-\n\
-\n\
-                    <template x-if=\"!branchSessionUrl(row) && branchAssistantMark(row)\">\n\
-                      <span class=\"flex shrink-0 cursor-default\" :data-title-tip=\"branchAssistantTitle(row)\"\n\
-                            x-html=\"branchAssistantMark(row)\"></span>\n\
-                    </template>\n\
-                    </span>\n\
-                    `}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span class=\"flex items-center gap-3 font-mono tabular-nums shrink-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <button @click.stop=\"openRowCard(row, 'changed', $event)\"\n\
-                              @mouseenter=\"hoverRowCard(row, 'changed', $event)\"\n\
-                              @mouseleave=\"hoverLeaveRowCard()\"\n\
-                              :aria-label=\"'The files this branch changed against ' + row.def\"\n\
-                              class=\"cursor-pointer flex items-center gap-1 text-base-content/60 hover:text-primary transition-colors\">\n\
-                        <i class=\"ph ph-files text-lg opacity-60\"></i>\n\
-                        <span x-show=\"fileParts(row)?.lead\" x-text=\"fileParts(row)?.lead\"\n\
-                              class=\"hover:underline underline-offset-2\"></span>\n\
-\n\
-\n\
-                        <span x-show=\"!fileParts(row)\" class=\"text-base-content/40\"\n\
-                              data-title-tip=\"The crawl has not counted these files\">?</span>\n\
-                      </button>\n\
-                      <template x-if=\"fileParts(row)?.added\">\n\
-                        <button @click.stop=\"openRowCard(row, 'added', $event)\"\n\
-                                @mouseenter=\"hoverRowCard(row, 'added', $event)\"\n\
-                                @mouseleave=\"hoverLeaveRowCard()\"\n\
-                                :aria-label=\"'The files this branch adds that ' + row.def + ' does not have'\"\n\
-                                class=\"cursor-pointer flex items-center gap-1 -ml-1 text-success hover:text-primary transition-colors\">\n\
-                          <i class=\"ph ph-file-plus text-lg opacity-70\"></i><span\n\
-                            x-text=\"fileParts(row).added\"\n\
-                            class=\"hover:underline underline-offset-2\"></span>\n\
-                        </button>\n\
-                      </template>\n\
-                      <button x-show=\"row.nMissing\" @click.stop=\"openRowCard(row, 'missing', $event)\"\n\
-                              @mouseenter=\"hoverRowCard(row, 'missing', $event)\"\n\
-                              @mouseleave=\"hoverLeaveRowCard()\"\n\
-                              :aria-label=\"verdictTitle(row, 'missing')\"\n\
-                              class=\"cursor-pointer text-warning hover:underline underline-offset-2\"\n\
-                              x-text=\"row.nMissing + ' missing'\"></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <span x-show=\"row.noBase\" class=\"text-warning\"\n\
-                            data-title-tip=\"No shared ancestor with the default branch, so the compare fell back to this branch's recent history and any count here spans more than the branch itself\">no merge base</span>\n\
-                    </span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <template x-if=\"branchPages(row).length\">\n\
-                      <button type=\"button\"\n\
-                              @click.stop=\"openRowCard(row, 'renders', $event)\"\n\
-                              @mouseenter=\"hoverRowCard(row, 'renders', $event)\"\n\
-                              @mouseleave=\"hoverLeaveRowCard()\"\n\
-                              class=\"flex items-center gap-1 shrink-0 rounded-full px-1.5 py-0.5 text-sm hover:bg-base-200 transition-colors cursor-pointer\"\n\
-                              :aria-label=\"'Renderable pages for ' + row.name\">\n\
-                        <span class=\"text-sm select-none leading-none\">🥏</span>\n\
-                        <span x-show=\"branchPages(row).length > 1\"\n\
-                              class=\"text-xs font-mono text-base-content/60\"\n\
-                              x-text=\"branchPages(row).length\"></span>\n\
-                      </button>\n\
-                    </template>\n\
-                    <template x-if=\"branchRoutes(row)\">\n\
-                      <span class=\"flex items-center gap-1 flex-wrap min-w-0\">\n\
-                        <i class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
-                           data-title-tip=\"Views this branch changes\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                        <template x-for=\"rt in branchRoutes(row).on\" :key=\"rt.key\">\n\
-                          <a :href=\"rt.url || rt.main || null\" target=\"_blank\" rel=\"noopener\" @click.stop\n\
-                             :data-title-tip=\"rt.label + (rt.url ? ', on this branch: ' : rt.main ? ', on main (no tip crawled): ' : ': ')\n\
-                                     + rt.hits.join(', ')\"\n\
-                             class=\"shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-sm font-medium\n\
-                                    bg-primary/10 text-primary hover:bg-primary/20 transition-colors\"\n\
-                             x-text=\"rt.label\"></a>\n\
-                        </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                        <span x-show=\"branchRoutes(row).near.length\"\n\
-                              :data-title-tip=\"nearRoutesNote(row)\"\n\
-                              class=\"shrink-0 rounded-full px-2 py-0.5 text-sm\n\
-                                     bg-base-200/70 text-base-content/40\"\n\
-                              x-text=\"'+' + branchRoutes(row).near.length + ' shared'\"></span>\n\
-                      </span>\n\
-                    </template>\n\
-                    </div>\n\
-                    <span x-show=\"row.ahead !== null || row.behind !== null\"\n\
-                          class=\"shrink-0 flex items-center gap-2.5 font-mono font-medium tabular-nums\">\n\
-                      <button @click.stop=\"openRowCard(row, 'ahead', $event)\"\n\
-                              @mouseenter=\"hoverRowCard(row, 'ahead', $event)\"\n\
-                              @mouseleave=\"hoverLeaveRowCard()\"\n\
-                              :aria-label=\"'Commits this branch has that ' + row.def + ' does not'\"\n\
-                              class=\"cursor-pointer flex items-center gap-0.5 hover:text-primary transition-colors\"\n\
-                              :class=\"row.ahead ? 'text-success' : 'text-base-content/70'\">\n\
-                        <i class=\"ph ph-arrow-up text-lg\"></i><span x-text=\"row.ahead ?? '–'\"></span></button>\n\
-                      <button @click.stop=\"openRowCard(row, 'behind', $event)\"\n\
-                              @mouseenter=\"hoverRowCard(row, 'behind', $event)\"\n\
-                              @mouseleave=\"hoverLeaveRowCard()\"\n\
-                              :aria-label=\"'Commits ' + row.def + ' has that this branch does not'\"\n\
-                              class=\"cursor-pointer flex items-center gap-0.5 text-base-content/70 hover:text-primary transition-colors\">\n\
-                        <i class=\"ph ph-arrow-down text-lg\"></i><span x-text=\"row.behind ?? '–'\"></span></button>\n\
-                    </span>\n\
-                  </div>`;\n\
-    return {\n\
+    const own = {\n\
       description: 'All-repo estate: the membership, activity and notes the estate views share, the Stage\\'s bench, and the Activity panes (Branches, Sessions and the rest); the Repos, Lists and Chats views mount their own components',\n\
 \n\
       template: `\n\
         <div :class=\"(tab==='lists' || paneFill) && 'flex-1 min-h-0 flex flex-col'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -11499,18 +10878,9 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
             <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\">\n\
               ${PANES.filter(p => !p.apart).map(paneTab).join('')}\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -11549,7 +10919,6 @@ ${panel ? '' : `\n\
               </label>\n\
 \n\
 \n\
-\n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\" data-at=\"activity-apart\">\n\
                 ${PANES.filter(p => p.apart).map(paneTab).join('')}\n\
               </div>\n\
@@ -11561,7 +10930,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-          <div x-show=\"isActivityTab\"\n\
+          <div x-show=\"isActivityTab\" x-ref=\"panes\"\n\
                class=\"flex flex-col\" :class=\"paneFill && 'flex-1 min-h-0'\">\n\
 \n\
 \n\
@@ -11584,1825 +10953,7 @@ ${panel ? '' : `\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='sessions' ? (sessionsFill ? 'min-h-0 flex flex-col' : '') : 'hidden'\"\n\
                :style=\"'--scope-gutter:' + scopeGutter + 'px'\"\n\
                x-effect=\"tab === 'sessions' && authed && loadRouteJoin()\">\n\
-\n\
-\n\
-\n\
-\n\
-            ${crawlBar('sessions', 'sessionsBusy')}\n\
-            ${signedOut('Session records live in the private registry.')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
-              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
-                <template x-for=\"l in [\n\
-                    { key: 'sessions', label: 'Sessions', icon: 'ph-clock-counter-clockwise', note: 'The standing sessions, then every other session grouped by the standing session that started it, as cards with the branches each left behind nested under it, or as a sortable, queryable table' },\n\
-                    { key: 'repos',    label: 'Repos',    icon: 'ph-graph', note: 'Each repo and the repos it is worked with: nearer the more of its sessions they shared' },\n\
-                    { key: 'counts',   label: 'Counts',   icon: 'ph-chart-bar-horizontal', note: 'Branches per session, and sessions per branch' },\n\
-                    { key: 'gemini',   label: 'Gemini',   icon: 'ph-sparkle', note: 'The session topics Gemini wrote, in one place: the latest summaries, or the same topics by area or by topic, with when Gemini last wrote and how far the session records are ahead of it' },\n\
-                    { key: 'compactions', label: 'Compactions', icon: 'ph-arrows-in-line-vertical', note: 'The summaries the harness wrote each time the context of a session filled, newest first' },\n\
-                    { key: 'local', label: 'Local', icon: 'ph-laptop', note: 'Codex and Gemini conversations captured on the Lenovo' },\n\
-                  ]\" :key=\"l.key\">\n\
-                  <button role=\"tab\" @click=\"l.key === 'sessions' ? openSessionsTab() : setSessionTab(l.key)\" :data-at=\"'session-tab-' + l.key\" :data-title-tip=\"l.note\" :data-title-tip-lead=\"l.label\"\n\
-                          :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
-                          class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
-                          :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"sm:inline\" :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? '' : 'hidden'\" x-text=\"l.label\"></span></button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button x-show=\"sessionTopic && sessionTab === 'table'\"\n\
-                      x-cloak @click=\"setSessionTopic('')\"\n\
-                      :data-title-tip=\"sessionTopicChip().tip\"\n\
-                      class=\"${estatePill} bg-primary/10 text-primary\">\n\
-                <i class=\"ph\" :class=\"sessionTopic.startsWith('status:') ? 'ph-hourglass-medium' : 'ph-tag'\"></i><span class=\"font-mono\" x-text=\"sessionTopicChip().label\"></span>\n\
-                <span class=\"font-mono opacity-60\" x-text=\"queriedSessions.length\"></span>\n\
-                <i class=\"ph ph-x\"></i></button>\n\
-\n\
-\n\
-\n\
-\n\
-              <span x-show=\"sessionDiscussionTab && activityQuery.trim()\"\n\
-                    class=\"shrink-0 font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                    x-text=\"sessionQueryCount\"></span>\n\
-              <span x-show=\"sessionDiscussionTab && discussionError\" role=\"status\"\n\
-                    class=\"text-sm text-warning\" x-text=\"discussionError\"></span>\n\
-              <span x-show=\"discussionMetadataNote\" role=\"status\" data-session-discovery-note\n\
-                    class=\"text-sm text-base-content/60\" x-text=\"discussionMetadataNote\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"sessionTab !== 'local' && !(sessionTab === 'gemini' && geminiOrder === 'latest')\" class=\"ml-auto shrink-0 flex items-center gap-2\" data-at=\"session-age\">\n\
-                ${crawlLine('sessions', 'sessionsBusy')}\n\
-                ${agePill('sessions', \"['sessions','activity']\", 'Sessions and branches', 0, 'window.__app?.refreshActivityGroup()', 'tap to check both now')}\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && (sessionLayoutTab || sessionTab === 'gemini')\" class=\"flex items-center gap-2 mb-3 min-w-0\" :class=\"sessionTab === 'table' && 'flex-wrap'\" data-at=\"session-switch-row\">\n\
-\n\
-\n\
-              <div x-show=\"sessionLayoutTab\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Layout\" data-slot=\"frame:session-layout\" data-at=\"session-layout\">\n\
-                <template x-for=\"v in [\n\
-                    { key: 'list',  label: 'Cards', icon: 'ph-cards', note: 'Each session as a card, with the branches it left nested under it' },\n\
-                    { key: 'table', label: 'Table', icon: 'ph-table', note: 'The same sessions as a sortable table with a filter under every column, one row per session or per session-and-branch pair. Branches have a table of their own on the Branches view' },\n\
-                  ]\" :key=\"v.key\">\n\
-                  <button role=\"radio\" @click=\"setSessionLayout(v.key)\" :data-at=\"'session-layout-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
-                          :aria-checked=\"sessionTab === v.key\" :aria-label=\"v.label\"\n\
-                          class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                          :class=\"sessionTab === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
-                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span x-text=\"v.label\"></span></button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"sessionTab === 'table' && !sessionStrip\" class=\"flex flex-1 max-sm:basis-full flex-wrap items-center gap-2 min-w-0\" data-at=\"table-controls\">\n\
-                <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"tablist\" aria-label=\"One row per\">\n\
-                  <template x-for=\"g in SESSION_GRAINS\" :key=\"g.key\">\n\
-                    <button role=\"tab\" @click=\"setGrain(g.key)\" :data-title-tip=\"g.note\" :aria-selected=\"tableGrain === g.key\"\n\
-                            class=\"px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                            :class=\"tableGrain === g.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\"\n\
-                            x-text=\"g.label\"></button>\n\
-                  </template>\n\
-                </div>\n\
-\n\
-\n\
-                ${columnMenu}\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"sessionTab === 'gemini'\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Order\" data-at=\"gemini-order\">\n\
-                <template x-for=\"v in [\n\
-                    { key: 'latest', label: 'Latest', icon: 'ph-clock', note: 'The sessions Gemini summarized most recently, each with its latest turn headline' },\n\
-                    { key: 'area',   label: 'By area', icon: 'ph-squares-four', note: 'The sessions and topics in each area' },\n\
-                    { key: 'topic',  label: 'By topic', icon: 'ph-hash', note: 'Every topic by area and month, with the threads, recurring names and inquiries that join them' },\n\
-                  ]\" :key=\"v.key\">\n\
-                  <button role=\"radio\" @click=\"setGeminiOrder(v.key)\" :data-at=\"'gemini-order-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
-                          :aria-checked=\"geminiOrder === v.key\" :aria-label=\"v.label\"\n\
-                          class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
-                          :class=\"geminiOrder === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
-                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span :class=\"geminiOrder !== v.key && 'max-sm:hidden'\" x-text=\"v.label\"></span></button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <button x-show=\"sessionTab === 'gemini'\" type=\"button\" data-at=\"gemini-health\"\n\
-                      @click=\"toggleGeminiTip($el)\" @mouseenter=\"hoverGeminiTip($el)\" @mouseleave=\"leaveGeminiTip($event)\"\n\
-                      :aria-label=\"'Gemini topic writes: ' + geminiBadge\" :aria-expanded=\"geminiTip ? 'true' : 'false'\"\n\
-                      class=\"ml-auto flex flex-none items-center gap-1.5 rounded-full bg-base-200/60 px-2.5 py-1 text-sm font-medium text-base-content/70 cursor-pointer hover:text-primary\">\n\
-                <span class=\"size-2 shrink-0 rounded-full\" :class=\"gemini.health ? (gemini.health.behind ? 'bg-warning' : 'bg-success') : 'bg-base-content/30'\"></span>\n\
-                <i class=\"ph ph-sparkle text-base\"></i>\n\
-                <span class=\"font-mono tabular-nums\" x-text=\"geminiBadge\"></span>\n\
-                <span x-show=\"gemini.health?.waiting\" class=\"tabular-nums text-base-content/50\" data-at=\"gemini-unread\" x-text=\"gemini.health?.waiting + ' newer'\"></span>\n\
-              </button>\n\
-              <button x-show=\"sessionTab === 'gemini' && geminiOrder === 'latest'\" type=\"button\" data-at=\"gemini-reread\"\n\
-                      @click=\"loadGemini(true)\" :disabled=\"!!gemini.loading\" aria-label=\"Read the summaries again\" data-title-tip=\"Read the summaries again\"\n\
-                      class=\"btn btn-sm btn-ghost btn-square\"><i class=\"ph ph-arrow-clockwise text-lg\" :class=\"gemini.loading && 'animate-spin'\"></i></button>\n\
-            </div>\n\
-            ${readFailure('sessions', 'sessions')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
-                 class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
-              <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
-                <section class=\"flex flex-col min-w-0\" data-pattern=\"list\" data-part=\"list\" :data-standing-group=\"grp.key\">\n\
-                  <h3 class=\"px-2 pb-1 text-sm font-semibold uppercase tracking-wide text-base-content/50\" x-text=\"grp.label\"></h3>\n\
-                  <template x-for=\"r in grp.rows\" :key=\"r.p.key\">\n\
-                    <div x-data=\"{ open: false, topics: false }\" class=\"flex flex-col gap-1 px-2 py-2 border-b border-base-200 min-w-0\"\n\
-                         data-part=\"item\" data-standing-row :data-standing-program=\"r.p.name\" :data-status=\"r.status.ask\">\n\
-                      <div class=\"flex items-center gap-2.5 min-w-0\">\n\
-                        <template x-if=\"standingIconSrc(r.p)\"><img :src=\"standingIconSrc(r.p)\" alt=\"\" class=\"size-7 shrink-0\"></template>\n\
-                        <span x-show=\"!standingIconSrc(r.p)\" class=\"w-7 shrink-0 text-center text-xl leading-none\" x-text=\"r.p.emoji || '•'\"></span>\n\
-                        <button type=\"button\" @click=\"r.row ? openSessionDetail(r.row) : window.open(r.url, '_blank', 'noopener')\"\n\
-                                class=\"min-w-0 sm:shrink-0 sm:w-60 truncate text-left text-base font-semibold hover:text-primary\" data-part=\"title\"\n\
-                                :data-title-tip=\"r.row ? 'Open the session' : 'No record of this session yet; opens it on claude.ai'\" x-text=\"r.name\"></button>\n\
-                        <span class=\"shrink-0\"><span x-show=\"r.status.mark || r.status.label\" class=\"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm\"\n\
-                              :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
-                              :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
-                          <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
-                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"window.GH.agoShort(r.at)\"></span>\n\
-                        <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
-                           class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
-                      </div>\n\
-\n\
-\n\
-                      <div class=\"pl-9.5 flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-1 text-sm text-base-content/55 min-w-0\" data-part=\"meta\">\n\
-                        <span x-show=\"r.status.line\" class=\"min-w-0 basis-full sm:basis-0 sm:grow\" data-standing-line\n\
-                              :class=\"[r.status.owner ? 'text-base-content/80' : '', open ? '' : 'line-clamp-2 sm:line-clamp-1']\" :data-title-tip=\"r.status.line\" x-text=\"r.status.line\"></span>\n\
-                        <span x-show=\"!r.n && !sessionsLoading\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
-                        <button x-show=\"r.workers\" type=\"button\" @click=\"openStandingGroup(r.p)\" data-standing-workers\n\
-                                class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\"\n\
-                                :data-title-tip=\"'Show the sessions ' + r.p.label + ' started, under Other'\">\n\
-                          <i class=\"ph ph-tree-structure text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
-                        <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
-                                class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
-                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + window.plural((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
-\n\
-                          <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
-                            <i x-show=\"!r.onOwner\" class=\"ph text-base text-base-content/40\" :class=\"r.threads ? 'ph-list-checks' : 'ph-tag'\"></i>\n\
-                            <span x-show=\"r.onOwner\" class=\"inline-flex items-center gap-1 font-medium text-primary\" data-standing-on-owner>\n\
-                              <i class=\"ph text-base\" :class=\"r.waits.find(w => w.w === 'owner')?.mark?.icon || 'ph-user-circle'\" aria-label=\"Waiting on you\"></i><span x-text=\"r.onOwner\"></span></span>\n\
-                            <span x-text=\"(r.onOwner ? 'of ' : '') + (r.threads || r.open).length\"></span><span class=\"hidden sm:inline\" x-text=\"(r.threads ? 'thread' : 'topic') + ((r.threads || r.open).length === 1 ? '' : 's')\"></span></span></template>\n\
-                          <template x-if=\"r.prs.length\"><span class=\"inline-flex items-center gap-1 ml-1.5\"><i class=\"ph ph-git-pull-request text-base text-base-content/40\"></i><span x-text=\"r.prs.length\"></span></span></template>\n\
-                          <i class=\"ph text-xs text-base-content/40\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
-                      </div>\n\
-                      <template x-if=\"open\">\n\
-                        <div class=\"pl-9.5 min-w-0 flex flex-col gap-1 text-sm\" data-part=\"links\">\n\
-                          <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-base-content/70\">\n\
-                            <button x-show=\"r.row\" type=\"button\" @click=\"openSessionDetail(r.row)\" class=\"font-mono hover:text-primary\"\n\
-                                    data-title-tip=\"Open the session\" x-text=\"r.row?.id || ''\"></button>\n\
-                            <span x-show=\"r.p.scope\" class=\"text-base-content/50\" x-text=\"r.p.scope\"></span>\n\
-                            <button x-show=\"!r.p.other\" type=\"button\" @click=\"window.__app?.goProgram?.(r.p.name)\" class=\"hover:text-primary\">Program</button>\n\
-                            <template x-if=\"standingUse(r)\">\n\
-                              <span class=\"contents\">\n\
-                                <span class=\"inline-flex items-center gap-1\" data-standing-context\n\
-                                      :data-title-tip=\"'Context now: ' + standingUse(r).context.toLocaleString() + ' tokens, at the last step ' + window.GH.ago(standingUse(r).at)\">\n\
-                                  <i class=\"ph ph-stack text-base text-base-content/40\"></i><span x-text=\"Math.round(standingUse(r).context / 1000) + 'k'\"></span></span>\n\
-                                <a x-show=\"standingUse(r).last\" :href=\"'?view=sessions&tab=compactions&item=' + encodeURIComponent(standingUse(r).last?.id || '')\" data-standing-compactions\n\
-                                   @click=\"if (!$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); window.__app?.goCompactions?.({ item: standingUse(r).last.id }) }\"\n\
-                                   :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
-                                   class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
-                                  <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
-                                  <span x-text=\"window.plural(standingUse(r).count, 'compaction') + ', last ' + window.GH.agoShort(standingUse(r).last?.at)\"></span></a>\n\
-                              </span>\n\
-                            </template>\n\
-                            <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
-                              <span class=\"inline-flex items-center gap-1\" :data-title-tip=\"w.mark?.tip\">\n\
-                                <i class=\"ph text-base\" :class=\"[w.mark?.icon, 'text-base-content/40']\"></i><span x-text=\"w.n\"></span></span>\n\
-                            </template>\n\
-                          </div>\n\
-                          <template x-for=\"b in r.prs\" :key=\"b.repo + '#' + b.pr.number\">\n\
-                            <a :href=\"prHref(b)\" target=\"_blank\" rel=\"noopener\" class=\"flex items-baseline gap-2 min-w-0 hover:text-primary\">\n\
-                              <i class=\"ph ph-git-pull-request shrink-0 self-center text-base text-base-content/40\"></i>\n\
-                              <span class=\"shrink-0 font-mono text-base-content/50\" x-text=\"b.repo.split('/').pop() + ' #' + b.pr.number\"></span>\n\
-                              <span class=\"min-w-0 truncate\" x-text=\"b.pr.title || b.name\"></span>\n\
-                              <span x-show=\"b.pr.draft\" class=\"badge badge-sm badge-ghost\">draft</span></a>\n\
-                          </template>\n\
-                          <template x-for=\"t in (r.threads || [])\" :key=\"t.id\">\n\
-                            <div class=\"flex flex-col gap-0.5 min-w-0\" data-standing-thread :data-state=\"t.state || null\">\n\
-                              <div class=\"flex items-baseline gap-2 min-w-0\">\n\
-                                <i class=\"ph shrink-0 self-center text-base\" :class=\"[threadMark(t)?.icon, t.waitsOn === 'owner' ? 'text-primary' : 'text-base-content/40']\"\n\
-                                   :aria-label=\"threadMark(t)?.tip\" :data-title-tip=\"threadMark(t)?.tip + (t.waiting ? ': ' + t.waiting : '')\"></i>\n\
-                                <a x-show=\"threadHref(t)\" :href=\"threadHref(t)\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 font-medium hover:text-primary\" x-text=\"t.title\"></a>\n\
-                                <span x-show=\"!threadHref(t)\" class=\"min-w-0 font-medium\" x-text=\"t.title\"></span>\n\
-                                <span class=\"badge badge-sm badge-ghost shrink-0\" x-text=\"t.state\"></span>\n\
-                              </div>\n\
-                              <div x-show=\"t.next\" class=\"flex items-start gap-1.5 pl-6 text-base-content/60 min-w-0\">\n\
-                                <i class=\"ph ph-arrow-bend-down-right shrink-0 self-center text-sm\" aria-label=\"Next\"></i>\n\
-                                <span class=\"min-w-0 line-clamp-2\" x-text=\"t.next\"></span>\n\
-                              </div>\n\
-                            </div>\n\
-                          </template>\n\
-                          <button x-show=\"r.threads && r.open.length\" type=\"button\" @click=\"topics = !topics\" :aria-expanded=\"String(topics)\"\n\
-                                  class=\"self-start inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" data-standing-topics>\n\
-                            <span x-text=\"window.plural(r.open.length, 'open topic')\"></span>\n\
-                            <i class=\"ph text-xs text-base-content/40\" :class=\"topics ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
-                          <template x-for=\"t in ((!r.threads || topics) ? r.open : [])\" :key=\"t.topic\">\n\
-                            <div class=\"flex items-baseline gap-2 min-w-0\">\n\
-                              <i class=\"ph shrink-0 self-center text-base\" :class=\"[topicMark({ status: t })?.icon, t.waits_on === 'owner' ? 'text-primary' : 'text-base-content/40']\"\n\
-                                 :aria-label=\"topicMark({ status: t })?.tip\"></i>\n\
-                              <span class=\"min-w-0\" x-text=\"t.topic\"\n\
-                                    :data-title-tip=\"topicTip(r.row?.id, t.topic).text\" :data-title-tip-lead=\"topicTip(r.row?.id, t.topic).lead\" :data-title-tip-lead-icon=\"topicTip(r.row?.id, t.topic).icon\"></span>\n\
-                              <span x-show=\"t.waiting\" class=\"min-w-0 truncate text-base-content/50\" x-text=\"t.waiting\"></span>\n\
-                            </div>\n\
-                          </template>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-                </section>\n\
-              </template>\n\
-            </div>\n\
-            <h3 x-show=\"authed && sessionTab === 'list' && !sessionStrip && activeSessionScope !== 'list' && standingRows.length && sessionNodes.length\"\n\
-                class=\"px-2 mb-2 text-sm font-semibold uppercase tracking-wide text-base-content/50\" data-standing-other>Other</h3>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"showLaunchedChips\" x-cloak data-slot=\"frame:count-chips\" data-session-launched\n\
-                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-              <button @click=\"sessionLaunched = ''\"\n\
-                      data-title-tip=\"Every session, whoever started it\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"!sessionLaunched\")}\">\n\
-                All<span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.all\"></span></button>\n\
-              <button @click=\"sessionLaunched = (sessionLaunched === 'only' ? '' : 'only')\" data-launched=\"only\"\n\
-                      data-title-tip=\"Only the sessions another Claude session launched\" data-title-tip-lead=\"Launched\"\n\
-                      aria-label=\"Launched by another session\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"sessionLaunched === 'only'\")}\">\n\
-                <i class=\"ph ph-robot text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
-                <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.launched\"></span></button>\n\
-              <button @click=\"sessionLaunched = (sessionLaunched === 'hide' ? '' : 'hide')\" data-launched=\"hide\"\n\
-                      data-title-tip=\"Leave out the sessions another Claude session launched\" data-title-tip-lead=\"Not launched\"\n\
-                      aria-label=\"Not launched by another session\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"sessionLaunched === 'hide'\")}\">\n\
-                <i class=\"ph ph-user text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
-                <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.rest\"></span></button>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && (sessionLayoutTab || (sessionDiscussion && sessionRowsTab)) && !sessionsLoading && (sessionRepos.length > 1 || (sessionDiscussion && sessionRepoFilter))\" data-slot=\"frame:count-chips\"\n\
-                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-              <button @click=\"sessionRepoFilter = ''\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"!activeSessionRepo\")}\">\n\
-                All<span class=\"font-mono opacity-60\" x-text=\"scopedNodes().length\"></span></button>\n\
-              <template x-for=\"r in sessionRepos\" :key=\"r.repo\">\n\
-                <button @click=\"sessionRepoFilter = (activeSessionRepo === r.repo ? '' : r.repo)\"\n\
-                        :data-title-tip=\"r.count + ' of these sessions worked in it or left a branch there'\" :data-title-tip-lead=\"r.repo\"\n\
-                        :aria-label=\"r.repo + ', ' + r.count\" :data-repo=\"r.repo\"\n\
-                        class=\"${estatePill} transition-colors\"\n\
-                        :class=\"${chipLit(\"activeSessionRepo === r.repo\")}\">\n\
-                  <span class=\"inline-flex leading-none\" x-html=\"repoMarkHtml(r.repo, { cls: 'text-[17px]' })\"></span>\n\
-                  <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
-              </template>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && (sessionLayoutTab || (sessionDiscussion && sessionRowsTab)) && !sessionsLoading && (sessionStates.length > 1 || (sessionDiscussion && sessionStateFilter))\" data-slot=\"frame:count-chips\"\n\
-                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-              <button @click=\"sessionStateFilter = ''\"\n\
-                      data-title-tip=\"Every session in this scope, whatever it closed in, including those that closed in no state at all\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"!activeSessionState\")}\">\n\
-                All<span class=\"font-mono opacity-60\" x-text=\"repoScopedNodes.length\"></span></button>\n\
-              <template x-for=\"s in sessionStates\" :key=\"s.key\">\n\
-                <button @click=\"sessionStateFilter = (activeSessionState === s.key ? '' : s.key)\"\n\
-                        :data-title-tip=\"s.note\"\n\
-                        class=\"${estatePill} transition-colors\"\n\
-                        :class=\"${chipLit(\"activeSessionState === s.key\")}\">\n\
-                  <span class=\"text-[13px] leading-none\" x-text=\"s.mark\"></span>\n\
-                  <span class=\"hidden xl:inline\" x-text=\"stateWords(s.key)\"></span>\n\
-                  <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
-              </template>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && !sessionsLoading && activeSessionScope === 'list'\"\n\
-                 class=\"flex items-center gap-2 flex-wrap text-sm text-base-content/50 mb-3\">\n\
-              <span x-text=\"sessionListIds.length + ' listed in this address'\"></span>\n\
-              <span x-show=\"sessionListMissing.length\" class=\"text-warning/80\"\n\
-                    :data-title-tip=\"'Not in this crawl: ' + sessionListMissing.join(', ') + '. The list carries short ids and a record is reached by its day, so an id the sessions cache has not folded in cannot be read here. Tap “checked” above to read the store now, or open it on pages/session.html, which resolves an id against the store by suffix.'\"\n\
-                    x-text=\"sessionListMissing.length + ' not in this crawl'\"></span>\n\
-              <span x-show=\"sessionListHidden.length\" class=\"text-warning/80\"\n\
-                    :data-title-tip=\"'Listed but hidden by the search, the topic or a chip: ' + sessionListHidden.join(', ')\"\n\
-                    x-text=\"sessionListHidden.length + ' hidden by the search or a chip'\"></span>\n\
-              <button @click=\"copySessionListLink()\" class=\"underline underline-offset-2 hover:text-base-content\"\n\
-                      data-title-tip=\"Copy an address that reopens this list\">Copy the list</button>\n\
-              <button @click=\"clearSessionList()\" class=\"underline underline-offset-2 hover:text-base-content\"\n\
-                      data-title-tip=\"Drop the list and return to the default scope\">Clear</button>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionRowsTab && !sessionsLoading\"\n\
-                 data-session-lane data-slot=\"frame:contents-rail\"\n\
-                 class=\"sticky top-0 z-10 bg-base-100 pr-3 pt-1 pb-1.5 flex items-center gap-4\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div class=\"relative shrink-0\" @click.outside=\"timeMenu = false\" @keydown.escape=\"timeMenu = false\"\n\
-                   role=\"group\" aria-label=\"Time scope\" data-slot=\"frame:count-chips\">\n\
-                <button type=\"button\" @click=\"timeMenu = !timeMenu\" aria-haspopup=\"menu\" :aria-expanded=\"timeMenu ? 'true' : 'false'\"\n\
-                        :aria-label=\"'Time scope: ' + sessionScopeMeta.label\"\n\
-                        :data-title-tip=\"timeMenu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
-                        class=\"relative grid place-items-center justify-items-start h-7 w-[34px] rounded-lg text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary\">\n\
-                  <span class=\"grid place-items-center\" x-html=\"scopeIcon(sessionScopeMeta)\"></span>\n\
-                  <span class=\"absolute -top-0.5 right-0 min-w-[15px] h-3.5 px-[3px] rounded-full ring-[1.5px] ring-base-100 bg-primary text-primary-content\n\
-                               font-mono text-[9px] leading-[14px] font-semibold tabular-nums text-center\"\n\
-                        x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
-                </button>\n\
-                <template x-if=\"timeMenu\">\n\
-                  <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
-                    <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
-\n\
-\n\
-\n\
-                      <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(activeSessionScope === s.key)\" :data-scope=\"s.key\"\n\
-                                  :class=\"activeSessionScope === s.key && 'text-primary font-semibold'\"\n\
-                                  @click=\"sessionScope = s.key; railNow = Date.now(); timeMenu = false\">\n\
-                        <span class=\"inline-flex\" x-html=\"scopeIcon(s, 20)\"></span>\n\
-                        <span class=\"grow\" x-text=\"s.menu || s.label\"></span>\n\
-                        <span class=\"font-mono text-sm tabular-nums opacity-60\" x-text=\"s.count\"></span></button></li>\n\
-                    </template>\n\
-                  </ul>\n\
-                </template>\n\
-              </div>\n\
-             <div class=\"flex-1 min-w-0\">\n\
-\n\
-\n\
-\n\
-              <div :class=\"sessionTab === 'list' && sessionNodes.length && sessionRailSpan.ms && !sessionStrip ? '' : 'hidden'\">\n\
-              <div class=\"relative h-1\">\n\
-                <template x-for=\"d in sessionRailDays\" :key=\"d.k\">\n\
-                  <div class=\"absolute inset-y-0 rounded-full\"\n\
-                       :class=\"d.k % 2 ? 'bg-base-content/20' : 'bg-base-content/10'\"\n\
-                       :style=\"'left:' + d.a + '%;width:calc(' + (d.b - d.a) + '% - 2px)'\"></div>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div class=\"relative h-3 mt-1\" tabindex=\"0\" role=\"group\"\n\
-                   :aria-label=\"sessionRailAllNote\"\n\
-                   @pointermove=\"railTrack($event)\" @pointerleave=\"railTrack(null)\"\n\
-                   @click=\"railTrack($event); railHover && jumpToSession(railHover.key)\"\n\
-                   @keydown.arrow-right.prevent=\"railStep(1)\"\n\
-                   @keydown.arrow-left.prevent=\"railStep(-1)\"\n\
-                   @keydown.enter.prevent=\"railHover && jumpToSession(railHover.key)\">\n\
-                <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/10\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-for=\"m in sessionRailAll\" :key=\"m.k\">\n\
-                  <div class=\"absolute inset-y-0 w-[2px] -ml-px rounded-[1px] bg-primary/70\n\
-                              pointer-events-none\"\n\
-                       :data-tick=\"m.k\" :style=\"'left:' + m.p + '%'\"></div>\n\
-                </template>\n\
-                <span x-ref=\"railCursor\" class=\"absolute inset-y-0 w-0 pointer-events-none\"\n\
-                      :data-title-tip=\"railHover?.note || ''\"\n\
-                      :data-title-tip-lead=\"railHover?.when || ''\"\n\
-                      :style=\"'left:' + (railHover?.p || 0) + '%'\"></span>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-              <div class=\"flex justify-between mt-1 font-mono text-[9px] leading-none text-base-content/30 tabular-nums\"\n\
-                   :data-title-tip=\"sessionRailAllNote\">\n\
-                <span x-text=\"sessionRailFrom\"></span>\n\
-                <span>now</span>\n\
-              </div>\n\
-              </div>\n\
-             </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-            <p x-show=\"authed && sessionTab === 'list' && !sessionsLoading && sessionsBehindState\"\n\
-               class=\"text-sm text-base-content/40 mb-3\"\n\
-               x-text=\"sessionsBehindState === 1\n\
-                 ? '1 row here predates the closing state and draws no marker either way. Tap “checked” above to read it.'\n\
-                 : sessionsBehindState + ' rows here predate the closing state and draw no marker either way. Tap “checked” above to read them.'\"></p>\n\
-\n\
-            <div x-show=\"authed && sessionsLoading\" class=\"flex justify-center py-16\">\n\
-              <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
-            </div>\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'list' && !sessionsLoading && !sessionsReadError && !sessionSearchPending && !discussionError && !sessionNodes.length\"\n\
-                 class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
-              <span x-text=\"'Nothing in ' + sessionScopeMeta.label + '.'\"></span>\n\
-\n\
-\n\
-\n\
-              <span x-show=\"activityQuery.trim() && allSessionRows.length && !activityCounts?.sessions\"\n\
-                    x-text=\"' No session matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
-\n\
-\n\
-              <span x-show=\"activityQuery.trim() && activityCounts?.sessions\">\n\
-                <span x-text=\"' ' + window.plural(activityCounts?.sessions, 'session matches', 'sessions match') + ' outside this view.'\"></span>\n\
-                <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('sessions')\">Show all</button></span>\n\
-              <span x-show=\"!allSessionRows.length\"> The sessions cache is empty. Tap “checked” above to read the store now.</span>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
-                 x-ref=\"sessionCards\" data-pattern=\"list\" data-part=\"list\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <template x-for=\"n in sessionListItems\" :key=\"n.key\">\n\
-               <div :data-session-item=\"n.head ? 'head' : n.more ? 'more' : 'card'\"\n\
-                    :class=\"!sessionGroups ? '' : n.head ? 'py-0.5' : 'ml-2 sm:ml-3 pl-2 sm:pl-3 pb-2 border-l border-base-300'\">\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"n.head\">\n\
-                  <button type=\"button\" @click=\"toggleSessionGroup(n.head)\" :aria-expanded=\"String(sessionGroupIsOpen(n.head))\"\n\
-                          :data-session-group=\"n.head.p ? n.head.p.name : 'other'\" :data-title-tip=\"sessionGroupTip(n.head)\"\n\
-                          class=\"flex w-full items-center gap-2 min-w-0 rounded-lg px-2 py-1.5 text-left hover:bg-base-200/60 transition-colors\"\n\
-                          :class=\"sessionGroupIsOpen(n.head) ? 'bg-base-200/40' : ''\">\n\
-                    <i class=\"ph text-sm text-base-content/40 shrink-0\" :class=\"sessionGroupIsOpen(n.head) ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                    <template x-if=\"n.head.p && standingIconSrc(n.head.p)\"><img :src=\"standingIconSrc(n.head.p)\" alt=\"\" class=\"size-5 shrink-0\"></template>\n\
-                    <span x-show=\"n.head.p && !standingIconSrc(n.head.p)\" class=\"w-5 shrink-0 text-center text-base leading-none\" x-text=\"n.head.p?.emoji || ''\"></span>\n\
-                    <i x-show=\"!n.head.p\" class=\"ph ph-dots-three-circle w-5 shrink-0 text-center text-lg text-base-content/40\"></i>\n\
-                    <span class=\"min-w-0 truncate font-medium\" x-text=\"sessionGroupLabel(n.head)\"></span>\n\
-                    <span class=\"shrink-0 text-sm tabular-nums text-base-content/50\"><span class=\"font-mono\" x-text=\"n.head.nodes.length\"></span><span x-show=\"n.head.p\" class=\"hidden sm:inline\"> started</span></span>\n\
-                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"window.GH.agoShort(n.head.at)\"></span>\n\
-                  </button>\n\
-                </template>\n\
-                <template x-if=\"n.more\">\n\
-                  ${moreButton('n.shown', 'n.more.nodes.length', 'showMoreInGroup(n.more)')}\n\
-                </template>\n\
-                <template x-if=\"!n.head && !n.more\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div class=\"rounded-lg border-l-4 pl-3 py-2 transition-colors hover:brightness-[1.02]\"\n\
-                     :data-session-node=\"n.key\" data-part=\"item\"\n\
-                     :aria-current=\"sessionIsOpen(n) ? 'true' : null\"\n\
-                     :class=\"sessionAccent(n) + (sessionIsOpen(n) ? OPEN_ROW : SHUT_ROW)\n\
-                              + (sessionFlash === n.key ? ' ring-2 ring-[var(--color-primary)]/40' : '')\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"n.kind === 'stub'\">\n\
-                  <div class=\"flex items-center gap-2 min-w-0\">\n\
-                    <span class=\"font-mono text-base text-base-content/50 shrink-0 tabular-nums\" data-part=\"meta\" x-text=\"n.day\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-                    <span class=\"shrink-0 w-5\"></span>\n\
-\n\
-\n\
-                    <a :href=\"n.url\" target=\"_blank\" rel=\"noopener\"\n\
-                       data-title-tip=\"Opens this session in Claude Code. No record was published for it, so there is no conversation to read here.\"\n\
-                       class=\"font-mono text-base font-semibold text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
-                       data-part=\"title\" x-text=\"n.id\"></a>\n\
-                    <span class=\"font-mono text-xs text-base-content/30 shrink-0\" data-part=\"meta\"\n\
-                          data-title-tip=\"Named by a branch's Claude-Session commit trailer; no record in the sessions store\">no&nbsp;record</span>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"n.kind === 'record' && n.row?.light\">\n\
-                  <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0\" data-session-light-row>\n\
-                    <span class=\"font-mono text-base text-base-content/50 tabular-nums\" x-text=\"n.day\"></span>\n\
-                    <button @click=\"openSessionDetail(n.row)\" class=\"font-mono text-base font-semibold hover:text-primary\"\n\
-                            :data-title-tip=\"sessionLabelNote(n.row)\" x-text=\"n.id\"></button>\n\
-                    <span class=\"text-sm text-base-content/60\">Session details unavailable until opened</span>\n\
-                  </div>\n\
-                </template>\n\
-                <template x-if=\"n.kind === 'record' && !n.row?.light\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-data=\"{ get row(){ return n.row } }\">\n\
-                  <div class=\"flex items-center gap-2 min-w-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span class=\"font-mono text-base text-base-content/50 shrink-0 tabular-nums\" data-part=\"meta\"\n\
-                          :data-title-tip=\"[row.day, sessionOutcomeNote(n)].filter(Boolean).join(' · ')\">\n\
-                      <span class=\"sm:hidden\" x-text=\"(row.day || '').slice(5)\"></span>\n\
-                      <span class=\"hidden sm:inline\" x-text=\"row.day\"></span>\n\
-                    </span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button class=\"cursor-pointer shrink-0 w-5 -my-1 py-1 text-center text-base leading-none\n\
-                                   hover:opacity-75 transition-opacity\" data-part=\"meta\"\n\
-                            :class=\"row.state ? '' : 'text-base-content/30 text-sm'\"\n\
-                            @click.stop=\"openSessionCard(row, 'state', $event)\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'state', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\">\n\
-                      <span x-show=\"!sessionStateSpinning(row)\" x-text=\"sessionStateMark(row)\"></span>\n\
-                      <span x-show=\"sessionStateSpinning(row)\" x-cloak\n\
-                            class=\"loading loading-spinner loading-xs align-middle opacity-60\"></span>\n\
-                    </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button x-show=\"sessionLabel(row)\" @click=\"openSessionDetail(row)\"\n\
-                            class=\"cursor-pointer text-base font-semibold truncate min-w-0 text-left\n\
-                                   hover:text-primary transition-colors\" data-part=\"title\"\n\
-                            :data-title-tip=\"sessionLabelNote(row)\"\n\
-                            x-text=\"sessionLabel(row)\"></button>\n\
-                    <button x-show=\"n.reviews?.length\" type=\"button\" @click=\"openReviews(n)\" data-reviews data-part=\"meta\"\n\
-                            :data-title-tip=\"reviewsTip(n.reviews?.length || 0)\"\n\
-                            class=\"cursor-pointer inline-flex shrink-0 items-center gap-0.5 text-sm tabular-nums text-base-content/50 hover:text-primary\">\n\
-                      <i class=\"ph ph-shield-check text-base\" aria-hidden=\"true\"></i><span x-text=\"n.reviews?.length\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click=\"openSessionDetail(row)\" :data-part=\"sessionLabel(row) ? 'meta' : 'title'\"\n\
-                            class=\"cursor-pointer font-mono text-base hover:text-primary transition-colors text-left shrink-0\"\n\
-                            :class=\"sessionLabel(row) ? 'text-base-content/50 hidden sm:inline-block' : 'font-semibold'\"\n\
-                            :data-title-tip=\"sessionRecordNote(row)\" x-text=\"row.id\"></button>\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"row.launched\" x-cloak role=\"img\" aria-label=\"Launched by another session\"\n\
-                          data-session-launched-mark data-part=\"meta\"\n\
-                          data-title-tip=\"Launched by another Claude session\"\n\
-                          class=\"shrink-0 inline-flex text-lg leading-none text-base-content/60\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i></span>\n\
-\n\
-                    <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    ${lifespan('sessionStartAgo(row)', 'sessionLastAt(row)', 'sessionSpanTitle(row)', 'row.started', ' data-part=\"meta\"')}\n\
-                  </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <button x-show=\"row.ask\" data-part=\"summary\"\n\
-                          class=\"cursor-pointer block w-full min-w-0 mt-0.5 truncate text-left text-base text-base-content/60\n\
-                                 hover:text-base-content/80 transition-colors\"\n\
-                          @click.stop=\"openSessionCard(row, 'ask', $event)\"\n\
-                          @mouseenter=\"hoverSessionCard(row, 'ask', $event)\"\n\
-                          @mouseleave=\"hoverLeaveRowCard()\"\n\
-                          x-text=\"sessionAsk(row)\"></button>\n\
-\n\
-\n\
-                  ${findingLines('sessionFindings(row)')}\n\
-                  <div x-show=\"sessionDetailErr && openSessionId === row.id\"\n\
-                       class=\"text-base text-error font-mono mt-1\" x-text=\"sessionDetailErr\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div x-show=\"sessionRepoRows(row).length\" data-part=\"meta\"\n\
-                       class=\"flex items-center flex-wrap gap-x-2 gap-y-1 mt-1.5 text-base\">\n\
-                    <template x-for=\"r in sessionRepoRows(row)\" :key=\"r.name\">\n\
-                      <span class=\"inline-flex items-center shrink-0 cursor-default p-0.5\"\n\
-                            :class=\"r.idle ? 'text-base-content/25' : 'text-base-content/60'\"\n\
-                            :data-title-tip=\"sessionRepoTip(r)\"\n\
-                            :data-title-tip-lead=\"r.name\"\n\
-                            :aria-label=\"sessionRepoNote(r)\">\n\
-                        <span class=\"inline-flex\" x-html=\"repoMarkHtml(r.name, r.idle ? { tint: 'text-base-content/25' } : {})\"></span>\n\
-                      </span>\n\
-                    </template>\n\
-                  </div>\n\
-                  <div class=\"flex items-center flex-wrap gap-x-4 gap-y-1.5 mt-2 text-base\">\n\
-\n\
-\n\
-\n\
-\n\
-                    <button @click.stop=\"openSessionCard(row, 'turns', $event)\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'turns', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
-                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"window.plural(row.exchanges, 'user turn') + ', ' + window.plural(row.messages, 'assistant message')\">\n\
-                      <i class=\"ph ph-chats-circle text-lg opacity-60\"></i><span x-text=\"row.exchanges\"></span></button>\n\
-                    <button @click.stop=\"openSessionCard(row, 'tools', $event)\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
-                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"topToolsLabel(row)\">\n\
-                      <i class=\"ph ph-wrench text-lg opacity-60\"></i><span x-text=\"row.calls\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button x-show=\"row.agents\" @click.stop=\"openSessionCard(row, 'tools', $event)\" data-part=\"meta\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\"\n\
-                            class=\"cursor-pointer flex items-center gap-1 font-mono tabular-nums transition-colors\"\n\
-                            :class=\"row.agentsUnaccounted ? 'text-warning hover:underline underline-offset-2'\n\
-                                                          : 'text-base-content/60 hover:text-primary'\"\n\
-                            :aria-label=\"agentsLabel(row)\">\n\
-                      <i class=\"ph ph-tree-structure text-lg opacity-60\"></i><span x-text=\"row.agents\"></span></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <button x-show=\"row.filesTotal\" @click.stop=\"openSessionCard(row, 'files', $event)\" data-part=\"meta\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'files', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\"\n\
-                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"filesLabel(row)\">\n\
-                      <i class=\"ph ph-files text-lg opacity-60\"></i><span x-text=\"row.filesTotal\"></span></button>\n\
-                    <span x-show=\"!row.filesTotal && row.schema < 3 && !row.assistant\" data-part=\"meta\"\n\
-                          class=\"flex items-center gap-1 text-base-content/30 font-mono tabular-nums\"\n\
-                          data-title-tip=\"This record predates file-attention capture (schema 3); its files were never recorded.\">\n\
-                      <i class=\"ph ph-files text-lg\"></i><span>&mdash;</span></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"(row.attachments || []).length\" data-part=\"meta\"\n\
-                          class=\"flex items-center gap-1 text-base-content/60 font-mono tabular-nums\"\n\
-                          :data-title-tip=\"attachLabel(row)\">\n\
-                      <i class=\"ph ph-paperclip text-lg opacity-60\"></i>\n\
-                      <span x-text=\"(row.attachments || []).length\"></span></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <template x-for=\"g in (row.guides || []).slice(0, 3)\" :key=\"g[0]\">\n\
-                      <a :href=\"guideRenderFor(row, g[0])\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
-                         :data-title-tip=\"'Guide written in this session: ' + g[0]\"\n\
-                         class=\"flex items-center gap-1 text-primary/80 hover:text-primary transition-colors\">\n\
-                        <i class=\"ph ph-book-open-text text-lg\"></i></a>\n\
-                    </template>\n\
-                    <span x-show=\"(row.guides || []).length > 3\" class=\"font-mono text-sm text-base-content/50\" x-text=\"'+' + ((row.guides || []).length - 3)\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"row.agent\" class=\"relative flex items-center\"\n\
-                          :class=\"sessionDefaultMark(row) ? 'mr-1.5' : ''\">\n\
-                      <a :href=\"row.agent\" target=\"_blank\" data-part=\"actions\"\n\
-                         data-title-tip=\"Open this session in Claude Code\"\n\
-                         class=\"flex items-center gap-0.5 hover:opacity-75 transition-opacity\"\n\
-                         x-html=\"window.claudeMark.svg({ cls: 'w-4 h-4 shrink-0' })\"></a>\n\
-                      <span x-show=\"sessionDefaultMark(row)\" x-cloak data-part=\"meta\" data-default-stale\n\
-                            class=\"absolute left-[calc(100%-1px)] -top-2 p-1 -m-1 text-[14px] leading-none font-black\"\n\
-                            :class=\"sessionDefaultMark(row) === '!' ? 'text-error' : 'text-base-content/50'\"\n\
-                            :data-title-tip-lead=\"sessionDefaultMark(row) === '!' ? 'Default skill files behind main' : 'Default skill files not compared'\"\n\
-                            :data-title-tip=\"sessionDefaultNote(row)\" x-text=\"sessionDefaultMark(row)\"></span>\n\
-                    </span>\n\
-                    <span x-show=\"row.assistant\" class=\"text-xs text-base-content/60\" x-text=\"row.assistant + ' · Lenovo'\"></span>\n\
-                    <span x-show=\"!row.agent && !row.assistant\" class=\"flex items-center gap-1 text-base-content/30 font-mono\" data-part=\"meta\"\n\
-                          :data-title-tip=\"row.schema < 3\n\
-                                    ? 'This record predates harness-session capture (schema 3); its Claude session was never named.'\n\
-                                    : 'This record names no Claude session. Before 2026-08-07 the id could only be recovered from commit trailers, so a session that did not commit has none.'\">\n\
-                      <span class=\"flex shrink-0\"\n\
-                            x-html=\"window.claudeMark.svg({ cls: 'w-4 h-4 shrink-0', color: 'currentColor' })\"></span><span>&mdash;</span></span>\n\
-                    <button x-show=\"row.tokens\" @click.stop=\"openSessionCard(row, 'tokens', $event)\" data-part=\"meta\"\n\
-                            @mouseenter=\"hoverSessionCard(row, 'tokens', $event)\"\n\
-                            @mouseleave=\"hoverLeaveRowCard()\"\n\
-                            class=\"cursor-pointer flex items-center gap-2.5 font-mono tabular-nums text-base-content/40 hover:text-primary transition-colors\"\n\
-                            :aria-label=\"tokenLabel(row)\">\n\
-                      <span x-text=\"tokenShort(row)\"></span>\n\
-                    </button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span class=\"flex items-center gap-2 shrink-0 ml-auto\" data-part=\"actions\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <button @click.stop=\"openSession(row)\"\n\
-                              :data-title-tip=\"row.exchanges ? 'Read ' + window.plural(row.exchanges, 'card') + ' one at a time'\n\
-                                                    : 'Read this session as a conversation'\"\n\
-                              class=\"cursor-pointer flex items-center text-primary/70 hover:text-primary transition-colors shrink-0\">\n\
-                        <i class=\"ph text-xl\" :class=\"sessionDetailLoading && openSessionId === row.id\n\
-                                                        ? 'ph-circle-notch animate-spin' : 'ph-cards-three'\"></i></button>\n\
-                      <button @click.stop=\"copySessionPointer(row)\"\n\
-                              data-title-tip=\"Copy a pointer to this session: id, name, opening ask, store path, page link, and the search.py command a later session can run\"\n\
-                              class=\"cursor-pointer flex items-center text-base-content/30 hover:text-primary transition-colors shrink-0\">\n\
-                        <i class=\"ph ph-copy text-lg\"></i></button>\n\
-                    </span>\n\
-                  </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div x-show=\"sessionRailSpan.ms && row.started\" class=\"mt-2 -mb-0.5 ml-(--scope-gutter)\" data-part=\"body\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <div class=\"relative h-3\" :data-title-tip=\"railStaleNote(row)\"\n\
-                         @pointermove=\"rowRailTrack($event, row)\" @pointerleave=\"railTrack(null)\">\n\
-\n\
-\n\
-                      <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/10\"></div>\n\
-\n\
-\n\
-                      <div x-show=\"sessionRailSeg(row)\"\n\
-                           class=\"absolute top-1/2 h-px -translate-y-1/2 bg-base-content/30\"\n\
-                           :style=\"sessionRailSeg(row)\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <template x-for=\"(p, i) in sessionRailTicks(row)\" :key=\"i\">\n\
-                        <div class=\"absolute inset-y-[2px] w-[2px] -ml-px bg-primary/70\"\n\
-                             :data-tick=\"railBin(p)\" :style=\"'left:' + p + '%'\"></div>\n\
-                      </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                      <span data-rail-cursor\n\
-                            class=\"absolute inset-y-0 w-0 pointer-events-none\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-\n\
-                </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"n.children.length\"\n\
-                     class=\"mt-2 ml-1 flex flex-col overflow-hidden rounded-lg border border-base-300\n\
-                            divide-y divide-base-300\"\n\
-                     data-pattern=\"list\" data-part=\"list\">\n\
-                  <template x-for=\"b in n.children\" :key=\"b.repo + '/' + b.name\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <div role=\"button\" tabindex=\"0\" data-part=\"item\" data-branch-line\n\
-                         class=\"flex items-center gap-2 w-full min-w-0 px-2.5 py-1 text-left cursor-pointer\n\
-                                transition-colors hover:brightness-[1.02]\"\n\
-                         :class=\"branchLineClass(b)\"\n\
-                         :aria-current=\"branchIsOpen(b) ? 'true' : null\"\n\
-                         :aria-label=\"'Branch ' + b.repo + '/' + b.name\"\n\
-                         @click.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
-                         @keydown.enter.prevent.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
-                         @keydown.space.prevent.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
-                         @mouseenter=\"hoverBranchTip(b, n.children, $event.currentTarget)\"\n\
-                         @mouseleave=\"leaveBranchTip($event)\">\n\
-                      <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(b.repo)\"></span>\n\
-                      <span class=\"shrink-0 font-mono text-sm\" data-part=\"title\"><span\n\
-                            class=\"text-base-content/50\" x-text=\"repoShort(b.repo)\"></span><span\n\
-                            x-show=\"rowPR(b)\" class=\"font-bold text-base-content/80\"\n\
-                            x-text=\"rowPR(b) ? '#' + rowPR(b).number : ''\"></span></span>\n\
-                      <button type=\"button\" x-show=\"branchLineMark(b)\" data-branch-mark\n\
-                              class=\"cursor-pointer group shrink-0 -ml-1 -my-0.5 flex items-center rounded px-0.5 py-0.5\"\n\
-                              :aria-label=\"(branchLineMark(b)?.label || '') + '. Show the PR guide'\"\n\
-                              @click.stop=\"tapBranchMark(b, n.children, $el)\"\n\
-                              @keydown.enter.stop @keydown.space.stop\n\
-                              @mouseenter=\"holdBranchTip(); hoverBranchTip(b, n.children, $el, 'guide')\"\n\
-                              @mouseleave=\"leaveBranchMark($event, b, n.children, $el)\">\n\
-                        <i class=\"ph-bold text-base group-hover:text-primary transition-colors\"\n\
-                           :class=\"branchLineMark(b) ? branchLineMark(b).icon + ' ' + branchLineMark(b).cls : ''\"></i>\n\
-                      </button>\n\
-                      <span class=\"min-w-0 grow truncate\" data-part=\"summary\"\n\
-                            :class=\"branchLine(b)?.pr ? 'text-base text-base-content/70'\n\
-                                                      : 'font-mono text-sm text-base-content/50'\"\n\
-                            x-text=\"branchLine(b)?.text || branchShort(b.name)\"></span>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-\n\
-                <p x-show=\"n.kind === 'record' && !n.row?.light && !n.children.length\" data-part=\"meta\"\n\
-                   class=\"text-base text-base-content/30 mt-1\"\n\
-                   data-title-tip=\"Either the session committed nothing, or its branches are older than the branch crawl reaches\">\n\
-                  no branch in the crawl's window</p>\n\
-                </div>\n\
-                </template>\n\
-               </div>\n\
-              </template>\n\
-              ${moreButton('sessionNodesShown.length', 'sessionNodes.length', 'sessionShowN += LIST_PAGE', '!sessionGroups && ')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"sessionOrphans.length || sessionOrphansOutOfWindow\"\n\
-                   class=\"rounded-lg bg-base-200/40 px-3 py-2 mt-1\">\n\
-                <button type=\"button\" @click=\"orphansOpen = !orphansOpen\"\n\
-                        class=\"flex items-center gap-2 w-full text-left min-w-0\n\
-                               hover:text-primary transition-colors\">\n\
-                  <i class=\"ph ph-question text-base-content/50 text-lg shrink-0\"></i>\n\
-                  <span class=\"text-base font-medium\"\n\
-                        x-text=\"sessionOrphans.length\n\
-                                  ? 'Unattributed branches (' + sessionOrphans.length + ')'\n\
-                                  : 'No unattributed branches in this window'\"></span>\n\
-\n\
-\n\
-\n\
-                  <span x-show=\"sessionOrphansOutOfWindow\" class=\"text-base text-base-content/40\"\n\
-                        x-text=\"'+' + sessionOrphansOutOfWindow + ' outside it'\"></span>\n\
-                  <span class=\"grow\"></span>\n\
-                  <i x-show=\"sessionOrphans.length\" class=\"ph shrink-0 text-base-content/40\"\n\
-                     :class=\"orphansOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
-                </button>\n\
-                <div x-show=\"orphansOpen && sessionOrphans.length\" x-cloak class=\"flex flex-col gap-1 mt-2\">\n\
-                  <template x-for=\"b in sessionOrphans\" :key=\"b.repo + '/' + b.name\">\n\
-                    <div class=\"flex items-center gap-2 min-w-0 text-base\">\n\
-                      <span class=\"font-mono text-base-content/40 shrink-0 tabular-nums\" x-text=\"b.date.slice(0, 10)\"></span>\n\
-                      <span class=\"font-mono text-base-content/40 shrink-0\" x-text=\"repoShort(b.repo)\"></span>\n\
-                      <a :href=\"branchPageFor(b.repo, b.name)\" target=\"_blank\" rel=\"noopener\"\n\
-                         class=\"font-mono truncate min-w-0 hover:text-primary transition-colors\" x-text=\"b.name\"></a>\n\
-                    </div>\n\
-                  </template>\n\
-\n\
-\n\
-\n\
-                  <button type=\"button\" @click=\"goSub('branches')\"\n\
-                          class=\"self-start mt-1 text-base text-base-content/50 hover:text-primary transition-colors\">\n\
-                    Work these in Branches\n\
-                  </button>\n\
-                </div>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
-              <div class=\"flex items-center gap-2\">\n\
-                <button type=\"button\" @click=\"closeStrip('sessions')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
-                        data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
-                  <i class=\"ph ph-caret-left\"></i><span>All sessions</span></button>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"window.plural(sessionStripRows.length, 'session')\"></span>\n\
-              </div>\n\
-              <div x-ref=\"sStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
-                <div x-ref=\"sStripList\" role=\"listbox\" aria-label=\"Sessions\" class=\"max-sm:px-4\">\n\
-                  <template x-for=\"r in sessionStripRows\" :key=\"r.id\">\n\
-                    <div :data-srow=\"r.id\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
-                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
-                         :class=\"sessionStripAccent[r.id] || 'border-base-300 bg-base-100'\" :data-title-tip=\"sessionLabel(r) || r.id\">\n\
-                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                        <span class=\"text-sm font-semibold truncate\" x-text=\"sessionLabel(r) || r.id\"></span>\n\
-                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"window.GH.agoShort(sessionLastAt(r))\"></span>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
-                        <span x-show=\"sessionStripRepo(r)\" class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(sessionStripRepo(r))\"></span>\n\
-                        <span class=\"truncate\" x-text=\"repoShort(sessionStripRepo(r)) || r.day\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-                <div x-ref=\"sStripCard\"></div>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'table' && !sessionStrip\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
-                           && $nextTick(() => mountTable())\">\n\
-\n\
-              ${tableError}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-ref=\"tableHost\" x-effect=\"syncTableData('sessions')\"\n\
-                   x-show=\"!sessionDiscussionTab || !sessionSearchPending || grainRows.length\" class=\"min-w-0\"></div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'compactions'\" class=\"flex min-h-0 flex-1 flex-col\" data-pattern=\"linked-swiper\">\n\
-              <template x-if=\"compactionsSeen\">\n\
-                <div x-data=\"compactions(compactionsCfg)\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
-              </template>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'local'\" data-sessions-local>\n\
-              <template x-if=\"authed && sessionTab === 'local'\"><div x-data=\"localWork('conversations')\"></div></template>\n\
-            </div>\n\
-            <div x-show=\"authed && sessionTab === 'repos'\" class=\"flex min-h-0 flex-1 flex-col\" data-pattern=\"linked-swiper\">\n\
-              <template x-if=\"authed && sessionTab === 'repos'\">\n\
-                <div x-data=\"sessionRepos(sessionReposCfg)\" class=\"flex min-h-0 flex-1 flex-col\"></div>\n\
-              </template>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'gemini'\" class=\"flex flex-col gap-3 min-w-0 mb-3\" data-pattern=\"list\" data-at=\"gemini\"\n\
-                 x-effect=\"tab === 'sessions' && sessionTab === 'gemini' && authed && loadGemini()\">\n\
-              <div x-show=\"geminiOrder === 'latest'\" class=\"flex flex-col min-w-0\" data-at=\"gemini-latest\">\n\
-                <p x-show=\"gemini.error\" class=\"text-base text-error\" x-text=\"gemini.error\"></p>\n\
-                <p x-show=\"gemini.left\" class=\"text-sm text-error\" x-text=\"gemini.left?.text\" :data-title-tip=\"gemini.left?.tip || null\"></p>\n\
-                <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
-                <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
-                  <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
-                    <li class=\"min-w-0\" data-at=\"gemini-summary\">\n\
-                      <a :href=\"geminiHref(s)\" @click=\"geminiGo($event, s)\"\n\
-                         class=\"flex items-start gap-3 py-2 min-w-0 hover:text-primary transition-colors\">\n\
-                        <span class=\"flex-1 min-w-0 flex flex-col gap-0.5\">\n\
-                          <span class=\"text-base font-semibold line-clamp-1\" x-text=\"geminiTitle(s)\"></span>\n\
-                          <span x-show=\"s.headlines.length\" class=\"text-base text-base-content/70 line-clamp-2\" x-text=\"s.headlines[0] ? s.headlines[0].headline : ''\"></span>\n\
-                          <span x-show=\"geminiOwnerWait(s)\" class=\"flex items-start gap-1.5 text-sm min-w-0\">\n\
-                            <i class=\"ph ph-hand-pointing text-base text-warning shrink-0\" aria-label=\"Waits on the owner\"></i>\n\
-                            <span class=\"min-w-0 line-clamp-1\" x-text=\"geminiOwnerWait(s)\"></span>\n\
-                          </span>\n\
-                        </span>\n\
-                        <span class=\"flex shrink-0 items-center gap-2\">\n\
-                          <span class=\"hidden sm:flex items-center gap-1\" data-at=\"gemini-repos\">\n\
-                            <template x-for=\"r in geminiRepos(s)\" :key=\"r\"><span class=\"inline-flex text-base leading-none\" :data-title-tip=\"r\" x-html=\"repoMarkHtml(r)\"></span></template></span>\n\
-                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"window.GH.agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
-                        </span>\n\
-                      </a>\n\
-                    </li>\n\
-                  </template>\n\
-                </ul>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionPane === 'topics'\" class=\"flex flex-col gap-2\" data-pattern=\"figure\">\n\
-              <p class=\"text-base text-base-content/50\"\n\
-                 x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
-              <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
-              <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
-                <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
-                  <button @click=\"openSessionTopic(a.area)\"\n\
-                          class=\"flex flex-col gap-0.5 py-2 text-left hover:text-primary transition-colors\">\n\
-                    <span class=\"flex items-baseline gap-3 min-w-0\">\n\
-                      <span class=\"text-base font-semibold truncate\" x-text=\"a.area\"\n\
-                            :data-title-tip=\"a.area + ' · ' + areaTip().text\" :data-title-tip-lead=\"areaTip().lead\" :data-title-tip-lead-icon=\"areaTip().icon\"></span>\n\
-                      <span class=\"font-mono text-base text-base-content/50 tabular-nums shrink-0\"\n\
-                            x-text=\"window.plural(a.sessions, 'session')\"></span>\n\
-                      <span class=\"ml-auto font-mono text-sm text-base-content/40 tabular-nums shrink-0\" x-text=\"a.last\"></span>\n\
-                    </span>\n\
-                    <span class=\"text-sm text-base-content/50\" x-text=\"areaKinds(a)\"></span>\n\
-                  </button>\n\
-                </template>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
-              <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
-              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
-              <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
-                <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
-                  <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
-                    <button @click=\"pickTopicWebKind(k.key)\" role=\"radio\" :aria-checked=\"topicWebKind === k.key\"\n\
-                            class=\"${estatePill} cursor-pointer transition-colors\"\n\
-                            :class=\"topicWebKind === k.key ? 'bg-primary text-primary-content' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
-                      <i class=\"ph\" :class=\"k.icon\"></i><span x-text=\"k.label\"></span>\n\
-                      <span class=\"tabular-nums opacity-70\" x-text=\"k.n\"></span></button>\n\
-                  </template>\n\
-                </div>\n\
-                <div class=\"overflow-x-auto\" data-at=\"topic-grid\" data-diagram=\"sessions-topic-grid\">\n\
-                  <table class=\"w-full text-sm\">\n\
-                    <thead>\n\
-                      <tr class=\"text-xs text-base-content/50\">\n\
-                        <th class=\"text-left font-normal pb-1\">Area</th>\n\
-                        <template x-for=\"m in topicWeb?.grid.months || []\" :key=\"m\">\n\
-                          <th class=\"font-normal pb-1 px-0.5 w-10 text-center\" x-text=\"topicMonthLabel(m)\"></th>\n\
-                        </template>\n\
-                        <th class=\"text-right font-normal pb-1 pl-2 w-12\">All</th>\n\
-                      </tr>\n\
-                    </thead>\n\
-                    <tbody>\n\
-                      <template x-for=\"r in topicWebGridRows\" :key=\"r.area\">\n\
-                          <tr @click=\"pickTopicWebArea(r.area)\" class=\"cursor-pointer group\"\n\
-                              :class=\"topicWebArea === r.area ? 'text-primary' : (topicRowDim(r) ? 'text-base-content/40' : '')\">\n\
-                            <td class=\"py-0.5 pr-2 truncate max-w-0 w-full group-hover:text-primary\" :class=\"r.sub ? 'pl-4 text-base-content/70' : 'font-medium'\">\n\
-                              <span x-text=\"r.sub ? r.area.replace(/^DRS /, '') : r.area\"\n\
-                                    :data-title-tip=\"r.sub ? 'A sub-area of Budget DRS, from user call 8873f981-topics-drs-split: accepted, and not yet applied to the records' : (r.area + ' · ' + areaTip().text)\"\n\
-                                    :data-title-tip-lead=\"r.sub ? 'Sub-area' : areaTip().lead\"></span>\n\
-                              <a x-show=\"r.kin.length && !r.sub\" href=\"https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-topics-drs-split.json\"\n\
-                                 target=\"_blank\" rel=\"noopener\" @click.stop\n\
-                                 class=\"ml-1 text-xs text-warning hover:text-primary cursor-pointer\"\n\
-                                 data-title-tip=\"The sub-areas below are accepted, and not yet applied to the records; this opens the call\" data-title-tip-lead=\"Accepted split\">split</a>\n\
-                            </td>\n\
-                            <template x-for=\"(n, k) in r.cells\" :key=\"k\">\n\
-                              <td class=\"p-0.5\"><div class=\"h-6 rounded-sm text-center text-xs leading-6 tabular-nums\"\n\
-                                   :style=\"topicCellStyle(n, topicWeb.grid.max, topicRowDim(r))\" :class=\"topicCellInk(n, topicWeb.grid.max, topicRowDim(r))\" x-text=\"n || ''\"></div></td>\n\
-                            </template>\n\
-                            <td class=\"py-0.5 pl-2 text-right font-mono text-xs tabular-nums text-base-content/60\" x-text=\"r.total\"></td>\n\
-                          </tr>\n\
-                      </template>\n\
-                    </tbody>\n\
-                  </table>\n\
-                </div>\n\
-              </div>\n\
-              <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\" data-at=\"topic-lists\">\n\
-                <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"tablist\" aria-label=\"List\">\n\
-                  <template x-for=\"m in topicWebModes\" :key=\"m.key\">\n\
-                    <button @click=\"pickTopicWebMode(m.key)\" role=\"tab\" :aria-selected=\"topicWebMode === m.key\"\n\
-                            :data-at=\"'topic-mode-' + m.key\" :data-title-tip=\"m.note\" :data-title-tip-lead=\"m.label\"\n\
-                            class=\"${estatePill} cursor-pointer transition-colors\"\n\
-                            :class=\"topicWebMode === m.key ? 'bg-primary text-primary-content' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
-                      <i class=\"ph\" :class=\"m.icon\"></i><span x-text=\"m.label\"></span>\n\
-                      <span class=\"tabular-nums opacity-70\" x-text=\"m.n\"></span></button>\n\
-                  </template>\n\
-                  <button x-show=\"topicWebArea\" @click=\"pickTopicWebArea(topicWebArea)\"\n\
-                          class=\"${estatePill} cursor-pointer bg-base-200/60 text-base-content/70 hover:text-primary\" aria-label=\"Clear the area\">\n\
-                    <span x-text=\"topicWebArea\"></span><i class=\"ph ph-x\"></i></button>\n\
-                </div>\n\
-                <div x-show=\"topicWebMode === 'topics'\" class=\"flex flex-col divide-y divide-[var(--color-base-200)] text-base\">\n\
-                  <template x-for=\"i in topicWebLists.topics.slice(0, topicWebShown)\" :key=\"i.key\">${topicItemRow}</template>\n\
-                </div>\n\
-                <template x-for=\"(g, gi) in topicWebMode === 'topics' ? [] : topicWebLists[topicWebMode].slice(0, topicWebShown)\" :key=\"topicWebMode + ':' + g.key\">\n\
-                  <div class=\"rounded-box border border-base-300 px-3 py-2 text-base\">\n\
-                    <div class=\"flex items-baseline gap-2 min-w-0 pb-1 border-b border-base-200\">\n\
-                      <template x-if=\"topicWebMode === 'threads'\">\n\
-                        <span class=\"flex items-baseline gap-2 min-w-0 flex-wrap\">\n\
-                          <span class=\"font-medium\" x-text=\"g.sessions + ' sessions'\"></span>\n\
-                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums\" x-text=\"g.first === g.last ? g.first : g.first + ' → ' + g.last\"></span>\n\
-                          <template x-for=\"p in g.prs.slice(0, 8)\" :key=\"p\">\n\
-                            <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
-                          </template>\n\
-                          <span x-show=\"g.prs.length > 8\" class=\"text-xs text-base-content/40\" x-text=\"'+' + (g.prs.length - 8)\"></span>\n\
-                        </span>\n\
-                      </template>\n\
-                      <template x-if=\"topicWebMode === 'names'\">\n\
-                        <span class=\"flex items-baseline gap-2 min-w-0\">\n\
-                          <span class=\"font-medium truncate\" x-text=\"g.topic\"></span>\n\
-                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"g.sessions + ' sessions'\"></span>\n\
-                        </span>\n\
-                      </template>\n\
-                      <template x-if=\"topicWebMode === 'inquiries'\">\n\
-                        <span class=\"flex items-baseline gap-2 min-w-0\">\n\
-                          <a :href=\"topicInquiryHref(g.id)\" target=\"_blank\" rel=\"noopener\" class=\"font-medium truncate hover:text-primary cursor-pointer\">\n\
-                            <i class=\"ph ph-seal-question\"></i> <span x-text=\"g.id\"></span></a>\n\
-                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"window.plural(g.sessions, 'session')\"></span>\n\
-                        </span>\n\
-                      </template>\n\
-                    </div>\n\
-                    <div class=\"flex flex-col\">\n\
-                      <template x-for=\"i in g.items.slice(0, 12)\" :key=\"i.key\">\n\
-                        <div :class=\"(topicWebArea || topicWebKind) && !topicWebPicked(i) ? 'opacity-50' : ''\">${topicItemRow}</div>\n\
-                      </template>\n\
-                      <span x-show=\"g.items.length > 12\" class=\"text-xs text-base-content/40 pt-1\" x-text=\"'+' + (g.items.length - 12) + ' more'\"></span>\n\
-                    </div>\n\
-                  </div>\n\
-                </template>\n\
-                <button x-show=\"topicWebLists[topicWebMode].length > topicWebShown\" @click=\"topicWebShown += 80\"\n\
-                        class=\"self-start text-base text-base-content/60 hover:text-primary cursor-pointer\"\n\
-                        x-text=\"'Show more of ' + topicWebLists[topicWebMode].length\"></button>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionTab === 'counts'\" class=\"flex flex-col gap-5\" data-pattern=\"figure\" data-diagram=\"sessions-counts-bars\">\n\
-              <div>\n\
-                <h3 class=\"text-base font-medium\">Branches per session</h3>\n\
-                <p class=\"text-base text-base-content/50 mb-2\">\n\
-                  From the session records: the repo-branches a session committed to.</p>\n\
-                <template x-for=\"r in countsBranchesPerSession\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
-                    <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
-                    <div class=\"h-4 rounded-sm bg-primary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
-                    <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
-                  </div>\n\
-                </template>\n\
-              </div>\n\
-              <div>\n\
-                <h3 class=\"text-base font-medium\">Sessions per branch</h3>\n\
-                <p class=\"text-base text-base-content/50 mb-2\">\n\
-                  From the branch crawl: sessions read off each branch's commit trailers.</p>\n\
-                <template x-for=\"r in countsSessionsPerBranch\" :key=\"r.k\">\n\
-                  <div class=\"flex items-center gap-2 text-base\">\n\
-                    <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
-                    <div class=\"h-4 rounded-sm bg-secondary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
-                    <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
-                  </div>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-              <div x-show=\"countsClosingStates.total\">\n\
-                <h3 class=\"text-base font-medium\">How sessions ended</h3>\n\
-                <p class=\"text-base text-base-content/50 mb-2\">\n\
-                  The closing state each session's own reply ended in, read off the record.\n\
-                  Ordered as the vocabulary is, from wanting something to finished.</p>\n\
-                <template x-for=\"b in countsClosingStates.bars\" :key=\"b.key\">\n\
-                  <div class=\"flex items-center gap-2 text-base\" :data-title-tip=\"b.note\">\n\
-                    <span class=\"w-6 text-right leading-none\" x-text=\"b.mark\"></span>\n\
-                    <div class=\"h-4 rounded-sm bg-accent/70\" :style=\"'width:' + b.pct + '%'\"></div>\n\
-                    <span class=\"tabular-nums text-base-content/50\" x-text=\"b.n\"></span>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div class=\"mt-2 pt-2 border-t border-base-300 flex flex-col gap-0.5\">\n\
-                  <div x-show=\"countsClosingStates.none.n\" class=\"flex items-center gap-2 text-base\"\n\
-                       data-title-tip=\"No closing state: a conversation captured on the Lenovo, or a reply that ended in none. No refresh will change it.\">\n\
-                    <span class=\"w-6 text-right text-base-content/30 leading-none\">–</span>\n\
-                    <div class=\"h-4 rounded-sm bg-base-content/20\" :style=\"'width:' + countsClosingStates.none.pct + '%'\"></div>\n\
-                    <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.none.n\"></span>\n\
-                  </div>\n\
-                  <div x-show=\"countsClosingStates.behind.n\" class=\"flex items-center gap-2 text-base\"\n\
-                       data-title-tip=\"Not read yet: summarised before the field existed. Tap “checked” above to read these.\">\n\
-                    <span class=\"w-6 text-right text-base-content/30 leading-none\">◌</span>\n\
-                    <div class=\"h-4 rounded-sm bg-warning/40\" :style=\"'width:' + countsClosingStates.behind.pct + '%'\"></div>\n\
-                    <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.behind.n\"></span>\n\
-                  </div>\n\
-                </div>\n\
-                <p class=\"text-base text-base-content/40 mt-2\">\n\
-                  <span class=\"text-base-content/30\">–</span> closed in no state ·\n\
-                  <span class=\"text-base-content/30\">◌</span> summarised before the field existed;\n\
-                  a tap on “checked” above reads them.\n\
-                  <span x-text=\"countsClosingStates.read\"></span> of\n\
-                  <span x-text=\"countsClosingStates.total\"></span> name a state, taken from the newest\n\
-                  reply that carries one rather than the last.</p>\n\
-              </div>\n\
-\n\
-              <div class=\"rounded-lg bg-base-200/50 p-3 text-base\">\n\
-                <p class=\"font-medium mb-1\">Why the list nests this way</p>\n\
-                <p class=\"text-base-content/70\" x-text=\"countsNestNote\"></p>\n\
-                <p class=\"text-base-content/70 mt-2\" x-text=\"sessionJoinNote\"></p>\n\
-                <p class=\"text-base-content/50 mt-2\">\n\
-                  The zero row of the second histogram is not a claim that no session made those\n\
-                  branches. It is the count of branches whose commits carry no trailer.</p>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && sessionAttention.length && !sessionStrip && !['repos', 'gemini', 'compactions', 'local'].includes(sessionTab)\" class=\"mt-6\">\n\
-              <button @click=\"showAttention = !showAttention\"\n\
-                      class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
-                <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                <i class=\"ph ph-chart-bar text-lg opacity-60\"></i>\n\
-                <span x-text=\"'File attention across ' + window.plural(allSessionRows.length, 'session')\"></span>\n\
-              </button>\n\
-              <template x-if=\"showAttention\">\n\
-                <div>\n\
-                  <p class=\"text-sm text-base-content/40 mb-2\">\n\
-                    Distinct sessions that opened each file, busiest first, among the files each\n\
-                    session opened most<span x-show=\"sessionAttention.length > 40\" x-text=\"': 40 of ' + sessionAttention.length\"></span>. Counts Read, Edit,\n\
-                    Write and NotebookEdit only: a file opened through a shell command, or a doc\n\
-                    injected at session start, does not appear here at all.\n\
-                  </p>\n\
-                  <div class=\"flex flex-col gap-0.5\">\n\
-                    <template x-for=\"a in sessionAttention.slice(0, 40)\" :key=\"a.path\">\n\
-                      <div class=\"flex items-center gap-2 text-base font-mono\">\n\
-                        <span class=\"text-base-content/70 truncate flex-1\" x-text=\"a.path\"></span>\n\
-                        <span class=\"text-base-content/40 shrink-0 tabular-nums\"\n\
-                              :data-title-tip=\"a.count + ' accesses, last ' + (a.last || '').slice(0, 10)\"\n\
-                              x-text=\"a.sessions + ' × '\"></span>\n\
-                      </div>\n\
-                    </template>\n\
-                  </div>\n\
-                </div>\n\
-              </template>\n\
-            </div>\n\
+            ${partPane('sessions', \"tab === 'sessions'\")}\n\
           </div>\n\
           </template>\n\
 \n\
@@ -13425,240 +10976,7 @@ ${panel ? '' : `\n\
           <template x-if=\"openedPanes.branches\">\n\
           <div class=\"flex-1 min-w-0\" :class=\"tab==='branches' ? '' : 'hidden'\"\n\
                x-effect=\"tab === 'branches' && authed && loadRouteJoin()\">\n\
-\n\
-\n\
-\n\
-\n\
-            ${crawlBar('activity', 'activityBusy')}\n\
-            ${signedOut('Open branches live in the private registry.')}\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed\" class=\"flex items-center gap-2 mb-2 max-sm:flex-wrap\">\n\
-\n\
-\n\
-\n\
-\n\
-              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"radiogroup\" aria-label=\"Layout\" data-slot=\"frame:branch-layout\" data-at=\"branch-layout\">\n\
-                <template x-for=\"v in [\n\
-                    { key: 'cards', label: 'Cards', icon: 'ph-cards', note: 'Each branch as a card, with its PR, its sessions and its links' },\n\
-                    { key: 'table', label: 'Table', icon: 'ph-table', note: 'The same branches as a sortable table with a filter under every column' },\n\
-                  ]\" :key=\"v.key\">\n\
-                  <button role=\"radio\" @click=\"setBranchLayout(v.key)\" :data-at=\"'branch-layout-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
-                          :aria-checked=\"branchTab === v.key\" :aria-label=\"v.label\"\n\
-                          class=\"flex flex-none items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md text-base font-medium transition-colors\"\n\
-                          :class=\"branchTab === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
-                    <i class=\"ph text-lg\" :class=\"v.icon\"></i><span class=\"hidden sm:inline\" x-text=\"v.label\"></span></button>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\" data-at=\"branch-scopes\"\n\
-                   class=\"flex items-center gap-1.5 min-w-0 -mx-1 px-1 pb-0.5 overflow-x-auto max-sm:order-last max-sm:w-full\">\n\
-                <template x-for=\"g in branchScopeGroups\" :key=\"g.key\">\n\
-\n\
-\n\
-                  <span class=\"shrink-0 flex items-center gap-1.5 rounded-full\" :class=\"g.lead ? 'bg-base-200/50 pl-2.5' : ''\" role=\"group\" :aria-label=\"g.lead || null\">\n\
-                    <span x-show=\"g.lead\" class=\"text-sm text-base-content/60\" x-text=\"g.lead\"></span>\n\
-                    <template x-for=\"s in g.scopes\" :key=\"s.key\">\n\
-                      <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
-                              class=\"${estatePill} transition-colors\"\n\
-                              :class=\"${chipLit(\"branchScope === s.key\")}\">\n\
-                        <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
-                        <span x-text=\"s.label\"></span>\n\
-                        <span class=\"font-mono opacity-60\" x-text=\"s.count ?? '…'\"></span></button>\n\
-                    </template>\n\
-                  </span>\n\
-                </template>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-              <div class=\"ml-auto shrink-0 flex items-center gap-2\">\n\
-                ${crawlLine('activity', 'activityBusy')}\n\
-                ${agePill('activity', \"['activity']\", 'Branches', 'freshCount', '', '', true)}\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\" data-at=\"branch-window\"\n\
-                 class=\"flex items-center gap-1.5 mb-2 text-sm\">\n\
-              <span class=\"text-base-content/50 shrink-0 sm:w-16\">within</span>\n\
-              <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
-                <template x-for=\"d in [1/24, 1, 3, 7]\" :key=\"d\">\n\
-                  <button @click=\"setBranchWindow(d)\"\n\
-                          class=\"px-2 py-0.5 rounded-md font-medium transition-colors\"\n\
-                          :class=\"branchWindow === d ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
-                          ><span x-text=\"windowLabel(d)\"></span>\n\
-                    <span class=\"font-mono opacity-60\" x-text=\"windowCount(d)\"></span></button>\n\
-                </template>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && !activityLoading && openAssistants.length > 1\" data-slot=\"frame:count-chips\"\n\
-                 class=\"flex items-center gap-1.5 mb-2 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">assistant</span>\n\
-              <button @click=\"openAssistantFilter = ''\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"!activeAssistantFilter\")}\">\n\
-                All</button>\n\
-              <template x-for=\"a in openAssistants\" :key=\"a.key\">\n\
-                <button @click=\"openAssistantFilter = (activeAssistantFilter === a.key ? '' : a.key)\" :data-title-tip=\"a.label\"\n\
-                        class=\"${estatePill} transition-colors\"\n\
-                        :class=\"${chipLit(\"activeAssistantFilter === a.key\")}\">\n\
-                  <span class=\"flex shrink-0\" x-html=\"window.assistantMark?.svg(a.key, { cls: 'w-3.5 h-3.5 shrink-0', showHuman: true })\"></span>\n\
-                  <span x-text=\"a.label\"></span>\n\
-                  <span class=\"font-mono opacity-60\" x-text=\"a.count\"></span></button>\n\
-              </template>\n\
-            </div>\n\
-            <div x-show=\"authed && !activityLoading && openRepos.length > 1\" data-slot=\"frame:count-chips\"\n\
-                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
-              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">repo</span>\n\
-              <button @click=\"openRepoFilter = ''\"\n\
-                      class=\"${estatePill} transition-colors\"\n\
-                      :class=\"${chipLit(\"!activeRepoFilter\")}\">\n\
-                All</button>\n\
-              <template x-for=\"r in openRepos\" :key=\"r.repo\">\n\
-                <button @click=\"openRepoFilter = (activeRepoFilter === r.repo ? '' : r.repo)\" :data-title-tip=\"r.repo\"\n\
-                        class=\"${estatePill} transition-colors\"\n\
-                        :class=\"${chipLit(\"activeRepoFilter === r.repo\")}\">\n\
-                  <span class=\"font-mono\" x-text=\"r.short\"></span>\n\
-                  <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
-              </template>\n\
-            </div>\n\
-\n\
-            <div x-show=\"authed && activityLoading\" class=\"flex justify-center py-16\">\n\
-              <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
-            </div>\n\
-\n\
-            ${readFailure('activity', 'branch')}\n\
-            <div x-show=\"authed && !activityLoading && !activityReadError && !openBranches.length\"\n\
-                 class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
-              <span x-text=\"'Nothing in ' + scopeMeta.label + '.'\"></span>\n\
-              <span x-show=\"!allBranchRows.length\"> The branch cache is empty. “checked” above opens its State row, which has Refresh.</span>\n\
-              <span x-show=\"allBranchRows.length && !activityQuery.trim()\" x-text=\"' ' + scopeMeta.note\"></span>\n\
-              <span x-show=\"allBranchRows.length && activityQuery.trim() && !queriedBranchRows.length\"\n\
-                    x-text=\"' No branch matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
-              <span x-show=\"activityQuery.trim() && queriedBranchRows.length\">\n\
-                <span x-text=\"' ' + window.plural(queriedBranchRows.length, 'branch matches', 'branches match') + ' outside this view.'\"></span>\n\
-                <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('branches')\">Show all</button></span>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && openBranches.length && branchTab !== 'table' && !branchStrip\" class=\"flex flex-col gap-2\"\n\
-                 x-ref=\"branchCards\" data-pattern=\"list\" data-part=\"list\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <template x-for=\"row in openRowsShown\" :key=\"row.repo + '/' + row.name\">\n\
-                <div class=\"rounded-lg border-l-4 pl-3 py-2 transition-colors hover:brightness-[1.02] has-[details[open]]:relative has-[details[open]]:z-30\"\n\
-                     :class=\"branchAccent(row) + (branchIsOpen(row) ? OPEN_ROW : SHUT_ROW)\"\n\
-                     :aria-current=\"branchIsOpen(row) ? 'true' : null\" data-part=\"item\">\n\
-                  ${branchRowBody()}\n\
-                </div>\n\
-              </template>\n\
-              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && branchStrip\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
-                 data-at=\"branch-strip\" @keydown.escape.window.capture=\"escapeStrip('branches')\">\n\
-              <div class=\"flex items-center gap-2\">\n\
-                <button type=\"button\" @click=\"closeStrip('branches')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
-                        data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
-                  <i class=\"ph ph-caret-left\"></i><span>All branches</span></button>\n\
-                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
-                      x-text=\"window.plural(branchStripRows.length, 'branch', 'branches')\"></span>\n\
-              </div>\n\
-              <div x-ref=\"bStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
-                <div x-ref=\"bStripList\" role=\"listbox\" aria-label=\"Branches\" class=\"max-sm:px-4\">\n\
-                  <template x-for=\"r in branchStripRows\" :key=\"r.repo + '/' + r.name\">\n\
-                    <div :data-brow=\"r.repo + '@' + r.name\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
-                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
-                         :class=\"branchAccent(r)\" :data-title-tip=\"r.repo + ' / ' + r.name\">\n\
-                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
-                        <span class=\"font-mono text-sm font-semibold truncate\" x-text=\"branchShort(r.name)\"></span>\n\
-                        <span x-show=\"rowPR(r)\" class=\"ml-auto flex-none flex items-center gap-1 font-mono text-xs text-base-content/60\">\n\
-                          <i x-show=\"branchLineMark(r)\" class=\"ph\" :class=\"branchLineMark(r) ? branchLineMark(r).icon + ' ' + branchLineMark(r).cls : ''\"></i>\n\
-                          <span x-text=\"'#' + rowPR(r)?.number\"></span></span>\n\
-                      </div>\n\
-                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
-                        <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(r.repo)\"></span>\n\
-                        <span class=\"truncate\" x-text=\"repoShort(r.repo)\"></span>\n\
-                      </div>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-                <div x-ref=\"bStripCard\"></div>\n\
-              </div>\n\
-            </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-            <div x-show=\"authed && branchTab === 'table' && !branchStrip\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
-                 x-effect=\"tab === 'branches' && branchTab === 'table' && authed && $nextTick(() => mountTable())\">\n\
-              <div class=\"flex items-center gap-2 mb-2\">\n\
-                ${columnMenu}\n\
-              </div>\n\
-              ${tableError}\n\
-\n\
-\n\
-              <div x-ref=\"branchTableHost\" x-effect=\"syncTableData('branches')\" class=\"min-w-0\"></div>\n\
-            </div>\n\
+            ${partPane('branches', \"tab === 'branches'\")}\n\
           </div>\n\
           </template>\n\
 \n\
@@ -13687,97 +11005,7 @@ ${panel ? '' : `\n\
 \n\
           <template x-if=\"openedPanes.writes\">\n\
           <div class=\"flex-1 min-w-0\" data-pane=\"writes\" :class=\"tab==='writes' ? '' : 'hidden'\">\n\
-            ${signedOut('The commit stream comes from the private registry.')}\n\
-\n\
-            <div x-show=\"authed\">\n\
-\n\
-\n\
-\n\
-              <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" data-slot=\"frame:count-chips\">\n\
-                <button @click=\"writeKind = ''\"\n\
-                        class=\"px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
-                        :class=\"writeKind === '' ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'\">\n\
-                  All <span class=\"font-mono text-xs\" x-text=\"queriedWriteRows.length\"></span>\n\
-                </button>\n\
-                <template x-for=\"k in writeKindsWithCount\" :key=\"k.key\">\n\
-                  <button @click=\"writeKind = (writeKind === k.key ? '' : k.key)\"\n\
-                          class=\"flex items-center gap-1 px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
-                          :class=\"writeKind === k.key\n\
-                            ? (k.state ? 'bg-primary/10 text-primary' : 'bg-base-200 text-base-content')\n\
-                            : (k.state ? 'text-primary/70 hover:text-primary' : 'text-base-content/60 hover:text-base-content')\">\n\
-                    <i class=\"ph text-base\" :class=\"k.icon\"></i>\n\
-                    <span x-text=\"k.label\"></span>\n\
-                    <span class=\"font-mono text-xs\" x-text=\"k.count\"></span>\n\
-                    <span x-show=\"!k.sure\" class=\"text-xs opacity-60\">?</span>\n\
-                  </button>\n\
-                </template>\n\
-                <div class=\"grow\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-                <span class=\"text-xs font-mono text-base-content/50\" x-text=\"writeWindow\"></span>\n\
-              </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div class=\"flex items-center gap-2 mb-3\">\n\
-                <button @click=\"loadDeepWrites()\" :disabled=\"writesDeepBusy\"\n\
-                        class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm border border-base-300 hover:bg-base-200 transition-colors disabled:opacity-50\">\n\
-                  <i class=\"ph text-base\" :class=\"writesDeepBusy ? 'ph-circle-notch animate-spin' : 'ph-clock-counter-clockwise'\"></i>\n\
-                  <span x-text=\"writesDeepBusy ? 'Reading…' : 'Read 100 per repo'\"></span>\n\
-                </button>\n\
-                <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
-              </div>\n\
-\n\
-              ${readFailure('activity', 'branch')}\n\
-              <p x-show=\"!writeRows.length && !activityLoading && !activityReadError\" class=\"text-base text-base-content/60\">\n\
-                No commits cached yet. On Branches, “checked” opens the cache's State row, which has Refresh.\n\
-              </p>\n\
-              <p x-show=\"writeRows.length && !writeList.length && activityQuery.trim()\"\n\
-                 class=\"text-base text-base-content/60\">\n\
-                <span x-show=\"!queriedWriteRows.length\" x-text=\"'No cached commit matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
-                <span x-show=\"queriedWriteRows.length\">\n\
-                  <span x-text=\"window.plural(queriedWriteRows.length, 'commit matches', 'commits match') + ' under another kind.'\"></span>\n\
-                  <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('writes')\">Show all</button></span></p>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-              <div data-pattern=\"list\" data-part=\"list\">\n\
-                <template x-for=\"(w, i) in writeList.slice(0, writeShowN)\" :key=\"w.repo + w.sha\">\n\
-                  <div class=\"flex items-baseline gap-2 py-1.5\"\n\
-                       :class=\"i && 'border-t border-base-200'\" data-part=\"item\">\n\
-                    <i class=\"ph shrink-0 text-base translate-y-0.5\" data-part=\"meta\"\n\
-                       :class=\"[w.kind.icon, w.kind.state ? 'text-primary' : 'text-base-content/40']\"></i>\n\
-                    <a :href=\"window.RepoAddress.github.commit(w.repo, w.sha)\" target=\"_blank\" rel=\"noopener\"\n\
-                       class=\"font-mono text-xs text-base-content/50 hover:text-primary shrink-0\" data-part=\"meta\"\n\
-                       x-text=\"w.sha.slice(0, 7)\"></a>\n\
-                    <span class=\"text-xs text-base-content/50 shrink-0 hidden sm:inline\" data-part=\"meta\" x-text=\"w.short\"></span>\n\
-                    <span class=\"text-base min-w-0 break-words\" data-part=\"title\" x-text=\"w.msg\"></span>\n\
-                    <div class=\"grow\"></div>\n\
-                    <span class=\"text-xs font-mono text-base-content/40 shrink-0\" data-part=\"meta\" x-text=\"w.when\"></span>\n\
-                  </div>\n\
-                </template>\n\
-              </div>\n\
-              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE', 'writeShowN >= LIST_PAGE && ')}\n\
-            </div>\n\
+            ${partPane('writes', \"tab === 'writes'\")}\n\
           </div>\n\
           </template>\n\
 \n\
@@ -13793,600 +11021,13 @@ ${panel ? '' : `\n\
             </template>\n\
           </div>\n\
 \n\
+          ${seat('branchMenu')}\n\
 \n\
+          ${seat('geminiTip')}\n\
 \n\
+          ${seat('branchTip')}\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" data-branch-menu\n\
-               @mouseenter=\"cancelBranchClose()\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
-               class=\"fixed z-[55] w-56 max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"branchMenuStyle\">\n\
-            <div class=\"flex flex-col p-0.5\">\n\
-              <template x-for=\"item in branchMenuItems\" :key=\"item.key\">\n\
-                <button @click=\"runBranchMenu(item.key)\"\n\
-                        class=\"wt-menu-row w-full flex items-center gap-1.5 rounded px-1.5 text-left transition-colors hover:bg-base-200 active:bg-base-300\">\n\
-                  <i class=\"ph shrink-0 text-sm text-base-content/50\" :class=\"item.icon\"></i>\n\
-                  <span class=\"min-w-0 flex-1 truncate\" x-text=\"item.label\"></span>\n\
-                  <i x-show=\"item.external\" class=\"ph ph-arrow-square-out shrink-0 text-xs text-base-content/30\"></i>\n\
-                </button>\n\
-              </template>\n\
-            </div>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div x-ref=\"geminiTip\" x-show=\"geminiTip\" x-cloak data-gemini-tip role=\"dialog\" aria-label=\"Gemini topic writes\"\n\
-               @mouseenter=\"clearTimeout(_geminiTipT)\" @mouseleave=\"leaveGeminiTip($event)\"\n\
-               class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"geminiTip ? 'left:' + geminiTip.x + 'px;top:' + geminiTip.y + 'px;width:' + geminiTip.w + 'px;max-height:' + geminiTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
-            <template x-if=\"gemini.health\">\n\
-              <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
-                <span class=\"text-base-content/60\">Last topic write</span>\n\
-                <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.last)\"></span>\n\
-                <span class=\"text-base-content/60\">Record commits since</span>\n\
-                <span class=\"tabular-nums\" x-text=\"gemini.health.waiting\"></span>\n\
-                <template x-if=\"gemini.health.waiting\">\n\
-                  <span class=\"contents\">\n\
-                    <span class=\"text-base-content/60\">Oldest waiting</span>\n\
-                    <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.waitingSince)\"></span>\n\
-                  </span>\n\
-                </template>\n\
-                <span class=\"text-base-content/60\">Daemon's last commit</span>\n\
-                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? whenAgo(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
-                <template x-if=\"gemini.health.behind\">\n\
-                  <span class=\"contents\">\n\
-                    <span class=\"flex items-center gap-1.5 text-base-content/60\"><span class=\"size-2 shrink-0 rounded-full bg-warning\"></span>Behind</span>\n\
-                    <span x-text=\"gemini.health.stuck ? 'topic reader stuck: the daemon did other work' : 'daemon stopped or the Lenovo asleep'\"></span>\n\
-                  </span>\n\
-                </template>\n\
-              </div>\n\
-            </template>\n\
-            <p x-show=\"!gemini.health\" class=\"px-3 py-2.5 text-sm text-base-content/60\" x-text=\"gemini.error || 'Reading the topic writes…'\"></p>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div x-ref=\"branchTip\" x-show=\"branchTip\" x-cloak data-branch-tip role=\"dialog\"\n\
-               :aria-label=\"branchTip ? 'Branch ' + branchTip.row.repo + '/' + branchTip.row.name : 'Branch'\"\n\
-               @mouseenter=\"clearTimeout(_branchTipT)\" @mouseleave=\"leaveBranchTip($event)\"\n\
-               class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"branchTip ? 'left:' + branchTip.x + 'px;top:' + branchTip.y + 'px;width:' + branchTip.w\n\
-                                   + 'px;max-height:' + branchTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
-            <template x-for=\"bt in (branchTip?.kind === 'tile' ? [branchTip] : [])\" :key=\"bt.key\">\n\
-              <div x-data=\"{ row: bt.row, siblings: bt.siblings }\" class=\"px-3 py-2.5\">\n\
-                ${branchRowBody(true)}\n\
-\n\
-\n\
-                <div x-show=\"(row.sessions || []).length > 1\" class=\"mt-1.5\">\n\
-                  <span class=\"font-mono text-sm text-warning\" data-part=\"meta\"\n\
-                        x-text=\"row.sessions.length + ' sessions worked this branch; it is listed under one of them'\"></span>\n\
-                </div>\n\
-              </div>\n\
-            </template>\n\
-\n\
-\n\
-\n\
-            <template x-for=\"bt in (branchTip?.kind === 'guide' ? [branchTip] : [])\" :key=\"bt.key\">\n\
-              <div class=\"flex flex-col\" data-guide-peek>\n\
-                <div class=\"flex items-center gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
-                  <i class=\"ph-bold text-base shrink-0\"\n\
-                     :class=\"branchLineMark(bt.row) ? branchLineMark(bt.row).icon + ' ' + branchLineMark(bt.row).cls : ''\"></i>\n\
-                  <span class=\"shrink-0 text-sm font-medium\" x-text=\"branchLineMark(bt.row)?.label || ''\"></span>\n\
-                  <span class=\"min-w-0 truncate font-mono text-sm text-base-content/50\"\n\
-                        x-text=\"repoShort(bt.row.repo) + (rowPR(bt.row) ? '#' + rowPR(bt.row).number : '')\"></span>\n\
-                  <span class=\"grow\"></span>\n\
-                  <button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 gap-1 text-base\"\n\
-                          @click.stop=\"openBranchGuide(bt.row, bt.siblings)\">\n\
-                    Open guide <i class=\"ph ph-arrow-right\"></i></button>\n\
-                </div>\n\
-                <div x-show=\"bt.guide.state === 'ready'\" class=\"px-3 py-2.5\"\n\
-                     :class=\"guidePeekClass()\" x-html=\"bt.guide.html || ''\"></div>\n\
-                <p x-show=\"bt.guide.state !== 'ready'\" class=\"px-3 py-2.5 text-sm text-base-content/50\"\n\
-                   x-text=\"bt.guide.state === 'failed' ? 'The pull request could not be read: ' + bt.guide.err\n\
-                         : bt.guide.state === 'none' ? 'This pull request has no guide.'\n\
-                         : 'Reading the pull request…'\"></p>\n\
-              </div>\n\
-            </template>\n\
-          </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          <div x-show=\"rowCard\" x-cloak x-ref=\"rowCardBox\" @click.outside=\"rowCardOutside()\"\n\
-               @mouseenter=\"cancelRowCardClose()\" @mouseleave=\"hoverLeaveRowCard()\"\n\
-               @scroll.passive=\"onRowCardScroll()\"\n\
-               @wheel.passive=\"stopSettle()\" @touchstart.passive=\"stopSettle()\"\n\
-               @pointerdown=\"stopSettle()\" @keydown=\"stopSettle()\"\n\
-               class=\"fixed z-[56] w-fit overflow-y-auto\n\
-                      rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
-               :style=\"rowCard ? rowCardStyle : ''\">\n\
-            <template x-if=\"rowCard\">\n\
-              <div class=\"flex flex-col\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <div data-card-head\n\
-                     class=\"border-b border-base-200 sticky top-0 z-10 bg-base-100\">\n\
-                  <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2\">\n\
-                  <span x-show=\"rowCard.kind === 'renders'\" class=\"text-base select-none leading-none shrink-0 self-center\">🥏</span>\n\
-                  <span x-show=\"rowCard.cls === 'topic' && rowCard.topicGlyph\" class=\"text-base select-none leading-none shrink-0 self-center\" x-text=\"rowCard.topicGlyph\"></span>\n\
-                  <i x-show=\"rowCard.kind !== 'renders' && (rowCard.cls !== 'topic' || !rowCard.topicGlyph)\" class=\"ph text-base self-center\"\n\
-                     :class=\"['list', 'prose', 'headlines'].includes(rowCard.kind)\n\
-                             ? rowCard.icon + ' text-base-content/50'\n\
-                           : rowCard.cls === 'added' ? 'ph-file-plus text-success'\n\
-                           : rowCard.cls === 'missing' ? 'ph-warning-circle text-warning'\n\
-                           : rowCard.cls === 'ahead' ? 'ph-arrow-up text-success'\n\
-                           : rowCard.cls === 'behind' ? 'ph-arrow-down text-base-content/50'\n\
-                           : 'ph-files text-base-content/50'\"></i>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span class=\"shrink-0 font-mono font-semibold tabular-nums\"\n\
-                        x-text=\"rowCardHere ? rowCardHere.n : (rowCardSummary?.count ?? rowCard.count ?? '–')\"></span>\n\
-                  <span x-show=\"rowCardHere\" x-cloak\n\
-                        class=\"shrink-0 font-mono text-sm tabular-nums text-base-content/40 -ml-1\"\n\
-                        x-text=\"'/' + (rowCardHere?.total ?? '')\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
-                        x-text=\"rowCard.kind === 'renders'\n\
-                                  ? (rowCard.count === 1 ? 'renderable page' : 'renderable pages')\n\
-                                : rowCard.kind === 'prose'\n\
-                                  ? (rowCard.unit || ['turn', 'turns'])[rowCardSummary?.count === 1 ? 0 : 1]\n\
-                                : rowCard.kind === 'list' || rowCard.kind === 'headlines' ? rowCard.label\n\
-                                  : rowCard.kind === 'commits'\n\
-                                  ? (rowCardSummary?.count === 1 ? 'commit' : 'commits')\n\
-                                  : rowCard.cls === 'added' ? 'new'\n\
-                                  : rowCard.cls === 'missing' ? 'missing' : 'changed'\"></span>\n\
-                  <span x-show=\"rowCard.kind === 'commits'\" class=\"text-sm text-base-content/40\"\n\
-                        x-text=\"(rowCard.cls === 'ahead' ? 'ahead of ' : 'behind ') + rowCard.base\"></span>\n\
-                  <span x-show=\"rowCard.kind === 'renders'\" class=\"text-sm text-base-content/40\">rendered via toss</span>\n\
-\n\
-\n\
-                  <span x-show=\"rowCard.topic\" class=\"min-w-0 truncate font-medium text-sm text-base-content/90\"\n\
-                        x-text=\"rowCard.topic\"\n\
-                        :data-title-tip=\"rowCard.topicTip?.text\" :data-title-tip-lead=\"rowCard.topicTip?.lead\" :data-title-tip-lead-icon=\"rowCard.topicTip?.icon\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span x-show=\"rowCard.aside\" class=\"shrink-0 whitespace-nowrap text-sm\"\n\
-                        :class=\"rowCard.asideCls || 'text-base-content/40'\"\n\
-                        x-text=\"rowCard.aside\"\n\
-                        :data-title-tip=\"rowCard.asideTitle || ''\"></span>\n\
-                  <span class=\"grow min-w-0\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span x-show=\"rowCardHere?.asked && rowCard.cls !== 'ask'\" x-cloak\n\
-                        class=\"hidden sm:inline truncate max-w-[15rem] shrink text-[11px] text-base-content/40\"\n\
-                        x-text=\"rowCardHere?.asked\"\n\
-                        data-title-tip=\"the ask this stretch of the transcript answers\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <span x-show=\"rowCardHere?.clock\" x-cloak\n\
-                        class=\"shrink-0 font-mono text-[11px] tabular-nums text-base-content/50\"\n\
-                        x-text=\"rowCardHere?.clock\"\n\
-                        :data-title-tip=\"'when the turn under this bar was said' + (rowCardHere?.atMs ? ', in your time zone' : '')\"></span>\n\
-                  <span x-show=\"rowCardSummary?.lines\" class=\"font-mono text-xs text-base-content/40\"\n\
-                        x-text=\"rowCardSummary?.lines\"\n\
-                        data-title-tip=\"lines added and removed across these files\"></span>\n\
-                  <button x-show=\"rowCard.kind === 'files' && rowCardList.length\"\n\
-                          @click.stop=\"openCardFileDeck()\"\n\
-                          class=\"shrink-0 p-0.5 -my-1 text-primary/70 hover:text-primary transition-colors cursor-pointer\"\n\
-                          :data-title-tip=\"'Read ' + (rowCard.cls === 'added' ? 'new' : rowCard.cls === 'missing' ? 'missing' : 'changed') + ' files in swipe deck'\">\n\
-                    <i class=\"ph ph-cards-three text-sm\"></i>\n\
-                  </button>\n\
-                  </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div x-show=\"rowCard.kind === 'prose' && (rowCard.ticks || []).length > 1\" x-cloak\n\
-                       class=\"flex items-center gap-1.5 px-3 pb-1.5 -mt-1\">\n\
-                    <span class=\"shrink-0 font-mono text-[9px] tabular-nums text-base-content/30\"\n\
-                          x-text=\"spanLabel('a')\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-                    <div class=\"relative h-4 flex-1 cursor-pointer touch-none\"\n\
-                         @pointerdown=\"railDown($event)\" @pointermove=\"railMove($event)\"\n\
-                         @pointerup=\"railUp($event)\" @pointercancel=\"railUp($event)\"\n\
-                         data-title-tip=\"the session, start to end. Tap or drag to move through it.\">\n\
-                      <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20\"></div>\n\
-                      <template x-for=\"(t, i) in (rowCard.ticks || [])\" :key=\"i\">\n\
-                        <div class=\"absolute top-1/2 -translate-y-1/2 w-px h-2 bg-base-content/30\"\n\
-                             :style=\"'left:' + t.pct + '%'\"></div>\n\
-                      </template>\n\
-\n\
-\n\
-                      <div x-show=\"rowCardHere\" class=\"absolute top-1/2 w-[3px] h-3 -translate-y-1/2 -translate-x-px rounded-full bg-primary\"\n\
-                           :style=\"'left:' + (rowCardHere?.pct || 0) + '%'\"></div>\n\
-                    </div>\n\
-                    <span class=\"shrink-0 font-mono text-[9px] tabular-nums text-base-content/30\"\n\
-                          x-text=\"spanLabel('b')\"></span>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"rowCard.kind === 'prose'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <div class=\"px-3 py-2.5\">\n\
-                    <div x-ref=\"replyBody\" class=\"flex flex-col\"\n\
-                         x-effect=\"rowCard.kind === 'prose' && mountReplyCard(rowCard)\"></div>\n\
-\n\
-\n\
-\n\
-                    <p x-show=\"rowCard.pending\" class=\"text-[10px] text-base-content/40 leading-snug mt-2\"\n\
-                       x-text=\"rowCard.pendingNote || 'This record holds no reply.'\"></p>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"rowCard.kind === 'list'\">\n\
-                  <div class=\"flex flex-col py-1\">\n\
-                    <template x-for=\"(r, i) in rowCard.rows\" :key=\"i\">\n\
-                      <div class=\"flex items-baseline gap-2 px-3 py-1\">\n\
-                        <span class=\"min-w-0 flex-1 truncate text-xs text-base-content/80\"\n\
-                              :class=\"r.mono ? 'font-mono' : ''\" x-text=\"r.label\" :data-title-tip=\"r.label\"></span>\n\
-                        <span class=\"shrink-0 font-mono tabular-nums text-xs text-base-content/50\"\n\
-                              x-text=\"r.n.toLocaleString()\"></span>\n\
-                      </div>\n\
-                    </template>\n\
-                    <p x-show=\"rowCard.note\" class=\"px-3 pt-1.5 pb-1 text-[10px] text-base-content/40\"\n\
-                       x-text=\"rowCard.note\"></p>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"rowCard.kind === 'headlines'\">\n\
-                  <div class=\"flex flex-col\">\n\
-                    <div x-show=\"rowCard.loading\" class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
-                      <span class=\"loading loading-spinner loading-xs\"></span>reading Gemini's headlines…</div>\n\
-                    <ol x-show=\"(rowCard.rows || []).length\" class=\"flex flex-col py-1.5\">\n\
-                      <template x-for=\"t in (rowCard.rows || [])\" :key=\"t.n\">\n\
-                        <li class=\"flex items-baseline gap-2 px-3 py-0.5 text-[13px] leading-5\"\n\
-                            :class=\"t.gap && 'border-t border-base-200 mt-1 pt-1'\">\n\
-                          <span class=\"w-5 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/40\" x-text=\"t.n\"></span>\n\
-                          <span class=\"min-w-0 flex-1 truncate\"\n\
-                                :class=\"t.text ? 'text-base-content/85' : 'italic text-base-content/50'\"\n\
-                                x-text=\"t.text || 'not summarized'\"></span>\n\
-                        </li>\n\
-                      </template>\n\
-                    </ol>\n\
-                    <p x-show=\"rowCard.note\" class=\"px-3 py-2 text-xs text-base-content/50\" x-text=\"rowCard.note\"></p>\n\
-                    <div class=\"flex flex-col gap-1 px-3 py-2 border-t border-base-200 text-xs\">\n\
-                      <p x-show=\"rowCard.state\" class=\"line-clamp-2 leading-snug text-base-content/70\" x-text=\"rowCard.state\"></p>\n\
-                      <div class=\"flex items-baseline gap-2\">\n\
-                        <span class=\"min-w-0 flex-1 truncate text-base-content/50\" x-text=\"rowCard.meta\"></span>\n\
-                        <button type=\"button\" @click.stop=\"openCardTopic()\"\n\
-                                class=\"shrink-0 link link-hover text-primary\">Open at this topic</button>\n\
-                      </div>\n\
-                    </div>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <template x-if=\"rowCard.kind === 'commits'\">\n\
-                  <div class=\"flex flex-col py-1\">\n\
-                    <div x-show=\"rowCardMine?.loading && rowCard.cls === 'ahead'\"\n\
-                         class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
-                      <span class=\"loading loading-spinner loading-xs\"></span>reading the compare…</div>\n\
-                    <div x-show=\"rowCardCommits === null\" class=\"px-3 py-2 text-xs text-warning\">\n\
-                      This branch forked before the\n\
-                      <span x-text=\"mainCommits(rowCard.repo).length\"></span> newest commits the crawl keeps,\n\
-                      so the list is not here. The count is right.\n\
-                    </div>\n\
-                    <template x-for=\"c in (rowCardCommits || [])\" :key=\"c.sha\">\n\
-                      <a :href=\"commitUrl(rowCard.repo, c.sha)\" target=\"_blank\" rel=\"noopener\"\n\
-                         class=\"flex flex-col gap-0.5 px-3 py-1 hover:bg-base-200 transition-colors\">\n\
-                        <span class=\"flex items-baseline gap-2\">\n\
-                          <span class=\"min-w-0 flex-1 truncate text-xs text-base-content/80\"\n\
-                                x-text=\"c.msg\" :data-title-tip=\"c.msg\"></span>\n\
-                          <span class=\"shrink-0 font-mono text-[10px] text-base-content/30\"\n\
-                                x-text=\"c.sha.slice(0, 7)\"></span>\n\
-                        </span>\n\
-                        <span class=\"flex items-baseline gap-2 text-[10px] text-base-content/40\">\n\
-                          <span x-text=\"window.GH.agoShort(c.date)\"></span>\n\
-                          <span x-show=\"c.author\" class=\"truncate\" x-text=\"c.author\"></span>\n\
-                        </span>\n\
-                      </a>\n\
-                    </template>\n\
-                    <p x-show=\"rowCardCommitGap\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
-                      <span x-text=\"rowCardCommitGap\"></span> more, past what <span x-text=\"rowCard.cls === 'ahead' ? 'GitHub lists' : 'the crawl keeps'\"></span>.\n\
-                    </p>\n\
-                  </div>\n\
-                </template>\n\
-\n\
-                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.noBase\"\n\
-                     class=\"px-3 py-2 text-xs text-warning\">\n\
-                  No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
-                  so there is no diff to list here.</div>\n\
-                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.error\"\n\
-                     class=\"px-3 py-2 text-xs text-warning\" x-text=\"rowCardMine?.error\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                <p x-show=\"rowCard.kind === 'files' && rowCard.cls === 'missing'\"\n\
-                   class=\"px-3 py-2 border-b border-base-200 text-xs text-base-content/60\">\n\
-                  On this branch and not on <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
-                  at this path or as these bytes. Deleting the branch loses them.\n\
-                </p>\n\
-\n\
-\n\
-\n\
-\n\
-                <div x-show=\"rowCard.kind === 'files' && (rowCardShape.exts.length || rowCardShape.dirs.length)\"\n\
-                     class=\"px-3 py-2 flex flex-col gap-1.5 border-b border-base-200 text-xs\">\n\
-                  <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
-                    <template x-for=\"pair in rowCardShape.exts\" :key=\"'e' + pair[0]\">\n\
-                      <span class=\"flex items-baseline gap-1\">\n\
-                        <span class=\"font-mono text-base-content/70\" x-text=\"pair[0]\"></span>\n\
-                        <span class=\"font-mono tabular-nums text-base-content/30\" x-text=\"pair[1]\"></span></span>\n\
-                    </template>\n\
-                  </div>\n\
-                  <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
-                    <template x-for=\"pair in rowCardShape.dirs\" :key=\"'d' + pair[0]\">\n\
-                      <span class=\"flex items-center gap-1\">\n\
-                        <i class=\"ph ph-folder-simple text-sm text-base-content/20\"></i>\n\
-                        <span class=\"text-base-content/70\" x-text=\"pair[0]\"></span>\n\
-                        <span class=\"font-mono tabular-nums text-base-content/30\" x-text=\"pair[1]\"></span></span>\n\
-                    </template>\n\
-                  </div>\n\
-                </div>\n\
-\n\
-                <div x-show=\"rowCard.kind === 'files'\" class=\"flex flex-col py-1\">\n\
-                  <div x-show=\"rowCardMine?.loading\"\n\
-                       class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
-                    <span class=\"loading loading-spinner loading-xs\"></span>reading the diff…</div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-for=\"f in rowCardList\" :key=\"f.path\">\n\
-                    <div class=\"flex flex-col\">\n\
-                      <div class=\"flex items-baseline gap-2 px-3 py-1 hover:bg-base-200 transition-colors\"\n\
-                           :class=\"rowCardOpen === f.path && 'bg-base-200'\">\n\
-                        <button @click=\"toggleRowCardPatch(f.path)\" :disabled=\"!f.patch\"\n\
-                                :data-title-tip=\"f.patch ? f.path + (f.prev ? ' (was ' + f.prev + ')' : '')\n\
-                                                : f.path + ' (no diff in this response)'\"\n\
-                                class=\"min-w-0 flex-1 flex items-baseline gap-1 text-left truncate text-xs\n\
-                                       disabled:cursor-default\">\n\
-                          <i class=\"ph text-xs shrink-0 self-center text-base-content/30\"\n\
-                             :class=\"!f.patch ? 'ph-dot' : rowCardOpen === f.path ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
-                          <span class=\"min-w-0 truncate\">\n\
-                            <span class=\"font-mono text-base-content/40\" x-text=\"rowCardDir(f.path)\"></span><span\n\
-                              class=\"font-mono text-base-content/80\" x-text=\"rowCardName(f.path)\"></span></span>\n\
-                        </button>\n\
-                        <span x-show=\"f.additions\" class=\"shrink-0 font-mono text-[11px] tabular-nums text-success\"\n\
-                              x-text=\"'+' + f.additions\"></span>\n\
-                        <span x-show=\"f.deletions\" class=\"shrink-0 font-mono text-[11px] tabular-nums text-error\"\n\
-                              x-text=\"'-' + f.deletions\"></span>\n\
-                        <a :href=\"fileBlobUrl(rowCard.repo, rowCard.name, f.path)\" target=\"_blank\" rel=\"noopener\"\n\
-                           :data-title-tip=\"'Open ' + f.path + ' on GitHub'\"\n\
-                           class=\"shrink-0 self-center text-base-content/20 hover:text-primary transition-colors\">\n\
-                          <i class=\"ph ph-arrow-square-out text-xs\"></i></a>\n\
-                      </div>\n\
-                      <template x-if=\"rowCardOpen === f.path && f.patch\">\n\
-                        <div class=\"border-y border-base-200 bg-base-200/40\">\n\
-                          <pre class=\"text-[10px] leading-[1.35] font-mono m-0 px-2 py-1 overflow-x-auto\n\
-                                      whitespace-pre\"><template x-for=\"(l, i) in patchLines(f.patch)\" :key=\"i\"><span\n\
-                            class=\"block px-1 rounded-sm\" :class=\"l.cls\" x-text=\"l.t\"></span></template></pre>\n\
-                          <p x-show=\"patchOverflow(f.patch)\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
-                            <span x-text=\"patchOverflow(f.patch)\"></span> more lines, not shown. Open the file on GitHub for the rest.\n\
-                          </p>\n\
-                        </div>\n\
-                      </template>\n\
-                    </div>\n\
-                  </template>\n\
-                </div>\n\
-\n\
-\n\
-                <div x-show=\"rowCard.kind === 'renders'\" class=\"flex flex-col py-1\">\n\
-                  <template x-for=\"p in (rowCard.pages || [])\" :key=\"p.addr\">\n\
-                    <a :href=\"p.url\" target=\"_blank\" rel=\"noopener\"\n\
-                       :data-title-tip=\"p.title\"\n\
-                       class=\"flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-base-200 transition-colors group\">\n\
-                      <span class=\"min-w-0 truncate text-xs font-mono\">\n\
-                        <span x-show=\"!p.view && rowCardDir(p.path)\" class=\"text-base-content/40\" x-text=\"rowCardDir(p.path)\"></span>\n\
-                        <span class=\"text-base-content/80 group-hover:text-primary font-medium\" x-text=\"p.view || rowCardName(p.path) || p.label\"></span>\n\
-                        <span x-show=\"p.view\" class=\"text-[11px] text-base-content/40\" x-text=\"' in ' + rowCardName(p.path)\"></span>\n\
-                      </span>\n\
-                      <i class=\"ph ph-arrow-square-out text-xs text-base-content/30 group-hover:text-primary shrink-0\"></i>\n\
-                    </a>\n\
-                  </template>\n\
-                </div>\n\
-\n\
-                <button x-show=\"rowCard.kind === 'renders'\" @click=\"openFileCardBranch()\"\n\
-                        class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
-                               text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
-                  <i class=\"ph ph-cards-three text-sm\"></i>Open the branch detail\n\
-                </button>\n\
-\n\
-                <div x-show=\"rowCard.kind === 'files'\"\n\
-                     class=\"flex items-center justify-between border-t border-base-200 px-3 py-2 text-xs sticky bottom-0 bg-base-100\">\n\
-                  <button @click=\"openCardFileDeck()\"\n\
-                          class=\"flex items-center gap-1.5 text-primary hover:underline underline-offset-2 transition-colors cursor-pointer\">\n\
-                    <i class=\"ph ph-cards-three text-sm\"></i>\n\
-                    <span x-text=\"'Read ' + (rowCard.cls === 'added' ? 'new' : rowCard.cls === 'missing' ? 'missing' : 'changed') + ' files in deck'\"></span>\n\
-                  </button>\n\
-                  <button @click=\"openFileCardBranch()\"\n\
-                          :data-title-tip=\"'Open full branch detail for ' + rowCard.name\"\n\
-                          class=\"flex items-center gap-1 text-base-content/40 hover:text-base-content/80 transition-colors cursor-pointer\">\n\
-                    <span>branch detail</span>\n\
-                    <i class=\"ph ph-arrow-square-out text-xs\"></i>\n\
-                  </button>\n\
-                </div>\n\
-                <a x-show=\"rowCard.kind === 'commits'\" target=\"_blank\" rel=\"noopener\"\n\
-                   :href=\"commitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
-                   class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
-                          text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
-                  <i class=\"ph ph-git-commit text-sm shrink-0\"></i><span class=\"shrink-0\">All commits on</span>\n\
-                  <span class=\"min-w-0 truncate font-mono\"\n\
-                        x-text=\"rowCard.cls === 'ahead' ? rowCard.name : rowCard.base\"></span>\n\
-                  <i class=\"ph ph-arrow-square-out text-xs opacity-40 shrink-0\"></i>\n\
-                </a>\n\
-              </div>\n\
-            </template>\n\
-          </div>\n\
+          ${seat('rowCard')}\n\
 \n\
         </div>`,\n\
 \n\
@@ -14476,23 +11117,13 @@ ${panel ? '' : `\n\
           openSessions: (ids) => { window.__app?.setSessionList?.(ids.join(',')); self.sessionRepoFilter = ''; self.sessionStateFilter = ''; self.sessionScope = 'list'; self.setSessionTab('list'); },\n\
         };\n\
       },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
+\n\
+ \n\
       sessionsLoading: false,\n\
       sessionsReadError: '',\n\
       sessionAttention: [],\n\
-      showAttention: false,\n\
-\n\
-\n\
-      topicWebArea: '', topicWebKind: '', topicWebMode: 'topics', topicWebShown: 40,\n\
       sessionScope: 'day',\n\
       timeMenu: false,\n\
       sessionRepoFilter: '',\n\
@@ -14514,9 +11145,6 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
       activityQuery: '',\n\
@@ -14564,10 +11192,6 @@ ${panel ? '' : `\n\
         const d = this.detailRow;\n\
         return !!d && !!row && d.repo === row.repo && d.name === row.name;\n\
       },\n\
-      sessionIsOpen(n){\n\
-        const d = this.sessionDeckRow;\n\
-        return !!d && !!n?.row && n.row.id === d.id;\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -14591,30 +11215,6 @@ ${panel ? '' : `\n\
           h.deck.go(h.deck.active() + d);\n\
         });\n\
       },\n\
-\n\
-\n\
-\n\
-      followOpenRow(kind){\n\
-        if (document.documentElement.dataset.deckPane !== 'dock') return;\n\
-        if (kind === 'branch' && this.detailRow){\n\
-          const k = this.detailRow.repo + '/' + this.detailRow.name;\n\
-          const i = this.openRows.findIndex(r => r.repo + '/' + r.name === k);\n\
-          if (i >= this.branchShowN) this.branchShowN = i + 1;\n\
-        }\n\
-        if (kind === 'session' && this.sessionDeckRow){\n\
-          const id = this.sessionDeckRow.id;\n\
-          const n = this.sessionNodes.find(n => n.row?.id === id);\n\
-          if (n) this.revealSessionNode(n.key);\n\
-        }\n\
-\n\
- \n\
- \n\
-        this.$nextTick(() => {\n\
-          const el = [...document.querySelectorAll('[data-part=\"item\"][aria-current=\"true\"]')]\n\
-            .find(e => e.offsetParent);\n\
-          el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
-        });\n\
-      },\n\
       growRows(n){\n\
         requestAnimationFrame(() => setTimeout(() => {\n\
           if (this[n] >= this.LIST_PAGE) return;\n\
@@ -14622,8 +11222,6 @@ ${panel ? '' : `\n\
           this.growRows(n);\n\
         }));\n\
       },\n\
-      get sessionNodesShown(){ return this.sessionNodes.slice(0, this.sessionShowN); },\n\
-      get openRowsShown(){ return this.openRows.slice(0, this.branchShowN); },\n\
 \n\
 \n\
 \n\
@@ -14871,7 +11469,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
         this._loadedToken = this.hasToken() ? window.TOKEN : '';\n\
 \n\
 \n\
@@ -14986,8 +11584,6 @@ ${panel ? '' : `\n\
 \n\
       writeKind: '',\n\
       writesDeep: [],\n\
-      writesDeepBusy: false,\n\
-      writesDeepLeft: null,\n\
 \n\
  \n\
 \n\
@@ -15032,39 +11628,6 @@ ${panel ? '' : `\n\
       },\n\
 \n\
 \n\
-      get writeKindsWithCount(){\n\
-        const K = window.WriteKinds;\n\
-        if (!K) return [];\n\
-        const t = K.tally(this.queriedWriteRows);\n\
-        return K.KINDS.map(k => ({ ...k, count: t[k.key] }));\n\
-      },\n\
- \n\
-\n\
-\n\
-      get writeWindow(){\n\
-        const d = this.writeRows.map(r => r.date).filter(Boolean).sort();\n\
-        if (!d.length) return '';\n\
-        const day = s => String(s).slice(0, 10);\n\
-        return day(d[0]) === day(d.at(-1)) ? day(d[0]) : day(d[0]) + ' … ' + day(d.at(-1));\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      async loadDeepWrites(job){\n\
-        if (this.writesDeepBusy) return;\n\
-        if (job !== IN_JOB) return window.GH.job('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
-        this.writesDeepBusy = true;\n\
-        try {\n\
-          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
-            (await new window.GH({ token: window.TOKEN, repo }).commits(100)).map(c => ({ ...c, repo })), { where: WHERE, what: 'commits of' });\n\
-          this.writesDeep = got.flat();\n\
-          this.writesDeepLeft = window.GH.leftOut(unread, 'repo');\n\
-        } finally { this.writesDeepBusy = false; }\n\
-      },\n\
-\n\
-\n\
 \n\
  \n\
 \n\
@@ -15079,7 +11642,6 @@ ${panel ? '' : `\n\
  \n\
       get paneFill(){ return !!paneOf(this.tab)?.fill || this.sessionsFill; },\n\
       get isActivityTab(){ return !!paneOf(this.tab); },\n\
-      get compactionsSeen(){ return !!window.__app?.compactionsSeen; },\n\
       get listsSeen(){ return !!window.__app?.listsSeen; },\n\
       get stagedCount(){ return (Alpine.store('browser')?.stage || []).length; },\n\
 \n\
@@ -15237,10 +11799,9 @@ ${panel ? '' : `\n\
           note: cfg.note || '',\n\
           group: cfg.group || '',\n\
           order: Number.isFinite(cfg.order) ? cfg.order : 0,\n\
+ \n\
 \n\
- \n\
- \n\
- \n\
+\n\
           hasLanding: !!cfg.landing,\n\
           meta: null, err: false, child: null,\n\
         };\n\
@@ -15390,107 +11951,8 @@ ${panel ? '' : `\n\
         const join = window.RepoSessionsCache?.withTopics;\n\
         return join ? join(rows, this.sessionTopicsDoc) : rows;\n\
       },\n\
- \n\
- \n\
-      setGeminiOrder(k){\n\
-        this.geminiOrder = GEMINI_ORDERS.includes(k) ? k : 'latest';\n\
-        window.__app?.goSessionOrder?.(this.geminiOrder);\n\
-      },\n\
- \n\
 \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      GEMINI_ROWS: 20,\n\
-      gemini: { rows: [], left: null, loading: false, error: '', at: 0, health: null },\n\
-      async loadGemini(force, job){\n\
-        const g = this.gemini;\n\
-        if (g.loading || (!force && g.at && Date.now() - g.at < 60000)) return;\n\
-        if (job !== IN_JOB) return viewJob(undefined, 'topic summaries', force ? 'tap' : 'arrival', () => this.loadGemini(force, IN_JOB));\n\
-        g.loading = true;\n\
-        try {\n\
-          if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
-          const W = window.WatchFeed, GH = window.GH, opts = force ? GH.FRESH : {};\n\
-          const bg = this.regGH('background'), main = this.regGH('main');\n\
-          const [topicCommits, daemon] = await Promise.all([\n\
-            bg.req('commits?sha=background&path=sessions/topics&per_page=50', opts),\n\
-            GH.readEach(['daemon commits'], () => bg.req('commits?sha=background&per_page=30', opts), { where: WHERE, what: 'list of' }),\n\
-          ]);\n\
-          const { names, partial } = W.topicNames(topicCommits, { cap: this.GEMINI_ROWS });\n\
- \n\
-          const floor = names[names.length - 1]?.at || '';\n\
-          const more = await GH.readEach(partial.filter(p => p.at >= floor).slice(0, 3), async p => {\n\
-            for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
-              const name = path.split('/').pop().replace(/\\.json$/, '');\n\
-              if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
-            }\n\
-          }, { where: WHERE, what: 'topic commit', id: p => p.sha.slice(0, 7) });\n\
-          names.sort((a, b) => (b.at || '').localeCompare(a.at || ''));\n\
-          const docs = await GH.readEach(names.slice(0, this.GEMINI_ROWS), async n =>\n\
-            W.session(JSON.parse((await bg.get(n.path)).text), { at: n.at }), { where: WHERE, what: 'topic summary', id: n => n.name });\n\
-\n\
-\n\
-          g.rows = docs.got.sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
-          g.left = GH.leftOut([...more.unread, ...docs.unread], 'topic file');\n\
-          const topics = W.lastTopicWrite(topicCommits);\n\
-          const now = Date.now(), years = [...new Set([now, now - 2 * 864e5].map(t => new Date(t).getUTCFullYear()))];\n\
-          const since = topics ? '&since=' + encodeURIComponent(topics) : '&since=' + new Date(now - 2 * 864e5).toISOString();\n\
-          const records = await GH.readEach(years, y =>\n\
-            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts), { where: WHERE, what: 'list of session commits of' });\n\
-\n\
-          g.health = daemon.unread.length || records.unread.length ? null\n\
-            : W.geminiHealth({ topics, records: records.got.flat().map(c => c?.commit?.committer?.date || '').filter(Boolean),\n\
-                               alive: W.daemonCommit(daemon.got[0]), now });\n\
-          g.error = '';\n\
-        } catch (e) {\n\
-          return { error: g.error = 'Could not read the topic summaries: ' + window.GH.why(e) };\n\
-        } finally { g.at = Date.now(); g.loading = false; }\n\
-      },\n\
- \n\
-      get geminiBadge(){\n\
-        const h = this.gemini.health;\n\
-        if (!h) return this.gemini.loading ? '…' : '–';\n\
-        return window.GH.ago(h.last) || 'none';\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
       geminiTip: null, _geminiTipT: 0, _geminiWire: null,\n\
-      async openGeminiTip(el, pinned){\n\
-        const P = await panelTip(), tip = this.$refs.geminiTip;\n\
-        if (!P || !tip) return;\n\
-        this._geminiWire ||= P.wire(tip, { onClose: () => this.closeGeminiTip(), stale: 'geometry',\n\
-          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
-        geminiTipEl = el;\n\
-        this.geminiTip = { pinned, x: -9999, y: -9999, w: 0, mh: 0 };\n\
-        this.$nextTick(() => {\n\
-          if (!this.geminiTip || !geminiTipEl?.isConnected) return;\n\
-          const p = P.place(geminiTipEl, tip, { width: 340, gutter: 8, edge: 10, gap: 4 });\n\
-          Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
-        });\n\
-      },\n\
-      toggleGeminiTip(el){\n\
-        clearTimeout(this._geminiTipT);\n\
-        if (this.geminiTip?.pinned) return this.closeGeminiTip();\n\
-        this.openGeminiTip(el, true);\n\
-      },\n\
-      hoverGeminiTip(el){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer || this.geminiTip) return;\n\
-        clearTimeout(this._geminiTipT);\n\
-        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), shell.HOVER_OPEN_MS);\n\
-      },\n\
-      leaveGeminiTip(ev){\n\
-        clearTimeout(this._geminiTipT);\n\
-        if (!this.geminiTip || this.geminiTip.pinned) return;\n\
-        if (ev?.relatedTarget?.closest?.('[data-gemini-tip], [data-at=\"gemini-health\"]')) return;\n\
-        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), window.__app.HOVER_CLOSE_MS);\n\
-      },\n\
-      closeGeminiTip(){ clearTimeout(this._geminiTipT); this.geminiTip = null; geminiTipEl = null; },\n\
 \n\
  \n\
       whenAgo(iso){\n\
@@ -15499,59 +11961,11 @@ ${panel ? '' : `\n\
         const ago = window.GH.agoShort(iso);\n\
         return clockAt(at, otherDay(at, Date.now())) + (ago ? ' (' + ago + ')' : '');\n\
       },\n\
-      geminiAt(s){ return s.headlines[0]?.at || s.at || ''; },\n\
- \n\
- \n\
-      geminiRow(s){ return this.allSessionRows.find(r => r.id === s.short) || null; },\n\
-      geminiTitle(s){ return this.sessionLabel(this.geminiRow(s)) || s.title || 'Untitled session'; },\n\
-      geminiRepos(s){\n\
-        return [...new Set((this.geminiRow(s)?.repos || []).map(x => this.sessionRepoName(x)).filter(Boolean))].slice(0, 4);\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
-      geminiOwnerWait(s){\n\
-        const settled = s.prs.length > 0 && s.prs.every(k => this.prSettled(k));\n\
-        const mine = s.waiting.filter(x => x.waitsOn === 'owner'\n\
-          && !(settled && /\\b(merge|pull request|PR)\\b/i.test(x.waiting)));\n\
-        if (!mine.length) return '';\n\
-        const w = mine.find(x => x.waiting);\n\
-        return w ? (w.topic ? w.topic + ': ' : '') + w.waiting : 'Waits on you';\n\
-      },\n\
-\n\
-\n\
-      prSettled(key){\n\
-        const [short, n] = String(key).split('#');\n\
-        const full = Object.keys(this.activity || {}).find(k => this.repoShort(k) === short), e = full && this.activity[full];\n\
-        if (!e || (e.openPRs || []).some(p => p.number === +n)) return false;\n\
-        return ['merged', 'closed'].includes((e.branchPRs || []).find(p => p.number === +n)?.state);\n\
-      },\n\
- \n\
-\n\
-      geminiHref(s){\n\
-        const rel = window.WatchFeed?.turnPage(s.short, s.headlines[0]?.turn) || '';\n\
-        return rel ? SITE + rel : '';\n\
-      },\n\
-      geminiGo(ev, s){\n\
-        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return;\n\
-        const app = window.__app, href = this.geminiHref(s);\n\
-        let route = null;\n\
-        try { route = app?.linkRoute?.(href, 'drop') || null; } catch {}\n\
-        if (!route || (route.kind === 'app' && !route.here) || typeof app.openLinkRoute !== 'function') return;\n\
-        ev.preventDefault();\n\
-        app.openLinkRoute(route);\n\
-      },\n\
 \n\
  \n\
 \n\
       get sessionTopic(){ return window.__app?.sessionTopicSpec || ''; },\n\
       setSessionTopic(t){ window.__app?.setSessionTopic?.(t || ''); },\n\
- \n\
- \n\
-\n\
-\n\
-      openSessionTopic(t){ this.setSessionTopic(t); this.setSessionTab('table'); },\n\
 \n\
 \n\
       openSessionAtTopic(row, topic, ev){\n\
@@ -15576,26 +11990,6 @@ ${panel ? '' : `\n\
       },\n\
       topicBadge(t){\n\
         return (t && t.turns) ? String(t.turns) : '';\n\
-      },\n\
- \n\
- \n\
-\n\
-      TOPIC_WAITS: { owner: 'you', session: 'the session', external: 'someone outside' },\n\
-      topicMark(t){\n\
-        return window.RepoSessionsCache?.statusMark?.(t?.status) || null;\n\
-      },\n\
-      topicStatusLine(st){\n\
-        if (st?.status === 'done') return 'Done';\n\
-        return window.RepoSessionsCache?.statusNote?.(st) || '';\n\
-      },\n\
-\n\
-\n\
-      sessionTopicChip(){\n\
-        const want = window.RepoSessionsCache?.statusSpec?.(this.sessionTopic);\n\
-        if (!want) return { label: this.sessionTopic, tip: 'Showing only sessions Gemini tagged ' + this.sessionTopic + '. Clear to show all.' };\n\
-        const who = want.waits_on ? ', waiting on ' + this.TOPIC_WAITS[want.waits_on] : '';\n\
-        return { label: want.status + (want.waits_on ? ' \\u00b7 ' + this.TOPIC_WAITS[want.waits_on] : ''),\n\
-                 tip: 'Showing only sessions with a ' + want.status + ' topic' + who + '. Clear to show all.' };\n\
       },\n\
       get topicSizeMode(){\n\
 \n\
@@ -15714,189 +12108,8 @@ ${panel ? '' : `\n\
         }\n\
         return hops.join(' ');\n\
       },\n\
- \n\
-      areaKinds(a){\n\
-        const words = { new: 'new', improve: 'improved', fix: 'fixed', explore: 'explored' };\n\
-        const parts = ['new', 'improve', 'fix', 'explore']\n\
-          .filter(k => a.kinds[k]).map(k => a.kinds[k] + ' ' + words[k]);\n\
-        return window.plural(a.topics, 'topic') + (parts.length ? ': ' + parts.join(', ') : '');\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      sessionTopicItems(row){\n\
-        const raw = window.RepoSessionsCache?.topicList?.(row.topicAgenda || [], row.topicStatus) || [];\n\
-        if (!raw.length) {\n\
-          return (row.topics || []).map(topic => ({ topic, state: null }));\n\
-        }\n\
-        const major = raw.filter(t => !t.minor);\n\
-        const minor = raw.filter(t => t.minor);\n\
-        if (!minor.length) return major;\n\
-\n\
-        const rawSpans = minor.flatMap(m => m.spans || []).sort((a, b) => a[0] - b[0]);\n\
-        const mergedSpans = [];\n\
-        for (const [s, e] of rawSpans) {\n\
-          if (mergedSpans.length && mergedSpans[mergedSpans.length - 1][1] + 1 >= s) {\n\
-            mergedSpans[mergedSpans.length - 1][1] = Math.max(mergedSpans[mergedSpans.length - 1][1], e);\n\
-          } else {\n\
-            mergedSpans.push([s, e]);\n\
-          }\n\
-        }\n\
-        const otherTurns = minor.reduce((acc, m) => acc + (m.turns || 0), 0);\n\
-        const firstIndex = Math.min(...minor.map(m => m.first ?? 999));\n\
-        const otherItem = {\n\
-          topic: 'Other',\n\
-          kind: 'explore',\n\
-          area: null,\n\
-          minor: true,\n\
-          first: firstIndex,\n\
-          spans: mergedSpans,\n\
-          turns: otherTurns,\n\
-          state: null,\n\
-          asideTopics: minor.map(m => ({ topic: m.topic, turns: m.turns, spans: m.spans }))\n\
-        };\n\
-\n\
-        return [...major, otherItem].sort((a, b) => (a.first ?? 0) - (b.first ?? 0));\n\
-      },\n\
- \n\
-\n\
-      get sessionTopicRows(){\n\
-        const count = window.RepoSessionsCache?.areaCounts;\n\
-        if (!count) return [];\n\
-        const scope = this.activeSessionScope;\n\
-        return count(this.textQueriedSessions.filter(r => this.inSessionScope(r, scope)));\n\
-      },\n\
-\n\
- \n\
-      get sessionTopicCoverage(){\n\
-        const all = this.allSessionRows;\n\
-        return { have: all.filter(r => (r.topicAgenda || []).some(s => s.area)).length, of: all.length };\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      get topicWeb(){\n\
-        const kit = window.RepoSessionsCache;\n\
-        if (!kit?.topicItems) return null;\n\
-        const scope = this.activeSessionScope, rows = this.textQueriedSessions;\n\
-        const key = scope + '|' + (scope === 'list' ? this.sessionListIds.join(',') : '');\n\
-        const raw = Alpine.raw(rows);\n\
-        if (topicWebMemo && topicWebMemo.rows === raw && topicWebMemo.key === key) return topicWebMemo.v;\n\
-        const items = kit.topicItems(rows.filter(r => this.inSessionScope(r, scope)));\n\
-        const v = { items, grid: kit.topicAreaMonths(items), threads: kit.topicThreads(items),\n\
-                    names: kit.recurringTopics(items), inquiries: kit.topicInquiries(items) };\n\
-        topicWebMemo = { rows: raw, key, v };\n\
-        return v;\n\
-      },\n\
- \n\
- \n\
- \n\
-      get topicWebGridRows(){\n\
-        const out = [];\n\
-        for (const a of this.topicWeb?.grid.areas || []) {\n\
-          const kin = (a.subs || []).map(x => x.area);\n\
-          out.push({ ...a, sub: false, parent: a.area, kin });\n\
-          for (const x of a.subs || []) out.push({ ...x, sub: true, parent: a.area, kin: [a.area, ...kin] });\n\
-        }\n\
-        return out;\n\
-      },\n\
-\n\
-      topicWebPicked(i){\n\
-        const a = this.topicWebArea, k = this.topicWebKind;\n\
-        return (!a || i.area === a || i.sub === a || (a === 'No area' && !i.area)) && (!k || i.kind === k);\n\
-      },\n\
-\n\
-      get topicWebKinds(){\n\
-        const w = this.topicWeb, a = this.topicWebArea, n = { '': 0 };\n\
-        for (const i of w?.items || []) {\n\
-          if (a && i.area !== a && i.sub !== a && !(a === 'No area' && !i.area)) continue;\n\
-          n[''] += 1;\n\
-          if (i.kind) n[i.kind] = (n[i.kind] || 0) + 1;\n\
-        }\n\
-        return this.TOPIC_KINDS.map(k => ({ ...k, n: n[k.key] || 0 }));\n\
-      },\n\
-      TOPIC_KINDS: [\n\
-        { key: '',        label: 'All',      icon: 'ph-hash' },\n\
-        { key: 'new',     label: 'New',      icon: 'ph-plus-circle' },\n\
-        { key: 'improve', label: 'Improved', icon: 'ph-arrow-circle-up' },\n\
-        { key: 'fix',     label: 'Fixed',    icon: 'ph-wrench' },\n\
-        { key: 'explore', label: 'Explored', icon: 'ph-binoculars' },\n\
-      ],\n\
-      topicKindIcon(k){ return (this.TOPIC_KINDS.find(x => x.key === k) || this.TOPIC_KINDS[0]).icon; },\n\
-\n\
-\n\
- \n\
-      get topicWebLists(){\n\
-        const w = this.topicWeb;\n\
-        if (!w) return { topics: [], threads: [], names: [], inquiries: [] };\n\
-        const all = !this.topicWebArea && !this.topicWebKind;\n\
-        const keep = (g) => all || g.items.some(i => this.topicWebPicked(i));\n\
-        return { topics: all ? w.items : w.items.filter(i => this.topicWebPicked(i)),\n\
-                 threads: w.threads.filter(keep), names: w.names.filter(keep), inquiries: w.inquiries.filter(keep) };\n\
-      },\n\
-      get topicWebModes(){\n\
-        const l = this.topicWebLists;\n\
-        return [\n\
-          { key: 'topics',    label: 'Topics',    icon: 'ph-list-bullets', n: l.topics.length,\n\
-            note: 'Each topic of each session, newest first' },\n\
-          { key: 'threads',   label: 'Threads',   icon: 'ph-git-pull-request', n: l.threads.length,\n\
-            note: 'Topics of different sessions joined by a pull request they share, directly or through another topic' },\n\
-          { key: 'names',     label: 'Recurring', icon: 'ph-repeat', n: l.names.length,\n\
-            note: 'One topic name, the same but for case, in two or more sessions' },\n\
-          { key: 'inquiries', label: 'Inquiries', icon: 'ph-seal-question', n: l.inquiries.length,\n\
-            note: 'Each inquiry record and the topics of the sessions that addressed it' },\n\
-        ];\n\
-      },\n\
-      pickTopicWebArea(a){ this.topicWebArea = this.topicWebArea === a ? '' : a; this.topicWebShown = 40; },\n\
-      pickTopicWebKind(k){ this.topicWebKind = k; this.topicWebShown = 40; },\n\
-      pickTopicWebMode(m){ this.topicWebMode = m; this.topicWebShown = 40; },\n\
-\n\
-\n\
- \n\
-\n\
-      topicCellStyle(n, max, dim){\n\
-        if (!n || !max) return '';\n\
-        const pct = Math.round((dim ? 6 : 12) + (dim ? 18 : 70) * Math.sqrt(n / max));\n\
-        return 'background: color-mix(in oklab, var(--color-primary) ' + pct + '%, transparent)';\n\
-      },\n\
-      topicCellInk(n, max, dim){ return !dim && max && n / max > 0.3 ? 'text-primary-content' : (dim ? 'text-base-content/40' : 'text-base-content/70'); },\n\
-      topicRowDim(r){\n\
-        const a = this.topicWebArea;\n\
-        return !!a && a !== r.area && a !== r.parent && !r.kin.includes(a);\n\
-      },\n\
-      topicMonthLabel(m){\n\
-        const [y, mm] = String(m).split('-');\n\
-        return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+mm - 1] || m;\n\
-      },\n\
- \n\
-      openTopicItem(i){\n\
-        const row = this.allSessionRows.find(r => r.id === i.sid);\n\
-        if (row) this.openSessionAtTopic(row, i.topic);\n\
-      },\n\
-      topicPrHref(p){\n\
-        const [repo, n] = String(p).split('#');\n\
-        const full = repo.includes('/') ? repo : 'mehrlander/' + repo;\n\
-        return window.RepoAddress?.github.pull(full, n) || '';\n\
-      },\n\
-      topicInquiryHref(id){ return SITE + 'pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
       refreshSessions(){ window.__app?.refreshSessions?.(); },\n\
 \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      get routeManifest(){ return window.__app?.routeManifest || null; },\n\
-      get routeBranchFiles(){ return window.__app?.routeBranchFiles || []; },\n\
       loadRouteJoin(){\n\
         const shell = window.__app;\n\
         if (!shell?.loadRouteJoin || (shell.routeJoinTried && shell.routeJoinRef === shell.routesRef)) return;\n\
@@ -15907,19 +12120,6 @@ ${panel ? '' : `\n\
       },\n\
 \n\
  \n\
-      branchPageFor(repo, branch){ return window.RepoAddress.branch(repo, branch); },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
       estateRepoFor(name){ return this.entries.find(e => e.repo.endsWith('/' + name))?.repo || ''; },\n\
 \n\
  \n\
@@ -15927,121 +12127,9 @@ ${panel ? '' : `\n\
         const own = this.sessionRepoName({ name });\n\
         return { repo: this.estateRepoFor(own), branch: (row.repos || []).find(x => this.sessionRepoName(x) === own)?.branch || '' };\n\
       },\n\
-      sessionFileUrl(row, path){\n\
-        const slash = String(path || '').indexOf('/');\n\
-        if (slash < 0) return '';\n\
-        const name = path.slice(0, slash), rel = path.slice(slash + 1);\n\
-        const { repo, branch } = this.rowCheckout(row, name);\n\
-        return repo && rel ? window.RepoAddress.github.blob(repo, branch || this.defOf(repo), rel) : '';\n\
-      },\n\
-\n\
-\n\
-\n\
-      guideRenderFor(row, path){\n\
-        const slash = String(path || '').indexOf('/');\n\
-        const name = slash < 0 ? '' : path.slice(0, slash);\n\
-        const rel = slash < 0 ? path : path.slice(slash + 1);\n\
-        const { repo, branch } = this.rowCheckout(row, name);\n\
-        if (!repo) return '';\n\
-        return SITE + 'pages/toss-render.html'\n\
-             + '#gh=' + repo + (branch && branch !== 'main' ? '@' + branch : '') + ':' + rel;\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-      sessionRepoRows(row){\n\
- \n\
- \n\
-        const worked = new Map();\n\
-        for (const x of row?.repos || []) {\n\
-          const n = this.sessionRepoName(x);\n\
-          const had = worked.get(n);\n\
-          worked.set(n, had ? { ...had, lines: (had.lines || 0) + (x.lines || 0) } : x);\n\
-        }\n\
-        const attached = (row?.attached || []).map((n) => this.sessionRepoName({ name: n }));\n\
-        const names = [...new Set([...attached, ...worked.keys()])].sort();\n\
-        return names.map((name) => {\n\
-          const x = worked.get(name);\n\
-          return {\n\
-            name,\n\
-            branch: x ? (x.branch || '') : '',\n\
-            lines: x ? (x.lines || 0) : 0,\n\
-\n\
-            idle: attached.length > 0 && !x,\n\
-            slug: this.estateRepoFor(name),\n\
- \n\
-\n\
-            ...(x && 'base' in x ? {\n\
-              base: x.base, behind_main: x.behind_main, ahead_base: x.ahead_base,\n\
-            } : {}),\n\
-          };\n\
-        });\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      sessionRepoNote(r){ return r.name + ' · ' + this.sessionRepoTip(r); },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-      sessionRepoPosition(r){\n\
-        if (!r || !('base' in r)) return '';\n\
-        if (!r.base) return 'no merge base with main found';\n\
-        const n = (v) => (Number.isInteger(v) ? v : '?');\n\
-        return n(r.ahead_base) + ' ahead, ' + n(r.behind_main) + ' behind main (base ' + r.base + ')';\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      sessionRepoTip(r){\n\
-        const bits = [];\n\
-        if (r.branch) bits.push('on ' + r.branch);\n\
-        if (r.lines) bits.push(r.lines + ' transcript lines ran here');\n\
-        const pos = this.sessionRepoPosition(r);\n\
-        if (pos) bits.push(pos);\n\
-        if (r.idle) bits.push('attached, but never the working directory');\n\
-        if (!r.slug) bits.push('no repository of that name in the estate');\n\
-        return bits.length ? bits.join(' · ') : 'attached checkout';\n\
-      },\n\
-\n\
-\n\
-\n\
  \n\
       chatsAttached: false,\n\
       attachChats(pane){ chatsPane = pane; this.chatsAttached = true; },\n\
@@ -16049,32 +12137,6 @@ ${panel ? '' : `\n\
 \n\
  \n\
       agePill(...args){ return agePill(...args); },\n\
-\n\
-      branchRoutes(row){\n\
-        const m = this.routeManifest, known = this.routeBranchFiles;\n\
-        if (!window.routeActivity || !m || !row) return null;\n\
-        if (row.repo !== ROUTES_REPO) return null;\n\
-        const entry = known.find(b => b.repo === row.repo && b.name === row.name);\n\
-        if (!entry) return null;\n\
-        const r = window.routeActivity.routesTouched(m, entry.files);\n\
-        if (!r.on.length && !r.near.length) return null;\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-        const ref = row.sha || '';\n\
-        const aim = (rt) => ({ ...rt, url: ref ? window.routeActivity.viewUrl(rt, ref) : '',\n\
-                               main: ref ? '' : window.routeActivity.viewUrl(rt, '') });\n\
-        return { on: r.on.map(aim), near: r.near.map(aim) };\n\
-      },\n\
 \n\
  \n\
  \n\
@@ -16093,9 +12155,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
       branchPages(row){\n\
         if (!window.GuideRender?.pageTargets || !row || !(row.pages || []).length) return [];\n\
         return window.GuideRender.pageTargets(row.repo, row.name, row.pages, this.showingOf(row.repo));\n\
@@ -16111,88 +12171,12 @@ ${panel ? '' : `\n\
                  more: Math.max(0, all.length - this.PAGE_CHIPS_SHOWN) };\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      sessionPages(row){\n\
-        const out = [], seen = new Set();\n\
-        for (const b of this.sessionBranchesById.get(row?.id) || []){\n\
-          for (const t of this.branchPages(b)){\n\
-            if (seen.has(t.url)) continue;\n\
-            seen.add(t.url);\n\
-            out.push(t);\n\
-          }\n\
-        }\n\
-        return out;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      get sessionBranchesById(){\n\
-        const m = new Map();\n\
-        for (const n of this.sessionTree.nodes){\n\
-          if (n.kind === 'record') m.set(n.id, n.children);\n\
-        }\n\
-        return m;\n\
-      },\n\
-\n\
-\n\
-\n\
-      nearRoutesNote(row){\n\
-        return window.routeActivity?.nearNote?.(this.branchRoutes(row)?.near) || '';\n\
-      },\n\
-      get sessionsBusy(){ return !!(window.__app?.sessionsRefreshing || window.__app?.activityGroupRefreshing); },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-      SCOPE_GLYPH: {\n\
-\n\
-\n\
- \n\
-        day: '<path d=\"M108 108l22-14v74\"/>',\n\
-        three: '<path d=\"M104 94h48l-26 30a22 22 0 1 1-22 30\"/>',\n\
-        week: '<path d=\"M100 94h56l-34 74\"/>',\n\
-        all: '<path d=\"M128 98v64M100 114l56 32M156 114l-56 32\" stroke-width=\"15\"/>',\n\
-      },\n\
-      scopeIcon(s, px = 24){\n\
-        const glyph = this.SCOPE_GLYPH[s.key];\n\
- \n\
- \n\
-        if (!glyph) return '<i class=\"ph leading-none ' + (px === 20 ? 'text-xl ' : 'text-2xl ') + s.icon + '\"></i>';\n\
-        return '<svg viewBox=\"0 0 256 256\" width=\"' + px + '\" height=\"' + px + '\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"14\" '\n\
-          + 'stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">'\n\
-          + '<rect x=\"40\" y=\"44\" width=\"176\" height=\"172\" rx=\"14\"/><path d=\"M176 24v36M80 24v36\"/>' + glyph + '</svg>';\n\
-      },\n\
 \n\
  \n\
  \n\
  \n\
 \n\
       scopeGutter: 34,\n\
-\n\
-      scopeCount(n){ return this.shortNum(n); },\n\
 \n\
 \n\
       SCOPE_DAYS: { day: 1, three: 3, week: 7, month: 30 },\n\
@@ -16202,18 +12186,15 @@ ${panel ? '' : `\n\
 \n\
         { key: 'day', label: 'Day', menu: '1 day', icon: 'ph-sun',\n\
           note: 'Sessions last active in the last 24 hours.' },\n\
- \n\
- \n\
 \n\
         { key: 'three', label: '3 days', menu: '3 days', icon: 'ph-calendar-dots',\n\
           note: 'Sessions last active in the last 3 days.' },\n\
         { key: 'week', label: 'Week', menu: '7 days', icon: 'ph-clock-counter-clockwise',\n\
           note: 'Sessions last active in the last 7 days.' },\n\
  \n\
+ \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
         { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
           note: 'The newest sessions, as many as the cache keeps.' },\n\
       ],\n\
@@ -16226,519 +12207,9 @@ ${panel ? '' : `\n\
         return window.RepoSessionsCache?.lastAt?.(r) ?? String(r?.ended || r?.started || '');\n\
       },\n\
 \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
       railNow: 0,\n\
-      get sessionRailSpan(){\n\
-        const b = this.railNow || Date.now();\n\
-        const s = this.activeSessionScope;\n\
-        const days = this.SCOPE_DAYS[s] || 0;\n\
-        const nodes = days ? null : Alpine.raw(this.sessionNodes);\n\
-        if (railSpan && railSpan.b === b && railSpan.days === days && railSpan.nodes === nodes) return railSpan.v;\n\
-        let a = b - (days || 1) * 864e5;\n\
-        if (!days) {\n\
-          let oldest = 0;\n\
-          for (const n of nodes) {\n\
-            const t = Date.parse(n.row?.started || '');\n\
-            if (Number.isFinite(t) && (!oldest || t < oldest)) oldest = t;\n\
-          }\n\
-          if (oldest && oldest < b) a = oldest;\n\
-        }\n\
-        const v = { a, b, ms: Math.max(b - a, 1), days };\n\
-        railSpan = { b, days, nodes, v };\n\
-        return v;\n\
-      },\n\
-\n\
- \n\
- \n\
-      get sessionRailWord(){\n\
-        const s = this.activeSessionScope;\n\
-        return s === 'day' ? 'the last 24 hours'\n\
-             : s === 'three' ? 'the last 3 days'\n\
-             : s === 'week' ? 'the last 7 days'\n\
-             : s === 'month' ? 'the last 30 days'\n\
-             : 'the listed range';\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-      get sessionRailDays(){\n\
-        const sp = this.sessionRailSpan;\n\
-        if (!sp.ms) return [];\n\
-        const out = [];\n\
-        const start = new Date(sp.a); start.setHours(0, 0, 0, 0);\n\
-        let t = start.getTime();\n\
-\n\
- \n\
-        for (let k = 0; t < sp.b && k < 200; k++) {\n\
-          const next = new Date(t); next.setDate(next.getDate() + 1);\n\
-          const lo = Math.max(t, sp.a), hi = Math.min(next.getTime(), sp.b);\n\
-          if (hi > lo) out.push({ k, a: ((lo - sp.a) / sp.ms) * 100,\n\
-                                     b: ((hi - sp.a) / sp.ms) * 100 });\n\
-          t = next.getTime();\n\
-        }\n\
-        return out;\n\
-      },\n\
-\n\
- \n\
-      get sessionRailFrom(){\n\
-        const sp = this.sessionRailSpan;\n\
-        if (!sp.ms) return '';\n\
-        const d = new Date(sp.a);\n\
-        return sp.days === 1 ? d.toLocaleTimeString([], { hour: 'numeric' })\n\
-                             : d.toLocaleDateString([], { month: 'short', day: 'numeric' });\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      railTurns(row){\n\
-        const sp = this.sessionRailSpan;\n\
-        const t0 = Date.parse(row?.started || '');\n\
-        if (!sp.ms || !Number.isFinite(t0) || !Array.isArray(row?.beats)) return [];\n\
-        const out = [];\n\
-        row.beats.forEach((m, i) => {\n\
-          const at = t0 + m * 60000;\n\
-          const p = ((at - sp.a) / sp.ms) * 100;\n\
-          if (p >= 0 && p <= 100) out.push({ p, at, i });\n\
-        });\n\
-        return out;\n\
-      },\n\
-\n\
- \n\
-      sessionRailTicks(row){ return this.railTurns(row).map(t => t.p); },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      sessionRailSeg(row){\n\
-        const sp = this.sessionRailSpan;\n\
-        const a = Date.parse(row?.started || '');\n\
-        if (!sp.ms || !Number.isFinite(a)) return '';\n\
-        const last = Date.parse(this.sessionLastAt(row) || '');\n\
-        const b = Number.isFinite(last) && last > a ? last : a;\n\
-        const l = Math.max(0, ((a - sp.a) / sp.ms) * 100);\n\
-        const r = Math.min(100, ((b - sp.a) / sp.ms) * 100);\n\
-        if (r <= 0 || l >= 100) return '';\n\
-        const dash = Array.isArray(row?.beats) ? ''\n\
-          : ';background-color:transparent;background-image:'\n\
-            + 'repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px)';\n\
-        return 'left:' + l + '%;width:' + Math.max(r - l, 0.2) + '%' + dash;\n\
-      },\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      railStaleNote(row){\n\
-        return Array.isArray(row?.beats) ? ''\n\
-          : 'This row was summarised before turn times were carried (row version 22), '\n\
-          + 'so its rail shows when the session ran and not when it spoke. '\n\
-          + 'Tap “checked” above the list to fill it in.';\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-      railTurnNote(row, t){\n\
-        const beats = Array.isArray(row?.beats) ? row.beats : [];\n\
-        const sp = this.sessionRailSpan;\n\
-        const t0 = Date.parse(row?.started || '');\n\
-        const clipped = beats.some(m => t0 + m * 60000 < sp.a);\n\
-        const said = this.railTurnHead(row, t);\n\
-        return {\n\
-          when: 'Turn ' + (t.i + 1) + ' of ' + beats.length + ' \\u00b7 ' + this.railWhen(t.at),\n\
-          note: (said || 'No text for this turn in the row.')\n\
-              + (clipped ? '\\n(earlier turns out of range)' : ''),\n\
-        };\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      railTurnHead(row, t){\n\
-        const said = this.replyTurns(row).filter(x => x.role === 'user');\n\
-        const own = (x) => x.at?.[0] === 'ask';\n\
-        let hit = null;\n\
-        if (t.i === 0) hit = said.find(own);\n\
-        else if (row.beats[row.beats.length - 1] < 1440 - 1) {\n\
-          const d = new Date(t.at), want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
-          const off = (x) => {\n\
-            const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
-            const gap = m ? Math.abs((+m[1] * 60 + +m[2]) - want) : Infinity;\n\
-            return Math.min(gap, 1440 - gap);\n\
-          };\n\
-          const later = said.filter(x => !own(x)), exact = later.filter(x => off(x) === 0);\n\
-          const near = exact.length ? exact : later.filter(x => off(x) <= 1);\n\
-          if (near.length === 1) hit = near[0];\n\
-        }\n\
-\n\
- \n\
- \n\
- \n\
-        const md = this.flattenMd(hit?.md).trim();\n\
-        if (!md) return '';\n\
-        return window.RepoSessionsCache?.head?.(md, RAIL_HEAD)?.text || md.slice(0, RAIL_HEAD);\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      get sessionRailAll(){\n\
-        const sp = this.sessionRailSpan;\n\
-        if (!sp.ms) return [];\n\
- \n\
-\n\
-        const nodes = Alpine.raw(this.sessionNodes);\n\
-        if (railAll && railAll.nodes === nodes && railAll.a === sp.a && railAll.b === sp.b) return railAll.v;\n\
-        const bins = new Map();\n\
-        for (const n of nodes){\n\
-          const r = n.kind === 'record' ? n.row : null;\n\
-          const t0 = Date.parse(r?.started || '');\n\
-\n\
- \n\
-\n\
- \n\
-          if (!Number.isFinite(t0) || !Array.isArray(r?.beats)) continue;\n\
-          for (const m of r.beats){\n\
-            const at = t0 + m * 60000;\n\
-            const p = ((at - sp.a) / sp.ms) * 100;\n\
-            if (p < 0 || p > 100) continue;\n\
-            const k = this.railBin(p);\n\
-            let b = bins.get(k);\n\
-            if (!b){ b = { k, n: 0, at, by: new Map() }; bins.set(k, b); }\n\
-            b.n++;\n\
-            if (at < b.at) b.at = at;\n\
-            b.by.set(n.key, (b.by.get(n.key) || 0) + 1);\n\
-          }\n\
-        }\n\
-        const name = new Map(nodes.map(n =>\n\
-          [n.key, (n.row ? this.sessionLabel(n.row) : '') || n.id]));\n\
-        const v = [...bins.values()].sort((a, b) => a.k - b.k).map(b => {\n\
-\n\
-\n\
-          const by = [...b.by.entries()].sort((x, y) => y[1] - x[1]);\n\
-          const shown = by.slice(0, 3)\n\
-            .map(([k, n]) => (name.get(k) || k) + (n > 1 ? ' ×' + n : ''));\n\
-          const rest = by.length - shown.length;\n\
-          return {\n\
-            k: b.k,\n\
-\n\
-\n\
- \n\
-            p: ((b.k + 0.5) / RAIL_BINS) * 100,\n\
-            n: b.n,\n\
-            key: by[0][0],\n\
-            when: this.railWhen(b.at, sp),\n\
-            note: window.plural(b.n, 'user turn') + ' here, from '\n\
-                + shown.join(', ') + (rest ? ' and ' + rest + ' more' : '')\n\
-                + '. Tap to scroll to ' + (name.get(by[0][0]) || by[0][0]) + '.',\n\
-          };\n\
-        });\n\
-        railAll = { nodes, a: sp.a, b: sp.b, v, by: new Map(v.map(m => [m.k, m])) };\n\
-        return v;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      get sessionRailAllNote(){\n\
-        const rows = this.sessionNodes.filter(n => n.kind === 'record' && n.row);\n\
-        const behind = rows.filter(n => !Array.isArray(n.row.beats)).length;\n\
-        const n = this.sessionRailAll.reduce((a, m) => a + m.n, 0);\n\
-        return n + ' user turns from ' + rows.length + ' sessions, across '\n\
-             + this.sessionRailWord + '. Tap a mark to reach its session.'\n\
-             + (behind ? ' ' + window.plural(behind, 'row predates turn times and adds', 'rows predate turn times and add')\n\
-                       + ' nothing here.' : '');\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-      railWhen(at, sp = this.sessionRailSpan){\n\
-        return clockAt(at, sp.days !== 1);\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      railBin(p){\n\
-        return Math.min(RAIL_BINS - 1, Math.max(0, Math.floor((p / 100) * RAIL_BINS)));\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      railHover: null,\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-      railTrack(ev){\n\
-        if (!ev){ this.railHover = null; railHot(null); railNoteSoon(null); return; }\n\
-        const marks = this.sessionRailAll;\n\
-        const pct = this.railPct(ev);\n\
-        if (!marks.length || pct === null) return;\n\
-        let best = marks[0];\n\
-        for (const m of marks) if (Math.abs(m.p - pct) < Math.abs(best.p - pct)) best = m;\n\
-        if (this.railHover?.k === best.k) return;\n\
-        this.railAt(best);\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      rowRailTrack(ev, row){\n\
-        const turns = this.railTurns(row);\n\
-        const pct = this.railPct(ev);\n\
-        if (!turns.length || pct === null) return;\n\
-        let best = turns[0];\n\
-        for (const t of turns) if (Math.abs(t.p - pct) < Math.abs(best.p - pct)) best = t;\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-        const cur = ev.currentTarget.querySelector('[data-rail-cursor]');\n\
-        if (cur) {\n\
-          const { when, note } = this.railTurnNote(row, best);\n\
-          if (cur.getAttribute('data-title-tip') !== note || cur.style.left !== best.p + '%') {\n\
-            cur.style.left = best.p + '%';\n\
-            cur.setAttribute('data-title-tip-lead', when);\n\
-            cur.setAttribute('data-title-tip', note);\n\
-            railNoteSoon(cur);\n\
-          }\n\
-        }\n\
-        const k = this.railBin(best.p);\n\
-        if (this.railHover?.k === k) return;\n\
-        const m = this.railMarkAt(k);\n\
-        if (m) this.railAt(m, false);\n\
-      },\n\
- \n\
-\n\
- \n\
-      railMarkAt(k){\n\
-        const marks = this.sessionRailAll;\n\
-        return railAll?.by?.get(k) || marks.find(m => m.k === k);\n\
-      },\n\
-\n\
- \n\
- \n\
-      railPct(ev){\n\
-        const box = ev?.currentTarget?.getBoundingClientRect();\n\
-        if (!box?.width) return null;\n\
-        return ((ev.clientX - box.left) / box.width) * 100;\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-      railStep(d){\n\
-        const marks = this.sessionRailAll;\n\
-        if (!marks.length) return;\n\
-        const i = this.railHover ? marks.findIndex(m => m.k === this.railHover.k) : -1;\n\
-        this.railAt(marks[Math.max(0, Math.min(marks.length - 1, i + d))] || marks[0]);\n\
-      },\n\
- \n\
-\n\
-      railAt(m, note = true){\n\
-        this.railHover = m;\n\
-        railHot(m?.k);\n\
-        if (!note) return;\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-        this.$nextTick(() => {\n\
-          if (this.railHover?.k === m.k) railNoteSoon(this.$refs.railCursor);\n\
-        });\n\
-      },\n\
-\n\
- \n\
-      sessionFlash: '',\n\
-\n\
-\n\
-\n\
-      jumpToSession(key){\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        if (this.revealSessionNode(key)) return this.$nextTick(() => this.jumpToSession(key));\n\
-        const el = document.querySelector('[data-session-node=\"' + key + '\"]');\n\
-        const pane = el && el.closest('[data-pane=\"estate\"]');\n\
-        if (!pane) return;\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-        const lane = pane.querySelector('[data-session-lane]');\n\
-        const pad = (lane?.getBoundingClientRect().height || 0) + 8;\n\
-        const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top - pad;\n\
-        pane.scrollBy({ top, behavior: 'smooth' });\n\
- \n\
-\n\
-        this.sessionFlash = key;\n\
-        clearTimeout(flashT);\n\
-        flashT = setTimeout(() => { this.sessionFlash = ''; }, 1800);\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-      sessionFirstAt(r){\n\
-        return String(r?.started || r?.ended || '');\n\
-      },\n\
  \n\
 \n\
 \n\
@@ -16769,22 +12240,6 @@ ${panel ? '' : `\n\
         return [...seen];\n\
       },\n\
       get sessionListActive(){ return this.sessionListIds.length > 0; },\n\
- \n\
- \n\
-      get sessionListMissing(){\n\
-        if (!this.sessionListActive) return [];\n\
-        const have = new Set(this.sessionTree.nodes.map(n => n.id));\n\
-        return this.sessionListIds.filter(id => !have.has(id));\n\
-      },\n\
-\n\
-\n\
- \n\
-      get sessionListHidden(){\n\
-        if (!this.sessionListActive) return [];\n\
-        const have = new Set(this.allSessionRows.map(r => r.id));\n\
-        const shown = new Set(this.sessionRows.map(r => r.id));\n\
-        return this.sessionListIds.filter(id => have.has(id) && !shown.has(id));\n\
-      },\n\
       SESSION_LIST_SCOPE: { key: 'list', label: 'Listed', icon: 'ph-bookmarks-simple',\n\
         note: 'The sessions this address lists, in the order it lists them. Every other scope is a query; this one is a list somebody chose.' },\n\
 \n\
@@ -16817,10 +12272,6 @@ ${panel ? '' : `\n\
         const rows = missing.length ? base.concat(this.joinSessionTopics(missing)) : base;\n\
         discussionRowsMemo = { base: raw, extra: additions, topics, rows };\n\
         return rows;\n\
-      },\n\
-      get discussionMetadataNote(){\n\
-        if (this.discussionSessionRows === this.allSessionRows) return '';\n\
-        return 'Some indexed matches have only an ID and record date. Filters requiring session details can leave them out.';\n\
       },\n\
  \n\
 \n\
@@ -16877,54 +12328,10 @@ ${panel ? '' : `\n\
         shownMemo = { rows: raw, key, v };\n\
         return v;\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      get sessionLaunchedCounts(){\n\
-        const tab = this.sessionPane;\n\
-        let rows = this.allSessionRows;\n\
-        if (tab !== 'repos') {\n\
-          const hidden = this.hiddenSessionRepos();\n\
-          if (hidden.size) rows = rows.filter(r => !this.sessionTouchesHidden(r, hidden));\n\
-        }\n\
-        if (this.sessionLayoutTab) {\n\
-          const nodes = this.scopedNodes(this.activeSessionScope, '');\n\
-          const launched = nodes.filter(n => n.row?.launched).length;\n\
-          return { all: nodes.length, launched, rest: nodes.length - launched };\n\
-        }\n\
-        if (tab !== 'repos' && tab !== 'counts') {\n\
-          const hits = this.sessionQueryHits, scope = this.activeSessionScope;\n\
-          const t = (tab === 'topics' || tab === 'topic-map') ? '' : this.sessionTopic, has = window.RepoSessionsCache?.carriesTopic;\n\
-          rows = rows.filter(r => (!hits || hits.has('r:' + r.id)) && (!t || !has || has(r, t))\n\
-                                  && this.inSessionScope(r, scope));\n\
-        }\n\
-        let launched = 0;\n\
-        for (const r of rows) if (r.launched) launched++;\n\
-        return { all: rows.length, launched, rest: rows.length - launched };\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
-      get showLaunchedChips(){\n\
-        if (!this.authed || this.sessionsLoading) return false;\n\
-\n\
- \n\
- \n\
-\n\
-        if (['gemini', 'compactions', 'local'].includes(this.sessionPane)) return false;\n\
-        if (this.sessionLaunched) return true;\n\
-        const c = this.sessionLaunchedCounts;\n\
-        return c.launched > 0 && c.rest > 0;\n\
-      },\n\
       applySessionSearchSeed(seed){\n\
         if (!seed) return;\n\
         this.activityQuery = String(seed.q || '');\n\
         const scopes = [...this.SESSION_SCOPES.map(s => s.key), 'list'];\n\
-\n\
  \n\
         this.sessionScope = scopes.includes(seed.scope) ? seed.scope : seed.scope === 'month' ? 'all' : 'day';\n\
         this.sessionRepoFilter = String(seed.repo || '');\n\
@@ -16989,25 +12396,6 @@ ${panel ? '' : `\n\
           }\n\
         }\n\
       },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      get queriedSessions(){\n\
-        const t = this.sessionTopic, rows = this.textQueriedSessions;\n\
-        const has = window.RepoSessionsCache?.carriesTopic;\n\
-        return t && has ? rows.filter(r => has(r, t)) : rows;\n\
-      },\n\
       get textQueriedSessions(){\n\
         const q = this.activityQuery.trim();\n\
         const rows = this.shownSessionRows;\n\
@@ -17051,17 +12439,6 @@ ${panel ? '' : `\n\
         hitMemo = { q, tree, hits, revision, discussion };\n\
         return hits;\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
-      get sessionQueryCount(){\n\
-        if (!this.activityQuery.trim()) return '';\n\
-        if (this.sessionSearchPending) return 'Searching…';\n\
-        const total = this.sessionDiscussion && this.discussionQuery === this.activityQuery.trim()\n\
-          ? Math.max(this.allSessionRows.length, this.discussionSearched) : this.allSessionRows.length;\n\
-        return this.queriedSessions.length + ' of ' + total;\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -17070,12 +12447,10 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
- \n\
- \n\
+\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -17127,17 +12502,6 @@ ${panel ? '' : `\n\
         return this.queriedSessions.filter(r => this.inSessionScope(r, this.activeSessionScope));\n\
       },\n\
  \n\
-\n\
- \n\
-      clearSessionList(){\n\
-        window.__app?.setSessionList?.('');\n\
-        this.sessionScope = this.SESSION_SCOPES[0].key;\n\
-      },\n\
-\n\
-      sessionListLink(){\n\
-        return this.sessionListActive ? this.viewLink('sessions', { list: this.sessionListIds.join(',') }) : '';\n\
-      },\n\
- \n\
  \n\
 \n\
       viewLink(view, keys){\n\
@@ -17145,11 +12509,6 @@ ${panel ? '' : `\n\
         for (const [k, v] of Object.entries(keys)) if (v) p.set(k, v);\n\
         for (const k of ['use', 'header', 'footer', 'sidebar']) if (here.has(k)) p.set(k, here.get(k));\n\
         return location.origin + location.pathname + '?' + p;\n\
-      },\n\
-      async copySessionListLink(){\n\
-        const url = this.sessionListLink();\n\
-        if (!url) return;\n\
-        return this.copyText(url, 'Address of this list copied');\n\
       },\n\
  \n\
  \n\
@@ -17188,11 +12547,6 @@ ${panel ? '' : `\n\
         const f = this.activeSessionRepo, nodes = this.scopedNodes();\n\
         return f ? nodes.filter(n => this.nodeInRepo(n, f)) : nodes;\n\
       },\n\
-      get sessionRows(){\n\
-        const st = this.activeSessionState;\n\
-        const rows = this.repoScopedSessions;\n\
-        return st ? rows.filter(r => r.state === st) : rows;\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -17230,14 +12584,6 @@ ${panel ? '' : `\n\
         if (this.sessionDiscussion) return f;\n\
         return f && this.sessionStates.some(s => s.key === f) ? f : '';\n\
       },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      get sessionsBehindState(){\n\
-        return this.repoScopedSessions.filter(r => !r.state && this.sessionRowBehind(r)).length;\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -17270,14 +12616,6 @@ ${panel ? '' : `\n\
       ],\n\
  \n\
       SESSION_ASK_LI: /^\\s{0,3}[-*+]\\s+/,\n\
-\n\
- \n\
-      attachLabel(row){\n\
-        const names = (row?.attachments || []);\n\
-        if (!names.length) return '';\n\
-        const n = names.length === 1 ? 'One file was' : names.length + ' files were';\n\
-        return n + ' attached to the opening ask: ' + names.join(', ');\n\
-      },\n\
       sessionAsk(row){ return this.flattenMd(row?.ask); },\n\
 \n\
  \n\
@@ -17317,66 +12655,6 @@ ${panel ? '' : `\n\
 \n\
       sessionLabel(row){ return window.RepoSessionsCache?.labelOf?.(row) || ''; },\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      sessionLabelNote(row){\n\
-        if (row?.light) return 'Session details are unavailable until this record is opened.';\n\
-        if (row?.assistant) return 'The title captured from ' + row.engine + ' on the Lenovo. Conversation coverage: ' + (row.capture?.state || 'unknown') + '.';\n\
-        if (row && row.title)\n\
-          return 'The session title, joined from a dated export of the Claude sidebar rather than '\n\
-               + 'read from the record. How old that export is, and how much of the store it '\n\
-               + 'covers, are on the State view.';\n\
-        if (row && row.topicTitle)\n\
-          return 'A title Gemini wrote from the session\\'s prompts (state/session-topics.json in the '\n\
-               + 'registry), shown because the sidebar export does not name this session.';\n\
-        return 'Derived from the branch name; this session is not in the titles export. '\n\
-             + 'A branch slug is the title lowercased, hyphenated, and cut, so it is a prefix rather than the title.';\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      SESSION_OUTCOME_NOTE: {\n\
-        ready: 'Left an open pull request, ready for review',\n\
-        draft: 'Left a draft pull request open',\n\
-        merged: 'Its work shipped: every branch it left has merged',\n\
-        closed: 'Every branch it left was closed without merging',\n\
-        none: 'Left no branch with a pull request behind it',\n\
-        stub: 'Named by a branch commit trailer; no record in the sessions store',\n\
-      },\n\
       sessionOutcome(n){\n\
         if (!n || n.kind === 'stub') return 'stub';\n\
         const states = (n.children || []).map(b => this.branchState(b));\n\
@@ -17402,13 +12680,6 @@ ${panel ? '' : `\n\
  \n\
 \n\
         return rail + (n?.row?.failures ? ' bg-warning/10' : ' bg-base-100');\n\
-      },\n\
-      sessionOutcomeNote(n){\n\
-        const s = this.sessionOutcome(n);\n\
-        const base = this.SESSION_OUTCOME_NOTE[s] || '';\n\
-        const f = n?.row?.failures;\n\
-        return f ? base + '. ' + window.plural(f, 'tool call') + ' failed in this session'\n\
-                 : base;\n\
       },\n\
 \n\
  \n\
@@ -17476,40 +12747,9 @@ ${panel ? '' : `\n\
 \n\
         return this.sessionRowBehind(row) ? '◌' : '–';\n\
       },\n\
- \n\
-\n\
-\n\
- \n\
-      sessionStateSpinning(row){ return this.sessionsBusy && this.sessionRowBehind(row); },\n\
       sessionRowBehind(row){\n\
         const V = window.RepoSessionsCache?.ROW_V;\n\
         return !!(V && row?.v && row.v !== V);\n\
-      },\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      sessionStateNote(row){\n\
-        const s = this.SESSION_STATE[row?.state];\n\
-        if (s) return s[1] + '. The session’s own closing state, read from the last reply that carried one.';\n\
-        return this.sessionRowBehind(row)\n\
-          ? 'No closing state: this row was summarised before the field existed.'\n\
-          : 'No closing state: this session did not end a reply with one.';\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      sessionRecordNote(row){\n\
-        const path = window.RepoSessionsCache?.pathOf?.(row) || '';\n\
-        return 'Open this session here; swipe or arrow through the list.'\n\
-             + (path ? ' Record: ' + path : '');\n\
       },\n\
 \n\
  \n\
@@ -17521,42 +12761,6 @@ ${panel ? '' : `\n\
         return row?.replyCut === 'tail' ? 'final turn, tail only' : 'closing reply';\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      stateTurns(row){\n\
-        const all = (row?.states || []);\n\
-        return all.map(([, t, ts, gap, dropped], i) => ({\n\
-          role: 'assistant', md: String(t || ''), ts: ts || '', dropped: dropped || 0,\n\
-\n\
-\n\
-          gap: i ? (gap || 0) : null,\n\
-\n\
- \n\
-\n\
-          n: i + 1, nTotal: all.length, at: ['state', i],\n\
-        }));\n\
-      },\n\
  \n\
 \n\
 \n\
@@ -17598,57 +12802,6 @@ ${panel ? '' : `\n\
         return turns;\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      timeTurns(turns, row, rec){\n\
-        const S = window.RepoSessionsCache;\n\
-        const kept = rec && S ? S.fullTurns(rec) : null;\n\
-        const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
-        for (const t of turns) {\n\
-          const [kind, i] = t.at || [];\n\
-          t.atMs = kind === 'ask' ? ms(rec?.prompts?.[0]?.at || row?.started)\n\
-                 : kind === 'reply' ? ms(S?.closingAt(rec) || row?.ended)\n\
-                 : kind === 'turn' ? ms(kept?.[i]?.at)\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-                 : kind === 'state'\n\
-                   ? ms((rec?.replies || []).find(x => String(x.at || '').slice(11, 19) === t.ts)?.at)\n\
-                 : 0;\n\
-        }\n\
- \n\
-\n\
-\n\
-        const a = ms(row?.started) || turns[0]?.atMs || 0;\n\
-        const b = ms(row?.ended) || turns[turns.length - 1]?.atMs || 0;\n\
-        const span = b > a ? b - a : 0;\n\
-        turns.forEach((t, i) => {\n\
-          t.pct = span && t.atMs\n\
-            ? Math.max(0, Math.min(100, ((t.atMs - a) / span) * 100))\n\
-            : (turns.length > 1 ? (i / (turns.length - 1)) * 100 : 0);\n\
-        });\n\
-        return { turns, span: { a, b, ms: span } };\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      cardTicks(turns){\n\
-        return turns.filter(t => t.role === 'user' || t.gap !== undefined)\n\
-          .map(t => ({ pct: t.pct, n: t.n, key: (t.at || []).join(':'), ts: t.atMs }));\n\
-      },\n\
       replyTurns(row){\n\
         const out = [];\n\
         const ask = String(row?.ask || '').trim();\n\
@@ -17679,180 +12832,6 @@ ${panel ? '' : `\n\
       },\n\
  \n\
  \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      async mountReplyCard(card){\n\
-        const host = this.$refs.replyBody;\n\
-        if (!host || !card) return;\n\
-        if (replyMounted === card.key) return;\n\
-        replyMounted = card.key;\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-        const seq = ++mountSeq;\n\
-        try {\n\
-          if (!window.chatRender) await window.gh?.load('kits/chat-render.js');\n\
-          await window.chatRender.ready();\n\
-        } catch (e) {\n\
-          replyMounted = null;\n\
-          window.__note?.(e, { where: WHERE, why: 'A session card draws no transcript' });\n\
-          if (seq === mountSeq && host.isConnected) host.replaceChildren(this._replyFoot('The transcript could not be drawn: ' + (e?.message || e)));\n\
-          return;\n\
-        }\n\
- \n\
-        if (seq !== mountSeq || this.rowCard?.key !== card.key || !host.isConnected) return;\n\
-        host.replaceChildren();\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-        if (card.staleV) host.append(this._replyFoot(\n\
-          'this row was summarised by an older pass (version ' + card.staleV + ' of '\n\
-          + window.RepoSessionsCache.ROW_V + '), so its turns are cut shorter than they are now.'\n\
-          + ' Tap “checked” on Sessions to read it again.'));\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-        if (card.priorCut && card.priorNote) host.append(this._replyFoot(card.priorNote));\n\
-        if (card.cutNote) host.append(this._replyFoot(card.cutNote));\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-        let prev = '';\n\
-        turnMarks = [];\n\
-        for (const t of card.turns) {\n\
- \n\
- \n\
- \n\
-\n\
-          const isState = t.gap !== null && t.gap !== undefined;\n\
-          const rule = isState ? this._stateRule(t.gap) : null;\n\
-          if (rule) host.append(rule);\n\
-          const msg = this.drawCardTurn(t);\n\
-          if (prev && !rule)\n\
-            msg.className += (isState || t.role !== 'user') ? ' mt-1.5' : ' mt-3.5';\n\
-          prev = t.role;\n\
-          turnMarks.push({ el: msg, turn: t });\n\
-          host.append(msg);\n\
-        }\n\
- \n\
- \n\
-\n\
-        settleSeq += 1;\n\
-        this.pinRowCard(true);\n\
-        this.settlePin(6, settleSeq);\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      settlePin(frames, mine){\n\
-        if (frames <= 0 || mine !== settleSeq) return;\n\
-        requestAnimationFrame(() => {\n\
-          const el = this.$refs.rowCardBox;\n\
-          if (!el || mine !== settleSeq) return;\n\
-          el.scrollTop = el.scrollHeight;\n\
-          this.readRowCardHere();\n\
-          this.settlePin(frames - 1, mine);\n\
-        });\n\
-      },\n\
-      stopSettle(){ settleSeq += 1; },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-      drawCardTurn(t){\n\
-        return window.chatRender.message({ ...t, ts: this.localClock(t.atMs, t.ts) },\n\
-          { collapse: 0, dense: true, tap: () => this.openTurnDeck(t) });\n\
-      },\n\
-      turnKey(t){ return (t.at || []).join(':'); },\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      async openTurnDeck(t){\n\
-        if (!cardRow || this.sessionDetailLoading) return;\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-        deckOpen = true;\n\
-        const handle = await this.openSession(cardRow, {\n\
-          at: t?.atMs || 0,\n\
-\n\
-\n\
-\n\
- \n\
-          onClose: () => setTimeout(() => { deckOpen = false; }, 0),\n\
-        });\n\
-        if (!handle) deckOpen = false;\n\
-      },\n\
-\n\
-\n\
-      rowCardOutside(){ if (!deckOpen) this.closeRowCard(); },\n\
- \n\
- \n\
 \n\
  \n\
 \n\
@@ -17869,346 +12848,6 @@ ${panel ? '' : `\n\
         return start;\n\
       },\n\
 \n\
-\n\
-\n\
-      scrollCardTurn(key){\n\
-        const box = this.$refs.rowCardBox;\n\
-        const mark = turnMarks.find(m => this.turnKey(m.turn) === key);\n\
-        if (!box || !mark?.el?.isConnected) return;\n\
-        box.scrollTop = Math.max(0, mark.el.offsetTop - this.rowCardHeadH() - 6);\n\
-        this.readRowCardHere();\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      rowCardHeadH(){\n\
-        return this.$refs.rowCardBox?.querySelector('[data-card-head]')?.offsetHeight || 0;\n\
-      },\n\
-      readRowCardHere(){\n\
-        const box = this.$refs.rowCardBox;\n\
- \n\
-\n\
-\n\
-        if (!box || !turnMarks.length || this.rowCard?.kind !== 'prose') {\n\
-          this.rowCardHere = null; return;\n\
-        }\n\
- \n\
- \n\
-\n\
-        const y = box.scrollTop + this.rowCardHeadH() + 6;\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-        let cur = turnMarks[turnMarks.length - 1];\n\
-        for (const m of turnMarks) {\n\
-          if (!m.el.isConnected) continue;\n\
-          if (m.el.offsetTop + m.el.offsetHeight > y) { cur = m; break; }\n\
-        }\n\
-        const t = cur.turn;\n\
-        this.rowCardHere = { n: t.n || 0, total: t.nTotal || 0, ts: t.ts || '',\n\
-                             asked: t.asked || '', atMs: t.atMs || 0,\n\
-                             pct: typeof t.pct === 'number' ? t.pct : 0,\n\
-                             clock: this.localClock(t.atMs, t.ts) };\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-      localClock(atMs, fallback){\n\
-        if (!atMs) return fallback ? fallback + ' UTC' : '';\n\
-        const a = this.rowCard?.span?.a;\n\
-        return clockAt(atMs, a && otherDay(a, atMs));\n\
-      },\n\
- \n\
-\n\
- \n\
-      spanLabel(which){\n\
-        const sp = this.rowCard?.span;\n\
-        if (!sp?.ms) return '';\n\
- \n\
-        return clockAt(which === 'a' ? sp.a : sp.b, otherDay(sp.a, sp.b));\n\
-      },\n\
-\n\
- \n\
-\n\
-      jumpToTick(ev){\n\
-        const ticks = this.rowCard?.ticks || [];\n\
-        const box = ev.currentTarget?.getBoundingClientRect();\n\
-        if (!ticks.length || !box?.width) return;\n\
-        const pct = ((ev.clientX - box.left) / box.width) * 100;\n\
-        let best = ticks[0];\n\
-        for (const t of ticks) if (Math.abs(t.pct - pct) < Math.abs(best.pct - pct)) best = t;\n\
-        this.scrollCardTurn(best.key);\n\
-      },\n\
-\n\
-\n\
- \n\
-      railDown(ev){\n\
-        railHeld = true;\n\
-        ev.currentTarget.setPointerCapture?.(ev.pointerId);\n\
-        this.jumpToTick(ev);\n\
-      },\n\
-      railMove(ev){ if (railHeld) this.jumpToTick(ev); },\n\
-      railUp(ev){\n\
-        railHeld = false;\n\
-        ev.currentTarget.releasePointerCapture?.(ev.pointerId);\n\
-      },\n\
- \n\
-\n\
-      onRowCardScroll(){\n\
-        if (hereFrame) return;\n\
-        hereFrame = requestAnimationFrame(() => { hereFrame = 0; this.readRowCardHere(); });\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      _stateRule(n){\n\
-        if (!n) return null;\n\
-        const el = document.createElement('div');\n\
-        el.className = 'flex items-center gap-2 my-2';\n\
-        const line = () => {\n\
-          const h = document.createElement('div');\n\
-          h.className = 'h-px bg-base-300 grow';\n\
-          return h;\n\
-        };\n\
-        const lab = document.createElement('span');\n\
-        lab.className = 'shrink-0 font-mono text-[9.5px] uppercase tracking-widest text-base-content/50';\n\
-        lab.textContent = window.plural(n, 'prompt');\n\
-        lab.dataset.titleTip = n === 1 ? 'One user turn between these two.'\n\
-                            : n + ' user turns between these two.';\n\
-        el.append(line(), lab, line());\n\
-        return el;\n\
-      },\n\
-      _replyFoot(text){\n\
-        const el = document.createElement('p');\n\
-        el.className = 'text-[10px] text-base-content/60 leading-snug mb-2';\n\
-        el.textContent = '… ' + text;\n\
-        return el;\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      copySessionPointer(row){\n\
-        const S = window.RepoSessionsCache;\n\
-        if (!S?.pointerOf) return;\n\
-        return this.copyText(\n\
-          S.pointerOf(row, { store: this.registry(), dur: window.Traffic.fmtSpan(row.mins) }),\n\
-          'Session pointer copied');\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      sessionStartAgo(row){\n\
-        return window.BranchStatus.lifespanStart(row.started, this.sessionLastAt(row),\n\
-                                                 window.GH.agoShort);\n\
-      },\n\
- \n\
- \n\
-      sessionSpanTitle(row){\n\
-        const dur = window.Traffic.fmtSpan(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
-        return clockAt(a, true) + ' → ' + clockAt(b, otherDay(a, b))\n\
-             + (dur ? ' · ' + dur : '') + ' (as of the last recorded turn)';\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-      sessionDefaultChanged(row){\n\
-        const at = this.sessionDefaultAt(row);\n\
-        const main = at && this.defaultFilesAt('main'), read = at && this.defaultFilesAt(at);\n\
-        if (!main || !read) return [];\n\
-        return [...new Set([...Object.keys(main), ...Object.keys(read)])].sort().filter(n => main[n] !== read[n]);\n\
-      },\n\
-\n\
-      sessionDefaultAt(row){\n\
-        this._defaultFilesRev;\n\
-        const at = row?.defaultAt;\n\
-        return at && window.TOKEN && Date.now() - Date.parse(this.sessionLastAt(row)) < 7 * 864e5 ? at : '';\n\
-      },\n\
-      sessionDefaultStale(row){\n\
-        return this.sessionDefaultChanged(row).length > 0;\n\
-      },\n\
-\n\
-      sessionDefaultUnread(row){\n\
-        const at = this.sessionDefaultAt(row);\n\
-        return at ? (defaultFilesErr.get(at) || defaultFilesErr.get('main'))?.message || '' : '';\n\
-      },\n\
-      sessionDefaultMark(row){\n\
-        return this.sessionDefaultStale(row) ? '!' : this.sessionDefaultUnread(row) ? '?' : '';\n\
-      },\n\
-      sessionDefaultNote(row){\n\
-        const names = this.sessionDefaultChanged(row), unread = !names.length && this.sessionDefaultUnread(row);\n\
-        if (unread) return 'Could not read the default skill files: ' + unread;\n\
-        const list = names.length < 3 ? names.join(' and ')\n\
-                   : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];\n\
-        return list + (names.length === 1 ? ' has' : ' have') + ' changed on main since this session loaded the default skill files at '\n\
-             + String(row?.defaultAt || '').slice(0, 7) + '. Its next prompt tells it to load them again.';\n\
-      },\n\
-      defaultFilesAt(ref){\n\
- \n\
-\n\
-        const KEY = 'wt:defaultFilesAt:4';\n\
-        if (!defaultFiles.size) {\n\
-          try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))) defaultFiles.set(k, v); } catch {}\n\
-        }\n\
- \n\
-        const failed = defaultFilesErr.get(ref);\n\
-        if (failed && Date.now() - failed.at > 60000) { defaultFilesErr.delete(ref); defaultFiles.delete(ref); }\n\
-        if (defaultFiles.has(ref)) return defaultFiles.get(ref);\n\
-        defaultFiles.set(ref, null);\n\
-        (async () => {\n\
-          try {\n\
-            const gh = new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools' });\n\
-            const at = '?ref=' + encodeURIComponent(ref);\n\
-            const [list, craft] = await Promise.all([gh.req('contents/skills/default' + at),\n\
-                                                     gh.req('contents/skills/documentation/SKILL.md' + at)\n\
-                                                       .catch((e) => { if (e?.status === 404) return null; throw e; })]);\n\
-            if (!Array.isArray(list)) return;\n\
-            const files = Object.fromEntries(list.filter(f => f.type === 'file').map(f => [f.name, f.sha]));\n\
-            if (craft?.sha) files['documentation/SKILL.md'] = craft.sha;\n\
-            defaultFiles.set(ref, files);\n\
-            if (ref !== 'main') {\n\
-              try {\n\
-                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v).slice(-100));\n\
-                localStorage.setItem(KEY, JSON.stringify(kept));\n\
-              } catch {}\n\
-            }\n\
-            this._defaultFilesRev++;\n\
-          } catch (e) {\n\
- \n\
- \n\
-            if (e?.status === 404) return;\n\
-            defaultFilesErr.set(ref, { at: Date.now(), message: window.GH.why(e) });\n\
-            this._defaultFilesRev++;\n\
-            window.__note?.(e, { where: WHERE,\n\
-              why: 'Sessions are not compared with the default skill files at ' + (ref === 'main' ? 'main' : ref.slice(0, 7)) });\n\
-          }\n\
-        })();\n\
-        return null;\n\
-      },\n\
-      topToolsLabel(row){\n\
-        const t = (row.tools || []).map(([n, c]) => n + ' ' + c).join(', ');\n\
-        return window.plural(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
-      agentsLabel(row){\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-        const bits = [window.plural(row.agents, 'subagent ran', 'subagents ran')];\n\
-        if (row.agentsRefused)\n\
-          bits.push(row.agentsRefused + ' more refused at the concurrency cap');\n\
-        const out = row.agentTokens && row.agentTokens.output;\n\
-        if (out) bits.push(out.toLocaleString() + ' output tokens of their own, beside the session\\u2019s');\n\
-        if (row.agentsUnaccounted)\n\
-          bits.push(row.agentsUnaccounted + ' launched and never reported');\n\
-        return bits.join('; ');\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      filesLabel(row){\n\
-        const f = (row.files || []).map(([p, n]) => n + '× ' + p).join('\\n');\n\
-        return window.plural(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
-          + ' (a file read through a shell command is not counted)'\n\
-          + (f ? ':\\n' + f : '');\n\
-      },\n\
- \n\
-\n\
- \n\
-      tokenShort(row){ return window.Traffic.fmtCount(row.tokens?.output || 0); },\n\
-      tokenLabel(row){\n\
-        const t = row.tokens || {};\n\
-        return 'output ' + (t.output || 0) + ' · input ' + (t.input || 0)\n\
-             + ' · cache read ' + (t.cache_read || 0) + ' · cache write ' + (t.cache_write || 0);\n\
-      },\n\
-\n\
       _records: {},\n\
  \n\
  \n\
@@ -18216,113 +12855,6 @@ ${panel ? '' : `\n\
         if (!window.SessionRecord) await gh.load('kits/session-record.js');\n\
         return this._records[row.id] ||= await window.SessionRecord.read(this.registry(),\n\
           window.RepoSessionsCache.pathOf(row), { archive: true });\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-      needsProse(row){\n\
-        return !!row && !('turns' in row) && !('reply' in row) && !('states' in row);\n\
-      },\n\
-\n\
- \n\
-      ensureProse(row){\n\
-        if (!this.needsProse(row)) return Promise.resolve();\n\
-        if (!PROSE_READS.has(row.id)) PROSE_READS.set(row.id, (async () => {\n\
-          const S = window.RepoSessionsCache;\n\
-          const full = S.summarize(await this.readRecord(row), row.sha);\n\
-          for (const k of S.PROSE_KEYS) row[k] = full[k];\n\
-          row._prose = true;\n\
-        })().finally(() => PROSE_READS.delete(row.id)));\n\
-        return PROSE_READS.get(row.id);\n\
-      },\n\
- \n\
- \n\
- \n\
-      async fillProse(row, cls){\n\
-        if (!this.needsProse(row)) return;\n\
-        const key = 'session:' + row.id + ':' + cls;\n\
-        let err = '';\n\
-        try { await this.ensureProse(row); }\n\
-        catch (e) {\n\
-          err = 'The session record could not be read: ' + window.GH.why(e);\n\
-          window.__note?.(e, { where: WHERE, why: 'A card on session ' + row.id + ' holds its opening ask alone' });\n\
-        }\n\
-        if (this.rowCard?.key !== key) return;\n\
-\n\
- \n\
- \n\
-        replyMounted = null;\n\
-        this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls, err) };\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      staleProse(row){\n\
-        const S = window.RepoSessionsCache;\n\
-        if (this.needsProse(row) || row._prose) return 0;\n\
-        return row.v && S && row.v !== S.ROW_V ? row.v : 0;\n\
-      },\n\
- \n\
-\n\
- \n\
-      proseCardFields(row, cls, err = ''){\n\
-        const stale = this.staleProse(row);\n\
-        const reading = err || (this.needsProse(row) ? 'Reading the session record…' : '');\n\
-\n\
- \n\
-\n\
-        const rec = this._records[row.id] || null;\n\
-        if (cls === 'ask') {\n\
- \n\
- \n\
-\n\
-          const S = window.RepoSessionsCache;\n\
-          const whole = rec && S?.askParts ? String(S.askParts(rec.opening_ask).ask || '').trim() : '';\n\
-          const ask = whole || String(row.ask || '').trim();\n\
-          const one = ask ? [{ role: 'user', md: ask, ts: row.askAt || '', at: ['ask', 0] }] : [];\n\
-          const { turns, span } = this.timeTurns(this.numberTurns(one, row.exchanges), row, rec);\n\
-          return { turns, span, ticks: [], pending: !ask,\n\
-                   pendingNote: 'This record kept no opening ask.' };\n\
-        }\n\
-        if (cls === 'state') {\n\
-          const { turns, span } = this.timeTurns(this.stateTurns(row), row, rec);\n\
-          return {\n\
-            turns, span, ticks: this.cardTicks(turns),\n\
-            priorCut: row.statesCut === 'cut',\n\
-            pending: !turns.length,\n\
-            pendingNote: reading || (stale\n\
-              ? 'This row was summarised before the states were read. Tap “checked” on Sessions to read them.'\n\
-              : 'This session ended no reply with a closing state.'),\n\
-          };\n\
-        }\n\
-        const reply = String(row.reply || '').trim();\n\
-        const { turns, span } = this.timeTurns(this.replyTurns(row), row, rec);\n\
-        return {\n\
-          label: reply ? this.replyLabel(row) : 'opening ask',\n\
-          turns, span, ticks: this.cardTicks(turns),\n\
-\n\
-\n\
-\n\
-          pending: !reply,\n\
-          pendingNote: reading,\n\
-        };\n\
       },\n\
 \n\
 \n\
@@ -18424,207 +12956,11 @@ ${panel ? '' : `\n\
         this.mountSessionDeck(replacing || replace);\n\
       },\n\
 \n\
-\n\
- \n\
-      async mountSessionDeck(replace, door = false){\n\
-        const rows = this.sessionDeck?.rows || [];\n\
-        if (!rows.length) return;\n\
- \n\
-        try { await gh.load('kits/swipe-deck.js'); }\n\
-        catch (e) {\n\
-          deckFailed(e, 'session');\n\
-          if (this.sessionDeck?.rows === rows) { this.sessionDeck = null; this.stampSession(); }\n\
-          return;\n\
-        }\n\
-        if (this.sessionDeck?.rows !== rows) return;\n\
-\n\
-        const store = this.registry();\n\
-\n\
-\n\
-        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
-          .map(r => ({ id: r.id, day: r.day }));\n\
-        const keys = [];\n\
- \n\
- \n\
-\n\
-        let openAt = this._openCard; this._openCard = null;\n\
-        const openIndex = this.sessionDeck.i;\n\
-\n\
- \n\
-        const askedRow = rows[openIndex];\n\
-        if (askedRow && (openAt?.pane || openAt?.at))\n\
-          this.sessionDeck = { ...this.sessionDeck, places: { ...this.sessionDeck.places,\n\
-            [askedRow.id]: { tab: openAt.at && !openAt.pane ? 'turns' : openAt.pane || '', at: openAt.at || '' } } };\n\
-        const render = (i, slide, ctx) => {\n\
-          const r = rows[i];\n\
-          if (!r) return;\n\
-          const initial = i === openIndex ? openAt : null;\n\
-          if (initial) openAt = null;\n\
-          const key = keys[i] = '__sessionSlide_' + (this._sSeq = (this._sSeq || 0) + 1);\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-          window[key] = {\n\
-            id: r.id, day: r.day, repo: store, framed: true,\n\
-            compact: !!this.sessionDeck?.compact,\n\
-\n\
- \n\
- \n\
-            chrome: ctx?.setChrome,\n\
-\n\
-\n\
-\n\
-\n\
-            fileHref: (path) => this.sessionFileUrl(r, path),\n\
-            find: this.sessionDeck?.finds?.[r.id] || '',\n\
- \n\
-\n\
- \n\
-            ...(initial || {}),\n\
-\n\
- \n\
-\n\
-            facts: { ...r, title: this.sessionLabel(r) },\n\
- \n\
- \n\
- \n\
- \n\
-            pages: this.sessionPages(r),\n\
-            warm: near(i),\n\
-            onMeta: (m) => this.onSessionSlideMeta(i, m),\n\
-\n\
- \n\
-\n\
-            onPlace: (place) => {\n\
-              if (this.sessionDeck?.rows !== rows) return;\n\
-              this.sessionDeck = { ...this.sessionDeck,\n\
-                places: { ...this.sessionDeck.places, [r.id]: { tab: place?.tab || '', at: place?.at || '' } } };\n\
-              if (this.sessionDeck.i === i) this.stampSession();\n\
-            },\n\
-            onFind: (find) => {\n\
-\n\
- \n\
-              if (this.sessionDeck?.rows !== rows) return;\n\
-              find = String(find || '').trim();\n\
-              const active = this.sessionDeck.i === i;\n\
-              this.sessionDeck = { ...this.sessionDeck,\n\
-                ...(active ? { find } : {}), finds: { ...this.sessionDeck.finds, [r.id]: find } };\n\
-              if (active) this.stampSession();\n\
-            },\n\
-          };\n\
-          const el = document.createElement('div');\n\
-          el.className = 'h-full overflow-y-auto';\n\
-          el.setAttribute('x-data', `sessionBrief(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
-        };\n\
-\n\
-        if (!door && this.sessionStripHere() && await this.mountSessionStrip(rows, render, keys)) return;\n\
-\n\
-\n\
- \n\
-        if (!replace && !door) window.__app?.setSession?.('');\n\
-        this._sDeck = rowDeck(window.swipeDeck.open({\n\
-          count: rows.length, start: this.sessionDeck.i, render, replace: !!replace,\n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-\n\
- \n\
- \n\
-          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
-          ...this.sessionChrome(this.sessionDeck.i),\n\
-          index: (i) => {\n\
-            const c = this.sessionChrome(i);\n\
-            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
-          },\n\
-          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this session here',\n\
-                      onClick: () => this.copySessionDeckLink() }],\n\
-          onClose: () => {\n\
-            this._sDeck = null;\n\
- \n\
-            if (door && this._sStrip) {\n\
-              const r = this.sessionDeckRow;\n\
-              if (r) this._sStrip?.show(r.id);\n\
-              this.stampSession();\n\
-              return;\n\
-            }\n\
-            if (this.sessionDeck) { this.sessionDeck = null; this.stampSession(); }\n\
-          },\n\
-        }));\n\
-        this._sDeck.deck.onSlide((i) => this.onSessionDeckSlide(i));\n\
-        this.stampSession();\n\
-      },\n\
- \n\
-      openSessionFull(){\n\
-        if (this.sessionDeck && !this._sDeck) this.mountSessionDeck(false, true);\n\
-      },\n\
-\n\
  \n\
 \n\
 \n\
 \n\
       sessionStripHere(){ return this.tab === 'sessions' && this.sessionLayoutTab; },\n\
- \n\
-\n\
-      sessionStripRepo(r){\n\
-        const xs = r?.repos || [];\n\
-        const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
-        if (!x) return '';\n\
-        const name = this.sessionRepoName(x);\n\
-        return this.estateRepoFor(name) || name;\n\
-      },\n\
- \n\
- \n\
-      async mountSessionStrip(rows, render, keys){\n\
-        try {\n\
-          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        } catch (e) { console.warn('session strip:', e?.message || e); }\n\
-        if (!window.linkedSwiper) return false;\n\
-        if (!this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
-        this.sessionStripAccent = Object.fromEntries(this.sessionNodes.filter(n => n.row).map(n => [n.row.id, this.sessionAccent(n)]));\n\
-        this.sessionStripRows = rows;\n\
-        this.sessionStrip = true;\n\
-        await this.$nextTick();\n\
-        const root = this.$refs.sStrip, list = this.$refs.sStripList, card = this.$refs.sStripCard;\n\
-        if (!root || !list || !card || !this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
-        const ids = rows.map(r => r.id);\n\
-        const at = id => ids.indexOf(String(id));\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-        const titles = rows.map(r => this.branchShort(this.sessionLabel(r) || '') || r.id);\n\
-        this._sStripKeys = keys;\n\
-        this._sStrip = window.linkedSwiper.attach({\n\
-          root, list, detail: card, key: 'srow', noun: 'session',\n\
-          dragSplitter: 'web-tools:sessions-strip', listMax: 'max-h-[36dvh]',\n\
-          ids: () => ids,\n\
-          sel: () => ids[this.sessionDeck?.i ?? 0],\n\
-          head: ({ i, n, tight }) => stripIcon('ph-terminal-window')\n\
-            + window.linkedSwiper.head({ title: titles[i] || '' }, i, n, 'session', { tight, deck: true }),\n\
-          deck: () => this.openSessionFull(),\n\
- \n\
- \n\
-          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
-          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
-          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
-          onPick: (id) => this.onSessionStripPick(at(id)),\n\
-        });\n\
-        stripInView(root);\n\
-        return true;\n\
-      },\n\
- \n\
- \n\
-      onSessionStripPick(i){\n\
-        if (!this.sessionDeck || i < 0 || i === this.sessionDeck.i) return;\n\
-        const row = this.sessionDeck.rows[i];\n\
-        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
-        this.stampSession();\n\
-      },\n\
 \n\
  \n\
       dropSessionStrip(){\n\
@@ -18638,16 +12974,6 @@ ${panel ? '' : `\n\
         for (const k of this._sStripKeys || []) if (k) delete window[k];\n\
         this._sStripKeys = null;\n\
         if (this.sessionTab === 'table') this.$nextTick(() => { try { this.tabulator?.redraw?.(); } catch {} });\n\
-      },\n\
-\n\
-      onSessionDeckSlide(i){\n\
-        if (!this.sessionDeck || i === this.sessionDeck.i) return;\n\
-        const row = this.sessionDeck.rows[i];\n\
-        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
-        this.stampSession();\n\
-        this.followOpenRow('session');\n\
-        if (row) this._sStrip?.show(row.id);\n\
-        this.dressSessionDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -18668,20 +12994,6 @@ ${panel ? '' : `\n\
           link: agent ? { href: agent, title: 'Open this session in Claude Code', icon: 'ph-terminal-window',\n\
                           svg: window.claudeMark?.svg?.({ cls: 'w-3.5 h-3.5 shrink-0' }) } : null,\n\
         };\n\
-      },\n\
-      dressSessionDeck(i){\n\
-        const c = this.sessionChrome(i);\n\
-        this._sDeck?.setTitle?.(c.title);\n\
-        this._sDeck?.setSubtitle?.(c.subtitle);\n\
-        this._sDeck?.setLink?.(c.link || null);\n\
-      },\n\
- \n\
-\n\
-      onSessionSlideMeta(i, m){\n\
-        const r = this.sessionDeck?.rows[i];\n\
-        if (!r || !m) return;\n\
-        SLIDE_META.set(r.id, m);\n\
-        if (i === this.sessionDeck.i) this.dressSessionDeck(i);\n\
       },\n\
 \n\
       closeSessionDetail(){\n\
@@ -18730,18 +13042,6 @@ ${panel ? '' : `\n\
       stampSession(o){\n\
         const id = this.sessionDeckRow?.id || '';\n\
         window.__app?.setSession?.(id, this.sessionDeck?.find || '', this.sessionDeck?.places?.[id], ...(o ? [o] : []));\n\
-      },\n\
-      sessionDeckLink(){\n\
-        const r = this.sessionDeckRow;\n\
-        if (!r) return '';\n\
- \n\
-        const { tab = '', at = '' } = this.sessionDeck.places?.[r.id] || {};\n\
-        return this.viewLink('sessions', { item: r.id, find: this.sessionDeck.find, itemtab: tab, at: tab === 'turns' ? at : '' });\n\
-      },\n\
-      async copySessionDeckLink(){\n\
-        const url = this.sessionDeckLink();\n\
-        if (!url) return;\n\
-        return this.copyText(url, 'Link to this session copied');\n\
       },\n\
 \n\
  \n\
@@ -18856,13 +13156,6 @@ ${panel ? '' : `\n\
       rowFindings(r){\n\
         return this.openFindings.length ? findingsMemo.onBranch(r.repo, r.name, [r.pr?.number, r.prLast?.number]) : [];\n\
       },\n\
- \n\
- \n\
-      sessionFindings(row){\n\
-        if (!window.Findings || !row?.id || !row?.day) return [];\n\
-        const loc = this.registry() + ':sessions/' + row.day.slice(0, 4) + '/' + row.day.slice(5, 7) + '/' + row.day + '-' + row.id + '.json';\n\
-        return this.openFindings.filter(f => f.subjects.includes(loc));\n\
-      },\n\
       openFinding(f){ window.__app?.goTending?.({ item: f.id }); },\n\
 \n\
 \n\
@@ -18880,7 +13173,6 @@ ${panel ? '' : `\n\
  \n\
  \n\
       _activityRev: 0,\n\
-      _defaultFilesRev: 0,\n\
       get allBranchRows(){\n\
         const act = this.activity, rev = this._activityRev;\n\
         if (branchRowsMemo && branchRowsMemo.act === act && branchRowsMemo.rev === rev) return branchRowsMemo.rows;\n\
@@ -18971,51 +13263,10 @@ ${panel ? '' : `\n\
         return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));\n\
       },\n\
 \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      BRANCH_SCOPES: [\n\
-\n\
- \n\
-        { key: 'active', label: 'Recent', icon: 'ph-pulse',\n\
-          note: 'Committed inside the window below, whatever became of it.' },\n\
- \n\
- \n\
- \n\
-        { key: 'open', label: 'In flight', icon: 'ph-circle-half',\n\
-          note: 'Work in flight at ANY age: an open PR, or content the scan found nowhere on the default branch. The window does not narrow this, since an open PR from three months ago is still open work.' },\n\
-        { key: 'stranded', label: 'Stranded', icon: 'ph-warning-circle', lead: 'older',\n\
-          note: 'Older branches holding content that exists nowhere on the default branch.' },\n\
-        { key: 'landed', label: 'Landed', icon: 'ph-check-circle', lead: 'older',\n\
-          note: 'Older branches whose content is on the default branch. Likely history, and the set a cleanup pass deletes.' },\n\
- \n\
- \n\
- \n\
-        { key: 'abandoned', label: 'Abandoned', icon: 'ph-x-circle',\n\
-          note: 'Branches whose pull request was closed without merging: work that was decided against, still sitting in the branch list.' },\n\
- \n\
- \n\
-\n\
-        { key: 'unrecorded', label: 'No session record', icon: 'ph-clock-counter-clockwise',\n\
-          note: 'No session record stands behind these. The Sessions pane can name them and cannot describe them, so this row is the only account of what they are.' },\n\
-        { key: 'found', label: 'Findings', icon: 'ph-plant',\n\
-          note: 'Branches an open tending finding concerns, by the branch or the pull request it heads. Each row says what was found; the Tending view is where it is read and handled.' },\n\
-        { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
-          note: 'Every branch the crawl scanned, in every group.' },\n\
-      ],\n\
       branchScope: 'active',\n\
  \n\
 \n\
       branchTab: window.__app?.branchesTab === 'table' ? 'table' : 'cards',\n\
-      setBranchLayout(k){\n\
-        if (this._strip) this.closeDetail();\n\
-        this.branchTab = k === 'table' ? 'table' : 'cards';\n\
-        window.__app?.goBranchesTab?.(this.branchTab === 'table' ? 'table' : '');\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -19024,7 +13275,6 @@ ${panel ? '' : `\n\
  \n\
 \n\
       get branchWindow(){ return window.__app?.branchWindow || 0; },\n\
-      setBranchWindow(d){ window.__app?.setBranchWindow?.(d); },\n\
  \n\
  \n\
  \n\
@@ -19034,14 +13284,6 @@ ${panel ? '' : `\n\
         return Number.isFinite(t) ? (Date.now() - t) / 864e5 : -1;\n\
       },\n\
       inWindow(r){ const w = this.branchWindow; return !w || this.daysOf(r) <= w; },\n\
-\n\
-\n\
-      windowLabel(d){ return d < 1 ? Math.round(d * 24) + 'h' : d + 'd'; },\n\
- \n\
-\n\
-      windowCount(d){\n\
-        return this.queriedBranchRows.filter(r => r.group === 'active' && this.daysOf(r) <= d).length;\n\
-      },\n\
  \n\
 \n\
  \n\
@@ -19152,32 +13394,6 @@ ${panel ? '' : `\n\
         if (!q) return this.allBranchRows;\n\
         return this.allBranchRows.filter(r => this.branchMatches(r, q));\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
-      get branchScopes(){\n\
-        const all = this.queriedBranchRows;\n\
- \n\
- \n\
-        const owed = { unrecorded: !this.sessionRows_.length,\n\
-                       found: !this.notesRead && !this.noteItems.length };\n\
-        return memo('branchScopes', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), this.branchWindow, Alpine.raw(this.sessionRows_),\n\
-          Alpine.raw(this.openFindings), owed.unrecorded, owed.found, Math.floor(Date.now() / 60000)], () => {\n\
-          const reach = owed.unrecorded ? null : this.sessionReach;\n\
-          return this.BRANCH_SCOPES.map(s => ({ ...s, count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
-        });\n\
-      },\n\
-      get branchScopeGroups(){\n\
-        const out = [];\n\
-        for (const s of this.branchScopes) {\n\
-          const last = out.at(-1);\n\
-          if (s.lead && last?.lead === s.lead) last.scopes.push(s);\n\
-          else out.push({ key: s.key, lead: s.lead || '', scopes: [s] });\n\
-        }\n\
-        return out;\n\
-      },\n\
-      get scopeMeta(){ return this.BRANCH_SCOPES.find(s => s.key === this.branchScope) || this.BRANCH_SCOPES[0]; },\n\
 \n\
  \n\
  \n\
@@ -19369,11 +13585,8 @@ ${panel ? '' : `\n\
         orphans.sort(byDate);\n\
         return {\n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -19400,10 +13613,7 @@ ${panel ? '' : `\n\
  \n\
         return this.withinSessionWindow(n.at, scope);\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
       withinSessionWindow(at, scope){\n\
@@ -19455,7 +13665,6 @@ ${panel ? '' : `\n\
 \n\
  \n\
  \n\
-\n\
  \n\
       get standingOthers(){\n\
         return (window.__app?.sidebarStanding || []).filter(p => window.RepoAddress.sessionId(p.session))\n\
@@ -19489,127 +13698,6 @@ ${panel ? '' : `\n\
         if (!scopeMemo.by.has(key)) scopeMemo.by.set(key, this.nodesBelowStanding(\n\
           this.filterSessionNodes(tree, '', '', scope, true, undefined, launched)));\n\
         return scopeMemo.by.get(key);\n\
-      },\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-      get standingRows(){\n\
-        const all = this.standingThreads, shell = window.__app;\n\
-        return memo('standingRows', [this.sessionTree, this.sessionGroups, Alpine.raw(all), Alpine.raw(shell?.sidebarPrograms), Alpine.raw(shell?.sidebarStanding),\n\
-          Alpine.raw(this.standingLast), this.standingKits, Math.floor(Date.now() / 60000)], () => this.buildStandingRows(all));\n\
-      },\n\
-      buildStandingRows(all){\n\
-        const nodes = new Map(), workers = this.sessionGroupCounts;\n\
-        for (const n of this.sessionTree.nodes) {\n\
-          const k = this.nodeSessionKey(n);\n\
-          if (k && (!nodes.has(k) || n.kind === 'record')) nodes.set(k, n);\n\
-        }\n\
-        return this.standingAll.map(p => {\n\
-          const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
-          const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
-\n\
-\n\
-\n\
-          const mine = all && row?.id ? all.filter(t => this.threadHasSession(t, row.id)) : [];\n\
-          const threads = mine.length ? mine : null, unlisted = !!all && !mine.length;\n\
-          const by = threads ? threads.map(t => t.waitsOn) : open.map(t => t.waits_on);\n\
-          const waits = ['owner', 'session', 'external'].map(w => ({ w, n: by.filter(x => x === w).length,\n\
-            mark: window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: w }) || null })).filter(x => x.n);\n\
-          const prs = (n?.children || []).filter(b => b.pr && (b.pr.state || 'open') === 'open');\n\
-          const status = this.standingStatus(row), seen = n?.at || row?.ended || '';\n\
-\n\
-          const title = row?.title?.replace(/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\uFE0F\\u200D]*\\s+/u, '');\n\
-          return { p, n, row, at: status.at > seen ? status.at : seen, open, threads, unlisted, waits, prs,\n\
-                   onOwner: waits.find(x => x.w === 'owner')?.n || 0,\n\
- \n\
-\n\
- \n\
- \n\
-                   name: title || p.label || p.name, status,\n\
-                   workers: workers.get(window.RepoAddress.sessionId(p.session)) || 0,\n\
-                   url: window.RepoAddress.session(p.session) };\n\
-        });\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
-      get standingGroups(){\n\
-        const hits = this.sessionQueryHits, asks = window.WatchFeed?.ASKS;\n\
-        const rows = this.standingRows.filter(r => !hits || hits.has(r.n?.key));\n\
-        if (asks && this.standingKits) rows.sort((a, b) =>\n\
-          asks.indexOf(a.status.ask) - asks.indexOf(b.status.ask) || b.at.localeCompare(a.at));\n\
-        return [{ key: 'programs', label: 'Programs', rows: rows.filter(r => !r.p.other) },\n\
-                { key: 'standing', label: 'Other standing sessions', rows: rows.filter(r => r.p.other) }].filter(g => g.rows.length);\n\
-      },\n\
- \n\
- \n\
-      standingIconSrc(p){ return p && !p.other ? window.Programs?.iconSrc(p) || '' : ''; },\n\
- \n\
- \n\
-      openStandingGroup(p){\n\
-        const key = 'g:' + window.RepoAddress.sessionId(p.session);\n\
-        this.sessionGroupsOpen = { ...this.sessionGroupsOpen, [key]: true };\n\
-        this.$nextTick(() => {\n\
-          const g = document.querySelector('[data-session-group=\"' + p.name + '\"]');\n\
-          g?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });\n\
-        });\n\
-      },\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-      standingStatus(row){\n\
-        const last = this.standingLast[row?.id] || null, W = this.standingKits ? window.WatchFeed : null;\n\
-        const cur = W ? W.current(row, last) : { key: row?.state || '', lead: '', line: '', at: '' };\n\
-        const s = this.SESSION_STATE[cur.key], ask = W ? W.ask(cur.key, cur.lead) : '';\n\
-        return { ask, label: cur.lead || (s ? s[1].split(':')[0] : ''), line: cur.line, at: cur.at,\n\
-                 owner: ['answer', 'look', 'merge'].includes(ask), mark: s ? s[0] : '',\n\
-                 note: s ? s[1] + (cur.at ? '. Said ' + window.GH.ago(cur.at) : '') : 'No closing state recorded' };\n\
-      },\n\
-      standingKits: !!window.WatchFeed,\n\
-\n\
-\n\
-\n\
-\n\
-      loadStanding(){\n\
-        const now = Date.now(), due = (k) => now - (standingRead.get(k) || 0) >= STANDING_MS;\n\
-        const rows = this.standingRows.map(r => r.row).filter(r => r?.id && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.day || ''));\n\
-        const last = rows.filter(r => due('last:' + r.id)), use = rows.filter(r => due('use:' + r.id)), threads = due('threads');\n\
-        if (!last.length && !use.length && !threads) return;\n\
-        const keys = [...last.map(r => 'last:' + r.id), ...use.map(r => 'use:' + r.id), ...(threads ? ['threads'] : [])];\n\
-        for (const k of keys) standingRead.set(k, now);\n\
-        return viewJob(undefined, 'standing sessions', 'arrival', async () => {\n\
-          const unread = (await Promise.all([this.loadStandingLast(last), this.loadStandingUsage(use), threads && this.loadStandingThreads()]))\n\
-            .flatMap(u => u || []);\n\
-          for (const k of unread) standingRead.set(k, now - STANDING_MS + 60000);\n\
-          if (unread.length) return { error: unread.length + ' of ' + keys.length + ' reads failed' };\n\
-        });\n\
-      },\n\
-\n\
- \n\
- \n\
-      standingLast: {},\n\
-      async loadStandingLast(due){\n\
- \n\
- \n\
-        if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
-        this.standingKits = !!window.WatchFeed;\n\
-        const W = window.WatchFeed;\n\
-        if (!W || !due.length) return;\n\
-        const read = {};\n\
- \n\
-        const { unread } = await window.GH.readEach(due, async (r) => {\n\
-          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
-          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
-        }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
-        this.standingLast = { ...this.standingLast, ...read };\n\
-        return unread.map(u => 'last:' + u.id);\n\
       },\n\
 \n\
  \n\
@@ -19661,11 +13749,6 @@ ${panel ? '' : `\n\
         groupsMemo = { nodes, decl: decl.length, parent, v };\n\
         return v;\n\
       },\n\
- \n\
- \n\
-      get sessionGroupCounts(){\n\
-        return new Map((this.sessionGroups || []).filter(g => g.p).map(g => [window.RepoAddress.sessionId(g.p.session), g.nodes.length]));\n\
-      },\n\
       sessionGroupsOpen: {},\n\
       sessionGroupShow: {},\n\
  \n\
@@ -19674,28 +13757,6 @@ ${panel ? '' : `\n\
         return !!(this.activityQuery?.trim() || this.activeSessionRepo || this.activeSessionState || this.sessionLaunched);\n\
       },\n\
       sessionGroupIsOpen(g){ return this.sessionGroupsForced || !!this.sessionGroupsOpen[g.key]; },\n\
-      toggleSessionGroup(g){ this.sessionGroupsOpen = { ...this.sessionGroupsOpen, [g.key]: !this.sessionGroupIsOpen(g) }; },\n\
-      sessionGroupLabel(g){ return g.p ? g.p.label || g.p.name : 'Other sessions'; },\n\
-      sessionGroupTip(g){\n\
-        return g.p ? 'Sessions ' + this.sessionGroupLabel(g) + ' started, and the sessions those started'\n\
-                   : 'Sessions no standing session started';\n\
-      },\n\
- \n\
-\n\
-      get sessionListItems(){\n\
-        const groups = this.sessionGroups;\n\
-        if (!groups) return this.sessionNodesShown;\n\
-        const out = [];\n\
-        for (const g of groups) {\n\
-          out.push({ key: g.key, head: g });\n\
-          if (!this.sessionGroupIsOpen(g)) continue;\n\
-          const show = this.sessionGroupShow[g.key] || this.LIST_PAGE;\n\
-          out.push(...g.nodes.slice(0, show));\n\
-          if (g.nodes.length > show) out.push({ key: g.key + ':more', more: g, shown: show });\n\
-        }\n\
-        return out;\n\
-      },\n\
-      showMoreInGroup(g){ this.sessionGroupShow = { ...this.sessionGroupShow, [g.key]: (this.sessionGroupShow[g.key] || this.LIST_PAGE) + this.LIST_PAGE }; },\n\
  \n\
  \n\
 \n\
@@ -19716,63 +13777,8 @@ ${panel ? '' : `\n\
         }\n\
         return false;\n\
       },\n\
-\n\
-\n\
- \n\
  \n\
 \n\
-\n\
-\n\
-      standingThreads: null,\n\
-      async loadStandingThreads(){\n\
-        try {\n\
-          if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
-          const R = window.InquiryRecords, file = await window.GH.found(this.regGH('background').get(R.WORKTHREADS));\n\
-          const doc = file && JSON.parse(file.text);\n\
-          this.standingThreads = Array.isArray(doc?.workthreads)\n\
-            ? R.workthreads(doc).filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
-        } catch (e) {\n\
-          window.__note?.(e, { where: WHERE, why: 'The standing rows show the workthreads they had' });\n\
-          return ['threads'];\n\
-        }\n\
-      },\n\
- \n\
- \n\
- \n\
-      threadHasSession(t, id){\n\
-        return id.length >= 8 && t.sessions.some(s => s.length >= 8 && (s.startsWith(id) || id.startsWith(s)));\n\
-      },\n\
-      threadMark(t){\n\
-        return window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: t.waitsOn }) || null;\n\
-      },\n\
-      threadHref(t){\n\
-        return !t.href ? '' : t.href.startsWith('pages/') ? SITE + t.href : t.href;\n\
-      },\n\
-\n\
- \n\
-\n\
-      standingUsage: {},\n\
-      standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
-      async loadStandingUsage(due){\n\
-        const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
-          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
-          const file = await window.GH.found(this.regGH().get(path));\n\
-          if (!file) return;\n\
-          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
-\n\
- \n\
-          const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
-          this.standingUsage = { ...this.standingUsage, [id]: {\n\
-            context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
-            count: cs.length,\n\
-            last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
-        }, { where: WHERE, what: 'usage extract of session', id: (r) => r.id });\n\
-        return unread.map(u => 'use:' + u.id);\n\
-      },\n\
-      prHref(b){ return window.RepoAddress?.github?.pull(b.repo, b.pr.number) || ''; },\n\
-\n\
-\n\
- \n\
       filterSessionNodes(tree, f, st, scope, query = true, topic = this.sessionTab === 'table' ? this.sessionTopic : '', launched = this.sessionLaunched){\n\
         const hidden = this.hiddenSessionRepos();\n\
         const nodes = tree.nodes.filter(n =>\n\
@@ -19799,56 +13805,8 @@ ${panel ? '' : `\n\
         return [...nodes].sort((a, b) =>\n\
           (at.has(a.id) ? at.get(a.id) : nodes.length) - (at.has(b.id) ? at.get(b.id) : nodes.length));\n\
       },\n\
-      get sessionOrphans(){\n\
-        const f = this.activeSessionRepo;\n\
-        const scope = this.activeSessionScope;\n\
-\n\
- \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-        if (scope === 'list') return [];\n\
-        return this.sessionTree.orphans.filter(b =>\n\
-          (!f || this.repoShort(b.repo) === f)\n\
-          && (scope === 'all' || this.withinSessionWindow(b.date, scope)));\n\
-      },\n\
- \n\
- \n\
- \n\
-      get sessionOrphansOutOfWindow(){\n\
-        const f = this.activeSessionRepo;\n\
-        const inRepo = this.sessionTree.orphans.filter(b => !f || this.repoShort(b.repo) === f);\n\
-        return Math.max(0, inRepo.length - this.sessionOrphans.length);\n\
-      },\n\
- \n\
-\n\
- \n\
- \n\
-      orphansOpen: false,\n\
- \n\
-      get sessionJoinNote(){\n\
-        const st = this.sessionTree.stats;\n\
-        return window.plural(st.viaAgent, 'branch reaches', 'branches reach') + ' a session record through the record\\'s own session URL, '\n\
-             + st.viaName + ' through the branch name alone, '\n\
-             + st.stub + ' through a commit trailer with no record behind it, and '\n\
-             + window.plural(st.orphan, 'reaches', 'reach') + ' no session at all. A branch nothing places is unattributed, not sessionless.';\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -19858,56 +13816,7 @@ ${panel ? '' : `\n\
       sessionTab: SESSION_TABS.includes(window.__app?.sessionTab) ? window.__app.sessionTab : 'list',\n\
       geminiOrder: GEMINI_ORDERS.includes(window.__app?.sessionOrder) ? window.__app.sessionOrder : 'latest',\n\
  \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
       tabulator: null,\n\
-      tabulatorErr: '',\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-      TABULATOR_JS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/js/tabulator.min.js',\n\
-      TABULATOR_CSS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_simple.min.css',\n\
-      async ensureTabulator(){\n\
-        if (window.Tabulator) return true;\n\
-        this.tabulatorErr = '';\n\
-        try {\n\
-          await Promise.all([this.TABULATOR_CSS, this.TABULATOR_JS].map(url => window.ViewRegistry.loadAsset(url)));\n\
-          return !!window.Tabulator;\n\
-        } catch (e) { this.tabulatorErr = e?.message || String(e); return false; }\n\
-      },\n\
 \n\
 \n\
 \n\
@@ -19917,9 +13826,9 @@ ${panel ? '' : `\n\
  \n\
       get sessionRowsTab(){ return ['list', 'table', 'topics', 'topic-map'].includes(this.sessionPane); },\n\
 \n\
+ \n\
+ \n\
 \n\
- \n\
- \n\
       get sessionPane(){\n\
         if (this.sessionTab !== 'gemini') return this.sessionTab;\n\
         return { area: 'topics', topic: 'topic-map' }[this.geminiOrder] || 'gemini';\n\
@@ -19934,692 +13843,18 @@ ${panel ? '' : `\n\
  \n\
       setSessionTab(k){ this.sessionTab = k; window.__app?.goSessionTab?.(k, undefined); },\n\
 \n\
-\n\
-\n\
  \n\
- \n\
+\n\
 \n\
       get sessionLayoutTab(){ return this.sessionTab === 'list' || this.sessionTab === 'table'; },\n\
-      setSessionLayout(k){\n\
-        try { localStorage.setItem('web-tools:sessions-layout', k); } catch {}\n\
-        this.setSessionTab(k);\n\
-      },\n\
-      openSessionsTab(){\n\
-        if (this.sessionLayoutTab) return;\n\
-        let k = '';\n\
-        try { k = localStorage.getItem('web-tools:sessions-layout') || ''; } catch {}\n\
-        this.setSessionTab(k === 'table' ? 'table' : 'list');\n\
-      },\n\
-      setGrain(k){ this.sessionGrain = k; window.__app?.goSessionTab?.(undefined, k); },\n\
 \n\
  \n\
 \n\
       sessionGrain: window.__app?.sessionGrain === 'edge' ? 'edge' : 'session',\n\
-      tableCols_: null,\n\
 \n\
-\n\
- \n\
-      GRAINS: [\n\
-        { key: 'session', label: 'Sessions', unit: 'session', units: 'sessions',\n\
-          note: 'One row per session record. The act: what was asked, how long it ran, what it cost.' },\n\
-        { key: 'branch',  label: 'Branches', unit: 'branch', units: 'branches',\n\
-          note: 'One row per repo-branch the crawl reached. The artifact: what the work left behind, and whether it landed.' },\n\
-        { key: 'edge',    label: 'Pairs',    unit: 'pair', units: 'pairs',\n\
-          note: 'One row per session-and-repo-branch pair, so a session that touched three repos is three rows. Counts here count pairs, never sessions.' },\n\
-      ],\n\
-\n\
- \n\
-      get SESSION_GRAINS(){ return this.GRAINS.filter(g => g.key !== 'branch'); },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      get tableGrain(){ return this.tab === 'branches' ? 'branch' : this.sessionGrain === 'edge' ? 'edge' : 'session'; },\n\
-      tableHostEl(){ return this.tab === 'branches' ? this.$refs?.branchTableHost : this.$refs?.tableHost; },\n\
-      get grainMeta(){ return this.GRAINS.find(g => g.key === this.tableGrain) || this.GRAINS[0]; },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      durUnit(mins){\n\
-        const m = Math.max(0, Math.round(Number(mins) || 0));\n\
-        if (m < 60) return m + 'm';\n\
-        const h = m / 60;\n\
-        if (h < 24) return (h < 10 ? h.toFixed(1) : Math.round(h)) + 'h';\n\
-        const d = h / 24;\n\
-        return (d < 10 ? d.toFixed(1) : Math.round(d)) + 'd';\n\
-      },\n\
  \n\
       shortNum(n){ return window.Traffic.fmtCount(Number(n) || 0); },\n\
 \n\
- \n\
- \n\
-      chipCell(text, cls){\n\
-        const parts = String(text || '').split(' ').filter(Boolean);\n\
-        if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
-        return '<span class=\"flex items-center gap-1 overflow-hidden\">' + parts.map(p =>\n\
-          '<span class=\"badge badge-xs badge-info font-normal shrink-0 ' + (cls || '') + '\">'\n\
-          + window.esc(p) + '</span>').join('') + '</span>';\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      shortDate(iso){\n\
-        const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(iso || ''));\n\
-        return m ? String(+m[2]) + '/' + m[3] : '';\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-      DUR_BANDS: [60, 360, 720, 1440, 4320],\n\
-      durBand(mins){\n\
-        const m = Number(mins) || 0;\n\
-        let b = 1;\n\
-        for (const edge of this.DUR_BANDS) if (m >= edge) b++;\n\
-        return b;\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      durCell(mins){\n\
-        return '<span class=\"relative block\">'\n\
-          + '<span class=\"absolute inset-y-0 left-0 rounded-sm bg-base-content/20\" style=\"width:'\n\
-          + Math.round(this.durBand(mins) * 100 / (this.DUR_BANDS.length + 1)) + '%\"></span>'\n\
-          + '<span class=\"relative tabular-nums\">' + this.durUnit(mins) + '</span></span>';\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      repoEntryState(short, branch, at){\n\
-\n\
-\n\
-        if (!branch) return 'nobranch';\n\
-        const full = Object.keys(this.activity || {}).find(k => this.repoShort(k) === short);\n\
-        const e = full && this.activity[full];\n\
-        if (!e) return 'unknown';\n\
-        if (branch === (e.defaultBranch || 'main')) return 'onmain';\n\
-        return this.branchState({\n\
-          repo: full, date: at, prReach: e.prReach || '',\n\
-          pr: (e.openPRs || []).find(p => p.head === branch) || null,\n\
-          prLast: (e.branchPRs || []).find(p => p.head === branch) || null,\n\
-        });\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      REPO_STATE_CLASS: {\n\
-        merged: 'text-secondary', onmain: 'text-secondary',\n\
-        ready: 'text-success', draft: 'text-warning', closed: 'text-error',\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-        nopr: 'text-base-content/40', unknown: 'text-base-content/20', nobranch: 'text-base-content/20',\n\
-      },\n\
-      REPO_STATE_NOTE: {\n\
-        merged: 'its pull request merged', onmain: 'committed straight to the default branch',\n\
-        ready: 'open pull request, ready for review', draft: 'open pull request, still a draft',\n\
-        closed: 'its pull request closed without merging', nopr: 'no pull request was ever opened',\n\
-        unknown: 'older than the PR index reaches, so this is not known', nobranch: 'no branch recorded',\n\
-      },\n\
- \n\
- \n\
-\n\
- \n\
-      repoIconCell(text, row){\n\
-        const parts = String(text || '').split(' ').filter(Boolean);\n\
-        if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
-        const shown = parts.slice(0, 4), rest = parts.length - shown.length;\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        const branchOf = (r) =>\n\
-          row?.branch\n\
-          || (row?.name && row?.repo === r ? row.name : '')\n\
-          || ((row?._row?.repos || []).find(x => this.sessionRepoName(x) === r && x.branch) || {}).branch\n\
-          || ((row?._node?.children || []).find(b => this.repoShort(b.repo) === r) || {}).name\n\
-          || '';\n\
-        return '<span class=\"flex items-center gap-1 overflow-hidden\">'\n\
-          + shown.map(r => {\n\
-              const st = this.repoEntryState(r, branchOf(r), row?.at || '');\n\
- \n\
-              return '<span class=\"inline-flex shrink-0\" data-title-tip=\"' + window.esc(r) + ': '\n\
-                + window.esc(this.REPO_STATE_NOTE[st] || st) + '\">'\n\
-                + this.repoMarkHtml(r, { tint: this.REPO_STATE_CLASS[st] || 'text-base-content/20', pending: 'glyph' }) + '</span>';\n\
-            }).join('')\n\
-          + (rest ? '<span class=\"shrink-0 font-mono text-xs text-base-content/40\" data-title-tip=\"'\n\
-                  + window.esc(parts.slice(4).join(', ')) + '\">+' + rest + '</span>' : '')\n\
-          + '</span>';\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-      get grainRows(){\n\
-        const G = this.tableGrain;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-        const nodes = this.sessionNodes;\n\
-        const rows = nodes.filter(n => n.kind === 'record' && n.row).map(n => n.row);\n\
-        if (G === 'session') return nodes.map(n => n.kind === 'record' && n.row\n\
-          ? this.recordGrainRow(n) : this.stubGrainRow(n));\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-        if (G === 'branch') {\n\
-          return this.openRows.map(b => {\n\
-            const pr = b.pr || b.prLast || null;\n\
-            const st2 = b.stats || {};\n\
-            return {\n\
-              _row: b,\n\
-              repo: this.repoShort(b.repo),\n\
-              name: b.name,\n\
-              group: b.group || '',\n\
-              at: b.date || '',\n\
-              first: b.first || '',\n\
- \n\
-\n\
-              days: b.first && b.date\n\
-                ? Math.max(0, Math.round((Date.parse(b.date) - Date.parse(b.first)) / 864e5)) : null,\n\
-              pr: pr?.number || 0,\n\
-              prState: this.PR_WORD[this.branchState(b)] || '',\n\
-\n\
-\n\
-              ahead: b.ahead ?? null,\n\
-              behind: b.behind ?? null,\n\
-              adds: st2.additions ?? null,\n\
-              dels: st2.deletions ?? null,\n\
-              files: st2.n ?? b.nFiles ?? null,\n\
-              sessions: (b.sessions || []).length,\n\
-              subject: this.branchLine(b)?.text || '',\n\
-            };\n\
-          });\n\
-        }\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-        const branchAt = new Map();\n\
-        for (const b of this.allBranchRows)\n\
-          branchAt.set(this.repoShort(b.repo) + ' ' + b.name, b);\n\
-        const out = [];\n\
-        for (const r of rows) {\n\
- \n\
- \n\
-          const seen = new Set();\n\
-          for (const y of r.repos || []) {\n\
-            const x = { ...y, name: this.sessionRepoName(y) }, k = x.name + ' ' + (x.branch || '');\n\
-            if (seen.has(k)) continue;\n\
-            seen.add(k);\n\
-            const b = branchAt.get(k);\n\
-            out.push({\n\
-              _row: r, _branch: b || null,\n\
-              state: r.state || '',\n\
-              id: r.id || '',\n\
-              title: this.sessionLabel(r) || '',\n\
-              repo: x.name,\n\
-              branch: x.branch || '',\n\
-              group: b?.group || '',\n\
-              lines: x.lines || 0,\n\
-              at: this.sessionLastAt(r) || '',\n\
-              first: this.sessionFirstAt(r) || '',\n\
-              mins: r.mins || 0,\n\
-              ask: r.ask || '',\n\
-            });\n\
-          }\n\
-        }\n\
-        return out;\n\
-      },\n\
-\n\
-\n\
-      recordGrainRow(n){\n\
-        const r = n.row;\n\
-        return {\n\
-          _row: r, _node: n, stub: false,\n\
-          state: r.state || '',\n\
-          id: r.id || '',\n\
-          title: this.sessionLabel(r) || '',\n\
-          ask: r.ask || '',\n\
-          at: this.sessionLastAt(r) || '',\n\
-          first: this.sessionFirstAt(r) || '',\n\
-          mins: r.mins || 0,\n\
-          repos: [...new Set((r.repos || []).map(x => this.sessionRepoName(x)))].join(' '),\n\
- \n\
- \n\
-\n\
-          branches: n.children.length || (r.assistant ? null : 0),\n\
-          lines: (r.repos || []).reduce((n, x) => n + (x.lines || 0), 0),\n\
-          exchanges: r.exchanges || 0,\n\
-          calls: r.calls || 0,\n\
-          failures: r.failures || 0,\n\
-          files: r.filesTotal || 0,\n\
-\n\
- \n\
- \n\
- \n\
-          out: (r.tokens || {}).output || 0,\n\
-          tools: (r.tools || []).map(t => t[0]).join(' '),\n\
-          skills: (r.skillCalls || []).map(t => t[0]).join(' '),\n\
-          agents: r.agents || 0,\n\
-          ...(r.light ? { ...Object.fromEntries(['mins', 'lines', 'exchanges', 'calls', 'failures', 'files', 'out', 'agents']\n\
-            .map(key => [key, null])), first: '', at: '' } : {}),\n\
-        };\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
-      stubGrainRow(n){\n\
-        const kids = n.children || [];\n\
-        const firsts = kids.map(b => b.first || b.date || '').filter(Boolean).sort();\n\
-        return {\n\
-          _row: null, _node: n, stub: true,\n\
-          state: 'stub', id: n.id || '', title: '', ask: '',\n\
-          at: n.at || '', first: firsts[0] || n.at || '',\n\
-          repos: [...new Set(kids.map(b => this.repoShort(b.repo)))].join(' '),\n\
-          branches: kids.length,\n\
-          ...Object.fromEntries(['mins', 'lines', 'exchanges', 'calls', 'failures', 'files', 'out', 'agents']\n\
-            .map(key => [key, null])),\n\
-          tools: '', skills: '',\n\
-        };\n\
-      },\n\
-\n\
-      openNodeBranches(d){\n\
-        const kids = d?._node?.children || [];\n\
-        if (kids.length) this.openBranchDetail(kids[0], kids);\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-      PR_WORD: { ready: 'open', draft: 'draft', merged: 'merged', closed: 'closed', nopr: 'no PR', unknown: 'PR ?' },\n\
-\n\
-\n\
-      UNREAD_CELL: '<span class=\"text-base-content/40\" role=\"img\" aria-label=\"Not read yet\">?</span>',\n\
-      STUB_CELL: '<span class=\"text-base-content/30\" data-title-tip=\"No record: nothing to count\">–</span>',\n\
-      NUM_FILTER: { headerFilter: 'number', headerFilterPlaceholder: '≥',\n\
-                    headerFilterFunc: (term, value) => !String(term ?? '').trim()\n\
-                      || value != null && value >= Number(term), hozAlign: 'right', width: 76 },\n\
-      get tableColumns(){\n\
-        const G = this.tableGrain;\n\
-        const num = (title, field, extra) => ({\n\
-          ...this.NUM_FILTER, title, field, sorter: 'number',\n\
-          ...(extra || {}),\n\
-          formatter: (c) => c.getRow().getData()._row?.light\n\
-            ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
-            : c.getRow().getData().stub && c.getValue() == null ? this.STUB_CELL\n\
-            : G === 'branch' && c.getValue() == null ? this.UNREAD_CELL\n\
-            : extra?.formatter ? extra.formatter(c)\n\
-              : '<span class=\"tabular-nums\">' + this.shortNum(c.getValue()) + '</span>',\n\
-        });\n\
- \n\
- \n\
- \n\
-        const text = (title, field, minWidth) => ({\n\
-          title, field, minWidth, headerFilter: 'input', ...this.narrowCap(),\n\
-          formatter: (c) => '<span class=\"block truncate\">' + window.esc(c.getValue() || '') + '</span>',\n\
-        });\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-        const dateCol = (title, field) => ({\n\
-          title, field, width: 80, headerFilter: 'input', headerFilterPlaceholder: 'm/dd',\n\
-          headerFilterFunc: (term, value) => {\n\
-            const t = String(term || '').trim();\n\
-            if (!t) return true;\n\
-            const iso = String(value || '');\n\
-            return iso.includes(t) || this.shortDate(iso).includes(t);\n\
-          },\n\
-          formatter: (c) => '<span class=\"tabular-nums text-base-content/60\">'\n\
-                          + window.esc(this.shortDate(c.getValue())) + '</span>',\n\
-        });\n\
-\n\
-        if (G === 'branch') {\n\
-          const narrow = (window.innerWidth || 1280) < 640;\n\
-          return [\n\
-\n\
- \n\
-\n\
-            { title: 'Repo', field: 'repo', width: 72, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => '<span class=\"inline-flex\" role=\"img\" aria-label=\"' + window.esc(c.getValue()) + '\" data-title-tip=\"' + window.esc(c.getValue()) + '\">'\n\
-                + this.repoMarkHtml(c.getValue(), { pending: 'glyph' }) + '</span>', dflt: true },\n\
-            { ...text('Branch', 'name', narrow ? 130 : 180), ...(narrow ? { maxWidth: 140 } : {}),\n\
-              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(narrow ? this.branchShort(c.getValue()) : c.getValue() || '') + '</span>',\n\
-              dflt: true },\n\
- \n\
-\n\
-            { title: 'PR', field: 'pr', width: narrow ? 84 : 144, sorter: 'number',\n\
-              headerFilter: 'input', headerFilterPlaceholder: narrow ? '#' : '# or state',\n\
-              headerFilterFunc: (term, value, d) => ('#' + value + ' ' + d.prState).toLowerCase()\n\
-                .includes(String(term || '').trim().toLowerCase()),\n\
-              formatter: (c) => {\n\
-                const v = c.getValue(), d = c.getRow().getData(), m = d._row && this.branchLineMark(d._row);\n\
-                if (!v) return '<span class=\"text-base-content/40\">' + window.esc(d.prState) + '</span>';\n\
-                return '<span class=\"flex items-center gap-1.5\"><span class=\"tabular-nums\">#' + v + '</span>'\n\
-                  + (m ? '<i class=\"ph ' + m.icon + ' ' + m.cls + '\" role=\"img\" aria-label=\"' + window.esc(d.prState) + '\"></i>' : '')\n\
-                  + (narrow ? '' : '<span>' + window.esc(d.prState) + '</span>') + '</span>';\n\
-              }, dflt: true },\n\
-            { title: 'PR state', field: 'prState', width: 96, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => '<span>' + window.esc(c.getValue() || '') + '</span>', dflt: false },\n\
- \n\
-            { title: 'State', field: 'group', width: 96, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
-\n\
-\n\
-            { ...dateCol('First', 'first'),\n\
-              formatter: (c) => c.getValue() ? '<span class=\"tabular-nums text-base-content/60\">'\n\
-                + window.esc(this.shortDate(c.getValue())) + '</span>' : this.UNREAD_CELL, dflt: !narrow },\n\
-            { ...dateCol('Last', 'at'), dflt: true },\n\
-            { ...this.NUM_FILTER, title: 'Span', field: 'days', sorter: 'number',\n\
-              formatter: (c) => c.getValue() == null ? this.UNREAD_CELL\n\
-                : c.getValue() ? '<span class=\"tabular-nums\">' + c.getValue() + 'd</span>'\n\
-                : '<span class=\"tabular-nums text-base-content/40\">same day</span>', dflt: false },\n\
-            num('Ahead', 'ahead', { dflt: false }),\n\
-            num('Behind', 'behind', { dflt: false }),\n\
-\n\
-\n\
- \n\
-            num('+', 'adds', { dflt: true, width: 72,\n\
-              formatter: (c) => '<span class=\"tabular-nums text-success\">+' + this.shortNum(c.getValue()) + '</span>' }),\n\
-            num('−', 'dels', { dflt: true, width: 72,\n\
-              formatter: (c) => '<span class=\"tabular-nums text-error/70\">−' + this.shortNum(c.getValue()) + '</span>' }),\n\
-            num('Files', 'files', { dflt: false }),\n\
-            num('Sessions', 'sessions', { dflt: false }),\n\
-\n\
- \n\
-            { ...text('Subject', 'subject', 200),\n\
-              formatter: (c) => '<span class=\"block truncate' + (this.branchLine(c.getRow().getData()._row || {})?.pr ? '' : ' font-mono text-sm text-base-content/60')\n\
-                + '\">' + window.esc(c.getValue() || '') + '</span>', dflt: true },\n\
-          ];\n\
-        }\n\
-\n\
-        if (G === 'edge') {\n\
-          return [\n\
-            this.stateColumn(),\n\
-            { title: 'Repo', field: 'repo', width: 72, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true },\n\
-            this.idColumn(),\n\
-            this.nameColumn(),\n\
-            { ...text('Branch', 'branch', 180),\n\
-              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(c.getValue() || '') + '</span>',\n\
-              dflt: true },\n\
-            { title: 'Branch state', field: 'group', width: 104, headerFilter: 'list',\n\
-              headerFilterParams: { valuesLookup: true, clearable: true },\n\
-              formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
-            num('Lines', 'lines', { dflt: true }),\n\
-            { ...dateCol('First', 'first'), dflt: true },\n\
-            { ...dateCol('Last', 'at'), dflt: true },\n\
-            { ...text('Ask', 'ask', 220), dflt: false },\n\
-          ];\n\
-        }\n\
-\n\
-        return [\n\
-          this.stateColumn(),\n\
- \n\
- \n\
- \n\
-          this.reposColumn(),\n\
-          this.idColumn(),\n\
-          this.nameColumn(),\n\
- \n\
-\n\
-          { ...dateCol('First', 'first'), dflt: true },\n\
-          { ...dateCol('Last', 'at'), dflt: true },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-          { ...this.NUM_FILTER, title: 'Ran', field: 'mins', sorter: 'number', width: 80,\n\
-            formatter: (c) => c.getRow().getData()._row?.light\n\
-              ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
-              : c.getRow().getData().stub ? this.STUB_CELL\n\
-              : this.durCell(c.getValue()), dflt: false },\n\
- \n\
- \n\
- \n\
- \n\
-          num('Branches', 'branches', { dflt: true, width: 104,\n\
-            formatter: (c) => c.getValue()\n\
-              ? '<button type=\"button\" data-branch-count class=\"tabular-nums hover:text-primary hover:underline\"'\n\
-                + ' data-title-tip=\"Open these branches\">' + c.getValue() + '</button>'\n\
-              : c.getValue() == null ? '<span class=\"text-base-content/30\" data-title-tip=\"No branch recorded\">–</span>'\n\
-              : '<span class=\"tabular-nums text-base-content/30\">0</span>',\n\
-            cellClick: (e, cell) => {\n\
-              if (e.target?.closest?.('[data-branch-count]')) this.openNodeBranches(cell.getRow().getData());\n\
-            } }),\n\
-          num('Lines', 'lines', { dflt: false }),\n\
-          num('Turns', 'exchanges', { dflt: false }),\n\
-          num('Calls', 'calls', { dflt: true }),\n\
-\n\
-          num('Failed', 'failures', { dflt: true, width: 78,\n\
-            formatter: (c) => c.getValue()\n\
-              ? '<span class=\"tabular-nums text-warning\">' + c.getValue() + '</span>'\n\
-              : '<span class=\"text-base-content/20 tabular-nums\">0</span>' }),\n\
-          num('Files', 'files', { dflt: false }),\n\
-          num('Out', 'out', { dflt: false }),\n\
-          num('Agents', 'agents', { dflt: false }),\n\
-          { title: 'Tools', field: 'tools', minWidth: 200, headerFilter: 'input',\n\
-            formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
-          { title: 'Skills', field: 'skills', minWidth: 150, headerFilter: 'input',\n\
-            formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
-          { ...text('Ask', 'ask', 220), dflt: false },\n\
-        ];\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-      reposColumn(){\n\
-        return { title: 'Repos', field: 'repos', width: 104, headerFilter: 'input',\n\
-          formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true };\n\
-      },\n\
-      idColumn(){\n\
-        return { title: 'Session', field: 'id', width: 104, headerFilter: 'input',\n\
-          formatter: (c) => '<span class=\"font-mono\">' + window.esc(c.getValue() || '') + '</span>',\n\
-          dflt: false };\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-      narrowCap(){\n\
-        return (window.innerWidth || 1280) < 640 ? { maxWidth: 190 } : {};\n\
-      },\n\
- \n\
- \n\
-\n\
-      nameColumn(){\n\
-        return { title: 'Name', field: 'title', minWidth: (window.innerWidth || 1280) < 640 ? 160 : 260, headerFilter: 'input',\n\
-          ...this.narrowCap(),\n\
-          formatter: (c) => {\n\
-            const v = c.getValue(), d = c.getRow().getData();\n\
-            const name = v ? '<span class=\"block truncate\">' + window.esc(v) + '</span>'\n\
-              : '<span class=\"block truncate font-mono text-base-content/40\">' + window.esc(d.id || '') + '</span>';\n\
-            if (d._row?.light) return '<span data-title-tip=\"Session details unavailable until opened\">' + name + '</span>';\n\
-\n\
-\n\
-            const who = d._row?.assistant || 'claude';\n\
-            const lead = '<span class=\"inline-flex shrink-0\" role=\"img\" aria-label=\"' + window.esc(window.assistantMark?.label?.(who) || who) + '\">'\n\
-              + (window.assistantMark?.svg?.(who, { cls: 'w-4 h-4 shrink-0' }) || '') + '</span>';\n\
-            if (d.stub) return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name\n\
-                 + '<span class=\"shrink-0 font-mono text-xs text-base-content/30\" data-title-tip=\"Named by a branch\\'s Claude-Session commit trailer; no record in the sessions store\">no record</span></span>';\n\
-            const reviews = d._node?.reviews?.length || 0;\n\
-            const tail = reviews ? '<button type=\"button\" data-reviews class=\"inline-flex shrink-0 items-center gap-0.5 text-sm tabular-nums text-base-content/60 hover:text-primary\"'\n\
-              + ' data-title-tip=\"' + this.reviewsTip(reviews) + '\"><i class=\"ph ph-shield-check text-base\" aria-hidden=\"true\"></i>' + reviews + '</button>' : '';\n\
-            if (!d._row?.launched) return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name + tail + '</span>';\n\
-            return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name + tail\n\
-                 + '<span class=\"inline-flex shrink-0 text-base leading-none text-base-content/60\" role=\"img\"'\n\
-                 + ' aria-label=\"Launched by another session\" data-session-launched-mark'\n\
-                 + ' data-title-tip=\"Launched by another Claude session\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i></span></span>';\n\
-          },\n\
-          cellClick: (e, cell) => {\n\
-            const node = cell.getRow().getData()._node;\n\
-            if (e.target?.closest?.('[data-reviews]')) this.openReviews(node);\n\
-          }, dflt: true };\n\
-      },\n\
 \n\
  \n\
       reviewsTip(n){ return window.plural(n, 'Guardian review') + ': commands Codex checked before running them'; },\n\
@@ -20627,359 +13862,8 @@ ${panel ? '' : `\n\
  \n\
       stateWords(key){ return ((this.SESSION_STATE[key] || [])[1] || '').split(':')[0] || key; },\n\
 \n\
-\n\
-\n\
-      stateColumn(){\n\
-\n\
- \n\
- \n\
-\n\
-        return { title: 'State', field: 'state', width: 72, headerFilter: 'list',\n\
- \n\
- \n\
-          headerFilterParams: { clearable: true,\n\
-            valuesLookup: () => {\n\
-              const on = new Set(this.grainRows.map(r => r.state));\n\
-              return [...this.SESSION_STATE_ORDER.filter(k => on.has(k))\n\
-                .map(k => ({ value: k, label: (this.SESSION_STATE[k] || [''])[0] + ' ' + this.stateWords(k) })),\n\
-                ...(on.has('stub') ? [{ value: 'stub', label: 'No record' }] : [])];\n\
-            } },\n\
-          hozAlign: 'center',\n\
-          formatter: (c) => {\n\
-            const d = c.getRow().getData(), row = d._row;\n\
-            if (d.stub) return '<span class=\"inline-flex text-base leading-none text-base-content/40\" role=\"img\" aria-label=\"No record\"'\n\
-              + ' data-title-tip=\"Named by a branch\\'s Claude-Session commit trailer; no record in the sessions store\">'\n\
-              + '<i class=\"ph ph-file-dashed\" aria-hidden=\"true\"></i></span>';\n\
-            if (row?.light) return '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>';\n\
-            return '<span class=\"text-base leading-none\" data-title-tip=\"' + window.esc(this.sessionStateNote(row)) + '\">' + window.esc(this.sessionStateMark(row)) + '</span>';\n\
-          }, dflt: true };\n\
-      },\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      get tableCols(){\n\
-        const held = this.tableCols_ && this.tableCols_[this.tableGrain];\n\
-        return held || this.tableColumns.filter(c => c.dflt).map(c => c.field);\n\
-      },\n\
-      toggleCol(field){\n\
-        const on = this.tableCols;\n\
-        const i = on.indexOf(field);\n\
- \n\
- \n\
-        const next = i < 0 ? [...on, field] : on.length > 1 ? on.filter(k => k !== field) : on;\n\
-        this.tableCols_ = { ...(this.tableCols_ || {}), [this.tableGrain]: next };\n\
-        const t = this.tabulator;\n\
-        if (t) { try { i < 0 ? t.showColumn(field) : on.length > 1 && t.hideColumn(field); } catch {} }\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-      tableHeight(){\n\
-        const host = this.tableHostEl();\n\
-        if (!host) return 420;\n\
- \n\
- \n\
- \n\
- \n\
-        let bottom = window.innerHeight, below = 0;\n\
-        for (let e = host; e; e = e.parentElement) {\n\
-          const cs = getComputedStyle(e);\n\
-          if (e !== host) below += parseFloat(cs.paddingBottom) || 0;\n\
-          below += parseFloat(cs.marginBottom) || 0;\n\
-          const o = cs.overflowY;\n\
-          if (e !== host && (o === 'auto' || o === 'scroll')) {\n\
-            bottom = Math.min(bottom, e.getBoundingClientRect().bottom);\n\
-            break;\n\
-          }\n\
-        }\n\
-        return Math.max(260, Math.round(bottom - host.getBoundingClientRect().top - below));\n\
-      },\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-      watchTableHeight(){\n\
-        const host = this.tableHostEl();\n\
-        if (!host || this._tableFitHost === host) return;\n\
-        if (this._tableFit) window.removeEventListener('resize', this._tableFit);\n\
-        try { this._tableRO?.disconnect(); } catch {}\n\
-        this._tableFitHost = host;\n\
-        const fit = () => {\n\
-          if (!this.tabulator) return;\n\
-          const want = this.tableHeight();\n\
-\n\
-          if (Math.abs(want - Math.round(host.getBoundingClientRect().height)) > 2) {\n\
-            try { this.tabulator.setHeight(want); } catch {}\n\
-          }\n\
-        };\n\
-        this._tableFit = fit;\n\
-        window.addEventListener('resize', fit);\n\
-        if (!window.ResizeObserver) return;\n\
-        this._tableRO = new ResizeObserver(fit);\n\
-        for (let e = host.parentElement, n = 0; e && n < 8; e = e.parentElement, n++) {\n\
-          this._tableRO.observe(e);\n\
-          const o = getComputedStyle(e).overflowY;\n\
-          if (o === 'auto' || o === 'scroll') break;\n\
-        }\n\
-      },\n\
-      _tableFit: null,\n\
-      _tableFitHost: null,\n\
-      _tableRO: null,\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-      async mountTable(){\n\
-        if (!this.authed) return;\n\
-        const host = this.tableHostEl();\n\
-        if (!host) return;\n\
-        if (!(await this.ensureTabulator())) return;\n\
-        if (this.tabulator) { try { this.tabulator.destroy(); } catch {} this.tabulator = null; }\n\
- \n\
-\n\
- \n\
- \n\
-        this._tableGrain = '';\n\
-        const cols = this.tableColumns;\n\
-        const on = this.tableCols;\n\
-        this.tabulator = new window.Tabulator(host, {\n\
-          data: this.grainRows,\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-          layout: 'fitDataFill',\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-          rowHeight: 30,\n\
-\n\
- \n\
-\n\
-          height: this.tableHeight() + 'px',\n\
- \n\
-          placeholder: () => this.tableGrain === 'branch' ? 'No branches here.'\n\
-            : 'Nothing at this grain in ' + this.sessionScopeMeta.label + '.',\n\
-          columnDefaults: { headerFilterLiveFilter: true, resizable: 'header' },\n\
-          initialSort: [{ column: 'at', dir: 'desc' }],\n\
-          columns: cols.map(({ dflt, ...c }) => ({ ...c, visible: on.includes(c.field) })),\n\
-        });\n\
-        this.tabulator.on('rowClick', (e, row) => {\n\
- \n\
-          if (e.target?.closest?.('.tabulator-header-filter')) return;\n\
-\n\
- \n\
-\n\
-\n\
-          if (e.target?.closest?.('[data-title-tip]')) return;\n\
-          if (e.target?.closest?.('[data-branch-count]')) return;\n\
-          this.openTableRow(row.getData());\n\
-        });\n\
- \n\
-\n\
- \n\
- \n\
-        const count = () => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; };\n\
- \n\
-\n\
- \n\
- \n\
-        this.tabulator.on('tableBuilt', () => {\n\
-          count();\n\
-          try { this.tabulator.setHeight(this.tableHeight()); } catch {}\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-          this._tableGrain = this.tableGrain;\n\
-        });\n\
-        this.tabulator.on('dataFiltered', count);\n\
-        this.watchTableHeight();\n\
-      },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
  \n\
       get tableOpen(){ return (this.tab === 'branches' ? this.branchTab : this.sessionTab) === 'table'; },\n\
-      syncTableData(where){\n\
- \n\
-        if (!this.tableOpen) return;\n\
-\n\
-\n\
- \n\
-\n\
-        const rows = this.grainRows;\n\
-        const built = this._tableGrain;\n\
-        const t = this.tabulator;\n\
- \n\
- \n\
-\n\
-\n\
-        if (!t || built !== this.tableGrain) return;\n\
-        if (where && where !== (this.tab === 'branches' ? 'branches' : 'sessions')) return;\n\
-        Promise.resolve(t.replaceData(rows))\n\
-          .then(() => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; })\n\
-          .catch(() => {});\n\
-      },\n\
- \n\
- \n\
-      _tableGrain: '',\n\
-      tableShown: 0,\n\
- \n\
-\n\
- \n\
-      openTableRow(d){\n\
-        const G = this.tableGrain;\n\
- \n\
-        if (G === 'session') return d._row ? this.openSessionDetail(d._row, this.tableActiveRows()) : this.openNodeBranches(d);\n\
- \n\
- \n\
-        if (G === 'branch') return this.openBranchDetail(d._row, this.tableActiveRows());\n\
-        if (d._branch) return this.openBranchDetail(d._branch);\n\
-        return this.openSessionDetail(d._row);\n\
-      },\n\
-\n\
-      tableActiveRows(){\n\
-        try { return (this.tabulator?.getData('active') || []).map(d => d._row).filter(Boolean); }\n\
-        catch { return []; }\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-      get tableCount(){\n\
-        if (!this.tableOpen) return '';\n\
-        if (this.sessionSearchPending && this.tableGrain !== 'branch') return 'Searching…';\n\
-        const total = this.grainRows.length;\n\
-        const n = this.tabulator ? this.tableShown : total;\n\
-        const g = this.grainMeta;\n\
-        return n === total ? window.plural(n, g.unit, g.units)\n\
-                           : n + ' of ' + total + ' ' + g.units;\n\
-      },\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-      get countsClosingStates(){\n\
-        const V = window.RepoSessionsCache?.ROW_V;\n\
-        const rows = this.shownSessionRows;\n\
-        const by = new Map();\n\
-        let none = 0, behind = 0;\n\
-        for (const r of rows) {\n\
-          if (r.state) by.set(r.state, (by.get(r.state) || 0) + 1);\n\
-          else if (V && r.v && r.v !== V) behind++;\n\
-          else none++;\n\
-        }\n\
-        const bars = this.SESSION_STATE_ORDER.filter(k => by.has(k))\n\
-          .map(k => ({ key: k, n: by.get(k),\n\
-                       mark: (this.SESSION_STATE[k] || [])[0] || '',\n\
-                       note: (this.SESSION_STATE[k] || [])[1] || '' }));\n\
-        const top = Math.max(1, ...bars.map(b => b.n), none, behind);\n\
-        const pct = n => Math.round((n / top) * 100);\n\
-        return {\n\
-          bars: bars.map(b => ({ ...b, pct: pct(b.n) })),\n\
-          none: { n: none, pct: pct(none) },\n\
-          behind: { n: behind, pct: pct(behind) },\n\
-          read: rows.length - none - behind,\n\
-          total: rows.length,\n\
-        };\n\
-      },\n\
-\n\
- \n\
-      tally(counts){\n\
-        const c = {};\n\
-        for (const n of counts) c[n] = (c[n] || 0) + 1;\n\
-        const rows = Object.keys(c).map(Number).sort((a, b) => a - b).map(k => ({ k, n: c[k] }));\n\
-        const max = Math.max(1, ...rows.map(r => r.n));\n\
-\n\
- \n\
-        return rows.map(r => ({ ...r, pct: Math.max(2, Math.round(r.n / max * 100)) }));\n\
-      },\n\
-      get countsBranchesPerSession(){\n\
-        return this.tally(this.shownSessionRows.map(r =>\n\
-          (r.repos || []).filter(x => x.branch && x.branch !== 'main').length));\n\
-      },\n\
-      get countsSessionsPerBranch(){\n\
-        return this.tally(this.allBranchRows.map(b => (b.sessions || []).length));\n\
-      },\n\
-\n\
-\n\
-      get countsNestNote(){\n\
-        const n = this.countsSessionsPerBranch.reduce((s, r) => s + (r.k > 1 ? r.n : 0), 0);\n\
-        return 'A session can hold many branches, so the list nests branches under sessions. '\n\
-             + (n ? window.plural(n, 'branch was', 'branches were') + ' worked by more than one session; '\n\
-                  + (n === 1 ? 'it is' : 'each is') + ' listed once, under one of them.'\n\
-                  : 'No branch here was worked by more than one.');\n\
-      },\n\
 \n\
 \n\
  \n\
@@ -21009,34 +13893,6 @@ ${panel ? '' : `\n\
           if (n) this._activityRev++;\n\
         } catch (e) { window.__note?.(e, { where: WHERE, why: 'A branch known only by the declared table shows no assistant' }); }\n\
       },\n\
-      branchAssistantMark(row){\n\
-        const a = this.branchAssistant(row);\n\
-        return window.assistantMark?.svg?.(a, { cls: 'w-4 h-4 shrink-0' }) || '';\n\
-      },\n\
-\n\
-\n\
-      branchAssistantTitle(row){\n\
-        const a = this.branchAssistant(row);\n\
-        const label = window.assistantMark?.label?.(a) || window.assistantMark?.LABEL?.[a] || a;\n\
-        if (this.branchSessionUrl(row)) return 'Open the ' + label + ' session that authored this branch'\n\
-          + (row?.sessionsExact ? '' : ' (approximate: read from the branch tip)');\n\
-        return label + ' branch';\n\
-      },\n\
- \n\
- \n\
-\n\
-      branchSessionMarks(row){\n\
-        const urls = row?.sessions?.length ? row.sessions : [this.branchSessionUrl(row)];\n\
-        return window.sessionMarks?.html?.(urls, {\n\
-          rows: this.sessionRows_, title: this.branchAssistantTitle(row), start: true,\n\
-          btn: 'flex items-center gap-0.5 hover:opacity-75 transition-opacity cursor-pointer',\n\
-          note: row?.sessionsExact ? '' : '(approximate: read from the branch tip)' }) || '';\n\
-      },\n\
-      branchSessionUrl(row){\n\
-        const a = this.branchAssistant(row);\n\
-\n\
-        return a === 'claude' ? (row?.session || '') : '';\n\
-      },\n\
  \n\
 \n\
 \n\
@@ -21062,92 +13918,6 @@ ${panel ? '' : `\n\
         if (!reach) return true;\n\
         return !row.date || row.date >= reach;\n\
       },\n\
- \n\
-\n\
-      BRANCH_STATE_NOTE: {\n\
-        ready: 'Open pull request, ready for review',\n\
-        draft: 'Open pull request, still a draft',\n\
-        merged: 'Its pull request merged: the work shipped and the branch stayed',\n\
-        closed: 'Its pull request was closed without merging',\n\
-        nopr: 'No pull request has ever been opened for this branch',\n\
-        unknown: 'Older than the PR index reaches, so whether it had one is not known here',\n\
-      },\n\
-      branchAccent(row){\n\
-        const s = this.branchState(row);\n\
-        return s === 'ready' ? 'border-success bg-success/10'\n\
-             : s === 'draft' ? 'border-warning bg-warning/10'\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-             : s === 'merged' ? 'border-secondary/40 bg-base-100'\n\
-             : s === 'closed' ? 'border-error/40 bg-error/10'\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-             : s === 'unknown' ? 'border-base-300 border-dashed bg-base-100'\n\
-             : 'border-base-300 bg-base-100';\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      branchTileAccent(row){\n\
-        const s = this.branchState(row);\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-        return s === 'ready' ? 'border-success/40 bg-success/10'\n\
-             : s === 'draft' ? 'border-warning/40 bg-warning/10'\n\
-             : s === 'merged' ? 'border-secondary/30 bg-base-200/50'\n\
-             : s === 'closed' ? 'border-error/40 bg-error/10'\n\
-             : s === 'unknown' ? 'border-base-300 border-dashed bg-base-200/50'\n\
-             : 'border-base-300/60 bg-base-200/50';\n\
-      },\n\
-\n\
-\n\
- \n\
-      branchLineClass(row){\n\
-        if (!this.branchIsOpen(row)) return 'bg-base-100';\n\
-        return 'bg-base-100 ring-2 ring-inset ' + this.branchTileAccent(row).split(' ')\n\
-          .filter(c => c.startsWith('border-') && c !== 'border-dashed')\n\
-          .map(c => c.replace('border-', 'ring-')).join(' ');\n\
-      },\n\
 \n\
  \n\
 \n\
@@ -21158,7 +13928,6 @@ ${panel ? '' : `\n\
         ready:  { icon: 'ph-git-pull-request', cls: 'text-success',   label: 'Open, ready for review' },\n\
  \n\
  \n\
-\n\
         draft:  { icon: 'ph-git-pull-request', cls: 'text-amber-500', label: 'Open, draft' },\n\
         merged: { icon: 'ph-git-merge',        cls: 'text-secondary', label: 'Merged' },\n\
         closed: { icon: 'ph-x-circle',         cls: 'text-error',     label: 'Closed without merging' },\n\
@@ -21170,23 +13939,15 @@ ${panel ? '' : `\n\
       rowPR(row){ return row.pr || row.prLast || null; },\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
+\n\
  \n\
       branchLine(row){\n\
         const t = String(this.rowPR(row)?.title || '').trim();\n\
@@ -21194,30 +13955,6 @@ ${panel ? '' : `\n\
         const s = String(row.subject || '').trim();\n\
         return s ? { text: s, pr: false } : null;\n\
       },\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-      branchLineTitle(row){\n\
-        const l = this.branchLine(row);\n\
-        if (!l) return '';\n\
-        return l.pr\n\
-          ? l.text + '\\n\\nThe title of this branch\\'s pull request.'\n\
-          : l.text + '\\n\\nThe subject of the branch\\'s newest commit. No pull request is '\n\
-            + 'known for it, so this is the closest thing to a description the crawl holds.';\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
-      BRANCH_STATE_MARK: {\n\
-        merged: { icon: 'ph-git-merge', cls: 'text-secondary/70' },\n\
-        closed: { icon: 'ph-x-circle', cls: 'text-error/70' },\n\
-        draft: { icon: 'ph-git-pull-request', cls: 'text-amber-500' },\n\
-      },\n\
-      branchStateMark(row){ return this.BRANCH_STATE_MARK[this.branchState(row)] || null; },\n\
  \n\
 \n\
 \n\
@@ -21281,104 +14018,21 @@ ${panel ? '' : `\n\
           return from ? pick(await gh.compare(from, name)) : [];\n\
         }\n\
       },\n\
-      treeUrl(repo, name){ return window.RepoAddress.github.tree(repo, name); },\n\
-      compareUrl(repo, def, name){ return window.RepoAddress.github.compare(repo, def, name); },\n\
       commitsUrl(repo, name){ return window.RepoAddress.github.commits(repo, name); },\n\
       prUrl(repo, n){ return window.RepoAddress.github.pull(repo, n); },\n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
       branchMenuAt: null,\n\
-      menuBranch: null,\n\
-      BRANCH_MENU_W: 224,\n\
-      openBranchMenu(row, ev){\n\
-\n\
- \n\
-\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.closeRowCard();\n\
-        this.menuBranch = row;\n\
-\n\
-\n\
- \n\
-\n\
-        this.branchMenuAt = window.__app?.anchorMenu?.(\n\
-          ev, this.branchMenuItems.length, { width: this.BRANCH_MENU_W, align: 'left' }) || null;\n\
-      },\n\
  \n\
 \n\
 \n\
       _brOpenT: null,\n\
       _brCloseT: null,\n\
-      hoverBranchMenu(row, ev){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
-        const el = ev?.currentTarget;\n\
-        this.cancelBranchClose();\n\
-        if (this.branchMenuAt && this.menuBranch === row) return;\n\
- \n\
-\n\
-        this._brOpenT = setTimeout(() => this.openBranchMenu(row, el), shell.HOVER_OPEN_MS);\n\
-      },\n\
-      hoverLeaveBranchMenu(){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
-        this.cancelBranchClose();\n\
-        this._brCloseT = setTimeout(() => { this.branchMenuAt = null; }, shell.HOVER_CLOSE_MS);\n\
-      },\n\
       cancelBranchClose(){ clearTimeout(this._brOpenT); clearTimeout(this._brCloseT); },\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
  \n\
-\n\
-      repoChipMenu(repo, ev){\n\
-        window.__app?.toggleRepoMenu?.(repo, ev, 'repo', this.chipOpts(repo));\n\
-      },\n\
-      repoChipHover(repo, ev){\n\
-        this.cancelBranchClose();\n\
-        window.__app?.hoverRepoMenu?.(repo, ev, 'repo', this.chipOpts(repo));\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      chipOpts(repo){\n\
-        const on = this.activeRepoFilter === repo;\n\
-        return { align: 'left', extra: [{\n\
-          key: 'only',\n\
-          label: on ? 'Show all repos' : 'Show ' + this.repoShort(repo) + ' branches only',\n\
-          icon: on ? 'ph-list-bullets' : 'ph-funnel',\n\
-          run: () => { this.openRepoFilter = on ? '' : repo; },\n\
-        }] };\n\
-      },\n\
-      repoChipLeave(){ window.__app?.hoverLeaveMenu?.(); },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-      repoIcon(repo){\n\
-        return this.repoEntry(repo)?.icon || 'ph-bookmark-simple';\n\
-      },\n\
       repoEntry(repo){\n\
         const hit = (list) => (list || []).find(e =>\n\
           e.repo === repo || this.repoShort(e.repo) === repo);\n\
@@ -21387,54 +14041,6 @@ ${panel ? '' : `\n\
  \n\
  \n\
       ...window.RepoMark.estateMarks(),\n\
-      get branchMenuStyle(){\n\
-        return window.__app?.menuStyle?.(this.branchMenuAt) || 'left:-9999px;top:-9999px';\n\
-      },\n\
-      get branchMenuItems(){\n\
-        const r = this.menuBranch;\n\
-        if (!r) return [];\n\
-\n\
-\n\
-\n\
-        const pr = this.rowPR(r);\n\
-        return [\n\
-          { key: 'tree', label: 'Files at branch', icon: 'ph-folder-open', external: true },\n\
-          { key: 'compare', label: 'Compare to ' + r.def, icon: 'ph-git-diff', external: true },\n\
-          { key: 'commits', label: 'Commits', icon: 'ph-git-commit', external: true },\n\
-          { key: 'dropFile', label: 'Drop a file here', icon: 'ph-tray-arrow-down', external: true },\n\
-\n\
- \n\
- \n\
-\n\
-          pr && { key: 'prFiles', label: 'Files changed (#' + pr.number + ')', icon: 'ph-file-magnifying-glass', external: true },\n\
-          pr && { key: 'prChecks', label: 'Checks (#' + pr.number + ')', icon: 'ph-check-circle', external: true },\n\
-          !r.pr && { key: 'newPr', label: 'New pull request', icon: 'ph-git-pull-request', external: true },\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          { key: 'copyName', label: 'Copy branch name', icon: 'ph-copy' },\n\
-        ].filter(Boolean);\n\
-      },\n\
-      runBranchMenu(key){\n\
-        const r = this.menuBranch;\n\
-        this.branchMenuAt = null;\n\
-        if (!r) return;\n\
-        const cmp = this.compareUrl(r.repo, r.def, r.name);\n\
-        const go = u => window.open(u, '_blank', 'noopener');\n\
-        if (key === 'tree') return go(this.treeUrl(r.repo, r.name));\n\
-        if (key === 'compare') return go(cmp);\n\
-        if (key === 'commits') return go(this.commitsUrl(r.repo, r.name));\n\
-        if (key === 'dropFile') return go(this.dropFileUrl(r));\n\
-        if (key === 'prFiles') return go(this.prUrl(r.repo, this.rowPR(r).number) + '/files');\n\
-        if (key === 'prChecks') return go(this.prUrl(r.repo, this.rowPR(r).number) + '/checks');\n\
-        if (key === 'newPr') return go(cmp + '?expand=1');\n\
-        if (key === 'copyName') return this.copyText(r.name, 'Branch name copied');\n\
-      },\n\
       async copyText(text, msg){\n\
         const ok = await window.copy.text(text), toast = window.Alpine.store('toast');\n\
         if (ok) toast?.('check', msg, 'alert-success', 2400); else toast?.('warning-circle', 'Could not copy', 'alert-warning', 2800);\n\
@@ -21499,19 +14105,6 @@ ${panel ? '' : `\n\
       fileCount(row){ return this.fileStats(row)?.n ?? null; },\n\
  \n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-      fileParts(row){\n\
-        const f = this.fileStats(row);\n\
-        if (!f) return null;\n\
-        return f.split === false ? { lead: f.n, added: 0 }\n\
-                                 : { lead: f.changed, added: f.added };\n\
-      },\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -21537,10 +14130,9 @@ ${panel ? '' : `\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
       verdictOf(row){\n\
         if (!row?.nUnique) return null;\n\
@@ -21551,242 +14143,18 @@ ${panel ? '' : `\n\
       },\n\
  \n\
 \n\
-\n\
-\n\
-      verdictTitle(row, part){\n\
-        const v = this.verdictOf(row);\n\
-        if (!v) return '';\n\
-        const def = row.def || 'the default branch';\n\
-        const parts = [v.nLanded + ' landed on ' + def, v.nDiffers + ' differ', v.nMissing + ' missing'];\n\
-        return 'Of ' + window.plural(v.nUnique, 'path') + ' this branch touched: '\n\
-             + parts.join(', ') + '.'\n\
-             + (v.noBase ? ' No shared ancestor, so this spans more than the branch.' : '')\n\
-             + (part === 'missing'\n\
-                 ? ' Open the ' + v.nMissing + ' files that are on neither this path nor these bytes.'\n\
-                 : '');\n\
-      },\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
-      ROW_CARD_W: 384,\n\
- \n\
-\n\
  \n\
 \n\
 \n\
  \n\
  \n\
- \n\
+\n\
 \n\
       REPLY_CARD_W: 560,\n\
 \n\
 \n\
       branchTip: null, _branchTipT: null, _branchTipWired: false,\n\
-      rowCard: null,\n\
-      rowCardAt: null,\n\
-      rowCardRead: null,\n\
-      rowCardHere: null,\n\
 \n\
-      rowCardKey(repo, name, base){ return repo + '@' + name + '...' + (base || ''); },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      CARD_MAX_VH: 0.5,\n\
-      CARD_MAX_PX: 480,\n\
-      rowCardMaxH(){\n\
-        return Math.min(Math.round(window.innerHeight * this.CARD_MAX_VH), this.CARD_MAX_PX);\n\
-      },\n\
- \n\
- \n\
- \n\
- \n\
-      get rowCardStyle(){\n\
-        const at = window.__app?.menuStyle?.(this.rowCardAt) || 'left:-9999px;top:-9999px';\n\
-        const fit = this.rowCard?.kind === 'prose' || this.rowCard?.kind === 'headlines';\n\
-        const w = fit ? this.REPLY_CARD_W : this.ROW_CARD_W;\n\
-        return at + ';max-height:' + this.rowCardMaxH() + 'px'\n\
-          + ';max-width:min(' + w + 'px, calc(100vw - 1rem))'\n\
-\n\
- \n\
- \n\
-\n\
-          + (fit ? '' : ';width:' + w + 'px');\n\
-      },\n\
- \n\
-\n\
-      branchCardKey(row, cls){ return 'branch:' + row.repo + '/' + row.name + ':' + cls; },\n\
-\n\
- \n\
-\n\
-      openRowCard(row, cls, ev){\n\
-        if (this.rowCardToggled(this.branchCardKey(row, cls))) return;\n\
- \n\
-\n\
-        this.resetCardTurns();\n\
-        if (cls === 'renders') return this.openRenderCard(row, ev);\n\
-        return cls === 'ahead' || cls === 'behind'\n\
-          ? this.openCommitCard(row, cls, ev) : this.openFileCard(row, cls, ev);\n\
-      },\n\
- \n\
- \n\
- \n\
-      showRowCard(card, ev, { rows = 9, width = this.ROW_CARD_W, height } = {}){\n\
-        window.__app?.closeRepoMenu?.();\n\
-        this.branchMenuAt = null;\n\
-        this.rowCardOpen = '';\n\
-        this.rowCard = { shape: { exts: [], dirs: [] }, ...card };\n\
-        this.rowCardAt = window.__app?.anchorMenu?.(ev, rows, { width, align: 'left', ...(height ? { height } : {}) }) || null;\n\
-      },\n\
-      openRenderCard(row, ev){\n\
-        const pages = this.branchPages(row);\n\
-        this.showRowCard({\n\
-          kind: 'renders', key: this.branchCardKey(row, 'renders'),\n\
-          repo: row.repo, name: row.name, base: row.def || '',\n\
-          pages, count: pages.length,\n\
-        }, ev, { rows: Math.min(pages.length + 2, 9) });\n\
-      },\n\
-      openFileCard(row, cls, ev){\n\
-        const f = this.fileStats(row) || {};\n\
-\n\
-\n\
-\n\
- \n\
-        const missing = cls === 'missing';\n\
-        const paths = missing ? (row.missingPaths || []) : null;\n\
-        this.showRowCard({\n\
-          kind: 'files', key: this.branchCardKey(row, cls),\n\
-          repo: row.repo, name: row.name, base: row.def || '', cls, paths,\n\
-          count: missing ? (row.nMissing || 0)\n\
-               : cls === 'added' ? (f.added || 0) : (f.changed || 0),\n\
-          shape: missing ? window.BranchStatus.shapeOf(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
-          split: f.split !== false,\n\
-        }, ev);\n\
-        this.loadRowCard(row);\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      openCommitCard(row, dir, ev){\n\
-        this.showRowCard({\n\
-          kind: 'commits', key: this.branchCardKey(row, dir),\n\
-          repo: row.repo, name: row.name, base: row.def || '', cls: dir,\n\
-          count: (dir === 'ahead' ? row.ahead : row.behind) ?? null,\n\
-        }, ev);\n\
-        this.loadRowCard(row);\n\
-      },\n\
- \n\
-      mainCommits(repo){ return this.activity?.[repo]?.recentCommits || []; },\n\
-      get rowCardCommits(){\n\
-        const c = this.rowCard;\n\
-        if (!c || c.kind !== 'commits') return [];\n\
-        const r = this.rowCardMine;\n\
-        if (c.cls === 'ahead') {\n\
- \n\
-\n\
- \n\
-          return (r?.commits || []).slice().reverse();\n\
-        }\n\
-        const main = this.mainCommits(c.repo);\n\
-        const base = r?.mergeBase;\n\
-        if (base) {\n\
-          const i = main.findIndex(x => x.sha === base);\n\
- \n\
- \n\
- \n\
-          return i < 0 ? null : main.slice(0, i);\n\
-        }\n\
-        return main.slice(0, c.count || 0);\n\
-      },\n\
- \n\
- \n\
-\n\
-      get rowCardCommitGap(){\n\
-        const c = this.rowCard, list = this.rowCardCommits;\n\
-        if (!c || c.kind !== 'commits' || list === null || (c.cls === 'ahead' && this.rowCardMine?.aheadBy == null)) return 0;\n\
-        return Math.max(0, (this.rowCardSummary?.count || 0) - list.length);\n\
-      },\n\
-      commitUrl(repo, sha){ return window.RepoAddress.github.commit(repo, sha); },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-      SESSION_CARD: {\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-        turns:  { icon: 'ph-chats-circle', label: 'user turns' },\n\
-        tools:  { icon: 'ph-wrench',       label: 'tool calls' },\n\
-        files:  { icon: 'ph-files',        label: 'files opened' },\n\
-        tokens: { icon: 'ph-coins',        label: 'output tokens' },\n\
-\n\
-\n\
-\n\
-\n\
-        state:  { icon: 'ph-flag-pennant', label: 'closing states' },\n\
-        topic:  { icon: 'ph-chat-circle-text', label: 'topic' },\n\
-\n\
- \n\
-        ask:    { icon: 'ph-chat-text', label: 'opening ask' },\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      TOPIC_KIND: { new: 'New work', improve: 'Improvement', fix: 'A fix', explore: 'Investigation' },\n\
 \n\
  \n\
  \n\
@@ -21800,740 +14168,8 @@ ${panel ? '' : `\n\
         return { ...t, text: (name ? name + ' · ' : '') + t.text };\n\
       },\n\
 \n\
- \n\
-      areaTip(){\n\
-        const t = window.AuthoredTip.tip('topic-area', { what: 'area', source: 'sessions/tools/topic-areas.csv' });\n\
-        return { ...t, text: t.text + ' · assigned to each topic by the Gemini daemon' };\n\
-      },\n\
-      openSessionTopicCard(row, topicOrItem, ev){\n\
-        const topicName = typeof topicOrItem === 'string' ? topicOrItem : topicOrItem?.topic;\n\
-        if (!topicName) return;\n\
-        const item = typeof topicOrItem === 'object' && topicOrItem?.spans\n\
-          ? topicOrItem\n\
-          : (this.sessionTopicItems(row).find(t => t.topic.toLowerCase() === topicName.toLowerCase())\n\
-             || { topic: topicName, turns: 0, spans: [], state: null });\n\
-\n\
-        const key = 'session:' + row.id + ':topic:' + item.topic;\n\
-        if (this.rowCardToggled(key)) return;\n\
-        this.resetCardTurns();\n\
-        cardRow = row;\n\
-\n\
-\n\
-\n\
- \n\
-        const kind = item.minor ? 'Asides' : this.TOPIC_KIND[item.kind] || '';\n\
-        const meta = [kind, item.area, this.topicStatusLine(item.status)].filter(Boolean).join(' · ');\n\
-        this.showRowCard({\n\
-          kind: 'headlines', key, cls: 'topic', icon: this.SESSION_CARD.topic.icon,\n\
-          topic: item.topic, topicGlyph: item.state?.glyph || '',\n\
-          topicTip: this.topicTip(row.id, item.minor ? '' : item.topic),\n\
-          count: item.turns || 0, label: item.turns === 1 ? 'turn' : 'turns',\n\
-\n\
-\n\
-          state: String(item.state?.line || '').replace(/\\*\\*/g, ''),\n\
-          meta,\n\
- \n\
-          openTopic: item.minor ? (item.asideTopics?.[0]?.topic || '') : item.topic,\n\
-          rows: [], note: '', loading: true,\n\
-        }, ev, { width: this.REPLY_CARD_W });\n\
-        return this.fillTopicHeadlines(row, item, key);\n\
-      },\n\
-      async fillTopicHeadlines(row, item, key){\n\
-        const entry = this.sessionTopicsDoc?.sessions?.[row.id];\n\
-        let turns = null, note = '';\n\
-        try {\n\
-          const doc = entry?.path ? await this.readTopicCompanion(entry) : null;\n\
-          if (Array.isArray(doc?.turns)) turns = doc.turns;\n\
-          else note = 'Gemini read this session before it wrote a headline for each turn.';\n\
-        } catch (e) {\n\
-          note = \"Gemini's headlines for this session could not be read: \" + window.GH.why(e);\n\
-        }\n\
-        if (this.rowCard?.key !== key) return;\n\
-\n\
- \n\
-        const by = new Map((turns || []).filter(Boolean).map(t => [t.turn, t]));\n\
-        const rows = !turns ? [] : (item.spans || []).flatMap(([a, b], s) =>\n\
-          Array.from({ length: b - a + 1 }, (_, k) => {\n\
-            const t = by.get(a + k);\n\
-            return { n: a + k + 1, text: t?.headline || t?.summary || '', gap: s > 0 && k === 0 };\n\
-          }));\n\
-        this.rowCard = { ...this.rowCard, rows, note, loading: false };\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
-      readTopicCompanion(entry){\n\
-        const k = entry.path + '@' + (entry.analyzed_at || '');\n\
-        return window.GH.once(COMPANIONS, k, async () =>\n\
-          JSON.parse((await this.regGH(window.RepoSessionsCache?.TOPICS_REF || 'background').get(entry.path)).text));\n\
-      },\n\
-\n\
- \n\
-      openCardTopic(){\n\
-        const row = cardRow, topic = this.rowCard?.openTopic;\n\
-        this.closeRowCard();\n\
-        if (row) this.openSessionAtTopic(row, topic || '');\n\
-      },\n\
-      openSessionCard(row, cls, ev){\n\
-        const spec = this.SESSION_CARD[cls];\n\
-        if (!spec) return;\n\
-        if (this.rowCardToggled('session:' + row.id + ':' + cls)) return;\n\
-\n\
- \n\
-\n\
-        this.resetCardTurns();\n\
-        cardRow = row;\n\
-        let count = 0, rows = [], note = '', lines = '', aside = '', asideCls = '', asideTitle = '';\n\
-        if (cls === 'tools') {\n\
-          count = row.calls || 0;\n\
-          rows = (row.tools || []).map(([n, c]) => ({ label: n, n: c }));\n\
-          if (row.failures) {\n\
-            aside = row.failures + ' failed';\n\
-            asideCls = 'text-warning';\n\
-            asideTitle = row.failures + ' tool calls failed in this session';\n\
-          }\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-          const named = rows.some(x => x.label === 'Agent' || x.label === 'Task');\n\
-          note = [rows.length ? '' : 'This record kept no per-tool breakdown.',\n\
-                  row.failures ? row.failures + ' of these calls failed.' : '',\n\
-                  row.agentCalls && !named\n\
-                    ? row.agentCalls + ' of these calls dispatched an agent.' : ''\n\
-                 ].filter(Boolean).join(' ');\n\
-        } else if (cls === 'files') {\n\
-          count = row.filesTotal || 0;\n\
-          rows = (row.files || []).map(([path, n]) => ({ label: path, n, mono: true }));\n\
-          note = rows.length ? 'The busiest files. Opens counted, not edits.'\n\
-                             : 'This record kept no per-file breakdown.';\n\
-        } else if (cls === 'state') {\n\
-          const S = window.RepoSessionsCache;\n\
-          replyMounted = null;\n\
-          this.showRowCard({\n\
-            kind: 'prose', key: 'session:' + row.id + ':state',\n\
-            cls, icon: spec.icon, unit: ['state', 'states'],\n\
-            label: spec.label,\n\
-\n\
-\n\
-\n\
-            priorNote: 'earlier states not kept. The card holds the last '\n\
-                     + (S?.STATES_KEPT || 12) + '; the whole sequence is in the session.',\n\
-            staleV: this.staleProse(row),\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-            ...this.proseCardFields(row, cls),\n\
-          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
-          this.$nextTick(() => this.pinRowCard(true));\n\
-          this.fillProse(row, cls);\n\
-          return;\n\
-        } else if (cls === 'ask') {\n\
-\n\
- \n\
-\n\
-          const key = 'session:' + row.id + ':ask';\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-          const trigger = ev?.nodeType === 1 ? ev : (ev?.currentTarget || ev?.target);\n\
-          const place = () => {\n\
-            if (this.rowCard?.key !== key) return;\n\
-            const box = this.$refs.rowCardBox;\n\
-            this.rowCardAt = window.__app?.anchorMenu?.(trigger, 9, {\n\
-              width: this.REPLY_CARD_W, align: 'left',\n\
-              height: box?.offsetHeight ? box.offsetHeight + 2 : this.rowCardMaxH(),\n\
-            }) || null;\n\
-          };\n\
-          const settle = () => this.$nextTick(() => { place(); setTimeout(place, 80); });\n\
-          replyMounted = null;\n\
-          this.showRowCard({\n\
-            kind: 'prose', key, cls, icon: spec.icon, label: spec.label,\n\
-            count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
-            ...this.proseCardFields(row, cls),\n\
-          }, ev);\n\
-          this.rowCardAt = null;\n\
-          this.$nextTick(() => { const box = this.$refs.rowCardBox; if (box) box.scrollTop = 0; });\n\
-          settle();\n\
-          if (!this._records[row.id] && String(row.ask || '').length >= window.RepoSessionsCache.ASK_CHARS) {\n\
-            const landed = (more) => {\n\
-              if (this.rowCard?.key !== key) return;\n\
-              replyMounted = null;\n\
-              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls), ...more };\n\
-              settle();\n\
-            };\n\
-            this.readRecord(row).then(() => landed(), (e) => {\n\
-              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + window.GH.why(e) });\n\
-              window.__note?.(e, { where: WHERE, why: 'The ask of session ' + row.id + ' stays cut' });\n\
-            });\n\
-          }\n\
-          return;\n\
-        } else if (cls === 'turns') {\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-          replyMounted = null;\n\
-\n\
-          this.showRowCard({\n\
-            kind: 'prose', key: 'session:' + row.id + ':turns',\n\
-            cls, icon: spec.icon,\n\
-\n\
-            count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
- \n\
- \n\
- \n\
-\n\
-            aside: (row.messages || 0) + ' assistant',\n\
-            asideTitle: 'assistant messages across the whole session',\n\
-\n\
- \n\
- \n\
- \n\
-            ...this.proseCardFields(row, cls),\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-            staleV: this.staleProse(row),\n\
- \n\
-\n\
-          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
-          this.fillProse(row, cls);\n\
-\n\
- \n\
- \n\
- \n\
-          this.$nextTick(() => this.pinRowCard(true));\n\
-          return;\n\
-        } else {\n\
-          const tk = row.tokens || {};\n\
-          count = tk.output || 0;\n\
-          rows = [{ label: 'output', n: tk.output || 0 }, { label: 'input', n: tk.input || 0 },\n\
-                  { label: 'cache read', n: tk.cache_read || 0 },\n\
-                  { label: 'cache write', n: tk.cache_write || 0 }];\n\
-\n\
- \n\
-          note = 'Output leads: cache reads dwarf it and measure the harness, not the work.';\n\
-        }\n\
-        this.showRowCard({ kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
-                           icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
-                           aside, asideCls, asideTitle }, ev);\n\
-      },\n\
-      hoverSessionCard(row, cls, ev){\n\
-        const el = ev?.currentTarget;\n\
-        this.hoverCard('session:' + row.id + ':' + cls, () => this.openSessionCard(row, cls, el));\n\
-      },\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-      pinRowCard(force){\n\
-        const el = this.$refs.rowCardBox;\n\
-        if (!el) return;\n\
-        if (!force && el.scrollHeight - el.scrollTop - el.clientHeight > 4) return;\n\
-        el.scrollTop = el.scrollHeight;\n\
-      },\n\
-      closeRowCard(){\n\
-        this.rowCard = null; this.rowCardAt = null; this.cancelRowCardClose();\n\
-        this.resetCardTurns();\n\
-      },\n\
- \n\
-\n\
- \n\
-      resetCardTurns(){\n\
-        turnMarks = []; cardRow = null; this.rowCardHere = null;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      rowCardToggled(key){\n\
-        clearTimeout(this._fcOpenT);\n\
-        if (!key || this.rowCard?.key !== key) return false;\n\
-        this.closeRowCard();\n\
-        return true;\n\
-      },\n\
-      _fcOpenT: null, _fcCloseT: null,\n\
-      hoverRowCard(row, cls, ev){\n\
-        const el = ev?.currentTarget;\n\
-        this.hoverCard(this.branchCardKey(row, cls), () => this.openRowCard(row, cls, el));\n\
-      },\n\
- \n\
-\n\
- \n\
-      hoverCard(key, open){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer) return;\n\
-        this.cancelRowCardClose();\n\
-        if (this.rowCard?.key === key) return;\n\
-        this._fcOpenT = setTimeout(() => { if (this.rowCard?.key !== key) open(); }, shell.HOVER_OPEN_MS);\n\
-      },\n\
-      hoverLeaveRowCard(){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer || deckOpen) return;\n\
-        this.cancelRowCardClose();\n\
-        this._fcCloseT = setTimeout(() => this.closeRowCard(), shell.HOVER_CLOSE_MS);\n\
-      },\n\
-      cancelRowCardClose(){ clearTimeout(this._fcOpenT); clearTimeout(this._fcCloseT); },\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-      BRANCH_TIP_NEAR: '[data-branch-tip], [data-branch-line], [x-ref=\"rowCardBox\"], '\n\
-                     + '[data-branch-menu], [data-at-open=\"repo-menu-open\"]',\n\
-      async wireBranchTip(){\n\
-        const P = await panelTip();\n\
-        if (!P || !this.$refs.branchTip || this._branchTipWired) return P;\n\
-        this._branchTipWired = true;\n\
- \n\
-        this.$watch('detail', (v) => { if (v) this.closeBranchTip(); });\n\
-\n\
-\n\
- \n\
-\n\
-        document.addEventListener('scroll', (ev) => {\n\
-          if (this.branchTip && !ev.target?.closest?.(this.BRANCH_TIP_NEAR)) this.closeBranchTip();\n\
-        }, true);\n\
-        window.addEventListener('resize', () => { if (this.branchTip) this.closeBranchTip(); });\n\
-        P.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
-          except: [this.BRANCH_TIP_NEAR], stale: false, label: 'branch panel' });\n\
-        return P;\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-      showBranchTip(row, siblings, el, pinned, kind = 'tile'){\n\
-        const key = kind + ':' + row.repo + '/' + row.name;\n\
-        branchTipEl = el;\n\
-        this.branchTip = { key, kind, row, siblings, pinned, ...this._branchTipAt(null, kind),\n\
-                           guide: { state: 'loading', html: '' } };\n\
-        this.$nextTick(() => this.fitBranchTip());\n\
-        if (kind === 'guide') this.loadBranchGuide(key, row);\n\
-      },\n\
-\n\
-      _branchTipAt(t, kind = this.branchTip?.kind || 'tile'){\n\
-        const o = { width: this.REPLY_CARD_W, gutter: 8, edge: 10, gap: 4 };\n\
-        if (kind === 'guide') o.shift = -12; else if (window.__app?.finePointer) o.align = 'end';\n\
-        const p = window.PanelTip.place(branchTipEl, t, o);\n\
-        return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight };\n\
-      },\n\
-      fitBranchTip(){\n\
-        if (!this.branchTip || !branchTipEl?.isConnected) return;\n\
-        Object.assign(this.branchTip, this._branchTipAt(this.$refs.branchTip || null));\n\
-      },\n\
-      async toggleBranchTip(row, siblings, el, kind = 'tile'){\n\
-        clearTimeout(this._branchTipT);\n\
-        if (!await this.wireBranchTip()) return;\n\
-        if (this.branchTip?.pinned && branchTipEl === el) return this.closeBranchTip();\n\
-        this.showBranchTip(row, siblings, el, true, kind);\n\
-      },\n\
-      hoverBranchTip(row, siblings, el, kind = 'tile'){\n\
-        const shell = window.__app;\n\
-        if (!shell?.finePointer || this.branchTip?.pinned) return;\n\
-        clearTimeout(this._branchTipT);\n\
-        if (this.branchTip && branchTipEl === el) return;\n\
-        this._branchTipT = setTimeout(async () => {\n\
-          const wired = await this.wireBranchTip();\n\
-          if (wired && !this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
-        }, shell.HOVER_OPEN_MS);\n\
-      },\n\
-\n\
-\n\
-      holdBranchTip(){ clearTimeout(this._branchTipT); },\n\
-\n\
-\n\
- \n\
-      tapBranchMark(row, siblings, el){\n\
-        if (window.__app?.finePointer) return this.openBranchGuide(row, siblings);\n\
-        return this.toggleBranchTip(row, siblings, el, 'guide');\n\
-      },\n\
- \n\
- \n\
-      leaveBranchMark(ev, row, siblings, el){\n\
-        const line = el.closest('[data-branch-line]'), to = ev?.relatedTarget;\n\
-        if (to && line && line.contains(to) && !el.contains(to)) return this.hoverBranchTip(row, siblings, line);\n\
-        this.leaveBranchTip(ev);\n\
-      },\n\
-\n\
- \n\
-\n\
-\n\
-      async loadBranchGuide(key, row){\n\
-        const set = (g) => {\n\
-          if (this.branchTip?.key !== key) return;\n\
-          this.branchTip.guide = g;\n\
-          this.$nextTick(() => this.fitBranchTip());\n\
-        };\n\
-        const pr = this.rowPR(row);\n\
-        if (!pr) return set({ state: 'none', html: '' });\n\
-        try {\n\
-          await Promise.all([window.gh?.load?.('kits/branch-brief.js'), window.gh?.load?.('kits/guide-render.js')]);\n\
-          await window.GuideRender.needMarked();\n\
-          const gh = new window.GH({ token: window.TOKEN, repo: row.repo });\n\
-          const { pulls } = await window.BranchBrief.readGuide(gh, { repo: row.repo, branch: row.name });\n\
-          const pull = (pulls || []).find(p => p.number === pr.number) || (pulls || [])[0];\n\
-          const md = this.guideSection(pull?.body);\n\
-          if (!md) return set({ state: 'none', html: '' });\n\
-          const out = window.GuideRender.render(md, { knownRefs: [row.name, row.def || 'main', 'main'],\n\
-                                                      preferRef: row.name });\n\
-          set({ state: 'ready', html: this.linksAway(out.html) });\n\
-        } catch (e) { set({ state: 'failed', html: '', err: window.GH.why(e) }); }\n\
-      },\n\
-      guideSection(body){\n\
-        const s = String(body || ''), open = '[//]: # (guide)', shut = '[//]: # (/guide)';\n\
-        const a = s.indexOf(open), b = s.indexOf(shut);\n\
-        return (a >= 0 && b > a ? s.slice(a + open.length, b) : s).trim();\n\
-      },\n\
- \n\
-\n\
-\n\
-      linksAway(html){\n\
-        const t = document.createElement('template');\n\
-        t.innerHTML = html;\n\
-        t.content.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });\n\
-        return t.innerHTML;\n\
-      },\n\
-      guidePeekClass(){ return window.GuideRender?.bodyClass?.('drawer') || 'text-sm'; },\n\
- \n\
- \n\
-\n\
-      leaveBranchTip(ev){\n\
-        clearTimeout(this._branchTipT);\n\
-        if (!this.branchTip || this.branchTip.pinned) return;\n\
-        const to = ev?.relatedTarget;\n\
-        if (to && (to.closest?.('[data-branch-tip]') || branchTipEl?.contains(to))) return;\n\
-        if (to?.closest?.(this.BRANCH_TIP_NEAR) && !to.closest('[data-branch-line]')) {\n\
-          this.branchTip.pinned = true;\n\
-          return;\n\
-        }\n\
-        this._branchTipT = setTimeout(() => this.closeBranchTip(), window.__app?.HOVER_CLOSE_MS || 220);\n\
-      },\n\
-      closeBranchTip(){\n\
-        clearTimeout(this._branchTipT);\n\
-        if (this.branchTip) this.branchTip = null;\n\
-        branchTipEl = null;\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-      async readRowCompare(row){\n\
-        if (!window.BranchBrief) await window.gh.load('kits/branch-brief.js');\n\
-        const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
-        const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
-          { repo: row.repo, branch: row.name, base: row.def || '' });\n\
-        this.absorbCompare(row, compare);\n\
-        return {\n\
-          noBase: !!noBase,\n\
-          files: (compare?.files || []).map(f => ({\n\
-            path: f.filename, prev: f.previous_filename || '',\n\
-            cls: window.BranchStatus.fileClass(f),\n\
-            additions: f.additions || 0, deletions: f.deletions || 0,\n\
-\n\
-\n\
-            patch: f.patch || '',\n\
-          })).sort((a, b) => a.path.localeCompare(b.path)),\n\
-\n\
- \n\
- \n\
- \n\
-          commits: (compare?.commits || []).map(x => ({\n\
-            sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
-            date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
-          })),\n\
-          mergeBase: compare?.merge_base_commit?.sha || '',\n\
-          aheadBy: compare?.ahead_by ?? null, behindBy: compare?.behind_by ?? null,\n\
-        };\n\
-      },\n\
-      async loadRowCard(row){\n\
-        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
-        const land = (read) => { if (this.rowCardRead?.key === key) this.rowCardRead = { key, loading: false, error: '', noBase: false, files: [], ...read }; };\n\
-        if (this.rowCardRead?.key !== key || this.rowCardRead.error)\n\
-          this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
-        try { land(await viewJob(undefined, 'compare of ' + row.name, 'tap', () => this.readRowCompare(row))); }\n\
-        catch (e) { land({ error: 'Could not read the compare: ' + window.GH.why(e) }); }\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-      absorbCompare(row, compare){\n\
-        if (!compare || !window.BranchStatus) return;\n\
-        const e = this.activity?.[row.repo];\n\
-        if (!e) return;\n\
-        const patch = {\n\
-          stats: window.BranchStatus.fileStats(compare.files),\n\
-          aheadBy: compare.ahead_by ?? null,\n\
-          behindBy: compare.behind_by ?? null,\n\
-        };\n\
- \n\
-\n\
-\n\
-\n\
-        let hit = false;\n\
-        const over = (list, key) => list?.map(x => x[key] === row.name ? (hit = true, { ...x, ...patch }) : x);\n\
-        const next = { ...e, openPRs: over(e.openPRs, 'head'), scan: e.scan && { ...e.scan, branches: over(e.scan.branches, 'name') } };\n\
-\n\
- \n\
- \n\
-        if (hit) {\n\
-          this.freshRows = { ...this.freshRows, [row.repo + '@' + row.name]: true };\n\
-          this.activity = { ...this.activity, [row.repo]: next };\n\
-        }\n\
-      },\n\
       freshRows: {},\n\
-      get freshCount(){ return Object.keys(this.freshRows).length; },\n\
 \n\
- \n\
-\n\
-\n\
-      get rowCardMine(){\n\
-        const c = this.rowCard, r = this.rowCardRead;\n\
-        return (c && r && r.key === this.rowCardKey(c.repo, c.name, c.base)) ? r : null;\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-      get rowCardList(){\n\
-        const c = this.rowCard;\n\
-        if (!c) return [];\n\
-        const r = this.rowCardMine;\n\
-        if (c.cls !== 'missing') return r ? r.files.filter(f => f.cls === c.cls) : [];\n\
-        const by = new Map((r?.files || []).map(f => [f.path, f]));\n\
-        return (c.paths || []).map(path => by.get(path)\n\
-          || { path, prev: '', cls: 'missing', additions: 0, deletions: 0, patch: '' });\n\
-      },\n\
-      get rowCardShape(){\n\
-        const c = this.rowCard;\n\
-        if (!c || (c.kind && c.kind !== 'files')) return { exts: [], dirs: [] };\n\
-        const r = this.rowCardMine;\n\
-        if (r && !r.loading && r.files?.length && c.cls !== 'missing') {\n\
-          const paths = r.files.filter(f => f.cls === c.cls).map(f => f.path);\n\
-          return window.BranchStatus.shapeOf(paths);\n\
-        }\n\
-        return c.shape || { exts: [], dirs: [] };\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-      get rowCardSummary(){\n\
-        const c = this.rowCard;\n\
-        if (!c) return null;\n\
-\n\
- \n\
- \n\
- \n\
-        if (c.kind === 'list' || c.kind === 'headlines') return { count: c.count, lines: c.lines || '' };\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-        if (c.kind === 'prose') return { count: c.count ?? (c.turns || []).length, lines: '' };\n\
-        const r = this.rowCardMine, list = this.rowCardList;\n\
-        if (c.kind === 'commits') {\n\
- \n\
-\n\
-\n\
-          return { count: (c.cls === 'ahead' ? r?.aheadBy : r?.behindBy) ?? c.count, lines: '' };\n\
-        }\n\
-        if (!r || r.loading || !r.files.length) return { count: c.count, lines: '' };\n\
-        const add = list.reduce((n, f) => n + f.additions, 0);\n\
-        const del = list.reduce((n, f) => n + f.deletions, 0);\n\
- \n\
- \n\
-        return { count: list.length,\n\
-                 lines: [add ? '+' + add : '', del ? '-' + del : ''].filter(Boolean).join(' ') };\n\
-      },\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-      PATCH_CAP: 400,\n\
-      rowCardOpen: '',\n\
-      toggleRowCardPatch(path){ this.rowCardOpen = this.rowCardOpen === path ? '' : path; },\n\
-      patchLines(patch){\n\
-        const all = String(patch || '').split('\\n');\n\
-        return all.slice(0, this.PATCH_CAP).map(t => ({\n\
-          t,\n\
-          cls: t.startsWith('+') ? 'bg-success/10 text-success-content'\n\
-             : t.startsWith('-') ? 'bg-error/10 text-error-content'\n\
-             : t.startsWith('@@') ? 'bg-info/10' : '',\n\
-        }));\n\
-      },\n\
-      patchOverflow(patch){\n\
-        const n = String(patch || '').split('\\n').length;\n\
-        return n > this.PATCH_CAP ? n - this.PATCH_CAP : 0;\n\
-      },\n\
-\n\
- \n\
-      rowCardDir(path){ const i = path.lastIndexOf('/'); return i < 0 ? '' : path.slice(0, i + 1); },\n\
-      rowCardName(path){ const i = path.lastIndexOf('/'); return i < 0 ? path : path.slice(i + 1); },\n\
-      fileBlobUrl(repo, branch, path){\n\
-        return window.RepoAddress.github.blob(repo, branch, path);\n\
-      },\n\
-\n\
-\n\
-      openFileCardBranch(){\n\
-        const c = this.rowCard;\n\
-        if (!c) return;\n\
-        const row = this.branchRowFor(c.repo, c.name);\n\
-        this.closeRowCard();\n\
-        if (row) this.openBranchFiles(row, '');\n\
-      },\n\
-\n\
-      async openCardFileDeck(){\n\
-        const c = this.rowCard;\n\
-        if (!c) return;\n\
-        const row = this.branchRowFor(c.repo, c.name);\n\
-        this.closeRowCard();\n\
-        if (row) await this.openBranchFileDeck(row, c.cls);\n\
-      },\n\
-\n\
- \n\
- \n\
-      async openBranchFileDeck(row, cls){\n\
-        const toast = window.Alpine.store('toast');\n\
-        const asked = this._fileDeckFor = this.branchCardKey(row, cls);\n\
-        const noun = { added: 'new files', changed: 'changed files', missing: 'missing files' }[cls] || '';\n\
-        try {\n\
-          const read = await this.readRowCompare(row);\n\
-          if (this._fileDeckFor !== asked) return;\n\
-          const missing = new Set(row.missingPaths || []);\n\
-          const files = !cls ? read.files : read.files.filter(f => cls === 'missing' ? missing.has(f.path) : f.cls === cls);\n\
-          if (!files.length) {\n\
-            const base = row.def || 'the default branch';\n\
-            return toast?.('files', read.noBase ? 'No merge base with ' + base + ', so there is no diff to open'\n\
-              : 'No ' + (noun || 'files') + ' against ' + base, 'alert-info', 3000);\n\
-          }\n\
- \n\
- \n\
- \n\
-\n\
- \n\
-          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js',\n\
-                           'kits/file-deck.js', 'kits/cm6-merge.js']) {\n\
-            await gh.load(k);\n\
-          }\n\
-          if (!window.fileDeck) throw new Error('the file deck kit did not load');\n\
-          const base = row.def || this.defOf(row.repo);\n\
-\n\
-\n\
-\n\
-\n\
-          const parent = window.swipeDeck?.top?.() || null;\n\
-          const sub = noun || (parent ? '' : row.name);\n\
-          window.fileDeck.open({\n\
-            repo: row.repo, ref: row.name, base, baseName: base,\n\
-            files, start: 0, subtitle: sub, parent,\n\
-          });\n\
-        } catch (e) {\n\
-          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + window.GH.why(e),\n\
-                  'alert-error', 5000);\n\
-        }\n\
-      },\n\
-\n\
- \n\
- \n\
- \n\
-      openBranchFiles(row, state){\n\
-        this._openFiles = { pane: 'files', fileState: state || '' };\n\
-        this.openBranchDetail(row);\n\
-      },\n\
-\n\
-\n\
- \n\
-      openBranchGuide(row, siblings){\n\
-        this._openFiles = { pane: 'guide' };\n\
-        this.openBranchDetail(row, siblings);\n\
-      },\n\
       _openFiles: null,\n\
 \n\
  \n\
@@ -22581,230 +14217,9 @@ ${panel ? '' : `\n\
 \n\
 \n\
  \n\
-      async mountDeck(replace, door = false){\n\
-        const rows = this.detail?.rows || [];\n\
-        if (!rows.length) return;\n\
-\n\
- \n\
- \n\
-\n\
-        try {\n\
-          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'])\n\
-            await gh.load(k);\n\
-        } catch (e) {\n\
-          deckFailed(e, 'branch');\n\
-          if (this.detail?.rows === rows) { this.detail = null; this.stampDetail(); }\n\
-          return;\n\
-        }\n\
-        if (this.detail?.rows !== rows) return;\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
-          .map(r => ({ repo: r.repo, branch: r.name, base: r.def || '' }));\n\
-\n\
- \n\
- \n\
- \n\
-        const keys = [];\n\
-\n\
-\n\
-\n\
-        const openFiles = this._openFiles; this._openFiles = null;\n\
-        const render = (i, slide, ctx) => {\n\
-          const r = rows[i];\n\
-          if (!r) return;\n\
-          const key = keys[i] = '__branchSlide_' + (this._slideSeq = (this._slideSeq || 0) + 1);\n\
-          window[key] = {\n\
-\n\
- \n\
-\n\
- \n\
-            repo: r.repo, branch: r.name, base: r.def || this.defOf(r.repo),\n\
-\n\
- \n\
-            sha: r.sha || '',\n\
-            pr: r.pr ? String(r.pr.number) : '',\n\
-            framed: true, warm: near(i),\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
-            facts: { ahead: r.ahead, behind: r.behind, firstDate: r.first || '',\n\
-                     lastDate: r.date || '', sessions: r.sessions || [],\n\
-\n\
- \n\
-\n\
-                     sessionsExact: !!r.sessionsExact },\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-            scan: this.verdictOf(r),\n\
-\n\
-\n\
-\n\
-            showing: this.showingOf(r.repo),\n\
-            pages: r.pages || [],\n\
-            stats: r.stats || null,\n\
-            autoCompare: i === this.detail?.i,\n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-            ...(openFiles && i === this.detail?.i ? openFiles : {}),\n\
-            onMeta: (m) => this.onSlideMeta(i, m),\n\
-            onSubject: (sub) => this.onSlideSubject(i, sub),\n\
-\n\
-\n\
-            chrome: ctx?.setChrome,\n\
- \n\
- \n\
-\n\
-            sessionRows: () => this.sessionRows_,\n\
-          };\n\
-          const el = document.createElement('div');\n\
-          el.className = 'h-full';\n\
-          el.setAttribute('x-data', `branchBrief(window.${key})`);\n\
-          slide.append(el);\n\
-          window.Alpine.initTree(el);\n\
-        };\n\
-\n\
-        if (!door && this.stripHere() && await this.mountStrip(rows, render, keys)) return;\n\
-\n\
- \n\
-\n\
-        if (!door && !replace) window.__app?.setDetail?.('');\n\
-        this._deck = rowDeck(window.swipeDeck.open({\n\
-          count: rows.length, start: this.detail.i, render, replace: !!replace,\n\
- \n\
- \n\
- \n\
-          slideScroll: false,\n\
-          innerClass: 'h-full w-full min-w-0',\n\
-          release: (i) => {\n\
-            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
- \n\
-\n\
-\n\
-            if (!door) delete this._slideSubject[i];\n\
-          },\n\
-          ...this.deckChrome(this.detail.i),\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          index: (i) => {\n\
-            const c = this.deckChrome(i);\n\
-            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
-          },\n\
-          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this branch here',\n\
-                      onClick: () => this.copyDetailLink() }],\n\
-\n\
-\n\
- \n\
-          onClose: () => {\n\
-            this._deck = null;\n\
-\n\
-\n\
-            this._bChan?.release(); this._bChan = null;\n\
-\n\
-            if (door && this._strip) {\n\
-              const r = this.detailRow;\n\
-              if (r) this._strip?.show(r.repo + '@' + r.name);\n\
-              this.stampDetail();\n\
-              this.announceDeckSubject();\n\
-              return;\n\
-            }\n\
-            this._slideSubject = {};\n\
-            if (this.detail) { this.detail = null; this.stampDetail(); }\n\
-            window.__app?.setDeck?.('');\n\
-          },\n\
-        }));\n\
-        this._deck.deck.onSlide((i) => this.onDeckSlide(i));\n\
-        if (!door) this.stampDetail();\n\
-      },\n\
- \n\
-\n\
-      openBranchFull(){\n\
-        if (this.detail && !this._deck) this.mountDeck(false, true);\n\
-      },\n\
-\n\
-\n\
- \n\
 \n\
  \n\
       stripHere(){ return this.tab === 'branches'; },\n\
- \n\
- \n\
-      async mountStrip(rows, render, keys){\n\
-        try {\n\
-          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
-        } catch (e) { console.warn('branch strip:', e?.message || e); }\n\
-        if (!window.linkedSwiper) return false;\n\
-        if (!this.detail || this.detail.rows !== rows) return true;\n\
-        this.branchStripRows = rows;\n\
-        this.branchStrip = true;\n\
-        await this.$nextTick();\n\
-        const root = this.$refs.bStrip, list = this.$refs.bStripList, card = this.$refs.bStripCard;\n\
-        if (!root || !list || !card || !this.detail || this.detail.rows !== rows) return true;\n\
-        const ids = rows.map(r => r.repo + '@' + r.name);\n\
-        const at = id => ids.indexOf(String(id));\n\
- \n\
-        const names = rows.map(r => ({ code: this.repoShort(r.repo), title: this.branchShort(r.name) }));\n\
-        this._stripKeys = keys;\n\
-        this._strip = window.linkedSwiper.attach({\n\
-          root, list, detail: card, key: 'brow', noun: 'branch',\n\
-          dragSplitter: 'web-tools:branches-strip', listMax: 'max-h-[36dvh]',\n\
-          ids: () => ids,\n\
-          sel: () => ids[this.detail?.i ?? 0],\n\
-\n\
-\n\
-          head: ({ i, n, tight }) => stripIcon('ph-git-branch')\n\
-            + window.linkedSwiper.head(names[i] || {}, i, n, 'branch', { tight, deck: true }),\n\
-          deck: () => this.openBranchFull(),\n\
-\n\
-\n\
-          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
-          release: (i) => {\n\
-            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
-            delete this._slideSubject[i];\n\
-          },\n\
-          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
-          onPick: (id) => this.onStripPick(at(id)),\n\
-        });\n\
-        this.announceDeckSubject();\n\
-        stripInView(root);\n\
-        return true;\n\
-      },\n\
- \n\
- \n\
-      onStripPick(i){\n\
-        if (!this.detail || i < 0 || i === this.detail.i) return;\n\
-        this.detail = { ...this.detail, i, pane: '' };\n\
-        this.stampDetail();\n\
-        this.announceDeckSubject();\n\
-        requestAnimationFrame(() => {\n\
-          const track = this.$refs.bStripCard?.querySelector('[data-ls=\"body\"]')?.firstElementChild;\n\
-          const slideRoot = track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
-          const bData = slideRoot && window.Alpine?.$data?.(slideRoot);\n\
-          if (bData?.brief?.pending) bData.ensureCompare();\n\
-        });\n\
-      },\n\
 \n\
 \n\
       dropStrip(){\n\
@@ -22822,124 +14237,6 @@ ${panel ? '' : `\n\
         this._stripKeys = null;\n\
         this._bChan?.release(); this._bChan = null;\n\
         this._slideSubject = {};\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-      onDeckSlide(i){\n\
-        if (!this.detail || i === this.detail.i) return;\n\
- \n\
-\n\
- \n\
- \n\
-        this.detail = { ...this.detail, i, pane: '' };\n\
-        this.stampDetail();\n\
-        this.followOpenRow('branch');\n\
-        const r = this.detail.rows[i];\n\
-        if (r) this._strip?.show(r.repo + '@' + r.name);\n\
-        this.dressDeck(i);\n\
-        this.announceDeckSubject();\n\
-        const slideRoot = this._deck?.deck?.track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
-        if (slideRoot && window.Alpine?.$data) {\n\
-          const bData = window.Alpine.$data(slideRoot);\n\
-          if (bData?.brief?.pending) bData.ensureCompare();\n\
-        }\n\
-      },\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
-      onSlideSubject(i, sub){\n\
-        this._slideSubject[i] = sub || null;\n\
-        if (i === this.detail?.i) this.announceDeckSubject();\n\
-      },\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-      announceDeckSubject(){\n\
-        const stripOn = !!this._strip && !window.swipeDeck?.top?.();\n\
-        if (!stripOn && (!this._deck || !this._deck.onTop)) return;\n\
-        const sub = this._slideSubject[this.detail?.i];\n\
-        if (!sub) {\n\
-\n\
- \n\
-          this._bChan?.release(); this._bChan = null;\n\
-          return;\n\
-        }\n\
-        if (!this._bChan) {\n\
-          if (!window.subjectChannel) return;\n\
-\n\
- \n\
-\n\
-\n\
-          this._bChan = window.subjectChannel.open({ bridge: true });\n\
-        }\n\
-        this._bChan.announce(sub);\n\
-      },\n\
-\n\
-\n\
- \n\
- \n\
-      deckChrome(i){\n\
-        const r = (this.detail?.rows || [])[i];\n\
-        if (!r) return {};\n\
-        const m = SLIDE_META.get(r.repo + '@' + r.name), n = m?.pr || this.rowPR(r)?.number || 0;\n\
-        return {\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-          title: this.branchShort(r.name),\n\
-          subtitle: [this.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
-          icon: this.repoIcon(r.repo) || 'ph-git-branch',\n\
-          link: n ? { href: this.prUrl(r.repo, n), icon: 'ph-git-pull-request',\n\
-                      title: 'Pull request #' + n } : null,\n\
-        };\n\
-      },\n\
-      dressDeck(i){\n\
-        const c = this.deckChrome(i);\n\
-        if (!this._deck || !c.title) return;\n\
-        this._deck.setTitle(c.title);\n\
-        this._deck.setSubtitle(c.subtitle);\n\
-        this._deck.setIcon(c.icon);\n\
-        this._deck.setLink(c.link);\n\
-      },\n\
-\n\
- \n\
- \n\
-      onSlideMeta(i, m){\n\
-        const r = this.detail?.rows[i];\n\
-        if (!r || r.repo !== m?.repo || r.name !== m?.branch) return;\n\
-        if (m.pr) SLIDE_META.set(r.repo + '@' + r.name, m);\n\
-        if (i !== this.detail.i || !(this._deck || this._strip)) return;\n\
-        this.detail.pane = m.pane || '';\n\
-        if (m.pr) this.dressDeck(i);\n\
       },\n\
 \n\
  \n\
@@ -22987,18 +14284,6 @@ ${panel ? '' : `\n\
       stampDetail(o){\n\
         const r = this.detailRow;\n\
         window.__app?.setDetail?.(r ? r.repo + '@' + r.name : '', o);\n\
-      },\n\
-      detailLink(){\n\
-        const r = this.detailRow;\n\
-        if (!r) return '';\n\
-\n\
- \n\
- \n\
-        return this.viewLink('branches', { item: r.repo + '@' + r.name, pane: this.detail.pane === 'files' ? 'files' : '' });\n\
-      },\n\
-      copyDetailLink(){\n\
-        const url = this.detailLink();\n\
-        return url && this.copyText(url, 'Link to this branch copied');\n\
       },\n\
  \n\
  \n\
@@ -23063,18 +14348,7 @@ ${panel ? '' : `\n\
  \n\
       get detailPrNumber(){ return this.detailRow?.pr?.number || 0; },\n\
 \n\
-\n\
- \n\
- \n\
-\n\
-      dropFileUrl(r){\n\
-        const cfg = window.__app?.estateConfigs?.[r.repo] || {};\n\
-        return window.BranchStatus.dropFileUrl(r.repo, r.name, cfg.inbox);\n\
-      },\n\
-\n\
       repoShort(repo){ return (repo || '').split('/')[1] || repo; },\n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -23149,9 +14423,6 @@ ${panel ? '' : `\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -23166,6 +14437,8 @@ ${panel ? '' : `\n\
       },\n\
 \n\
     };\n\
+    return window.viewParts(own, WHERE, ESTATE_PARTS, { GEMINI_ORDERS, IN_JOB, ROW_DECKS, SITE, SLIDE_META, WHERE, agePill, chipLit, clockAt, crawlBar, crawlLine,\n\
+      estatePill, findingLines, lifespan, memo, moreButton, otherDay, panelTip, partPane, readFailure, scrollerOf, seat, signedOut, viewJob });\n\
   });\n\
 });\n\
 ",
@@ -32373,7 +23646,7 @@ document.addEventListener('alpine:init', function () {\n\
       [/^web-tools-inquiry-seen$/, 'When each inquiry was last opened', 'lib/alpineComponents/inquiry-brief.js'],\n\
       [/^inquiries:shut$/, 'Inquiries layout', 'lib/alpineComponents/inquiries.js'],\n\
       [/^(web-tools:calls-split|wt-user-call-list-h)$/, 'Calls layout', 'lib/alpineComponents/waiting.js'],\n\
-      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/alpineComponents/estate.js'],\n\
+      [/^web-tools:sessions-layout$/, 'Sessions layout', 'lib/kits/estate-sessions.js'],\n\
       [/^web-tools:docs-held:landed$/, 'Held documents that landed', 'lib/alpineComponents/docs-held.js'],\n\
       [/^wt:map:/, 'Map layout', 'lib/alpineComponents/map-themes.js'],\n\
       [/^wt\\.new-material\\.reviewed$/, 'New material already seen', 'lib/kits/new-material.js'],\n\
@@ -101950,6 +93223,5289 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
                      statusRequest, daemonHealth, FORM_PAGE, formUrl, stepsVerdict };\n\
 })();\n\
 ",
+  "lib/kits/estate-branch-row.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+window.EstateBranchRow = {\n\
+  members({ panelTip }) {\n\
+\n\
+ \n\
+    let branchTipEl = null;\n\
+\n\
+\n\
+\n\
+ \n\
+    const ROUTES_REPO = 'mehrlander/web-tools';\n\
+    return {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      get routeManifest(){ return window.__app?.routeManifest || null; },\n\
+      get routeBranchFiles(){ return window.__app?.routeBranchFiles || []; },\n\
+      branchRoutes(row){\n\
+        const m = this.routeManifest, known = this.routeBranchFiles;\n\
+        if (!window.routeActivity || !m || !row) return null;\n\
+        if (row.repo !== ROUTES_REPO) return null;\n\
+        const entry = known.find(b => b.repo === row.repo && b.name === row.name);\n\
+        if (!entry) return null;\n\
+        const r = window.routeActivity.routesTouched(m, entry.files);\n\
+        if (!r.on.length && !r.near.length) return null;\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+        const ref = row.sha || '';\n\
+        const aim = (rt) => ({ ...rt, url: ref ? window.routeActivity.viewUrl(rt, ref) : '',\n\
+                               main: ref ? '' : window.routeActivity.viewUrl(rt, '') });\n\
+        return { on: r.on.map(aim), near: r.near.map(aim) };\n\
+      },\n\
+\n\
+\n\
+      nearRoutesNote(row){\n\
+        return window.routeActivity?.nearNote?.(this.branchRoutes(row)?.near) || '';\n\
+      },\n\
+      branchAssistantMark(row){\n\
+        const a = this.branchAssistant(row);\n\
+        return window.assistantMark?.svg?.(a, { cls: 'w-4 h-4 shrink-0' }) || '';\n\
+      },\n\
+\n\
+\n\
+      branchAssistantTitle(row){\n\
+        const a = this.branchAssistant(row);\n\
+        const label = window.assistantMark?.label?.(a) || window.assistantMark?.LABEL?.[a] || a;\n\
+        if (this.branchSessionUrl(row)) return 'Open the ' + label + ' session that authored this branch'\n\
+          + (row?.sessionsExact ? '' : ' (approximate: read from the branch tip)');\n\
+        return label + ' branch';\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      branchSessionMarks(row){\n\
+        const urls = row?.sessions?.length ? row.sessions : [this.branchSessionUrl(row)];\n\
+        return window.sessionMarks?.html?.(urls, {\n\
+          rows: this.sessionRows_, title: this.branchAssistantTitle(row), start: true,\n\
+          btn: 'flex items-center gap-0.5 hover:opacity-75 transition-opacity cursor-pointer',\n\
+          note: row?.sessionsExact ? '' : '(approximate: read from the branch tip)' }) || '';\n\
+      },\n\
+      branchSessionUrl(row){\n\
+        const a = this.branchAssistant(row);\n\
+\n\
+        return a === 'claude' ? (row?.session || '') : '';\n\
+      },\n\
+ \n\
+\n\
+      BRANCH_STATE_NOTE: {\n\
+        ready: 'Open pull request, ready for review',\n\
+        draft: 'Open pull request, still a draft',\n\
+        merged: 'Its pull request merged: the work shipped and the branch stayed',\n\
+        closed: 'Its pull request was closed without merging',\n\
+        nopr: 'No pull request has ever been opened for this branch',\n\
+        unknown: 'Older than the PR index reaches, so whether it had one is not known here',\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      branchLineTitle(row){\n\
+        const l = this.branchLine(row);\n\
+        if (!l) return '';\n\
+        return l.pr\n\
+          ? l.text + '\\n\\nThe title of this branch\\'s pull request.'\n\
+          : l.text + '\\n\\nThe subject of the branch\\'s newest commit. No pull request is '\n\
+            + 'known for it, so this is the closest thing to a description the crawl holds.';\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      BRANCH_STATE_MARK: {\n\
+        merged: { icon: 'ph-git-merge', cls: 'text-secondary/70' },\n\
+        closed: { icon: 'ph-x-circle', cls: 'text-error/70' },\n\
+        draft: { icon: 'ph-git-pull-request', cls: 'text-amber-500' },\n\
+      },\n\
+      branchStateMark(row){ return this.BRANCH_STATE_MARK[this.branchState(row)] || null; },\n\
+      treeUrl(repo, name){ return window.RepoAddress.github.tree(repo, name); },\n\
+      compareUrl(repo, def, name){ return window.RepoAddress.github.compare(repo, def, name); },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      menuBranch: null,\n\
+      BRANCH_MENU_W: 224,\n\
+      openBranchMenu(row, ev){\n\
+\n\
+ \n\
+\n\
+        window.__app?.closeRepoMenu?.();\n\
+        this.closeRowCard();\n\
+        this.menuBranch = row;\n\
+\n\
+\n\
+ \n\
+\n\
+        this.branchMenuAt = window.__app?.anchorMenu?.(\n\
+          ev, this.branchMenuItems.length, { width: this.BRANCH_MENU_W, align: 'left' }) || null;\n\
+      },\n\
+      hoverBranchMenu(row, ev){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer) return;\n\
+        const el = ev?.currentTarget;\n\
+        this.cancelBranchClose();\n\
+        if (this.branchMenuAt && this.menuBranch === row) return;\n\
+ \n\
+\n\
+        this._brOpenT = setTimeout(() => this.openBranchMenu(row, el), shell.HOVER_OPEN_MS);\n\
+      },\n\
+      hoverLeaveBranchMenu(){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer) return;\n\
+        this.cancelBranchClose();\n\
+        this._brCloseT = setTimeout(() => { this.branchMenuAt = null; }, shell.HOVER_CLOSE_MS);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      repoChipMenu(repo, ev){\n\
+        window.__app?.toggleRepoMenu?.(repo, ev, 'repo', this.chipOpts(repo));\n\
+      },\n\
+      repoChipHover(repo, ev){\n\
+        this.cancelBranchClose();\n\
+        window.__app?.hoverRepoMenu?.(repo, ev, 'repo', this.chipOpts(repo));\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      chipOpts(repo){\n\
+        const on = this.activeRepoFilter === repo;\n\
+        return { align: 'left', extra: [{\n\
+          key: 'only',\n\
+          label: on ? 'Show all repos' : 'Show ' + this.repoShort(repo) + ' branches only',\n\
+          icon: on ? 'ph-list-bullets' : 'ph-funnel',\n\
+          run: () => { this.openRepoFilter = on ? '' : repo; },\n\
+        }] };\n\
+      },\n\
+      repoChipLeave(){ window.__app?.hoverLeaveMenu?.(); },\n\
+      get branchMenuStyle(){\n\
+        return window.__app?.menuStyle?.(this.branchMenuAt) || 'left:-9999px;top:-9999px';\n\
+      },\n\
+      get branchMenuItems(){\n\
+        const r = this.menuBranch;\n\
+        if (!r) return [];\n\
+\n\
+\n\
+\n\
+        const pr = this.rowPR(r);\n\
+        return [\n\
+          { key: 'tree', label: 'Files at branch', icon: 'ph-folder-open', external: true },\n\
+          { key: 'compare', label: 'Compare to ' + r.def, icon: 'ph-git-diff', external: true },\n\
+          { key: 'commits', label: 'Commits', icon: 'ph-git-commit', external: true },\n\
+          { key: 'dropFile', label: 'Drop a file here', icon: 'ph-tray-arrow-down', external: true },\n\
+\n\
+ \n\
+ \n\
+\n\
+          pr && { key: 'prFiles', label: 'Files changed (#' + pr.number + ')', icon: 'ph-file-magnifying-glass', external: true },\n\
+          pr && { key: 'prChecks', label: 'Checks (#' + pr.number + ')', icon: 'ph-check-circle', external: true },\n\
+          !r.pr && { key: 'newPr', label: 'New pull request', icon: 'ph-git-pull-request', external: true },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+          { key: 'copyName', label: 'Copy branch name', icon: 'ph-copy' },\n\
+        ].filter(Boolean);\n\
+      },\n\
+      runBranchMenu(key){\n\
+        const r = this.menuBranch;\n\
+        this.branchMenuAt = null;\n\
+        if (!r) return;\n\
+        const cmp = this.compareUrl(r.repo, r.def, r.name);\n\
+        const go = u => window.open(u, '_blank', 'noopener');\n\
+        if (key === 'tree') return go(this.treeUrl(r.repo, r.name));\n\
+        if (key === 'compare') return go(cmp);\n\
+        if (key === 'commits') return go(this.commitsUrl(r.repo, r.name));\n\
+        if (key === 'dropFile') return go(this.dropFileUrl(r));\n\
+        if (key === 'prFiles') return go(this.prUrl(r.repo, this.rowPR(r).number) + '/files');\n\
+        if (key === 'prChecks') return go(this.prUrl(r.repo, this.rowPR(r).number) + '/checks');\n\
+        if (key === 'newPr') return go(cmp + '?expand=1');\n\
+        if (key === 'copyName') return this.copyText(r.name, 'Branch name copied');\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      fileParts(row){\n\
+        const f = this.fileStats(row);\n\
+        if (!f) return null;\n\
+        return f.split === false ? { lead: f.n, added: 0 }\n\
+                                 : { lead: f.changed, added: f.added };\n\
+      },\n\
+ \n\
+\n\
+      verdictTitle(row, part){\n\
+        const v = this.verdictOf(row);\n\
+        if (!v) return '';\n\
+        const def = row.def || 'the default branch';\n\
+        const parts = [v.nLanded + ' landed on ' + def, v.nDiffers + ' differ', v.nMissing + ' missing'];\n\
+        return 'Of ' + window.plural(v.nUnique, 'path') + ' this branch touched: '\n\
+             + parts.join(', ') + '.'\n\
+             + (v.noBase ? ' No shared ancestor, so this spans more than the branch.' : '')\n\
+             + (part === 'missing'\n\
+                 ? ' Open the ' + v.nMissing + ' files that are on neither this path nor these bytes.'\n\
+                 : '');\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      BRANCH_TIP_NEAR: '[data-branch-tip], [data-branch-line], [x-ref=\"rowCardBox\"], '\n\
+                     + '[data-branch-menu], [data-at-open=\"repo-menu-open\"]',\n\
+      async wireBranchTip(){\n\
+        const P = await panelTip();\n\
+        if (!P || !this.$refs.branchTip || this._branchTipWired) return P;\n\
+        this._branchTipWired = true;\n\
+ \n\
+        this.$watch('detail', (v) => { if (v) this.closeBranchTip(); });\n\
+\n\
+\n\
+ \n\
+\n\
+        document.addEventListener('scroll', (ev) => {\n\
+          if (this.branchTip && !ev.target?.closest?.(this.BRANCH_TIP_NEAR)) this.closeBranchTip();\n\
+        }, true);\n\
+        window.addEventListener('resize', () => { if (this.branchTip) this.closeBranchTip(); });\n\
+        P.wire(this.$refs.branchTip, { onClose: () => this.closeBranchTip(),\n\
+          except: [this.BRANCH_TIP_NEAR], stale: false, label: 'branch panel' });\n\
+        return P;\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      showBranchTip(row, siblings, el, pinned, kind = 'tile'){\n\
+        const key = kind + ':' + row.repo + '/' + row.name;\n\
+        branchTipEl = el;\n\
+        this.branchTip = { key, kind, row, siblings, pinned, ...this._branchTipAt(null, kind),\n\
+                           guide: { state: 'loading', html: '' } };\n\
+        this.$nextTick(() => this.fitBranchTip());\n\
+        if (kind === 'guide') this.loadBranchGuide(key, row);\n\
+      },\n\
+\n\
+      _branchTipAt(t, kind = this.branchTip?.kind || 'tile'){\n\
+        const o = { width: this.REPLY_CARD_W, gutter: 8, edge: 10, gap: 4 };\n\
+        if (kind === 'guide') o.shift = -12; else if (window.__app?.finePointer) o.align = 'end';\n\
+        const p = window.PanelTip.place(branchTipEl, t, o);\n\
+        return { w: p.width, x: p.left, y: p.top, mh: p.maxHeight };\n\
+      },\n\
+      fitBranchTip(){\n\
+        if (!this.branchTip || !branchTipEl?.isConnected) return;\n\
+        Object.assign(this.branchTip, this._branchTipAt(this.$refs.branchTip || null));\n\
+      },\n\
+      async toggleBranchTip(row, siblings, el, kind = 'tile'){\n\
+        clearTimeout(this._branchTipT);\n\
+        if (!await this.wireBranchTip()) return;\n\
+        if (this.branchTip?.pinned && branchTipEl === el) return this.closeBranchTip();\n\
+        this.showBranchTip(row, siblings, el, true, kind);\n\
+      },\n\
+      hoverBranchTip(row, siblings, el, kind = 'tile'){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer || this.branchTip?.pinned) return;\n\
+        clearTimeout(this._branchTipT);\n\
+        if (this.branchTip && branchTipEl === el) return;\n\
+        this._branchTipT = setTimeout(async () => {\n\
+          const wired = await this.wireBranchTip();\n\
+          if (wired && !this.branchTip?.pinned) this.showBranchTip(row, siblings, el, false, kind);\n\
+        }, shell.HOVER_OPEN_MS);\n\
+      },\n\
+\n\
+\n\
+      holdBranchTip(){ clearTimeout(this._branchTipT); },\n\
+\n\
+\n\
+ \n\
+      tapBranchMark(row, siblings, el){\n\
+        if (window.__app?.finePointer) return this.openBranchGuide(row, siblings);\n\
+        return this.toggleBranchTip(row, siblings, el, 'guide');\n\
+      },\n\
+ \n\
+ \n\
+      leaveBranchMark(ev, row, siblings, el){\n\
+        const line = el.closest('[data-branch-line]'), to = ev?.relatedTarget;\n\
+        if (to && line && line.contains(to) && !el.contains(to)) return this.hoverBranchTip(row, siblings, line);\n\
+        this.leaveBranchTip(ev);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+      async loadBranchGuide(key, row){\n\
+        const set = (g) => {\n\
+          if (this.branchTip?.key !== key) return;\n\
+          this.branchTip.guide = g;\n\
+          this.$nextTick(() => this.fitBranchTip());\n\
+        };\n\
+        const pr = this.rowPR(row);\n\
+        if (!pr) return set({ state: 'none', html: '' });\n\
+        try {\n\
+          await Promise.all([window.gh?.load?.('kits/branch-brief.js'), window.gh?.load?.('kits/guide-render.js')]);\n\
+          await window.GuideRender.needMarked();\n\
+          const gh = new window.GH({ token: window.TOKEN, repo: row.repo });\n\
+          const { pulls } = await window.BranchBrief.readGuide(gh, { repo: row.repo, branch: row.name });\n\
+          const pull = (pulls || []).find(p => p.number === pr.number) || (pulls || [])[0];\n\
+          const md = this.guideSection(pull?.body);\n\
+          if (!md) return set({ state: 'none', html: '' });\n\
+          const out = window.GuideRender.render(md, { knownRefs: [row.name, row.def || 'main', 'main'],\n\
+                                                      preferRef: row.name });\n\
+          set({ state: 'ready', html: this.linksAway(out.html) });\n\
+        } catch (e) { set({ state: 'failed', html: '', err: window.GH.why(e) }); }\n\
+      },\n\
+      guideSection(body){\n\
+        const s = String(body || ''), open = '[//]: # (guide)', shut = '[//]: # (/guide)';\n\
+        const a = s.indexOf(open), b = s.indexOf(shut);\n\
+        return (a >= 0 && b > a ? s.slice(a + open.length, b) : s).trim();\n\
+      },\n\
+ \n\
+\n\
+\n\
+      linksAway(html){\n\
+        const t = document.createElement('template');\n\
+        t.innerHTML = html;\n\
+        t.content.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });\n\
+        return t.innerHTML;\n\
+      },\n\
+      guidePeekClass(){ return window.GuideRender?.bodyClass?.('drawer') || 'text-sm'; },\n\
+ \n\
+ \n\
+\n\
+      leaveBranchTip(ev){\n\
+        clearTimeout(this._branchTipT);\n\
+        if (!this.branchTip || this.branchTip.pinned) return;\n\
+        const to = ev?.relatedTarget;\n\
+        if (to && (to.closest?.('[data-branch-tip]') || branchTipEl?.contains(to))) return;\n\
+        if (to?.closest?.(this.BRANCH_TIP_NEAR) && !to.closest('[data-branch-line]')) {\n\
+          this.branchTip.pinned = true;\n\
+          return;\n\
+        }\n\
+        this._branchTipT = setTimeout(() => this.closeBranchTip(), window.__app?.HOVER_CLOSE_MS || 220);\n\
+      },\n\
+      closeBranchTip(){\n\
+        clearTimeout(this._branchTipT);\n\
+        if (this.branchTip) this.branchTip = null;\n\
+        branchTipEl = null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+      openBranchGuide(row, siblings){\n\
+        this._openFiles = { pane: 'guide' };\n\
+        this.openBranchDetail(row, siblings);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      dropFileUrl(r){\n\
+        const cfg = window.__app?.estateConfigs?.[r.repo] || {};\n\
+        return window.BranchStatus.dropFileUrl(r.repo, r.name, cfg.inbox);\n\
+      },\n\
+    };\n\
+  },\n\
+\n\
+\n\
+  body({ findingLines, lifespan }) {\n\
+    const branchLifespan = lifespan('branchStart(row)', 'row.date', 'branchSpanTitle(row)', 'row.date');\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+    const branchRowBody = (panel = false) => `\n\
+                  <div class=\"flex items-center gap-2 min-w-0\" data-part=\"title\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click.stop=\"repoChipMenu(row.repo, $event)\"\n\
+                            @mouseenter=\"repoChipHover(row.repo, $event)\" @mouseleave=\"repoChipLeave()\"\n\
+                            :aria-label=\"'Repo menu: ' + row.repo\"\n\
+                            class=\"cursor-pointer flex items-center gap-1.5 shrink-0 font-mono text-base text-base-content/50 hover:text-primary transition-colors\">\n\
+                      <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(row.repo)\"></span>\n\
+\n\
+\n\
+                      <span class=\"max-sm:hidden\" x-text=\"repoShort(row.repo)\"></span></button>\n\
+                    <span class=\"max-sm:hidden text-base-content/30 shrink-0\">/</span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click=\"openBranchDetail(row, typeof siblings === 'undefined' ? null : siblings)\"\n\
+                            class=\"cursor-pointer font-mono text-base font-semibold truncate hover:text-primary transition-colors text-left min-w-0\"\n\
+                            :data-title-tip=\"'Open ' + row.name + ' here; swipe or arrow through the list'\">\n\
+                      <span class=\"sm:hidden\" x-text=\"branchShort(row.name)\"></span>\n\
+                      <span class=\"hidden sm:inline\" x-text=\"row.name\"></span>\n\
+                    </button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <template x-if=\"rowPR(row)\">\n\
+                      <a :href=\"prUrl(row.repo, rowPR(row).number)\" target=\"_blank\"\n\
+                         :data-title-tip=\"(rowPR(row).title || 'Pull request #' + rowPR(row).number)\n\
+                                 + ': ' + BRANCH_STATE_NOTE[branchState(row)]\n\
+                                 + (rowPR(row).count > 1\n\
+                                     ? '\\\\n' + rowPR(row).count + ' pull requests have been opened for this branch; this is the newest'\n\
+                                     : '')\"\n\
+                         class=\"flex items-baseline gap-1 shrink-0 font-mono text-base hover:text-primary transition-colors\">\n\
+                        <span class=\"font-bold text-base-content/90\"\n\
+                              x-text=\"'#' + rowPR(row).number\"></span>\n\
+                        <span x-show=\"rowPR(row).count > 1\" class=\"text-xs text-base-content/40\"\n\
+                              x-text=\"'+' + (rowPR(row).count - 1)\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                        <template x-if=\"branchStateMark(row)\">\n\
+                          <span class=\"flex items-baseline gap-1\" :class=\"branchStateMark(row).cls\">\n\
+                            <i class=\"ph text-sm self-center\" :class=\"branchStateMark(row).icon\"></i>\n\
+                            <span class=\"hidden sm:inline text-xs font-medium\"\n\
+                                  x-text=\"branchState(row)\"></span>\n\
+                          </span>\n\
+                        </template>\n\
+                      </a>\n\
+                    </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span x-show=\"!rowPR(row) && branchState(row) === 'nopr'\"\n\
+                          data-title-tip=\"No pull request has ever been opened for this branch\"\n\
+                          class=\"font-mono text-base text-base-content/40 shrink-0\">no&nbsp;PR</span>\n\
+                    <span x-show=\"!rowPR(row) && branchState(row) === 'unknown'\"\n\
+                          :data-title-tip=\"'The crawl reads the newest pull requests per repo, and this branch is older than that read reaches'\n\
+                                  + (row.prReach ? ' (back to ' + row.prReach.slice(0, 10) + ')' : '')\n\
+                                  + ', so whether it ever had one is not known here. Open the branch to check.'\"\n\
+                          class=\"font-mono text-base text-base-content/20 shrink-0\">PR&nbsp;?</span>\n\
+                    <div class=\"grow\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    ${panel ? '' : branchLifespan}\n\
+                  </div>\n\
+                  <p x-show=\"branchLine(row)\" data-part=\"summary\"\n\
+                     class=\"${panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
+                     :class=\"branchLine(row)?.pr\n\
+                               ? 'text-base text-base-content/60'\n\
+                               : 'font-mono text-sm text-base-content/60'\"\n\
+                     :data-title-tip=\"branchLineTitle(row)\"\n\
+                     x-text=\"branchLine(row)?.text\"></p>\n\
+                  ${findingLines('rowFindings(row)')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"flex items-start gap-x-3 mt-2 text-base\" data-part=\"actions\">\n\
+                    <div class=\"min-w-0 flex-1 flex items-center flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5\">\n\
+\n\
+\n\
+                    ${panel ? branchLifespan : ''}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click.stop=\"openBranchMenu(row, $event)\"\n\
+                            @mouseenter=\"hoverBranchMenu(row, $event)\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
+                            :aria-label=\"'GitHub links for ' + row.name\"\n\
+                            class=\"cursor-pointer flex items-center gap-0.5 shrink-0 text-base-content/70 hover:text-primary transition-colors\">\n\
+                      <i class=\"ph ph-github-logo text-lg\"></i><i\n\
+                        class=\"ph ph-caret-down text-xs opacity-50\"></i></button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+${panel ? '' : `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span class=\"w-6 shrink-0 flex justify-center\">\n\
+                    <template x-if=\"branchSessionUrl(row)\">\n\
+                      <span class=\"contents\" x-html=\"branchSessionMarks(row)\"></span>\n\
+                    </template>\n\
+\n\
+\n\
+\n\
+                    <template x-if=\"!branchSessionUrl(row) && branchAssistantMark(row)\">\n\
+                      <span class=\"flex shrink-0 cursor-default\" :data-title-tip=\"branchAssistantTitle(row)\"\n\
+                            x-html=\"branchAssistantMark(row)\"></span>\n\
+                    </template>\n\
+                    </span>\n\
+                    `}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span class=\"flex items-center gap-3 font-mono tabular-nums shrink-0\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <button @click.stop=\"openRowCard(row, 'changed', $event)\"\n\
+                              @mouseenter=\"hoverRowCard(row, 'changed', $event)\"\n\
+                              @mouseleave=\"hoverLeaveRowCard()\"\n\
+                              :aria-label=\"'The files this branch changed against ' + row.def\"\n\
+                              class=\"cursor-pointer flex items-center gap-1 text-base-content/60 hover:text-primary transition-colors\">\n\
+                        <i class=\"ph ph-files text-lg opacity-60\"></i>\n\
+                        <span x-show=\"fileParts(row)?.lead\" x-text=\"fileParts(row)?.lead\"\n\
+                              class=\"hover:underline underline-offset-2\"></span>\n\
+\n\
+\n\
+                        <span x-show=\"!fileParts(row)\" class=\"text-base-content/40\"\n\
+                              data-title-tip=\"The crawl has not counted these files\">?</span>\n\
+                      </button>\n\
+                      <template x-if=\"fileParts(row)?.added\">\n\
+                        <button @click.stop=\"openRowCard(row, 'added', $event)\"\n\
+                                @mouseenter=\"hoverRowCard(row, 'added', $event)\"\n\
+                                @mouseleave=\"hoverLeaveRowCard()\"\n\
+                                :aria-label=\"'The files this branch adds that ' + row.def + ' does not have'\"\n\
+                                class=\"cursor-pointer flex items-center gap-1 -ml-1 text-success hover:text-primary transition-colors\">\n\
+                          <i class=\"ph ph-file-plus text-lg opacity-70\"></i><span\n\
+                            x-text=\"fileParts(row).added\"\n\
+                            class=\"hover:underline underline-offset-2\"></span>\n\
+                        </button>\n\
+                      </template>\n\
+                      <button x-show=\"row.nMissing\" @click.stop=\"openRowCard(row, 'missing', $event)\"\n\
+                              @mouseenter=\"hoverRowCard(row, 'missing', $event)\"\n\
+                              @mouseleave=\"hoverLeaveRowCard()\"\n\
+                              :aria-label=\"verdictTitle(row, 'missing')\"\n\
+                              class=\"cursor-pointer text-warning hover:underline underline-offset-2\"\n\
+                              x-text=\"row.nMissing + ' missing'\"></button>\n\
+\n\
+\n\
+\n\
+\n\
+                      <span x-show=\"row.noBase\" class=\"text-warning\"\n\
+                            data-title-tip=\"No shared ancestor with the default branch, so the compare fell back to this branch's recent history and any count here spans more than the branch itself\">no merge base</span>\n\
+                    </span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <template x-if=\"branchPages(row).length\">\n\
+                      <button type=\"button\"\n\
+                              @click.stop=\"openRowCard(row, 'renders', $event)\"\n\
+                              @mouseenter=\"hoverRowCard(row, 'renders', $event)\"\n\
+                              @mouseleave=\"hoverLeaveRowCard()\"\n\
+                              class=\"flex items-center gap-1 shrink-0 rounded-full px-1.5 py-0.5 text-sm hover:bg-base-200 transition-colors cursor-pointer\"\n\
+                              :aria-label=\"'Renderable pages for ' + row.name\">\n\
+                        <span class=\"text-sm select-none leading-none\">🥏</span>\n\
+                        <span x-show=\"branchPages(row).length > 1\"\n\
+                              class=\"text-xs font-mono text-base-content/60\"\n\
+                              x-text=\"branchPages(row).length\"></span>\n\
+                      </button>\n\
+                    </template>\n\
+                    <template x-if=\"branchRoutes(row)\">\n\
+                      <span class=\"flex items-center gap-1 flex-wrap min-w-0\">\n\
+                        <i class=\"ph ph-signpost text-base text-base-content/40 shrink-0\"\n\
+                           data-title-tip=\"Views this branch changes\"></i>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                        <template x-for=\"rt in branchRoutes(row).on\" :key=\"rt.key\">\n\
+                          <a :href=\"rt.url || rt.main || null\" target=\"_blank\" rel=\"noopener\" @click.stop\n\
+                             :data-title-tip=\"rt.label + (rt.url ? ', on this branch: ' : rt.main ? ', on main (no tip crawled): ' : ': ')\n\
+                                     + rt.hits.join(', ')\"\n\
+                             class=\"shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-sm font-medium\n\
+                                    bg-primary/10 text-primary hover:bg-primary/20 transition-colors\"\n\
+                             x-text=\"rt.label\"></a>\n\
+                        </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                        <span x-show=\"branchRoutes(row).near.length\"\n\
+                              :data-title-tip=\"nearRoutesNote(row)\"\n\
+                              class=\"shrink-0 rounded-full px-2 py-0.5 text-sm\n\
+                                     bg-base-200/70 text-base-content/40\"\n\
+                              x-text=\"'+' + branchRoutes(row).near.length + ' shared'\"></span>\n\
+                      </span>\n\
+                    </template>\n\
+                    </div>\n\
+                    <span x-show=\"row.ahead !== null || row.behind !== null\"\n\
+                          class=\"shrink-0 flex items-center gap-2.5 font-mono font-medium tabular-nums\">\n\
+                      <button @click.stop=\"openRowCard(row, 'ahead', $event)\"\n\
+                              @mouseenter=\"hoverRowCard(row, 'ahead', $event)\"\n\
+                              @mouseleave=\"hoverLeaveRowCard()\"\n\
+                              :aria-label=\"'Commits this branch has that ' + row.def + ' does not'\"\n\
+                              class=\"cursor-pointer flex items-center gap-0.5 hover:text-primary transition-colors\"\n\
+                              :class=\"row.ahead ? 'text-success' : 'text-base-content/70'\">\n\
+                        <i class=\"ph ph-arrow-up text-lg\"></i><span x-text=\"row.ahead ?? '–'\"></span></button>\n\
+                      <button @click.stop=\"openRowCard(row, 'behind', $event)\"\n\
+                              @mouseenter=\"hoverRowCard(row, 'behind', $event)\"\n\
+                              @mouseleave=\"hoverLeaveRowCard()\"\n\
+                              :aria-label=\"'Commits ' + row.def + ' has that this branch does not'\"\n\
+                              class=\"cursor-pointer flex items-center gap-0.5 text-base-content/70 hover:text-primary transition-colors\">\n\
+                        <i class=\"ph ph-arrow-down text-lg\"></i><span x-text=\"row.behind ?? '–'\"></span></button>\n\
+                    </span>\n\
+                  </div>`;\n\
+    return branchRowBody;\n\
+  },\n\
+  seats(shared) {\n\
+    const branchRowBody = this.body(shared);\n\
+    return {\n\
+      branchMenu: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-show=\"branchMenuAt\" x-cloak @click.outside=\"branchMenuAt = null\" data-branch-menu\n\
+               @mouseenter=\"cancelBranchClose()\" @mouseleave=\"hoverLeaveBranchMenu()\"\n\
+               class=\"fixed z-[55] w-56 max-h-[60vh] overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
+               :style=\"branchMenuStyle\">\n\
+            <div class=\"flex flex-col p-0.5\">\n\
+              <template x-for=\"item in branchMenuItems\" :key=\"item.key\">\n\
+                <button @click=\"runBranchMenu(item.key)\"\n\
+                        class=\"wt-menu-row w-full flex items-center gap-1.5 rounded px-1.5 text-left transition-colors hover:bg-base-200 active:bg-base-300\">\n\
+                  <i class=\"ph shrink-0 text-sm text-base-content/50\" :class=\"item.icon\"></i>\n\
+                  <span class=\"min-w-0 flex-1 truncate\" x-text=\"item.label\"></span>\n\
+                  <i x-show=\"item.external\" class=\"ph ph-arrow-square-out shrink-0 text-xs text-base-content/30\"></i>\n\
+                </button>\n\
+              </template>\n\
+            </div>\n\
+          </div>`,\n\
+      branchTip: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-ref=\"branchTip\" x-show=\"branchTip\" x-cloak data-branch-tip role=\"dialog\"\n\
+               :aria-label=\"branchTip ? 'Branch ' + branchTip.row.repo + '/' + branchTip.row.name : 'Branch'\"\n\
+               @mouseenter=\"clearTimeout(_branchTipT)\" @mouseleave=\"leaveBranchTip($event)\"\n\
+               class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
+               :style=\"branchTip ? 'left:' + branchTip.x + 'px;top:' + branchTip.y + 'px;width:' + branchTip.w\n\
+                                   + 'px;max-height:' + branchTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
+            <template x-for=\"bt in (branchTip?.kind === 'tile' ? [branchTip] : [])\" :key=\"bt.key\">\n\
+              <div x-data=\"{ row: bt.row, siblings: bt.siblings }\" class=\"px-3 py-2.5\">\n\
+                ${branchRowBody(true)}\n\
+\n\
+\n\
+                <div x-show=\"(row.sessions || []).length > 1\" class=\"mt-1.5\">\n\
+                  <span class=\"font-mono text-sm text-warning\" data-part=\"meta\"\n\
+                        x-text=\"row.sessions.length + ' sessions worked this branch; it is listed under one of them'\"></span>\n\
+                </div>\n\
+              </div>\n\
+            </template>\n\
+\n\
+\n\
+\n\
+            <template x-for=\"bt in (branchTip?.kind === 'guide' ? [branchTip] : [])\" :key=\"bt.key\">\n\
+              <div class=\"flex flex-col\" data-guide-peek>\n\
+                <div class=\"flex items-center gap-2 px-3 pt-2.5 pb-2 border-b border-base-200\">\n\
+                  <i class=\"ph-bold text-base shrink-0\"\n\
+                     :class=\"branchLineMark(bt.row) ? branchLineMark(bt.row).icon + ' ' + branchLineMark(bt.row).cls : ''\"></i>\n\
+                  <span class=\"shrink-0 text-sm font-medium\" x-text=\"branchLineMark(bt.row)?.label || ''\"></span>\n\
+                  <span class=\"min-w-0 truncate font-mono text-sm text-base-content/50\"\n\
+                        x-text=\"repoShort(bt.row.repo) + (rowPR(bt.row) ? '#' + rowPR(bt.row).number : '')\"></span>\n\
+                  <span class=\"grow\"></span>\n\
+                  <button type=\"button\" class=\"btn btn-ghost btn-sm shrink-0 gap-1 text-base\"\n\
+                          @click.stop=\"openBranchGuide(bt.row, bt.siblings)\">\n\
+                    Open guide <i class=\"ph ph-arrow-right\"></i></button>\n\
+                </div>\n\
+                <div x-show=\"bt.guide.state === 'ready'\" class=\"px-3 py-2.5\"\n\
+                     :class=\"guidePeekClass()\" x-html=\"bt.guide.html || ''\"></div>\n\
+                <p x-show=\"bt.guide.state !== 'ready'\" class=\"px-3 py-2.5 text-sm text-base-content/50\"\n\
+                   x-text=\"bt.guide.state === 'failed' ? 'The pull request could not be read: ' + bt.guide.err\n\
+                         : bt.guide.state === 'none' ? 'This pull request has no guide.'\n\
+                         : 'Reading the pull request…'\"></p>\n\
+              </div>\n\
+            </template>\n\
+          </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-branches.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+window.EstateBranches = {\n\
+  members({ memo }) {\n\
+    return {\n\
+      get openRowsShown(){ return this.openRows.slice(0, this.branchShowN); },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      BRANCH_SCOPES: [\n\
+\n\
+ \n\
+        { key: 'active', label: 'Recent', icon: 'ph-pulse',\n\
+          note: 'Committed inside the window below, whatever became of it.' },\n\
+ \n\
+ \n\
+ \n\
+        { key: 'open', label: 'In flight', icon: 'ph-circle-half',\n\
+          note: 'Work in flight at ANY age: an open PR, or content the scan found nowhere on the default branch. The window does not narrow this, since an open PR from three months ago is still open work.' },\n\
+        { key: 'stranded', label: 'Stranded', icon: 'ph-warning-circle', lead: 'older',\n\
+          note: 'Older branches holding content that exists nowhere on the default branch.' },\n\
+        { key: 'landed', label: 'Landed', icon: 'ph-check-circle', lead: 'older',\n\
+          note: 'Older branches whose content is on the default branch. Likely history, and the set a cleanup pass deletes.' },\n\
+ \n\
+ \n\
+ \n\
+        { key: 'abandoned', label: 'Abandoned', icon: 'ph-x-circle',\n\
+          note: 'Branches whose pull request was closed without merging: work that was decided against, still sitting in the branch list.' },\n\
+ \n\
+ \n\
+\n\
+        { key: 'unrecorded', label: 'No session record', icon: 'ph-clock-counter-clockwise',\n\
+          note: 'No session record stands behind these. The Sessions pane can name them and cannot describe them, so this row is the only account of what they are.' },\n\
+        { key: 'found', label: 'Findings', icon: 'ph-plant',\n\
+          note: 'Branches an open tending finding concerns, by the branch or the pull request it heads. Each row says what was found; the Tending view is where it is read and handled.' },\n\
+        { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
+          note: 'Every branch the crawl scanned, in every group.' },\n\
+      ],\n\
+      setBranchLayout(k){\n\
+        if (this._strip) this.closeDetail();\n\
+        this.branchTab = k === 'table' ? 'table' : 'cards';\n\
+        window.__app?.goBranchesTab?.(this.branchTab === 'table' ? 'table' : '');\n\
+      },\n\
+      setBranchWindow(d){ window.__app?.setBranchWindow?.(d); },\n\
+\n\
+\n\
+      windowLabel(d){ return d < 1 ? Math.round(d * 24) + 'h' : d + 'd'; },\n\
+ \n\
+\n\
+      windowCount(d){\n\
+        return this.queriedBranchRows.filter(r => r.group === 'active' && this.daysOf(r) <= d).length;\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+      get branchScopes(){\n\
+        const all = this.queriedBranchRows;\n\
+ \n\
+ \n\
+        const owed = { unrecorded: !this.sessionRows_.length,\n\
+                       found: !this.notesRead && !this.noteItems.length };\n\
+        return memo('branchScopes', [Alpine.raw(this.allBranchRows), this.activityQuery.trim(), this.branchWindow, Alpine.raw(this.sessionRows_),\n\
+          Alpine.raw(this.openFindings), owed.unrecorded, owed.found, Math.floor(Date.now() / 60000)], () => {\n\
+          const reach = owed.unrecorded ? null : this.sessionReach;\n\
+          return this.BRANCH_SCOPES.map(s => ({ ...s, count: owed[s.key] ? null : all.filter(r => this.inScope(r, s.key, reach)).length }));\n\
+        });\n\
+      },\n\
+      get branchScopeGroups(){\n\
+        const out = [];\n\
+        for (const s of this.branchScopes) {\n\
+          const last = out.at(-1);\n\
+          if (s.lead && last?.lead === s.lead) last.scopes.push(s);\n\
+          else out.push({ key: s.key, lead: s.lead || '', scopes: [s] });\n\
+        }\n\
+        return out;\n\
+      },\n\
+      get scopeMeta(){ return this.BRANCH_SCOPES.find(s => s.key === this.branchScope) || this.BRANCH_SCOPES[0]; },\n\
+      branchAccent(row){\n\
+        const s = this.branchState(row);\n\
+        return s === 'ready' ? 'border-success bg-success/10'\n\
+             : s === 'draft' ? 'border-warning bg-warning/10'\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+             : s === 'merged' ? 'border-secondary/40 bg-base-100'\n\
+             : s === 'closed' ? 'border-error/40 bg-error/10'\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+             : s === 'unknown' ? 'border-base-300 border-dashed bg-base-100'\n\
+             : 'border-base-300 bg-base-100';\n\
+      },\n\
+      get freshCount(){ return Object.keys(this.freshRows).length; },\n\
+    };\n\
+  },\n\
+  seats(shared) {\n\
+    const { agePill, chipLit, crawlBar, crawlLine, estatePill, moreButton, partPane, readFailure, signedOut } = shared, branchRowBody = window.EstateBranchRow.body(shared);\n\
+    return {\n\
+      branches: `\n\
+\n\
+\n\
+\n\
+\n\
+            ${crawlBar('activity', 'activityBusy')}\n\
+            ${signedOut('Open branches live in the private registry.')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed\" class=\"flex items-center gap-2 mb-2 max-sm:flex-wrap\">\n\
+\n\
+\n\
+\n\
+\n\
+              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"radiogroup\" aria-label=\"Layout\" data-slot=\"frame:branch-layout\" data-at=\"branch-layout\">\n\
+                <template x-for=\"v in [\n\
+                    { key: 'cards', label: 'Cards', icon: 'ph-cards', note: 'Each branch as a card, with its PR, its sessions and its links' },\n\
+                    { key: 'table', label: 'Table', icon: 'ph-table', note: 'The same branches as a sortable table with a filter under every column' },\n\
+                  ]\" :key=\"v.key\">\n\
+                  <button role=\"radio\" @click=\"setBranchLayout(v.key)\" :data-at=\"'branch-layout-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
+                          :aria-checked=\"branchTab === v.key\" :aria-label=\"v.label\"\n\
+                          class=\"flex flex-none items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md text-base font-medium transition-colors\"\n\
+                          :class=\"branchTab === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                    <i class=\"ph text-lg\" :class=\"v.icon\"></i><span class=\"hidden sm:inline\" x-text=\"v.label\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+              <div x-show=\"!activityLoading\" data-slot=\"frame:count-chips\" data-at=\"branch-scopes\"\n\
+                   class=\"flex items-center gap-1.5 min-w-0 -mx-1 px-1 pb-0.5 overflow-x-auto max-sm:order-last max-sm:w-full\">\n\
+                <template x-for=\"g in branchScopeGroups\" :key=\"g.key\">\n\
+\n\
+\n\
+                  <span class=\"shrink-0 flex items-center gap-1.5 rounded-full\" :class=\"g.lead ? 'bg-base-200/50 pl-2.5' : ''\" role=\"group\" :aria-label=\"g.lead || null\">\n\
+                    <span x-show=\"g.lead\" class=\"text-sm text-base-content/60\" x-text=\"g.lead\"></span>\n\
+                    <template x-for=\"s in g.scopes\" :key=\"s.key\">\n\
+                      <button @click=\"branchScope = s.key\" :data-title-tip=\"s.note\"\n\
+                              class=\"${estatePill} transition-colors\"\n\
+                              :class=\"${chipLit(\"branchScope === s.key\")}\">\n\
+                        <i class=\"ph text-base\" :class=\"s.icon\"></i>\n\
+                        <span x-text=\"s.label\"></span>\n\
+                        <span class=\"font-mono opacity-60\" x-text=\"s.count ?? '…'\"></span></button>\n\
+                    </template>\n\
+                  </span>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+              <div class=\"ml-auto shrink-0 flex items-center gap-2\">\n\
+                ${crawlLine('activity', 'activityBusy')}\n\
+                ${agePill('activity', \"['activity']\", 'Branches', 'freshCount', '', '', true)}\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && branchScope === 'active'\" data-slot=\"frame:filter-switch\" data-at=\"branch-window\"\n\
+                 class=\"flex items-center gap-1.5 mb-2 text-sm\">\n\
+              <span class=\"text-base-content/50 shrink-0 sm:w-16\">within</span>\n\
+              <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\">\n\
+                <template x-for=\"d in [1/24, 1, 3, 7]\" :key=\"d\">\n\
+                  <button @click=\"setBranchWindow(d)\"\n\
+                          class=\"px-2 py-0.5 rounded-md font-medium transition-colors\"\n\
+                          :class=\"branchWindow === d ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\"\n\
+                          ><span x-text=\"windowLabel(d)\"></span>\n\
+                    <span class=\"font-mono opacity-60\" x-text=\"windowCount(d)\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && !activityLoading && openAssistants.length > 1\" data-slot=\"frame:count-chips\"\n\
+                 class=\"flex items-center gap-1.5 mb-2 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">assistant</span>\n\
+              <button @click=\"openAssistantFilter = ''\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"!activeAssistantFilter\")}\">\n\
+                All</button>\n\
+              <template x-for=\"a in openAssistants\" :key=\"a.key\">\n\
+                <button @click=\"openAssistantFilter = (activeAssistantFilter === a.key ? '' : a.key)\" :data-title-tip=\"a.label\"\n\
+                        class=\"${estatePill} transition-colors\"\n\
+                        :class=\"${chipLit(\"activeAssistantFilter === a.key\")}\">\n\
+                  <span class=\"flex shrink-0\" x-html=\"window.assistantMark?.svg(a.key, { cls: 'w-3.5 h-3.5 shrink-0', showHuman: true })\"></span>\n\
+                  <span x-text=\"a.label\"></span>\n\
+                  <span class=\"font-mono opacity-60\" x-text=\"a.count\"></span></button>\n\
+              </template>\n\
+            </div>\n\
+            <div x-show=\"authed && !activityLoading && openRepos.length > 1\" data-slot=\"frame:count-chips\"\n\
+                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <span class=\"shrink-0 text-sm text-base-content/50 sm:w-16\">repo</span>\n\
+              <button @click=\"openRepoFilter = ''\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"!activeRepoFilter\")}\">\n\
+                All</button>\n\
+              <template x-for=\"r in openRepos\" :key=\"r.repo\">\n\
+                <button @click=\"openRepoFilter = (activeRepoFilter === r.repo ? '' : r.repo)\" :data-title-tip=\"r.repo\"\n\
+                        class=\"${estatePill} transition-colors\"\n\
+                        :class=\"${chipLit(\"activeRepoFilter === r.repo\")}\">\n\
+                  <span class=\"font-mono\" x-text=\"r.short\"></span>\n\
+                  <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
+              </template>\n\
+            </div>\n\
+\n\
+            <div x-show=\"authed && activityLoading\" class=\"flex justify-center py-16\">\n\
+              <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+            </div>\n\
+\n\
+            ${readFailure('activity', 'branch')}\n\
+            <div x-show=\"authed && !activityLoading && !activityReadError && !openBranches.length\"\n\
+                 class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
+              <span x-text=\"'Nothing in ' + scopeMeta.label + '.'\"></span>\n\
+              <span x-show=\"!allBranchRows.length\"> The branch cache is empty. “checked” above opens its State row, which has Refresh.</span>\n\
+              <span x-show=\"allBranchRows.length && !activityQuery.trim()\" x-text=\"' ' + scopeMeta.note\"></span>\n\
+              <span x-show=\"allBranchRows.length && activityQuery.trim() && !queriedBranchRows.length\"\n\
+                    x-text=\"' No branch matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
+              <span x-show=\"activityQuery.trim() && queriedBranchRows.length\">\n\
+                <span x-text=\"' ' + window.plural(queriedBranchRows.length, 'branch matches', 'branches match') + ' outside this view.'\"></span>\n\
+                <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('branches')\">Show all</button></span>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && openBranches.length && branchTab !== 'table' && !branchStrip\" class=\"flex flex-col gap-2\"\n\
+                 x-ref=\"branchCards\" data-pattern=\"list\" data-part=\"list\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <template x-for=\"row in openRowsShown\" :key=\"row.repo + '/' + row.name\">\n\
+                <div class=\"rounded-lg border-l-4 pl-3 py-2 transition-colors hover:brightness-[1.02] has-[details[open]]:relative has-[details[open]]:z-30\"\n\
+                     :class=\"branchAccent(row) + (branchIsOpen(row) ? OPEN_ROW : SHUT_ROW)\"\n\
+                     :aria-current=\"branchIsOpen(row) ? 'true' : null\" data-part=\"item\">\n\
+                  ${branchRowBody()}\n\
+                </div>\n\
+              </template>\n\
+              ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && branchStrip\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
+                 data-at=\"branch-strip\" @keydown.escape.window.capture=\"escapeStrip('branches')\">\n\
+              <div class=\"flex items-center gap-2\">\n\
+                <button type=\"button\" @click=\"closeStrip('branches')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
+                        data-at=\"branch-strip-close\" data-title-tip=\"Back to all branches (Esc)\">\n\
+                  <i class=\"ph ph-caret-left\"></i><span>All branches</span></button>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
+                      x-text=\"window.plural(branchStripRows.length, 'branch', 'branches')\"></span>\n\
+              </div>\n\
+              <div x-ref=\"bStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+                <div x-ref=\"bStripList\" role=\"listbox\" aria-label=\"Branches\" class=\"max-sm:px-4\">\n\
+                  <template x-for=\"r in branchStripRows\" :key=\"r.repo + '/' + r.name\">\n\
+                    <div :data-brow=\"r.repo + '@' + r.name\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
+                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
+                         :class=\"branchAccent(r)\" :data-title-tip=\"r.repo + ' / ' + r.name\">\n\
+                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                        <span class=\"font-mono text-sm font-semibold truncate\" x-text=\"branchShort(r.name)\"></span>\n\
+                        <span x-show=\"rowPR(r)\" class=\"ml-auto flex-none flex items-center gap-1 font-mono text-xs text-base-content/60\">\n\
+                          <i x-show=\"branchLineMark(r)\" class=\"ph\" :class=\"branchLineMark(r) ? branchLineMark(r).icon + ' ' + branchLineMark(r).cls : ''\"></i>\n\
+                          <span x-text=\"'#' + rowPR(r)?.number\"></span></span>\n\
+                      </div>\n\
+                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
+                        <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(r.repo)\"></span>\n\
+                        <span class=\"truncate\" x-text=\"repoShort(r.repo)\"></span>\n\
+                      </div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-ref=\"bStripCard\"></div>\n\
+              </div>\n\
+            </div>\n\
+\n\
+            ${partPane('table', 'tableOpen', 'branchTable')}`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-card.js": "\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+window.EstateCard = {\n\
+  members({ WHERE, clockAt, otherDay, viewJob }) {\n\
+ \n\
+ \n\
+    let replyMounted = null;\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    let turnMarks = [], cardRow = null, hereFrame = 0;\n\
+ \n\
+    let mountSeq = 0;\n\
+\n\
+ \n\
+    let railHeld = false;\n\
+ \n\
+    let settleSeq = 0;\n\
+ \n\
+    let deckOpen = false;\n\
+ \n\
+    const COMPANIONS = new Map();\n\
+\n\
+    const PROSE_READS = new Map();\n\
+    return {\n\
+      topicStatusLine(st){\n\
+        if (st?.status === 'done') return 'Done';\n\
+        return window.RepoSessionsCache?.statusNote?.(st) || '';\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      sessionTopicItems(row){\n\
+        const raw = window.RepoSessionsCache?.topicList?.(row.topicAgenda || [], row.topicStatus) || [];\n\
+        if (!raw.length) {\n\
+          return (row.topics || []).map(topic => ({ topic, state: null }));\n\
+        }\n\
+        const major = raw.filter(t => !t.minor);\n\
+        const minor = raw.filter(t => t.minor);\n\
+        if (!minor.length) return major;\n\
+\n\
+        const rawSpans = minor.flatMap(m => m.spans || []).sort((a, b) => a[0] - b[0]);\n\
+        const mergedSpans = [];\n\
+        for (const [s, e] of rawSpans) {\n\
+          if (mergedSpans.length && mergedSpans[mergedSpans.length - 1][1] + 1 >= s) {\n\
+            mergedSpans[mergedSpans.length - 1][1] = Math.max(mergedSpans[mergedSpans.length - 1][1], e);\n\
+          } else {\n\
+            mergedSpans.push([s, e]);\n\
+          }\n\
+        }\n\
+        const otherTurns = minor.reduce((acc, m) => acc + (m.turns || 0), 0);\n\
+        const firstIndex = Math.min(...minor.map(m => m.first ?? 999));\n\
+        const otherItem = {\n\
+          topic: 'Other',\n\
+          kind: 'explore',\n\
+          area: null,\n\
+          minor: true,\n\
+          first: firstIndex,\n\
+          spans: mergedSpans,\n\
+          turns: otherTurns,\n\
+          state: null,\n\
+          asideTopics: minor.map(m => ({ topic: m.topic, turns: m.turns, spans: m.spans }))\n\
+        };\n\
+\n\
+        return [...major, otherItem].sort((a, b) => (a.first ?? 0) - (b.first ?? 0));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      stateTurns(row){\n\
+        const all = (row?.states || []);\n\
+        return all.map(([, t, ts, gap, dropped], i) => ({\n\
+          role: 'assistant', md: String(t || ''), ts: ts || '', dropped: dropped || 0,\n\
+\n\
+\n\
+          gap: i ? (gap || 0) : null,\n\
+\n\
+ \n\
+\n\
+          n: i + 1, nTotal: all.length, at: ['state', i],\n\
+        }));\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+      timeTurns(turns, row, rec){\n\
+        const S = window.RepoSessionsCache;\n\
+        const kept = rec && S ? S.fullTurns(rec) : null;\n\
+        const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };\n\
+        for (const t of turns) {\n\
+          const [kind, i] = t.at || [];\n\
+          t.atMs = kind === 'ask' ? ms(rec?.prompts?.[0]?.at || row?.started)\n\
+                 : kind === 'reply' ? ms(S?.closingAt(rec) || row?.ended)\n\
+                 : kind === 'turn' ? ms(kept?.[i]?.at)\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+                 : kind === 'state'\n\
+                   ? ms((rec?.replies || []).find(x => String(x.at || '').slice(11, 19) === t.ts)?.at)\n\
+                 : 0;\n\
+        }\n\
+ \n\
+\n\
+\n\
+        const a = ms(row?.started) || turns[0]?.atMs || 0;\n\
+        const b = ms(row?.ended) || turns[turns.length - 1]?.atMs || 0;\n\
+        const span = b > a ? b - a : 0;\n\
+        turns.forEach((t, i) => {\n\
+          t.pct = span && t.atMs\n\
+            ? Math.max(0, Math.min(100, ((t.atMs - a) / span) * 100))\n\
+            : (turns.length > 1 ? (i / (turns.length - 1)) * 100 : 0);\n\
+        });\n\
+        return { turns, span: { a, b, ms: span } };\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      cardTicks(turns){\n\
+        return turns.filter(t => t.role === 'user' || t.gap !== undefined)\n\
+          .map(t => ({ pct: t.pct, n: t.n, key: (t.at || []).join(':'), ts: t.atMs }));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      async mountReplyCard(card){\n\
+        const host = this.$refs.replyBody;\n\
+        if (!host || !card) return;\n\
+        if (replyMounted === card.key) return;\n\
+        replyMounted = card.key;\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+        const seq = ++mountSeq;\n\
+        try {\n\
+          if (!window.chatRender) await window.gh?.load('kits/chat-render.js');\n\
+          await window.chatRender.ready();\n\
+        } catch (e) {\n\
+          replyMounted = null;\n\
+          window.__note?.(e, { where: WHERE, why: 'A session card draws no transcript' });\n\
+          if (seq === mountSeq && host.isConnected) host.replaceChildren(this._replyFoot('The transcript could not be drawn: ' + (e?.message || e)));\n\
+          return;\n\
+        }\n\
+ \n\
+        if (seq !== mountSeq || this.rowCard?.key !== card.key || !host.isConnected) return;\n\
+        host.replaceChildren();\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+        if (card.staleV) host.append(this._replyFoot(\n\
+          'this row was summarised by an older pass (version ' + card.staleV + ' of '\n\
+          + window.RepoSessionsCache.ROW_V + '), so its turns are cut shorter than they are now.'\n\
+          + ' Tap “checked” on Sessions to read it again.'));\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+        if (card.priorCut && card.priorNote) host.append(this._replyFoot(card.priorNote));\n\
+        if (card.cutNote) host.append(this._replyFoot(card.cutNote));\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+        let prev = '';\n\
+        turnMarks = [];\n\
+        for (const t of card.turns) {\n\
+ \n\
+ \n\
+ \n\
+\n\
+          const isState = t.gap !== null && t.gap !== undefined;\n\
+          const rule = isState ? this._stateRule(t.gap) : null;\n\
+          if (rule) host.append(rule);\n\
+          const msg = this.drawCardTurn(t);\n\
+          if (prev && !rule)\n\
+            msg.className += (isState || t.role !== 'user') ? ' mt-1.5' : ' mt-3.5';\n\
+          prev = t.role;\n\
+          turnMarks.push({ el: msg, turn: t });\n\
+          host.append(msg);\n\
+        }\n\
+ \n\
+ \n\
+\n\
+        settleSeq += 1;\n\
+        this.pinRowCard(true);\n\
+        this.settlePin(6, settleSeq);\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      settlePin(frames, mine){\n\
+        if (frames <= 0 || mine !== settleSeq) return;\n\
+        requestAnimationFrame(() => {\n\
+          const el = this.$refs.rowCardBox;\n\
+          if (!el || mine !== settleSeq) return;\n\
+          el.scrollTop = el.scrollHeight;\n\
+          this.readRowCardHere();\n\
+          this.settlePin(frames - 1, mine);\n\
+        });\n\
+      },\n\
+      stopSettle(){ settleSeq += 1; },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      drawCardTurn(t){\n\
+        return window.chatRender.message({ ...t, ts: this.localClock(t.atMs, t.ts) },\n\
+          { collapse: 0, dense: true, tap: () => this.openTurnDeck(t) });\n\
+      },\n\
+      turnKey(t){ return (t.at || []).join(':'); },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      async openTurnDeck(t){\n\
+        if (!cardRow || this.sessionDetailLoading) return;\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+        deckOpen = true;\n\
+        const handle = await this.openSession(cardRow, {\n\
+          at: t?.atMs || 0,\n\
+\n\
+\n\
+\n\
+ \n\
+          onClose: () => setTimeout(() => { deckOpen = false; }, 0),\n\
+        });\n\
+        if (!handle) deckOpen = false;\n\
+      },\n\
+\n\
+\n\
+      rowCardOutside(){ if (!deckOpen) this.closeRowCard(); },\n\
+\n\
+\n\
+\n\
+      scrollCardTurn(key){\n\
+        const box = this.$refs.rowCardBox;\n\
+        const mark = turnMarks.find(m => this.turnKey(m.turn) === key);\n\
+        if (!box || !mark?.el?.isConnected) return;\n\
+        box.scrollTop = Math.max(0, mark.el.offsetTop - this.rowCardHeadH() - 6);\n\
+        this.readRowCardHere();\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      rowCardHeadH(){\n\
+        return this.$refs.rowCardBox?.querySelector('[data-card-head]')?.offsetHeight || 0;\n\
+      },\n\
+      readRowCardHere(){\n\
+        const box = this.$refs.rowCardBox;\n\
+ \n\
+\n\
+\n\
+        if (!box || !turnMarks.length || this.rowCard?.kind !== 'prose') {\n\
+          this.rowCardHere = null; return;\n\
+        }\n\
+ \n\
+ \n\
+\n\
+        const y = box.scrollTop + this.rowCardHeadH() + 6;\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+        let cur = turnMarks[turnMarks.length - 1];\n\
+        for (const m of turnMarks) {\n\
+          if (!m.el.isConnected) continue;\n\
+          if (m.el.offsetTop + m.el.offsetHeight > y) { cur = m; break; }\n\
+        }\n\
+        const t = cur.turn;\n\
+        this.rowCardHere = { n: t.n || 0, total: t.nTotal || 0, ts: t.ts || '',\n\
+                             asked: t.asked || '', atMs: t.atMs || 0,\n\
+                             pct: typeof t.pct === 'number' ? t.pct : 0,\n\
+                             clock: this.localClock(t.atMs, t.ts) };\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+      localClock(atMs, fallback){\n\
+        if (!atMs) return fallback ? fallback + ' UTC' : '';\n\
+        const a = this.rowCard?.span?.a;\n\
+        return clockAt(atMs, a && otherDay(a, atMs));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      spanLabel(which){\n\
+        const sp = this.rowCard?.span;\n\
+        if (!sp?.ms) return '';\n\
+ \n\
+        return clockAt(which === 'a' ? sp.a : sp.b, otherDay(sp.a, sp.b));\n\
+      },\n\
+\n\
+ \n\
+\n\
+      jumpToTick(ev){\n\
+        const ticks = this.rowCard?.ticks || [];\n\
+        const box = ev.currentTarget?.getBoundingClientRect();\n\
+        if (!ticks.length || !box?.width) return;\n\
+        const pct = ((ev.clientX - box.left) / box.width) * 100;\n\
+        let best = ticks[0];\n\
+        for (const t of ticks) if (Math.abs(t.pct - pct) < Math.abs(best.pct - pct)) best = t;\n\
+        this.scrollCardTurn(best.key);\n\
+      },\n\
+\n\
+\n\
+ \n\
+      railDown(ev){\n\
+        railHeld = true;\n\
+        ev.currentTarget.setPointerCapture?.(ev.pointerId);\n\
+        this.jumpToTick(ev);\n\
+      },\n\
+      railMove(ev){ if (railHeld) this.jumpToTick(ev); },\n\
+      railUp(ev){\n\
+        railHeld = false;\n\
+        ev.currentTarget.releasePointerCapture?.(ev.pointerId);\n\
+      },\n\
+ \n\
+\n\
+      onRowCardScroll(){\n\
+        if (hereFrame) return;\n\
+        hereFrame = requestAnimationFrame(() => { hereFrame = 0; this.readRowCardHere(); });\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      _stateRule(n){\n\
+        if (!n) return null;\n\
+        const el = document.createElement('div');\n\
+        el.className = 'flex items-center gap-2 my-2';\n\
+        const line = () => {\n\
+          const h = document.createElement('div');\n\
+          h.className = 'h-px bg-base-300 grow';\n\
+          return h;\n\
+        };\n\
+        const lab = document.createElement('span');\n\
+        lab.className = 'shrink-0 font-mono text-[9.5px] uppercase tracking-widest text-base-content/50';\n\
+        lab.textContent = window.plural(n, 'prompt');\n\
+        lab.dataset.titleTip = n === 1 ? 'One user turn between these two.'\n\
+                            : n + ' user turns between these two.';\n\
+        el.append(line(), lab, line());\n\
+        return el;\n\
+      },\n\
+      _replyFoot(text){\n\
+        const el = document.createElement('p');\n\
+        el.className = 'text-[10px] text-base-content/60 leading-snug mb-2';\n\
+        el.textContent = '… ' + text;\n\
+        return el;\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+      needsProse(row){\n\
+        return !!row && !('turns' in row) && !('reply' in row) && !('states' in row);\n\
+      },\n\
+\n\
+ \n\
+      ensureProse(row){\n\
+        if (!this.needsProse(row)) return Promise.resolve();\n\
+        if (!PROSE_READS.has(row.id)) PROSE_READS.set(row.id, (async () => {\n\
+          const S = window.RepoSessionsCache;\n\
+          const full = S.summarize(await this.readRecord(row), row.sha);\n\
+          for (const k of S.PROSE_KEYS) row[k] = full[k];\n\
+          row._prose = true;\n\
+        })().finally(() => PROSE_READS.delete(row.id)));\n\
+        return PROSE_READS.get(row.id);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      async fillProse(row, cls){\n\
+        if (!this.needsProse(row)) return;\n\
+        const key = 'session:' + row.id + ':' + cls;\n\
+        let err = '';\n\
+        try { await this.ensureProse(row); }\n\
+        catch (e) {\n\
+          err = 'The session record could not be read: ' + window.GH.why(e);\n\
+          window.__note?.(e, { where: WHERE, why: 'A card on session ' + row.id + ' holds its opening ask alone' });\n\
+        }\n\
+        if (this.rowCard?.key !== key) return;\n\
+\n\
+ \n\
+ \n\
+        replyMounted = null;\n\
+        this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls, err) };\n\
+      },\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      staleProse(row){\n\
+        const S = window.RepoSessionsCache;\n\
+        if (this.needsProse(row) || row._prose) return 0;\n\
+        return row.v && S && row.v !== S.ROW_V ? row.v : 0;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      proseCardFields(row, cls, err = ''){\n\
+        const stale = this.staleProse(row);\n\
+        const reading = err || (this.needsProse(row) ? 'Reading the session record…' : '');\n\
+\n\
+ \n\
+\n\
+        const rec = this._records[row.id] || null;\n\
+        if (cls === 'ask') {\n\
+ \n\
+ \n\
+\n\
+          const S = window.RepoSessionsCache;\n\
+          const whole = rec && S?.askParts ? String(S.askParts(rec.opening_ask).ask || '').trim() : '';\n\
+          const ask = whole || String(row.ask || '').trim();\n\
+          const one = ask ? [{ role: 'user', md: ask, ts: row.askAt || '', at: ['ask', 0] }] : [];\n\
+          const { turns, span } = this.timeTurns(this.numberTurns(one, row.exchanges), row, rec);\n\
+          return { turns, span, ticks: [], pending: !ask,\n\
+                   pendingNote: 'This record kept no opening ask.' };\n\
+        }\n\
+        if (cls === 'state') {\n\
+          const { turns, span } = this.timeTurns(this.stateTurns(row), row, rec);\n\
+          return {\n\
+            turns, span, ticks: this.cardTicks(turns),\n\
+            priorCut: row.statesCut === 'cut',\n\
+            pending: !turns.length,\n\
+            pendingNote: reading || (stale\n\
+              ? 'This row was summarised before the states were read. Tap “checked” on Sessions to read them.'\n\
+              : 'This session ended no reply with a closing state.'),\n\
+          };\n\
+        }\n\
+        const reply = String(row.reply || '').trim();\n\
+        const { turns, span } = this.timeTurns(this.replyTurns(row), row, rec);\n\
+        return {\n\
+          label: reply ? this.replyLabel(row) : 'opening ask',\n\
+          turns, span, ticks: this.cardTicks(turns),\n\
+\n\
+\n\
+ \n\
+          pending: !reply,\n\
+          pendingNote: reading,\n\
+        };\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      ROW_CARD_W: 384,\n\
+      rowCard: null,\n\
+      rowCardAt: null,\n\
+      rowCardRead: null,\n\
+      rowCardHere: null,\n\
+      rowCardKey(repo, name, base){ return repo + '@' + name + '...' + (base || ''); },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      CARD_MAX_VH: 0.5,\n\
+      CARD_MAX_PX: 480,\n\
+      rowCardMaxH(){\n\
+        return Math.min(Math.round(window.innerHeight * this.CARD_MAX_VH), this.CARD_MAX_PX);\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+      get rowCardStyle(){\n\
+        const at = window.__app?.menuStyle?.(this.rowCardAt) || 'left:-9999px;top:-9999px';\n\
+        const fit = this.rowCard?.kind === 'prose' || this.rowCard?.kind === 'headlines';\n\
+        const w = fit ? this.REPLY_CARD_W : this.ROW_CARD_W;\n\
+        return at + ';max-height:' + this.rowCardMaxH() + 'px'\n\
+          + ';max-width:min(' + w + 'px, calc(100vw - 1rem))'\n\
+\n\
+ \n\
+ \n\
+\n\
+          + (fit ? '' : ';width:' + w + 'px');\n\
+      },\n\
+ \n\
+\n\
+      branchCardKey(row, cls){ return 'branch:' + row.repo + '/' + row.name + ':' + cls; },\n\
+\n\
+ \n\
+\n\
+      openRowCard(row, cls, ev){\n\
+        if (this.rowCardToggled(this.branchCardKey(row, cls))) return;\n\
+ \n\
+\n\
+        this.resetCardTurns();\n\
+        if (cls === 'renders') return this.openRenderCard(row, ev);\n\
+        return cls === 'ahead' || cls === 'behind'\n\
+          ? this.openCommitCard(row, cls, ev) : this.openFileCard(row, cls, ev);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      showRowCard(card, ev, { rows = 9, width = this.ROW_CARD_W, height } = {}){\n\
+        window.__app?.closeRepoMenu?.();\n\
+        this.branchMenuAt = null;\n\
+        this.rowCardOpen = '';\n\
+        this.rowCard = { shape: { exts: [], dirs: [] }, ...card };\n\
+        this.rowCardAt = window.__app?.anchorMenu?.(ev, rows, { width, align: 'left', ...(height ? { height } : {}) }) || null;\n\
+      },\n\
+      openRenderCard(row, ev){\n\
+        const pages = this.branchPages(row);\n\
+        this.showRowCard({\n\
+          kind: 'renders', key: this.branchCardKey(row, 'renders'),\n\
+          repo: row.repo, name: row.name, base: row.def || '',\n\
+          pages, count: pages.length,\n\
+        }, ev, { rows: Math.min(pages.length + 2, 9) });\n\
+      },\n\
+      openFileCard(row, cls, ev){\n\
+        const f = this.fileStats(row) || {};\n\
+\n\
+\n\
+\n\
+ \n\
+        const missing = cls === 'missing';\n\
+        const paths = missing ? (row.missingPaths || []) : null;\n\
+        this.showRowCard({\n\
+          kind: 'files', key: this.branchCardKey(row, cls),\n\
+          repo: row.repo, name: row.name, base: row.def || '', cls, paths,\n\
+          count: missing ? (row.nMissing || 0)\n\
+               : cls === 'added' ? (f.added || 0) : (f.changed || 0),\n\
+          shape: missing ? window.BranchStatus.shapeOf(paths) : (f.shape?.[cls] || { exts: [], dirs: [] }),\n\
+          split: f.split !== false,\n\
+        }, ev);\n\
+        this.loadRowCard(row);\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      openCommitCard(row, dir, ev){\n\
+        this.showRowCard({\n\
+          kind: 'commits', key: this.branchCardKey(row, dir),\n\
+          repo: row.repo, name: row.name, base: row.def || '', cls: dir,\n\
+          count: (dir === 'ahead' ? row.ahead : row.behind) ?? null,\n\
+        }, ev);\n\
+        this.loadRowCard(row);\n\
+      },\n\
+ \n\
+      mainCommits(repo){ return this.activity?.[repo]?.recentCommits || []; },\n\
+      get rowCardCommits(){\n\
+        const c = this.rowCard;\n\
+        if (!c || c.kind !== 'commits') return [];\n\
+        const r = this.rowCardMine;\n\
+        if (c.cls === 'ahead') {\n\
+ \n\
+\n\
+ \n\
+          return (r?.commits || []).slice().reverse();\n\
+        }\n\
+        const main = this.mainCommits(c.repo);\n\
+        const base = r?.mergeBase;\n\
+        if (base) {\n\
+          const i = main.findIndex(x => x.sha === base);\n\
+ \n\
+ \n\
+ \n\
+          return i < 0 ? null : main.slice(0, i);\n\
+        }\n\
+        return main.slice(0, c.count || 0);\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      get rowCardCommitGap(){\n\
+        const c = this.rowCard, list = this.rowCardCommits;\n\
+        if (!c || c.kind !== 'commits' || list === null || (c.cls === 'ahead' && this.rowCardMine?.aheadBy == null)) return 0;\n\
+        return Math.max(0, (this.rowCardSummary?.count || 0) - list.length);\n\
+      },\n\
+      commitUrl(repo, sha){ return window.RepoAddress.github.commit(repo, sha); },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      SESSION_CARD: {\n\
+ \n\
+\n\
+ \n\
+ \n\
+        turns:  { icon: 'ph-chats-circle', label: 'user turns' },\n\
+        tools:  { icon: 'ph-wrench',       label: 'tool calls' },\n\
+        files:  { icon: 'ph-files',        label: 'files opened' },\n\
+        tokens: { icon: 'ph-coins',        label: 'output tokens' },\n\
+\n\
+\n\
+\n\
+\n\
+        state:  { icon: 'ph-flag-pennant', label: 'closing states' },\n\
+        topic:  { icon: 'ph-chat-circle-text', label: 'topic' },\n\
+\n\
+ \n\
+        ask:    { icon: 'ph-chat-text', label: 'opening ask' },\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      TOPIC_KIND: { new: 'New work', improve: 'Improvement', fix: 'A fix', explore: 'Investigation' },\n\
+      openSessionTopicCard(row, topicOrItem, ev){\n\
+        const topicName = typeof topicOrItem === 'string' ? topicOrItem : topicOrItem?.topic;\n\
+        if (!topicName) return;\n\
+        const item = typeof topicOrItem === 'object' && topicOrItem?.spans\n\
+          ? topicOrItem\n\
+          : (this.sessionTopicItems(row).find(t => t.topic.toLowerCase() === topicName.toLowerCase())\n\
+             || { topic: topicName, turns: 0, spans: [], state: null });\n\
+\n\
+        const key = 'session:' + row.id + ':topic:' + item.topic;\n\
+        if (this.rowCardToggled(key)) return;\n\
+        this.resetCardTurns();\n\
+        cardRow = row;\n\
+\n\
+\n\
+ \n\
+ \n\
+        const kind = item.minor ? 'Asides' : this.TOPIC_KIND[item.kind] || '';\n\
+        const meta = [kind, item.area, this.topicStatusLine(item.status)].filter(Boolean).join(' · ');\n\
+        this.showRowCard({\n\
+          kind: 'headlines', key, cls: 'topic', icon: this.SESSION_CARD.topic.icon,\n\
+          topic: item.topic, topicGlyph: item.state?.glyph || '',\n\
+          topicTip: this.topicTip(row.id, item.minor ? '' : item.topic),\n\
+          count: item.turns || 0, label: item.turns === 1 ? 'turn' : 'turns',\n\
+\n\
+\n\
+          state: String(item.state?.line || '').replace(/\\*\\*/g, ''),\n\
+          meta,\n\
+ \n\
+          openTopic: item.minor ? (item.asideTopics?.[0]?.topic || '') : item.topic,\n\
+          rows: [], note: '', loading: true,\n\
+        }, ev, { width: this.REPLY_CARD_W });\n\
+        return this.fillTopicHeadlines(row, item, key);\n\
+      },\n\
+      async fillTopicHeadlines(row, item, key){\n\
+        const entry = this.sessionTopicsDoc?.sessions?.[row.id];\n\
+        let turns = null, note = '';\n\
+        try {\n\
+          const doc = entry?.path ? await this.readTopicCompanion(entry) : null;\n\
+          if (Array.isArray(doc?.turns)) turns = doc.turns;\n\
+          else note = 'Gemini read this session before it wrote a headline for each turn.';\n\
+        } catch (e) {\n\
+          note = \"Gemini's headlines for this session could not be read: \" + window.GH.why(e);\n\
+        }\n\
+        if (this.rowCard?.key !== key) return;\n\
+\n\
+ \n\
+        const by = new Map((turns || []).filter(Boolean).map(t => [t.turn, t]));\n\
+        const rows = !turns ? [] : (item.spans || []).flatMap(([a, b], s) =>\n\
+          Array.from({ length: b - a + 1 }, (_, k) => {\n\
+            const t = by.get(a + k);\n\
+            return { n: a + k + 1, text: t?.headline || t?.summary || '', gap: s > 0 && k === 0 };\n\
+          }));\n\
+        this.rowCard = { ...this.rowCard, rows, note, loading: false };\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+      readTopicCompanion(entry){\n\
+        const k = entry.path + '@' + (entry.analyzed_at || '');\n\
+        return window.GH.once(COMPANIONS, k, async () =>\n\
+          JSON.parse((await this.regGH(window.RepoSessionsCache?.TOPICS_REF || 'background').get(entry.path)).text));\n\
+      },\n\
+\n\
+ \n\
+      openCardTopic(){\n\
+        const row = cardRow, topic = this.rowCard?.openTopic;\n\
+        this.closeRowCard();\n\
+        if (row) this.openSessionAtTopic(row, topic || '');\n\
+      },\n\
+      openSessionCard(row, cls, ev){\n\
+        const spec = this.SESSION_CARD[cls];\n\
+        if (!spec) return;\n\
+        if (this.rowCardToggled('session:' + row.id + ':' + cls)) return;\n\
+\n\
+ \n\
+\n\
+        this.resetCardTurns();\n\
+        cardRow = row;\n\
+        let count = 0, rows = [], note = '', lines = '', aside = '', asideCls = '', asideTitle = '';\n\
+        if (cls === 'tools') {\n\
+          count = row.calls || 0;\n\
+          rows = (row.tools || []).map(([n, c]) => ({ label: n, n: c }));\n\
+          if (row.failures) {\n\
+            aside = row.failures + ' failed';\n\
+            asideCls = 'text-warning';\n\
+            asideTitle = row.failures + ' tool calls failed in this session';\n\
+          }\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+          const named = rows.some(x => x.label === 'Agent' || x.label === 'Task');\n\
+          note = [rows.length ? '' : 'This record kept no per-tool breakdown.',\n\
+                  row.failures ? row.failures + ' of these calls failed.' : '',\n\
+                  row.agentCalls && !named\n\
+                    ? row.agentCalls + ' of these calls dispatched an agent.' : ''\n\
+                 ].filter(Boolean).join(' ');\n\
+        } else if (cls === 'files') {\n\
+          count = row.filesTotal || 0;\n\
+          rows = (row.files || []).map(([path, n]) => ({ label: path, n, mono: true }));\n\
+          note = rows.length ? 'The busiest files. Opens counted, not edits.'\n\
+                             : 'This record kept no per-file breakdown.';\n\
+        } else if (cls === 'state') {\n\
+          const S = window.RepoSessionsCache;\n\
+          replyMounted = null;\n\
+          this.showRowCard({\n\
+            kind: 'prose', key: 'session:' + row.id + ':state',\n\
+            cls, icon: spec.icon, unit: ['state', 'states'],\n\
+            label: spec.label,\n\
+\n\
+\n\
+\n\
+            priorNote: 'earlier states not kept. The card holds the last '\n\
+                     + (S?.STATES_KEPT || 12) + '; the whole sequence is in the session.',\n\
+            staleV: this.staleProse(row),\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+            ...this.proseCardFields(row, cls),\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
+          this.$nextTick(() => this.pinRowCard(true));\n\
+          this.fillProse(row, cls);\n\
+          return;\n\
+        } else if (cls === 'ask') {\n\
+\n\
+ \n\
+\n\
+          const key = 'session:' + row.id + ':ask';\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+          const trigger = ev?.nodeType === 1 ? ev : (ev?.currentTarget || ev?.target);\n\
+          const place = () => {\n\
+            if (this.rowCard?.key !== key) return;\n\
+            const box = this.$refs.rowCardBox;\n\
+            this.rowCardAt = window.__app?.anchorMenu?.(trigger, 9, {\n\
+              width: this.REPLY_CARD_W, align: 'left',\n\
+              height: box?.offsetHeight ? box.offsetHeight + 2 : this.rowCardMaxH(),\n\
+            }) || null;\n\
+          };\n\
+          const settle = () => this.$nextTick(() => { place(); setTimeout(place, 80); });\n\
+          replyMounted = null;\n\
+          this.showRowCard({\n\
+            kind: 'prose', key, cls, icon: spec.icon, label: spec.label,\n\
+            count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
+            ...this.proseCardFields(row, cls),\n\
+          }, ev);\n\
+          this.rowCardAt = null;\n\
+          this.$nextTick(() => { const box = this.$refs.rowCardBox; if (box) box.scrollTop = 0; });\n\
+          settle();\n\
+          if (!this._records[row.id] && String(row.ask || '').length >= window.RepoSessionsCache.ASK_CHARS) {\n\
+            const landed = (more) => {\n\
+              if (this.rowCard?.key !== key) return;\n\
+              replyMounted = null;\n\
+              this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls), ...more };\n\
+              settle();\n\
+            };\n\
+            this.readRecord(row).then(() => landed(), (e) => {\n\
+              landed({ cutNote: 'The ask is cut here. The session record could not be read: ' + window.GH.why(e) });\n\
+              window.__note?.(e, { where: WHERE, why: 'The ask of session ' + row.id + ' stays cut' });\n\
+            });\n\
+          }\n\
+          return;\n\
+        } else if (cls === 'turns') {\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+          replyMounted = null;\n\
+\n\
+          this.showRowCard({\n\
+            kind: 'prose', key: 'session:' + row.id + ':turns',\n\
+            cls, icon: spec.icon,\n\
+\n\
+            count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
+ \n\
+\n\
+ \n\
+            aside: (row.messages || 0) + ' assistant',\n\
+            asideTitle: 'assistant messages across the whole session',\n\
+\n\
+ \n\
+ \n\
+ \n\
+            ...this.proseCardFields(row, cls),\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+            staleV: this.staleProse(row),\n\
+ \n\
+\n\
+          }, ev, { width: this.REPLY_CARD_W, height: this.rowCardMaxH() });\n\
+          this.fillProse(row, cls);\n\
+\n\
+ \n\
+ \n\
+ \n\
+          this.$nextTick(() => this.pinRowCard(true));\n\
+          return;\n\
+        } else {\n\
+          const tk = row.tokens || {};\n\
+          count = tk.output || 0;\n\
+          rows = [{ label: 'output', n: tk.output || 0 }, { label: 'input', n: tk.input || 0 },\n\
+                  { label: 'cache read', n: tk.cache_read || 0 },\n\
+                  { label: 'cache write', n: tk.cache_write || 0 }];\n\
+\n\
+ \n\
+          note = 'Output leads: cache reads dwarf it and measure the harness, not the work.';\n\
+        }\n\
+        this.showRowCard({ kind: 'list', key: 'session:' + row.id + ':' + cls, cls,\n\
+                           icon: spec.icon, label: spec.label, count, lines, rows, note,\n\
+                           aside, asideCls, asideTitle }, ev);\n\
+      },\n\
+      hoverSessionCard(row, cls, ev){\n\
+        const el = ev?.currentTarget;\n\
+        this.hoverCard('session:' + row.id + ':' + cls, () => this.openSessionCard(row, cls, el));\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      pinRowCard(force){\n\
+        const el = this.$refs.rowCardBox;\n\
+        if (!el) return;\n\
+        if (!force && el.scrollHeight - el.scrollTop - el.clientHeight > 4) return;\n\
+        el.scrollTop = el.scrollHeight;\n\
+      },\n\
+      closeRowCard(){\n\
+        this.rowCard = null; this.rowCardAt = null; this.cancelRowCardClose();\n\
+        this.resetCardTurns();\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      resetCardTurns(){\n\
+        turnMarks = []; cardRow = null; this.rowCardHere = null;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      rowCardToggled(key){\n\
+        clearTimeout(this._fcOpenT);\n\
+        if (!key || this.rowCard?.key !== key) return false;\n\
+        this.closeRowCard();\n\
+        return true;\n\
+      },\n\
+      _fcOpenT: null, _fcCloseT: null,\n\
+      hoverRowCard(row, cls, ev){\n\
+        const el = ev?.currentTarget;\n\
+        this.hoverCard(this.branchCardKey(row, cls), () => this.openRowCard(row, cls, el));\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      hoverCard(key, open){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer) return;\n\
+        this.cancelRowCardClose();\n\
+        if (this.rowCard?.key === key) return;\n\
+        this._fcOpenT = setTimeout(() => { if (this.rowCard?.key !== key) open(); }, shell.HOVER_OPEN_MS);\n\
+      },\n\
+      hoverLeaveRowCard(){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer || deckOpen) return;\n\
+        this.cancelRowCardClose();\n\
+        this._fcCloseT = setTimeout(() => this.closeRowCard(), shell.HOVER_CLOSE_MS);\n\
+      },\n\
+      cancelRowCardClose(){ clearTimeout(this._fcOpenT); clearTimeout(this._fcCloseT); },\n\
+ \n\
+\n\
+ \n\
+ \n\
+      async readRowCompare(row){\n\
+        if (!window.BranchBrief) await window.gh.load('kits/branch-brief.js');\n\
+        const gh = new window.GH({ token: window.TOKEN, repo: row.repo, ref: row.name });\n\
+        const { compare, noBase } = await window.BranchBrief.readCompare(gh,\n\
+          { repo: row.repo, branch: row.name, base: row.def || '' });\n\
+        this.absorbCompare(row, compare);\n\
+        return {\n\
+          noBase: !!noBase,\n\
+          files: (compare?.files || []).map(f => ({\n\
+            path: f.filename, prev: f.previous_filename || '',\n\
+            cls: window.BranchStatus.fileClass(f),\n\
+            additions: f.additions || 0, deletions: f.deletions || 0,\n\
+\n\
+\n\
+            patch: f.patch || '',\n\
+          })).sort((a, b) => a.path.localeCompare(b.path)),\n\
+\n\
+ \n\
+ \n\
+ \n\
+          commits: (compare?.commits || []).map(x => ({\n\
+            sha: x.sha, msg: (x.commit?.message || '').split('\\n')[0].slice(0, 100),\n\
+            date: x.commit?.committer?.date || '', author: x.commit?.author?.name || '',\n\
+          })),\n\
+          mergeBase: compare?.merge_base_commit?.sha || '',\n\
+          aheadBy: compare?.ahead_by ?? null, behindBy: compare?.behind_by ?? null,\n\
+        };\n\
+      },\n\
+      async loadRowCard(row){\n\
+        const key = this.rowCardKey(row.repo, row.name, row.def);\n\
+        const land = (read) => { if (this.rowCardRead?.key === key) this.rowCardRead = { key, loading: false, error: '', noBase: false, files: [], ...read }; };\n\
+        if (this.rowCardRead?.key !== key || this.rowCardRead.error)\n\
+          this.rowCardRead = { key, loading: true, error: '', noBase: false, files: [] };\n\
+        try { land(await viewJob(undefined, 'compare of ' + row.name, 'tap', () => this.readRowCompare(row))); }\n\
+        catch (e) { land({ error: 'Could not read the compare: ' + window.GH.why(e) }); }\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      absorbCompare(row, compare){\n\
+        if (!compare || !window.BranchStatus) return;\n\
+        const e = this.activity?.[row.repo];\n\
+        if (!e) return;\n\
+        const patch = {\n\
+          stats: window.BranchStatus.fileStats(compare.files),\n\
+          aheadBy: compare.ahead_by ?? null,\n\
+          behindBy: compare.behind_by ?? null,\n\
+        };\n\
+ \n\
+\n\
+\n\
+\n\
+        let hit = false;\n\
+        const over = (list, key) => list?.map(x => x[key] === row.name ? (hit = true, { ...x, ...patch }) : x);\n\
+        const next = { ...e, openPRs: over(e.openPRs, 'head'), scan: e.scan && { ...e.scan, branches: over(e.scan.branches, 'name') } };\n\
+\n\
+ \n\
+ \n\
+        if (hit) {\n\
+          this.freshRows = { ...this.freshRows, [row.repo + '@' + row.name]: true };\n\
+          this.activity = { ...this.activity, [row.repo]: next };\n\
+        }\n\
+      },\n\
+ \n\
+\n\
+\n\
+      get rowCardMine(){\n\
+        const c = this.rowCard, r = this.rowCardRead;\n\
+        return (c && r && r.key === this.rowCardKey(c.repo, c.name, c.base)) ? r : null;\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      get rowCardList(){\n\
+        const c = this.rowCard;\n\
+        if (!c) return [];\n\
+        const r = this.rowCardMine;\n\
+        if (c.cls !== 'missing') return r ? r.files.filter(f => f.cls === c.cls) : [];\n\
+        const by = new Map((r?.files || []).map(f => [f.path, f]));\n\
+        return (c.paths || []).map(path => by.get(path)\n\
+          || { path, prev: '', cls: 'missing', additions: 0, deletions: 0, patch: '' });\n\
+      },\n\
+      get rowCardShape(){\n\
+        const c = this.rowCard;\n\
+        if (!c || (c.kind && c.kind !== 'files')) return { exts: [], dirs: [] };\n\
+        const r = this.rowCardMine;\n\
+        if (r && !r.loading && r.files?.length && c.cls !== 'missing') {\n\
+          const paths = r.files.filter(f => f.cls === c.cls).map(f => f.path);\n\
+          return window.BranchStatus.shapeOf(paths);\n\
+        }\n\
+        return c.shape || { exts: [], dirs: [] };\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      get rowCardSummary(){\n\
+        const c = this.rowCard;\n\
+        if (!c) return null;\n\
+\n\
+ \n\
+ \n\
+ \n\
+        if (c.kind === 'list' || c.kind === 'headlines') return { count: c.count, lines: c.lines || '' };\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+        if (c.kind === 'prose') return { count: c.count ?? (c.turns || []).length, lines: '' };\n\
+        const r = this.rowCardMine, list = this.rowCardList;\n\
+        if (c.kind === 'commits') {\n\
+ \n\
+\n\
+\n\
+          return { count: (c.cls === 'ahead' ? r?.aheadBy : r?.behindBy) ?? c.count, lines: '' };\n\
+        }\n\
+        if (!r || r.loading || !r.files.length) return { count: c.count, lines: '' };\n\
+        const add = list.reduce((n, f) => n + f.additions, 0);\n\
+        const del = list.reduce((n, f) => n + f.deletions, 0);\n\
+ \n\
+ \n\
+        return { count: list.length,\n\
+                 lines: [add ? '+' + add : '', del ? '-' + del : ''].filter(Boolean).join(' ') };\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      PATCH_CAP: 400,\n\
+      rowCardOpen: '',\n\
+      toggleRowCardPatch(path){ this.rowCardOpen = this.rowCardOpen === path ? '' : path; },\n\
+      patchLines(patch){\n\
+        const all = String(patch || '').split('\\n');\n\
+        return all.slice(0, this.PATCH_CAP).map(t => ({\n\
+          t,\n\
+          cls: t.startsWith('+') ? 'bg-success/10 text-success-content'\n\
+             : t.startsWith('-') ? 'bg-error/10 text-error-content'\n\
+             : t.startsWith('@@') ? 'bg-info/10' : '',\n\
+        }));\n\
+      },\n\
+      patchOverflow(patch){\n\
+        const n = String(patch || '').split('\\n').length;\n\
+        return n > this.PATCH_CAP ? n - this.PATCH_CAP : 0;\n\
+      },\n\
+\n\
+ \n\
+      rowCardDir(path){ const i = path.lastIndexOf('/'); return i < 0 ? '' : path.slice(0, i + 1); },\n\
+      rowCardName(path){ const i = path.lastIndexOf('/'); return i < 0 ? path : path.slice(i + 1); },\n\
+      fileBlobUrl(repo, branch, path){\n\
+        return window.RepoAddress.github.blob(repo, branch, path);\n\
+      },\n\
+\n\
+\n\
+      openFileCardBranch(){\n\
+        const c = this.rowCard;\n\
+        if (!c) return;\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
+        this.closeRowCard();\n\
+        if (row) this.openBranchFiles(row, '');\n\
+      },\n\
+\n\
+      async openCardFileDeck(){\n\
+        const c = this.rowCard;\n\
+        if (!c) return;\n\
+        const row = this.branchRowFor(c.repo, c.name);\n\
+        this.closeRowCard();\n\
+        if (row) await this.openBranchFileDeck(row, c.cls);\n\
+      },\n\
+ \n\
+ \n\
+      async openBranchFileDeck(row, cls){\n\
+        const toast = window.Alpine.store('toast');\n\
+        const asked = this._fileDeckFor = this.branchCardKey(row, cls);\n\
+        const noun = { added: 'new files', changed: 'changed files', missing: 'missing files' }[cls] || '';\n\
+        try {\n\
+          const read = await this.readRowCompare(row);\n\
+          if (this._fileDeckFor !== asked) return;\n\
+          const missing = new Set(row.missingPaths || []);\n\
+          const files = !cls ? read.files : read.files.filter(f => cls === 'missing' ? missing.has(f.path) : f.cls === cls);\n\
+          if (!files.length) {\n\
+            const base = row.def || 'the default branch';\n\
+            return toast?.('files', read.noBase ? 'No merge base with ' + base + ', so there is no diff to open'\n\
+              : 'No ' + (noun || 'files') + ' against ' + base, 'alert-info', 3000);\n\
+          }\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js',\n\
+                           'kits/file-deck.js', 'kits/cm6-merge.js']) {\n\
+            await gh.load(k);\n\
+          }\n\
+          if (!window.fileDeck) throw new Error('the file deck kit did not load');\n\
+          const base = row.def || this.defOf(row.repo);\n\
+\n\
+\n\
+\n\
+\n\
+          const parent = window.swipeDeck?.top?.() || null;\n\
+          const sub = noun || (parent ? '' : row.name);\n\
+          window.fileDeck.open({\n\
+            repo: row.repo, ref: row.name, base, baseName: base,\n\
+            files, start: 0, subtitle: sub, parent,\n\
+          });\n\
+        } catch (e) {\n\
+          toast?.('warning-circle', 'Could not read ' + row.name + ': ' + window.GH.why(e),\n\
+                  'alert-error', 5000);\n\
+        }\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      openBranchFiles(row, state){\n\
+        this._openFiles = { pane: 'files', fileState: state || '' };\n\
+        this.openBranchDetail(row);\n\
+      },\n\
+    };\n\
+  },\n\
+  seats() {\n\
+    return {\n\
+      rowCard: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-show=\"rowCard\" x-cloak x-ref=\"rowCardBox\" @click.outside=\"rowCardOutside()\"\n\
+               @mouseenter=\"cancelRowCardClose()\" @mouseleave=\"hoverLeaveRowCard()\"\n\
+               @scroll.passive=\"onRowCardScroll()\"\n\
+               @wheel.passive=\"stopSettle()\" @touchstart.passive=\"stopSettle()\"\n\
+               @pointerdown=\"stopSettle()\" @keydown=\"stopSettle()\"\n\
+               class=\"fixed z-[56] w-fit overflow-y-auto\n\
+                      rounded-lg border border-base-300 bg-base-100 shadow-lg\"\n\
+               :style=\"rowCard ? rowCardStyle : ''\">\n\
+            <template x-if=\"rowCard\">\n\
+              <div class=\"flex flex-col\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div data-card-head\n\
+                     class=\"border-b border-base-200 sticky top-0 z-10 bg-base-100\">\n\
+                  <div class=\"flex items-baseline gap-2 px-3 pt-2.5 pb-2\">\n\
+                  <span x-show=\"rowCard.kind === 'renders'\" class=\"text-base select-none leading-none shrink-0 self-center\">🥏</span>\n\
+                  <span x-show=\"rowCard.cls === 'topic' && rowCard.topicGlyph\" class=\"text-base select-none leading-none shrink-0 self-center\" x-text=\"rowCard.topicGlyph\"></span>\n\
+                  <i x-show=\"rowCard.kind !== 'renders' && (rowCard.cls !== 'topic' || !rowCard.topicGlyph)\" class=\"ph text-base self-center\"\n\
+                     :class=\"['list', 'prose', 'headlines'].includes(rowCard.kind)\n\
+                             ? rowCard.icon + ' text-base-content/50'\n\
+                           : rowCard.cls === 'added' ? 'ph-file-plus text-success'\n\
+                           : rowCard.cls === 'missing' ? 'ph-warning-circle text-warning'\n\
+                           : rowCard.cls === 'ahead' ? 'ph-arrow-up text-success'\n\
+                           : rowCard.cls === 'behind' ? 'ph-arrow-down text-base-content/50'\n\
+                           : 'ph-files text-base-content/50'\"></i>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span class=\"shrink-0 font-mono font-semibold tabular-nums\"\n\
+                        x-text=\"rowCardHere ? rowCardHere.n : (rowCardSummary?.count ?? rowCard.count ?? '–')\"></span>\n\
+                  <span x-show=\"rowCardHere\" x-cloak\n\
+                        class=\"shrink-0 font-mono text-sm tabular-nums text-base-content/40 -ml-1\"\n\
+                        x-text=\"'/' + (rowCardHere?.total ?? '')\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span class=\"shrink-0 whitespace-nowrap text-sm text-base-content/70\"\n\
+                        x-text=\"rowCard.kind === 'renders'\n\
+                                  ? (rowCard.count === 1 ? 'renderable page' : 'renderable pages')\n\
+                                : rowCard.kind === 'prose'\n\
+                                  ? (rowCard.unit || ['turn', 'turns'])[rowCardSummary?.count === 1 ? 0 : 1]\n\
+                                : rowCard.kind === 'list' || rowCard.kind === 'headlines' ? rowCard.label\n\
+                                  : rowCard.kind === 'commits'\n\
+                                  ? (rowCardSummary?.count === 1 ? 'commit' : 'commits')\n\
+                                  : rowCard.cls === 'added' ? 'new'\n\
+                                  : rowCard.cls === 'missing' ? 'missing' : 'changed'\"></span>\n\
+                  <span x-show=\"rowCard.kind === 'commits'\" class=\"text-sm text-base-content/40\"\n\
+                        x-text=\"(rowCard.cls === 'ahead' ? 'ahead of ' : 'behind ') + rowCard.base\"></span>\n\
+                  <span x-show=\"rowCard.kind === 'renders'\" class=\"text-sm text-base-content/40\">rendered via toss</span>\n\
+\n\
+\n\
+                  <span x-show=\"rowCard.topic\" class=\"min-w-0 truncate font-medium text-sm text-base-content/90\"\n\
+                        x-text=\"rowCard.topic\"\n\
+                        :data-title-tip=\"rowCard.topicTip?.text\" :data-title-tip-lead=\"rowCard.topicTip?.lead\" :data-title-tip-lead-icon=\"rowCard.topicTip?.icon\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span x-show=\"rowCard.aside\" class=\"shrink-0 whitespace-nowrap text-sm\"\n\
+                        :class=\"rowCard.asideCls || 'text-base-content/40'\"\n\
+                        x-text=\"rowCard.aside\"\n\
+                        :data-title-tip=\"rowCard.asideTitle || ''\"></span>\n\
+                  <span class=\"grow min-w-0\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span x-show=\"rowCardHere?.asked && rowCard.cls !== 'ask'\" x-cloak\n\
+                        class=\"hidden sm:inline truncate max-w-[15rem] shrink text-[11px] text-base-content/40\"\n\
+                        x-text=\"rowCardHere?.asked\"\n\
+                        data-title-tip=\"the ask this stretch of the transcript answers\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <span x-show=\"rowCardHere?.clock\" x-cloak\n\
+                        class=\"shrink-0 font-mono text-[11px] tabular-nums text-base-content/50\"\n\
+                        x-text=\"rowCardHere?.clock\"\n\
+                        :data-title-tip=\"'when the turn under this bar was said' + (rowCardHere?.atMs ? ', in your time zone' : '')\"></span>\n\
+                  <span x-show=\"rowCardSummary?.lines\" class=\"font-mono text-xs text-base-content/40\"\n\
+                        x-text=\"rowCardSummary?.lines\"\n\
+                        data-title-tip=\"lines added and removed across these files\"></span>\n\
+                  <button x-show=\"rowCard.kind === 'files' && rowCardList.length\"\n\
+                          @click.stop=\"openCardFileDeck()\"\n\
+                          class=\"shrink-0 p-0.5 -my-1 text-primary/70 hover:text-primary transition-colors cursor-pointer\"\n\
+                          :data-title-tip=\"'Read ' + (rowCard.cls === 'added' ? 'new' : rowCard.cls === 'missing' ? 'missing' : 'changed') + ' files in swipe deck'\">\n\
+                    <i class=\"ph ph-cards-three text-sm\"></i>\n\
+                  </button>\n\
+                  </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div x-show=\"rowCard.kind === 'prose' && (rowCard.ticks || []).length > 1\" x-cloak\n\
+                       class=\"flex items-center gap-1.5 px-3 pb-1.5 -mt-1\">\n\
+                    <span class=\"shrink-0 font-mono text-[9px] tabular-nums text-base-content/30\"\n\
+                          x-text=\"spanLabel('a')\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+                    <div class=\"relative h-4 flex-1 cursor-pointer touch-none\"\n\
+                         @pointerdown=\"railDown($event)\" @pointermove=\"railMove($event)\"\n\
+                         @pointerup=\"railUp($event)\" @pointercancel=\"railUp($event)\"\n\
+                         data-title-tip=\"the session, start to end. Tap or drag to move through it.\">\n\
+                      <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/20\"></div>\n\
+                      <template x-for=\"(t, i) in (rowCard.ticks || [])\" :key=\"i\">\n\
+                        <div class=\"absolute top-1/2 -translate-y-1/2 w-px h-2 bg-base-content/30\"\n\
+                             :style=\"'left:' + t.pct + '%'\"></div>\n\
+                      </template>\n\
+\n\
+\n\
+                      <div x-show=\"rowCardHere\" class=\"absolute top-1/2 w-[3px] h-3 -translate-y-1/2 -translate-x-px rounded-full bg-primary\"\n\
+                           :style=\"'left:' + (rowCardHere?.pct || 0) + '%'\"></div>\n\
+                    </div>\n\
+                    <span class=\"shrink-0 font-mono text-[9px] tabular-nums text-base-content/30\"\n\
+                          x-text=\"spanLabel('b')\"></span>\n\
+                  </div>\n\
+                </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"rowCard.kind === 'prose'\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div class=\"px-3 py-2.5\">\n\
+                    <div x-ref=\"replyBody\" class=\"flex flex-col\"\n\
+                         x-effect=\"rowCard.kind === 'prose' && mountReplyCard(rowCard)\"></div>\n\
+\n\
+\n\
+\n\
+                    <p x-show=\"rowCard.pending\" class=\"text-[10px] text-base-content/40 leading-snug mt-2\"\n\
+                       x-text=\"rowCard.pendingNote || 'This record holds no reply.'\"></p>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"rowCard.kind === 'list'\">\n\
+                  <div class=\"flex flex-col py-1\">\n\
+                    <template x-for=\"(r, i) in rowCard.rows\" :key=\"i\">\n\
+                      <div class=\"flex items-baseline gap-2 px-3 py-1\">\n\
+                        <span class=\"min-w-0 flex-1 truncate text-xs text-base-content/80\"\n\
+                              :class=\"r.mono ? 'font-mono' : ''\" x-text=\"r.label\" :data-title-tip=\"r.label\"></span>\n\
+                        <span class=\"shrink-0 font-mono tabular-nums text-xs text-base-content/50\"\n\
+                              x-text=\"r.n.toLocaleString()\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                    <p x-show=\"rowCard.note\" class=\"px-3 pt-1.5 pb-1 text-[10px] text-base-content/40\"\n\
+                       x-text=\"rowCard.note\"></p>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"rowCard.kind === 'headlines'\">\n\
+                  <div class=\"flex flex-col\">\n\
+                    <div x-show=\"rowCard.loading\" class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
+                      <span class=\"loading loading-spinner loading-xs\"></span>reading Gemini's headlines…</div>\n\
+                    <ol x-show=\"(rowCard.rows || []).length\" class=\"flex flex-col py-1.5\">\n\
+                      <template x-for=\"t in (rowCard.rows || [])\" :key=\"t.n\">\n\
+                        <li class=\"flex items-baseline gap-2 px-3 py-0.5 text-[13px] leading-5\"\n\
+                            :class=\"t.gap && 'border-t border-base-200 mt-1 pt-1'\">\n\
+                          <span class=\"w-5 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/40\" x-text=\"t.n\"></span>\n\
+                          <span class=\"min-w-0 flex-1 truncate\"\n\
+                                :class=\"t.text ? 'text-base-content/85' : 'italic text-base-content/50'\"\n\
+                                x-text=\"t.text || 'not summarized'\"></span>\n\
+                        </li>\n\
+                      </template>\n\
+                    </ol>\n\
+                    <p x-show=\"rowCard.note\" class=\"px-3 py-2 text-xs text-base-content/50\" x-text=\"rowCard.note\"></p>\n\
+                    <div class=\"flex flex-col gap-1 px-3 py-2 border-t border-base-200 text-xs\">\n\
+                      <p x-show=\"rowCard.state\" class=\"line-clamp-2 leading-snug text-base-content/70\" x-text=\"rowCard.state\"></p>\n\
+                      <div class=\"flex items-baseline gap-2\">\n\
+                        <span class=\"min-w-0 flex-1 truncate text-base-content/50\" x-text=\"rowCard.meta\"></span>\n\
+                        <button type=\"button\" @click.stop=\"openCardTopic()\"\n\
+                                class=\"shrink-0 link link-hover text-primary\">Open at this topic</button>\n\
+                      </div>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"rowCard.kind === 'commits'\">\n\
+                  <div class=\"flex flex-col py-1\">\n\
+                    <div x-show=\"rowCardMine?.loading && rowCard.cls === 'ahead'\"\n\
+                         class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
+                      <span class=\"loading loading-spinner loading-xs\"></span>reading the compare…</div>\n\
+                    <div x-show=\"rowCardCommits === null\" class=\"px-3 py-2 text-xs text-warning\">\n\
+                      This branch forked before the\n\
+                      <span x-text=\"mainCommits(rowCard.repo).length\"></span> newest commits the crawl keeps,\n\
+                      so the list is not here. The count is right.\n\
+                    </div>\n\
+                    <template x-for=\"c in (rowCardCommits || [])\" :key=\"c.sha\">\n\
+                      <a :href=\"commitUrl(rowCard.repo, c.sha)\" target=\"_blank\" rel=\"noopener\"\n\
+                         class=\"flex flex-col gap-0.5 px-3 py-1 hover:bg-base-200 transition-colors\">\n\
+                        <span class=\"flex items-baseline gap-2\">\n\
+                          <span class=\"min-w-0 flex-1 truncate text-xs text-base-content/80\"\n\
+                                x-text=\"c.msg\" :data-title-tip=\"c.msg\"></span>\n\
+                          <span class=\"shrink-0 font-mono text-[10px] text-base-content/30\"\n\
+                                x-text=\"c.sha.slice(0, 7)\"></span>\n\
+                        </span>\n\
+                        <span class=\"flex items-baseline gap-2 text-[10px] text-base-content/40\">\n\
+                          <span x-text=\"window.GH.agoShort(c.date)\"></span>\n\
+                          <span x-show=\"c.author\" class=\"truncate\" x-text=\"c.author\"></span>\n\
+                        </span>\n\
+                      </a>\n\
+                    </template>\n\
+                    <p x-show=\"rowCardCommitGap\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
+                      <span x-text=\"rowCardCommitGap\"></span> more, past what <span x-text=\"rowCard.cls === 'ahead' ? 'GitHub lists' : 'the crawl keeps'\"></span>.\n\
+                    </p>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.noBase\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\">\n\
+                  No merge base with <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
+                  so there is no diff to list here.</div>\n\
+                <div x-show=\"(rowCard.kind === 'files' || rowCard.kind === 'commits') && rowCardMine?.error\"\n\
+                     class=\"px-3 py-2 text-xs text-warning\" x-text=\"rowCardMine?.error\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <p x-show=\"rowCard.kind === 'files' && rowCard.cls === 'missing'\"\n\
+                   class=\"px-3 py-2 border-b border-base-200 text-xs text-base-content/60\">\n\
+                  On this branch and not on <span class=\"font-mono\" x-text=\"rowCard.base\"></span>,\n\
+                  at this path or as these bytes. Deleting the branch loses them.\n\
+                </p>\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"rowCard.kind === 'files' && (rowCardShape.exts.length || rowCardShape.dirs.length)\"\n\
+                     class=\"px-3 py-2 flex flex-col gap-1.5 border-b border-base-200 text-xs\">\n\
+                  <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
+                    <template x-for=\"pair in rowCardShape.exts\" :key=\"'e' + pair[0]\">\n\
+                      <span class=\"flex items-baseline gap-1\">\n\
+                        <span class=\"font-mono text-base-content/70\" x-text=\"pair[0]\"></span>\n\
+                        <span class=\"font-mono tabular-nums text-base-content/30\" x-text=\"pair[1]\"></span></span>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"flex flex-wrap gap-x-3 gap-y-1\">\n\
+                    <template x-for=\"pair in rowCardShape.dirs\" :key=\"'d' + pair[0]\">\n\
+                      <span class=\"flex items-center gap-1\">\n\
+                        <i class=\"ph ph-folder-simple text-sm text-base-content/20\"></i>\n\
+                        <span class=\"text-base-content/70\" x-text=\"pair[0]\"></span>\n\
+                        <span class=\"font-mono tabular-nums text-base-content/30\" x-text=\"pair[1]\"></span></span>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+\n\
+                <div x-show=\"rowCard.kind === 'files'\" class=\"flex flex-col py-1\">\n\
+                  <div x-show=\"rowCardMine?.loading\"\n\
+                       class=\"flex items-center gap-2 px-3 py-3 text-xs text-base-content/50\">\n\
+                    <span class=\"loading loading-spinner loading-xs\"></span>reading the diff…</div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <template x-for=\"f in rowCardList\" :key=\"f.path\">\n\
+                    <div class=\"flex flex-col\">\n\
+                      <div class=\"flex items-baseline gap-2 px-3 py-1 hover:bg-base-200 transition-colors\"\n\
+                           :class=\"rowCardOpen === f.path && 'bg-base-200'\">\n\
+                        <button @click=\"toggleRowCardPatch(f.path)\" :disabled=\"!f.patch\"\n\
+                                :data-title-tip=\"f.patch ? f.path + (f.prev ? ' (was ' + f.prev + ')' : '')\n\
+                                                : f.path + ' (no diff in this response)'\"\n\
+                                class=\"min-w-0 flex-1 flex items-baseline gap-1 text-left truncate text-xs\n\
+                                       disabled:cursor-default\">\n\
+                          <i class=\"ph text-xs shrink-0 self-center text-base-content/30\"\n\
+                             :class=\"!f.patch ? 'ph-dot' : rowCardOpen === f.path ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
+                          <span class=\"min-w-0 truncate\">\n\
+                            <span class=\"font-mono text-base-content/40\" x-text=\"rowCardDir(f.path)\"></span><span\n\
+                              class=\"font-mono text-base-content/80\" x-text=\"rowCardName(f.path)\"></span></span>\n\
+                        </button>\n\
+                        <span x-show=\"f.additions\" class=\"shrink-0 font-mono text-[11px] tabular-nums text-success\"\n\
+                              x-text=\"'+' + f.additions\"></span>\n\
+                        <span x-show=\"f.deletions\" class=\"shrink-0 font-mono text-[11px] tabular-nums text-error\"\n\
+                              x-text=\"'-' + f.deletions\"></span>\n\
+                        <a :href=\"fileBlobUrl(rowCard.repo, rowCard.name, f.path)\" target=\"_blank\" rel=\"noopener\"\n\
+                           :data-title-tip=\"'Open ' + f.path + ' on GitHub'\"\n\
+                           class=\"shrink-0 self-center text-base-content/20 hover:text-primary transition-colors\">\n\
+                          <i class=\"ph ph-arrow-square-out text-xs\"></i></a>\n\
+                      </div>\n\
+                      <template x-if=\"rowCardOpen === f.path && f.patch\">\n\
+                        <div class=\"border-y border-base-200 bg-base-200/40\">\n\
+                          <pre class=\"text-[10px] leading-[1.35] font-mono m-0 px-2 py-1 overflow-x-auto\n\
+                                      whitespace-pre\"><template x-for=\"(l, i) in patchLines(f.patch)\" :key=\"i\"><span\n\
+                            class=\"block px-1 rounded-sm\" :class=\"l.cls\" x-text=\"l.t\"></span></template></pre>\n\
+                          <p x-show=\"patchOverflow(f.patch)\" class=\"px-3 py-1 text-[10px] text-base-content/40\">\n\
+                            <span x-text=\"patchOverflow(f.patch)\"></span> more lines, not shown. Open the file on GitHub for the rest.\n\
+                          </p>\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+\n\
+\n\
+                <div x-show=\"rowCard.kind === 'renders'\" class=\"flex flex-col py-1\">\n\
+                  <template x-for=\"p in (rowCard.pages || [])\" :key=\"p.addr\">\n\
+                    <a :href=\"p.url\" target=\"_blank\" rel=\"noopener\"\n\
+                       :data-title-tip=\"p.title\"\n\
+                       class=\"flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-base-200 transition-colors group\">\n\
+                      <span class=\"min-w-0 truncate text-xs font-mono\">\n\
+                        <span x-show=\"!p.view && rowCardDir(p.path)\" class=\"text-base-content/40\" x-text=\"rowCardDir(p.path)\"></span>\n\
+                        <span class=\"text-base-content/80 group-hover:text-primary font-medium\" x-text=\"p.view || rowCardName(p.path) || p.label\"></span>\n\
+                        <span x-show=\"p.view\" class=\"text-[11px] text-base-content/40\" x-text=\"' in ' + rowCardName(p.path)\"></span>\n\
+                      </span>\n\
+                      <i class=\"ph ph-arrow-square-out text-xs text-base-content/30 group-hover:text-primary shrink-0\"></i>\n\
+                    </a>\n\
+                  </template>\n\
+                </div>\n\
+\n\
+                <button x-show=\"rowCard.kind === 'renders'\" @click=\"openFileCardBranch()\"\n\
+                        class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
+                               text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
+                  <i class=\"ph ph-cards-three text-sm\"></i>Open the branch detail\n\
+                </button>\n\
+\n\
+                <div x-show=\"rowCard.kind === 'files'\"\n\
+                     class=\"flex items-center justify-between border-t border-base-200 px-3 py-2 text-xs sticky bottom-0 bg-base-100\">\n\
+                  <button @click=\"openCardFileDeck()\"\n\
+                          class=\"flex items-center gap-1.5 text-primary hover:underline underline-offset-2 transition-colors cursor-pointer\">\n\
+                    <i class=\"ph ph-cards-three text-sm\"></i>\n\
+                    <span x-text=\"'Read ' + (rowCard.cls === 'added' ? 'new' : rowCard.cls === 'missing' ? 'missing' : 'changed') + ' files in deck'\"></span>\n\
+                  </button>\n\
+                  <button @click=\"openFileCardBranch()\"\n\
+                          :data-title-tip=\"'Open full branch detail for ' + rowCard.name\"\n\
+                          class=\"flex items-center gap-1 text-base-content/40 hover:text-base-content/80 transition-colors cursor-pointer\">\n\
+                    <span>branch detail</span>\n\
+                    <i class=\"ph ph-arrow-square-out text-xs\"></i>\n\
+                  </button>\n\
+                </div>\n\
+                <a x-show=\"rowCard.kind === 'commits'\" target=\"_blank\" rel=\"noopener\"\n\
+                   :href=\"commitsUrl(rowCard.repo, rowCard.cls === 'ahead' ? rowCard.name : rowCard.base)\"\n\
+                   class=\"flex items-center gap-1.5 px-3 py-2 border-t border-base-200 text-xs\n\
+                          text-base-content/60 hover:bg-base-200 hover:text-primary transition-colors sticky bottom-0 bg-base-100\">\n\
+                  <i class=\"ph ph-git-commit text-sm shrink-0\"></i><span class=\"shrink-0\">All commits on</span>\n\
+                  <span class=\"min-w-0 truncate font-mono\"\n\
+                        x-text=\"rowCard.cls === 'ahead' ? rowCard.name : rowCard.base\"></span>\n\
+                  <i class=\"ph ph-arrow-square-out text-xs opacity-40 shrink-0\"></i>\n\
+                </a>\n\
+              </div>\n\
+            </template>\n\
+          </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-counts.js": "\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateCounts = {\n\
+  members() {\n\
+    return {\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      get sessionJoinNote(){\n\
+        const st = this.sessionTree.stats;\n\
+        return window.plural(st.viaAgent, 'branch reaches', 'branches reach') + ' a session record through the record\\'s own session URL, '\n\
+             + st.viaName + ' through the branch name alone, '\n\
+             + st.stub + ' through a commit trailer with no record behind it, and '\n\
+             + window.plural(st.orphan, 'reaches', 'reach') + ' no session at all. A branch nothing places is unattributed, not sessionless.';\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      get countsClosingStates(){\n\
+        const V = window.RepoSessionsCache?.ROW_V;\n\
+        const rows = this.shownSessionRows;\n\
+        const by = new Map();\n\
+        let none = 0, behind = 0;\n\
+        for (const r of rows) {\n\
+          if (r.state) by.set(r.state, (by.get(r.state) || 0) + 1);\n\
+          else if (V && r.v && r.v !== V) behind++;\n\
+          else none++;\n\
+        }\n\
+        const bars = this.SESSION_STATE_ORDER.filter(k => by.has(k))\n\
+          .map(k => ({ key: k, n: by.get(k),\n\
+                       mark: (this.SESSION_STATE[k] || [])[0] || '',\n\
+                       note: (this.SESSION_STATE[k] || [])[1] || '' }));\n\
+        const top = Math.max(1, ...bars.map(b => b.n), none, behind);\n\
+        const pct = n => Math.round((n / top) * 100);\n\
+        return {\n\
+          bars: bars.map(b => ({ ...b, pct: pct(b.n) })),\n\
+          none: { n: none, pct: pct(none) },\n\
+          behind: { n: behind, pct: pct(behind) },\n\
+          read: rows.length - none - behind,\n\
+          total: rows.length,\n\
+        };\n\
+      },\n\
+\n\
+ \n\
+      tally(counts){\n\
+        const c = {};\n\
+        for (const n of counts) c[n] = (c[n] || 0) + 1;\n\
+        const rows = Object.keys(c).map(Number).sort((a, b) => a - b).map(k => ({ k, n: c[k] }));\n\
+        const max = Math.max(1, ...rows.map(r => r.n));\n\
+\n\
+ \n\
+        return rows.map(r => ({ ...r, pct: Math.max(2, Math.round(r.n / max * 100)) }));\n\
+      },\n\
+      get countsBranchesPerSession(){\n\
+        return this.tally(this.shownSessionRows.map(r =>\n\
+          (r.repos || []).filter(x => x.branch && x.branch !== 'main').length));\n\
+      },\n\
+      get countsSessionsPerBranch(){\n\
+        return this.tally(this.allBranchRows.map(b => (b.sessions || []).length));\n\
+      },\n\
+\n\
+\n\
+      get countsNestNote(){\n\
+        const n = this.countsSessionsPerBranch.reduce((s, r) => s + (r.k > 1 ? r.n : 0), 0);\n\
+        return 'A session can hold many branches, so the list nests branches under sessions. '\n\
+             + (n ? window.plural(n, 'branch was', 'branches were') + ' worked by more than one session; '\n\
+                  + (n === 1 ? 'it is' : 'each is') + ' listed once, under one of them.'\n\
+                  : 'No branch here was worked by more than one.');\n\
+      },\n\
+    };\n\
+  },\n\
+  seats() {\n\
+    return {\n\
+      counts: `\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'counts'\" class=\"flex flex-col gap-5\" data-pattern=\"figure\" data-diagram=\"sessions-counts-bars\">\n\
+              <div>\n\
+                <h3 class=\"text-base font-medium\">Branches per session</h3>\n\
+                <p class=\"text-base text-base-content/50 mb-2\">\n\
+                  From the session records: the repo-branches a session committed to.</p>\n\
+                <template x-for=\"r in countsBranchesPerSession\" :key=\"r.k\">\n\
+                  <div class=\"flex items-center gap-2 text-base\">\n\
+                    <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
+                    <div class=\"h-4 rounded-sm bg-primary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
+                    <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+              <div>\n\
+                <h3 class=\"text-base font-medium\">Sessions per branch</h3>\n\
+                <p class=\"text-base text-base-content/50 mb-2\">\n\
+                  From the branch crawl: sessions read off each branch's commit trailers.</p>\n\
+                <template x-for=\"r in countsSessionsPerBranch\" :key=\"r.k\">\n\
+                  <div class=\"flex items-center gap-2 text-base\">\n\
+                    <span class=\"w-6 text-right tabular-nums text-base-content/50\" x-text=\"r.k\"></span>\n\
+                    <div class=\"h-4 rounded-sm bg-secondary/70\" :style=\"'width:' + r.pct + '%'\"></div>\n\
+                    <span class=\"tabular-nums text-base-content/50\" x-text=\"r.n\"></span>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"countsClosingStates.total\">\n\
+                <h3 class=\"text-base font-medium\">How sessions ended</h3>\n\
+                <p class=\"text-base text-base-content/50 mb-2\">\n\
+                  The closing state each session's own reply ended in, read off the record.\n\
+                  Ordered as the vocabulary is, from wanting something to finished.</p>\n\
+                <template x-for=\"b in countsClosingStates.bars\" :key=\"b.key\">\n\
+                  <div class=\"flex items-center gap-2 text-base\" :data-title-tip=\"b.note\">\n\
+                    <span class=\"w-6 text-right leading-none\" x-text=\"b.mark\"></span>\n\
+                    <div class=\"h-4 rounded-sm bg-accent/70\" :style=\"'width:' + b.pct + '%'\"></div>\n\
+                    <span class=\"tabular-nums text-base-content/50\" x-text=\"b.n\"></span>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div class=\"mt-2 pt-2 border-t border-base-300 flex flex-col gap-0.5\">\n\
+                  <div x-show=\"countsClosingStates.none.n\" class=\"flex items-center gap-2 text-base\"\n\
+                       data-title-tip=\"No closing state: a conversation captured on the Lenovo, or a reply that ended in none. No refresh will change it.\">\n\
+                    <span class=\"w-6 text-right text-base-content/30 leading-none\">–</span>\n\
+                    <div class=\"h-4 rounded-sm bg-base-content/20\" :style=\"'width:' + countsClosingStates.none.pct + '%'\"></div>\n\
+                    <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.none.n\"></span>\n\
+                  </div>\n\
+                  <div x-show=\"countsClosingStates.behind.n\" class=\"flex items-center gap-2 text-base\"\n\
+                       data-title-tip=\"Not read yet: summarised before the field existed. Tap “checked” above to read these.\">\n\
+                    <span class=\"w-6 text-right text-base-content/30 leading-none\">◌</span>\n\
+                    <div class=\"h-4 rounded-sm bg-warning/40\" :style=\"'width:' + countsClosingStates.behind.pct + '%'\"></div>\n\
+                    <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.behind.n\"></span>\n\
+                  </div>\n\
+                </div>\n\
+                <p class=\"text-base text-base-content/40 mt-2\">\n\
+                  <span class=\"text-base-content/30\">–</span> closed in no state ·\n\
+                  <span class=\"text-base-content/30\">◌</span> summarised before the field existed;\n\
+                  a tap on “checked” above reads them.\n\
+                  <span x-text=\"countsClosingStates.read\"></span> of\n\
+                  <span x-text=\"countsClosingStates.total\"></span> name a state, taken from the newest\n\
+                  reply that carries one rather than the last.</p>\n\
+              </div>\n\
+\n\
+              <div class=\"rounded-lg bg-base-200/50 p-3 text-base\">\n\
+                <p class=\"font-medium mb-1\">Why the list nests this way</p>\n\
+                <p class=\"text-base-content/70\" x-text=\"countsNestNote\"></p>\n\
+                <p class=\"text-base-content/70 mt-2\" x-text=\"sessionJoinNote\"></p>\n\
+                <p class=\"text-base-content/50 mt-2\">\n\
+                  The zero row of the second histogram is not a claim that no session made those\n\
+                  branches. It is the count of branches whose commits carry no trailer.</p>\n\
+              </div>\n\
+            </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-decks.js": " \n\
+\n\
+\n\
+ \n\
+ \n\
+window.EstateDecks = {\n\
+  members({ ROW_DECKS, SLIDE_META, WHERE, scrollerOf }) {\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+    const stripInView = (root) => {\n\
+      const box = root?.closest('[data-at]');\n\
+      if (!box || box.getBoundingClientRect().bottom <= window.innerHeight) return;\n\
+      box.scrollIntoView({ block: 'start', behavior: 'instant' });\n\
+      const r = box.getBoundingClientRect();\n\
+      let e = document.elementFromPoint(r.left + 8, r.top + 4);\n\
+      if (!e || box.contains(e)) return;\n\
+      while (e.parentElement && !/sticky|fixed/.test(getComputedStyle(e).position)) e = e.parentElement;\n\
+      const s = scrollerOf(box);\n\
+      if (s) s.scrollTop -= e.getBoundingClientRect().bottom - r.top + 8;\n\
+    };\n\
+\n\
+\n\
+    const stripIcon = (icon) => `<i class=\"ph ${icon} mr-2 flex-none text-lg text-base-content/60\" aria-hidden=\"true\"></i>`;\n\
+    const rowDeck = (h) => { if (h) ROW_DECKS.add(h); return h; };\n\
+ \n\
+    const deckFailed = (e, what) => {\n\
+      window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
+      Alpine.store('toast')?.('warning-circle', 'Could not open the ' + what + ': ' + (e?.message || e), 'alert-error', 5000);\n\
+    };\n\
+    return {\n\
+\n\
+\n\
+\n\
+      followOpenRow(kind){\n\
+        if (document.documentElement.dataset.deckPane !== 'dock') return;\n\
+        if (kind === 'branch' && this.detailRow){\n\
+          const k = this.detailRow.repo + '/' + this.detailRow.name;\n\
+          const i = this.openRows.findIndex(r => r.repo + '/' + r.name === k);\n\
+          if (i >= this.branchShowN) this.branchShowN = i + 1;\n\
+        }\n\
+        if (kind === 'session' && this.sessionDeckRow){\n\
+          const id = this.sessionDeckRow.id;\n\
+          const n = this.sessionNodes.find(n => n.row?.id === id);\n\
+          if (n) this.revealSessionNode(n.key);\n\
+        }\n\
+\n\
+ \n\
+ \n\
+        this.$nextTick(() => {\n\
+          const el = [...document.querySelectorAll('[data-part=\"item\"][aria-current=\"true\"]')]\n\
+            .find(e => e.offsetParent);\n\
+          el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });\n\
+        });\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      sessionFileUrl(row, path){\n\
+        const slash = String(path || '').indexOf('/');\n\
+        if (slash < 0) return '';\n\
+        const name = path.slice(0, slash), rel = path.slice(slash + 1);\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        return repo && rel ? window.RepoAddress.github.blob(repo, branch || this.defOf(repo), rel) : '';\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      sessionPages(row){\n\
+        const out = [], seen = new Set();\n\
+        for (const b of this.sessionBranchesById.get(row?.id) || []){\n\
+          for (const t of this.branchPages(b)){\n\
+            if (seen.has(t.url)) continue;\n\
+            seen.add(t.url);\n\
+            out.push(t);\n\
+          }\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+\n\
+ \n\
+      get sessionBranchesById(){\n\
+        const m = new Map();\n\
+        for (const n of this.sessionTree.nodes){\n\
+          if (n.kind === 'record') m.set(n.id, n.children);\n\
+        }\n\
+        return m;\n\
+      },\n\
+\n\
+ \n\
+      async mountSessionDeck(replace, door = false){\n\
+        const rows = this.sessionDeck?.rows || [];\n\
+        if (!rows.length) return;\n\
+ \n\
+        try { await gh.load('kits/swipe-deck.js'); }\n\
+        catch (e) {\n\
+          deckFailed(e, 'session');\n\
+          if (this.sessionDeck?.rows === rows) { this.sessionDeck = null; this.stampSession(); }\n\
+          return;\n\
+        }\n\
+        if (this.sessionDeck?.rows !== rows) return;\n\
+\n\
+        const store = this.registry();\n\
+\n\
+\n\
+        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
+          .map(r => ({ id: r.id, day: r.day }));\n\
+        const keys = [];\n\
+ \n\
+ \n\
+\n\
+        let openAt = this._openCard; this._openCard = null;\n\
+        const openIndex = this.sessionDeck.i;\n\
+\n\
+ \n\
+        const askedRow = rows[openIndex];\n\
+        if (askedRow && (openAt?.pane || openAt?.at))\n\
+          this.sessionDeck = { ...this.sessionDeck, places: { ...this.sessionDeck.places,\n\
+            [askedRow.id]: { tab: openAt.at && !openAt.pane ? 'turns' : openAt.pane || '', at: openAt.at || '' } } };\n\
+        const render = (i, slide, ctx) => {\n\
+          const r = rows[i];\n\
+          if (!r) return;\n\
+          const initial = i === openIndex ? openAt : null;\n\
+          if (initial) openAt = null;\n\
+          const key = keys[i] = '__sessionSlide_' + (this._sSeq = (this._sSeq || 0) + 1);\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+          window[key] = {\n\
+            id: r.id, day: r.day, repo: store, framed: true,\n\
+            compact: !!this.sessionDeck?.compact,\n\
+\n\
+ \n\
+ \n\
+            chrome: ctx?.setChrome,\n\
+\n\
+\n\
+\n\
+\n\
+            fileHref: (path) => this.sessionFileUrl(r, path),\n\
+            find: this.sessionDeck?.finds?.[r.id] || '',\n\
+ \n\
+\n\
+ \n\
+            ...(initial || {}),\n\
+\n\
+ \n\
+\n\
+            facts: { ...r, title: this.sessionLabel(r) },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+            pages: this.sessionPages(r),\n\
+            warm: near(i),\n\
+            onMeta: (m) => this.onSessionSlideMeta(i, m),\n\
+\n\
+ \n\
+\n\
+            onPlace: (place) => {\n\
+              if (this.sessionDeck?.rows !== rows) return;\n\
+              this.sessionDeck = { ...this.sessionDeck,\n\
+                places: { ...this.sessionDeck.places, [r.id]: { tab: place?.tab || '', at: place?.at || '' } } };\n\
+              if (this.sessionDeck.i === i) this.stampSession();\n\
+            },\n\
+            onFind: (find) => {\n\
+\n\
+ \n\
+              if (this.sessionDeck?.rows !== rows) return;\n\
+              find = String(find || '').trim();\n\
+              const active = this.sessionDeck.i === i;\n\
+              this.sessionDeck = { ...this.sessionDeck,\n\
+                ...(active ? { find } : {}), finds: { ...this.sessionDeck.finds, [r.id]: find } };\n\
+              if (active) this.stampSession();\n\
+            },\n\
+          };\n\
+          const el = document.createElement('div');\n\
+          el.className = 'h-full overflow-y-auto';\n\
+          el.setAttribute('x-data', `sessionBrief(window.${key})`);\n\
+          slide.append(el);\n\
+          window.Alpine.initTree(el);\n\
+        };\n\
+\n\
+        if (!door && this.sessionStripHere() && await this.mountSessionStrip(rows, render, keys)) return;\n\
+\n\
+\n\
+ \n\
+        if (!replace && !door) window.__app?.setSession?.('');\n\
+        this._sDeck = rowDeck(window.swipeDeck.open({\n\
+          count: rows.length, start: this.sessionDeck.i, render, replace: !!replace,\n\
+          slideScroll: false,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+\n\
+ \n\
+ \n\
+          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
+          ...this.sessionChrome(this.sessionDeck.i),\n\
+          index: (i) => {\n\
+            const c = this.sessionChrome(i);\n\
+            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
+          },\n\
+          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this session here',\n\
+                      onClick: () => this.copySessionDeckLink() }],\n\
+          onClose: () => {\n\
+            this._sDeck = null;\n\
+ \n\
+            if (door && this._sStrip) {\n\
+              const r = this.sessionDeckRow;\n\
+              if (r) this._sStrip?.show(r.id);\n\
+              this.stampSession();\n\
+              return;\n\
+            }\n\
+            if (this.sessionDeck) { this.sessionDeck = null; this.stampSession(); }\n\
+          },\n\
+        }));\n\
+        this._sDeck.deck.onSlide((i) => this.onSessionDeckSlide(i));\n\
+        this.stampSession();\n\
+      },\n\
+ \n\
+      openSessionFull(){\n\
+        if (this.sessionDeck && !this._sDeck) this.mountSessionDeck(false, true);\n\
+      },\n\
+ \n\
+ \n\
+      async mountSessionStrip(rows, render, keys){\n\
+        try {\n\
+          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
+        } catch (e) { console.warn('session strip:', e?.message || e); }\n\
+        if (!window.linkedSwiper || !await this.openPart('sessions')) return false;\n\
+        if (!this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
+        this.sessionStripAccent = Object.fromEntries(this.sessionNodes.filter(n => n.row).map(n => [n.row.id, this.sessionAccent(n)]));\n\
+        this.sessionStripRows = rows;\n\
+        this.sessionStrip = true;\n\
+        await this.$nextTick();\n\
+        const root = this.$refs.sStrip, list = this.$refs.sStripList, card = this.$refs.sStripCard;\n\
+        if (!root || !list || !card || !this.sessionDeck || this.sessionDeck.rows !== rows) return true;\n\
+        const ids = rows.map(r => r.id);\n\
+        const at = id => ids.indexOf(String(id));\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+        const titles = rows.map(r => this.branchShort(this.sessionLabel(r) || '') || r.id);\n\
+        this._sStripKeys = keys;\n\
+        this._sStrip = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'srow', noun: 'session',\n\
+          dragSplitter: 'web-tools:sessions-strip', listMax: 'max-h-[36dvh]',\n\
+          ids: () => ids,\n\
+          sel: () => ids[this.sessionDeck?.i ?? 0],\n\
+          head: ({ i, n, tight }) => stripIcon('ph-terminal-window')\n\
+            + window.linkedSwiper.head({ title: titles[i] || '' }, i, n, 'session', { tight, deck: true }),\n\
+          deck: () => this.openSessionFull(),\n\
+ \n\
+ \n\
+          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
+          release: (i) => { if (keys[i]) { delete window[keys[i]]; keys[i] = null; } },\n\
+          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
+          onPick: (id) => this.onSessionStripPick(at(id)),\n\
+        });\n\
+        stripInView(root);\n\
+        return true;\n\
+      },\n\
+ \n\
+ \n\
+      onSessionStripPick(i){\n\
+        if (!this.sessionDeck || i < 0 || i === this.sessionDeck.i) return;\n\
+        const row = this.sessionDeck.rows[i];\n\
+        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
+        this.stampSession();\n\
+      },\n\
+      onSessionDeckSlide(i){\n\
+        if (!this.sessionDeck || i === this.sessionDeck.i) return;\n\
+        const row = this.sessionDeck.rows[i];\n\
+        this.sessionDeck = { ...this.sessionDeck, i, find: this.sessionDeck.finds?.[row?.id] || '' };\n\
+        this.stampSession();\n\
+        this.followOpenRow('session');\n\
+        if (row) this._sStrip?.show(row.id);\n\
+        this.dressSessionDeck(i);\n\
+      },\n\
+      dressSessionDeck(i){\n\
+        const c = this.sessionChrome(i);\n\
+        this._sDeck?.setTitle?.(c.title);\n\
+        this._sDeck?.setSubtitle?.(c.subtitle);\n\
+        this._sDeck?.setLink?.(c.link || null);\n\
+      },\n\
+ \n\
+\n\
+      onSessionSlideMeta(i, m){\n\
+        const r = this.sessionDeck?.rows[i];\n\
+        if (!r || !m) return;\n\
+        SLIDE_META.set(r.id, m);\n\
+        if (i === this.sessionDeck.i) this.dressSessionDeck(i);\n\
+      },\n\
+      sessionDeckLink(){\n\
+        const r = this.sessionDeckRow;\n\
+        if (!r) return '';\n\
+ \n\
+        const { tab = '', at = '' } = this.sessionDeck.places?.[r.id] || {};\n\
+        return this.viewLink('sessions', { item: r.id, find: this.sessionDeck.find, itemtab: tab, at: tab === 'turns' ? at : '' });\n\
+      },\n\
+      async copySessionDeckLink(){\n\
+        const url = this.sessionDeckLink();\n\
+        if (!url) return;\n\
+        return this.copyText(url, 'Link to this session copied');\n\
+      },\n\
+\n\
+\n\
+\n\
+      repoIcon(repo){\n\
+        return this.repoEntry(repo)?.icon || 'ph-bookmark-simple';\n\
+      },\n\
+\n\
+ \n\
+      async mountDeck(replace, door = false){\n\
+        const rows = this.detail?.rows || [];\n\
+        if (!rows.length) return;\n\
+\n\
+ \n\
+ \n\
+\n\
+        try {\n\
+          for (const k of ['kits/swipe-deck.js', 'kits/subject-channel.js', 'kits/branch-brief.js', 'kits/cm6-merge.js'])\n\
+            await gh.load(k);\n\
+        } catch (e) {\n\
+          deckFailed(e, 'branch');\n\
+          if (this.detail?.rows === rows) { this.detail = null; this.stampDetail(); }\n\
+          return;\n\
+        }\n\
+        if (this.detail?.rows !== rows) return;\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+        const near = (i) => [rows[i - 1], rows[i + 1]].filter(Boolean)\n\
+          .map(r => ({ repo: r.repo, branch: r.name, base: r.def || '' }));\n\
+\n\
+ \n\
+ \n\
+ \n\
+        const keys = [];\n\
+\n\
+\n\
+\n\
+        const openFiles = this._openFiles; this._openFiles = null;\n\
+        const render = (i, slide, ctx) => {\n\
+          const r = rows[i];\n\
+          if (!r) return;\n\
+          const key = keys[i] = '__branchSlide_' + (this._slideSeq = (this._slideSeq || 0) + 1);\n\
+          window[key] = {\n\
+\n\
+ \n\
+\n\
+ \n\
+            repo: r.repo, branch: r.name, base: r.def || this.defOf(r.repo),\n\
+\n\
+ \n\
+            sha: r.sha || '',\n\
+            pr: r.pr ? String(r.pr.number) : '',\n\
+            framed: true, warm: near(i),\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+            facts: { ahead: r.ahead, behind: r.behind, firstDate: r.first || '',\n\
+                     lastDate: r.date || '', sessions: r.sessions || [],\n\
+\n\
+ \n\
+\n\
+                     sessionsExact: !!r.sessionsExact },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+            scan: this.verdictOf(r),\n\
+\n\
+\n\
+\n\
+            showing: this.showingOf(r.repo),\n\
+            pages: r.pages || [],\n\
+            stats: r.stats || null,\n\
+            autoCompare: i === this.detail?.i,\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+            ...(openFiles && i === this.detail?.i ? openFiles : {}),\n\
+            onMeta: (m) => this.onSlideMeta(i, m),\n\
+            onSubject: (sub) => this.onSlideSubject(i, sub),\n\
+\n\
+\n\
+            chrome: ctx?.setChrome,\n\
+ \n\
+ \n\
+\n\
+            sessionRows: () => this.sessionRows_,\n\
+          };\n\
+          const el = document.createElement('div');\n\
+          el.className = 'h-full';\n\
+          el.setAttribute('x-data', `branchBrief(window.${key})`);\n\
+          slide.append(el);\n\
+          window.Alpine.initTree(el);\n\
+        };\n\
+\n\
+        if (!door && this.stripHere() && await this.mountStrip(rows, render, keys)) return;\n\
+\n\
+ \n\
+\n\
+        if (!door && !replace) window.__app?.setDetail?.('');\n\
+        this._deck = rowDeck(window.swipeDeck.open({\n\
+          count: rows.length, start: this.detail.i, render, replace: !!replace,\n\
+ \n\
+ \n\
+ \n\
+          slideScroll: false,\n\
+          innerClass: 'h-full w-full min-w-0',\n\
+          release: (i) => {\n\
+            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
+ \n\
+\n\
+\n\
+            if (!door) delete this._slideSubject[i];\n\
+          },\n\
+          ...this.deckChrome(this.detail.i),\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+          index: (i) => {\n\
+            const c = this.deckChrome(i);\n\
+            return { title: c.title || '', subtitle: c.subtitle || '', icon: c.icon };\n\
+          },\n\
+          actions: [{ icon: 'ph-link', title: 'Copy a link that opens this branch here',\n\
+                      onClick: () => this.copyDetailLink() }],\n\
+\n\
+\n\
+ \n\
+          onClose: () => {\n\
+            this._deck = null;\n\
+\n\
+\n\
+            this._bChan?.release(); this._bChan = null;\n\
+\n\
+            if (door && this._strip) {\n\
+              const r = this.detailRow;\n\
+              if (r) this._strip?.show(r.repo + '@' + r.name);\n\
+              this.stampDetail();\n\
+              this.announceDeckSubject();\n\
+              return;\n\
+            }\n\
+            this._slideSubject = {};\n\
+            if (this.detail) { this.detail = null; this.stampDetail(); }\n\
+            window.__app?.setDeck?.('');\n\
+          },\n\
+        }));\n\
+        this._deck.deck.onSlide((i) => this.onDeckSlide(i));\n\
+        if (!door) this.stampDetail();\n\
+      },\n\
+ \n\
+\n\
+      openBranchFull(){\n\
+        if (this.detail && !this._deck) this.mountDeck(false, true);\n\
+      },\n\
+ \n\
+ \n\
+      async mountStrip(rows, render, keys){\n\
+        try {\n\
+          for (const k of ['kits/drag-splitter.js', 'kits/linked-swiper.js']) await gh.load(k);\n\
+        } catch (e) { console.warn('branch strip:', e?.message || e); }\n\
+\n\
+        if (!window.linkedSwiper || !await this.openPart('branches')) return false;\n\
+        if (!this.detail || this.detail.rows !== rows) return true;\n\
+        this.branchStripRows = rows;\n\
+        this.branchStrip = true;\n\
+        await this.$nextTick();\n\
+        const root = this.$refs.bStrip, list = this.$refs.bStripList, card = this.$refs.bStripCard;\n\
+        if (!root || !list || !card || !this.detail || this.detail.rows !== rows) return true;\n\
+        const ids = rows.map(r => r.repo + '@' + r.name);\n\
+        const at = id => ids.indexOf(String(id));\n\
+ \n\
+        const names = rows.map(r => ({ code: this.repoShort(r.repo), title: this.branchShort(r.name) }));\n\
+        this._stripKeys = keys;\n\
+        this._strip = window.linkedSwiper.attach({\n\
+          root, list, detail: card, key: 'brow', noun: 'branch',\n\
+          dragSplitter: 'web-tools:branches-strip', listMax: 'max-h-[36dvh]',\n\
+          ids: () => ids,\n\
+          sel: () => ids[this.detail?.i ?? 0],\n\
+\n\
+\n\
+          head: ({ i, n, tight }) => stripIcon('ph-git-branch')\n\
+            + window.linkedSwiper.head(names[i] || {}, i, n, 'branch', { tight, deck: true }),\n\
+          deck: () => this.openBranchFull(),\n\
+\n\
+\n\
+          body: (id, el, sub, ctx) => { render(at(id), el, ctx); },\n\
+          release: (i) => {\n\
+            if (keys[i]) { delete window[keys[i]]; keys[i] = null; }\n\
+            delete this._slideSubject[i];\n\
+          },\n\
+          slideScroll: false, slidePad: 'p-0', innerClass: 'h-full w-full min-w-0',\n\
+          onPick: (id) => this.onStripPick(at(id)),\n\
+        });\n\
+        this.announceDeckSubject();\n\
+        stripInView(root);\n\
+        return true;\n\
+      },\n\
+ \n\
+ \n\
+      onStripPick(i){\n\
+        if (!this.detail || i < 0 || i === this.detail.i) return;\n\
+        this.detail = { ...this.detail, i, pane: '' };\n\
+        this.stampDetail();\n\
+        this.announceDeckSubject();\n\
+        requestAnimationFrame(() => {\n\
+          const track = this.$refs.bStripCard?.querySelector('[data-ls=\"body\"]')?.firstElementChild;\n\
+          const slideRoot = track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
+          const bData = slideRoot && window.Alpine?.$data?.(slideRoot);\n\
+          if (bData?.brief?.pending) bData.ensureCompare();\n\
+        });\n\
+      },\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      onDeckSlide(i){\n\
+        if (!this.detail || i === this.detail.i) return;\n\
+ \n\
+\n\
+ \n\
+ \n\
+        this.detail = { ...this.detail, i, pane: '' };\n\
+        this.stampDetail();\n\
+        this.followOpenRow('branch');\n\
+        const r = this.detail.rows[i];\n\
+        if (r) this._strip?.show(r.repo + '@' + r.name);\n\
+        this.dressDeck(i);\n\
+        this.announceDeckSubject();\n\
+        const slideRoot = this._deck?.deck?.track?.children?.[i]?.querySelector?.('[x-data*=\"branchBrief\"]');\n\
+        if (slideRoot && window.Alpine?.$data) {\n\
+          const bData = window.Alpine.$data(slideRoot);\n\
+          if (bData?.brief?.pending) bData.ensureCompare();\n\
+        }\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      onSlideSubject(i, sub){\n\
+        this._slideSubject[i] = sub || null;\n\
+        if (i === this.detail?.i) this.announceDeckSubject();\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+      announceDeckSubject(){\n\
+        const stripOn = !!this._strip && !window.swipeDeck?.top?.();\n\
+        if (!stripOn && (!this._deck || !this._deck.onTop)) return;\n\
+        const sub = this._slideSubject[this.detail?.i];\n\
+        if (!sub) {\n\
+\n\
+ \n\
+          this._bChan?.release(); this._bChan = null;\n\
+          return;\n\
+        }\n\
+        if (!this._bChan) {\n\
+          if (!window.subjectChannel) return;\n\
+\n\
+ \n\
+\n\
+\n\
+          this._bChan = window.subjectChannel.open({ bridge: true });\n\
+        }\n\
+        this._bChan.announce(sub);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      deckChrome(i){\n\
+        const r = (this.detail?.rows || [])[i];\n\
+        if (!r) return {};\n\
+        const m = SLIDE_META.get(r.repo + '@' + r.name), n = m?.pr || this.rowPR(r)?.number || 0;\n\
+        return {\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+          title: this.branchShort(r.name),\n\
+          subtitle: [this.repoShort(r.repo), n ? '#' + n : '', m?.prState && m.prState !== 'open' ? m.prState : ''].filter(Boolean).join(' · '),\n\
+          icon: this.repoIcon(r.repo) || 'ph-git-branch',\n\
+          link: n ? { href: this.prUrl(r.repo, n), icon: 'ph-git-pull-request',\n\
+                      title: 'Pull request #' + n } : null,\n\
+        };\n\
+      },\n\
+      dressDeck(i){\n\
+        const c = this.deckChrome(i);\n\
+        if (!this._deck || !c.title) return;\n\
+        this._deck.setTitle(c.title);\n\
+        this._deck.setSubtitle(c.subtitle);\n\
+        this._deck.setIcon(c.icon);\n\
+        this._deck.setLink(c.link);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      onSlideMeta(i, m){\n\
+        const r = this.detail?.rows[i];\n\
+        if (!r || r.repo !== m?.repo || r.name !== m?.branch) return;\n\
+        if (m.pr) SLIDE_META.set(r.repo + '@' + r.name, m);\n\
+        if (i !== this.detail.i || !(this._deck || this._strip)) return;\n\
+        this.detail.pane = m.pane || '';\n\
+        if (m.pr) this.dressDeck(i);\n\
+      },\n\
+      detailLink(){\n\
+        const r = this.detailRow;\n\
+        if (!r) return '';\n\
+\n\
+ \n\
+ \n\
+        return this.viewLink('branches', { item: r.repo + '@' + r.name, pane: this.detail.pane === 'files' ? 'files' : '' });\n\
+      },\n\
+      copyDetailLink(){\n\
+        const url = this.detailLink();\n\
+        return url && this.copyText(url, 'Link to this branch copied');\n\
+      },\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-gemini.js": " \n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateGemini = {\n\
+  members({ GEMINI_ORDERS, IN_JOB, SITE, WHERE, panelTip, viewJob }) {\n\
+\n\
+ \n\
+    let geminiTipEl = null;\n\
+    let topicWebMemo = null;\n\
+    return {\n\
+\n\
+\n\
+      topicWebArea: '', topicWebKind: '', topicWebMode: 'topics', topicWebShown: 40,\n\
+ \n\
+ \n\
+      setGeminiOrder(k){\n\
+        this.geminiOrder = GEMINI_ORDERS.includes(k) ? k : 'latest';\n\
+        window.__app?.goSessionOrder?.(this.geminiOrder);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      GEMINI_ROWS: 20,\n\
+      gemini: { rows: [], left: null, loading: false, error: '', at: 0, health: null },\n\
+      async loadGemini(force, job){\n\
+        const g = this.gemini;\n\
+        if (g.loading || (!force && g.at && Date.now() - g.at < 60000)) return;\n\
+        if (job !== IN_JOB) return viewJob(undefined, 'topic summaries', force ? 'tap' : 'arrival', () => this.loadGemini(force, IN_JOB));\n\
+        g.loading = true;\n\
+        try {\n\
+          if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+          const W = window.WatchFeed, GH = window.GH, opts = force ? GH.FRESH : {};\n\
+          const bg = this.regGH('background'), main = this.regGH('main');\n\
+          const [topicCommits, daemon] = await Promise.all([\n\
+            bg.req('commits?sha=background&path=sessions/topics&per_page=50', opts),\n\
+            GH.readEach(['daemon commits'], () => bg.req('commits?sha=background&per_page=30', opts), { where: WHERE, what: 'list of' }),\n\
+          ]);\n\
+          const { names, partial } = W.topicNames(topicCommits, { cap: this.GEMINI_ROWS });\n\
+ \n\
+          const floor = names[names.length - 1]?.at || '';\n\
+          const more = await GH.readEach(partial.filter(p => p.at >= floor).slice(0, 3), async p => {\n\
+            for (const path of W.pathsIn((await bg.req('commits/' + p.sha))?.files)) {\n\
+              const name = path.split('/').pop().replace(/\\.json$/, '');\n\
+              if (!names.some(n => n.name === name)) names.push({ name, short: W.shortOf(name), path, at: p.at });\n\
+            }\n\
+          }, { where: WHERE, what: 'topic commit', id: p => p.sha.slice(0, 7) });\n\
+          names.sort((a, b) => (b.at || '').localeCompare(a.at || ''));\n\
+          const docs = await GH.readEach(names.slice(0, this.GEMINI_ROWS), async n =>\n\
+            W.session(JSON.parse((await bg.get(n.path)).text), { at: n.at }), { where: WHERE, what: 'topic summary', id: n => n.name });\n\
+\n\
+\n\
+          g.rows = docs.got.sort((a, b) => this.geminiAt(b).localeCompare(this.geminiAt(a)));\n\
+          g.left = GH.leftOut([...more.unread, ...docs.unread], 'topic file');\n\
+          const topics = W.lastTopicWrite(topicCommits);\n\
+          const now = Date.now(), years = [...new Set([now, now - 2 * 864e5].map(t => new Date(t).getUTCFullYear()))];\n\
+          const since = topics ? '&since=' + encodeURIComponent(topics) : '&since=' + new Date(now - 2 * 864e5).toISOString();\n\
+          const records = await GH.readEach(years, y =>\n\
+            main.req('commits?sha=main&path=sessions/' + y + '&per_page=100' + since, opts), { where: WHERE, what: 'list of session commits of' });\n\
+\n\
+          g.health = daemon.unread.length || records.unread.length ? null\n\
+            : W.geminiHealth({ topics, records: records.got.flat().map(c => c?.commit?.committer?.date || '').filter(Boolean),\n\
+                               alive: W.daemonCommit(daemon.got[0]), now });\n\
+          g.error = '';\n\
+        } catch (e) {\n\
+          return { error: g.error = 'Could not read the topic summaries: ' + window.GH.why(e) };\n\
+        } finally { g.at = Date.now(); g.loading = false; }\n\
+      },\n\
+ \n\
+      get geminiBadge(){\n\
+        const h = this.gemini.health;\n\
+        if (!h) return this.gemini.loading ? '…' : '–';\n\
+        return window.GH.ago(h.last) || 'none';\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+      async openGeminiTip(el, pinned){\n\
+        const P = await panelTip(), tip = this.$refs.geminiTip;\n\
+        if (!P || !tip) return;\n\
+        this._geminiWire ||= P.wire(tip, { onClose: () => this.closeGeminiTip(), stale: 'geometry',\n\
+          except: ['[data-at=\"gemini-health\"]'], label: 'Gemini health' });\n\
+        geminiTipEl = el;\n\
+        this.geminiTip = { pinned, x: -9999, y: -9999, w: 0, mh: 0 };\n\
+        this.$nextTick(() => {\n\
+          if (!this.geminiTip || !geminiTipEl?.isConnected) return;\n\
+          const p = P.place(geminiTipEl, tip, { width: 340, gutter: 8, edge: 10, gap: 4 });\n\
+          Object.assign(this.geminiTip, { x: p.left, y: p.top, w: p.width, mh: p.maxHeight });\n\
+        });\n\
+      },\n\
+      toggleGeminiTip(el){\n\
+        clearTimeout(this._geminiTipT);\n\
+        if (this.geminiTip?.pinned) return this.closeGeminiTip();\n\
+        this.openGeminiTip(el, true);\n\
+      },\n\
+      hoverGeminiTip(el){\n\
+        const shell = window.__app;\n\
+        if (!shell?.finePointer || this.geminiTip) return;\n\
+        clearTimeout(this._geminiTipT);\n\
+        this._geminiTipT = setTimeout(() => this.openGeminiTip(el, false), shell.HOVER_OPEN_MS);\n\
+      },\n\
+      leaveGeminiTip(ev){\n\
+        clearTimeout(this._geminiTipT);\n\
+        if (!this.geminiTip || this.geminiTip.pinned) return;\n\
+        if (ev?.relatedTarget?.closest?.('[data-gemini-tip], [data-at=\"gemini-health\"]')) return;\n\
+        this._geminiTipT = setTimeout(() => this.closeGeminiTip(), window.__app.HOVER_CLOSE_MS);\n\
+      },\n\
+      closeGeminiTip(){ clearTimeout(this._geminiTipT); this.geminiTip = null; geminiTipEl = null; },\n\
+      geminiAt(s){ return s.headlines[0]?.at || s.at || ''; },\n\
+ \n\
+ \n\
+      geminiRow(s){ return this.allSessionRows.find(r => r.id === s.short) || null; },\n\
+      geminiTitle(s){ return this.sessionLabel(this.geminiRow(s)) || s.title || 'Untitled session'; },\n\
+      geminiRepos(s){\n\
+        return [...new Set((this.geminiRow(s)?.repos || []).map(x => this.sessionRepoName(x)).filter(Boolean))].slice(0, 4);\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+      geminiOwnerWait(s){\n\
+        const settled = s.prs.length > 0 && s.prs.every(k => this.prSettled(k));\n\
+        const mine = s.waiting.filter(x => x.waitsOn === 'owner'\n\
+          && !(settled && /\\b(merge|pull request|PR)\\b/i.test(x.waiting)));\n\
+        if (!mine.length) return '';\n\
+        const w = mine.find(x => x.waiting);\n\
+        return w ? (w.topic ? w.topic + ': ' : '') + w.waiting : 'Waits on you';\n\
+      },\n\
+\n\
+\n\
+      prSettled(key){\n\
+        const [short, n] = String(key).split('#');\n\
+        const full = Object.keys(this.activity || {}).find(k => this.repoShort(k) === short), e = full && this.activity[full];\n\
+        if (!e || (e.openPRs || []).some(p => p.number === +n)) return false;\n\
+        return ['merged', 'closed'].includes((e.branchPRs || []).find(p => p.number === +n)?.state);\n\
+      },\n\
+ \n\
+\n\
+      geminiHref(s){\n\
+        const rel = window.WatchFeed?.turnPage(s.short, s.headlines[0]?.turn) || '';\n\
+        return rel ? SITE + rel : '';\n\
+      },\n\
+      geminiGo(ev, s){\n\
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return;\n\
+        const app = window.__app, href = this.geminiHref(s);\n\
+        let route = null;\n\
+        try { route = app?.linkRoute?.(href, 'drop') || null; } catch {}\n\
+        if (!route || (route.kind === 'app' && !route.here) || typeof app.openLinkRoute !== 'function') return;\n\
+        ev.preventDefault();\n\
+        app.openLinkRoute(route);\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+      openSessionTopic(t){ this.setSessionTopic(t); this.setSessionTab('table'); },\n\
+ \n\
+      areaKinds(a){\n\
+        const words = { new: 'new', improve: 'improved', fix: 'fixed', explore: 'explored' };\n\
+        const parts = ['new', 'improve', 'fix', 'explore']\n\
+          .filter(k => a.kinds[k]).map(k => a.kinds[k] + ' ' + words[k]);\n\
+        return window.plural(a.topics, 'topic') + (parts.length ? ': ' + parts.join(', ') : '');\n\
+      },\n\
+ \n\
+\n\
+      get sessionTopicRows(){\n\
+        const count = window.RepoSessionsCache?.areaCounts;\n\
+        if (!count) return [];\n\
+        const scope = this.activeSessionScope;\n\
+        return count(this.textQueriedSessions.filter(r => this.inSessionScope(r, scope)));\n\
+      },\n\
+\n\
+ \n\
+      get sessionTopicCoverage(){\n\
+        const all = this.allSessionRows;\n\
+        return { have: all.filter(r => (r.topicAgenda || []).some(s => s.area)).length, of: all.length };\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      get topicWeb(){\n\
+        const kit = window.RepoSessionsCache;\n\
+        if (!kit?.topicItems) return null;\n\
+        const scope = this.activeSessionScope, rows = this.textQueriedSessions;\n\
+        const key = scope + '|' + (scope === 'list' ? this.sessionListIds.join(',') : '');\n\
+        const raw = Alpine.raw(rows);\n\
+        if (topicWebMemo && topicWebMemo.rows === raw && topicWebMemo.key === key) return topicWebMemo.v;\n\
+        const items = kit.topicItems(rows.filter(r => this.inSessionScope(r, scope)));\n\
+        const v = { items, grid: kit.topicAreaMonths(items), threads: kit.topicThreads(items),\n\
+                    names: kit.recurringTopics(items), inquiries: kit.topicInquiries(items) };\n\
+        topicWebMemo = { rows: raw, key, v };\n\
+        return v;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      get topicWebGridRows(){\n\
+        const out = [];\n\
+        for (const a of this.topicWeb?.grid.areas || []) {\n\
+          const kin = (a.subs || []).map(x => x.area);\n\
+          out.push({ ...a, sub: false, parent: a.area, kin });\n\
+          for (const x of a.subs || []) out.push({ ...x, sub: true, parent: a.area, kin: [a.area, ...kin] });\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+      topicWebPicked(i){\n\
+        const a = this.topicWebArea, k = this.topicWebKind;\n\
+        return (!a || i.area === a || i.sub === a || (a === 'No area' && !i.area)) && (!k || i.kind === k);\n\
+      },\n\
+\n\
+      get topicWebKinds(){\n\
+        const w = this.topicWeb, a = this.topicWebArea, n = { '': 0 };\n\
+        for (const i of w?.items || []) {\n\
+          if (a && i.area !== a && i.sub !== a && !(a === 'No area' && !i.area)) continue;\n\
+          n[''] += 1;\n\
+          if (i.kind) n[i.kind] = (n[i.kind] || 0) + 1;\n\
+        }\n\
+        return this.TOPIC_KINDS.map(k => ({ ...k, n: n[k.key] || 0 }));\n\
+      },\n\
+      TOPIC_KINDS: [\n\
+        { key: '',        label: 'All',      icon: 'ph-hash' },\n\
+        { key: 'new',     label: 'New',      icon: 'ph-plus-circle' },\n\
+        { key: 'improve', label: 'Improved', icon: 'ph-arrow-circle-up' },\n\
+        { key: 'fix',     label: 'Fixed',    icon: 'ph-wrench' },\n\
+        { key: 'explore', label: 'Explored', icon: 'ph-binoculars' },\n\
+      ],\n\
+      topicKindIcon(k){ return (this.TOPIC_KINDS.find(x => x.key === k) || this.TOPIC_KINDS[0]).icon; },\n\
+\n\
+\n\
+ \n\
+      get topicWebLists(){\n\
+        const w = this.topicWeb;\n\
+        if (!w) return { topics: [], threads: [], names: [], inquiries: [] };\n\
+        const all = !this.topicWebArea && !this.topicWebKind;\n\
+        const keep = (g) => all || g.items.some(i => this.topicWebPicked(i));\n\
+        return { topics: all ? w.items : w.items.filter(i => this.topicWebPicked(i)),\n\
+                 threads: w.threads.filter(keep), names: w.names.filter(keep), inquiries: w.inquiries.filter(keep) };\n\
+      },\n\
+      get topicWebModes(){\n\
+        const l = this.topicWebLists;\n\
+        return [\n\
+          { key: 'topics',    label: 'Topics',    icon: 'ph-list-bullets', n: l.topics.length,\n\
+            note: 'Each topic of each session, newest first' },\n\
+          { key: 'threads',   label: 'Threads',   icon: 'ph-git-pull-request', n: l.threads.length,\n\
+            note: 'Topics of different sessions joined by a pull request they share, directly or through another topic' },\n\
+          { key: 'names',     label: 'Recurring', icon: 'ph-repeat', n: l.names.length,\n\
+            note: 'One topic name, the same but for case, in two or more sessions' },\n\
+          { key: 'inquiries', label: 'Inquiries', icon: 'ph-seal-question', n: l.inquiries.length,\n\
+            note: 'Each inquiry record and the topics of the sessions that addressed it' },\n\
+        ];\n\
+      },\n\
+      pickTopicWebArea(a){ this.topicWebArea = this.topicWebArea === a ? '' : a; this.topicWebShown = 40; },\n\
+      pickTopicWebKind(k){ this.topicWebKind = k; this.topicWebShown = 40; },\n\
+      pickTopicWebMode(m){ this.topicWebMode = m; this.topicWebShown = 40; },\n\
+\n\
+\n\
+ \n\
+\n\
+      topicCellStyle(n, max, dim){\n\
+        if (!n || !max) return '';\n\
+        const pct = Math.round((dim ? 6 : 12) + (dim ? 18 : 70) * Math.sqrt(n / max));\n\
+        return 'background: color-mix(in oklab, var(--color-primary) ' + pct + '%, transparent)';\n\
+      },\n\
+      topicCellInk(n, max, dim){ return !dim && max && n / max > 0.3 ? 'text-primary-content' : (dim ? 'text-base-content/40' : 'text-base-content/70'); },\n\
+      topicRowDim(r){\n\
+        const a = this.topicWebArea;\n\
+        return !!a && a !== r.area && a !== r.parent && !r.kin.includes(a);\n\
+      },\n\
+      topicMonthLabel(m){\n\
+        const [y, mm] = String(m).split('-');\n\
+        return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+mm - 1] || m;\n\
+      },\n\
+ \n\
+      openTopicItem(i){\n\
+        const row = this.allSessionRows.find(r => r.id === i.sid);\n\
+        if (row) this.openSessionAtTopic(row, i.topic);\n\
+      },\n\
+      topicPrHref(p){\n\
+        const [repo, n] = String(p).split('#');\n\
+        const full = repo.includes('/') ? repo : 'mehrlander/' + repo;\n\
+        return window.RepoAddress?.github.pull(full, n) || '';\n\
+      },\n\
+      topicInquiryHref(id){ return SITE + 'pages/inquiry.html#id=' + encodeURIComponent(id); },\n\
+\n\
+ \n\
+      areaTip(){\n\
+        const t = window.AuthoredTip.tip('topic-area', { what: 'area', source: 'sessions/tools/topic-areas.csv' });\n\
+        return { ...t, text: t.text + ' · assigned to each topic by the Gemini daemon' };\n\
+      },\n\
+    };\n\
+  },\n\
+  seats({ estatePill }) {\n\
+\n\
+ \n\
+ \n\
+    const topicItemRow = `\n\
+      <div class=\"flex items-baseline gap-2 min-w-0 py-1\">\n\
+        <i class=\"ph text-base-content/50 shrink-0 self-center\" :class=\"topicKindIcon(i.kind)\"\n\
+           :data-title-tip=\"(TOPIC_KINDS.find(k => k.key === i.kind) || {}).label || 'No kind'\"></i>\n\
+        <button @click=\"openTopicItem(i)\" class=\"min-w-0 truncate text-left cursor-pointer hover:text-primary\"\n\
+                :data-title-tip=\"i.title\" data-title-tip-lead=\"Session\" x-text=\"i.topic\"></button>\n\
+        <span class=\"ml-auto flex items-baseline gap-2 shrink-0\">\n\
+          <template x-for=\"p in i.prs.slice(0, 3)\" :key=\"p\">\n\
+            <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
+          </template>\n\
+          <span x-show=\"i.prs.length > 3\" class=\"font-mono text-xs text-base-content/40\" x-text=\"'+' + (i.prs.length - 3)\"></span>\n\
+          <span class=\"text-xs text-base-content/40 max-sm:hidden\" x-text=\"i.sub || i.area || ''\"></span>\n\
+          <span class=\"font-mono text-xs text-base-content/40 tabular-nums\" x-text=\"i.day\"></span>\n\
+        </span>\n\
+      </div>`;\n\
+    return {\n\
+      geminiControls: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"sessionTab === 'gemini'\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Order\" data-at=\"gemini-order\">\n\
+                <template x-for=\"v in [\n\
+                    { key: 'latest', label: 'Latest', icon: 'ph-clock', note: 'The sessions Gemini summarized most recently, each with its latest turn headline' },\n\
+                    { key: 'area',   label: 'By area', icon: 'ph-squares-four', note: 'The sessions and topics in each area' },\n\
+                    { key: 'topic',  label: 'By topic', icon: 'ph-hash', note: 'Every topic by area and month, with the threads, recurring names and inquiries that join them' },\n\
+                  ]\" :key=\"v.key\">\n\
+                  <button role=\"radio\" @click=\"setGeminiOrder(v.key)\" :data-at=\"'gemini-order-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
+                          :aria-checked=\"geminiOrder === v.key\" :aria-label=\"v.label\"\n\
+                          class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                          :class=\"geminiOrder === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
+                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span :class=\"geminiOrder !== v.key && 'max-sm:hidden'\" x-text=\"v.label\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <button x-show=\"sessionTab === 'gemini'\" type=\"button\" data-at=\"gemini-health\"\n\
+                      @click=\"toggleGeminiTip($el)\" @mouseenter=\"hoverGeminiTip($el)\" @mouseleave=\"leaveGeminiTip($event)\"\n\
+                      :aria-label=\"'Gemini topic writes: ' + geminiBadge\" :aria-expanded=\"geminiTip ? 'true' : 'false'\"\n\
+                      class=\"ml-auto flex flex-none items-center gap-1.5 rounded-full bg-base-200/60 px-2.5 py-1 text-sm font-medium text-base-content/70 cursor-pointer hover:text-primary\">\n\
+                <span class=\"size-2 shrink-0 rounded-full\" :class=\"gemini.health ? (gemini.health.behind ? 'bg-warning' : 'bg-success') : 'bg-base-content/30'\"></span>\n\
+                <i class=\"ph ph-sparkle text-base\"></i>\n\
+                <span class=\"font-mono tabular-nums\" x-text=\"geminiBadge\"></span>\n\
+                <span x-show=\"gemini.health?.waiting\" class=\"tabular-nums text-base-content/50\" data-at=\"gemini-unread\" x-text=\"gemini.health?.waiting + ' newer'\"></span>\n\
+              </button>\n\
+              <button x-show=\"sessionTab === 'gemini' && geminiOrder === 'latest'\" type=\"button\" data-at=\"gemini-reread\"\n\
+                      @click=\"loadGemini(true)\" :disabled=\"!!gemini.loading\" aria-label=\"Read the summaries again\" data-title-tip=\"Read the summaries again\"\n\
+                      class=\"btn btn-sm btn-ghost btn-square\"><i class=\"ph ph-arrow-clockwise text-lg\" :class=\"gemini.loading && 'animate-spin'\"></i></button>`,\n\
+      gemini: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'gemini'\" class=\"flex flex-col gap-3 min-w-0 mb-3\" data-pattern=\"list\" data-at=\"gemini\"\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'gemini' && authed && loadGemini()\">\n\
+              <div x-show=\"geminiOrder === 'latest'\" class=\"flex flex-col min-w-0\" data-at=\"gemini-latest\">\n\
+                <p x-show=\"gemini.error\" class=\"text-base text-error\" x-text=\"gemini.error\"></p>\n\
+                <p x-show=\"gemini.left\" class=\"text-sm text-error\" x-text=\"gemini.left?.text\" :data-title-tip=\"gemini.left?.tip || null\"></p>\n\
+                <p x-show=\"!gemini.error && gemini.loading && !gemini.rows.length\" class=\"text-base text-base-content/50\">Reading the topic summaries…</p>\n\
+                <ul class=\"flex flex-col divide-y divide-[var(--color-base-200)]\" role=\"list\" aria-label=\"Latest summaries\">\n\
+                  <template x-for=\"s in gemini.rows\" :key=\"s.short\">\n\
+                    <li class=\"min-w-0\" data-at=\"gemini-summary\">\n\
+                      <a :href=\"geminiHref(s)\" @click=\"geminiGo($event, s)\"\n\
+                         class=\"flex items-start gap-3 py-2 min-w-0 hover:text-primary transition-colors\">\n\
+                        <span class=\"flex-1 min-w-0 flex flex-col gap-0.5\">\n\
+                          <span class=\"text-base font-semibold line-clamp-1\" x-text=\"geminiTitle(s)\"></span>\n\
+                          <span x-show=\"s.headlines.length\" class=\"text-base text-base-content/70 line-clamp-2\" x-text=\"s.headlines[0] ? s.headlines[0].headline : ''\"></span>\n\
+                          <span x-show=\"geminiOwnerWait(s)\" class=\"flex items-start gap-1.5 text-sm min-w-0\">\n\
+                            <i class=\"ph ph-hand-pointing text-base text-warning shrink-0\" aria-label=\"Waits on the owner\"></i>\n\
+                            <span class=\"min-w-0 line-clamp-1\" x-text=\"geminiOwnerWait(s)\"></span>\n\
+                          </span>\n\
+                        </span>\n\
+                        <span class=\"flex shrink-0 items-center gap-2\">\n\
+                          <span class=\"hidden sm:flex items-center gap-1\" data-at=\"gemini-repos\">\n\
+                            <template x-for=\"r in geminiRepos(s)\" :key=\"r\"><span class=\"inline-flex text-base leading-none\" :data-title-tip=\"r\" x-html=\"repoMarkHtml(r)\"></span></template></span>\n\
+                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"window.GH.agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
+                        </span>\n\
+                      </a>\n\
+                    </li>\n\
+                  </template>\n\
+                </ul>\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionPane === 'topics'\" class=\"flex flex-col gap-2\" data-pattern=\"figure\">\n\
+              <p class=\"text-base text-base-content/50\"\n\
+                 x-text=\"sessionTopicCoverage.have + ' of ' + sessionTopicCoverage.of + ' sessions have areas'\"></p>\n\
+              <p x-show=\"sessionTopicsErr\" class=\"text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !sessionTopicRows.length\" class=\"text-base text-base-content/50\">No areas in this scope.</p>\n\
+              <div class=\"flex flex-col divide-y divide-[var(--color-base-200)]\">\n\
+                <template x-for=\"a in sessionTopicRows\" :key=\"a.area\">\n\
+                  <button @click=\"openSessionTopic(a.area)\"\n\
+                          class=\"flex flex-col gap-0.5 py-2 text-left hover:text-primary transition-colors\">\n\
+                    <span class=\"flex items-baseline gap-3 min-w-0\">\n\
+                      <span class=\"text-base font-semibold truncate\" x-text=\"a.area\"\n\
+                            :data-title-tip=\"a.area + ' · ' + areaTip().text\" :data-title-tip-lead=\"areaTip().lead\" :data-title-tip-lead-icon=\"areaTip().icon\"></span>\n\
+                      <span class=\"font-mono text-base text-base-content/50 tabular-nums shrink-0\"\n\
+                            x-text=\"window.plural(a.sessions, 'session')\"></span>\n\
+                      <span class=\"ml-auto font-mono text-sm text-base-content/40 tabular-nums shrink-0\" x-text=\"a.last\"></span>\n\
+                    </span>\n\
+                    <span class=\"text-sm text-base-content/50\" x-text=\"areaKinds(a)\"></span>\n\
+                  </button>\n\
+                </template>\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionPane === 'topic-map'\" class=\"grid gap-6 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]\" data-pattern=\"figure\" data-at=\"topic-map\">\n\
+              <p x-show=\"sessionTopicsErr\" class=\"lg:col-span-2 text-sm text-error\" x-text=\"sessionTopicsErr\"></p>\n\
+              <p x-show=\"!sessionTopicsErr && !topicWeb?.items.length\" class=\"text-base text-base-content/50\">No topics in this scope.</p>\n\
+              <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\">\n\
+                <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"radiogroup\" aria-label=\"Kind\" data-at=\"topic-kinds\">\n\
+                  <template x-for=\"k in topicWebKinds\" :key=\"k.key\">\n\
+                    <button @click=\"pickTopicWebKind(k.key)\" role=\"radio\" :aria-checked=\"topicWebKind === k.key\"\n\
+                            class=\"${estatePill} cursor-pointer transition-colors\"\n\
+                            :class=\"topicWebKind === k.key ? 'bg-primary text-primary-content' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
+                      <i class=\"ph\" :class=\"k.icon\"></i><span x-text=\"k.label\"></span>\n\
+                      <span class=\"tabular-nums opacity-70\" x-text=\"k.n\"></span></button>\n\
+                  </template>\n\
+                </div>\n\
+                <div class=\"overflow-x-auto\" data-at=\"topic-grid\" data-diagram=\"sessions-topic-grid\">\n\
+                  <table class=\"w-full text-sm\">\n\
+                    <thead>\n\
+                      <tr class=\"text-xs text-base-content/50\">\n\
+                        <th class=\"text-left font-normal pb-1\">Area</th>\n\
+                        <template x-for=\"m in topicWeb?.grid.months || []\" :key=\"m\">\n\
+                          <th class=\"font-normal pb-1 px-0.5 w-10 text-center\" x-text=\"topicMonthLabel(m)\"></th>\n\
+                        </template>\n\
+                        <th class=\"text-right font-normal pb-1 pl-2 w-12\">All</th>\n\
+                      </tr>\n\
+                    </thead>\n\
+                    <tbody>\n\
+                      <template x-for=\"r in topicWebGridRows\" :key=\"r.area\">\n\
+                          <tr @click=\"pickTopicWebArea(r.area)\" class=\"cursor-pointer group\"\n\
+                              :class=\"topicWebArea === r.area ? 'text-primary' : (topicRowDim(r) ? 'text-base-content/40' : '')\">\n\
+                            <td class=\"py-0.5 pr-2 truncate max-w-0 w-full group-hover:text-primary\" :class=\"r.sub ? 'pl-4 text-base-content/70' : 'font-medium'\">\n\
+                              <span x-text=\"r.sub ? r.area.replace(/^DRS /, '') : r.area\"\n\
+                                    :data-title-tip=\"r.sub ? 'A sub-area of Budget DRS, from user call 8873f981-topics-drs-split: accepted, and not yet applied to the records' : (r.area + ' · ' + areaTip().text)\"\n\
+                                    :data-title-tip-lead=\"r.sub ? 'Sub-area' : areaTip().lead\"></span>\n\
+                              <a x-show=\"r.kin.length && !r.sub\" href=\"https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-topics-drs-split.json\"\n\
+                                 target=\"_blank\" rel=\"noopener\" @click.stop\n\
+                                 class=\"ml-1 text-xs text-warning hover:text-primary cursor-pointer\"\n\
+                                 data-title-tip=\"The sub-areas below are accepted, and not yet applied to the records; this opens the call\" data-title-tip-lead=\"Accepted split\">split</a>\n\
+                            </td>\n\
+                            <template x-for=\"(n, k) in r.cells\" :key=\"k\">\n\
+                              <td class=\"p-0.5\"><div class=\"h-6 rounded-sm text-center text-xs leading-6 tabular-nums\"\n\
+                                   :style=\"topicCellStyle(n, topicWeb.grid.max, topicRowDim(r))\" :class=\"topicCellInk(n, topicWeb.grid.max, topicRowDim(r))\" x-text=\"n || ''\"></div></td>\n\
+                            </template>\n\
+                            <td class=\"py-0.5 pl-2 text-right font-mono text-xs tabular-nums text-base-content/60\" x-text=\"r.total\"></td>\n\
+                          </tr>\n\
+                      </template>\n\
+                    </tbody>\n\
+                  </table>\n\
+                </div>\n\
+              </div>\n\
+              <div x-show=\"topicWeb?.items.length\" class=\"min-w-0 flex flex-col gap-3\" data-at=\"topic-lists\">\n\
+                <div class=\"flex items-center gap-1.5 overflow-x-auto\" role=\"tablist\" aria-label=\"List\">\n\
+                  <template x-for=\"m in topicWebModes\" :key=\"m.key\">\n\
+                    <button @click=\"pickTopicWebMode(m.key)\" role=\"tab\" :aria-selected=\"topicWebMode === m.key\"\n\
+                            :data-at=\"'topic-mode-' + m.key\" :data-title-tip=\"m.note\" :data-title-tip-lead=\"m.label\"\n\
+                            class=\"${estatePill} cursor-pointer transition-colors\"\n\
+                            :class=\"topicWebMode === m.key ? 'bg-primary text-primary-content' : 'bg-base-200/60 text-base-content/70 hover:text-base-content'\">\n\
+                      <i class=\"ph\" :class=\"m.icon\"></i><span x-text=\"m.label\"></span>\n\
+                      <span class=\"tabular-nums opacity-70\" x-text=\"m.n\"></span></button>\n\
+                  </template>\n\
+                  <button x-show=\"topicWebArea\" @click=\"pickTopicWebArea(topicWebArea)\"\n\
+                          class=\"${estatePill} cursor-pointer bg-base-200/60 text-base-content/70 hover:text-primary\" aria-label=\"Clear the area\">\n\
+                    <span x-text=\"topicWebArea\"></span><i class=\"ph ph-x\"></i></button>\n\
+                </div>\n\
+                <div x-show=\"topicWebMode === 'topics'\" class=\"flex flex-col divide-y divide-[var(--color-base-200)] text-base\">\n\
+                  <template x-for=\"i in topicWebLists.topics.slice(0, topicWebShown)\" :key=\"i.key\">${topicItemRow}</template>\n\
+                </div>\n\
+                <template x-for=\"(g, gi) in topicWebMode === 'topics' ? [] : topicWebLists[topicWebMode].slice(0, topicWebShown)\" :key=\"topicWebMode + ':' + g.key\">\n\
+                  <div class=\"rounded-box border border-base-300 px-3 py-2 text-base\">\n\
+                    <div class=\"flex items-baseline gap-2 min-w-0 pb-1 border-b border-base-200\">\n\
+                      <template x-if=\"topicWebMode === 'threads'\">\n\
+                        <span class=\"flex items-baseline gap-2 min-w-0 flex-wrap\">\n\
+                          <span class=\"font-medium\" x-text=\"g.sessions + ' sessions'\"></span>\n\
+                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums\" x-text=\"g.first === g.last ? g.first : g.first + ' → ' + g.last\"></span>\n\
+                          <template x-for=\"p in g.prs.slice(0, 8)\" :key=\"p\">\n\
+                            <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
+                          </template>\n\
+                          <span x-show=\"g.prs.length > 8\" class=\"text-xs text-base-content/40\" x-text=\"'+' + (g.prs.length - 8)\"></span>\n\
+                        </span>\n\
+                      </template>\n\
+                      <template x-if=\"topicWebMode === 'names'\">\n\
+                        <span class=\"flex items-baseline gap-2 min-w-0\">\n\
+                          <span class=\"font-medium truncate\" x-text=\"g.topic\"></span>\n\
+                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"g.sessions + ' sessions'\"></span>\n\
+                        </span>\n\
+                      </template>\n\
+                      <template x-if=\"topicWebMode === 'inquiries'\">\n\
+                        <span class=\"flex items-baseline gap-2 min-w-0\">\n\
+                          <a :href=\"topicInquiryHref(g.id)\" target=\"_blank\" rel=\"noopener\" class=\"font-medium truncate hover:text-primary cursor-pointer\">\n\
+                            <i class=\"ph ph-seal-question\"></i> <span x-text=\"g.id\"></span></a>\n\
+                          <span class=\"font-mono text-xs text-base-content/50 tabular-nums shrink-0\" x-text=\"window.plural(g.sessions, 'session')\"></span>\n\
+                        </span>\n\
+                      </template>\n\
+                    </div>\n\
+                    <div class=\"flex flex-col\">\n\
+                      <template x-for=\"i in g.items.slice(0, 12)\" :key=\"i.key\">\n\
+                        <div :class=\"(topicWebArea || topicWebKind) && !topicWebPicked(i) ? 'opacity-50' : ''\">${topicItemRow}</div>\n\
+                      </template>\n\
+                      <span x-show=\"g.items.length > 12\" class=\"text-xs text-base-content/40 pt-1\" x-text=\"'+' + (g.items.length - 12) + ' more'\"></span>\n\
+                    </div>\n\
+                  </div>\n\
+                </template>\n\
+                <button x-show=\"topicWebLists[topicWebMode].length > topicWebShown\" @click=\"topicWebShown += 80\"\n\
+                        class=\"self-start text-base text-base-content/60 hover:text-primary cursor-pointer\"\n\
+                        x-text=\"'Show more of ' + topicWebLists[topicWebMode].length\"></button>\n\
+              </div>\n\
+            </div>`,\n\
+      geminiTip: `\n\
+\n\
+\n\
+\n\
+\n\
+          <div x-ref=\"geminiTip\" x-show=\"geminiTip\" x-cloak data-gemini-tip role=\"dialog\" aria-label=\"Gemini topic writes\"\n\
+               @mouseenter=\"clearTimeout(_geminiTipT)\" @mouseleave=\"leaveGeminiTip($event)\"\n\
+               class=\"fixed z-[54] overflow-y-auto rounded-xl border border-base-300 bg-base-100 shadow-lg\"\n\
+               :style=\"geminiTip ? 'left:' + geminiTip.x + 'px;top:' + geminiTip.y + 'px;width:' + geminiTip.w + 'px;max-height:' + geminiTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
+            <template x-if=\"gemini.health\">\n\
+              <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
+                <span class=\"text-base-content/60\">Last topic write</span>\n\
+                <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.last)\"></span>\n\
+                <span class=\"text-base-content/60\">Record commits since</span>\n\
+                <span class=\"tabular-nums\" x-text=\"gemini.health.waiting\"></span>\n\
+                <template x-if=\"gemini.health.waiting\">\n\
+                  <span class=\"contents\">\n\
+                    <span class=\"text-base-content/60\">Oldest waiting</span>\n\
+                    <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.waitingSince)\"></span>\n\
+                  </span>\n\
+                </template>\n\
+                <span class=\"text-base-content/60\">Daemon's last commit</span>\n\
+                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? whenAgo(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
+                <template x-if=\"gemini.health.behind\">\n\
+                  <span class=\"contents\">\n\
+                    <span class=\"flex items-center gap-1.5 text-base-content/60\"><span class=\"size-2 shrink-0 rounded-full bg-warning\"></span>Behind</span>\n\
+                    <span x-text=\"gemini.health.stuck ? 'topic reader stuck: the daemon did other work' : 'daemon stopped or the Lenovo asleep'\"></span>\n\
+                  </span>\n\
+                </template>\n\
+              </div>\n\
+            </template>\n\
+            <p x-show=\"!gemini.health\" class=\"px-3 py-2.5 text-sm text-base-content/60\" x-text=\"gemini.error || 'Reading the topic writes…'\"></p>\n\
+          </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-rail.js": " \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+window.EstateRail = {\n\
+  members({ clockAt }) {\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+    let railSpan = null;\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+    const RAIL_BINS = 1000;\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+    let railAll = null;\n\
+\n\
+\n\
+    let flashT = 0;\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+    const NOTE_REST = 140;\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+    const RAIL_HEAD = 150;\n\
+    let noteT = 0;\n\
+\n\
+ \n\
+ \n\
+    function railNoteSoon(el) {\n\
+      clearTimeout(noteT);\n\
+      window.TitleTip?.close?.();\n\
+      if (el) noteT = setTimeout(() => window.TitleTip?.open?.(el), NOTE_REST);\n\
+    }\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+    let hotEls = [];\n\
+    function railHot(k) {\n\
+      if (!document.getElementById('wt-rail-hot')) {\n\
+        const st = document.createElement('style');\n\
+        st.id = 'wt-rail-hot';\n\
+\n\
+\n\
+ \n\
+        st.textContent = '[data-tick][data-hot]{background-color:var(--color-primary);'\n\
+                       + 'transform:scale(1.5,1.35)}';\n\
+        document.head.appendChild(st);\n\
+      }\n\
+      for (const e of hotEls) e.removeAttribute('data-hot');\n\
+      hotEls = (k === null || k === undefined) ? []\n\
+        : [...document.querySelectorAll('[data-tick=\"' + k + '\"]')];\n\
+      for (const e of hotEls) e.setAttribute('data-hot', '');\n\
+    }\n\
+    return {\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      get sessionRailSpan(){\n\
+        const b = this.railNow || Date.now();\n\
+        const s = this.activeSessionScope;\n\
+        const days = this.SCOPE_DAYS[s] || 0;\n\
+        const nodes = days ? null : Alpine.raw(this.sessionNodes);\n\
+        if (railSpan && railSpan.b === b && railSpan.days === days && railSpan.nodes === nodes) return railSpan.v;\n\
+        let a = b - (days || 1) * 864e5;\n\
+        if (!days) {\n\
+          let oldest = 0;\n\
+          for (const n of nodes) {\n\
+            const t = Date.parse(n.row?.started || '');\n\
+            if (Number.isFinite(t) && (!oldest || t < oldest)) oldest = t;\n\
+          }\n\
+          if (oldest && oldest < b) a = oldest;\n\
+        }\n\
+        const v = { a, b, ms: Math.max(b - a, 1), days };\n\
+        railSpan = { b, days, nodes, v };\n\
+        return v;\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      get sessionRailWord(){\n\
+        const s = this.activeSessionScope;\n\
+        return s === 'day' ? 'the last 24 hours'\n\
+             : s === 'three' ? 'the last 3 days'\n\
+             : s === 'week' ? 'the last 7 days'\n\
+             : s === 'month' ? 'the last 30 days'\n\
+             : 'the listed range';\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+      get sessionRailDays(){\n\
+        const sp = this.sessionRailSpan;\n\
+        if (!sp.ms) return [];\n\
+        const out = [];\n\
+        const start = new Date(sp.a); start.setHours(0, 0, 0, 0);\n\
+        let t = start.getTime();\n\
+\n\
+ \n\
+        for (let k = 0; t < sp.b && k < 200; k++) {\n\
+          const next = new Date(t); next.setDate(next.getDate() + 1);\n\
+          const lo = Math.max(t, sp.a), hi = Math.min(next.getTime(), sp.b);\n\
+          if (hi > lo) out.push({ k, a: ((lo - sp.a) / sp.ms) * 100,\n\
+                                     b: ((hi - sp.a) / sp.ms) * 100 });\n\
+          t = next.getTime();\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+ \n\
+      get sessionRailFrom(){\n\
+        const sp = this.sessionRailSpan;\n\
+        if (!sp.ms) return '';\n\
+        const d = new Date(sp.a);\n\
+        return sp.days === 1 ? d.toLocaleTimeString([], { hour: 'numeric' })\n\
+                             : d.toLocaleDateString([], { month: 'short', day: 'numeric' });\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      railTurns(row){\n\
+        const sp = this.sessionRailSpan;\n\
+        const t0 = Date.parse(row?.started || '');\n\
+        if (!sp.ms || !Number.isFinite(t0) || !Array.isArray(row?.beats)) return [];\n\
+        const out = [];\n\
+        row.beats.forEach((m, i) => {\n\
+          const at = t0 + m * 60000;\n\
+          const p = ((at - sp.a) / sp.ms) * 100;\n\
+          if (p >= 0 && p <= 100) out.push({ p, at, i });\n\
+        });\n\
+        return out;\n\
+      },\n\
+\n\
+ \n\
+      sessionRailTicks(row){ return this.railTurns(row).map(t => t.p); },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      sessionRailSeg(row){\n\
+        const sp = this.sessionRailSpan;\n\
+        const a = Date.parse(row?.started || '');\n\
+        if (!sp.ms || !Number.isFinite(a)) return '';\n\
+        const last = Date.parse(this.sessionLastAt(row) || '');\n\
+        const b = Number.isFinite(last) && last > a ? last : a;\n\
+        const l = Math.max(0, ((a - sp.a) / sp.ms) * 100);\n\
+        const r = Math.min(100, ((b - sp.a) / sp.ms) * 100);\n\
+        if (r <= 0 || l >= 100) return '';\n\
+        const dash = Array.isArray(row?.beats) ? ''\n\
+          : ';background-color:transparent;background-image:'\n\
+            + 'repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px)';\n\
+        return 'left:' + l + '%;width:' + Math.max(r - l, 0.2) + '%' + dash;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+      railStaleNote(row){\n\
+        return Array.isArray(row?.beats) ? ''\n\
+          : 'This row was summarised before turn times were carried (row version 22), '\n\
+          + 'so its rail shows when the session ran and not when it spoke. '\n\
+          + 'Tap “checked” above the list to fill it in.';\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+      railTurnNote(row, t){\n\
+        const beats = Array.isArray(row?.beats) ? row.beats : [];\n\
+        const sp = this.sessionRailSpan;\n\
+        const t0 = Date.parse(row?.started || '');\n\
+        const clipped = beats.some(m => t0 + m * 60000 < sp.a);\n\
+        const said = this.railTurnHead(row, t);\n\
+        return {\n\
+          when: 'Turn ' + (t.i + 1) + ' of ' + beats.length + ' \\u00b7 ' + this.railWhen(t.at),\n\
+          note: (said || 'No text for this turn in the row.')\n\
+              + (clipped ? '\\n(earlier turns out of range)' : ''),\n\
+        };\n\
+      },\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      railTurnHead(row, t){\n\
+        const said = this.replyTurns(row).filter(x => x.role === 'user');\n\
+        const own = (x) => x.at?.[0] === 'ask';\n\
+        let hit = null;\n\
+        if (t.i === 0) hit = said.find(own);\n\
+        else if (row.beats[row.beats.length - 1] < 1440 - 1) {\n\
+          const d = new Date(t.at), want = d.getUTCHours() * 60 + d.getUTCMinutes();\n\
+          const off = (x) => {\n\
+            const m = /^(\\d\\d):(\\d\\d)/.exec(String(x.ts || ''));\n\
+            const gap = m ? Math.abs((+m[1] * 60 + +m[2]) - want) : Infinity;\n\
+            return Math.min(gap, 1440 - gap);\n\
+          };\n\
+          const later = said.filter(x => !own(x)), exact = later.filter(x => off(x) === 0);\n\
+          const near = exact.length ? exact : later.filter(x => off(x) <= 1);\n\
+          if (near.length === 1) hit = near[0];\n\
+        }\n\
+\n\
+ \n\
+ \n\
+ \n\
+        const md = this.flattenMd(hit?.md).trim();\n\
+        if (!md) return '';\n\
+        return window.RepoSessionsCache?.head?.(md, RAIL_HEAD)?.text || md.slice(0, RAIL_HEAD);\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      get sessionRailAll(){\n\
+        const sp = this.sessionRailSpan;\n\
+        if (!sp.ms) return [];\n\
+ \n\
+\n\
+        const nodes = Alpine.raw(this.sessionNodes);\n\
+        if (railAll && railAll.nodes === nodes && railAll.a === sp.a && railAll.b === sp.b) return railAll.v;\n\
+        const bins = new Map();\n\
+        for (const n of nodes){\n\
+          const r = n.kind === 'record' ? n.row : null;\n\
+          const t0 = Date.parse(r?.started || '');\n\
+\n\
+ \n\
+\n\
+ \n\
+          if (!Number.isFinite(t0) || !Array.isArray(r?.beats)) continue;\n\
+          for (const m of r.beats){\n\
+            const at = t0 + m * 60000;\n\
+            const p = ((at - sp.a) / sp.ms) * 100;\n\
+            if (p < 0 || p > 100) continue;\n\
+            const k = this.railBin(p);\n\
+            let b = bins.get(k);\n\
+            if (!b){ b = { k, n: 0, at, by: new Map() }; bins.set(k, b); }\n\
+            b.n++;\n\
+            if (at < b.at) b.at = at;\n\
+            b.by.set(n.key, (b.by.get(n.key) || 0) + 1);\n\
+          }\n\
+        }\n\
+        const name = new Map(nodes.map(n =>\n\
+          [n.key, (n.row ? this.sessionLabel(n.row) : '') || n.id]));\n\
+        const v = [...bins.values()].sort((a, b) => a.k - b.k).map(b => {\n\
+\n\
+\n\
+          const by = [...b.by.entries()].sort((x, y) => y[1] - x[1]);\n\
+          const shown = by.slice(0, 3)\n\
+            .map(([k, n]) => (name.get(k) || k) + (n > 1 ? ' ×' + n : ''));\n\
+          const rest = by.length - shown.length;\n\
+          return {\n\
+            k: b.k,\n\
+\n\
+\n\
+ \n\
+            p: ((b.k + 0.5) / RAIL_BINS) * 100,\n\
+            n: b.n,\n\
+            key: by[0][0],\n\
+            when: this.railWhen(b.at, sp),\n\
+            note: window.plural(b.n, 'user turn') + ' here, from '\n\
+                + shown.join(', ') + (rest ? ' and ' + rest + ' more' : '')\n\
+                + '. Tap to scroll to ' + (name.get(by[0][0]) || by[0][0]) + '.',\n\
+          };\n\
+        });\n\
+        railAll = { nodes, a: sp.a, b: sp.b, v, by: new Map(v.map(m => [m.k, m])) };\n\
+        return v;\n\
+      },\n\
+\n\
+\n\
+\n\
+      get sessionRailAllNote(){\n\
+        const rows = this.sessionNodes.filter(n => n.kind === 'record' && n.row);\n\
+        const behind = rows.filter(n => !Array.isArray(n.row.beats)).length;\n\
+        const n = this.sessionRailAll.reduce((a, m) => a + m.n, 0);\n\
+        return n + ' user turns from ' + rows.length + ' sessions, across '\n\
+             + this.sessionRailWord + '. Tap a mark to reach its session.'\n\
+             + (behind ? ' ' + window.plural(behind, 'row predates turn times and adds', 'rows predate turn times and add')\n\
+                       + ' nothing here.' : '');\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+      railWhen(at, sp = this.sessionRailSpan){\n\
+        return clockAt(at, sp.days !== 1);\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      railBin(p){\n\
+        return Math.min(RAIL_BINS - 1, Math.max(0, Math.floor((p / 100) * RAIL_BINS)));\n\
+      },\n\
+\n\
+ \n\
+ \n\
+\n\
+      railHover: null,\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+      railTrack(ev){\n\
+        if (!ev){ this.railHover = null; railHot(null); railNoteSoon(null); return; }\n\
+        const marks = this.sessionRailAll;\n\
+        const pct = this.railPct(ev);\n\
+        if (!marks.length || pct === null) return;\n\
+        let best = marks[0];\n\
+        for (const m of marks) if (Math.abs(m.p - pct) < Math.abs(best.p - pct)) best = m;\n\
+        if (this.railHover?.k === best.k) return;\n\
+        this.railAt(best);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+      rowRailTrack(ev, row){\n\
+        const turns = this.railTurns(row);\n\
+        const pct = this.railPct(ev);\n\
+        if (!turns.length || pct === null) return;\n\
+        let best = turns[0];\n\
+        for (const t of turns) if (Math.abs(t.p - pct) < Math.abs(best.p - pct)) best = t;\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+        const cur = ev.currentTarget.querySelector('[data-rail-cursor]');\n\
+        if (cur) {\n\
+          const { when, note } = this.railTurnNote(row, best);\n\
+          if (cur.getAttribute('data-title-tip') !== note || cur.style.left !== best.p + '%') {\n\
+            cur.style.left = best.p + '%';\n\
+            cur.setAttribute('data-title-tip-lead', when);\n\
+            cur.setAttribute('data-title-tip', note);\n\
+            railNoteSoon(cur);\n\
+          }\n\
+        }\n\
+        const k = this.railBin(best.p);\n\
+        if (this.railHover?.k === k) return;\n\
+        const m = this.railMarkAt(k);\n\
+        if (m) this.railAt(m, false);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      railMarkAt(k){\n\
+        const marks = this.sessionRailAll;\n\
+        return railAll?.by?.get(k) || marks.find(m => m.k === k);\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      railPct(ev){\n\
+        const box = ev?.currentTarget?.getBoundingClientRect();\n\
+        if (!box?.width) return null;\n\
+        return ((ev.clientX - box.left) / box.width) * 100;\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+      railStep(d){\n\
+        const marks = this.sessionRailAll;\n\
+        if (!marks.length) return;\n\
+        const i = this.railHover ? marks.findIndex(m => m.k === this.railHover.k) : -1;\n\
+        this.railAt(marks[Math.max(0, Math.min(marks.length - 1, i + d))] || marks[0]);\n\
+      },\n\
+ \n\
+\n\
+      railAt(m, note = true){\n\
+        this.railHover = m;\n\
+        railHot(m?.k);\n\
+        if (!note) return;\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+        this.$nextTick(() => {\n\
+          if (this.railHover?.k === m.k) railNoteSoon(this.$refs.railCursor);\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+      sessionFlash: '',\n\
+\n\
+\n\
+\n\
+      jumpToSession(key){\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+        if (this.revealSessionNode(key)) return this.$nextTick(() => this.jumpToSession(key));\n\
+        const el = document.querySelector('[data-session-node=\"' + key + '\"]');\n\
+        const pane = el && el.closest('[data-pane=\"estate\"]');\n\
+        if (!pane) return;\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+        const lane = pane.querySelector('[data-session-lane]');\n\
+        const pad = (lane?.getBoundingClientRect().height || 0) + 8;\n\
+        const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top - pad;\n\
+        pane.scrollBy({ top, behavior: 'smooth' });\n\
+ \n\
+\n\
+        this.sessionFlash = key;\n\
+        clearTimeout(flashT);\n\
+        flashT = setTimeout(() => { this.sessionFlash = ''; }, 1800);\n\
+      },\n\
+    };\n\
+  },\n\
+  row: () => `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div x-show=\"sessionRailSpan.ms && row.started\" class=\"mt-2 -mb-0.5 ml-(--scope-gutter)\" data-part=\"body\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <div class=\"relative h-3\" :data-title-tip=\"railStaleNote(row)\"\n\
+                         @pointermove=\"rowRailTrack($event, row)\" @pointerleave=\"railTrack(null)\">\n\
+\n\
+\n\
+                      <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/10\"></div>\n\
+\n\
+\n\
+                      <div x-show=\"sessionRailSeg(row)\"\n\
+                           class=\"absolute top-1/2 h-px -translate-y-1/2 bg-base-content/30\"\n\
+                           :style=\"sessionRailSeg(row)\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <template x-for=\"(p, i) in sessionRailTicks(row)\" :key=\"i\">\n\
+                        <div class=\"absolute inset-y-[2px] w-[2px] -ml-px bg-primary/70\"\n\
+                             :data-tick=\"railBin(p)\" :style=\"'left:' + p + '%'\"></div>\n\
+                      </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <span data-rail-cursor\n\
+                            class=\"absolute inset-y-0 w-0 pointer-events-none\"></span>\n\
+                    </div>\n\
+                  </div>`,\n\
+  seats() {\n\
+    return {\n\
+      lane: `\n\
+              <div class=\"relative h-1\">\n\
+                <template x-for=\"d in sessionRailDays\" :key=\"d.k\">\n\
+                  <div class=\"absolute inset-y-0 rounded-full\"\n\
+                       :class=\"d.k % 2 ? 'bg-base-content/20' : 'bg-base-content/10'\"\n\
+                       :style=\"'left:' + d.a + '%;width:calc(' + (d.b - d.a) + '% - 2px)'\"></div>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div class=\"relative h-3 mt-1\" tabindex=\"0\" role=\"group\"\n\
+                   :aria-label=\"sessionRailAllNote\"\n\
+                   @pointermove=\"railTrack($event)\" @pointerleave=\"railTrack(null)\"\n\
+                   @click=\"railTrack($event); railHover && jumpToSession(railHover.key)\"\n\
+                   @keydown.arrow-right.prevent=\"railStep(1)\"\n\
+                   @keydown.arrow-left.prevent=\"railStep(-1)\"\n\
+                   @keydown.enter.prevent=\"railHover && jumpToSession(railHover.key)\">\n\
+                <div class=\"absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-base-content/10\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-for=\"m in sessionRailAll\" :key=\"m.k\">\n\
+                  <div class=\"absolute inset-y-0 w-[2px] -ml-px rounded-[1px] bg-primary/70\n\
+                              pointer-events-none\"\n\
+                       :data-tick=\"m.k\" :style=\"'left:' + m.p + '%'\"></div>\n\
+                </template>\n\
+                <span x-ref=\"railCursor\" class=\"absolute inset-y-0 w-0 pointer-events-none\"\n\
+                      :data-title-tip=\"railHover?.note || ''\"\n\
+                      :data-title-tip-lead=\"railHover?.when || ''\"\n\
+                      :style=\"'left:' + (railHover?.p || 0) + '%'\"></span>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+              <div class=\"flex justify-between mt-1 font-mono text-[9px] leading-none text-base-content/30 tabular-nums\"\n\
+                   :data-title-tip=\"sessionRailAllNote\">\n\
+                <span x-text=\"sessionRailFrom\"></span>\n\
+                <span>now</span>\n\
+              </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
   "lib/kits/estate-search.js": " \n\
 \n\
 \n\
@@ -102769,6 +99325,3285 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   window.EstateSearch = { clip, tree, names: inJob('file names', names), level, sessions: inJob('sessions', sessions), sessionsById,\n\
     commitSessions: inJob('a commit', commitSessions), chats: inJob('chats', chats), contents: inJob('words in files', contents), files, snippet, reset, stats, TREE_RETRY_MS, fileIndex, setFileIndex, indexNames, FILES_PATH, policies, policyHeadings, POLICIES_PATH };\n\
 })();\n\
+",
+  "lib/kits/estate-sessions.js": " \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateSessions = {\n\
+  members({ SITE, WHERE, clockAt, otherDay }) {\n\
+ \n\
+\n\
+\n\
+\n\
+    const defaultFiles = new Map();\n\
+ \n\
+    const defaultFilesErr = new Map();\n\
+    return {\n\
+      showAttention: false,\n\
+      sessionIsOpen(n){\n\
+        const d = this.sessionDeckRow;\n\
+        return !!d && !!n?.row && n.row.id === d.id;\n\
+      },\n\
+      get sessionNodesShown(){ return this.sessionNodes.slice(0, this.sessionShowN); },\n\
+      get compactionsSeen(){ return !!window.__app?.compactionsSeen; },\n\
+ \n\
+ \n\
+\n\
+      TOPIC_WAITS: { owner: 'you', session: 'the session', external: 'someone outside' },\n\
+\n\
+\n\
+      sessionTopicChip(){\n\
+        const want = window.RepoSessionsCache?.statusSpec?.(this.sessionTopic);\n\
+        if (!want) return { label: this.sessionTopic, tip: 'Showing only sessions Gemini tagged ' + this.sessionTopic + '. Clear to show all.' };\n\
+        const who = want.waits_on ? ', waiting on ' + this.TOPIC_WAITS[want.waits_on] : '';\n\
+        return { label: want.status + (want.waits_on ? ' \\u00b7 ' + this.TOPIC_WAITS[want.waits_on] : ''),\n\
+                 tip: 'Showing only sessions with a ' + want.status + ' topic' + who + '. Clear to show all.' };\n\
+      },\n\
+ \n\
+      branchPageFor(repo, branch){ return window.RepoAddress.branch(repo, branch); },\n\
+\n\
+\n\
+      guideRenderFor(row, path){\n\
+        const slash = String(path || '').indexOf('/');\n\
+        const name = slash < 0 ? '' : path.slice(0, slash);\n\
+        const rel = slash < 0 ? path : path.slice(slash + 1);\n\
+        const { repo, branch } = this.rowCheckout(row, name);\n\
+        if (!repo) return '';\n\
+        return SITE + 'pages/toss-render.html'\n\
+             + '#gh=' + repo + (branch && branch !== 'main' ? '@' + branch : '') + ':' + rel;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      sessionRepoRows(row){\n\
+ \n\
+ \n\
+        const worked = new Map();\n\
+        for (const x of row?.repos || []) {\n\
+          const n = this.sessionRepoName(x);\n\
+          const had = worked.get(n);\n\
+          worked.set(n, had ? { ...had, lines: (had.lines || 0) + (x.lines || 0) } : x);\n\
+        }\n\
+        const attached = (row?.attached || []).map((n) => this.sessionRepoName({ name: n }));\n\
+        const names = [...new Set([...attached, ...worked.keys()])].sort();\n\
+        return names.map((name) => {\n\
+          const x = worked.get(name);\n\
+          return {\n\
+            name,\n\
+            branch: x ? (x.branch || '') : '',\n\
+            lines: x ? (x.lines || 0) : 0,\n\
+\n\
+            idle: attached.length > 0 && !x,\n\
+            slug: this.estateRepoFor(name),\n\
+ \n\
+\n\
+            ...(x && 'base' in x ? {\n\
+              base: x.base, behind_main: x.behind_main, ahead_base: x.ahead_base,\n\
+            } : {}),\n\
+          };\n\
+        });\n\
+      },\n\
+\n\
+\n\
+ \n\
+      sessionRepoNote(r){ return r.name + ' · ' + this.sessionRepoTip(r); },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+      sessionRepoPosition(r){\n\
+        if (!r || !('base' in r)) return '';\n\
+        if (!r.base) return 'no merge base with main found';\n\
+        const n = (v) => (Number.isInteger(v) ? v : '?');\n\
+        return n(r.ahead_base) + ' ahead, ' + n(r.behind_main) + ' behind main (base ' + r.base + ')';\n\
+      },\n\
+\n\
+\n\
+ \n\
+      sessionRepoTip(r){\n\
+        const bits = [];\n\
+        if (r.branch) bits.push('on ' + r.branch);\n\
+        if (r.lines) bits.push(r.lines + ' transcript lines ran here');\n\
+        const pos = this.sessionRepoPosition(r);\n\
+        if (pos) bits.push(pos);\n\
+        if (r.idle) bits.push('attached, but never the working directory');\n\
+        if (!r.slug) bits.push('no repository of that name in the estate');\n\
+        return bits.length ? bits.join(' · ') : 'attached checkout';\n\
+      },\n\
+      get sessionsBusy(){ return !!(window.__app?.sessionsRefreshing || window.__app?.activityGroupRefreshing); },\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      SCOPE_GLYPH: {\n\
+\n\
+ \n\
+        day: '<path d=\"M108 108l22-14v74\"/>',\n\
+        three: '<path d=\"M104 94h48l-26 30a22 22 0 1 1-22 30\"/>',\n\
+        week: '<path d=\"M100 94h56l-34 74\"/>',\n\
+        all: '<path d=\"M128 98v64M100 114l56 32M156 114l-56 32\" stroke-width=\"15\"/>',\n\
+      },\n\
+      scopeIcon(s, px = 24){\n\
+        const glyph = this.SCOPE_GLYPH[s.key];\n\
+ \n\
+ \n\
+        if (!glyph) return '<i class=\"ph leading-none ' + (px === 20 ? 'text-xl ' : 'text-2xl ') + s.icon + '\"></i>';\n\
+        return '<svg viewBox=\"0 0 256 256\" width=\"' + px + '\" height=\"' + px + '\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"14\" '\n\
+          + 'stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">'\n\
+          + '<rect x=\"40\" y=\"44\" width=\"176\" height=\"172\" rx=\"14\"/><path d=\"M176 24v36M80 24v36\"/>' + glyph + '</svg>';\n\
+      },\n\
+\n\
+      scopeCount(n){ return this.shortNum(n); },\n\
+ \n\
+ \n\
+      get sessionListMissing(){\n\
+        if (!this.sessionListActive) return [];\n\
+        const have = new Set(this.sessionTree.nodes.map(n => n.id));\n\
+        return this.sessionListIds.filter(id => !have.has(id));\n\
+      },\n\
+\n\
+\n\
+ \n\
+      get sessionListHidden(){\n\
+        if (!this.sessionListActive) return [];\n\
+        const have = new Set(this.allSessionRows.map(r => r.id));\n\
+        const shown = new Set(this.sessionRows.map(r => r.id));\n\
+        return this.sessionListIds.filter(id => have.has(id) && !shown.has(id));\n\
+      },\n\
+      get discussionMetadataNote(){\n\
+        if (this.discussionSessionRows === this.allSessionRows) return '';\n\
+        return 'Some indexed matches have only an ID and record date. Filters requiring session details can leave them out.';\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get sessionLaunchedCounts(){\n\
+        const tab = this.sessionPane;\n\
+        let rows = this.allSessionRows;\n\
+        if (tab !== 'repos') {\n\
+          const hidden = this.hiddenSessionRepos();\n\
+          if (hidden.size) rows = rows.filter(r => !this.sessionTouchesHidden(r, hidden));\n\
+        }\n\
+        if (this.sessionLayoutTab) {\n\
+          const nodes = this.scopedNodes(this.activeSessionScope, '');\n\
+          const launched = nodes.filter(n => n.row?.launched).length;\n\
+          return { all: nodes.length, launched, rest: nodes.length - launched };\n\
+        }\n\
+        if (tab !== 'repos' && tab !== 'counts') {\n\
+          const hits = this.sessionQueryHits, scope = this.activeSessionScope;\n\
+          const t = (tab === 'topics' || tab === 'topic-map') ? '' : this.sessionTopic, has = window.RepoSessionsCache?.carriesTopic;\n\
+          rows = rows.filter(r => (!hits || hits.has('r:' + r.id)) && (!t || !has || has(r, t))\n\
+                                  && this.inSessionScope(r, scope));\n\
+        }\n\
+        let launched = 0;\n\
+        for (const r of rows) if (r.launched) launched++;\n\
+        return { all: rows.length, launched, rest: rows.length - launched };\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+      get showLaunchedChips(){\n\
+        if (!this.authed || this.sessionsLoading) return false;\n\
+\n\
+ \n\
+ \n\
+\n\
+        if (['gemini', 'compactions', 'local'].includes(this.sessionPane)) return false;\n\
+        if (this.sessionLaunched) return true;\n\
+        const c = this.sessionLaunchedCounts;\n\
+        return c.launched > 0 && c.rest > 0;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      get queriedSessions(){\n\
+        const t = this.sessionTopic, rows = this.textQueriedSessions;\n\
+        const has = window.RepoSessionsCache?.carriesTopic;\n\
+        return t && has ? rows.filter(r => has(r, t)) : rows;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get sessionQueryCount(){\n\
+        if (!this.activityQuery.trim()) return '';\n\
+        if (this.sessionSearchPending) return 'Searching…';\n\
+        const total = this.sessionDiscussion && this.discussionQuery === this.activityQuery.trim()\n\
+          ? Math.max(this.allSessionRows.length, this.discussionSearched) : this.allSessionRows.length;\n\
+        return this.queriedSessions.length + ' of ' + total;\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      clearSessionList(){\n\
+        window.__app?.setSessionList?.('');\n\
+        this.sessionScope = this.SESSION_SCOPES[0].key;\n\
+      },\n\
+\n\
+      sessionListLink(){\n\
+        return this.sessionListActive ? this.viewLink('sessions', { list: this.sessionListIds.join(',') }) : '';\n\
+      },\n\
+      async copySessionListLink(){\n\
+        const url = this.sessionListLink();\n\
+        if (!url) return;\n\
+        return this.copyText(url, 'Address of this list copied');\n\
+      },\n\
+      get sessionRows(){\n\
+        const st = this.activeSessionState;\n\
+        const rows = this.repoScopedSessions;\n\
+        return st ? rows.filter(r => r.state === st) : rows;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get sessionsBehindState(){\n\
+        return this.repoScopedSessions.filter(r => !r.state && this.sessionRowBehind(r)).length;\n\
+      },\n\
+\n\
+ \n\
+      attachLabel(row){\n\
+        const names = (row?.attachments || []);\n\
+        if (!names.length) return '';\n\
+        const n = names.length === 1 ? 'One file was' : names.length + ' files were';\n\
+        return n + ' attached to the opening ask: ' + names.join(', ');\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+      sessionLabelNote(row){\n\
+        if (row?.light) return 'Session details are unavailable until this record is opened.';\n\
+        if (row?.assistant) return 'The title captured from ' + row.engine + ' on the Lenovo. Conversation coverage: ' + (row.capture?.state || 'unknown') + '.';\n\
+        if (row && row.title)\n\
+          return 'The session title, joined from a dated export of the Claude sidebar rather than '\n\
+               + 'read from the record. How old that export is, and how much of the store it '\n\
+               + 'covers, are on the State view.';\n\
+        if (row && row.topicTitle)\n\
+          return 'A title Gemini wrote from the session\\'s prompts (state/session-topics.json in the '\n\
+               + 'registry), shown because the sidebar export does not name this session.';\n\
+        return 'Derived from the branch name; this session is not in the titles export. '\n\
+             + 'A branch slug is the title lowercased, hyphenated, and cut, so it is a prefix rather than the title.';\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      SESSION_OUTCOME_NOTE: {\n\
+        ready: 'Left an open pull request, ready for review',\n\
+        draft: 'Left a draft pull request open',\n\
+        merged: 'Its work shipped: every branch it left has merged',\n\
+        closed: 'Every branch it left was closed without merging',\n\
+        none: 'Left no branch with a pull request behind it',\n\
+        stub: 'Named by a branch commit trailer; no record in the sessions store',\n\
+      },\n\
+      sessionOutcomeNote(n){\n\
+        const s = this.sessionOutcome(n);\n\
+        const base = this.SESSION_OUTCOME_NOTE[s] || '';\n\
+        const f = n?.row?.failures;\n\
+        return f ? base + '. ' + window.plural(f, 'tool call') + ' failed in this session'\n\
+                 : base;\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+      sessionStateSpinning(row){ return this.sessionsBusy && this.sessionRowBehind(row); },\n\
+\n\
+ \n\
+\n\
+      sessionRecordNote(row){\n\
+        const path = window.RepoSessionsCache?.pathOf?.(row) || '';\n\
+        return 'Open this session here; swipe or arrow through the list.'\n\
+             + (path ? ' Record: ' + path : '');\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+      copySessionPointer(row){\n\
+        const S = window.RepoSessionsCache;\n\
+        if (!S?.pointerOf) return;\n\
+        return this.copyText(\n\
+          S.pointerOf(row, { store: this.registry(), dur: window.Traffic.fmtSpan(row.mins) }),\n\
+          'Session pointer copied');\n\
+      },\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      sessionStartAgo(row){\n\
+        return window.BranchStatus.lifespanStart(row.started, this.sessionLastAt(row),\n\
+                                                 window.GH.agoShort);\n\
+      },\n\
+ \n\
+ \n\
+      sessionSpanTitle(row){\n\
+        const dur = window.Traffic.fmtSpan(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
+        return clockAt(a, true) + ' → ' + clockAt(b, otherDay(a, b))\n\
+             + (dur ? ' · ' + dur : '') + ' (as of the last recorded turn)';\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      sessionDefaultChanged(row){\n\
+        const at = this.sessionDefaultAt(row);\n\
+        const main = at && this.defaultFilesAt('main'), read = at && this.defaultFilesAt(at);\n\
+        if (!main || !read) return [];\n\
+        return [...new Set([...Object.keys(main), ...Object.keys(read)])].sort().filter(n => main[n] !== read[n]);\n\
+      },\n\
+\n\
+      sessionDefaultAt(row){\n\
+        this._defaultFilesRev;\n\
+        const at = row?.defaultAt;\n\
+        return at && window.TOKEN && Date.now() - Date.parse(this.sessionLastAt(row)) < 7 * 864e5 ? at : '';\n\
+      },\n\
+      sessionDefaultStale(row){\n\
+        return this.sessionDefaultChanged(row).length > 0;\n\
+      },\n\
+\n\
+      sessionDefaultUnread(row){\n\
+        const at = this.sessionDefaultAt(row);\n\
+        return at ? (defaultFilesErr.get(at) || defaultFilesErr.get('main'))?.message || '' : '';\n\
+      },\n\
+      sessionDefaultMark(row){\n\
+        return this.sessionDefaultStale(row) ? '!' : this.sessionDefaultUnread(row) ? '?' : '';\n\
+      },\n\
+      sessionDefaultNote(row){\n\
+        const names = this.sessionDefaultChanged(row), unread = !names.length && this.sessionDefaultUnread(row);\n\
+        if (unread) return 'Could not read the default skill files: ' + unread;\n\
+        const list = names.length < 3 ? names.join(' and ')\n\
+                   : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];\n\
+        return list + (names.length === 1 ? ' has' : ' have') + ' changed on main since this session loaded the default skill files at '\n\
+             + String(row?.defaultAt || '').slice(0, 7) + '. Its next prompt tells it to load them again.';\n\
+      },\n\
+      defaultFilesAt(ref){\n\
+ \n\
+\n\
+        const KEY = 'wt:defaultFilesAt:4';\n\
+        if (!defaultFiles.size) {\n\
+          try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))) defaultFiles.set(k, v); } catch {}\n\
+        }\n\
+ \n\
+        const failed = defaultFilesErr.get(ref);\n\
+        if (failed && Date.now() - failed.at > 60000) { defaultFilesErr.delete(ref); defaultFiles.delete(ref); }\n\
+        if (defaultFiles.has(ref)) return defaultFiles.get(ref);\n\
+        defaultFiles.set(ref, null);\n\
+        (async () => {\n\
+          try {\n\
+            const gh = new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools' });\n\
+            const at = '?ref=' + encodeURIComponent(ref);\n\
+            const [list, craft] = await Promise.all([gh.req('contents/skills/default' + at),\n\
+                                                     gh.req('contents/skills/documentation/SKILL.md' + at)\n\
+                                                       .catch((e) => { if (e?.status === 404) return null; throw e; })]);\n\
+            if (!Array.isArray(list)) return;\n\
+            const files = Object.fromEntries(list.filter(f => f.type === 'file').map(f => [f.name, f.sha]));\n\
+            if (craft?.sha) files['documentation/SKILL.md'] = craft.sha;\n\
+            defaultFiles.set(ref, files);\n\
+            if (ref !== 'main') {\n\
+              try {\n\
+                const kept = Object.fromEntries([...defaultFiles].filter(([k, v]) => k !== 'main' && v).slice(-100));\n\
+                localStorage.setItem(KEY, JSON.stringify(kept));\n\
+              } catch {}\n\
+            }\n\
+            this._defaultFilesRev++;\n\
+          } catch (e) {\n\
+ \n\
+ \n\
+            if (e?.status === 404) return;\n\
+            defaultFilesErr.set(ref, { at: Date.now(), message: window.GH.why(e) });\n\
+            this._defaultFilesRev++;\n\
+            window.__note?.(e, { where: WHERE,\n\
+              why: 'Sessions are not compared with the default skill files at ' + (ref === 'main' ? 'main' : ref.slice(0, 7)) });\n\
+          }\n\
+        })();\n\
+        return null;\n\
+      },\n\
+      topToolsLabel(row){\n\
+        const t = (row.tools || []).map(([n, c]) => n + ' ' + c).join(', ');\n\
+        return window.plural(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+      agentsLabel(row){\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+        const bits = [window.plural(row.agents, 'subagent ran', 'subagents ran')];\n\
+        if (row.agentsRefused)\n\
+          bits.push(row.agentsRefused + ' more refused at the concurrency cap');\n\
+        const out = row.agentTokens && row.agentTokens.output;\n\
+        if (out) bits.push(out.toLocaleString() + ' output tokens of their own, beside the session\\u2019s');\n\
+        if (row.agentsUnaccounted)\n\
+          bits.push(row.agentsUnaccounted + ' launched and never reported');\n\
+        return bits.join('; ');\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      filesLabel(row){\n\
+        const f = (row.files || []).map(([p, n]) => n + '× ' + p).join('\\n');\n\
+        return window.plural(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
+          + ' (a file read through a shell command is not counted)'\n\
+          + (f ? ':\\n' + f : '');\n\
+      },\n\
+ \n\
+\n\
+ \n\
+      tokenShort(row){ return window.Traffic.fmtCount(row.tokens?.output || 0); },\n\
+      tokenLabel(row){\n\
+        const t = row.tokens || {};\n\
+        return 'output ' + (t.output || 0) + ' · input ' + (t.input || 0)\n\
+             + ' · cache read ' + (t.cache_read || 0) + ' · cache write ' + (t.cache_write || 0);\n\
+      },\n\
+ \n\
+\n\
+      sessionStripRepo(r){\n\
+        const xs = r?.repos || [];\n\
+        const x = xs.find(x => x.branch && x.branch !== 'main') || xs[0];\n\
+        if (!x) return '';\n\
+        const name = this.sessionRepoName(x);\n\
+        return this.estateRepoFor(name) || name;\n\
+      },\n\
+ \n\
+ \n\
+      sessionFindings(row){\n\
+        if (!window.Findings || !row?.id || !row?.day) return [];\n\
+        const loc = this.registry() + ':sessions/' + row.day.slice(0, 4) + '/' + row.day.slice(5, 7) + '/' + row.day + '-' + row.id + '.json';\n\
+        return this.openFindings.filter(f => f.subjects.includes(loc));\n\
+      },\n\
+      _defaultFilesRev: 0,\n\
+      toggleSessionGroup(g){ this.sessionGroupsOpen = { ...this.sessionGroupsOpen, [g.key]: !this.sessionGroupIsOpen(g) }; },\n\
+      sessionGroupLabel(g){ return g.p ? g.p.label || g.p.name : 'Other sessions'; },\n\
+      sessionGroupTip(g){\n\
+        return g.p ? 'Sessions ' + this.sessionGroupLabel(g) + ' started, and the sessions those started'\n\
+                   : 'Sessions no standing session started';\n\
+      },\n\
+ \n\
+\n\
+      get sessionListItems(){\n\
+        const groups = this.sessionGroups;\n\
+        if (!groups) return this.sessionNodesShown;\n\
+        const out = [];\n\
+        for (const g of groups) {\n\
+          out.push({ key: g.key, head: g });\n\
+          if (!this.sessionGroupIsOpen(g)) continue;\n\
+          const show = this.sessionGroupShow[g.key] || this.LIST_PAGE;\n\
+          out.push(...g.nodes.slice(0, show));\n\
+          if (g.nodes.length > show) out.push({ key: g.key + ':more', more: g, shown: show });\n\
+        }\n\
+        return out;\n\
+      },\n\
+      showMoreInGroup(g){ this.sessionGroupShow = { ...this.sessionGroupShow, [g.key]: (this.sessionGroupShow[g.key] || this.LIST_PAGE) + this.LIST_PAGE }; },\n\
+      get sessionOrphans(){\n\
+        const f = this.activeSessionRepo;\n\
+        const scope = this.activeSessionScope;\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+        if (scope === 'list') return [];\n\
+        return this.sessionTree.orphans.filter(b =>\n\
+          (!f || this.repoShort(b.repo) === f)\n\
+          && (scope === 'all' || this.withinSessionWindow(b.date, scope)));\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      get sessionOrphansOutOfWindow(){\n\
+        const f = this.activeSessionRepo;\n\
+        const inRepo = this.sessionTree.orphans.filter(b => !f || this.repoShort(b.repo) === f);\n\
+        return Math.max(0, inRepo.length - this.sessionOrphans.length);\n\
+      },\n\
+ \n\
+\n\
+ \n\
+ \n\
+      orphansOpen: false,\n\
+      setSessionLayout(k){\n\
+        try { localStorage.setItem('web-tools:sessions-layout', k); } catch {}\n\
+        this.setSessionTab(k);\n\
+      },\n\
+      openSessionsTab(){\n\
+        if (this.sessionLayoutTab) return;\n\
+        let k = '';\n\
+        try { k = localStorage.getItem('web-tools:sessions-layout') || ''; } catch {}\n\
+        this.setSessionTab(k === 'table' ? 'table' : 'list');\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+      branchTileAccent(row){\n\
+        const s = this.branchState(row);\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+        return s === 'ready' ? 'border-success/40 bg-success/10'\n\
+             : s === 'draft' ? 'border-warning/40 bg-warning/10'\n\
+             : s === 'merged' ? 'border-secondary/30 bg-base-200/50'\n\
+             : s === 'closed' ? 'border-error/40 bg-error/10'\n\
+             : s === 'unknown' ? 'border-base-300 border-dashed bg-base-200/50'\n\
+             : 'border-base-300/60 bg-base-200/50';\n\
+      },\n\
+\n\
+\n\
+ \n\
+      branchLineClass(row){\n\
+        if (!this.branchIsOpen(row)) return 'bg-base-100';\n\
+        return 'bg-base-100 ring-2 ring-inset ' + this.branchTileAccent(row).split(' ')\n\
+          .filter(c => c.startsWith('border-') && c !== 'border-dashed')\n\
+          .map(c => c.replace('border-', 'ring-')).join(' ');\n\
+      },\n\
+    };\n\
+  },\n\
+  seats({ agePill, chipLit, crawlBar, crawlLine, estatePill, findingLines, lifespan, moreButton, partPane, readFailure, seat, signedOut }) {\n\
+    return {\n\
+      sessions: `\n\
+\n\
+\n\
+\n\
+\n\
+            ${crawlBar('sessions', 'sessionsBusy')}\n\
+            ${signedOut('Session records live in the private registry.')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
+              <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
+                <template x-for=\"l in [\n\
+                    { key: 'sessions', label: 'Sessions', icon: 'ph-clock-counter-clockwise', note: 'The standing sessions, then every other session grouped by the standing session that started it, as cards with the branches each left behind nested under it, or as a sortable, queryable table' },\n\
+                    { key: 'repos',    label: 'Repos',    icon: 'ph-graph', note: 'Each repo and the repos it is worked with: nearer the more of its sessions they shared' },\n\
+                    { key: 'counts',   label: 'Counts',   icon: 'ph-chart-bar-horizontal', note: 'Branches per session, and sessions per branch' },\n\
+                    { key: 'gemini',   label: 'Gemini',   icon: 'ph-sparkle', note: 'The session topics Gemini wrote, in one place: the latest summaries, or the same topics by area or by topic, with when Gemini last wrote and how far the session records are ahead of it' },\n\
+                    { key: 'compactions', label: 'Compactions', icon: 'ph-arrows-in-line-vertical', note: 'The summaries the harness wrote each time the context of a session filled, newest first' },\n\
+                    { key: 'local', label: 'Local', icon: 'ph-laptop', note: 'Codex and Gemini conversations captured on the Lenovo' },\n\
+                  ]\" :key=\"l.key\">\n\
+                  <button role=\"tab\" @click=\"l.key === 'sessions' ? openSessionsTab() : setSessionTab(l.key)\" :data-at=\"'session-tab-' + l.key\" :data-title-tip=\"l.note\" :data-title-tip-lead=\"l.label\"\n\
+                          :aria-selected=\"l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key\" :aria-label=\"l.label\"\n\
+                          class=\"flex flex-none items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors\"\n\
+                          :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'\">\n\
+                    <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"sm:inline\" :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? '' : 'hidden'\" x-text=\"l.label\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <button x-show=\"sessionTopic && sessionTab === 'table'\"\n\
+                      x-cloak @click=\"setSessionTopic('')\"\n\
+                      :data-title-tip=\"sessionTopicChip().tip\"\n\
+                      class=\"${estatePill} bg-primary/10 text-primary\">\n\
+                <i class=\"ph\" :class=\"sessionTopic.startsWith('status:') ? 'ph-hourglass-medium' : 'ph-tag'\"></i><span class=\"font-mono\" x-text=\"sessionTopicChip().label\"></span>\n\
+                <span class=\"font-mono opacity-60\" x-text=\"queriedSessions.length\"></span>\n\
+                <i class=\"ph ph-x\"></i></button>\n\
+\n\
+\n\
+\n\
+\n\
+              <span x-show=\"sessionDiscussionTab && activityQuery.trim()\"\n\
+                    class=\"shrink-0 font-mono text-sm text-base-content/50 tabular-nums\"\n\
+                    x-text=\"sessionQueryCount\"></span>\n\
+              <span x-show=\"sessionDiscussionTab && discussionError\" role=\"status\"\n\
+                    class=\"text-sm text-warning\" x-text=\"discussionError\"></span>\n\
+              <span x-show=\"discussionMetadataNote\" role=\"status\" data-session-discovery-note\n\
+                    class=\"text-sm text-base-content/60\" x-text=\"discussionMetadataNote\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"sessionTab !== 'local' && !(sessionTab === 'gemini' && geminiOrder === 'latest')\" class=\"ml-auto shrink-0 flex items-center gap-2\" data-at=\"session-age\">\n\
+                ${crawlLine('sessions', 'sessionsBusy')}\n\
+                ${agePill('sessions', \"['sessions','activity']\", 'Sessions and branches', 0, 'window.__app?.refreshActivityGroup()', 'tap to check both now')}\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && (sessionLayoutTab || sessionTab === 'gemini')\" class=\"flex items-center gap-2 mb-3 min-w-0\" :class=\"sessionTab === 'table' && 'flex-wrap'\" data-at=\"session-switch-row\">\n\
+\n\
+\n\
+              <div x-show=\"sessionLayoutTab\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Layout\" data-slot=\"frame:session-layout\" data-at=\"session-layout\">\n\
+                <template x-for=\"v in [\n\
+                    { key: 'list',  label: 'Cards', icon: 'ph-cards', note: 'Each session as a card, with the branches it left nested under it' },\n\
+                    { key: 'table', label: 'Table', icon: 'ph-table', note: 'The same sessions as a sortable table with a filter under every column, one row per session or per session-and-branch pair. Branches have a table of their own on the Branches view' },\n\
+                  ]\" :key=\"v.key\">\n\
+                  <button role=\"radio\" @click=\"setSessionLayout(v.key)\" :data-at=\"'session-layout-' + v.key\" :data-title-tip=\"v.note\" :data-title-tip-lead=\"v.label\"\n\
+                          :aria-checked=\"sessionTab === v.key\" :aria-label=\"v.label\"\n\
+                          class=\"shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                          :class=\"sessionTab === v.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\">\n\
+                    <i class=\"ph text-base\" :class=\"v.icon\"></i><span x-text=\"v.label\"></span></button>\n\
+                </template>\n\
+              </div>\n\
+              ${seat('sessionTableControls')}\n\
+              ${seat('geminiControls')}\n\
+            </div>\n\
+            ${readFailure('sessions', 'sessions')}\n\
+            ${seat('standing')}\n\
+            <h3 x-show=\"authed && sessionTab === 'list' && !sessionStrip && activeSessionScope !== 'list' && standingRows.length && sessionNodes.length\"\n\
+                class=\"px-2 mb-2 text-sm font-semibold uppercase tracking-wide text-base-content/50\" data-standing-other>Other</h3>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"showLaunchedChips\" x-cloak data-slot=\"frame:count-chips\" data-session-launched\n\
+                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <button @click=\"sessionLaunched = ''\"\n\
+                      data-title-tip=\"Every session, whoever started it\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"!sessionLaunched\")}\">\n\
+                All<span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.all\"></span></button>\n\
+              <button @click=\"sessionLaunched = (sessionLaunched === 'only' ? '' : 'only')\" data-launched=\"only\"\n\
+                      data-title-tip=\"Only the sessions another Claude session launched\" data-title-tip-lead=\"Launched\"\n\
+                      aria-label=\"Launched by another session\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'only'\")}\">\n\
+                <i class=\"ph ph-robot text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
+                <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.launched\"></span></button>\n\
+              <button @click=\"sessionLaunched = (sessionLaunched === 'hide' ? '' : 'hide')\" data-launched=\"hide\"\n\
+                      data-title-tip=\"Leave out the sessions another Claude session launched\" data-title-tip-lead=\"Not launched\"\n\
+                      aria-label=\"Not launched by another session\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"sessionLaunched === 'hide'\")}\">\n\
+                <i class=\"ph ph-user text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
+                <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.rest\"></span></button>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && (sessionLayoutTab || (sessionDiscussion && sessionRowsTab)) && !sessionsLoading && (sessionRepos.length > 1 || (sessionDiscussion && sessionRepoFilter))\" data-slot=\"frame:count-chips\"\n\
+                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <button @click=\"sessionRepoFilter = ''\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"!activeSessionRepo\")}\">\n\
+                All<span class=\"font-mono opacity-60\" x-text=\"scopedNodes().length\"></span></button>\n\
+              <template x-for=\"r in sessionRepos\" :key=\"r.repo\">\n\
+                <button @click=\"sessionRepoFilter = (activeSessionRepo === r.repo ? '' : r.repo)\"\n\
+                        :data-title-tip=\"r.count + ' of these sessions worked in it or left a branch there'\" :data-title-tip-lead=\"r.repo\"\n\
+                        :aria-label=\"r.repo + ', ' + r.count\" :data-repo=\"r.repo\"\n\
+                        class=\"${estatePill} transition-colors\"\n\
+                        :class=\"${chipLit(\"activeSessionRepo === r.repo\")}\">\n\
+                  <span class=\"inline-flex leading-none\" x-html=\"repoMarkHtml(r.repo, { cls: 'text-[17px]' })\"></span>\n\
+                  <span class=\"font-mono opacity-60\" x-text=\"r.count\"></span></button>\n\
+              </template>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && (sessionLayoutTab || (sessionDiscussion && sessionRowsTab)) && !sessionsLoading && (sessionStates.length > 1 || (sessionDiscussion && sessionStateFilter))\" data-slot=\"frame:count-chips\"\n\
+                 class=\"flex items-center gap-1.5 mb-3 -mx-1 px-1 pb-0.5 overflow-x-auto\">\n\
+              <button @click=\"sessionStateFilter = ''\"\n\
+                      data-title-tip=\"Every session in this scope, whatever it closed in, including those that closed in no state at all\"\n\
+                      class=\"${estatePill} transition-colors\"\n\
+                      :class=\"${chipLit(\"!activeSessionState\")}\">\n\
+                All<span class=\"font-mono opacity-60\" x-text=\"repoScopedNodes.length\"></span></button>\n\
+              <template x-for=\"s in sessionStates\" :key=\"s.key\">\n\
+                <button @click=\"sessionStateFilter = (activeSessionState === s.key ? '' : s.key)\"\n\
+                        :data-title-tip=\"s.note\"\n\
+                        class=\"${estatePill} transition-colors\"\n\
+                        :class=\"${chipLit(\"activeSessionState === s.key\")}\">\n\
+                  <span class=\"text-[13px] leading-none\" x-text=\"s.mark\"></span>\n\
+                  <span class=\"hidden xl:inline\" x-text=\"stateWords(s.key)\"></span>\n\
+                  <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
+              </template>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && !sessionsLoading && activeSessionScope === 'list'\"\n\
+                 class=\"flex items-center gap-2 flex-wrap text-sm text-base-content/50 mb-3\">\n\
+              <span x-text=\"sessionListIds.length + ' listed in this address'\"></span>\n\
+              <span x-show=\"sessionListMissing.length\" class=\"text-warning/80\"\n\
+                    :data-title-tip=\"'Not in this crawl: ' + sessionListMissing.join(', ') + '. The list carries short ids and a record is reached by its day, so an id the sessions cache has not folded in cannot be read here. Tap “checked” above to read the store now, or open it on pages/session.html, which resolves an id against the store by suffix.'\"\n\
+                    x-text=\"sessionListMissing.length + ' not in this crawl'\"></span>\n\
+              <span x-show=\"sessionListHidden.length\" class=\"text-warning/80\"\n\
+                    :data-title-tip=\"'Listed but hidden by the search, the topic or a chip: ' + sessionListHidden.join(', ')\"\n\
+                    x-text=\"sessionListHidden.length + ' hidden by the search or a chip'\"></span>\n\
+              <button @click=\"copySessionListLink()\" class=\"underline underline-offset-2 hover:text-base-content\"\n\
+                      data-title-tip=\"Copy an address that reopens this list\">Copy the list</button>\n\
+              <button @click=\"clearSessionList()\" class=\"underline underline-offset-2 hover:text-base-content\"\n\
+                      data-title-tip=\"Drop the list and return to the default scope\">Clear</button>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionRowsTab && !sessionsLoading\"\n\
+                 data-session-lane data-slot=\"frame:contents-rail\"\n\
+                 class=\"sticky top-0 z-10 bg-base-100 pr-3 pt-1 pb-1.5 flex items-center gap-4\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div class=\"relative shrink-0\" @click.outside=\"timeMenu = false\" @keydown.escape=\"timeMenu = false\"\n\
+                   role=\"group\" aria-label=\"Time scope\" data-slot=\"frame:count-chips\">\n\
+                <button type=\"button\" @click=\"timeMenu = !timeMenu\" aria-haspopup=\"menu\" :aria-expanded=\"timeMenu ? 'true' : 'false'\"\n\
+                        :aria-label=\"'Time scope: ' + sessionScopeMeta.label\"\n\
+                        :data-title-tip=\"timeMenu ? '' : sessionScopeMeta.label + ' · ' + sessionScopeMeta.note\" :data-scope=\"sessionScopeMeta.key\"\n\
+                        class=\"relative grid place-items-center justify-items-start h-7 w-[34px] rounded-lg text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary\">\n\
+                  <span class=\"grid place-items-center\" x-html=\"scopeIcon(sessionScopeMeta)\"></span>\n\
+                  <span class=\"absolute -top-0.5 right-0 min-w-[15px] h-3.5 px-[3px] rounded-full ring-[1.5px] ring-base-100 bg-primary text-primary-content\n\
+                               font-mono text-[9px] leading-[14px] font-semibold tabular-nums text-center\"\n\
+                        x-text=\"scopeCount(sessionScopeMeta.count)\"></span>\n\
+                </button>\n\
+                <template x-if=\"timeMenu\">\n\
+                  <ul role=\"menu\" class=\"menu absolute left-0 top-full z-30 mt-1 w-44 rounded-box border border-base-300 bg-base-100 p-1 text-base shadow-lg\">\n\
+                    <template x-for=\"s in sessionScopes\" :key=\"s.key\">\n\
+\n\
+\n\
+\n\
+                      <li><button type=\"button\" role=\"menuitemradio\" :aria-checked=\"String(activeSessionScope === s.key)\" :data-scope=\"s.key\"\n\
+                                  :class=\"activeSessionScope === s.key && 'text-primary font-semibold'\"\n\
+                                  @click=\"sessionScope = s.key; railNow = Date.now(); timeMenu = false\">\n\
+                        <span class=\"inline-flex\" x-html=\"scopeIcon(s, 20)\"></span>\n\
+                        <span class=\"grow\" x-text=\"s.menu || s.label\"></span>\n\
+                        <span class=\"font-mono text-sm tabular-nums opacity-60\" x-text=\"s.count\"></span></button></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </template>\n\
+              </div>\n\
+             <div class=\"flex-1 min-w-0\">\n\
+\n\
+\n\
+\n\
+              <div :class=\"sessionTab === 'list' && sessionNodes.length && sessionRailSpan.ms && !sessionStrip ? '' : 'hidden'\">\n\
+              ${seat('lane')}\n\
+              </div>\n\
+             </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+            <p x-show=\"authed && sessionTab === 'list' && !sessionsLoading && sessionsBehindState\"\n\
+               class=\"text-sm text-base-content/40 mb-3\"\n\
+               x-text=\"sessionsBehindState === 1\n\
+                 ? '1 row here predates the closing state and draws no marker either way. Tap “checked” above to read it.'\n\
+                 : sessionsBehindState + ' rows here predate the closing state and draw no marker either way. Tap “checked” above to read them.'\"></p>\n\
+\n\
+            <div x-show=\"authed && sessionsLoading\" class=\"flex justify-center py-16\">\n\
+              <span class=\"loading loading-dots loading-md opacity-30\"></span>\n\
+            </div>\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'list' && !sessionsLoading && !sessionsReadError && !sessionSearchPending && !discussionError && !sessionNodes.length\"\n\
+                 class=\"rounded-xl bg-base-200/40 p-4 text-base text-base-content/60 max-w-lg\">\n\
+              <span x-text=\"'Nothing in ' + sessionScopeMeta.label + '.'\"></span>\n\
+\n\
+\n\
+\n\
+              <span x-show=\"activityQuery.trim() && allSessionRows.length && !activityCounts?.sessions\"\n\
+                    x-text=\"' No session matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
+\n\
+\n\
+              <span x-show=\"activityQuery.trim() && activityCounts?.sessions\">\n\
+                <span x-text=\"' ' + window.plural(activityCounts?.sessions, 'session matches', 'sessions match') + ' outside this view.'\"></span>\n\
+                <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('sessions')\">Show all</button></span>\n\
+              <span x-show=\"!allSessionRows.length\"> The sessions cache is empty. Tap “checked” above to read the store now.</span>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
+                 x-ref=\"sessionCards\" data-pattern=\"list\" data-part=\"list\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <template x-for=\"n in sessionListItems\" :key=\"n.key\">\n\
+               <div :data-session-item=\"n.head ? 'head' : n.more ? 'more' : 'card'\"\n\
+                    :class=\"!sessionGroups ? '' : n.head ? 'py-0.5' : 'ml-2 sm:ml-3 pl-2 sm:pl-3 pb-2 border-l border-base-300'\">\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"n.head\">\n\
+                  <button type=\"button\" @click=\"toggleSessionGroup(n.head)\" :aria-expanded=\"String(sessionGroupIsOpen(n.head))\"\n\
+                          :data-session-group=\"n.head.p ? n.head.p.name : 'other'\" :data-title-tip=\"sessionGroupTip(n.head)\"\n\
+                          class=\"flex w-full items-center gap-2 min-w-0 rounded-lg px-2 py-1.5 text-left hover:bg-base-200/60 transition-colors\"\n\
+                          :class=\"sessionGroupIsOpen(n.head) ? 'bg-base-200/40' : ''\">\n\
+                    <i class=\"ph text-sm text-base-content/40 shrink-0\" :class=\"sessionGroupIsOpen(n.head) ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
+                    <template x-if=\"n.head.p && standingIconSrc(n.head.p)\"><img :src=\"standingIconSrc(n.head.p)\" alt=\"\" class=\"size-5 shrink-0\"></template>\n\
+                    <span x-show=\"n.head.p && !standingIconSrc(n.head.p)\" class=\"w-5 shrink-0 text-center text-base leading-none\" x-text=\"n.head.p?.emoji || ''\"></span>\n\
+                    <i x-show=\"!n.head.p\" class=\"ph ph-dots-three-circle w-5 shrink-0 text-center text-lg text-base-content/40\"></i>\n\
+                    <span class=\"min-w-0 truncate font-medium\" x-text=\"sessionGroupLabel(n.head)\"></span>\n\
+                    <span class=\"shrink-0 text-sm tabular-nums text-base-content/50\"><span class=\"font-mono\" x-text=\"n.head.nodes.length\"></span><span x-show=\"n.head.p\" class=\"hidden sm:inline\"> started</span></span>\n\
+                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"window.GH.agoShort(n.head.at)\"></span>\n\
+                  </button>\n\
+                </template>\n\
+                <template x-if=\"n.more\">\n\
+                  ${moreButton('n.shown', 'n.more.nodes.length', 'showMoreInGroup(n.more)')}\n\
+                </template>\n\
+                <template x-if=\"!n.head && !n.more\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div class=\"rounded-lg border-l-4 pl-3 py-2 transition-colors hover:brightness-[1.02]\"\n\
+                     :data-session-node=\"n.key\" data-part=\"item\"\n\
+                     :aria-current=\"sessionIsOpen(n) ? 'true' : null\"\n\
+                     :class=\"sessionAccent(n) + (sessionIsOpen(n) ? OPEN_ROW : SHUT_ROW)\n\
+                              + (sessionFlash === n.key ? ' ring-2 ring-[var(--color-primary)]/40' : '')\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"n.kind === 'stub'\">\n\
+                  <div class=\"flex items-center gap-2 min-w-0\">\n\
+                    <span class=\"font-mono text-base text-base-content/50 shrink-0 tabular-nums\" data-part=\"meta\" x-text=\"n.day\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+                    <span class=\"shrink-0 w-5\"></span>\n\
+\n\
+\n\
+                    <a :href=\"n.url\" target=\"_blank\" rel=\"noopener\"\n\
+                       data-title-tip=\"Opens this session in Claude Code. No record was published for it, so there is no conversation to read here.\"\n\
+                       class=\"font-mono text-base font-semibold text-base-content/40 hover:text-primary transition-colors shrink-0\"\n\
+                       data-part=\"title\" x-text=\"n.id\"></a>\n\
+                    <span class=\"font-mono text-xs text-base-content/30 shrink-0\" data-part=\"meta\"\n\
+                          data-title-tip=\"Named by a branch's Claude-Session commit trailer; no record in the sessions store\">no&nbsp;record</span>\n\
+                  </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+                <template x-if=\"n.kind === 'record' && n.row?.light\">\n\
+                  <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0\" data-session-light-row>\n\
+                    <span class=\"font-mono text-base text-base-content/50 tabular-nums\" x-text=\"n.day\"></span>\n\
+                    <button @click=\"openSessionDetail(n.row)\" class=\"font-mono text-base font-semibold hover:text-primary\"\n\
+                            :data-title-tip=\"sessionLabelNote(n.row)\" x-text=\"n.id\"></button>\n\
+                    <span class=\"text-sm text-base-content/60\">Session details unavailable until opened</span>\n\
+                  </div>\n\
+                </template>\n\
+                <template x-if=\"n.kind === 'record' && !n.row?.light\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-data=\"{ get row(){ return n.row } }\">\n\
+                  <div class=\"flex items-center gap-2 min-w-0\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span class=\"font-mono text-base text-base-content/50 shrink-0 tabular-nums\" data-part=\"meta\"\n\
+                          :data-title-tip=\"[row.day, sessionOutcomeNote(n)].filter(Boolean).join(' · ')\">\n\
+                      <span class=\"sm:hidden\" x-text=\"(row.day || '').slice(5)\"></span>\n\
+                      <span class=\"hidden sm:inline\" x-text=\"row.day\"></span>\n\
+                    </span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button class=\"cursor-pointer shrink-0 w-5 -my-1 py-1 text-center text-base leading-none\n\
+                                   hover:opacity-75 transition-opacity\" data-part=\"meta\"\n\
+                            :class=\"row.state ? '' : 'text-base-content/30 text-sm'\"\n\
+                            @click.stop=\"openSessionCard(row, 'state', $event)\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'state', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\">\n\
+                      <span x-show=\"!sessionStateSpinning(row)\" x-text=\"sessionStateMark(row)\"></span>\n\
+                      <span x-show=\"sessionStateSpinning(row)\" x-cloak\n\
+                            class=\"loading loading-spinner loading-xs align-middle opacity-60\"></span>\n\
+                    </button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button x-show=\"sessionLabel(row)\" @click=\"openSessionDetail(row)\"\n\
+                            class=\"cursor-pointer text-base font-semibold truncate min-w-0 text-left\n\
+                                   hover:text-primary transition-colors\" data-part=\"title\"\n\
+                            :data-title-tip=\"sessionLabelNote(row)\"\n\
+                            x-text=\"sessionLabel(row)\"></button>\n\
+                    <button x-show=\"n.reviews?.length\" type=\"button\" @click=\"openReviews(n)\" data-reviews data-part=\"meta\"\n\
+                            :data-title-tip=\"reviewsTip(n.reviews?.length || 0)\"\n\
+                            class=\"cursor-pointer inline-flex shrink-0 items-center gap-0.5 text-sm tabular-nums text-base-content/50 hover:text-primary\">\n\
+                      <i class=\"ph ph-shield-check text-base\" aria-hidden=\"true\"></i><span x-text=\"n.reviews?.length\"></span></button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click=\"openSessionDetail(row)\" :data-part=\"sessionLabel(row) ? 'meta' : 'title'\"\n\
+                            class=\"cursor-pointer font-mono text-base hover:text-primary transition-colors text-left shrink-0\"\n\
+                            :class=\"sessionLabel(row) ? 'text-base-content/50 hidden sm:inline-block' : 'font-semibold'\"\n\
+                            :data-title-tip=\"sessionRecordNote(row)\" x-text=\"row.id\"></button>\n\
+\n\
+\n\
+\n\
+                    <span x-show=\"row.launched\" x-cloak role=\"img\" aria-label=\"Launched by another session\"\n\
+                          data-session-launched-mark data-part=\"meta\"\n\
+                          data-title-tip=\"Launched by another Claude session\"\n\
+                          class=\"shrink-0 inline-flex text-lg leading-none text-base-content/60\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i></span>\n\
+\n\
+                    <div class=\"grow\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    ${lifespan('sessionStartAgo(row)', 'sessionLastAt(row)', 'sessionSpanTitle(row)', 'row.started', ' data-part=\"meta\"')}\n\
+                  </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <button x-show=\"row.ask\" data-part=\"summary\"\n\
+                          class=\"cursor-pointer block w-full min-w-0 mt-0.5 truncate text-left text-base text-base-content/60\n\
+                                 hover:text-base-content/80 transition-colors\"\n\
+                          @click.stop=\"openSessionCard(row, 'ask', $event)\"\n\
+                          @mouseenter=\"hoverSessionCard(row, 'ask', $event)\"\n\
+                          @mouseleave=\"hoverLeaveRowCard()\"\n\
+                          x-text=\"sessionAsk(row)\"></button>\n\
+\n\
+\n\
+                  ${findingLines('sessionFindings(row)')}\n\
+                  <div x-show=\"sessionDetailErr && openSessionId === row.id\"\n\
+                       class=\"text-base text-error font-mono mt-1\" x-text=\"sessionDetailErr\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                  <div x-show=\"sessionRepoRows(row).length\" data-part=\"meta\"\n\
+                       class=\"flex items-center flex-wrap gap-x-2 gap-y-1 mt-1.5 text-base\">\n\
+                    <template x-for=\"r in sessionRepoRows(row)\" :key=\"r.name\">\n\
+                      <span class=\"inline-flex items-center shrink-0 cursor-default p-0.5\"\n\
+                            :class=\"r.idle ? 'text-base-content/25' : 'text-base-content/60'\"\n\
+                            :data-title-tip=\"sessionRepoTip(r)\"\n\
+                            :data-title-tip-lead=\"r.name\"\n\
+                            :aria-label=\"sessionRepoNote(r)\">\n\
+                        <span class=\"inline-flex\" x-html=\"repoMarkHtml(r.name, r.idle ? { tint: 'text-base-content/25' } : {})\"></span>\n\
+                      </span>\n\
+                    </template>\n\
+                  </div>\n\
+                  <div class=\"flex items-center flex-wrap gap-x-4 gap-y-1.5 mt-2 text-base\">\n\
+\n\
+\n\
+\n\
+\n\
+                    <button @click.stop=\"openSessionCard(row, 'turns', $event)\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'turns', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
+                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
+                            :aria-label=\"window.plural(row.exchanges, 'user turn') + ', ' + window.plural(row.messages, 'assistant message')\">\n\
+                      <i class=\"ph ph-chats-circle text-lg opacity-60\"></i><span x-text=\"row.exchanges\"></span></button>\n\
+                    <button @click.stop=\"openSessionCard(row, 'tools', $event)\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
+                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
+                            :aria-label=\"topToolsLabel(row)\">\n\
+                      <i class=\"ph ph-wrench text-lg opacity-60\"></i><span x-text=\"row.calls\"></span></button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button x-show=\"row.agents\" @click.stop=\"openSessionCard(row, 'tools', $event)\" data-part=\"meta\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\"\n\
+                            class=\"cursor-pointer flex items-center gap-1 font-mono tabular-nums transition-colors\"\n\
+                            :class=\"row.agentsUnaccounted ? 'text-warning hover:underline underline-offset-2'\n\
+                                                          : 'text-base-content/60 hover:text-primary'\"\n\
+                            :aria-label=\"agentsLabel(row)\">\n\
+                      <i class=\"ph ph-tree-structure text-lg opacity-60\"></i><span x-text=\"row.agents\"></span></button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <button x-show=\"row.filesTotal\" @click.stop=\"openSessionCard(row, 'files', $event)\" data-part=\"meta\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'files', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\"\n\
+                            class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
+                            :aria-label=\"filesLabel(row)\">\n\
+                      <i class=\"ph ph-files text-lg opacity-60\"></i><span x-text=\"row.filesTotal\"></span></button>\n\
+                    <span x-show=\"!row.filesTotal && row.schema < 3 && !row.assistant\" data-part=\"meta\"\n\
+                          class=\"flex items-center gap-1 text-base-content/30 font-mono tabular-nums\"\n\
+                          data-title-tip=\"This record predates file-attention capture (schema 3); its files were never recorded.\">\n\
+                      <i class=\"ph ph-files text-lg\"></i><span>&mdash;</span></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span x-show=\"(row.attachments || []).length\" data-part=\"meta\"\n\
+                          class=\"flex items-center gap-1 text-base-content/60 font-mono tabular-nums\"\n\
+                          :data-title-tip=\"attachLabel(row)\">\n\
+                      <i class=\"ph ph-paperclip text-lg opacity-60\"></i>\n\
+                      <span x-text=\"(row.attachments || []).length\"></span></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <template x-for=\"g in (row.guides || []).slice(0, 3)\" :key=\"g[0]\">\n\
+                      <a :href=\"guideRenderFor(row, g[0])\" target=\"_blank\" rel=\"noopener\" data-part=\"links\"\n\
+                         :data-title-tip=\"'Guide written in this session: ' + g[0]\"\n\
+                         class=\"flex items-center gap-1 text-primary/80 hover:text-primary transition-colors\">\n\
+                        <i class=\"ph ph-book-open-text text-lg\"></i></a>\n\
+                    </template>\n\
+                    <span x-show=\"(row.guides || []).length > 3\" class=\"font-mono text-sm text-base-content/50\" x-text=\"'+' + ((row.guides || []).length - 3)\"></span>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span x-show=\"row.agent\" class=\"relative flex items-center\"\n\
+                          :class=\"sessionDefaultMark(row) ? 'mr-1.5' : ''\">\n\
+                      <a :href=\"row.agent\" target=\"_blank\" data-part=\"actions\"\n\
+                         data-title-tip=\"Open this session in Claude Code\"\n\
+                         class=\"flex items-center gap-0.5 hover:opacity-75 transition-opacity\"\n\
+                         x-html=\"window.claudeMark.svg({ cls: 'w-4 h-4 shrink-0' })\"></a>\n\
+                      <span x-show=\"sessionDefaultMark(row)\" x-cloak data-part=\"meta\" data-default-stale\n\
+                            class=\"absolute left-[calc(100%-1px)] -top-2 p-1 -m-1 text-[14px] leading-none font-black\"\n\
+                            :class=\"sessionDefaultMark(row) === '!' ? 'text-error' : 'text-base-content/50'\"\n\
+                            :data-title-tip-lead=\"sessionDefaultMark(row) === '!' ? 'Default skill files behind main' : 'Default skill files not compared'\"\n\
+                            :data-title-tip=\"sessionDefaultNote(row)\" x-text=\"sessionDefaultMark(row)\"></span>\n\
+                    </span>\n\
+                    <span x-show=\"row.assistant\" class=\"text-xs text-base-content/60\" x-text=\"row.assistant + ' · Lenovo'\"></span>\n\
+                    <span x-show=\"!row.agent && !row.assistant\" class=\"flex items-center gap-1 text-base-content/30 font-mono\" data-part=\"meta\"\n\
+                          :data-title-tip=\"row.schema < 3\n\
+                                    ? 'This record predates harness-session capture (schema 3); its Claude session was never named.'\n\
+                                    : 'This record names no Claude session. Before 2026-08-07 the id could only be recovered from commit trailers, so a session that did not commit has none.'\">\n\
+                      <span class=\"flex shrink-0\"\n\
+                            x-html=\"window.claudeMark.svg({ cls: 'w-4 h-4 shrink-0', color: 'currentColor' })\"></span><span>&mdash;</span></span>\n\
+                    <button x-show=\"row.tokens\" @click.stop=\"openSessionCard(row, 'tokens', $event)\" data-part=\"meta\"\n\
+                            @mouseenter=\"hoverSessionCard(row, 'tokens', $event)\"\n\
+                            @mouseleave=\"hoverLeaveRowCard()\"\n\
+                            class=\"cursor-pointer flex items-center gap-2.5 font-mono tabular-nums text-base-content/40 hover:text-primary transition-colors\"\n\
+                            :aria-label=\"tokenLabel(row)\">\n\
+                      <span x-text=\"tokenShort(row)\"></span>\n\
+                    </button>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <span class=\"flex items-center gap-2 shrink-0 ml-auto\" data-part=\"actions\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                      <button @click.stop=\"openSession(row)\"\n\
+                              :data-title-tip=\"row.exchanges ? 'Read ' + window.plural(row.exchanges, 'card') + ' one at a time'\n\
+                                                    : 'Read this session as a conversation'\"\n\
+                              class=\"cursor-pointer flex items-center text-primary/70 hover:text-primary transition-colors shrink-0\">\n\
+                        <i class=\"ph text-xl\" :class=\"sessionDetailLoading && openSessionId === row.id\n\
+                                                        ? 'ph-circle-notch animate-spin' : 'ph-cards-three'\"></i></button>\n\
+                      <button @click.stop=\"copySessionPointer(row)\"\n\
+                              data-title-tip=\"Copy a pointer to this session: id, name, opening ask, store path, page link, and the search.py command a later session can run\"\n\
+                              class=\"cursor-pointer flex items-center text-base-content/30 hover:text-primary transition-colors shrink-0\">\n\
+                        <i class=\"ph ph-copy text-lg\"></i></button>\n\
+                    </span>\n\
+                  </div>\n\
+\n\
+                  ${window.EstateRail.row()}\n\
+\n\
+                </div>\n\
+                </template>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                <div x-show=\"n.children.length\"\n\
+                     class=\"mt-2 ml-1 flex flex-col overflow-hidden rounded-lg border border-base-300\n\
+                            divide-y divide-base-300\"\n\
+                     data-pattern=\"list\" data-part=\"list\">\n\
+                  <template x-for=\"b in n.children\" :key=\"b.repo + '/' + b.name\">\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+                    <div role=\"button\" tabindex=\"0\" data-part=\"item\" data-branch-line\n\
+                         class=\"flex items-center gap-2 w-full min-w-0 px-2.5 py-1 text-left cursor-pointer\n\
+                                transition-colors hover:brightness-[1.02]\"\n\
+                         :class=\"branchLineClass(b)\"\n\
+                         :aria-current=\"branchIsOpen(b) ? 'true' : null\"\n\
+                         :aria-label=\"'Branch ' + b.repo + '/' + b.name\"\n\
+                         @click.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
+                         @keydown.enter.prevent.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
+                         @keydown.space.prevent.stop=\"toggleBranchTip(b, n.children, $event.currentTarget)\"\n\
+                         @mouseenter=\"hoverBranchTip(b, n.children, $event.currentTarget)\"\n\
+                         @mouseleave=\"leaveBranchTip($event)\">\n\
+                      <span class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(b.repo)\"></span>\n\
+                      <span class=\"shrink-0 font-mono text-sm\" data-part=\"title\"><span\n\
+                            class=\"text-base-content/50\" x-text=\"repoShort(b.repo)\"></span><span\n\
+                            x-show=\"rowPR(b)\" class=\"font-bold text-base-content/80\"\n\
+                            x-text=\"rowPR(b) ? '#' + rowPR(b).number : ''\"></span></span>\n\
+                      <button type=\"button\" x-show=\"branchLineMark(b)\" data-branch-mark\n\
+                              class=\"cursor-pointer group shrink-0 -ml-1 -my-0.5 flex items-center rounded px-0.5 py-0.5\"\n\
+                              :aria-label=\"(branchLineMark(b)?.label || '') + '. Show the PR guide'\"\n\
+                              @click.stop=\"tapBranchMark(b, n.children, $el)\"\n\
+                              @keydown.enter.stop @keydown.space.stop\n\
+                              @mouseenter=\"holdBranchTip(); hoverBranchTip(b, n.children, $el, 'guide')\"\n\
+                              @mouseleave=\"leaveBranchMark($event, b, n.children, $el)\">\n\
+                        <i class=\"ph-bold text-base group-hover:text-primary transition-colors\"\n\
+                           :class=\"branchLineMark(b) ? branchLineMark(b).icon + ' ' + branchLineMark(b).cls : ''\"></i>\n\
+                      </button>\n\
+                      <span class=\"min-w-0 grow truncate\" data-part=\"summary\"\n\
+                            :class=\"branchLine(b)?.pr ? 'text-base text-base-content/70'\n\
+                                                      : 'font-mono text-sm text-base-content/50'\"\n\
+                            x-text=\"branchLine(b)?.text || branchShort(b.name)\"></span>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+\n\
+                <p x-show=\"n.kind === 'record' && !n.row?.light && !n.children.length\" data-part=\"meta\"\n\
+                   class=\"text-base text-base-content/30 mt-1\"\n\
+                   data-title-tip=\"Either the session committed nothing, or its branches are older than the branch crawl reaches\">\n\
+                  no branch in the crawl's window</p>\n\
+                </div>\n\
+                </template>\n\
+               </div>\n\
+              </template>\n\
+              ${moreButton('sessionNodesShown.length', 'sessionNodes.length', 'sessionShowN += LIST_PAGE', '!sessionGroups && ')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"sessionOrphans.length || sessionOrphansOutOfWindow\"\n\
+                   class=\"rounded-lg bg-base-200/40 px-3 py-2 mt-1\">\n\
+                <button type=\"button\" @click=\"orphansOpen = !orphansOpen\"\n\
+                        class=\"flex items-center gap-2 w-full text-left min-w-0\n\
+                               hover:text-primary transition-colors\">\n\
+                  <i class=\"ph ph-question text-base-content/50 text-lg shrink-0\"></i>\n\
+                  <span class=\"text-base font-medium\"\n\
+                        x-text=\"sessionOrphans.length\n\
+                                  ? 'Unattributed branches (' + sessionOrphans.length + ')'\n\
+                                  : 'No unattributed branches in this window'\"></span>\n\
+\n\
+\n\
+\n\
+                  <span x-show=\"sessionOrphansOutOfWindow\" class=\"text-base text-base-content/40\"\n\
+                        x-text=\"'+' + sessionOrphansOutOfWindow + ' outside it'\"></span>\n\
+                  <span class=\"grow\"></span>\n\
+                  <i x-show=\"sessionOrphans.length\" class=\"ph shrink-0 text-base-content/40\"\n\
+                     :class=\"orphansOpen ? 'ph-caret-up' : 'ph-caret-down'\"></i>\n\
+                </button>\n\
+                <div x-show=\"orphansOpen && sessionOrphans.length\" x-cloak class=\"flex flex-col gap-1 mt-2\">\n\
+                  <template x-for=\"b in sessionOrphans\" :key=\"b.repo + '/' + b.name\">\n\
+                    <div class=\"flex items-center gap-2 min-w-0 text-base\">\n\
+                      <span class=\"font-mono text-base-content/40 shrink-0 tabular-nums\" x-text=\"b.date.slice(0, 10)\"></span>\n\
+                      <span class=\"font-mono text-base-content/40 shrink-0\" x-text=\"repoShort(b.repo)\"></span>\n\
+                      <a :href=\"branchPageFor(b.repo, b.name)\" target=\"_blank\" rel=\"noopener\"\n\
+                         class=\"font-mono truncate min-w-0 hover:text-primary transition-colors\" x-text=\"b.name\"></a>\n\
+                    </div>\n\
+                  </template>\n\
+\n\
+\n\
+\n\
+                  <button type=\"button\" @click=\"goSub('branches')\"\n\
+                          class=\"self-start mt-1 text-base text-base-content/50 hover:text-primary transition-colors\">\n\
+                    Work these in Branches\n\
+                  </button>\n\
+                </div>\n\
+              </div>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
+                 data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
+              <div class=\"flex items-center gap-2\">\n\
+                <button type=\"button\" @click=\"closeStrip('sessions')\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\"\n\
+                        data-at=\"session-strip-close\" data-title-tip=\"Back to all sessions (Esc)\">\n\
+                  <i class=\"ph ph-caret-left\"></i><span>All sessions</span></button>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\"\n\
+                      x-text=\"window.plural(sessionStripRows.length, 'session')\"></span>\n\
+              </div>\n\
+              <div x-ref=\"sStrip\" class=\"h-[calc(100dvh-13rem)] min-h-[28rem] max-sm:-mx-4\" data-pattern=\"linked-swiper\">\n\
+                <div x-ref=\"sStripList\" role=\"listbox\" aria-label=\"Sessions\" class=\"max-sm:px-4\">\n\
+                  <template x-for=\"r in sessionStripRows\" :key=\"r.id\">\n\
+                    <div :data-srow=\"r.id\" role=\"option\" tabindex=\"-1\" aria-selected=\"false\"\n\
+                         class=\"cursor-pointer border-l-4 px-2.5 py-1.5 aria-selected:ring-2 aria-selected:ring-inset aria-selected:ring-primary\"\n\
+                         :class=\"sessionStripAccent[r.id] || 'border-base-300 bg-base-100'\" :data-title-tip=\"sessionLabel(r) || r.id\">\n\
+                      <div class=\"flex items-center gap-1.5 min-w-0\">\n\
+                        <span class=\"text-sm font-semibold truncate\" x-text=\"sessionLabel(r) || r.id\"></span>\n\
+                        <span class=\"ml-auto flex-none font-mono text-xs text-base-content/60 tabular-nums\" x-text=\"window.GH.agoShort(sessionLastAt(r))\"></span>\n\
+                      </div>\n\
+                      <div class=\"flex items-center gap-1 min-w-0 font-mono text-xs text-base-content/50\">\n\
+                        <span x-show=\"sessionStripRepo(r)\" class=\"inline-flex shrink-0\" x-html=\"repoMarkHtml(sessionStripRepo(r))\"></span>\n\
+                        <span class=\"truncate\" x-text=\"repoShort(sessionStripRepo(r)) || r.day\"></span>\n\
+                      </div>\n\
+                    </div>\n\
+                  </template>\n\
+                </div>\n\
+                <div x-ref=\"sStripCard\"></div>\n\
+              </div>\n\
+            </div>\n\
+\n\
+            ${partPane('table', 'tableOpen', 'sessionTable')}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'compactions'\" class=\"flex min-h-0 flex-1 flex-col\" data-pattern=\"linked-swiper\">\n\
+              <template x-if=\"compactionsSeen\">\n\
+                <div x-data=\"compactions(compactionsCfg)\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
+              </template>\n\
+            </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'local'\" data-sessions-local>\n\
+              <template x-if=\"authed && sessionTab === 'local'\"><div x-data=\"localWork('conversations')\"></div></template>\n\
+            </div>\n\
+            <div x-show=\"authed && sessionTab === 'repos'\" class=\"flex min-h-0 flex-1 flex-col\" data-pattern=\"linked-swiper\">\n\
+              <template x-if=\"authed && sessionTab === 'repos'\">\n\
+                <div x-data=\"sessionRepos(sessionReposCfg)\" class=\"flex min-h-0 flex-1 flex-col\"></div>\n\
+              </template>\n\
+            </div>\n\
+\n\
+            ${partPane('gemini', \"tab === 'sessions' && sessionTab === 'gemini' && authed\")}\n\
+\n\
+            ${partPane('counts', \"tab === 'sessions' && sessionTab === 'counts' && authed\")}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionAttention.length && !sessionStrip && !['repos', 'gemini', 'compactions', 'local'].includes(sessionTab)\" class=\"mt-6\">\n\
+              <button @click=\"showAttention = !showAttention\"\n\
+                      class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
+                <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
+                <i class=\"ph ph-chart-bar text-lg opacity-60\"></i>\n\
+                <span x-text=\"'File attention across ' + window.plural(allSessionRows.length, 'session')\"></span>\n\
+              </button>\n\
+              <template x-if=\"showAttention\">\n\
+                <div>\n\
+                  <p class=\"text-sm text-base-content/40 mb-2\">\n\
+                    Distinct sessions that opened each file, busiest first, among the files each\n\
+                    session opened most<span x-show=\"sessionAttention.length > 40\" x-text=\"': 40 of ' + sessionAttention.length\"></span>. Counts Read, Edit,\n\
+                    Write and NotebookEdit only: a file opened through a shell command, or a doc\n\
+                    injected at session start, does not appear here at all.\n\
+                  </p>\n\
+                  <div class=\"flex flex-col gap-0.5\">\n\
+                    <template x-for=\"a in sessionAttention.slice(0, 40)\" :key=\"a.path\">\n\
+                      <div class=\"flex items-center gap-2 text-base font-mono\">\n\
+                        <span class=\"text-base-content/70 truncate flex-1\" x-text=\"a.path\"></span>\n\
+                        <span class=\"text-base-content/40 shrink-0 tabular-nums\"\n\
+                              :data-title-tip=\"a.count + ' accesses, last ' + (a.last || '').slice(0, 10)\"\n\
+                              x-text=\"a.sessions + ' × '\"></span>\n\
+                      </div>\n\
+                    </template>\n\
+                  </div>\n\
+                </div>\n\
+              </template>\n\
+            </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-standing.js": " \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateStanding = {\n\
+  members({ SITE, WHERE, memo, viewJob }) {\n\
+ \n\
+ \n\
+\n\
+    const standingRead = new Map(), STANDING_MS = 5 * 60000;\n\
+    return {\n\
+      topicMark(t){\n\
+        return window.RepoSessionsCache?.statusMark?.(t?.status) || null;\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+      get standingRows(){\n\
+        const all = this.standingThreads, shell = window.__app;\n\
+        return memo('standingRows', [this.sessionTree, this.sessionGroups, Alpine.raw(all), Alpine.raw(shell?.sidebarPrograms), Alpine.raw(shell?.sidebarStanding),\n\
+          Alpine.raw(this.standingLast), this.standingKits, Math.floor(Date.now() / 60000)], () => this.buildStandingRows(all));\n\
+      },\n\
+      buildStandingRows(all){\n\
+        const nodes = new Map(), workers = this.sessionGroupCounts;\n\
+        for (const n of this.sessionTree.nodes) {\n\
+          const k = this.nodeSessionKey(n);\n\
+          if (k && (!nodes.has(k) || n.kind === 'record')) nodes.set(k, n);\n\
+        }\n\
+        return this.standingAll.map(p => {\n\
+          const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
+          const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
+\n\
+ \n\
+          const mine = all && row?.id ? all.filter(t => this.threadHasSession(t, row.id)) : [];\n\
+          const threads = mine.length ? mine : null, unlisted = !!all && !mine.length;\n\
+          const by = threads ? threads.map(t => t.waitsOn) : open.map(t => t.waits_on);\n\
+          const waits = ['owner', 'session', 'external'].map(w => ({ w, n: by.filter(x => x === w).length,\n\
+            mark: window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: w }) || null })).filter(x => x.n);\n\
+          const prs = (n?.children || []).filter(b => b.pr && (b.pr.state || 'open') === 'open');\n\
+          const status = this.standingStatus(row), seen = n?.at || row?.ended || '';\n\
+\n\
+          const title = row?.title?.replace(/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\uFE0F\\u200D]*\\s+/u, '');\n\
+          return { p, n, row, at: status.at > seen ? status.at : seen, open, threads, unlisted, waits, prs,\n\
+                   onOwner: waits.find(x => x.w === 'owner')?.n || 0,\n\
+ \n\
+\n\
+ \n\
+ \n\
+                   name: title || p.label || p.name, status,\n\
+                   workers: workers.get(window.RepoAddress.sessionId(p.session)) || 0,\n\
+                   url: window.RepoAddress.session(p.session) };\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+ \n\
+      get standingGroups(){\n\
+        const hits = this.sessionQueryHits, asks = window.WatchFeed?.ASKS;\n\
+        const rows = this.standingRows.filter(r => !hits || hits.has(r.n?.key));\n\
+        if (asks && this.standingKits) rows.sort((a, b) =>\n\
+          asks.indexOf(a.status.ask) - asks.indexOf(b.status.ask) || b.at.localeCompare(a.at));\n\
+        return [{ key: 'programs', label: 'Programs', rows: rows.filter(r => !r.p.other) },\n\
+                { key: 'standing', label: 'Other standing sessions', rows: rows.filter(r => r.p.other) }].filter(g => g.rows.length);\n\
+      },\n\
+ \n\
+ \n\
+      standingIconSrc(p){ return p && !p.other ? window.Programs?.iconSrc(p) || '' : ''; },\n\
+ \n\
+ \n\
+      openStandingGroup(p){\n\
+        const key = 'g:' + window.RepoAddress.sessionId(p.session);\n\
+        this.sessionGroupsOpen = { ...this.sessionGroupsOpen, [key]: true };\n\
+        this.$nextTick(() => {\n\
+          const g = document.querySelector('[data-session-group=\"' + p.name + '\"]');\n\
+          g?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });\n\
+        });\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+      standingStatus(row){\n\
+        const last = this.standingLast[row?.id] || null, W = this.standingKits ? window.WatchFeed : null;\n\
+        const cur = W ? W.current(row, last) : { key: row?.state || '', lead: '', line: '', at: '' };\n\
+        const s = this.SESSION_STATE[cur.key], ask = W ? W.ask(cur.key, cur.lead) : '';\n\
+        return { ask, label: cur.lead || (s ? s[1].split(':')[0] : ''), line: cur.line, at: cur.at,\n\
+                 owner: ['answer', 'look', 'merge'].includes(ask), mark: s ? s[0] : '',\n\
+                 note: s ? s[1] + (cur.at ? '. Said ' + window.GH.ago(cur.at) : '') : 'No closing state recorded' };\n\
+      },\n\
+      standingKits: !!window.WatchFeed,\n\
+\n\
+\n\
+\n\
+\n\
+      loadStanding(){\n\
+        const now = Date.now(), due = (k) => now - (standingRead.get(k) || 0) >= STANDING_MS;\n\
+        const rows = this.standingRows.map(r => r.row).filter(r => r?.id && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.day || ''));\n\
+        const last = rows.filter(r => due('last:' + r.id)), use = rows.filter(r => due('use:' + r.id)), threads = due('threads');\n\
+        if (!last.length && !use.length && !threads) return;\n\
+        const keys = [...last.map(r => 'last:' + r.id), ...use.map(r => 'use:' + r.id), ...(threads ? ['threads'] : [])];\n\
+        for (const k of keys) standingRead.set(k, now);\n\
+        return viewJob(undefined, 'standing sessions', 'arrival', async () => {\n\
+          const unread = (await Promise.all([this.loadStandingLast(last), this.loadStandingUsage(use), threads && this.loadStandingThreads()]))\n\
+            .flatMap(u => u || []);\n\
+          for (const k of unread) standingRead.set(k, now - STANDING_MS + 60000);\n\
+          if (unread.length) return { error: unread.length + ' of ' + keys.length + ' reads failed' };\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      standingLast: {},\n\
+      async loadStandingLast(due){\n\
+ \n\
+ \n\
+        if (!window.WatchFeed) await window.gh.load('kits/watch-feed.js');\n\
+        this.standingKits = !!window.WatchFeed;\n\
+        const W = window.WatchFeed;\n\
+        if (!W || !due.length) return;\n\
+        const read = {};\n\
+ \n\
+        const { unread } = await window.GH.readEach(due, async (r) => {\n\
+          const path = W.topicPath(r.day + '-' + r.id), file = path && await window.GH.found(this.regGH('background').get(path));\n\
+          if (file) read[r.id] = W.lastState(JSON.parse(file.text));\n\
+        }, { where: WHERE, what: 'last line of session', id: (r) => r.id });\n\
+        this.standingLast = { ...this.standingLast, ...read };\n\
+        return unread.map(u => 'last:' + u.id);\n\
+      },\n\
+ \n\
+ \n\
+      get sessionGroupCounts(){\n\
+        return new Map((this.sessionGroups || []).filter(g => g.p).map(g => [window.RepoAddress.sessionId(g.p.session), g.nodes.length]));\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+      standingThreads: null,\n\
+      async loadStandingThreads(){\n\
+        try {\n\
+          if (!window.InquiryRecords) await window.gh.load('kits/inquiry-records.js');\n\
+          const R = window.InquiryRecords, file = await window.GH.found(this.regGH('background').get(R.WORKTHREADS));\n\
+          const doc = file && JSON.parse(file.text);\n\
+          this.standingThreads = Array.isArray(doc?.workthreads)\n\
+            ? R.workthreads(doc).filter(t => t.state !== 'landed' && t.state !== 'stale') : null;\n\
+        } catch (e) {\n\
+          window.__note?.(e, { where: WHERE, why: 'The standing rows show the workthreads they had' });\n\
+          return ['threads'];\n\
+        }\n\
+      },\n\
+ \n\
+ \n\
+ \n\
+      threadHasSession(t, id){\n\
+        return id.length >= 8 && t.sessions.some(s => s.length >= 8 && (s.startsWith(id) || id.startsWith(s)));\n\
+      },\n\
+      threadMark(t){\n\
+        return window.RepoSessionsCache?.statusMark?.({ status: 'open', waits_on: t.waitsOn }) || null;\n\
+      },\n\
+      threadHref(t){\n\
+        return !t.href ? '' : t.href.startsWith('pages/') ? SITE + t.href : t.href;\n\
+      },\n\
+\n\
+ \n\
+\n\
+      standingUsage: {},\n\
+      standingUse(r){ return this.standingUsage[r.row?.id] || null; },\n\
+      async loadStandingUsage(due){\n\
+        const { unread } = await window.GH.readEach(due, async ({ id, day }) => {\n\
+          const path = 'sessions/usage/' + day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day + '-' + id + '.json';\n\
+          const file = await window.GH.found(this.regGH().get(path));\n\
+          if (!file) return;\n\
+          const u = JSON.parse(file.text), cs = Array.isArray(u.compactions) ? u.compactions : [], c = cs[cs.length - 1];\n\
+\n\
+ \n\
+          const stamp = c?.at ? c.at.replace(/\\.\\d+Z$/, 'Z').replace(/[-:]/g, '') : '';\n\
+          this.standingUsage = { ...this.standingUsage, [id]: {\n\
+            context: Number(u.context_now) || 0, at: u.last_step_at || '',\n\
+            count: cs.length,\n\
+            last: c ? { at: c.at, before: c.context_before || 0, id: day + '-' + id + '-' + stamp } : null } };\n\
+        }, { where: WHERE, what: 'usage extract of session', id: (r) => r.id });\n\
+        return unread.map(u => 'use:' + u.id);\n\
+      },\n\
+      prHref(b){ return window.RepoAddress?.github?.pull(b.repo, b.pr.number) || ''; },\n\
+    };\n\
+  },\n\
+  seats() {\n\
+    return {\n\
+      standing: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
+                 class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
+              <template x-for=\"grp in standingGroups\" :key=\"grp.key\">\n\
+                <section class=\"flex flex-col min-w-0\" data-pattern=\"list\" data-part=\"list\" :data-standing-group=\"grp.key\">\n\
+                  <h3 class=\"px-2 pb-1 text-sm font-semibold uppercase tracking-wide text-base-content/50\" x-text=\"grp.label\"></h3>\n\
+                  <template x-for=\"r in grp.rows\" :key=\"r.p.key\">\n\
+                    <div x-data=\"{ open: false, topics: false }\" class=\"flex flex-col gap-1 px-2 py-2 border-b border-base-200 min-w-0\"\n\
+                         data-part=\"item\" data-standing-row :data-standing-program=\"r.p.name\" :data-status=\"r.status.ask\">\n\
+                      <div class=\"flex items-center gap-2.5 min-w-0\">\n\
+                        <template x-if=\"standingIconSrc(r.p)\"><img :src=\"standingIconSrc(r.p)\" alt=\"\" class=\"size-7 shrink-0\"></template>\n\
+                        <span x-show=\"!standingIconSrc(r.p)\" class=\"w-7 shrink-0 text-center text-xl leading-none\" x-text=\"r.p.emoji || '•'\"></span>\n\
+                        <button type=\"button\" @click=\"r.row ? openSessionDetail(r.row) : window.open(r.url, '_blank', 'noopener')\"\n\
+                                class=\"min-w-0 sm:shrink-0 sm:w-60 truncate text-left text-base font-semibold hover:text-primary\" data-part=\"title\"\n\
+                                :data-title-tip=\"r.row ? 'Open the session' : 'No record of this session yet; opens it on claude.ai'\" x-text=\"r.name\"></button>\n\
+                        <span class=\"shrink-0\"><span x-show=\"r.status.mark || r.status.label\" class=\"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm\"\n\
+                              :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
+                              :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
+                          <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
+                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"window.GH.agoShort(r.at)\"></span>\n\
+                        <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
+                           class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
+                      </div>\n\
+\n\
+\n\
+                      <div class=\"pl-9.5 flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-1 text-sm text-base-content/55 min-w-0\" data-part=\"meta\">\n\
+                        <span x-show=\"r.status.line\" class=\"min-w-0 basis-full sm:basis-0 sm:grow\" data-standing-line\n\
+                              :class=\"[r.status.owner ? 'text-base-content/80' : '', open ? '' : 'line-clamp-2 sm:line-clamp-1']\" :data-title-tip=\"r.status.line\" x-text=\"r.status.line\"></span>\n\
+                        <span x-show=\"!r.n && !sessionsLoading\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
+                        <button x-show=\"r.workers\" type=\"button\" @click=\"openStandingGroup(r.p)\" data-standing-workers\n\
+                                class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\"\n\
+                                :data-title-tip=\"'Show the sessions ' + r.p.label + ' started, under Other'\">\n\
+                          <i class=\"ph ph-tree-structure text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
+                        <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
+                                class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
+                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + window.plural((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
+\n\
+                          <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
+                            <i x-show=\"!r.onOwner\" class=\"ph text-base text-base-content/40\" :class=\"r.threads ? 'ph-list-checks' : 'ph-tag'\"></i>\n\
+                            <span x-show=\"r.onOwner\" class=\"inline-flex items-center gap-1 font-medium text-primary\" data-standing-on-owner>\n\
+                              <i class=\"ph text-base\" :class=\"r.waits.find(w => w.w === 'owner')?.mark?.icon || 'ph-user-circle'\" aria-label=\"Waiting on you\"></i><span x-text=\"r.onOwner\"></span></span>\n\
+                            <span x-text=\"(r.onOwner ? 'of ' : '') + (r.threads || r.open).length\"></span><span class=\"hidden sm:inline\" x-text=\"(r.threads ? 'thread' : 'topic') + ((r.threads || r.open).length === 1 ? '' : 's')\"></span></span></template>\n\
+                          <template x-if=\"r.prs.length\"><span class=\"inline-flex items-center gap-1 ml-1.5\"><i class=\"ph ph-git-pull-request text-base text-base-content/40\"></i><span x-text=\"r.prs.length\"></span></span></template>\n\
+                          <i class=\"ph text-xs text-base-content/40\" :class=\"open ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
+                      </div>\n\
+                      <template x-if=\"open\">\n\
+                        <div class=\"pl-9.5 min-w-0 flex flex-col gap-1 text-sm\" data-part=\"links\">\n\
+                          <div class=\"flex flex-wrap items-center gap-x-3 gap-y-1 text-base-content/70\">\n\
+                            <button x-show=\"r.row\" type=\"button\" @click=\"openSessionDetail(r.row)\" class=\"font-mono hover:text-primary\"\n\
+                                    data-title-tip=\"Open the session\" x-text=\"r.row?.id || ''\"></button>\n\
+                            <span x-show=\"r.p.scope\" class=\"text-base-content/50\" x-text=\"r.p.scope\"></span>\n\
+                            <button x-show=\"!r.p.other\" type=\"button\" @click=\"window.__app?.goProgram?.(r.p.name)\" class=\"hover:text-primary\">Program</button>\n\
+                            <template x-if=\"standingUse(r)\">\n\
+                              <span class=\"contents\">\n\
+                                <span class=\"inline-flex items-center gap-1\" data-standing-context\n\
+                                      :data-title-tip=\"'Context now: ' + standingUse(r).context.toLocaleString() + ' tokens, at the last step ' + window.GH.ago(standingUse(r).at)\">\n\
+                                  <i class=\"ph ph-stack text-base text-base-content/40\"></i><span x-text=\"Math.round(standingUse(r).context / 1000) + 'k'\"></span></span>\n\
+                                <a x-show=\"standingUse(r).last\" :href=\"'?view=sessions&tab=compactions&item=' + encodeURIComponent(standingUse(r).last?.id || '')\" data-standing-compactions\n\
+                                   @click=\"if (!$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); window.__app?.goCompactions?.({ item: standingUse(r).last.id }) }\"\n\
+                                   :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
+                                   class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
+                                  <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
+                                  <span x-text=\"window.plural(standingUse(r).count, 'compaction') + ', last ' + window.GH.agoShort(standingUse(r).last?.at)\"></span></a>\n\
+                              </span>\n\
+                            </template>\n\
+                            <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
+                              <span class=\"inline-flex items-center gap-1\" :data-title-tip=\"w.mark?.tip\">\n\
+                                <i class=\"ph text-base\" :class=\"[w.mark?.icon, 'text-base-content/40']\"></i><span x-text=\"w.n\"></span></span>\n\
+                            </template>\n\
+                          </div>\n\
+                          <template x-for=\"b in r.prs\" :key=\"b.repo + '#' + b.pr.number\">\n\
+                            <a :href=\"prHref(b)\" target=\"_blank\" rel=\"noopener\" class=\"flex items-baseline gap-2 min-w-0 hover:text-primary\">\n\
+                              <i class=\"ph ph-git-pull-request shrink-0 self-center text-base text-base-content/40\"></i>\n\
+                              <span class=\"shrink-0 font-mono text-base-content/50\" x-text=\"b.repo.split('/').pop() + ' #' + b.pr.number\"></span>\n\
+                              <span class=\"min-w-0 truncate\" x-text=\"b.pr.title || b.name\"></span>\n\
+                              <span x-show=\"b.pr.draft\" class=\"badge badge-sm badge-ghost\">draft</span></a>\n\
+                          </template>\n\
+                          <template x-for=\"t in (r.threads || [])\" :key=\"t.id\">\n\
+                            <div class=\"flex flex-col gap-0.5 min-w-0\" data-standing-thread :data-state=\"t.state || null\">\n\
+                              <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                                <i class=\"ph shrink-0 self-center text-base\" :class=\"[threadMark(t)?.icon, t.waitsOn === 'owner' ? 'text-primary' : 'text-base-content/40']\"\n\
+                                   :aria-label=\"threadMark(t)?.tip\" :data-title-tip=\"threadMark(t)?.tip + (t.waiting ? ': ' + t.waiting : '')\"></i>\n\
+                                <a x-show=\"threadHref(t)\" :href=\"threadHref(t)\" target=\"_blank\" rel=\"noopener\" class=\"min-w-0 font-medium hover:text-primary\" x-text=\"t.title\"></a>\n\
+                                <span x-show=\"!threadHref(t)\" class=\"min-w-0 font-medium\" x-text=\"t.title\"></span>\n\
+                                <span class=\"badge badge-sm badge-ghost shrink-0\" x-text=\"t.state\"></span>\n\
+                              </div>\n\
+                              <div x-show=\"t.next\" class=\"flex items-start gap-1.5 pl-6 text-base-content/60 min-w-0\">\n\
+                                <i class=\"ph ph-arrow-bend-down-right shrink-0 self-center text-sm\" aria-label=\"Next\"></i>\n\
+                                <span class=\"min-w-0 line-clamp-2\" x-text=\"t.next\"></span>\n\
+                              </div>\n\
+                            </div>\n\
+                          </template>\n\
+                          <button x-show=\"r.threads && r.open.length\" type=\"button\" @click=\"topics = !topics\" :aria-expanded=\"String(topics)\"\n\
+                                  class=\"self-start inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" data-standing-topics>\n\
+                            <span x-text=\"window.plural(r.open.length, 'open topic')\"></span>\n\
+                            <i class=\"ph text-xs text-base-content/40\" :class=\"topics ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
+                          <template x-for=\"t in ((!r.threads || topics) ? r.open : [])\" :key=\"t.topic\">\n\
+                            <div class=\"flex items-baseline gap-2 min-w-0\">\n\
+                              <i class=\"ph shrink-0 self-center text-base\" :class=\"[topicMark({ status: t })?.icon, t.waits_on === 'owner' ? 'text-primary' : 'text-base-content/40']\"\n\
+                                 :aria-label=\"topicMark({ status: t })?.tip\"></i>\n\
+                              <span class=\"min-w-0\" x-text=\"t.topic\"\n\
+                                    :data-title-tip=\"topicTip(r.row?.id, t.topic).text\" :data-title-tip-lead=\"topicTip(r.row?.id, t.topic).lead\" :data-title-tip-lead-icon=\"topicTip(r.row?.id, t.topic).icon\"></span>\n\
+                              <span x-show=\"t.waiting\" class=\"min-w-0 truncate text-base-content/50\" x-text=\"t.waiting\"></span>\n\
+                            </div>\n\
+                          </template>\n\
+                        </div>\n\
+                      </template>\n\
+                    </div>\n\
+                  </template>\n\
+                </section>\n\
+              </template>\n\
+            </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-table.js": "\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateTable = {\n\
+  members() {\n\
+    return {\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+      sessionFirstAt(r){\n\
+        return String(r?.started || r?.ended || '');\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      sessionStateNote(row){\n\
+        const s = this.SESSION_STATE[row?.state];\n\
+        if (s) return s[1] + '. The session’s own closing state, read from the last reply that carried one.';\n\
+        return this.sessionRowBehind(row)\n\
+          ? 'No closing state: this row was summarised before the field existed.'\n\
+          : 'No closing state: this session did not end a reply with one.';\n\
+      },\n\
+      tabulatorErr: '',\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+      TABULATOR_JS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/js/tabulator.min.js',\n\
+      TABULATOR_CSS: 'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_simple.min.css',\n\
+      async ensureTabulator(){\n\
+        if (window.Tabulator) return true;\n\
+        this.tabulatorErr = '';\n\
+        try {\n\
+          await Promise.all([this.TABULATOR_CSS, this.TABULATOR_JS].map(url => window.ViewRegistry.loadAsset(url)));\n\
+          return !!window.Tabulator;\n\
+        } catch (e) { this.tabulatorErr = e?.message || String(e); return false; }\n\
+      },\n\
+      setGrain(k){ this.sessionGrain = k; window.__app?.goSessionTab?.(undefined, k); },\n\
+      tableCols_: null,\n\
+\n\
+ \n\
+      GRAINS: [\n\
+        { key: 'session', label: 'Sessions', unit: 'session', units: 'sessions',\n\
+          note: 'One row per session record. The act: what was asked, how long it ran, what it cost.' },\n\
+        { key: 'branch',  label: 'Branches', unit: 'branch', units: 'branches',\n\
+          note: 'One row per repo-branch the crawl reached. The artifact: what the work left behind, and whether it landed.' },\n\
+        { key: 'edge',    label: 'Pairs',    unit: 'pair', units: 'pairs',\n\
+          note: 'One row per session-and-repo-branch pair, so a session that touched three repos is three rows. Counts here count pairs, never sessions.' },\n\
+      ],\n\
+\n\
+ \n\
+      get SESSION_GRAINS(){ return this.GRAINS.filter(g => g.key !== 'branch'); },\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+      get tableGrain(){ return this.tab === 'branches' ? 'branch' : this.sessionGrain === 'edge' ? 'edge' : 'session'; },\n\
+      tableHostEl(){ return this.tab === 'branches' ? this.$refs?.branchTableHost : this.$refs?.tableHost; },\n\
+      get grainMeta(){ return this.GRAINS.find(g => g.key === this.tableGrain) || this.GRAINS[0]; },\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+      durUnit(mins){\n\
+        const m = Math.max(0, Math.round(Number(mins) || 0));\n\
+        if (m < 60) return m + 'm';\n\
+        const h = m / 60;\n\
+        if (h < 24) return (h < 10 ? h.toFixed(1) : Math.round(h)) + 'h';\n\
+        const d = h / 24;\n\
+        return (d < 10 ? d.toFixed(1) : Math.round(d)) + 'd';\n\
+      },\n\
+\n\
+ \n\
+ \n\
+      chipCell(text, cls){\n\
+        const parts = String(text || '').split(' ').filter(Boolean);\n\
+        if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
+        return '<span class=\"flex items-center gap-1 overflow-hidden\">' + parts.map(p =>\n\
+          '<span class=\"badge badge-xs badge-info font-normal shrink-0 ' + (cls || '') + '\">'\n\
+          + window.esc(p) + '</span>').join('') + '</span>';\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+      shortDate(iso){\n\
+        const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(iso || ''));\n\
+        return m ? String(+m[2]) + '/' + m[3] : '';\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+      DUR_BANDS: [60, 360, 720, 1440, 4320],\n\
+      durBand(mins){\n\
+        const m = Number(mins) || 0;\n\
+        let b = 1;\n\
+        for (const edge of this.DUR_BANDS) if (m >= edge) b++;\n\
+        return b;\n\
+      },\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      durCell(mins){\n\
+        return '<span class=\"relative block\">'\n\
+          + '<span class=\"absolute inset-y-0 left-0 rounded-sm bg-base-content/20\" style=\"width:'\n\
+          + Math.round(this.durBand(mins) * 100 / (this.DUR_BANDS.length + 1)) + '%\"></span>'\n\
+          + '<span class=\"relative tabular-nums\">' + this.durUnit(mins) + '</span></span>';\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      repoEntryState(short, branch, at){\n\
+\n\
+\n\
+        if (!branch) return 'nobranch';\n\
+        const full = Object.keys(this.activity || {}).find(k => this.repoShort(k) === short);\n\
+        const e = full && this.activity[full];\n\
+        if (!e) return 'unknown';\n\
+        if (branch === (e.defaultBranch || 'main')) return 'onmain';\n\
+        return this.branchState({\n\
+          repo: full, date: at, prReach: e.prReach || '',\n\
+          pr: (e.openPRs || []).find(p => p.head === branch) || null,\n\
+          prLast: (e.branchPRs || []).find(p => p.head === branch) || null,\n\
+        });\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      REPO_STATE_CLASS: {\n\
+        merged: 'text-secondary', onmain: 'text-secondary',\n\
+        ready: 'text-success', draft: 'text-warning', closed: 'text-error',\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+        nopr: 'text-base-content/40', unknown: 'text-base-content/20', nobranch: 'text-base-content/20',\n\
+      },\n\
+      REPO_STATE_NOTE: {\n\
+        merged: 'its pull request merged', onmain: 'committed straight to the default branch',\n\
+        ready: 'open pull request, ready for review', draft: 'open pull request, still a draft',\n\
+        closed: 'its pull request closed without merging', nopr: 'no pull request was ever opened',\n\
+        unknown: 'older than the PR index reaches, so this is not known', nobranch: 'no branch recorded',\n\
+      },\n\
+ \n\
+ \n\
+\n\
+ \n\
+      repoIconCell(text, row){\n\
+        const parts = String(text || '').split(' ').filter(Boolean);\n\
+        if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
+        const shown = parts.slice(0, 4), rest = parts.length - shown.length;\n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+        const branchOf = (r) =>\n\
+          row?.branch\n\
+          || (row?.name && row?.repo === r ? row.name : '')\n\
+          || ((row?._row?.repos || []).find(x => this.sessionRepoName(x) === r && x.branch) || {}).branch\n\
+          || ((row?._node?.children || []).find(b => this.repoShort(b.repo) === r) || {}).name\n\
+          || '';\n\
+        return '<span class=\"flex items-center gap-1 overflow-hidden\">'\n\
+          + shown.map(r => {\n\
+              const st = this.repoEntryState(r, branchOf(r), row?.at || '');\n\
+ \n\
+              return '<span class=\"inline-flex shrink-0\" data-title-tip=\"' + window.esc(r) + ': '\n\
+                + window.esc(this.REPO_STATE_NOTE[st] || st) + '\">'\n\
+                + this.repoMarkHtml(r, { tint: this.REPO_STATE_CLASS[st] || 'text-base-content/20', pending: 'glyph' }) + '</span>';\n\
+            }).join('')\n\
+          + (rest ? '<span class=\"shrink-0 font-mono text-xs text-base-content/40\" data-title-tip=\"'\n\
+                  + window.esc(parts.slice(4).join(', ')) + '\">+' + rest + '</span>' : '')\n\
+          + '</span>';\n\
+      },\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+      get grainRows(){\n\
+        const G = this.tableGrain;\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+\n\
+        const nodes = this.sessionNodes;\n\
+        const rows = nodes.filter(n => n.kind === 'record' && n.row).map(n => n.row);\n\
+        if (G === 'session') return nodes.map(n => n.kind === 'record' && n.row\n\
+          ? this.recordGrainRow(n) : this.stubGrainRow(n));\n\
+\n\
+\n\
+\n\
+\n\
+        if (G === 'branch') {\n\
+          return this.openRows.map(b => {\n\
+            const pr = b.pr || b.prLast || null;\n\
+            const st2 = b.stats || {};\n\
+            return {\n\
+              _row: b,\n\
+              repo: this.repoShort(b.repo),\n\
+              name: b.name,\n\
+              group: b.group || '',\n\
+              at: b.date || '',\n\
+              first: b.first || '',\n\
+ \n\
+\n\
+              days: b.first && b.date\n\
+                ? Math.max(0, Math.round((Date.parse(b.date) - Date.parse(b.first)) / 864e5)) : null,\n\
+              pr: pr?.number || 0,\n\
+              prState: this.PR_WORD[this.branchState(b)] || '',\n\
+\n\
+\n\
+              ahead: b.ahead ?? null,\n\
+              behind: b.behind ?? null,\n\
+              adds: st2.additions ?? null,\n\
+              dels: st2.deletions ?? null,\n\
+              files: st2.n ?? b.nFiles ?? null,\n\
+              sessions: (b.sessions || []).length,\n\
+              subject: this.branchLine(b)?.text || '',\n\
+            };\n\
+          });\n\
+        }\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+        const branchAt = new Map();\n\
+        for (const b of this.allBranchRows)\n\
+          branchAt.set(this.repoShort(b.repo) + ' ' + b.name, b);\n\
+        const out = [];\n\
+        for (const r of rows) {\n\
+ \n\
+ \n\
+          const seen = new Set();\n\
+          for (const y of r.repos || []) {\n\
+            const x = { ...y, name: this.sessionRepoName(y) }, k = x.name + ' ' + (x.branch || '');\n\
+            if (seen.has(k)) continue;\n\
+            seen.add(k);\n\
+            const b = branchAt.get(k);\n\
+            out.push({\n\
+              _row: r, _branch: b || null,\n\
+              state: r.state || '',\n\
+              id: r.id || '',\n\
+              title: this.sessionLabel(r) || '',\n\
+              repo: x.name,\n\
+              branch: x.branch || '',\n\
+              group: b?.group || '',\n\
+              lines: x.lines || 0,\n\
+              at: this.sessionLastAt(r) || '',\n\
+              first: this.sessionFirstAt(r) || '',\n\
+              mins: r.mins || 0,\n\
+              ask: r.ask || '',\n\
+            });\n\
+          }\n\
+        }\n\
+        return out;\n\
+      },\n\
+\n\
+\n\
+      recordGrainRow(n){\n\
+        const r = n.row;\n\
+        return {\n\
+          _row: r, _node: n, stub: false,\n\
+          state: r.state || '',\n\
+          id: r.id || '',\n\
+          title: this.sessionLabel(r) || '',\n\
+          ask: r.ask || '',\n\
+          at: this.sessionLastAt(r) || '',\n\
+          first: this.sessionFirstAt(r) || '',\n\
+          mins: r.mins || 0,\n\
+          repos: [...new Set((r.repos || []).map(x => this.sessionRepoName(x)))].join(' '),\n\
+ \n\
+ \n\
+\n\
+          branches: n.children.length || (r.assistant ? null : 0),\n\
+          lines: (r.repos || []).reduce((n, x) => n + (x.lines || 0), 0),\n\
+          exchanges: r.exchanges || 0,\n\
+          calls: r.calls || 0,\n\
+          failures: r.failures || 0,\n\
+          files: r.filesTotal || 0,\n\
+\n\
+ \n\
+ \n\
+ \n\
+          out: (r.tokens || {}).output || 0,\n\
+          tools: (r.tools || []).map(t => t[0]).join(' '),\n\
+          skills: (r.skillCalls || []).map(t => t[0]).join(' '),\n\
+          agents: r.agents || 0,\n\
+          ...(r.light ? { ...Object.fromEntries(['mins', 'lines', 'exchanges', 'calls', 'failures', 'files', 'out', 'agents']\n\
+            .map(key => [key, null])), first: '', at: '' } : {}),\n\
+        };\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+      stubGrainRow(n){\n\
+        const kids = n.children || [];\n\
+        const firsts = kids.map(b => b.first || b.date || '').filter(Boolean).sort();\n\
+        return {\n\
+          _row: null, _node: n, stub: true,\n\
+          state: 'stub', id: n.id || '', title: '', ask: '',\n\
+          at: n.at || '', first: firsts[0] || n.at || '',\n\
+          repos: [...new Set(kids.map(b => this.repoShort(b.repo)))].join(' '),\n\
+          branches: kids.length,\n\
+          ...Object.fromEntries(['mins', 'lines', 'exchanges', 'calls', 'failures', 'files', 'out', 'agents']\n\
+            .map(key => [key, null])),\n\
+          tools: '', skills: '',\n\
+        };\n\
+      },\n\
+\n\
+      openNodeBranches(d){\n\
+        const kids = d?._node?.children || [];\n\
+        if (kids.length) this.openBranchDetail(kids[0], kids);\n\
+      },\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+      PR_WORD: { ready: 'open', draft: 'draft', merged: 'merged', closed: 'closed', nopr: 'no PR', unknown: 'PR ?' },\n\
+\n\
+\n\
+      UNREAD_CELL: '<span class=\"text-base-content/40\" role=\"img\" aria-label=\"Not read yet\">?</span>',\n\
+      STUB_CELL: '<span class=\"text-base-content/30\" data-title-tip=\"No record: nothing to count\">–</span>',\n\
+      NUM_FILTER: { headerFilter: 'number', headerFilterPlaceholder: '≥',\n\
+                    headerFilterFunc: (term, value) => !String(term ?? '').trim()\n\
+                      || value != null && value >= Number(term), hozAlign: 'right', width: 76 },\n\
+      get tableColumns(){\n\
+        const G = this.tableGrain;\n\
+        const num = (title, field, extra) => ({\n\
+          ...this.NUM_FILTER, title, field, sorter: 'number',\n\
+          ...(extra || {}),\n\
+          formatter: (c) => c.getRow().getData()._row?.light\n\
+            ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
+            : c.getRow().getData().stub && c.getValue() == null ? this.STUB_CELL\n\
+            : G === 'branch' && c.getValue() == null ? this.UNREAD_CELL\n\
+            : extra?.formatter ? extra.formatter(c)\n\
+              : '<span class=\"tabular-nums\">' + this.shortNum(c.getValue()) + '</span>',\n\
+        });\n\
+ \n\
+ \n\
+ \n\
+        const text = (title, field, minWidth) => ({\n\
+          title, field, minWidth, headerFilter: 'input', ...this.narrowCap(),\n\
+          formatter: (c) => '<span class=\"block truncate\">' + window.esc(c.getValue() || '') + '</span>',\n\
+        });\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+        const dateCol = (title, field) => ({\n\
+          title, field, width: 80, headerFilter: 'input', headerFilterPlaceholder: 'm/dd',\n\
+          headerFilterFunc: (term, value) => {\n\
+            const t = String(term || '').trim();\n\
+            if (!t) return true;\n\
+            const iso = String(value || '');\n\
+            return iso.includes(t) || this.shortDate(iso).includes(t);\n\
+          },\n\
+          formatter: (c) => '<span class=\"tabular-nums text-base-content/60\">'\n\
+                          + window.esc(this.shortDate(c.getValue())) + '</span>',\n\
+        });\n\
+\n\
+        if (G === 'branch') {\n\
+          const narrow = (window.innerWidth || 1280) < 640;\n\
+          return [\n\
+\n\
+ \n\
+\n\
+            { title: 'Repo', field: 'repo', width: 72, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => '<span class=\"inline-flex\" role=\"img\" aria-label=\"' + window.esc(c.getValue()) + '\" data-title-tip=\"' + window.esc(c.getValue()) + '\">'\n\
+                + this.repoMarkHtml(c.getValue(), { pending: 'glyph' }) + '</span>', dflt: true },\n\
+            { ...text('Branch', 'name', narrow ? 130 : 180), ...(narrow ? { maxWidth: 140 } : {}),\n\
+              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(narrow ? this.branchShort(c.getValue()) : c.getValue() || '') + '</span>',\n\
+              dflt: true },\n\
+ \n\
+\n\
+            { title: 'PR', field: 'pr', width: narrow ? 84 : 144, sorter: 'number',\n\
+              headerFilter: 'input', headerFilterPlaceholder: narrow ? '#' : '# or state',\n\
+              headerFilterFunc: (term, value, d) => ('#' + value + ' ' + d.prState).toLowerCase()\n\
+                .includes(String(term || '').trim().toLowerCase()),\n\
+              formatter: (c) => {\n\
+                const v = c.getValue(), d = c.getRow().getData(), m = d._row && this.branchLineMark(d._row);\n\
+                if (!v) return '<span class=\"text-base-content/40\">' + window.esc(d.prState) + '</span>';\n\
+                return '<span class=\"flex items-center gap-1.5\"><span class=\"tabular-nums\">#' + v + '</span>'\n\
+                  + (m ? '<i class=\"ph ' + m.icon + ' ' + m.cls + '\" role=\"img\" aria-label=\"' + window.esc(d.prState) + '\"></i>' : '')\n\
+                  + (narrow ? '' : '<span>' + window.esc(d.prState) + '</span>') + '</span>';\n\
+              }, dflt: true },\n\
+            { title: 'PR state', field: 'prState', width: 96, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => '<span>' + window.esc(c.getValue() || '') + '</span>', dflt: false },\n\
+ \n\
+            { title: 'State', field: 'group', width: 96, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
+\n\
+\n\
+            { ...dateCol('First', 'first'),\n\
+              formatter: (c) => c.getValue() ? '<span class=\"tabular-nums text-base-content/60\">'\n\
+                + window.esc(this.shortDate(c.getValue())) + '</span>' : this.UNREAD_CELL, dflt: !narrow },\n\
+            { ...dateCol('Last', 'at'), dflt: true },\n\
+            { ...this.NUM_FILTER, title: 'Span', field: 'days', sorter: 'number',\n\
+              formatter: (c) => c.getValue() == null ? this.UNREAD_CELL\n\
+                : c.getValue() ? '<span class=\"tabular-nums\">' + c.getValue() + 'd</span>'\n\
+                : '<span class=\"tabular-nums text-base-content/40\">same day</span>', dflt: false },\n\
+            num('Ahead', 'ahead', { dflt: false }),\n\
+            num('Behind', 'behind', { dflt: false }),\n\
+\n\
+\n\
+ \n\
+            num('+', 'adds', { dflt: true, width: 72,\n\
+              formatter: (c) => '<span class=\"tabular-nums text-success\">+' + this.shortNum(c.getValue()) + '</span>' }),\n\
+            num('−', 'dels', { dflt: true, width: 72,\n\
+              formatter: (c) => '<span class=\"tabular-nums text-error/70\">−' + this.shortNum(c.getValue()) + '</span>' }),\n\
+            num('Files', 'files', { dflt: false }),\n\
+            num('Sessions', 'sessions', { dflt: false }),\n\
+\n\
+ \n\
+            { ...text('Subject', 'subject', 200),\n\
+              formatter: (c) => '<span class=\"block truncate' + (this.branchLine(c.getRow().getData()._row || {})?.pr ? '' : ' font-mono text-sm text-base-content/60')\n\
+                + '\">' + window.esc(c.getValue() || '') + '</span>', dflt: true },\n\
+          ];\n\
+        }\n\
+\n\
+        if (G === 'edge') {\n\
+          return [\n\
+            this.stateColumn(),\n\
+            { title: 'Repo', field: 'repo', width: 72, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true },\n\
+            this.idColumn(),\n\
+            this.nameColumn(),\n\
+            { ...text('Branch', 'branch', 180),\n\
+              formatter: (c) => '<span class=\"block truncate font-mono\">' + window.esc(c.getValue() || '') + '</span>',\n\
+              dflt: true },\n\
+            { title: 'Branch state', field: 'group', width: 104, headerFilter: 'list',\n\
+              headerFilterParams: { valuesLookup: true, clearable: true },\n\
+              formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
+            num('Lines', 'lines', { dflt: true }),\n\
+            { ...dateCol('First', 'first'), dflt: true },\n\
+            { ...dateCol('Last', 'at'), dflt: true },\n\
+            { ...text('Ask', 'ask', 220), dflt: false },\n\
+          ];\n\
+        }\n\
+\n\
+        return [\n\
+          this.stateColumn(),\n\
+ \n\
+ \n\
+ \n\
+          this.reposColumn(),\n\
+          this.idColumn(),\n\
+          this.nameColumn(),\n\
+ \n\
+\n\
+          { ...dateCol('First', 'first'), dflt: true },\n\
+          { ...dateCol('Last', 'at'), dflt: true },\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+          { ...this.NUM_FILTER, title: 'Ran', field: 'mins', sorter: 'number', width: 80,\n\
+            formatter: (c) => c.getRow().getData()._row?.light\n\
+              ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
+              : c.getRow().getData().stub ? this.STUB_CELL\n\
+              : this.durCell(c.getValue()), dflt: false },\n\
+\n\
+ \n\
+\n\
+\n\
+          num('Branches', 'branches', { dflt: true, width: 104,\n\
+            formatter: (c) => c.getValue()\n\
+              ? '<button type=\"button\" data-branch-count class=\"tabular-nums hover:text-primary hover:underline\"'\n\
+                + ' data-title-tip=\"Open these branches\">' + c.getValue() + '</button>'\n\
+              : c.getValue() == null ? '<span class=\"text-base-content/30\" data-title-tip=\"No branch recorded\">–</span>'\n\
+              : '<span class=\"tabular-nums text-base-content/30\">0</span>',\n\
+            cellClick: (e, cell) => {\n\
+              if (e.target?.closest?.('[data-branch-count]')) this.openNodeBranches(cell.getRow().getData());\n\
+            } }),\n\
+          num('Lines', 'lines', { dflt: false }),\n\
+          num('Turns', 'exchanges', { dflt: false }),\n\
+          num('Calls', 'calls', { dflt: true }),\n\
+\n\
+          num('Failed', 'failures', { dflt: true, width: 78,\n\
+            formatter: (c) => c.getValue()\n\
+              ? '<span class=\"tabular-nums text-warning\">' + c.getValue() + '</span>'\n\
+              : '<span class=\"text-base-content/20 tabular-nums\">0</span>' }),\n\
+          num('Files', 'files', { dflt: false }),\n\
+          num('Out', 'out', { dflt: false }),\n\
+          num('Agents', 'agents', { dflt: false }),\n\
+          { title: 'Tools', field: 'tools', minWidth: 200, headerFilter: 'input',\n\
+            formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
+          { title: 'Skills', field: 'skills', minWidth: 150, headerFilter: 'input',\n\
+            formatter: (c) => this.chipCell(c.getValue()), dflt: false },\n\
+          { ...text('Ask', 'ask', 220), dflt: false },\n\
+        ];\n\
+      },\n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+      reposColumn(){\n\
+        return { title: 'Repos', field: 'repos', width: 104, headerFilter: 'input',\n\
+          formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true };\n\
+      },\n\
+      idColumn(){\n\
+        return { title: 'Session', field: 'id', width: 104, headerFilter: 'input',\n\
+          formatter: (c) => '<span class=\"font-mono\">' + window.esc(c.getValue() || '') + '</span>',\n\
+          dflt: false };\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+      narrowCap(){\n\
+        return (window.innerWidth || 1280) < 640 ? { maxWidth: 190 } : {};\n\
+      },\n\
+ \n\
+ \n\
+\n\
+      nameColumn(){\n\
+        return { title: 'Name', field: 'title', minWidth: (window.innerWidth || 1280) < 640 ? 160 : 260, headerFilter: 'input',\n\
+          ...this.narrowCap(),\n\
+          formatter: (c) => {\n\
+            const v = c.getValue(), d = c.getRow().getData();\n\
+            const name = v ? '<span class=\"block truncate\">' + window.esc(v) + '</span>'\n\
+              : '<span class=\"block truncate font-mono text-base-content/40\">' + window.esc(d.id || '') + '</span>';\n\
+            if (d._row?.light) return '<span data-title-tip=\"Session details unavailable until opened\">' + name + '</span>';\n\
+\n\
+\n\
+            const who = d._row?.assistant || 'claude';\n\
+            const lead = '<span class=\"inline-flex shrink-0\" role=\"img\" aria-label=\"' + window.esc(window.assistantMark?.label?.(who) || who) + '\">'\n\
+              + (window.assistantMark?.svg?.(who, { cls: 'w-4 h-4 shrink-0' }) || '') + '</span>';\n\
+            if (d.stub) return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name\n\
+                 + '<span class=\"shrink-0 font-mono text-xs text-base-content/30\" data-title-tip=\"Named by a branch\\'s Claude-Session commit trailer; no record in the sessions store\">no record</span></span>';\n\
+            const reviews = d._node?.reviews?.length || 0;\n\
+            const tail = reviews ? '<button type=\"button\" data-reviews class=\"inline-flex shrink-0 items-center gap-0.5 text-sm tabular-nums text-base-content/60 hover:text-primary\"'\n\
+              + ' data-title-tip=\"' + this.reviewsTip(reviews) + '\"><i class=\"ph ph-shield-check text-base\" aria-hidden=\"true\"></i>' + reviews + '</button>' : '';\n\
+            if (!d._row?.launched) return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name + tail + '</span>';\n\
+            return '<span class=\"flex min-w-0 items-center gap-1.5\">' + lead + name + tail\n\
+                 + '<span class=\"inline-flex shrink-0 text-base leading-none text-base-content/60\" role=\"img\"'\n\
+                 + ' aria-label=\"Launched by another session\" data-session-launched-mark'\n\
+                 + ' data-title-tip=\"Launched by another Claude session\"><i class=\"ph ph-robot\" aria-hidden=\"true\"></i></span></span>';\n\
+          },\n\
+          cellClick: (e, cell) => {\n\
+            const node = cell.getRow().getData()._node;\n\
+            if (e.target?.closest?.('[data-reviews]')) this.openReviews(node);\n\
+          }, dflt: true };\n\
+      },\n\
+\n\
+\n\
+\n\
+      stateColumn(){\n\
+\n\
+ \n\
+ \n\
+\n\
+        return { title: 'State', field: 'state', width: 72, headerFilter: 'list',\n\
+ \n\
+ \n\
+          headerFilterParams: { clearable: true,\n\
+            valuesLookup: () => {\n\
+              const on = new Set(this.grainRows.map(r => r.state));\n\
+              return [...this.SESSION_STATE_ORDER.filter(k => on.has(k))\n\
+                .map(k => ({ value: k, label: (this.SESSION_STATE[k] || [''])[0] + ' ' + this.stateWords(k) })),\n\
+                ...(on.has('stub') ? [{ value: 'stub', label: 'No record' }] : [])];\n\
+            } },\n\
+          hozAlign: 'center',\n\
+          formatter: (c) => {\n\
+            const d = c.getRow().getData(), row = d._row;\n\
+            if (d.stub) return '<span class=\"inline-flex text-base leading-none text-base-content/40\" role=\"img\" aria-label=\"No record\"'\n\
+              + ' data-title-tip=\"Named by a branch\\'s Claude-Session commit trailer; no record in the sessions store\">'\n\
+              + '<i class=\"ph ph-file-dashed\" aria-hidden=\"true\"></i></span>';\n\
+            if (row?.light) return '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>';\n\
+            return '<span class=\"text-base leading-none\" data-title-tip=\"' + window.esc(this.sessionStateNote(row)) + '\">' + window.esc(this.sessionStateMark(row)) + '</span>';\n\
+          }, dflt: true };\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+      get tableCols(){\n\
+        const held = this.tableCols_ && this.tableCols_[this.tableGrain];\n\
+        return held || this.tableColumns.filter(c => c.dflt).map(c => c.field);\n\
+      },\n\
+      toggleCol(field){\n\
+        const on = this.tableCols;\n\
+        const i = on.indexOf(field);\n\
+ \n\
+ \n\
+        const next = i < 0 ? [...on, field] : on.length > 1 ? on.filter(k => k !== field) : on;\n\
+        this.tableCols_ = { ...(this.tableCols_ || {}), [this.tableGrain]: next };\n\
+        const t = this.tabulator;\n\
+        if (t) { try { i < 0 ? t.showColumn(field) : on.length > 1 && t.hideColumn(field); } catch {} }\n\
+      },\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+      tableHeight(){\n\
+        const host = this.tableHostEl();\n\
+        if (!host) return 420;\n\
+ \n\
+ \n\
+ \n\
+ \n\
+        let bottom = window.innerHeight, below = 0;\n\
+        for (let e = host; e; e = e.parentElement) {\n\
+          const cs = getComputedStyle(e);\n\
+          if (e !== host) below += parseFloat(cs.paddingBottom) || 0;\n\
+          below += parseFloat(cs.marginBottom) || 0;\n\
+          const o = cs.overflowY;\n\
+          if (e !== host && (o === 'auto' || o === 'scroll')) {\n\
+            bottom = Math.min(bottom, e.getBoundingClientRect().bottom);\n\
+            break;\n\
+          }\n\
+        }\n\
+        return Math.max(260, Math.round(bottom - host.getBoundingClientRect().top - below));\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+      watchTableHeight(){\n\
+        const host = this.tableHostEl();\n\
+        if (!host || this._tableFitHost === host) return;\n\
+        if (this._tableFit) window.removeEventListener('resize', this._tableFit);\n\
+        try { this._tableRO?.disconnect(); } catch {}\n\
+        this._tableFitHost = host;\n\
+        const fit = () => {\n\
+          if (!this.tabulator) return;\n\
+          const want = this.tableHeight();\n\
+\n\
+          if (Math.abs(want - Math.round(host.getBoundingClientRect().height)) > 2) {\n\
+            try { this.tabulator.setHeight(want); } catch {}\n\
+          }\n\
+        };\n\
+        this._tableFit = fit;\n\
+        window.addEventListener('resize', fit);\n\
+        if (!window.ResizeObserver) return;\n\
+        this._tableRO = new ResizeObserver(fit);\n\
+        for (let e = host.parentElement, n = 0; e && n < 8; e = e.parentElement, n++) {\n\
+          this._tableRO.observe(e);\n\
+          const o = getComputedStyle(e).overflowY;\n\
+          if (o === 'auto' || o === 'scroll') break;\n\
+        }\n\
+      },\n\
+      _tableFit: null,\n\
+      _tableFitHost: null,\n\
+      _tableRO: null,\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+      async mountTable(){\n\
+        if (!this.authed) return;\n\
+        const host = this.tableHostEl();\n\
+        if (!host) return;\n\
+        if (!(await this.ensureTabulator())) return;\n\
+        if (this.tabulator) { try { this.tabulator.destroy(); } catch {} this.tabulator = null; }\n\
+ \n\
+\n\
+ \n\
+ \n\
+        this._tableGrain = '';\n\
+        const cols = this.tableColumns;\n\
+        const on = this.tableCols;\n\
+        this.tabulator = new window.Tabulator(host, {\n\
+          data: this.grainRows,\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+          layout: 'fitDataFill',\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+          rowHeight: 30,\n\
+\n\
+ \n\
+\n\
+          height: this.tableHeight() + 'px',\n\
+ \n\
+          placeholder: () => this.tableGrain === 'branch' ? 'No branches here.'\n\
+            : 'Nothing at this grain in ' + this.sessionScopeMeta.label + '.',\n\
+          columnDefaults: { headerFilterLiveFilter: true, resizable: 'header' },\n\
+          initialSort: [{ column: 'at', dir: 'desc' }],\n\
+          columns: cols.map(({ dflt, ...c }) => ({ ...c, visible: on.includes(c.field) })),\n\
+        });\n\
+        this.tabulator.on('rowClick', (e, row) => {\n\
+ \n\
+          if (e.target?.closest?.('.tabulator-header-filter')) return;\n\
+\n\
+ \n\
+\n\
+\n\
+          if (e.target?.closest?.('[data-title-tip]')) return;\n\
+          if (e.target?.closest?.('[data-branch-count]')) return;\n\
+          this.openTableRow(row.getData());\n\
+        });\n\
+ \n\
+\n\
+ \n\
+ \n\
+        const count = () => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; };\n\
+ \n\
+\n\
+ \n\
+ \n\
+        this.tabulator.on('tableBuilt', () => {\n\
+          count();\n\
+          try { this.tabulator.setHeight(this.tableHeight()); } catch {}\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+          this._tableGrain = this.tableGrain;\n\
+        });\n\
+        this.tabulator.on('dataFiltered', count);\n\
+        this.watchTableHeight();\n\
+      },\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+\n\
+ \n\
+      syncTableData(where){\n\
+ \n\
+        if (!this.tableOpen) return;\n\
+\n\
+\n\
+ \n\
+\n\
+        const rows = this.grainRows;\n\
+        const built = this._tableGrain;\n\
+        const t = this.tabulator;\n\
+ \n\
+ \n\
+\n\
+\n\
+        if (!t || built !== this.tableGrain) return;\n\
+        if (where && where !== (this.tab === 'branches' ? 'branches' : 'sessions')) return;\n\
+        Promise.resolve(t.replaceData(rows))\n\
+          .then(() => { this.tableShown = this.tabulator?.getDataCount('active') ?? 0; })\n\
+          .catch(() => {});\n\
+      },\n\
+ \n\
+ \n\
+      _tableGrain: '',\n\
+      tableShown: 0,\n\
+ \n\
+\n\
+ \n\
+      openTableRow(d){\n\
+        const G = this.tableGrain;\n\
+ \n\
+        if (G === 'session') return d._row ? this.openSessionDetail(d._row, this.tableActiveRows()) : this.openNodeBranches(d);\n\
+ \n\
+ \n\
+        if (G === 'branch') return this.openBranchDetail(d._row, this.tableActiveRows());\n\
+        if (d._branch) return this.openBranchDetail(d._branch);\n\
+        return this.openSessionDetail(d._row);\n\
+      },\n\
+\n\
+      tableActiveRows(){\n\
+        try { return (this.tabulator?.getData('active') || []).map(d => d._row).filter(Boolean); }\n\
+        catch { return []; }\n\
+      },\n\
+\n\
+ \n\
+\n\
+ \n\
+      get tableCount(){\n\
+        if (!this.tableOpen) return '';\n\
+        if (this.sessionSearchPending && this.tableGrain !== 'branch') return 'Searching…';\n\
+        const total = this.grainRows.length;\n\
+        const n = this.tabulator ? this.tableShown : total;\n\
+        const g = this.grainMeta;\n\
+        return n === total ? window.plural(n, g.unit, g.units)\n\
+                           : n + ' of ' + total + ' ' + g.units;\n\
+      },\n\
+    };\n\
+  },\n\
+  seats() {\n\
+\n\
+ \n\
+    const columnMenu = `\n\
+                <div class=\"dropdown dropdown-end ml-auto\">\n\
+                  <button tabindex=\"0\" class=\"btn btn-ghost btn-sm gap-1.5 text-base\" aria-label=\"Columns\">\n\
+                    <i class=\"ph ph-columns\"></i><span x-text=\"tableOpen ? tableCols.length : ''\"></span></button>\n\
+                  <ul tabindex=\"0\" class=\"dropdown-content z-30 menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 w-56 max-h-80 flex-nowrap overflow-y-auto\">\n\
+                    <template x-for=\"c in tableOpen ? tableColumns : []\" :key=\"c.field\">\n\
+                      <li><button @click=\"toggleCol(c.field)\" class=\"flex items-center gap-2 text-base\">\n\
+                        <i class=\"ph shrink-0\" :class=\"tableCols.includes(c.field) ? 'ph-check-square text-primary' : 'ph-square text-base-content/30'\"></i>\n\
+                        <span x-text=\"c.title\"></span></button></li>\n\
+                    </template>\n\
+                  </ul>\n\
+                </div>\n\
+                <span class=\"font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"tableCount\"></span>`;\n\
+    const tableError = `\n\
+              <div x-show=\"tabulatorErr\"\n\
+                   class=\"rounded-xl border border-warning/40 bg-warning/10 p-3 mb-2 text-base\">\n\
+                <i class=\"ph ph-warning-circle text-warning\"></i>\n\
+                <span>The table library did not load.</span>\n\
+                <span class=\"font-mono text-sm text-base-content/60\" x-text=\"tabulatorErr\"></span>\n\
+              </div>`;\n\
+    return {\n\
+      sessionTableControls: `\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-show=\"sessionTab === 'table' && !sessionStrip\" class=\"flex flex-1 max-sm:basis-full flex-wrap items-center gap-2 min-w-0\" data-at=\"table-controls\">\n\
+                <div class=\"flex items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"tablist\" aria-label=\"One row per\">\n\
+                  <template x-for=\"g in SESSION_GRAINS\" :key=\"g.key\">\n\
+                    <button role=\"tab\" @click=\"setGrain(g.key)\" :data-title-tip=\"g.note\" :aria-selected=\"tableGrain === g.key\"\n\
+                            class=\"px-2.5 py-1 rounded-md text-sm font-medium transition-colors\"\n\
+                            :class=\"tableGrain === g.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'\"\n\
+                            x-text=\"g.label\"></button>\n\
+                  </template>\n\
+                </div>\n\
+\n\
+\n\
+                ${columnMenu}\n\
+              </div>`,\n\
+      sessionTable: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && sessionTab === 'table' && !sessionStrip\" class=\"flex flex-col min-w-0\" data-pattern=\"grid\"\n\
+                 x-effect=\"tab === 'sessions' && sessionTab === 'table' && authed && sessionGrain\n\
+                           && $nextTick(() => mountTable())\">\n\
+\n\
+              ${tableError}\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div x-ref=\"tableHost\" x-effect=\"syncTableData('sessions')\"\n\
+                   x-show=\"!sessionDiscussionTab || !sessionSearchPending || grainRows.length\" class=\"min-w-0\"></div>\n\
+            </div>`,\n\
+      branchTable: `\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+            <div x-show=\"authed && branchTab === 'table' && !branchStrip\" class=\"flex flex-col min-w-0\" data-at=\"branch-table\"\n\
+                 x-effect=\"tab === 'branches' && branchTab === 'table' && authed && $nextTick(() => mountTable())\">\n\
+              <div class=\"flex items-center gap-2 mb-2\">\n\
+                ${columnMenu}\n\
+              </div>\n\
+              ${tableError}\n\
+\n\
+\n\
+              <div x-ref=\"branchTableHost\" x-effect=\"syncTableData('branches')\" class=\"min-w-0\"></div>\n\
+            </div>`,\n\
+    };\n\
+  },\n\
+};\n\
+",
+  "lib/kits/estate-writes.js": "\n\
+ \n\
+\n\
+ \n\
+ \n\
+window.EstateWrites = {\n\
+  members({ IN_JOB, WHERE }) {\n\
+    return {\n\
+      writesDeepBusy: false,\n\
+      writesDeepLeft: null,\n\
+\n\
+\n\
+      get writeKindsWithCount(){\n\
+        const K = window.WriteKinds;\n\
+        if (!K) return [];\n\
+        const t = K.tally(this.queriedWriteRows);\n\
+        return K.KINDS.map(k => ({ ...k, count: t[k.key] }));\n\
+      },\n\
+ \n\
+\n\
+\n\
+      get writeWindow(){\n\
+        const d = this.writeRows.map(r => r.date).filter(Boolean).sort();\n\
+        if (!d.length) return '';\n\
+        const day = s => String(s).slice(0, 10);\n\
+        return day(d[0]) === day(d.at(-1)) ? day(d[0]) : day(d[0]) + ' … ' + day(d.at(-1));\n\
+      },\n\
+ \n\
+ \n\
+\n\
+\n\
+ \n\
+      async loadDeepWrites(job){\n\
+        if (this.writesDeepBusy) return;\n\
+        if (job !== IN_JOB) return window.GH.job('Writes: deep scan', 'tap', () => this.loadDeepWrites(IN_JOB));\n\
+        this.writesDeepBusy = true;\n\
+        try {\n\
+          const { got, unread } = await window.GH.readEach(Object.keys(this.activity || {}), async (repo) =>\n\
+            (await new window.GH({ token: window.TOKEN, repo }).commits(100)).map(c => ({ ...c, repo })), { where: WHERE, what: 'commits of' });\n\
+          this.writesDeep = got.flat();\n\
+          this.writesDeepLeft = window.GH.leftOut(unread, 'repo');\n\
+        } finally { this.writesDeepBusy = false; }\n\
+      },\n\
+    };\n\
+  },\n\
+  seats({ moreButton, readFailure, signedOut }) {\n\
+    return {\n\
+      writes: `\n\
+            ${signedOut('The commit stream comes from the private registry.')}\n\
+\n\
+            <div x-show=\"authed\">\n\
+\n\
+\n\
+\n\
+              <div class=\"flex flex-wrap items-center gap-1.5 mb-3\" data-slot=\"frame:count-chips\">\n\
+                <button @click=\"writeKind = ''\"\n\
+                        class=\"px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
+                        :class=\"writeKind === '' ? 'bg-base-200 text-base-content' : 'text-base-content/60 hover:text-base-content'\">\n\
+                  All <span class=\"font-mono text-xs\" x-text=\"queriedWriteRows.length\"></span>\n\
+                </button>\n\
+                <template x-for=\"k in writeKindsWithCount\" :key=\"k.key\">\n\
+                  <button @click=\"writeKind = (writeKind === k.key ? '' : k.key)\"\n\
+                          class=\"flex items-center gap-1 px-2.5 py-1 rounded-md text-sm transition-colors\"\n\
+                          :class=\"writeKind === k.key\n\
+                            ? (k.state ? 'bg-primary/10 text-primary' : 'bg-base-200 text-base-content')\n\
+                            : (k.state ? 'text-primary/70 hover:text-primary' : 'text-base-content/60 hover:text-base-content')\">\n\
+                    <i class=\"ph text-base\" :class=\"k.icon\"></i>\n\
+                    <span x-text=\"k.label\"></span>\n\
+                    <span class=\"font-mono text-xs\" x-text=\"k.count\"></span>\n\
+                    <span x-show=\"!k.sure\" class=\"text-xs opacity-60\">?</span>\n\
+                  </button>\n\
+                </template>\n\
+                <div class=\"grow\"></div>\n\
+\n\
+\n\
+\n\
+\n\
+                <span class=\"text-xs font-mono text-base-content/50\" x-text=\"writeWindow\"></span>\n\
+              </div>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div class=\"flex items-center gap-2 mb-3\">\n\
+                <button @click=\"loadDeepWrites()\" :disabled=\"writesDeepBusy\"\n\
+                        class=\"flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm border border-base-300 hover:bg-base-200 transition-colors disabled:opacity-50\">\n\
+                  <i class=\"ph text-base\" :class=\"writesDeepBusy ? 'ph-circle-notch animate-spin' : 'ph-clock-counter-clockwise'\"></i>\n\
+                  <span x-text=\"writesDeepBusy ? 'Reading…' : 'Read 100 per repo'\"></span>\n\
+                </button>\n\
+                <span x-show=\"writesDeepLeft\" class=\"text-sm text-error\" x-text=\"writesDeepLeft?.text\" :data-title-tip=\"writesDeepLeft?.tip || null\"></span>\n\
+              </div>\n\
+\n\
+              ${readFailure('activity', 'branch')}\n\
+              <p x-show=\"!writeRows.length && !activityLoading && !activityReadError\" class=\"text-base text-base-content/60\">\n\
+                No commits cached yet. On Branches, “checked” opens the cache's State row, which has Refresh.\n\
+              </p>\n\
+              <p x-show=\"writeRows.length && !writeList.length && activityQuery.trim()\"\n\
+                 class=\"text-base text-base-content/60\">\n\
+                <span x-show=\"!queriedWriteRows.length\" x-text=\"'No cached commit matches ' + JSON.stringify(activityQuery.trim()) + '.'\"></span>\n\
+                <span x-show=\"queriedWriteRows.length\">\n\
+                  <span x-text=\"window.plural(queriedWriteRows.length, 'commit matches', 'commits match') + ' under another kind.'\"></span>\n\
+                  <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('writes')\">Show all</button></span></p>\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+\n\
+              <div data-pattern=\"list\" data-part=\"list\">\n\
+                <template x-for=\"(w, i) in writeList.slice(0, writeShowN)\" :key=\"w.repo + w.sha\">\n\
+                  <div class=\"flex items-baseline gap-2 py-1.5\"\n\
+                       :class=\"i && 'border-t border-base-200'\" data-part=\"item\">\n\
+                    <i class=\"ph shrink-0 text-base translate-y-0.5\" data-part=\"meta\"\n\
+                       :class=\"[w.kind.icon, w.kind.state ? 'text-primary' : 'text-base-content/40']\"></i>\n\
+                    <a :href=\"window.RepoAddress.github.commit(w.repo, w.sha)\" target=\"_blank\" rel=\"noopener\"\n\
+                       class=\"font-mono text-xs text-base-content/50 hover:text-primary shrink-0\" data-part=\"meta\"\n\
+                       x-text=\"w.sha.slice(0, 7)\"></a>\n\
+                    <span class=\"text-xs text-base-content/50 shrink-0 hidden sm:inline\" data-part=\"meta\" x-text=\"w.short\"></span>\n\
+                    <span class=\"text-base min-w-0 break-words\" data-part=\"title\" x-text=\"w.msg\"></span>\n\
+                    <div class=\"grow\"></div>\n\
+                    <span class=\"text-xs font-mono text-base-content/40 shrink-0\" data-part=\"meta\" x-text=\"w.when\"></span>\n\
+                  </div>\n\
+                </template>\n\
+              </div>\n\
+              ${moreButton('writeShowN', 'writeList.length', 'writeShowN += LIST_PAGE', 'writeShowN >= LIST_PAGE && ')}\n\
+            </div>`,\n\
+    };\n\
+  },\n\
+};\n\
 ",
   "lib/kits/export.js": " \n\
 \n\
@@ -149030,7 +148865,7 @@ window.ProgramTalk = {\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -180296,10 +180131,14 @@ window.mountTemplate = (view, html = view.template, then) => {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 \n\
+ \n\
+\n\
+ \n\
+\n\
+ \n\
  \n\
 \n\
  \n\
@@ -180346,9 +180185,14 @@ window.viewParts = (own, where, table, shared) => {\n\
     }))\n\
     return asks.get(key)\n\
   }\n\
-  for (const [key, { doors = [], rests = [] }] of Object.entries(table)) {\n\
+  for (const [key, { doors = [], taps = [], rests = [] }] of Object.entries(table)) {\n\
+    let last = null\n\
     for (const name of doors) own[name] = async function (...args) { if (await own.openPart(key)) return this[name](...args) }\n\
-    for (const name of rests) own[name] = () => {}\n\
+    for (const name of taps) own[name] = async function (...args) {\n\
+      const mine = last = {}, given = args.map(a => a?.currentTarget ? { currentTarget: a.currentTarget, target: a.target, type: a.type } : a)\n\
+      if (await own.openPart(key) && last === mine) return this[name](...given)\n\
+    }\n\
+    for (const name of rests) own[name] = () => { last = null }\n\
   }\n\
   return own\n\
 }\n\

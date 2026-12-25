@@ -12,6 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeLayout, makeWindow, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { ESTATE_FILES, openEstateParts } from './estate-source.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const { window, problems } = makeWindow({
@@ -45,7 +46,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/panel-tip.js',
   'lib/kits/subject-channel.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js',
+  ...ESTATE_FILES,
 ]);
 
 const slides = [];
@@ -56,6 +57,7 @@ Alpine.data('branchBrief', (opts) => ({
 
 const doc = window.document;
 const data = Alpine.$data(doc.getElementById('es'));
+await openEstateParts(data);
 
 // A pane mounts on its first visit. The shell here is a plain object, so setting
 // its view wakes no watcher; the list panes are opened by hand.
