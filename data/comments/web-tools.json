@@ -130911,7 +130911,8 @@
 "Fetched when the kit loads, never inside the click: a write has to run in",
 "the gesture that asked for it, and an await before it can spend the user",
 "activation Safari counts. The other kits that call io.copy (brief,",
-"fab-peek, fab-take) load it on the way to their first copy."
+"fab-peek, fab-take) load it on the way to their first copy, and md-edit.js",
+"is loaded by md-doc.js, which has fetched it."
 ],[],[]],
 
 ["comment",[
@@ -163248,6 +163249,8 @@
 "with the Stage's Saved pane; their tests went with them."
 ],[],[]],
 
+["comment","before any case reads it",[],[]],
+
 ["comment",[
 "v1 let a repo-backed item carry only a github.com URL. Unpacking it at the",
 "one normalizing site is why no read site needs the regex any more."
@@ -168698,7 +168701,9 @@
 ],[],[]]
 ]],
 ["node/test/workspace-paths.test.mjs",[
-["header","Local checkout resolution across container, sibling and isolated CI layouts.",[],[]]
+["header","Local checkout resolution across container, sibling and isolated CI layouts.",[],[]],
+
+["comment","a clone inside the container is not the workspace's",[],[]]
 ]],
 ["node/test/wring.test.mjs",[
 ["header",[
