@@ -207,7 +207,7 @@ node/render/scenarios/css-pages.mjs,,node/render/scenarios,82,driver,,no,no,no
 node/render/scenarios/css-probe-audit.mjs,,node/render/scenarios,41,driver,,no,no,no
 node/render/scenarios/css-style-diff.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/css-timing.mjs,,node/render/scenarios,97,driver,,no,no,no
-node/render/scenarios/data-view-item-tossed.mjs,"the #item= addressing end to end through a toss, proving the two halves meet",node/render/scenarios,9,driver,,no,yes,no
+node/render/scenarios/data-view-item-tossed.mjs,"the #item= addressing end to end through a toss, proving the two halves meet",node/render/scenarios,11,driver,,no,yes,no
 node/render/scenarios/data-view-item.mjs,"data-view's #item= addressing, read and written",node/render/scenarios,67,driver,node/render/scenarios/data-view-item-tossed.mjs,no,yes,yes
 node/render/scenarios/data-view-items.mjs,"the data-view demo through its envelope's three items, each declared view winning",node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/deck-chrome.mjs,,node/render/scenarios,140,driver,,no,no,yes

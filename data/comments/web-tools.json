@@ -108744,7 +108744,9 @@
 "span, and says how many and which. What is asserted here is that the",
 "annotation stays whole through it: the units still tile, the count matches",
 "the units that disappeared, and each merge is its own patch entry, so undo",
-"walks back through the sequence rather than off it."
+"walks back through the sequence rather than off it.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment","One step of undo puts the shift back and leaves the merges standing.",[],[]],
@@ -108778,7 +108780,9 @@
 "because the sandbox happens to log nothing during boot.",
 "",
 "So this logs the worst arguments there are, from the earliest point a page",
-"script can reach, and then asserts the page is on screen and interactive."
+"script can reach, and then asserts the page is on screen and interactive.",
+"",
+"test:browser: pages/audit-render.html --width 430 --touch"
 ],[],[]],
 
 ["comment",[
@@ -108941,7 +108945,9 @@
 "after every pass is a driver nobody runs.",
 "",
 "`stop=menu` photographs the offer instead of the result: the candidates the",
-"page found, before anything has been decided."
+"page found, before anything has been decided.",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -109137,7 +109143,9 @@
 "no offsets.",
 "",
 "`stop=head` photographs the head insertion instead, the boundary that follows",
-"no unit and that the page could not address at all until insert arrived."
+"no unit and that the page could not address at all until insert arrived.",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -109500,7 +109508,9 @@
 "span that was dropped.",
 "",
 "  npm run shot -- pages/audit-render.html --width 430 \\",
-"    --script node/render/scenarios/audit-to-shorter.mjs"
+"    --script node/render/scenarios/audit-to-shorter.mjs",
+"",
+"test:browser: pages/audit-render.html --width 430"
 ],[],[]],
 
 ["comment",[
@@ -110279,7 +110289,9 @@
 "node node/render/screenshot.mjs pages/toss-render.html",
 "  --hash \"gh=mehrlander/web-tools:pages/data-view.html#item=README.md\"",
 "  --script node/render/scenarios/data-view-item-tossed.mjs",
-"Run the full read/write checks through this entry as well as the redirect."
+"Run the full read/write checks through this entry as well as the redirect.",
+"",
+"test:browser: pages/toss-render.html --hash gh=mehrlander/web-tools:pages/data-view.html#item=README.md"
 ],["node/README.md"],[]]
 ]],
 ["node/render/scenarios/data-view-item.mjs",[
@@ -110287,7 +110299,9 @@
 "Exercise item addressing through the legacy entry's redirect into the direct viewer.",
 "node node/render/screenshot.mjs pages/data-view.html --hash \"item=README.md\"",
 "  --script node/render/scenarios/data-view-item.mjs",
-"The inline demo envelope supplies three files without a remote data fixture."
+"The inline demo envelope supplies three files without a remote data fixture.",
+"",
+"test:browser: pages/data-view.html --hash item=README.md"
 ],["node/README.md"],[]],
 
 ["comment","A new document avoids reusing item state or racing Toss's hash-change reload.",[],[]]
@@ -110549,7 +110563,9 @@
 "",
 "Still unverified, and not verifiable in this sandbox: the wire and the",
 "browser-local token. There is no ghToken here and api.github.com is",
-"unreachable, which is exactly why the route exists."
+"unreachable, which is exactly why the route exists.",
+"",
+"test:browser: pages/diff-tool.html"
 ],["node/render/fixtures/README.md"],[]],
 
 ["comment",[
@@ -111738,7 +111754,9 @@
 "",
 "  node node/render/screenshot.mjs pages/demos/sheet-modal-demo.html \\",
 "    --script node/render/scenarios/fab-dom-shot.mjs \\",
-"    --out node/.preview/fab-dom-shot-controls.png"
+"    --out node/.preview/fab-dom-shot-controls.png",
+"",
+"test:browser: pages/demos/sheet-modal-demo.html"
 ],[],[]],
 
 ["comment",[
@@ -111803,7 +111821,9 @@
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-finds-page.mjs",
 "",
 "The script throws where the page shows no find, no find shows a hit, or the",
-"newest find shows no index (F<n>)."
+"newest find shows no index (F<n>).",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-floor-page-cost.mjs",[
@@ -111998,7 +112018,9 @@
 "The script throws where a band is missing, a change makes more than one",
 "row, a PR is left out, a document lists, the walkthrough or diff marks are",
 "wrong, the page scrolls",
-"sideways, or the tap reloads, closes the panel or does not go back."
+"sideways, or the tap reloads, closes the panel or does not go back.",
+"",
+"test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]],
 
 ["comment","The branch's kit, over whatever copy the page's build carries.",[],[]],
@@ -112065,7 +112087,9 @@
 "",
 "The script throws where the page shows no prompt. It ends with the",
 "panel-tip open on the first prompt that has a find near it, else one that",
-"yielded a question."
+"yielded a question.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment","a scroll closes the panel-tip, so let it settle first",[],[]]
@@ -112081,7 +112105,9 @@
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-questions-page.mjs",
 "",
 "The script throws where the page shows no question. It ends with the",
-"panel-tip open on the first question asked more than once."
+"panel-tip open on the first question asked more than once.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -112170,7 +112196,9 @@
 "The trail belongs to the fab, so the reporting does too.",
 "",
 "peek.html is the point: it has no health readout and no reporting of its own.",
-"If the fab files from here, it files from anywhere."
+"If the fab files from here, it files from anywhere.",
+"",
+"test:browser: pages/peek.html --width 430 --touch"
 ],[],[]],
 
 ["comment","Stand in for the commit, and keep what it was handed.",[],[]],
@@ -112245,7 +112273,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-search-page.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-page.mjs",
 "",
-"The script throws where the page shows no hit."
+"The script throws where the page shows no hit.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-search-session-scope.mjs",[
@@ -112264,7 +112294,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-search-session-scope.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-session-scope.mjs",
 "",
-"The script throws where the scoped list is not the scope's sessions."
+"The script throws where the scoped list is not the scope's sessions.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-stage-page.mjs",[
@@ -112283,7 +112315,9 @@
 "the comparison. FAB_STAGE_TAP=1 opens the page as above, then taps its",
 "Stage view card, so the shot shows the view above the panel.",
 "",
-"The script throws where the page does not open on the dropped file."
+"The script throws where the page does not open on the dropped file.",
+"",
+"test:browser: app/index.html --width 390 --height 844 --touch"
 ],[],[]]
 ]],
 ["node/render/scenarios/fab-standing-page.mjs",[
@@ -112296,7 +112330,9 @@
 "  npm run shot -- app/index.html --width 1280 --height 800 --script node/render/scenarios/fab-standing-page.mjs",
 "  npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-standing-page.mjs",
 "",
-"The script throws where the page shows no row."
+"The script throws where the page shows no row.",
+"",
+"test:browser: app/index.html --width 1280 --height 800"
 ],[],[]],
 
 ["comment",[
@@ -112811,7 +112847,9 @@
 "    --script node/render/scenarios/local-work.mjs --width 390 --height 844",
 "",
 "The registry is private, so a fake token opens the gate and GH.get answers",
-"state/local-work.json from `git show origin/background:` in the checkout."
+"state/local-work.json from `git show origin/background:` in the checkout.",
+"",
+"test:browser: app/index.html --query view=map&tab=checkouts --width 390 --height 844"
 ],[],[]],
 
 ["comment","The Sessions view draws its tabs only signed in, so the token comes first.",[],[]]
@@ -113430,7 +113468,9 @@
 "            as a keyed x-for moves a row (owner report, 2026-12-16: the Held",
 "            tab's strip, regrouped when the matters arrive)",
 "",
-"Each must open on `inline`, with the lit stop naming the slide on screen."
+"Each must open on `inline`, with the lit stop naming the slide on screen.",
+"",
+"test:browser: lib/kits/demos/md-diff.html --width 700 --height 900"
 ],[],[]],
 
 ["comment","Bring the blocks into one picture: the cases above the gap, then the one below.",[],[]]
@@ -113453,7 +113493,9 @@
 "Drawn in the viewer's own column (`prose prose-sm`, the classes the Changes",
 "mode gives its host) on the data view's page, so the typography measured is",
 "the typography a reader gets. MD_REDLINE_AT=<n> steps to that change before",
-"the shot, for looking at one."
+"the shot, for looking at one.",
+"",
+"test:browser: pages/data-view.html --width 500 --height 880 --touch"
 ],[],[]],
 
 ["comment","marked and DOMPurify, as the mode loads them",[],[]],
@@ -113495,7 +113537,9 @@
 "typing goes on, a selection deleted, and undo. Each step reads the kit's text,",
 "the redline's marks and the caret's offset, and the run fails on the first",
 "that is not what the step expects. MD_TRACK_STOP=<step> stops there for the",
-"shot."
+"shot.",
+"",
+"test:browser: pages/data-view.html --hash item=README.md --width 700 --height 700"
 ],["node/README.md"],[]],
 
 ["comment","1. A key over a selected word: the word is replaced, the reading becomes the redline.",[],[]],
@@ -115704,7 +115748,9 @@
 "",
 "The workbook is named by XLSX_FIXTURE, so the shot can be taken against any",
 "file on disk without a binary landing in this repo. It falls back to nothing",
-"and the scenario says so rather than shooting the empty state silently."
+"and the scenario says so rather than shooting the empty state silently.",
+"",
+"test:browser: XLSX_FIXTURE=docs/examples/allotment-ledger.xlsx pages/xlsx-picker.html"
 ],[],[]],
 
 ["comment",[
@@ -120559,7 +120605,9 @@
 "with the suite green. A syntax check needs no browser, so it runs here."
 ],[],[]],
 
-["comment","Most have a command of their own in package.json, which names them again.",[],[]]
+["comment","Most have a command of their own in package.json, which names them again.",[],[]],
+
+["comment","What a script takes from a script beside it, which may hold the throw.",[],[]]
 ]],
 ["node/test/browser-kind.test.mjs",[
 ["header",[
