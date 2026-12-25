@@ -222,7 +222,9 @@ def build_index(root: Path, hubs, exclude=()):
             continue
         bare = sum(1 for r, s, e in occ
                    if referential_at(texts[r], s) and not has_handle(texts[r], s, term))
-        gloss = next((g for _, c, g in sites if c in ("definition", "bold") and g), "")
+        # A hub's definition is the governing one, wherever its file sorts.
+        glossed = [s for s in sites if s[0] in in_hub] or sites
+        gloss = next((g for _, c, g in glossed if c in ("definition", "bold") and g), "")
         rows.append({
             "term": term, "tier": tier, "uses": len(occ), "files": df,
             "share": round(share, 3),

@@ -55,8 +55,8 @@ const universe = async () => (await listPages()).map(p => p.src.split(path.sep).
 async function choose() {
   if (all) return { pages: await universe(), why: 'every page (--all)' };
   if (!base) return { pages: args, why: 'named pages' };
-  const changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: repoRoot, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+  const changed = execFileSync('git', ['diff', '--name-only', '-z', `${base}...HEAD`], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\0').filter(Boolean);
   const pool = await universe();
   if (changed.some(f => WIDENS.some(re => re.test(f))))
     return { pages: pool, why: `every page, because the pass itself changed since ${base}` };

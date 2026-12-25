@@ -108,8 +108,8 @@ const ACTIVITY = {
 };
 
 // The cards' entries, which the rows read for one thing only: each repo's own
-// declared icon, the mark its repo chip wears. The chip's menu also reads the
-// shell's config cache for a repo's declared task board, so that is seeded too.
+// declared icon, the mark its repo chip wears. The config cache is seeded too,
+// with a leftover `tracker` key the shell ignores.
 const ENTRIES = [
   { repo: 'me/web-tools', icon: 'ph-toolbox', note: '', group: 'core', order: 11, pins: [], meta: null, err: false, child: null },
   { repo: 'me/home', icon: 'ph-house-line', note: '', group: 'core', order: 13, pins: [], meta: null, err: false, child: null },

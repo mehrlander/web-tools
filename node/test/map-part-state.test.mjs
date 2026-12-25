@@ -77,6 +77,22 @@ test('a pick in Tests shows a phone the list\'s head, its filter rows, clear of 
   m.close();
 });
 
+test('a jump in Tests scrolls the pane alone, and stops clear of the pinned tabs', async () => {
+  const m = await mount('', { mapTab: 'tests' });
+  const runs = m.el.querySelector('[data-test-execution]');
+  const nav = m.el.querySelector('[data-map-sticky="nav"]');
+  runs.getBoundingClientRect = () => ({ top: 5000 });
+  m.pane.getBoundingClientRect = () => ({ top: 60 });
+  nav.getBoundingClientRect = () => ({ bottom: 140 });
+  const jump = () => { m.pane.scrollTop = 30; m.part('tests').jumpTests('testRuns'); return m.pane.scrollTop; };
+  nav.style.position = 'sticky';
+  assert.equal(jump(), 30 + 5000 - 140 - 12);
+  nav.style.position = '';
+  assert.equal(jump(), 30 + 5000 - 60 - 12, 'nothing is pinned on a desktop');
+  assert.ok(window.document.activeElement === runs.querySelector('h3'), 'focus goes with it');
+  m.close();
+});
+
 test('Context picks its usage up when a token lands after it opened', async () => {
   const m = await mount('', { mapTab: 'context' });
   assert.ok(m.data.skillsReg, 'the skills registry loaded with the tab');

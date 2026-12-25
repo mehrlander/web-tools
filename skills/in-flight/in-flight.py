@@ -172,7 +172,7 @@ def classify_branches(repo, base, shallow=False):
     misclassify, and it was measured dropping a genuinely related branch. An
     exact answer over a few hundred refs is worth more than a fast wrong one.
     """
-    fmt = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(subject)'
+    fmt = '%(committerdate:unix)%09%(committerdate:short)%09%(refname:short)%09%(symref)%09%(subject)'
     out = git(repo, 'for-each-ref', 'refs/remotes/origin', '--format', fmt)
     base_short = base.split('/', 1)[-1]
     merged = {r[len('origin/'):] if r.startswith('origin/') else r
@@ -184,12 +184,14 @@ def classify_branches(repo, base, shallow=False):
 
     for line in out.splitlines():
         parts = line.split('\t')
-        if len(parts) < 3:
+        if len(parts) < 4:
             continue
-        unix, iso, ref = parts[0], parts[1], parts[2]
-        subject = parts[3] if len(parts) > 3 else ''
+        unix, iso, ref, symref = parts[:4]
+        subject = parts[4] if len(parts) > 4 else ''
         name = ref[len('origin/'):] if ref.startswith('origin/') else ref
-        if name in ('HEAD', base_short) or ref == base:
+        # origin/HEAD is an alias of another branch. Its short name is `origin`,
+        # so it is told by where it points.
+        if symref or name == base_short or ref == base:
             continue
         try:
             days = int((now - int(unix)) // 86400)
@@ -232,10 +234,10 @@ def content_signal(repo, base, branch):
     overstate it. Only ever run over the live set, which is small."""
     ref = f'origin/{branch}'
     touched = {p for p in git(repo, 'log', '--no-merges', '--format=',
-                              '--name-only', ref, '--not', base).split('\n') if p}
+                              '--name-only', '-z', ref, '--not', base).split('\0') if p}
     if not touched:
         return {'touched': [], 'unlanded': []}
-    differ = {p for p in git(repo, 'diff', '--name-only', base, ref).split('\n') if p}
+    differ = {p for p in git(repo, 'diff', '--name-only', '-z', base, ref).split('\0') if p}
     return {'touched': sorted(touched), 'unlanded': sorted(touched & differ)}
 
 
@@ -315,7 +317,7 @@ def find_task_dirs(repo):
 
 
 def parse_frontmatter(text):
-    """The skills/tasks/SKILL.md parser contract: a leading --- block of flat key: value
+    """The tracker record parser contract: a leading --- block of flat key: value
     scalars, split on the first colon. Malformed input degrades to fewer keys,
     never to an exception, because task files arrive from channels that never
     ran a YAML validator."""
@@ -346,7 +348,7 @@ INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.md$')
 def base_task_files(repo, base):
     """Task and inquiry record paths as the BASE branch has them.
 
-    Tracker state lives on the base branch by design (see skills/tasks/SKILL.md): that is
+    Tracker state lives on the base branch by design: that is
     what makes it the one place every session checks. Reading the working tree
     instead reads whatever the checked-out branch happens to carry, which is
     stale the moment another session commits a task to base, and which reports a
@@ -354,8 +356,8 @@ def base_task_files(repo, base):
     three tasks closed on main went on reading as in-progress from a feature
     branch until the source moved here.
     """
-    out = git(repo, 'ls-tree', '-r', '--name-only', base)
-    return sorted(p for p in out.split('\n') if p and (TASK_PATH_RE.search(p) or INQUIRY_PATH_RE.match(p)))
+    out = git(repo, 'ls-tree', '-r', '-z', '--name-only', base)
+    return sorted(p for p in out.split('\0') if p and (TASK_PATH_RE.search(p) or INQUIRY_PATH_RE.match(p)))
 
 
 def sibling_private_repo(repo):
