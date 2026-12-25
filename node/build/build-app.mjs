@@ -131,10 +131,12 @@ const chain = [...pageSrc.matchAll(/^\s*await gh\.load\('([^']+)'\);/gm)].map(m 
 const started = [...new Set([...manifest(cache['lib/gh-boot.js']), ...extraBoot, ...chain])].filter(p => reached.has(p));
 const defer = heldBack(started, reads);
 
+// No count of files here: two branches that each add one would write two
+// different numbers on one line. The run below prints it.
 const header = `// dist/app.js — the Web Tools app's pre-build: the part of lib/ the app can
-// reach (${files.length} of ${allJs.length - 1} files), frozen into one self-booting artifact by
-// the same emitter as dist/web-tools.js. Importing it boots the loader,
-// registers the ${components.length} Alpine components the app mounts, and starts Alpine.
+// reach, frozen into one self-booting artifact by the same emitter as
+// dist/web-tools.js. Importing it boots the loader, registers the Alpine
+// components the app mounts, and starts Alpine.
 // The files carry no comments; lib/ has them, on the same line numbers.
 // A lib path the app names at runtime but this walk did not see falls through
 // to the contents API, which is the loader's ordinary behaviour.
