@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { bundleText, stripComments, parseLib, markupComments } from '../build/bundle-text.mjs';
-import { stripModels } from '../build/view-models.mjs';
+import { stripModels, blankFor } from '../build/view-models.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -115,7 +115,7 @@ test('what looks like a comment and is not one stays', () => {
 });
 
 test('a comment leaves its line breaks, and a space where it stood between tokens', () => {
-  assert.equal(stripComments('let a = 1; // one\n  // two\nlet b;'), 'let a = 1;\n\nlet b;');
+  assert.equal(stripComments('let a = 1; // one\n  // two\nlet b;'), `let a = 1;\n${blankFor('// two')}\nlet b;`);
   assert.equal(stripComments('return/* x */a'), 'return a');
   assert.equal(stripComments('let a /* x\n y */ = 1'), 'let a\n = 1');
   assert.equal(stripComments('f(`${ /* x */ 1}`)'), 'f(`${   1}`)');
@@ -154,7 +154,7 @@ test('a copy baked out of a bare build says so in turn', async () => {
   const { gh } = await importBuild('// a comment\nlet x = 1;\n');
   const got = await buildKit.collectCache(gh, { scripts: [{ path: 'x.js', status: 'ok' }] });
   assert.equal(got.bare, true);
-  assert.equal(got.cache['lib/x.js'], '\nlet x = 1;\n');
+  assert.equal(got.cache['lib/x.js'], blankFor('// a comment') + '\nlet x = 1;\n');
   assert.match(buildKit.emit({ ...got, repo: WT, defaultRef: 'main' }), /const __BARE = true;/);
 });
 
