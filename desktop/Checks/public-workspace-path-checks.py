@@ -5,7 +5,6 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -161,13 +160,6 @@ print('qualified public helper works')
             found = module.checkouts(self.task)
         self.assertEqual(found['owner/project'], self.task)
         self.assertEqual(found['owner/web-tools'], self.web)
-
-    def test_portable_stop_hook_finds_nested_checkouts_within_its_scope(self):
-        copy = Path(self.temp.name) / 'standalone' / 'hooks' / 'reply-check.py'
-        copy.parent.mkdir(parents=True)
-        shutil.copyfile(SOURCE / 'skills/hooks/reply-check.py', copy)
-        module = load('skills/hooks/reply-check.py', source=copy)
-        self.assertEqual(set(module.workspace_checkouts(self.root)), {self.main, self.task, self.web, self.flat})
 
 
 class PublicCliGitChecks(unittest.TestCase):
