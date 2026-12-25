@@ -67,7 +67,9 @@ test('the report renders tabular and flat-object measures and lists the open inq
   const base = scratch('program-report-inquiries-');
   const inq = (id, status, program, title, next) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n# ${title}\n\n## Progress log\n\n- 2026-12-01: Opened.${next ? ' Next: ' + next + '.' : ''}\n`;
   const { dir: work } = scratchRepo({ at: join(base, 'work'), origin: true, files: {
+    'notes/notes.jsonl': ['docs/forms/x.md', 'docs/other.md'].map((p) => JSON.stringify({ at: '2026-12-02T00:00:00Z', author: 'me', about: `${basename(base)}/work:${p}`, text: 'On ' + p })).join('\n'),
     '.web-tools.json': JSON.stringify({
+      notes: 'notes',
       programs: [{
         name: 'demo', label: 'Demo', path: 'programs/demo',
         formerly: ['programs/legacy'],
@@ -104,7 +106,8 @@ test('the report renders tabular and flat-object measures and lists the open inq
   assert.match(out, /## Open inquiries/);
   assert.match(out, /\| i-open-aaaaaa \| open \| the owner answers a \/ b\. \| Open record \|/);
   assert.match(out, /\| i-old-aaaaaa \| draft \|  \| Former program name \|/);
-  assert.doesNotMatch(out, /i-done|i-other|t-proj|Open tasks/);
+  assert.match(out, / · On docs\/forms\/x\.md/, 'a note on a file under a watched folder');
+  assert.doesNotMatch(out, /i-done|i-other|t-proj|Open tasks|On docs\/other/);
 });
 
 test('a measure on another branch is read from a single-branch shallow clone, and an unreadable one says why', () => {

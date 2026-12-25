@@ -242,7 +242,7 @@ test('a stop that names this page is checked; one on another page is noted, not 
 test('steps encoded here decode to the same steps in the kit', () => {
   // The session encodes, the page decodes. Unicode and the characters base64
   // spells with + and / are the cases a mismatch would show first.
-  const steps = [{ at: 'tab-a', tap: true, say: 'Öffnen » dann ~ prüfen?/+' }, { at: 'text:Ünïcode', say: '' }];
+  const steps = [{ at: 'tab-a', tap: true, say: 'Öffnen » dann ~ prüfen?/+ ???>>>~~~' }, { at: 'text:Ünïcode', say: '' }];
   const r = py('make', FIXTURE, '--steps', JSON.stringify(steps));
   assert.equal(r.status, 0, r.stderr);
   const frag = r.stdout.trim();

@@ -8028,7 +8028,7 @@
    "family": "scripts:node/render",
    "lines": 350,
    "bytes": 18000,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:shot"
   },
   {

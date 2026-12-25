@@ -27,13 +27,13 @@ test('the view adds up each build, and what each view and page reaches', () => {
   const data = withTotals({
     bundles: [{ key: 'app' }, { key: 'lib' }],
     files: [file('lib/a.js', 100), file('lib/b.js', 200), file('lib/c.js', 400), file('lib/alone.js', 800), file('pages/p.html', 0, { layer: 'page' }), file('pages/q.html', 0, { layer: 'page' })],
-    edges: [{ from: 'lib/a.js', to: 'lib/b.js', kind: 'loads' }, { from: 'lib/b.js', to: 'lib/a.js', kind: 'mounts' }, { from: 'lib/b.js', to: 'lib/c.js', kind: 'calls' },
+    edges: [{ from: 'lib/a.js', to: 'lib/b.js', kind: 'loads' }, { from: 'lib/c.js', to: 'lib/b.js', kind: 'mounts' }, { from: 'lib/b.js', to: 'lib/c.js', kind: 'calls' },
       { from: 'pages/p.html', to: 'lib/c.js', kind: 'imports' }, { from: 'lib/a.js', to: 'pages/q.html', kind: 'frames' }],
     routes: [{ key: 'v', files: ['lib/a.js', 'pages/p.html', 'lib/gone.js'] }],
   });
   assert.deepEqual(data.bundles, [{ key: 'app', raw: 1500, gz: 150, files: 4 }, { key: 'lib', raw: 3000, gz: 300, files: 4 }]);
   assert.deepEqual(data.routes[0].bundle, { raw: 300, gz: 30, files: 2 }, 'loads and mounts are followed, a call is not, and a framed page is left out');
-  assert.deepEqual(data.files.filter(f => f.reach).map(f => [f.path, f.reach]), [['pages/p.html', { raw: 800, gz: 80, files: 1 }], ['pages/q.html', { raw: 0, gz: 0, files: 0 }]]);
+  assert.deepEqual(data.files.filter(f => f.reach).map(f => [f.path, f.reach]), [['pages/p.html', { raw: 1200, gz: 120, files: 2 }], ['pages/q.html', { raw: 0, gz: 0, files: 0 }]]);
 });
 
 // Until 2026-12-25 the builder also read the build's second table, what each

@@ -129884,7 +129884,7 @@
 "it would hide one behind a silently worse walk."
 ],[],[]],
 
-["comment","one page, succeeds",[],[]],
+["comment","one page, succeeds, as a retry would",[],[]],
 
 ["comment","primes the flag",[],[]],
 
@@ -131894,6 +131894,8 @@
 "estate reload behind every visit to this view."
 ],[],[]],
 
+["comment","before any check, since a view left up holds the process open",[],[]],
+
 ["comment",[
 "── Saying it is checking, while it checks ─────────────────────────────────",
 "The row went from \"1d ago\" to \"22m ago\" with nothing in between, so the one",
@@ -132256,7 +132258,10 @@
 "be reported; a scan that flags them sends someone to \"fix\" working markup."
 ],[],[]],
 
-["comment","text-base/7 is a font size over a line height; base alone is no colour.",[],[]]
+["comment",[
+"text-base/7 is a font size over a line height; base alone is no colour.",
+"context-primary/7 ends like a utility and is a class of its own."
+],[],[]]
 ]],
 ["node/test/deck-dock-reflow.mjs",[
 ["header",[
@@ -132619,8 +132624,7 @@
 "The driver rewrites the whole file when it resolves one, so its writer has",
 "to agree with the generators' byte for byte. If it did not, every resolved",
 "merge would land a whole-file reformat in the diff and then fight the next",
-"restamp. Both sides already use writeCsv from registries-load, and this is",
-"what holds them there."
+"restamp. Three equal sides resolve to the file as it stood."
 ],[],[]]
 ]],
 ["node/test/diagram-kit.test.mjs",[
@@ -143150,7 +143154,9 @@
 "lets Look arrive, since Look lands without it. gh-boot is network-bound, so",
 "as in gh-boot-pageboot.test.mjs the function is lifted out and run against",
 "a stub loader and a stub window rather than driven live."
-],[],[]]
+],[],[]],
+
+["comment","The whole boot asks for them too.",[],[]]
 ]],
 ["node/test/gh-boot-page-loads.test.mjs",[
 ["header",[
@@ -144363,7 +144369,9 @@
 "$refs empty, as it is for a handler running on a detached pill.",
 "Every group open and every status included unless `shut` or `status` says otherwise;",
 "the view's own default (`!closed,!dropped`) is used when `status` is 'default'."
-],[],[]]
+],[],[]],
+
+["comment","Tapped, the button opens the card.",[],[]]
 ]],
 ["node/test/inquiry-check.test.mjs",[
 ["header",[
@@ -145374,6 +145382,8 @@
 "floor, and stops live reads once an answer's core figure falls below it."
 ],[],[]],
 
+["comment","screenshot.mjs waits for that answer: with a proxy no one answers at, it stops before its browser starts.",[],[]],
+
 ["comment",[
 "The owner's other tokens share this credential's count and have a lower",
 "limit, so the default floor is set from the limit, not at a fixed 1,000."
@@ -145570,6 +145580,8 @@
 "a page that starts with no look keys at all. Every read of the registry is",
 "counted, so a second start of a stored walkthrough shows as a second read."
 ],[],[]],
+
+["comment","jsdom fires hashchange here as well, and a browser does not where the query differs.",[],[]],
 
 ["comment",[
 "the app's syncUrl, rewriting in place",
@@ -147280,15 +147292,15 @@
 ],[],[]],
 
 ["comment",[
-"Each template string of a script, an expression left as blanks so that every",
-"offset is the file's."
+"Each template string of a script and each run of strings joined with +, an",
+"expression left as blanks so that every offset is the file's."
 ],[],[]],
+
+["comment","A <script> tag is written split in two here, or its end tag as <\\/script>.",[],[]],
 
 ["comment","Comments go first, since one can mention a <script> tag.",[],[]],
 
-["comment","The faults in an HTML file, in its body and in its scripts' strings.",[],[]],
-
-["comment","A string that holds a whole document writes its own end tag as <\\/script>.",[],[]]
+["comment","The faults in an HTML file, in its body and in its scripts' strings.",[],[]]
 ]],
 ["node/test/matter-brief.test.mjs",[
 ["header",[
@@ -152568,6 +152580,8 @@
 "toss-inline.mjs) is still recent work when it changes."
 ],[],[]],
 
+["comment","Read twice, once before its last change: the later reading is the row.",[],[]],
+
 ["comment","One card per PR, newest push first; the fake lists docs/new.md for every PR.",[],["docs/new.md"]],
 
 ["comment","On screen, those rows and nothing else that names a pull request.",[],[]],
@@ -152851,6 +152865,8 @@
 ["comment","The memorable part of `claude/<slug>-<suffix>` is in the middle.",[],[]],
 
 ["comment","A second load is not a second three-page crawl.",[],[]],
+
+["comment","Inside a toss the component runs in a frame, and the page moves, not the frame.",[],[]],
 
 ["comment","Picking the default branch is not a toss at main; it is the way out.",[],[]],
 
