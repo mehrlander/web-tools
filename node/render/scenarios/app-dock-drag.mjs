@@ -30,6 +30,9 @@ export default async (page) => {
     return;
   }
 
+  // The mouse comes over the tab first, which brings the drag's file.
+  await page.hover('[data-nav="map"]');
+  await page.waitForFunction(() => window.__app.VIEW_DRAG);
   const zone = STATE === 'below' ? 'below' : 'side';
   await page.evaluate(async (zone) => {
     const dt = new DataTransfer();
