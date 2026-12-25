@@ -8,36 +8,29 @@
 # arrived with CRLF.
 pages/wsl-sync/rcw/** -text
 
-# Registry CSVs carry columns a deriver writes, so two branches that each add a
-# test or a page collide on numbers neither of them wrote. The merge driver
-# named here reads docs/properties.csv to tell a computed cell from an authored
-# one, unions the rows on the registry's declared key, and refuses (falling back
-# to a normal conflict) on anything it does not fully understand.
+# Registries a person writes rows in. Two branches that each add a row beside
+# the other's conflict as text. The merge driver named here unions the rows on
+# the registry's declared key, merges each cell three ways, keeps the row order
+# of whichever branch changed it, and refuses (falling back to a normal
+# conflict) on anything it does not fully understand. The order is what lets a
+# registry whose row order is read, such as aims-reading, join.
 #
-# Why it matters more than the two minutes it saves: a conflicted pull request
-# has no merge ref, so no `pull_request` CI run starts and the head sits at zero
-# checks with nothing saying why. See the snag ci-run-silently-not-started
-# and derived-field-conflicts-per-branch.
+# GitHub runs no driver, so it still reports such a conflict, and a pull request
+# in conflict starts no checks. Merging main in locally then resolves it.
+#
+# The files written on main only (docs/commit-rules.csv) need no driver: a
+# branch does not change them.
 #
 # The driver itself is registered per checkout by `npm run setup`; Claude's
 # session-githooks.sh delegates to the same implementation. Git config is not
 # cloned, so without setup these attributes are inert and a conflict here falls
 # back to Git's ordinary behavior.
 
-data/csv-census.csv merge=derived-csv
 docs/docs.csv merge=derived-csv
 docs/harness.csv merge=derived-csv
-docs/kits.csv merge=derived-csv
-pages/pages.csv merge=derived-csv
 docs/registries.csv merge=derived-csv
-docs/tests.csv merge=derived-csv
-docs/themes.csv merge=derived-csv
-docs/dropped-reads.csv merge=derived-csv
-docs/glossary/stats.csv merge=derived-csv
-
-# Authored registries: the driver unions the rows two branches each add, and
-# keeps the row order of whichever branch changed it. That three-way order is
-# what lets a registry whose row order is read, such as aims-reading, join.
+docs/tests-authored.csv merge=derived-csv
+pages/pages.csv merge=derived-csv
 docs/map-tabs.csv merge=derived-csv
 docs/aims-reading.csv merge=derived-csv
 docs/doc-versions.csv merge=derived-csv

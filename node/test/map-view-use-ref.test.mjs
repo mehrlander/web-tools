@@ -30,6 +30,7 @@ const asked = [];
 const fileFor = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 window.TOKEN = 'ignored-in-test';
 window.GH = class {
+  static refFor(){ return BRANCH; }
   constructor(opts) { this.opts = opts; }
   async get(p) {
     asked.push({ repo: this.opts.repo, ref: this.opts.ref, path: p });
@@ -62,7 +63,7 @@ test('both manifests still load and parse at that ref', () => {
   assert.ok(data.routes && data.routes.routes.length > 0);
 });
 
-test('every request goes to the hub repo', () => {
-  assert.ok(asked.length >= 2);
-  for (const a of asked) assert.equal(a.repo, 'mehrlander/web-tools');
+test('every request goes to the hub repo, at that ref', () => {
+  assert.ok(asked.some(a => a.path === 'docs/map-tabs.csv'), 'the tabs\' descriptions among them');
+  for (const a of asked) assert.deepEqual([a.repo, a.ref], ['mehrlander/web-tools', BRANCH], a.path);
 });

@@ -1,12 +1,11 @@
 // The code map's sums: what a build, a view and a page weigh.
 //
-// The committed map (data/code-map/web-tools.json) holds per-file bytes and no
-// sum over them. Every change in lib/ moves a sum, so while the file held them
-// two open pull requests nearly always conflicted on lines neither had written.
-// The view adds them up as it loads (lib/alpineComponents/code-map.js).
+// The map (data/code-map/web-tools.json) holds per-file bytes and no sum over
+// them. The view adds them up as it loads (lib/alpineComponents/code-map.js).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -14,13 +13,6 @@ import { lift } from './lift.mjs';
 
 const read = f => readFileSync(path.join(repoRoot, f), 'utf8');
 const withTotals = new Function(lift(read('lib/alpineComponents/code-map.js'), 'reacher', 'viewFiles', 'withTotals') + 'return withTotals;')();
-
-test('the committed map holds no sum that every change in lib/ would move', () => {
-  const map = JSON.parse(read('data/code-map/web-tools.json'));
-  assert.deepEqual(map.bundles.map(b => Object.keys(b).sort()), map.bundles.map(() => ['key', 'label', 'path']));
-  assert.deepEqual(map.routes.filter(r => r.bundle).map(r => r.key), []);
-  assert.deepEqual(map.files.filter(f => f.reach).map(f => f.path), []);
-});
 
 test('the view adds up each build, and what each view and page reaches', () => {
   const file = (path, raw, more) => ({ path, layer: 'kit', ...(raw ? { bundle: { app: { raw, gz: raw / 10 }, lib: { raw: raw * 2, gz: raw / 5 } } } : {}), ...more });
@@ -41,7 +33,10 @@ test('the view adds up each build, and what each view and page reaches', () => {
 // counted as 53 bytes. The build drops a file's comments and keeps its line
 // breaks, two bytes each in the string, which is the least a file can weigh.
 test('a file\'s size in a build is its source, not another line naming it', () => {
-  const map = JSON.parse(read('data/code-map/web-tools.json'));
+  // The map of this tree: the committed one is written on main only.
+  const built = spawnSync(process.execPath, ['node/build/code-map.mjs', '--print'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(built.status, 0, built.stderr);
+  const map = JSON.parse(built.stdout);
   const small = map.files.flatMap(f => Object.entries(f.bundle || {}).filter(([, b]) => b.raw < 2 * (f.lines - 1)).map(([k, b]) => `${f.path} (${f.lines} lines) is ${b.raw} bytes in ${k}`));
   assert.deepEqual(small, []);
   for (const { key, path: out } of map.bundles) {

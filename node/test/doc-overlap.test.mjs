@@ -86,7 +86,9 @@ function themesPart(more) {
   window.Alpine = { data: (name, make) => { part = make.call({}); } };
   loadKit('csv', { window });
   runLib(window, 'lib/kits/map-ui.js', 'lib/alpineComponents/map-themes.js');
-  return Object.assign(part, { hub: () => 'me/tools', peek: (p) => p });
+  // What the Map gives a tab (map.js), as this one asks for it.
+  return Object.assign(part, { hub: () => 'me/tools', peek: (p) => p, noteOf(e) { throw e; }, hubGh: () => new window.GH(), tapJob: (what, read) => read(),
+    async readOnce(into, stem, what, read) { this[into] = await read(new window.GH()); } });
 }
 
 test('the Map reads the tables and keeps similar wording off the shingle dial', async () => {
