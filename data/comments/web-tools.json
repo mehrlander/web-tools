@@ -3938,8 +3938,8 @@
 "",
 "The fab's _go carries the same guard for the same reason and is the other",
 "copy. Two exist because the fab floats over pages that are not this app and",
-"the shell cannot require one to be mounted; the test holds both to the",
-"guard so neither can quietly lose it."
+"the shell cannot require one to be mounted. node/test/shell-leave.test.mjs",
+"holds this one; no test runs the fab's, which has no __tossLeave step."
 ],[],[]],
 
 ["comment",[
@@ -31862,13 +31862,10 @@
 "  registry directly, so an edit keeps writeBuiltIn's fresh read, its",
 "  pace, and its toast on failure.",
 "",
-"A COMMIT IS NEVER IMPLICIT. Enter or the check saves, Escape or the X",
-"discards, and nothing else writes: no commit on blur, none on a click",
-"elsewhere in the pane. Blur-to-save reads well on a desktop and badly",
-"everywhere else, since dismissing a phone keyboard, switching apps, or",
-"tapping the next row all blur the field, and each of those would have",
-"written whatever was half-typed. Leaving an edit open costs a reader",
-"one Escape; a silent write costs them the item.",
+"WHAT COMMITS: Enter, the check, or a click outside the edit; Escape or",
+"the X discards, and undo is the way back from a commit. Blur alone",
+"writes nothing, since dismissing a phone keyboard or switching apps",
+"blurs the field and would write whatever was half-typed.",
 "",
 "The guard every commit opens with, `this.editId !== it.id`, then only",
 "has to stop a second event landing on a slot that is already closed,",
@@ -44547,12 +44544,9 @@
 "is where a repo is described. Map keeps the SET and the TRANSPORT, the",
 "two things that belong to no single repo.",
 "",
-"Three live reads per repo (.claude/settings.json, CLAUDE.md,",
-".web-tools.json), graded by lib/kits/portable-align.js, which is pure and",
-"tested. Probed once per estate load and only for cards on screen, so",
-"this stays the cost it was when one tab carried it rather than",
-"multiplying by however many repos the dashboard shows."
-],["CLAUDE.md"],[]],
+"The row comes from the config cache, where the crawl left its grade, so",
+"a card reads nothing live."
+],[],[]],
 
 ["comment",[
 "A repo's own committed skills, from its manifest. A bare string is",
@@ -95690,10 +95684,8 @@
 
 ["comment",[
 "Rows with `title` set where the export names them. Returns new row objects",
-"rather than mutating: the carried-forward rows are the SAME objects the",
-"previous cache holds, and cacheChanged() compares this fold against that",
-"one afterwards, so mutating in place would edit the thing being compared",
-"and a new export would read as no change at all."
+"rather than mutating. buildCache hands it copies already (leanRow); the",
+"copy here keeps the rows of any other caller as they were."
 ],[],[]],
 
 ["comment","export unread: rows keep what they had",[],[]],
@@ -100973,9 +100965,8 @@
 ["comment",[
 "The bytes. python/annotate/audit-payload.py writes the same file with",
 "Python's json.dumps(indent=1, ensure_ascii=False) plus a trailing newline,",
-"and the two agree character for character; a test holds them there,",
-"because a disagreement makes every real change arrive inside a whole-file",
-"reformat."
+"and the two must agree character for character, or every real change",
+"arrives inside a whole-file reformat. No test compares them."
 ],[],[]],
 
 ["comment",[
@@ -104358,10 +104349,9 @@
 "Caller attribution needs the callers to tag themselves, and since",
 "2026-10-15 the work a page starts on its own does: it runs inside",
 "window.__job (gh-boot.js), and a row that job made carries its id (jobRows",
-"below). What is still NOT possible is inferring a caller from nothing: the",
-"scripts registry refused stack sniffing because gh-api.js runs loaded files",
-"as anonymous Function bodies, where a stack names nobody, and a row no job",
-"claims is reported by the view it went out under, not by a guessed owner.",
+"below). gh-boot.js also names the file that asked, from the stack, which",
+"works because gh-api.js gives each loaded file a sourceURL. A row with",
+"neither is reported by the view it went out under, not by a guessed owner.",
 "",
 "The method column is the axis that does separate something real, and it",
 "separates the thing that matters most: a write from a read."
@@ -125269,7 +125259,8 @@
 ["comment",[
 "The scan decides what a mark is from markup, so its shapes are tested on a",
 "throwaway checkout: a labelled icon outside a control is a mark, on its own",
-"tag or on a wrapper whose only child it is; anything tappable is not."
+"tag or on a wrapper whose only child it is; anything tappable is not. A",
+"button, a link and an action object each give the glyph with their label."
 ],[],[]]
 ]],
 ["node/test/activity-crawl.test.mjs",[
@@ -125587,8 +125578,9 @@
 "definition file in the hub, wherever the program is declared (web-tools or",
 "web-tools-private; RepoAddress.watches reads each list). Nothing records it",
 "twice, so the Agents tab and the program-files hook read one answer; this",
-"holds every definition to one. Where the hub declares no programs and no",
-"private checkout sits beside it, there is nothing to read, and it skips."
+"holds every definition to one. A definition the hub's own programs do not",
+"watch may be watched by a private one, so with no private checkout beside",
+"this one the case skips instead of failing."
 ],[],[]],
 
 ["comment",[
@@ -125665,6 +125657,8 @@
 ],[],[]],
 
 ["comment","Four sentences, one said twice, so a quote of it needs its context.",[],[]],
+
+["comment","Each case starts from the committed document and makes its own edit.",[],[]],
 
 ["comment","working file differs from the staged text",[],[]],
 
@@ -125799,6 +125793,18 @@
 ],[],[]],
 
 ["comment",[
+"The kit is one instance, so a case that fails must not leave its card,",
+"microphone or draft to the next. The notes outlive the card, as they should."
+],[],[]],
+
+["comment",[
+"A pointer let go over the page. The kit reads the selection 10 ms after, and",
+"a timer of the same length set later fires later, however busy the machine."
+],[],[]],
+
+["comment","jsdom gives a range no rectangle, and a selection without one is not offered.",[],[]],
+
+["comment",[
 "The way into the keyboard, and the only one since the pencil was retired",
 "(2026-08-14): a double tap on the composer's read surface. jsdom has no",
 "layout, so hitsText answers false for every point and the pair lands on the",
@@ -125806,6 +125812,8 @@
 "needs it opened somewhere else taps on the text with hitsText stubbed, the",
 "way the double-tap test does."
 ],[],[]],
+
+["comment","Both taps at one instant, so a busy machine cannot part them.",[],[]],
 
 ["comment","\"quick brown fox\"",[],[]],
 
@@ -125958,6 +125966,8 @@
 
 ["comment","Armed again, then a touch on the words: the arm goes and nothing changes.",[],[]],
 
+["comment","before it reads as a long press",[],[]],
+
 ["comment","And a change in the text puts it down too.",[],[]],
 
 ["comment",[
@@ -125987,18 +125997,9 @@
 ],[],[]],
 
 ["comment",[
-"Two things here take a turn of the loop rather than happening on the call.",
-"The deck builds its slides in a requestAnimationFrame, so the frame is one",
-"tick behind open(); and dismissing is a history navigation, so the overlay",
-"leaves on the popstate rather than on close(). Both are the container's real",
-"behaviour, so the test waits rather than reaching past them."
-],[],[]],
-
-["comment",[
-"AND ABSENCE IS POLLED, NOT SLEPT ON. A fixed wait passed alone and failed",
-"inside the full suite, where the loop is busier and the popstate lands",
-"later: the assertion was measuring the scheduler rather than the teardown.",
-"Bounded, so a reader that genuinely never goes still fails."
+"The deck builds its slides in a requestAnimationFrame, so the frame is a tick",
+"behind open(), and dismissing is a history navigation, so the overlay leaves",
+"on the popstate rather than on close()."
 ],[],[]],
 
 ["comment",[
@@ -126022,6 +126023,8 @@
 ["comment","A deck of one has nothing to page, so it says nothing about siblings.",[],[]],
 
 ["comment","And the words were handed over, which is the same carry the navigation makes.",[],[]],
+
+["comment","and turning the annotator off takes the reader with it",[],[]],
 
 ["comment",[
 "A host that can dock installs __deckPane and owns the frame and the",
@@ -126049,12 +126052,18 @@
 
 ["comment",[
 "Still here while the handoff is still sitting unread: a carry that never",
-"lands must not empty the room it left."
+"lands must not empty the room it left.",
+"past the first look, 150 ms on"
 ],[],[]],
 
 ["comment",[
 "The far end boots and takes it, which is the only signal that means the",
 "words are safe to drop here."
+],[],[]],
+
+["comment",[
+"nothing left standing from the test before",
+"The page's window, with an address the case can read: jsdom does not navigate."
 ],[],[]],
 
 ["comment",[
@@ -126140,8 +126149,6 @@
 "as it lays out, which took the lock off silently until this test caught it."
 ],[],[]],
 
-["comment","The inline write that used to hold it happens anyway, and must not matter.",[],[]],
-
 ["comment",[
 "The listeners are on the SCROLL BOX, not on the painted span. A span",
 "shrink-wraps to its text, so the canvas below the last line belongs to the",
@@ -126206,6 +126213,8 @@
 
 ["comment","A finger takes it all back.",[],[]],
 
+["comment","before it reads as a long press",[],[]],
+
 ["comment",[
 "Which END of a selection is moving is a fact about the gesture, not about",
 "the text, so the buffer holds {start, end} and the anchor lives in the",
@@ -126261,6 +126270,7 @@
 ],[],[]],
 
 ["comment",[
+"both taps at one instant",
 "The double took the WORD until 2026-08-13, which the long press already",
 "does and does better. The quick gesture is better spent on the mode",
 "switch, since reaching the pencil to fix one letter is the trip this",
@@ -126320,6 +126330,7 @@
 ["comment","An edit that shortens the text cannot leave the caret past its end.",[],[]],
 
 ["comment",[
+"both taps at one instant",
 "pointerdown already armed or disarmed the pin, and counting the pointerup",
 "as well made \"tap a pin, then tap the text\" a double, which now opens the",
 "keyboard on the gesture that is meant to move the edge. Measured in a real",
@@ -126510,12 +126521,12 @@
 "the one gesture for \"put it between these two\" hid its target and had a",
 "homonym. The pad is a relative pointer, so the finger is elsewhere.",
 "",
-"The DRAG is a real-browser fact (it maps a virtual point to an offset",
-"through caret-from-point, which jsdom does not implement), and is measured",
-"in node/render/scenarios/annotate-cursor-pad.mjs. What is asserted here",
-"is the wiring around it, including that a drag with no layout to read",
-"leaves the buffer exactly as it was rather than guessing."
+"How far a drag carries the point needs a layout, and is measured in",
+"node/render/scenarios/annotate-cursor-pad.mjs. Here the point is answered",
+"by a stub, and by nothing, which must leave the caret where it was."
 ],[],[]],
+
+["comment","A listener that throws reaches the window, not the one who dispatched.",[],[]],
 
 ["comment",[
 "The keyboard brings its own caret, so the pad goes in edit mode, with the",
@@ -126627,11 +126638,7 @@
 "the selection the next tap collapsed. The card says what it has instead."
 ],[],[]],
 
-["comment","jsdom has no layout",[],[]],
-
 ["comment","\"quick brown fox\"",[],[]],
-
-["comment","the handler settles on a timer",[],[]],
 
 ["comment",[
 "AND THE OTHER HALF OF THE STAGE CARRIES THE SAME WAY OUT. The floating",
@@ -126669,15 +126676,8 @@
 "does not. So the guard agreed inside one paragraph and disagreed the",
 "moment a selection crossed one.",
 "",
-"AND THIS ASSERTION CANNOT SEE THAT. jsdom's Selection.toString",
-"concatenates text nodes with no block breaks at all (\"First para",
-"here.HeadSecond\"), so both strings agree here and the broken guard passes",
-"this test: checked by running it against the old comparison, which failed",
-"nothing. The behavioral gate is the browser scenario",
-"(node/render/scenarios/annotate-drop-stage.mjs); what holds it HERE is",
-"the structural check below, that the comparison never goes through",
-"`String(sel)` again. Kept anyway, since it holds the same-passage rule",
-"for the single-block case that jsdom can answer for."
+"jsdom's selection has no such breaks; the staged-passage case below",
+"gives it some."
 ],[],[]],
 
 ["comment",[
@@ -126845,15 +126845,9 @@
 ],[],[]],
 
 ["comment",[
-"The comparison the case above cannot reach. Both sides have to come from",
-"targetForRange, so the strings are cut the same way; comparing a staged quote",
-"against the live selection's own text is the bug, not a style choice."
-],[],[]],
-
-["comment",[
-"The CODE, not the paragraph above it: that paragraph names the wrong",
-"comparison in order to warn about it, and matching prose would fail on the",
-"warning rather than on the bug."
+"A browser's selection spells the breaks between blocks and a quote does not,",
+"so a chip kept by comparing the two strings is rebuilt at every pointerup",
+"over two paragraphs. jsdom's selection has no breaks, so it is given some."
 ],[],[]],
 
 ["comment",[
@@ -126958,6 +126952,8 @@
 "?dock=recent (npm run shot) is the check on layout."
 ],[],[]],
 
+["comment","kits/fab-ring.js draws a row for each entry of a component's `menu`.",[],[]],
+
 ["comment",[
 "The Front dock retired on 2026-12-17 for the Sessions view's Gemini tab",
 "(the owner: \"we can retire the dock version\"). Its address opens that tab",
@@ -126965,6 +126961,8 @@
 ],[],[]],
 
 ["comment","A DataTransfer as a drop hands it over: types, and data readable by type.",[],[]],
+
+["comment","The window of a docked frame, with a strip of tabs in each place named.",[],[]],
 
 ["comment","jsdom lays nothing out, so every element answers with one box.",[],[]]
 ]],
@@ -127075,7 +127073,9 @@
 "query, stop= changed the frame's src at every step and reloaded the framed",
 "page; dropped from the fragment when the view rewrote it, a reload lost the",
 "walkthrough's place."
-],[],[]]
+],[],[]],
+
+["comment","The method keeps its own copy of the list, since it also runs detached.",[],[]]
 ]],
 ["node/test/app-new-count.test.mjs",[
 ["header",[
@@ -127121,12 +127121,6 @@
 ],[],[]],
 
 ["comment",[
-"The VIEWS keys, read out of the shell. Deliberately strict about the block",
-"boundary: a parse that came back short would let a missing route pass as",
-"\"not in VIEWS\", so the count is asserted before anything is compared."
-],[],[]],
-
-["comment",[
 "── A key any row stamps must be a key every stamp clears ──────────────────",
 "",
 "deepLinkParams() deletes VIEW_KEYS unconditionally and then lets ONE row",
@@ -127139,24 +127133,14 @@
 "those addresses armed the Sessions pane with a record and a tab nobody",
 "asked for.",
 "",
-"Read out of the source rather than executed, following this file's own",
-"method: the shell is a 3,000-line inline literal with no export."
-],[],[]],
-
-["comment",[
-"EVERY way a key gets cleared, not just the list. deepLinkParams clears in",
-"two ways and both are load-bearing: the VIEW_KEYS loop, and a set-or-delete",
-"pair for the two keys that belong to no view (`repo` and `shell` are",
-"repo- and reading-scoped, so they are written outside the table and their",
-"else-branch is their clear). A test that knew only the list would demand",
-"`repo` be added to it, which would be wrong: VIEW_KEYS is deleted before the",
-"stamp, and `repo` is decided after."
+"A stamp writes a key only when the view holds a value for it, so the keys come",
+"from the stamps' own text. That they are cleared is seen by running it, at a",
+"view that stamps nothing, on an address that already holds each one."
 ],[],[]],
 
 ["comment",[
 "The map and docs rows stamp their keys out of a table, which the read above",
-"cannot see: eleven of them were never cleared, so a form or a peeve picked on",
-"the Map stayed in every later address (found 2026-12-24)."
+"cannot see. The shell holds one entry of mapCtx for each."
 ],[],[]],
 
 ["comment",[
@@ -127178,14 +127162,11 @@
 "move whenever anything moved."
 ],[],[]],
 
-["comment",[
-"The nav stops, read out of the shell: each entry's `views` array is the set",
-"of ?view= keys that one header button owns."
-],[],[]],
+["comment","The nav stops: each header button with the ?view= keys it owns.",[],[]],
 
 ["comment",[
 "`stop` is the level the router flattens away, so it is the one field that",
-"could quietly stop being true: six sub-tabs are addressed as their own",
+"could quietly stop being true: several sub-tabs are addressed as their own",
 "?view= key, and nothing but this check ties them back to the button they",
 "actually live under. Repo- and shell-group routes are not in estateNav (they",
 "are reached from the sidebar), so they declare their own stop and are only",
@@ -127193,224 +127174,25 @@
 ],[],[]],
 
 ["comment",[
-"The sidebar's estate test, read out of the shell: an estate-group route that",
+"The sidebar's estate test: an estate-group route that",
 "fails it shows the loaded repo's navigation instead of Programs and Repos,",
 "as Calls and Docs did until 2026-12-11. Shell-group views may pass it too."
 ],[],[]],
 
 ["comment",[
-"The flattening itself, asserted as a figure rather than left as folklore.",
-"It moves only when a sub-tab is promoted, demoted, or re-encoded, and each of",
-"those is a decision someone should have to restate here."
+"A sub-tab is addressed in one of two ways: as a ?view= key of its own under a",
+"nav stop, or as &tab= on its parent, which is what a row's `tabs` lists."
 ],[],[]],
 
 ["comment",[
-"6 to 7 on 2026-08-23: State stopped being a nav stop of its own and became",
-"Activity's last pill, which is the promotion this figure exists to make",
-"somebody restate. Back to 6 the same day: the Guides pill was retired, so",
-"its key is gone rather than re-encoded. 6 to 5 on 2026-08-27, when the",
-"Stage's Saved pill went and `surfaces` became an alias rather than a key",
-"of its own: an alias is not a sub-tab, since nothing addresses it.",
-"",
-"5 to 6 on 2026-09-08, and only one of that day's two changes moved it.",
-"Activity gained Writes, which reads the commit stream for who wrote it",
-"rather than what changed: that is the +1. Routes left Activity for a tab",
-"of the Map view the same day and KEPT its key, so one flattened key moved",
-"from the Activity stop to the Map stop and the total did not notice. This",
-"figure counts how many sub-tabs wear a top-level key, not where they hang,",
-"so a relocation is invisible to it by design; a promotion or a retirement",
-"is what moves it.",
-"",
-"6 to 7 on 2026-10-06: Tending left the header for the Activity stop, whose",
-"rows open it, and kept its own ?view= key.",
-"",
-"7 to 8 on 2026-10-15: Activity gained Traffic (?view=traffic), State's",
-"sibling in the set-apart pill group, which reads what the open page has",
-"fetched and why, rather than anything the estate keeps.",
-"",
-"8 to 6 on 2026-10-24: ?view=jots and ?view=routes went with every other",
-"retired address, since nothing outside the estate's own repos used them.",
-"",
-"6 to 7 on 2026-11-10: Activity gained Compactions (?view=compactions), the",
-"session store's compaction summaries, a list of records beside Chats.",
-"",
-"7 to 8 on 2026-11-11: Activity gained Local work (?view=local).",
-"",
-"8 to 9 on 2026-11-13: Activity gained Usage (?view=usage, Token usage at",
-"?view=token-usage since 2026-12-14), where token",
-"spending goes across the sessions. Its five readings are pills inside the",
-"pane with no address, so they add nothing to `params` below.",
-"",
-"9 to 10 on 2026-11-18: a program's page left the Map's Programs tab for a",
-"view of its own (?view=program), which keeps the Map stop lit, since the",
-"Map holds the list every program compares on.",
-"",
-"10 to 11 on 2026-11-30: Activity gained Docs (?view=docs), the",
-"documentation edits held for sign-off, a list of records after Compactions.",
-"",
-"11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view",
-"(once Waiting) as its default tab, addressed as &tab= there.",
-"",
-"10 to 11 on 2026-12-01: Activity gained Walkthroughs (?view=looks), the",
-"walkthroughs stored once and opened by a short id, a list of records",
-"after Compactions.",
-"",
-"Walkthroughs became Rendered (?view=rendered) on 2026-12-04, keeping its",
-"place and the count.",
-"",
-"11 to 12 on 2026-12-02: Inquiries (?view=inquiries) left the nav for a",
-"pill of Activity after Walkthroughs, on the owner's words of 2026-12-01",
-"17:37Z, and kept its key: a demotion from stop to sub-tab.",
-"",
-"12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every",
-"tracker task the estate declares, beside Inquiries.",
-"",
-"13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a",
-"tab of Sessions and Local work (?view=local) split into a Sessions tab and",
-"the Map's Checkouts tab; both old addresses redirect (parseUrl).",
-"",
-"11 to 10 on 2026-12-15 (owner): Traffic (?view=traffic) left Activity for",
-"the floor panel's Traffic page; the old address opens State with the",
-"floor up on Traffic (parseUrl, floorSpecOf).",
-"",
-"10 to 11 on 2026-12-16: Activity gained Research (?view=research), the",
-"estate's research declarations beside a probe's record, after Inquiries.",
-"",
-"11 to 10 on 2026-12-24: State (?view=state) left Activity for a tab of This",
-"browser (inquiry activity-scope-51a6xp, question 1), keeping its key; This",
-"browser is no header button, so it no longer counts here.",
-"",
-"10 to 9 with the retirement of tracker tasks: Tasks (?view=tasks) left",
-"Activity with the tasks it listed.",
-"",
-"9 to 11 on 2026-12-24 (owner): Calls (?view=calls) left the header for a",
-"tab of Activity, keeping its key, and Props (?view=props), the held edits",
-"by proposition, left the Context view's list for one beside it."
+"Open each address in the shell and read back the one it then shows. A name",
+"the shell does not know falls to the view's landing tab, which only",
+"the one its row lands on may be. Sessions and Stage hand any name on to their pane."
 ],[],[]],
 
 ["comment",[
-"13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on",
-"2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views",
-"tab, which is the Routes pane arriving from Activity. 16 to 17 on",
-"2026-09-14: the project view gained an Installation pill, shown only for a",
-"workspace whose manifest entry declares an installation manifest. 17 to 18",
-"on 2026-09-16: the Stage took `&tab=errands`, which is the first value here",
-"that opens a PANEL rather than switching a tab. It reuses this key rather",
-"than minting one because the courier needs an address to land on from our",
-"own origin, and a second sub-address grammar for one destination would be",
-"the more expensive answer.",
-"18 to 19: the Map gained its Data inventory tab. 19 to 20 on 2026-10-02:",
-"it gained an Outposts tab, for estate material held where no commit reaches.",
-"20 to 21 on 2026-10-04: it gained a Patterns tab, the UI units coded",
-"against their codebook. 21 to 22 on 2026-10-05: UI gained Dimensions, the",
-"dimensions those units are coded on, and Patterns became its Gallery.",
-"22 to 25 on 2026-10-06, with no address added: the Map's row named 16 of",
-"the 19 tabs docs/map-tabs.csv declares, and now names Context, Growth and",
-"Policy too, which had been addressable all along. 25 to 27 on 2026-10-06:",
-"the project view's Overview became the README alone, and the landing page",
-"and the PowerShell outpost view it used to show took tabs of their own,",
-"App and Outpost. 27 to 28 on 2026-10-07: the Map's Reach tab gained",
-"Routes, the diagram it lands on. 28 to 29 on 2026-10-09: Harness gained",
-"Lifetimes, the layers a web session runs on and what each event keeps.",
-"29 to 30 on 2026-10-11: Distribution took `distribution`, and `set` passed",
-"to the Harness tab listing what can set state in the estate.",
-"30 to 37 on 2026-10-12, with one address added: the Map gained Overview,",
-"its front door, and its row had again fallen behind the addresses",
-"docs/map-tabs.csv declares, naming 22 of 28. The test below now holds the",
-"row to the shell's list, so this figure moves only with an address.",
-"37 to 39 on 2026-10-13: This browser took two tabs, Token (the saved",
-"token, and where a failed read lands) and Stored here (what the origin",
-"keeps in localStorage and IndexedDB, as a list and its detail).",
-"39 to 40 on 2026-10-15: This browser took Page, what the page a courier",
-"bookmark opened the window from keeps in its own storage.",
-"40 to 43 on 2026-10-19: the Map gained Watch, with Triggers, Public and",
-"Names, read from the private registry. 43 to 44 on 2026-10-20: the Map",
-"took `events`, the view of what runs on an event that Automation's",
-"trigger row opens; Scheduled moved under the same row and kept its key.",
-"44 to 45 on 2026-10-22: Harness took Programs, the declared programs.",
-"45 to 46 on 2026-10-23: Overview took Icons, the estate's icon families.",
-"46 to 47 on 2026-10-27: Browser took FAB, the FAB's signals, which had",
-"been a legend on Showing.",
-"47 to 48 on 2026-10-29: Data took Attributes, what .gitattributes gives",
-"each file.",
-"48 to 50 on 2026-11-02: Browser now opens on Model, every concept it",
-"presents and how they relate, then its two concepts by name. The Gallery",
-"became Units under a key of its own, and a new Patterns tab took the",
-"Gallery's old key, so two addresses were added and none retired.",
-"50 to 51 on 2026-11-07: Data took Relations, the declared joins between",
-"registries.",
-"51 to 50 on 2026-11-08: Harness retired Surfacing, a rendering of",
-"CONVERSATION.md with no registry behind it; the Programs tab's surfacing",
-"row and the Context and Docs tabs reach the document.",
-"50 to 51 on 2026-11-08: Browser took Forms, the estate's forms with the",
-"pages that carry each.",
-"51 to 52 on 2026-11-09: Docs took Comments, the comment blocks and",
-"docstrings in code.",
-"52 to 53 on 2026-11-11: Browser took Components, the Alpine component",
-"files, beside Kits.",
-"53 to 58 on 2026-11-18: the Program view took its five tabs, Areas,",
-"Measures, Changes, Tasks and Notes, which its page had held inside the",
-"Map's Programs tab with no address of their own.",
-"58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.",
-"59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's",
-"tools and observed limits.",
-"60 to 61 on 2026-12-02: Docs took Categories, the documentation",
-"catalog's dimensions as facets.",
-"61 to 62 on 2026-12-04: Walkthroughs (?view=looks) became the Rendered",
-"view's Walkthroughs tab, beside its default By page.",
-"62 to 63 on 2026-12-06: the Docs view took Held and Documents, and the",
-"Map gave up its Docs Inventory (?tab=docs), now Documents.",
-"63 to 61 on 2026-12-06: the Docs view's Held and Documents became one",
-"list, Held a filter in its toolbar.",
-"61 to 62 on 2026-12-08: the Map's Browser took Figures (docs/figures.csv).",
-"62 to 63 on 2026-12-08: the Map's Overview took Structure.",
-"63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts",
-"half of Activity's Local work pane (?view=local now lands there).",
-"64 to 73 on 2026-12-13, with one address added: the Branches view took",
-"its Table (&tab=table), and the Sessions row now names the eight tabs it",
-"had addressed all along.",
-"73 to 74 on 2026-12-13: the Docs view took Default, the portable",
-"default skill as one bundle.",
-"74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as",
-"families (inquiry code-map in web-tools-private).",
-"75 to 77 on 2026-12-14: the Docs view, renamed Context, took Sources",
-"(docs/context-sources.csv) and Invocations (the registry's",
-"lists/invocations.json).",
-"77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate",
-"repository beside a radial map of one's folders.",
-"78 to 79 on 2026-12-15: Map › Harness › Records, the session-record",
-"crosswalk from web-tools-private.",
-"79 to 80 on 2026-12-15: Map › Browser › Anatomy, each floor panel tab's",
-"parts, fields and bindings (inquiry ui-anatomy-25hs9f).",
-"80 to 81 on 2026-12-16: Map › Reach › Estate, the Repos grid, which left",
-"the header (?view=repos opens it; inquiry estate-split-qo2am1).",
-"81 to 84: Graph, Links and Coverage in Map.",
-"84 to 85 on 2026-12-16: Map › Harness › Lenovo, the Background",
-"program's Gemini jobs figure and where the laptop's material is kept.",
-"85 to 86 on 2026-12-16: Sessions › Topics, every session's topics by area",
-"and month with their threads (inquiry topics-view-b7jhda).",
-"86 to 87 on 2026-12-17: Sessions › Gemini, Gemini's session-topic",
-"summaries in one place, ordered by &order= (the owner, 2026-12-17: \"I",
-"think we can call it Gemini for now\").",
-"87 to 85 on 2026-12-17: Sessions › Areas and Sessions › Topics became",
-"the Gemini tab's By area and By topic orderings (the owner: \"Ok yes can",
-"remove them now\"); their old addresses redirect there.",
-"85 to 84 on 2026-12-18: Sessions › Programs became the Sessions list's",
-"Programs group; ?view=sessions&tab=programs opens the list.",
-"84 to 83 on 2026-12-22: Map › Overview › Repos folded into the Repos",
-"grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.",
-"83 to 82 on 2026-12-22: Map › Estate › Programs now redirects to the",
-"comparison in the Program view, which opens without a program name.",
-"82 to 83 on 2026-12-23: Map › Harness › Session processing, the",
-"Background program's second diagram (the owner).",
-"83 to 84 on 2026-12-24: the Docs view gained Types.",
-"84 to 83: the Project view's Board tab retired with tracker tasks."
-],["docs/map-tabs.csv","docs/CONVERSATION.md","docs/figures.csv","docs/context-sources.csv"],[]],
-
-["comment",[
-"The Map's row is a copy of the shell's address list, and it is a copy that",
-"drifted twice: 16 of 19 by 2026-10-06, 22 of 28 by 2026-10-12. A copy kept",
-"only by hand is kept by nobody, so it is held to the list it copies."
+"The Map's row is a copy of the shell's address list, held here to the list it",
+"copies."
 ],[],[]],
 
 ["comment",[
@@ -127419,6 +127201,8 @@
 ],[],[]],
 
 ["comment","'two' has nothing but the wide file, so it borrows and says so.",[],[]],
+
+["comment","One route that names the shell among its own files.",[],[]],
 
 ["comment",[
 "The tiers, and the reason they beat a flat sort by date. 'one' is dated by",
@@ -127891,15 +127675,10 @@
 "now: a view's own selection wins, then an explicit one of the app's, then the",
 "view's own default; an explicit main is a selection like any other.",
 "",
-"The method lives in the page's inline Alpine component, so it is lifted out",
-"by brace matching and run as a plain function, the same tactic as the toss",
-"tests."
+"The method is run detached from the shell, as a plain function."
 ],[],[]],
 
-["comment",[
-"selectionEntries is a plain function at module scope in the page; the method",
-"calls it, so it is lifted beside it."
-],[],[]],
+["comment","The address the app frames the hub view at, in a window holding these globals.",[],[]],
 
 ["comment",[
 "── inside a toss, where the params shim is live ─────────────────────────────",
@@ -127927,6 +127706,8 @@
 ["comment","The switcher splits a row on commas without quoting.",[],[]]
 ]],
 ["node/test/assistant-mark.test.mjs",[
+["comment","The estate component's own object, unmounted: its methods, before any read.",[],[]],
+
 ["comment","`agent/` declares nothing, so it abstains unless a row names the branch",[],[]],
 
 ["comment","Gemini, Codex, and Grok take precedence even when an ancestor commit carries a Claude session URL",[],[]],
@@ -127950,6 +127731,8 @@
 ["comment","Human and unclassified are empty by default",[],[]],
 
 ["comment","Unless showHuman is requested",[],[]],
+
+["comment","The branches in the chosen scope, which the caches would give.",[],[]],
 
 ["comment","Branch attribution marks",[],[]],
 
@@ -128536,7 +128319,10 @@
 "anything, so a non-zero exit is an outcome here rather than a failure."
 ],[],[]],
 
-["comment","One line per case, so a failure names the shape rather than a line number.",[],[]],
+["comment",[
+"Every expression on a line of its own in one probe: scan() is the whole",
+"report, flagged() the expressions reported."
+],[],[]],
 
 ["comment",[
 "This is the half a looser scan gets wrong, and it is most of the tree.",
@@ -128560,9 +128346,11 @@
 ],[],[]],
 
 ["comment",[
-"An operator inside a call, an index, or a string does not divide the",
-"expression, so none of these is read as a chain with a bare tail."
+"An operator inside a call or an index does not divide the expression, so",
+"none of these is read as a chain with a bare tail."
 ],[],[]],
+
+["comment","A bracket inside a string opens nothing, so the && after it still divides.",[],[]],
 
 ["comment",[
 "`isStaging(row.repo, row.name)` and its kind are the noise a chain-ending",
@@ -128621,6 +128409,11 @@
 ],[],[]],
 
 ["comment",[
+"The view, once it has read what it opens with. An address naming the files or",
+"a file spends the compare as well."
+],[],[]],
+
+["comment",[
 "AN ADDRESS OUTRANKS A COLLAPSE. Since 2026-09-05 the list lifts pages and",
 "docs into their own group and starts the rest closed, and this named a file",
 "in a closed one: `deckFiles` reads only open groups, so the check that used",
@@ -128660,22 +128453,8 @@
 ],[],[]],
 
 ["comment",[
-"The kit the view reads (window.BranchBrief), loaded the way the page's",
-"gh.load chain arranges it."
-],[],[]],
-
-["comment",[
-"Mirror startAlpine, plus the collapse plugin the cards' x-collapse needs",
-"(branch.html gets it from alpine-bundle's CDN pair), the way",
-"pages.test.mjs does it.",
-"",
 "repo.js is the collision: registering it is what makes `repo` a data",
 "provider. file-review.js is the card the branch view mounts."
-],[],[]],
-
-["comment",[
-"Two panels: reviewable files lead in the top pane, and other changed",
-"files follow in the bottom pane."
 ],[],[]],
 
 ["comment",[
@@ -128686,10 +128465,9 @@
 ],[],[]],
 
 ["comment",[
-"The trap this file exists for: `this.repo` inside an x-data expression can",
-"resolve to the `repo` DATA PROVIDER, and every contents call then addresses",
-"a function. The fetch is now deliberate rather than automatic, so provoke",
-"it the way a reader would, by asking for the diff."
+"`this.repo` inside an x-data expression can resolve to the `repo` DATA",
+"PROVIDER, and every contents call then addresses a function. Paging on",
+"mounts one more card, which reads both sides of its diff."
 ],[],[]]
 ]],
 ["node/test/branch-brief-groups.test.mjs",[
@@ -128701,6 +128479,8 @@
 "pane always had. Mirrors branch-brief-cards' harness; no network, no",
 "pixels."
 ],[],[]],
+
+["comment","Read the branch again, past what the page keeps of the registry.",[],[]],
 
 ["comment",[
 "The tests below read the registry's grouping and a mounted slide card without",
@@ -128773,13 +128553,6 @@
 ["comment",[
 "NO EXPANDER. A slide has nothing to collapse into, so no card in the swiper",
 "carries the caret row, and the header is the only row of chrome."
-],[],[]],
-
-["comment",[
-"── The swiper ──────────────────────────────────────────────────────────────",
-"",
-"WAIT FOR THE STATE, NOT FOR A NUMBER: growing the strip is a chain of",
-"flushes, so a fixed tick count reads a half-populated strip."
 ],[],[]],
 
 ["comment","NOT strip.children: x-for leaves its <template> as the insertion anchor.",[],[]],
@@ -128904,11 +128677,9 @@
 "later, which is why this gate covers both pages rather than one."
 ],[],[]],
 
-["comment",[
-"Both pages show their address bar only while nothing is named. The",
-"page's own iframe test now decides whether a named branch opens in the",
-"takeover, and is still not handed to the brief."
-],[],[]],
+["comment","Run the page's own component in an iframe, down to what it mounts.",[],[]],
+
+["comment","The address bar shows only while nothing is named.",[],[]],
 
 ["comment",[
 "`roomy` IS NOT A TAILWIND BREAKPOINT. It is declared per page, so a host that",
@@ -129266,9 +129037,9 @@
 ["comment",[
 "stage.js is declared by one route, so it is narrow: a branch touching it is",
 "ON Stage. repo-activity-cache.js is declared by three (WIDE in kits/route-activity.js),",
-"so it is wide: a branch touching",
-"only that is NEAR them. Both cases in one changeset, plus a page that renders",
-"itself and a lib change with no rebuilt bundle."
+"so it is wide: a branch touching only that is NEAR them. Both cases in one",
+"changeset, plus a page that renders itself and a lib change with no rebuilt",
+"bundle. app-routes.test.mjs holds the real manifest."
 ],[],[]],
 
 ["comment",[
@@ -129328,7 +129099,9 @@
 "notes store, and a note added there addressed to the branch. What breaks",
 "without it: another branch's notes shown here, a PR's notes missing, or the",
 "section drawn for a reader who cannot reach the registry."
-],[],[]]
+],[],[]],
+
+["comment","Another session's note, written after the page read the file.",[],[]]
 ]],
 ["node/test/branch-brief-subject.test.mjs",[
 ["header",[
@@ -129356,10 +129129,8 @@
 ],[],[]],
 
 ["comment",[
-"The options travel through a global rather than an object literal in the",
-"x-data attribute, the way the app's branch deck passes them: the test needs",
-"a reference to the very object the component closed over, since `onSubject`",
-"is the half under test here."
+"Held as a reference, since a case gives the object the component closed over",
+"an `onSubject`."
 ],[],[]],
 
 ["comment",[
@@ -129367,6 +129138,8 @@
 "this window. Anything the fixture has no file for resolves rather than",
 "throwing, which is what the pre-build's inlined cache does for a page."
 ],[],[]],
+
+["comment","What the page around the view was showing, before the view claims the subject.",[],[]],
 
 ["comment",[
 "fab.js: x-show=\"!subjectLocal && subjectBase\". Both halves of the pair",
@@ -129517,8 +129290,6 @@
 "path/same bytes, moved blob, branch deletion, churn vs missing), and the",
 "active/landed/stranded classification with its calibrated thresholds."
 ],[],[]],
-
-["comment","The address kit gh-boot loads before any chain: dropFileUrl builds through it.",[],[]],
 
 ["comment",[
 "── fileStats: what a compare's own file list says about itself ─────────────",
@@ -129794,7 +129565,9 @@
 "left an apostrophe inside a single-quoted string in",
 "showing-selection-probe.mjs, and the broken file was committed and pushed",
 "with the suite green. A syntax check needs no browser, so it runs here."
-],[],[]]
+],[],[]],
+
+["comment","Most have a command of their own in package.json, which names them again.",[],[]]
 ]],
 ["node/test/browser-kind.test.mjs",[
 ["header",[
@@ -129861,7 +129634,7 @@
 "distinguishes (docs/loader.md, \"The selection\")."
 ],["docs/loader.md"],[]],
 
-["comment","lib/build.js is a browser script that installs window.buildKit.",[],[]],
+["comment","A build that booted sets window; the next case starts without one.",[],[]],
 
 ["comment",[
 "Emit a bundle holding one cached file and a trivial gh-boot, and import it.",
@@ -129902,15 +129675,13 @@
 ]],
 ["node/test/call-answer.test.mjs",[
 ["header",[
-"kits/call-answer.js — answering a documentation user call, for Dictate and",
-"the Docs tab of the Map view alike.",
+"kits/call-answer.js: answering a held documentation release, for the Docs",
+"view's Held tab and the viewer's Preview alike.",
 "",
 "What can go wrong is an answer line that says something other than what the",
 "owner decided: an edit staged in the wrong place or twice, a patch carrying",
 "an edit that was discarded, a summary that miscounts, or the line written",
-"somewhere user-call.py's `answers` does not look. The page halves (how each",
-"surface arrives at a decision) are covered by node/test/dictate-page.mjs",
-"and node/test/map-view.test.mjs."
+"somewhere doc-release.py's `decisions` does not look."
 ],[],[]],
 
 ["comment",[
@@ -130032,6 +129803,10 @@
 "bare specifier a browser could not resolve."
 ],[],[]],
 
+["comment","Every module a parsed file names, in an import, an export from or an import().",[],[]],
+
+["comment","What the mirror serves for a package holding this one file.",[],[]],
+
 ["comment","a package with no root entry, e.g. legacy-modes",[],[]]
 ]],
 ["node/test/cdn-npm-default.test.mjs",[
@@ -130083,7 +129858,10 @@
 "manifest days old (2026-10-24, the surfacing program's icon)."
 ],[],[]],
 
-["comment","A repo whose `main` and `origin/main` hold different copies of a.txt.",[],[]]
+["comment",[
+"A repo whose `main` and `origin/main` hold different copies of a.txt, and",
+"whose working file is neither."
+],[],[]]
 ]],
 ["node/test/chat-archive.test.mjs",[
 ["header",[
@@ -130104,8 +129882,6 @@
 "text\", which is different from a link that 404s."
 ],[],[]],
 
-["comment","And the machine entry cannot clobber a hand entry already placed.",[],[]],
-
 ["comment","The second and third share a date, so title breaks the tie.",[],[]],
 
 ["comment","2026-08-08T00:00Z to 2026-08-09T23:00Z is 1.96 days, which is 1, not 2.",[],[]],
@@ -130114,10 +129890,7 @@
 
 ["comment","One export is not a cadence. Reporting 0 would read as \"exported daily\".",[],[]],
 
-["comment",[
-"The July export was requested 2026-07-06 and its newest chat is the same",
-"day here, but the two are independent: the row reads the frontier."
-],[],[]],
+["comment","Exported a week after its newest chat.",[],[]],
 
 ["comment","At 34 days Claude is inside its observed 35-day gap: due says nothing yet.",[],[]],
 
@@ -130600,7 +130373,9 @@
 "real disposable Git repositories rather than by stubbing git/npm. The local",
 "file dependency makes npm prove installation and version metadata without a",
 "registry request."
-],[],[]]
+],[],[]],
+
+["comment","Each hook runs with stand-ins that write down how they were called.",[],[]]
 ]],
 ["node/test/cite-links.test.mjs",[
 ["header",[
@@ -130699,8 +130474,8 @@
 ],[],[]],
 
 ["comment",[
-"Three since 2026-12-02: the branch takeover's and the Activity row's",
-"session marks draw through kits/session-marks.js, whose own test covers it."
+"The branch takeover's and the Activity row's session marks draw through",
+"kits/session-marks.js, whose own test covers it."
 ],[],[]]
 ]],
 ["node/test/claude-md.test.mjs",[
@@ -130765,6 +130540,8 @@
 "falls back through window.copy.legacy like everything else."
 ],[],[]],
 
+["comment","Node's own, which makeWindow() replaces with jsdom's",[],[]],
+
 ["comment",[
 "annotate.js's exception is earned: the card mounts into ARBITRARY",
 "documents, including a page running inside a toss frame, so its fallback",
@@ -130772,15 +130549,11 @@
 "textarea so its own observer ignores it."
 ],[],[]],
 
-["comment","A drop page that loads no library.",[],[]],
-
 ["comment",[
 "Fetched when the kit loads, never inside the click: a write has to run in",
 "the gesture that asked for it, and an await before it can spend the user",
-"activation Safari counts.",
-"session-export.js was here and is not: it stopped copying on 2026-09-06,",
-"so the delegate and the load-time fetch went with the button. A kit that",
-"does not copy is not exempt from this rule, it is outside it."
+"activation Safari counts. The other kits that call io.copy (brief,",
+"fab-peek, fab-take) load it on the way to their first copy."
 ],[],[]],
 
 ["comment",[
@@ -130847,10 +130620,7 @@
 
 ["comment",[
 "repo-sessions-cache.js owned the parser and estate.js the glyph-and-gloss",
-"table, each correct about its own half and neither able to see the other.",
-"estate.js is in this list because it was the OTHER half: it kept its own",
-"SESSION_STATE literal for one commit after this kit landed, which is the",
-"split with an extra step rather than the split ended."
+"table, each correct about its own half and neither able to see the other."
 ],[],[]],
 
 ["comment",[
@@ -130995,11 +130765,11 @@
 "",
 "The kit finds blocks in the browser and python/comment-blocks.py finds them",
 "for data/comments/web-tools.json, so the Comments tab's search and its card",
-"read the same file two ways. The first test holds them to the same blocks,",
-"file by file: the same kinds and words, in the same order."
+"read the same file two ways. One test holds them to the same blocks, file by",
+"file: the same kinds and words, in the same order."
 ],[],[]],
 
-["comment","The payload holds no line numbers, so the kit's own are held to the source.",[],[]],
+["comment","The payload's rows hold no line numbers, so the kit's own are held to the source.",[],[]],
 
 ["comment",[
 "A one-line docstring has under twelve words, which embedded-prose.py",
@@ -131075,9 +130845,12 @@
 "words not to be gated: the in-document sentence was retired for the declaration."
 ],[],[]],
 
+["comment","A SKILL.md is documentation wherever it sits, but for the folders the gate leaves out.",[],[]],
+
 ["comment",[
 "chron/, blog/ and dump/ are exempt by name: a dated entry in a running log",
-"is not a claim anyone approved the language of."
+"is not a claim anyone approved the language of.",
+"A name that is documentation elsewhere, so only the exemption passes it."
 ],[],[]],
 
 ["comment",[
@@ -131111,12 +130884,11 @@
 "strip, so a card is drawn once and a pick redraws it."
 ],[],[]],
 
+["comment","The component keeps what it read at the top of its file, so each case loads it anew.",[],[]],
+
 ["comment","Results come from the jsdom realm; copied out so deepEqual compares values.",[],[]],
 
-["comment",[
-"The component on the kit, as its template mounts it. Nothing is read, so",
-"the summaries' cache stays as the card tests below expect it."
-],[],[]]
+["comment","The component on the kit, as its template mounts it. Nothing is read.",[],[]]
 ]],
 ["node/test/compactions-usage-chart.test.mjs",[
 ["header",[
@@ -131154,9 +130926,14 @@
 ]],
 ["node/test/components-index.test.mjs",[
 ["header",[
-"components-index.test.mjs — verifies the unified docs/components.csv index",
-"covers library components (lib/alpineComponents/*.js), inline shell",
+"components-index.test.mjs: the generator of docs/components.csv",
+"(node/build/components-index.mjs) covers library components (lib/alpineComponents/*.js), inline shell",
 "components (app/index.html), and standalone page components (pages/*.html)."
+],["docs/components.csv"],[]],
+
+["comment",[
+"The rows as the generator makes them now; derived-artifacts.test.mjs holds",
+"the committed docs/components.csv to the same."
 ],["docs/components.csv"],[]],
 
 ["comment",[
@@ -131201,7 +130978,7 @@
 "rather than storing \"\", and a field the form does not render survives an edit",
 "to one it does.",
 "",
-"Real Alpine under jsdom (bootstrap.mjs recipe), with GH stubbed."
+"Real Alpine under jsdom, over fake-gh.mjs's GitHub."
 ],[],[]],
 
 ["comment",[
@@ -131210,18 +130987,17 @@
 "renders and must keep. All three shapes are in real manifests."
 ],[],[]],
 
+["comment","a key the form has no control for",[],[]],
+
 ["comment",[
 "The real registry, so the reference the editor shows is the one the gate",
 "holds to the estate's manifests rather than a fixture that can agree with a",
 "broken reader."
 ],[],[]],
 
-["comment",[
-"The shared CSV parser, because the field reference reads a registry with it.",
-"The same kit the component uses at runtime, not a second parse for the test."
-],[],[]],
+["comment","kits/csv.js because the field reference reads a registry with it.",[],[]],
 
-["comment","The address kit, which builds the file's GitHub link (every page boots it first).",[],[]],
+["comment","Each case starts from the manifest as it was read.",[],[]],
 
 ["comment","Siblings keep both their values and their authored shapes.",[],[]],
 
@@ -131320,11 +131096,6 @@
 ["comment","gzip round-trips through the exposed codec",[],[]],
 
 ["comment","came back intact",[],[]],
-
-["comment",[
-"MutationObserver and its debounce each need a turn; a busy parallel suite",
-"can deliver the observer after a fixed 40ms timer was already queued."
-],[],[]],
 
 ["comment",[
 "default rel: content key contains caption key",
@@ -131429,11 +131200,7 @@
 
 ["comment","a rerender eats a row",[],[]],
 
-["comment","healed to what the selector finds",[],[]],
-
 ["comment","note: no .row class",[],[]],
-
-["comment","new member picked up",[],[]],
 
 ["comment","healing would make this 4",[],[]],
 
@@ -131619,10 +131386,9 @@
 "Delete an entry when its row lands; a new hook gets a row, not an entry."
 ],[],[]],
 
-["comment",[
-"A topic spoken to only by private rows is legitimate; without the",
-"private half this direction cannot be decided."
-],[],[]]
+["comment","Topics no public row names, because the rows that do are in the private half.",[],[]],
+
+["comment","Without the private half, a topic only its rows name has to be known here.",[],[]]
 ]],
 ["node/test/counter.test.mjs",[
 ["header",[
@@ -131648,15 +131414,14 @@
 "work on whether its source moved, which is evidence rather than a guess, and",
 "what remains of the clock is one shared debounce nothing renders.",
 "",
-"The gates are read out of source rather than executed, for the same reason",
-"activity-watermark-gate.test.mjs reads its own: they live in the shell's",
-"inline script and need a live GitHub to run. What can be held here is the",
-"SHAPE, and the shape is where the bugs are. Every clause below is a way a gate",
-"could be wrong that would look right on screen, and the worst of them fail by",
-"serving stale data rather than by throwing.",
+"The gates run here through the shell harness, over fake-gh.mjs's GitHub. Each",
+"clause is a way a gate could be wrong that would look right on screen, and the",
+"worst of them fail by serving stale data rather than by throwing.",
 "",
 "No network, no pixels."
 ],[],[]],
+
+["comment","This browser's storage, one for the file: each case that crawls starts it empty.",[],[]],
 
 ["comment","── The clock is a debounce now, not a policy ──────────────────────────────",[],[]],
 
@@ -131664,12 +131429,6 @@
 "Three constants became one. The old names are asserted absent rather than",
 "merely unused: a reintroduced CONFIG_CACHE_INTERVAL_MS would gate a crawl",
 "on the clock again with nothing else in the suite to notice."
-],[],[]],
-
-["comment",[
-"One, not three: since 2026-12-07 the sessions crawl and since 2026-12-14",
-"the activity crawl run only on a forced Refresh (an arrival reads the",
-"committed cache), so only configs debounces an unforced pass."
 ],[],[]],
 
 ["comment",[
@@ -131684,9 +131443,11 @@
 ["comment","── The config gate: a repo that cannot have moved is not read ─────────────",[],[]],
 
 ["comment",[
-"One listing, two jobs. Paying a second call to learn what the first one",
-"returned is what would make per-repo gating not worth having."
+"A shell over an account of repositories and when each was last pushed. The",
+"second pass of these cases is the one a gate can decline part of."
 ],[],[]],
+
+["comment","One crawl past the floor: the repositories whose manifest it read.",[],[]],
 
 ["comment",[
 "A skip serves the stored entry through buildCache's `carry`. A repo with",
@@ -131700,50 +131461,28 @@
 "it saves."
 ],[],[]],
 
-["comment",[
-"Stamping one for a repo whose read threw would make the failure permanent:",
-"the next pass would call it quiet and carry forward an entry nothing",
-"refreshed. The stamp sits after the fetch, beside it in `fetched`."
-],[],[]],
-
 ["comment","── The sessions gate: the listing is the evidence ─────────────────────────",[],[]],
 
 ["comment",[
 "The gate is the shell's; the fold behind it is lib/kits/sessions-crawl.js,",
-"shared with the headless runner since 2026-10-05."
+"held by sessions-crawl.test.mjs. The gate declines an unforced pass, which",
+"only _crawlSessions can be asked for: refreshSessionsCache returns first."
 ],[],[]],
 
 ["comment",[
-"A record edited in place keeps its path and changes its blob sha. Paths",
-"alone would gate that out and the cache would hold the old body forever."
-],[],[]],
-
-["comment",[
-"Reading state/sessions.json to discover nothing moved costs 371 KB on every",
-"arrival, which is the expense the fifteen-minute clock was buying off.",
 "The cache is read inside the kit's fold, so the gate has to return before",
 "the shell calls it."
 ],[],[]],
 
 ["comment",[
-"The floor above is a debounce; this is the reading it debounces. Leaving it",
-"unstamped would make \"checked\" mean \"last committed\", which is exactly the",
-"conflation the State view's two ages exist to keep apart."
+"A capped pass, or one whose blob read threw, leaves records for the next",
+"pass. Stamping the fingerprint anyway would tell that pass the store had not",
+"moved, and those records would never be read again."
 ],[],[]],
 
 ["comment",[
-"THE CLAUSE THIS GATE IS WRONG WITHOUT. `stale` can exceed SESSIONS_MAX_FETCH",
-"and a record whose blob read threw is not in `fetched` either; both stay",
-"stale for the next pass. Stamping the fingerprint anyway would tell that",
-"pass the store had not moved, and those records would never be read again:",
-"the cache would sit permanently short with every reading on screen saying",
-"it was current.",
-"The kit decides what complete means; the shell marks only on it."
-],[],[]],
-
-["comment",[
-"Executed: a Refresh has to go and look, and an arrival reads the committed",
-"cache and never crawls (2026-12-07)."
+"A Refresh has to go and look, and an arrival reads the committed cache and",
+"never crawls."
 ],[],[]],
 
 ["comment",[
@@ -131752,14 +131491,7 @@
 "stage each crawl's answer and watch what the arrival does with it."
 ],[],[]],
 
-["comment",[
-"It used to run none, on the argument that a view whose subject is age must",
-"not answer its own question before you read it. That held while a crawl",
-"cost a full pass; with the gates inside, a look that finds nothing costs",
-"about one call each, and the view someone opens BECAUSE they suspect a lag",
-"should not be the one view that declines to fix it. Unlike the freshness",
-"rule, it checks all three whatever their age: arriving here is asking."
-],[],[]],
+["comment","Unlike the freshness rule, whatever their age: arriving here is asking.",[],[]],
 
 ["comment",[
 "A forced pass skips every gate by design. Arriving with force would make",
@@ -131788,6 +131520,10 @@
 "And once at the end: a crawl that committed also moved `written`, which no",
 "localStorage read can see."
 ],[],[]],
+
+["comment","The view's own listeners, over a document of its own, counting its re-reads.",[],[]],
+
+["comment","own way: a bare document and Alpine, since the case reads the listeners the view adds",[],[]],
 
 ["comment",[
 "The cheap pass reads localStorage only. Calling load() on every kick would",
@@ -132327,8 +132063,8 @@
 ],[],[]],
 
 ["comment",[
-"The deck button's own class attribute, found by the handler that makes it the",
-"deck button. Anchoring on the handler rather than on the class string is the",
+"The deck button's own markup, found by the handler that makes it the deck",
+"button. Anchoring on the handler rather than on a class or a glyph is the",
 "point: a test that grepped for the string could only ever confirm itself."
 ],[],[]],
 
@@ -132555,6 +132291,8 @@
 "named in its target's box rather than drawn."
 ],[],[]],
 
+["comment","flags is reached from poller too, a shorter way in.",[],[]],
+
 ["comment",[
 "A banded flow: each band's label once, every node once (an inner node",
 "inside its host's box), an edge to an inner node drawn to its host, and on",
@@ -132583,15 +132321,10 @@
 ]],
 ["node/test/dictate-handoff.test.mjs",[
 ["header",[
-"The composer-to-page handoff, and the text the annotator assembles for it.",
-"",
-"Two things matter and neither is that a string moved. First, take() is",
-"ONE-SHOT and expires: a draft abandoned mid-navigation must not seed the",
-"dictation page days later in the middle of a different thought, and a reload",
-"must not seed it a second time on top of whatever has been said since.",
-"Second, the address LEADS the assembled text, because a prompt aimed at a",
-"coding session is read from the top and where-to-look is the part nobody",
-"would type by hand."
+"The composer-to-page handoff. take() is ONE-SHOT and expires: a draft",
+"abandoned mid-navigation must not seed the dictation page days later in the",
+"middle of a different thought, and a reload must not seed it a second time on",
+"top of whatever has been said since."
 ],[],[]],
 
 ["comment",[
@@ -133517,8 +133250,6 @@
 "and stay in annotate.test.mjs."
 ],[],[]],
 
-["comment","Feed results the way the API does: a list of {t, final}.",[],[]],
-
 ["comment",[
 "A handle over a window carrying the stub, and over a fake clock. The kit",
 "takes both rather than reaching for globals: the window is what lets the",
@@ -133583,6 +133314,8 @@
 ],[],[]],
 
 ["comment","3000ms of quiet",[],[]],
+
+["comment","A recased word is still in the record as it was heard.",[],[]],
 
 ["comment",[
 "An edit through the setter clears the record, since the offsets it holds",
@@ -134215,6 +133948,8 @@
 "entries, ~576 MB) and could not finish. This is the regression guard."
 ],[],[]],
 
+["comment","this process's own time, whatever else runs",[],[]],
+
 ["comment",[
 "No shared line at all, and far past MYERS_CAP: the block must come back as",
 "one delete run plus one insert run, with the warning set."
@@ -134223,6 +133958,8 @@
 ["comment","Deterministic PRNG so a failure is reproducible from the seed.",[],[]],
 
 ["comment","── word-level diff inside a changed line ──────────────────────────────────",[],[]],
+
+["comment","this process's own time, whatever else runs",[],[]],
 
 ["comment","applyPatch reads neither the counts nor the new side's start, and git does.",[],[]],
 
@@ -147772,7 +147509,7 @@
 "browser against a stubbed GitHub.",
 "",
 "md-doc's half is pinned too: the Edit row appears only where the host opted",
-"in with the file as read, at a branch, with a token to write with."
+"in with the file as read, at a branch."
 ],[],[]],
 
 ["comment","kits/md-doc.js sanitizes through DOMPurify, and shows text without it.",[],[]],
@@ -147781,9 +147518,15 @@
 
 ["comment","── The save, against a fake GitHub ─────────────────────────────────────────",[],[]],
 
+["comment","docs/x.md on a GitHub that can branch and open a pull request.",[],["docs/x.md"]],
+
+["comment","Another writer lands between the first read and the write.",[],[]],
+
 ["comment","The index names candidates holding both words; only a real link counts.",[],[]],
 
-["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]]
+["comment","── Files it will not edit, and what an edit sets off ───────────────────────",[],[]],
+
+["comment","The repository's own table reads the same way.",[],[]]
 ]],
 ["node/test/md-history.test.mjs",[
 ["header",[
@@ -148000,6 +147743,11 @@
 "its cards should show."
 ],[],[]],
 
+["comment",[
+"Sanitizing each render, as the page's kits do, would triple the walk's time;",
+"md-tracked-items.test.mjs draws its cards with them."
+],[],[]],
+
 ["comment","A layer's text with some parts left out.",[],[]],
 
 ["comment",[
@@ -148007,6 +147755,8 @@
 "fewer paragraphs only: a closed break is a seam in `inline` and `new`, an",
 "opened one a seam in `old`, and no reading marks a break it shows."
 ],[],[]],
+
+["comment","The cards of `text` against `base`, and what is wrong with them.",[],[]],
 
 ["comment","The edit, and what one undo gives back: the text from before its last step.",[],[]],
 
@@ -154719,7 +154469,9 @@
 "",
 "GIT_ENV is the environment for a script under test that runs git itself. It",
 "holds a name to commit under and leaves out the machine's git settings and any",
-"repository a hook has put in the environment.",
+"repository a hook has put in the environment. It also turns off the",
+"maintenance git starts in the background after a commit, whose lock file can",
+"go while a repository is being copied, which fails the copy.",
 "",
 "sourceAndRemote() and githubOver() answer GitHub's Git Data API from a real",
 "repository, for the change packages Stage applies. fake-gh.mjs is the fake for",
@@ -157811,29 +157563,7 @@
 
 ["comment","What the boot crawl does: the manifests are fixed and committed elsewhere.",[],[]],
 
-["comment",[
-"Source-level, because the chain runs inside init() against a browser this",
-"harness does not build. The claim is the ORDER (rebuild, then re-read) and",
-"the condition (only on a commit), which is what the save path has always",
-"done and the boot path did not.",
-"The chain moved from init() into the auth watcher on 2026-09-02 (one boot",
-"path instead of two); it now starts from the sidebar promise the watcher",
-"picked, so that is the anchor."
-],[],[]],
-
-["comment",[
-"As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic",
-"pane can name the calls it makes; the crawl inside is unchanged.",
-"Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's",
-"follow-up): a background tab runs the crawl when it is first shown."
-],[],[]],
-
-["comment",[
-"The boot chain is only as true as this return value. Every exit says",
-"something: a skip and an error must not read as a commit.",
-"refreshConfigCache is the single-flight wrapper since 2026-09-02 and",
-"_crawlConfigs the body; the early exits sit in both, the commit in the body."
-],[],[]]
+["comment","The shell's own init(), with the parts of the page this harness lacks left out.",[],[]]
 ]],
 ["node/test/shell-app-view-mark.test.mjs",[
 ["header",[
@@ -157878,26 +157608,9 @@
 
 ["comment","And it goes when the view does, rather than captioning the next screen.",[],[]],
 
-["comment",[
-"The real grammar, not a stand-in: `labelFrom` hangs off the branch",
-"RepoAddress.parse picks, so a stub deciding that would be deciding the",
-"thing under test."
-],[],[]],
-
 ["comment","The reader switched while the canvas was decoding.",[],[]],
 
-["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]],
-
-["comment",[
-"Source-level: init() runs against a browser this harness does not build.",
-"The claim is WHERE it is wired. Hanging it off the app-view iframe would",
-"register one listener per load and leak them for the page's lifetime."
-],[],[]],
-
-["comment",[
-"The title is announced on its own, ahead of the icon: gating the cheap",
-"fact on the expensive one would leave the tab unnamed for the fetch."
-],[],[]]
+["comment","Both are view==='app', so stamp()'s reset never fires between them.",[],[]]
 ]],
 ["node/test/shell-branch-addresses.test.mjs",[
 ["header",[
@@ -157927,12 +157640,6 @@
 ],[],[]],
 
 ["comment","The cache says what main declares, which is what the estate rows read.",[],[]],
-
-["comment",[
-"A GH stub for the crawl: the registry's config cache, per-repo manifests at",
-"a ref, the account enumeration, and the registry save. Every construction",
-"and every save is recorded."
-],[],[]],
 
 ["comment",[
 "The crawl commits on the changed LIST rather than the boolean, so the run",
@@ -158038,6 +157745,8 @@
 
 ["comment","Not a restore: nothing moves.",[],[]],
 
+["comment","The page's header, sidebar, main and the two frames, without what they hold.",[],[]],
+
 ["comment",[
 "Question 3: a slug takes a ref the way an address does, and a pinned",
 "address of a slugged page is written back in the slug form."
@@ -158086,10 +157795,8 @@
 ],[],[]],
 
 ["comment",[
-"Serves the two reads the hide path makes (the config cache, and the",
-"registry's own manifest) and records every save.",
-"`fail.read` makes the manifest read throw; `fail.text` serves that text in",
-"place of the manifest."
+"The hide path reads two files, the config cache and the registry's own",
+"manifest, and saves the second."
 ],[],[]],
 
 ["comment","The cache still says nothing is hidden: the crawl has not run.",[],[]],
@@ -158263,12 +157970,7 @@
 "built into the fab, and a contributed copy would show twice."
 ],[],[]],
 
-["comment",[
-"The header carried one for a day and it came out (2026-08-19), leaving the",
-"menu row as the phone's only intake. Asserted because the failure mode is",
-"silent in both directions: a re-added button nobody decided on, or the",
-"handle the fab reaches for quietly renamed."
-],[],[]],
+["comment","The header carried a button for a day and it came out (2026-08-19).",[],[]],
 
 ["comment","---- the parked paste arriving ----",[],[]],
 
@@ -158311,17 +158013,8 @@
 ]],
 ["node/test/shell-leave.test.mjs",[
 ["header",[
-"The app shell's way out of a frame, and the sidebar mark that no longer",
-"opens a menu. Both were held by the visit log's wiring test until the visit",
-"log (kits/visit-log.js) retired on 2026-12-15 with the fab's Visited floor",
-"page; these two checks are about the shell, so they stay."
-],[],[]],
-
-["comment",[
-"The app's mark led the trail and opened a menu (Dashboard, Home on main,",
-"Visited) until 2026-12-12. The mark is now the app switcher, which sits",
-"before the trail in the sidebar's top bar at every width; Home on main",
-"is the fab floor header's house button, and the Visited list is retired."
+"The app shell's way out of a frame, and the mark that leads its sidebar and",
+"its header: the app switcher."
 ],[],[]],
 
 ["comment","At the app level the trail names the app and goes to the dashboard.",[],[]],
