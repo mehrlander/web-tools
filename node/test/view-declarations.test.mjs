@@ -1,30 +1,18 @@
 // The view declarations registry (lib/kits/view-declarations.js) and the app's
 // table (lib/kits/app-views.js), which took over quick-find's VIEW_PREFIXES.
-// Run in a bare vm with a stand-in window and document: no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import vm from 'node:vm';
-import { makeWindow } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 import { fabSource } from './fab-source.mjs';
 import { makeShell } from './shell.mjs';
 
 const root = new URL('../../', import.meta.url);
 const src = (p) => readFileSync(new URL(p, root), 'utf8');
 
-function boot(...files) {
-  const listeners = {};
-  const document = {
-    addEventListener: (t, f) => (listeners[t] ||= []).push(f),
-    dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
-  };
-  class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document };
-  const ctx = vm.createContext({ window, document, CustomEvent, Date, Promise, console });
-  for (const f of files) Array.isArray(f) ? vm.runInContext(f[1], ctx, { filename: f[0] }) : vm.runInContext(src(f), ctx, { filename: f });
-  return { window, document, CustomEvent };
-}
+// Files of lib/ in a window of their own.
+const boot = (...files) => runLib(makeWindow().window, ...files);
 
 // One component's data object, off the page: its element is never attached, so
 // no template is drawn, and every method but init and destroy only records its
@@ -60,7 +48,7 @@ const BEFORE = {
 };
 
 test('every former view prefix still opens its view, in the same order, and no two views share one', () => {
-  const { window } = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js');
+  const window = boot('lib/kits/view-declarations.js', 'lib/kits/app-views.js');
   const got = window.ViewDeclarations.prefixed();
   assert.deepEqual([...got.map(v => v.id)].filter(id => BEFORE[id]), Object.keys(BEFORE));
   for (const [id, words] of Object.entries(BEFORE))
@@ -83,20 +71,22 @@ test('quick-find opens exactly the views the registry declares, and holds no tab
 });
 
 test('a view declared before the registry loads is queued, not lost, and the app\'s table joins it', () => {
-  const { window } = boot(['queue.js', "window.__viewDeclarationQueue = [['early', { search: { kind: 'filter', prefix: ['early'] } }]];"], 'lib/kits/view-declarations.js', 'lib/kits/app-views.js');
+  const { window } = makeWindow();
+  window.__viewDeclarationQueue = [['early', { search: { kind: 'filter', prefix: ['early'] } }]];
+  runLib(window, 'lib/kits/view-declarations.js', 'lib/kits/app-views.js');
   const ids = [...window.ViewDeclarations.prefixed().map(v => v.id)];
   assert.ok(ids.includes('early') && ids.includes('sessions'), ids.join());
 });
 
 test('a second declare merges search and refresh; a second load keeps both', () => {
-  const { window, document, CustomEvent } = boot('lib/kits/view-declarations.js');
+  const window = boot('lib/kits/view-declarations.js'), { document, CustomEvent } = window;
   const D = window.ViewDeclarations;
   window.ViewDeclarations.declare('calls', { search: { kind: 'filter', prefix: ['Call'] } });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 1 }] });
   D.declare('calls', { refresh: [{ label: 'Read again', kind: 're-read', run: () => 2 }] });
   document.dispatchEvent(new CustomEvent('web-tools:declare-view',
     { detail: { id: 'calls', entry: { refresh: [{ label: 'Crawl', kind: 'crawl', run: () => 3 }] } } }));
-  vm.runInContext(src('lib/kits/view-declarations.js'), vm.createContext({ window, document, CustomEvent }));
+  runLib(window, 'lib/kits/view-declarations.js');
   const e = window.ViewDeclarations.get('calls');
   assert.deepEqual([...e.search.prefix], ['call']);
   assert.deepEqual([...e.refresh.map(r => r.label)], ['Read again', 'Crawl']);
@@ -104,7 +94,7 @@ test('a second declare merges search and refresh; a second load keeps both', () 
 });
 
 test('Ctrl+R runs the default re-read once, then leaves the key to the browser', async () => {
-  const { window } = boot('lib/kits/view-declarations.js');
+  const window = boot('lib/kits/view-declarations.js');
   const D = window.ViewDeclarations;
   let runs = 0;
   D.declare('state', { refresh: [
@@ -171,18 +161,9 @@ for (const [file, name, id, method] of [
 // declares a re-read takes Ctrl or Cmd+R with no wiring of its own, and the
 // app no longer adds a second listener.
 test('the kit takes Ctrl or Cmd+R on any page that declares a re-read, and leaves it under a deck', async () => {
-  const keyListeners = [];
-  const listeners = {};
-  const document = {
-    addEventListener: (t, f) => (listeners[t] ||= []).push(f),
-    dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
-    querySelector: () => null,
-  };
-  class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const window = { document, addEventListener: (t, f) => { if (t === 'keydown') keyListeners.push(f); } };
-  const ctx = vm.createContext({ window, document, CustomEvent, Date, Promise, console });
-  vm.runInContext(src('lib/kits/view-declarations.js'), ctx);
-  vm.runInContext(src('lib/kits/view-declarations.js'), ctx);
+  const { window } = makeWindow(), { document, CustomEvent } = window, keyListeners = [];
+  window.addEventListener = (t, f) => { if (t === 'keydown') keyListeners.push(f); };
+  runLib(window, 'lib/kits/view-declarations.js', 'lib/kits/view-declarations.js');
   assert.equal(keyListeners.length, 1, 'one listener, however often the file loads');
   let runs = 0;
   document.dispatchEvent(new CustomEvent('web-tools:declare-view', { detail: { id: 'page', entry: { refresh: [{ label: 'Read again', kind: 're-read', run: () => { runs++; } }] } } }));

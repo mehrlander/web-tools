@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { py } from './python.mjs';
 
 const raw = readFileSync(path.join(repoRoot, 'docs', 'text-fields.csv'), 'utf8');
 
@@ -90,9 +91,6 @@ test('every sanctioned name is prose about a row, not a row identifier', () => {
   // The scan asks the vocabulary before it asks whether a column holds values
   // (VALUE_FIELD in text-carriers.py), so sanctioning an identifier would count
   // every long title or path as sanctioned prose.
-  const IDENTIFIERS = new Set(['title', 'name', 'id', 'key', 'path', 'label', 'url']);
-  for (const r of rows) {
-    assert.ok(!IDENTIFIERS.has(r.field),
-      `${r.field} is an identifier; text-carriers.py would count its values as sanctioned prose`);
-  }
+  assert.deepEqual(py('python/text-carriers.py', '[f for f in args if m.VALUE_FIELD.match(f)]', { args: [...FIELDS] }), [],
+    'text-carriers.py would count the values of these as sanctioned prose');
 });

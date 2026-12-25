@@ -13,17 +13,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { deckGeometry, makeWindow, runLib, until } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/swipe-deck.js'), 'utf8'))();
-const sd = window.swipeDeck;
-window.Element.prototype.scrollTo = function(){};
-window.Element.prototype.scrollIntoView = function(){};
-
-const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
+const { window } = makeWindow();
+const { swipeDeck: sd } = runLib(deckGeometry(window), 'lib/kits/swipe-deck.js');
 
 const openWith = async (attr, count = 2) => {
   const h = sd.open({
@@ -38,7 +31,7 @@ const openWith = async (attr, count = 2) => {
       slide.append(doc);
     },
   });
-  await tick(3);
+  await until(() => h.el.querySelector('.cell'), 'the first slide');
   const panel = h.el.querySelector('.sd-subheader').parentElement;
   const header = panel.children[0];
   const footer = panel.children[3];
@@ -47,12 +40,13 @@ const openWith = async (attr, count = 2) => {
 };
 
 test('a tap on a plain document toggles the chrome', async () => {
-  const { h, header, tap } = await openWith(null);
-  assert.equal(header.classList.contains('hidden'), false);
+  const { h, header, footer, tap } = await openWith(null);
+  const hidden = () => [header, footer].map((el) => el.classList.contains('hidden'));
+  assert.deepEqual(hidden(), [false, false]);
   tap();
-  assert.equal(header.classList.contains('hidden'), true, 'the tap took the header away');
+  assert.deepEqual(hidden(), [true, true], 'the tap took the header and the footer away');
   tap();
-  assert.equal(header.classList.contains('hidden'), false, 'and the next one brought it back');
+  assert.deepEqual(hidden(), [false, false], 'and the next one brought them back');
   h.drop();
 });
 

@@ -30,10 +30,10 @@ test('fragment and query pair lists', () => {
 });
 
 test('slashed branch names survive the #gh= form', () => {
-  const t = parse('#gh=mehrlander/web-tools@claude/some-branch-1x2y:lib/kits/cm6-merge.js&base=main');
+  const t = parse('#gh=mehrlander/web-tools@claude/some-branch-1x2y:lib/kits/cm6-merge.js&base=claude/older-branch');
   assert.equal(t.ref, 'claude/some-branch-1x2y');
   assert.equal(t.path, 'lib/kits/cm6-merge.js');
-  assert.equal(t.base, 'main');
+  assert.equal(t.base, 'claude/older-branch');
 });
 
 test('github compare URL', () => {
