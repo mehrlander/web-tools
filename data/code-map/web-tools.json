@@ -163,7 +163,7 @@
    "family": "pages:prebuild",
    "lines": 468,
    "bytes": 26515,
-   "tests": 41,
+   "tests": 42,
    "boot": "prebuild"
   },
   {
@@ -5262,7 +5262,7 @@
    "family": "kits/md-*",
    "lines": 987,
    "bytes": 52470,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 42837,
@@ -5401,7 +5401,7 @@
    "family": "shared:both",
    "lines": 258,
    "bytes": 13484,
-   "tests": 34,
+   "tests": 35,
    "bundle": {
     "app": {
      "raw": 9477,
@@ -7532,7 +7532,7 @@
    "family": "scripts:node/build",
    "lines": 77,
    "bytes": 4160,
-   "tests": 54,
+   "tests": 53,
    "invocation": "imported"
   },
   {
@@ -8036,7 +8036,7 @@
    "family": "scripts:node/render",
    "lines": 354,
    "bytes": 18445,
-   "tests": 4,
+   "tests": 5,
    "invocation": "npm:shot"
   },
   {
