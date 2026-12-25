@@ -98487,12 +98487,12 @@ const ViewRegistry = {\n\
           const findInput = el('findinput'), findCount = el('findcount');\n\
           const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
 \n\
-          let findSeq = 0, findTimer = 0;\n\
+          let findSeq = 0, findTimer = 0, capped = false;\n\
           const showCount = () => {\n\
-            const n = mount.findCount();\n\
+            const n = mount.findCount(), all = n + (capped ? '+' : '');\n\
             if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
             else if (!n) { findCount.textContent = 'None'; }\n\
-            else { findCount.textContent = `${mount.activeFind() + 1}/${n}`; }\n\
+            else { findCount.textContent = `${mount.activeFind() + 1}/${all}`; }\n\
             const none = !n;\n\
             if (findPrev) findPrev.disabled = none;\n\
             if (findNext) findNext.disabled = none;\n\
@@ -98503,8 +98503,15 @@ const ViewRegistry = {\n\
             const mine = ++findSeq;\n\
             if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
             let res;\n\
-            try { res = await look.find(q); } catch { return; }\n\
+            try { res = await look.find(q); } catch (e) {\n\
+              if (stale() || mine !== findSeq) return;\n\
+              window.__note?.(e, { where: 'alpineComponents/viewer.js', why: 'The text of ' + f.name + ' was not read, so it cannot be searched' });\n\
+              mount.findClear(); showCount();\n\
+              findCount.textContent = 'Not read';\n\
+              return;\n\
+            }\n\
             if (stale() || mine !== findSeq) return;\n\
+            capped = !!res.capped;\n\
             mount.find(res.hits, 0);\n\
             if (res.count) mount.findGo(0);\n\
             showCount();\n\
