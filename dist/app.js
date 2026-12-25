@@ -1488,8 +1488,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       init() {\n\
         this.$root.__appSwitch = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (!cfg.mark) this.read();\n\
       },\n\
     };\n\
@@ -2192,10 +2191,7 @@ document.addEventListener('alpine:init', function () {\n\
       `,\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (this.$el.isConnected) Alpine.initTree(this.$el);\n\
-        });\n\
+        window.mountTemplate(this);\n\
  \n\
 \n\
 \n\
@@ -3784,10 +3780,7 @@ document.addEventListener('alpine:init', function() {\n\
       init(){\n\
         host = Alpine.$data(this.$el.parentElement);\n\
         host?.attachChats?.(this);\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
           if (!window.IntersectionObserver) { this.chatShown = Infinity; return; }\n\
           this._end = new window.IntersectionObserver((es) => {\n\
             if (es.some((e) => e.isIntersecting) && this.chatShown < this.visibleChatRows.length) this.chatShown += ROWS;\n\
@@ -4090,7 +4083,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
     destroy() { life.abort(); OV?.destroy(); OV = null; },\n\
     async init() {\n\
-      this.$el.innerHTML = `\n\
+      window.mountTemplate(this, `\n\
         <section x-ref=\"box\" class=\"min-w-0 flex flex-col pt-1\" data-code-map :style=\"boxH ? { height: boxH + 'px' } : {}\">\n\
           <div x-show=\"!data && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
@@ -4202,8 +4195,7 @@ document.addEventListener('alpine:init', () => {\n\
               </div>\n\
             </template>\n\
           </div>\n\
-        </section>`;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        </section>`);\n\
       const readAt = () => { try { this.at = new URLSearchParams(location.search).get('at') || 'app'; } catch { this.at = 'app'; } };\n\
       try { const q = new URLSearchParams(location.search); this.sel = q.get('family') || ''; if (['bands', 'radial', 'force'].includes(q.get('form'))) this.form = q.get('form'); } catch {}\n\
       readAt();\n\
@@ -5172,8 +5164,7 @@ document.addEventListener('alpine:init', () => {\n\
       </div>`,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       asJob(this.cfg ? 'Sessions: compactions' : 'Compactions: summaries', 'arrival', () => this.start());\n\
  \n\
  \n\
@@ -6233,8 +6224,7 @@ document.addEventListener('alpine:init', () => {\n\
  \n\
 \n\
       init(){\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         this.load();\n\
  \n\
 \n\
@@ -7181,8 +7171,7 @@ document.addEventListener('alpine:init', () => {\n\
         return [['','All links'],['2','Links in text'],['1','Links in data fields'],...Object.entries(STATES)];\n\
       },\n\
       init() {\n\
-        this.$el.innerHTML = tpl;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this, tpl);\n\
         this.$watch('context', () => {\n\
           this.filter = this.query = this.record = ''; this.lit = {}; this.refresh();\n\
           if (!this.focusKey) this.goBack();\n\
@@ -7544,8 +7533,7 @@ document.addEventListener('alpine:init', () => {\n\
         truncated: 0,\n\
 \n\
         init() {\n\
-          this.$el.innerHTML = this.template;\n\
-          this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+          window.mountTemplate(this);\n\
 \n\
           if (window.consoleKit) {\n\
             this.truncated = window.consoleKit.truncated;\n\
@@ -7753,10 +7741,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
 \n\
     init() {\n\
-      const box = document.createElement('div');\n\
-      box.innerHTML = this.template;\n\
-      this.$el.replaceChildren(box.firstElementChild);\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
+      window.mountTemplate(this);\n\
  \n\
       window.__job('Context: ' + this.mode, { cause: 'arrival' }, () => this.load());\n\
     },\n\
@@ -7967,8 +7952,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       init() {\n\
         this.$root.__crumbBar = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
       },\n\
     };\n\
   });\n\
@@ -8098,11 +8082,8 @@ document.addEventListener('alpine:init', function () {\n\
         </div>\n\
       </div>`,\n\
     init() {\n\
-      const box = document.createElement('div');\n\
-      box.innerHTML = this.template;\n\
+      window.mountTemplate(this);\n\
       root = this.$el;\n\
-      root.replaceChildren(box.firstElementChild);\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
       const want = window.__app?.docsDefaultItem || '';\n\
       this.$nextTick(() => this.pick(want || this.B.PARTS[0].path, true));\n\
  \n\
@@ -8262,7 +8243,7 @@ document.addEventListener('alpine:init', () => {\n\
       set: SET, err: '', authed: hasToken(), pick: '', lanes: false, lane: '', kit: kitReady(),\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = `\n\
+        window.mountTemplate(this, `\n\
           <div class=\"flex flex-col gap-2 min-w-0\" data-diagram-map=\"${window.esc(key)}\">\n\
             ${heading ? '<h3 class=\"font-semibold text-base flex items-center gap-1.5\"><i class=\"ph text-lg text-primary\" :class=\"d?.icon || \\'ph-flow-arrow\\'\" aria-hidden=\"true\"></i><span x-text=\"d?.label\"></span></h3>' : ''}\n\
             <p x-show=\"!authed\" class=\"text-base-content/60\" x-text=\"'The diagram reads ' + registry + ', which only a token reads.'\"></p>\n\
@@ -8289,8 +8270,7 @@ document.addEventListener('alpine:init', () => {\n\
                   <i class=\"ph ph-file-csv\" aria-hidden=\"true\"></i><span x-text=\"registry + ':' + d.nodes\"></span></a>\n\
               </div>\n\
             </template>\n\
-          </div>`;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+          </div>`);\n\
         this.load();\n\
 \n\
         this.$watch(() => this.asked, id => { if (this.land(id)) return; const to = id || this.items[0]?.id; if (to && to !== this.pick) this.show(to); });\n\
@@ -9222,8 +9202,7 @@ ${ROWS('h')}\n\
     init() {\n\
       if (window.TitleTip) window.TitleTip.repoMark = (repo) => this.markOf(repo);\n\
       const bar = this.cfg.bar ? '<template x-teleport=\"' + this.cfg.bar + '\">' + CONTROLS + '</template>' : CONTROLS;\n\
-      this.$el.innerHTML = this.template().replace('<!--CONTROLS-->', bar);\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this, this.template().replace('<!--CONTROLS-->', bar));\n\
 \n\
  \n\
       const kits = Promise.all([window.ListFacets || window.gh?.load?.('kits/list-facets.js'),\n\
@@ -14802,8 +14781,7 @@ ${panel ? '' : `\n\
           const v = g === 'edge' ? 'edge' : 'session';\n\
           if (v !== this.sessionGrain) this.sessionGrain = v;\n\
         });\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
  \n\
 \n\
  \n\
@@ -25226,10 +25204,7 @@ const registerFab = function() {\n\
 \n\
         this.self = this;\n\
         this.footerOn = fabFooterOn(location.search);\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
           if (!this.footerOn) return;\n\
           this.$nextTick(() => { this._footerPad(); this.panelClock(true); this._liftDocks(true); });\n\
         });\n\
@@ -28310,10 +28285,7 @@ const registerFileBrowser = function() {\n\
 \n\
       init() {\n\
         root = this.$el;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
           this.picker = root.querySelector('[x-data^=\"pathPicker\"]')?.__pathPicker || null;\n\
 \n\
  \n\
@@ -29279,7 +29251,7 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
+        window.mountTemplate(this);\n\
  \n\
  \n\
  \n\
@@ -29289,9 +29261,6 @@ document.addEventListener('alpine:init', function () {\n\
         if (this.hosted) this.$watch('chromeKey', () => this.onChrome && this.onChrome(this));\n\
         if (this.stats) this.$watch(() => [this.loaded, this.loading, this.base, this.compareOff].join('|'),\n\
                                     () => this._countChange());\n\
- \n\
- \n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         try { this.view = localStorage.getItem('reviewDiffView') || ''; } catch {}\n\
         if (!this.view) this.view = (window.innerWidth < 768) ? 'unified' : 'split';\n\
  \n\
@@ -30361,7 +30330,7 @@ document.addEventListener('alpine:init', () => {\n\
     rows: ROWS, err: '', local: '', narrow: false,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = `\n\
+      window.mountTemplate(this, `\n\
         <section class=\"@container min-w-0 py-1 flex flex-col gap-4\" data-floor-anatomy data-at=\"anatomy\">\n\
           <div x-show=\"!rows && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
           <div x-show=\"err\" class=\"text-error font-mono\" x-text=\"err\"></div>\n\
@@ -30409,12 +30378,11 @@ document.addEventListener('alpine:init', () => {\n\
               <a class=\"self-start inline-flex items-center gap-1.5 text-sm font-mono text-base-content/60 hover:text-primary\" :href=\"sourceHref\" target=\"_blank\" rel=\"noopener\"><i class=\"ph ph-github-logo\" aria-hidden=\"true\"></i>${SOURCE}</a>\n\
             </div>\n\
           </template>\n\
-        </section>`;\n\
+        </section>`, () => fit());\n\
       const fit = () => { this.narrow = (this.$el.clientWidth || 1200) < 768; };\n\
       fit();\n\
       this._fit = fit;\n\
       window.addEventListener('resize', fit);\n\
-      this.$nextTick(() => { if (this.$el.isConnected) { Alpine.initTree(this.$el); fit(); } });\n\
       this.load();\n\
     },\n\
     destroy() { window.removeEventListener('resize', this._fit); },\n\
@@ -32235,8 +32203,7 @@ else document.addEventListener('alpine:init', registerFloorThreads);\n\
       },\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); this.render(); });\n\
+        window.mountTemplate(this, this.template, () => this.render());\n\
         Promise.resolve(window.DocKinds || window.gh?.load?.('kits/doc-kinds.js')).then(() => { this.kindsIn = !!window.DocKinds; }, () => {});\n\
         if (this.c?.proposition) Promise.resolve(window.Matters || window.gh?.load?.('kits/matters.js'))\n\
           .then(() => { this.propHref = window.Matters?.page?.({ id: String(this.c.proposition.n) }) || ''; }, () => {});\n\
@@ -32846,15 +32813,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
  \n\
  });\n\
-        this.$el.innerHTML = this.template;\n\
  \n\
 \n\
 \n\
  \n\
 \n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
 \n\
           if (this.tab === 'page') this.loadPage(); else if (this.tab === 'stored') this.loadStorage();\n\
           if (!window.swipeDeck && window.gh?.load) window.gh.load('kits/swipe-deck.js').then(() => this.jump()).catch(() => {});\n\
@@ -33570,8 +33534,7 @@ document.addEventListener('alpine:init', function () {\n\
     },\n\
 \n\
     async init() {\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       try { await window.__job('Idea board', { cause: 'arrival' }, async () => { await this.deps(); this.B = board(await this.read()); }); }\n\
       catch (e) { this.err = e.message; return; }\n\
       cfg?.loaded?.(this.B);\n\
@@ -34062,8 +34025,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
 \n\
       this._host = this.$el;\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       this.start();\n\
       this.$watch('q', () => this.redraw());\n\
 \n\
@@ -35624,8 +35586,7 @@ document.addEventListener('alpine:init', function () {\n\
     EVENT, shortDate,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
  \n\
 \n\
       this.$el.addEventListener('pointerover', (e) => {\n\
@@ -36354,7 +36315,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
   Alpine.data('lenovoMap', () => ({\n\
     init() {\n\
-      this.$el.innerHTML = `\n\
+      window.mountTemplate(this, `\n\
         <section class=\"min-w-0 py-1 flex flex-col gap-6\" data-lenovo-map data-at=\"lenovo\">\n\
           <div data-at=\"lenovo-figure\" x-data=\"diagramMap('gemini', { heading: true })\"></div>\n\
 \n\
@@ -36375,8 +36336,7 @@ document.addEventListener('alpine:init', () => {\n\
               </template>\n\
             </ul>\n\
           </div>\n\
-        </section>`;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        </section>`);\n\
     },\n\
     get places() { return PLACES; },\n\
     placeHref(p) {\n\
@@ -37957,8 +37917,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  });\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
 \n\
  \n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
@@ -39893,7 +39852,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-      this.$el.innerHTML = `\n\
+      window.mountTemplate(this, `\n\
         <section class=\"min-w-0 py-3\" :aria-label=\"paneLabel\">\n\
           <div class=\"flex flex-wrap items-center gap-x-3 gap-y-2\">\n\
             <span class=\"text-sm text-base-content/60 max-sm:order-last max-sm:basis-full\" x-text=\"observation\"\n\
@@ -39992,8 +39951,7 @@ document.addEventListener('alpine:init', function() {\n\
               </div></template>\n\
             </div>\n\
           </template>\n\
-        </section>`;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        </section>`);\n\
  \n\
 \n\
 \n\
@@ -40390,8 +40348,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  });\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       this.pane = window.__app?.renderedTab === 'walkthroughs' ? 'walkthroughs' : 'pages';\n\
       this.started = asJob('Rendered: walkthroughs', 'arrival', () => this.start());\n\
       if (this.pane === 'pages') asJob('Rendered: pages', 'arrival', () => this.readPages());\n\
@@ -58107,10 +58064,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
       },\n\
 \n\
       init(){\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
           this.initMapSticky();\n\
         });\n\
  \n\
@@ -59284,8 +59238,7 @@ ${Object.keys(MAP_PARTS).map(partSeat).join('')}\n\
 </div>`,\n\
 \n\
     async init() {\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       this.loading = true;\n\
       try { await need(); } catch (e) { this.err = 'Could not load the matter view: ' + (e?.message || e); this.loading = false; return; }\n\
       if (this.id) await this.open();\n\
@@ -59740,8 +59693,7 @@ const registerPathPicker = function() {\n\
 \n\
       init() {\n\
         this.$root.__pathPicker = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (this.inline) this.ensureTree();\n\
       },\n\
 \n\
@@ -61420,9 +61372,8 @@ ${DIFF_ROWS}\n\
           addressItem = item; addressTab = tab; this.follow(item, tab);\n\
         };\n\
         window.addEventListener('popstate', onPop);\n\
-        this.$el.innerHTML = this.template;\n\
+        window.mountTemplate(this);\n\
         this.fitPane();\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
 \n\
 \n\
         window.ViewDeclarations?.declare?.('project', { refresh: [{\n\
@@ -63017,8 +62968,7 @@ ${DIFF_ROWS}\n\
     _run: 0, _onHash: null,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = TEMPLATE;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this, TEMPLATE);\n\
       this.start();\n\
     },\n\
     destroy() { if (this._onHash) removeEventListener('hashchange', this._onHash); },\n\
@@ -65155,8 +65105,7 @@ ${sessionSearchResults}\n\
       `,\n\
 \n\
       init(){\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
         signedIn = this.hasToken();\n\
         this.loadSources();\n\
@@ -66939,8 +66888,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  });\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
  \n\
 \n\
 \n\
@@ -67432,8 +67380,7 @@ document.addEventListener('alpine:init', function () {\n\
       expanded_: {},\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         this.$watch('q', () => { this.active = 0; this.expanded_ = {}; this.open = !!this.q.trim() || this.$refs.box === document.activeElement; });\n\
  \n\
 \n\
@@ -68509,7 +68456,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
     init() {\n\
       const { mapChip: chip, mapChipOn: chipOn, mapChipOff: chipOff } = window.MapUi;\n\
-      this.$el.innerHTML = `\n\
+      window.mountTemplate(this, `\n\
         <section class=\"min-w-0 py-1\" data-records-map data-at=\"records\">\n\
           <p x-show=\"!authed\" class=\"text-base text-base-content/60\" x-text=\"'Records reads ' + registry + ', which only a token reads.'\"></p>\n\
           <div x-show=\"authed && !rows && !err\" class=\"flex justify-center py-10\"><span class=\"loading loading-dots loading-md opacity-30\"></span></div>\n\
@@ -68628,8 +68575,7 @@ document.addEventListener('alpine:init', () => {\n\
               </div>\n\
             </div>\n\
           </template>\n\
-        </section>`;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        </section>`);\n\
       this.load();\n\
     },\n\
 \n\
@@ -69278,8 +69224,7 @@ document.addEventListener('alpine:init', () => {\n\
 \n\
         init() {\n\
           this.typed = this.ref;\n\
-          this.$el.innerHTML = this.template;\n\
-          this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+          window.mountTemplate(this);\n\
 \n\
  \n\
 \n\
@@ -69536,10 +69481,7 @@ document.addEventListener('alpine:init', () => {\n\
     },\n\
 \n\
     init() {\n\
-      const box = document.createElement('div');\n\
-      box.innerHTML = this.template;\n\
-      this.$el.replaceChildren(box.firstElementChild);\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el.firstElementChild); });\n\
+      window.mountTemplate(this);\n\
       if (this.ring) this.loadSenses();\n\
     },\n\
 \n\
@@ -69710,8 +69652,7 @@ document.addEventListener('alpine:init', function () {\n\
       },\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
       },\n\
     };\n\
   });\n\
@@ -70082,8 +70023,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       init() {\n\
         this.$root.__repo = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
 \n\
 \n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
@@ -70841,9 +70781,8 @@ document.addEventListener('alpine:init', function() {\n\
         counting = Alpine.effect(() => this.countCards());\n\
  \n\
 \n\
-        this.$el.innerHTML = this.template.replace('<!-- age-pill -->',\n\
-          host.agePill?.('configs', \"['configs']\", 'Repo configs') || '');\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this, this.template.replace('<!-- age-pill -->',\n\
+          host.agePill?.('configs', \"['configs']\", 'Repo configs') || ''));\n\
 \n\
  \n\
 \n\
@@ -71407,8 +71346,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  });\n\
       host = this.$el;\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       this.start();\n\
       this.$watch('q', () => this.redraw());\n\
       this.$watch(() => window.__app?.researchItem, (id) => {\n\
@@ -72741,10 +72679,7 @@ document.addEventListener('alpine:init', function() {\n\
       `,\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
           this.fitBox();\n\
           if (!this.compact) this.wireHead();\n\
         });\n\
@@ -75521,8 +75456,7 @@ document.addEventListener('alpine:init', function() {\n\
       </div>`,\n\
 \n\
     init() {\n\
-      this.$el.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
       this.start();\n\
       this.$watch(() => this.cfg.key(), () => this.rebuild());\n\
       this.$watch(() => this.cfg.item?.(), (id) => {\n\
@@ -78195,8 +78129,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
       init() {\n\
         this.$root.__stager = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
  \n\
  \n\
 \n\
@@ -83018,8 +82951,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       `,\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (!window.TitleTip && window.gh?.load) window.gh.load('kits/title-tip.js');\n\
 \n\
 \n\
@@ -84137,8 +84069,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
       `,\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
  \n\
         onNotes = (e) => { if (e.detail?.repo === REGISTRY()) this.take(e.detail.notes); };\n\
         window.addEventListener('notes:changed', onNotes);\n\
@@ -84729,8 +84660,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
     init() {\n\
       root = this.$el;\n\
-      root.innerHTML = this.template;\n\
-      this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+      window.mountTemplate(this);\n\
  \n\
 \n\
       clock = setInterval(() => {\n\
@@ -85391,8 +85321,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  });\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         asJob('Content: pages', 'arrival', () => this.load());\n\
  \n\
         this.$watch(() => window.__app?.estateConfigs, () => this.build());\n\
@@ -86375,7 +86304,7 @@ ${storedChips}\n\
         </div>`,\n\
 \n\
       init() {\n\
-        this.$el.innerHTML = this.template;\n\
+        window.mountTemplate(this);\n\
         try {\n\
           ro = new ResizeObserver((entries) => {\n\
             for (const e of entries) if (e.target !== this.$el) this.cue(e.target);\n\
@@ -86419,7 +86348,6 @@ ${storedChips}\n\
           if (this.now - laneAt >= 60000) this.drawLanes();\n\
           if (this.page === 'browser' && this.now - perfAt >= 2000 && this.$el.getClientRects().length) this.drawBrowser();\n\
         }, 1000);\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
         this.$el.addEventListener('scroll', (e) => { if (e.target?.hasAttribute?.('data-scroll-area')) this.cue(e.target); }, true);\n\
         for (const k of ['browserSub', 'page', 'nowSub', 'historySub', 'liveSub', 'storedPick', 'storedTab', 'callerRange', 'showFlags', 'wide', 'narrow', 'compact', 'tall']) {\n\
           this.$watch(k, () => this.cues());\n\
@@ -87445,8 +87373,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
         init() {\n\
           this.$root.__viewer = this;\n\
-          this.$el.innerHTML = this.template;\n\
-          this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+          window.mountTemplate(this);\n\
         },\n\
         get viewHtml() {\n\
           this.rev;\n\
@@ -91048,8 +90975,7 @@ window.__trafficViewRegistered = true;\n\
 \n\
         init() {\n\
           this._root = this.$el;\n\
-          this.$el.innerHTML = TEMPLATE;\n\
-          this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+          window.mountTemplate(this, TEMPLATE);\n\
           this.load();\n\
           this.$watch('busy', () => this.paintVerdict());\n\
           this.$watch('at', () => { this.asideAt = 0; });\n\
@@ -98505,14 +98431,7 @@ function registerViewer() {\n\
  \n\
  \n\
         this.$el.toggleAttribute('data-held-edits-host', this.identify);\n\
-        this.$el.innerHTML = this.template;\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         this.$watch('locationRepo', () => this.loadRepoMark());\n\
         this.loadRepoMark();\n\
         if (bindStore) this.$watch(\n\
@@ -99605,10 +99524,7 @@ ${CARD}\n\
         this.group = !DOCS && ['inquiry', 'program'].includes(window.__app?.[K.group]) ? window.__app[K.group] : '';\n\
         on(document, K.ev + 'group', (e) => { if (!DOCS) this.setGroup(e.detail?.group || '', true); });\n\
         host = this.$el;\n\
-        host.innerHTML = this.template;\n\
-        this.$nextTick(() => {\n\
-          if (!this.$el.isConnected) return;\n\
-          Alpine.initTree(this.$el);\n\
+        window.mountTemplate(this, this.template, () => {\n\
 \n\
  \n\
  \n\
@@ -180222,6 +180138,18 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
   }\n\
   n.append(...kids.flat(Infinity).filter(x => x != null && x !== false))\n\
   return n\n\
+}\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.mountTemplate = (view, html = view.template, then) => {\n\
+  const el = view.$el\n\
+  el.innerHTML = html\n\
+  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
 }\n\
 \n\
  \n\

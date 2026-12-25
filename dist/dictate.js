@@ -14025,6 +14025,18 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
   return n\n\
 }\n\
 \n\
+// ── mountTemplate: a component's markup, placed and started ──\n\
+//   init() { mountTemplate(this) }                    this.template, as it is now\n\
+//   init() { mountTemplate(this, html, () => …) }     `then` runs on the drawn page\n\
+// Alpine starts the markup on the next tick, once init() has returned. An\n\
+// element gone by then is left alone: its scope is popped, and every expression\n\
+// in the markup would throw.\n\
+window.mountTemplate = (view, html = view.template, then) => {\n\
+  const el = view.$el\n\
+  el.innerHTML = html\n\
+  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+}\n\
+\n\
 // ── markdownHtml: Markdown on its way into markup ──\n\
 // The one route from Markdown to HTML on a page. marked passes inline HTML\n\
 // through, so an <img onerror> or a javascript: link in a repo file, a PR body\n\

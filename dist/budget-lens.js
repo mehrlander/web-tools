@@ -2186,6 +2186,18 @@ window.h = (tag, attrs = {}, ...kids) => {\n\
   return n\n\
 }\n\
 \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+window.mountTemplate = (view, html = view.template, then) => {\n\
+  const el = view.$el\n\
+  el.innerHTML = html\n\
+  view.$nextTick(() => { if (el.isConnected) { window.Alpine.initTree(el); then?.() } })\n\
+}\n\
+\n\
  \n\
 \n\
  \n\
@@ -11753,8 +11765,7 @@ document.addEventListener('alpine:init', function () {\n\
 \n\
       init() {\n\
         this.$root.__appSwitch = this;\n\
-        this.$el.innerHTML = this.template;\n\
-        this.$nextTick(() => { if (this.$el.isConnected) Alpine.initTree(this.$el); });\n\
+        window.mountTemplate(this);\n\
         if (!cfg.mark) this.read();\n\
       },\n\
     };\n\
