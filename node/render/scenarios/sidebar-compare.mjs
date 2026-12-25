@@ -20,7 +20,7 @@
 //   - and picking a ref in the bar above re-renders the slide where it stands
 //     rather than leaving the deck for the single-file renderer.
 import { fabParts } from '../fab-parts.mjs';
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 export default async function (page, ctx) {
   await openList(page, ctx);

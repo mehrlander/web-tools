@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openEstateParts } from '../estate-parts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const registry = process.env.REGISTRY
@@ -25,6 +26,7 @@ const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export default async (page) => {
   const cache = read(path.join(registry, 'state/sessions.json'));
   const topics = read(process.env.TOPICS ? path.resolve(process.env.TOPICS) : path.join(registry, 'state/session-topics.json'));
+  await openEstateParts(page, 'gemini');
   await page.evaluate(({ cache, topics, area, kind, mode }) => {
     const st = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     st.authed = true;

@@ -20,7 +20,7 @@ import { page, makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, PROJECT } from './shell-draw.mjs';
 import { lift } from './lift.mjs';
 import { fakeGH } from './fake-gh.mjs';
-import { makeWindow, runLib, until } from './bootstrap.mjs';
+import { makeWindow, runLib, until, withMarkdown } from './bootstrap.mjs';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 
@@ -354,7 +354,7 @@ test('the estate card\'s entry carries neither pins nor projects', () => {
   const made = {};
   const read = (f) => readFileSync(path.join(repoRoot, 'lib/alpineComponents', f), 'utf8');
   new Function('document', 'Alpine', 'window', read('estate.js'))(
-    { addEventListener: (type, run) => run() }, { data: (name, build) => { made[name] = build; } }, runLib({}, 'lib/kits/repo-mark.js'));
+    { addEventListener: (type, run) => run() }, { data: (name, build) => { made[name] = build; } }, runLib(withMarkdown({}), 'lib/kits/repo-mark.js'));
   const entry = made.estate().entryFor('me/home', { note: 'The home repo', pins: ['pinned.md'], projects: ['projects/a'] });
   assert.equal(entry.note, 'The home repo');
   assert.doesNotMatch(JSON.stringify(entry), /pinned\.md|projects\/a/);

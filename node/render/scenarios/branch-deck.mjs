@@ -29,7 +29,7 @@
 // while one was open stacked a second branch deck instead of replacing it, and
 // a slide rendered nothing at all because the shell registers the branchBrief
 // COMPONENT but not the KIT it reads.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
 
 // The conversion, end to end: the branch level is a swipe-deck now, the file
 // level drills from it, and both are the same mechanism.

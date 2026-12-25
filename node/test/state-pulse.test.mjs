@@ -143,11 +143,10 @@ test('a stream tone cannot reuse a colour the estate spends on branch state', ()
   // card in the Sessions pane nests those tiles, so a pair meant to travel
   // would have arrived on a colour that already meant something else there.
   //
-  // Read out of estate.js rather than listed here, so a state palette that
+  // Read out of the files that draw it rather than listed here, so a state palette that
   // grows a colour fails this instead of silently outdating a copy of it.
-  const estate = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'estate.js'), 'utf8');
-  const palette = estate.slice(estate.indexOf('branchTileAccent(row)'),
-                               estate.indexOf('branchShort(name)'));
+  const method = (file, name) => { const src = readFileSync(path.join(repoRoot, 'lib', file), 'utf8'), at = src.indexOf('      ' + name); assert.ok(at > 0, name + ' in ' + file); return src.slice(at, src.indexOf('\n      }', at)); };
+  const palette = method('kits/estate-sessions.js', 'branchTileAccent(row)') + method('kits/estate-branch-row.js', 'BRANCH_STATE_MARK:');
   const spent = new Set([...palette.matchAll(/(?:text|bg|border)-(\w+)\//g)].map(m => m[1])
     .filter(c => !['base', 'base-content', 'base-200', 'base-300'].includes(c)));
   assert.ok(spent.has('secondary'), 'the branch-state palette still spends secondary (merged)');

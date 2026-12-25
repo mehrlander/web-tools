@@ -12,13 +12,15 @@
 // a recursive tree for each side. All three are stubbed, and the trees are
 // built to produce one of each answer rather than a single class, since a strip
 // showing one chip proves nothing about a partition.
-import openList from '/home/user/web-tools/node/render/scenarios/estate-open.mjs';
+import openList from './estate-open.mjs';
+import { openEstateParts } from '../estate-parts.mjs';
 
 export default async function (page, ctx) {
   process.env.SCOPE = 'stranded';           // the scanned rows live here
   await openList(page, ctx);
   await page.waitForTimeout(600);
 
+  await openEstateParts(page, 'card');
   const out = await page.evaluate(async (filter) => {
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const patch = '@@ -1,2 +1,3 @@\n a\n-b\n+c\n';
