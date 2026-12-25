@@ -19,12 +19,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { mainOnly, readRules } from '../build/commit-rules.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { scratch } from './scratch-git.mjs';
 
 const check = (args) => spawnSync(process.execPath, args, { cwd: repoRoot, encoding: 'utf8' });
 
@@ -104,9 +104,8 @@ test('docs/examples/allotment-ledger.xlsx matches its generator', () => {
 // writing of them, and would then break it on main. So the command that
 // workflow runs is run here, on a copy of the tree with those files emptied,
 // and then a second time, which must change nothing.
-test('the files written on main only can be written from this tree, in full, and the same twice', (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'main-only-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+test('the files written on main only can be written from this tree, in full, and the same twice', () => {
+  const dir = scratch('main-only-');
   const run = (cmd, args, cwd = dir) => {
     const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
     assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr || r.stdout || r.error?.message}`);
@@ -117,8 +116,8 @@ test('the files written on main only can be written from this tree, in full, and
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
     copyFileSync(path.join(repoRoot, f), path.join(dir, f));
   }
+  // own way: git add has to find this repository's own blobs, which scratchRepo would store again
   run('git', ['init', '-q']);
-  // The blobs are this repository's already, so git add need not store them again.
   writeFileSync(path.join(dir, '.git/objects/info/alternates'),
     run('git', ['rev-parse', '--path-format=absolute', '--git-path', 'objects'], repoRoot).stdout);
   run('git', ['add', '-Af']);

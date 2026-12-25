@@ -18,6 +18,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { py as callPy } from './python.mjs';
 import { lookPage } from './look-realm.mjs';
+import { put, scratch } from './scratch-git.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/look-link.py');
 const dir = mkdtempSync(path.join(tmpdir(), 'look-link-'));
@@ -207,15 +208,13 @@ test('an absolute-path helper validates the caller worktree rather than another 
 
 test('a component the committed registry lacks resolves through the builder, and an anchor in it too', () => {
   // docs/components.csv is written on main, so a branch's own component is not in it.
-  const root = mkdtempSync(path.join(tmpdir(), 'look-branch-'));
-  for (const folder of ['app', 'docs', 'lib', 'node/build']) mkdirSync(path.join(root, folder), { recursive: true });
   const registry = 'path,names,mounted_by\nlib/widget.js,widget,app/index.html\n';
-  writeFileSync(path.join(root, 'app/index.html'), '<script src="../lib/gh-api.js"></script><div data-at="here"></div>');
-  writeFileSync(path.join(root, 'docs/components.csv'), registry);
-  writeFileSync(path.join(root, 'lib/widget.js'), '<div data-at="old"></div>');
-  writeFileSync(path.join(root, 'lib/gadget.js'), '<div data-at="new"></div>');
-  writeFileSync(path.join(root, 'node/build/components-index.mjs'),
-    `process.stdout.write(${JSON.stringify(registry + 'lib/gadget.js,gadget,app/index.html\n')});`);
+  const root = put(scratch('look-branch-'), {
+    'app/index.html': '<script src="../lib/gh-api.js"></script><div data-at="here"></div>',
+    'docs/components.csv': registry,
+    'lib/widget.js': '<div data-at="old"></div>', 'lib/gadget.js': '<div data-at="new"></div>',
+    'node/build/components-index.mjs': `process.stdout.write(${JSON.stringify(registry + 'lib/gadget.js,gadget,app/index.html\n')});`,
+  });
   const make = (at) => spawnSync('python3', [SCRIPT, 'make', path.join(root, 'app/index.html'), '--show', at], { encoding: 'utf8' });
   for (const at of ['old', 'new', 'component:gadget']) assert.equal(make(at).status, 0, at + ': ' + make(at).stderr);
   assert.equal(make('neither').status, 1);

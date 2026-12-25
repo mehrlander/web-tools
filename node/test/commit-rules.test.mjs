@@ -6,11 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { readRules, KINDS, dependsOn, mainOnly } from '../build/commit-rules.mjs';
+import { GIT_ENV, scratch, scratchRepo } from './scratch-git.mjs';
 
 const rules = readRules(repoRoot);
 const scripts = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts;
@@ -73,44 +73,41 @@ test('no rule a commit runs reads a main-only file', () => {
 });
 
 // The hook over a small repository, with node standing in for each generator.
-test('the hook leaves a main-only rule alone and names a stray copy, and --all --main writes it', (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'main-only-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const put = (f, text) => { mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); writeFileSync(path.join(root, f), text); };
-  for (const f of ['node/build/commit-rules.mjs', 'node/build/registries-load.mjs', 'node/build/kit-shim.mjs', 'node/repo-root.mjs', 'lib/kits/csv.js'])
-    put(f, readFileSync(path.join(repoRoot, f), 'utf8'));
+test('the hook leaves a main-only rule alone and names a stray copy, and --all --main writes it', () => {
   const gen = (out) => `import { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync('${out}', String(readFileSync('src/a.txt', 'utf8').length));\n`;
-  put('gen/dist.mjs', gen('dist.txt')); put('gen/count.mjs', gen('count.txt'));
-  put('docs/commit-rules.csv', 'order,rule,kind,sources,command,outputs,written,repair,description\n'
-    + '1,dist,build,src,node gen/dist.mjs,dist.txt,commit,yes,d\n2,count,generate,src,node gen/count.mjs,count.txt,main,yes,c\n');
-  put('.gitattributes', '*.txt edit=regenerated\ncount.txt merge=count\n');
-  put('src/a.txt', 'a'); put('dist.txt', '1'); put('count.txt', '1');
-  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' });
-  const rules = (...args) => spawnSync(process.execPath, ['node/build/commit-rules.mjs', ...args], { cwd: root, encoding: 'utf8' }).stderr;
-  const read = () => [':dist.txt', ':count.txt'].map(f => git('show', f).stdout);
-  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base'); git('branch', 'base');
+  const own = ['node/build/commit-rules.mjs', 'node/build/registries-load.mjs', 'node/build/kit-shim.mjs', 'node/repo-root.mjs', 'lib/kits/csv.js'];
+  const { dir, git, put, commit } = scratchRepo({ files: {
+    ...Object.fromEntries(own.map(f => [f, readFileSync(path.join(repoRoot, f), 'utf8')])),
+    'gen/dist.mjs': gen('dist.txt'), 'gen/count.mjs': gen('count.txt'),
+    'docs/commit-rules.csv': 'order,rule,kind,sources,command,outputs,written,repair,description\n'
+      + '1,dist,build,src,node gen/dist.mjs,dist.txt,commit,yes,d\n2,count,generate,src,node gen/count.mjs,count.txt,main,yes,c\n',
+    '.gitattributes': '*.txt edit=regenerated\ncount.txt merge=count\n',
+    'src/a.txt': 'a', 'dist.txt': '1', 'count.txt': '1',
+  } });
+  const rules = (...args) => spawnSync(process.execPath, ['node/build/commit-rules.mjs', ...args], { cwd: dir, env: GIT_ENV, encoding: 'utf8' }).stderr;
+  const read = () => [':dist.txt', ':count.txt'].map(f => git('show', f));
+  git('branch', 'base');
 
-  put('src/a.txt', 'abc'); git('add', 'src');
+  put({ 'src/a.txt': 'abc' }); git('add', 'src');
   assert.equal(rules(), '');
   assert.deepEqual(read(), ['3', '1'], 'a change to a source writes the build and not the count');
-  put('count.txt', '3'); git('add', 'count.txt');
+  put({ 'count.txt': '3' }); git('add', 'count.txt');
   const stray = (from) => new RegExp(`count\\.txt: written on main only.*git restore --source=${from} --staged --worktree -- count\\.txt`);
   assert.match(rules(), stray('HEAD'));
   git('restore', '--source=HEAD', '--staged', '--worktree', '--', 'count.txt');
-  put('src/a.txt', 'abcde');
+  put({ 'src/a.txt': 'abcde' });
   rules('--all'); assert.deepEqual(read(), ['5', '1']);
   rules('--all', '--main'); assert.deepEqual(read(), ['5', '5']);
 
   // Taking main in brings its count, which is no stray; a count of the branch's own still is.
-  git('commit', '-qam', 'as main'); git('branch', 'as-main');
-  put('hooks/pre-merge-commit', '#!/bin/sh\nnode node/build/commit-rules.mjs 2> said\n'); chmodSync(path.join(root, 'hooks/pre-merge-commit'), 0o755);
-  const take = (count) => {
-    git('switch', '-qC', 'work', 'base'); put('other.md', 'x'); if (count) put('count.txt', count);
-    git('add', 'other.md', 'count.txt'); git('commit', '-qm', 'work');
-    const r = git('-c', 'core.hooksPath=hooks', '-c', 'merge.count.driver=true', 'merge', '-q', '-m', 'take', 'as-main');
-    assert.equal(r.status, 0, r.stderr + r.stdout);
-    return readFileSync(path.join(root, 'said'), 'utf8');
+  commit('as main'); git('branch', 'as-main');
+  const hooks = scratch('hooks-');
+  writeFileSync(path.join(hooks, 'pre-merge-commit'), '#!/bin/sh\nnode node/build/commit-rules.mjs 2> "$(dirname "$0")/said"\n', { mode: 0o755 });
+  const take = (own) => {
+    git('switch', '-qC', 'work', 'base'); commit('work', { 'other.md': 'x', ...own });
+    git('-c', 'core.hooksPath=' + hooks, '-c', 'merge.count.driver=true', 'merge', '-q', '-m', 'take', 'as-main');
+    return readFileSync(path.join(hooks, 'said'), 'utf8');
   };
   assert.equal(take(), '');
-  assert.match(take('7'), stray('[0-9a-f]{40}'));
+  assert.match(take({ 'count.txt': '7' }), stray('[0-9a-f]{40}'));
 });
