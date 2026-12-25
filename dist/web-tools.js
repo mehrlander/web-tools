@@ -11496,7 +11496,7 @@ document.addEventListener('alpine:init', function() {\n\
             <template x-if=\"${p.seen}\"><div ${p.mount}></div></template>\n\
           </div>`;\n\
  \n\
- \n\
+\n\
     const SESSION_TABS = ['list', 'table', 'repos', 'counts', 'gemini', 'compactions', 'local'];\n\
  \n\
     const GEMINI_ORDERS = ['latest', 'area', 'topic'];\n\
@@ -11528,13 +11528,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -11545,9 +11539,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
  \n\
 \n\
  \n\
@@ -11673,14 +11664,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"tab==='stage'\">\n\
             <template x-if=\"stageSeen\">\n\
               <div x-data=\"stager()\"></div>\n\
@@ -11700,8 +11683,6 @@ document.addEventListener('alpine:init', function() {\n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
           <div x-effect=\"tab; requestAnimationFrame(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -11741,13 +11722,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <div class=\"contents\">\n\
 \n\
 \n\
@@ -11764,7 +11738,6 @@ document.addEventListener('alpine:init', function() {\n\
                        class=\"grow min-w-0 text-base\"\n\
                        aria-label=\"Search activity\">\n\
               </label>\n\
-\n\
 \n\
 \n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:tabs\" data-at=\"activity-apart\">\n\
@@ -11965,16 +11938,10 @@ document.addEventListener('alpine:init', function() {\n\
           openSessions: (ids) => { window.__app?.setSessionList?.(ids.join(',')); self.sessionRepoFilter = ''; self.sessionStateFilter = ''; self.sessionScope = 'list'; self.setSessionTab('list'); },\n\
         };\n\
       },\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
+\n\
+ \n\
       sessionsLoading: false,\n\
       sessionsReadError: '',\n\
       sessionAttention: [],\n\
@@ -11999,9 +11966,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
-\n\
- \n\
-\n\
  \n\
 \n\
       activityQuery: '',\n\
@@ -12326,7 +12290,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
         this._loadedToken = this.hasToken() ? window.TOKEN : '';\n\
 \n\
 \n\
@@ -12656,10 +12620,9 @@ document.addEventListener('alpine:init', function() {\n\
           note: cfg.note || '',\n\
           group: cfg.group || '',\n\
           order: Number.isFinite(cfg.order) ? cfg.order : 0,\n\
+ \n\
 \n\
- \n\
- \n\
- \n\
+\n\
           hasLanding: !!cfg.landing,\n\
           meta: null, err: false, child: null,\n\
         };\n\
@@ -13006,7 +12969,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
+ \n\
  \n\
       chatsAttached: false,\n\
       attachChats(pane){ chatsPane = pane; this.chatsAttached = true; },\n\
@@ -13033,9 +12996,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
- \n\
       branchPages(row){\n\
         if (!window.GuideRender?.pageTargets || !row || !(row.pages || []).length) return [];\n\
         return window.GuideRender.pageTargets(row.repo, row.name, row.pages, this.showingOf(row.repo));\n\
@@ -13069,18 +13030,15 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
         { key: 'day', label: 'Day', menu: '1 day', icon: 'ph-sun',\n\
           note: 'Sessions last active in the last 24 hours.' },\n\
- \n\
- \n\
 \n\
         { key: 'three', label: '3 days', menu: '3 days', icon: 'ph-calendar-dots',\n\
           note: 'Sessions last active in the last 3 days.' },\n\
         { key: 'week', label: 'Week', menu: '7 days', icon: 'ph-clock-counter-clockwise',\n\
           note: 'Sessions last active in the last 7 days.' },\n\
  \n\
+ \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
         { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
           note: 'The newest sessions, as many as the cache keeps.' },\n\
       ],\n\
@@ -13094,10 +13052,8 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
  \n\
- \n\
- \n\
 \n\
- \n\
+\n\
  \n\
 \n\
  \n\
@@ -13111,11 +13067,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
  \n\
  \n\
+\n\
 \n\
  \n\
 \n\
@@ -13133,9 +13088,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -13266,7 +13219,6 @@ document.addEventListener('alpine:init', function() {\n\
         if (!seed) return;\n\
         this.activityQuery = String(seed.q || '');\n\
         const scopes = [...this.SESSION_SCOPES.map(s => s.key), 'list'];\n\
-\n\
  \n\
         this.sessionScope = scopes.includes(seed.scope) ? seed.scope : seed.scope === 'month' ? 'all' : 'day';\n\
         this.sessionRepoFilter = String(seed.repo || '');\n\
@@ -13382,12 +13334,10 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
  \n\
- \n\
- \n\
+\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -14526,11 +14476,8 @@ document.addEventListener('alpine:init', function() {\n\
         orphans.sort(byDate);\n\
         return {\n\
 \n\
- \n\
- \n\
 \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -14557,10 +14504,7 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
         return this.withinSessionWindow(n.at, scope);\n\
       },\n\
-\n\
-\n\
-\n\
-\n\
+ \n\
 \n\
 \n\
       withinSessionWindow(at, scope){\n\
@@ -14612,7 +14556,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
-\n\
  \n\
       get standingOthers(){\n\
         return (window.__app?.sidebarStanding || []).filter(p => window.RepoAddress.sessionId(p.session))\n\
@@ -14725,9 +14668,8 @@ document.addEventListener('alpine:init', function() {\n\
         }\n\
         return false;\n\
       },\n\
-\n\
-\n\
  \n\
+\n\
       filterSessionNodes(tree, f, st, scope, query = true, topic = this.sessionTab === 'table' ? this.sessionTopic : '', launched = this.sessionLaunched){\n\
         const hidden = this.hiddenSessionRepos();\n\
         const nodes = tree.nodes.filter(n =>\n\
@@ -14810,9 +14752,9 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       get sessionRowsTab(){ return ['list', 'table', 'topics', 'topic-map'].includes(this.sessionPane); },\n\
 \n\
+ \n\
+ \n\
 \n\
- \n\
- \n\
       get sessionPane(){\n\
         if (this.sessionTab !== 'gemini') return this.sessionTab;\n\
         return { area: 'topics', topic: 'topic-map' }[this.geminiOrder] || 'gemini';\n\
@@ -14827,10 +14769,8 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
       setSessionTab(k){ this.sessionTab = k; window.__app?.goSessionTab?.(k, undefined); },\n\
 \n\
-\n\
-\n\
  \n\
- \n\
+\n\
 \n\
       get sessionLayoutTab(){ return this.sessionTab === 'list' || this.sessionTab === 'table'; },\n\
 \n\
@@ -14950,7 +14890,6 @@ document.addEventListener('alpine:init', function() {\n\
         ready:  { icon: 'ph-git-pull-request', cls: 'text-success',   label: 'Open, ready for review' },\n\
  \n\
  \n\
-\n\
         draft:  { icon: 'ph-git-pull-request', cls: 'text-amber-500', label: 'Open, draft' },\n\
         merged: { icon: 'ph-git-merge',        cls: 'text-secondary', label: 'Merged' },\n\
         closed: { icon: 'ph-x-circle',         cls: 'text-error',     label: 'Closed without merging' },\n\
@@ -14962,23 +14901,15 @@ document.addEventListener('alpine:init', function() {\n\
       rowPR(row){ return row.pr || row.prLast || null; },\n\
 \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
  \n\
- \n\
 \n\
- \n\
 \n\
  \n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
+\n\
  \n\
       branchLine(row){\n\
         const t = String(this.rowPR(row)?.title || '').trim();\n\
@@ -15170,10 +15101,9 @@ document.addEventListener('alpine:init', function() {\n\
       },\n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
+ \n\
 \n\
       verdictOf(row){\n\
         if (!row?.nUnique) return null;\n\
@@ -15189,7 +15119,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
 \n\
       REPLY_CARD_W: 560,\n\
 \n\
@@ -15475,9 +15405,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
@@ -106541,9 +106468,9 @@ window.EstateBranchRow = {\n\
     const ROUTES_REPO = 'mehrlander/web-tools';\n\
     return {\n\
 \n\
- \n\
- \n\
 \n\
+\n\
+ \n\
 \n\
 \n\
 \n\
@@ -106559,11 +106486,9 @@ window.EstateBranchRow = {\n\
         if (!entry) return null;\n\
         const r = window.routeActivity.routesTouched(m, entry.files);\n\
         if (!r.on.length && !r.near.length) return null;\n\
- \n\
- \n\
+\n\
 \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -106738,10 +106663,9 @@ window.EstateBranchRow = {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
- \n\
- \n\
- \n\
+\n\
           { key: 'copyName', label: 'Copy branch name', icon: 'ph-copy' },\n\
         ].filter(Boolean);\n\
       },\n\
@@ -106774,8 +106698,6 @@ window.EstateBranchRow = {\n\
                                  : { lead: f.changed, added: f.added };\n\
       },\n\
  \n\
-\n\
-\n\
 \n\
       verdictTitle(row, part){\n\
         const v = this.verdictOf(row);\n\
@@ -107022,7 +106944,6 @@ window.EstateBranchRow = {\n\
 \n\
 \n\
 \n\
-\n\
                     <template x-if=\"rowPR(row)\">\n\
                       <a :href=\"prUrl(row.repo, rowPR(row).number)\" target=\"_blank\"\n\
                          :data-title-tip=\"(rowPR(row).title || 'Pull request #' + rowPR(row).number)\n\
@@ -107095,17 +107016,11 @@ window.EstateBranchRow = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
                   <div class=\"flex items-start gap-x-3 mt-2 text-base\" data-part=\"actions\">\n\
                     <div class=\"min-w-0 flex-1 flex items-center flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5\">\n\
 \n\
 \n\
                     ${panel ? branchLifespan : ''}\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -107126,10 +107041,6 @@ window.EstateBranchRow = {\n\
                             class=\"cursor-pointer flex items-center gap-0.5 shrink-0 text-base-content/70 hover:text-primary transition-colors\">\n\
                       <i class=\"ph ph-github-logo text-lg\"></i><i\n\
                         class=\"ph ph-caret-down text-xs opacity-50\"></i></button>\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -107203,20 +107114,7 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <span class=\"flex items-center gap-3 font-mono tabular-nums shrink-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -107262,14 +107160,9 @@ ${panel ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
                       <span x-show=\"row.noBase\" class=\"text-warning\"\n\
                             data-title-tip=\"No shared ancestor with the default branch, so the compare fell back to this branch's recent history and any count here spans more than the branch itself\">no merge base</span>\n\
                     </span>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -107331,9 +107224,6 @@ ${panel ? '' : `\n\
                                     bg-primary/10 text-primary hover:bg-primary/20 transition-colors\"\n\
                              x-text=\"rt.label\"></a>\n\
                         </template>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -107551,17 +107441,12 @@ window.EstateBranches = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
+ \n\
  \n\
 \n\
 \n\
-\n\
+ \n\
              : s === 'merged' ? 'border-secondary/40 bg-base-100'\n\
              : s === 'closed' ? 'border-error/40 bg-error/10'\n\
 \n\
@@ -107755,9 +107640,6 @@ window.EstateBranches = {\n\
               </template>\n\
               ${moreButton('openRowsShown.length', 'openRows.length', 'branchShowN += LIST_PAGE', 'branchShowN >= LIST_PAGE && ')}\n\
             </div>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -108031,15 +107913,12 @@ window.EstateCard = {\n\
  \n\
  \n\
  \n\
- \n\
 \n\
  \n\
         if (card.priorCut && card.priorNote) host.append(this._replyFoot(card.priorNote));\n\
         if (card.cutNote) host.append(this._replyFoot(card.cutNote));\n\
  \n\
- \n\
 \n\
- \n\
  \n\
  \n\
 \n\
@@ -108047,8 +107926,7 @@ window.EstateCard = {\n\
  \n\
 \n\
 \n\
- \n\
- \n\
+\n\
  \n\
         let prev = '';\n\
         turnMarks = [];\n\
@@ -108103,9 +107981,8 @@ window.EstateCard = {\n\
 \n\
 \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
       drawCardTurn(t){\n\
         return window.chatRender.message({ ...t, ts: this.localClock(t.atMs, t.ts) },\n\
@@ -108158,8 +108035,7 @@ window.EstateCard = {\n\
         this.readRowCardHere();\n\
       },\n\
  \n\
-\n\
-\n\
+ \n\
  \n\
 \n\
 \n\
@@ -108167,9 +108043,9 @@ window.EstateCard = {\n\
 \n\
  \n\
 \n\
+ \n\
 \n\
-\n\
-\n\
+ \n\
  \n\
       rowCardHeadH(){\n\
         return this.$refs.rowCardBox?.querySelector('[data-card-head]')?.offsetHeight || 0;\n\
@@ -108262,32 +108138,23 @@ window.EstateCard = {\n\
  \n\
  \n\
  \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
 \n\
  \n\
 \n\
 \n\
 \n\
+ \n\
 \n\
 \n\
+ \n\
  \n\
 \n\
  \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
-\n\
+ \n\
 \n\
 \n\
  \n\
@@ -108316,7 +108183,6 @@ window.EstateCard = {\n\
       },\n\
 \n\
  \n\
-\n\
 \n\
 \n\
 \n\
@@ -108357,20 +108223,15 @@ window.EstateCard = {\n\
         this.rowCard = { ...this.rowCard, ...this.proseCardFields(row, cls, err) };\n\
       },\n\
 \n\
+ \n\
+\n\
+\n\
 \n\
  \n\
 \n\
 \n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
       staleProse(row){\n\
         const S = window.RepoSessionsCache;\n\
         if (this.needsProse(row) || row._prose) return 0;\n\
@@ -108416,7 +108277,7 @@ window.EstateCard = {\n\
           turns, span, ticks: this.cardTicks(turns),\n\
 \n\
 \n\
-\n\
+ \n\
           pending: !reply,\n\
           pendingNote: reading,\n\
         };\n\
@@ -108424,16 +108285,14 @@ window.EstateCard = {\n\
 \n\
 \n\
  \n\
-\n\
+ \n\
  \n\
 \n\
  \n\
 \n\
  \n\
 \n\
- \n\
 \n\
- \n\
 \n\
  \n\
  \n\
@@ -108461,10 +108320,10 @@ window.EstateCard = {\n\
       rowCardMaxH(){\n\
         return Math.min(Math.round(window.innerHeight * this.CARD_MAX_VH), this.CARD_MAX_PX);\n\
       },\n\
+\n\
+\n\
  \n\
- \n\
- \n\
- \n\
+\n\
       get rowCardStyle(){\n\
         const at = window.__app?.menuStyle?.(this.rowCardAt) || 'left:-9999px;top:-9999px';\n\
         const fit = this.rowCard?.kind === 'prose' || this.rowCard?.kind === 'headlines';\n\
@@ -108594,12 +108453,9 @@ window.EstateCard = {\n\
  \n\
       SESSION_CARD: {\n\
  \n\
+\n\
  \n\
  \n\
- \n\
-\n\
-\n\
-\n\
         turns:  { icon: 'ph-chats-circle', label: 'user turns' },\n\
         tools:  { icon: 'ph-wrench',       label: 'tool calls' },\n\
         files:  { icon: 'ph-files',        label: 'files opened' },\n\
@@ -108616,12 +108472,9 @@ window.EstateCard = {\n\
       },\n\
  \n\
 \n\
+ \n\
 \n\
 \n\
-\n\
- \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -108642,7 +108495,7 @@ window.EstateCard = {\n\
         cardRow = row;\n\
 \n\
 \n\
-\n\
+ \n\
  \n\
         const kind = item.minor ? 'Asides' : this.TOPIC_KIND[item.kind] || '';\n\
         const meta = [kind, item.area, this.topicStatusLine(item.status)].filter(Boolean).join(' · ');\n\
@@ -108768,10 +108621,10 @@ window.EstateCard = {\n\
 \n\
           const key = 'session:' + row.id + ':ask';\n\
  \n\
+ \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
           const trigger = ev?.nodeType === 1 ? ev : (ev?.currentTarget || ev?.target);\n\
           const place = () => {\n\
             if (this.rowCard?.key !== key) return;\n\
@@ -108807,14 +108660,9 @@ window.EstateCard = {\n\
         } else if (cls === 'turns') {\n\
  \n\
 \n\
- \n\
- \n\
 \n\
 \n\
 \n\
-\n\
- \n\
- \n\
 \n\
  \n\
           replyMounted = null;\n\
@@ -108825,9 +108673,8 @@ window.EstateCard = {\n\
 \n\
             count: row.exchanges || 0, unit: ['user turn', 'user turns'],\n\
  \n\
- \n\
- \n\
 \n\
+ \n\
             aside: (row.messages || 0) + ' assistant',\n\
             asideTitle: 'assistant messages across the whole session',\n\
 \n\
@@ -108835,14 +108682,12 @@ window.EstateCard = {\n\
  \n\
  \n\
             ...this.proseCardFields(row, cls),\n\
+ \n\
+\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -108898,11 +108743,8 @@ window.EstateCard = {\n\
       },\n\
 \n\
 \n\
-\n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
 \n\
@@ -108917,14 +108759,12 @@ window.EstateCard = {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
  \n\
 \n\
  \n\
 \n\
- \n\
- \n\
+\n\
       rowCardToggled(key){\n\
         clearTimeout(this._fcOpenT);\n\
         if (!key || this.rowCard?.key !== key) return false;\n\
@@ -109069,7 +108909,6 @@ window.EstateCard = {\n\
  \n\
 \n\
  \n\
-\n\
       get rowCardSummary(){\n\
         const c = this.rowCard;\n\
         if (!c) return null;\n\
@@ -109223,11 +109062,6 @@ window.EstateCard = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"rowCard\" x-cloak x-ref=\"rowCardBox\" @click.outside=\"rowCardOutside()\"\n\
                @mouseenter=\"cancelRowCardClose()\" @mouseleave=\"hoverLeaveRowCard()\"\n\
                @scroll.passive=\"onRowCardScroll()\"\n\
@@ -109262,9 +109096,6 @@ window.EstateCard = {\n\
                            : rowCard.cls === 'ahead' ? 'ph-arrow-up text-success'\n\
                            : rowCard.cls === 'behind' ? 'ph-arrow-down text-base-content/50'\n\
                            : 'ph-files text-base-content/50'\"></i>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -109420,12 +109251,6 @@ window.EstateCard = {\n\
 \n\
 \n\
                 <template x-if=\"rowCard.kind === 'prose'\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -110114,7 +109939,7 @@ window.EstateDecks = {\n\
  \n\
 \n\
 \n\
-\n\
+ \n\
 \n\
  \n\
         const titles = rows.map(r => this.branchShort(this.sessionLabel(r) || '') || r.id);\n\
@@ -110693,7 +110518,7 @@ window.EstateGemini = {\n\
       },\n\
  \n\
  \n\
-\n\
+ \n\
 \n\
       openSessionTopic(t){ this.setSessionTopic(t); this.setSessionTab('table'); },\n\
  \n\
@@ -110861,7 +110686,6 @@ window.EstateGemini = {\n\
 \n\
 \n\
 \n\
-\n\
               <div x-show=\"sessionTab === 'gemini'\" class=\"relative flex flex-nowrap min-w-0 max-w-full overflow-x-auto [scrollbar-width:thin] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit\" role=\"radiogroup\" aria-label=\"Order\" data-at=\"gemini-order\">\n\
                 <template x-for=\"v in [\n\
                     { key: 'latest', label: 'Latest', icon: 'ph-clock', note: 'The sessions Gemini summarized most recently, each with its latest turn headline' },\n\
@@ -110880,7 +110704,6 @@ window.EstateGemini = {\n\
 \n\
 \n\
 \n\
-\n\
               <button x-show=\"sessionTab === 'gemini'\" type=\"button\" data-at=\"gemini-health\"\n\
                       @click=\"toggleGeminiTip($el)\" @mouseenter=\"hoverGeminiTip($el)\" @mouseleave=\"leaveGeminiTip($event)\"\n\
                       :aria-label=\"'Gemini topic writes: ' + geminiBadge\" :aria-expanded=\"geminiTip ? 'true' : 'false'\"\n\
@@ -110894,7 +110717,6 @@ window.EstateGemini = {\n\
                       @click=\"loadGemini(true)\" :disabled=\"!!gemini.loading\" aria-label=\"Read the summaries again\" data-title-tip=\"Read the summaries again\"\n\
                       class=\"btn btn-sm btn-ghost btn-square\"><i class=\"ph ph-arrow-clockwise text-lg\" :class=\"gemini.loading && 'animate-spin'\"></i></button>`,\n\
       gemini: `\n\
-\n\
 \n\
 \n\
 \n\
@@ -110931,8 +110753,6 @@ window.EstateGemini = {\n\
                 </ul>\n\
               </div>\n\
             </div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -111345,15 +111165,7 @@ window.EstateRail = {\n\
  \n\
 \n\
  \n\
- \n\
- \n\
 \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
 \n\
       railStaleNote(row){\n\
         return Array.isArray(row?.beats) ? ''\n\
@@ -111500,7 +111312,6 @@ window.EstateRail = {\n\
 \n\
 \n\
 \n\
- \n\
       get sessionRailAllNote(){\n\
         const rows = this.sessionNodes.filter(n => n.kind === 'record' && n.row);\n\
         const behind = rows.filter(n => !Array.isArray(n.row.beats)).length;\n\
@@ -111516,8 +111327,7 @@ window.EstateRail = {\n\
 \n\
  \n\
  \n\
- \n\
- \n\
+\n\
  \n\
 \n\
       railWhen(at, sp = this.sessionRailSpan){\n\
@@ -111535,7 +111345,7 @@ window.EstateRail = {\n\
 \n\
  \n\
  \n\
- \n\
+\n\
       railHover: null,\n\
  \n\
  \n\
@@ -111704,9 +111514,6 @@ window.EstateRail = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
                     <div class=\"relative h-3\" :data-title-tip=\"railStaleNote(row)\"\n\
                          @pointermove=\"rowRailTrack($event, row)\" @pointerleave=\"railTrack(null)\">\n\
 \n\
@@ -111717,9 +111524,6 @@ window.EstateRail = {\n\
                       <div x-show=\"sessionRailSeg(row)\"\n\
                            class=\"absolute top-1/2 h-px -translate-y-1/2 bg-base-content/30\"\n\
                            :style=\"sessionRailSeg(row)\"></div>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -111775,11 +111579,6 @@ window.EstateRail = {\n\
                        :style=\"'left:' + d.a + '%;width:calc(' + (d.b - d.a) + '% - 2px)'\"></div>\n\
                 </template>\n\
               </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -112736,10 +112535,6 @@ window.EstateSessions = {\n\
  \n\
  \n\
  \n\
- \n\
- \n\
-\n\
-\n\
 \n\
 \n\
  \n\
@@ -112824,25 +112619,17 @@ window.EstateSessions = {\n\
       },\n\
       get sessionsBusy(){ return !!(window.__app?.sessionsRefreshing || window.__app?.activityGroupRefreshing); },\n\
  \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
  \n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
+ \n\
  \n\
       SCOPE_GLYPH: {\n\
-\n\
 \n\
  \n\
         day: '<path d=\"M108 108l22-14v74\"/>',\n\
@@ -112994,14 +112781,7 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
- \n\
-\n\
- \n\
-\n\
       sessionLabelNote(row){\n\
         if (row?.light) return 'Session details are unavailable until this record is opened.';\n\
         if (row?.assistant) return 'The title captured from ' + row.engine + ' on the Lenovo. Conversation coverage: ' + (row.capture?.state || 'unknown') + '.';\n\
@@ -113017,17 +112797,11 @@ window.EstateSessions = {\n\
       },\n\
 \n\
 \n\
- \n\
 \n\
-\n\
- \n\
- \n\
 \n\
 \n\
  \n\
 \n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -113035,13 +112809,11 @@ window.EstateSessions = {\n\
  \n\
 \n\
 \n\
- \n\
 \n\
  \n\
 \n\
+ \n\
 \n\
- \n\
- \n\
  \n\
       SESSION_OUTCOME_NOTE: {\n\
         ready: 'Left an open pull request, ready for review',\n\
@@ -113065,8 +112837,6 @@ window.EstateSessions = {\n\
       sessionStateSpinning(row){ return this.sessionsBusy && this.sessionRowBehind(row); },\n\
 \n\
  \n\
- \n\
-\n\
 \n\
       sessionRecordNote(row){\n\
         const path = window.RepoSessionsCache?.pathOf?.(row) || '';\n\
@@ -113383,7 +113153,6 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
             <div x-show=\"authed\" class=\"flex items-center gap-2 flex-wrap\" :class=\"(sessionLayoutTab || sessionTab === 'gemini') ? 'mb-2' : 'mb-3'\">\n\
               <div class=\"flex flex-none items-center gap-0.5 rounded-lg bg-base-200/60 p-0.5\" role=\"tablist\" data-slot=\"frame:subtabs\">\n\
                 <template x-for=\"l in [\n\
@@ -113401,10 +113170,6 @@ window.EstateSessions = {\n\
                     <i class=\"ph text-lg\" :class=\"l.icon\"></i><span class=\"sm:inline\" :class=\"(l.key === 'sessions' ? sessionLayoutTab : sessionTab === l.key) ? '' : 'hidden'\" x-text=\"l.label\"></span></button>\n\
                 </template>\n\
               </div>\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113434,15 +113199,11 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
               <div x-show=\"sessionTab !== 'local' && !(sessionTab === 'gemini' && geminiOrder === 'latest')\" class=\"ml-auto shrink-0 flex items-center gap-2\" data-at=\"session-age\">\n\
                 ${crawlLine('sessions', 'sessionsBusy')}\n\
                 ${agePill('sessions', \"['sessions','activity']\", 'Sessions and branches', 0, 'window.__app?.refreshActivityGroup()', 'tap to check both now')}\n\
               </div>\n\
             </div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113504,10 +113265,6 @@ window.EstateSessions = {\n\
                 <i class=\"ph ph-user text-[17px] leading-none\" aria-hidden=\"true\"></i>\n\
                 <span class=\"font-mono opacity-60 tabular-nums\" x-text=\"sessionLaunchedCounts.rest\"></span></button>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113623,13 +113380,9 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
             <div x-show=\"authed && sessionRowsTab && !sessionsLoading\"\n\
                  data-session-lane data-slot=\"frame:contents-rail\"\n\
                  class=\"sticky top-0 z-10 bg-base-100 pr-3 pt-1 pb-1.5 flex items-center gap-4\">\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113816,18 +113569,8 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
                 <div x-data=\"{ get row(){ return n.row } }\">\n\
                   <div class=\"flex items-center gap-2 min-w-0\">\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113847,13 +113590,6 @@ window.EstateSessions = {\n\
                       <span class=\"sm:hidden\" x-text=\"(row.day || '').slice(5)\"></span>\n\
                       <span class=\"hidden sm:inline\" x-text=\"row.day\"></span>\n\
                     </span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113902,11 +113638,6 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <button x-show=\"sessionLabel(row)\" @click=\"openSessionDetail(row)\"\n\
                             class=\"cursor-pointer text-base font-semibold truncate min-w-0 text-left\n\
                                    hover:text-primary transition-colors\" data-part=\"title\"\n\
@@ -113916,9 +113647,6 @@ window.EstateSessions = {\n\
                             :data-title-tip=\"reviewsTip(n.reviews?.length || 0)\"\n\
                             class=\"cursor-pointer inline-flex shrink-0 items-center gap-0.5 text-sm tabular-nums text-base-content/50 hover:text-primary\">\n\
                       <i class=\"ph ph-shield-check text-base\" aria-hidden=\"true\"></i><span x-text=\"n.reviews?.length\"></span></button>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -113971,17 +113699,8 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     ${lifespan('sessionStartAgo(row)', 'sessionLastAt(row)', 'sessionSpanTitle(row)', 'row.started', ' data-part=\"meta\"')}\n\
                   </div>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -114002,12 +113721,6 @@ window.EstateSessions = {\n\
                   ${findingLines('sessionFindings(row)')}\n\
                   <div x-show=\"sessionDetailErr && openSessionId === row.id\"\n\
                        class=\"text-base text-error font-mono mt-1\" x-text=\"sessionDetailErr\"></div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -114096,10 +113809,6 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
                     <span x-show=\"(row.attachments || []).length\" data-part=\"meta\"\n\
                           class=\"flex items-center gap-1 text-base-content/60 font-mono tabular-nums\"\n\
                           :data-title-tip=\"attachLabel(row)\">\n\
@@ -114123,16 +113832,6 @@ window.EstateSessions = {\n\
                         <i class=\"ph ph-book-open-text text-lg\"></i></a>\n\
                     </template>\n\
                     <span x-show=\"(row.guides || []).length > 3\" class=\"font-mono text-sm text-base-content/50\" x-text=\"'+' + ((row.guides || []).length - 3)\"></span>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -114212,24 +113911,6 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                     <span class=\"flex items-center gap-2 shrink-0 ml-auto\" data-part=\"actions\">\n\
 \n\
 \n\
@@ -114268,15 +113949,11 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
                 <div x-show=\"n.children.length\"\n\
                      class=\"mt-2 ml-1 flex flex-col overflow-hidden rounded-lg border border-base-300\n\
                             divide-y divide-base-300\"\n\
                      data-pattern=\"list\" data-part=\"list\">\n\
                   <template x-for=\"b in n.children\" :key=\"b.repo + '/' + b.name\">\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -114401,7 +114078,6 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
             <div x-show=\"authed && sessionStrip && sessionLayoutTab\" x-cloak class=\"flex flex-col gap-2 min-w-0\"\n\
                  data-at=\"session-strip\" @keydown.escape.window.capture=\"escapeStrip('sessions')\">\n\
               <div class=\"flex items-center gap-2\">\n\
@@ -114451,13 +114127,11 @@ window.EstateSessions = {\n\
 \n\
 \n\
 \n\
-\n\
             <div x-show=\"authed && sessionTab === 'compactions'\" class=\"flex min-h-0 flex-1 flex-col\" data-pattern=\"linked-swiper\">\n\
               <template x-if=\"compactionsSeen\">\n\
                 <div x-data=\"compactions(compactionsCfg)\" class=\"flex-1 min-h-0 flex flex-col\"></div>\n\
               </template>\n\
             </div>\n\
-\n\
 \n\
 \n\
 \n\
@@ -114558,8 +114232,7 @@ window.EstateStanding = {\n\
           const n = nodes.get(window.RepoAddress.sessionId(p.session)) || null, row = n?.row || null;\n\
           const open = (row?.topicStatus || []).filter(t => t.status === 'open');\n\
 \n\
-\n\
-\n\
+ \n\
           const mine = all && row?.id ? all.filter(t => this.threadHasSession(t, row.id)) : [];\n\
           const threads = mine.length ? mine : null, unlisted = !!all && !mine.length;\n\
           const by = threads ? threads.map(t => t.waitsOn) : open.map(t => t.waits_on);\n\
@@ -114733,9 +114406,6 @@ window.EstateStanding = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
             <div x-show=\"authed && sessionTab === 'list' && (!sessionsReadError || allSessionRows.length) && !sessionStrip && activeSessionScope !== 'list' && standingRows.length\"\n\
                  class=\"flex flex-col gap-4 mb-4\" data-standing-sessions\n\
                  x-effect=\"tab === 'sessions' && sessionTab === 'list' && authed && standingRows.length && loadStanding()\">\n\
@@ -114870,10 +114540,6 @@ window.EstateTable = {\n\
       sessionFirstAt(r){\n\
         return String(r?.started || r?.ended || '');\n\
       },\n\
- \n\
- \n\
-\n\
- \n\
  \n\
  \n\
 \n\
@@ -115116,12 +114782,8 @@ window.EstateTable = {\n\
  \n\
       get grainRows(){\n\
         const G = this.tableGrain;\n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
+\n\
 \n\
  \n\
 \n\
@@ -115134,8 +114796,7 @@ window.EstateTable = {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
+\n\
         if (G === 'branch') {\n\
           return this.openRows.map(b => {\n\
             const pr = b.pr || b.prLast || null;\n\
@@ -115263,7 +114924,6 @@ window.EstateTable = {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
 \n\
 \n\
@@ -115273,7 +114933,7 @@ window.EstateTable = {\n\
 \n\
  \n\
 \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -115312,18 +114972,16 @@ window.EstateTable = {\n\
           title, field, minWidth, headerFilter: 'input', ...this.narrowCap(),\n\
           formatter: (c) => '<span class=\"block truncate\">' + window.esc(c.getValue() || '') + '</span>',\n\
         });\n\
- \n\
 \n\
-\n\
-\n\
- \n\
 \n\
  \n\
  \n\
 \n\
  \n\
-\n\
  \n\
+ \n\
+\n\
+\n\
  \n\
 \n\
         const dateCol = (title, field) => ({\n\
@@ -115444,10 +115102,10 @@ window.EstateTable = {\n\
               ? '<span class=\"text-base-content/40\" data-title-tip=\"Session details unavailable\">?</span>'\n\
               : c.getRow().getData().stub ? this.STUB_CELL\n\
               : this.durCell(c.getValue()), dflt: false },\n\
+\n\
  \n\
- \n\
- \n\
- \n\
+\n\
+\n\
           num('Branches', 'branches', { dflt: true, width: 104,\n\
             formatter: (c) => c.getValue()\n\
               ? '<button type=\"button\" data-branch-count class=\"tabular-nums hover:text-primary hover:underline\"'\n\
@@ -115475,24 +115133,21 @@ window.EstateTable = {\n\
           { ...text('Ask', 'ask', 220), dflt: false },\n\
         ];\n\
       },\n\
-\n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
 \n\
  \n\
  \n\
  \n\
- \n\
 \n\
 \n\
  \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
 \n\
 \n\
 \n\
@@ -115501,7 +115156,6 @@ window.EstateTable = {\n\
 \n\
  \n\
 \n\
- \n\
       reposColumn(){\n\
         return { title: 'Repos', field: 'repos', width: 104, headerFilter: 'input',\n\
           formatter: (c) => this.repoIconCell(c.getValue(), c.getRow().getData()), dflt: true };\n\
@@ -115513,7 +115167,6 @@ window.EstateTable = {\n\
       },\n\
 \n\
 \n\
- \n\
  \n\
 \n\
 \n\
@@ -115612,11 +115265,8 @@ window.EstateTable = {\n\
 \n\
 \n\
  \n\
- \n\
 \n\
 \n\
- \n\
- \n\
 \n\
  \n\
  \n\
@@ -115647,15 +115297,12 @@ window.EstateTable = {\n\
  \n\
 \n\
 \n\
-\n\
  \n\
  \n\
  \n\
  \n\
  \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
  \n\
@@ -115910,15 +115557,10 @@ window.EstateTable = {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
               <div x-ref=\"tableHost\" x-effect=\"syncTableData('sessions')\"\n\
                    x-show=\"!sessionDiscussionTab || !sessionSearchPending || grainRows.length\" class=\"min-w-0\"></div>\n\
             </div>`,\n\
       branchTable: `\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -116043,8 +115685,6 @@ window.EstateWrites = {\n\
                 <span x-show=\"queriedWriteRows.length\">\n\
                   <span x-text=\"window.plural(queriedWriteRows.length, 'commit matches', 'commits match') + ' under another kind.'\"></span>\n\
                   <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('writes')\">Show all</button></span></p>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
