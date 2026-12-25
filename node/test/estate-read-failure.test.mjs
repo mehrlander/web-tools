@@ -83,7 +83,7 @@ test('a refused read says so on each pane, and its job ends failed', async () =>
   }
 });
 
-test('the standing rows do not say a session has no record when none could be read', async () => {
+test('the standing rows do not say a session has no record when none could be read, or none is read yet', async () => {
   shell.sidebarPrograms = [{ name: 'p', label: 'P', icon: 'ph-cube', repo: 'me/tools', session: 'session_01Standing' }];
   shell.view = 'sessions';
   const block = await until(() => window.document.querySelector('[data-standing-sessions]'));
@@ -92,6 +92,11 @@ test('the standing rows do not say a session has no record when none could be re
   assert.equal(block.style.display, 'none');
   data.sessionsReadError = '';
   await until(() => block.style.display !== 'none', 'they show once the sessions are read');
+  const says = () => [...block.querySelectorAll('span')].find((x) => /^No record of this session yet$/.test(x.textContent)).style.display !== 'none';
+  assert.equal(says(), true);
+  data.sessionsLoading = true;
+  await until(() => !says(), 'nor while they are still being read');
+  data.sessionsLoading = false;
   shell.sidebarPrograms = [];
 });
 

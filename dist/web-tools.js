@@ -12543,7 +12543,7 @@ ${panel ? '' : `\n\
                       <div class=\"pl-9.5 flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-1 text-sm text-base-content/55 min-w-0\" data-part=\"meta\">\n\
                         <span x-show=\"r.status.line\" class=\"min-w-0 basis-full sm:basis-0 sm:grow\" data-standing-line\n\
                               :class=\"[r.status.owner ? 'text-base-content/80' : '', open ? '' : 'line-clamp-2 sm:line-clamp-1']\" :data-title-tip=\"r.status.line\" x-text=\"r.status.line\"></span>\n\
-                        <span x-show=\"!r.n\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
+                        <span x-show=\"!r.n && !sessionsLoading\" class=\"min-w-0 flex-1 text-base-content/50\">No record of this session yet</span>\n\
                         <button x-show=\"r.workers\" type=\"button\" @click=\"openStandingGroup(r.p)\" data-standing-workers\n\
                                 class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\"\n\
                                 :data-title-tip=\"'Show the sessions ' + r.p.label + ' started, under Other'\">\n\
@@ -16069,7 +16069,7 @@ ${panel ? '' : `\n\
 \n\
       cacheFailure(key, what){\n\
         const why = this[key + 'ReadError'], at = this.cacheAt[key];\n\
-        return !why ? '' : (at ? `Could not refresh the ${what} cache, shown as of ${this.agoOf(at)}: ` : `Could not read the ${what} cache: `) + why;\n\
+        return !why ? '' : (at ? `Could not refresh the ${what} cache, shown as of ${window.GH.ago(at)}: ` : `Could not read the ${what} cache: `) + why;\n\
       },\n\
 \n\
       takeActivity(cache){\n\
@@ -28058,7 +28058,7 @@ const registerFab = function() {\n\
             s[f('At')] = Date.now();\n\
           } catch (e) {\n\
             window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
-            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + this._ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
+            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + window.GH.ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
           } finally { s[f('Loading')] = false; }\n\
         });\n\
       },\n\
