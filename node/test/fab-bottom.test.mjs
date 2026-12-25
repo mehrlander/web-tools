@@ -333,7 +333,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.equal(panel.getAttribute('aria-hidden'), 'false');
     assert.match(doc.body.style.paddingBottom, /safe-area-inset-bottom/, 'the page is padded by the footer and the safe area');
     assert.ok(d.footerLift > 0, 'and the launcher rests above it');
-    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), d.footerLift + 'px', 'a deck ends above it');
+    assert.equal(doc.documentElement.style.getPropertyValue('--deck-bottom'), `calc(${d.footerLift}px + env(safe-area-inset-bottom, 0px))`, 'a deck ends above it');
     assert.equal(d.clockOn, true, 'the clock runs in the footer');
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');

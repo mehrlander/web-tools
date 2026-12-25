@@ -19,7 +19,7 @@ const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 // The mount block, run in a window holding `props`: each file it loads, with
 // the clock's reading. A wait passes at once and moves the clock by its length.
 const mountBlock = boot.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{[^\n]*/)[0];
-const FAB_BOOT = { fab: 'fab', picker: 'picker', alpine: 'alpine' };
+const FAB_BOOT = { fab: 'fab', alpine: 'alpine' };
 function runMount(props) {
   const win = Object.assign(new JSDOM('').window, props), loads = [];
   let now = 0;
@@ -37,7 +37,7 @@ test('gh-boot awaits window.__pageBoot before its Alpine fallback', async () => 
   assert.deepEqual(loads, [], 'nothing loads while the page chain runs');
   fail(new Error('a file did not load'));
   await spin();
-  assert.deepEqual(loads.map(([f]) => f), ['fab', 'picker', 'alpine'], 'a failed page chain must not block the FAB mount');
+  assert.deepEqual(loads.map(([f]) => f), ['fab', 'alpine'], 'a failed page chain must not block the FAB mount');
 });
 
 test('the canonical boot block publishes window.__pageBoot', () => {

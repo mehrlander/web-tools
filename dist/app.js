@@ -23660,7 +23660,7 @@ const kitsLay = (own, keys, live) => {\n\
 \n\
  \n\
 const whenPainted = (fn) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(fn)); else fn(); };\n\
-let WHEN = null;\n\
+let WHEN = null, HOUR = null;\n\
  \n\
 \n\
 const renew = (was, now) => {\n\
@@ -23795,6 +23795,9 @@ const registerFab = function() {\n\
  \n\
     const joined = new Set(), told = new Set(), asks = new Map(), turns = {}, parts = new Set();\n\
     let missed = null, gone = false, noteT = 0;\n\
+\n\
+    const off = new AbortController();\n\
+    const on = (target, type, fn, opts) => target.addEventListener(type, fn, { ...opts, signal: off.signal });\n\
     const reads = new Map(), scans = new Map();\n\
     const own = {\n\
       ...kitStubs(),\n\
@@ -25015,16 +25018,12 @@ const registerFab = function() {\n\
 \n\
         whenIdle(() => { if (!gone && this.footerOn) this.$nextTick(() => this._primeClasses()); });\n\
         if (this.bottom) this._liftDocks(true);\n\
-        this._winListener = () => { this.winH = window.innerHeight || 0; };\n\
-        window.addEventListener('resize', this._winListener);\n\
-        this._lookStartListener = () => { if (this.bottom || this.footerOn) this._liftDocks(true); };\n\
-        window.addEventListener('look:start', this._lookStartListener);\n\
-        this._bridgeUrlListener = () => this._syncBridgeUrl();\n\
-        window.addEventListener('wt:bridge-registration', this._bridgeUrlListener);\n\
-        if (typeof MutationObserver === 'function') {\n\
-          this._bridgeUrlObs = new MutationObserver(() => this._syncBridgeUrl());\n\
-          this._bridgeUrlObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-registered-url'] });\n\
-        }\n\
+        on(window, 'resize', () => { this.winH = window.innerHeight || 0; if (this._padWas != null) this._footerPad(); });\n\
+        on(window, 'look:start', () => { if (this.bottom || this.footerOn) this._liftDocks(true); });\n\
+        on(window, 'wt:bridge-registration', () => this._syncBridgeUrl());\n\
+        const bridge = new MutationObserver(() => this._syncBridgeUrl());\n\
+        bridge.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-registered-url'] });\n\
+        off.signal.addEventListener('abort', () => bridge.disconnect());\n\
         this._requestBridgeRegistration();\n\
 \n\
  \n\
@@ -25044,10 +25043,8 @@ const registerFab = function() {\n\
 \n\
  \n\
         if (window.gh?.load) this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
-        this._hardRefreshListener = () => this.hardRefresh();\n\
-        document.addEventListener('web-tools:hard-refresh', this._hardRefreshListener);\n\
-        this._padListener = (e) => this.padUp(!!(e.detail && e.detail.shown));\n\
-        window.addEventListener('mark-pad', this._padListener);\n\
+        on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
+        on(window, 'mark-pad', (e) => this.padUp(!!(e.detail && e.detail.shown)));\n\
  \n\
 \n\
 \n\
@@ -25058,7 +25055,7 @@ const registerFab = function() {\n\
 \n\
 \n\
  \n\
-        this._linkDragListener = (e) => {\n\
+        on(window, 'web-tools:link-drag', (e) => {\n\
           const was = this.linkDrop, centred = this.dropCentred, aim = this.dropAim;\n\
           if (e.detail?.active && !was) { this._radialRecede(); if (e.detail?.stay) this.dropShift = null; else this._readDropShift(); this._askDropButtons(); }\n\
           this.linkDrop = !!e.detail?.active;\n\
@@ -25067,10 +25064,8 @@ const registerFab = function() {\n\
           if (!this.linkDrop) { this.closeDropWheel(); this.dropShift = null; this.floorOver = false; this.floorSink(120); }\n\
           if (!this.linkDrop && was) this._radialReturn(!!aim);\n\
           if (centred !== this.dropCentred) this._glideDrop();\n\
-        };\n\
-        window.addEventListener('web-tools:link-drag', this._linkDragListener);\n\
-        this._dropButtonsListener = (e) => this._dropButtonsHeard(e);\n\
-        window.addEventListener('message', this._dropButtonsListener);\n\
+        });\n\
+        on(window, 'message', (e) => this._dropButtonsHeard(e));\n\
  \n\
 \n\
         setTimeout(() => this.receptionWire(), 0);\n\
@@ -25088,19 +25083,17 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
-        this._visListener = () => {\n\
+        on(document, 'visibilitychange', () => {\n\
           if (document.visibilityState !== 'visible') return;\n\
           if (!this._awaitingToken) return;\n\
           this._awaitingToken = false;\n\
           this.hasToken = this._readToken();\n\
           if (!this.hasToken) this.openTokenCard();\n\
-        };\n\
-        document.addEventListener('visibilitychange', this._visListener);\n\
-        this._authListener = () => {\n\
+        });\n\
+        on(window, 'web-tools:token-changed', () => {\n\
           this.hasToken = this._readToken();\n\
           this._kitsTell('tokenChanged');\n\
-        };\n\
-        window.addEventListener('web-tools:token-changed', this._authListener);\n\
+        });\n\
  \n\
  \n\
  \n\
@@ -25108,7 +25101,7 @@ const registerFab = function() {\n\
  \n\
 \n\
  \n\
-        this._openDrawerListener = (e) => {\n\
+        on(window, 'web-tools:open-drawer', (e) => {\n\
 \n\
           if (!this.open) { this.detect(); this.refreshLayers(); }\n\
           this.open = true;\n\
@@ -25134,8 +25127,7 @@ const registerFab = function() {\n\
             this.consoleOpen = true;\n\
             this.$nextTick(() => this.scrollConsole());\n\
           }\n\
-        };\n\
-        window.addEventListener('web-tools:open-drawer', this._openDrawerListener);\n\
+        });\n\
 \n\
 \n\
 \n\
@@ -25151,6 +25143,7 @@ const registerFab = function() {\n\
 \n\
         this.self = this;\n\
         this.footerOn = fabFooterOn(location.search);\n\
+        if (this.footerOn) this._footerRoom();\n\
         window.mountTemplate(this, this.template, () => {\n\
           if (!this.footerOn) return;\n\
           this.$nextTick(() => { this._footerPad(); this.panelClock(true); this._liftDocks(true); });\n\
@@ -25180,9 +25173,8 @@ const registerFab = function() {\n\
         try { left = localStorage.getItem('fab:step'); } catch { }\n\
         this._crumbDone();\n\
         if (left) setTimeout(() => this._reportUnfinished(left), 1200);\n\
-        window.addEventListener('pagehide', this._crumbDone);\n\
-        this._subjectListener = () => this.adoptSubject();\n\
-        window.addEventListener('toss-subject', this._subjectListener);\n\
+        on(window, 'pagehide', this._crumbDone);\n\
+        on(window, 'toss-subject', () => this.adoptSubject());\n\
 \n\
 \n\
  \n\
@@ -25190,7 +25182,7 @@ const registerFab = function() {\n\
 \n\
 \n\
 \n\
-        this._frameLoadListener = (e) => {\n\
+        on(document, 'load', (e) => {\n\
           const f = e.target;\n\
           if (!f || f.tagName !== 'IFRAME') return;\n\
           try {\n\
@@ -25198,14 +25190,12 @@ const registerFab = function() {\n\
             if (w && !w.__fabLayerWatch) { w.__fabLayerWatch = true; w.addEventListener('toss-subject', () => this.refreshLayers()); }\n\
           } catch (err) {   }\n\
           this.refreshLayers();\n\
-        };\n\
-        document.addEventListener('load', this._frameLoadListener, true);\n\
+        }, { capture: true });\n\
  \n\
 \n\
-        this._noteListener = e => {\n\
+        on(window, 'notes:changed', (e) => {\n\
           if (e.detail?.repo === this.noteRegistry() && this.hasToken) this.notesHeard(e.detail.notes);\n\
-        };\n\
-        window.addEventListener('notes:changed', this._noteListener);\n\
+        });\n\
         this.adoptSubject();\n\
         this.refreshLayers();\n\
         this._probeFromAddress();\n\
@@ -25218,8 +25208,7 @@ const registerFab = function() {\n\
  \n\
         this.readPageWalks();\n\
         setTimeout(() => this.readPageWalks(), 1500);\n\
-        this._newerVis = () => { if (document.visibilityState === 'visible') this.checkNewer(true); };\n\
-        document.addEventListener('visibilitychange', this._newerVis);\n\
+        on(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') this.checkNewer(true); });\n\
 \n\
  \n\
 \n\
@@ -25243,12 +25232,11 @@ const registerFab = function() {\n\
         } else {\n\
           this.consoleLogs = window.__consoleLogs ? [...window.__consoleLogs] : [];\n\
           capLogs();\n\
-          this._consoleListener = e => {\n\
+          on(window, 'consolelog', (e) => {\n\
             this.consoleLogs.push(e.detail);\n\
             capLogs();\n\
             if (this.consoleOpen && !this.consolePanelReady) this.scrollConsole();\n\
-          };\n\
-          window.addEventListener('consolelog', this._consoleListener);\n\
+          });\n\
         }\n\
  \n\
  \n\
@@ -25271,38 +25259,15 @@ const registerFab = function() {\n\
       },\n\
 \n\
       destroy() {\n\
-        this._footerPad(false);\n\
+        if (this.footerOn) this._footerPad(false);\n\
         this._kitsTell('left');\n\
         gone = true;\n\
         cancelAnimationFrame(this._floorLiftRaf);\n\
-        if (this._offConsole) this._offConsole();\n\
-        if (this._consoleListener) window.removeEventListener('consolelog', this._consoleListener);\n\
-        if (this._pageIdentListener) {\n\
-          clearTimeout(this._pageIdentT);\n\
-          document.removeEventListener('click', this._pageIdentListener, true);\n\
-          document.removeEventListener('keyup', this._pageIdentListener, true);\n\
-          window.removeEventListener('popstate', this._pageIdentListener);\n\
-          for (const e of ['hashchange', 'toss-subject-route', 'toss-subject-mark']) window.removeEventListener(e, this._pageIdentListener);\n\
-        }\n\
-        if (this._subjectListener) window.removeEventListener('toss-subject', this._subjectListener);\n\
-        if (this._frameLoadListener) document.removeEventListener('load', this._frameLoadListener, true);\n\
-        window.removeEventListener('resize', this._winListener);\n\
-        window.removeEventListener('pagehide', this._crumbDone);\n\
-        if (this._lookSlotListener) window.removeEventListener('look:slot', this._lookSlotListener);\n\
-        if (this._lookStartListener) window.removeEventListener('look:start', this._lookStartListener);\n\
-        if (this._bridgeUrlListener) window.removeEventListener('wt:bridge-registration', this._bridgeUrlListener);\n\
-        if (this._bridgeUrlObs) this._bridgeUrlObs.disconnect();\n\
+        off.abort();\n\
+        this._offConsole?.();\n\
+        clearTimeout(this._pageIdentT);\n\
         this.$root?.removeAttribute('data-web-tools-fab');\n\
-        if (this._noteListener) window.removeEventListener('notes:changed', this._noteListener);\n\
-        if (this._authListener) window.removeEventListener('web-tools:token-changed', this._authListener);\n\
-        if (this._openDrawerListener) window.removeEventListener('web-tools:open-drawer', this._openDrawerListener);\n\
-        if (this._padListener) window.removeEventListener('mark-pad', this._padListener);\n\
-        if (this._linkDragListener) window.removeEventListener('web-tools:link-drag', this._linkDragListener);\n\
-        if (this._dropButtonsListener) window.removeEventListener('message', this._dropButtonsListener);\n\
         this.receptionUnwire();\n\
-        if (this._hardRefreshListener) document.removeEventListener('web-tools:hard-refresh', this._hardRefreshListener);\n\
-        if (this._visListener) document.removeEventListener('visibilitychange', this._visListener);\n\
-        if (this._newerVis) document.removeEventListener('visibilitychange', this._newerVis);\n\
       },\n\
 \n\
  \n\
@@ -25971,22 +25936,17 @@ const registerFab = function() {\n\
         return { label: v.label || '', file, route, img, icon: v.icon || '' };\n\
       },\n\
       _pageIdentWatch() {\n\
-        if (this._pageIdentListener) return;\n\
-        this._pageIdentListener = () => {\n\
+        const again = () => {\n\
           clearTimeout(this._pageIdentT);\n\
           this._pageIdentT = setTimeout(() => this._pageIdentRead(), 120);\n\
         };\n\
-        document.addEventListener('click', this._pageIdentListener, true);\n\
-        document.addEventListener('keyup', this._pageIdentListener, true);\n\
-        window.addEventListener('popstate', this._pageIdentListener);\n\
+        for (const type of ['click', 'keyup']) on(document, type, again, { capture: true });\n\
 \n\
  \n\
 \n\
-        window.addEventListener('hashchange', this._pageIdentListener);\n\
-        window.addEventListener('toss-subject-route', this._pageIdentListener);\n\
-        window.addEventListener('toss-subject-mark', this._pageIdentListener);\n\
-        this.$watch('repo', this._pageIdentListener);\n\
-        this.$watch('path', this._pageIdentListener);\n\
+        for (const type of ['popstate', 'hashchange', 'toss-subject-route', 'toss-subject-mark']) on(window, type, again);\n\
+        this.$watch('repo', again);\n\
+        this.$watch('path', again);\n\
         this._pageIdentRead();\n\
         setTimeout(() => this._pageIdentRead(), 1500);\n\
       },\n\
@@ -26421,8 +26381,7 @@ const registerFab = function() {\n\
         }\n\
  \n\
  \n\
-        this._lookSlotListener = read;\n\
-        window.addEventListener('look:slot', this._lookSlotListener);\n\
+        on(window, 'look:slot', read);\n\
         read();\n\
       },\n\
       untuck() { const was = this.tuckNow; this.hidden = false; this.tuckKept = true; this.setTucked(false, was); },\n\
@@ -26843,9 +26802,7 @@ const registerFab = function() {\n\
       get recentLatest() {\n\
         return this.recentCards.reduce((a, c) => (!a || (c.updatedAt || '') > (a.updatedAt || '') ? c : a), null);\n\
       },\n\
-      get clockTime() {\n\
-        try { return new Date(this.clockNow).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }\n\
-      },\n\
+      get clockTime() { return (HOUR ||= new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })).format(this.clockNow); },\n\
  \n\
  \n\
  \n\
@@ -26915,38 +26872,36 @@ const registerFab = function() {\n\
  \n\
  \n\
 \n\
+ \n\
+ \n\
 \n\
+      _padWas: null,\n\
+      _footerRoom(on = this.footerOn) {\n\
+        const root = document.documentElement.style;\n\
+        if (on) root.setProperty('--deck-bottom', 'calc(' + this._footerBar() + 'px + env(safe-area-inset-bottom, 0px))');\n\
+        else root.removeProperty('--deck-bottom');\n\
+      },\n\
+ \n\
+      _footerBar() { try { return window.matchMedia('(pointer: coarse)').matches ? 30 : 26; } catch (e) { return 26; } },\n\
       _footerPad(on = this.footerOn) {\n\
-        const b = document.body, root = document.documentElement;\n\
+        const b = document.body;\n\
         if (!b) return;\n\
-        if (this._padWas == null) {\n\
-          if (!on) return;\n\
-          this._padWas = b.style.paddingBottom;\n\
-          try { this._padBase = getComputedStyle(b).paddingBottom || '0px'; } catch (e) { this._padBase = '0px'; }\n\
-        }\n\
         if (!on) {\n\
-          b.style.paddingBottom = this._padWas; this._padWas = null; this.footerLift = 0;\n\
-          root.style.removeProperty('--deck-bottom');\n\
-          if (this._footerResize) window.removeEventListener('resize', this._footerResize);\n\
-          this._footerResize = null;\n\
+          if (this._padWas != null) b.style.paddingBottom = this._padWas;\n\
+          this._padWas = null; this.footerLift = 0; this._footerRoom(false);\n\
           return;\n\
         }\n\
-        const head = this.$root.querySelector('[data-fab-bottom-head]');\n\
-        let h = head ? Math.round(head.getBoundingClientRect().height) : 0;\n\
-        if (!h) { try { h = window.matchMedia('(pointer: coarse)').matches ? 30 : 26; } catch (e) { h = 26; } }\n\
-        let safe = 0;\n\
-        try {\n\
-          const probe = document.createElement('div');\n\
-          probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)';\n\
-          b.appendChild(probe); safe = probe.offsetHeight || 0; probe.remove();\n\
-        } catch (e) {}\n\
-        this.footerLift = h + safe;\n\
-        root.style.setProperty('--deck-bottom', this.footerLift + 'px');\n\
-        b.style.paddingBottom = 'calc(' + this._padBase + ' + ' + h + 'px + env(safe-area-inset-bottom, 0px))';\n\
-        if (!this._footerResize) {\n\
-          this._footerResize = () => this._footerPad();\n\
-          window.addEventListener('resize', this._footerResize);\n\
+        if (this._padWas == null) {\n\
+          this._padWas = b.style.paddingBottom;\n\
+          let own = '0px';\n\
+          try { own = getComputedStyle(b).paddingBottom || own; } catch (e) {}\n\
+          b.style.paddingBottom = 'calc(' + own + ' + ' + this._footerBar() + 'px + env(safe-area-inset-bottom, 0px))';\n\
         }\n\
+        const probe = document.createElement('div');\n\
+        probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)';\n\
+        b.appendChild(probe);\n\
+        this.footerLift = this._footerBar() + (probe.offsetHeight || 0);\n\
+        probe.remove();\n\
       },\n\
 \n\
  \n\
@@ -92082,7 +92037,7 @@ ${CARD}\n\
  \n\
  \n\
 \n\
-\n\
+ \n\
 \n\
 const BOOT = [\n\
 \n\
@@ -92155,7 +92110,6 @@ const BOOT = [\n\
 ];\n\
 const FAB_BOOT = {\n\
   fab: 'alpineComponents/fab.js',\n\
-  picker: 'alpineComponents/path-picker.js',\n\
   alpine: 'alpine-bundle.js',\n\
 };\n\
  \n\
@@ -93180,7 +93134,7 @@ return (async () => {\n\
       document.addEventListener('alpine:initialized', () => { alpineStarted = true; });\n\
 \n\
 \n\
-\n\
+ \n\
 \n\
       const loaded = (path, why) => gh.load(path).then(() => true, e => { window.__note?.(e, { where: 'gh-boot.js', why }); return false; });\n\
       (async () => {\n\
@@ -93210,7 +93164,6 @@ return (async () => {\n\
 \n\
  \n\
         if (!await loaded(FAB_BOOT.fab, 'This page has no floor button')) return;\n\
-        await loaded(FAB_BOOT.picker, 'The floor panel has no path picker');\n\
 \n\
 \n\
         if (!window.Alpine) await loaded(FAB_BOOT.alpine, 'This page has no floor button');\n\
