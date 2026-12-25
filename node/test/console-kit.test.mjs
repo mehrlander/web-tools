@@ -7,6 +7,7 @@ const quiet = () => Object.fromEntries(['log', 'info', 'warn', 'error', 'debug',
 
 test('a logged table is kept as it was when it was logged', () => {
   const { window } = makeWindow(), con = quiet();
+  window.__logText = (args) => args.map(String).join(' ');   // gh-api.js's, which a page has first
   loadKit('console', { window, console: con });
   const rows = [{ n: 1 }];
   con.table(rows, ['n']);

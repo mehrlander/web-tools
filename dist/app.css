@@ -14250,10 +14250,6 @@
     .lg\:shrink-0 {
       flex-shrink: 0;
     }
-    .lg\:translate-x-0 {
-      --tw-translate-x: 0px;
-      translate: var(--tw-translate-x) var(--tw-translate-y);
-    }
     .lg\:columns-2 {
       columns: 2;
     }

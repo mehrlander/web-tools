@@ -16,7 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, mount, startAlpine } from './bootstrap.mjs';
+import { makeWindow, mount, runLib, startAlpine, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 import { makeShell, page } from './shell.mjs';
 
@@ -98,7 +98,7 @@ test('?repo=&ref= browses the branch, and the repo\'s own manifest is read there
   const store = { repo: '', ref: '', defaultRef: 'main', gh };
   const calls = [];
   const { shell, doc } = makeShell({
-    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store,
+    search: '?repo=me/home&ref=' + encodeURIComponent(BRANCH), browserStore: store, win: { GH: {} },
   });
   doc.getElementById = (id) => (id === 'repo' ? repoElement(store, calls) : null);
   shell._setup = true;
@@ -173,4 +173,33 @@ test('ensureBrowser on the open repo at another ref re-picks once, and lands on 
   await shell.ensureBrowser('me/home', BRANCH);
   assert.deepEqual(calls, [['me/home', BRANCH]], 'the same repo at a different ref is still picked');
   assert.equal(store.ref, BRANCH);
+});
+
+test('a repository still being read does not open over the one asked for after it', async () => {
+  const { window } = makeWindow(), Alpine = await startAlpine(window), waits = [];
+  const { shell, doc, browserStore: store } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: 'main', defaultRef: 'main' } });
+  const s = Alpine.reactive(shell);   // as the page has it: an object read back is not the one written
+  doc.getElementById = () => ({ __repo: { pickByName: async (repo, { still }) => { await new Promise((done) => waits.push(done)); if (still()) store.repo = repo; } } });
+  s._setup = true;
+  const first = s.ensureBrowser('me/slow'), second = s.ensureBrowser('mehrlander/web-tools');
+  await second;
+  await until(() => waits.length);
+  waits[0](); await first;
+  assert.equal(store.repo, 'mehrlander/web-tools');
+  const third = s.ensureBrowser('me/slow');
+  await until(() => waits.length === 2);
+  waits[1](); await third;
+  assert.equal(store.repo, 'me/slow', 'and one that nothing followed opens');
+});
+
+test('a pick whose place was taken while it was read changes nothing', async () => {
+  const { window } = makeWindow(), made = {};
+  window.Alpine = { data: (name, build) => { made[name] = build; }, store: () => ({}) };
+  runLib(window, 'lib/alpineComponents/repo.js');
+  window.document.dispatchEvent(new window.Event('alpine:init'));
+  const { pickByName } = made.repo(), picked = [], on = { gh: { req: async (at) => ({ full_name: at.slice(7) }) }, pick: async (r) => picked.push(r.full_name) };
+  await pickByName.call(on, 'me/a', { still: () => false });
+  await pickByName.call(on, 'me/b', { still: () => true });
+  await pickByName.call(on, 'me/c');
+  assert.deepEqual(picked, ['me/b', 'me/c']);
 });

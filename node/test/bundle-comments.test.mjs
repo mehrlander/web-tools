@@ -138,7 +138,7 @@ async function importBuild(src) {
       cache: { 'lib/x.js': bundleText(path.join(dir, 'x.js')), 'lib/gh-boot.js': '' } });
     const { default: GH } = await import('data:text/javascript;base64,' + Buffer.from(built + '\n//' + Math.random()).toString('base64'));
     const gh = new GH({ repo: WT, loadBase: 'lib/' }), net = [];
-    gh.req = async (p) => { net.push(p); return { content: Buffer.from(src).toString('base64'), sha: 's' }; };
+    gh.req = async (p) => { net.push(p); return { content: Buffer.from(/gh-api/.test(p) ? 'export default class GH {}\n// Auto-bootstrap when loaded' : src).toString('base64'), sha: 's' }; };
     return { gh, net };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -160,6 +160,17 @@ test('a copy baked out of a bare build says so in turn', async () => {
   assert.equal(got.bare, true);
   assert.equal(got.cache['lib/x.js'], blankFor('// a comment') + '\nlet x = 1;\n');
   assert.match(buildKit.emit({ ...got, repo: WT, defaultRef: 'main' }), /const __BARE = true;/);
+});
+
+test('a file that could not be read is named, and the rest are kept in load order', async () => {
+  const { gh } = await importBuild('let x = 1;\n');
+  gh.get = async (p) => { if (p === 'lib/b.js') throw Object.assign(new Error('refused'), { status: 403 }); return { text: '// ' + p }; };
+  const got = await buildKit.collectCache(gh, { scripts: ['b.js', 'c.js', 'a.js', 'c.js'].map(path => ({ path, status: 'ok' })) });
+  assert.deepEqual([Object.keys(got.cache), got.missed], [['lib/c.js', 'lib/a.js'], ['lib/b.js']]);
+});
+
+test('a loader whose start-up line has been reworded stops the build', () => {
+  assert.throws(() => buildKit.stripLoader('export default class GH {}\nconst boot = 1;\n'), /has no line/);
 });
 
 test('an error in a bundled file names the file, on the line the repository has', async () => {

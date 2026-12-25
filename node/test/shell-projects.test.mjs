@@ -19,6 +19,10 @@ import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
 import { drawPart, drawn, SIDEBAR, PROJECT } from './shell-draw.mjs';
 import { lift } from './lift.mjs';
+import { fakeGH } from './fake-gh.mjs';
+import { makeWindow, runLib, until } from './bootstrap.mjs';
+import { marked } from 'marked';
+import createDOMPurify from 'dompurify';
 
 // A shell on me/home, whose manifest is `config`, with a second repo of the
 // estate beside it. `set` puts it on the view the case draws.
@@ -187,48 +191,68 @@ test('repoProjects prefers the OPEN repo\'s live manifest over the estate cache'
   assert.deepEqual(shell.repoProjects('mehrlander/other').map(p => p.path), ['cached']);
 });
 
-test('resolveRepoRelative folds relative links onto repo-root paths', () => {
-  const { shell } = makeShell();
-  const base = 'projects/a/tracker';
-  assert.equal(shell.resolveRepoRelative(base, 'tasks/foo-x1.md'), 'projects/a/tracker/tasks/foo-x1.md');
-  assert.equal(shell.resolveRepoRelative(base, './README.md'), 'projects/a/tracker/README.md');
-  assert.equal(shell.resolveRepoRelative(base, '../notes/x.md'), 'projects/a/notes/x.md');
-  assert.equal(shell.resolveRepoRelative(base, '../../../tools'), 'tools');
-  assert.equal(shell.resolveRepoRelative(base, 'tasks/foo.md#L10'), 'projects/a/tracker/tasks/foo.md',
-    'a fragment is display baggage, not path');
-  assert.equal(shell.resolveRepoRelative(base, '/docs/TRACKER.md'), 'docs/TRACKER.md',
-    'a root-absolute href resolves from the repo root');
-  assert.equal(shell.resolveRepoRelative(base, '../../../../escape.md'), '',
-    'a hop past the root resolves to nothing rather than guessing');
-  assert.equal(shell.resolveRepoRelative(base, ''), '');
+// A document the shell draws, over the real parser: the README of projects/a.
+const { window: dom } = makeWindow();
+Object.assign(dom, { marked, DOMPurify: createDOMPurify(dom) });
+runLib(dom, 'lib/kits/repo-address.js', 'lib/kits/src-doc.js', 'lib/kits/md-doc.js');
+function readerOf(files, over = {}) {
+  const { GH, reads: calls } = fakeGH({ files }), store = { repo: 'me/home', ref: 'main', defaultRef: 'main', gh: new GH({ repo: 'me/home', ref: 'main' }), config: null, ...over };
+  const notes = [], made = makeShell({ browserStore: store, dom: dom.document, win: {
+    mdDoc: dom.mdDoc, markdownHtml: dom.markdownHtml, GuideRender: { needMarked: async () => {} }, __note: (e, { why }) => notes.push(why) } });
+  made.win.GH = GH;
+  made.shell.projectPath = 'projects/a';
+  const box = dom.document.createElement('article');
+  return { ...made, store, notes, calls, draw: () => { box.innerHTML = made.shell.texts.project.html; return box; } };
+}
+
+test('a relative link in a README names its file on GitHub, and a tap opens it here', async () => {
+  const { shell, draw } = readerOf({ 'me/home:projects/a/README.md': ['[one](rules.csv)', '[two](lenses/x.md#top)', '[three](proposals/)',
+    '[four](../text/README.md)', '[five](https://example.com/a)', '[six](../../../../escape.md)', '[seven](#the-end)', '# The end'].join('\n\n') });
+  await shell.loadProjectReadme();
+  const links = [...draw().querySelectorAll('a')], opened = [];
+  assert.deepEqual(links.slice(0, 5).map((a) => a.getAttribute('href')), [
+    'https://github.com/me/home/blob/main/projects/a/rules.csv',
+    'https://github.com/me/home/blob/main/projects/a/lenses/x.md#top',
+    'https://github.com/me/home/tree/main/projects/a/proposals',
+    'https://github.com/me/home/blob/main/projects/text/README.md', 'https://example.com/a']);
+  shell.openFile = (p) => opened.push(['file', p]);
+  shell.openFolder = (p) => opened.push(['folder', p]);
+  const click = (a, over) => { let prevented = false; shell.followDocLink({ target: a, currentTarget: draw(), preventDefault: () => { prevented = true; }, ...over }); return prevented; };
+  // own way: which heading was scrolled to is what is asked
+  dom.Element.prototype.scrollIntoView = function () { opened.push(['heading', this.textContent]); };
+  assert.deepEqual(links.map((a) => click(a)), [true, true, true, true, false, false, true]);
+  assert.deepEqual(opened, [['file', 'projects/a/rules.csv'], ['file', 'projects/a/lenses/x.md'], ['folder', 'projects/a/proposals'],
+    ['file', 'projects/text/README.md'], ['heading', 'The end']]);
+  assert.equal(click(links[0], { ctrlKey: true }), false, 'a new tab is the browser\'s');
 });
 
-test('onReadmeClick opens a README link in the viewer, resolved against the project folder', () => {
-  // The Overview renders the workspace README, whose relative links name its
-  // siblings. They must reach the shell's viewer, not the app's own URL.
-  const { shell } = makeShell();
-  shell.projectPath = 'projects/a';
-  const opened = [];
-  shell.openFile = p => opened.push(['file', p]);
-  shell.openFolder = p => opened.push(['folder', p]);
-  const click = href => {
-    let prevented = false;
-    const a = { getAttribute: () => href };
-    shell.onReadmeClick({ target: { closest: () => a }, preventDefault: () => { prevented = true; } });
-    return prevented;
-  };
-  assert.equal(click('rules.csv'), true);
-  assert.equal(click('lenses/x.md'), true);
-  assert.equal(click('proposals/'), true);
-  assert.equal(click('../text/README.md'), true);
-  assert.equal(click('https://example.com/a'), false, 'an absolute link keeps its default');
-  assert.equal(click('#top'), false, 'an in-page anchor keeps its default');
-  assert.deepEqual(opened, [
-    ['file', 'projects/a/rules.csv'],
-    ['file', 'projects/a/lenses/x.md'],
-    ['folder', 'projects/a/proposals'],
-    ['file', 'projects/text/README.md'],
-  ]);
+test('a README that did not read says so and is asked for again; one that is not there does not', async () => {
+  let answer = 403;
+  const { shell, notes, calls, draw } = readerOf({ 'me/home:projects/a/README.md': () => answer });
+  await shell.loadProjectReadme();
+  assert.match(shell.texts.project.error, /README\.md did not read: .*403/);
+  assert.equal(notes.length, 1);
+  answer = '# A\n\nHello';
+  await shell.loadProjectReadme();
+  assert.match(draw().textContent, /Hello/);
+  const read = calls.length;
+  await shell.loadProjectReadme();
+  assert.equal(calls.length, read, 'and not again once it is here');
+  const none = readerOf({});
+  await none.shell.loadProjectReadme();
+  assert.deepEqual([none.shell.texts.project.error, none.shell.texts.project.html, none.notes], ['', '', []]);
+});
+
+test('a README that arrives after another project was opened is dropped', async () => {
+  let arrive;
+  const { shell, draw } = readerOf({ 'me/home:projects/a/README.md': () => new Promise((r) => { arrive = () => r('from A'); }), 'me/home:projects/b/README.md': 'from B' });
+  const first = shell.loadProjectReadme();
+  await until(() => arrive);
+  shell.projectPath = 'projects/b';
+  await shell.loadProjectReadme();
+  arrive();
+  await first;
+  assert.equal(draw().textContent.trim(), 'from B');
 });
 
 test('projectGithubUrl points at the folder, at the ref a row tap would browse', () => {
@@ -312,7 +336,7 @@ test('the repo sidebar lists the open repo\'s projects, lights the open one, and
   assert.equal(made.shell.projectPath, 'projects/b');
   assert.deepEqual(at(), [false, true], 'the open project\'s row is lit');
   const pane = await drawPart(PROJECT, made);
-  Object.assign(pane.app, { projectHtml: '<p>Beta reads</p>', projectLoading: false });
+  pane.app.texts.project = { html: '<p>Beta reads</p>' };
   await drawn();
   assert.match(pane.text(), /Beta reads/);
   pane.app.view = 'files';
@@ -525,6 +549,7 @@ test('the repo Pages gallery gives a page query its own tile, and never defaults
     ],
   };
   win.__app = shell;
+  shell.configAt = 'mehrlander/home@main';
   await gallery.load();
   const items = gallery.groups[0].items;
   assert.deepEqual(items.map(i => i.view), ['shot', 'shot', 'live'],
@@ -558,69 +583,39 @@ test('groupProjectDocs: root leads, folders alphabetical, READMEs lead their fol
     ['submittal/README.md', 'submittal/checklist.md', 'submittal/plan.md']);
 });
 
-test('loadProjectDocs filters the tree to workspace markdown, and failure is not "no docs"', async () => {
-  const tree = [
-    { path: 'projects/a/README.md', type: 'blob' },
-    { path: 'projects/a/DOCS.md', type: 'blob' },
-    { path: 'projects/a/notes/x.md', type: 'blob' },
-    { path: 'projects/a/notes', type: 'tree' },        // a folder is not a doc
-    { path: 'projects/a/app.html', type: 'blob' },     // not markdown
-    { path: 'projects/ab/decoy.md', type: 'blob' },    // sibling sharing the prefix chars
-    { path: 'other/y.md', type: 'blob' },
-  ];
-  const gets = [];
-  const { shell } = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: '', defaultRef: 'main',
-    gh: {
-      req: async (u) => { assert.equal(u, 'git/trees/HEAD?recursive=1'); return { tree }; },
-      get: async (p) => { gets.push(p); return { text: '# idx' }; },
-    },
-  }});
-  shell.projectPath = 'projects/a';
+const treeOf = (...paths) => Object.fromEntries(paths.map((p) => ['me/home:' + p, '# ' + p]));
+
+test('loadProjectDocs lists the workspace\'s markdown, and says when the list failed or was cut short', async () => {
+  const files = treeOf('projects/a/README.md', 'projects/a/DOCS.md', 'projects/a/notes/x.md', 'projects/a/app.html',
+    'projects/ab/decoy.md', 'other/y.md');
+  const { shell, store } = readerOf(files);
   await shell.loadProjectDocs();
   assert.deepEqual(shell.projectDocs.map(g => g.dir), ['', 'notes']);
   assert.equal(shell.projectDocsCount, 3);
-  assert.equal(shell.projectDocsLoading, false);
-  // A DOCS.md is fetched as the curated lead when the workspace keeps one (its
-  // render is a browser concern; here the read is what is observable).
-  assert.deepEqual(gets, ['projects/a/DOCS.md']);
+  assert.deepEqual([shell.projectDocsLoading, shell.projectDocsErr, shell.projectDocsCut], [false, '', false]);
+  assert.match(shell.texts.map.html, /projects\/a\/DOCS\.md/, 'the workspace\'s own map stands beside the list');
   // The filter narrows by full relative path, dropping emptied groups.
   shell.projectDocsQ = 'notes';
   assert.deepEqual(shell.projectDocsGroups.map(g => g.dir), ['notes']);
 
-  const { shell: s2 } = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: '', defaultRef: 'main',
-    gh: { req: async () => { throw new Error('nope'); } },
-  }});
-  s2.projectPath = 'projects/a';
-  await s2.loadProjectDocs();
-  assert.equal(s2.projectDocs, null, 'a failed tree read must stay distinct from an empty workspace');
-  assert.equal(s2.projectDocsLoading, false);
+  const failed = readerOf(files), req = failed.store.gh.req.bind(failed.store.gh);
+  failed.store.gh.req = async () => { throw Object.assign(new Error('nope'), { status: 403 }); };
+  await failed.shell.loadProjectDocs();
+  assert.equal(failed.shell.projectDocs, null, 'a failed tree read must stay distinct from an empty workspace');
+  assert.deepEqual([failed.shell.projectDocsLoading, failed.shell.projectDocsErr, failed.notes.length], [false, 'GitHub refused the read (403)', 1]);
+  failed.store.gh.req = async (...a) => ({ ...await req(...a), truncated: true });
+  await failed.shell.loadProjectDocs();
+  assert.deepEqual([failed.shell.projectDocsCount, failed.shell.projectDocsErr, failed.shell.projectDocsCut], [3, '', true], 'asked again, and a partial list says so');
 });
 
 test('loadProjectDocs leads with docs/README.md and counts source packages instead of listing them', async () => {
   // The four-slot rule puts a workspace's documentation map at docs/README.md;
   // DOCS.md is the older name and stays honoured when it is the only one.
-  const tree = [
-    { path: 'projects/a/README.md', type: 'blob' },
-    { path: 'projects/a/DOCS.md', type: 'blob' },
-    { path: 'projects/a/docs/README.md', type: 'blob' },
-    { path: 'projects/a/data/source/2026-06-01-pull/README.md', type: 'blob' },
-    { path: 'projects/a/data/source/2026-06-01-pull/ACFR_2024.md', type: 'blob' },
-    { path: 'projects/a/submittal/source-docs/2026-07-01-forms/README.md', type: 'blob' },
-    { path: 'projects/a/data/design/SCHEMA.md', type: 'blob' },
-  ];
-  const gets = [];
-  const { shell } = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: '', defaultRef: 'main',
-    gh: {
-      req: async () => ({ tree }),
-      get: async (p) => { gets.push(p); return { text: '# map' }; },
-    },
-  }});
-  shell.projectPath = 'projects/a';
+  const { shell } = readerOf(treeOf('projects/a/README.md', 'projects/a/DOCS.md', 'projects/a/docs/README.md',
+    'projects/a/data/source/2026-06-01-pull/README.md', 'projects/a/data/source/2026-06-01-pull/ACFR_2024.md',
+    'projects/a/submittal/source-docs/2026-07-01-forms/README.md', 'projects/a/data/design/SCHEMA.md'));
   await shell.loadProjectDocs();
-  assert.deepEqual(gets, ['projects/a/docs/README.md'], 'docs/README.md wins over DOCS.md as the curated lead');
+  assert.match(shell.texts.map.html, /docs\/README\.md/, 'docs/README.md wins over DOCS.md as the curated lead');
   assert.equal(shell.projectDocsCount, 4, 'source-package documents are not listed');
   assert.equal(shell.projectDocsSourced, 3, 'but they are counted');
   assert.deepEqual(shell.projectDocs.map(g => g.dir), ['', 'data/design', 'docs']);
@@ -747,15 +742,14 @@ test('every tab and mode of the project pane can be pressed, and draws what it n
 
   // The docs tree, and the reader beside it.
   app.projectDocs = shell.groupProjectDocs(['x.md', 'notes/y.md']);
-  app.projectDocsIndexHtml = '<p>The curated lead</p>';
+  app.texts.map = { html: '<p>The curated lead</p>' };
   app.projectTab = 'docs';
   await drawn();
   const articles = () => $$('[data-part=detail] article').filter((a) => a.style.display !== 'none').map((a) => a.textContent);
   assert.deepEqual(articles(), ['The curated lead']);
   await press(seen('[data-part=item]').find((b) => b.textContent.trim() === 'x.md'));
   assert.equal(shell.projectDocSel, 'x.md');
-  app.projectDocHtml = '<p>The doc itself</p>';
-  app.projectDocLoading = false;
+  app.texts.doc = { html: '<p>The doc itself</p>' };
   await drawn();
   assert.deepEqual(articles(), ['The doc itself']);
 
@@ -997,7 +991,7 @@ test('the outpost view is the Outpost tab in the pane, mounted again for another
   const made = shellOn({ projects: [outpost('projects/a'), outpost('projects/b')] },
     (s) => { s.view = 'project'; s.projectPath = 'projects/a'; s.projectTab = 'outpost'; });
   const { app, args, store, seen, text } = await drawPart(PROJECT, made);
-  Object.assign(app, { projectHtml: '<p>The README</p>', projectLoading: false });
+  app.texts.project = { html: '<p>The README</p>' };
   const view = () => seen('[x-data^="powershellOutpostView"]')[0];
   const first = view();
   assert.equal(args.powershellOutpostView.powershellOutpost, 'projects/a/outpost.json');
@@ -1158,4 +1152,13 @@ test('the program mark opens every program in the shared menu, the open one mark
   items.find(i => i.label === 'Testing').run();
   assert.equal(shell.programName, 'testing');
   assert.equal(shell.programTab, 'changes', 'the switcher keeps the tab in view');
+});
+
+test('a mark that did not read is noted, and one the hub does not keep is not', async () => {
+  const { shell, notes, win } = readerOf({ 'mehrlander/web-tools:docs/favicons/repos/a.svg': 403, 'mehrlander/web-tools:docs/favicons/repos/c.svg': '<svg/>' });
+  const jobs = [];
+  win.__job = (name, o, run) => { jobs.push(name); return run(); };
+  for (const name of ['a', 'b', 'c']) shell.repoMarkSrc('mehrlander/' + name);
+  await until(() => jobs.length === 3 && shell.hubMarks['docs/favicons/repos/c.svg'] && notes.length);
+  assert.deepEqual([jobs, notes.length, shell.repoMarkSrc('mehrlander/a')], [Array(3).fill('Icons and marks'), 1, '']);
 });

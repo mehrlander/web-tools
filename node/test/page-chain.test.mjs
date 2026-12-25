@@ -20,7 +20,7 @@ import { makeWindow, repoRoot } from './bootstrap.mjs';
 import { lift } from './lift.mjs';
 
 const SRC = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const BODY = lift(SRC, 'PAGE_CHAIN', 'pageChain') + 'return pageChain;';
+const BODY = lift(SRC, 'PAGE_CHAIN', 'redact', 'pageChain') + 'return pageChain;';
 const KIT = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
 const TRAFFIC = readFileSync(path.join(repoRoot, 'lib/kits/traffic.js'), 'utf8');
 const ORIGIN = 'https://mehrlander.github.io';

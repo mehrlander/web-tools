@@ -113,3 +113,10 @@ test('the last listing and the last file asked for are the ones shown, and a bra
   assert.equal(noted.length, 1);
   Object.assign(window.GH, { refFor, flatTree });
 });
+
+test('a list GitHub cut short is counted as a part of the whole', async () => {
+  window.GH.flatTree = async () => Object.assign(FILES.slice(0, 2), { truncated: true });
+  data.input = 'acme/huge';
+  await data.browse();
+  await until(() => el.querySelector('[data-public-count]')?.textContent === '2+ files', '2+ files');
+});
