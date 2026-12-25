@@ -8290,8 +8290,8 @@
    "path": "node/render/map-tabs.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 189,
-   "bytes": 13327,
+   "lines": 196,
+   "bytes": 13802,
    "tests": 0,
    "invocation": "argv"
   },
