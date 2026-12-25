@@ -87,9 +87,6 @@
   "mehrlander/web-tools-private:state/calls.json",
   "mehrlander/web-tools-private:state/{file}"
  ],
- "lib/alpineComponents/tending.js": [
-  "mehrlander/web-tools-private:lists/snag.json"
- ],
  "lib/alpineComponents/token-usage.js": [
   "mehrlander/web-tools-private:state/configs.json"
  ],
