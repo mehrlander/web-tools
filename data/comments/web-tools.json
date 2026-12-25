@@ -37785,7 +37785,9 @@
 ["header",[
 "map-types.js: Types, a section of the Context view (map.js, MAP_PARTS), in a file of its own.",
 "The document tree: zone, kind and type, with the documents of each type and",
-"the summaries written for some of them.",
+"the summaries written for some of them. Two versions stand side by side until",
+"the owner picks one (?types=grid opens the second): the tree, and a grid of",
+"types by repository. Both open the same list of documents.",
 "",
 "Mounted by the Map the first time the tab is shown, inside the Map's own",
 "scope, so a name this file does not define is the Map's: mapTab, hub(),",
@@ -37801,6 +37803,30 @@
 ],[],[]],
 
 ["comment",[
+"The path rules sort.py places documents by. A type no rule names, and no",
+"document claims, has no count rather than a zero."
+],[],[]],
+
+["comment","A picked type, and the types of a picked kind or zone.",[],[]],
+
+["comment","A name, its definition, a column per repository, the total and the archived.",[],[]],
+
+["comment","The tree: zone as a box, kind as its left column, type as a row.",[],[]],
+
+["comment",[
+"The grid: a row per type with its definition, a column per",
+"repository. A number opens that type in that repository, and its",
+"blue is how many, so a picked row is grey."
+],[],[]],
+
+["comment","While a search is on, the one type, kind or zone its hits are cut to.",[],[]],
+
+["comment",[
+"On a phone, whether the pick's documents stand in place of the types, as",
+"a search's hits do."
+],[],[]],
+
+["comment",[
 "Zone, kind, type; then what sits beside the tree: captured material,",
 "and the documents no type was found for."
 ],[],[]],
@@ -37810,11 +37836,32 @@
 "definition, its example and its near miss."
 ],[],[]],
 
-["comment","Summarized documents first, so a type opens on what can be read here.",[],[]],
+["comment",[
+"The near miss names where it belongs, in brackets at its end: that name",
+"becomes the way there, and the sentence is left without it."
+],[],[]],
 
 ["comment",[
-"Beside the tree the detail scrolls by itself, so start it at the top.",
-"On a phone it is below the tree, so bring it into view."
+"What is lit in the tree: the pick, or, while a search is on, the one its",
+"hits are cut to."
+],[],[]],
+
+["comment","The types whose documents are listed, in the tree's order.",[],[]],
+
+["comment","Per type, its documents by repository, the archived apart.",[],[]],
+
+["comment",[
+"The documents listed, by type: those with a summary first, so a type",
+"opens on what can be read here, and the archived last."
+],[],[]],
+
+["comment","The phone's Back returns to the types, by an entry of the pick's own.",[],[]],
+
+["comment","On a phone, back to the types where they were left.",[],[]],
+
+["comment",[
+"Beside each other the two panes fill what the window leaves, each with",
+"its own scroll; on a phone they run at their own length."
 ],[],[]],
 
 ["comment","The deck runs through every file of the documents listed, in their order.",[],[]]
@@ -146644,6 +146691,12 @@
 ]],
 ["node/test/map-test-observations.test.mjs",[
 ["header","Captured dependencies and process costs retain their own revision and venue.",[],[]]
+]],
+["node/test/map-types.test.mjs",[
+["header",[
+"The Types tab (lib/alpineComponents/map-types.js): what its search lists, what",
+"its numbers count, and what a near miss opens."
+],[],[]]
 ]],
 ["node/test/map-view-use-ref.test.mjs",[
 ["header",[
