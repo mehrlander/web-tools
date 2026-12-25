@@ -81,18 +81,22 @@ test('each file it passes runs with the page taken away, and registers what it s
   for (const f of passed) {
     const { globals, data, part } = said.get(f), got = runAlone(f);
     for (const g of globals) assert.ok(got.set.includes(g), `${f} did not set window.${g}`);
-    for (const c of data) assert.ok(got.data.includes(c), `${f} did not register ${c}`);
+    assert.deepEqual(got.data.sort(), data, `${f}: the components it registers`);
     const own = got.set.filter(g => !globals.includes(g) && !/^__\w+Parts$/.test(g));
     for (const g of own) assert.ok([...said].some(([h, r]) => h !== f && r.globals?.includes(g)), `${f} also set window.${g}`);
     assert.equal(part, got.set.some(g => /^__\w+Parts$/.test(g)), f + ' and its host marker');
   }
 });
 
-test('the app holds back most of what it loads at start, and says so in its bundle', () => {
+test('the app holds back every file it loads at start that only registers, and says so in its bundle', () => {
   const app = readFileSync(path.join(repoRoot, 'dist/app.js'), 'utf8');
   const rows = [...app.slice(app.indexOf('const __DEFER = {'), app.indexOf('let __alpineUp')).matchAll(/^  "lib\/([^"]+)": (\[.*\]),$/gm)];
   assert.ok(rows.length > 60, rows.length + ' files held back');
   for (const [, f, held] of rows) assert.deepEqual(JSON.parse(held), [said.get(f).globals, said.get(f).data], f);
+  const boots = [...app.matchAll(/window\.gh\.load\("([^"]+)"\)/g)].map(m => m[1]);
+  assert.ok(boots.length > 20, boots.length + ' files booted');
+  const due = heldBack([...new Set([...manifest(text('gh-boot.js')), ...boots])], said);
+  assert.deepEqual(Object.keys(due).filter(f => !rows.some(r => 'lib/' + r[1] === f)), []);
   assert.ok(!/window\.gh\.load\("alpineComponents\/floor-prompts\.js"\)/.test(app), 'a part its host loads is not booted');
 });
 

@@ -131488,7 +131488,9 @@
 ["comment",[
 "THE HALF THE OBVIOUS SCAN GETS WRONG. Each of these is valid and must never",
 "be reported; a scan that flags them sends someone to \"fix\" working markup."
-],[],[]]
+],[],[]],
+
+["comment","text-base/7 is a font size over a line height; base alone is no colour.",[],[]]
 ]],
 ["node/test/deck-dock-reflow.mjs",[
 ["header",[
@@ -134309,8 +134311,9 @@
 "",
 "This check reads source, not a browser. It flags a `dragenter`,",
 "`dragover` or `drop` handler that calls preventDefault() unconditionally",
-"(an Alpine `.prevent` modifier, or a handler whose first statement is the",
-"call), unless its element carries `data-own-drop`."
+"(an Alpine `.prevent` modifier, or a call in the handler with no condition",
+"before it), unless its element carries `data-own-drop`. A handler that calls a",
+"named function is not followed into it."
 ],[],["inquiries/app-link-drop-jur75f.md"]],
 
 ["comment",[
@@ -134318,7 +134321,11 @@
 "line that starts a new tag, which is enough for an attribute check."
 ],[],[]],
 
-["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]]
+["comment","Whether a handler's text calls `v`.preventDefault() with no condition before it.",[],[]],
+
+["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]],
+
+["comment","The handler's text: to the `})` that closes a block, else to the line's end.",[],[]]
 ]],
 ["node/test/drop-zone.test.mjs",[
 ["header",[
@@ -142735,7 +142742,9 @@
 "their shape, not their truth: one row per key, a harness the tab lays out,",
 "dates that parse and run forward, a basis wherever a date is given, and a",
 "first use that names its session."
-],["docs/harness-tools.csv","docs/harness-limits.csv"],[]]
+],["docs/harness-tools.csv","docs/harness-limits.csv"],[]],
+
+["comment","The harnesses the tab lays out, from its own list.",[],[]]
 ]],
 ["node/test/headlines.test.mjs",[
 ["header",[
@@ -158261,10 +158270,13 @@
 "(2026-10-06) and a session's compaction summary on the Compactions page's",
 "thumbnail (2026-11-22). The galleries read the shots with the viewer's token.",
 "",
-"Held here: no screenshot folder is tracked, each of the three writers aims",
-"at the store, and the name pages-shots gives a page's shot is the one the",
+"Held here: no screenshot folder is tracked, each writer aims at the store, and the name pages-shots gives a page's shot is the one the",
 "app's catalogThumbPath and the gallery's catalog look up."
-],[],[]]
+],[],[]],
+
+["comment","Each writer runs a browser when loaded, so its output path is read, not run.",[],[]],
+
+["comment","the caller names the folder",[],[]]
 ]],
 ["node/test/shot-warnings.mjs",[
 ["header",[
