@@ -188,11 +188,33 @@ test('a decision is answered from the footer: the recommended option first, a no
   assert.equal(a.path, 'user-calls/s1-close-two.answers.jsonl');
 });
 
-test('a decision filed as Take or Adjust offers Take here, and leaves an adjustment to its form', () => {
+test('a decision filed as Take or Adjust offers both here, and says what it takes', async () => {
   const c = { id: 's1-take', kind: 'decision', open: true, question: 'Close it?', recommend: 'Close it' };
-  assert.deepEqual([...data.answersOf(c)], ['Take']);
+  assert.deepEqual([...data.answersOf(c)], ['Take', 'Adjust']);
+  assert.equal(data.answerLabel(c, 'Take'), 'Take: Close it');
   assert.equal(data.answerClass(c, 'Take'), 'btn-primary', 'taking is the recommendation, drawn as one');
   assert.deepEqual([...data.answersOf({ ...c, recommend: '' })], [], 'with nothing recommended there is nothing to take');
+  const a = { ...CALLS[1], id: 's1-adjust', options: null, answers: [], open: true };
+  data.tapAnswer(a, 'Adjust');
+  assert.equal(data.adjOpen['s1-adjust'], true, 'Adjust opens its form and sends nothing');
+  const n = posted.length;
+  await data.answer(a, 'Adjust', ' ', 'return');
+  assert.equal(posted.length, n, 'an adjustment without its note is not sent');
+  assert.equal(a.open, true);
+  await data.answer(a, 'Adjust', 'keep #1', 'return');
+  assert.deepEqual({ ...posted.at(-1).entry, at: '' }, { answer: 'Adjust', then: 'return', note: 'keep #1', at: '' });
+  assert.equal(a.open, false);
+});
+
+test('a brief that letters its options is read as options, the recommended one named', async () => {
+  if (!window.InquiryRecords?.questionParts) await import('../../lib/kits/inquiry-records.js');
+  await data.readBriefs();
+  const c = { id: 's1-abc', kind: 'decision', open: true, recommend: 'B, or A for two', brief: 'Where? (A) In a file. (B) In a row.' };
+  const b = data.briefOf(c);
+  assert.deepEqual(b.options.map((o) => o.key), ['A', 'B']);
+  assert.equal(b.rec, 'B');
+  assert.match(data.rowLine(c), /^B, or A for two: In a row\.?$/);
+  assert.equal(data.briefOf({ ...c, brief: 'No letters.' }).options.length, 0);
 });
 
 test('what moved since filing is counted in the header, which has no refresh of its own', async () => {
@@ -203,7 +225,7 @@ test('what moved since filing is counted in the header, which has no refresh of 
   await until(() => data.since['s1-close-two']?.at);
   assert.match(data.sinceLine(CALLS[1]), /: 1 of its 3 PRs was closed or merged\. 1 of its 3 PRs is still open\./,
     'a PR merged before the call is not news');
-  assert.equal(data.prsLine(CALLS[1]), '1/3 open');
+  assert.equal(data.prsLine(CALLS[1]), '1 of 3 PRs open');
   assert.equal(el.querySelector('[data-waiting-refresh]'), null, 'a reload is the refresh');
   assert.ok(![...head().querySelectorAll('button')].some((b) => /refresh|check github/i.test(b.getAttribute('aria-label') || '')));
   assert.equal(head().querySelector('[data-waiting-gemini]'), null, 'asking Gemini is an action, so it is the footer\'s');
