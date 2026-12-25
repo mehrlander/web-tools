@@ -690,7 +690,7 @@
    "family": "pages:prebuild",
    "lines": 372,
    "bytes": 21935,
-   "tests": 13,
+   "tests": 14,
    "boot": "prebuild"
   },
   {
@@ -816,7 +816,7 @@
    "family": "alpineComponents/cm-editor",
    "lines": 81,
    "bytes": 3029,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "lib": {
      "raw": 2150,
@@ -3438,7 +3438,7 @@
    "family": "kits/cm6-*",
    "lines": 211,
    "bytes": 8904,
-   "tests": 4,
+   "tests": 5,
    "bundle": {
     "app": {
      "raw": 6262,
@@ -3876,7 +3876,7 @@
    "family": "kits/doc-*",
    "lines": 92,
    "bytes": 5104,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 3261,
