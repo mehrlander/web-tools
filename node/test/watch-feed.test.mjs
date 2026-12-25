@@ -111,6 +111,9 @@ test('standing: the program-session entries any row spawned, started order, with
   assert.equal(s[1].short, 'bbbbbbbb');
   assert.equal(s[1].state, 'look');
   assert.deepEqual(s[1].branches, ['claude/content', 'claude/worker-x']);
+  assert.equal(s[1].row, rows[1], 'with its own record');
+  assert.deepEqual(s[1].workers, [{ id: 'session_W', title: 'Content worker: x', at: '2026-12-03T00:00:00Z', row: rows[2] }]);
+  assert.deepEqual([s[0].row, s[0].workers], [null, []]);
   assert.equal(s[0].short, '', 'a standing session without a record of its own keeps its name');
 });
 

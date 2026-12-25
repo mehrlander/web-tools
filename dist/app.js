@@ -181397,7 +181397,8 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
-\n\
+ \n\
+ \n\
  \n\
   function standing(rows) {\n\
     const bySession = new Map((rows || []).map((r) => [String(r?.agent || '').split('/').pop(), r]));\n\
@@ -181408,9 +181409,10 @@ ${body.outerHTML}\n\
     return spawned.map(([id, title, tags, at]) => {\n\
       const row = bySession.get(id) || null;\n\
       const m = String(title || '').match(/^(\\S+)\\s+(.*)$/) || [];\n\
-      const branches = new Set(row?.branches || []);\n\
-      for (const w of row?.spawned || []) for (const b of bySession.get(w[0])?.branches || []) branches.add(b);\n\
-      return { id, icon: m[1] || '', name: m[2] || String(title || ''),\n\
+      const workers = (row?.spawned || []).map(([wid, wtitle, , wat]) =>\n\
+        ({ id: wid, title: String(wtitle || ''), at: wat || '', row: bySession.get(wid) || null }));\n\
+      const branches = new Set([row, ...workers.map((w) => w.row)].flatMap((r) => r?.branches || []));\n\
+      return { id, title: String(title || ''), at: at || '', row, workers, icon: m[1] || '', name: m[2] || String(title || ''),\n\
                program: ((tags || []).find((t) => String(t).startsWith('program:')) || '').slice(8),\n\
                short: row?.id || '', day: row?.day || '', state: row?.state || '', ended: row?.ended || row?.started || at || '',\n\
                branches: [...branches] };\n\

@@ -68,6 +68,7 @@
       await gh.load('kits/session-render.js');
       await gh.load('kits/session-export.js');
       if (!window.ClosingState) await gh.load('kits/closing-state.js');
+      if (!window.WatchFeed) await gh.load('kits/watch-feed.js');
     } finally { window.__depsDone(); }
   } catch (e) {
     bootFailed(e);
@@ -241,31 +242,19 @@
           const index = await this.json('state/sessions.json', 'main', fresh);
           this.indexAt = index.generatedAt || '';
           const rows = index.rows || [];
-          const bySession = new Map(rows.map(r => [String(r.agent || '').split('/').pop(), r]));
-          // Every create_session a recorded session made, and the standing
-          // sessions among them, in the order they were started.
-          const seen = new Set();
-          const standing = rows.flatMap(r => r.spawned || [])
-            .filter(s => s[2].includes('program-session') && !seen.has(s[0]) && seen.add(s[0]))
-            .sort((a, b) => String(a[3]).localeCompare(String(b[3])));
+          const standing = window.WatchFeed.standing(rows);
           if (!standing.length) {
             const v = Math.max(0, ...rows.map(r => r.v || 0));
             this.stale = v < 28
               ? `Sessions index: row version ${v}, parentage needs 28.`
               : 'No indexed session started one tagged program-session.';
           }
-          const programs = standing.map(([id, title, tags, at]) => {
-            const row = bySession.get(id) || null;
-            const m = String(title).match(/^(\S+)\s+(.*)$/) || [];
-            const workers = (row?.spawned || []).map(([wid, wtitle, wtags, wat]) => {
-              const wrow = bySession.get(wid) || null;
-              return { id: wid, title: wtitle, at: wat, row: wrow, short: wrow?.id || '', agent: 'https://claude.ai/code/' + wid,
-                       label: String(wtitle).replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' };
-            });
-            return { id, title, at, row, short: row?.id || '', icon: m[1] || '•', name: m[2] || title,
-                     program: (tags.find(t => t.startsWith('program:')) || '').slice(8),
-                     workers, now: null, waits: [], calls: [], prs: [] };
-          });
+          const programs = standing.map(s => ({
+            ...s, icon: s.icon || '•',
+            workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: 'https://claude.ai/code/' + w.id,
+                                           label: w.title.replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' })),
+            now: null, waits: [], calls: [], prs: [],
+          }));
           // Filled through the reactive copy, so each later read redraws.
           this.programs = programs;
           const live = this.programs;
