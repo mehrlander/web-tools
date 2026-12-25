@@ -9606,13 +9606,16 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
+\n\
+ \n\
+ \n\
+ \n\
+\n\
  \n\
 \n\
  \n\
 \n\
  \n\
-\n\
- \n\
  \n\
 \n\
  \n\
@@ -9621,28 +9624,6 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
 \n\
@@ -9650,7 +9631,31 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
  \n\
 \n\
 \n\
+\n\
  \n\
+\n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
+\n\
+\n\
+ \n\
+\n\
+\n\
+ \n\
+\n\
+\n\
 \n\
 \n\
  \n\
@@ -9716,7 +9721,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         : esc(name.title))\n\
       + `</h2>`\n\
       + (n > 1 ? `<div class=\"flex flex-none items-center\">${arrow(-1, 'ph-caret-left', `Previous ${noun}`)}`\n\
-        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${i + 1}/${n}</span>`\n\
+        + `<span class=\"px-1 font-mono text-xs tabular-nums ${o.count || 'text-base-content/60'}\">${(name.count ? name.count.i : i) + 1}/${name.count ? name.count.n : n}</span>`\n\
         + `${arrow(1, 'ph-caret-right', `Next ${noun}`)}</div>` : '')\n\
       + door;\n\
   }\n\
@@ -9804,7 +9809,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     const paint = () => {\n\
       const n = cards.length, c = cards[at];\n\
       let name = n && o.name ? o.name(c.id, c.sub) : null;\n\
-      if (name && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n\
+      if (name && !name.count && c.n > 1 && (name.pill == null || name.pill === '')) name = { ...name, pill: tabOf(c).label };\n\
       headEl.innerHTML = o.head ? o.head({ i: at, n, tight, id: c && c.id, sub: c && c.sub })\n\
         : head(name, at, n, noun, { deck: !!o.deck, tight, slim: !!o.slim });\n\
 \n\
@@ -10124,7 +10129,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
         const t = focusable(el) ? el : list;\n\
         if (focusable(t) && t.focus) t.focus({ preventScroll: true });\n\
       };\n\
-      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : undefined; };\n\
+      const subAt = (e, r) => { const t = e.target.closest && e.target.closest('[data-ls-sub]'); return t && r.contains(t) ? t.getAttribute('data-ls-sub') : o.rowSub ? o.rowSub(r.getAttribute('data-' + key)) : undefined; };\n\
       const onClick = e => {\n\
         if (e.defaultPrevented) return;\n\
         const r = rowOf(e);\n\
