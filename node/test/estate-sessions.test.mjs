@@ -361,10 +361,11 @@ test('the start is dropped when it rounds to the same label as the tip', () => {
 // The duration left the row and has to still be reachable: the span between two
 // rounded labels is not the same fact as 8h1m, and the title is where a reader
 // goes for the clock times anyway.
-test('the title keeps the absolute times and the exact duration', () => {
+test('the title gives both ends on the reader-s own clock and the exact duration', () => {
   const t = data.sessionSpanTitle({ started: '2026-09-04T04:53:59Z', ended: '2026-09-04T12:54:39Z', mins: 481 });
-  assert.match(t, /2026-09-04T04:53:59Z → 2026-09-04T12:54:39Z/);
-  assert.match(t, /8h1m/, 'the duration the row no longer prints');
+  assert.doesNotMatch(t, /T\d\d:|Z/, 'no stored UTC string');
+  assert.match(t, /^Sep \d+, .+ → .+ · 8h1m/);
+  assert.equal(data.durLabel(1620), '1d3h');
 });
 
 test('the token headline is output, not the cache reads that dwarf it', () => {
@@ -372,6 +373,22 @@ test('the token headline is output, not the cache reads that dwarf it', () => {
     rec({ tokens: { input: 624, output: 337631, cache_read: 92466018, cache_write: 3979906 } }), 'x');
   assert.equal(data.tokenShort(row), '338k');
   assert.match(data.tokenLabel(row), /cache read 92466018/);
+});
+
+test('one of a thing is not called many', () => {
+  assert.match(data.topToolsLabel({ calls: 1 }), /^1 tool call$/);
+  assert.match(data.filesLabel({ filesTotal: 1 }), /^1 file opened/);
+  assert.match(data.filesLabel({ filesTotal: 2 }), /^2 files opened/);
+});
+
+test('the note on rows still to be read counts those that draw no marker', () => {
+  const was = data.sessionRows_, S = window.RepoSessionsCache, now = new Date().toISOString();
+  const row = (id, state) => ({ id, day: now.slice(0, 10), started: now, ended: now, repos: [], state, v: S.ROW_V - 1 });
+  data.sessionRows_ = [row('aaaa1111', 'merged'), row('bbbb2222', '')];
+  data.sessionScope = 'all';
+  assert.equal(data.sessionsBehindState, 1);
+  assert.equal(data.countsClosingStates.behind.n, 1, 'as the Counts tab says it');
+  data.sessionRows_ = was;
 });
 
 test('the finder\'s open-session event opens the shared brief with the submitted query', async () => {

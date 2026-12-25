@@ -11562,19 +11562,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
  \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
   const RAIL_BINS = 1000;\n\
 \n\
 \n\
@@ -11587,6 +11574,9 @@ document.addEventListener('alpine:init', function() {\n\
   const ROWS_REV = new WeakMap();\n\
   let rowsSeen = 0;\n\
   const rowsRev = (a) => { if (!a) return 0; if (!ROWS_REV.has(a)) ROWS_REV.set(a, ++rowsSeen); return ROWS_REV.get(a); };\n\
+ \n\
+  const clockAt = (at, day) => new Date(at).toLocaleString([], { ...(day ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });\n\
+  const otherDay = (a, b) => new Date(a).toDateString() !== new Date(b).toDateString();\n\
 \n\
 \n\
   let flashT = 0;\n\
@@ -11645,20 +11635,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
- \n\
- \n\
- \n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -11747,62 +11724,13 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
     const standingRead = new Map(), STANDING_MS = 5 * 60000;\n\
     let discussionSeq = 0, discussionKey = '', discussionRowsMemo = null;\n\
- \n\
- \n\
-\n\
 \n\
  \n\
 \n\
 \n\
  \n\
  \n\
- \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -11820,46 +11748,11 @@ document.addEventListener('alpine:init', function() {\n\
           <template x-for=\"p in i.prs.slice(0, 3)\" :key=\"p\">\n\
             <a :href=\"topicPrHref(p)\" target=\"_blank\" rel=\"noopener\" class=\"font-mono text-xs text-base-content/50 hover:text-primary cursor-pointer\" x-text=\"p\"></a>\n\
           </template>\n\
+          <span x-show=\"i.prs.length > 3\" class=\"font-mono text-xs text-base-content/40\" x-text=\"'+' + (i.prs.length - 3)\"></span>\n\
           <span class=\"text-xs text-base-content/40 max-sm:hidden\" x-text=\"i.sub || i.area || ''\"></span>\n\
           <span class=\"font-mono text-xs text-base-content/40 tabular-nums\" x-text=\"i.day\"></span>\n\
         </span>\n\
       </div>`;\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
  \n\
     const ACTIVITY_TABS = ['inquiries', 'props', 'calls', 'research', 'branches', 'sessions', 'writes', 'chats', 'rendered', 'token-usage'];\n\
  \n\
@@ -11899,17 +11792,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     const ROUTES_REPO = 'mehrlander/web-tools';\n\
- \n\
- \n\
-    const SURFACE_TEMPLATE = {\n\
-      manifest: { name: '', description: '', category: 'showcase',\n\
-                  schema: { name: 'surface', version: 2 } },\n\
-      items: [],\n\
-    };\n\
-\n\
- \n\
-    const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
-\n\
  \n\
     const deckFailed = (e, what) => {\n\
       window.__note?.(e, { where: WHERE, why: 'The ' + what + ' does not open' });\n\
@@ -11976,6 +11858,35 @@ document.addEventListener('alpine:init', function() {\n\
       </button>`;\n\
 \n\
 \n\
+    const signedOut = (line) => `\n\
+            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">${line}\n\
+              <button type=\"button\" @click=\"document.getElementById('repo')?.__repo?.openDialog(null, { estate: true })\"\n\
+                      class=\"link link-primary\">Add a token</button></p>`;\n\
+ \n\
+ \n\
+    const lifespan = (start, last, title, when, more = '') => `\n\
+                    <span x-show=\"${when}\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\"${more}\n\
+                          :data-title-tip=\"${title}\">\n\
+                      <template x-if=\"${start}\">\n\
+                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
+                          <span x-text=\"${start}\"></span>\n\
+                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
+                        </span>\n\
+                      </template>\n\
+                      <span class=\"text-base-content/50\" x-text=\"agoShort(${last})\"></span>\n\
+                    </span>`;\n\
+    const branchLifespan = lifespan('branchStart(row)', 'row.date', 'branchSpanTitle(row)', 'row.date');\n\
+ \n\
+ \n\
+    const findingLines = (list) => `\n\
+                  <template x-for=\"f in ${list}\" :key=\"f.id\">\n\
+                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
+                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
+                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
+                      <span x-text=\"f.title\"></span></button>\n\
+                  </template>`;\n\
+\n\
+\n\
     const moreButton = (shown, total, act, when = '') => `\n\
               <button x-show=\"${when}${shown} < ${total}\" type=\"button\" @click=\"${act}\"\n\
                       class=\"self-start btn btn-ghost btn-sm gap-1.5 text-base text-base-content/60\">\n\
@@ -12039,16 +11950,10 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
  \n\
- \n\
-    const branchRowBody = (opts = {}) => `\n\
+\n\
+    const branchRowBody = (panel = false) => `\n\
                   <div class=\"flex items-center gap-2 min-w-0\" data-part=\"title\">\n\
 \n\
 \n\
@@ -12067,8 +11972,6 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                       <span class=\"max-sm:hidden\" x-text=\"repoShort(row.repo)\"></span></button>\n\
                     <span class=\"max-sm:hidden text-base-content/30 shrink-0\">/</span>\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -12152,37 +12055,16 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-                    ${opts.nested ? '' : `\n\
-                    <span x-show=\"row.date\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\"\n\
-                          :data-title-tip=\"branchSpanTitle(row)\">\n\
-                      <template x-if=\"branchStart(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"branchStart(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(row.date)\"></span>\n\
-                    </span>\n\
-                    `}\n\
+                    ${panel ? '' : branchLifespan}\n\
                   </div>\n\
                   <p x-show=\"branchLine(row)\" data-part=\"summary\"\n\
-                     class=\"${opts.panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
+                     class=\"${panel ? 'break-words' : 'truncate'} mt-0.5\"\n\
                      :class=\"branchLine(row)?.pr\n\
                                ? 'text-base text-base-content/60'\n\
                                : 'font-mono text-sm text-base-content/60'\"\n\
                      :data-title-tip=\"branchLineTitle(row)\"\n\
                      x-text=\"branchLine(row)?.text\"></p>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                  <template x-for=\"f in rowFindings(row)\" :key=\"f.id\">\n\
-                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
-                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
-                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
-                      <span x-text=\"f.title\"></span></button>\n\
-                  </template>\n\
+                  ${findingLines('rowFindings(row)')}\n\
 \n\
 \n\
 \n\
@@ -12200,25 +12082,9 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
                   <div class=\"flex items-start gap-x-3 mt-2 text-base\" data-part=\"actions\">\n\
                     <div class=\"min-w-0 flex-1 flex items-center flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5\">\n\
-                    ${opts.nested ? `\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-                    <span x-show=\"row.date\" class=\"flex items-center gap-1 shrink-0 tabular-nums\"\n\
-                          :data-title-tip=\"branchSpanTitle(row)\">\n\
-                      <template x-if=\"branchStart(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"branchStart(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(row.date)\"></span>\n\
-                    </span>\n\
-                    ` : ''}\n\
+                    ${panel ? branchLifespan : ''}\n\
 \n\
 \n\
 \n\
@@ -12266,7 +12132,7 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-${opts.nested ? '' : `\n\
+${panel ? '' : `\n\
 \n\
 \n\
 \n\
@@ -12525,20 +12391,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           <div x-show=\"isActivityTab\" data-activity-tabs class=\"flex items-center gap-1 mb-4\">\n\
           <div x-effect=\"tab; $nextTick(() => $el.querySelector('[role=tab][aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))\"\n\
                class=\"flex min-w-0 items-center gap-2 -mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden\">\n\
@@ -12677,8 +12529,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
               <label class=\"input input-sm px-2 flex items-center gap-1.5 grow basis-0 min-w-0 max-w-md\" :data-slot=\"tab !== 'rendered' && !['inquiries', 'props', 'calls', 'research'].includes(tab) && tab !== 'token-usage' && 'frame:search'\">\n\
-                <i class=\"ph ph-magnifying-glass text-base-content/40\"\n\
-                   data-title-tip=\"Sessions: title, ask, repos, branches, files. Branches: repo, name, PR number and title. Writes: commit message, repo, SHA. Chats: title, tags and summary, in the loaded months.\"></i>\n\
+                <i class=\"ph ph-magnifying-glass text-base-content/40\"></i>\n\
                 <input type=\"search\" x-model.debounce.150ms=\"activityQuery\" data-find-input\n\
                        :placeholder=\"activityPlaceholder\"\n\
                        :data-find-count=\"tab === 'sessions' && sessionSearchPending ? '' : (activityCounts?.[tab] ?? '')\"\n\
@@ -12704,17 +12555,8 @@ ${opts.nested ? '' : `\n\
                   <i class=\"ph ph-gauge text-lg\"></i><span>Token usage</span></button>\n\
               </div>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
           </div>\n\
           </div>\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -12748,9 +12590,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             ${crawlBar('sessions', 'sessionsBusy')}\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              Session records live in the private registry. Add a token on Repos to see them.\n\
-            </p>\n\
+            ${signedOut('Session records live in the private registry.')}\n\
 \n\
 \n\
 \n\
@@ -12944,7 +12784,7 @@ ${opts.nested ? '' : `\n\
                               :class=\"r.status.owner ? 'bg-primary/10 text-primary font-medium' : r.status.ask === 'working' ? 'bg-base-200 text-base-content/70' : 'text-base-content/50'\"\n\
                               :data-title-tip=\"r.status.note\" data-part=\"meta\">\n\
                           <span x-show=\"r.status.mark\" class=\"leading-none\" x-text=\"r.status.mark\"></span><span x-show=\"r.status.label\" x-text=\"r.status.label\"></span></span></span>\n\
-                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + r.at\" x-text=\"agoShort(r.at)\"></span>\n\
+                        <span x-show=\"r.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/50\" :data-title-tip=\"'Last activity ' + whenAgo(r.at)\" x-text=\"agoShort(r.at)\"></span>\n\
                         <a :href=\"r.url\" target=\"_blank\" rel=\"noopener\" data-title-tip=\"Open on claude.ai\" aria-label=\"Open on claude.ai\"\n\
                            class=\"shrink-0 inline-flex items-center text-base-content/50 hover:text-primary\" :class=\"r.at ? '' : 'ml-auto'\"><i class=\"ph ph-arrow-square-out text-base\"></i></a>\n\
                       </div>\n\
@@ -12960,7 +12800,7 @@ ${opts.nested ? '' : `\n\
                           <i class=\"ph ph-tree-structure text-base text-base-content/40\"></i><span x-text=\"r.workers\"></span><span class=\"hidden sm:inline\" x-text=\"r.workers === 1 ? 'session' : 'sessions'\"></span></button>\n\
                         <button x-show=\"r.n && (r.threads || r.open.length || r.prs.length || standingUse(r))\" type=\"button\" @click=\"open = !open\" :aria-expanded=\"String(open)\" :aria-label=\"'More on ' + r.name\"\n\
                                 class=\"shrink-0 inline-flex items-center gap-1 hover:text-primary\" data-standing-disclosure\n\
-                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + standingCount((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
+                                :data-title-tip=\"r.unlisted ? 'The workthreads list names this session in no open workthread, so its open topics show instead' : (r.onOwner ? r.onOwner + ' of its ' + countOf((r.threads || r.open).length, r.threads ? 'open thread' : 'open topic') + ' wait on you. ' : '') + 'Workthreads, PRs, context and compactions'\">\n\
 \n\
                           <template x-if=\"r.threads || r.open.length\"><span class=\"inline-flex items-center gap-1 tabular-nums\">\n\
                             <i x-show=\"!r.onOwner\" class=\"ph text-base text-base-content/40\" :class=\"r.threads ? 'ph-list-checks' : 'ph-tag'\"></i>\n\
@@ -12987,7 +12827,7 @@ ${opts.nested ? '' : `\n\
                                    :data-title-tip=\"'Open the last compaction summary, ' + Math.round((standingUse(r).last?.before || 0) / 1000) + 'k before'\"\n\
                                    class=\"inline-flex items-center gap-1 hover:text-primary\">\n\
                                   <i class=\"ph ph-arrows-in-line-vertical text-base text-base-content/40\"></i>\n\
-                                  <span x-text=\"standingCount(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
+                                  <span x-text=\"countOf(standingUse(r).count, 'compaction') + ', last ' + agoShort(standingUse(r).last?.at)\"></span></a>\n\
                               </span>\n\
                             </template>\n\
                             <template x-for=\"w in r.waits.filter(w => w.w !== 'owner')\" :key=\"w.w\">\n\
@@ -13019,7 +12859,7 @@ ${opts.nested ? '' : `\n\
                           </template>\n\
                           <button x-show=\"r.threads && r.open.length\" type=\"button\" @click=\"topics = !topics\" :aria-expanded=\"String(topics)\"\n\
                                   class=\"self-start inline-flex items-center gap-1 text-base-content/60 hover:text-primary\" data-standing-topics>\n\
-                            <span x-text=\"standingCount(r.open.length, 'open topic')\"></span>\n\
+                            <span x-text=\"countOf(r.open.length, 'open topic')\"></span>\n\
                             <i class=\"ph text-xs text-base-content/40\" :class=\"topics ? 'ph-caret-up' : 'ph-caret-down'\"></i></button>\n\
                           <template x-for=\"t in ((!r.threads || topics) ? r.open : [])\" :key=\"t.topic\">\n\
                             <div class=\"flex items-baseline gap-2 min-w-0\">\n\
@@ -13142,13 +12982,6 @@ ${opts.nested ? '' : `\n\
                   <span class=\"font-mono opacity-60\" x-text=\"s.count\"></span></button>\n\
               </template>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -13357,6 +13190,9 @@ ${opts.nested ? '' : `\n\
               </div>\n\
              </div>\n\
             </div>\n\
+\n\
+\n\
+\n\
             <p x-show=\"authed && sessionTab === 'list' && !sessionsLoading && sessionsBehindState\"\n\
                class=\"text-sm text-base-content/40 mb-3\"\n\
                x-text=\"sessionsBehindState === 1\n\
@@ -13386,10 +13222,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
             <div x-show=\"authed && sessionTab === 'list' && sessionNodes.length && !sessionStrip\" class=\"flex flex-col\" :class=\"sessionGroups ? '' : 'gap-2'\"\n\
                  x-ref=\"sessionCards\" data-pattern=\"list\" data-part=\"list\">\n\
 \n\
@@ -13415,7 +13247,7 @@ ${opts.nested ? '' : `\n\
                     <i x-show=\"!n.head.p\" class=\"ph ph-dots-three-circle w-5 shrink-0 text-center text-lg text-base-content/40\"></i>\n\
                     <span class=\"min-w-0 truncate font-medium\" x-text=\"sessionGroupLabel(n.head)\"></span>\n\
                     <span class=\"shrink-0 text-sm tabular-nums text-base-content/50\"><span class=\"font-mono\" x-text=\"n.head.nodes.length\"></span><span x-show=\"n.head.p\" class=\"hidden sm:inline\"> started</span></span>\n\
-                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + n.head.at\" x-text=\"agoShort(n.head.at)\"></span>\n\
+                    <span x-show=\"n.head.at\" class=\"ml-auto shrink-0 font-mono text-sm text-base-content/40\" :data-title-tip=\"'Latest activity among these sessions, ' + whenAgo(n.head.at)\" x-text=\"agoShort(n.head.at)\"></span>\n\
                   </button>\n\
                 </template>\n\
                 <template x-if=\"n.more\">\n\
@@ -13644,16 +13476,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-                    <span x-show=\"row.started\" class=\"flex items-center gap-1 text-base shrink-0 tabular-nums\" data-part=\"meta\"\n\
-                          :data-title-tip=\"sessionSpanTitle(row)\">\n\
-                      <template x-if=\"sessionStartAgo(row)\">\n\
-                        <span class=\"flex items-center gap-1 text-base-content/30\">\n\
-                          <span x-text=\"sessionStartAgo(row)\"></span>\n\
-                          <i class=\"ph ph-arrow-right text-xs opacity-70\"></i>\n\
-                        </span>\n\
-                      </template>\n\
-                      <span class=\"text-base-content/50\" x-text=\"agoShort(sessionLastAt(row))\"></span>\n\
-                    </span>\n\
+                    ${lifespan('sessionStartAgo(row)', 'sessionLastAt(row)', 'sessionSpanTitle(row)', 'row.started', ' data-part=\"meta\"')}\n\
                   </div>\n\
 \n\
 \n\
@@ -13674,12 +13497,7 @@ ${opts.nested ? '' : `\n\
                           x-text=\"sessionAsk(row)\"></button>\n\
 \n\
 \n\
-                  <template x-for=\"f in sessionFindings(row)\" :key=\"f.id\">\n\
-                    <button @click.stop=\"openFinding(f)\" data-part=\"links\"\n\
-                            class=\"cursor-pointer flex items-start gap-1.5 mt-1 text-base text-left text-base-content/80 hover:text-primary\">\n\
-                      <i class=\"ph ph-plant text-base mt-0.5 shrink-0 text-primary\"></i>\n\
-                      <span x-text=\"f.title\"></span></button>\n\
-                  </template>\n\
+                  ${findingLines('sessionFindings(row)')}\n\
                   <div x-show=\"sessionDetailErr && openSessionId === row.id\"\n\
                        class=\"text-base text-error font-mono mt-1\" x-text=\"sessionDetailErr\"></div>\n\
 \n\
@@ -13726,7 +13544,7 @@ ${opts.nested ? '' : `\n\
                             @mouseenter=\"hoverSessionCard(row, 'turns', $event)\"\n\
                             @mouseleave=\"hoverLeaveRowCard()\" data-part=\"meta\"\n\
                             class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
-                            :aria-label=\"row.exchanges + ' user turns, ' + row.messages + ' assistant messages'\">\n\
+                            :aria-label=\"countOf(row.exchanges, 'user turn') + ', ' + countOf(row.messages, 'assistant message')\">\n\
                       <i class=\"ph ph-chats-circle text-lg opacity-60\"></i><span x-text=\"row.exchanges\"></span></button>\n\
                     <button @click.stop=\"openSessionCard(row, 'tools', $event)\"\n\
                             @mouseenter=\"hoverSessionCard(row, 'tools', $event)\"\n\
@@ -13764,7 +13582,7 @@ ${opts.nested ? '' : `\n\
                             class=\"cursor-pointer flex items-center gap-1 text-base-content/60 font-mono tabular-nums hover:text-primary transition-colors\"\n\
                             :aria-label=\"filesLabel(row)\">\n\
                       <i class=\"ph ph-files text-lg opacity-60\"></i><span x-text=\"row.filesTotal\"></span></button>\n\
-                    <span x-show=\"!row.filesTotal && row.schema < 3\" data-part=\"meta\"\n\
+                    <span x-show=\"!row.filesTotal && row.schema < 3 && !row.assistant\" data-part=\"meta\"\n\
                           class=\"flex items-center gap-1 text-base-content/30 font-mono tabular-nums\"\n\
                           data-title-tip=\"This record predates file-attention capture (schema 3); its files were never recorded.\">\n\
                       <i class=\"ph ph-files text-lg\"></i><span>&mdash;</span></span>\n\
@@ -13802,6 +13620,7 @@ ${opts.nested ? '' : `\n\
                          class=\"flex items-center gap-1 text-primary/80 hover:text-primary transition-colors\">\n\
                         <i class=\"ph ph-book-open-text text-lg\"></i></a>\n\
                     </template>\n\
+                    <span x-show=\"(row.guides || []).length > 3\" class=\"font-mono text-sm text-base-content/50\" x-text=\"'+' + ((row.guides || []).length - 3)\"></span>\n\
 \n\
 \n\
 \n\
@@ -13917,25 +13736,11 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
                       <button @click.stop=\"openSession(row)\"\n\
-                              :data-title-tip=\"row.exchanges ? 'Read ' + row.exchanges + ' cards one at a time'\n\
+                              :data-title-tip=\"row.exchanges ? 'Read ' + countOf(row.exchanges, 'card') + ' one at a time'\n\
                                                     : 'Read this session as a conversation'\"\n\
                               class=\"cursor-pointer flex items-center text-primary/70 hover:text-primary transition-colors shrink-0\">\n\
                         <i class=\"ph text-xl\" :class=\"sessionDetailLoading && openSessionId === row.id\n\
                                                         ? 'ph-circle-notch animate-spin' : 'ph-cards-three'\"></i></button>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
                       <button @click.stop=\"copySessionPointer(row)\"\n\
                               data-title-tip=\"Copy a pointer to this session: id, name, opening ask, store path, page link, and the search.py command a later session can run\"\n\
                               class=\"cursor-pointer flex items-center text-base-content/30 hover:text-primary transition-colors shrink-0\">\n\
@@ -14332,7 +14137,7 @@ ${opts.nested ? '' : `\n\
                         <span class=\"flex shrink-0 items-center gap-2\">\n\
                           <span class=\"hidden sm:flex items-center gap-1\" data-at=\"gemini-repos\">\n\
                             <template x-for=\"r in geminiRepos(s)\" :key=\"r\"><span class=\"inline-flex text-base leading-none\" :data-title-tip=\"r\" x-html=\"repoMarkHtml(r)\"></span></template></span>\n\
-                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + geminiWhen(geminiAt(s)) + '. Summarized ' + geminiWhen(s.at)\"></span>\n\
+                          <span class=\"w-10 text-right font-mono text-sm text-base-content/50 tabular-nums\" x-text=\"agoShort(geminiAt(s))\" :data-title-tip=\"'Last turn read ' + whenAgo(geminiAt(s)) + '. Summarized ' + whenAgo(s.at)\"></span>\n\
                         </span>\n\
                       </a>\n\
                     </li>\n\
@@ -14412,12 +14217,12 @@ ${opts.nested ? '' : `\n\
                               :class=\"topicWebArea === r.area ? 'text-primary' : (topicRowDim(r) ? 'text-base-content/40' : '')\">\n\
                             <td class=\"py-0.5 pr-2 truncate max-w-0 w-full group-hover:text-primary\" :class=\"r.sub ? 'pl-4 text-base-content/70' : 'font-medium'\">\n\
                               <span x-text=\"r.sub ? r.area.replace(/^DRS /, '') : r.area\"\n\
-                                    :data-title-tip=\"r.sub ? 'A draft sub-area of Budget DRS, from user call 8873f981-topics-drs-split, applied here only until the owner answers it' : (r.area + ' · ' + areaTip().text)\"\n\
-                                    :data-title-tip-lead=\"r.sub ? 'Draft' : areaTip().lead\"></span>\n\
+                                    :data-title-tip=\"r.sub ? 'A sub-area of Budget DRS, from user call 8873f981-topics-drs-split: accepted, and not yet applied to the records' : (r.area + ' · ' + areaTip().text)\"\n\
+                                    :data-title-tip-lead=\"r.sub ? 'Sub-area' : areaTip().lead\"></span>\n\
                               <a x-show=\"r.kin.length && !r.sub\" href=\"https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-topics-drs-split.json\"\n\
                                  target=\"_blank\" rel=\"noopener\" @click.stop\n\
                                  class=\"ml-1 text-xs text-warning hover:text-primary cursor-pointer\"\n\
-                                 data-title-tip=\"The sub-areas below are a draft split the owner has not ruled on; this opens the call\" data-title-tip-lead=\"Draft split\">draft</a>\n\
+                                 data-title-tip=\"The sub-areas below are accepted, and not yet applied to the records; this opens the call\" data-title-tip-lead=\"Accepted split\">split</a>\n\
                             </td>\n\
                             <template x-for=\"(n, k) in r.cells\" :key=\"k\">\n\
                               <td class=\"p-0.5\"><div class=\"h-6 rounded-sm text-center text-xs leading-6 tabular-nums\"\n\
@@ -14543,7 +14348,7 @@ ${opts.nested ? '' : `\n\
 \n\
                 <div class=\"mt-2 pt-2 border-t border-base-300 flex flex-col gap-0.5\">\n\
                   <div x-show=\"countsClosingStates.none.n\" class=\"flex items-center gap-2 text-base\"\n\
-                       data-title-tip=\"No closing state: the reply did not end in the convention's shape. Every record before 2026-08 is here, and no refresh will change it.\">\n\
+                       data-title-tip=\"No closing state: a conversation captured on the Lenovo, or a reply that ended in none. No refresh will change it.\">\n\
                     <span class=\"w-6 text-right text-base-content/30 leading-none\">–</span>\n\
                     <div class=\"h-4 rounded-sm bg-base-content/20\" :style=\"'width:' + countsClosingStates.none.pct + '%'\"></div>\n\
                     <span class=\"tabular-nums text-base-content/50\" x-text=\"countsClosingStates.none.n\"></span>\n\
@@ -14592,12 +14397,13 @@ ${opts.nested ? '' : `\n\
                       class=\"flex items-center gap-1.5 text-base text-base-content/60 hover:text-base-content mb-2\">\n\
                 <i class=\"ph text-sm\" :class=\"showAttention ? 'ph-caret-down' : 'ph-caret-right'\"></i>\n\
                 <i class=\"ph ph-chart-bar text-lg opacity-60\"></i>\n\
-                <span x-text=\"'File attention across ' + sessionRows.length + ' sessions'\"></span>\n\
+                <span x-text=\"'File attention across ' + countOf(allSessionRows.length, 'session')\"></span>\n\
               </button>\n\
               <template x-if=\"showAttention\">\n\
                 <div>\n\
                   <p class=\"text-sm text-base-content/40 mb-2\">\n\
-                    Distinct sessions that opened each file, busiest first. Counts Read, Edit,\n\
+                    Distinct sessions that opened each file, busiest first, among the files each\n\
+                    session opened most<span x-show=\"sessionAttention.length > 40\" x-text=\"': 40 of ' + sessionAttention.length\"></span>. Counts Read, Edit,\n\
                     Write and NotebookEdit only: a file opened through a shell command, or a doc\n\
                     injected at session start, does not appear here at all.\n\
                   </p>\n\
@@ -14641,9 +14447,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
             ${crawlBar('activity', 'activityBusy')}\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              Open branches live in the private registry. Add a token on Repos to see them.\n\
-            </p>\n\
+            ${signedOut('Open branches live in the private registry.')}\n\
 \n\
 \n\
 \n\
@@ -14784,14 +14588,6 @@ ${opts.nested ? '' : `\n\
                 <span x-text=\"' ' + queriedBranchRows.length + (queriedBranchRows.length === 1 ? ' branch matches' : ' branches match') + ' outside this view.'\"></span>\n\
                 <button type=\"button\" class=\"link link-primary\" @click=\"showQueryIn('branches')\">Show all</button></span>\n\
             </div>\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
 \n\
 \n\
 \n\
@@ -14996,9 +14792,7 @@ ${opts.nested ? '' : `\n\
 \n\
           <template x-if=\"openedPanes.writes\">\n\
           <div class=\"flex-1 min-w-0\" data-pane=\"writes\" :class=\"tab==='writes' ? '' : 'hidden'\">\n\
-            <p x-show=\"!authed\" class=\"text-base text-base-content/60\">\n\
-              The commit stream comes from the private activity cache. Add a token on Repos to read it.\n\
-            </p>\n\
+            ${signedOut('The commit stream comes from the private registry.')}\n\
 \n\
             <div x-show=\"authed\">\n\
 \n\
@@ -15140,17 +14934,17 @@ ${opts.nested ? '' : `\n\
             <template x-if=\"gemini.health\">\n\
               <div class=\"grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2.5 text-sm\">\n\
                 <span class=\"text-base-content/60\">Last topic write</span>\n\
-                <span class=\"tabular-nums\" x-text=\"geminiWhen(gemini.health.last)\"></span>\n\
+                <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.last)\"></span>\n\
                 <span class=\"text-base-content/60\">Record commits since</span>\n\
                 <span class=\"tabular-nums\" x-text=\"gemini.health.waiting\"></span>\n\
                 <template x-if=\"gemini.health.waiting\">\n\
                   <span class=\"contents\">\n\
                     <span class=\"text-base-content/60\">Oldest waiting</span>\n\
-                    <span class=\"tabular-nums\" x-text=\"geminiWhen(gemini.health.waitingSince)\"></span>\n\
+                    <span class=\"tabular-nums\" x-text=\"whenAgo(gemini.health.waitingSince)\"></span>\n\
                   </span>\n\
                 </template>\n\
                 <span class=\"text-base-content/60\">Daemon's last commit</span>\n\
-                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? geminiWhen(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
+                <span class=\"min-w-0\" x-text=\"gemini.health.alive ? whenAgo(gemini.health.alive.at) + ' · ' + gemini.health.alive.what : 'none in the commits read'\"></span>\n\
                 <template x-if=\"gemini.health.behind\">\n\
                   <span class=\"contents\">\n\
                     <span class=\"flex items-center gap-1.5 text-base-content/60\"><span class=\"size-2 shrink-0 rounded-full bg-warning\"></span>Behind</span>\n\
@@ -15179,7 +14973,7 @@ ${opts.nested ? '' : `\n\
                                    + 'px;max-height:' + branchTip.mh + 'px' : 'left:-9999px;top:-9999px'\">\n\
             <template x-for=\"bt in (branchTip?.kind === 'tile' ? [branchTip] : [])\" :key=\"bt.key\">\n\
               <div x-data=\"{ row: bt.row, siblings: bt.siblings }\" class=\"px-3 py-2.5\">\n\
-                ${branchRowBody({ nested: true, panel: true })}\n\
+                ${branchRowBody(true)}\n\
 \n\
 \n\
                 <div x-show=\"(row.sessions || []).length > 1\" class=\"mt-1.5\">\n\
@@ -15699,29 +15493,6 @@ ${opts.nested ? '' : `\n\
             </template>\n\
           </div>\n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
         </div>`,\n\
 \n\
       loading: true,\n\
@@ -15893,8 +15664,6 @@ ${opts.nested ? '' : `\n\
  \n\
       OPEN_ROW: ' border-y-2 border-r-2 -my-0.5 pr-2.5 shadow-md',\n\
       SHUT_ROW: ' pr-3',\n\
-      OPEN_TILE: ' border-2 -m-px shadow-md',\n\
-      SHUT_TILE: ' border',\n\
       branchIsOpen(row){\n\
         const d = this.detailRow;\n\
         return !!d && !!row && d.repo === row.repo && d.name === row.name;\n\
@@ -16328,9 +16097,6 @@ ${opts.nested ? '' : `\n\
       },\n\
 \n\
  \n\
- \n\
-\n\
- \n\
 \n\
       stageSeen: false,\n\
 \n\
@@ -16436,9 +16202,6 @@ ${opts.nested ? '' : `\n\
         if (v === 'activity') return 'branches';\n\
         return ACTIVITY_TABS.includes(v) ? v : 'repos';\n\
       },\n\
-\n\
- \n\
-\n\
  \n\
       get paneFill(){ return ['inquiries', 'props', 'calls', 'research'].includes(this.tab) || this.sessionsFill; },\n\
       get callsSeen(){ return !!window.__app?.waitingSeen; },\n\
@@ -16496,34 +16259,13 @@ ${opts.nested ? '' : `\n\
       },\n\
 \n\
       registry(){ return window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private'; },\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
+ \n\
 \n\
  \n\
       regGH(ref = 'main'){\n\
- \n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
- \n\
 \n\
         const key = this.registry() + '\\u0000' + (window.TOKEN || '');\n\
         if (this._regKey !== key) {\n\
@@ -16916,13 +16658,11 @@ ${opts.nested ? '' : `\n\
       closeGeminiTip(){ clearTimeout(this._geminiTipT); this.geminiTip = null; geminiTipEl = null; },\n\
 \n\
  \n\
-      geminiWhen(iso){\n\
-        const d = iso ? new Date(iso) : null;\n\
-        if (!d || isNaN(d)) return 'an unknown time';\n\
-        const clock = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();\n\
-        const day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ';\n\
-        const ago = this.agoShort(d.toISOString());\n\
-        return day + clock + (ago ? ' (' + ago + ')' : '');\n\
+      whenAgo(iso){\n\
+        const at = Date.parse(iso || '');\n\
+        if (!Number.isFinite(at)) return 'an unknown time';\n\
+        const ago = this.agoShort(iso);\n\
+        return clockAt(at, otherDay(at, Date.now())) + (ago ? ' (' + ago + ')' : '');\n\
       },\n\
       geminiAt(s){ return s.headlines[0]?.at || s.at || ''; },\n\
  \n\
@@ -17005,7 +16745,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
-      TOPIC_WAITS: { owner: 'you', session: 'session', external: 'outside' },\n\
+      TOPIC_WAITS: { owner: 'you', session: 'the session', external: 'someone outside' },\n\
       topicMark(t){\n\
         return window.RepoSessionsCache?.statusMark?.(t?.status) || null;\n\
       },\n\
@@ -17018,7 +16758,7 @@ ${opts.nested ? '' : `\n\
       sessionTopicChip(){\n\
         const want = window.RepoSessionsCache?.statusSpec?.(this.sessionTopic);\n\
         if (!want) return { label: this.sessionTopic, tip: 'Showing only sessions Gemini tagged ' + this.sessionTopic + '. Clear to show all.' };\n\
-        const who = want.waits_on ? ', waiting on ' + ({ owner: 'you', session: 'the session', external: 'someone outside' }[want.waits_on]) : '';\n\
+        const who = want.waits_on ? ', waiting on ' + this.TOPIC_WAITS[want.waits_on] : '';\n\
         return { label: want.status + (want.waits_on ? ' \\u00b7 ' + this.TOPIC_WAITS[want.waits_on] : ''),\n\
                  tip: 'Showing only sessions with a ' + want.status + ' topic' + who + '. Clear to show all.' };\n\
       },\n\
@@ -17332,24 +17072,11 @@ ${opts.nested ? '' : `\n\
       },\n\
 \n\
  \n\
-\n\
- \n\
-\n\
- \n\
- \n\
- \n\
       branchPageFor(repo, branch){\n\
         return 'https://mehrlander.github.io/web-tools/pages/branch.html'\n\
              + '#gh=' + repo + '@' + branch;\n\
       },\n\
 \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
  \n\
 \n\
 \n\
@@ -17375,6 +17102,8 @@ ${opts.nested ? '' : `\n\
         const { repo, branch } = this.rowCheckout(row, name);\n\
         return repo && rel ? window.RepoAddress.github.blob(repo, branch || this.defOf(repo), rel) : '';\n\
       },\n\
+\n\
+\n\
 \n\
       guideRenderFor(row, path){\n\
         const slash = String(path || '').indexOf('/');\n\
@@ -17448,17 +17177,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
-      sessionRepoNote(r){\n\
-        const bits = [r.name];\n\
-        if (r.branch) bits.push('on ' + r.branch);\n\
-        if (r.lines) bits.push(r.lines + ' transcript lines ran here');\n\
-        const pos = this.sessionRepoPosition(r);\n\
-        if (pos) bits.push(pos);\n\
- \n\
-        if (r.idle) bits.push('attached, but never the working directory');\n\
-        if (!r.slug) bits.push('no repository of that name in the estate');\n\
-        return bits.join(' · ');\n\
-      },\n\
+      sessionRepoNote(r){ return r.name + ' · ' + this.sessionRepoTip(r); },\n\
 \n\
 \n\
 \n\
@@ -17642,7 +17361,7 @@ ${opts.nested ? '' : `\n\
 \n\
       scopeGutter: 34,\n\
 \n\
-      scopeCount(n){ return n > 999 ? (n / 1000).toFixed(1) + 'k' : String(n); },\n\
+      scopeCount(n){ return this.shortNum(n); },\n\
 \n\
 \n\
       SCOPE_DAYS: { day: 1, three: 3, week: 7, month: 30 },\n\
@@ -17665,7 +17384,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
         { key: 'all', label: 'All', icon: 'ph-list-bullets',\n\
-          note: 'Every session record the crawl has folded in.' },\n\
+          note: 'The newest sessions, as many as the cache keeps.' },\n\
       ],\n\
 \n\
 \n\
@@ -17942,8 +17661,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
 \n\
@@ -18028,10 +17746,7 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
       railWhen(at, sp = this.sessionRailSpan){\n\
-        const d = new Date(at);\n\
-        const clock = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
-        return sp.days === 1 ? clock\n\
-          : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + clock;\n\
+        return clockAt(at, sp.days !== 1);\n\
       },\n\
  \n\
 \n\
@@ -18137,11 +17852,6 @@ ${opts.nested ? '' : `\n\
       },\n\
  \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
       railAt(m, note = true){\n\
         this.railHover = m;\n\
         railHot(m?.k);\n\
@@ -18199,10 +17909,6 @@ ${opts.nested ? '' : `\n\
       sessionFirstAt(r){\n\
         return String(r?.started || r?.ended || '');\n\
       },\n\
-\n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -18258,11 +17964,12 @@ ${opts.nested ? '' : `\n\
         const s = this.sessionScope;\n\
         return (s === 'list' && !this.sessionListActive) ? this.SESSION_SCOPES[0].key : s;\n\
       },\n\
+\n\
+ \n\
       inSessionScope(r, scope){\n\
         if (scope === 'list') return this.sessionListIds.includes(r.id);\n\
         if (scope === 'all') return true;\n\
-        const days = this.SCOPE_DAYS[scope] || 30;\n\
-        return Date.parse(this.sessionLastAt(r)) >= Date.now() - days * 864e5;\n\
+        return this.withinSessionWindow(this.sessionLastAt(r), scope);\n\
       },\n\
       get allSessionRows(){ return this.sessionRows_; },\n\
 \n\
@@ -18704,9 +18411,7 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       get sessionsBehindState(){\n\
-        const V = window.RepoSessionsCache?.ROW_V;\n\
-        if (!V) return 0;\n\
-        return this.repoScopedSessions.filter(r => r.v && r.v !== V).length;\n\
+        return this.repoScopedSessions.filter(r => !r.state && this.sessionRowBehind(r)).length;\n\
       },\n\
 \n\
  \n\
@@ -19406,11 +19111,8 @@ ${opts.nested ? '' : `\n\
 \n\
       localClock(atMs, fallback){\n\
         if (!atMs) return fallback ? fallback + ' UTC' : '';\n\
-        const d = new Date(atMs);\n\
-        const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });\n\
         const a = this.rowCard?.span?.a;\n\
-        const sameDay = !a || new Date(a).toDateString() === d.toDateString();\n\
-        return sameDay ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;\n\
+        return clockAt(atMs, a && otherDay(a, atMs));\n\
       },\n\
  \n\
 \n\
@@ -19418,10 +19120,8 @@ ${opts.nested ? '' : `\n\
       spanLabel(which){\n\
         const sp = this.rowCard?.span;\n\
         if (!sp?.ms) return '';\n\
-        const at = which === 'a' ? sp.a : sp.b, d = new Date(at);\n\
  \n\
-        const days = new Date(sp.a).toDateString() !== new Date(sp.b).toDateString();\n\
-        return d.toLocaleTimeString([], { ...(days ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });\n\
+        return clockAt(which === 'a' ? sp.a : sp.b, otherDay(sp.a, sp.b));\n\
       },\n\
 \n\
  \n\
@@ -19532,7 +19232,9 @@ ${opts.nested ? '' : `\n\
       },\n\
       durLabel(mins){\n\
         if (!mins) return '';\n\
-        return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + (mins % 60 ? (mins % 60) + 'm' : '');\n\
+        const h = Math.floor(mins / 60);\n\
+        return mins < 60 ? mins + 'm' : h < 24 ? h + 'h' + (mins % 60 ? (mins % 60) + 'm' : '')\n\
+          : Math.floor(h / 24) + 'd' + (h % 24 ? (h % 24) + 'h' : '');\n\
       },\n\
 \n\
  \n\
@@ -19543,13 +19245,11 @@ ${opts.nested ? '' : `\n\
         return window.BranchStatus.lifespanStart(row.started, this.sessionLastAt(row),\n\
                                                  iso => this.agoShort(iso));\n\
       },\n\
-\n\
  \n\
-\n\
  \n\
       sessionSpanTitle(row){\n\
-        const dur = this.durLabel(row.mins);\n\
-        return row.started + ' → ' + row.ended\n\
+        const dur = this.durLabel(row.mins), [a, b] = [Date.parse(row.started), Date.parse(row.ended)];\n\
+        return clockAt(a, true) + ' → ' + clockAt(b, otherDay(a, b))\n\
              + (dur ? ' · ' + dur : '') + ' (as of the last recorded turn)';\n\
       },\n\
  \n\
@@ -19647,7 +19347,7 @@ ${opts.nested ? '' : `\n\
       },\n\
       topToolsLabel(row){\n\
         const t = (row.tools || []).map(([n, c]) => n + ' ' + c).join(', ');\n\
-        return row.calls + ' tool calls' + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
+        return this.countOf(row.calls, 'tool call') + (row.failures ? ' (' + row.failures + ' failed)' : '') + (t ? ' · ' + t : '');\n\
       },\n\
  \n\
  \n\
@@ -19683,7 +19383,7 @@ ${opts.nested ? '' : `\n\
  \n\
       filesLabel(row){\n\
         const f = (row.files || []).map(([p, n]) => n + '× ' + p).join('\\n');\n\
-        return row.filesTotal + ' files opened by Read, Edit, Write or NotebookEdit'\n\
+        return this.countOf(row.filesTotal, 'file') + ' opened by Read, Edit, Write or NotebookEdit'\n\
           + ' (a file read through a shell command is not counted)'\n\
           + (f ? ':\\n' + f : '');\n\
       },\n\
@@ -19699,23 +19399,6 @@ ${opts.nested ? '' : `\n\
         return 'output ' + (t.output || 0) + ' · input ' + (t.input || 0)\n\
              + ' · cache read ' + (t.cache_read || 0) + ' · cache write ' + (t.cache_write || 0);\n\
       },\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       _records: {},\n\
  \n\
@@ -19868,6 +19551,10 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
+\n\
+ \n\
+ \n\
+ \n\
       async openSession(row, o = {}){\n\
         if (this.sessionDetailLoading) return;\n\
         this.sessionDetailLoading = true;\n\
@@ -19902,25 +19589,7 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
  \n\
- \n\
- \n\
 \n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
 \n\
       sessionDeck: null,\n\
       _sDeck: null,\n\
@@ -20355,10 +20024,6 @@ ${opts.nested ? '' : `\n\
         this.openSessionDetail(row, undefined, { replace: true });\n\
       },\n\
 \n\
-\n\
-\n\
-\n\
- \n\
       get activityBusy(){ return !!window.__app?.activityRefreshing; },\n\
 \n\
  \n\
@@ -20395,8 +20060,6 @@ ${opts.nested ? '' : `\n\
       crawlActive(key){\n\
         return (this.crawl(key)?.active || []).map(r => r.split('/').pop().replace(/\\.json$/, '')).join(', ');\n\
       },\n\
- \n\
- \n\
 \n\
       crawlPct(key){\n\
         const p = this.crawl(key);\n\
@@ -20434,11 +20097,6 @@ ${opts.nested ? '' : `\n\
  \n\
 \n\
  \n\
- \n\
- \n\
- \n\
- \n\
-\n\
 \n\
 \n\
  \n\
@@ -20666,10 +20324,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
  \n\
 \n\
 \n\
@@ -20727,6 +20381,10 @@ ${opts.nested ? '' : `\n\
         if (!q) return this.allBranchRows;\n\
         return this.allBranchRows.filter(r => this.branchMatches(r, q));\n\
       },\n\
+\n\
+\n\
+\n\
+\n\
       get branchScopes(){\n\
         const all = this.queriedBranchRows, reach = this.sessionReach;\n\
  \n\
@@ -20842,12 +20500,6 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
 \n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
 \n\
 \n\
  \n\
@@ -21340,12 +20992,8 @@ ${opts.nested ? '' : `\n\
         }, { where: WHERE, what: 'usage extract of session', id: (r) => r.id });\n\
         return unread.map(u => 'use:' + u.id);\n\
       },\n\
-      standingState(r){\n\
-        const s = r.row?.state && this.SESSION_STATE[r.row.state];\n\
-        return s ? { mark: s[0], note: s[1] } : null;\n\
-      },\n\
       prHref(b){ return window.RepoAddress?.github?.pull(b.repo, b.pr.number) || ''; },\n\
-      standingCount(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
+      countOf(n, noun){ return n + ' ' + noun + (n === 1 ? '' : 's'); },\n\
 \n\
 \n\
  \n\
@@ -21375,8 +21023,6 @@ ${opts.nested ? '' : `\n\
         return [...nodes].sort((a, b) =>\n\
           (at.has(a.id) ? at.get(a.id) : nodes.length) - (at.has(b.id) ? at.get(b.id) : nodes.length));\n\
       },\n\
- \n\
- \n\
       get sessionOrphans(){\n\
         const f = this.activeSessionRepo;\n\
         const scope = this.activeSessionScope;\n\
@@ -21407,11 +21053,6 @@ ${opts.nested ? '' : `\n\
  \n\
  \n\
       orphansOpen: false,\n\
-\n\
- \n\
-\n\
-\n\
-\n\
  \n\
       get sessionJoinNote(){\n\
         const st = this.sessionTree.stats;\n\
@@ -21663,28 +21304,6 @@ ${opts.nested ? '' : `\n\
 \n\
 \n\
 \n\
- \n\
-\n\
- \n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
- \n\
-\n\
-\n\
 \n\
  \n\
  \n\
@@ -21746,6 +21365,10 @@ ${opts.nested ? '' : `\n\
         closed: 'its pull request closed without merging', nopr: 'no pull request was ever opened',\n\
         unknown: 'older than the PR index reaches, so this is not known', nobranch: 'no branch recorded',\n\
       },\n\
+ \n\
+ \n\
+\n\
+ \n\
       repoIconCell(text, row){\n\
         const parts = String(text || '').split(' ').filter(Boolean);\n\
         if (!parts.length) return '<span class=\"text-base-content/30\">–</span>';\n\
@@ -22127,10 +21750,6 @@ ${opts.nested ? '' : `\n\
             } }),\n\
           num('Lines', 'lines', { dflt: false }),\n\
           num('Turns', 'exchanges', { dflt: false }),\n\
-\n\
- \n\
- \n\
-\n\
           num('Calls', 'calls', { dflt: true }),\n\
 \n\
           num('Failed', 'failures', { dflt: true, width: 78,\n\
@@ -22497,14 +22116,6 @@ ${opts.nested ? '' : `\n\
  \n\
       _tableGrain: '',\n\
       tableShown: 0,\n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
- \n\
- \n\
  \n\
 \n\
  \n\
@@ -22519,13 +22130,14 @@ ${opts.nested ? '' : `\n\
         return this.openSessionDetail(d._row);\n\
       },\n\
 \n\
- \n\
-\n\
- \n\
       tableActiveRows(){\n\
         try { return (this.tabulator?.getData('active') || []).map(d => d._row).filter(Boolean); }\n\
         catch { return []; }\n\
       },\n\
+\n\
+ \n\
+\n\
+ \n\
       get tableCount(){\n\
         if (!this.tableOpen) return '';\n\
         if (this.sessionSearchPending && this.tableGrain !== 'branch') return 'Searching…';\n\
@@ -22657,9 +22269,6 @@ ${opts.nested ? '' : `\n\
         return a === 'claude' ? (row?.session || '') : '';\n\
       },\n\
  \n\
- \n\
-\n\
- \n\
 \n\
 \n\
 \n\
@@ -22741,14 +22350,7 @@ ${opts.nested ? '' : `\n\
 \n\
  \n\
 \n\
- \n\
- \n\
 \n\
- \n\
-\n\
-\n\
-\n\
- \n\
 \n\
 \n\
  \n\
@@ -23301,11 +22903,6 @@ ${opts.nested ? '' : `\n\
       rowCardKey(repo, name, base){ return repo + '@' + name + '...' + (base || ''); },\n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
 \n\
  \n\
  \n\
@@ -23332,19 +22929,12 @@ ${opts.nested ? '' : `\n\
 \n\
           + (fit ? '' : ';width:' + w + 'px');\n\
       },\n\
-\n\
  \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
-\n\
-\n\
 \n\
       branchCardKey(row, cls){ return 'branch:' + row.repo + '/' + row.name + ':' + cls; },\n\
+\n\
+ \n\
+\n\
       openRowCard(row, cls, ev){\n\
         if (this.rowCardToggled(this.branchCardKey(row, cls))) return;\n\
  \n\
@@ -24289,18 +23879,7 @@ ${opts.nested ? '' : `\n\
         const rows = this.detail?.rows || [];\n\
         if (!rows.length) return;\n\
 \n\
-\n\
  \n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
  \n\
 \n\
         try {\n\

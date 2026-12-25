@@ -4910,9 +4910,6 @@
   .-m-1\.5 {
     margin: calc(var(--spacing) * -1.5);
   }
-  .-m-px {
-    margin: -1px;
-  }
   .m-0 {
     margin: 0px;
   }
