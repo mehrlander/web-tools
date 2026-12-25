@@ -25,11 +25,16 @@ function recorder(extra = {}) {
   const document = { get hidden() { return hidden; }, addEventListener: (t, f) => { (listeners[t] ||= []).push(f); } };
   const performance = { now: () => now, timeOrigin: 1_000_000 };
   const window = { ...extra };
-  new Function('window', 'document', 'performance', 'PerformanceObserver', 'location',
-    'const hiddenNow = () => !!document.hidden;\n' + ledger)(window, document, performance, undefined, { pathname: '/web-tools/pages/toss-render.html' });
+  // The browser's paint reports, and the page's timers, as the test sends them.
+  const watching = {}, timers = [];
+  class PerformanceObserver { constructor(fn) { this.fn = fn; } observe({ type }) { watching[type] = this.fn; } }
+  new Function('window', 'document', 'performance', 'PerformanceObserver', 'location', 'setTimeout',
+    'const hiddenNow = () => !!document.hidden;\n' + ledger)(window, document, performance, PerformanceObserver, { pathname: '/web-tools/pages/toss-render.html' }, (fn) => timers.push(fn));
   return {
     window,
     at(t) { now = t; },
+    paint(type, name, startTime) { watching[type]?.({ getEntries: () => [{ name, startTime }] }); },
+    later() { for (const fn of timers.splice(0)) fn(); },
     hide(t) { now = t; hidden = true; (listeners.visibilitychange || []).forEach((f) => f()); },
     show(t) { now = t; hidden = false; (listeners.visibilitychange || []).forEach((f) => f()); },
   };
@@ -69,6 +74,21 @@ test('a view drawn while or after the tab was hidden since its ask reads as hidd
   r.at(6200);
   assert.equal(w.__loadReady('chats').hidden, false, 'hidden before the ask does not taint it');
   assert.equal(w.__loadTiming.hidden, 200, 'the first hiding is kept for the paints');
+});
+
+test('the ledger keeps the browser\'s paint times, the largest as it moves, and a frame hands its own up once', () => {
+  const host = recorder({ __ledgerHost: true });
+  const frame = recorder({ parent: host.window });
+  frame.paint('paint', 'first-paint', 310.4);
+  frame.paint('paint', 'first-contentful-paint', 420.2);
+  frame.paint('largest-contentful-paint', '', 500);
+  frame.paint('largest-contentful-paint', '', 1210.7);
+  assert.deepEqual(frame.window.__loadTiming.paint, { 'first-paint': 310, 'first-contentful-paint': 420, 'largest-contentful-paint': 1211 });
+  assert.equal(host.window.__loadTiming.views.length, 0, 'not before the largest has had time to land');
+  frame.later();
+  const [up, ...more] = host.window.__loadTiming.views;
+  assert.deepEqual([up.page, up.frame, up.t, up.fcp, up.lcp, up.hidden], [true, 'toss-render.html', 1_000_420, 420, 1211, false]);
+  assert.equal(more.length, 0);
 });
 
 test('a stat counts by bucket, and a percentile is the bucket edge that bounds it', () => {
