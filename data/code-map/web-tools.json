@@ -1425,9 +1425,9 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 982,
-   "bytes": 56937,
-   "tests": 1,
+   "lines": 994,
+   "bytes": 57888,
+   "tests": 2,
    "bundle": {
     "app": {
      "raw": 58,
@@ -1791,22 +1791,21 @@
    "path": "lib/alpineComponents/map-harness.js",
    "layer": "component",
    "family": "alpineComponents/map-harness",
-   "lines": 1295,
-   "bytes": 90901,
+   "lines": 1198,
+   "bytes": 84489,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 78666,
-     "gz": 20348
+     "raw": 72758,
+     "gz": 18677
     },
     "lib": {
-     "raw": 78666,
-     "gz": 20348
+     "raw": 72758,
+     "gz": 18677
     }
    },
    "reads": [
     "data/design/scheduled-task-stages.csv",
-    "data/design/scheduled-tasks.csv",
     "docs/commit-rules.csv",
     "docs/hook-events.csv",
     "state/scheduled-daemon.json",
@@ -2125,17 +2124,17 @@
    "path": "lib/alpineComponents/map-tests.js",
    "layer": "component",
    "family": "alpineComponents/map-tests",
-   "lines": 1360,
-   "bytes": 96000,
+   "lines": 1449,
+   "bytes": 103143,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 81471,
-     "gz": 18806
+     "raw": 88010,
+     "gz": 20674
     },
     "lib": {
-     "raw": 81471,
-     "gz": 18806
+     "raw": 88010,
+     "gz": 20674
     }
    },
    "reads": [
@@ -2845,7 +2844,7 @@
    "family": "alpineComponents/tools",
    "lines": 411,
    "bytes": 26269,
-   "tests": 101,
+   "tests": 102,
    "bundle": {
     "app": {
      "raw": 51,
@@ -3069,17 +3068,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 740,
-   "bytes": 37183,
+   "lines": 752,
+   "bytes": 37872,
    "tests": 18,
    "bundle": {
     "app": {
-     "raw": 19253,
-     "gz": 4871
+     "raw": 19754,
+     "gz": 4949
     },
     "lib": {
-     "raw": 19253,
-     "gz": 4871
+     "raw": 19754,
+     "gz": 4949
     }
    }
   },
@@ -3307,7 +3306,7 @@
    "family": "kits/browser-*",
    "lines": 58,
    "bytes": 2634,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "app": {
      "raw": 52,
@@ -3651,7 +3650,7 @@
    "family": "shared:both",
    "lines": 68,
    "bytes": 2953,
-   "tests": 75,
+   "tests": 76,
    "bundle": {
     "app": {
      "raw": 35,
@@ -4209,17 +4208,17 @@
    "path": "lib/kits/fab-new.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 1034,
-   "bytes": 67346,
+   "lines": 1039,
+   "bytes": 67685,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 47123,
-     "gz": 11804
+     "raw": 47307,
+     "gz": 11870
     },
     "lib": {
-     "raw": 47123,
-     "gz": 11804
+     "raw": 47307,
+     "gz": 11870
     }
    },
    "reads": [
@@ -5053,8 +5052,8 @@
    "path": "lib/kits/map-ui.js",
    "layer": "kit",
    "family": "kits/map-*",
-   "lines": 575,
-   "bytes": 40617,
+   "lines": 681,
+   "bytes": 47281,
    "tests": 3,
    "bundle": {
     "app": {
@@ -5067,6 +5066,7 @@
     }
    },
    "reads": [
+    "data/design/scheduled-tasks.csv",
     "data/ui-units/codebook.md",
     "data/ui-units/coded.csv",
     "data/ui-units/codes.csv",
@@ -5860,7 +5860,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 101,
+   "tests": 102,
    "bundle": {
     "app": {
      "raw": 52,
@@ -6797,7 +6797,7 @@
    "family": "shared:app",
    "lines": 135,
    "bytes": 7631,
-   "tests": 9,
+   "tests": 10,
    "bundle": {
     "app": {
      "raw": 62,
@@ -6996,7 +6996,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 97,
+   "tests": 98,
    "bundle": {
     "app": {
      "raw": 5524,

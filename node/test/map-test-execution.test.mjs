@@ -48,6 +48,7 @@ window.GH = class {
       if (this.opts.repo === member && failMember) throw new Error('Workflow temporarily unavailable');
       return { text: workflow };
     }
+    if (file === 'data/design/scheduled-tasks.csv') return { text: '' };
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
