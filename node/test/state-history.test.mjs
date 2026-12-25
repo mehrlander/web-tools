@@ -20,13 +20,16 @@
 //
 // No network, no pixels.
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, mount, readerSettles, startAlpine, tick, until } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
+
+process.env.TZ = 'UTC';   // a stamp is on the reader's clock
 
 // A registry whose `state/` files have a past: `HISTORY` is the commits page for
 // each path, `VERSIONS` what each of those commits holds.
-const HISTORY = {
+const PAST = {
   'state/activity.json': [
     { sha: 'v3', date: '2026-08-09T20:00:00Z' },
     { sha: 'v2', date: '2026-08-09T17:00:00Z' },   // 3h
@@ -45,7 +48,7 @@ const HISTORY = {
 };
 
 const repo = (hash, extra = {}) => ({ hash, fetchedAt: '2026-08-09T00:00:00Z', ...extra });
-const VERSIONS = {
+const HELD = {
   // Three of nine repos moved, and one of them moved only its alignment grade,
   // which the config cache treats as a changed cache and the panel must too.
   v3: { repos: { a: repo('1'), b: repo('2'), c: repo('9'), d: repo('4'), e: repo('5'),
@@ -76,31 +79,18 @@ const VERSIONS = {
   c0: { repos: {} },
 };
 
-// The probe's two sources: every account repo's live pushed_at, and the
-// registry's own commits under sessions/ (one per record written).
-let ACCOUNT = [];
-let reads = 0;                      // blob reads, to hold the caching claim
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
-  ago() { return 'a while ago'; }
-  async ls() { return []; }
-  async repos() { return ACCOUNT; }
-  async history(path, limit = 20) { return (HISTORY[path] || []).slice(0, limit); }
-  async get(path) {
-    if (this.ref === 'main') return { text: '{}' };
-    const v = VERSIONS[this.ref];
-    if (!v) throw new Error('404 ' + this.ref + ':' + path);
-    reads += 1;
-    return { text: JSON.stringify(v) };
-  }
-  async req() { throw new Error('404'); }
-}
+let HISTORY, VERSIONS;
+const gh = fakeGH({ answers: { commits: (r) => HISTORY[r.query.path].slice(0, r.query.per_page)
+  .map(({ sha, date }) => ({ sha, commit: { message: 'state', author: { date }, committer: { date } } })) } });
+for (const p of Object.keys(PAST)) gh.files[p] = (r) => r.ref === 'main' ? {} : VERSIONS[r.ref] || 404;
+// Committed versions read, to hold the caching claim.
+const versionsRead = () => gh.reads.filter(p => !p.startsWith('me/registry@main:')).length;
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true };
 
 const Alpine = await startAlpine(window, [
@@ -117,16 +107,19 @@ const data = Alpine.$data(window.document.getElementById('sv'));
 // plain literal of the same shape; the assertions are about the values.
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const row = (key) => data.rows.find(r => r.key === key) || (data.offline?.key === key ? data.offline : null);
-// One row is open at a time on one sticky tab, so a test wanting a fresh read
-// closes the row first: reopening is what re-runs the load.
+// Open one row on one tab, and return it.
 const show = async (key, tab = 'history') => {
   const r = row(key);
-  if (data.open === key) await data.toggleOpen(r);
   data.tab = tab;
   await data.toggleOpen(r);
   return r;
 };
-
+// Each case starts with every row closed, nothing read, and the past as above.
+beforeEach(() => {
+  if (data.open) data.closeStrip();
+  data._vers = null;
+  HISTORY = { ...PAST }; VERSIONS = { ...HELD };
+});
 test('the history is the commit list, newest first, each with its gap', async () => {
   await show('activity');
   assert.equal(data.open, 'activity');
@@ -141,7 +134,8 @@ test('the history is the commit list, newest first, each with its gap', async ()
   assert.equal(data.histRows[0].date, '2026-08-09T20:00:00Z');
 });
 
-test('the summary is the cadence, on a median so one quiet stretch cannot set it', () => {
+test('the summary is the cadence, on a median so one quiet stretch cannot set it', async () => {
+  await show('activity');
   // Gaps are 3h, 27h, 5h: the median is 5h and the mean would be near 12.
   assert.equal(data.histSummary(), '4 changes · over 1d11h · typically 5h apart');
 });
@@ -165,6 +159,7 @@ test('a repo cache diffs on hash, and an alignment grade counts as a change', as
 });
 
 test('a record that joined or left is named as such, not silently counted', async () => {
+  await show('activity');
   await data.diffAt(row('activity'), 1);       // v2 against v1
   const r = data.histDiff[1].records;
   assert.equal(r.find(x => x.key === 'gone').kind, 'removed');
@@ -174,11 +169,13 @@ test('a record that joined or left is named as such, not silently counted', asyn
 });
 
 test('a second tap closes the interval; a committed version is read once', async () => {
-  const before = reads;
+  await show('activity');
+  await data.diffAt(row('activity'), 0);
+  const before = versionsRead();
   await data.diffAt(row('activity'), 0);       // closes
   assert.equal(data.histDiff[0], undefined);
   await data.diffAt(row('activity'), 0);       // reopens, both versions cached
-  assert.equal(reads, before);
+  assert.equal(versionsRead(), before);
   assert.equal(data.histDiff[0].line, '2 of 9 repos changed · 22%');
 });
 
@@ -198,17 +195,13 @@ test('a store with no fingerprint falls back to comparing the record itself', as
 });
 
 test('nothing changed and nothing to count do not print alike', async () => {
-  VERSIONS.e0 = VERSIONS.e1;                   // identical versions
-  await data.diffAt(row('entities'), 0);       // close
-  await data.diffAt(row('entities'), 0);       // reopen: cached, still 1 of 2
-  assert.equal(data.histDiff[0].line, '1 of 2 repos changed · 50%');
-
   VERSIONS.z1 = { repos: {} }; VERSIONS.z0 = { repos: {} };
   HISTORY['state/entities.json'] = [
     { sha: 'z1', date: '2026-08-05T00:00:00Z' }, { sha: 'z0', date: '2026-08-01T00:00:00Z' }];
-  await show('entities');                      // reopen on the empty pair
+  await show('entities');
   await data.diffAt(row('entities'), 0);
   assert.equal(data.histDiff[0].line, 'no repos to count');
+  data.closeStrip();
 
   VERSIONS.s = VERSIONS.t = { repos: { a: repo('1') } };
   HISTORY['state/entities.json'] = [{ sha: 's', date: '2026-08-05T00:00:00Z' }, { sha: 't', date: '2026-08-01T00:00:00Z' }];
@@ -219,13 +212,33 @@ test('nothing changed and nothing to count do not print alike', async () => {
 
 test('a failed read fails its own interval, never the panel', async () => {
   HISTORY['state/entities.json'] = [
-    { sha: 'missing', date: '2026-08-05T00:00:00Z' }, { sha: 'z0', date: '2026-08-01T00:00:00Z' }];
+    { sha: 'missing', date: '2026-08-05T00:00:00Z' }, { sha: 'e0', date: '2026-08-01T00:00:00Z' }];
   await show('entities');
   await data.diffAt(row('entities'), 0);
   assert.match(data.histDiff[0].err, /404/);
   assert.equal(data.histDiff[0].line, 'failed');
   assert.equal(data.histErr, '');              // the list itself is intact
   assert.equal(data.histRows.length, 2);
+});
+
+// Each tab is its own read. The panel would otherwise stand empty, as for a file
+// with no contents, no history and no run logged.
+test('a tab GitHub refuses says so, and does not look like one with nothing to show', async () => {
+  const words = { contents: /\d lines/, history: /no commits found/, calls: /No run logged yet/ };
+  const refused = { contents: 'contents/state/activity.json', history: 'commits', calls: 'contents/state/calls.json' };
+  for (const [tab, path] of Object.entries(refused)) {
+    // The strip needs kits this file does not load, so the panel is drawn by hand, as the strip's detail.
+    const { el, done } = await mount(window, `<div>${data.stripCard('activity')}</div>`, { parent: window.document.getElementById('sv') });
+    const held = gh.answers[path];
+    gh.answers[path] = 403;
+    await show('activity', tab);
+    const says = await readerSettles(el);
+    if (held) gh.answers[path] = held; else delete gh.answers[path];
+    done();
+    data.closeStrip();
+    assert.match(says, /GitHub refused the read \(403\)/, tab);
+    assert.doesNotMatch(says, words[tab], tab);
+  }
 });
 
 test('one panel, two tabs, and the tab sticks across rows', async () => {
@@ -246,32 +259,27 @@ test('one panel, two tabs, and the tab sticks across rows', async () => {
 
 // ── The duration column ──────────────────────────────────────────────────────
 
+// The newest version of the activity cache with the ring its crawls append.
+const ring = () => { VERSIONS.v3 = { ...HELD.v3, runs: [
+  { at: '2026-08-08T08:59:55Z', ms: 41000, checked: 9, changed: 2 },
+  { at: '2026-08-08T13:59:52Z', ms: 96000, checked: 9, changed: 4, failed: 1, pass: 'scan' },
+  { at: '2026-08-09T19:59:58Z', ms: 12400, checked: 9, changed: 1 },
+] }; };
+
 test('a duration is read from the ring in the newest committed version', async () => {
   // The ring rides the file, so opening the history reads the newest version
   // once: it fills every row's duration AND is the version interval 0 needs.
-  VERSIONS.v3.runs = [
-    { at: '2026-08-08T08:59:55Z', ms: 41000, checked: 9, changed: 2 },
-    { at: '2026-08-08T13:59:52Z', ms: 96000, checked: 9, changed: 4, failed: 1, pass: 'scan' },
-    { at: '2026-08-09T19:59:58Z', ms: 12400, checked: 9, changed: 1 },
-  ];
-  HISTORY['state/activity.json'] = [
-    { sha: 'v3', date: '2026-08-09T20:00:00Z' },
-    { sha: 'v2', date: '2026-08-09T17:00:00Z' },
-    { sha: 'v1', date: '2026-08-08T14:00:00Z' },
-    { sha: 'v0', date: '2026-08-08T09:00:00Z' },
-  ];
-  // A version addressed by a sha cannot move, so the panel parses each one
-  // once and keeps it; the earlier tests already cached v3 without a ring.
-  // Dropping the store is what a fresh page load does.
-  data._vers = new Map();
-  await show('activity');                      // reopen, now with a ring
+  ring();
+  await show('activity');
   assert.deepEqual(data.histRows.map(h => h.took || ''), ['12s', '', '1m36s', '41s']);
   // v2 predates the ring, and the runs below it must not slide up into its slot.
   assert.equal(data.histRows[1].run, undefined);
   assert.match(data.histRows[2].runWhy, /checked 9 · 4 changed · 1 failed · the scan pass/);
 });
 
-test('the summary carries what a run costs beside how often it changes', () => {
+test('the summary carries what a run costs beside how often it changes', async () => {
+  ring();
+  await show('activity');
   assert.match(data.histSummary(), /typically 5h apart · 41s a run$/);
 });
 
@@ -281,34 +289,30 @@ test('an ancient file is stale only where nothing refreshes it', async () => {
   // Both halves against ONE date, so the difference is the rule rather than the
   // fixture. A year is past every bar anything ever used.
   const ancient = new Date(Date.now() - 400 * 86400 * 1000).toISOString();
-  const keep = { ...HISTORY };
   for (const path of Object.keys(HISTORY)) HISTORY[path] = [{ sha: 'old', date: ancient }];
-  try {
-    await data.load();
-    // The crawled three: opening this view runs all three crawls (goState in
-    // the shell), so a row on screen was checked moments ago and its age is not
-    // evidence of neglect, however old it is. The store simply has not changed.
-    // A row painting itself stale here would report a fault already looked for.
-    for (const key of ['configs', 'activity', 'sessions'])
-      assert.equal(data.rows.find(r => r.key === key).stale, false,
-        key + ' claimed staleness over an age nothing can act on');
-    // The entity index, which has no Refresh at all: a rebuild is spaCy over
-    // ~4,000 files across seven checkouts. Its age IS the reading, so it keeps
-    // the 30-day bar its own repo check uses. Dropping staleness estate-wide
-    // would have taken this with it, and this is the row where it was always
-    // true.
-    assert.equal(data.offline.refresh, undefined, 'the entity index has no crawl');
-    assert.equal(data.offline.stale, true);
-  } finally {
-    for (const path of Object.keys(keep)) HISTORY[path] = keep[path];
-    await data.load();
-  }
+  await data.load();
+  // The crawled three: opening this view runs all three crawls (goState in
+  // the shell), so a row on screen was checked moments ago and its age is not
+  // evidence of neglect, however old it is. The store simply has not changed.
+  // A row painting itself stale here would report a fault already looked for.
+  for (const key of ['configs', 'activity', 'sessions'])
+    assert.equal(data.rows.find(r => r.key === key).stale, false,
+      key + ' claimed staleness over an age nothing can act on');
+  // The entity index, which has no Refresh at all: a rebuild is spaCy over
+  // ~4,000 files across seven checkouts. Its age IS the reading, so it keeps
+  // the 30-day bar its own repo check uses. Dropping staleness estate-wide
+  // would have taken this with it, and this is the row where it was always
+  // true.
+  assert.equal(data.offline.refresh, undefined, 'the entity index has no crawl');
+  assert.equal(data.offline.stale, true);
 });
 
-// The view ticks a minute timer so its ages move without a reload, which would
-// hold the event loop open past the last assertion. destroy() is what Alpine
-// calls when the element goes; calling it here both ends the run and checks the
-// teardown path exists.
-test('teardown clears the tick and the listeners', () => {
+test('teardown clears the tick and the listeners', async () => {
+  const aim = (key) => window.document.dispatchEvent(new window.CustomEvent('web-tools:state-item', { detail: key }));
+  aim('configs');
+  await until(() => data.open === 'configs', 'the row a link names');
   data.destroy();
+  aim('sessions');
+  await tick();
+  assert.equal(data.open, '', 'a view that has gone follows no link');
 });

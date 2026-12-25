@@ -13,9 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, mount, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs';
+import { fakeLayout, makeWindow, mount, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const record = { schema: 13, short: 'ab12cd34', day: '2026-10-01', repos: [], prompts: [], replies: [] };
@@ -27,34 +25,22 @@ window.readAloud = {};
 window.TitleTip = {};
 window.marked = { parse: (t) => '<p>' + t + '</p>' };
 window.DOMPurify = { sanitize: (h) => h };
-for (const file of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js',
-                    'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, file), 'utf8'))(window);
-}
-window.sessionRender.open = async () => ({});
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
-window.Element.prototype.scrollIntoView = function () {};
-window.Element.prototype.scrollTo = function () {};
+fakeLayout(window);
 // The Markdown reads, and each file's last commit, by path.
 const DATED = { 'pages/session.html': '2026-10-03', 'docs/README.md': '2026-10-02', 'projects/mail/README.md': '2026-10-01' };
 const gh = fakeGH({ files: { 'docs/README.md': 'body of docs/README.md', 'projects/mail/README.md': '---\nname: mail\n---\nbody of the mail notes' },
   answers: { 'commits': (r) => [{ commit: { committer: { date: DATED[r.query.path] + 'T00:00:00Z' } } }] } });
 window.GH = gh.GH;
 window.TOKEN = 't';
+window.__v = { record, repo: 'me/private', path: 'sessions/2026/10/2026-10-01-ab12cd34.json', lent: true };
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/session-render.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js',
+  'lib/alpine-bundle.js', 'lib/kits/session-record.js', 'lib/alpineComponents/user-call-form.js', 'lib/alpineComponents/session-brief.js']);
 // Opened decks, with their onSlide, so a test can move one.
 const decks = [];
 window.swipeDeck.open = (o) => { const h = { o, setTitle() {}, setSubtitle() {}, setIcon() {} }; decks.push(h); return h; };
-window.__v = { record, repo: 'me/private', path: 'sessions/2026/10/2026-10-01-ab12cd34.json', lent: true };
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-window.Alpine = Alpine;
-captureAlpineErrors(Alpine);
-new window.Function(readFileSync(path.join(repoRoot, 'lib/alpine-bundle.js'), 'utf8'))();
-new window.Function(['lib/kits/session-record.js', 'lib/alpineComponents/user-call-form.js', 'lib/alpineComponents/session-brief.js'].map((p) => readFileSync(path.join(repoRoot, p), 'utf8')).join('\n'))();
-Alpine.start();
-await tick(6);
 const el = window.document.getElementById('v');
 const d = Alpine.$data(el);
-const until = async (ok) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); return ok(); };
 const view = (slug, branch, p, kind = /\.md$/.test(p) ? 'md' : 'html') => ({
   key: slug + '@' + branch + ':' + p, kind, path: p, slug, branch, repo: slug, ref: branch, repoShort: slug.split('/').pop(),
   short: branch.split('/').pop(), name: p.split('/').pop(), dir: '', icon: 'ph-git-branch', html: '', url: 'about:blank#' + p });

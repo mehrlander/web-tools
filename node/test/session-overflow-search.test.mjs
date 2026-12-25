@@ -43,9 +43,8 @@ test('Activity: query-only identities reach the visible tree and preserve rich-o
   assert.deepEqual(data.textQueriedSessions.map(r => r.id), [light.id]);
   assert.match(data.discussionMetadataNote, /only an ID and record date/);
   assert.match(data.sessionLabelNote(light), /unavailable/);
-  assert.equal(light.assistant, undefined);
-  assert.equal(light.kind, undefined);
-  assert.equal(light.tokens, undefined);
+  const found = data.discussionSessionRows.find(r => r.id === light.id);
+  for (const k of ['assistant', 'kind', 'tokens']) assert.equal(found[k], undefined, k + ' is not made up');
   for (const tab of ['counts', 'topics', 'repos']) {
     data.sessionTab = tab;
     assert.equal(data.discussionSessionRows, data.allSessionRows, tab + ' retains its rich source rows');

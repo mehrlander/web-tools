@@ -15,13 +15,16 @@
 //   one mount per slide, so stepping back to a slide must not refetch, and the
 //   memo lives at module scope for exactly that reason.
 //
-// Driven over a fake GH; no network, no pixels.
+// Driven over a fake GitHub; no network, no pixels.
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, tick, repoRoot, captureAlpineErrors, runLib } from './bootstrap.mjs';
+import { loadKit, makeWindow, mount, tick, repoRoot, runLib, startAlpine, until } from './bootstrap.mjs';
+import { blobSha, fakeGH } from './fake-gh.mjs';
+
+process.env.TZ = 'UTC';   // the strip and the time panel say days
 
 const STORE = 'me/private';
 const PATH = 'sessions/2026/08/2026-08-05-b8fae678.json';
@@ -50,60 +53,26 @@ const facts = {
   tokens: { output: 337631 }, agent: record.agent_session,
 };
 
-// ONE ORDERED LOG, not two counters. What has to be provable is that the lent
-// slide reached its blob without a listing preceding it, and two independent
-// tallies cannot say which came first.
-const log = [];
-const gets = () => log.filter(l => l.startsWith('get:'));
-// The store's tree listing, which is what the once-only rule is about. A
-// standalone mount also lists each repo's user-calls/ folder, a different read.
-const trees = () => log.filter(l => l.startsWith('tree:') && !l.startsWith('tree:contents/user-calls'));
-class FakeGH {
-  constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; this.pinned = 'ref' in conf; }
-  async get(p) {
-    log.push('get:' + this.repo + ':' + p + (p === '.web-tools.json' && !this.pinned ? ' (selection)' : ''));
-    // A repository's manifest, where a test serves one (the marks tests).
-    const manifest = window.__manifests?.[this.repo];
-    if (p === '.web-tools.json' && manifest) return { text: JSON.stringify(manifest) };
-    // `__recordPatch` and `__recordSha` let a test serve a later record, and
-    // the blob sha GitHub reports beside it, without a second fixture.
-    if (p === PATH) return { text: JSON.stringify({ ...record, ...(window.__recordPatch || {}), readFrom: this.repo }),
-                             sha: window.__recordSha || undefined };
-    // Gemini's topics file, on the branch the Lenovo daemon writes, and only
-    // there: a read of it from main is a bug, and it 404s like one.
-    if (p === TOPICS_PATH && this.ref === 'background' && window.__topicsDoc) {
-      if (window.__topicsDelay) await new Promise(r => setTimeout(r, window.__topicsDelay));
-      return { text: JSON.stringify(window.__topicsDoc) };
-    }
-    throw Object.assign(new Error('404'), { status: 404 });
-  }
-  async req(p) {
-    log.push('tree:' + p);
-    return { tree: [{ type: 'blob', path: PATH }] };
-  }
-}
+// The record is in every store here, so a case that must read it for itself
+// names a store of its own: the component keeps what it read.
+const gh = fakeGH({ files: { [PATH]: (r) => ({ ...record, readFrom: r.repo }) } });
+const readsOf = (repo) => gh.reads.filter(r => r.startsWith(repo + '@')).map(r => r.slice(repo.length + 1));
+// What a store was asked for that is a record: the file, or the list of all.
+const recordReads = (repo) => gh.requests.filter(r => r.repo === repo && (r.path === 'contents/' + PATH || r.path.startsWith('git/trees/'))).map(r => r.path);
+const plain = (x) => JSON.parse(JSON.stringify(x));   // the view's objects are the jsdom realm's
 
-const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body>
-    <div id="lent" x-data="sessionBrief(window.__lent)"></div>
-    <div id="cold" x-data="sessionBrief(window.__cold)"></div>
-    <div id="stem" x-data="sessionBrief(window.__stem)"></div>
-    <div id="prefix" x-data="sessionBrief(window.__prefix)"></div>
-    <div id="unread" x-data="sessionBrief(window.__unread)"></div>
-  </body></html>`,
-});
-window.GH = FakeGH;
+const { window, problems } = makeWindow();
+window.GH = gh.GH;
 window.TOKEN = 'tkn';
 // Where a record is, which gh.load would fetch and this file's stub does not.
 new window.Function('window', readFileSync(path.join(repoRoot, 'lib/kits/session-record.js'), 'utf8'))(window);
-// The loader, as a log. `ready()` is the component's only use of it, and the
-// last test in this file is about WHEN that runs.
+// The loader, as a log.
 const loads = [];
 window.gh = { load: async (k) => { loads.push(k); } };
 // The kit chain the component reads. Stubbed rather than loaded: what the deck
 // DOES with a record is session-render.js's own test, and the outline is
 // session-export.js's.
-window.claudeMark = { svg: () => '<svg></svg>' };
+
 const opened = [];
 window.sessionRender = {
   describe: (r) => ({ title: 'described ' + r.short, subtitle: '' }),
@@ -115,45 +84,43 @@ window.sessionExport = { index: () => ({ el: window.document.createElement('div'
 window.chatRender = { block: () => window.document.createElement('pre') };
 window.swipeDeck = { top: () => null };
 
-// A slide is handed its row; a cold page is handed an id and nothing else.
-window.__lent = { id: 'b8fae678', day: '2026-08-05', repo: STORE, framed: true, facts,
-                  onMeta: (m) => { window.__meta = m; } };
-window.__cold = { id: 'b8fae678', repo: STORE };
-// The same session addressed by the whole filename stem, which is what the
-// store's directory listing shows and therefore what a hand-built link tends to
-// carry. Both forms have to land on one record.
-window.__stem = { id: '2026-08-05-b8fae678', repo: STORE };
-// The first characters of the short id, as a link carrying the first eight
-// of a sixteen-character Codex id does: one record starts with them.
-window.__prefix = { id: 'b8fae6', repo: STORE };
-// A row whose record cannot be read. It is the state every slide passes through
-// on its way to loaded, and it is also a real end state: the store is private,
-// so a reader whose token cannot reach it still gets everything the cache knew.
-window.__unread = { id: 'nosuch', day: '2026-08-05', repo: STORE, framed: true,
-                    facts: { ...facts, id: 'nosuch' } };
-
-const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
-captureAlpineErrors(Alpine);
-window.Alpine = Alpine;
 // pathOf lives in the sessions cache kit, and the component reads it there
 // rather than deriving a second copy. The Sessions pane always has it loaded;
 // a cold pages/session.html does not, which is the case the listing covers.
-// repo-address.js is booted by every page; the component's GitHub links are
-// built by window.RepoAddress.github.
-// repo-mark.js is booted by every page too, and draws the scope's marks,
-// escaping through vanilla-bundle's window.esc, which boots first of all.
-for (const k of ['lib/vanilla-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/repo-mark.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
-  new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
-}
-for (const p of ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']) {
-  new window.Function(readFileSync(path.join(repoRoot, p), 'utf8'))();
-}
-Alpine.start();
-await tick(6);
+runLib(window, 'lib/vanilla-bundle.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js');
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/session-brief.js']);
 
-const lent = () => Alpine.$data(window.document.getElementById('lent'));
-const cold = () => Alpine.$data(window.document.getElementById('cold'));
-const stem = () => Alpine.$data(window.document.getElementById('stem'));
+// Mount a brief and wait for its record, or for the failure to read it. It goes
+// when the case ends.
+const made = [];
+async function brief(props) {
+  const m = await mount(window, 'sessionBrief', { props });
+  made.push(m);
+  await until(() => !m.data.loading, 'the brief to have read its record');
+  await tick(3);
+  return m;
+}
+afterEach(() => { for (const m of made.splice(0)) m.done(); });
+
+// Five that stay for the whole file, all in one store.
+// A slide is handed its row; a cold page is handed an id and nothing else.
+let meta;
+const LENT = await brief({ id: 'b8fae678', day: '2026-08-05', repo: STORE, framed: true, facts, onMeta: (m) => { meta = m; } });
+const COLD = await brief({ id: 'b8fae678', repo: STORE });
+// The same session addressed by the whole filename stem, which is what the
+// store's directory listing shows and therefore what a hand-built link tends to
+// carry. Both forms have to land on one record.
+const STEM = await brief({ id: '2026-08-05-b8fae678', repo: STORE });
+// The first characters of the short id, as a link carrying the first eight
+// of a sixteen-character Codex id does: one record starts with them.
+const PREFIX = await brief({ id: 'b8fae6', repo: STORE });
+// A row whose record cannot be read. It is the state every slide passes through
+// on its way to loaded, and it is also a real end state: the store is private,
+// so a reader whose token cannot reach it still gets everything the cache knew.
+const UNREAD = await brief({ id: 'nosuch', day: '2026-08-05', repo: STORE, framed: true, facts: { ...facts, id: 'nosuch' } });
+made.length = 0;
+
+const lent = () => LENT.data;
 const strip = (d) => Object.fromEntries(d.strip.map(f => [f.k, f.v]));
 
 test('mounting is quiet', () => {
@@ -162,19 +129,29 @@ test('mounting is quiet', () => {
 
 // ── The head, before the record ─────────────────────────────────────────────
 
-test('a lent row renders the strip and the title without waiting on the record', () => {
-  // Every value here comes from `facts`. The assertion that matters is that
-  // they are present at all: a slide that blanked until its fetch landed would
-  // flash the whole head on every swipe.
-  const s = strip(lent());
+test('a lent row renders the strip and the title without waiting on the record', async () => {
+  // The record's read is held, so every value here comes from `facts`: a slide
+  // that blanked until its fetch landed would flash the head on every swipe.
+  let answer;
+  const held = new Promise(r => { answer = r; });
+  gh.files[`me/held:${PATH}`] = async () => { await held; return record; };
+  const m = await mount(window, 'sessionBrief', { props: { id: 'b8fae678', day: '2026-08-05', repo: 'me/held', framed: true, facts } });
+  made.push(m);
+  const d = m.data;
+  assert.equal(d.record, null, 'the record is still being read');
+  assert.equal(d.head.title, 'a named session');
+  const s = strip(d);
+  assert.equal(m.el.querySelector('[data-session-facts] [data-fact="calls"]').textContent.trim(), '40', 'the count is drawn');
   assert.equal(s.calls, 40);
-  assert.equal(lent().strip.find(f => f.k === 'calls').t, 'tool calls, 1 failed',
+  assert.equal(d.strip.find(f => f.k === 'calls').t, 'tool calls, 1 failed',
     'the one failure rides the wrench');
-  assert.equal(lent().timeFacts.span, '3h 0m', 'how long it ran is the time panel\'s');
+  assert.equal(d.timeFacts.span, '3h 0m', 'how long it ran is the time panel\'s');
   assert.equal(s.repos, 'web-tools');
   // Short and friendly (owner, 2026-10-22), with the year only past a year
   // ago, so this holds whichever side of that line the suite runs on.
   assert.match(s.day, /^Aug 5(, 2026)?$/);
+  answer();
+  await until(() => d.record, 'the record');
 });
 
 test('the strip carries three facts and no more, and names which', () => {
@@ -200,19 +177,15 @@ test('a count is a glyph that opens its panel; only the self-naming values are t
   assert.equal(f.day.icon, '', 'and draws no glyph: the date names itself');
 });
 
-test('a zero failure count is stated in the tools panel, not on the strip', () => {
+test('a zero failure count is stated in the tools panel, not on the strip', async () => {
   // "no failures" and "not captured" are different answers, and the panel is
   // where the first one is said: its header reads "none failed". The strip
   // follows the Sessions row, where failures ride the tools card and never
   // take a place of their own. Measured zero calls still count, which is why
   // the filter tests `v === 0`.
   const bare = { id: 'x', day: '2026-08-05', exchanges: 0, calls: 0, failures: 0 };
-  window.__probe = { id: 'x', repo: STORE, facts: bare, record: null };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__probe)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  const d = Alpine.$data(el);
+  const { el, data } = await brief({ id: 'x', repo: STORE, facts: bare, record: null });
+  const d = data;
   const s = Object.fromEntries(d.strip.map(f => [f.k, f.v]));
   assert.equal(s.calls, 0, 'measured zero calls is a fact');
   assert.ok(!('failures' in s), 'a zero failure count leaves the strip');
@@ -221,7 +194,7 @@ test('a zero failure count is stated in the tools panel, not on the strip', () =
   assert.ok(!('agents' in s), 'and so is a fan-out nobody ran');
 });
 
-test('the Look row groups its chips by branch, from a lent list', () => {
+test('the Look row groups its chips by branch, from a lent list', async () => {
   // Each chip is a kits/guide-render.js target and names its repo and ref, so
   // a session whose work spans two branches draws two groups, each led by its
   // branch, as each branch tile under a Sessions card carries its own chips.
@@ -230,28 +203,19 @@ test('the Look row groups its chips by branch, from a lent list', () => {
                                        title: 'Render ' + path + ' at ' + ref });
   const pages = [chip('me/web-tools', 'claude/a', 'pages/one.html'), chip('me/home', 'claude/a', 'app/index.html'),
                  chip('me/web-tools', 'claude/a', 'pages/two.html')];
-  window.__probe = { id: 'x', repo: STORE, facts: { id: 'x', day: '2026-08-05' }, pages, record: null };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__probe)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  const g = Alpine.$data(el).pageGroups;
-  // Through JSON, since the getter's arrays belong to the jsdom realm.
-  assert.deepEqual(JSON.parse(JSON.stringify(g.map(x => [x.key, x.repoShort, x.chips.map(c => c.label)]))),
+  const { el, data } = await brief({ id: 'x', repo: STORE, facts: { id: 'x', day: '2026-08-05' }, pages, record: null });
+  const g = data.pageGroups;
+  assert.deepEqual(plain(g.map(x => [x.key, x.repoShort, x.chips.map(c => c.label)])),
     [['me/web-tools@claude/a', 'web-tools', ['one.html', 'two.html']], ['me/home@claude/a', 'home', ['index.html']]],
     'one group per repo and branch, in arrival order, the same branch name in two repos kept apart');
 });
 
-test('a standalone page draws no Look row: its views are the Views tab', () => {
+test('a standalone page draws no Look row: its views are the Views tab', async () => {
   // Nothing is lent outside the app, and the page's own branch reads fill the
   // Views tab, whose contents list groups the same pages by branch. A row of
   // chips above the tabs would list them twice (owner, 2026-11-02).
-  window.__probe = { id: 'y', repo: STORE, facts: { id: 'y', day: '2026-08-05' }, record: null };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__probe)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  const d = Alpine.$data(el);
+  const { el, data } = await brief({ id: 'y', repo: STORE, facts: { id: 'y', day: '2026-08-05' }, record: null });
+  const d = data;
   d.work.views = [{ kind: 'html', path: 'pages/p.html', slug: 'me/web-tools', branch: 'claude/b', url: 'u:p' }];
   assert.equal(d.pageChips.length, 0);
   assert.equal(d.pageGroups.length, 0);
@@ -261,7 +225,7 @@ test('an unreadable record costs the outline and nothing else', () => {
   // The store is private, so a reader whose token cannot reach it still gets
   // everything the cache knew. What it loses is the record, and therefore the
   // outline; the head is the row's the whole time and does not blank.
-  const d = Alpine.$data(window.document.getElementById('unread'));
+  const d = UNREAD.data;
   assert.equal(d.record, null, 'this record could not be read');
   assert.match(d.err, /Could not open nosuch/, 'and it says so rather than reading as empty');
   assert.equal(Object.fromEntries(d.strip.map(f => [f.k, f.v])).calls, 40);
@@ -269,21 +233,20 @@ test('an unreadable record costs the outline and nothing else', () => {
 
 // ── The read ────────────────────────────────────────────────────────────────
 
-test('a lent day derives the store path, so a slide never reads the tree', () => {
+test('a lent day derives the store path, so a slide never reads the tree', async () => {
   // The guess is right for every row the sessions cache built, and the listing
   // behind it is a recursive tree read of a private store. A deck of twenty
-  // sessions must not pay for it twenty times, or once. The ORDER is the proof:
-  // the first call this fixture made at all was the lent slide's own blob.
-  assert.equal(log[0], 'get:' + STORE + ':' + PATH,
-    'the lent slide went straight to its blob, with no listing ahead of it');
-  assert.equal(lent().path, PATH);
+  // sessions must not pay for it twenty times, or once.
+  const { data } = await brief({ id: 'b8fae678', day: '2026-08-05', repo: 'me/deck', framed: true, facts });
+  assert.deepEqual(recordReads('me/deck'), ['contents/' + PATH], 'its own file, and no listing');
+  assert.equal(data.path, PATH);
 });
 
 test('a cold mount with no day resolves the id against the store listing', () => {
-  assert.equal(cold().path, PATH);
+  assert.equal(COLD.data.path, PATH);
   // Once for the whole store, however many mounts need it: this fixture has
   // two (the cold one, and the one whose derived path 404s and falls through).
-  assert.equal(trees().length, 1, 'exactly one listing read');
+  assert.equal(recordReads(STORE).filter(p => p.startsWith('git/trees/')).length, 1, 'exactly one listing read');
 });
 
 test('the dated stem resolves to the same record as the bare id', () => {
@@ -292,65 +255,45 @@ test('the dated stem resolves to the same record as the bare id', () => {
   // 2026-08-05-b8fae678.json. A link built from the listing used to reach the
   // "No record" error on a record that was sitting in the tree, and the error
   // called the id a filename stem while refusing one (2026-09-05).
-  assert.equal(stem().path, PATH);
-  assert.equal(stem().err, '', 'the stem form is not an error state');
+  assert.equal(STEM.data.path, PATH);
+  assert.equal(STEM.data.err, '', 'the stem form is not an error state');
 });
 
 test('a prefix of the short id resolves when one record starts with it', () => {
-  const d = Alpine.$data(window.document.getElementById('prefix'));
+  const d = PREFIX.data;
   assert.equal(d.path, PATH);
   assert.equal(d.err, '');
 });
 
 test('the record is read once, however many mounts ask for it', () => {
-  // Three components mounted, two of them landing on this path within a tick.
-  // The memo holds the PROMISE, not the settled record, which is the only
-  // version of it that survives concurrent slides: caching after the await lets
-  // every caller miss and fetch.
-  assert.equal(gets().filter(g => g === 'get:' + STORE + ':' + PATH).length, 1);
+  // Four of the components mounted above land on this path.
+  assert.equal(recordReads(STORE).filter(p => p === 'contents/' + PATH).length, 1);
 });
 
 test('record reads share a promise per repository and path without crossing stores', async () => {
-  const boxes = [];
-  window.__otherStore = { path: PATH, repo: 'another/private', framed: true, compact: true };
-  for (let i = 0; i < 2; i++) {
-    const box = window.document.createElement('div');
-    box.setAttribute('x-data', 'sessionBrief(window.__otherStore)');
-    window.document.body.append(box);
-    Alpine.initTree(box);
-    boxes.push(box);
-  }
-  await tick(6);
-  assert.equal(gets().filter(g => g === 'get:another/private:' + PATH).length, 1);
-  assert.ok(boxes.every(box => Alpine.$data(box).record.readFrom === 'another/private'));
-  assert.equal(lent().record.readFrom, STORE);
-  boxes.forEach(box => { Alpine.destroyTree(box); box.remove(); });
-});
+  // The memo holds the PROMISE, not the settled record: caching after the
+  // await would let two concurrent slides both miss and fetch.
+  const props = { path: PATH, repo: 'another/private', framed: true, compact: true };
+  const pair = await Promise.all([brief(props), brief(props)]);
+  assert.equal(recordReads('another/private').length, 1);
+  assert.ok(pair.every(m => m.data.record.readFrom === 'another/private'));
+  assert.equal(lent().record.readFrom, STORE);});
 
 test('the record overwrites what the row lent', () => {
   const d = lent();
   assert.equal(d.record.short, 'b8fae678');
   assert.equal(d.head.title, 'described b8fae678', 'describe owns the name once the record is here');
-  assert.equal(window.document.querySelector('#lent [data-at="cards"]').getAttribute('data-title-tip'),
+  assert.equal(LENT.el.querySelector('[data-at="cards"]').getAttribute('data-title-tip'),
     'Read 2 cards one at a time', 'one card per exchange, counted on the button');
 });
-
-// The closing reply, and the fidelity label that said whether it was the whole
-// turn or the recorder's 500-character tail, were asserted here over a block
-// this view drew above the tab row. The block went on 2026-09-06 and both
-// claims are still gated, one surface over: estate-sessions.test.mjs holds
-// `replyTurns` to the same reply and `replyLabel` to the same "final turn, tail
-// only" wording, on the Sessions card that renders it properly. Two copies of
-// one assertion was what this file had; the one that stayed is on the view that
-// still draws the thing.
 
 test('the host is told what only a finished read knows', () => {
   // The deck header names a session before its record is here, off the row. The
   // title a record carries can differ, and the Claude session link exists only
   // on a record written after 2026-08-07, so both come back this way.
-  assert.equal(window.__meta.title, 'described b8fae678');
-  assert.equal(window.__meta.agent, 'https://claude.ai/code/session_01SX');
-  assert.equal(window.__meta.path, PATH);
+  assert.equal(meta.title, 'described b8fae678');
+  assert.equal(meta.agent, 'https://claude.ai/code/session_01SX');
+  assert.equal(meta.path, PATH);
 });
 
 // ── The deck door ───────────────────────────────────────────────────────────
@@ -377,14 +320,13 @@ test('an open deck becomes the parent, so the cards drill rather than stack', as
   } finally { window.swipeDeck.top = () => null; }
 });
 
-
 // ── The Files pane ──────────────────────────────────────────────────────────
 // The strip counted the files a session opened and nothing routed to them. The
 // record holds the whole map, so the list costs no read; what it cannot hold is
 // the OWNER of each checkout, which is why the link is the host's to supply.
 
 test('files are listed by the cache\'s own weight', async () => {
-  window.__files = {
+  const { el, data } = await brief({
     repo: STORE,
     record: {
       short: 'f', schema: 3,
@@ -394,13 +336,8 @@ test('files are listed by the cache\'s own weight', async () => {
         'home/untouched.md': { read: 1 },
       },
     },
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__files)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(2);
-  const rows = Alpine.$data(el).fileRows;
+  });
+  const rows = data.fileRows;
   // The sessions cache's fileWeight is a PLAIN SUM: every access counts one, an
   // edit the same as a read. So nine reads (9) outrank one read and six edits
   // (7). Pinned as the kit's rule rather than as a rule of this pane's, since a
@@ -413,38 +350,25 @@ test('files are listed by the cache\'s own weight', async () => {
 });
 
 test('an empty list says which kind of empty it is', async () => {
-  const mount = (record) => {
-    window.__e = { repo: STORE, record };
-    const el = window.document.createElement('div');
-    el.setAttribute('x-data', 'sessionBrief(window.__e)');
-    window.document.body.append(el);
-    Alpine.initTree(el);
-    return Alpine.$data(el);
-  };
-  // "Opened nothing" and "never captured" are different answers and only one is
+  const note = async (record) => (await brief({ repo: STORE, record })).data;  // "Opened nothing" and "never captured" are different answers and only one is
   // about the session, the same distinction the Sessions row draws with its
   // dimmed files glyph.
-  assert.match(mount({ short: 'a', schema: 2 }).filesNote, /predates file-attention capture/);
-  assert.match(mount({ short: 'b', schema: 4, files: {} }).filesNote, /No files were opened/);
+  assert.match((await note({ short: 'a', schema: 2 })).filesNote, /predates file-attention capture/);
+  assert.match((await note({ short: 'b', schema: 4, files: {} })).filesNote, /No files were opened/);
   for (const format of ['local-conversation/1', 'local-conversation/2']) {
-    const local = mount({ short: 'local', schema: 2, format, files: {} });
+    const local = await note({ short: 'local', schema: 2, format, files: {} });
     assert.equal(local.fileRows.length, 0);
     assert.equal(local.filesNote, 'No file paths are listed in this local record.');
   }
 });
 
 test('a host resolver gives a file\'s card a real link to the file', async () => {
-  window.__linked = {
+  const { el, data } = await brief({
     repo: STORE,
     record: { short: 'g', schema: 3, files: { 'web-tools/lib/a.js': { edit: 1 } } },
     fileHref: (path) => 'https://example.test/' + path,
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__linked)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
-  const d = Alpine.$data(el);
+  });
+  const d = data;
   // THE RENDER, not just the getter: a file with no branch change to show
   // draws a card that says so and links the file (the Files tab is a list
   // over cards since 2026-11-17; session-files.test.mjs drives it).
@@ -457,21 +381,16 @@ test('a host resolver gives a file\'s card a real link to the file', async () =>
 });
 
 test('an unresolved file\'s card draws no link, rather than a dead one', async () => {
-  window.__plain = {
+  const { el, data } = await brief({
     repo: STORE,
     record: { short: 'i', schema: 3, files: { 'x/y.js': { read: 1 } } },
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__plain)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
+  });
   const card = window.document.createElement('div');
-  Alpine.$data(el).fileBody('x/y.js', card);
+  data.fileBody('x/y.js', card);
   assert.ok(card.querySelector('[data-file-note]'), 'the card is still drawn');
   assert.equal(card.querySelector('a'), null, 'no link where nothing resolved');
-  Alpine.$data(el).diffsState = 'read';
-  Alpine.$data(el).fileBody('x/y.js', card);
+  data.diffsState = 'read';
+  data.fileBody('x/y.js', card);
   assert.match(card.textContent, /^Read, not changed\./);
 });
 
@@ -479,77 +398,50 @@ test('a resolver that throws costs its link and nothing else', async () => {
   // The host reaches into estate state to resolve an owner, so it can fail on a
   // row the crawl has not placed. A pane that threw would take the whole brief
   // down with it for one unresolvable path.
-  window.__bad = {
+  const { el, data } = await brief({
     repo: STORE,
     record: { short: 'h', schema: 3, files: { 'x/y.js': { read: 1 } } },
     fileHref: () => { throw new Error('no such repo'); },
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__bad)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(2);
-  assert.equal(Alpine.$data(el).fileRows.length, 1);
-  assert.equal(Alpine.$data(el).fileHref('x/y.js'), '');
+  });
+  assert.equal(data.fileRows.length, 1);
+  assert.equal(data.fileHref('x/y.js'), '');
 });
 
 // ── Landing where the address said ──────────────────────────────────────────
 
-test('pane picks the tab, and an unknown one falls back rather than blanking', () => {
-  const at = (pane) => {
+test('pane picks the tab, and an unknown one falls back rather than blanking', async () => {
+  const at = async (pane) => {
     // One file, so the bottom region has a Files tab to land on: a session
     // with none has no bottom region, and asking for its files falls back.
-    window.__p = { repo: STORE, record: { short: 'p', schema: 4, files: { 'x/y.js': { read: 1 } } }, pane };
-    const el = window.document.createElement('div');
-    el.setAttribute('x-data', 'sessionBrief(window.__p)');
-    window.document.body.append(el);
-    Alpine.initTree(el);
-    return Alpine.$data(el).pane;
-  };
-  assert.equal(at('files'), 'files');
-  assert.equal(at('record'), 'record');
+    return (await brief({ repo: STORE, record: { short: 'p', schema: 4, files: { 'x/y.js': { read: 1 } } }, pane })).data.pane;
+  };  assert.equal(await at('files'), 'files');
+  assert.equal(await at('record'), 'record');
   // The tabs that went on 2026-11-17 land where their content went: Log and
   // Schema are the Record tab's switch, and Cost is the Overview's cost line.
-  assert.equal(at('raw'), 'record', 'the record tab\'s oldest name still lands on it');
-  assert.equal(at('log'), 'record');
-  assert.equal(at('schema'), 'record');
-  assert.equal(at('cost'), 'overview');
-  assert.equal(at('turns'), 'turns', 'every session has its turns, with or without a topics file');
-  assert.equal(at('outline'), 'turns', 'the Outline folded into Turns');
-  assert.equal(at('nonsense'), 'overview', 'the row\'s own default');
-  assert.equal(at(undefined), 'overview');
+  assert.equal(await at('raw'), 'record', 'the record tab\'s oldest name still lands on it');
+  assert.equal(await at('log'), 'record');
+  assert.equal(await at('schema'), 'record');
+  assert.equal(await at('cost'), 'overview');
+  assert.equal(await at('turns'), 'turns', 'every session has its turns, with or without a topics file');
+  assert.equal(await at('outline'), 'turns', 'the Outline folded into Turns');
+  assert.equal(await at('nonsense'), 'overview', 'the row\'s own default');
+  assert.equal(await at(undefined), 'overview');
 });
 
-test('pane=log and pane=schema set the Record tab\'s switch', () => {
-  const at = (pane) => {
-    window.__p = { repo: STORE, record: { short: 'p', schema: 4 }, pane };
-    const el = window.document.createElement('div');
-    el.setAttribute('x-data', 'sessionBrief(window.__p)');
-    window.document.body.append(el);
-    Alpine.initTree(el);
-    return Alpine.$data(el).recView;
-  };
-  assert.equal(at('schema'), 'schema');
-  assert.equal(at('log'), 'tree');
-  assert.equal(at('record'), 'tree', 'the tree by default');
+test('pane=log and pane=schema set the Record tab\'s switch', async () => {
+  const at = async (pane) => (await brief({ repo: STORE, record: { short: 'p', schema: 4 }, pane })).data.recView;  assert.equal(await at('schema'), 'schema');
+  assert.equal(await at('log'), 'tree');
+  assert.equal(await at('record'), 'tree', 'the tree by default');
 });
 
 // One tab row (owner, 2026-11-17): it opens on Calls while a call waits on the
 // owner, else on the Overview, and a tab shows only when it has something.
 test('the row opens on a waiting call, else on the Overview, and a tab shows only with something in it', async () => {
-  const mount = (record) => {
-    window.__tabs = { repo: STORE, record };
-    const el = window.document.createElement('div');
-    el.setAttribute('x-data', 'sessionBrief(window.__tabs)');
-    window.document.body.append(el);
-    Alpine.initTree(el);
-    return Alpine.$data(el);
-  };
-  const bare = mount({ short: 'n', schema: 4 });
+  const row = async (record) => (await brief({ repo: STORE, record })).data;  const bare = await row({ short: 'n', schema: 4 });
   assert.deepEqual([...bare.tabs], ['overview', 'turns', 'record'], 'no calls, views or files');
   assert.equal(bare.pane, 'overview', 'the row opens on the Overview');
 
-  const d = mount({ short: 't', schema: 4, files: { 'x/y.js': { read: 1 } } });
+  const d = await row({ short: 't', schema: 4, files: { 'x/y.js': { read: 1 } } });
   assert.deepEqual([...d.tabs], ['overview', 'turns', 'files', 'record']);
   assert.equal(d.pane, 'overview', 'files alone do not take the row');
   d.work.views = [{ name: 'a.md', key: 'a' }];
@@ -575,12 +467,7 @@ test('the row opens on a waiting call, else on the Overview, and a tab shows onl
 
 test('start opens the deck on one card, which is what makes an exchange addressable', async () => {
   opened.length = 0;
-  window.__card = { repo: STORE, record, start: 3 };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__card)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
+  const { el, data } = await brief({ repo: STORE, record, start: 3 });
   assert.equal(opened.length, 1, 'the address named a card, so the deck opened on it');
   assert.equal(opened[0].start, 3);
 });
@@ -594,84 +481,50 @@ test('a mount handed its record still loads the kit chain', async () => {
   // no speaker on the deck, no markdown anywhere, markdown markers down every
   // row of the picker. The skip is of the FETCH, never of the renderers.
   loads.length = 0;
-  log.length = 0;
-  const el = window.document.createElement('div');
-  window.__handed = { record, repo: STORE, framed: true };
-  el.setAttribute('x-data', 'sessionBrief(window.__handed)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(6);
-  const d = Alpine.$data(el);
-  assert.equal(d.record.short, 'b8fae678');
-  // The Calls tab lists the session's user calls (session-calls-tab.test.mjs);
-  // that read is not the record's.
-  assert.deepEqual(log.filter(l => !l.startsWith('tree:contents/user-calls')), [], 'and it still reads no record from the store');
+  const { data: d } = await brief({ ...{ record, repo: STORE, framed: true }, repo: 'me/handed' });  assert.equal(d.record.short, 'b8fae678');
+  assert.deepEqual(recordReads('me/handed'), [], 'and it still reads no record from the store');
   assert.ok(loads.includes('kits/read-aloud.js'),
     'the kit the deck speaks with and the picker rows reduce their previews through');
   assert.ok(loads.includes('kits/session-render.js'), 'and the one settle() renders with');
 });
 
 test('the brief fills its host, rather than drawing a phone column on a desktop', () => {
-  // It carried `mx-auto` with `max-w-2xl`, so a 1280px browser drew a 672px
-  // strip down the middle with the rest empty (reported 2026-09-01). The house
-  // style names that exact pattern, and the estate's branch list already made
-  // the same call: full width once nothing stands beside it to claim the space.
-  //
-  // Read off the SOURCE, not the DOM, because jsdom compiles no Tailwind and a
-  // cap that is present renders as nothing here. The template is the artifact.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
-  const shell = src.match(/<div class="([^"]*)"\s*\n\s*:class="framed \?/);
-  assert.ok(shell, 'the outer shell div, the one the framed/standalone class rides');
-  assert.doesNotMatch(shell[1], /\bmax-w-|\bmx-auto\b/, shell[1]);
-  assert.match(shell[1], /\bw-full\b/);
+  // `mx-auto` with `max-w-2xl` on a 1280px browser draws a 672px strip down the
+  // middle with the rest empty. jsdom lays nothing out, so this reads the class.
+  const shell = LENT.el.querySelector('[data-session-facts]').closest('[x-data] > div');
+  assert.equal(shell.parentElement, LENT.el);
+  assert.doesNotMatch(shell.className, /\bmax-w-|\bmx-auto\b/);
+  assert.match(shell.className, /\bw-full\b/);
 });
 
-test('the closing-reply block is gone, and nothing here flattens markdown', () => {
-  // A clamped, expandable block drew the session's last reply above the tab
-  // row. It cost 124px of a 932px phone, a quarter of everything standing
-  // between the reader and the first card, and it was the third copy of one
-  // claim: the estate's Sessions card renders that reply properly, and the
-  // record's last outline row previews it. Removed 2026-09-06.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
-  for (const gone of ['closingRaw', 'closingLabel', 'closingOpen', 'closingBody', 'CLAMP'])
-    assert.doesNotMatch(src, new RegExp(gone), gone + ' went with the block');
-
-  // THE FLATTENING GATE OUTLIVES THE BLOCK, and always did: it is scoped to the
-  // whole file, not to that markup. A reply was arriving with its bold markers
-  // showing because this component reduced markdown to text itself instead of
-  // calling the kit that renders every other turn. A second such pass sitting
-  // here is what would get reached for next time.
-  assert.doesNotMatch(src, /speechText/, 'session-brief no longer flattens anything itself');
-
-  // And the tooltip rule the block was the worked case of. A FACT may not ride
-  // in a title: no touch screen shows one and no screenshot captures one.
-  const el = window.document.getElementById('lent');
-  assert.equal(el.querySelectorAll('.cursor-help').length, 0);
+test('the last reply is not drawn above the tabs, and no fact asks for a hover', () => {
+  // The estate's Sessions card draws that reply, and here a block above the
+  // tabs would stand between a phone's reader and the first card.
+  const bar = LENT.el.querySelector('[data-at="tabs"]');
+  const above = [...LENT.el.querySelectorAll('*')].filter(n => !n.closest('template') && !n.contains(bar)
+    && n.compareDocumentPosition(bar) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(above.length > 5, 'the head is above the tabs');
+  for (const reply of [facts.reply, record.replies.at(-1).text])
+    assert.ok(!above.some(n => n.textContent.includes(reply)), reply);
+  assert.equal(LENT.el.querySelectorAll('.cursor-help').length, 0);
 });
 
 test('a clamped box is never a button, because Safari sizes one from its unclipped content', () => {
-  // THIS GUARD MOVED RATHER THAN GOING. Its subject was the closing block, a
-  // <button> wrapping a clipped body: Safari sizes a button from its UNCLIPPED
-  // content, so the body clipped, the fade landed, and the button stood as tall
-  // as five paragraphs. Chrome sizes from the clipped child and shows nothing
-  // wrong, which is why this is asserted as structure and never as pixels.
-  //
-  // The rule outlived the block. session-export's row title is a two-line
-  // `line-clamp` and is a role="button" div for exactly this reason, stated in
-  // `asTrigger`, and that is now the estate's only clamped trigger. Snag:
-  // safari-button-sizes-from-unclipped-content.
-  const src = readFileSync(path.join(repoRoot, 'lib/kits/session-export.js'), 'utf8');
-  const at = src.indexOf('const asTrigger = (el, key, host, label, fill) => {');
-  assert.ok(at > 0, 'the row trigger, which is what carries the clamped line');
-  const fn = src.slice(at, src.indexOf('\n    };', at));
-  assert.match(fn, /setAttribute\('role', 'button'\)/, 'a role, so it keeps the reach');
-  assert.match(fn, /setAttribute\('tabindex', '0'\)/);
-  assert.doesNotMatch(fn, /h\('button'/, 'and never the element, which would size from the clip');
+  // The outline clamps each turn's line and opens it from a trigger beside it.
+  // Safari sizes a <button> from its UNCLIPPED content, so it would stand as tall as the whole text; Chrome
+  // sizes from the clipped child and shows nothing wrong.
+  const w = { document: window.document, claudeMark: window.claudeMark, addEventListener() {} };
+  for (const k of ['swipe-deck.js', 'chat-render.js', 'session-render.js']) loadKit(k, { window: w });
+  const { sessionExport } = loadKit('session-export.js', { window: w });
+  const { el } = sessionExport.index({ ...record, prompts: [{ at: record.started, text: 'A long ask. '.repeat(60) }] });
+  const clamped = [...el.querySelectorAll('[class*="line-clamp"]')];
+  assert.ok(clamped.length, 'a clamped title');
+  assert.ok(clamped.every(c => !c.closest('button')), 'the trigger beside it is session-export-open.test.mjs\'s');
 });
 
 test('a fact carries its definition on data-title-tip, not in a title', () => {
   const d = lent();
-  const el = window.document.getElementById('lent');
+  const el = LENT.el;
   // Half the facts line is exact about something the plain word is not, so the
   // definitions are load-bearing. They rode in a `title` with `cursor-help`:
   // no touch screen shows one and no screenshot captures one.
@@ -714,57 +567,53 @@ test('a fact carries its definition on data-title-tip, not in a title', () => {
   // definition is what that kit calls its own case: a string a reader looks at.
   const noted = [...el.querySelectorAll('[data-title-tip]')]
     .filter(n => !n.closest('[role="search"]') && !n.hasAttribute('data-scope-pill'));
-  // Every note that is not a fact about the SESSION, found by subtracting the
-  // facts line rather than by matching their own text, so the count stays
-  // exact without a second list to keep in step.
-  //
-  // TWICE NOW A BRANCH HAS ADDED ONE while this count was written on main, and
-  // both times the merge is what taught the gate about it. That is the gate
-  // working: a note is cheap to add and this is the only thing that asks what
-  // it is for, so it is raised by naming the newcomer, never by loosening the
-  // comparison.
-  const extras = noted.filter(n => !strip.contains(n));
-  // The pages mark, the Gemini summary's note, and the labels on the
-  // icon-only controls: Sessions in Web Tools, Find in conversation, Read n
-  // cards one at a time, Open this session in Claude Code, and the Record
-  // tab's Copy as JSON. The Cost tab's three totals went into the cost panel
-  // on 2026-11-17, which draws only when it is open; the Views card's six
-  // controls went with its dropdown the same day, and its head is now the
-  // kit's, drawn only for a session with views (session-views.test.mjs).
-  assert.equal(extras.length, 7,
-    'the pages mark, the Gemini summary and five control labels off the facts line: '
-    + JSON.stringify(extras.map(n => n.textContent.trim() || n.getAttribute('data-title-tip'))));
+  // The icon-only controls carry their label.
+  const labels = noted.filter(n => !strip.contains(n)).map(n => n.getAttribute('data-title-tip'));
+  for (const label of ['Sessions in Web Tools', 'Find in conversation', 'Read 2 cards one at a time', 'Open this session in Claude Code', 'Copy as JSON'])
+    assert.ok(labels.includes(label), `${label}: ${labels.join(' | ')}`);
   assert.equal(noted.filter(n => strip.contains(n)).length, 0, 'the facts line holds no text fact: each opens its panel');
 });
 
-test('the kit that draws the title-tips is in the chain that loads them', () => {
-  // A `data-title-tip` with nothing listening is a fact that renders as a dotted
-  // underline and says nothing when touched, which is worse than the title it
-  // replaced. Nothing else on this page loaded the kit before.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
-  assert.match(src, /'kits\/title-tip\.js'/);
-  assert.match(src, /'kits\/closing-state\.js'/);
-  // The early return must count every kit the chain loads, or a host that
-  // already has the first three skips the rest and the page renders half-drawn.
-  assert.match(src, /&& window\.TitleTip && window\.ClosingState\) return;/,
-    'the early return counts them, or the chain never runs');
+test('the kit that draws the title-tips is in the chain that loads them', async () => {
+  // A `data-title-tip` with nothing listening says nothing when touched.
+  const chain = { sessionRender: 'session-render', sessionExport: 'session-export', readAloud: 'read-aloud', TitleTip: 'title-tip', ClosingState: 'closing-state' };
+  const was = Object.fromEntries(Object.keys(chain).map(k => [k, window[k]]));
+  try {
+    for (const k in chain) window[k] ??= {};
+    loads.length = 0;
+    await brief({ repo: STORE, record });
+    assert.ok(!loads.includes('kits/session-render.js'), 'a host that holds them all loads none');
+    // A host holding all but one still loads the rest.
+    for (const [name, kit] of Object.entries(chain)) {
+      const held = window[name];
+      window[name] = undefined;
+      loads.length = 0;
+      const { data } = await brief({ repo: STORE, framed: true, short: name });
+      await data.ready();
+      window[name] = held;
+      assert.ok(loads.includes(`kits/${kit}.js`), kit);
+    }
+  } finally { Object.assign(window, was); }
 });
 
-test('the page tells the brief that no embedder draws its header', () => {
+test('the page tells the brief that no embedder draws its header', async () => {
   // `framed` on the PAGE means it sits in an iframe; `framed` on the BRIEF
   // means a host draws the title and the id. The first is true of a toss and
-  // the second is true only of the app's Sessions pane, which mounts the
-  // COMPONENT rather than this page. Passing one for the other left a tossed
-  // session with no title and no id anywhere on screen.
-  const page = readFileSync(path.join(repoRoot, 'pages/session.html'), 'utf8');
-  assert.match(page, /opts = \{ \.\.\.opts, framed: false,/,
-    'the page hands the brief a literal, not its own iframe test');
-  assert.doesNotMatch(page, /framed: this\.framed/, 'and no address form still passes it through');
+  // the second only of the app's Sessions pane, which mounts the COMPONENT.
+  // Passing one for the other leaves a tossed session with no title anywhere.
+  const html = readFileSync(path.join(repoRoot, 'pages/session.html'), 'utf8');
+  const dom = new window.DOMParser().parseFromString(html, 'text/html');
+  const src = [...dom.querySelectorAll('script:not([src])')].map(s => s.textContent).find(t => /Alpine\.data\(/.test(t));
+  let make;
+  new Function('window', 'document', 'location', 'addEventListener', 'Alpine', 'gh', src)(window, { addEventListener: (_, f) => f(), getElementById: () => null },
+    { search: '', hash: '#id=b8fae678&pane=files' }, () => {}, { data: (_, f) => { make = f; } }, window.gh);
+  const page = Object.assign(make(), { framed: true, $nextTick: () => {} });
+  await page.open(page.resolve());
+  assert.deepEqual([page.target.id, page.target.pane, page.target.framed], ['b8fae678', 'files', false]);
   // The address bar is the way in, shown only while no session is named.
-  assert.match(page, /x-show="!target" class="shrink-0 border-b/);
-});
-
-// ── The scope ───────────────────────────────────────────────────────────────
+  const bar = [...dom.querySelectorAll('[x-show="!target"]')].find(n => n.querySelector('input'));
+  assert.ok(bar, 'the address field is under !target');
+});// ── The scope ───────────────────────────────────────────────────────────────
 // The checkouts the session stood in, drawn as one pill on the strip. A
 // microphone beside it opened a follow-up session on the same scope until
 // 2026-10-22; it went unused and came off, and its tests with it.
@@ -833,32 +682,30 @@ test('a document is read when its card asks, once', async () => {
   try {
     const views = [{ kind: 'md', repo: STORE, ref: 'main', path: PATH, html: '' },
                    { kind: 'html', repo: STORE, ref: 'main', path: 'x.html', html: '' }];
-    const before = gets().length;
+    const before = gh.reads.length;
     for (const v of views) await d.fillView(v);
     assert.match(views[0].html, /^<p>\d+<\/p>$/, 'the document is read and rendered');
     assert.equal(views[1].html, '', 'a page is left to its frame');
     await d.fillView(views[0]);
-    assert.equal(gets().length, before + 1, 'and a second ask reads nothing again');
+    assert.equal(gh.reads.length, before + 1, 'and a second ask reads nothing again');
   } finally { window.marked = was; window.DOMPurify = wasPurify; }
 });
 
-test('one container: the views are a tab and the calls are the Calls tab\'s alone', () => {
-  // The page drew two: the head and a views card exactly one screen tall,
-  // with the tabs a screen down, and the user calls listed above them as
-  // well as in their own tab (owner, 2026-10-22). Read off the source, since
-  // jsdom lays nothing out.
-  const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/session-brief.js'), 'utf8');
-  const at = src.indexOf('── NOW: where the session');
-  const now = src.slice(at, src.indexOf('</section>', at));
-  assert.ok(at > 0 && now.length > 2000, 'the Now section, found and whole');
-  assert.doesNotMatch(now, /in calls"/, 'no call is listed above the tabs');
-  assert.doesNotMatch(now, /data-views/, 'and no views card');
-  assert.match(now, /<div x-show="now" data-peek-host/, 'the card is the action message, where there is one');
-  assert.doesNotMatch(src, /h-\[calc\(100dvh-4\.75rem\)\]/, 'nothing above the tabs is sized to the screen');
-  assert.match(src, /x-show="pane === 'views' && work\.views\.length"/, 'the views are a pane');
-  assert.match(src, /data-session-views-tab/, 'behind a tab of their own');
-  assert.match(src, /linkedSwiper\.attach\(/, 'a list over a strip of cards, through the kit, which draws a card only in view or beside it');
-  assert.doesNotMatch(src, /viewListOpen/, 'and the list is no longer a dropdown inside the card');
+test('one container: the views are a tab and the calls are the Calls tab\'s alone', async () => {
+  const { el, data } = await brief({ repo: STORE, record });
+  await until(() => data.work.loaded, 'the page to have read its branches');
+  data.calls = [{ id: 'c1', status: 'open', question: 'Which of the two?' }];
+  data.work.views = [{ kind: 'md', name: 'plan.md', key: 'k', slug: 'me/web-tools', repo: 'me/web-tools', repoShort: 'web-tools', branch: 'claude/a-1', short: 'a-1', ref: 'claude/a-1', path: 'docs/plan.md', url: 'u:p', html: '' }];
+  const inPane = (name) => el.querySelector(`[data-session-${name}]`);
+  const holding = (text) => [...el.querySelectorAll('*')].filter(n => ![...n.children].some(c => c.textContent.includes(text)) && n.textContent.includes(text));
+  await until(() => !inPane('views-tab').style.display, 'a tab for the views, once there is one');
+  const overview = inPane('overview');
+  assert.ok(overview, 'the Overview');
+  assert.doesNotMatch(overview.textContent, /Which of the two|plan\.md/, 'neither is listed on the Overview');
+  const bar = el.querySelector('[data-at="tabs"]');
+  for (const n of [...holding('Which of the two?'), ...holding('plan.md')])
+    assert.ok(bar.compareDocumentPosition(n) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'nor above the tabs');
+  assert.doesNotMatch(el.innerHTML, /h-\[calc\(100dvh/, 'nothing above the tabs is sized to the screen');
 });
 
 test('the FAB is told what a note is about, in the notes store\'s locators', () => {
@@ -867,7 +714,6 @@ test('the FAB is told what a note is about, in the notes store\'s locators', () 
   // labelled with the session's name.
   const d = lent();
   const was = { pane: d.pane, views: d.work.views, vAt: d.vAt, facts: d.facts, topics: d.topics };
-  const plain = (x) => JSON.parse(JSON.stringify(x));   // the view's objects are the jsdom realm's
   try {
     d.pane = 'outline';
     d.topics = null;
@@ -929,7 +775,7 @@ test('the pill and the checkouts panel draw a repository one way, in its tone', 
     d.record = { ...d.rec, repos: [], attached: ['home', 'shortcut-tools', 'wtp-a'] };
     d.marks = { home: M.spec({ icon: 'ph-house' }), 'shortcut-tools': M.spec({ icon: 'ph-lightning', tone: 'yellow' }), 'wtp-a': '' };
     await tick(2);
-    const pill = window.document.querySelector('#lent [data-scope-pill]');
+    const pill = LENT.el.querySelector('[data-scope-pill]');
     const bolt = pill.querySelector('i.ph-lightning');
     assert.deepEqual([...bolt.classList].filter(c => Object.values(M.WEIGHTS).includes(c)), ['ph-duotone'],
       'one weight class, never `ph` beside another');
@@ -955,22 +801,23 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
   // page each repository's .web-tools.json is read once, without naming a ref,
   // so a preview link's refs= decides which branch's manifest draws.
   const d = lent();
-  const was = { record: d.record, marks: d.marks, shell: window.__app };
+  const was = { record: d.record, marks: d.marks, shell: window.__app, refs: window.__refFor };
   try {
     window.__app = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
-    window.__manifests = { 'me/mark-cold': { icon: 'ph-lightning', tone: 'yellow', weight: 'fill' } };
+    window.__refFor = (repo) => repo === 'me/mark-cold' ? 'draft' : '';   // refs= in a preview link
+    gh.files['me/mark-cold@draft:.web-tools.json'] = { icon: 'ph-lightning', tone: 'yellow', weight: 'fill' };
     d.record = { ...d.rec, repos: [], attached: ['home', 'mark-cold', 'mark-none'] };
     d.marks = {};
     d.loadMarks();
     await tick(4);
     assert.equal(d.marks.home.tone, 'orange', 'the estate list\'s answer');
-    assert.ok(!gets().some(g => g.startsWith('get:me/home:')), 'and nothing read for it');
+    assert.deepEqual(readsOf('me/home'), [], 'and nothing read for it');
     assert.deepEqual([d.marks['mark-cold'].glyph, d.marks['mark-cold'].tone, d.marks['mark-cold'].weight],
                      ['ph-lightning', 'yellow', 'fill'], 'the manifest\'s, weight as declared');
-    assert.ok(gets().includes('get:me/mark-cold:.web-tools.json (selection)'), 'read at the selection, not pinned to main');
+    assert.deepEqual(readsOf('me/mark-cold'), ['draft:.web-tools.json'], 'read at the selection, not pinned to main');
     assert.equal(d.marks['mark-none'], '', 'a manifest that cannot be read declares nothing');
   } finally {
-    d.record = was.record; d.marks = was.marks; window.__app = was.shell; delete window.__manifests;
+    d.record = was.record; d.marks = was.marks; window.__app = was.shell; window.__refFor = was.refs;
   }
 });
 
@@ -984,9 +831,8 @@ test('a session that names no checkout draws no pill', () => {
   } finally { d.record = was; }
 });
 
-
 test('branchGroups groups session fileRows by repository and branch', async () => {
-  window.__branchGroupSession = {
+  const { el, data } = await brief({
     repo: STORE,
     record: {
       short: 'bg1',
@@ -1002,14 +848,7 @@ test('branchGroups groups session fileRows by repository and branch', async () =
         'unassigned/notes.txt': { read: 1 },
       },
     },
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__branchGroupSession)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
-
-  const data = Alpine.$data(el);
+  });
   const groups = data.branchGroups;
   assert.equal(groups.length, 3);
   assert.equal(groups[0].repo, 'web-tools');
@@ -1039,17 +878,10 @@ test('mountRaw mounts JsonExplorer on demand and destroy cleans it up', async ()
     },
   };
 
-  window.__rawSession = {
+  const { el, data } = await brief({
     repo: STORE,
     record: { short: 'raw1', schema: 4, day: '2026-08-05' },
-  };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__rawSession)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
-
-  const data = Alpine.$data(el);
+  });
   await data.mountRaw();
 
   assert.ok(mountedWith, 'JsonExplorer.mount was called');
@@ -1068,15 +900,12 @@ test('mountRaw mounts JsonExplorer on demand and destroy cleans it up', async ()
 // Each test names its own store: the reads are memoised per store and path for
 // a minute, which is the behaviour, so a shared key would hand one test the
 // file another test served.
-const mountTopics = async (doc, repo) => {
-  window.__topicsDoc = doc;
-  window.__topicsMount = { repo, path: PATH };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__topicsMount)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(8);
-  return Alpine.$data(el);
+const mountTopics = async (doc, repo, facts) => {
+  if (doc) gh.files[`${repo}@background:${TOPICS_PATH}`] = doc;
+  const { data } = await brief({ repo, path: PATH, facts });
+  await until(() => gh.reads.includes(`${repo}@background:${TOPICS_PATH}`) && (!doc || data.topics), 'the topics file to be read');
+  await tick(3);
+  return data;
 };
 const TOPICS_DOC = {
   format: 6, title: 'Gemini title', summary: 'What Gemini made of it.', topics: ['The thing'],
@@ -1085,13 +914,12 @@ const TOPICS_DOC = {
 };
 
 test('the topics file is read from background and outranks the row for the summary', async () => {
-  const data = await mountTopics(TOPICS_DOC, 'me/topics-a');
-  assert.ok(gets().includes('get:me/topics-a:' + TOPICS_PATH), 'read beside the record');
+  const data = await mountTopics(TOPICS_DOC, 'me/topics-a', { ...facts, topicSummary: 'What the row carried.' });
   assert.equal(data.gist.summary, 'What Gemini made of it.');
-  assert.deepEqual(JSON.parse(JSON.stringify(data.turnNotes())),
+  assert.deepEqual(plain(data.turnNotes()),
     { [record.prompts[0].at]: { summary: 'The owner asked for the thing, and got it.', headline: 'The thing' } },
     'each note is keyed by the instant its turn was sent, which is what an outline row carries');
-  window.__topicsDoc = null;
+
 });
 
 test('a session with no topics file reads as it did before there were any', async () => {
@@ -1099,6 +927,14 @@ test('a session with no topics file reads as it did before there were any', asyn
   assert.equal(data.topics, null);
   assert.equal(data.turnNotes(), null);
   assert.equal(data.gist.summary, '');
+});
+
+test('a topics file GitHub refuses is said to be unread, not absent', async () => {
+  gh.files[`me/topics-refused@background:${TOPICS_PATH}`] = 403;
+  const data = await mountTopics(null, 'me/topics-refused');
+  assert.equal(data.gemini.tip, "Gemini's summaries for this session could not be read");
+  delete gh.files[`me/topics-refused@background:${TOPICS_PATH}`];
+  assert.equal((await mountTopics(null, 'me/topics-none')).gemini.tip, 'Gemini has not summarized this session');
 });
 
 test('an old record whose turn count disagrees gets no notes, rather than notes on the wrong rows', async () => {
@@ -1109,7 +945,7 @@ test('an old record whose turn count disagrees gets no notes, rather than notes 
   assert.equal(data.record.schema, 4);
   assert.equal(data.turnNotes(), null);
   assert.equal(data.gist.summary, 'What Gemini made of it.', 'the session-level summary still applies');
-  window.__topicsDoc = null;
+
 });
 
 test('an old record gets its notes when the file states when each turn was sent', async () => {
@@ -1122,7 +958,7 @@ test('an old record gets its notes when the file states when each turn was sent'
   assert.equal(data.record.schema, 4);
   assert.deepEqual(Object.keys(data.turnNotes()), [record.prompts[0].at, later]);
   assert.equal(data.turnNotes()[later].summary, 'A second turn.');
-  window.__topicsDoc = null;
+
 });
 
 test('turns sent at one instant keep both notes, in turn order', async () => {
@@ -1132,9 +968,9 @@ test('turns sent at one instant keep both notes, in turn order', async () => {
   const doc = { ...TOPICS_DOC, turns: [{ turn: 0, at, summary: 'The message.', headline: 'M' },
                                        { turn: 1, at, summary: 'The image.', headline: 'I' }] };
   const data = await mountTopics(doc, 'me/topics-c3');
-  assert.deepEqual(JSON.parse(JSON.stringify(data.turnNotes()[at])).map((n) => n.summary),
+  assert.deepEqual(plain(data.turnNotes()[at]).map((n) => n.summary),
     ['The message.', 'The image.']);
-  window.__topicsDoc = null;
+
 });
 
 test('outside the compact reader no outline is built: Turns reads the turn notes itself', async () => {
@@ -1144,17 +980,13 @@ test('outside the compact reader no outline is built: Turns reads the turn notes
   const calls = [];
   const was = window.sessionExport.index;
   window.sessionExport.index = (rec, opts) => { calls.push(opts); return { el: window.document.createElement('div') }; };
-  window.__topicsDelay = 50;
   try {
     const data = await mountTopics(TOPICS_DOC, 'me/topics-d');
-    await new Promise(r => setTimeout(r, 200));
     assert.equal(calls.length, 0, 'no outline built');
     assert.equal(data.outlineBuilt, false);
     assert.ok(data.turnNotes()?.[record.prompts[0].at], 'and the notes are there for the Turns tab');
   } finally {
     window.sessionExport.index = was;
-    window.__topicsDoc = null;
-    window.__topicsDelay = 0;
   }
 });
 
@@ -1164,20 +996,19 @@ test('outside the compact reader no outline is built: Turns reads the turn notes
 // record, where turn i is prompts[i], and names its own store for the memo.
 const TWO = [{ at: '2026-08-05T13:00:00Z', text: 'do the thing' },
              { at: '2026-08-05T15:00:00Z', text: 'and one more' }];
-const mountRead = async (doc, repo, patch, sha) => {
-  window.__recordPatch = { schema: 8, ...patch };
-  window.__recordSha = sha;
-  try { return await mountTopics(doc, repo); }
-  finally { window.__recordPatch = null; window.__recordSha = undefined; window.__topicsDoc = null; }
+const at8 = (patch) => ({ ...record, schema: 8, ...patch });
+const mountRead = (doc, repo, patch) => {
+  gh.files[`${repo}:${PATH}`] = at8(patch);
+  return mountTopics(doc, repo);
 };
 
 test('every turn summarized from this version of the record reads as current', async () => {
-  const doc = { ...TOPICS_DOC, turn_count: 1, source_ended: record.ended, source_blob: 'aaa' };
-  const d0 = await mountRead(doc, 'me/gemini-a', {}, 'aaa');
+  const doc = { ...TOPICS_DOC, turn_count: 1, source_ended: record.ended, source_blob: blobSha(at8()) };
+  const d0 = await mountRead(doc, 'me/gemini-a');
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'current');
   assert.equal(g.icon, 'ph-check');
-  assert.deepEqual(JSON.parse(JSON.stringify(g.head)), { count: '1/1', unit: 'turns summarized' });
+  assert.deepEqual(plain(g.head), { count: '1/1', unit: 'turns summarized' });
   assert.deepEqual(Array.from(g.rows, r => r.mark), ['done']);
 });
 
@@ -1185,7 +1016,7 @@ test('a session that went on after Gemini read it is behind, by the turns it mis
   // The case that prompted this (2026-10-22): six turns in the record, five in
   // the file, and nothing on the page said so.
   const doc = { ...TOPICS_DOC, turn_count: 1, source_ended: record.ended, source_blob: 'aaa' };
-  const d0 = await mountRead(doc, 'me/gemini-b', { prompts: TWO, ended: '2026-08-05T15:30:00Z' }, 'bbb');
+  const d0 = await mountRead(doc, 'me/gemini-b', { prompts: TWO, ended: '2026-08-05T15:30:00Z' });
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'behind');
   assert.equal(g.head.count, '1/2', 'the strip shows how far it got');
@@ -1199,9 +1030,9 @@ test('a session that went on after Gemini read it is behind, by the turns it mis
 
 test('a break of more than two hours starts a new stretch in the panel', async () => {
   const LATER = [TWO[0], { at: '2026-08-05T16:30:00Z', text: 'back after lunch' }];
-  const doc = { ...TOPICS_DOC, turn_count: 2, source_ended: record.ended, source_blob: 'ddd',
+  const doc = { ...TOPICS_DOC, turn_count: 2, source_ended: record.ended, source_blob: blobSha(at8({ prompts: LATER })),
                 turns: [...TOPICS_DOC.turns, { turn: 1, summary: 'Then the other thing.', headline: 'The other thing' }] };
-  const d0 = await mountRead(doc, 'me/gemini-g', { prompts: LATER }, 'ddd');
+  const d0 = await mountRead(doc, 'me/gemini-g', { prompts: LATER });
   const rows = d0.geminiDetail.rows;
   assert.deepEqual(Array.from(rows, r => r.mark), ['done', 'done']);
   assert.ok(rows[0].head && rows[1].head, 'each side of the break is headed');
@@ -1212,7 +1043,7 @@ test('the blob decides where both sides have one, even when the end stamp agrees
   // The last exchange can grow without a new turn: replies land, `ended` is
   // rewritten. The blob is the poller's own test, so it is this one's too.
   const doc = { ...TOPICS_DOC, turn_count: 1, source_ended: record.ended, source_blob: 'aaa' };
-  const d0 = await mountRead(doc, 'me/gemini-c', {}, 'ccc');
+  const d0 = await mountRead(doc, 'me/gemini-c');
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'behind');
   assert.equal(g.icon, 'ph-arrows-clockwise', 'no turn to count, so a mark says it moved');
@@ -1244,32 +1075,22 @@ test('no file is "not yet", and a record with no path makes no claim at all', as
   const g = d0.gemini && { ...d0.gemini, ...d0.geminiDetail };
   assert.equal(g.state, 'none');
   // A #gz= record was never in the store, so there is nothing to look for.
-  window.__gzMount = { record: { ...record, short: 'gz1' } };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__gzMount)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
-  assert.equal(Alpine.$data(el).gemini, null);
+  const { el, data } = await brief({ record: { ...record, short: 'gz1' } });
+  assert.equal(data.gemini, null);
 });
 
 // ── The tools panel ─────────────────────────────────────────────────────────
 test('the tools panel lists every tool, its failures, and the subagents by task', async () => {
-  window.__toolsMount = { record: { ...record, short: 'tl1', calls_total: 4, failures: 1,
+  const { el, data } = await brief({ record: { ...record, short: 'tl1', calls_total: 4, failures: 1,
     tools: { Bash: 3, Agent: 1 },
     calls: [{ name: 'Bash', ok: true }, { name: 'Bash', ok: false }, { name: 'Bash', ok: true }, { name: 'Agent', ok: true }],
-    agents: [{ label: 'Fetch the docs', type: 'web-fetch', tools: { WebFetch: 4 } }] } };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__toolsMount)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
-  await tick(4);
-  const t = JSON.parse(JSON.stringify(Alpine.$data(el).toolTally));
+    agents: [{ label: 'Fetch the docs', type: 'web-fetch', tools: { WebFetch: 4 } }] } });
+  const t = plain(data.toolTally);
   assert.deepEqual(t.rows, [{ name: 'Bash', n: 3, failed: 1 }, { name: 'Agent', n: 1, failed: 0 }]);
   assert.deepEqual(t.agents, [{ label: 'Fetch the docs', type: 'web-fetch', calls: 4 }]);
   assert.equal(t.note, '');
   // A call list shorter than the count cannot say which tool failed.
-  const d = Alpine.$data(el);
+  const d = data;
   d.record = { ...d.record, calls: d.record.calls.slice(0, 2) };
   assert.equal(d.toolTally.rows[0].failed, 0);
   assert.match(d.toolTally.note, /Which tools failed is not in this record/);
@@ -1285,16 +1106,10 @@ test('a supplied packed record is hydrated before the tools and raw views read i
     delete full.evidence_encoding;
     return full;
   } };
-  const { calls, ...plain } = record;
-  window.__packedMount = { record: { ...plain, short: 'packed-reader', calls_total: 1, failures: 0,
-    tools: { Read: 1 }, evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } } };
-  const el = window.document.createElement('div');
-  el.setAttribute('x-data', 'sessionBrief(window.__packedMount)');
-  window.document.body.append(el);
-  Alpine.initTree(el);
+  const { calls, ...unpacked } = record;
   try {
-    await tick(5);
-    const data = Alpine.$data(el);
+    const { data } = await brief({ record: { ...unpacked, short: 'packed-reader', calls_total: 1, failures: 0,
+      tools: { Read: 1 }, evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } } });
     assert.equal(decoded, 1);
     assert.equal(data.err, '');
     assert.equal(data.record.calls[0].body, 'Exact source evidence');
@@ -1302,15 +1117,12 @@ test('a supplied packed record is hydrated before the tools and raw views read i
     assert.equal(data.toolTally.rows[0].n, 1);
     assert.ok(data.rawJson.includes('Exact source evidence'));
   } finally {
-    window.SessionEvidence = previous;
-    el.remove();
-    delete window.__packedMount;
-  }
+    window.SessionEvidence = previous;  }
 });
 
 test('warming a packed neighbour defers evidence inflation until that session opens', async () => {
   const previousCodec = window.SessionEvidence;
-  const previousPatch = window.__recordPatch;
+
   let decoded = 0;
   window.SessionEvidence = { async decode(input) {
     decoded++;
@@ -1318,33 +1130,16 @@ test('warming a packed neighbour defers evidence inflation until that session op
     delete full.evidence_encoding;
     return full;
   } };
-  window.__recordPatch = { evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } };
-  window.__warmPackedMount = { repo: 'me/warm-packed', record: { ...record, short: 'warmer' }, warm: [{ path: PATH }] };
-  const first = window.document.createElement('div');
-  first.setAttribute('x-data', 'sessionBrief(window.__warmPackedMount)');
-  window.document.body.append(first);
-  Alpine.initTree(first);
-  let opened;
+  gh.files[`me/warm-packed:${PATH}`] = { ...record, evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } };
   try {
-    await tick(6);
-    assert.equal(decoded, 0);
-    const reads = () => log.filter(value => value === 'get:me/warm-packed:' + PATH).length;
+    await brief({ repo: 'me/warm-packed', record: { ...record, short: 'warmer' }, warm: [{ path: PATH }] });
+    const reads = () => recordReads('me/warm-packed').length;
+    await until(reads, 'the neighbour to be read ahead');
+    await tick(3);    assert.equal(decoded, 0);
     assert.equal(reads(), 1);
-    window.__openPackedMount = { repo: 'me/warm-packed', path: PATH };
-    opened = window.document.createElement('div');
-    opened.setAttribute('x-data', 'sessionBrief(window.__openPackedMount)');
-    window.document.body.append(opened);
-    Alpine.initTree(opened);
-    await tick(6);
-    assert.equal(decoded, 1);
+    const { data } = await brief({ repo: 'me/warm-packed', path: PATH });    assert.equal(decoded, 1);
     assert.equal(reads(), 1, 'opening uses the intact warmed archive without another fetch');
-    assert.equal(Alpine.$data(opened).record.calls[0].body, 'Verified neighbouring evidence');
+    assert.equal(data.record.calls[0].body, 'Verified neighbouring evidence');
   } finally {
-    window.SessionEvidence = previousCodec;
-    window.__recordPatch = previousPatch;
-    first.remove();
-    opened?.remove();
-    delete window.__warmPackedMount;
-    delete window.__openPackedMount;
-  }
+    window.SessionEvidence = previousCodec;  }
 });

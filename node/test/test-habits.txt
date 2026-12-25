@@ -166,7 +166,6 @@ doc-growth-kit.test.mjs
 doc-hold-script.test.mjs
   python 2, temp 3
 doc-index.test.mjs
-  github 1
 doc-overlap.test.mjs
   repo 1, temp 1
 doc-reads-keep.test.mjs
@@ -197,7 +196,7 @@ estate-branch-sessions.test.mjs
   github 3
 estate-chats-retry.test.mjs
 estate-created-lists.test.mjs
-  github 1, style 3, wait 2
+  style 3
 estate-deck-subject.test.mjs
 estate-default-files.test.mjs
   github 1, wait 1
@@ -205,7 +204,6 @@ estate-detail-address.test.mjs
 estate-findings.test.mjs
 estate-freshness.test.mjs
 estate-hub-lists.test.mjs
-  github 2
 estate-jot-promote.test.mjs
 estate-jots.test.mjs
   github 1
@@ -219,7 +217,7 @@ estate-lists-tabs.test.mjs
 estate-notes.test.mjs
 estate-open-branches.test.mjs
 estate-open-row.test.mjs
-  github 1, style 7, wait 6
+  style 1
 estate-pane-search.test.mjs
 estate-pins.test.mjs
 estate-read-failure.test.mjs
@@ -243,9 +241,7 @@ estate-sessions.test.mjs
 estate-snags.test.mjs
 estate-standing-sessions.test.mjs
 estate-todo-checkoff.test.mjs
-  github 1, wait 2
 estate-unfiled.test.mjs
-  github 1
 fab-bindings.test.mjs
   load 2
 fab-bottom.test.mjs
@@ -498,12 +494,11 @@ matter-shared-release.test.mjs
 matters-store.test.mjs
   source 2
 md-diff.test.mjs
-  layout 1, style 4
+  layout 1, style 3
 md-doc.test.mjs
   load 2, style 4
 md-edit.test.mjs
 md-history.test.mjs
-  github 1
 md-redline.test.mjs
   style 7
 md-surface.test.mjs
@@ -641,47 +636,44 @@ scanner-changed.test.mjs
 scheduled-tasks.test.mjs
   temp 1
 session-archive.test.mjs
-  alpine 2, load 3, wait 2
+  alpine 1, load 1, wait 2
 session-board-cli.test.mjs
   temp 1
 session-branch-address.test.mjs
-  alpine 1, github 1, load 1, wait 3
+  load 1
 session-brief.test.mjs
-  alpine 23, github 1, load 3, source 21, style 2, wait 18
+  load 1, style 2, wait 5
 session-call-redirect.test.mjs
-  alpine 2, github 1, load 2, wait 2
+  alpine 1, load 1, wait 1
 session-calls-tab.test.mjs
-  alpine 1, github 1, load 3, style 3, wait 1
+  style 3
 session-compaction.test.mjs
-  load 2
 session-cost.test.mjs
-  alpine 1, github 1, load 3, wait 1
 session-detail-caption.test.mjs
-  repo 3, temp 1
+  temp 1
 session-dispatch.test.mjs
   temp 1
 session-evidence.test.mjs
   load 1
 session-export-open.test.mjs
-  layout 1, load 1, source 6, style 20, wait 3
+  layout 1, style 19
 session-export.test.mjs
   load 1
 session-files.test.mjs
-  alpine 1, github 1, layout 2, load 3, wait 5
+  wait 3
 session-find.test.mjs
-  alpine 2, github 2, layout 1, load 2, wait 5
+  github 2, wait 4
 session-head.test.mjs
-  alpine 1, layout 2, load 3, wait 7
+  wait 5
 session-index.test.mjs
   load 1
 session-lump-card.test.mjs
-  load 2
 session-marks.test.mjs
   source 1
 session-overflow-search.test.mjs
   load 2
 session-place.test.mjs
-  alpine 1, layout 2, load 3, wait 5
+  wait 3
 session-record-hook.test.mjs
   temp 1
 session-record.test.mjs
@@ -689,21 +681,21 @@ session-record.test.mjs
 session-render-links.test.mjs
   repo 1, temp 1
 session-render.test.mjs
-  load 8, style 1
+  load 1, style 1
 session-repos.test.mjs
   load 1
 session-search-routing.test.mjs
-  load 2
+  load 1
 session-survey-page.test.mjs
-  alpine 1, github 1, layout 2, load 1, wait 1
+  layout 2, wait 1
 session-turns.test.mjs
-  alpine 1, layout 2, load 3, wait 7
+  wait 5
 session-views.test.mjs
-  alpine 1, layout 2, load 3, wait 5
+  wait 2
 sessions-crawl.test.mjs
-  github 2, load 1, repo 2, source 6, temp 2
+  github 2, load 1
 sessions-refresh-and-graphql.test.mjs
-  github 2, load 1, source 2
+  github 1
 sheet-modal.test.mjs
   load 1, style 2
 shell-app-view-identity.test.mjs
@@ -763,19 +755,14 @@ standoff-map.test.mjs
 stat-cards.test.mjs
   temp 1
 state-history.test.mjs
-  github 1
 state-pulse.test.mjs
-  github 1, source 11
+  source 1
 state-the-rule.test.mjs
-  load 1, temp 11
+  load 1
 state-titles.test.mjs
-  github 1, layout 1
 state-view-groups.test.mjs
-  github 1, source 1
 state-view-progress.test.mjs
-  github 1
 state-workday.test.mjs
-  github 1, source 3
 stranded-titles.test.mjs
 stranded-triage.test.mjs
 subject-channel.test.mjs
