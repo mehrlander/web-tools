@@ -14,7 +14,7 @@
 //
 // The script throws where the scoped list is not the scope's sessions.
 //
-// test:browser: app/index.html --width 1280 --height 800
+// test:browser: needs=web-tools-private app/index.html --width 1280 --height 800
 
 export default async function (page) {
   const q = process.env.SEARCH_Q || 'floor';
