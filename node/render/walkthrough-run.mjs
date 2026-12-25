@@ -266,7 +266,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 export function sheetHtml(run, src) {
   const cells = run.stops.map(s => `<figure><figcaption class="${s.ok ? 'ok' : 'bad'}">${s.n} of ${s.of} ${s.ok ? 'ok' : 'FAIL'}`
     + `<span>${esc(s.why[0] || s.address)}</span></figcaption>${s.shot ? `<img src="${src(s.shot)}">` : ''}</figure>`).join('');
-  return `<!doctype html><meta charset="utf-8"><style>body{margin:12px;font:14px/1.35 sans-serif;background:#fff;color:#111}
+  return `<!doctype html><meta charset="utf-8"><style>/* exempt-all(standalone): drawn once into a PNG by a page that loads nothing */
+body{margin:12px;font:14px/1.35 sans-serif;background:#fff;color:#111}
 main{display:grid;width:max-content;grid-template-columns:repeat(${Math.min(5, Math.max(1, run.stops.length))},300px);gap:12px}figure{margin:0}
 figcaption{height:58px;overflow:hidden;font-weight:700}figcaption span{display:block;font-weight:400;font-size:12px;overflow-wrap:anywhere}
 .ok{color:#166534}.bad{color:#b91c1c}img{width:300px;border:1px solid #bbb;display:block}</style><main>${cells}</main>`;

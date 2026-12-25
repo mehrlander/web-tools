@@ -7975,8 +7975,8 @@
    "path": "node/render/walkthrough-run.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 539,
-   "bytes": 29679,
+   "lines": 540,
+   "bytes": 29760,
    "tests": 1,
    "invocation": "imported"
   },
