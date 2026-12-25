@@ -49187,7 +49187,7 @@ function registerMapProjects() {\n\
           row.projects && { k: 'projects', n: some(row.projects, 'project'), icon: 'ph-folder-simple' },\n\
           row.landing && { k: 'app', n: 'App', icon: 'ph-app-window', href: at('app') },\n\
           row.inbox && { k: 'inbox', n: 'Inbox', icon: 'ph-tray', out: true,\n\
-            href: 'https://github.com/' + row.repo + '/tree/' + (row.ref || 'main') + '/' + row.inbox },\n\
+            href: window.RepoAddress.github.tree(row.repo, row.ref || 'main', row.inbox) },\n\
           row.outpost && { k: 'outpost', n: 'PowerShell outpost', icon: 'ph-terminal-window', href: at('outpost') },\n\
           row.probes && { k: 'probes', n: some(row.probes, 'probe'), icon: 'ph-magnifying-glass', kind: 'probe' },\n\
           row.explorations && { k: 'explorations', n: some(row.explorations, 'exploration'), icon: 'ph-compass', kind: 'exploration' },\n\
