@@ -21,7 +21,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { makeWindow, startAlpine, repoRoot } from './bootstrap.mjs';
+import { makeWindow, startAlpine, repoRoot, STATE_FILES, forgetFiles } from './bootstrap.mjs';
+import { fakeGH } from './fake-gh.mjs';
 
 // The route manifest, which carries the authored side of who reads what.
 const ROUTES_CSV = readFileSync(nodePath.join(repoRoot, 'docs/app-routes.csv'), 'utf8');
@@ -46,36 +47,22 @@ const SESSIONS = {
   ],
 };
 
-let gets = 0;
-class FakeGH {
-  // The views call the static GH.ago (gh-fetch.js); it answers with this
-  // fake's own formatter below.
-  static ago(d) { return FakeGH.prototype.ago.call(null, d); }
-  constructor(conf = {}) { this.repo = conf.repo || ''; }
-  ago(iso) { return 'aged:' + iso; }
-  async ls() { return []; }
-  async repos() { return []; }
-  async history() { return []; }
-  async req() { throw new Error('404'); }
-  async get(p) {
-    gets++;
-    if (p.endsWith('sessions.json')) return { text: JSON.stringify(SESSIONS) };
-    if (p.endsWith('activity.json')) return { text: JSON.stringify({ repos: {} }) };
-    if (p === 'docs/app-routes.csv') return { text: ROUTES_CSV };
-    throw new Error('404');
-  }
-}
+const gh = fakeGH({
+  files: { 'state/sessions.json': SESSIONS, 'state/activity.json': { repos: {} }, 'docs/app-routes.csv': ROUTES_CSV },
+  answers: { commits: [] }, methods: { ago: (iso) => 'aged:' + iso },
+});
+gh.GH.ago = (iso) => 'aged:' + iso;
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="stateView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
-window.GH = FakeGH;
+window.GH = gh.GH;
 window.Element.prototype.scrollIntoView = function(){};   // jsdom has none
 window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
-  'lib/alpine-bundle.js',
+  ...STATE_FILES, 'lib/alpine-bundle.js',
   'lib/kits/csv.js',
   'lib/kits/crawl-runs.js',
   'lib/kits/repo-activity-cache.js',
@@ -150,12 +137,13 @@ test('an old export is marked, at the cadence the capture is meant to run', () =
 });
 
 test('the reading rides the read the strip already makes', async () => {
-  // Two GETs for two caches. The view refuses a 1.5 MB fetch for four
+  // Two reads for two caches. The view refuses a 1.5 MB fetch for four
   // timestamps elsewhere on this screen, so buying a second one here for four
   // numbers already inside a file it holds would be the same trade it refused.
-  const before = gets;
+  forgetFiles(window);
+  const before = gh.reads.length;
   await data.loadPulse();
-  assert.equal(gets - before, 2, 'no read of its own');
+  assert.deepEqual(gh.reads.slice(before).map((r) => r.split(':').pop()).sort(), ['state/activity.json', 'state/sessions.json'], 'no read of its own');
 });
 
 test('the row links the export where it lives, not into the registry', () => {

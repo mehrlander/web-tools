@@ -5,11 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { makeWindow, mount, startAlpine, tick, repoRoot, until } from './bootstrap.mjs';
+import { makeWindow, mount, startAlpine, tick, repoRoot, until, STATE_FILES } from './bootstrap.mjs';
 import { MAP_FILES, mapScope } from './map-source.mjs';
 
 const { window, problems } = makeWindow();
-const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', ...MAP_FILES]);
+const Alpine = await startAlpine(window, ['lib/kits/csv.js', 'lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/work-declarations.js', ...MAP_FILES]);
 Alpine.store('browser', { repo: '', ref: '' });
 const opened = [];
 window.__app = Alpine.reactive({
@@ -65,6 +65,7 @@ window.GH = class {
       if (failed.has(this.opts.repo)) throw new Error('Temporary network failure');
       return { text: contents[this.opts.repo] };
     }
+    if (/^state\//.test(file)) throw Object.assign(new Error('404'), { status: 404 });
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
@@ -76,6 +77,8 @@ async function settled(){
   await tick();
 }
 await settled();
+// What the shell does before it announces a crawl: the page's copy is what was saved.
+const crawled = () => window.StateFiles.read(new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' }), 'state/configs.json', { fresh: true });
 async function signIn(){
   window.TOKEN = 'test-token';
   window.__app._authState = 'auth';
@@ -175,6 +178,7 @@ test('a config refresh wins over an earlier inventory request still in flight', 
   await tick(2);
   assert.equal(data.dataLoading, true);
   contents[hub] = census(['data/new.csv', 2, 1, 20, '["fresh"]']);
+  await crawled();
   document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'));
   await settled();
   assert.equal(data.dataCensus[0].files[1].path, 'data/new.csv');
@@ -186,8 +190,9 @@ test('a config refresh wins over an earlier inventory request still in flight', 
 test('a hidden Data tab invalidates on config refresh and reads again on arrival', async () => {
   data.setTab('distribution');
   await settled();
-  const before = asked.length;
   delete manifests['mehrlander/new'];
+  await crawled();
+  const before = asked.length;
   document.dispatchEvent(new window.CustomEvent('web-tools:configs-refreshed'));
   await tick();
   assert.equal(data.dataCensus, null);

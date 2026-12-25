@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadKit, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until } from './bootstrap.mjs';
+import { loadKit, makeWindow, mount, repoRoot, runLib, startAlpine, tick, until, STATE_FILES } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const win = loadKit('recent-renders', { window: loadKit('csv') });
@@ -129,10 +129,12 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
     },
     answers: { '/search/issues': { total_count: 0, items: [] }, 'commits': [], 'pulls': [], 'pulls/*/files': [{ filename: 'docs/new.md', status: 'added' }] },
   });
-  const cacheReads = () => gh.reads.filter(p => p.endsWith(':state/activity.json')).length;
+  const filesRead = () => gh.reads.filter(p => p.endsWith(':state/activity.json')).length;
+  // Once the file is held, a read asks only whether it moved.
+  const cacheReads = () => filesRead() + gh.requests.filter(r => r.path === 'git/trees/main:state').length;
   window.GH = gh.GH;
-  await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-mark.js',
-    'lib/kits/user-calls.js', 'lib/kits/kept-files.js', 'lib/kits/pulls.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+  await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/repo-mark.js',
+    'lib/kits/user-calls.js', 'lib/kits/pulls.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   const { el: host, data: d } = await mount(window, '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>');
   d.openFloor('recent');
   await until(() => d.recentAt, 'the New page read the cache');
@@ -215,6 +217,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.equal(cacheReads(), reads + 1, 'a due read happens on the tick');
   d.clockTick(); await tick(2);
   assert.equal(cacheReads(), reads + 1, 'and only once');
+  assert.equal(filesRead(), 1, 'the cache has not moved, so its file is not read again');
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
   d.closeFloor(); await tick(2);
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'and keeps ticking in the standing footer when it is put away');

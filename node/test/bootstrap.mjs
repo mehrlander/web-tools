@@ -88,14 +88,31 @@ const READS = ['path', 'job', 'failure', 'found', 'why', 'readEach', 'leftOut', 
 export function withReads(w) {
   w.__job ??= (name, opts, fn = opts) => fn();   // gh-boot.js gives every page one
   const own = new Function('window', 'GH', 'return { ' + READS.map((k) => RealGH[k]).join(', ') + ' }')(w, RealGH);
-  // gh-store.js's append and fold, and gh-api.js's bytes and readRef, over
-  // whatever reads and writes the test's client has.
+  // gh-store.js's append and fold, over whatever reads and writes the test's client has.
   const page = Object.create(w, { GH: { value: class {}, configurable: true } });
-  new Function('window', readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8'))(page);
-  const { append, fold } = page.GH.prototype;
+  for (const f of ['lib/gh-fetch.js', 'lib/gh-store.js']) new Function('window', readFileSync(path.join(repoRoot, f), 'utf8'))(page);
+  const { append, fold } = page.GH.prototype, { ago } = page.GH;
   delete page.GH;
-  const bytesOf = async function (p, o) { const f = await this.get(p, o), bytes = new TextEncoder().encode(f.text); return { ...f, bytes, size: bytes.length }; };
-  const give = (gh) => { if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; } if (gh?.prototype) for (const [k, fn] of Object.entries({ append, fold, bytes: bytesOf, readRef() { return this.ref || 'main'; } })) gh.prototype[k] ??= fn; return gh; };
+  // A client that answers paths alone also gives a file's bytes, and the listing
+  // and the blobs of state/, whose files a page reads by sha once it has them
+  // (kits/state-files.js). The sha is the text, so it moves with it.
+  const encode = (t) => new TextEncoder().encode(t), shaOf = (t) => 'text ' + t, STATE = ['configs', 'activity', 'sessions'].map((k) => k + '.json');
+  const extra = { append, fold, readRef() { return this.ref || 'main'; },
+    async bytes(p, o) { const f = await this.get(p, o), bytes = encode(f.text); return { ...f, bytes, sha: shaOf(f.text), size: bytes.length }; } };
+  const byPath = (proto, req = async () => ({})) => {
+    proto._blobBytes = async (sha) => encode(sha.slice(5));
+    proto.req = async function (p, o) {
+      if (!/^git\/trees\/[^:]+:state$/.test(p)) return req.call(this, p, o);
+      const got = await Promise.all(STATE.map((f) => this.get('state/' + f, o).catch((e) => { if (e?.status === 404 || e?.code === 'ENOENT') return null; throw e; })));
+      return { tree: STATE.map((path, i) => ({ path, type: 'blob', sha: got[i] && shaOf(got[i].text) })).filter((e) => e.sha) };
+    };
+  };
+  const give = (gh) => {
+    if (gh) { for (const k of READS) gh[k] ??= own[k]; gh.FRESH ??= RealGH.FRESH; gh.ago ??= ago; }
+    if (gh?.prototype) for (const [k, fn] of Object.entries(extra)) gh.prototype[k] ??= fn;
+    if (gh?.prototype?.get && !gh.prototype._blobBytes) byPath(gh.prototype, gh.prototype.req);
+    return gh;
+  };
   let gh = give(w.GH);
   Object.defineProperty(w, 'GH', { configurable: true, enumerable: true, get: () => gh, set: (v) => { gh = give(v); } });
   return w;

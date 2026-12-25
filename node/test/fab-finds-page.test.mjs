@@ -233,11 +233,10 @@ test('a floor link opens in the app where the app has a place for it', async () 
 test('the seat emoji map reads every standing seat start', async () => {
   const { host, d } = await mount();
   try {
-    d._estate = () => null;
     const rows = [{ spawned: [['session_s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['session_s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
                               ['session_s3', 'A worker', ['worker'], '2026-11-03'], ['session_s4', '🔍 Search', ['standing'], '2026-12-01']] },
                   { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s2' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_s3' }];
-    const seats = await d._findSeats({ get: async () => ({ text: JSON.stringify({ rows }) }) });
+    const seats = d._seatsOf(rows, {});
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
     assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
       "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
@@ -251,12 +250,11 @@ test('the seat emoji map reads every standing seat start', async () => {
 test('a declared standing session keeps its emoji and its name, whoever started it', async () => {
   const { host, d } = await mount();
   try {
-    d._estate = () => null;
     const rows = [{ spawned: [['session_s1', '🧱 Code', ['program-session'], '2026-11-01']] },
                   { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s1' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_b1' }];
     const config = { programs: [{ name: 'code', label: 'Code', emoji: '⚙️', session: 'session_s1' }, { name: 'none', emoji: '🚫' }],
                      standing: [{ name: 'bach', label: 'Bach', emoji: '🎼', session: 'session_b1' }] };
-    const seats = await d._findSeats({ get: async (p) => ({ text: JSON.stringify(p === '.web-tools.json' ? config : { rows }) }) });
+    const seats = d._seatsOf(rows, config);
     assert.deepEqual({ ...seats }, { code: '⚙️', bach: '🎼' });
     const mark = (it) => { const a = d._askedMark(window.Lists.askedIn(it), seats); return [a.emoji, a.tip]; };
     assert.deepEqual(mark({ session: 'bbbb2222' }), ['🎼', 'Asked in Bach'], 'an entry that names no seat still shows it');

@@ -169,18 +169,17 @@ test('missing shards and failures leave metadata available with a concise incomp
 });
 
 test('another copy of the sessions cache searches the discussion again, and the first does not', async () => {
-  let searches = 0, resets = 0;
-  const { data, window } = estate(async () => result([++searches === 1 ? 'aaaa1111' : 'cccc3333']));
-  window.EstateSearch.reset = () => resets++;
+  let searches = 0;
+  const { data } = estate(async () => result([++searches === 1 ? 'aaaa1111' : 'cccc3333']));
   data.loadSessionTopics = async () => {};
   const rows = data.sessionRows_;
   data.sessionRows_ = [];
   data.takeSessions({ rows });
   await data.refreshSessionDiscussion();
-  assert.deepEqual([resets, searches], [0, 1]);
+  assert.equal(searches, 1);
   data.takeSessions({ rows });
   await tick();
-  assert.deepEqual([resets, searches, [...data.discussionHits]], [1, 2, ['cccc3333']]);
+  assert.deepEqual([searches, [...data.discussionHits]], [2, ['cccc3333']]);
 });
 
 test('Enter holds the pane scope as a clearable set, including an empty one', async () => {

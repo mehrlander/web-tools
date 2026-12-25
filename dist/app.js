@@ -9673,7 +9673,12 @@ ${ROWS('h')}\n\
       return watchers[repo]?.find((p) => window.RepoAddress.watching(p.watches, repo, path))?.name || '';\n\
     },\n\
     readActivity(fresh) {\n\
-      return this.reading('pull request states', async () => { this.activity = (await this.registryJson('state/activity.json', fresh)).repos || null; });\n\
+      return this.reading('pull request states', async () => {\n\
+        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        const reg = new window.GH({ token: this.token, repo: this.cfg.registry(), ref: 'main' });\n\
+        const take = (doc) => { this.activity = doc?.repos || null; };\n\
+        take((await window.StateFiles.read(reg, 'state/activity.json', { fresh: !!fresh, draw: take })).doc);\n\
+      });\n\
     },\n\
 \n\
 \n\
@@ -15316,7 +15321,7 @@ ${panel ? '' : `\n\
         this.railNow = Date.now();\n\
         viewJob(undefined, 'session topics', 'arrival', () => this.loadSessionTopics());\n\
  \n\
-        if (again) { window.EstateSearch?.reset?.(); this.refreshSessionDiscussion(true); }\n\
+        if (again) this.refreshSessionDiscussion(true);\n\
       },\n\
 \n\
 \n\
@@ -27385,7 +27390,7 @@ const registerFab = function() {\n\
             s[f('At')] = Date.now();\n\
           } catch (e) {\n\
             window.__note?.(e, { where: 'alpineComponents/fab.js', why: 'Could not read ' + what });\n\
-            s[f('Error')] = 'Could not read ' + what + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
+            s[f('Error')] = 'Could not ' + (e?.at ? 'refresh ' + what + ', shown as of ' + this._ago(e.at) : 'read ' + what) + ': ' + (window.GH?.why?.(e) || e?.message || e);\n\
           } finally { s[f('Loading')] = false; }\n\
         });\n\
       },\n\
@@ -31802,19 +31807,18 @@ function registerFloorStanding() {\n\
       if (this.bottom === 'standing') this.loadStanding();\n\
       this.$watch('bottom', (v) => { if (v === 'standing') this.loadStanding(); });\n\
     },\n\
+ \n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
     loadStanding(force) {\n\
       return this._readList(this, 'standing', { what: 'the session index', every: 300000, force,\n\
         unsigned: 'Save a GitHub token to read the standing sessions: the session index is in a private repository.' }, async (token) => {\n\
-        const [W] = await Promise.all([this._watchKits(), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
-        const est = this._estate(), left = [];\n\
-        let rows = !force && est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_ : null;\n\
-        if (!rows) rows = JSON.parse((await new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }).get('state/sessions.json', force ? window.GH.FRESH : {})).text).rows || [];\n\
-        const list = W.standing(rows);\n\
-        const bg = new window.GH({ token, repo: this.noteRegistry(), ref: 'background' });\n\
+        const [W, S] = await Promise.all([this._watchKits(), this._need('kits/state-files.js', 'StateFiles'), this._selfLoad('kits/closing-state.js', () => !!window.ClosingState)]);\n\
+        const [reg, bg] = ['main', 'background'].map(ref => new window.GH({ token, repo: this.noteRegistry(), ref })), left = [], LINES = 'closing lines';\n\
+        const lines = this.standingList.length ? {} : (await window.KeptFiles.recall(bg, [LINES])).get(LINES) || {};\n\
+        const early = (doc) => { if (!this.standingList.length) this.standingList = W.standing(doc?.rows).map(p => ({ ...p, last: lines[p.id], pending: !lines[p.id] })); };\n\
+        const list = W.standing((await S.read(reg, 'state/sessions.json', { fresh: !!force, draw: early })).doc?.rows);\n\
 \n\
         const lastOf = async (some) => {\n\
           const { unread } = await window.GH.readEach(some, async (p) => {\n\
@@ -31833,6 +31837,7 @@ function registerFloorStanding() {\n\
         }\n\
         await lastOf(late);\n\
         this.standingList = list;\n\
+        window.KeptFiles.remember(bg, [[LINES, Object.fromEntries(list.filter(p => p.last).map(p => [p.id, p.last]))]]);\n\
         this.standingLeft = window.GH.leftOut(left, 'closing line');\n\
       });\n\
     },\n\
@@ -67153,8 +67158,8 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
 \n\
 \n\
-\n\
-\n\
+ \n\
+ \n\
 \n\
 \n\
 \n\
@@ -67306,7 +67311,7 @@ document.addEventListener('alpine:init', function () {\n\
     const job = (what, fn, cause = 'tap') => window.__job ? window.__job('Find: ' + what, { cause }, fn) : fn();\n\
     const note = (e, why) => window.__note?.(e, { where: WHERE, why });\n\
     const RETRY_MS = 60000;\n\
-    let deck = null, refreshed = null, typing = 0;\n\
+    let deck = null, refreshed = null, stopActivity = null, typing = 0;\n\
 \n\
     let sessRun = 0, cmtRun = 0;\n\
 \n\
@@ -67423,20 +67428,12 @@ document.addEventListener('alpine:init', function () {\n\
  \n\
 \n\
  \n\
- \n\
-        refreshed = (e) => {\n\
- \n\
-\n\
- \n\
-          this._idxAsked = false;\n\
-          const doc = e?.detail?.cache;\n\
-          if (doc?.repos) { this.act_ = doc.repos; this.actLeft_ = ''; this._actNext = Infinity; this.rev_++; return; }\n\
-          this._actNext = 0; this.ensureActivity();\n\
-        };\n\
+        refreshed = () => { this._idxAsked = false; };\n\
         document.addEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
       destroy() {\n\
         clearTimeout(typing);\n\
+        stopActivity?.();\n\
         document.removeEventListener('web-tools:activity-refreshed', refreshed);\n\
       },\n\
 \n\
@@ -67484,24 +67481,25 @@ document.addEventListener('alpine:init', function () {\n\
         if (r) this.act(r);\n\
       },\n\
 \n\
+ \n\
 \n\
 \n\
-\n\
+ \n\
+ \n\
       async ensureActivity() {\n\
         const S = window.__app;\n\
         if (this._actNext > Date.now() || !S?.hasToken?.()) return;\n\
-        this._actNext = Infinity;\n\
+        this._actNext = Date.now() + RETRY_MS;\n\
         try {\n\
-          const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' });\n\
-          const path = window.RepoActivityCache?.CACHE_PATH || 'state/activity.json';\n\
-          this.act_ = JSON.parse((await job('pull requests', () => reg.get(path))).text).repos || {};\n\
-          this.actLeft_ = '';\n\
-        } catch (e) {\n\
-          this._actNext = Date.now() + RETRY_MS;\n\
-          this.actLeft_ = 'Pull requests could not be read: ' + window.GH.why(e);\n\
-          note(e, 'The finder answers without pull requests');\n\
-        }\n\
-        this.rev_++;\n\
+          if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+          const reg = new window.GH({ token: window.TOKEN, repo: S.REGISTRY_REPO, ref: 'main' }), path = 'state/activity.json';\n\
+          stopActivity?.();\n\
+          stopActivity = window.StateFiles.watch(reg, path, (doc) => { this.act_ = doc?.repos || {}; this.rev_++; }, ({ at, why }) => {\n\
+            this.actLeft_ = !why ? '' : (at ? 'Pull requests are as of ' + window.GH.ago(at) : 'Pull requests could not be read') + ': ' + why;\n\
+            this.rev_++;\n\
+          });\n\
+          await job('pull requests', () => window.StateFiles.read(reg, path));\n\
+        } catch (e) { note(e, 'The finder answers with the pull requests it last read, if any'); }\n\
       },\n\
 \n\
  \n\
@@ -71404,8 +71402,8 @@ document.addEventListener('alpine:init', function() {\n\
         this.reveal();\n\
       });\n\
 \n\
-      this.$watch(() => window.__app?._authState, () => { window.WorkDeclarations?.dropConfigsShare(); this.load(); });\n\
-      again = () => { window.WorkDeclarations?.dropConfigsShare(); this.load(true); };\n\
+      this.$watch(() => window.__app?._authState, () => this.load());\n\
+      again = () => this.load();\n\
       document.addEventListener('web-tools:configs-refreshed', again);\n\
     },\n\
     destroy() { strip?.destroy(); document.removeEventListener('web-tools:configs-refreshed', again); },\n\
@@ -71426,18 +71424,22 @@ document.addEventListener('alpine:init', function() {\n\
 \n\
  \n\
     load(force = false) {\n\
-      const run = ++runs;\n\
+      const run = ++runs, W = window.WorkDeclarations;\n\
       this.loading = true;\n\
+      const take = (sources) => {\n\
+        const hidden = window.__app?.estateHidden || [];\n\
+        this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
+          .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
+          .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
+      };\n\
+ \n\
+      const draw = (sources) => { if (run === runs && sources.length) { take(sources); this.loading = false; this.redraw(); } };\n\
       return window.__job('Research: declarations', { cause: 'arrival' }, async () => {\n\
         try {\n\
-          const W = window.WorkDeclarations;\n\
           const { sources, errors } = await W.readSources({ hub: HUB, hubRef: refOf(HUB), registry: this.registry(),\n\
-            token: window.TOKEN, authed: this.hasToken(), force, selRef: refOf });\n\
+            token: window.TOKEN, authed: this.hasToken(), force, selRef: refOf, draw });\n\
           if (run !== runs) return;\n\
-          const hidden = window.__app?.estateHidden || [];\n\
-          this.rows = W.research(sources.filter((s) => !hidden.includes(s.repo)))\n\
-            .map((r) => ({ ...r, id: r.repo + ':' + r.path, date: dateOf(r.path) }))\n\
-            .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));\n\
+          take(sources);\n\
           this.err = errors.join(' ');\n\
         } catch (e) {\n\
           window.__note?.(e, { where: 'alpineComponents/research.js', why: 'The research entries are not as declared now' });\n\
@@ -75287,7 +75289,8 @@ document.addEventListener('alpine:init', function() {\n\
   const agentIndex = (repo) => window.GH.once(AGENTS, repo, async () => {\n\
     const map = new Map();\n\
     const { unread } = await window.GH.readEach(['state/sessions.json'], async (path) => {\n\
-      const doc = JSON.parse((await aside(repo, 'main').get(path)).text);\n\
+      if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+      const { doc } = await window.StateFiles.read(aside(repo, 'main'), path);\n\
       for (const r of doc?.rows || []) {\n\
         const m = /(session_[A-Za-z0-9]+)/.exec(String(r?.agent || ''));\n\
         if (m && r.id) map.set(m[1], { id: r.id, day: r.day || '' });\n\
@@ -83029,7 +83032,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
  \n\
  });\n\
         window.ViewDeclarations?.declare?.('state', { refresh: [{\n\
-          label: AGES, kind: 're-read', default: true, run: () => this.load({}, 'tap') }] });\n\
+          label: AGES, kind: 're-read', default: true, run: () => this.load('tap') }] });\n\
         this.load();\n\
         asJob('State: route reads', 'arrival', () => this.loadRouteReads());\n\
  \n\
@@ -83044,20 +83047,16 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         signal.addEventListener('abort', () => clearInterval(tick));\n\
 \n\
 \n\
- \n\
-\n\
-        const done = (e, key) => {\n\
-          this.load(key && e.detail?.cache ? { [key]: e.detail.cache } : {}, 'crawl');\n\
+        const done = () => {\n\
+          this.load('crawl');\n\
           const r = this.rowOf(this.open);\n\
           if (r && this.tab === 'calls') this.loadCalls(r);\n\
         };\n\
-        on('configs-refreshed', (e) => done(e));\n\
-        on('activity-refreshed', (e) => done(e, 'activity'));\n\
-        on('sessions-refreshed', (e) => done(e, 'sessions'));\n\
+        for (const key of ['configs', 'activity', 'sessions']) on(key + '-refreshed', done);\n\
 \n\
 \n\
 \n\
-        on('cache-checked', (e) => { if (e.detail?.settled) this.load({}, 'crawl'); else this.now = Date.now(); });\n\
+        on('cache-checked', (e) => { if (e.detail?.settled) this.load('crawl'); else this.now = Date.now(); });\n\
 \n\
         on('auth-state', (e) => { if (e.detail === 'auth') this.load(); });\n\
  \n\
@@ -83521,9 +83520,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         if (text) return this.copy(typeof text === 'string' ? text : JSON.stringify(text, null, 2), 'graphQLCopied');\n\
       },\n\
 \n\
-\n\
  \n\
-\n\
       SPANS,\n\
       spanLabel,\n\
       tone(r) { return STREAM_TONE[r?.stream] || STREAM_TONE.commits; },\n\
@@ -83627,18 +83624,23 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         window.TitleTip?.close?.();\n\
         this.peek = null;\n\
       },\n\
-      async loadPulse(seed = {}) {\n\
+ \n\
+\n\
+      async loadPulse() {\n\
         if (!this.authed()) return;\n\
         const reg = this.registry();\n\
         await Promise.all(CACHES.filter(c => c.stream).map(async (c) => {\n\
           let err = '';\n\
-          try {\n\
-            const doc = seed[c.key] || JSON.parse((await reg.get('state/' + c.file)).text);\n\
+          const draw = (doc) => {\n\
 \n\
             if (c.key === 'sessions') this.titles = this.titlesOf(doc);\n\
             const { events, capped } = this.eventsOf(c, doc);\n\
             this._events = { ...this._events, [c.key]: events };\n\
             this.pulse = { ...this.pulse, [c.key]: this.stripSpans(events, capped) };\n\
+          };\n\
+          try {\n\
+            if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+            draw((await window.StateFiles.read(reg, 'state/' + c.file, { draw })).doc);\n\
           } catch (e) {\n\
 \n\
             err = window.GH.why(e);\n\
@@ -83891,8 +83893,8 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
 \n\
  \n\
  \n\
-      load(seed = {}, cause = 'arrival') { return asJob('State: ages', cause, () => this.readAges(seed)); },\n\
-      async readAges(seed) {\n\
+      load(cause = 'arrival') { return asJob('State: ages', cause, () => this.readAges()); },\n\
+      async readAges() {\n\
  \n\
         const was = new Map([...this.rows, this.offline, this.scheduled].filter(Boolean).map(r => [r.key, r]));\n\
         this.rows = CACHES.map(c => ({ ...was.get(c.key), ...c }));\n\
@@ -83905,6 +83907,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
         this.loading = true; this.err = '';\n\
         try {\n\
           const reg = this.registry(), built = {}, all = [...CACHES, OFFLINE, SCHEDULED];\n\
+          const strips = asJob('State: source strips', 'arrival', () => this.loadPulse());\n\
           const [{ got: [listing] }, { unread }, tasks] = await Promise.all([\n\
             window.GH.readEach(['state'], (dir) => reg.ls(dir), { where: WHERE, what: 'file sizes of' }),\n\
             window.GH.readEach(all, async (c) => { built[c.key] = (await reg.history('state/' + c.file, 1))[0]?.date || ''; },\n\
@@ -83918,7 +83921,7 @@ git checkout ${branch}`, '', 'gitChangeInstructionsCopied');\n\
           this.offline = stamp(OFFLINE);\n\
           this.offline.stale = !!this.offline.builtAt && Date.now() - +new Date(this.offline.builtAt) > 30 * 86400 * 1000;\n\
           this.scheduled = { ...stamp(SCHEDULED), ...tasks };\n\
-          await asJob('State: source strips', 'arrival', () => this.loadPulse(seed));\n\
+          await strips;\n\
         } catch (e) {\n\
           this.err = window.GH.why(e);\n\
         } finally { this.loading = false; }\n\
@@ -113768,6 +113771,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
   const sessionCaches = new Map();\n\
   let sessionCache = null;\n\
+  let readAnew = false;\n\
  \n\
  \n\
 \n\
@@ -113965,29 +113969,25 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
   }\n\
 \n\
 \n\
+ \n\
+ \n\
+\n\
 \n\
   async function sessionRows(registry, token) {\n\
-    let cache = sessionCaches.get(registry);\n\
-    if (!cache || cache.token !== token) {\n\
-      cache = { token, rows: null, overflow: new Map(), rowsFlight: null, shards: new Map(), flights: new Map(), failed: new Map(),\n\
-                topics: {}, reach: {}, archived: {}, joined: null };\n\
-      sessionCaches.set(registry, cache);\n\
-    }\n\
-    sessionCache = cache;\n\
 \n\
     const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
-    if (!cache.rows) {\n\
-\n\
-\n\
-      const path = window.RepoSessionsCache?.CACHE_PATH || 'state/sessions.json';\n\
-      if (!cache.rowsFlight) cache.rowsFlight = (async () => {\n\
-        const doc = await jsonOf(reg, path);\n\
-        cache.overflow = overflowRows(doc.capped);\n\
-        return cache.rows = Array.isArray(doc.rows) ? doc.rows : [];\n\
-      })().finally(() => { cache.rowsFlight = null; });\n\
-      await cache.rowsFlight;\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    const fresh = readAnew;\n\
+    readAnew = false;\n\
+    const { doc, at, why } = await window.StateFiles.read(reg, 'state/sessions.json', { fresh }).catch((e) => { if (e.at) return e; throw e; });\n\
+    let cache = sessionCaches.get(registry);\n\
+    if (!cache || cache.token !== token || cache.doc !== doc) {\n\
+      cache = { token, doc, rows: Array.isArray(doc?.rows) ? doc.rows : [], overflow: overflowRows(doc?.capped), shards: new Map(), flights: new Map(), failed: new Map(),\n\
+                topics: cache?.token === token ? cache.topics : {}, reach: {}, archived: {}, joined: null };\n\
+      sessionCaches.set(registry, cache);\n\
     }\n\
-    return { cache, reg };\n\
+    cache.stale = why ? { id: 'any session since ' + window.GH.ago(at), error: why } : null;\n\
+    return { cache: sessionCache = cache, reg };\n\
   }\n\
 \n\
 \n\
@@ -114177,7 +114177,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
 \n\
 \n\
  \n\
-    const unread = [...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
+    const unread = [...(cache.stale ? [cache.stale] : []), ...missing.filter(m => cache.failed.has(m)).map(id => ({ id, error: cache.failed.get(id) })),\n\
       ...[['the session summaries', summaries && cache.topics.error], ['the list of months', cache.reach.error], ['the list of archived sessions', cache.archived.error]]\n\
         .filter(([, error]) => error).map(([id, error]) => ({ id, error }))];\n\
     const absent = missing.filter(m => !cache.failed.has(m));\n\
@@ -114480,6 +114480,7 @@ html.drag-splitter-dragging-row *{cursor:row-resize !important}\n\
     for (const k of Object.keys(treeFailedAt)) delete treeFailedAt[k];\n\
     sessionCache = null;\n\
     sessionCaches.clear();\n\
+    readAnew = true;\n\
  \n\
  \n\
     chatMonthsRead.clear();\n\
@@ -116057,7 +116058,7 @@ ${FIND_TIP}` }),\n\
           }, { job: 'Floor: ' + what });\n\
           const lists = l.feed.read(reg, { cause: auto ? 'timer' : force ? 'tap' : 'arrival' });\n\
 \n\
-          const seats = this._findSeats(reg).then(v => { l.seats = v; l.draw(); })\n\
+          const seat = (v) => { l.seats = v; l.draw(); }, seats = this._findSeats(reg, seat).then(seat)\n\
             .catch(e => window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The ' + what + ' show no session emoji or name' }));\n\
           await lists;\n\
           this[k('AsOf')] = 0;\n\
@@ -116122,15 +116123,20 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
 \n\
-      async _findSeats(reg) {\n\
-        const est = this._estate();\n\
-        const [rows, declared] = await Promise.all([\n\
-          est && Array.isArray(est.sessionRows_) && est.sessionRows_.length ? est.sessionRows_\n\
-            : reg.get('state/sessions.json').then(r => JSON.parse(r.text).rows || []),\n\
-          reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch((e) => {\n\
-            window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The standing sessions the registry declares have no emoji' });\n\
-            return {};\n\
-          })]);\n\
+ \n\
+ \n\
+      async _findSeats(reg, draw) {\n\
+        const S = await this._need('kits/state-files.js', 'StateFiles'), manifest = reg.get('.web-tools.json').then(r => JSON.parse(r.text)).catch((e) => {\n\
+          window.__note?.(e, { where: 'kits/fab-finds.js', why: 'The standing sessions the registry declares have no emoji' });\n\
+          return {};\n\
+        });\n\
+        let over = false;\n\
+        const early = async (doc) => { const declared = await manifest; if (!over) draw(this._seatsOf(doc?.rows, declared)); };\n\
+        const { doc } = await S.read(reg, 'state/sessions.json', { draw: draw && early }), declared = await manifest;\n\
+        over = true;\n\
+        return (seatsKnown = this._seatsOf(doc?.rows, declared));\n\
+      },\n\
+      _seatsOf(rows, declared) {\n\
         const seats = {}, bySession = {}, nameOf = {}, titles = {}, started = {};\n\
         (rows || []).flatMap(r => (r && r.spawned) || []).forEach(x => { if (Array.isArray(x) && x[0] && x[1]) started[x[0]] = String(x[1]).trim(); });\n\
         (rows || []).flatMap(r => (r && r.spawned) || [])\n\
@@ -116158,7 +116164,7 @@ ${FIND_TIP}` }),\n\
         Object.defineProperty(seats, 'bySession', { value: bySession });\n\
         Object.defineProperty(seats, 'nameOf', { value: nameOf });\n\
         Object.defineProperty(seats, 'titles', { value: titles, writable: true });\n\
-        return (seatsKnown = seats);\n\
+        return seats;\n\
       },\n\
 \n\
       _seatsKnown() { return seatsKnown; },\n\
@@ -118658,8 +118664,8 @@ window.FabNew = {\n\
         return this._readList(this, 'recent', { what: 'the activity cache', force,\n\
           unsigned: 'Save a GitHub token to list recent work: the activity cache is in a private repository.' }, async (token) => {\n\
           const R = await this._need('kits/recent-renders.js', 'RecentRenders');\n\
-          this._recentRepos = await this._recentActivity(token, force);\n\
-          this._recentBuild();\n\
+          const take = (repos) => { if (repos !== this._recentRepos) { this._recentRepos = repos; this._recentBuild(); } };\n\
+          take(await this._recentActivity(token, force, take));\n\
 \n\
           const mine = this.pagesSession && 'https://claude.ai/code/session_' + this.pagesSession;\n\
           const bare = R.prs(this._recentRepos).filter(pr => !mine || pr.sessions.includes(mine)).slice(0, this.RECENT_FILES).filter(pr => !pr.paths);\n\
@@ -118669,13 +118675,12 @@ window.FabNew = {\n\
           catch (e) { window.__note?.(e, { where: 'kits/fab-new.js', why: 'Open pull requests show the pages the crawl found' }); }\n\
         });\n\
       },\n\
-      async _recentActivity(token, force) {\n\
-        const est = this._estate();\n\
-        if (!force && est && est.activity && Object.keys(est.activity).length) return est.activity;\n\
-        const A = window.RepoActivityCache;\n\
-        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' });\n\
-        const r = await reg.get(A?.CACHE_PATH || 'state/activity.json', force ? window.GH.FRESH : {});\n\
-        return JSON.parse(r.text).repos || {};\n\
+\n\
+ \n\
+      async _recentActivity(token, force, draw) {\n\
+        const S = await this._need('kits/state-files.js', 'StateFiles');\n\
+        const reg = new window.GH({ token, repo: this.noteRegistry(), ref: 'main' }), repos = (doc) => doc?.repos || {};\n\
+        return repos((await S.read(reg, 'state/activity.json', { fresh: !!force, draw: draw && ((doc) => draw(repos(doc))) })).doc);\n\
       },\n\
 \n\
  \n\
@@ -130037,11 +130042,12 @@ window.FabTraffic = {\n\
   const sessions = (repo, { fresh = false } = {}) => window.GH.once(SESSIONS, repo, async () => {\n\
     const at = (ref) => new window.GH({ token: window.TOKEN || window.ghAuth?.resolve?.(), repo, ref });\n\
     if (!window.RepoSessionsCache) await window.gh.load('kits/repo-sessions-cache.js');\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
     const S = window.RepoSessionsCache;\n\
     const { got, unread } = await window.GH.readEach([\n\
-      ['state/sessions.json', async () => { const f = await window.GH.found(at('main').get('state/sessions.json')); return { rows: f ? JSON.parse(f.text).rows || [] : [] }; }],\n\
+      ['state/sessions.json', async (path) => ({ rows: (await window.StateFiles.read(at('main'), path, { fresh })).doc?.rows || [] })],\n\
       [S.TOPICS_PATH, async () => ({ topics: (await window.GH.found(S.readSlimTopics(at(S.TOPICS_REF))))?.doc?.sessions || {} })],\n\
-    ], ([, read]) => read(), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
+    ], ([path, read]) => read(path), { where: 'kits/inquiry-records.js', what: 'names of sessions in', id: ([path]) => path });\n\
     const { rows = [], topics = {} } = Object.assign({}, ...got), known = {}, index = {}, titles = {};\n\
     for (const r of rows) {\n\
       const full = (/(session_[A-Za-z0-9]+)/.exec(r.agent || '') || [])[1] || '';\n\
@@ -137507,14 +137513,16 @@ window.FabTraffic = {\n\
  \n\
 \n\
  \n\
- \n\
+\n\
   async function sourcePair(reg, src) {\n\
     const hit = (pairs) => pairs.find(([id, k]) => id && k && (src.agent ? k === src.agent : id === src.short));\n\
     const menu = await readJson(reg, 'state/session-menu.json');\n\
     let m = menu && hit([...(menu.recent || []), ...Object.values(menu.branches || {})].map(e => [e[0], keyOf(e[3])]));\n\
     if (!m && !src.short) {\n\
-      const cache = await readJson(reg, 'state/sessions.json');\n\
-      m = cache && hit((cache.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
+      try {\n\
+        if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+        m = hit(((await window.StateFiles.read(reg, 'state/sessions.json')).doc?.rows || []).map(r => [r.id, keyOf(r.agent)]));\n\
+      } catch (e) { window.__note?.(e, { where: 'kits/look.js', why: 'The walkthrough may not name its session' }); }\n\
     }\n\
     if (m) { src.short ||= m[0]; src.agent ||= m[1]; }\n\
   }\n\
@@ -156395,9 +156403,9 @@ ${body.outerHTML}\n\
     return plan;\n\
   }\n\
 \n\
- \n\
- \n\
- \n\
+\n\
+\n\
+\n\
 \n\
   async function readRepo(reg, repo, opts = {}) {\n\
     try {\n\
@@ -156407,7 +156415,8 @@ ${body.outerHTML}\n\
     } catch (e) {\n\
       if (e?.status !== 404) throw e;\n\
     }\n\
-    return JSON.parse((await reg.get(CACHE_PATH, opts)).text)?.repos?.[repo] || null;\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    return (await window.StateFiles.read(reg, CACHE_PATH, { fresh: !!opts.cache })).doc?.repos?.[repo] || null;\n\
   }\n\
 \n\
   window.RepoActivityCache = {\n\
@@ -167373,7 +167382,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
  \n\
- \n\
+\n\
 \n\
  \n\
 \n\
@@ -167400,7 +167409,7 @@ ${body.outerHTML}\n\
   window.addEventListener?.('web-tools:token-changed', () => files.clear());\n\
 \n\
   function file(gh, path) {\n\
-    const id = [gh.repo, String(gh.headers?.Authorization || '').slice(-4), path].join(' ');\n\
+    const id = [gh.repo, String(gh.token || '').slice(-4), path].join(' ');\n\
     return files.get(id) || files.set(id, { path, doc: undefined, at: 0, draws: new Set(), says: new Set() }).get(id);\n\
   }\n\
  \n\
@@ -167429,7 +167438,7 @@ ${body.outerHTML}\n\
       for (const d of [...f.draws]) show(f, d);\n\
     }, { job: 'Read ' + path.split('/').pop() });\n\
     try {\n\
-      if (fresh || f.doc === undefined || f.kept || Date.now() - f.feed.at >= RECENT) {\n\
+      if (fresh || f.doc === undefined || f.kept || f.end?.why || Date.now() - f.feed.at >= RECENT) {\n\
         await f.feed.read(gh, { cause });\n\
         f.kept = false;\n\
         ended(f, { at: f.feed.at, why: '' });\n\
@@ -167437,7 +167446,7 @@ ${body.outerHTML}\n\
       return { doc: f.doc ?? null, at: f.feed.at };\n\
     } catch (e) {\n\
       ended(f, { at: f.doc === undefined ? 0 : f.feed.at, why: window.GH.why(e), status: e.status });\n\
-      throw Object.assign(e, { at: f.end.at });\n\
+      throw Object.assign(e, { at: f.end.at, doc: f.doc ?? null });\n\
     } finally { stop?.(); }\n\
   }\n\
 \n\
@@ -177932,17 +177941,7 @@ ${body.outerHTML}\n\
  \n\
 \n\
 \n\
- \n\
- \n\
 \n\
-\n\
-\n\
-\n\
- \n\
- \n\
- \n\
- \n\
- \n\
  \n\
 \n\
 \n\
@@ -177952,39 +177951,32 @@ ${body.outerHTML}\n\
  \n\
  \n\
  \n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+ \n\
+\n\
+\n\
 \n\
 \n\
  \n\
 \n\
 (() => {\n\
 \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
  \n\
-\n\
- \n\
-\n\
-  const SHARE_MS = 60_000;\n\
-  let share = null;\n\
-  function dropConfigsShare() { share = null; }\n\
-  async function readConfigsCache(registry, token, force) {\n\
-    const path = window.RepoConfigCache?.CACHE_PATH || 'state/configs.json';\n\
-    const key = registry + ':' + path, now = Date.now();\n\
-    let s = share;\n\
-    if (force || !s || s.key !== key || s.token !== token || now - s.t >= SHARE_MS) {\n\
- \n\
-      const text = new window.GH({ token, repo: registry, ref: 'main' }).get(path, window.GH.FRESH).then(r => r.text);\n\
-      s = share = { key, token, t: now, text };\n\
-      text.catch(() => { if (share === s) share = null; });\n\
-    }\n\
-    return JSON.parse(await s.text);\n\
+  async function readConfigsCache(registry, token, force, draw) {\n\
+    if (!window.StateFiles) await window.gh.load('kits/state-files.js');\n\
+    const reg = new window.GH({ token, repo: registry, ref: 'main' });\n\
+    return (await window.StateFiles.read(reg, 'state/configs.json', { fresh: !!force, draw })).doc || {};\n\
   }\n\
+ \n\
+ \n\
+  function dropConfigsShare() {}\n\
 \n\
   const workPath = (path) => window.RepoAddress.isPath(path);\n\
 \n\
@@ -178020,25 +178012,33 @@ ${body.outerHTML}\n\
     });\n\
   }\n\
 \n\
-  async function readSources({ hub, hubRef = 'main', registry, token, authed = !!token, force = false, selRef = () => 'main' }) {\n\
+  const hubFirst = (hub) => (a, b) => (a.repo === hub ? -1 : b.repo === hub ? 1 : 0) || a.repo.localeCompare(b.repo);\n\
+  async function readSources({ hub, hubRef = 'main', registry, token, authed = !!token, force = false, selRef = () => 'main', draw = null }) {\n\
     const sources = [], errors = [];\n\
     const read = async (repo, ref) => {\n\
       const config = JSON.parse((await new window.GH({ token, repo, ref }).get('.web-tools.json', window.GH.FRESH)).text);\n\
       if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid repository manifest');\n\
       return config;\n\
     };\n\
+    const members = (cache) => Object.entries(cache?.repos || {}).filter(([, e]) => e?.config?.estate === true);\n\
+    const refIn = (repo) => repo === hub ? hubRef : selRef(repo, '.web-tools.json');\n\
+    const early = draw && ((cache) => draw(members(cache).filter(([repo]) => refIn(repo) === 'main')\n\
+      .map(([repo, e]) => ({ repo, ref: 'main', config: e.config })).sort(hubFirst(hub))));\n\
+    const estate = authed && readConfigsCache(registry, token, force, early);\n\
+    if (estate) estate.catch(() => {   });\n\
     try { sources.push({ repo: hub, ref: hubRef, config: await read(hub, hubRef) }); }\n\
     catch (e) { errors.push('Web Tools declarations unavailable: ' + (e?.message || e)); }\n\
-    if (authed) {\n\
-      try {\n\
-        const cache = await readConfigsCache(registry, token, force);\n\
-        await Promise.all(Object.entries(cache?.repos || {}).filter(([repo, e]) =>\n\
-          repo !== hub && e?.config?.estate === true).map(async ([repo, e]) => {\n\
-          const ref = selRef(repo, '.web-tools.json');\n\
-          try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
-          catch (err) { errors.push(repo + ' declarations unavailable: ' + (err?.message || err)); }\n\
-        }));\n\
-      } catch (e) { errors.push('Other repositories unavailable: ' + (e?.message || e)); }\n\
+    if (estate) {\n\
+\n\
+      const cache = await estate.catch((e) => {\n\
+        errors.push('Other repositories ' + (e.at ? 'not refreshed, shown as of ' + window.GH.ago(e.at) : 'unavailable') + ': ' + window.GH.why(e));\n\
+        return e.doc;\n\
+      });\n\
+      await Promise.all(members(cache).filter(([repo]) => repo !== hub).map(async ([repo, e]) => {\n\
+        const ref = refIn(repo);\n\
+        try { sources.push({ repo, ref, config: ref === 'main' ? e.config : await read(repo, ref) }); }\n\
+        catch (err) { errors.push(repo + ' declarations unavailable: ' + (err?.message || err)); }\n\
+      }));\n\
     }\n\
     const readErrors = errors.slice();\n\
     for (const s of sources) {\n\
@@ -178046,11 +178046,11 @@ ${body.outerHTML}\n\
       if (raw !== undefined && (!Array.isArray(raw) || raw.some(r => !validResearch(r))))\n\
         errors.push(s.repo + ' has an invalid research declaration.');\n\
     }\n\
-    sources.sort((a, b) => (a.repo === hub ? -1 : b.repo === hub ? 1 : 0) || a.repo.localeCompare(b.repo));\n\
+    sources.sort(hubFirst(hub));\n\
     return { sources, errors, readErrors };\n\
   }\n\
 \n\
-  window.WorkDeclarations = { SHARE_MS, LIFECYCLES, readConfigsCache, dropConfigsShare, workPath, validResearch, projects, research, readSources };\n\
+  window.WorkDeclarations = { LIFECYCLES, readConfigsCache, dropConfigsShare, workPath, validResearch, projects, research, readSources };\n\
 })();\n\
 ",
   "lib/kits/write-kinds.js": "\n\

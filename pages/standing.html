@@ -69,6 +69,7 @@
       await gh.load('kits/session-export.js');
       if (!window.ClosingState) await gh.load('kits/closing-state.js');
       if (!window.WatchFeed) await gh.load('kits/watch-feed.js');
+      if (!window.StateFiles) await gh.load('kits/state-files.js');
     } finally { window.__depsDone(); }
   } catch (e) {
     bootFailed(e);
@@ -239,24 +240,12 @@
         this.busy = true; this.err = ''; this.stale = ''; this.noToken = false;
         try {
           if (!this.token()) { this.noToken = true; throw new Error('The session store is private; this browser has no GitHub token saved.'); }
-          const index = await this.json('state/sessions.json', 'main', fresh);
-          this.indexAt = index.generatedAt || '';
-          const rows = index.rows || [];
-          const standing = window.WatchFeed.standing(rows);
-          if (!standing.length) {
-            const v = Math.max(0, ...rows.map(r => r.v || 0));
-            this.stale = v < 28
-              ? `Sessions index: row version ${v}, parentage needs 28.`
-              : 'No indexed session started one tagged program-session.';
-          }
-          const programs = standing.map(s => ({
-            ...s, icon: s.icon || '•',
-            workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: 'https://claude.ai/code/' + w.id,
-                                           label: w.title.replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' })),
-            now: null, waits: [], calls: [], prs: [],
-          }));
+          // The list this device last read shows while GitHub is asked.
+          let drawn;
+          const draw = (index) => { if (!this.programs.length) this.takeIndex(drawn = index); };
+          const { doc } = await window.StateFiles.read(this.gh('main'), 'state/sessions.json', { fresh, draw });
+          if (doc !== drawn) this.takeIndex(doc);
           // Filled through the reactive copy, so each later read redraws.
-          this.programs = programs;
           const live = this.programs;
           await Promise.all([this.loadTopics(live), this.loadCalls(live), this.loadPrs(live)]);
           for (const p of live) {
@@ -264,8 +253,27 @@
             p.workers.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || this.mins(a.row?.ended || a.at) - this.mins(b.row?.ended || b.at));
           }
         } catch (e) {
-          this.err = e?.message || String(e);
+          this.err = (e?.at ? 'Not refreshed, shown as of ' + window.GH.ago(e.at) + ': ' : '') + window.GH.why(e);
         } finally { this.busy = false; }
+      },
+      // One row per standing session of the index, with what its later reads add.
+      takeIndex(index) {
+        this.indexAt = index?.generatedAt || '';
+        const rows = index?.rows || [];
+        const standing = window.WatchFeed.standing(rows);
+        if (!standing.length) {
+          const v = Math.max(0, ...rows.map(r => r.v || 0));
+          this.stale = v < 28
+            ? `Sessions index: row version ${v}, parentage needs 28.`
+            : 'No indexed session started one tagged program-session.';
+        }
+        const programs = standing.map(s => ({
+          ...s, icon: s.icon || '•',
+          workers: s.workers.map(w => ({ ...w, short: w.row?.id || '', agent: 'https://claude.ai/code/' + w.id,
+                                         label: w.title.replace(/^.*?(worker:|·)\s*/, ''), kind: 'recent' })),
+          now: null, waits: [], calls: [], prs: [],
+        }));
+        this.programs = programs;
       },
 
       // The companion's last agenda stretch is what the session is on now, and

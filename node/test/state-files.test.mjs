@@ -5,8 +5,12 @@
 import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { runLib, until, withReads } from './bootstrap.mjs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { repoRoot, runLib, until, withReads } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
+import { deriveReaders, readSources } from '../build/cache-readers.mjs';
+import { stripComments } from '../build/docs-reach.mjs';
 
 const REPO = 'me/registry', ACT = 'state/activity.json', SES = 'state/sessions.json';
 let gh, storage;
@@ -141,4 +145,19 @@ test('another token is not given the first one\'s copy, and signing out drops it
   assert.deepEqual([other.got, after.got], [[], []]);
   await p.read(ACT);
   assert.deepEqual([other.got, after.got.at(-1)[0]], [[], 'me/a']);
+});
+
+// Read by no other way: a second read of 2 to 3 MB that no later visit gains
+// from. The two Map files are to be moved; the list may only get shorter.
+test('every file of the app and the pages reads these three through StateFiles', () => {
+  const LEFT = ['lib/alpineComponents/map-reach.js', 'lib/alpineComponents/map.js'];
+  const sources = readSources(repoRoot).filter((s) => ['configs', 'activity', 'sessions'].includes(s.key));
+  assert.equal(sources.length, 3);
+  const code = (f) => stripComments(readFileSync(path.join(repoRoot, f), 'utf8'));
+  const readers = [...new Set([...deriveReaders(repoRoot, sources).values()].flat())];
+  assert.ok(readers.length > 10, 'the scan finds the readers');
+  const direct = /\.(?:get|bytes)\([^\n]*(?:state\/(?:configs|activity|sessions)\.json|Repo(?:Config|Activity|Sessions)Cache[^\n]*CACHE_PATH)/;
+  // The crawl's own file folds onto a fresh read.
+  const other = readers.filter((f) => f !== 'lib/kits/sessions-crawl.js' && (!/\bStateFiles\b/.test(code(f)) || direct.test(code(f))));
+  assert.deepEqual(other.sort(), LEFT, 'read it with StateFiles.read or watch (lib/kits/state-files.js)');
 });

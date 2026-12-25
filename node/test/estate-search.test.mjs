@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, STATE_FILES, forgetFiles } from './bootstrap.mjs';
 
 const REGISTRY = 'me/registry';
 // The chat archive is a SECOND store this kit reads, through kits/chat-archive.js
@@ -68,7 +68,7 @@ await startAlpine(window, [
   'lib/kits/session-index.js',
   'lib/kits/file-index.js',
   'lib/kits/content-index.js',
-  'lib/kits/estate-search.js',
+  ...STATE_FILES, 'lib/kits/estate-search.js',
 ]);
 const ES = window.EstateSearch;
 
@@ -450,7 +450,7 @@ test('sessions: terms in separate metadata fields do not pretend to be a quoted 
 });
 
 test('sessions: joined Activity matches apply only to the requested call and known rows', async () => {
-  ES.reset(); READ_CALLS = [];
+  ES.reset(); forgetFiles(window); READ_CALLS = [];
   FILES = {
     'state/sessions.json': { rows: [{ id: 'aaaa1111', day: '2026-08-02', title: 'A plain session' }] },
     'state/sessions-index/2026-08.json': window.SessionIndex.buildShard({

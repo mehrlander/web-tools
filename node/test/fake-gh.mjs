@@ -96,6 +96,7 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
     if (typeof v === 'number') refuse(v);
     return v;
   };
+  const listed = {};   // the sha a folder's listing last gave each file
   const entry = (p, v) => {
     const known = typeof v !== 'function' && typeof v !== 'number' && !(v instanceof Error);
     return { name: p.split('/').pop(), path: p, type: 'file', sha: blobSha(known ? v : p), size: known ? bytesOf(v).length : undefined };
@@ -147,7 +148,7 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
         // A blob is asked for by its sha alone, whatever ref holds it.
         for (const key of Object.keys(files)) {
           const { repo, ref = 'main', p } = split(key);
-          if ((!repo || repo === r.repo) && [entry(p, files[key]).sha, typeof files[key] === 'function' && entry(p, await settle(files[key], r).catch(() => 0)).sha].includes(r.path.slice(10))) return file({ ...r, ref }, p, key);
+          if ((!repo || repo === r.repo) && [entry(p, files[key]).sha, listed[key]].includes(r.path.slice(10))) return file({ ...r, ref }, p, key);
         }
       }
       // `main:docs` is the folder docs at main, its paths written from there.
@@ -162,7 +163,9 @@ export function fakeGH({ files = {}, answers = {}, methods = {} } = {}) {
         const own = rows.filter(([p]) => !p.slice(under.length).includes('/')), folders = new Set(rows.map(([p]) => p.slice(under.length).split('/')).filter((x) => x[1]).map((x) => x[0]));
         // A function is asked for what it holds now, so its sha moves with it.
         const now = (k) => typeof files[k] === 'function' ? settle(files[k], r).catch(() => files[k]) : files[k];
-        return { truncated: false, tree: [...await Promise.all(own.map(async ([p, k]) => file(p, await now(k)))), ...[...folders].map((p) => ({ path: p, type: 'tree', mode: '040000', sha: blobSha(under + p) }))] };
+        const held = await Promise.all(own.map(async ([p, k]) => file(p, await now(k))));
+        own.forEach(([, k], i) => { listed[k] = held[i].sha; });
+        return { truncated: false, tree: [...held, ...[...folders].map((p) => ({ path: p, type: 'tree', mode: '040000', sha: blobSha(under + p) }))] };
       }
     }
     unanswered.push(`${r.method} ${r.full}`);

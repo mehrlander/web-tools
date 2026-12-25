@@ -6,7 +6,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
-import { makeWindow, mount, readerSees, runLib, startAlpine, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, runLib, startAlpine, until, STATE_FILES } from './bootstrap.mjs';
 import { blobSha, fakeGH } from './fake-gh.mjs';
 
 process.env.TZ = 'America/Los_Angeles';
@@ -41,8 +41,8 @@ window.TOKEN = 't';
 window.GH = gh.GH;
 let refusedKit = '';
 window.gh = { load: async p => { if (p === refusedKit) throw new Error(p + ' did not load'); runLib(window, 'lib/' + p); } };
-const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/map-ui.js',
-  'lib/kits/kept-files.js', 'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/program.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', ...STATE_FILES, 'lib/alpine-bundle.js', 'lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/map-ui.js',
+  'lib/kits/inquiry-records.js', 'lib/kits/user-calls.js', 'lib/alpineComponents/program.js']);
 const shell = window.__app = Alpine.reactive({ _authState: 'auth', programName: 'one', programTab: '', programArea: '', programBoard: '', programPick: '',
   estateConfigs: {}, estateHidden: [], REGISTRY_REPO: HOME, hasToken(){ return this._authState === 'auth'; } });
 const noted = [];
