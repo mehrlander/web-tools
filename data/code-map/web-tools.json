@@ -1498,8 +1498,8 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1133,
-   "bytes": 72360,
+   "lines": 1174,
+   "bytes": 74705,
    "tests": 6,
    "bundle": {
     "app": {
@@ -1520,8 +1520,8 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 1427,
-   "bytes": 98427,
+   "lines": 1442,
+   "bytes": 99750,
    "tests": 1,
    "bundle": {
     "app": {
@@ -4720,17 +4720,17 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 840,
-   "bytes": 51797,
+   "lines": 845,
+   "bytes": 52409,
    "tests": 9,
    "bundle": {
     "app": {
-     "raw": 37297,
-     "gz": 11888
+     "raw": 37682,
+     "gz": 11999
     },
     "lib": {
-     "raw": 37297,
-     "gz": 11888
+     "raw": 37682,
+     "gz": 11999
     }
    },
    "reads": [
