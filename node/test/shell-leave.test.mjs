@@ -1,38 +1,35 @@
-// The app shell's way out of a frame, and the sidebar mark that no longer
-// opens a menu. Both were held by the visit log's wiring test until the visit
-// log (kits/visit-log.js) retired on 2026-12-15 with the fab's Visited floor
-// page; these two checks are about the shell, so they stay.
+// The app shell's way out of a frame, and the mark that leads its sidebar and
+// its header: the app switcher.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
-import { makeShell } from './shell.mjs';
+import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeShell, page } from './shell.mjs';
 
-const page = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
 const win = {};
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 
 function shellWith() {
   return makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main' }, win });
 }
 
-test('the sidebar leads with the app switcher, and the trail behind it opens no mark menu', () => {
-  // The app's mark led the trail and opened a menu (Dashboard, Home on main,
-  // Visited) until 2026-12-12. The mark is now the app switcher, which sits
-  // before the trail in the sidebar's top bar at every width; Home on main
-  // is the fab floor header's house button, and the Visited list is retired.
+test('the sidebar and the header each carry the app switcher, and the trail starts after it', () => {
   const { shell } = shellWith();
   const crumbs = shell.sidebarCrumbs;
   assert.equal(crumbs[0].key, 'repo', 'a repo trail starts at the repo; the mark is outside it');
-  assert.ok(!crumbs.some(c => c.img), 'a mark is back on the trail');
-  assert.ok(!/x-show="markMenu"/.test(page), 'the mark menu panel is still in the page');
-  const hosts = [...page.matchAll(/x-data="appSwitch\(\{ self: 'web-tools'[^"]*"/g)];
-  assert.equal(hosts.length, 2, 'the switcher should sit in the header and in the sidebar top bar');
-  const bar = page.slice(page.indexOf('<!-- Sidebar top bar'), page.indexOf('id="sidebarCrumbs"'));
-  assert.match(bar, /x-data="appSwitch\(/, 'the sidebar top bar lost its switcher');
-  for (const h of hosts) assert.match(h[0], /home: \(\) =>/, 'the Web Tools row has no route home');
+  assert.equal(crumbs.length, 1, 'on the default branch the repo is the whole trail');
+  const doc = new (makeWindow().window.DOMParser)().parseFromString(page, 'text/html');
+  const hosts = [...doc.querySelectorAll('[x-data]')].filter(el => el.getAttribute('x-data').startsWith('appSwitch('));
+  assert.deepEqual(hosts.map(h => h.closest('header, aside')?.localName), ['header', 'aside']);
+  assert.equal(hosts[1].nextElementSibling.id, 'sidebarCrumbs', 'the mark leads the sidebar\'s trail');
+  for (const h of hosts) {
+    const went = [];
+    const opts = new Function('window', 'appSwitch', 'return ' + h.getAttribute('x-data'))(
+      { __app: { goDashboard: () => went.push('home'), crumbHome: () => went.push('home') } }, (o) => o);
+    opts.home();
+    assert.deepEqual([opts.self, went], ['web-tools', ['home']], 'its Web Tools row goes home');
+  }
 
   // At the app level the trail names the app and goes to the dashboard.
   const top = makeShell({ browserStore: { repo: '' }, win }).shell;

@@ -6,16 +6,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { loadKit } from './bootstrap.mjs';
 
-const src = readFileSync(path.join(repoRoot, 'lib/kits/branch-status.js'), 'utf8');
-const window = {};
-// The address kit gh-boot loads before any chain: dropFileUrl builds through it.
-new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(window);
-new Function('window', src)(window);
-const B = window.BranchStatus;
+const B = loadKit('branch-status').BranchStatus;
 
 const tree = (entries) => B.treeSets(entries);
 
