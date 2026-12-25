@@ -114525,10 +114525,11 @@ return (async () => {\n\
         const rows = jsonRows(getCode());\n\
         if (!rows) { target.replaceWith(h('div', { class: 'text-xs opacity-60 p-2' }, 'Not a JSON array of objects.')); return; }\n\
  \n\
-\n\
+ \n\
+ \n\
         const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];\n\
         new Tabulator(target, {\n\
-          data: rows, columns: keys.map(k => ({ field: k, title: esc(k) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
+          data: rows, columns: keys.map(k => ({ field: k, title: esc(k), ...(rows.some(r => r?.[k] && typeof r[k] === 'object') && { sorter: 'string' }) })), nestedFieldSeparator: false, layout: 'fitDataFill',\n\
           height: Math.min(420, 40 + rows.length * 32) + 'px',\n\
         });\n\
       },\n\
@@ -185740,8 +185741,9 @@ ${body.outerHTML}\n\
             data: rows,\n\
 \n\
 \n\
+\n\
             columns: (columns || profile.columns.map(c => ({ field: c.name, title: c.title }))).map(c => ({\n\
-              ...c, title: esc(c.title ?? c.field),\n\
+              ...c, title: esc(c.title ?? c.field), ...(rows.some(r => r?.[c.field] && typeof r[c.field] === 'object') && { sorter: 'string' }),\n\
               headerFilter: 'input', headerFilterPlaceholder: 'Filter...', headerFilterFunc: headerMatch(c.field),\n\
             })),\n\
             nestedFieldSeparator: false,\n\
