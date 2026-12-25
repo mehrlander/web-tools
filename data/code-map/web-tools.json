@@ -8262,7 +8262,7 @@
    "family": "scripts:python/annotate",
    "lines": 82,
    "bytes": 3700,
-   "tests": 8,
+   "tests": 7,
    "invocation": "argv"
   },
   {
@@ -8767,7 +8767,7 @@
    "lines": 130,
    "bytes": 4900,
    "tests": 1,
-   "invocation": "imported"
+   "invocation": "none found"
   },
   {
    "path": "skills/hooks/account-skills.py",
@@ -9002,15 +9002,6 @@
    "bytes": 3000,
    "tests": 1,
    "invocation": "hook:SessionStart"
-  },
-  {
-   "path": "skills/hooks/reply-check.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 240,
-   "bytes": 11000,
-   "tests": 1,
-   "invocation": "hook:Stop"
   },
   {
    "path": "skills/hooks/send-later-guard.sh",
@@ -11142,7 +11133,6 @@
     "skills/hooks/reading-column-guard.sh",
     "skills/hooks/reading-column.py",
     "skills/hooks/refresh-plugin.sh",
-    "skills/hooks/reply-check.py",
     "skills/hooks/send-later-guard.sh",
     "skills/hooks/session-activity.py",
     "skills/hooks/session-detail-caption.py",

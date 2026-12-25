@@ -162,13 +162,6 @@ print('qualified public helper works')
         self.assertEqual(found['owner/project'], self.task)
         self.assertEqual(found['owner/web-tools'], self.web)
 
-    def test_portable_stop_hook_finds_nested_checkouts_within_its_scope(self):
-        copy = Path(self.temp.name) / 'standalone' / 'hooks' / 'reply-check.py'
-        copy.parent.mkdir(parents=True)
-        shutil.copyfile(SOURCE / 'skills/hooks/reply-check.py', copy)
-        module = load('skills/hooks/reply-check.py', source=copy)
-        self.assertEqual(set(module.workspace_checkouts(self.root)), {self.main, self.task, self.web, self.flat})
-
 
 class PublicCliGitChecks(unittest.TestCase):
     def test_session_links_and_catalog_execute_from_a_nested_real_checkout(self):
