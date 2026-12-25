@@ -683,3 +683,21 @@ test('a card holding a swiper of its own: its arrows and door move only the inne
   inner.card.querySelector('[data-swipe-cards]').click();
   assert.deepEqual(decks, ['inner'], 'one deck opens, the inner one');
 });
+
+test('every card drawn is let go once, by a remount and by the end of the swiper', async () => {
+  const w = page();
+  for (const keepDrawn of [false, true]) {
+    let drawn = 0;
+    const gone = [];
+    const s = mountList(w, ['a', 'b', 'c'], { extra: { keepDrawn, drawn: () => { drawn++; }, release: (i, el) => { gone.push(el.textContent); } } });
+    await tick(3);
+    s.handle.mount();
+    await tick(3);
+    s.handle.mount();
+    await tick(3);
+    s.handle.destroy();
+    assert.ok(drawn >= 2);
+    assert.equal(gone.length, drawn, `keepDrawn ${keepDrawn}: ${drawn} drawn`);
+    assert.ok(gone.every(t => /^body /.test(t)), 'and each while it still held its content');
+  }
+});

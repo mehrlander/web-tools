@@ -51,7 +51,7 @@ test('a kit that keeps io.js ready fetches it as it loads, and copies through it
   // the gesture that asked for it, and an await before it can spend the user
   // activation Safari counts. The other kits that call io.copy (brief,
   // fab-peek, fab-take) load it on the way to their first copy.
-  for (const name of ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js']) {
+  for (const name of ['chat-render.js', 'vanilla-demo.js', 'md-doc.js', 'row-menu.js', 'json-explorer.js', 'record-deck.js']) {
     const { window } = makeWindow(), loads = [], copied = [];
     window.gh = { load: async (p) => { loads.push(p); } };
     runLib(window, `${KITS}/${name}`);

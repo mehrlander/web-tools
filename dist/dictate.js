@@ -25601,7 +25601,7 @@ if (boot) {\n\
 //                   Note row: \"Download  pp. 4–5  All\" rather than two rows\n\
 //                   that repeat the verb. The row itself is then not a button.\n\
 //                   since that is what an action is handed\n\
-//   depth, onTop    getters: where this deck sits in the stack\n\
+//   onTop           getter: whether this deck is the one the reader sees\n\
 //   extraEntries    getter: history entries this deck holds beyond its own,\n\
 //                   which is what lets dismiss() unwind a stack it did not build\n\
 //\n\
@@ -25627,7 +25627,7 @@ if (boot) {\n\
 // hooks and the frame variables, and docks a deck on the right from 1024px up.\n\
 //\n\
 // Opening locks background scroll and pushes a history entry, so the phone back\n\
-// button, Escape, the arrow keys and ✕ all dismiss it. That entry is what makes\n\
+// button, Escape and ✕ all dismiss it, and the arrow keys step it. That entry is what makes\n\
 // this a takeover rather than a modal: on a phone, \"back\" is what a reader\n\
 // reaches for, and a modal that ignores it leaves the page instead.\n\
 //\n\
@@ -25764,10 +25764,13 @@ if (boot) {\n\
     const r = el.getBoundingClientRect();\n\
     return r.width > 0 && r.right > 0 && r.left < (window.innerWidth || Infinity);\n\
   };\n\
+  // The step a key asks for, 0 for none: with a modifier it is the browser's\n\
+  // (Alt and Left is Back), and in a field it is the field's.\n\
+  const stepOf = e => e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typingIn(e.target) ? 0\n\
+    : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
   function onKeyedKey(e) {\n\
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
-    if (!d || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
-    if (typingIn(e.target)) return;\n\
+    const d = stepOf(e);\n\
+    if (!d) return;\n\
     const top = STACK[STACK.length - 1];\n\
     let hit = null;\n\
     for (const [host, k] of KEYED) {\n\
@@ -25994,6 +25997,9 @@ if (boot) {\n\
       // way: a deck of forty file cards is flicked THROUGH, and stopping at\n\
       // every one would make that crawl. A deck of three readings is stepped.\n\
       //\n\
+      // Honoured only where every slide has one height (pages/probe-snap.html):\n\
+      // iOS overshoots a track whose slides differ, and the caller sets that.\n\
+      //\n\
       // An inline style rather than Tailwind's `snap-always`, for the reason\n\
       // md-doc's containment is inline: a class arriving in the DOM from a JS\n\
       // string exists only if the browser build happened to generate a rule for\n\
@@ -26004,7 +26010,13 @@ if (boot) {\n\
     const build = i => {\n\
       if (gone || i < 0 || i >= count || built[i]) return;\n\
       built[i] = true;\n\
-      render(i, slides[i]);\n\
+      try { render(i, slides[i]); }\n\
+      catch (e) {\n\
+        // Said in the slide, and drawn again when the reader comes back to it.\n\
+        built[i] = false;\n\
+        slides[i].replaceChildren(h('p', { class: 'p-4 text-sm text-error break-words' }, 'This slide did not draw: ' + (e?.message || e)));\n\
+        window.__note?.(e, { where: 'kits/swipe-deck.js', why: `Slide ${i + 1} did not draw` });\n\
+      }\n\
     };\n\
     // …and let go of the ones the reader has left.\n\
     //\n\
@@ -26099,27 +26111,10 @@ if (boot) {\n\
     // a nested deck's is not this one's.\n\
     const onMoved = (e) => { if (!gone && e.target === track) place(); };\n\
     track.addEventListener('animationstart', onMoved);\n\
-    // AND THE PROPERTY WAS NEVER THE PROBLEM, which took a side test to find\n\
-    // out. A guard sat here from 2026-09-17 to 2026-09-18: remember where a\n\
-    // gesture started, and when the scroll settled more than one slide away,\n\
-    // step back to one. It never worked on the device it was written for, and\n\
-    // pages/probe-snap.html said why. Five tracks of identical content, one\n\
-    // variable each, flicked by hand on iOS: the only one that snapped\n\
-    // correctly was the one whose slides were all the SAME HEIGHT. Dropping the\n\
-    // guard changed nothing. Deferring the caller's height write until the\n\
-    // scroll went quiet changed nothing. Writing it once before the drag\n\
-    // changed nothing.\n\
-    //\n\
-    // So the failure is not overshoot to be corrected, it is a scroller whose\n\
-    // box the caller keeps resizing, and the fix belongs to the caller: give\n\
-    // every slide one height. `snapStop` is the property alone again, honoured\n\
-    // where an engine honours it and free where it does not. A guard that\n\
-    // fires `go()` into a snap already in flight is two animations on one\n\
-    // scrollLeft, which is a way to make things worse, and it was buying\n\
-    // nothing.\n\
 \n\
+    // `told` is the slide last reported: a scroll reports a change, not a frame.\n\
     const listeners = [];\n\
-    let raf = 0;\n\
+    let raf = 0, told = want;\n\
     const onScroll = () => {\n\
       if (gone) return;\n\
       clearTimeout(quiet);\n\
@@ -26130,6 +26125,8 @@ if (boot) {\n\
         if (gone || blind()) return;\n\
         const a = active();\n\
         if (aim == null) want = a;\n\
+        if (a === told) return;\n\
+        told = a;\n\
         buildAround(a);\n\
         prune(a);\n\
         listeners.forEach(cb => cb(a));\n\
@@ -26142,7 +26139,8 @@ if (boot) {\n\
       const start = Math.max(0, Math.min(count - 1, o.start || 0));\n\
       buildAround(start);\n\
     });\n\
-    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, d => go((aim ?? active()) + d), () => count) : null;\n\
+    const step = d => go((aim ?? active()) + d);\n\
+    const offKeys = o.keys ? keys(o.keys === true ? track : o.keys, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -26161,7 +26159,7 @@ if (boot) {\n\
       slides.length = 0;\n\
       track.remove();\n\
     };\n\
-    return { track, go, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
+    return { track, go, step, active, count, onSlide: cb => gone ? 0 : listeners.push(cb), build, drop, destroy,\n\
              get builtCount(){ return built.filter(Boolean).length; } };\n\
   }\n\
 \n\
@@ -26228,6 +26226,7 @@ if (boot) {\n\
       inner.go(k, b);\n\
       if (Math.abs(track.scrollLeft - k * (track.clientWidth || 1)) < 1) { aim = null; land(to); }\n\
     };\n\
+    const step = d => go((aim ?? at) + d);\n\
     // data-sd-steps holds the track still under a horizontal pan.\n\
     let x0 = null, y0 = 0;\n\
     const onTouchStart = e => {\n\
@@ -26262,11 +26261,11 @@ if (boot) {\n\
       if (x0 == null) return;\n\
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;\n\
       x0 = null;\n\
-      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) go((aim ?? at) + (dx < 0 ? 1 : -1));\n\
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);\n\
     };\n\
     track.addEventListener('touchend', onTouchEnd, { passive: true });\n\
     hold();\n\
-    const offKeys = o.keys ? keys(host, d => go((aim ?? at) + d), () => count) : null;\n\
+    const offKeys = o.keys ? keys(host, step, () => count) : null;\n\
     const destroy = () => {\n\
       if (gone) return;\n\
       gone = true;\n\
@@ -26282,7 +26281,7 @@ if (boot) {\n\
       shown.clear();\n\
     };\n\
     const inRange = f => i => { if (!gone && i >= 0 && i < count) f(of[i]); };\n\
-    return { track, go, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
+    return { track, go, step, active: () => at, count, onSlide: cb => gone ? 0 : listeners.push(cb), destroy,\n\
              build: inRange(inner.build), drop: inRange(inner.drop),\n\
              get builtCount(){ return inner.builtCount; } };\n\
   }\n\
@@ -26317,20 +26316,35 @@ if (boot) {\n\
   // or the same tap that opened the menu closes it again.\n\
   // `under` is the header the menu hangs below: the takeover's own, or a\n\
   // linked-swiper head row (kits/linked-swiper.js) that shows a slide's chrome.\n\
+  //\n\
+  // One is open at a time: its own button closes it, and so does Escape, before\n\
+  // the deck under it takes the key.\n\
+  let openMenu = null;\n\
+  const closeMenu = () => {\n\
+    const was = openMenu?.box.isConnected ? openMenu : null;\n\
+    openMenu?.close();\n\
+    return was;\n\
+  };\n\
   function headerMenu(under, btn, rows, o2 = {}) {\n\
-    document.querySelectorAll('.sd-hdr-menu').forEach(m => m.remove());\n\
-    if (!rows || !rows.length) return;\n\
+    if (closeMenu()?.btn === btn || !rows || !rows.length) return;\n\
     // The width is the caller's: a menu of view modes wants less than one of\n\
     // file destinations, and neither is the kit's business beyond placing it.\n\
     // Which SIDE it opens from is the kit's, and is measured below.\n\
     const box = h('ul', { class: 'sd-hdr-menu menu absolute z-[80] '\n\
                                + (o2.width || 'w-52')\n\
                                + ' rounded-box border border-base-300 bg-base-200 p-2 shadow-xl' });\n\
+    const away = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) close(); };\n\
+    const close = () => {\n\
+      box.remove();\n\
+      document.removeEventListener('click', away, true);\n\
+      if (openMenu?.box === box) openMenu = null;\n\
+    };\n\
+    openMenu = { box, btn, close };\n\
     for (const r of rows) {\n\
       if (r.options && r.options.length) {\n\
         const opts = r.options.map(o => {\n\
           const b = h('button', { class: 'btn btn-ghost btn-xs', 'data-title-tip': o.title || '' }, o.label || '');\n\
-          b.addEventListener('click', (e) => { e.stopPropagation(); box.remove(); if (o.onClick) o.onClick(); });\n\
+          b.addEventListener('click', (e) => { e.stopPropagation(); close(); if (o.onClick) o.onClick(); });\n\
           return b;\n\
         });\n\
         box.append(h('li', {}, h('div', { class: 'flex items-center gap-2' },\n\
@@ -26341,7 +26355,7 @@ if (boot) {\n\
       const a = h(r.href ? 'a' : 'button', { class: r.active ? 'menu-active active' : '' },\n\
         h('i', { class: 'ph ' + (r.icon || 'ph-dot') }), h('span', {}, r.label || ''));\n\
       if (r.href) { a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; }\n\
-      a.addEventListener('click', () => { box.remove(); if (r.onClick) r.onClick(); });\n\
+      a.addEventListener('click', () => { close(); if (r.onClick) r.onClick(); });\n\
       box.append(h('li', {}, a));\n\
     }\n\
     // A header ACTION sits in a `display: contents` wrapper (actionWrap), which\n\
@@ -26404,13 +26418,7 @@ if (boot) {\n\
     };\n\
     place();\n\
     requestAnimationFrame(place);\n\
-    setTimeout(() => {\n\
-      const away = (e) => {\n\
-        if (box.contains(e.target) || btn.contains(e.target)) return;\n\
-        box.remove(); document.removeEventListener('click', away, true);\n\
-      };\n\
-      document.addEventListener('click', away, true);\n\
-    }, 0);\n\
+    setTimeout(() => { if (openMenu?.box === box) document.addEventListener('click', away, true); }, 0);\n\
   }\n\
 \n\
   // The fullscreen takeover: a framed panel over the page, header / track /\n\
@@ -26480,7 +26488,6 @@ if (boot) {\n\
       return true;\n\
     };\n\
     const dockAllowed = () => claimHolds(window.__deckPane);\n\
-    const canDock = dockAllowed;\n\
     const applyLock = () => {\n\
       document.documentElement.style.overflow = paneOf() === 'dock' ? prevOverflow : 'hidden';\n\
     };\n\
@@ -26498,9 +26505,6 @@ if (boot) {\n\
     // `divide-base-200`, the mechanics reference, Key Conventions 7). Painting\n\
     // the intended base-200 was then tried and rejected, and this is written\n\
     // out rather than left as a dead class so nothing \"fixes\" it back.\n\
-    //\n\
-    // Still a hit target with no paint: the element takes the click that\n\
-    // dismisses (below), which is what the desktop margin is for.\n\
     // THE FRAME IS THE HOST'S TO NARROW. `--deck-left` defaults to 0, so a page\n\
     // with nothing to say gets the whole viewport. An app with persistent\n\
     // chrome beside its content sets it to that chrome's width and the takeover\n\
@@ -26555,10 +26559,8 @@ if (boot) {\n\
     // across the sidebar, putting chrome you were still meant to be able to use\n\
     // under a card you had to dismiss.\n\
     //\n\
-    // The cost, stated because it is silent: the overlay's margin used to be\n\
-    // the click-outside-to-dismiss target and a filled frame leaves none, so ✕,\n\
-    // Escape and Back carry dismissal everywhere, as they always had to on a\n\
-    // phone. A left border, only when the frame is actually inset, keeps the\n\
+    // A filled frame leaves nothing beside it to tap, so ✕, Escape and Back\n\
+    // carry dismissal everywhere. A left border, only when the frame is actually inset, keeps the\n\
     // panel from bleeding into the chrome beside it.\n\
     // FOUR ROWS, and the second is usually empty. Each child NAMES ITS ROW\n\
     // (`row-start-*`) rather than being auto-placed, and that is not tidiness.\n\
@@ -26683,14 +26685,16 @@ if (boot) {\n\
         }\n\
         dlIcon.className = 'ph ph-download-simple text-base';\n\
       } catch (e) {\n\
-        // No toast in this kit, so the failure is said where the reader\n\
-        // looked: the glyph turns to a warning and the tip carries the reason.\n\
-        dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
-        dlBtn.dataset.titleTip = `Download failed: ${(e && e.message) || e}`;\n\
-        setTimeout(() => {\n\
-          dlIcon.className = 'ph ph-download-simple text-base';\n\
-          if (dlSrc === src) dlBtn.dataset.titleTip = dlTitle(src);\n\
-        }, 4000);\n\
+          // Said on the header's own line: a phone opens no tip on a live button.\n\
+          const why = `Download failed: ${(e && e.message) || e}`;\n\
+          window.__note?.(e, { where: 'kits/swipe-deck.js', why });\n\
+          dlIcon.className = 'ph ph-warning-circle text-base text-error';\n\
+          const line = failed = h('span', { class: 'text-error', 'data-sd-failed': '1' }, why);\n\
+          paintChrome();\n\
+          setTimeout(() => {\n\
+            dlIcon.className = 'ph ph-download-simple text-base';\n\
+            if (failed === line) { failed = null; paintChrome(); }\n\
+          }, 4000);\n\
       } finally { dlBusy = false; }\n\
     });\n\
     setDownload(o.download);\n\
@@ -26727,7 +26731,7 @@ if (boot) {\n\
     const paneIcon = h('i', { class: 'ph ph-square-split-horizontal text-base' });\n\
     const paneBtn = h('button', { class: 'btn btn-ghost btn-sm btn-circle shrink-0' }, paneIcon);\n\
     const syncPane = () => {\n\
-      if (!canDock()) { paneBtn.style.display = 'none'; return; }\n\
+      if (!dockAllowed()) { paneBtn.style.display = 'none'; return; }\n\
       const docked = paneOf() === 'dock';\n\
       paneBtn.style.display = '';\n\
       paneBtn.dataset.titleTip = docked ? 'Fill the pane' : 'Dock beside the list';\n\
@@ -26834,6 +26838,7 @@ if (boot) {\n\
       closeBtn, mark,\n\
       h('div', { class: 'min-w-0 flex-1' }, titleEl, subEl, headSlot),\n\
       h('div', { class: 'flex shrink-0 items-center gap-1' }, paneBtn, slideActs, actionWrap, dlBtn, linkBtn, pill));\n\
+    let failed = null;    // what a download said, for as long as it is shown\n\
     // The active slide's chrome, repainted on every change of slide and every\n\
     // setChrome. A separator joins the note to the caller's subtitle only when\n\
     // both have something to say. A `sub` replaces both, and a `head` hides\n\
@@ -26841,7 +26846,7 @@ if (boot) {\n\
     paintChrome = () => {\n\
       const c = chrome[deck.active()] || null;\n\
       const el = (k) => (c && c[k] instanceof Element ? c[k] : null);\n\
-      const note = el('note'), sub = el('sub'), head = el('head');\n\
+      const note = el('note'), sub = failed || el('sub'), head = failed ? null : el('head');\n\
       const sep = note && subText.textContent ? [h('span', { class: 'opacity-60' }, ' · ')] : [];\n\
       slideNote.replaceChildren(...(note ? [note, ...sep] : []));\n\
       // Moved only when they change: re-inserting a focused field drops the\n\
@@ -26861,14 +26866,14 @@ if (boot) {\n\
     // an onClick to reach it.\n\
     deck.menu = menu;\n\
 \n\
-    const circle = (icon, onClick) => {\n\
-      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': icon },\n\
+    const circle = (icon, label, onClick) => {\n\
+      const b = h('button', { class: 'btn btn-circle btn-sm border-base-300 bg-base-100 shadow-none', 'aria-label': label },\n\
         h('i', { class: `ph ${icon} text-base` }));\n\
       b.addEventListener('click', onClick);\n\
       return b;\n\
     };\n\
-    const prevB = circle('ph-arrow-left', () => deck.go(deck.active() - 1));\n\
-    const nextB = circle('ph-arrow-right', () => deck.go(deck.active() + 1));\n\
+    const prevB = circle('ph-arrow-left', 'Previous', () => deck.step(-1));\n\
+    const nextB = circle('ph-arrow-right', 'Next', () => deck.step(1));\n\
     const center = h('div', { class: 'flex items-center justify-center gap-2' });\n\
     const useDots = total <= 25;\n\
     const dots = [];\n\
@@ -27315,7 +27320,7 @@ if (boot) {\n\
       if (o.onSlide) o.onSlide(cur);\n\
     };\n\
     deck.onSlide(sync);\n\
-    sync(0);\n\
+    sync(Math.max(0, Math.min(total - 1, o.start || 0)));\n\
 \n\
     // ── Stacking ───────────────────────────────────────────────────────────\n\
     //\n\
@@ -27341,6 +27346,8 @@ if (boot) {\n\
     const onTop = () => STACK[STACK.length - 1] === handle;\n\
     const cleanup = () => {\n\
       if (closed) return; closed = true;\n\
+      const focused = overlay.contains(document.activeElement);\n\
+      closeMenu();\n\
       closeIndex(false);      // the entry is spent by whoever is unwinding us\n\
       const at = STACK.indexOf(handle);\n\
       if (at >= 0) STACK.splice(at, 1);\n\
@@ -27349,16 +27356,19 @@ if (boot) {\n\
       removeEventListener('popstate', onPop);\n\
       document.documentElement.style.overflow = prevOverflow;\n\
       paneWatch.disconnect();\n\
-      if (splitter) { splitter.destroy(); splitter = null; }\n\
-      deck.destroy();\n\
+      if (splitter) { splitter.destroy(); splitter = null; splitEl.remove(); }\n\
       // Leaving retraces the way in, so the parent is revealed rather than\n\
-      // suddenly present. The node is detached on the far side of the\n\
-      // animation, or at once when there was no animation to retrace.\n\
+      // suddenly present: the slides go with the panel, on the far side of the\n\
+      // animation, or at once when there was none to retrace.\n\
+      const end = () => { deck.destroy(); overlay.remove(); };\n\
       if (o.back && overlay.isConnected) {\n\
         overlay.style.transition = 'transform .2s cubic-bezier(.32,.72,0,1)';\n\
         overlay.style.transform = 'translateX(100%)';\n\
-        setTimeout(() => overlay.remove(), 240);\n\
-      } else overlay.remove();\n\
+        setTimeout(end, 240);\n\
+      } else end();\n\
+      // Back to the control that opened it, but not to a field, whose keyboard\n\
+      // would come up with it.\n\
+      if (focused && opener?.isConnected && !typingIn(opener)) opener.focus?.({ preventScroll: true });\n\
       dockWatch.splice(0).forEach(off => { try { off(); } catch {} });\n\
       if (o.onClose) o.onClose();\n\
     };\n\
@@ -27397,23 +27407,18 @@ if (boot) {\n\
       // swallowed rather than passed through: stepping a track the reader\n\
       // cannot see would move them somewhere the list is not showing.\n\
       if (indexOpen) { if (e.key === 'Escape') closeIndex(); return; }\n\
-      if (e.key === 'Escape') { dismiss(); return; }\n\
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;\n\
+      if (e.key === 'Escape') { if (!closeMenu()) dismiss(); return; }\n\
+      const d = stepOf(e);\n\
       // A step takes the key whole. Left to its default, the key also scrolls\n\
       // the scroller holding focus, which after a drill is the deck below (the\n\
       // row the reader tapped sits in its slide), so both decks moved. A key\n\
       // typed in a field stays the field's.\n\
-      if (!d || typingIn(e.target)) return;\n\
+      if (!d) return;\n\
       e.preventDefault();\n\
-      deck.go(deck.active() + d);\n\
+      deck.step(d);\n\
     };\n\
     closeBtn.addEventListener('click', dismiss);\n\
-    // THE GROUND BESIDE THE PANEL IS A DISMISS TARGET, which is what the\n\
-    // desktop margin is otherwise for: on a phone the panel is full-bleed, so\n\
-    // there is no ground to hit and this never fires. `e.target === overlay`\n\
-    // rather than a `closest` check, so a click that began inside the panel and\n\
-    // ended outside it (a drag past the edge, a text selection released on the\n\
-    // ground) does not close a deck the reader is working in.\n\
+    // For a host that gives the overlay a margin; the panel fills it otherwise.\n\
     overlay.addEventListener('click', (e) => { if (e.target === overlay && onTop()) dismiss(); });\n\
     addEventListener('popstate', onPop);\n\
     addEventListener('keydown', onKey);\n\
@@ -27425,6 +27430,15 @@ if (boot) {\n\
     history[o.replace ? 'replaceState' : 'pushState']({ __sdDeck: 1 }, '', location.href);\n\
     applyLock();\n\
     document.body.append(overlay);\n\
+    // Over the whole page it is a dialog, and takes the keyboard with it; docked,\n\
+    // the page beside it is still in use.\n\
+    const opener = document.activeElement;\n\
+    if (paneOf() !== 'dock') {\n\
+      Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Deck', tabindex: '-1' })\n\
+        .forEach(([k, v]) => panel.setAttribute(k, v));\n\
+      panel.style.outline = 'none';\n\
+      if (!overlay.contains(opener)) panel.focus({ preventScroll: true });\n\
+    }\n\
     // A drilled deck SLIDES IN from the right; a root deck just appears.\n\
     //\n\
     // This is polish that stops being polish once two levels look alike. When\n\
@@ -27471,7 +27485,6 @@ if (boot) {\n\
       setSubheader: fillSub,\n\
       setLink,\n\
       setDownload,\n\
-      get depth(){ return STACK.indexOf(handle); },\n\
       get onTop(){ return onTop(); },\n\
       // Tear down without touching history. Used by dismiss() to take the\n\
       // decks above this one; a caller should use close().\n\

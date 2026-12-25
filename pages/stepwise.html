@@ -311,14 +311,14 @@ document.addEventListener('alpine:init', () => {
       const range = st => Array.from({ length: this.hi(st) - this.lo(st) + 1 }, (_, x) => this.lo(st) + x);
       const NOUN = { turns: 'turn', comments: 'comment', bullets: 'point' };
       this.swiper = window.linkedSwiper.attach({
-        root: this.$refs.root, list, card: this.$refs.card, key: 'step', noun: 'step', subNoun: 'build',
+        root: this.$refs.root, list, detail: this.$refs.card, key: 'step', noun: 'step', subNoun: 'build',
         ids: () => steps.map((_, k) => String(k)), sel: () => String(this.step),
         subs: id => { const st = steps[+id]; return this.hi(st) > this.lo(st) ? range(st) : []; },
         selSub: () => (this.buildsMore ? this.b : undefined),
         places: true, slideScroll: true, innerClass: 'w-full', slidePad: 'pt-3 pb-24',
         // Side by side, the kit's own seam sets the list's width; stacked, the
         // list's cap is --sw-list, which the row seam below sets.
-        seam: 'wt-stepwise-list-w', listMax: 'max-h-[var(--sw-list,38vh)]',
+        dragSplitter: 'wt-stepwise-list-w', listMax: 'max-h-[var(--sw-list,38vh)]',
         tab: (id, sub) => ({ label: String(sub), aria: `${sub} of ${this.hi(steps[+id])} ${NOUN[steps[+id].kind]}s shown` }),
         head: ({ i, n, id, sub }) => this.head(i, n, +id, sub, NOUN),
         body: (id, el, sub) => { this.render(this.placeOf(+id, sub), el); },
