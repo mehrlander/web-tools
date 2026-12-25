@@ -2178,7 +2178,7 @@
    "family": "alpineComponents/map-tools",
    "lines": 350,
    "bytes": 28000,
-   "tests": 0,
+   "tests": 1,
    "bundle": {
     "app": {
      "raw": 26000,
@@ -4634,7 +4634,7 @@
    "family": "alpineComponents/stage",
    "lines": 640,
    "bytes": 24000,
-   "tests": 3,
+   "tests": 4,
    "bundle": {
     "app": {
      "raw": 22000,
@@ -5848,7 +5848,7 @@
    "family": "alpineComponents/stage",
    "lines": 590,
    "bytes": 32000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 25000,
@@ -6873,7 +6873,7 @@
    "family": "kits/wsl-*",
    "lines": 400,
    "bytes": 17000,
-   "tests": 2,
+   "tests": 3,
    "bundle": {
     "lib": {
      "raw": 15000,
@@ -7370,7 +7370,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 12000,
-   "tests": 1,
+   "tests": 2,
    "invocation": "npm:diagram-shots"
   },
   {
@@ -7532,7 +7532,7 @@
    "family": "scripts:node/build",
    "lines": 190,
    "bytes": 8900,
-   "tests": 1,
+   "tests": 2,
    "invocation": "argv"
   },
   {
@@ -7613,7 +7613,7 @@
    "family": "scripts:node/build",
    "lines": 290,
    "bytes": 18000,
-   "tests": 0,
+   "tests": 1,
    "invocation": "npm:ui-shots"
   },
   {
@@ -7878,6 +7878,15 @@
    "invocation": "argv"
   },
   {
+   "path": "node/render/git-reads.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 130,
+   "bytes": 7900,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -7908,9 +7917,9 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 66,
-   "bytes": 3800,
-   "tests": 1,
+   "lines": 100,
+   "bytes": 5800,
+   "tests": 2,
    "invocation": "imported"
   },
   {
@@ -8171,7 +8180,7 @@
    "family": "scripts:node",
    "lines": 480,
    "bytes": 28000,
-   "tests": 4,
+   "tests": 3,
    "invocation": "npm:ui-units"
   },
   {
@@ -10931,6 +10940,7 @@
     "node/render/fab-parts.mjs",
     "node/render/fab-surfaces.mjs",
     "node/render/floor-timing.mjs",
+    "node/render/git-reads.mjs",
     "node/render/hops.mjs",
     "node/render/hover-latency.mjs",
     "node/render/live-budget.mjs",
@@ -17073,6 +17083,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/git-reads.mjs",
+   "to": "node/render/cdn.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/hops.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -17115,6 +17130,11 @@
   {
    "from": "node/render/live-proxy.mjs",
    "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
+   "to": "node/render/git-reads.mjs",
    "kind": "calls"
   },
   {
@@ -17300,6 +17320,11 @@
   {
    "from": "node/render/walkthrough-run.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/walkthrough-run.mjs",
+   "to": "node/render/git-reads.mjs",
    "kind": "calls"
   },
   {

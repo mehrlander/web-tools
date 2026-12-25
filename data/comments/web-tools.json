@@ -115258,6 +115258,40 @@
 
 ["comment","A message sent from a frame's callback is answered once that frame is drawn.",[],[]]
 ]],
+["node/render/git-reads.mjs",[
+["header",[
+"GitHub file reads answered from a local checkout, so a render of the published",
+"site spends almost none of the hourly API allowance the owner's jobs, browser",
+"and sessions share. walkthrough-run.mjs and live-proxy.mjs ask here first and",
+"go to GitHub for whatever this returns null for.",
+"",
+"  gitRead(url, accept)  ->  { status, headers, body } or null",
+"",
+"It answers, for a repository checked out here or beside this one, what a",
+"commit holds: a file or folder (contents), a tree (git/trees, recursive or",
+"not), a blob (git/blobs) and a branch's commit id (commits/<ref> asked for as",
+"a bare sha). Pull requests, checks, commit details, comparisons, rendered HTML",
+"and every other repository are GitHub's to answer.",
+"",
+"THE ANSWER IS GITHUB'S, NOT THIS TREE'S. The checkout's files are never read.",
+"Each branch is fetched from GitHub once a run, which costs no API call, and",
+"the bytes come out of git by commit, so an uncommitted edit does not show.",
+"The one difference is a push made during the run.",
+"",
+"A file over 1 MB comes back with no content and encoding \"none\" when it is",
+"asked for as JSON, as GitHub sends it; a page that forgets that fails here too."
+],[],[]],
+
+["comment","* A git object as { sha, type, bytes }, or null when the checkout does not have it.",[],[]],
+
+["comment","* One run's reader. `own` is the checkout this file belongs to; `fetchRefs: false` takes its branches as they are.",[],[]],
+
+["comment","The commit a ref names on GitHub now, or null when git cannot say.",[],[]],
+
+["comment","A branch this shallow checkout has never held comes at its tip alone.",[],[]],
+
+["comment","A tree may also be named by its own id, and that needs no commit.",[],[]]
+]],
 ["node/render/hops.mjs",[
 ["header",[
 "Hop count: how many document loads a handed-out address costs before it",
@@ -115418,8 +115452,19 @@
 "live-budget.mjs budgetGuard: once it trips, reads are answered 404 here and",
 "never leave, as a refused read is, so the run finishes on what it has.",
 "Each call moves its request in the API tally from live-anon, where",
-"resolveCdn counted it, to live-proxy or blocked (api-tally.mjs)."
+"resolveCdn counted it, to local, live-proxy or blocked (api-tally.mjs).",
+"A file, folder or tree that a checkout here holds comes from git, at the",
+"commit GitHub has, and spends nothing (git-reads.mjs)."
 ],[],[]],
+
+["comment",[
+"What GitHub answered last time, kept on disk under its ETag. The next read",
+"sends the ETag, and a 304 spends nothing, so a second run of the same page",
+"costs only what changed. Bodies come from the owner's private repositories:",
+"the folder is outside every checkout."
+],[],[]],
+
+["comment","a full disk costs the next run a read",[],[]],
 
 ["comment",[
 "The proxy's credential covers only the session's repositories, so a read",
@@ -124566,15 +124611,16 @@
 "PRIVATE READS WITHOUT A TOKEN IN THE BROWSER. The page gets a placeholder",
 "ghToken, which GitHub never sees: every api.github.com GET is answered here,",
 "with the page's Accept header, so the real credential stays outside the",
-"browser. In a cloud session live-proxy.mjs makes the read through the agent",
-"proxy; anywhere else `gh api` does, at a process per read. The Props view",
-"drew in 11 s the first way and 19 s the second (2026-12-25, 600 reads). A",
-"request that is not a GET is aborted, whatever its host. That includes",
+"browser. What a checkout here holds is answered from git at the commit GitHub",
+"has (git-reads.mjs), and spends nothing. For the rest, in a cloud session",
+"live-proxy.mjs makes the read through the agent proxy; anywhere else `gh api`",
+"does, at a process per read. A request that is not a GET is aborted, whatever its host. That includes",
 "GraphQL, so a page that prefers it is seen on its REST path. The per-file",
 "`token` GitHub puts in a private file's download_url is taken out. Reads are",
 "answered only while the site's own page is open. A walkthrough that opens the",
-"app makes about 500 reads, so live-budget.mjs is asked once, at the start, and",
-"below its floor the run does not begin. It is not asked again, since a refused",
+"app still asks GitHub for about 200 answers git does not hold, so",
+"live-budget.mjs is asked once, at the start, and below its floor the run does",
+"not begin. It is not asked again, since a refused",
 "read would fail a good stop. The last line says what was spent.",
 "",
 "/user AND /user/repos ALWAYS ANSWER. A cloud session's proxy refuses",
@@ -124607,7 +124653,10 @@
 "how long its text may not change, when reads are still in flight"
 ],[],[]],
 
-["comment","an answer this large is read again rather than held",[],[]],
+["comment",[
+"GitHub refuses a user past 100 requests at once, and tests may run side by side",
+"an answer this large is read again rather than held"
+],[],[]],
 
 ["comment","* What names the run's folder: the stored id, or `link` for one that carries its steps.",[],[]],
 
@@ -126583,6 +126632,8 @@
 "  - the probe tells a Tailwind class and a daisyUI class from a Phosphor one."
 ],[],[]],
 
+["comment","The class names a stylesheet's selectors hold, escaped as written there.",[],[]],
+
 ["comment","Whether Tailwind compiles each candidate: its CSS, or null for one it does not know.",[],[]],
 
 ["comment",[
@@ -127367,12 +127418,11 @@
 "this file is the wiring the kit cannot see, and one measurement that is the",
 "entire reason the split exists rather than a reserved-name convention.",
 "",
-"Source assertions rather than a mounted shell, following app-routes.test.mjs:",
-"the shell's component is a 3,000-line inline literal with no export, and the",
-"logic worth executing has been moved to the kit where it can be."
+"The cases run the shell itself (makeShell, node/test/shell.mjs). Two read its",
+"source: how init() holds the sidebar read, and which keys it writes."
 ],[],[]],
 
-["comment","The `app` row of the VIEWS table, sliced from its key to the next row's.",[],[]],
+["comment","The shell at an address, with the kit that reads the fragment.",[],[]],
 
 ["comment",[
 "`when` is the gate: both spellings have to pass it, or one of them is a",
@@ -127390,32 +127440,21 @@
 "only thing naming the route and dropping it would make the link inert."
 ],[],[]],
 
-["comment",[
-"The landing row carries `self: true` and predates this; the app row is the",
-"first conditional one. A reader of the table must handle both or one of",
-"the two silently stops naming itself."
-],[],[]],
+["comment","The landing row carries `self: true`; the app row's is a function.",[],[]],
 
 ["comment",[
-"routeFromUrl keys on url.view. A short address names no view, so parseUrl",
-"supplies it; without this the whole form is inert and lands on the estate.",
-"?app= wins over a view= beside it, which is the view's own (appQueryOn)."
+"routeFromUrl keys on url.view, and a short address names no view. ?app=",
+"wins over a view= beside it, which is the view's own (appQueryOn)."
 ],[],[]],
-
-["comment","And the gate that decides an address is an address at all.",[],[]],
 
 ["comment",[
 "A slug carries no repo and no path, so the collected list is the only thing",
-"that knows where the page is, and that list is a crawl. The wait is inside",
-"the slug branch on purpose: every other address still routes at first",
-"paint. A test that only checked \"await appViewsReady appears somewhere\"",
-"would pass if the wait were hoisted to the top and slowed every open."
+"that knows where the page is. Every other address routes at first paint."
 ],[],[]],
 
-["comment",[
-"And the promise has to be held, not dropped, or the await never settles",
-"against anything real."
-],[],[]],
+["comment","settled before init, so an early caller waits for nothing",[],[]],
+
+["comment","init() is too large to run here; it has to keep the promise it waits on.",[],[]],
 
 ["comment",[
 "A link that silently resolves to an empty frame is worse than one that",
@@ -127428,51 +127467,31 @@
 ],[],[]],
 
 ["comment",[
-"v.query holds what was captured when the address arrived. A LIVE read here",
-"would hand the next app view the fragment belonging to the one before it,",
-"which is bug two below."
+"v.query holds what was captured when the address arrived. A live read",
+"would hand the next app view the fragment belonging to the one before it."
 ],[],[]],
 
 ["comment",[
-"── Two bugs a browser found after every source assertion above passed ───────",
-"",
-"Both were invisible to this file's own method, which is worth saying plainly:",
-"the wiring read correctly and did the wrong thing. They are pinned here so",
-"they cannot come back, and the drive that caught them is the reason to reach",
-"for a browser on an address change rather than trusting a grep."
+"By the time the app route opens, two unrelated syncUrl writes have run, and",
+"each deletes every VIEW_KEY it does not stamp, `on` among them. parseUrl's",
+"snapshot is taken before any of that. The fragment is carried through, so",
+"it is read live and wins."
 ],[],[]],
 
 ["comment",[
-"BUG ONE. By the time the app route opens, two unrelated syncUrl writes have",
-"run (ensureBrowser moves the browsed ref; the ref watcher stamps), and each",
-"deletes every VIEW_KEY it does not stamp. `on` is a VIEW_KEY, so a live",
-"read found it already gone and the fallback delivered nothing, silently.",
-"parseUrl's snapshot is taken before any of that, so the value comes from",
-"there. The fragment needs no such thread, since syncUrl carries it through."
+"Left in place, switching from a deep-linked view to another would hand the",
+"second one the first one's params and leave an address that lies."
 ],[],[]],
 
 ["comment",[
-"BUG TWO. The fragment is one view's address. Left in place, switching from",
-"a deep-linked budget-drs to News handed News the params that belonged to",
-"budget-drs, and left an address that lied about what was on screen. The",
-"shell's own three keys survive the switch, since a stage link is nobody's",
-"view."
+"Held to what StageLink reads there, so the exception cannot drift into a",
+"general-purpose reservation."
 ],[],[]],
 
 ["comment",[
-"And syncUrl has to honour it exactly once, or every later write would",
-"re-apply a stale fragment."
-],[],[]],
-
-["comment",[
-"Held to what StageLink actually reads there, so the exception cannot drift",
-"into a general-purpose reservation."
-],[],[]],
-
-["comment",[
-"The fallback exists for a context that eats the '#'. It is inbound only:",
-"being in VIEW_KEYS means the next stamp drops it, and the fragment form is",
-"what the reader ends up holding."
+"The fallback exists for a context that eats the '#'. Being in VIEW_KEYS",
+"means the next stamp drops it, and the fragment form is what the reader",
+"ends up holding."
 ],[],[]],
 
 ["comment",[
@@ -127519,8 +127538,6 @@
 "keys do not conflict; under one namespace they would."
 ],[],[]],
 
-["comment","appViewFromUrl's body, for the branch assertions above.",[],[]],
-
 ["comment",[
 "── A missed slug is a stale cache far more often than a dead link ──────────",
 "",
@@ -127536,6 +127553,8 @@
 "one forced refresh and one retry before the fallback, and this pins all three",
 "halves: the retry, the guard that bounds it, and the fallback it precedes."
 ],[],[]],
+
+["comment","A refresh already running is waited out: refreshConfigs() returns at once then.",[],[]],
 
 ["comment","── A remembered view is seated before the boot's reads ──────────────────────",[],[]],
 
@@ -130581,6 +130600,11 @@
 "structure, and lives in gh-boot.js's declared BOOT manifest."
 ],["docs/code-layers.md"],[]],
 
+["comment",[
+"Kits the scan sees no window namespace on (git-change.js and wsl-core.js name",
+"the global through a variable), and one that carries its own component."
+],[],[]],
+
 ["comment","gh-api.js defines GH; entry.js imports it",[],[]],
 
 ["comment","A root file may also register a namespace (gh-auth.js), but never only that.",[],[]],
@@ -131211,7 +131235,9 @@
 "TMPDIR pointed at a scratch folder so each test keeps its own band marks."
 ],[],[]],
 
-["comment","One model response, split across the three input counters the hook adds up.",[],[]]
+["comment","One model response, split across the three input counters the hook adds up.",[],[]],
+
+["comment","A transcript the hook would speak on, so the session id is what keeps the last two silent.",[],[]]
 ]],
 ["node/test/context-sources.test.mjs",[
 ["header",[
@@ -131772,7 +131798,9 @@
 ["comment",[
 "THE HALF THE OBVIOUS SCAN GETS WRONG. Each of these is valid and must never",
 "be reported; a scan that flags them sends someone to \"fix\" working markup."
-],[],[]]
+],[],[]],
+
+["comment","text-base/7 is a font size over a line height; base alone is no colour.",[],[]]
 ]],
 ["node/test/deck-dock-reflow.mjs",[
 ["header",[
@@ -132075,7 +132103,9 @@
 ["comment",[
 "Python writes default/__pycache__/ when a hook imports cite_kinds.py. Its",
 "bytes differ between two copies of one source, and one copy may lack it."
-],[],[]]
+],[],[]],
+
+["comment","The JSON array is no payload at all, so the hook raises on it.",[],[]]
 ]],
 ["node/test/derived-csv-merge.test.mjs",[
 ["header",[
@@ -134595,8 +134625,9 @@
 "",
 "This check reads source, not a browser. It flags a `dragenter`,",
 "`dragover` or `drop` handler that calls preventDefault() unconditionally",
-"(an Alpine `.prevent` modifier, or a handler whose first statement is the",
-"call), unless its element carries `data-own-drop`."
+"(an Alpine `.prevent` modifier, or a call in the handler with no condition",
+"before it), unless its element carries `data-own-drop`. A handler that calls a",
+"named function is not followed into it."
 ],[],["inquiries/app-link-drop-jur75f.md"]],
 
 ["comment",[
@@ -134604,7 +134635,11 @@
 "line that starts a new tag, which is enough for an attribute check."
 ],[],[]],
 
-["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]]
+["comment","Whether a handler's text calls `v`.preventDefault() with no condition before it.",[],[]],
+
+["comment","addEventListener('dragover', e => e.preventDefault()) and its block form.",[],[]],
+
+["comment","The handler's text: to the `})` that closes a block, else to the line's end.",[],[]]
 ]],
 ["node/test/drop-zone.test.mjs",[
 ["header",[
@@ -134630,8 +134665,8 @@
 "environment's setup script, saved and run by the first of two lines in",
 "claude.ai's environment settings, and the startup hook that reports which",
 "version of it built the container. The script's own contract (it records",
-"itself to ~/.claude/environment-setup.ran) is held by reading it; running it",
-"would install a plugin. The hook is run against a temporary HOME."
+"itself to ~/.claude/environment-setup.ran) is held by running it with stand-ins",
+"for `claude` and `git`. Both run against a temporary HOME."
 ],[],[]]
 ]],
 ["node/test/errands.test.mjs",[
@@ -142295,12 +142330,16 @@
 
 ["comment","owner/repo:path names a file in a sibling checkout; anything else is a path here.",[],[]],
 
+["comment","A comment that mentions the schema is not a test that reads it.",[],[]],
+
 ["comment",[
 "Ids a test writes on purpose to see a reader refuse them. The list is exact",
 "both ways, so an entry cannot outlive the fixture it excuses."
 ],[],[]],
 
-["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]]
+["comment","Derived copies of other files' text, which would only repeat what their sources write.",[],[]],
+
+["comment","A test may write an id under the wrong key to see a reader refuse it.",[],[]]
 ]],
 ["node/test/generated-merge.test.mjs",[
 ["header",[
@@ -142794,6 +142833,17 @@
 
 ["comment","Advance upstream main to v2 and fetch only origin/* so local refs/heads/main stays stale at v1.",[],[]]
 ]],
+["node/test/git-reads.test.mjs",[
+["header",[
+"The git-first reader (node/render/git-reads.mjs) must give a page what GitHub",
+"would: the committed file and not the working copy, a 404 only where the",
+"commit has no such path, and nothing at all for what git does not hold, so",
+"the caller goes on to GitHub. A wrong answer here would pass a walkthrough",
+"its reader cannot follow."
+],[],[]],
+
+["comment","Pushed after the clone, so only a fetch can know it.",[],[]]
+]],
 ["node/test/gitattributes.test.mjs",[
 ["header",[
 ".gitattributes as a declaring file: the attributes it gives each tracked",
@@ -143003,6 +143053,8 @@
 
 ["comment","Node's gzip, as stage-link.mjs and the build scripts mint it.",[],[]],
 
+["comment","random, so gzip leaves it large",[],[]],
+
 ["comment",[
 "The files that keep a gzip stream of their own, each for a reason the codec",
 "cannot answer. A new one fails here."
@@ -143019,7 +143071,9 @@
 "their shape, not their truth: one row per key, a harness the tab lays out,",
 "dates that parse and run forward, a basis wherever a date is given, and a",
 "first use that names its session."
-],["docs/harness-tools.csv","docs/harness-limits.csv"],[]]
+],["docs/harness-tools.csv","docs/harness-limits.csv"],[]],
+
+["comment","The harnesses the tab lays out, from its own list.",[],[]]
 ]],
 ["node/test/headlines.test.mjs",[
 ["header",[
@@ -143796,8 +143850,9 @@
 "skills/hooks/invocation.py: the UserPromptSubmit hook that adds an",
 "invocation's entry, and its skill's text, to the session's context when the",
 "owner's prompt says it. Driven as a subprocess over a scratch session root",
-"holding a web-tools-private checkout with an Invocations list; the skills",
-"it reads are this repository's own, beside the hook."
+"holding a web-tools-private checkout with an Invocations list; the hook",
+"runs from a scratch plugin whose two skills are one short enough to add whole",
+"and one too long."
 ],[],[]],
 
 ["comment",[
@@ -144595,6 +144650,13 @@
 "limit, so the default floor is set from the limit, not at a fixed 1,000."
 ],[],[]]
 ]],
+["node/test/live-reads-kept.test.mjs",[
+["header",[
+"A live read a render repeats must cost nothing the second time: live-proxy.mjs",
+"sends the ETag it kept, and GitHub does not count a 304. The page must still",
+"get the whole answer, and never one kept for another address or form."
+],[],[]]
+]],
 ["node/test/load-timing.test.mjs",[
 ["header",[
 "kits/load-timing.js and the ledger it reads (gh-boot.js, window.__loadTiming).",
@@ -144655,16 +144717,11 @@
 "     it, honours --look-dock-floor (DOCK_BOTTOM);",
 "  2. the FAB writes --look-dock-floor on every same-origin document holding",
 "     a dock, from the panel's drawn box, whenever the panel opens or closes.",
-"The render is checked by hand in the PR (before and after screenshots)."
+"jsdom has no layout, so the boxes below are given and frames are stepped by",
+"hand. The render is checked by hand in the PR."
 ],[],[]],
 
-["comment","No other place puts the dock's foot back at a fixed inset.",[],[]],
-
-["comment",[
-"An open panel with no dock anywhere schedules no frames: an endless loop",
-"kept the jsdom suite's fab-menu test from exiting (2026-12-08). A",
-"walkthrough opening announces itself, and the loop starts again."
-],[],[]]
+["comment","Frames are stepped by hand, and the panel stands 368 px tall in a 768 px window.",[],[]]
 ]],
 ["node/test/look-framed.test.mjs",[
 ["header",[
@@ -145502,8 +145559,8 @@
 "Map, then in the app's shell. A member that moves between files, or a call",
 "into another part, breaks silently: the tab that needed it draws wrong the",
 "first time someone opens it. This reads every file's code and markup and",
-"fails on a name that only another part defines, and on a member of the Map",
-"read by nothing in reach."
+"fails on a name that only another part defines, and on a member of `this`",
+"that no Map file defines."
 ],[],[]],
 
 ["comment","The bare names of the Alpine expressions in a piece of markup.",[],[]],
@@ -145515,7 +145572,10 @@
 
 ["comment","The kits' members are the Map's own (map.js, mix).",[],[]],
 
-["comment","figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",[],[]]
+["comment",[
+"figureFrame's markup, for one, reads FIG_INDENT and FIG_DOT.",
+"README is part of a file name in a link, not a constant."
+],[],[]]
 ]],
 ["node/test/map-openers.test.mjs",[
 ["header",[
@@ -148548,7 +148608,7 @@
 "space, no pdf.js and no DOM. Hand-built items keep a failure unambiguous",
 "between the extractor and the search. The pdf.js-lazy path (lookAt().find)",
 "and the flow's highlight drawing need a browser and are covered by",
-"node/test/viewer-pdf.mjs."
+"node/test/viewer-find.mjs."
 ],[],[]],
 
 ["comment",[
@@ -149113,7 +149173,7 @@
 "Regression. pdf.js delivers colour operands as a Uint8ClampedArray, and",
 "mapping one in place returns another typed array that coerces hex strings",
 "back to numbers, so every colour silently became #000 and no white rule was",
-"ever filtered. Caught only against a real PDF; pinned here as the cheap check."
+"ever filtered. A stand-in pdf.js draws one such stroke for `open` to read."
 ],[],[]],
 
 ["comment",[
@@ -149129,7 +149189,7 @@
 ],[],[]],
 
 ["comment",[
-"\"1,204,556\" starts at 460 and runs past the 540 boundary. Centre-based",
+"\"1,204,556\" starts at 460 and runs past the 500 boundary. Centre-based",
 "assignment would file it in the last column; start-based keeps it in its own."
 ],[],[]],
 
@@ -149147,17 +149207,29 @@
 ],[],[]],
 
 ["comment",[
-"Top rule, left rule, bottom rule, but no right vertical. Three junctions",
-"exist; the fourth corner does not, so no cell may be reported."
+"Top, left and bottom rules, and a right vertical that leaves the top rule",
+"but never reaches the bottom one: three corners exist and the fourth does not."
 ],[],[]],
+
+["comment","A second vertical below makes the fourth corner, unconnected to the one above.",[],[]],
 
 ["comment","A header row with no interior vertical: one wide cell over two narrow ones.",[],[]],
 
 ["comment","A cell of two lines whose pieces the page drew out of reading order.",[],[]],
 
 ["comment",[
-"Starts 0.3pt left of the 100 boundary: real coordinate bleed, not a",
-"different cell."
+"Centred 0.3pt right of the rule at 200, inside both padded cells; more of it",
+"lies in the right one."
+],[],[]],
+
+["comment",[
+"One starts 0.3pt left of the 100 boundary, one ends 0.2pt short of it: real",
+"coordinate bleed, not a different cell. Only the pad reaches the second."
+],[],[]],
+
+["comment",[
+"The middle rule is drawn as 6pt dashes with 2pt gaps, and has to be joined",
+"before it can divide the rows."
 ],[],[]],
 
 ["comment",[
@@ -149266,7 +149338,7 @@
 "real inverse is exact, and this is the test that says so."
 ],[],[]],
 
-["comment","the shortcut that used to be taken",[],[]],
+["comment","dividing by the scale gives x 120",[],[]],
 
 ["comment","glyphs inherit the item's vertical band",[],[]],
 
@@ -149833,30 +149905,29 @@
 ],[],[]],
 
 ["comment",[
-"The vendored copies. The plugin ships CONVENTIONS.md and CONVERSATION.md inside",
-"the default skill so loading them costs no fetch; docs/ is the",
+"The vendored copies. The plugin ships the VENDORED docs below inside the",
+"default skill so loading them costs no fetch; docs/ is the",
 "authoritative and these are copies by design. They have drifted",
 "before and were resynced by hand (2b785b2), which is exactly the failure",
 "mode of an ungated copy."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
+],[],[]],
 
 ["comment",[
 "A traveling doc's links have to resolve where it lands, not only where it is",
-"written. These two ship inside the plugin and are also fetched into a",
+"written. These ship inside the plugin and are also fetched into a",
 "consumer session's context, so a relative link is dead in both places unless",
-"its target travels with them. CONVENTIONS.md and CONVERSATION.md ship together,",
+"its target travels with them. The vendored docs ship together,",
 "so their mutual links stay relative; everything else in docs/ does not, and",
 "is written as an absolute hub URL. Thirteen such links were dead in the",
 "vendored copies until 2026-08-05 (dead-links.py found them); this is the",
-"gate that keeps the next one from shipping."
-],["docs/CONVERSATION.md"],["CONVENTIONS.md"]],
-
-["comment",[
-"Both docs quote link TEMPLATES ([branch-name](url), the caption's",
-"(…) stand-ins). Only a target shaped like a repo path is a real link."
+"gate that keeps the next one from shipping.",
+"The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported."
 ],[],[]],
 
-["comment","The list mirrors VENDORED in node/build/vendor-docs.mjs, which writes files when imported.",[],[]]
+["comment",[
+"The docs quote link TEMPLATES ([branch-name](url), the caption's",
+"(…) stand-ins). Only a target shaped like a repo path is a real link."
+],[],[]]
 ]],
 ["node/test/powershell-file-browser.mjs",[
 ["header",[
@@ -152047,6 +152118,8 @@
 "into a successful one whose body is an error."
 ],[],[]],
 
+["comment","Each object that carries an answer's type and body, under the name its resolveCdn call gave it.",[],[]],
+
 ["comment",[
 "fulfilled here: skipped",
 "already answered: skipped"
@@ -153623,6 +153696,8 @@
 "what a reader actually sees."
 ],[],[]],
 
+["comment","The parameters the page's code reads, its comment lines left out.",[],[]],
+
 ["comment",[
 "Pull the TOSS_ROUTES literal out of the page source. Deliberately strict",
 "about the one-line-per-route shape: if the literal is reformatted past what",
@@ -153633,6 +153708,11 @@
 ["comment",[
 "the route keys, covered above",
 "the renderer side, not a toss-render param"
+],[],[]],
+
+["comment",[
+"And the other way: a parameter the table leaves out is one the fab would",
+"read as a route key. `w` sets the frame's width and delivers nothing."
 ],[],[]],
 
 ["comment",[
@@ -153745,11 +153825,6 @@
 ],["docs/routes-kinds.csv"],[]],
 
 ["comment",[
-"The KIND_VIEW literal, read the same strict way as TOSS_ROUTES: a shape this",
-"cannot parse comes back short and fails loudly rather than passing on half."
-],[],[]],
-
-["comment",[
 "Every kind KIND() can return. Collected from its `return '...'` literals,",
 "which is what makes \"the classifier answers something the table does not",
 "carry\" a failure rather than a surprise in the app."
@@ -153806,7 +153881,9 @@
 "pages/data-view.html) went on disagreeing until 2026-08-31: unknown",
 "extensions, the JSON table test, and the size guard all differed. A private",
 "re-implementation is what this forbids, by name."
-],[],[]]
+],[],[]],
+
+["comment","The file host opens each file in whatever mode the policy answers.",[],[]]
 ]],
 ["node/test/row-menu.test.mjs",[
 ["header",[
@@ -154947,8 +155024,8 @@
 ],[],[]],
 
 ["comment",[
-"repoA is found as a child of ws; ws is found as a sibling of itself via",
-"the parent scan. Deduping is what keeps that from doubling every note."
+"ws is the project root, and the parent scan finds it again as a sibling",
+"of itself. Deduping is what keeps that from doubling every note."
 ],[],[]],
 
 ["comment",[
@@ -156256,6 +156333,8 @@
 "A checkout can sit on a branch that declares the store but predates its",
 "tooling. That is an ordinary state, not a failure to report."
 ],[],[]],
+
+["comment","The search goes on to a later checkout that has one.",[],[]],
 
 ["comment","The escape hatch for a layout the bounded search would not reach.",[],[]],
 
@@ -158542,10 +158621,13 @@
 "(2026-10-06) and a session's compaction summary on the Compactions page's",
 "thumbnail (2026-11-22). The galleries read the shots with the viewer's token.",
 "",
-"Held here: no screenshot folder is tracked, each of the three writers aims",
-"at the store, and the name pages-shots gives a page's shot is the one the",
+"Held here: no screenshot folder is tracked, each writer aims at the store, and the name pages-shots gives a page's shot is the one the",
 "app's catalogThumbPath and the gallery's catalog look up."
-],[],[]]
+],[],[]],
+
+["comment","Each writer runs a browser when loaded, so its output path is read, not run.",[],[]],
+
+["comment","the caller names the folder",[],[]]
 ]],
 ["node/test/shot-warnings.mjs",[
 ["header",[
@@ -159356,7 +159438,9 @@
 "recorded the first bite, in estate.js. Write such a byte as an escape."
 ],[],[]],
 
-["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]]
+["comment","Binary formats that legitimately hold NUL bytes; every other tracked file is text.",[],[]],
+
+["comment","deleted in the working tree",[],[]]
 ]],
 ["node/test/source-peek.test.mjs",[
 ["header",[
@@ -162028,7 +162112,7 @@
 ],[],[]],
 
 ["comment",[
-"A void element must not be pushed onto the stack. An unclosed <i> would",
+"A void element must not be pushed onto the stack. An unclosed <input> would",
 "otherwise make every later title in the file look like its child, and in a",
 "UI file full of icon glyphs that silently marks the whole file reachable."
 ],[],[]],
@@ -163254,6 +163338,8 @@
 "dead-opacity scanner knows about, and it must use `@theme inline`. Inline is",
 "load-bearing rather than stylistic, so it gets its own assertion."
 ],[],[]],
+
+["comment","gh-boot run in a page's head, and the style element it leaves there.",[],[]],
 
 ["comment",[
 "79 pages load Tailwind and daisyUI, and almost every dead class lives in a",
@@ -164751,6 +164837,11 @@
 
 ["comment","Zero-weight files are left out.",[],[]],
 
+["comment",[
+"Too small for headers, lib's whole box is its target and holds kits's; the",
+"corner of kits's frame is in both."
+],[],[]],
+
 ["comment","Edges are half-open: x + w is outside.",[],[]],
 
 ["comment","A caller's own parent link.",[],[]]
@@ -165776,6 +165867,12 @@
 ],[],[]],
 
 ["comment",[
+"One component's data object, off the page: its element is never attached, so",
+"no template is drawn, and every method but init and destroy only records its",
+"name. What is left is what the component declares, and what it calls on a re-read."
+],[],[]],
+
+["comment",[
 "The prefixes quick-find's VIEW_PREFIXES held on main before the move, less",
 "search:, which left with the Search view (2026-12-15): Search is the floor",
 "panel's, reached by Enter on any plain query."
@@ -165785,6 +165882,10 @@
 "The next slice (inquiry refresh-shortcut-k8qopw): the buttons the",
 "declarations cover are retired, and each view with a re-read declares it."
 ],[],[]],
+
+["comment","[file, its Alpine.data name, the view it declares on, the method its re-read runs]",[],[]],
+
+["comment","the bench stays mounted once opened",[],[]],
 
 ["comment",[
 "The shortcut on pages outside the app (inquiry refresh-shortcut-k8qopw): the",
@@ -167595,7 +167696,7 @@
 ]],
 ["node/test/word-counts.test.mjs",[
 ["header",[
-"kits/word-counts.js against Python difflib, by the rule in the kit's",
+"kits/word-counts.js against doc-hold.py's word_counts, by the rule in the kit's",
 "header. The fixed pairs run everywhere. A second check covers every edit in",
 "the doc-hold records of a web-tools-private checkout beside this one,",
 "and skips with its reason when there is none or it is behind its main."
@@ -168094,7 +168195,8 @@
 ["comment",[
 "The surnames run most common first, as the Census list does; the filler",
 "puts Class and Start past the 1,000 most common, where an ordinary word",
-"beside an ordinary first name stops reading as a person."
+"beside an ordinary first name stops reading as a person. Period stands for a",
+"surname that is also a workbook word, which only the kit's stop list refuses."
 ],[],[]],
 
 ["comment","Cover is a form; Staff a table; Totals carries the near-misses.",[],[]],
@@ -168159,7 +168261,8 @@
 
 ["comment",[
 "The browser's own inflate against JSZip's, on every committed workbook:",
-"the same parts in, so the same read out, media included."
+"the same parts in, so the same read out, media included. JSZip's opener is",
+"off during the native read, which would otherwise fall back to it unseen."
 ],[],[]],
 
 ["comment",[
@@ -168224,9 +168327,14 @@
 "and the trap never enters the fixture. That is what happened first."
 ],[],[]],
 
-["comment","Workbook order is deliberately not the order the parts will be named in.",[],[]],
+["comment","A merge; the text its slave cell holds is added to the part below.",[],[]],
 
-["comment","A merge whose text sits in the SLAVE cell, which Excel does not display.",[],[]],
+["comment",[
+"ExcelJS names the parts in workbook order; the first and last are swapped",
+"so that a reader going by part name gets the sheets wrong."
+],[],[]],
+
+["comment","Text under the merge, which Excel does not display.",[],[]],
 
 ["comment","Which part the writer gave each sheet, since it names them by internal id.",[],[]],
 
@@ -168290,6 +168398,11 @@
 "`out` is the same reader run over the result."
 ],[],[]],
 
+["comment",[
+"The text under Report's merge does not come through, so the count falls by",
+"one from what the kept sheets held."
+],[],[]],
+
 ["comment","The calc chain row is the declared drop, so it is never flagged short.",[],[]],
 
 ["comment","A workbook-scoped row has no honest per-sheet expectation.",[],[]],
@@ -168301,8 +168414,8 @@
 
 ["comment",[
 "The writer normalises a merge onto its top-left cell. The fixture's Report",
-"sheet has 'shown' at the top-left of A5:B5, so nothing is lost there; this",
-"asserts the classifier reports the category rather than a raw count."
+"sheet has 'shown' at the top-left of A5:B5 and 'under' beneath it in B5,",
+"which Excel does not display, so its loss is not a lost value."
 ],[],[]],
 
 ["comment",[
@@ -168345,6 +168458,8 @@
 "second apart differed in 31 of 34 zip entries with the content of all 34",
 "identical: JSZip stamps `new Date()` on every entry it is handed."
 ],[],[]],
+
+["comment","A minute apart: a zip entry's time has a two-second step.",[],[]],
 
 ["comment",[
 "The invariant the gold set bought. Every other rule in verify() checks the",
