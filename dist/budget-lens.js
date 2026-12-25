@@ -598,7 +598,9 @@ class GH {
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+
+    const where = String(path).split('/').map(encodeURIComponent).join('/');
+    const data = await this.req(`contents/${where}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  

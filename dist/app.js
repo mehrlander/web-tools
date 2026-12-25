@@ -608,7 +608,9 @@ class GH {
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+
+    const where = String(path).split('/').map(encodeURIComponent).join('/');
+    const data = await this.req(`contents/${where}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
 
  
@@ -81574,7 +81576,10 @@ window.StageIntake = (() => {\n\
 \n\
   const focus = (it) => { Alpine.store('browser').stageFocus = it ? keyOf(it) : ''; };\n\
 \n\
-  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus,\n\
+ \n\
+  const aim = (spec) => { Alpine.store('browser').stageAim = spec; };\n\
+\n\
+  return { take, takeFile, takeDrop, takePaste, takeClipboard, takeFlavors, takeFlavor, offerable, focus, aim,\n\
            keyOf, textItem, noteNameFor, noteDoc, noteBody, isNote,\n\
            capture, put, flavorsOf, nameForFlavor, nameForText, isDelimited,\n\
            delimiterOf, isRowsFn, isJson, isPowerShell, isGitChange, transformKindOf, KIND_WORDS, textFromBytes, extOf,\n\
@@ -83000,10 +83005,14 @@ document.addEventListener('alpine:init', function() {\n\
  \n\
  \n\
 \n\
-        try {\n\
-          const pending = Alpine.store('browser').stageAim;\n\
-          if (pending && !this.destSpec.trim()) { this.destSpec = pending; Alpine.store('browser').stageAim = ''; }\n\
-        } catch {   }\n\
+        const takeAim = () => {\n\
+          const store = Alpine.store('browser'), spec = store.stageAim;\n\
+          if (!spec) return;\n\
+          store.stageAim = '';\n\
+          this.aim(spec);\n\
+        };\n\
+        takeAim();\n\
+        this.$watch(() => Alpine.store('browser').stageAim, takeAim);\n\
         try {\n\
           const lk = window.StageLink.read(location);\n\
           this.linkPrompts = lk.prompts;\n\
@@ -98657,21 +98666,55 @@ window.__trafficViewRegistered = true;\n\
   "lib/alpineComponents/viewer.js": "const viewerGh = () => typeof gh === 'undefined' ? window.gh : gh;\n\
 \n\
 const viewerCopy = async (text) => {\n\
-  try { return window.io?.copy ? !!(await window.io.copy(text)) : (await navigator.clipboard.writeText(text), true); } catch { return false; }\n\
+  if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
+  return !!await window.io?.copy(text);\n\
+};\n\
+\n\
+const sitePage = (path) => {\n\
+  const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
+  return 'https://mehrlander.github.io/web-tools/pages/' + path + (use ? '?use=' + encodeURIComponent(use) : '');\n\
+};\n\
+\n\
+const TABULATOR = [\n\
+  'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
+  'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
+];\n\
+const PRISM = [\n\
+  'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
+  'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
+];\n\
+const MARKDOWN = ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'];\n\
+ \n\
+const PRISM_NAME = {\n\
+  ...Object.fromEntries('js jsx ts py sh html md json yml yaml css rb go java cpp c sql xml'.split(' ').map(x => [x, x])),\n\
+  mjs: 'js', cjs: 'js', rs: 'rust', ps1: 'powershell', psm1: 'powershell', psd1: 'powershell', bas: 'vba', cls: 'vba', frm: 'vba',\n\
+};\n\
+ \n\
+const plainTip = (e, cell) => {\n\
+  const v = cell.getValue(), el = document.createElement('div');\n\
+  if (v == null || v === '') return false;\n\
+  el.textContent = String(v);\n\
+  return el;\n\
 };\n\
 const ViewRegistry = {\n\
-  _loadedAssets: new Set(),\n\
+ \n\
+ \n\
+\n\
+  _assets: new Map(),\n\
   loadAsset(url) {\n\
-    if (this._loadedAssets.has(url)) return Promise.resolve();\n\
-    return new Promise((resolve, reject) => {\n\
+    const here = url === PRISM[1] ? window.Prism?.plugins?.autoloader\n\
+      : url === TABULATOR[1] ? window.Tabulator : url === MARKDOWN[0] ? window.marked?.parse && window.DOMPurify?.sanitize : null;\n\
+    if (here) return Promise.resolve();\n\
+    if (!this._assets.has(url)) this._assets.set(url, new Promise((resolve, reject) => {\n\
       const isCSS = url.includes('.css');\n\
       const el = document.createElement(isCSS ? 'link' : 'script');\n\
       if (isCSS) Object.assign(el, { rel: 'stylesheet', href: url });\n\
       else Object.assign(el, { src: url, async: true });\n\
-      el.onload = () => { this._loadedAssets.add(url); this.prismLanguages(); resolve(); };\n\
-      el.onerror = () => reject(new Error(`Load failed: ${url}`));\n\
+      el.onload = () => { this.prismLanguages(); resolve(); };\n\
+      el.onerror = () => { this._assets.delete(url); el.remove(); reject(new Error(url.split('/').pop() + ' did not load')); };\n\
       document.head.appendChild(el);\n\
-    });\n\
+    }));\n\
+    return this._assets.get(url);\n\
   },\n\
  \n\
  \n\
@@ -98837,14 +98880,9 @@ const ViewRegistry = {\n\
     },\n\
     {\n\
       id: 'code', label: 'Code', icon: 'ph-code',\n\
-      assets: [\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
-      ],\n\
-\n\
-\n\
-      test: (f) => ['js','ts','py','sh','ps1','html','md','json','yml','css','rb','rs','go','java','cpp','c','sql','xml','bas','cls','frm'].includes(f.ext),\n\
-      render: (f) => `<div class=\"bg-[#f5f2f0] h-full overflow-hidden\"><pre class=\"!m-0 !p-4 !bg-transparent h-full overflow-auto !text-sm leading-5\"><code class=\"language-${['bas','cls','frm'].includes(f.ext) ? 'vba' : f.ext}\">${ViewRegistry.esc(f.content)}</code></pre></div>`,\n\
+      assets: PRISM,\n\
+      test: (f) => Object.hasOwn(PRISM_NAME, f.ext),\n\
+      render: (f) => `<div class=\"bg-[#f5f2f0] h-full overflow-hidden\"><pre class=\"!m-0 !p-4 !bg-transparent h-full overflow-auto !text-sm leading-5\"><code class=\"language-${PRISM_NAME[f.ext]}\">${ViewRegistry.esc(f.content)}</code></pre></div>`,\n\
  \n\
  \n\
  \n\
@@ -98852,7 +98890,8 @@ const ViewRegistry = {\n\
       after: (f, ctx) => {\n\
         if (window.Prism) {\n\
           ViewRegistry.prismLanguages();\n\
-          Prism.highlightAll();\n\
+          const box = (ctx?.root || document).querySelector('code');\n\
+          if (box) Prism.highlightElement(box);\n\
         }\n\
 \n\
  \n\
@@ -98868,29 +98907,29 @@ const ViewRegistry = {\n\
           window.codeDoc.declare(box, { source: f.content, addr });\n\
         };\n\
         if (window.codeDoc) go();\n\
-        else viewerGh()?.load('kits/src-doc.js')\n\
-          .then(() => viewerGh().load('kits/code-doc.js')).then(go).catch(() => {});\n\
+        else ViewRegistry.loadLib('kits/src-doc.js')\n\
+          .then(() => ViewRegistry.loadLib('kits/code-doc.js')).then(go).catch(() => {});\n\
       }\n\
     },\n\
     {\n\
 \n\
  \n\
       id: 'comments', label: 'Comments', icon: 'ph-chat-centered-text',\n\
-      assets: [\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/themes/prism.min.css',\n\
-        'https://cdn.jsdelivr.net/combine/npm/prismjs/prism.min.js,npm/prismjs/plugins/autoloader/prism-autoloader.min.js'\n\
-      ],\n\
+      assets: PRISM,\n\
       test: (f) => ['py', 'js', 'mjs', 'html'].includes(f.ext),\n\
       render: () => `<div data-comment-view class=\"h-full overflow-auto bg-base-100 px-4 py-3\"></div>`,\n\
       after: (f, ctx) => {\n\
         ViewRegistry.prismLanguages();\n\
         const go = () => {\n\
           if (ctx?.alive?.() === false || !window.commentView) return;\n\
-          const box = (ctx?.root || document).querySelector('[data-comment-view]');\n\
+          const box = pane();\n\
           if (box) window.commentView.render(box, f.content, f.ext);\n\
         };\n\
+        const pane = () => (ctx?.root || document).querySelector('[data-comment-view]');\n\
         if (window.commentView) go();\n\
-        else viewerGh()?.load('kits/comment-view.js').then(go).catch(() => {});\n\
+        else return ViewRegistry.loadLib('kits/comment-view.js').then(go).catch((e) => {\n\
+          if (ctx?.alive?.() !== false && pane()) pane().textContent = 'The comments could not be drawn: ' + (e?.message || e);\n\
+        });\n\
       }\n\
     },\n\
     {\n\
@@ -98906,14 +98945,10 @@ const ViewRegistry = {\n\
  \n\
 \n\
 \n\
-      assets: ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'],\n\
+      assets: MARKDOWN,\n\
       render: (f) => {\n\
         if (f.ext === 'html') {\n\
-\n\
-\n\
- \n\
-          const blob = new Blob([f.content], { type: 'text/html;charset=utf-8' });\n\
-          return `<iframe src=\"${URL.createObjectURL(blob)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
+          return `<iframe srcdoc=\"${ViewRegistry.esc(f.content)}\" class=\"w-full h-full bg-white\" sandbox=\"allow-scripts allow-modals\"></iframe>`;\n\
         }\n\
  \n\
  \n\
@@ -99031,7 +99066,7 @@ const ViewRegistry = {\n\
             });\n\
           };\n\
           if (window.mdTrack) run();\n\
-          else viewerGh()?.load('kits/md-track.js').then(() => window.mdTrack && run()).catch(() => {});\n\
+          else ViewRegistry.loadLib('kits/md-track.js').then(() => window.mdTrack && run()).catch(() => {});\n\
         };\n\
 \n\
  \n\
@@ -99051,11 +99086,11 @@ const ViewRegistry = {\n\
             : (() => { const md = ViewRegistry.stripFrontmatter(f.content), raw = String(f.content || '');\n\
                 return window.HeldEdits.mark(el, md, { file: { repo: f.repo, ref: f.ref, path: f.name }, front: raw.endsWith(md) ? raw.slice(0, raw.length - md.length) : '' }); })());\n\
           return Promise.resolve(window.HeldEdits ? run()\n\
-            : viewerGh()?.load('kits/held-edits.js').then(() => window.HeldEdits && run())).catch(() => {});\n\
+            : ViewRegistry.loadLib('kits/held-edits.js').then(() => window.HeldEdits && run())).catch(() => {});\n\
         };\n\
         if (window.mdDoc) go();\n\
-        else viewerGh()?.load('kits/src-doc.js')\n\
-          .then(() => viewerGh().load('kits/md-doc.js')).then(go).catch(() => {});\n\
+        else ViewRegistry.loadLib('kits/src-doc.js')\n\
+          .then(() => ViewRegistry.loadLib('kits/md-doc.js')).then(go).catch(() => {});\n\
       }\n\
     },\n\
     {\n\
@@ -99077,37 +99112,31 @@ const ViewRegistry = {\n\
         const box = (ctx?.root || document).querySelector('[data-md-history]');\n\
         if (!box) return;\n\
         const alive = () => ctx?.alive?.() !== false && box.isConnected;\n\
-        try {\n\
-          if (!window.mdHistory) await viewerGh()?.load('kits/md-history.js');\n\
-          if (!window.mdHistory) throw new Error('the history kit is unavailable');\n\
-          if (!f.repo || !f.name) throw new Error('no repository behind this file');\n\
-          if (!viewerGh()) throw new Error('window.gh is not on this page');\n\
-          const text = ViewRegistry.stripFrontmatter(f.content);\n\
-          const source = window.mdHistory.gitSource(viewerGh(), f.repo);\n\
-          const draw = async (limit) => {\n\
-            box.textContent = '';\n\
-            const handle = await window.mdHistory.render(box, text, {\n\
-              source, path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
+        const line = (cls, text) => Object.assign(document.createElement('div'), { className: cls + ' text-sm opacity-60 italic', textContent: text });\n\
+\n\
+ \n\
+        const draw = async (limit) => {\n\
+          try {\n\
+            if (!window.mdHistory) await ViewRegistry.loadLib('kits/md-history.js');\n\
+            if (!window.mdHistory) throw new Error('the history kit is unavailable');\n\
+            if (!f.repo || !f.name) throw new Error('no repository behind this file');\n\
+            const next = document.createElement('div');\n\
+            const handle = await window.mdHistory.render(next, ViewRegistry.stripFrontmatter(f.content), {\n\
+              source: window.mdHistory.gitSource(viewerGh(), f.repo), path: f.name, ref: f.ref || '', limit, onMore: draw,\n\
             });\n\
             if (!alive()) return;\n\
-            if (!handle.count) {\n\
-              const none = document.createElement('div');\n\
-              none.className = 'mb-3 text-sm opacity-60 italic';\n\
-              none.textContent = handle.walked.truncated\n\
-                ? `No paragraph of this file changed in the last ${handle.walked.commits.length} commits that touched it.`\n\
-                : 'Every paragraph of this file stands as it was first written.';\n\
-              box.prepend(none);\n\
-            }\n\
-          };\n\
-          await draw(window.mdHistory.LIMIT);\n\
-        } catch (error) {\n\
-          if (!alive()) return;\n\
-          box.textContent = '';\n\
-          const message = document.createElement('div');\n\
-          message.className = 'text-sm opacity-60 italic';\n\
-          message.textContent = `History unavailable (${error?.message || error}). The file itself is on Preview.`;\n\
-          box.append(message);\n\
-        }\n\
+            if (!handle.count) next.prepend(line('mb-3', handle.walked.truncated\n\
+              ? `No paragraph of this file changed in the last ${handle.walked.commits.length} commits that touched it.`\n\
+              : 'Every paragraph of this file stands as it was first written.'));\n\
+            box.replaceChildren(next);\n\
+          } catch (error) {\n\
+            if (!alive()) return;\n\
+            const why = error?.message || error;\n\
+            if (limit > window.mdHistory?.LIMIT) box.append(line('mt-2', `Could not read further back (${why}).`));\n\
+            else box.replaceChildren(line('', `History unavailable (${why}). The file itself is on Preview.`));\n\
+          }\n\
+        };\n\
+        await draw(window.mdHistory?.LIMIT || 20);\n\
       }\n\
     },\n\
     {\n\
@@ -99121,7 +99150,7 @@ const ViewRegistry = {\n\
       test: (f) => f.ext === 'md' && !!f.repo && !f.local,\n\
 \n\
 \n\
-      assets: ['https://cdn.jsdelivr.net/combine/npm/marked/marked.min.js,npm/dompurify/dist/purify.min.js'],\n\
+      assets: MARKDOWN,\n\
 \n\
  \n\
 \n\
@@ -99262,7 +99291,6 @@ const ViewRegistry = {\n\
 \n\
  \n\
           const keys = (e) => {\n\
-            if (!alive()) { document.removeEventListener('keydown', keys, true); return; }\n\
             if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;\n\
             const t = e.target;\n\
             if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;\n\
@@ -99273,7 +99301,7 @@ const ViewRegistry = {\n\
             e.stopPropagation();\n\
             go(d);\n\
           };\n\
-          document.addEventListener('keydown', keys, true);\n\
+          document.addEventListener('keydown', keys, { capture: true, signal: ctx?.signal });\n\
         } catch (error) {\n\
           if (!alive()) return;\n\
           const failed = el('span', 'text-warning', 'Changes unavailable');\n\
@@ -99284,20 +99312,14 @@ const ViewRegistry = {\n\
     },\n\
     {\n\
       id: 'table', label: 'Table', icon: 'ph-table',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
  \n\
  \n\
 \n\
       test: (f) => (f.ext === 'json' && ViewRegistry.isRowArray(f.content)) ||\n\
                    ['csv', 'tsv'].includes(f.ext),\n\
-\n\
-\n\
  \n\
  \n\
-\n\
       render: () => `<div data-table=\"target\" class=\"h-full w-full\"></div>`,\n\
       after: (f, ctx) => {\n\
         requestAnimationFrame(async () => {\n\
@@ -99339,20 +99361,16 @@ const ViewRegistry = {\n\
                 name: f.name,\n\
                 opts: {\n\
                   ...filterOpts,\n\
-                  onWorkbench: (r, n) => {\n\
-                    if (window.parent?.__intakeDelimited) {\n\
-                      window.parent.__intakeDelimited(f.content, n);\n\
-                    } else if (window.__tf?.wb?.()) {\n\
-                      window.__tf.wb().processText(f.content);\n\
-                    }\n\
-                  },\n\
+\n\
+                  onWorkbench: window.parent?.__intakeDelimited ? (r, n) => window.parent.__intakeDelimited(f.content, n)\n\
+                    : window.__tf?.wb?.() ? () => window.__tf.wb().processText(f.content) : undefined,\n\
                 },\n\
               });\n\
-              target.__tabularExplorer = exp;\n\
+              ctx.onLeave?.(() => exp.destroy());\n\
               ViewRegistry.showHeaderFilter(exp.table, filterOpts);\n\
               ViewRegistry.landRow(exp.table, atOpts);\n\
               if (exp.table && ctx?.controls) {\n\
-                ViewRegistry.mountTableControls(ctx.controls, exp.table, target, f);\n\
+                ViewRegistry.mountTableControls(ctx.controls, exp.table, f);\n\
               }\n\
             } else {\n\
               const config = {\n\
@@ -99362,7 +99380,7 @@ const ViewRegistry = {\n\
                   nestedFieldSeparator: false,\n\
                 } : {\n\
                   autoColumns: true,\n\
-                  autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, headerFilter: 'input' })),\n\
+                  autoColumnsDefinitions: (defs) => defs.map(d => ({ ...d, title: ViewRegistry.esc(d.title ?? d.field), headerFilter: 'input' })),\n\
                 }),\n\
                 layout: \"fitData\",\n\
                 height: \"100%\",\n\
@@ -99371,9 +99389,10 @@ const ViewRegistry = {\n\
               const table = window.rowMenu?.grid\n\
                 ? window.rowMenu.grid(target, config, { noun: 'row' })\n\
                 : new Tabulator(target, config);\n\
+              ctx.onLeave?.(() => table.destroy());\n\
               ViewRegistry.showHeaderFilter(table, filterOpts);\n\
               ViewRegistry.landRow(table, atOpts);\n\
-              ViewRegistry.mountTableControls(ctx?.controls, table, target, f);\n\
+              ViewRegistry.mountTableControls(ctx?.controls, table, f);\n\
             }\n\
           } catch (e) {\n\
             target.innerHTML = `<div class=\"p-4 text-error font-mono text-base\">Could not read ${ViewRegistry.esc(f.name)} as a table: ${ViewRegistry.esc(e.message)}</div>`;\n\
@@ -99523,24 +99542,11 @@ const ViewRegistry = {\n\
  \n\
  \n\
           if (f.ext === 'svg') return show('data:image/svg+xml;base64,' + window.GH.toBase64(content));\n\
-          if (!f.repo || !f.name) return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          if (!viewerGh()) return fail('window.gh is not on this page, so the bytes cannot be fetched.');\n\
-          const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-          const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-          const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-          if (Array.isArray(data)) return fail('That path is a directory.');\n\
-\n\
- \n\
-          const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-          if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-          const clean = b64.replace(/\\s/g, '');\n\
- \n\
- \n\
-          bytes = typeof data.size === 'number' ? data.size\n\
-                : Math.floor(clean.length * 3 / 4) - (clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0);\n\
-          show('data:' + mime + ';base64,' + clean);\n\
+          const got = await ViewRegistry.fileBytes(f);\n\
+          bytes = got.size;\n\
+          show('data:' + mime + ';base64,' + window.GH.toBase64(got.bytes));\n\
         } catch (e) {\n\
-          fail('Could not read the image: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the image: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -99613,38 +99619,9 @@ const ViewRegistry = {\n\
         const stale = () => !ctx.alive();\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
 \n\
-        const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-\n\
         try {\n\
- \n\
- \n\
- \n\
-\n\
-          let bytes, size;\n\
-          const content = String(f.content || '').trim();\n\
-          const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(content);\n\
-          if (carried) {\n\
-            bytes = toBytes(carried[1]);\n\
-            size = bytes.length;\n\
-          } else if (f.repo && f.name && viewerGh()) {\n\
-            const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-            const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-            const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-            if (stale()) return;\n\
-            if (Array.isArray(data)) return fail('That path is a directory.');\n\
-\n\
-\n\
-\n\
-            const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-            if (stale()) return;\n\
-            if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-            bytes = toBytes(b64);\n\
-            size = typeof data.size === 'number' ? data.size : bytes.length;\n\
-          } else if (f.local) {\n\
-            return fail('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
-          } else {\n\
-            return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          }\n\
+          const { bytes, size } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
 \n\
 \n\
  \n\
@@ -99852,7 +99829,6 @@ const ViewRegistry = {\n\
 \n\
 \n\
  \n\
-          const use = window.GH?.refFor?.('mehrlander/web-tools') || new URLSearchParams(location.search).get('use');\n\
           const aimInspect = (a) => {\n\
             if (!addr || !ctx?.links || stale()) return;\n\
             ctx.links([{\n\
@@ -99864,9 +99840,7 @@ const ViewRegistry = {\n\
 \n\
               l: pages > 1 ? `Workbench p${a + 1}` : 'Workbench',\n\
               i: 'ph-magnifying-glass-plus',\n\
-              u: 'https://mehrlander.github.io/web-tools/pages/pdf-inspect.html'\n\
-                 + (use ? '?use=' + encodeURIComponent(use) : '')\n\
-                 + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
+              u: sitePage('pdf-inspect.html') + '#gh=' + addr + (pages > 1 ? '&page=' + (a + 1) : ''),\n\
             }]);\n\
           };\n\
 \n\
@@ -99992,7 +99966,7 @@ const ViewRegistry = {\n\
           const findInput = el('findinput'), findCount = el('findcount');\n\
           const findPrev = el('findprev'), findNext = el('findnext'), findClose = el('findclose');\n\
 \n\
-          let findResult = { count: 0 }, findSeq = 0, findTimer = 0;\n\
+          let findSeq = 0, findTimer = 0;\n\
           const showCount = () => {\n\
             const n = mount.findCount();\n\
             if (!findInput.value.trim()) { findCount.textContent = ''; }\n\
@@ -100006,11 +99980,10 @@ const ViewRegistry = {\n\
 \n\
           const runSearch = async (q) => {\n\
             const mine = ++findSeq;\n\
-            if (!q.trim()) { mount.findClear(); findResult = { count: 0 }; showCount(); return; }\n\
+            if (!q.trim()) { mount.findClear(); showCount(); return; }\n\
             let res;\n\
             try { res = await look.find(q); } catch { return; }\n\
             if (stale() || mine !== findSeq) return;\n\
-            findResult = res;\n\
             mount.find(res.hits, 0);\n\
             if (res.count) mount.findGo(0);\n\
             showCount();\n\
@@ -100066,7 +100039,7 @@ const ViewRegistry = {\n\
             }\n\
           });\n\
         } catch (e) {\n\
-          fail('Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the PDF: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -100169,8 +100142,7 @@ const ViewRegistry = {\n\
             if (stale() || !host?.root) return;\n\
             if (host.root.__sheets) host.root.__sheets.selection = range;\n\
             host.root.dispatchEvent(new CustomEvent('sheet-select', { detail: range }));\n\
-          }, { follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
-          root.__sheetSelect = select;\n\
+          }, { signal: host.signal, follow: (ref) => followRef(ref), more: (range) => rangeNotes?.items(range) });\n\
 \n\
 \n\
  \n\
@@ -100231,8 +100203,7 @@ const ViewRegistry = {\n\
               el = pane.querySelector(`[data-c=\"${want.cell}\"]`);\n\
               if (!el) {\n\
  \n\
-                const col = [...want.cell.replace(/\\d+$/, '')]\n\
-                  .reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;\n\
+                const col = window.xlsxKit.colIndex(want.cell);\n\
                 const m = (sheets[idx].s.merges || []).find(x =>\n\
                   row >= x.r1 && row <= x.r2 && col >= x.c1 && col <= x.c2);\n\
                 if (m) el = pane.querySelector(`[data-c=\"${window.xlsxKit.colLetter(m.c1)}${m.r1}\"]`);\n\
@@ -100309,10 +100280,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
       id: 'xlsx', label: 'Grid', icon: 'ph-table',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
 \n\
 \n\
@@ -100403,7 +100371,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
                   maxWidth: 420,\n\
-                  tooltip: true,\n\
+                  tooltip: plainTip,\n\
                 })),\n\
                 layout: 'fitData',\n\
                 height: '100%',\n\
@@ -100463,6 +100431,7 @@ const ViewRegistry = {\n\
             return { sheet: here, cell: 'A' + n, row: n };\n\
           };\n\
 \n\
+          host.onLeave?.(() => table?.destroy());\n\
           ViewRegistry.mountSheetTabs(tabs, sheets, show);\n\
           ViewRegistry.publishSheets(host, sheets, show, stale, locate);\n\
 \n\
@@ -100492,16 +100461,9 @@ const ViewRegistry = {\n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
  \n\
-\n\
       id: 'xlsx-structure', label: 'Structure', icon: 'ph-tree-structure',\n\
-      assets: [\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator_simple.min.css',\n\
-        'https://unpkg.com/tabulator-tables@6.3.0/dist/js/tabulator.min.js'\n\
-      ],\n\
+      assets: TABULATOR,\n\
       test: (f) => ViewRegistry.isWorkbook(f.ext),\n\
       render: () => `<div data-xs=\"root\" class=\"h-full w-full flex flex-col bg-base-200\">\n\
         <div data-xs=\"tabs\" class=\"hidden shrink-0 flex-wrap items-center gap-1 px-2 py-1.5 border-b border-base-300 bg-base-100\"></div>\n\
@@ -100551,14 +100513,16 @@ const ViewRegistry = {\n\
           if (!window.XlsxPeople) await ViewRegistry.loadLib('kits/xlsx-people.js').catch(() => {});\n\
           if (stale()) return;\n\
           const P = window.XlsxPeople || null;\n\
-          let people = null;\n\
+          let people = null, peopleErr = 'did not load', linksErr = '';\n\
+          const left = (e, what) => window.__note?.(e, { where: 'alpineComponents/viewer.js', why: what + ' of ' + f.name + ' is not shown' });\n\
           if (P) {\n\
             const lists = await Promise.race([\n\
               P.loadLists().catch(() => null),\n\
               new Promise(r => setTimeout(() => r(null), 8000)),\n\
             ]);\n\
             if (stale()) return;\n\
-            try { people = P.scan(result, { lists }); } catch { people = null; }\n\
+            try { people = P.scan(result, { lists }); }\n\
+            catch (e) { peopleErr = 'could not be made: ' + (e?.message || e); left(e, 'The names check'); }\n\
           }\n\
  \n\
  \n\
@@ -100573,7 +100537,10 @@ const ViewRegistry = {\n\
           if (stale()) return;\n\
           const M = window.XlsxMap || null;\n\
           let gists = [], links = [];\n\
-          if (M) { try { gists = M.gist(result); links = M.links(result); } catch { gists = []; links = []; } }\n\
+          if (M) {\n\
+            try { gists = M.gist(result); links = M.links(result); }\n\
+            catch (e) { links = []; linksErr = 'The links could not be read: ' + (e?.message || e); left(e, 'The map'); }\n\
+          }\n\
           const gistOf = (name) => gists.find(g => g.name === name) || null;\n\
 \n\
  \n\
@@ -100715,7 +100682,7 @@ const ViewRegistry = {\n\
  \n\
 \n\
               n: () => people ? people.findings.length : 1,\n\
-              empty: () => people ? 'No names found.' : 'The names check did not load, so this workbook has not been checked.' },\n\
+              empty: () => people ? 'No names found.' : 'The names check ' + peopleErr + ', so this workbook has not been checked.' },\n\
             { id: 'sources', label: 'Connections', rows: () => K.views.sources(result) },\n\
             { id: 'pivots', label: 'Pivots', rows: () => K.views.pivots(result) },\n\
             { id: 'records', label: 'Records', rows: recordRows, picker: 'caches' },\n\
@@ -100749,41 +100716,6 @@ const ViewRegistry = {\n\
             return esc(t.length > CELL_MAX ? t.slice(0, CELL_MAX - 1) + '…' : t);\n\
           };\n\
 \n\
-          const table = (rows) => {\n\
-            const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
-            const keep = filter\n\
-              ? rows.filter(r => cols.some(c => String(r[c] ?? '').toLowerCase().includes(filter)))\n\
-              : rows;\n\
-            if (!keep.length) {\n\
-              return `<div class=\"p-6 text-sm text-base-content/50\">${\n\
-                rows.length ? 'No row matches that filter.' : 'Nothing of this kind in this workbook.'}</div>`;\n\
-            }\n\
-\n\
- \n\
-\n\
-\n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
- \n\
- \n\
-\n\
-\n\
- \n\
-\n\
-            return `<div class=\"overflow-x-auto\">\n\
-              <table class=\"table table-sm w-max min-w-full\">\n\
-              <thead class=\"sticky top-0 bg-base-100 z-10\"><tr>${\n\
-                cols.map(c => `<th class=\"text-left font-medium whitespace-nowrap\">${esc(c)}</th>`).join('')\n\
-              }</tr></thead>\n\
-              <tbody>${keep.map(r => `<tr class=\"hover:bg-base-200/60\">${\n\
-                cols.map(c => `<td class=\"align-top\">${cell(r[c])}</td>`).join('')\n\
-              }</tr>`).join('')}</tbody>\n\
-            </table></div>`;\n\
-          };\n\
 \n\
  \n\
  \n\
@@ -100795,14 +100727,9 @@ const ViewRegistry = {\n\
             : `<div class=\"p-6 text-sm text-base-content/50\">This workbook carries no Power Query source.</div>`;\n\
 \n\
  \n\
-\n\
- \n\
-\n\
-\n\
-\n\
-\n\
           let grid = null;\n\
           const dropGrid = () => { try { grid?.destroy(); } catch {   } grid = null; };\n\
+          host.onLeave?.(dropGrid);\n\
           const gridCell = (c) => cell(c.getValue());\n\
           const drawGrid = (host, rows, empty) => {\n\
             dropGrid();\n\
@@ -100810,14 +100737,13 @@ const ViewRegistry = {\n\
               host.innerHTML = `<div class=\"p-6 text-sm text-base-content/50\">${esc(empty || 'Nothing of this kind in this workbook.')}</div>`;\n\
               return;\n\
             }\n\
-            if (typeof window.Tabulator !== 'function') { host.innerHTML = table(rows); return; }\n\
             const target = document.createElement('div');\n\
             target.className = 'absolute inset-0';\n\
             host.replaceChildren(target);\n\
             const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];\n\
             const config = {\n\
               data: rows,\n\
-              columns: cols.map(c => ({ title: c, field: c, maxWidth: 420, formatter: gridCell, tooltip: true })),\n\
+              columns: cols.map(c => ({ title: esc(c), field: c, maxWidth: 420, formatter: gridCell, tooltip: plainTip })),\n\
               layout: 'fitData',\n\
               height: '100%',\n\
 \n\
@@ -100879,7 +100805,7 @@ const ViewRegistry = {\n\
  \n\
  \n\
           const LINK_MAX = 30000;\n\
-          const HOSTED = 'https://mehrlander.github.io/web-tools/pages/data-view.html';\n\
+          const HOSTED = sitePage('data-view.html');\n\
 \n\
           let built = null;\n\
           let previewName = '';\n\
@@ -100905,7 +100831,7 @@ const ViewRegistry = {\n\
  \n\
           const pack = async (json) => {\n\
             if (typeof CompressionStream === 'undefined') return null;\n\
-            if (!window.GzPayload) await viewerGh().load('kits/gz-payload.js');\n\
+            if (!window.GzPayload) await ViewRegistry.loadLib('kits/gz-payload.js');\n\
             return window.GzPayload.encode(json);\n\
           };\n\
 \n\
@@ -100926,9 +100852,11 @@ const ViewRegistry = {\n\
               let env, json;\n\
               try { env = envelope(); json = JSON.stringify(env, null, 2); }\n\
               catch (e) { if (seq === buildSeq && !stale()) paintFigures(String(e?.message || e)); return; }\n\
-              const gz = await pack(json);\n\
+\n\
+              let gz = null, noLink = '';\n\
+              try { gz = await pack(json); } catch (e) { noLink = 'no link: ' + (e?.message || e); }\n\
               if (seq !== buildSeq || stale()) return;\n\
-              built = { env, json, gz, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
+              built = { env, json, gz, noLink, url: gz ? `${HOSTED}#gz=${gz}` : null };\n\
               paintFigures();\n\
               paintPreview();\n\
             }, 200);\n\
@@ -100950,7 +100878,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
 \n\
-            if (built.url) bits.push(`link ${kb(built.url.length)}`);\n\
+            bits.push(built.url ? `link ${kb(built.url.length)}` : built.noLink);\n\
             return bits.filter(Boolean).join('\\u00a0\\u00b7 ');\n\
           };\n\
 \n\
@@ -101037,16 +100965,6 @@ const ViewRegistry = {\n\
           const sheetIn = (sh) => !!picked.sheets.get(sh.name)?.size;\n\
           const sheetNever = (name) => !!reception?.never?.includes(name);\n\
 \n\
-          const sheetBand = (sh) => `<button type=\"button\" data-ex-sheetrow=\"${esc(sh.name)}\"\n\
-                    class=\"flex w-full items-center gap-2 rounded bg-base-200/70 px-2 py-1.5 text-left text-sm ${\n\
-                      sheetIn(sh) ? (sheetNever(sh.name) ? 'text-error' : 'text-primary') : ''}\"\n\
-                    aria-pressed=\"${sheetIn(sh)}\" ${SHEET_KINDS.some(k => sh.counts[k.id]) ? '' : 'disabled'}>\n\
-              <i class=\"ph ${sheetIn(sh) ? 'ph-check-square' : 'ph-square'}\"></i>\n\
-              <span class=\"min-w-0 break-words font-medium\">${esc(sh.name)}</span>\n\
-              ${sh.visibility && sh.visibility !== 'visible'\n\
-                ? `<span class=\"font-mono text-xs opacity-50\">${esc(sh.visibility)}</span>` : ''}\n\
-              ${sheetNever(sh.name) ? `<span class=\"font-mono text-xs text-error\">never</span>` : ''}\n\
-            </button>`;\n\
 \n\
           const objectBtn = (o) => {\n\
             const on = picked.objects.has(o.id);\n\
@@ -101120,9 +101038,11 @@ const ViewRegistry = {\n\
             const at = new Map();\n\
             for (const c of carried || []) for (const n of c.names) at.set(n, [...(at.get(n) || []), nameWhere(c)]);\n\
             const shown = [...at].slice(0, 12);\n\
+            const unsure = '<span data-title-tip=\"The name lists did not load, so names are not checked: only addresses, comment authors and the file\\'s properties\">?</span>';\n\
             const names = !carried ? ['?'] : [\n\
               ...shown.map(([n, where]) => warn(n, where.join(' · '))),\n\
               at.size > shown.length ? `<span class=\"opacity-60\">and ${at.size - shown.length} more in Details, People</span>` : '',\n\
+              people.lists ? '' : unsure,\n\
             ].filter(Boolean);\n\
             return `<div data-xs=\"ex-roster\" class=\"rounded border ${\n\
               breach ? 'border-error' : 'border-base-300'} bg-base-100 p-2\">\n\
@@ -101315,7 +101235,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
             const found = (people?.findings || []).filter(f => f.sheet === name && !f.object && f.kind !== 'property');\n\
-            const names = !people ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
+            const names = !people || (!people.lists && !found.length) ? '<span class=\"opacity-60\">not checked</span>' : !found.length ? '' : `<ul class=\"space-y-1\">${\n\
               found.map(f => `<li>${warn(nameWhere(f), '', 'ph-user-focus')}${\n\
                 f.names.length ? `<span class=\"opacity-70\"> ${esc(f.names.slice(0, 5).join('; '))}${\n\
                   f.names.length > 5 ? ` and ${f.names.length - 5} more` : ''}${\n\
@@ -101588,16 +101508,20 @@ const ViewRegistry = {\n\
               cap = e.target.value === '' ? null : Number(e.target.value);\n\
               repaintExtract();\n\
             };\n\
+            const saved = async (name) => {\n\
+              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
+              window.io?.saveJson(built.env, name);\n\
+              return !!window.io;\n\
+            };\n\
             box.querySelector('[data-xs=\"ex-save\"]').onclick = async () => {\n\
               if (!built) return;\n\
               const name = (source().name || 'workbook').replace(/\\.[^.]+$/, '') + '.extract.json';\n\
-              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              if (window.io) window.io.saveJson(built.env, name);\n\
+              if (!await saved(name)) paintFigures('Not saved: kits/io.js did not load');\n\
             };\n\
             box.querySelector('[data-xs=\"ex-copy\"]').onclick = async () => {\n\
               if (!built?.url) return;\n\
-              if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-              await viewerCopy(built.url);\n\
+              paintFigures(await viewerCopy(built.url) ? 'Link copied' : 'The copy failed');\n\
+              setTimeout(() => { if (!stale()) paintFigures(); }, 1500);\n\
             };\n\
             box.querySelector('[data-xs=\"ex-open\"]').onclick = () => {\n\
               if (built?.url) window.open(built.url, '_blank', 'noopener');\n\
@@ -101618,16 +101542,15 @@ const ViewRegistry = {\n\
               if (!intake?.take) {\n\
  \n\
 \n\
-                if (!window.io) await ViewRegistry.loadLib('kits/io.js').catch(() => {});\n\
-                if (window.io) window.io.saveJson(built.env, t.file);\n\
-                host?.report?.('No stage on this page; the extract was saved instead');\n\
+                const ok = await saved(t.file);\n\
+                host?.report?.('No stage on this page; ' + (ok ? 'the extract was saved instead' : 'and the extract could not be saved: kits/io.js did not load'));\n\
                 return;\n\
               }\n\
               const spec = [r.repo, t.dest].filter(Boolean).join(':');\n\
               const store = window.Alpine?.store?.('browser');\n\
  \n\
  \n\
-              if (store) store.stageAim = spec;\n\
+              intake.aim(spec);\n\
               const added = intake.take({ text: built.json, name: t.file, size: built.json.length });\n\
 \n\
 \n\
@@ -101639,10 +101562,6 @@ const ViewRegistry = {\n\
                   ((f.id != null && it.id === f.id) || (it.name === f.name && !it.isText))));\n\
               }\n\
               window.__app?.goStage?.();\n\
-              const stager = [...document.querySelectorAll('[x-data]')]\n\
-                .map(el => { try { return window.Alpine.$data(el); } catch { return null; } })\n\
-                .find(d => d && typeof d.aim === 'function' && 'destSpec' in d);\n\
-              if (stager) { stager.aim(spec); if (store) store.stageAim = ''; }\n\
               if (added?.length === 1) intake.focus?.(added[0]);\n\
             };\n\
  \n\
@@ -101723,7 +101642,7 @@ const ViewRegistry = {\n\
             if (seg === 'links') {\n\
               stage.innerHTML = `<div data-xs=\"ln-body\" class=\"relative h-full bg-base-100\"></div>`;\n\
               drawGrid(stage.firstElementChild, M ? linkRows() : [],\n\
-                M ? 'No links between the parts of this workbook.' : 'The links kit did not load.');\n\
+                linksErr || (M ? 'No links between the parts of this workbook.' : 'The links kit did not load.'));\n\
               return;\n\
             }\n\
             stage.innerHTML = detailsSurface();\n\
@@ -101740,11 +101659,7 @@ const ViewRegistry = {\n\
           find.type = 'search';\n\
           find.placeholder = 'Filter rows';\n\
           find.className = 'input input-xs input-bordered ml-auto w-40';\n\
-\n\
-          find.oninput = () => {\n\
-            filter = find.value.trim().toLowerCase();\n\
-            if (grid) applyFilter(); else if (seg !== 'overview') paint();\n\
-          };\n\
+          find.oninput = () => { filter = find.value.trim().toLowerCase(); applyFilter(); };\n\
           tabs.append(find);\n\
           paint();\n\
         } catch (e) {\n\
@@ -101834,6 +101749,8 @@ const ViewRegistry = {\n\
 \n\
  \n\
  \n\
+ \n\
+            renderAltChunks: false,\n\
             ignoreLastRenderedPageBreak: true,\n\
             renderHeaders: true, renderFooters: true,\n\
             renderFootnotes: true, renderEndnotes: true,\n\
@@ -102151,29 +102068,9 @@ const ViewRegistry = {\n\
 \n\
         const stale = () => !host.alive();\n\
         const fail = (why) => { if (!stale()) msg.textContent = why; };\n\
-        const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-\n\
         try {\n\
- \n\
-          let bytes;\n\
-          const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(String(f.content || '').trim());\n\
-          if (carried) {\n\
-            bytes = toBytes(carried[1]);\n\
-          } else if (f.repo && f.name && viewerGh()) {\n\
-            const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-            const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-            const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-            if (stale()) return;\n\
-            if (Array.isArray(data)) return fail('That path is a directory.');\n\
-            const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-            if (stale()) return;\n\
-            if (!b64) return fail('GitHub returned no bytes for that file.');\n\
-            bytes = toBytes(b64);\n\
-          } else if (f.local) {\n\
-            return fail('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
-          } else {\n\
-            return fail('No repo behind this file, so its bytes cannot be fetched.');\n\
-          }\n\
+          const { bytes } = await ViewRegistry.fileBytes(f);\n\
+          if (stale()) return;\n\
 \n\
           const lib = window.mammoth;\n\
           if (!lib) return fail('The Word reader loaded but exported nothing.');\n\
@@ -102204,7 +102101,7 @@ const ViewRegistry = {\n\
           msg.classList.add('hidden');\n\
           body.classList.remove('hidden');\n\
         } catch (e) {\n\
-          fail('Could not read the document: ' + ((e && e.message) || String(e)));\n\
+          fail(e?.reader ? e.message : 'Could not read the document: ' + ((e && e.message) || String(e)));\n\
         }\n\
       }\n\
     },\n\
@@ -102286,7 +102183,6 @@ const ViewRegistry = {\n\
           }\n\
           if (stale()) { viewer.destroy(); return; }\n\
           msg.remove();\n\
-          ViewRegistry.scrubLinks(list);\n\
           const slides = viewer.slideCount;\n\
           host?.report([\n\
             `${slides} slide${slides === 1 ? '' : 's'}`,\n\
@@ -102386,7 +102282,12 @@ const ViewRegistry = {\n\
 \n\
 \n\
 \n\
-  async loadLib(path) { return viewerGh().load(path); },\n\
+ \n\
+ \n\
+  async loadLib(path) {\n\
+    try { return await viewerGh().load(path); }\n\
+    catch (e) { window.__note?.(e, { where: 'alpineComponents/viewer.js', why: path + ' did not load' }); throw e; }\n\
+  },\n\
 \n\
  \n\
  \n\
@@ -102427,7 +102328,7 @@ const ViewRegistry = {\n\
 \n\
  \n\
 \n\
-  mountTableControls(slot, table, target, f) {\n\
+  mountTableControls(slot, table, f) {\n\
     if (!slot) return;\n\
  \n\
  \n\
@@ -102489,27 +102390,20 @@ const ViewRegistry = {\n\
 \n\
  \n\
 \n\
-  fileBytes(f) { return this.workbookBytes(f); },\n\
-  async workbookBytes(f) {\n\
+  async fileBytes(f) {\n\
     const stop = (msg) => { throw Object.assign(new Error(msg), { reader: true }); };\n\
-    const toBytes = (b64) => window.GH.decodeBytes(b64);\n\
-    const content = String(f.content || '').trim();\n\
-    const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(content);\n\
+    const carried = /^data:[^;,]*;base64,([\\s\\S]*)$/.exec(String(f.content || '').trim());\n\
     if (carried) {\n\
-      const bytes = toBytes(carried[1]);\n\
+      const bytes = window.GH.decodeBytes(carried[1]);\n\
       return { bytes, size: bytes.length };\n\
     }\n\
     if (f.repo && f.name && viewerGh()) {\n\
-      const ref = f.ref || window.GH?.refFor?.(f.repo, f.name) || '';\n\
-      const at = ref ? '?ref=' + encodeURIComponent(ref) : '';\n\
-      const data = await gh.req(`/repos/${f.repo}/contents/${f.name}${at}`);\n\
-      if (Array.isArray(data)) stop('That path is a directory.');\n\
- \n\
 \n\
-      const b64 = data.content || (await gh.req(`/repos/${f.repo}/git/blobs/${data.sha}`)).content;\n\
-      if (!b64) stop('GitHub returned no bytes for that file.');\n\
-      const bytes = toBytes(b64);\n\
-      return { bytes, size: typeof data.size === 'number' ? data.size : bytes.length };\n\
+\n\
+      const at = Object.assign(Object.create(viewerGh()), { repo: f.repo, ref: '' });\n\
+      const { bytes, size } = await at.bytes(f.name, { ref: f.named ?? f.ref });\n\
+      if (!bytes.length && size) stop('GitHub returned no bytes for that file.');\n\
+      return { bytes, size: size ?? bytes.length };\n\
     }\n\
     if (f.local) stop('This file is local and its bytes did not survive the trip. Drop it again to read it.');\n\
     stop('No repo behind this file, so its bytes cannot be fetched.');\n\
@@ -102528,7 +102422,7 @@ const ViewRegistry = {\n\
   },\n\
 \n\
   async openWorkbook(f, host, onProgress) {\n\
-    const { bytes, size } = await this.workbookBytes(f);\n\
+    const { bytes, size } = await this.fileBytes(f);\n\
     if (host && !host.alive()) return { xl: null, sheets: [], size };\n\
     if (!window.xlsxKit) await this.loadLib('kits/xlsx.js');\n\
 \n\
@@ -102763,7 +102657,6 @@ const ViewRegistry = {\n\
         const theme = val === 'custom'\n\
           ? this.themeFromColor(colorInput.value)\n\
           : (this.SHEET_THEMES[val] || this.SHEET_THEMES.blue);\n\
-        tabs.__currentTheme = theme;\n\
         onThemeChange(theme);\n\
       };\n\
       sel.addEventListener('change', update);\n\
@@ -103032,7 +102925,7 @@ const ViewRegistry = {\n\
       (el.matches('[data-f=\"at\"],[data-f=\"formula\"],[data-f=\"value\"],[data-f=\"sum\"]') ? el : el.lastElementChild).textContent = String(v);\n\
     };\n\
 \n\
-    let index = null, rowsBy = null, cellsBy = null, byPos = null, rowList = null;\n\
+    let index = null, rowsBy = null, cellsBy = null, byPos = null;\n\
     let anchor = null, focus = null, mode = 'cell';\n\
     let painted = new Set(), lit = new Set(), cur = null;\n\
  \n\
@@ -103040,8 +102933,7 @@ const ViewRegistry = {\n\
  \n\
     let reads = [], tinted = new Set();\n\
 \n\
-    const colOf = (letters) => [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;\n\
-    const parse = (a) => { const m = /^([A-Z]+)(\\d+)$/.exec(a || ''); return m ? { r: +m[2], c: colOf(m[1]) } : null; };\n\
+    const parse = (a) => { const m = /^[A-Z]+(\\d+)$/.exec(a || ''); return m ? { r: +m[1], c: kit.colIndex(a) } : null; };\n\
  \n\
  \n\
  \n\
@@ -103061,10 +102953,11 @@ const ViewRegistry = {\n\
       cellsBy = new Map();\n\
       for (const row of layout?.rows || []) for (const c of row.cells) cellsBy.set(`${row.row}:${c.col}`, c);\n\
       byPos = new Map(index.map(x => [`${x.r}:${x.c}`, x]));\n\
-\n\
- \n\
-      rowList = (layout?.rows || []).map(r => r.row);\n\
     };\n\
+\n\
+\n\
+    const rowsShown = () => [...pane.querySelectorAll('tbody tr:not(.xl-ol-hid) > th')].map(th => Number(th.dataset.r ?? th.textContent));\n\
+    const colsShown = () => (ctx().layout?.cols || []).filter(c => c.width).map(c => c.index);\n\
 \n\
     const cellAt = (r, c) => {\n\
       const hit = byPos.get(`${r}:${c}`);\n\
@@ -103235,9 +103128,9 @@ const ViewRegistry = {\n\
 \n\
  \n\
  \n\
+\n\
  \n\
- \n\
- \n\
+\n\
 \n\
 \n\
  \n\
@@ -103502,7 +103395,7 @@ const ViewRegistry = {\n\
     const jump = (from, key) => {\n\
       const across = key === 'ArrowLeft' || key === 'ArrowRight';\n\
       const d = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;\n\
-      const line = across ? Array.from({ length: drawn().c2 + 1 }, (_, i) => i) : rowList;\n\
+      const line = across ? colsShown() : rowsShown();\n\
       const edge = across ? (d > 0 ? from.c2 ?? from.c : from.c) : (d > 0 ? from.r2 ?? from.r : from.r);\n\
       const start = line.indexOf(edge);\n\
       if (start < 0) return from;\n\
@@ -103514,14 +103407,11 @@ const ViewRegistry = {\n\
       return at(line[k]) || from;\n\
     };\n\
     const step = (from, key) => {\n\
-      const d = drawn();\n\
-      let r = from.r, c = from.c;\n\
-      if (key === 'ArrowRight') c = Math.min(d.c2, (from.c2 ?? from.c) + 1);\n\
-      else if (key === 'ArrowLeft') c = Math.max(0, from.c - 1);\n\
-      else {\n\
-        const i = rowList.indexOf(key === 'ArrowDown' ? (from.r2 ?? from.r) : from.r);\n\
-        r = rowList[Math.max(0, Math.min(rowList.length - 1, i + (key === 'ArrowDown' ? 1 : -1)))] ?? r;\n\
-      }\n\
+      const across = key === 'ArrowLeft' || key === 'ArrowRight', on = key === 'ArrowRight' || key === 'ArrowDown';\n\
+      const line = across ? colsShown() : rowsShown();\n\
+      const at = across ? (on ? from.c2 ?? from.c : from.c) : (on ? from.r2 ?? from.r : from.r);\n\
+      const next = on ? line.find(i => i > at) : line.findLast(i => i < at);\n\
+      const r = across ? from.r : next ?? from.r, c = across ? next ?? from.c : from.c;\n\
       return cellAt(r, c) || from;\n\
     };\n\
 \n\
@@ -103558,8 +103448,7 @@ const ViewRegistry = {\n\
 \n\
 \n\
     const onKey = (e) => {\n\
-      if (!root.isConnected) return document.removeEventListener('keydown', onKey);\n\
-      if (!anchor || e.defaultPrevented) return;\n\
+      if (!anchor || !root.isConnected || e.defaultPrevented) return;\n\
       const arrow = ARROWS.has(e.key) && !e.altKey;\n\
       const copyKey = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c';\n\
       if (!arrow && !copyKey) return;\n\
@@ -103589,7 +103478,7 @@ const ViewRegistry = {\n\
       paint();\n\
       if (focus.td) keep(focus.td);\n\
     };\n\
-    document.addEventListener('keydown', onKey);\n\
+    document.addEventListener('keydown', onKey, { signal: opts.signal });\n\
 \n\
  \n\
     if (!pane.hasAttribute('tabindex')) pane.tabIndex = -1;\n\
@@ -103626,8 +103515,7 @@ const ViewRegistry = {\n\
     const seen = new Set();\n\
     for (const r of rows) for (const k of Object.keys(r)) seen.add(k);\n\
     seen.delete('Row');\n\
-    const index = (letters) => [...letters].reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0);\n\
-    return ['Row', ...[...seen].sort((a, b) => index(a) - index(b))];\n\
+    return ['Row', ...[...seen].sort((a, b) => window.xlsxKit.colIndex(a) - window.xlsxKit.colIndex(b))];\n\
   },\n\
 \n\
  \n\
@@ -103752,6 +103640,7 @@ const ViewRegistry = {\n\
       if (!window.RangeNotes) await this.loadLib('kits/range-notes.js');\n\
       if (!window.Notes) await this.loadLib('kits/notes.js');\n\
     } catch (e) { failed('Could not load the range notes', e); return null; }\n\
+    if (stale()) return null;\n\
     const R = window.RangeNotes, N = window.Notes;\n\
     const token = () => !!window.TOKEN && window.TOKEN !== '🎟️GitHubToken';\n\
     const REG = () => window.__app?.REGISTRY_REPO || 'mehrlander/web-tools-private';\n\
@@ -103856,7 +103745,7 @@ const ViewRegistry = {\n\
         `<span class=\"font-mono text-xs text-base-content/60\">${esc(n.range.address)}</span> ` +\n\
         `<span class=\"text-base-content/60\">${esc(n.author)}:</span> ${esc(n.text)}</div>`).join('');\n\
     };\n\
-    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail));\n\
+    host.root?.addEventListener('sheet-select', (e) => tapped(e.detail), { signal: host.signal });\n\
 \n\
 \n\
     const composer = document.createElement('div');\n\
@@ -103958,8 +103847,7 @@ const ViewRegistry = {\n\
       drawPanel();\n\
       tapped(picked);\n\
     };\n\
-    const heard = (e) => { if (e.detail?.repo === REG() && !stale()) take(e.detail.notes); else if (stale()) window.removeEventListener('notes:changed', heard); };\n\
-    window.addEventListener('notes:changed', heard);\n\
+    window.addEventListener('notes:changed', (e) => { if (e.detail?.repo === REG()) take(e.detail.notes); }, { signal: host.signal });\n\
     drawPanel();\n\
     if (token()) N.load(reg()).catch((e) => { failed('Could not read the range notes', e); if (!stale()) drawPanel(); });\n\
 \n\
@@ -104004,13 +103892,13 @@ const ViewRegistry = {\n\
   },\n\
 \n\
   SHEET_THEMES: {\n\
-    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', stripeBg: '#f4f9fc', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
-    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', stripeBg: '#f2f7fa', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
-    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', stripeBg: '#f0f9f8', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
-    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', stripeBg: '#f1f8f4', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
-    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', stripeBg: '#f5f7f8', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
-    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', stripeBg: '#fcf6f0', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
-    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', stripeBg: '#f9fafb', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
+    blue:   { thBg: '#c8e1ee', thText: '#000000', thBorder: '#a8cee0', subtotalBg: '#daf0fa', totalBorder: '#000000' },\n\
+    navy:   { thBg: '#104e70', thText: '#ffffff', thBorder: '#0a354d', subtotalBg: '#bce3f5', totalBorder: '#104e70' },\n\
+    teal:   { thBg: '#0d5c58', thText: '#ffffff', thBorder: '#073d3a', subtotalBg: '#bbf0eb', totalBorder: '#0d5c58' },\n\
+    green:  { thBg: '#1e5e3a', thText: '#ffffff', thBorder: '#133d26', subtotalBg: '#c2e8d1', totalBorder: '#1e5e3a' },\n\
+    dark:   { thBg: '#273238', thText: '#ffffff', thBorder: '#181f23', subtotalBg: '#cfd8dc', totalBorder: '#273238' },\n\
+    bronze: { thBg: '#8c4d15', thText: '#ffffff', thBorder: '#5c330e', subtotalBg: '#fde3cc', totalBorder: '#8c4d15' },\n\
+    gray:   { thBg: '#4b5563', thText: '#ffffff', thBorder: '#374151', subtotalBg: '#e5e7eb', totalBorder: '#374151' },\n\
   },\n\
 \n\
   themeFromColor(hex) {\n\
@@ -104025,7 +103913,6 @@ const ViewRegistry = {\n\
       thBg: '#' + clean,\n\
       thText,\n\
       thBorder: '#' + clean,\n\
-      stripeBg: '#' + clean + '12',\n\
       subtotalBg: '#' + clean + '38',\n\
       totalBorder: thText === '#000000' ? '#000000' : '#' + clean,\n\
     };\n\
@@ -104275,7 +104162,7 @@ const ViewRegistry = {\n\
  \n\
  \n\
     const byCell = new Map();\n\
-    for (const p of (layout.drawings || layout.images || [])) {\n\
+    for (const p of (layout.drawings || [])) {\n\
       const key = `${p.row}:${p.col}`;\n\
       byCell.set(key, [...(byCell.get(key) || []), p]);\n\
     }\n\
@@ -104283,7 +104170,7 @@ const ViewRegistry = {\n\
       layout.cols.map(c => `<col style=\"width:${c.width}px\">`).join('') + '</colgroup>';\n\
  \n\
     const lvBtns = ol ? Array.from({ length: ol.levels + 1 }, (_, i) =>\n\
-      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" title=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
+      `<b class=\"xl-ol-lv\" data-ol=\"lv\" data-lv=\"${i + 1}\" style=\"left:${3 + i * 13}px\" data-title-tip=\"Show outline level ${i + 1}\">${i + 1}</b>`).join('') : '';\n\
 \n\
  \n\
 \n\
@@ -104299,7 +104186,7 @@ const ViewRegistry = {\n\
         }\n\
         if (r === g.summary) {\n\
           h += `<b class=\"xl-ol-btn\" data-ol=\"${i}\" style=\"left:${lane(g.level)}px\" ` +\n\
-               `title=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
+               `data-title-tip=\"${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}\">${g.collapsed ? '+' : '−'}</b>`;\n\
         }\n\
       });\n\
       return h;\n\
@@ -104545,7 +104432,7 @@ const ViewRegistry = {\n\
       for (const b of btns) {\n\
         const g = groups[Number(b.dataset.ol)];\n\
         b.textContent = g.collapsed ? '+' : '−';\n\
-        b.title = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
+        b.dataset.titleTip = `${g.collapsed ? 'Expand' : 'Collapse'} rows ${g.r1}-${g.r2}`;\n\
       }\n\
     };\n\
     for (const t of ['pointerdown', 'mousedown', 'dblclick']) table.addEventListener(t, (e) => {\n\
@@ -104674,26 +104561,13 @@ function registerViewer() {\n\
     const frame = opts.frame ?? !opts.fill;\n\
     const bodyClass = (opts.fill ? 'flex-1 min-h-0' : 'h-[calc(100vh-180px)]')\n\
       + (frame ? ' border border-base-300 rounded-lg' : '');\n\
-\n\
  \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
  \n\
-\n\
-\n\
+ \n\
     const moduleOpts = opts.modules || {};\n\
     return {\n\
-\n\
- \n\
-      description: 'Multi-mode file viewer (raw, code, preview, table, tree, edit (opt-in), image, pdf, page, docx, sheet, xlsx) with ' +\n\
-        'pluggable render modules. The image, pdf and office modules re-fetch the file as base64 through ' +\n\
-        \"window.gh, since a binary's bytes do not survive the text pipeline, so they work in a \" +\n\
-        'private repo too; they are the modules marked exclusive, which outranks a host\\'s blanket ' +\n\
-        'defaultMode.',\n\
+      description: 'One file read in any of the modes ViewRegistry holds for its kind.',\n\
 \n\
       template: `\n\
 \n\
@@ -104803,13 +104677,6 @@ function registerViewer() {\n\
             </button>\n\
 \n\
 \n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
-\n\
             <details class=\"dropdown dropdown-end\" data-auto-close>\n\
               <summary class=\"btn btn-square btn-ghost hover:text-primary\"\n\
                        :data-title-tip=\"'Read this file as: ' + (availableModes.find(m => m.id === mode)?.label || mode)\">\n\
@@ -104860,7 +104727,7 @@ function registerViewer() {\n\
           <span class=\"loading loading-spinner loading-lg text-primary\"></span>\n\
         </div>\n\
         <div x-show=\"!viewLoading\" class=\"${bodyClass} bg-base-100 overflow-hidden\">\n\
-          <div class=\"h-full\" x-html=\"viewHtml\"></div>\n\
+          <div class=\"h-full\" data-view-body></div>\n\
         </div>`,\n\
 \n\
       file: '',\n\
@@ -104872,7 +104739,7 @@ function registerViewer() {\n\
       origin: null,\n\
  \n\
  \n\
-\n\
+ \n\
       meta: null,\n\
  \n\
  \n\
@@ -104890,8 +104757,6 @@ function registerViewer() {\n\
 \n\
       modeLinks: [],\n\
       viewLoading: false,\n\
-      commits: [],\n\
-      commitsFor: '',\n\
       showCopy: opts.copy !== false,\n\
 \n\
  \n\
@@ -104946,20 +104811,25 @@ function registerViewer() {\n\
         );\n\
       },\n\
 \n\
+ \n\
+      destroy() { this._leave?.(); },\n\
+\n\
       get repo() { return this.origin?.repo || Alpine.store('browser')?.repo; },\n\
 \n\
 \n\
 \n\
 \n\
 \n\
+ \n\
 \n\
-\n\
-      get ref() {\n\
-        const store = Alpine.store('browser');\n\
-        const scanned = (repo) => (store && store.repo === repo && store.defaultRef) || '';\n\
-        if (this.origin) return this.origin.ref || scanned(this.origin.repo) || 'main';\n\
-        return (store && store.ref) || (store && store.defaultRef) || 'main';\n\
+ \n\
+ \n\
+      get namedRef() {\n\
+        const store = Alpine.store('browser'), o = this.origin;\n\
+        if (!o) return store?.ref || store?.defaultRef || '';\n\
+        return o.ref || window.GH?.refFor?.(o.repo, this.file) || (store?.repo === o.repo && store.defaultRef) || '';\n\
       },\n\
+      get ref() { return this.namedRef || 'main'; },\n\
       get ext() { return this.file ? this.file.split('.').pop().toLowerCase() : ''; },\n\
 \n\
 \n\
@@ -104976,6 +104846,7 @@ function registerViewer() {\n\
         return { name: this.file, ext: this.ext, content: this.content,\n\
                  repo: this.origin?.local ? '' : (this.repo || ''),\n\
                  ref: this.origin?.local ? '' : this.ref,\n\
+                 named: this.origin?.local ? '' : this.namedRef,\n\
  \n\
 \n\
                  branch: this.origin?.local ? '' : (this.origin?.branch || ''),\n\
@@ -105067,14 +104938,14 @@ function registerViewer() {\n\
         if (!r || !this.file) return [];\n\
         const urls = [\n\
           { l: 'GitHub', i: 'ph-github-logo', u: window.RepoAddress.github.blob(r, ref, this.file) },\n\
-          { l: 'Raw',    i: 'ph-file-text',   u: 'https://raw.githubusercontent.com/' + r + '/' + ref + '/' + this.file }\n\
+          { l: 'Raw',    i: 'ph-file-text',   u: 'https://raw.githubusercontent.com/' + r + '/' + window.RepoAddress.github.enc(ref + '/' + this.file) }\n\
         ];\n\
 \n\
 \n\
  \n\
         if (this.ext === 'html' && r.split('/')[0] === 'mehrlander') {\n\
           urls.push({ l: 'Toss render', i: 'ph-disc',\n\
-            u: 'https://mehrlander.github.io/web-tools/pages/toss-render.html#gh=' + r + '@' + ref + ':' + this.file });\n\
+            u: sitePage('toss-render.html') + '#gh=' + r + '@' + ref + ':' + this.file });\n\
         }\n\
  \n\
  \n\
@@ -105132,15 +105003,11 @@ function registerViewer() {\n\
         this.file = file;\n\
         this.content = content;\n\
         this.origin = origin || null;\n\
-\n\
-\n\
  \n\
  \n\
-        this.$root.__sheets = null;\n\
+        this.$root.__sheets = this.$root.__doc = this.$root.__deck = null;\n\
         this.meta = null;\n\
         this.modeLinks = [];\n\
-        this.commits = [];\n\
-        this.commitsFor = '';\n\
         this.viewLoading = true;\n\
         const modes = this.availableModes;\n\
         const preferred = this.resolveDefaultMode(this.fileContext, modes);\n\
@@ -105157,83 +105024,81 @@ function registerViewer() {\n\
 \n\
       _afterSeq: 0,\n\
 \n\
+\n\
+      _leave: null,\n\
+\n\
       async switchMode(id) {\n\
+\n\
+\n\
+        const seq = ++this._afterSeq, current = () => this._afterSeq === seq && this.$root.isConnected;\n\
+        this._leave?.();\n\
+        const leaving = new AbortController();\n\
+        this._leave = () => leaving.abort();\n\
         this.viewLoading = true;\n\
  \n\
  \n\
- \n\
 \n\
-\n\
- \n\
  \n\
         this.controlSlot()?.replaceChildren();\n\
         this.$root.querySelector('[data-held-edits-slot]')?.replaceChildren();\n\
         this.modeLinks = [];\n\
-        const mod = await ViewRegistry.prepare(id);\n\
+        const pane = this.$root.querySelector('[data-view-body]');\n\
+        let mod;\n\
+        try { mod = await ViewRegistry.prepare(id); }\n\
+        catch (e) {\n\
+          if (!current()) return;\n\
+          window.__note?.(e, { where: 'alpineComponents/viewer.js', why: this.file + ' is not drawn as ' + id });\n\
+          this.mode = id;\n\
+          pane.innerHTML = `<p class=\"p-6 text-sm text-error\">${ViewRegistry.esc(e?.message || e)}, so the file cannot be shown this way. The Raw mode needs nothing loaded.</p>`;\n\
+          this.viewLoading = false;\n\
+          return;\n\
+        }\n\
+        if (!current()) return;\n\
         this.mode = id;\n\
-        const seq = ++this._afterSeq;\n\
+ \n\
+ \n\
+ \n\
+        pane.innerHTML = this.viewHtml;\n\
         await new Promise(r => this.$nextTick(r));\n\
- \n\
- \n\
-\n\
- \n\
- \n\
-\n\
-\n\
-\n\
-\n\
+        if (!current()) return;\n\
 \n\
  \n\
 \n\
 \n\
 \n\
+ \n\
+ \n\
 \n\
-        const mounting = mod.after && mod.after(this.fileContext, {\n\
-          report: (m) => { this.meta = m || null; },\n\
-          links: (list) => { this.modeLinks = Array.isArray(list) ? list : []; },\n\
+        const asJob = async (fn) => window.__job ? window.__job('View ' + this.namePart + ' as ' + mod.label, { cause: 'tap' }, fn) : fn();\n\
+        const mounting = mod?.after && asJob(() => mod.after(this.fileContext, {\n\
+          report: (m) => { if (current()) this.meta = m || null; },\n\
+          links: (list) => { if (current()) this.modeLinks = Array.isArray(list) ? list : []; },\n\
           controls: this.controlSlot(),\n\
           root: this.$root,\n\
-          alive: () => this._afterSeq === seq && this.$root.isConnected,\n\
+          alive: current,\n\
+\n\
+ \n\
+ \n\
+          signal: leaving.signal,\n\
+          onLeave: (fn) => { if (leaving.signal.aborted) fn(); else leaving.signal.addEventListener('abort', fn, { once: true }); },\n\
 \n\
 \n\
           opts: moduleOpts[id] || {},\n\
-        });\n\
+        }));\n\
         this.viewLoading = false;\n\
 \n\
 \n\
 \n\
 \n\
- \n\
- \n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
 \n\
  \n\
 \n\
 \n\
-\n\
-\n\
-\n\
- \n\
-\n\
- \n\
-\n\
- \n\
- \n\
         try { await mounting; }\n\
         catch (e) { console.error(`viewer: the ${id} module failed to mount`, e); }\n\
       },\n\
 \n\
       controlSlot() { return this.$root.querySelector('[data-view-controls]'); },\n\
-\n\
-      openUrls() {\n\
-        const el = this.$root.querySelector('dialog.viewer-urls');\n\
-        if (el) el.showModal();\n\
-      },\n\
 \n\
       async copy() {\n\
         if (!this.content) return;\n\

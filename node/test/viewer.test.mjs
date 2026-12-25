@@ -562,5 +562,5 @@ test('a VBA module opens in the Code view, marked for Prism as vba', () => {
     assert.ok(code.test(f), `${ext} is offered the Code view`);
     assert.match(code.render(f), /class="language-vba"/, `${ext} renders as language-vba`);
   }
-  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-ps1"/, 'other extensions keep their own name');
+  assert.match(code.render({ ext: 'ps1', content: 'Write-Host 1' }), /class="language-powershell"/, 'and PowerShell by Prism\'s name for it');
 });

@@ -601,7 +601,9 @@ class GH {
   async bytes(path, opts = {}) {
     const { ref: at, ...rest } = opts;
     opts = rest;
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
+    // Each part encoded, or a # or ? in a file's name would end the address.
+    const where = String(path).split('/').map(encodeURIComponent).join('/');
+    const data = await this.req(`contents/${where}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);
     if (Array.isArray(data)) throw new Error('Path is a directory');
     // The contents API empties "content" for files over 1 MB. Fall back to the
     // git blobs API by sha (base64, served up to 100 MB) and keep the metadata
@@ -23082,7 +23084,9 @@ export default class GH {\n\
   async bytes(path, opts = {}) {\n\
     const { ref: at, ...rest } = opts;\n\
     opts = rest;\n\
-    const data = await this.req(`contents/${path}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);\n\
+    // Each part encoded, or a # or ? in a file's name would end the address.\n\
+    const where = String(path).split('/').map(encodeURIComponent).join('/');\n\
+    const data = await this.req(`contents/${where}?ref=${encodeURIComponent(at || this.readRef(path))}`, opts);\n\
     if (Array.isArray(data)) throw new Error('Path is a directory');\n\
     // The contents API empties \"content\" for files over 1 MB. Fall back to the\n\
     // git blobs API by sha (base64, served up to 100 MB) and keep the metadata\n\

@@ -2753,7 +2753,7 @@
    "family": "alpineComponents/stage",
    "lines": 6200,
    "bytes": 360000,
-   "tests": 14,
+   "tests": 16,
    "bundle": {
     "app": {
      "raw": 220000,
@@ -6515,7 +6515,7 @@
    "family": "kits/text-*",
    "lines": 560,
    "bytes": 28000,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 20000,

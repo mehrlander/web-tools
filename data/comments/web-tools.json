@@ -47649,6 +47649,11 @@
 ],[],[]],
 
 ["comment",[
+"AND TO AIM IT, by the same route: the bench takes the destination when it",
+"mounts, or on the spot."
+],[],[]],
+
+["comment",[
 "THE COURIER INTAKE'S FLAG, read at load. The shell rebuilds the query from",
 "the parameters it knows on its first syncUrl, which can run before the bench",
 "mounts, so `courier=1` is captured here rather than in init.",
@@ -48533,8 +48538,6 @@
 "mounts on the way in, after the call that aimed it; so the aim is",
 "parked on the store and read here, once, ahead of the link's."
 ],[],[]],
-
-["comment","no store, no aim",[],[]],
 
 ["comment",[
 "THE READING THE SENDER WAS ON. `view` applies immediately, since it",
@@ -55400,6 +55403,20 @@
 ["lib/alpineComponents/viewer.js",[
 ["comment","Whether the text reached the clipboard.",[],[]],
 
+["comment","A page of this site, on the branch this page runs from (?use=), if any.",[],[]],
+
+["comment","The libraries more than one mode needs, each at one address.",[],[]],
+
+["comment","The extensions Code takes, and what Prism calls each language.",[],[]],
+
+["comment","A cell's own value as its tip: `tooltip: true` has Tabulator write it as markup.",[],[]],
+
+["comment",[
+"One request for an address however many viewers ask, and another try after",
+"a failure. Prism again would replace window.Prism, so what the page has",
+"already, from whichever address, is not loaded."
+],[],[]],
+
 ["comment",[
 "Where Prism's autoloader fetches a language from: JSDELIVR, AND THE SAME",
 "PACKAGE THE CORE CAME FROM. The cdnjs path this used has no version segment,",
@@ -55507,16 +55524,13 @@
 ],[],[]],
 
 ["comment",[
-"VBA modules exported from Excel (.bas, .cls, .frm) read as Prism's `vba`, an alias the",
-"autoloader resolves to visual-basic; every other extension names its own language."
-],[],[]],
-
-["comment",[
 "Highlight, then declare. The order is load-bearing in one direction",
 "only: highlighting rewrites the box's children and would drop nothing,",
 "since the declaration lives on the box itself, but the source has to be",
 "the file as fetched and Prism never changes a character of it."
 ],[],[]],
+
+["comment","not highlightAll, which does every slide's again",[],[]],
 
 ["comment",[
 "A note anywhere in here then reads `lib/kits/peek.js:340-360` rather",
@@ -55540,12 +55554,6 @@
 "content to this viewer: content nobody has vetted, rendered on an",
 "origin whose localStorage holds a GitHub token. The html branch below",
 "was already sandboxed; this closes the other half."
-],[],[]],
-
-["comment",[
-"charset=utf-8, or a page with no <meta charset> is decoded as the",
-"locale default and every non-ASCII character mojibakes. Same fix,",
-"same reason, as mountFrame in pages/toss-render.html."
 ],[],[]],
 
 ["comment",[
@@ -55658,6 +55666,11 @@
 ],[],[]],
 
 ["comment",[
+"Drawn beside what is on screen and put in its place when it is whole,",
+"so a longer read that fails leaves the history already there."
+],[],[]],
+
+["comment",[
 "The document with its changes marked in place, in Preview's column",
 "and typography (redline, in kits/md-diff.js). Compared with the merge",
 "base of the file's ref and a base: the host's `modules.changes.base`,",
@@ -55719,11 +55732,8 @@
 ],[],[]],
 
 ["comment",[
-"NO TOOLBAR OF ITS OWN. Both of this mode's controls go to the viewer's",
-"header through ctx.controls, so the content box is the table and",
-"nothing else. The strip that used to sit here cost a band of a phone",
-"screen and put a labelled checkbox in a row of icon buttons, which is",
-"two idioms for one job."
+"Both of this mode's controls go to the viewer's header through",
+"ctx.controls, so the content box is the table and nothing else."
 ],[],[]],
 
 ["comment",[
@@ -55736,6 +55746,8 @@
 "views, and the explorer cannot mount without it, so it is waited",
 "for whenever it is missing."
 ],[],[]],
+
+["comment","Offered where a host has a workbench: the budget-drs app does.",[],[]],
 
 ["comment",[
 "TREE IS THE READER: kits/json-explorer.js, the native themed tree",
@@ -55810,18 +55822,6 @@
 "non-Latin-1 character throws."
 ],[],[]],
 
-["comment","unnamed: the selection, else the default branch",[],[]],
-
-["comment",[
-"Over 1 MB the contents API empties `content`; the blobs API serves",
-"the same bytes by sha up to 100 MB. Same fallback gh.get makes."
-],[],[]],
-
-["comment",[
-"The contents API reports `size`; fall back to deriving it from the",
-"base64 length, which is exact once padding is subtracted."
-],[],[]],
-
 ["comment",[
 "A PDF is the first subject here whose readings are not all renderings,",
 "and the split is deliberate. This module is the FIRST LOOK: a page on a",
@@ -55877,21 +55877,6 @@
 "painting the previous file's page over the current one. It is scoped",
 "to THIS viewer (see _afterSeq); the registry-wide counter it replaces",
 "made three concurrent viewers cancel each other."
-],[],[]],
-
-["comment",[
-"Two sources, the same pair the image module reads and for the same",
-"reason: a local file was already decoded by its host and arrives as",
-"a data: URI, a repo file has to be fetched as bytes because the",
-"text pipeline destroyed it on the way in."
-],[],[]],
-
-["comment","unnamed: the selection, else the default branch",[],[]],
-
-["comment",[
-"Over 1 MB the contents API empties `content`; the blobs API",
-"serves the same bytes by sha up to 100 MB. Same fallback gh.bytes",
-"makes, repeated here because this module addresses another repo."
 ],[],[]],
 
 ["comment",[
@@ -56362,12 +56347,8 @@
 "the only way to see a pivot's source range, a hidden sheet, or a web",
 "query was a browser console.",
 "",
-"TABULATOR SINCE 2026-10-23, after plain tables from 2026-09-13. The",
-"plain tables were chosen because these views are short; they turned",
-"out wide, and what a wide table needs (sort, copy, hide a column) is",
-"what a grid's header menu gives. The plain table stays as the",
-"fallback when Tabulator does not load. The Grid mode's two files, so",
-"a workbook read in both loads them once."
+"Tabulator draws the tables: they are wide, and what a wide table needs",
+"(sort, copy, hide a column) is what a grid's header menu gives."
 ],[],[]],
 
 ["comment",[
@@ -56529,38 +56510,11 @@
 ],[],[]],
 
 ["comment",[
-"THESE TABLES ARE WIDE, NOT LONG, which is the opposite of what",
-"the mode's own note assumed when it chose a plain table over",
-"Tabulator. Measured on a real workbook at 390px: Sheets is 3",
-"rows across 15 columns and 1219px wide in a 372px pane, Parts",
-"17 rows and 1108px, Pivots 1 row and 941px. Six of the seven",
-"overflow sideways; the one that does not is Records, the only",
-"one with many rows.",
-"",
-"So the reach for a grid library would have been aimed at the",
-"wrong axis: Tabulator answers row count, and this is column",
-"count, which it would scroll sideways too while costing every",
-"other tab an asset load. What the pane needed was the scroll",
-"CONTAINED, so the table moves under a tab strip and filter that",
-"stay put, rather than the whole pane sliding out from under",
-"them. The house style allows a table its own overflow box for",
-"exactly this."
-],[],[]],
-
-["comment",[
 "The M a query runs is source code, so it is shown as source and",
 "not squeezed into a table cell."
 ],[],[]],
 
-["comment",[
-"ONE GRID AT A TIME, in Tabulator, which this mode loads as the",
-"Grid mode does. The plain tables these replaced were chosen",
-"because the views are wide rather than long and Tabulator was",
-"judged to answer length; what a wide table needs is to sort, copy",
-"and hide a column, which kits/row-menu.js's header menu gives any",
-"grid built through rowMenu.grid where that is loaded. Where",
-"Tabulator itself is missing, the plain table still draws."
-],[],[]],
+["comment","ONE GRID AT A TIME.",[],[]],
 
 ["comment",[
 "A cache field may be called \"Amt. Paid\", and a dot in a field",
@@ -56629,6 +56583,8 @@
 "repaints synchronously off the survey; only the figures and the",
 "three actions wait for this."
 ],[],[]],
+
+["comment","Save needs no link, so a kit that did not load costs only that.",[],[]],
 
 ["comment",[
 "A row count only where an item is a table: the cells reading is",
@@ -56873,8 +56829,6 @@
 
 ["comment","0 means \"no header row\": profile every row and name no heading.",[],[]],
 
-["comment","A grid narrows in place; the plain table it falls back to redraws.",[],[]],
-
 ["comment",[
 "A WORD DOCUMENT AS THE PAGES IT PRINTS TO. The reading view below",
 "this recovers a .docx's structure and discards how it looked; this",
@@ -56920,7 +56874,8 @@
 "fell inside a table and stale where the file was edited after",
 "its last full save, and honouring them gave one form a page",
 "2.75 pages tall. Explicit page breaks and section breaks still",
-"start a page, in this mode as in any."
+"start a page, in this mode as in any.",
+"An HTML part the file embeds would be drawn as a frame that runs its script here."
 ],[],[]],
 
 ["comment",[
@@ -57077,10 +57032,6 @@
 "stop rather than paint the previous file over the current one."
 ],[],[]],
 
-["comment","The same two sources the image, pdf and xlsx modules read.",[],[]],
-
-["comment","unnamed: the selection, else the default branch",[],[]],
-
 ["comment",[
 "Word embeds diagrams as EMF and WMF, Windows metafile formats no",
 "browser draws. mammoth's default hands them through as an <img>",
@@ -57154,7 +57105,9 @@
 "A lib file, through the page's loader. gh.load honours ?use=, so a branch",
 "preview reads the branch's copy of the kit rather than main's. Every page",
 "that embeds the viewer boots gh (lib/entry.js), so there is no second route.",
-"Async so a missing loader rejects, and a caller's .catch still holds."
+"Async so a missing loader rejects, and a caller's .catch still holds.",
+"A failure is kept here (window.__note) and thrown on, so a caller that can",
+"do without the file only goes on."
 ],[],[]],
 
 ["comment",[
@@ -57228,11 +57181,9 @@
 "wondering; the workbook name stays for the callers that have it."
 ],[],[]],
 
-["comment","unnamed: the selection, else the default branch",[],[]],
-
 ["comment",[
-"Over 1 MB the contents API empties `content`; the blobs API serves the",
-"same bytes by sha. Same fallback gh.bytes makes."
+"The page's own client, pointed at this file's repository. A ref nobody",
+"named is left empty, which GitHub answers from the default branch."
 ],[],[]],
 
 ["comment",[
@@ -57542,8 +57493,8 @@
 ],[],[]],
 
 ["comment",[
-"The DRAWN rows, in order: a hidden row is not on the page, so the",
-"arrows step over it the way Excel's do."
+"The rows and columns on screen, in order: a row folded under a + and a",
+"hidden column are stepped over, as Excel steps over them."
 ],[],[]],
 
 ["comment","The drawn cell at a position, which inside a merge is the merge's anchor.",[],[]],
@@ -57592,9 +57543,9 @@
 "THE SELECTION AS TEXT EXCEL PASTES: tabs between cells, a line per row,",
 "each cell as it is SHOWN, which is what Excel itself puts on the",
 "clipboard for another program. A merge's value sits in its first cell",
-"and the cells it covers are empty, as in Excel. Only drawn rows: a",
-"hidden row is not on the page, and a sheet past the draw cap copies as",
-"far as it was drawn.",
+"and the cells it covers are empty, as in Excel. Rows folded under a + and",
+"hidden columns inside the selection are copied and summed, as Excel's are;",
+"a sheet past the draw cap copies as far as it was drawn.",
 "",
 "`formulas`: a cell that computes is written as its own formula instead,",
 "'=' and all, which Excel enters as a formula when it reads the paste. A",
@@ -58234,22 +58185,10 @@
 ],[],[]],
 
 ["comment",[
-"WHAT A HOST CONTRIBUTES TO ONE MODULE, keyed by module id:",
-"`{ pdf: { start, onPaint, onMount } }`. Namespaced rather than flat",
-"because the alternative is a factory option per module per hook, and the",
-"module is what knows which hooks it has. A module that reads none of",
-"this is unaffected, and a host that passes none gets today's behavior.",
-"",
-"It exists because a host can address a file more precisely than the file",
-"knows: home's submittal page points at a table AND the rows a reference",
-"is about. Today the only reader is ViewRegistry.headerFilter; the slot is",
-"general because the alternative was a `filter` factory option that only",
-"two of eleven modules would ever read."
-],[],[]],
-
-["comment",[
-"The registry above is the list, so name it rather than a plausible one.",
-"This line advertised an `image` mode for a long time before one existed."
+"WHAT A HOST CONTRIBUTES TO ONE MODULE, keyed by module id, as",
+"`{ table: { filter, at }, changes: { base } }`: a host can address a file",
+"more precisely than the file knows. Each module reads its own slice, and",
+"one that reads none is unaffected."
 ],[],[]],
 
 ["comment",[
@@ -58353,16 +58292,6 @@
 ["comment","The FAB's Text tab, under its own icon (textInfo).",[],[]],
 
 ["comment",[
-"NOT FOR A BINARY. copy() writes the viewer's text content,",
-"which for a PDF or an image is the mangled UTF-8 decode of its",
-"bytes, so the button was offering a screenful of replacement",
-"characters as though it were the file. Same reason the header",
-"line goes silent for a binary rather than deriving a lie from",
-"that text (see the stats getter), and it takes a button out of",
-"the row while it is at it."
-],[],[]],
-
-["comment",[
 "HOW THIS FILE IS BEING READ. Next to the mode's own controls,",
 "since both are about the view rather than about the file."
 ],[],[]],
@@ -58401,8 +58330,8 @@
 
 ["comment",[
 "What a render module measured about the file, when it knows something",
-"the host cannot derive from the text. Only the image module reports,",
-"and only after its fetch; `stats` prefers it. Cleared by every show()."
+"the host cannot derive from the text, such as an image's pixels. `stats`",
+"prefers it. Cleared by every show()."
 ],[],[]],
 
 ["comment",[
@@ -58477,14 +58406,18 @@
 "same guard in alpineComponents/file-review.js."
 ],[],[]],
 
+["comment","What the mode on screen left behind goes with the viewer.",[],[]],
+
 ["comment",[
 "THE LINK-BUILDING BOUNDARY, in lib/kits/repo-address.js's terms: an address",
 "that names no @ref parses as '' (unspecified, so the contents API",
 "resolves the repo's default branch), and '' is exactly what fileUrls",
 "below cannot hold, since it yields blob//path and @/path. So the",
 "fallback is resolved here, once, rather than guessed at parse time.",
-"Prefer a default branch the shell actually scanned, and only for the",
-"repo it scanned it for; 'main' is the last resort, not the first."
+"What the address or the page's selection (?refs=, GH.refFor) names, then",
+"a default branch the shell scanned, and only for the repo it scanned it",
+"for; 'main' is the last resort, for a link. A read asks at namedRef,",
+"where '' has GitHub answer from the default branch."
 ],[],[]],
 
 ["comment",[
@@ -58595,10 +58528,8 @@
 ],[],[]],
 
 ["comment",[
-"Anything a module published about the LAST file, dropped before the",
-"next one loads. A host reading __sheets between the show() and the",
-"module's mount would otherwise get the previous workbook's tabs and",
-"a switch that moves a table nobody is looking at."
+"What a module published about the LAST file, dropped before the next one",
+"loads: a host reading it in between would drive a table nobody sees."
 ],[],[]],
 
 ["comment",[
@@ -58612,32 +58543,41 @@
 "their next await, leaving a slide on \"Reading the PDF…\" for good."
 ],[],[]],
 
+["comment","Ends the mount on screen: its listeners, its grid (see onLeave below).",[],[]],
+
 ["comment",[
-"Before the new mode mounts, not after: a control belongs to one mode,",
-"and the raw view inheriting the table view's filter toggle would be",
-"a button that operates something no longer on screen.",
-"Found by attribute rather than through $refs, the same way openUrls",
-"reaches its dialog: this template is injected as a string, so an",
-"x-ref on it is not registered and $refs.controls reads undefined,",
-"which is a slot that silently never fills rather than an error."
+"Claimed before anything is waited for, so of two switches the later one",
+"stands whichever files arrive first."
 ],[],[]],
 
 ["comment",[
-"`after` gets a way back, not just the file. Only one module needs",
-"`report`: the image module learns the file's REAL byte count and",
-"pixel size when it fetches, facts the host cannot derive from the",
-"text it holds and had been printing wrongly. Anything a module",
-"reports is scoped to the file on screen and cleared by the next",
-"show().",
+"Before the new mode mounts, not after: a control belongs to one mode,",
+"and the raw view inheriting the table view's filter toggle would be",
+"a button that operates something no longer on screen. Found by",
+"attribute: an x-ref in a template injected as a string is not registered."
+],[],[]],
+
+["comment",[
+"Written once a switch, not bound: a mode fills this markup by hand, so",
+"a redraw behind its back would leave the pane an empty shell, and the",
+"same mode chosen again has to draw afresh."
+],[],[]],
+
+["comment",[
+"`after` gets a way back, not just the file. A module reports what the",
+"host cannot derive from the text it holds: the image module the file's",
+"REAL byte count and pixel size, a workbook its size. A report is about",
+"the file on screen and is cleared by the next show().",
 "",
-"`root` and `alive` are what make a module SAFE TO MOUNT TWICE, and",
-"both were missing. A module used to find its own markup with",
-"document.getElementById, which is a page-wide question with one",
-"answer, so the second viewer on a page rendered into the FIRST",
-"one's DOM: its pager, its page count, its byte size and its canvas",
-"all landed on a slide showing a different document, and its own",
-"slide was never touched. `root` is this viewer's element, and",
-"`alive` is this call's own claim on it."
+"`root` and `alive` are what make a module SAFE TO MOUNT TWICE: three",
+"viewers stand on one page, so a module finds its markup under `root`",
+"and never by an id, and `alive` is this call's own claim on it."
+],[],[]],
+
+["comment",[
+"For what a mount leaves outside its own markup: `signal` takes a",
+"listener off the page when the mode is left, and onLeave runs a",
+"teardown, a grid's destroy()."
 ],[],[]],
 
 ["comment",[
@@ -58646,30 +58586,13 @@
 ],[],[]],
 
 ["comment",[
-"AND THE MOUNT IS PART OF THE SHOW, which is the whole contract a",
-"host has to go on. `after` is a module's async mount: it fetches",
-"the bytes, loads its library, parses, draws, and publishes",
-"whatever it publishes on `root`. That promise used to be dropped",
-"here, so `show()` resolved before this function had been CALLED,",
-"and every host that needed anything the module produces had to",
-"guess when. Five workarounds grew out of that one gap: a poll for",
-"the sheet list at three call sites in home's submittal page, a",
-"second poll there for the first drawn grid, and the effect in",
-"stage.js watching `meta`. So show() now means what its callers",
-"already read it as: the file is shown.",
-"",
-"SETTLED, NOT SUCCEEDED. A module reports its own failure in its",
-"own pane and has always been allowed to give up; awaiting it must",
-"not turn that into a rejected show() for a host that never had one",
-"to handle. What a module publishes after this point, from a",
-"callback it does not itself await, is still not covered: the image",
-"module reports its pixel size from an `img.onload`, so `meta` stays",
-"a reactive read.",
-"",
-"The two costs, neither worth a timeout: show() is now as slow as",
-"the mount, which for a PDF is the whole pdf.js load, and a mount",
-"that never settles never resolves, where before it resolved onto a",
-"blank pane."
+"AND THE MOUNT IS PART OF THE SHOW, so a host that awaits show() has",
+"what the module publishes on `root`. SETTLED, NOT SUCCEEDED: a module",
+"reports its own failure in its own pane, and must not turn it into a",
+"rejected show(). What a module publishes from a callback it does not",
+"itself await is not covered: the image module reports its pixel size",
+"from an `img.onload`, so `meta` stays a reactive read. The cost is that",
+"show() is as slow as the mount, for a PDF the whole pdf.js load."
 ],[],[]]
 ]],
 ["lib/alpineComponents/waiting.js",[
@@ -60226,6 +60149,8 @@
 ],[],[]],
 
 ["comment","The selection, for code that builds a request itself. '' means none.",[],[]],
+
+["comment","Each part encoded, or a # or ? in a file's name would end the address.",[],[]],
 
 ["comment",[
 "The contents API empties \"content\" for files over 1 MB. Fall back to the",
@@ -132020,7 +131945,7 @@
 "parse a registry with the same code."
 ],[],[]],
 
-["comment","Counts a line's fields and reads none.",[],[]],
+["comment","Each file with a loop of its own, and why. The list may only shrink.",[],[]],
 
 ["comment",[
 "The shape of the copies: a character loop that toggles on a double quote,",
@@ -167380,6 +167305,14 @@
 ["comment",[
 "The column's own scroller, read from the handle. This used to name",
 "`.sd-track` and `scrollLeft`: pages moved sideways then."
+],[],[]]
+]],
+["node/test/viewer-modes.test.mjs",[
+["header",[
+"What holds for every way the viewer reads a file: the later of two switches",
+"stands, the same mode chosen again draws afresh, a library that does not load",
+"is said, what a mode leaves outside its pane goes when the mode does, and a",
+"file's bytes are asked for under its own name at the ref its text is read at."
 ],[],[]]
 ]],
 ["node/test/viewer-mount.test.mjs",[
