@@ -51,6 +51,23 @@ test('gh-boot loads the FAB only behind that answer', () => {
   for (const m of BOOT.matchAll(/gh\.load\(FAB_BOOT\.\w+\)/g)) assert.ok(m.index > gate, m[0] + ' comes after the gate');
 });
 
+test('gh-boot, run in its own window and in a frame, loads the FAB in the first only', async () => {
+  // The mount block, with its waits cut to nothing and its loads recorded.
+  const block = BOOT.match(/  try \{\n    if \([^\n]*wantsFab\(window\)[\s\S]*?\n  \} catch \(e\) \{ console\.warn\('gh-boot: use-mode extras failed/);
+  assert.ok(block, 'the FAB mount block is where it was');
+  const names = BOOT.match(/const FAB_BOOT = (\{[\s\S]*?\n\});/)[1];
+  const boot = async (props) => {
+    const win = page(PLAIN, props), loaded = [];
+    const gh = { load: async (p) => { loaded.push(p); if (/alpine-bundle/.test(p)) win.document.dispatchEvent(new win.document.defaultView.Event('alpine:initialized')); } };
+    new Function('window', 'document', 'gh', 'setTimeout', `${lifted[0]}\nconst FAB_BOOT = ${names};\n${block[0]}', e); }`)(
+      win, win.document, gh, (fn) => setImmediate(fn));
+    for (let i = 0; i < 300; i++) await new Promise(setImmediate);
+    return loaded;
+  };
+  assert.deepEqual(await boot({}), ['alpineComponents/fab.js', 'alpineComponents/path-picker.js', 'alpine-bundle.js']);
+  assert.deepEqual(await boot({ top: {} }), []);
+});
+
 // The toolbox script, run against a stub window with its import and gh stubbed.
 async function toolbox({ framed, top = false, hosted = false }) {
   const script = [...TOSS.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].pop()[1];

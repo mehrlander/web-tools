@@ -1,0 +1,81 @@
+// The markup inside lib/'s template strings and app/index.html closes what it
+// opens, and a <template x-if> or <template x-for> holds one element. A browser
+// reports neither fault: Alpine draws the first element of such a template and
+// drops the rest, and a stray closing tag ends an element early. One extra
+// </div> in the launcher's drawer hid its Take section, its outputs and its
+// error lines on every page from 2026-12-12 to 2026-12-24 (lib/kits/fab-guide.js).
+//
+// A string may be one part of a larger piece of markup, so a closing tag with
+// nothing open before it is not a fault here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse } from 'acorn';
+import { repoRoot } from '../repo-root.mjs';
+
+const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
+const blank = (s) => s.replace(/[^\n]/g, ' ');
+const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+
+// [offset, what is wrong] for each fault in a piece of markup.
+function faults(markup) {
+  const found = [], open = [];
+  for (const { 1: close, 2: name, 3: attrs, 4: self, index } of markup.replace(/<!--[\s\S]*?-->/g, blank).matchAll(TAG)) {
+    if (VOID.test(name)) continue;
+    const top = open.at(-1);
+    if (close) {
+      if (top && top.name !== name) found.push([index, `</${name}> closes a <${top.name}>`]);
+      open.pop();
+      continue;
+    }
+    if (top?.one && top.kids++) found.push([index, `a second element in <template ${top.one}>: <${name}>`]);
+    if (!self) open.push({ name, one: name === 'template' && /\bx-(if|for)\b/.exec(attrs)?.[0], kids: 0 });
+  }
+  return found;
+}
+
+// Each template string of a script, an expression left as blanks so that every
+// offset is the file's.
+function strings(src) {
+  const out = [], opts = { ecmaVersion: 'latest', allowReturnOutsideFunction: true };
+  let ast;
+  try { ast = parse(src, { ...opts, sourceType: 'script' }); } catch { ast = parse(src, { ...opts, sourceType: 'module' }); }
+  (function walk(n) {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (n.type === 'TemplateLiteral') {
+      let text = '';
+      for (const q of n.quasis) text = text.padEnd(q.start - n.start) + src.slice(q.start, q.end);
+      out.push([n.start, text]);
+    }
+    for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') walk(n[k]);
+  })(ast);
+  return out;
+}
+
+const said = (src, base, markup, file) => faults(markup)
+  .map(([i, what]) => `${file}:${src.slice(0, base + i).split('\n').length} ${what}`);
+
+test('the scan sees both faults, and passes markup that is whole', () => {
+  assert.deepEqual(faults('<div><template x-if="a > b"><p title="</p>">x</p></template><br><!-- </div> --></div>'), []);
+  assert.deepEqual(faults('</div><div>').length, 0, 'a part of a larger piece');
+  assert.match(faults('<template x-if="p"><div></div><div></div></template>')[0][1], /second element/);
+  assert.match(faults('<section><div></section>')[0][1], /<\/section> closes a <div>/);
+});
+
+test('every component and kit closes what it opens', () => {
+  const files = execFileSync('git', ['-C', repoRoot, 'ls-files', 'lib'], { encoding: 'utf8' }).split('\n')
+    .filter((f) => /\.js$/.test(f) && !/\/demos?\//.test(f));
+  const found = files.flatMap((f) => {
+    const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    return !/<\w/.test(src) ? [] : strings(src).flatMap(([at, text]) => said(src, at, text, f));
+  });
+  assert.deepEqual(found, []);
+});
+
+test('the app shell closes what it opens', () => {
+  const src = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
+  assert.deepEqual(said(src, 0, src.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, blank), 'app/index.html'), []);
+});

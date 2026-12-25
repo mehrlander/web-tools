@@ -109,7 +109,12 @@ test('wire warns about nothing on a screen with no hover, since it draws nothing
   const real = window.console.warn;
   window.console.warn = (...a) => warnings.push(a[0]);
   try {
-    PanelTip.wire(pop, { onClose: () => {} }).detach();
+    let closed = 0;
+    const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    press($('#under'));
+    assert.equal(closed, 2, 'and Escape and a press outside still close it there');
+    w.detach();
   } finally {
     window.console.warn = real;
     pop.style.pointerEvents = '';

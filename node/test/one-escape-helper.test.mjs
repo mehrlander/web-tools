@@ -77,9 +77,10 @@ test('escaping is not idempotent, which is the no-decoding rule showing', () => 
 
 // ── the shelf stays at one ─────────────────────────────────────────────────
 
-// Two shapes, because the copies came in two idioms: the entity as a quoted
-// string, in a character map or a chain of .replace/.replaceAll calls, and the
-// browser-native new Option(s).innerHTML trick.
+// Four shapes, because the copies came in four idioms: the entity as a quoted
+// string, in a character map or a chain of .replace/.replaceAll calls; the
+// entity built from a character code; and the browser-native round trips, new
+// Option(s).innerHTML and an element's textContent read back as innerHTML.
 //
 // QUOTED is the discriminating half. Static markup carries `Save &amp; retry`
 // bare in a header (pages/console-playground.html does), and prose carries the
@@ -88,6 +89,8 @@ test('escaping is not idempotent, which is the no-decoding rule showing', () => 
 // scan free of the carve-outs a looser pattern would need.
 const ENTITY_LITERAL = /(['"`])&(?:amp|lt|gt|quot|#39);\1/;
 const OPTION_ESCAPE = /new Option\([^)]*\)\s*\.innerHTML/;
+const NUMERIC_ESCAPE = /&#\$\{|['"`]&#['"`]\s*\+/;
+const ELEMENT_ESCAPE = /(\w+)\.textContent\s*=[^;\n]*;\s*return\s+\1\.innerHTML/;
 
 // Comments are stripped first: a comment NAMING the idiom is documentation,
 // and lib/kits/chat-render.js carries one saying which idiom it replaced.
@@ -101,7 +104,7 @@ const stripComments = src => src
 // helper), so a per-line read reports the first and misses the rest.
 const definesEscape = src => {
   const clean = stripComments(src);
-  return ENTITY_LITERAL.test(clean) || OPTION_ESCAPE.test(clean);
+  return [ENTITY_LITERAL, OPTION_ESCAPE, NUMERIC_ESCAPE, ELEMENT_ESCAPE].some(re => re.test(clean));
 };
 
 // Exemptions, each an argued decision rather than an oversight. A file listed
@@ -121,6 +124,11 @@ const EXEMPT = new Map([
   ['pages/wsl-sync/pension-map.html',
     'A self-contained page in docs/loader.md\'s first tier: no gh-api, no ' +
     'gh.load, no bundle. It cannot reach window.esc without changing tier.'],
+  ['lib/alpineComponents/looks.js',
+    'It calls window.esc, and escapes numerically only where that is absent.'],
+  ['pages/drop/components/console.html',
+    'Predates this scan, which first saw its idiom on 2026-12-25. It leaves ' +
+    'quotes alone, so converting it is a change to the page.'],
   ['pages/drop/fills-concepts/1-chain-constructor/aic.html', FILLS],
   ['pages/drop/fills-concepts/2-tagged-factory/aic-1.html', FILLS],
   ['pages/drop/fills-concepts/3-reactive-surface/aic-2.html', FILLS],
