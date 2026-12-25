@@ -40,6 +40,7 @@ window.gh = { load: async () => {} };
 const drawn = [];
 window.mdDiff = { render: async (host, a, b, opts) => {
   drawn.push({ a, b });
+  host.replaceChildren();
   const A = a.split('\n\n'), B = b.split('\n\n');
   A.forEach((old, k) => {
     if (old === B[k]) return;
@@ -412,6 +413,41 @@ test('a note sends back while edits are still open, with no patch, and the call 
   assert.equal(send().disabled, false, 'a changed note can be sent');
   await undecided();
   assert.equal(send().disabled, true);
+});
+
+test('Reword puts the reader\'s own words in: Cancel leaves the edit, saving draws them, and the answer carries them', async () => {
+  await undecided();
+  const open = () => { act(1, 'Reword'); return box(1).querySelector('[data-doc-reword]'); };
+  const type = (line, t) => { const f = line.querySelector('textarea'); f.value = t; f.dispatchEvent(new window.Event('input')); return f; };
+  let line = open();
+  assert.equal(line.querySelector('textarea').value, 'First.', 'it opens on what the edit puts in');
+  type(line, 'Not this.');
+  line.querySelector('[data-doc-reword-cancel]').click();
+  assert.deepEqual([box(1).querySelector('[data-doc-reword]'), mark(1).dataset.decision], [null, 'open']);
+  line = open();
+  assert.equal(line.querySelector('textarea').value, 'First.', 'and what was cancelled is gone');
+  type(line, 'Firstly.').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true }));
+  await until(() => box(1)?.dataset.pair === 'One.>Firstly.', 'the document drawn with the new words');
+  assert.match(mark(1).textContent, /reworded/);
+  // Saved as the edit had it, it is a plain keep.
+  line = open();
+  assert.equal(line.querySelector('textarea').value, 'Firstly.');
+  type(line, 'First.');
+  line.querySelector('[data-doc-reword-save]').click();
+  await until(() => box(1)?.dataset.pair === 'One.>First.' && mark(1).dataset.decision === 'confirmed', 'the edit as proposed, kept');
+  line = open();
+  type(line, 'Firstly.');
+  line.querySelector('[data-doc-reword-save]').click();
+  await until(() => box(1)?.dataset.pair === 'One.>Firstly.', 'the new words again');
+  data().doc.note = 'more to say on the rest';
+  await until(() => !send().disabled, 'Send notes');
+  send().click();
+  await until(() => gh.writes.length, 'the answer');
+  assert.deepEqual(written().decisions[0], { edit: 1, decision: 'amended', to: 'Firstly.' });
+  await until(() => !data().busy, 'the send to end');
+  // Discarded after all, the words go with it.
+  act(1, 'Discard');
+  await until(() => box(1)?.dataset.pair === 'One.>First.' && mark(1).dataset.decision === 'discarded', 'the edit as filed, discarded');
 });
 
 test('the answer line is the one Dictate and the Docs tab write, with the kept edits as a patch', async () => {

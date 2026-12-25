@@ -10,7 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, mount, readerSees, startAlpine, tick, until } from './bootstrap.mjs';
 import { fakeGH } from './fake-gh.mjs';
 
 const STORE = 'me/private';
@@ -130,4 +130,47 @@ test('going back to the view it left shows that view without drawing it again', 
   assert.equal($('[data-doc-scroll]').style.display, '');
   assert.ok(gh.reads.includes('mehrlander/web-tools@main:skills/peeves/peeves.csv'), 'the peeves list is read from the hub');
   assert.deepEqual(gh.reads.filter((r) => r.startsWith('me/widget')), [], 'a closed call never reads its document');
+});
+
+test('in a host\'s strip, Talk takes the document\'s place: the runs, the comments, and a comment sent or refused', async () => {
+  const notes = [], moved = [];
+  let refuse = 'Not saved: 403';
+  const strip = { pos: () => '2/5', go: (d) => moved.push(d), deck: () => moved.push('deck'), notes: () => notes,
+    note: async (text) => { if (!refuse) notes.push({ n: { id: 'n1', text }, who: 'owner' }); return refuse; } };
+  const { el, data, done } = await mount(window, 'userCallForm', { props: { call: CALL, repo: STORE, path: 'user-calls/c0ffee03-doc.json', hosted: true, strip } });
+  await until(() => data.doc.ready && el.querySelector('[data-strip-pos]')?.textContent === '2/5', 'the card in its strip');
+  el.querySelector('[aria-label="Next"]').click();
+  el.querySelector('[aria-label="Previous"]').click();
+  el.querySelector('[aria-label="Swipe through these, full screen"]').click();
+  assert.deepEqual(moved, [1, -1, 'deck']);
+
+  const talk = el.querySelector('[data-doc-talk]'), page = el.querySelector('[data-talk]'), shown = () => page.parentElement.style.display !== 'none';
+  assert.match(talk.dataset.titleTip, /1 finding kept as written/);
+  talk.click();
+  const run = await until(() => shown() && el.querySelector('[data-talk-run="0"]'), 'the runs');
+  await until(() => /P05\nVague writing/.test(readerSees(el.querySelector('[data-talk-trip="0.0"]'))), 'the peeves by name');
+  assert.match(readerSees(run), /Critic, run 1[^]*2 trips[^]*Unclear when\.[^]*Kept as written: The row names the mode/);
+  assert.match(readerSees(el.querySelector('[data-talk-run="1"]')), /No verdict[^]*The session:\nThe next run could read it\./);
+  assert.doesNotMatch(readerSees(run), /VERDICT: FAIL/);
+  run.querySelector('[data-talk-report]').click();
+  assert.match(readerSees(run), /VERDICT: FAIL/, 'the report opens under its run');
+
+  const draft = el.querySelector('[data-talk-draft]'), send = el.querySelector('[data-talk-send]');
+  assert.equal(send.disabled, true);
+  run.querySelector('[data-talk-reply="run 1"]').click();
+  await until(() => draft.value === 'Re run 1: ' && window.document.activeElement === draft, 'a reply begun');
+  draft.value += 'say when';
+  draft.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await until(() => !send.disabled, 'Comment');
+  send.click();
+  await until(() => /Not saved: 403/.test(readerSees(page)), 'the refusal');
+  assert.equal(draft.value, 'Re run 1: say when', 'what was typed stays');
+  refuse = '';
+  await until(() => !send.disabled, 'Comment again');
+  send.click();
+  await until(() => draft.value === '' && !/Not saved/.test(readerSees(page)), 'the comment sent');
+  assert.deepEqual(notes.map((x) => x.n.text), ['Re run 1: say when']);
+  talk.click();
+  await until(() => !shown(), 'the document back');
+  done();
 });
