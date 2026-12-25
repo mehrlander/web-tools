@@ -7,14 +7,20 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, startAlpine, loadKit, mount } from './bootstrap.mjs';
 
-const window = {};
-globalThis.window = window;
-new Function(readFileSync(path.join(repoRoot, 'lib/kits/list-facets.js'), 'utf8'))();
-const L = window.ListFacets;
+const { window } = makeWindow();
+await startAlpine(window);
+const L = loadKit('list-facets', { window }).ListFacets;
+
+// A grouping markup drawn over three facets, grouped by status, with program
+// filtered on.
+const drawn = async (html) => {
+  window.Alpine.data('grouped', () => ({ by: ['status'], groupable: ['status', 'program', 'lead'], depth: 2, dragScope: 'demo',
+    facetLabel: (k) => k, facetIcon: () => '', facetFilterable: () => true, facetBadge: (k) => (k === 'program' ? '1/2' : ''),
+    filteredUngrouped: () => ['program'], toggleGroup() {}, swapGroup() {} }));
+  return (await mount(window, `<div x-data="grouped()">${html}</div>`)).el;
+};
 
 const rows = [
   { id: 'a', status: 'open', program: 'content', lead: 'x' },
@@ -78,7 +84,7 @@ test('the address form: default left out, flat as none, unknown keys dropped', (
   for (const keys of [[], ['status'], ['lead', 'status']]) assert.deepEqual(L.read(L.stamp(keys, dflt), facets, dflt), keys);
 });
 
-test('a pill drop groups by a dropped label and ungroups a level dropped away, and says so', () => {
+test('a pill drop groups by a dropped label and ungroups a level dropped away, and says so', async () => {
   const keys = ['status'];
   assert.deepEqual(L.drop(keys, { key: 'program', from: 'row', zone: 'list' }), ['status', 'program']);
   assert.deepEqual(L.drop(keys, { key: 'program', from: 'row', zone: 'group' }), ['status', 'program'], 'the Group row takes a label too');
@@ -91,15 +97,18 @@ test('a pill drop groups by a dropped label and ungroups a level dropped away, a
   assert.deepEqual(L.tag(['status', 'program'], { key: 'lead', from: 'row', zone: 'list' }, label), { text: 'group by status › lead in place of program', away: false });
   assert.deepEqual(L.tag(keys, { key: 'status', from: 'group', zone: '' }, label), { text: 'ungroup', away: true });
   assert.equal(L.tag(keys, { key: 'program', from: 'row', zone: '' }, label), null);
-  assert.match(L.groupRow({ slot: 'data-x' }), /data-pill-zone="group"[\s\S]*data-pill-from="group"/);
+  const row = await drawn(L.groupRow({ slot: 'data-x' }));
+  const on = row.querySelector('[data-x][data-pill-zone="group"] [data-group-on="status"]');
+  assert.equal(on.dataset.pillFrom, 'group');
   assert.deepEqual(L.drop(keys, { key: 'program', from: 'add', zone: 'list' }), ['status', 'program'], 'a Group row facet not in force, dragged into the list, groups');
   assert.equal(L.drop(keys, { key: 'program', from: 'add', zone: '' }), keys, 'and dropped elsewhere changes nothing');
   assert.deepEqual(L.tag(keys, { key: 'program', from: 'add', zone: 'list' }, label), { text: 'group by status › program', away: false });
-  const off = L.groupRow().match(/<button[^>]*data-group-off[\s\S]*?<\/button>/)[0];
-  assert.match(off, /:data-pill-drag="k" data-pill-from="add" :data-pill-scope="dragScope"/, 'an off pill drags');
-  assert.match(off, /select-none/, 'and lifts on a long press rather than selecting its text');
-  assert.doesNotMatch(off, /ph-plus/, 'without a plus');
-  assert.match(L.groupRow().match(/<button[^>]*data-group-on[\s\S]*?<\/button>/)[0], /ph-x/, 'an on pill keeps its x');
+  const offs = [...row.querySelectorAll('[data-group-off]')];
+  assert.deepEqual(offs.map((b) => [b.dataset.pillDrag, b.dataset.pillFrom, b.dataset.pillScope]),
+    [['program', 'add', 'demo'], ['lead', 'add', 'demo']], 'an off pill drags');
+  assert.ok(offs[0].classList.contains('select-none'), 'and lifts on a long press rather than selecting its text');
+  assert.equal(offs[0].querySelector('.ph-plus'), null, 'without a plus');
+  assert.ok(on.querySelector('.ph-x'), 'an on pill keeps its x');
 });
 
 test("a facet's values come with their counts, in its groups' order", () => {
@@ -149,15 +158,16 @@ test('a drop on the Group row between its levels sets the level, and says which'
   assert.equal(L.tag(two, { key: 'lead', from: 'group', zone: 'group', at: 1 }, label), null, 'no tag where the drop changes nothing');
 });
 
-test('both grouping markups mark their levels as slots and their pills for the values panel', () => {
-  for (const html of [L.groupRow(), L.crumbs()]) {
-    assert.match(html, /data-pill-zone="group" data-pill-slots/, 'the zone reports a slot');
-    assert.match(html, /data-pill-slot[ >]/, 'each level is a slot');
-    assert.match(html, /:data-facet-peek="k"/, 'each pill opens its values');
-    assert.doesNotMatch(html.match(/<button[^>]*data-pill-from="group"[\s\S]*?>/)[0], /data-title-tip/, 'a pill raises its panel, not a title-tip too');
+test('both grouping markups mark their levels as slots and their pills for the values panel', async () => {
+  const row = await drawn(L.groupRow()), crumbs = await drawn(L.crumbs());
+  for (const el of [row, crumbs]) {
+    const pill = el.querySelector('[data-pill-zone="group"][data-pill-slots] [data-pill-slot] [data-pill-from="group"]');
+    assert.equal(pill?.dataset.pillDrag, 'status', 'each level is a slot in the zone, its pill dragged by its facet');
+    assert.equal(pill.dataset.facetPeek, 'status', 'each pill opens its values');
+    assert.ok(!pill.hasAttribute('data-title-tip'), 'a pill raises its panel, not a title-tip too');
   }
-  assert.match(L.groupRow(), /:data-facet-filter="k"/, 'groupRow pills include a filter trigger');
-  assert.match(L.crumbs(), /data-facet-filter-pill/, 'crumbs keeps filtered ungrouped facets visible');
+  assert.deepEqual([...row.querySelectorAll('[data-facet-filter]')].map((b) => b.dataset.facetFilter), ['status', 'program', 'lead'], 'groupRow pills include a filter trigger');
+  assert.equal(crumbs.querySelector('[data-facet-filter-pill]').dataset.facetFilter, 'program', 'crumbs keeps filtered ungrouped facets visible');
 });
 
 test('exclusion-set pick grammar round-trips, toggles values, and summarizes counts', () => {

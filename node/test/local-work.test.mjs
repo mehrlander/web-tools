@@ -10,6 +10,7 @@ const W = window.LocalWork;
 test('stale and missing observations never claim live state', () => {
   const now = Date.parse('2026-11-11T12:00:00Z');
   assert.equal(W.freshness({observedAt:'2026-11-11T11:00:00Z'}, now), 'Last observation');
+  assert.equal(W.freshness({observedAt:'2026-11-11T11:55:00Z'}, now), 'Recent observation');
   assert.equal(W.freshness({}, now), 'Last observation');
   assert.equal(W.freshness({observedAt:'2026-11-11T12:10:00Z'}, now), 'Last observation');
 });
@@ -129,7 +130,7 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   browser.close();
 });
 
-test('groups collapse secondary worktrees by default, expand on toggle or filter, and omit Standalone', async () => {
+test('groups collapse secondary worktrees by default, and expand on toggle or filter', async () => {
   const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
   const payload = {
     schema: 1,

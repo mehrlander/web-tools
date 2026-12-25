@@ -13,25 +13,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
-import { repoRoot } from '../repo-root.mjs';
+import { makeWindow, startAlpine, runLib, until, tick } from './bootstrap.mjs';
 
-const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
-const run = file => new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
-run('lib/vanilla-bundle.js');
-run('lib/kits/csv.js');
-const Alpine = await startAlpine(window, ['lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
+const { window } = makeWindow();
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/alpineComponents/diagram-map.js', 'lib/alpineComponents/lenovo-map.js']);
 
 const mount = async (markup) => {
   const host = window.document.createElement('div');
   host.innerHTML = markup;
   window.document.body.appendChild(host);
   Alpine.initTree(host);
-  for (let i = 0; i < 6; i++) await tick(3);
-  const el = host.querySelector('[data-diagram-map]').closest('[x-data]');
-  return { host, el, data: Alpine.$data(el), done() { Alpine.destroyTree(host); host.remove(); } };
+  const el = (await until(() => host.querySelector('[data-diagram-map]'), 'the component')).closest('[x-data]'), data = Alpine.$data(el);
+  if (data.authed) await until(() => data.error || (data.ready && host.querySelector('[data-diagram]')), 'the diagram, or its error');
+  return { host, el, data, done() { Alpine.destroyTree(host); host.remove(); } };
 };
 const TABS = { Lenovo: '<div x-data="lenovoMap()"></div>', 'Session processing': '<div x-data="diagramMap(\'session-flow\')"></div>' };
 
@@ -70,7 +64,7 @@ const signIn = () => {
     setMapCtx(s) { stamped.push(JSON.stringify(s)); this.mapCtx = { ...this.mapCtx, ...s }; }, goMapItem: (tab, id) => went.push(tab + ':' + id) });
   window.GH = class { async get(f) { const text = f === '.web-tools.json' ? JSON.stringify(manifest) : FILES[f]; if (text === undefined) throw new Error('Not found: ' + f); return { text }; } };
   delete window.Programs; delete window.FigureLanes;
-  window.gh = { load: async f => { if (/program\.js|figure-lanes\.js/.test(f)) run('lib/' + f); } };
+  window.gh = { load: async f => { if (/program\.js|figure-lanes\.js/.test(f)) runLib(window, 'lib/' + f); } };
 };
 
 test('an absent `diagrams` field is named in the error, with the file it belongs in', async () => {

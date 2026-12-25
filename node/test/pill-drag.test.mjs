@@ -2,18 +2,16 @@
 // late it arrives, and only that one (budget-drs#179). A drop handler that
 // redraws a long list can hold the click back past any fixed deadline, and
 // the late click then reached the label and undid the drop.
-import test from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { makeWindow, repoRoot } from './bootstrap.mjs';
+import { makeWindow, runLib } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: `<!doctype html><html><body>
   <span id="pill" data-pill-drag="repo" data-pill-from="row" data-pill-scope="s">repo</span>
   <div id="zone" data-pill-zone="list" data-pill-scope="s"></div></body></html>` });
 const doc = window.document;
 doc.elementFromPoint = () => doc.getElementById('zone');
-window.eval(readFileSync(path.join(repoRoot, 'lib/kits/pill-drag.js'), 'utf8'));
+runLib(window, 'lib/kits/pill-drag.js');
 
 const pill = doc.getElementById('pill');
 const fire = (type, x = 0, y = 0, extra = {}) => {
@@ -33,41 +31,39 @@ window.PillDrag.on('s', { drop(d) {
   const t = realNow() + 1500;
   Date.now = () => t;
 } });
+beforeEach(() => { taps = drops.length = 0; });
+afterEach(() => { Date.now = realNow; });
 
 test('the click after a slow drop is swallowed, and the next tap is not', () => {
-  try {
-    fire('pointerdown', 0, 0);
-    fire('pointermove', 20, 0);
-    fire('pointerup', 20, 0);
-    assert.deepEqual(drops.map((d) => d.zone), ['list'], 'the drop lands');
-    click();
-    assert.equal(taps, 0, 'the late click of the release is the drag\'s');
-    fire('pointerdown', 0, 0);
-    fire('pointerup', 0, 0);
-    click();
-    assert.equal(taps, 1, 'a later tap reaches the label');
-  } finally { Date.now = realNow; }
+  fire('pointerdown', 0, 0);
+  fire('pointermove', 20, 0);
+  fire('pointerup', 20, 0);
+  assert.deepEqual(drops.map((d) => d.zone), ['list'], 'the drop lands');
+  click();
+  assert.equal(taps, 0, 'the late click of the release is the drag\'s');
+  fire('pointerdown', 0, 0);
+  fire('pointerup', 0, 0);
+  click();
+  assert.equal(taps, 1, 'a later tap reaches the label');
 });
 
 test('a release that fires no click does not swallow the next tap', () => {
   fire('pointerdown', 0, 0);
   fire('pointermove', 20, 0);
   fire('pointerup', 20, 0);
-  assert.equal(drops.length, 2);
+  assert.equal(drops.length, 1);
   // No click follows (an iPhone long press); the next press clears the flag.
   fire('pointerdown', 0, 0);
   fire('pointerup', 0, 0);
   click();
-  assert.equal(taps, 2, 'the tap after a clickless release is a tap');
-  Date.now = realNow;
+  assert.equal(taps, 1, 'the tap after a clickless release is a tap');
 });
 
 test('a key press also clears a pending swallow', () => {
   fire('pointerdown', 0, 0);
   fire('pointermove', 20, 0);
   fire('pointerup', 20, 0);
-  Date.now = realNow;
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   click();
-  assert.equal(taps, 3);
+  assert.equal(taps, 1);
 });

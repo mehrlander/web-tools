@@ -23,6 +23,7 @@ test('the browser store adds reviews and keeps earlier ones', async (t) => {
     const first = (await s.load())['x 1'];
     t.mock.timers.tick(60000);
     await s.add(['y 2']);
+    assert.equal((await s.load())['x 1'], first, 'another review leaves it as it was');
     await s.add(['x 1']);
     const got = await s.load();
     assert.deepEqual(Object.keys(got).sort(), ['x 1', 'y 2']);
