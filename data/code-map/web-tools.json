@@ -1037,17 +1037,17 @@
    "path": "lib/alpineComponents/default-bundle.js",
    "layer": "component",
    "family": "alpineComponents/default-bundle",
-   "lines": 160,
-   "bytes": 11000,
+   "lines": 190,
+   "bytes": 13000,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10000,
-     "gz": 3100
+     "raw": 12000,
+     "gz": 3900
     },
     "lib": {
-     "raw": 10000,
-     "gz": 3100
+     "raw": 12000,
+     "gz": 3900
     }
    },
    "reads": [
@@ -1415,11 +1415,11 @@
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 13000,
+     "raw": 15000,
      "gz": 4400
     },
     "lib": {
-     "raw": 13000,
+     "raw": 15000,
      "gz": 4400
     }
    }
@@ -1681,7 +1681,7 @@
    "layer": "component",
    "family": "alpineComponents/map-comments",
    "lines": 320,
-   "bytes": 20000,
+   "bytes": 23000,
    "tests": 0,
    "bundle": {
     "app": {
@@ -1944,17 +1944,17 @@
    "path": "lib/alpineComponents/map-policy.js",
    "layer": "component",
    "family": "alpineComponents/map-policy",
-   "lines": 310,
-   "bytes": 19000,
+   "lines": 360,
+   "bytes": 23000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 17000,
-     "gz": 5600
+     "raw": 21000,
+     "gz": 6500
     },
     "lib": {
-     "raw": 17000,
-     "gz": 5600
+     "raw": 21000,
+     "gz": 6500
     }
    },
    "reads": [
@@ -2120,6 +2120,7 @@
    "reads": [
     "data/skill-flows/index.json",
     "docs/upstream-skills.csv",
+    "skills/default/SKILL.md",
     "skills/review-panel/SKILL.md",
     "state/configs.json"
    ]
@@ -2154,17 +2155,17 @@
    "path": "lib/alpineComponents/map-themes.js",
    "layer": "component",
    "family": "alpineComponents/map-themes",
-   "lines": 650,
-   "bytes": 44000,
+   "lines": 730,
+   "bytes": 51000,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 35000,
-     "gz": 10000
+     "raw": 40000,
+     "gz": 12000
     },
     "lib": {
-     "raw": 35000,
-     "gz": 10000
+     "raw": 40000,
+     "gz": 12000
     }
    },
    "reads": [
@@ -5937,7 +5938,7 @@
   {
    "path": "lib/kits/repo-mark.js",
    "layer": "kit",
-   "family": "alpineComponents/fab",
+   "family": "kits/repo-*",
    "lines": 220,
    "bytes": 12000,
    "tests": 6,
@@ -9399,7 +9400,6 @@
     "lib/kits/headlines.js",
     "lib/kits/new-material.js",
     "lib/kits/recent-renders.js",
-    "lib/kits/repo-mark.js",
     "lib/kits/session-marks.js"
    ],
    "head": "lib/alpineComponents/fab.js"
@@ -10479,6 +10479,7 @@
     "lib/kits/repo-address.js",
     "lib/kits/repo-checks.js",
     "lib/kits/repo-config-cache.js",
+    "lib/kits/repo-mark.js",
     "lib/kits/repo-sessions-cache.js"
    ],
    "head": ""
@@ -11723,6 +11724,16 @@
    "kind": "mounts"
   },
   {
+   "from": "lib/alpineComponents/default-bundle.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/default-bundle.js",
+   "to": "lib/kits/swipe-deck.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/diagram-map.js",
    "to": "lib/alpineComponents/program.js",
    "kind": "loads"
@@ -12389,6 +12400,11 @@
   },
   {
    "from": "lib/alpineComponents/held-doc.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/kits/doc-kinds.js",
    "kind": "loads"
   },
@@ -12945,6 +12961,11 @@
   {
    "from": "lib/alpineComponents/map-zoning.js",
    "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map-zoning.js",
+   "to": "lib/kits/repo-mark.js",
    "kind": "loads"
   },
   {
