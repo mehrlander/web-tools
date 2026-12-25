@@ -207,13 +207,13 @@ test('the repo filter lapses back to All when the scope no longer holds that rep
   ]);
   data.sessionRepoFilter = 'budget-wa';
   assert.equal(data.activeSessionRepo, 'budget-wa');
-  assert.deepEqual(data.sessionRows.map(r => r.id), ['bbb']);
+  assert.deepEqual(plain(data.sessionRows.map(r => r.id)), ['bbb']);
 
   // Narrow the scope so budget-wa has nothing in it. The pane must not sit
   // empty with a chip lit that explains nothing.
   data.sessionScope = 'week';
   assert.equal(data.activeSessionRepo, '');
-  assert.deepEqual(data.sessionRows.map(r => r.id), ['aaa']);
+  assert.deepEqual(plain(data.sessionRows.map(r => r.id)), ['aaa']);
 });
 
 test('repo chips come off the scoped list, busiest first, with no zero rows', () => {
@@ -1972,7 +1972,7 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
   const ids = () => plain(data.sessionNodes.map(n => n.kind === 'stub' ? 'stub' : n.id).sort());
   const reposRows = () => plain(data.sessionReposCfg.rows().map(r => r.id).sort());
   try {
-    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 5, launched: 3, rest: 2 });
+    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 6, launched: 3, rest: 3 }, 'the stub is a row, so it counts');
     assert.equal(data.showLaunchedChips, true);
     const allKey = data.sessionReposCfg.key();
     assert.equal(reposRows().length, 5);
@@ -1984,12 +1984,12 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     assert.notEqual(data.sessionReposCfg.key(), allKey, 'and refolds when the filter moves');
     assert.equal(data.countsClosingStates.total, 3, 'Counts follows');
     assert.equal(data.countsBranchesPerSession.reduce((n, b) => n + b.n, 0), 3);
-    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 5, launched: 3, rest: 2 },
+    assert.deepEqual(plain(data.sessionLaunchedCounts), { all: 6, launched: 3, rest: 3 },
       'its own chips count what each would leave, so they do not move under it');
 
     data.sessionLaunched = 'hide';
     assert.deepEqual(ids(), ['own00001', 'own00002', 'stub'], 'a stub stays when launched sessions are left out');
-    assert.deepEqual(plain(data.sessionRepos), [{ repo: 'web-tools', count: 2 }]);
+    assert.deepEqual(plain(data.sessionRepos), [{ repo: 'web-tools', count: 2 }, { repo: 'widget', count: 1 }]);
     assert.deepEqual(reposRows(), ['own00001', 'own00002'], 'home no longer counts the batches');
     assert.equal(data.countsClosingStates.total, 2);
 
