@@ -11,6 +11,8 @@
 // the redline's marks and the caret's offset, and the run fails on the first
 // that is not what the step expects. MD_TRACK_STOP=<step> stops there for the
 // shot.
+//
+// test:browser: pages/data-view.html --hash item=README.md --width 700 --height 700
 const word = (w) => `(() => {
   const box = document.querySelector('.prose');
   const tw = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);

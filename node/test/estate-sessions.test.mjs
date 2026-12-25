@@ -381,19 +381,19 @@ test('the finder\'s open-session event opens the shared brief with the submitted
   const shellStub = window.__app, { goSessions } = shellStub;
   shellStub.goSessions = () => { shellStub._wentSessions = true; };
   seed([rec()]);
-  const mount = data.mountSessionDeck;
+  const mount = data.mountDeck;
   let mounts = 0;
-  data.mountSessionDeck = () => { mounts++; };
+  data.mountDeck = () => { mounts++; };
   try {
     window.document.dispatchEvent(new window.CustomEvent('web-tools:open-session',
       { detail: { id: 'b8fae678', day: '2026-08-05', find: 'cache invalidation' } }));
     assert.equal(shellStub._wentSessions, true);
-    assert.equal(data.sessionDeckRow.id, 'b8fae678');
-    assert.equal(data.sessionDeck.find, 'cache invalidation');
+    assert.equal(data.itemRow('sessions').id, 'b8fae678');
+    assert.equal(data.items.sessions.find, 'cache invalidation');
     assert.equal(data._openCard.find, 'cache invalidation');
     assert.equal(mounts, 1);
   } finally {
-    data.mountSessionDeck = mount; data.sessionDeck = null; data._openCard = null; shellStub.goSessions = goSessions;
+    data.mountDeck = mount; data.items.sessions = null; data._openCard = null; shellStub.goSessions = goSessions;
   }
 });
 
@@ -1842,18 +1842,18 @@ test('the topics join re-seats an open deck\'s rows in place and re-titles the s
   const rows = [data.sessionRows_[0]];
   assert.equal(rows[0].topicTitle, undefined);
   const titles = [];
-  data.sessionDeck = { rows, i: 0, find: '', finds: {} };
-  const held = data.sessionDeck.rows;
-  data._sDeck = { setTitle: (t) => titles.push(t) };
+  data.items.sessions = { rows, i: 0, find: '', finds: {} };
+  const held = data.items.sessions.rows;
+  data.decks.sessions = { setTitle: (t) => titles.push(t) };
   hold({ 'state/session-topics.json': { sessions: { b8fae678: {
     title: 'Gemini names it', summary: 'What it was about.', topics: ['The thing'], agenda: [] } } } });
   try {
     await data.loadSessionTopics();
-    assert.equal(data.sessionDeck.rows, held, 'the same array, which the deck tells live from replaced by');
-    assert.equal(data.sessionDeck.rows[0].topicTitle, 'Gemini names it');
+    assert.equal(data.items.sessions.rows, held, 'the same array, which the deck tells live from replaced by');
+    assert.equal(data.items.sessions.rows[0].topicTitle, 'Gemini names it');
     assert.deepEqual(titles, ['Gemini names it'], 'the header takes the title the slide was owed');
   } finally {
-    data.sessionDeck = null; data._sDeck = null; hold({});
+    data.items.sessions = null; data.decks.sessions = null; hold({});
   }
 });
 

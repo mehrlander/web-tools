@@ -190,6 +190,21 @@ test('a page scroll closes it, and a scroll inside it does not', async () => {
   w.detach();
 });
 
+test('a scroll in a box that does not hold what the panel-tip was placed against leaves it open', () => {
+  let closed = 0;
+  const pop = $('#pop'), at = $('#toggle'), aside = window.document.body.appendChild(window.document.createElement('div'));
+  const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
+  PanelTip.place(at, pop);
+  scrollOn(aside);
+  assert.equal(closed, 0, 'the box cannot have moved the anchor');
+  scrollOn(at.parentElement);
+  assert.equal(closed, 1, 'a box around the anchor can');
+  PanelTip.place({ left: 0, top: 0, bottom: 10 }, pop);
+  scrollOn(aside);
+  assert.equal(closed, 2, 'placed against a spot on the screen, any scroll closes it');
+  w.detach(); aside.remove();
+});
+
 test('resize and window blur close it, since the placement stops meaning anything', () => {
   let closed = 0;
   const w = PanelTip.wire($('#pop'), { onClose: () => { closed += 1; } });

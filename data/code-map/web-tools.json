@@ -2836,17 +2836,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1465,
-   "bytes": 100134,
+   "lines": 1466,
+   "bytes": 100318,
    "tests": 4,
    "bundle": {
     "app": {
-     "raw": 100119,
-     "gz": 21192
+     "raw": 100202,
+     "gz": 21230
     },
     "lib": {
-     "raw": 100119,
-     "gz": 21192
+     "raw": 100202,
+     "gz": 21230
     }
    },
    "hears": [
@@ -2989,25 +2989,25 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 949,
-   "bytes": 48493,
+   "lines": 952,
+   "bytes": 48668,
    "tests": 53
   },
   {
    "path": "lib/gh-auth.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 305,
-   "bytes": 14297,
+   "lines": 309,
+   "bytes": 15130,
    "tests": 12,
    "bundle": {
     "app": {
-     "raw": 9143,
-     "gz": 3227
+     "raw": 9848,
+     "gz": 3509
     },
     "lib": {
-     "raw": 9143,
-     "gz": 3227
+     "raw": 9848,
+     "gz": 3509
     }
    }
   },
@@ -4673,16 +4673,16 @@
    "layer": "kit",
    "family": "alpineComponents/diagram-map",
    "lines": 698,
-   "bytes": 58460,
+   "bytes": 58454,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     },
     "lib": {
-     "raw": 51981,
-     "gz": 13550
+     "raw": 51975,
+     "gz": 13546
     }
    }
   },
@@ -8839,9 +8839,9 @@
    "path": "node/testing/browser.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 170,
-   "bytes": 8618,
-   "tests": 11,
+   "lines": 185,
+   "bytes": 9677,
+   "tests": 12,
    "invocation": "npm:test:browser"
   },
   {

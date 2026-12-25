@@ -13,6 +13,8 @@
 //   npm run shot -- app/index.html --width 390 --height 844 --touch --script node/render/scenarios/fab-search-page.mjs
 //
 // The script throws where the page shows no hit.
+//
+// test:browser: app/index.html --width 1280 --height 800
 
 export default async function (page) {
   const env = process.env;

@@ -54,7 +54,7 @@ export default async function (page, ctx) {
       return origReq.call(this, p);
     };
     es.openBranchDetail(es.openRows[0]);
-    for (let i = 0; i < 120 && !es._deck; i++) await wait(50);
+    for (let i = 0; i < 120 && !es.decks.branches; i++) await wait(50);
     await wait(1400);
 
     const deck = () => window.swipeDeck.top();

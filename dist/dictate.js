@@ -89,6 +89,9 @@ if (typeof window !== 'undefined' && !window.__refFor) {
 
 // The name a loaded file runs under, for its sourceURL comment: the path
 // without a query, and nothing that could end the comment's line.
+// `loading` marks a library file that did not arrive, which gh-auth.js says on
+// the page when nothing catches it.
+const notLoaded = (path, why) => Object.assign(new Error(`Failed to load script ${path}: ${why}`), { loading: path });
 const sourceName = (p) => String(p || '').replace(/[\s?#][\s\S]*$/, '');
 
 // A request memo must distinguish credentials, not merely authenticated from
@@ -216,7 +219,7 @@ class GH {
           ? `${path}?t=${Date.now()}`
           : path;
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Failed to load script: ${res.status} (${url})`);
+        if (!res.ok) throw notLoaded(path, res.status);
         text = await res.text();
       } else {
         const full = this.loadBase + path;
@@ -224,7 +227,7 @@ class GH {
         try {
           file = await this.get(full, { run: true });
         } catch (e) {
-          throw new Error(`Failed to load script ${full}: ${e.message}`);
+          throw notLoaded(full, e.message);
         }
         text = file.text;
       }
@@ -2161,14 +2164,9 @@ return (async () => {\n\
 // and the caller hears the error. The form is drawn once, however many reads\n\
 // failed.\n\
 //\n\
-// Also installs a window 'unhandledrejection' handler that renders a\n\
-// generic \"Boot failed\" UI when a page's boot chain rejects. Gated by\n\
-// document.readyState === 'loading' so it only fires for failures that\n\
-// happen before the module top-level await settles; late rejections\n\
-// from click handlers etc. don't replace a running page. Pages whose\n\
-// boot doesn't fit that model (e.g. classic-script IIFEs that finish\n\
-// after DCL) can call ghAuth.bootDone() at the end of their chain to\n\
-// explicitly suppress the handler from that point on.\n\
+// Also says on the page that it did not start, or that a library file did not\n\
+// load, where nothing caught the error (\"A page that did not start\", below).\n\
+// ghAuth.bootDone() says that a page without Alpine has started.\n\
 //\n\
 // Also exposes a small window.ghAuth helper for pages that want to\n\
 // manage the saved token explicitly (e.g. a paste-and-reload form, or\n\
@@ -2293,14 +2291,11 @@ return (async () => {\n\
     }\n\
   });\n\
 \n\
-  // Escaped here and not through window.esc: these two screens are what a page\n\
+  // Escaped here and not through window.esc: the form and the notice are what a page\n\
   // shows when the boot chain has broken, and vanilla-bundle.js, which has it, is\n\
   // a link of that chain. Both land in a text node, so < and & are enough.\n\
   // Exempted by name in node/test/one-escape-helper.test.mjs.\n\
   const plain = (s) => String(s || '').replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');\n\
-\n\
-  // A page hidden until Alpine starts is shown, since these come in its place.\n\
-  const takeOver = (html) => { document.body.removeAttribute('x-cloak'); document.body.innerHTML = html; };\n\
 \n\
   let promptShown = false;\n\
   let failHandler = null;\n\
@@ -2318,7 +2313,8 @@ return (async () => {\n\
     if (promptShown || typeof document === 'undefined' || !document.body) return;\n\
     promptShown = true;\n\
     const safe = plain(msg);\n\
-    takeOver(`\n\
+    document.body.removeAttribute('x-cloak');   // a page hidden until Alpine starts\n\
+    document.body.innerHTML = `\n\
       <form id=\"__ghAuthForm\" class=\"max-w-md mx-auto mt-10 p-4\">\n\
         <h2 class=\"font-semibold text-lg mb-2\">GitHub token needed</h2>\n\
         <p class=\"text-sm opacity-70 mb-4 break-words\" data-slot=\"says\">${safe}</p>\n\
@@ -2335,7 +2331,7 @@ return (async () => {\n\
           <button name=\"clear\" class=\"btn btn-link btn-xs opacity-60 px-0\">Retry without token</button>\n\
         </div>\n\
       </form>\n\
-    `);\n\
+    `;\n\
     const f = document.getElementById('__ghAuthForm');\n\
     f.onsubmit = (e) => {\n\
       e.preventDefault();\n\
@@ -2373,27 +2369,38 @@ return (async () => {\n\
   };\n\
 \n\
   const NOT_SAVED = 'This browser would not store the token. Private browsing or full storage can be the cause.';\n\
-  let bootFailedShown = false;\n\
-  let bootDoneCalled  = false;\n\
-  const showBootFailed = (reason) => {\n\
-    if (bootFailedShown || typeof document === 'undefined' || !document.body) return;\n\
-    bootFailedShown = true;\n\
-    const safe = plain(reason?.message || reason);\n\
-    takeOver(`\n\
-      <div class=\"mx-auto p-4 font-mono text-sm\">\n\
-        <h2 class=\"font-semibold text-lg text-error mb-2\">Boot failed</h2>\n\
-        <pre class=\"opacity-70 whitespace-pre-wrap break-words\">${safe}</pre>\n\
-      </div>\n\
-    `);\n\
+  // ── A page that did not start ──\n\
+  // The boot chain is a module script. Chromium reports the error that ends it\n\
+  // as an 'error' event, and a promise nothing awaits as an 'unhandledrejection',\n\
+  // so both are heard. An uncaught error is said on the page until Alpine starts.\n\
+  // A library file that did not load is said at any time, since part of the page\n\
+  // is then missing. document.readyState cannot tell the two apart: it leaves\n\
+  // 'loading' before a module script runs. The notice stands above the page and\n\
+  // replaces nothing.\n\
+  let started = false, notice = null;\n\
+  window.document?.addEventListener('alpine:initialized', () => { started = true; });\n\
+  const bootFailed = (reason) => {\n\
+    if (notice || promptShown || handedOff) return;\n\
+    if (!document.body) { document.addEventListener('DOMContentLoaded', () => bootFailed(reason), { once: true }); return; }\n\
+    if (document.querySelector('body > [role=alert]')) return;   // the page said so itself\n\
+    notice = document.createElement('div');\n\
+    notice.setAttribute('role', 'alert');\n\
+    notice.dataset.slot = 'boot-failed';\n\
+    notice.className = 'fixed top-2 inset-x-2 z-[130] mx-auto max-w-xl rounded-box border border-error bg-base-100 text-base-content shadow-lg p-4 text-base';\n\
+    notice.innerHTML = `\n\
+      <h2 class=\"font-semibold text-error\">${started ? 'Part of this page did not load' : 'This page did not start'}</h2>\n\
+      <p class=\"my-2 break-words\" data-slot=\"says\">${plain(reason?.message || reason)}</p>\n\
+      <button class=\"btn btn-sm\" name=\"reload\">Reload</button>\n\
+      <button class=\"btn btn-sm btn-ghost\" name=\"close\">Close</button>`;\n\
+    notice.onclick = (e) => {\n\
+      if (e.target.name === 'reload') location.reload();\n\
+      if (e.target.name === 'close') { notice.remove(); notice = null; }\n\
+    };\n\
+    document.documentElement.insertBefore(notice, document.body);\n\
   };\n\
-\n\
-  window.addEventListener('unhandledrejection', (ev) => {\n\
-    if (bootDoneCalled) return;\n\
-    if (promptShown)    return; // 401/403 prompt already took over\n\
-    if (handedOff)      return; // or a page's onFail handler took it\n\
-    if (typeof document !== 'undefined' && document.readyState !== 'loading') return;\n\
-    showBootFailed(ev.reason);\n\
-  });\n\
+  const uncaught = (reason) => { if (reason && (!started || reason.loading)) bootFailed(reason); };\n\
+  window.addEventListener('error', (ev) => uncaught(ev.error));\n\
+  window.addEventListener('unhandledrejection', (ev) => uncaught(ev.reason));\n\
 \n\
   // A token changed in another same-origin tab is the same account boundary.\n\
   // Reload atomically rather than trying to enumerate every mounted private\n\
@@ -2413,8 +2420,8 @@ return (async () => {\n\
     NOT_SAVED,\n\
     clear()     { return writeSaved(''); },\n\
     prompt(msg) { showPrompt(msg); },\n\
-    bootDone()  { bootDoneCalled = true; },\n\
-    bootFailed: showBootFailed,\n\
+    bootDone()  { started = true; },\n\
+    bootFailed,\n\
     // GitHub's own prefixes, plus the 40-hex classic token. A string that does\n\
     // not match, saved anyway, fails later as a 401 on some unrelated read.\n\
     looksLikeToken(t) {\n\
@@ -5543,7 +5550,7 @@ return (async () => {\n\
   // The tag is `<door>:<verdict>` and is stable, because a probe reads it:\n\
   // wire:on, press:in, press:except, press:close, key:esc,\n\
   // over:off, over:near, over:arm, over:close,\n\
-  // scroll:off, scroll:inside, scroll:close, gone:off, gone:close.\n\
+  // scroll:off, scroll:inside, scroll:elsewhere, scroll:close, gone:off, gone:close.\n\
   // A panel that is not on screen reports nothing.\n\
   // lib/kits/probe.js is the listener this was cut for; anything may be.\n\
   const tell = (tag, el, detail) => {\n\
@@ -5619,6 +5626,8 @@ return (async () => {\n\
   // row on every scroll. So closing does not rest on the leave: it rests on two\n\
   // facts checked against the world, the pointer being demonstrably elsewhere\n\
   // and the geometry the panel-tip was placed against no longer holding.\n\
+  // The element each panel-tip was last placed against, which `place` records.\n\
+  const placedAt = new WeakMap();\n\
   function wire(el, { onClose, except = [], stale = true, label = '' } = {}) {\n\
     if (!el || typeof onClose !== 'function') return { detach() {} };\n\
     // `label` is for the probe alone and never renders. A page wiring three\n\
@@ -5685,11 +5694,14 @@ return (async () => {\n\
     // `fixed` and the content is not, so afterwards the panel-tip sits beside\n\
     // whatever scrolled into its place, which is worse than stale. Scrolling\n\
     // INSIDE the panel-tip is excluded, since that is a reader reaching the rest of\n\
-    // a long one. Resize and blur are the same fact arriving by other doors.\n\
+    // a long one, and so is a box that does not hold the anchor, which it cannot\n\
+    // move: the header's find bar folding up says it scrolled. Resize and blur are the same fact arriving by other doors.\n\
     const onScroll = (ev) => {\n\
       if (!mode()) return tell('scroll:off', el, { name });\n\
       if (!shown(el)) return;\n\
       if (el.contains(ev.target)) return tell('scroll:inside', el, { name });\n\
+      const at = placedAt.get(el);\n\
+      if (at?.isConnected && !ev.target.contains(at)) return tell('scroll:elsewhere', el, { name });\n\
       tell('scroll:close', el, { name });\n\
       clear(); onClose();\n\
     };\n\
@@ -5778,6 +5790,7 @@ return (async () => {\n\
     const de = document.documentElement;\n\
     const vw = (de && de.clientWidth) || window.innerWidth, vh = screenBottom(anchor);\n\
     const a = rectOf(anchor);\n\
+    if (tip) placedAt.set(tip, anchor?.nodeType ? anchor : null);\n\
     const aRight = a.right != null ? a.right : a.left + (a.width || 0);\n\
     const span = vw - 2 * gutter;\n\
     const width = Math.max(0, Math.min(opts.width != null ? opts.width : ((tip && tip.offsetWidth) || span), span));\n\
@@ -21972,6 +21985,9 @@ if (typeof window !== 'undefined' && !window.__refFor) {\n\
 \n\
 // The name a loaded file runs under, for its sourceURL comment: the path\n\
 // without a query, and nothing that could end the comment's line.\n\
+// `loading` marks a library file that did not arrive, which gh-auth.js says on\n\
+// the page when nothing catches it.\n\
+const notLoaded = (path, why) => Object.assign(new Error(`Failed to load script ${path}: ${why}`), { loading: path });\n\
 const sourceName = (p) => String(p || '').replace(/[\\s?#][\\s\\S]*$/, '');\n\
 \n\
 // A request memo must distinguish credentials, not merely authenticated from\n\
@@ -22099,7 +22115,7 @@ export default class GH {\n\
           ? `${path}?t=${Date.now()}`\n\
           : path;\n\
         const res = await fetch(url);\n\
-        if (!res.ok) throw new Error(`Failed to load script: ${res.status} (${url})`);\n\
+        if (!res.ok) throw notLoaded(path, res.status);\n\
         text = await res.text();\n\
       } else {\n\
         const full = this.loadBase + path;\n\
@@ -22107,7 +22123,7 @@ export default class GH {\n\
         try {\n\
           file = await this.get(full, { run: true });\n\
         } catch (e) {\n\
-          throw new Error(`Failed to load script ${full}: ${e.message}`);\n\
+          throw notLoaded(full, e.message);\n\
         }\n\
         text = file.text;\n\
       }\n\
