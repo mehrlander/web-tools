@@ -99,24 +99,26 @@ test('a call answered while the last rows are shown waits for the refresh, and s
   } finally { v.end(); }
 });
 
-for (const [view, data, now, row, asof, says] of [
-  ['Calls', 'waiting()', CALLS, '[data-waiting-call]', '[data-waiting-asof]', 'Could not refresh: GitHub did not answer'],
-  ['Props', "docsHeld({ list: 'props' })", () => ({ 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one'), 'matters/m.json': '{}' }), '[data-docs-row]', '[data-docs-asof]', 'Could not refresh the held documents: GitHub did not answer'],
-]) test(view + ': a refresh that fails keeps the rows with their age and says why; with none kept it says only that', async () => {
-  await first(data, now());
-  gate = null; down = 'drop';
-  const v = await visit(data);
-  try {
-    await until(() => !v.d.loadingCalls && !v.d.loading && v.el.textContent.includes(says), says);
-    assert.ok(v.q(row).length, 'the rows');
-    assert.equal(v.text(asof), 'as of 2h ago');
-  } finally { v.end(); }
-  window.localStorage.clear();
-  const none = await visit(data);
-  try {
-    await until(() => !none.d.loadingCalls && !none.d.loading && /could not be read: GitHub did not answer/.test(none.el.textContent), 'the reason');
-    assert.deepEqual([none.q(row).length, none.text(asof)], [0, '']);
-  } finally { none.end(); }
+test('a refresh that fails keeps the rows with their age and says why; with none kept it says only that', async () => {
+  for (const [data, now, row, asof, says] of [
+    ['waiting()', CALLS, '[data-waiting-call]', '[data-waiting-asof]', 'Could not refresh: GitHub did not answer'],
+    ["docsHeld({ list: 'props' })", () => ({ 'doc-holds/aaaa1111-one.json': hold('aaaa1111-one'), 'matters/m.json': '{}' }), '[data-docs-row]', '[data-docs-asof]', 'Could not refresh the held documents: GitHub did not answer'],
+  ]) {
+    await first(data, now());
+    gate = null; down = 'drop';
+    const v = await visit(data);
+    try {
+      await until(() => !v.d.loadingCalls && !v.d.loading && v.el.textContent.includes(says), says);
+      assert.ok(v.q(row).length, 'the rows of ' + data);
+      assert.equal(v.text(asof), 'as of 2h ago');
+    } finally { v.end(); }
+    window.localStorage.clear();
+    const none = await visit(data);
+    try {
+      await until(() => !none.d.loadingCalls && !none.d.loading && /could not be read: GitHub did not answer/.test(none.el.textContent), 'the reason, for ' + data);
+      assert.deepEqual([none.q(row).length, none.text(asof)], [0, '']);
+    } finally { none.end(); }
+  }
 });
 
 test('Inquiries keeps the row of a record that has not moved, and reads one that has again in its open card', () => {
