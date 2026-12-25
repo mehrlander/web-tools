@@ -434,6 +434,9 @@ test('a floor tab whose own file cannot be read says so and is asked for again o
 });
 
 // ── What a few visits need, asked for by what they do ───────────────────────
+// The report on a tap of a case above that its launcher did not live to finish comes
+// late, and is none of these.
+const brought = () => [...new Set(kitsAsked())].filter(p => p !== 'kits/fab-crash.js');
 const drag = (win, type, types = ['text/uri-list']) => {
   const e = new win.Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(e, 'dataTransfer', { value: { types, getData: () => '' } });
@@ -446,7 +449,7 @@ test('a link dragged over a page outside the app, or over a frame in it, brings 
     const { host, d, gone } = await mount();
     try {
       drag(win, 'dragenter', ['Files']); await tick(2);
-      assert.deepEqual(kitsAsked(), [], 'a file dragged over it asks for nothing');
+      assert.deepEqual(brought(), [], 'a file dragged over it asks for nothing');
       drag(win, 'dragenter');
       await until(() => d._recv, 'the launcher to listen');
       drag(win, 'dragover'); await tick(2);
@@ -466,8 +469,6 @@ test('a view off the default branch, a mark pad, a deck and a walkthrough each b
     ['tuck', () => root.setAttribute('data-deck-open', ''), () => root.removeAttribute('data-deck-open'), d => d.deckOpen],
     ['dock', () => window.dispatchEvent(new window.CustomEvent('look:start')), () => {}, d => d.kitIn.dock],
   ];
-  // The report on a tap of a case above that its launcher did not live to finish is late, and none of these.
-  const brought = () => [...new Set(kitsAsked())].filter(p => p !== 'kits/fab-crash.js');
   for (const [key, make, undo, held] of cases) {
     if (key === 'newer') make();
     const { d, gone } = await mount();

@@ -24989,7 +24989,7 @@ const registerFab = function() {\n\
  \n\
 \n\
  \n\
-        if (window.gh?.load) this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
+        this._selfLoad('kits/title-tip.js', () => !!window.TitleTip);\n\
         on(document, 'web-tools:hard-refresh', () => this.hardRefresh());\n\
         on(window, 'mark-pad', (e) => { const up = !!e.detail?.shown; if (up || this.kitIn.tuck) this.padUp(up); });\n\
 \n\
@@ -25110,7 +25110,7 @@ const registerFab = function() {\n\
         let left = null;\n\
         try { left = localStorage.getItem('fab:step'); } catch { }\n\
         this._crumbDone();\n\
-        if (left) setTimeout(() => this._reportUnfinished(left), 1200);\n\
+        if (left) setTimeout(() => { if (!gone) this._reportUnfinished(left); }, 1200);\n\
         on(window, 'pagehide', this._crumbDone);\n\
         on(window, 'toss-subject', () => this.adoptSubject());\n\
  \n\
@@ -25488,9 +25488,8 @@ const registerFab = function() {\n\
 \n\
  \n\
       _warmPaste() {\n\
-        if (!window.gh || typeof window.gh.load !== 'function') return;\n\
-        if (!window.io?.pasteItems) this._selfLoad('kits/io.js', () => !!window.io?.pasteItems);\n\
-        if (!window.StageHandoff) this._selfLoad('kits/stage-handoff.js', () => !!window.StageHandoff);\n\
+        this._selfLoad('kits/io.js', () => !!window.io?.pasteItems);\n\
+        this._selfLoad('kits/stage-handoff.js', () => !!window.StageHandoff);\n\
       },\n\
 \n\
 \n\
@@ -25545,7 +25544,7 @@ const registerFab = function() {\n\
         if (this._kitJoin(key)) return Promise.resolve(true);\n\
         if (!asks.has(key)) asks.set(key, (async () => {\n\
           this.kitError[key] = '';\n\
-          if (window.gh?.load) await Promise.all(kitsOf(key).map(k => this._selfLoad(FAB_KITS[k].path, () => kitHere(k))));\n\
+          await Promise.all(kitsOf(key).map(k => this._selfLoad(FAB_KITS[k].path, () => kitHere(k))));\n\
           const ok = this._kitJoin(key);\n\
           if (!ok) this.kitError[key] = 'This part of the launcher could not be loaded on this page.';\n\
           return ok;\n\
@@ -26279,6 +26278,7 @@ const registerFab = function() {\n\
  \n\
 \n\
       async _selfLoad(path, isReady, { tries = 2, timeoutMs = 8000 } = {}) {\n\
+        if (!window.gh?.load) return isReady();\n\
         let last = null;\n\
         for (let i = 0; i < tries && !isReady(); i++) {\n\
           try {\n\
@@ -111529,8 +111529,7 @@ window.FabDock = {\n\
  \n\
  \n\
 \n\
-      _floorLifted: null,\n\
-      _floorLiftRaf: 0,\n\
+      _floorLifted: null, _floorLiftRaf: 0,\n\
       _liftDocks(open) {\n\
         cancelAnimationFrame(this._floorLiftRaf);\n\
         if (!this._floorLifted) this._floorLifted = new Map();\n\
@@ -112383,8 +112382,7 @@ window.FabDrop = {\n\
     const { DROP_BUTTONS_ASK, DROP_BUTTONS, DROP_BUTTON, cleanDropButtons, dropButtonsIn } = window.FabDropButtons;\n\
     const radialOffset = window.FabRing.radialOffset;\n\
     return {\n\
-      _floorRiseT: 0,\n\
-      _floorCaught: false,\n\
+      _floorRiseT: 0, _floorCaught: false,\n\
       riseFloor() {\n\
         clearTimeout(this._floorRiseT);\n\
         if (!this.linkDrop || this.bottom || this.floorRise) return;\n\
@@ -112424,10 +112422,7 @@ window.FabDrop = {\n\
  \n\
 \n\
 \n\
-      DROP_R: 104,\n\
-      DROP_HALF: 40,\n\
-      DROP_STEP: 56,\n\
-      DROP_CHORD: 96,\n\
+      DROP_R: 104, DROP_HALF: 40, DROP_STEP: 56, DROP_CHORD: 96,\n\
       get dropSpread() {\n\
         const n = 2 + this.dropExtras.length;\n\
         const step = Math.min(this.DROP_STEP, this.dropCentred ? 360 / n : 90 / (n - 1));\n\
@@ -113058,8 +113053,7 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
 \n\
-      FLOOR_STEP: 8,\n\
-      floorReach: { new: 0, finds: 0, matters: 0 },\n\
+      FLOOR_STEP: 8, floorReach: { new: 0, finds: 0, matters: 0 },\n\
       _painted() { return new Promise(whenPainted); },\n\
       _floorReachTo(tab, n) {\n\
         if (this.floorReach[tab] >= n) return;\n\
@@ -113079,9 +113073,7 @@ ${FIND_TIP}` }),\n\
  \n\
  \n\
  \n\
-      findTip: null,\n\
-      _findTimer: null,\n\
-      findHitState: {},\n\
+      findTip: null, _findTimer: null, findHitState: {},\n\
  \n\
 \n\
  \n\
@@ -113771,16 +113763,13 @@ window.FabFloor = {\n\
     const { parts: PARTS, kits: KITS, views: VIEWS, lists: LISTS } = window.FabParts.floor, { whenPainted, whenIdle } = window.FabParts;\n\
 \n\
     const row = (key) => LISTS.find(l => l.key === key) || VIEWS.find(v => v.key === key) || {};\n\
-    const reading = new Set();\n\
     return {\n\
 \n\
  \n\
-      floorTrafficReady: false,\n\
-      floorTrafficError: '',\n\
+      floorTrafficReady: false, floorTrafficError: '',\n\
 \n\
  \n\
-      floorPartReady: {},\n\
-      floorPartError: {},\n\
+      floorPartReady: {}, floorPartError: {},\n\
 \n\
 \n\
 \n\
@@ -113788,37 +113777,22 @@ window.FabFloor = {\n\
 \n\
       floorDrawn: {},\n\
       async _floorPartLoad(key) {\n\
-        const p = PARTS[key];\n\
+        const p = PARTS[key], here = () => !!window.__floorParts?.[key];\n\
         if (!p || this.floorPartReady[key]) return;\n\
-        const ok = () => !!(window.__floorParts && window.__floorParts[key]);\n\
-        if (!ok() && window.gh?.load) {\n\
- \n\
- \n\
- \n\
-          if (reading.has(key)) return;\n\
-          reading.add(key);\n\
-          try { await this._selfLoad(p.file, ok); } finally { reading.delete(key); }\n\
-        }\n\
-        const leans = ok() && await this._kitLoad(p.needs);\n\
-        if (leans) { this.floorPartReady[key] = true; this.floorPartError[key] = ''; }\n\
-        else this.floorPartError[key] = 'This tab could not be loaded on this page.';\n\
+        const [file, kit] = await Promise.all([this._oneRead(p.file, () => this._selfLoad(p.file, here)), this._kitLoad(p.needs)]);\n\
+        this.floorPartReady[key] = file && kit;\n\
+        this.floorPartError[key] = file && kit ? '' : 'This tab could not be loaded on this page.';\n\
       },\n\
 \n\
 \n\
  \n\
 \n\
       _floorTrafficLoad() {\n\
-        const ready = () => !!(window.Traffic && window.TrafficLog && window.__trafficViewRegistered);\n\
-        if (ready()) { this.floorTrafficReady = true; return; }\n\
+        const files = { 'kits/traffic.js': 'Traffic', 'kits/traffic-log.js': 'TrafficLog', 'kits/browser-perf.js': 'BrowserPerf', 'alpineComponents/traffic-view.js': '__trafficViewRegistered' };\n\
         return this._oneRead('the Traffic view', async () => {\n\
           this.floorTrafficError = '';\n\
-          if (window.gh?.load) {\n\
-            await this._selfLoad('kits/traffic.js', () => !!window.Traffic);\n\
-            await this._selfLoad('kits/traffic-log.js', () => !!window.TrafficLog);\n\
-            await this._selfLoad('kits/browser-perf.js', () => !!window.BrowserPerf);\n\
-            await this._selfLoad('alpineComponents/traffic-view.js', () => !!window.__trafficViewRegistered);\n\
-          }\n\
-          this.floorTrafficReady = ready();\n\
+          for (const [path, name] of Object.entries(files)) await this._selfLoad(path, () => !!window[name]);\n\
+          this.floorTrafficReady = !!(window.Traffic && window.TrafficLog && window.__trafficViewRegistered);\n\
           if (!this.floorTrafficReady) this.floorTrafficError = 'The Traffic view could not be loaded on this page.';\n\
         });\n\
       },\n\
@@ -114091,7 +114065,6 @@ window.FabFloor = {\n\
         const box = () => head.closest('[data-fab-bottom-viewport]')?.getBoundingClientRect() || document.documentElement.getBoundingClientRect();\n\
         const SLOP = 6, FLING = 0.8;\n\
         let g = null, swallowUntil = 0;\n\
-        const save = () => { try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (e) {} };\n\
 \n\
 \n\
 \n\
@@ -114149,8 +114122,7 @@ window.FabFloor = {\n\
           }\n\
           const fling = e.type === 'pointerup' && e.timeStamp - was.t < 100 && was.v > FLING && e.clientY - was.y0 > 40;\n\
           if (fling || this.bottomPct < 15) { this.closeFloor(); return; }\n\
-          this.bottomPct = Math.round(this.bottomPct);\n\
-          save();\n\
+          this._bottomSave(this.bottomPct);\n\
         };\n\
         head.addEventListener('pointerdown', down);\n\
         if (this._floorHeld) down(this._floorHeld);\n\
@@ -114175,8 +114147,11 @@ window.FabFloor = {\n\
         const to = e.key === 'Home' ? 85 : e.key === 'End' ? 15 : step != null ? this.bottomPct + step : null;\n\
         if (to == null) return;\n\
         e.preventDefault();\n\
-        this.bottomPct = Math.max(15, Math.min(85, Math.round(to)));\n\
-        try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (err) {}\n\
+        this._bottomSave(Math.max(15, Math.min(85, to)));\n\
+      },\n\
+      _bottomSave(pct) {\n\
+        this.bottomPct = Math.round(pct);\n\
+        try { localStorage.setItem(this._bottomKey(), String(this.bottomPct)); } catch (e) {}\n\
       },\n\
  \n\
 \n\
@@ -114229,21 +114204,15 @@ window.FabFloor = {\n\
  \n\
       async _mountConsolePanel() {\n\
         if (this.consolePanelReady) return;\n\
-        try {\n\
-          if (window.gh) {\n\
-            if (!window.consoleKit) await this._selfLoad('kits/console.js', () => !!window.consoleKit);\n\
-            if (!window.__debugConsoleRegistered) await this._selfLoad('alpineComponents/console.js', () => !!window.__debugConsoleRegistered);\n\
-          }\n\
-          if (!window.__debugConsoleRegistered || !window.Alpine) return;\n\
-          await this.$nextTick();\n\
-          const host = this.$refs.consoleHost;\n\
-          if (!host || host.getAttribute('x-data')) return;\n\
-          host.setAttribute('x-data', 'debugConsole');\n\
-          window.Alpine.initTree(host);\n\
-          this.consolePanelReady = true;\n\
-        } catch (e) {}\n\
+        await this._selfLoad('kits/console.js', () => !!window.consoleKit);\n\
+        if (!await this._selfLoad('alpineComponents/console.js', () => !!window.__debugConsoleRegistered)) return;\n\
+        await this.$nextTick();\n\
+        const host = this.$refs.consoleHost;\n\
+        if (!host || host.getAttribute('x-data')) return;\n\
+        host.setAttribute('x-data', 'debugConsole');\n\
+        window.Alpine.initTree(host);\n\
+        this.consolePanelReady = true;\n\
       },\n\
-\n\
       clearConsole() {\n\
         if (window.consoleKit) console.clear();\n\
         else this.consoleLogs = [];\n\
@@ -117143,20 +117112,15 @@ window.FabNewer = {\n\
 \n\
 \n\
  \n\
-      pin: null,\n\
-      line: null,\n\
-      _newerKey: '',\n\
-      _newerBusy: '',\n\
-      _newerAt: 0,\n\
+      pin: null, line: null,\n\
+      _newerKey: '', _newerBusy: '', _newerAt: 0,\n\
 \n\
 \n\
  \n\
 \n\
  \n\
 \n\
-      newerCheckedAt: 0,\n\
-      newerNow: 0,\n\
-      NEWER_EVERY: 120000,\n\
+      newerCheckedAt: 0, newerNow: 0, NEWER_EVERY: 120000,\n\
  \n\
 \n\
 \n\
@@ -124523,21 +124487,19 @@ window.FabTuck = {\n\
  \n\
 \n\
       _makeWay() {\n\
-        const open = this.tuckDocs().some(d => d.documentElement.hasAttribute('data-deck-open'));\n\
+        const saying = (sign) => this.tuckDocs().find(d => d.documentElement.hasAttribute(sign)) || null;\n\
+        const open = !!saying('data-deck-open'), look = saying('data-look-open');\n\
         if (open !== this.deckOpen) { this.deckOpen = open; if (this.tucked) requestAnimationFrame(() => this.setTucked(true)); }\n\
         let lift = 0;\n\
         for (const doc of this.tuckDocs()) {\n\
-          try {\n\
-            if (doc.documentElement.getAttribute('data-peek-open') !== 'bottom') continue;\n\
-            const r = doc.querySelector('[data-peek-panel]')?.getBoundingClientRect();\n\
-            if (r && r.height) { lift = Math.round(r.height) + 12; break; }\n\
-          } catch (err) {   }\n\
+          if (doc.documentElement.getAttribute('data-peek-open') !== 'bottom') continue;\n\
+          const h = doc.querySelector('[data-peek-panel]')?.getBoundingClientRect().height;\n\
+          if (h) { lift = Math.round(h) + 12; break; }\n\
         }\n\
  \n\
 \n\
-        if (!lift && open) { const foot = this.deckFloor(); if (foot) lift = Math.max(0, foot - this.launchLift) + 12; }\n\
-        this.peekLift = lift;\n\
-        const look = this.tuckDocs().find(d => { try { return d.documentElement.hasAttribute('data-look-open'); } catch (err) { return false; } }) || null;\n\
+        const foot = !lift && open && this.deckFloor();\n\
+        this.peekLift = foot ? Math.max(0, foot - this.launchLift) + 12 : lift;\n\
         if (look !== this._lookDoc) this._lookWatch(look);\n\
       },\n\
     };\n\
