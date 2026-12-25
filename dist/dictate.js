@@ -2483,14 +2483,17 @@ return (async () => {\n\
 \n\
   const PUT_TRIES = 6;\n\
   const TOLD = 1e6;   // the longest text kits/last-write.js is given to hold\n\
-  const FRESH = () => (window.GH && window.GH.FRESH) || { cache: 'no-store' };\n\
+  const FRESH = () => window.GH.FRESH;\n\
   async function putContent(gh, path, content, message, opts = {}) {\n\
     const msg = message || `update ${path}`;\n\
     // The text a view drew may be the device's kept copy, so an edit of a file\n\
     // this page draws from one is saved only under the sha a fresh read gave\n\
     // (kits/kept-files.js gives none), and never over a newer version.\n\
     if (!opts.strict && window.KeptFiles?.shows(gh.repo, path)) throw new Error('Not saved: ' + path + ' is drawn here from a kept copy. Read it with GH.FRESH and save with { sha, strict: true }.');\n\
-    gh._shas ||= {};\n\
+    // Kept by path for one repository and ref: a client pointed elsewhere starts again.\n\
+    const at = gh.repo + '@' + (gh.ref || '');\n\
+    if (gh._shasAt && gh._shasAt !== at) gh._shas = {};\n\
+    gh._shasAt = at; gh._shas ||= {};\n\
     // An explicit sha wins over anything cached: the caller passing one is\n\
     // telling this function the answer a read would only guess at.\n\
     if (opts.sha) gh._shas[path] = opts.sha;\n\
@@ -2499,7 +2502,7 @@ return (async () => {\n\
       const body = { message: msg, content };\n\
       if (was = gh._shas[path] || null) body.sha = was;\n\
       if (gh.ref) body.branch = gh.ref;\n\
-      return gh.req('contents/' + path, { method: 'PUT', body: JSON.stringify(body) });\n\
+      return gh.req('contents/' + window.GH.path(path), { method: 'PUT', body: JSON.stringify(body) });\n\
     };\n\
     for (let attempt = 1; ; attempt++) {\n\
       try {\n\
@@ -2560,7 +2563,7 @@ return (async () => {\n\
   window.GH.prototype.del = async function(path, message) {\n\
     let sha = null;\n\
     try {\n\
-      const meta = await this.req('contents/' + path + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
+      const meta = await this.req('contents/' + window.GH.path(path) + (this.ref ? '?ref=' + encodeURIComponent(this.ref) : ''), FRESH());\n\
       sha = Array.isArray(meta) ? null : meta.sha;\n\
     } catch (e) {\n\
       if (e?.status === 404) return { deleted: false, reason: 'absent' };\n\
@@ -2572,7 +2575,7 @@ return (async () => {\n\
     // another (a mismatch nothing called into until 2026-09-29).\n\
     const body = { message: message || 'delete ' + path, sha };\n\
     if (this.ref) body.branch = this.ref;\n\
-    await this.req('contents/' + path, { method: 'DELETE', body: JSON.stringify(body) });\n\
+    await this.req('contents/' + window.GH.path(path), { method: 'DELETE', body: JSON.stringify(body) });\n\
     if (this._shas) delete this._shas[path];\n\
     window.LastWrite?.wrote(this.repo, path, { was: sha }, this.ref);\n\
     return { deleted: true };\n\
@@ -13860,9 +13863,10 @@ return (async () => {\n\
         }\n\
 \n\
         // window.copy is vanilla-bundle.js's, which gh-boot loads first.\n\
-        Alpine.magic('clip', (el) => (text) => {\n\
-            window.copy(text)\n\
-            toast('clipboard', 'Copied', 'alert-success')\n\
+        Alpine.magic('clip', (el) => async (text) => {\n\
+            const ok = await window.copy.text(text)\n\
+            if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
+            else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
         })\n\
 \n\
         // $paste tries the modern clipboard API first — on iOS Safari this\n\
@@ -14584,30 +14588,39 @@ const copyLegacy = (text) => {\n\
   return ok\n\
 }\n\
 \n\
-// Stringify value, attempt write via clipboard API with focus-retry fallback,\n\
-// then log and return so the value lands in the debugConsole. Falls back to\n\
-// the textarea write when the API is unavailable or denied.\n\
+// copy(value), for the console: writes it, logs it once and gives back the text.\n\
 window.copy = (v) => {\n\
   const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n\
-  const fallback = () => copyLegacy(text)\n\
-  if (navigator.clipboard?.writeText) {\n\
-    navigator.clipboard.writeText(text)\n\
-      .then(() => { console.log(text); return text })\n\
-      .catch(e => {\n\
-        if (e.name === 'NotAllowedError') {\n\
-          window.addEventListener('focus', () => {\n\
-            navigator.clipboard.writeText(text).catch(() => {})\n\
-          }, { once: true })\n\
-        }\n\
-        fallback()\n\
-      })\n\
-  } else {\n\
-    fallback()\n\
-  }\n\
+  window.copy.text(text)\n\
   console.log(text)\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+// copy.text(text) → a promise of whether the text reached the clipboard, for a\n\
+// button that says so. Call it straight from the click: Safari counts an await\n\
+// before the write against the gesture. A page without focus waits for the next\n\
+// click on it, and a newer copy ends that wait with false.\n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) { /* refused: the older way */ }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
   "lib/gh-fetch.js": "(() => {\n\

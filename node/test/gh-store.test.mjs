@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot, withBase64 } from './bootstrap.mjs';
+import { repoRoot, withBase64, withReads } from './bootstrap.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/gh-store.js'), 'utf8');
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -43,7 +43,7 @@ function makeGH({ failPuts = 0, lsRows = [{ name: 'todo.json', sha: 'cursha' }] 
     return lsRows;
   };
   // save() encodes through gh-api.js's GH.toBase64, which a real GH carries.
-  const window = { GH: withBase64(GH) };
+  const window = withReads({ GH: withBase64(GH) });
   // Record backoff with fixed jitter, then resume asynchronously without waiting.
   const timer = (callback, delay) => {
     delays.push(delay);
@@ -201,6 +201,22 @@ test('a successful write leaves the new sha on the instance for the next one', a
   assert.equal(puts.length, 2, 'no conflict, so no retry');
   assert.equal(reads.length, 0, 'and no read at all: the write supplied the sha');
   assert.equal(puts[1].body.sha, 'newsha', 'the second write carries the first write\'s sha');
+});
+
+test('the remembered sha is one repository\'s and one ref\'s', async () => {
+  const { gh, puts } = makeGH();
+  for (const [repo, ref] of [['me/a', 'main'], ['me/b', 'main'], ['me/b', 'x'], ['me/b', 'x']]) {
+    Object.assign(gh, { repo, ref });
+    await gh.save('README.md', 'x');
+  }
+  assert.deepEqual(puts.map((p) => p.body.sha), [undefined, undefined, undefined, 'newsha']);
+});
+
+test('a file whose name an address would cut short is saved and deleted under its whole name', async () => {
+  const { gh, puts, reads } = makeGH();
+  await gh.save('a dir/b#1?.md', 'x');
+  await gh.del('a dir/b#1?.md');
+  assert.deepEqual([...puts, ...reads].map((r) => r.path), Array(3).fill('contents/a%20dir/b%231%3F.md'));
 });
 
 // What a save or a delete replaced and left, told to kits/last-write.js, so a

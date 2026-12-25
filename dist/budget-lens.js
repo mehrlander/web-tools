@@ -2329,30 +2329,39 @@ const copyLegacy = (text) => {\n\
   return ok\n\
 }\n\
 \n\
- \n\
-\n\
 \n\
 window.copy = (v) => {\n\
   const text = typeof v === 'string' ? v : JSON.stringify(v, null, 2)\n\
-  const fallback = () => copyLegacy(text)\n\
-  if (navigator.clipboard?.writeText) {\n\
-    navigator.clipboard.writeText(text)\n\
-      .then(() => { console.log(text); return text })\n\
-      .catch(e => {\n\
-        if (e.name === 'NotAllowedError') {\n\
-          window.addEventListener('focus', () => {\n\
-            navigator.clipboard.writeText(text).catch(() => {})\n\
-          }, { once: true })\n\
-        }\n\
-        fallback()\n\
-      })\n\
-  } else {\n\
-    fallback()\n\
-  }\n\
+  window.copy.text(text)\n\
   console.log(text)\n\
   return text\n\
 }\n\
 window.copy.legacy = copyLegacy\n\
+\n\
+\n\
+ \n\
+ \n\
+ \n\
+let waiting = null\n\
+const write = async (text) => {\n\
+  const { clipboard } = window.navigator\n\
+  if (clipboard && window.isSecureContext) {\n\
+    try { await clipboard.writeText(text); return true } catch (e) {   }\n\
+  }\n\
+  return copyLegacy(text)\n\
+}\n\
+window.copy.text = (text) => {\n\
+  waiting?.(false)\n\
+  waiting = null\n\
+  if (document.hasFocus()) return write(text)\n\
+  console.log('Click the page to copy')\n\
+  return new Promise((done) => {\n\
+    const listening = new AbortController()\n\
+    waiting = (answer) => { listening.abort(); done(answer) }\n\
+    document.addEventListener('click', () => { const answer = waiting; waiting = null; answer(write(text)) },\n\
+      { once: true, signal: listening.signal })\n\
+  })\n\
+}\n\
 }\n\
 ",
   "lib/gh-auth.js": " \n\
@@ -11969,9 +11978,10 @@ document.addEventListener('alpine:init', function () {\n\
         }\n\
 \n\
 \n\
-        Alpine.magic('clip', (el) => (text) => {\n\
-            window.copy(text)\n\
-            toast('clipboard', 'Copied', 'alert-success')\n\
+        Alpine.magic('clip', (el) => async (text) => {\n\
+            const ok = await window.copy.text(text)\n\
+            if (ok) toast('clipboard', 'Copied', 'alert-success')\n\
+            else toast('warning', 'The browser refused the copy', 'alert-warning')\n\
         })\n\
 \n\
 \n\
