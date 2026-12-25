@@ -2504,16 +2504,16 @@
    "layer": "component",
    "family": "alpineComponents/quick-find",
    "lines": 1388,
-   "bytes": 83887,
+   "bytes": 83911,
    "tests": 6,
    "bundle": {
     "app": {
-     "raw": 54608,
-     "gz": 14578
+     "raw": 54632,
+     "gz": 14589
     },
     "lib": {
-     "raw": 54608,
-     "gz": 14578
+     "raw": 54632,
+     "gz": 14589
     }
    },
    "reads": [
@@ -2845,7 +2845,7 @@
    "family": "alpineComponents/tools",
    "lines": 411,
    "bytes": 26269,
-   "tests": 100,
+   "tests": 101,
    "bundle": {
     "app": {
      "raw": 51,
@@ -3991,17 +3991,17 @@
    "path": "lib/kits/estate-search.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 846,
-   "bytes": 46912,
+   "lines": 852,
+   "bytes": 47437,
    "tests": 10,
    "bundle": {
     "app": {
-     "raw": 25543,
-     "gz": 7250
+     "raw": 25852,
+     "gz": 7351
     },
     "lib": {
-     "raw": 25543,
-     "gz": 7250
+     "raw": 25852,
+     "gz": 7351
     }
    },
    "reads": [
@@ -4361,17 +4361,17 @@
    "path": "lib/kits/fab-search.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 819,
-   "bytes": 59919,
+   "lines": 833,
+   "bytes": 60681,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 45180,
-     "gz": 11226
+     "raw": 45809,
+     "gz": 11398
     },
     "lib": {
-     "raw": 45180,
-     "gz": 11226
+     "raw": 45809,
+     "gz": 11398
     }
    },
    "reads": [
